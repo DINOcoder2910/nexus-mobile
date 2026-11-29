@@ -56,6 +56,34 @@ class SyncChipChecks: XCTestCase {
         app.terminate()
     }
 
+    /// Settings › Sync when a file is over the hub's 8 GB: it is listed under "Not synced" with why (`-NexusTestSyncChip toobig`).
+    /// Screenshots "sync-toobig-…".
+    func checkTooBig() {
+        XCUIDevice.shared.orientation = pad ? .landscapeLeft : .portrait
+        let device = pad ? "ipad" : "iphone"
+        for dark in [false, true] {
+            app = XCUIApplication()
+            app.launchArguments = ["-NexusTestSyncChip", "toobig"] + (dark ? ["-NexusTestDark"] : [])
+            app.launch()
+            let sample = app.buttons["Try with sample data"]
+            if sample.waitForExistence(timeout: 20) { sample.tap() }
+            if !pad {
+                let more = app.tabBars.buttons["More"]
+                XCTAssertTrue(more.waitForExistence(timeout: 20), "no More tab")
+                more.tap()
+            }
+            XCTAssertTrue(chip.waitForExistence(timeout: 20), "no sync chip")
+            chip.tap()
+            let file = app.staticTexts["Drop/Boards backup.zip"].firstMatch
+            for _ in 0..<8 where !(file.exists && file.isHittable) { app.swipeUp() }
+            XCTAssertTrue(file.waitForExistence(timeout: 10), "the file over the limit isn't under Not synced")
+            let why = app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH 'Over 8 GB, too big for the hub'")).firstMatch
+            XCTAssertTrue(why.exists, "no words saying why")
+            shot("sync-toobig-\(device)-\(dark ? "dark" : "light")")
+            app.terminate()
+        }
+    }
+
     func checkNoChipWhileOff() {
         XCUIDevice.shared.orientation = pad ? .landscapeLeft : .portrait
         launch(nil)
@@ -73,6 +101,7 @@ final class SyncChipTests: SyncChipChecks {
 
     func testTheChipSaysWhereSyncStands() { checkTheChip() }
     func testNoChipWhileSyncIsOff() { checkNoChipWhileOff() }
+    func testAFileTooBigForTheHub() { checkTooBig() }
 }
 
 /// The iPhone's chip, on top of More.
@@ -84,4 +113,5 @@ final class SyncChipPhoneTests: SyncChipChecks {
 
     func testTheChipSaysWhereSyncStands() { checkTheChip() }
     func testNoChipWhileSyncIsOff() { checkNoChipWhileOff() }
+    func testAFileTooBigForTheHub() { checkTooBig() }
 }

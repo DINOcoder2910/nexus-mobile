@@ -405,7 +405,7 @@ public actor SyncClient {
                 continue
             }
             if file.size > sendLimit {
-                refuse(p, file.hash, "Over \(Self.sizeWords(sendLimit)), too big for the hub, so it stays on this device and isn't synced. Move it out of the data folder, or make it smaller.", &report)
+                refuse(p, file.hash, Self.tooBigWords(sendLimit), &report)
                 continue
             }
             let url = folder.appendingPathComponent(p)
@@ -454,6 +454,11 @@ public actor SyncClient {
             }
             touch()
         }
+    }
+
+    /// Settings › Sync's words for a file over the limit (`limit` nil: the hub's 8 GB).
+    public static func tooBigWords(_ limit: Int64? = nil) -> String {
+        "Over \(sizeWords(limit ?? (8 << 30))), too big for the hub, so it stays on this device and isn't synced. Move it out of the data folder, or make it smaller."
     }
 
     /// "8 GB", "512 MB", "10 KB": a limit in the problem's words.
