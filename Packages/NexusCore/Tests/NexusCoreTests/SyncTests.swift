@@ -602,6 +602,46 @@ class SyncTests: XCTestCase {
         XCTAssertEqual(r2.dropped, [])
     }
 
+    func testAFileOverTheHubsLimitStaysHereWithAProblem() async throws {
+        let c = try await agreed()
+        await c.setSendLimit(1 << 20)
+        try put("Drop/huge.zip", "")
+        try Data(count: (1 << 20) + 1).write(to: dir.appendingPathComponent("Drop/huge.zip"))
+        hub.resetCounts()
+        let r = synced(try await c.cycle())
+        XCTAssertEqual(hub.puts, [], "never sent")
+        XCTAssertNil(hub.files["Drop/huge.zip"])
+        XCTAssertEqual(r.problems.first { $0.path == "Drop/huge.zip" }?.message.hasPrefix("Over 1 MB, too big for the hub"), true)
+        XCTAssertTrue(exists("Drop/huge.zip"), "left where it is")
+        let again = synced(try await c.cycle())
+        XCTAssertEqual(hub.puts, [], "not tried again until it changes")
+        XCTAssertTrue(again.problems.contains { $0.path == "Drop/huge.zip" })
+        // made small enough, it goes
+        try put("Drop/huge.zip", "small now")
+        _ = synced(try await c.cycle())
+        XCTAssertEqual(hub.text("Drop/huge.zip"), "small now")
+    }
+
+    func testBigFilesGoAfterTheSmallChanges() async throws {
+        let c = try await agreed()
+        try put("Drop/a.bin", "")
+        try Data(count: Int(SyncClient.sendLastFrom) + 1).write(to: dir.appendingPathComponent("Drop/a.bin"))
+        try put("notes/later.md", "written after the big file\n")
+        hub.resetCounts()
+        _ = synced(try await c.cycle())
+        XCTAssertEqual(hub.puts, ["notes/later.md", "Drop/a.bin"])
+    }
+
+    func testHashingABigFileReadsItInPieces() throws {
+        let u = root.appendingPathComponent("big.bin")
+        var d = Data(count: (3 << 20) + 17)
+        d[5] = 7
+        try d.write(to: u)
+        XCTAssertEqual(try SyncHash.file(u), SyncHash.data(d))
+        XCTAssertEqual(SyncClient.sizeWords(8 << 30), "8 GB")
+        XCTAssertEqual(SyncClient.sizeWords(64 << 20), "64 MB")
+    }
+
     func testDropRecordRules() throws {
         XCTAssertTrue(DropFolder.isDropPath("Drop/a.pdf"))
         XCTAssertTrue(DropFolder.isDropPath("Drop/x/y.png"))
