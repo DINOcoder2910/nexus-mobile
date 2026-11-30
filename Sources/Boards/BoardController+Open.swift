@@ -70,6 +70,7 @@ extension BoardController {
     func finishOpening(_ r: BoardRead) {
         guard opening else { return }
         opening = false
+        readTook = r.took
         HangWatch.note("board: read \(path) in \(Int(r.took * 1000)) ms (\(r.content.strokes.count) strokes)")
         apply(r)
         focusLinkEnd()

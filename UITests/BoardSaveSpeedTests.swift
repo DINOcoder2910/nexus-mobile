@@ -28,19 +28,12 @@ final class BoardSaveSpeedTests: XCTestCase {
         let opening = app.staticTexts["board-opening"].firstMatch
         let sawOpening = opening.waitForExistence(timeout: 150)
         XCTAssertTrue(sawOpening, "the big board didn't show Opening… while it was read")
-        if sawOpening {
-            let shown = Date()
-            shot("speed-0 opening")
-            var waited = 0
-            while opening.exists && waited < 180 { sleep(1); waited += 1 }
-            XCTAssertFalse(opening.exists, "the big board never came in")
-            print("UISTEP the big board came in \(Int(Date().timeIntervalSince(shown))) s after Opening… showed")
-        }
-        // then it saves ten times (on the main thread, as after each stroke): the screen can't be read while the app is busy, and
-        // the app's own breadcrumbs time each save, so the next look waits for that. On a loaded GitHub Mac the saves ran past
-        // 100 s and a look failed with "Timed out while evaluating UI query" (Nov 16 2026), which says nothing about the app's speed
-        // (the bench's own numbers do)
-        sleep(sawOpening ? 100 : 30)
+        if sawOpening { shot("speed-0 opening") }
+        // then the board comes in and saves ten times (on the main thread, as after each stroke). No look meanwhile: the first look
+        // at a board of 4000 strokes walks its whole accessibility tree (47 s in the simulator on Nov 30, "Timed out while
+        // evaluating UI query" while the saves ran), and on a loaded GitHub Mac the saves alone ran past 100 s (Nov 16), neither of
+        // which says anything about the app's speed. The bench's label says how long the background read took, and each save.
+        sleep(150)
         let insert = app.buttons["Insert"].firstMatch
         XCTAssertTrue(insert.waitForExistence(timeout: 60), "the big board didn't open")
         if app.staticTexts["Planner"].firstMatch.isHittable {

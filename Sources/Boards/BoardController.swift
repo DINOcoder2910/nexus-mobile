@@ -36,6 +36,8 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     var openingCover: UIView?
     /// viewDidAppear has run (a big board read in the background then arrives when it is in).
     var hasAppeared = false
+    /// How long the background read took (the UI check's bench shows it).
+    var readTook: Double?
     var loadProblem: String?
     var stamps: [String: String] = [:]
     /// The version history log and the board's picture (BoardController+History.swift).
