@@ -22,11 +22,25 @@ final class BoardSaveSpeedTests: XCTestCase {
     }
 
     func testAFullBoardSavesQuickly() {
-        // the app writes the big board, opens it and saves it ten times (a minute or more in the simulator's debug build): the screen
-        // can't be read while the app is busy, and the app's own breadcrumbs time each save, so the first look waits for all that.
-        // 150 s, not 100: on a loaded GitHub Mac the saves ran past 100 s and the first look failed with "Timed out while evaluating
-        // UI query" (Nov 16 2026), which says nothing about the app's speed (the bench's own numbers do)
-        sleep(150)
+        // the app writes the big board (in the background) and opens it. A board this big is read away from the main thread
+        // (BoardController+Open.swift), so "Opening Long lesson…" shows and the screen can be read meanwhile; before Nov 30 the
+        // read held the main thread and nothing could be read until the board was in.
+        let opening = app.staticTexts["board-opening"].firstMatch
+        let sawOpening = opening.waitForExistence(timeout: 150)
+        XCTAssertTrue(sawOpening, "the big board didn't show Opening… while it was read")
+        if sawOpening {
+            let shown = Date()
+            shot("speed-0 opening")
+            var waited = 0
+            while opening.exists && waited < 180 { sleep(1); waited += 1 }
+            XCTAssertFalse(opening.exists, "the big board never came in")
+            print("UISTEP the big board came in \(Int(Date().timeIntervalSince(shown))) s after Opening… showed")
+        }
+        // then it saves ten times (on the main thread, as after each stroke): the screen can't be read while the app is busy, and
+        // the app's own breadcrumbs time each save, so the next look waits for that. On a loaded GitHub Mac the saves ran past
+        // 100 s and a look failed with "Timed out while evaluating UI query" (Nov 16 2026), which says nothing about the app's speed
+        // (the bench's own numbers do)
+        sleep(sawOpening ? 100 : 30)
         let insert = app.buttons["Insert"].firstMatch
         XCTAssertTrue(insert.waitForExistence(timeout: 60), "the big board didn't open")
         if app.staticTexts["Planner"].firstMatch.isHittable {
