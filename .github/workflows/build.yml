@@ -4,7 +4,7 @@ name: Build iPad app
 # Packages/, or when that can't be told), then the app. One job, not two, because the account may run only 5 Mac jobs at once
 # and every thread's pushes share them; waiting for a second Mac took longer than the 2 minutes the tests take.
 # main publishes the "latest" download; any other branch publishes its own "preview-<branch>", so a branch can be tried on the iPad before it lands.
-# Pushes that only touch docs, Markdown, UI tests or other workflows don't build (the app would be the same).
+# Pushes that only touch docs, Markdown, UI tests, tools/ or other workflows don't build (the app would be the same).
 on:
   push:
     branches: [main, "claude/**"]
@@ -13,6 +13,7 @@ on:
       - "!docs/**"
       - "!**/*.md"
       - "!UITests/**"
+      - "!tools/**"
       - "!.github/workflows/**"
       - ".github/workflows/build.yml"
   workflow_dispatch:

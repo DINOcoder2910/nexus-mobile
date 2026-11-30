@@ -1,3 +1,4 @@
+// covers: Sources/Tutor/**, NC/{TutorDraw,TutorReply,TutorSession,TutorSteps,QuestionFinder,HandwritingShare,SpeechJoin}.swift, Sources/Boards/{HistoryViewController,BoardController+History}.swift, Sources/Search/HandwritingIndex.swift, @rustcore, @boardbar
 import XCTest
 
 /// The tutor's chat panel on a board (Nov 13 redesign), going through real turns with the demo tutor (-NexusTutorDemo: canned replies

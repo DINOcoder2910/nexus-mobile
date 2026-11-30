@@ -1,3 +1,4 @@
+// covers: Sources/Screens/{PlannerView,WorkstreamView}.swift, Sources/Shell/{WorkstreamActions,SubjectPage}.swift, Sources/Calendar/CalendarView.swift, NC/{Workstreams,PlannerShow,Planning,CaptureParse}.swift
 import XCTest
 import UIKit
 

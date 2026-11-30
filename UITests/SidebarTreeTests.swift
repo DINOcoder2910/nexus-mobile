@@ -1,3 +1,4 @@
+// covers: @notebooks, @boardbar, Sources/Study/{UploadSheet,SheetsBrowser}.swift
 import XCTest
 
 /// The sidebar's notebooks, one level at a time (Nov 25 2026; it was a tree of arrows from Nov 13, which went too many levels deep

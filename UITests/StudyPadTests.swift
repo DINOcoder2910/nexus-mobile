@@ -1,3 +1,4 @@
+// covers: Sources/Study/{StudyTools,StudyLibrary,ReviewView,UploadSheet,SheetsBrowser,StudyPage,PracticeView,StudyViews}.swift, NC/{StudyDeck,StudyFSRS,StudyReviewFile,StudySession,StudySheets,StudyUnits,StudyUpload,Review,Cards,Chem,Tools}.swift, Sources/Tutor/TutorDrawer.swift, Resources/Tools/**, @rustcore
 import XCTest
 
 /// Study on the iPad (Nov 16 2026): a chemistry workstream's Study page (units, Memorize, tools, the practice sheets beside them), a

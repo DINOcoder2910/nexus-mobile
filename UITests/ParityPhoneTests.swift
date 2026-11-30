@@ -1,3 +1,4 @@
+// covers: @smoke, @board
 import XCTest
 
 /// On the iPhone every feature the iPad has must be reachable (Nov 16 2026): the Calendar's Week view, drawn narrow, and a board's

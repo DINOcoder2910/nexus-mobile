@@ -1,3 +1,4 @@
+// covers: Sources/Boards/{SpaceLive,BoardController+Space,BoardController+SpaceBench}.swift, NC/InsertSpace.swift, @board
 import XCTest
 
 /// Insert space follows the drag (Sources/Boards/SpaceLive.swift): on a board as full as a long lesson's (4000 handwritten strokes

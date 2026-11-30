@@ -1,3 +1,4 @@
+// covers: Sources/Spanish/**, Sources/Writing/{SpanishTools,BoardSpanish}.swift, NC/Spanish*.swift, Sources/Study/{StudyPage,StudyViews}.swift
 import XCTest
 
 /// Spanish on the iPhone, through every part with the demo (-NexusSpanishDemo): the same features as the iPad in the iPhone's own layout

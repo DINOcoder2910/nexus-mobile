@@ -1,3 +1,4 @@
+// covers: Sources/Boards/{BoardController+Links,LinkViews}.swift, NC/BoardLinks.swift, @board
 import XCTest
 
 /// Board links' look (the bridge, Sources/Boards/BoardController+Links.swift) on a board the app makes itself (`-NexusTestLinksBoard`,

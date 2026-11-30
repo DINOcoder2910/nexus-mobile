@@ -1,3 +1,4 @@
+// covers: Sources/Ideas/**, NC/{Ideas,UsageShare}.swift, Sources/Claude/UsageSettings.swift
 import XCTest
 
 /// Ideas (Sources/Ideas/): the screen from the sidebar on the iPad and from More on the iPhone, on the UI check's ideas

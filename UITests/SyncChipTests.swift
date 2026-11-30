@@ -1,3 +1,4 @@
+// covers: Sources/Sync/**, Sources/Screens/SyncSettings.swift, NC/Sync*.swift, Sources/Boards/BoardController+Live.swift, NC/{LiveBoard,HandwritingShare}.swift
 import XCTest
 
 /// The sync chip (the Nexus repo's docs/sync.md "The sync chip"): at the foot of the iPad's sidebar and on top of the iPhone's More,

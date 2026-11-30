@@ -1,3 +1,4 @@
+// covers: Sources/Spanish/**, Sources/Writing/{SpanishTools,BoardSpanish}.swift, NC/Spanish*.swift, Sources/Study/StudyPage.swift, Sources/Shell/{SubjectPage,WorkstreamActions}.swift
 import XCTest
 
 /// Spanish on the iPad, through every part with the demo (-NexusSpanishDemo: a Spanish workstream in the sample data, canned answers in

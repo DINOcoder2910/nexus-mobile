@@ -1,3 +1,4 @@
+// covers: @notebooks, @boardbar, Sources/Writing/FlashcardSheet.swift
 import XCTest
 
 /// Getting around a big notebooks folder quickly (Nov 24 2026: the sidebar and Move to… were too long to scroll): the sidebar's

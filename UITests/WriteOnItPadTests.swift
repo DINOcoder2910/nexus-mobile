@@ -1,3 +1,4 @@
+// covers: Sources/Boards/{WriteOnItStore,BoardController+Sheets}.swift, NC/WriteOnIt.swift, Sources/Common/PdfPage.swift, Sources/Study/SheetsBrowser.swift, Sources/Search/**, NC/HandwritingShare.swift, @boardbar
 import XCTest
 
 /// Write on it beyond a task's PDF (Nov 23 2026), as on the laptop: a Study sheet opens on its PDF page (the clean PDF, its subject,

@@ -1,3 +1,4 @@
+// covers: @tasks, @rustcore
 import XCTest
 import UIKit
 
