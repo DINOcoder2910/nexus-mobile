@@ -82,6 +82,10 @@ final class SyncService {
         enabled = d.bool(forKey: Keys.enabled)
         token = Keychain.get(Keys.token) ?? ""
         lastSynced = d.object(forKey: Keys.last) as? Date
+        if Self.testTooBig {
+            // `-NexusTestSyncChip toobig`: Settings › Sync as a file over the hub's limit leaves it
+            problems = [SyncProblem(path: "Drop/Boards backup.zip", message: SyncClient.tooBigWords())]
+        }
         // any window's store (or the shortcuts) wrote to the folder: send it soon
         NotificationCenter.default.addObserver(forName: NexusStore.wrote, object: nil, queue: .main) { [weak self] n in
             MainActor.assumeIsolated {
@@ -474,12 +478,18 @@ final class SyncService {
         return SyncChip.of(state, waiting: waitingHere, conflicts: conflictCopies.count, lastSynced: lastSynced)
     }
 
-    /// `-NexusTestSyncChip insync|syncing|offline|conflicts|problem` (UITests/SyncChipTests).
+    nonisolated private static var testTooBig: Bool {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-NexusTestSyncChip"), i + 1 < args.count else { return false }
+        return args[i + 1] == "toobig"
+    }
+
+    /// `-NexusTestSyncChip insync|syncing|offline|conflicts|problem|toobig` (UITests/SyncChipTests).
     nonisolated private static func testChipFromLaunch() -> SyncChip? {
         let args = ProcessInfo.processInfo.arguments
         guard let i = args.firstIndex(of: "-NexusTestSyncChip"), i + 1 < args.count else { return nil }
         switch args[i + 1] {
-        case "insync": return SyncChip.of(.inSync, lastSynced: Date().addingTimeInterval(-120))
+        case "insync", "toobig": return SyncChip.of(.inSync, lastSynced: Date().addingTimeInterval(-120))
         case "syncing": return SyncChip.of(.syncing(3))
         case "offline": return SyncChip.of(.offline, waiting: 3)
         case "conflicts": return SyncChip.of(.inSync, conflicts: 2)

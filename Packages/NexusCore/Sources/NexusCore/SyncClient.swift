@@ -74,6 +74,12 @@ public actor SyncClient {
     public static let massDeletionCount = 25
     /// Files at most this big are read into memory to send; bigger ones stream from the file.
     static let inMemoryLimit: Int64 = 8 << 20
+    /// The hub takes files up to 8 GB (docs/sync.md, `413`); a bigger one is left here with a problem instead of being sent
+    /// for minutes only to be refused. The tests lower it (`setSendLimit`).
+    private(set) var sendLimit: Int64 = 8 << 30
+    func setSendLimit(_ n: Int64) { sendLimit = n }
+    /// Files bigger than this go after every smaller change in a cycle, so one long upload never holds up notes and boards.
+    static let sendLastFrom: Int64 = 64 << 20
 
     private let fm = FileManager.default
     private var allowDeletions = false
@@ -360,8 +366,13 @@ public actor SyncClient {
 
     private func push(_ deleted: [String], _ local: Scan, _ report: inout SyncReport,
                       _ progress: (@Sendable (SyncProgress) -> Void)?) async throws {
+        let last = Self.sendLastFrom
         let changed = local.files.filter { state.bases[$0.key] != $0.value.hash }
-            .sorted { ($0.value.mtimeMs, $0.key) < ($1.value.mtimeMs, $1.key) }
+            .sorted { a, b in
+                let (bigA, bigB) = (a.value.size > last, b.value.size > last)
+                if bigA != bigB { return bigB }
+                return (a.value.mtimeMs, a.key) < (b.value.mtimeMs, b.key)
+            }
         var remaining = deleted.count + changed.count
 
         for p in deleted {
@@ -391,6 +402,10 @@ public actor SyncClient {
             remaining -= 1
             if let r = refused[p], r.hash == file.hash {
                 report.problems.append(r.problem)
+                continue
+            }
+            if file.size > sendLimit {
+                refuse(p, file.hash, Self.tooBigWords(sendLimit), &report)
                 continue
             }
             let url = folder.appendingPathComponent(p)
@@ -439,6 +454,18 @@ public actor SyncClient {
             }
             touch()
         }
+    }
+
+    /// Settings › Sync's words for a file over the limit (`limit` nil: the hub's 8 GB).
+    public static func tooBigWords(_ limit: Int64? = nil) -> String {
+        "Over \(sizeWords(limit ?? (8 << 30))), too big for the hub, so it stays on this device and isn't synced. Move it out of the data folder, or make it smaller."
+    }
+
+    /// "8 GB", "512 MB", "10 KB": a limit in the problem's words.
+    static func sizeWords(_ n: Int64) -> String {
+        if n >= 1 << 30 { return "\(n >> 30) GB" }
+        if n >= 1 << 20 { return "\(n >> 20) MB" }
+        return "\(max(1, n >> 10)) KB"
     }
 
     private func refuse(_ p: String, _ hash: String, _ message: String, _ report: inout SyncReport) {

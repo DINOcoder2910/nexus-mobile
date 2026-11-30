@@ -75,15 +75,28 @@ public struct SyncState: Codable, Equatable, Sendable {
 public enum SyncHash {
     public static func data(_ d: Data) -> String { hex(SHA256.hash(data: d)) }
 
-    /// Hashes a file a megabyte at a time, so a 50 MB PDF is never read into memory whole.
+    /// Hashes a file a megabyte at a time, so a 50 MB PDF is never read into memory whole. Each megabyte is let go before the
+    /// next is read: on iOS `FileHandle.read` hands back autoreleased buffers, so without a pool per chunk a 6 GB zip in Drop/
+    /// piles up all 6 GB until the hash ends: the likely reason the iPhone's Nexus was killed a few seconds after it opened (Nov 25).
     public static func file(_ url: URL) throws -> String {
         let h = try FileHandle(forReadingFrom: url)
         defer { try? h.close() }
         var sha = SHA256()
-        while let chunk = try h.read(upToCount: 1 << 20), !chunk.isEmpty {
+        while try drained({ () throws -> Bool in
+            guard let chunk = try h.read(upToCount: 1 << 20), !chunk.isEmpty else { return false }
             sha.update(data: chunk)
-        }
+            return true
+        }) {}
         return hex(sha.finalize())
+    }
+
+    /// `body` inside its own autorelease pool where there is one (Apple's platforms), so what it made is freed when it returns.
+    static func drained<T>(_ body: () throws -> T) rethrows -> T {
+        #if canImport(ObjectiveC)
+        return try autoreleasepool(invoking: body)
+        #else
+        return try body()
+        #endif
     }
 
     static let digits = Array("0123456789abcdef".utf8)
