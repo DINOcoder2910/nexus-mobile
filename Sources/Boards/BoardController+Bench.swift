@@ -58,8 +58,9 @@ extension BoardController {
         func done() {
             let sorted = times.sorted()
             let median = sorted[sorted.count / 2], worst = sorted.last ?? 0
-            label.text = String(format: "save bench, %d strokes (tiles ready after %.1f s): a save takes %.0f ms (median), %.0f ms at worst",
-                                canvas.drawing.strokes.count, Double(waited) * 0.5, median, worst)
+            let read = readTook.map { String(format: "read in the background in %.1f s; ", $0) } ?? "read on the main thread; "
+            label.text = read + String(format: "save bench, %d strokes (tiles ready after %.1f s): a save takes %.0f ms (median), %.0f ms at worst",
+                                       canvas.drawing.strokes.count, Double(waited) * 0.5, median, worst)
         }
         start()
     }

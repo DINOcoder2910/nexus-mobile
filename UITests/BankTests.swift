@@ -1,3 +1,4 @@
+// covers: Sources/Study/{BankLibrary,BankQuestionView,BankView,BookletPane}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap}.swift, NC/{SharedBackend,Booklets,Paper}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
 import XCTest
 
 /// The question bank on the iPad (Nov 23 2026), as on the laptop: Study's Question bank (the papers, Working on, the questions with their

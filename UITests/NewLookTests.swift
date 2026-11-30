@@ -1,3 +1,4 @@
+// covers: @board, @notebooks, Sources/Study/{StudyPage,StudyViews}.swift, NC/StudyUnits.swift
 import XCTest
 
 /// The new look on the iPad (Nov 20 2026): the sidebar's subjects (open one as a folder, or step inside it), a subject's page,

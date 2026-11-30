@@ -2,15 +2,20 @@ name: UI check (simulator)
 
 # Drives the app in an iPad simulator (UITests/) on a GitHub-hosted Mac, sampling the app's main thread every few seconds, so a
 # freeze shows where the app is stuck, then runs the iPhone tests on an iPhone simulator in the SAME job from the same build (one Mac,
-# not two: the account may run only 5 Mac jobs at once). Every UI test runs on every push to a branch that changes the app or the
-# tests (the user's rule, Nov 16 2026: nothing ships untested), and by hand (Actions › UI check › Run workflow).
+# not two: the account may run only 5 Mac jobs at once). Every push to a branch that changes the app or the tests runs the UI tests
+# for what the branch changed against main (tools/ui-pick: each test file's `// covers:` line; shared code runs them all), since
+# Nov 30 2026: a full run had grown past three hours. `[ui-all]` in a push's message runs every test, `[ui-only: ATests+BTests]`
+# only those; Run workflow runs every test (or its "only"), and every test runs on main each Sunday at 2 AM India time, to catch
+# what the picks missed.
 on:
   workflow_dispatch:
     inputs:
       only:
-        description: "Run only this test class (e.g. SpaceLiveTests); empty runs them all"
+        description: "Run only this test class (e.g. SpaceLiveTests, or ATests+BTests); empty runs them all"
         required: false
         default: ""
+  schedule:
+    - cron: "30 20 * * 6"
   push:
     branches: ["claude/**"]
     # every push that can change what the app does or what the tests check (the app's code, its core package, its resources,
@@ -27,14 +32,54 @@ jobs:
     timeout-minutes: 250
     steps:
       - uses: actions/checkout@v4
+        with:
+          # the history (without file contents) to compare the branch with main
+          fetch-depth: 0
+          filter: blob:none
+
+      - name: Pick the tests
+        id: pick
+        env:
+          ONLY_INPUT: ${{ inputs.only }}
+          HEAD_MSG: ${{ github.event.head_commit.message }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          # pad / phone: ALL, NONE, or the classes (space-separated) for each simulator
+          ONLY="$ONLY_INPUT"
+          [ -n "$ONLY" ] || ONLY=$(printf '%s' "$HEAD_MSG" | sed -n 's/.*\[ui-only: *\([A-Za-z0-9_+]*Tests\)\].*/\1/p' | head -n 1)
+          if [ -n "$ONLY" ]; then
+            # [ui-only: …] (or Run workflow's only; the names must end in Tests, so a message that only mentions the marker doesn't
+            # narrow the run): those classes on the iPad, and on the iPhone each one's twin (SomeTests and SomePadTests ->
+            # SomePhoneTests, a …PhoneTests class itself), none when it has none (before Nov 22 such a push ran every iPhone test;
+            # before Nov 24 SomePadTests looked for SomePadPhoneTests; before Nov 30 Run workflow's only didn't narrow the iPhone)
+            PAD=""; PHONE=""
+            for c in $(printf '%s' "$ONLY" | tr '+' ' '); do
+              case "$c" in *PhoneTests) PICK="$c" ;; *PadTests) PICK="${c%PadTests}PhoneTests"; PAD="$PAD $c" ;; *) PICK="${c%Tests}PhoneTests"; PAD="$PAD $c" ;; esac
+              if grep -q "class $PICK" UITests/*.swift; then PHONE="$PHONE $PICK"; fi
+            done
+            echo "only $ONLY"
+          elif [ "$EVENT" != "push" ] || printf '%s' "$HEAD_MSG" | grep -q '\[ui-all\]'; then
+            PAD=ALL; PHONE=ALL; echo "every test ($EVENT)"
+          else
+            git fetch -q --no-tags --filter=blob:none origin main || true
+            python3 tools/ui-pick/pick.py --base origin/main --out picked || { echo "the picker failed: every test"; mkdir -p picked; echo ALL > picked/pad.txt; echo ALL > picked/phone.txt; }
+            PAD=$(tr '\n' ' ' < picked/pad.txt); PHONE=$(tr '\n' ' ' < picked/phone.txt)
+          fi
+          PAD=$(echo $PAD); PHONE=$(echo $PHONE)
+          echo "pad=${PAD:-NONE}" >> "$GITHUB_OUTPUT"
+          echo "phone=${PHONE:-NONE}" >> "$GITHUB_OUTPUT"
+          echo "iPad: ${PAD:-NONE}"; echo "iPhone: ${PHONE:-NONE}"
+          if [ -z "$PAD" ] && [ -z "$PHONE" ]; then echo "none=yes" >> "$GITHUB_OUTPUT"; echo 0 > status.txt; echo 0 > phone-status.txt; fi
 
       - name: Generate the Xcode project
+        if: steps.pick.outputs.none != 'yes'
         run: |
           command -v xcodegen >/dev/null || brew install xcodegen
           xcodegen generate
 
       - name: Pick an iPad simulator
         id: sim
+        if: steps.pick.outputs.none != 'yes'
         run: |
           xcrun simctl list devices available
           UDID=$(xcrun simctl list devices available -j | python3 -c '
@@ -48,6 +93,7 @@ jobs:
           xcrun simctl privacy "$UDID" grant calendar app.nexus.mobile || true
 
       - name: Build for testing
+        if: steps.pick.outputs.none != 'yes'
         run: |
           set -o pipefail
           xcodebuild build-for-testing -project NexusMobile.xcodeproj -scheme NexusMobileUITests \
@@ -58,18 +104,14 @@ jobs:
         # its own limit, so a hung iPad run still leaves time for the iPhone tests and the reports (25 tests took 48 min on Nov 16,
         # the full suite 59 min on Nov 18 and over 70 on a slow runner Nov 19; 102 min with DropTests Nov 22; more with Live Activities, shared pens and class material Nov 23)
         timeout-minutes: 130
+        if: steps.pick.outputs.none != 'yes'
         env:
-          # a push whose commit message says [ui-only: SomeTests] runs only that class (or the Run workflow box's "only"), and
-          # [ui-only: SomeTests+OtherTests] those classes; the name must end in Tests, so a message that only mentions the marker
-          # doesn't narrow the run
-          ONLY_INPUT: ${{ inputs.only }}
-          HEAD_MSG: ${{ github.event.head_commit.message }}
+          # the classes "Pick the tests" chose (ALL, NONE or a list)
+          PAD: ${{ steps.pick.outputs.pad }}
         run: |
-          ONLY="$ONLY_INPUT"
-          [ -n "$ONLY" ] || ONLY=$(printf '%s' "$HEAD_MSG" | sed -n 's/.*\[ui-only: *\([A-Za-z0-9_+]*Tests\)\].*/\1/p' | head -n 1)
+          if [ "$PAD" = "NONE" ]; then echo "no iPad tests for this change"; echo 0 > status.txt; exit 0; fi
           ONLY_ARG=""
-          for c in $(printf '%s' "$ONLY" | tr '+' ' '); do ONLY_ARG="$ONLY_ARG -only-testing:NexusMobileUITests/$c"; done
-          if [ -n "$ONLY_ARG" ]; then echo "only $ONLY"; fi
+          if [ "$PAD" != "ALL" ]; then for c in $PAD; do ONLY_ARG="$ONLY_ARG -only-testing:NexusMobileUITests/$c"; done; echo "running: $PAD"; fi
           mkdir -p samples
           # every 5 s: if the app is running, a 1 s sample of all its threads
           ( while true; do
@@ -194,7 +236,7 @@ jobs:
       # Its screenshots whose name has "phone" are printed in the log like the iPad's.
       - name: Pick an iPhone simulator
         id: phonesim
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.pick.outputs.phone != 'NONE' && steps.pick.outputs.none != 'yes' }}
         run: |
           xcrun simctl shutdown "${{ steps.sim.outputs.udid }}" || true
           UDID=$(xcrun simctl list devices available -j | python3 -c '
@@ -208,27 +250,20 @@ jobs:
           xcrun simctl privacy "$UDID" grant calendar app.nexus.mobile || true
 
       - name: Run the iPhone tests
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.pick.outputs.none != 'yes' }}
         # 12 tests took 23 min on Nov 18 and over 40 on a slow runner Nov 19; past 65 on Nov 24 with the oral, Drop and Live Activities
         timeout-minutes: 90
         env:
-          HEAD_MSG: ${{ github.event.head_commit.message }}
+          # the classes "Pick the tests" chose (ALL: every …PhoneTests class; NONE; or a list)
+          PHONE: ${{ steps.pick.outputs.phone }}
         run: |
           echo 1 > phone-status.txt
+          if [ "$PHONE" = "NONE" ]; then echo "no iPhone tests for this change"; echo 0 > phone-status.txt; exit 0; fi
           [ -d DerivedData/Build/Products ] || { echo "the build for testing failed, so no iPhone run"; exit 0; }
-          ONLY=$(grep -ho "class [A-Za-z0-9_]*PhoneTests" UITests/*.swift | awk '{print "-only-testing:NexusMobileUITests/" $2}' | sort -u | tr '\n' ' ')
-          # a [ui-only: SomeTests] push runs only that class's iPhone twin (SomePhoneTests) here, and no iPhone test when it has none
-          # (an iPad-only class); before Nov 22 such a push ran every iPhone test. [ui-only: SomePhoneTests] runs that class, and
-          # [ui-only: ATests+BTests] the twins of each. A SomePadTests class's twin is SomePhoneTests (before Nov 24 it looked for
-          # SomePadPhoneTests, found none and ran no iPhone test).
-          LIST=$(printf '%s' "$HEAD_MSG" | sed -n 's/.*\[ui-only: *\([A-Za-z0-9_+]*Tests\)\].*/\1/p' | head -n 1)
-          if [ -n "$LIST" ]; then
-            ONLY=""
-            for c in $(printf '%s' "$LIST" | tr '+' ' '); do
-              case "$c" in *PhoneTests) PICK="$c" ;; *PadTests) PICK="${c%PadTests}PhoneTests" ;; *) PICK="${c%Tests}PhoneTests" ;; esac
-              if grep -q "class $PICK" UITests/*.swift; then ONLY="$ONLY -only-testing:NexusMobileUITests/$PICK"; fi
-            done
-            [ -n "$ONLY" ] || { echo "no iPhone twin for these [ui-only] classes, so no iPhone tests"; echo 0 > phone-status.txt; exit 0; }
+          if [ "$PHONE" = "ALL" ]; then
+            ONLY=$(grep -ho "class [A-Za-z0-9_]*PhoneTests" UITests/*.swift | awk '{print "-only-testing:NexusMobileUITests/" $2}' | sort -u | tr '\n' ' ')
+          else
+            ONLY=""; for c in $PHONE; do ONLY="$ONLY -only-testing:NexusMobileUITests/$c"; done
           fi
           [ -n "$ONLY" ] || { echo "no iPhone tests"; echo 0 > phone-status.txt; exit 0; }
           echo "running: $ONLY"

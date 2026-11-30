@@ -1,3 +1,4 @@
+// covers: Sources/Boards/BoardController+{GoogleDocs,Space}.swift, NC/{GoogleDocLink,InsertSpace,TaskActivity}.swift, NC/Resources/activitycore.js, Sources/LiveActivity/WidgetShare.swift, Widgets/NexusHomeWidget.swift, Sources/Common/{TestHooks+Extras,CaptureSheet,TaskActivitySection}.swift, Sources/Tutor/BoardRecorder.swift, Sources/Writing/WritingView.swift, Sources/Sync/HubAsk.swift, @board
 import XCTest
 import UIKit
 

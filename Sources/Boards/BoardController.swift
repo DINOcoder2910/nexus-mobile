@@ -26,8 +26,18 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
 
     // the board
     var content = BoardContent()
-    let ledger = InkLedger()
+    /// Made again with each read of the board (BoardController+Open.swift: a big board's is made away from the main thread).
+    var ledger = InkLedger()
     var dirty = false
+    /// A big board is being read away from the main thread (BoardController+Open.swift): nothing can be changed until it is in.
+    var opening = false
+    /// Another device's change to a big board is being read in the background (checkOutside).
+    var rereading = false
+    var openingCover: UIView?
+    /// viewDidAppear has run (a big board read in the background then arrives when it is in).
+    var hasAppeared = false
+    /// How long the background read took (the UI check's bench shows it).
+    var readTook: Double?
     var loadProblem: String?
     var stamps: [String: String] = [:]
     /// The version history log and the board's picture (BoardController+History.swift).
@@ -133,7 +143,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    var readOnly: Bool { content.readOnly != nil || loadProblem != nil || replay }
+    var readOnly: Bool { content.readOnly != nil || loadProblem != nil || replay || opening }
 
     // MARK: setup
 
@@ -176,7 +186,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         overWorld.isUserInteractionEnabled = false
         view.insertSubview(overWorld, aboveSubview: canvas)
 
-        load()
+        if !openInBackground() { load() }
         canvas.delegate = self
         setUpGestures()
         setUpSnap()
@@ -197,6 +207,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         }
         poll = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.checkOutside() }
         setUpLive()
+        if opening { showOpeningCover() }
     }
 
     deinit { poll?.invalidate() }
@@ -214,13 +225,14 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         layOutTutorPanel()
         // the Tools panel follows resizes that aren't turns (the Side by side divider, the sidebar), but not while it slides in or out
         if let p = toolPanel, p.view.transform == .identity, p.view.frame != toolPanelFrame { placeToolPanel() }
-        if !didFirstLayout {
+        if !didFirstLayout && !opening {
             didFirstLayout = true
             updateContentSize()
             if focus != nil || !restorePlace() { showStart() }
         }
         updateContentSize()
         syncWorld()
+        if let c = openingCover { view.bringSubviewToFront(c) }
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -229,6 +241,12 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         navigationController?.setNavigationBarHidden(true, animated: false)
         watchSystemStyle()
         applyTheme()
+        hasAppeared = true
+        if !opening { arrived() }
+    }
+
+    /// The board is on screen and read: the Pencil's keys, what is wrong with it or the first-time hint, the UI check's bench.
+    func arrived() {
         if !readOnly { canvas.becomeFirstResponder() }
         if let p = loadProblem ?? content.readOnly { tell(p) } else { showHintOnce() }
         saveBenchIfAsked()
@@ -259,19 +277,20 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
 
     // MARK: reading
 
+    /// Reads the board here and now (a small board, a replay, a copy for a picture). A big one opens with `openInBackground`.
     func load() {
-        do {
-            content = try BoardFiles.load(boardURL)
-            loadProblem = nil
-        } catch {
-            content = BoardContent()
-            loadProblem = "\(error)"
-        }
-        stamps = fileStamps()
-        let b = contentBounds(includeInk: false, strokes: content.strokes)
-        offset = CGPoint(x: max(pad, pad - (b?.minX ?? 0)), y: max(pad, pad - (b?.minY ?? 0)))
+        apply(Self.read(boardURL, pad: pad, markSize: MarkView.size))
+    }
+
+    /// Takes in what `read` made: the content, its ink on the canvas, the items on the board.
+    func apply(_ r: BoardRead) {
+        content = r.content
+        loadProblem = r.problem
+        stamps = r.stamps
+        ledger = r.ledger
+        offset = r.offset
         shifting = true
-        canvas.drawing = ledger.drawing(content.strokes, offset: offset)
+        canvas.drawing = r.drawing
         strokeCount = canvas.drawing.strokes.count
         shifting = false
         canvas.undoManager?.removeAllActions()
@@ -585,7 +604,10 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     }
 
     /// Size and time of each tile and text file, to notice another writer.
-    func fileStamps() -> [String: String] {
+    func fileStamps() -> [String: String] { Self.fileStamps(of: boardURL) }
+
+    /// The same for any board, on any thread.
+    nonisolated static func fileStamps(of boardURL: URL) -> [String: String] {
         var out: [String: String] = [:]
         let fm = FileManager.default
         for dir in ["tiles", "text"] {
@@ -615,15 +637,22 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         // the pens file changed (the laptop, or another board here): the bar and the tool in hand take it in
         if presentedViewController == nil, !penDown, BoardTools.shared.refresh(pensRoot) { toolChanged() }
         pensProbe()
-        guard !dirty, presentedViewController == nil, !penDown, spaceLive == nil else { return }
+        guard !opening, !rereading, !dirty, presentedViewController == nil, !penDown, spaceLive == nil else { return }
         let now = fileStamps()
         guard now != stamps else { return }
         if takeOutsideWords(now) { return } // only words changed (the laptop typing): the ink and its undo stay as they are
         guard writing == nil else { return } // a block is open: the whole board is read again once it closes
+        // a big board is read again in the background, as it opens (BoardController+Open.swift)
+        if rereadInBackground() { return }
+        applyKeepingView(Self.read(boardURL, pad: pad, markSize: MarkView.size))
+    }
+
+    /// The board read again, the view kept where it is and what was selected still selected.
+    func applyKeepingView(_ r: BoardRead) {
         let z = canvas.zoomScale
         let look = CGPoint(x: visibleBoard.minX, y: visibleBoard.minY)
         let keep = selected
-        load()
+        apply(r)
         updateContentSize()
         canvas.zoomScale = z
         updateContentSize()

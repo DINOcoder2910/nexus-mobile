@@ -1,3 +1,4 @@
+// covers: Sources/Screens/GuideView.swift, Sources/Intents/**
 import XCTest
 
 /// The sidebar has no "New window" button (Nov 12: it was too easy to press by accident, and windows piled up). New windows come

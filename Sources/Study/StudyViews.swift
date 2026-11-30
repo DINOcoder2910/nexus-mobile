@@ -127,9 +127,11 @@ extension View {
     func studyRefresh(_ store: NexusStore) -> some View {
         task(id: store.snapshot.loadedAt) {
             StudyLibrary.shared.refreshIfChanged(store)
+            EnglishLibrary.shared.refreshIfChanged(store)
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(3))
                 StudyLibrary.shared.refreshIfChanged(store)
+                EnglishLibrary.shared.refreshIfChanged(store)
             }
         }
     }

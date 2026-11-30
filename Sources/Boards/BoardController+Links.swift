@@ -114,7 +114,11 @@ extension BoardController {
         linkOverlay.frame = view.bounds
         linkOverlay.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         view.insertSubview(linkOverlay, aboveSubview: canvas)
-        // a link opened from another board: look at its end here, its links shown
+        if !opening { focusLinkEnd() } // (a big board read in the background does it once it is in)
+    }
+
+    /// A link opened from another board: look at its end here, its links shown.
+    func focusLinkEnd() {
         if let fe = focusEnd, let b = endBox(fe) {
             focus = b.insetBy(dx: -40, dy: -40)
             links.pinned = fe["on"]?.string

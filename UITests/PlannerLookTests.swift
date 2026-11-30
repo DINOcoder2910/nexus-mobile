@@ -1,3 +1,4 @@
+// covers: Sources/Screens/PlannerView.swift, Sources/Calendar/**, @today, @tasks
 import XCTest
 import UIKit
 

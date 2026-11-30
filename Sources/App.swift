@@ -275,6 +275,8 @@ struct RootView: View {
         .recordingCovers(pill: !Device.isPhone && screen != .recordings)
         // the UI check's Spanish demo, with the folder (here, not in the sidebar: the iPhone shows its sidebar only under More)
         .task(id: store.snapshot.loadedAt) { SpanishDemo.prepare(store) }
+        // and its English demo (an English workstream with quotes, feedback and a marked essay)
+        .task(id: store.snapshot.loadedAt) { EnglishDemo.prepare(store) }
         .task {
             AppServices.start()
             if router.front == nil { router.front = windowId }

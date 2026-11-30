@@ -1,3 +1,4 @@
+// covers: Sources/Boards/{BoardTools,ToolViews,BoardController+PenExtras}.swift, NC/Pens.swift, @board
 import XCTest
 import PencilKit
 

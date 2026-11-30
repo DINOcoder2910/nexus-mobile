@@ -1,3 +1,4 @@
+// covers: @board, Sources/Boards/BoardController+{Bench,History}.swift, Sources/Boards/HistoryViewController.swift, NC/{BoardHistory,BoardLinks,Pens,Marks,Drafts}.swift
 import XCTest
 
 /// A board as full as a long lesson's (4000 handwritten strokes over a PDF page) must save quickly: the iPad saves on the main
@@ -22,10 +23,17 @@ final class BoardSaveSpeedTests: XCTestCase {
     }
 
     func testAFullBoardSavesQuickly() {
-        // the app writes the big board, opens it and saves it ten times (a minute or more in the simulator's debug build): the screen
-        // can't be read while the app is busy, and the app's own breadcrumbs time each save, so the first look waits for all that.
-        // 150 s, not 100: on a loaded GitHub Mac the saves ran past 100 s and the first look failed with "Timed out while evaluating
-        // UI query" (Nov 16 2026), which says nothing about the app's speed (the bench's own numbers do)
+        // the app writes the big board (in the background) and opens it. A board this big is read away from the main thread
+        // (BoardController+Open.swift), so "Opening Long lesson…" shows and the screen can be read meanwhile; before Nov 30 the
+        // read held the main thread and nothing could be read until the board was in.
+        let opening = app.staticTexts["board-opening"].firstMatch
+        let sawOpening = opening.waitForExistence(timeout: 150)
+        XCTAssertTrue(sawOpening, "the big board didn't show Opening… while it was read")
+        if sawOpening { shot("speed-0 opening") }
+        // then the board comes in and saves ten times (on the main thread, as after each stroke). No look meanwhile: the first look
+        // at a board of 4000 strokes walks its whole accessibility tree (47 s in the simulator on Nov 30, "Timed out while
+        // evaluating UI query" while the saves ran), and on a loaded GitHub Mac the saves alone ran past 100 s (Nov 16), neither of
+        // which says anything about the app's speed. The bench's label says how long the background read took, and each save.
         sleep(150)
         let insert = app.buttons["Insert"].firstMatch
         XCTAssertTrue(insert.waitForExistence(timeout: 60), "the big board didn't open")

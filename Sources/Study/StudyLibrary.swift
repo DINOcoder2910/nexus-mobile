@@ -86,7 +86,7 @@ final class StudyLibrary {
         let root = store.folder
         folder = root
         studies = ws.map { w -> Study in
-            let decks = StudyFolder.deckPaths(root, w).map { StudyFolder.readDeck(root, $0, read: FolderAccess.read) }
+            let decks = StudyFolder.deckPaths(root, w).map { StudyFolder.readDeck(root, $0, read: FolderAccess.read) } + Self.quotesDeck(root, w)
             let text = try? FolderAccess.read(root.appendingPathComponent(StudyFolder.reviewPath(w)))
             var s = Study(workstream: w, decks: decks, book: ReviewBook(), lastWritten: text)
             Self.readFolder(root, &s)
@@ -168,8 +168,24 @@ final class StudyLibrary {
             let cfg = StudyUnits.parseConfig(try? FolderAccess.read(dir.appendingPathComponent("study.yaml")))
             parts.append(sheetFiles(root, w.folder + "/" + cfg.sheets).joined(separator: "\n"))
             for p in StudyFolder.deckPaths(root, w) { parts.append(p); stamp(root.appendingPathComponent(p)) }
+            // English: the Quotes deck is made from quotes.yaml and works.yaml
+            for p in [English.quotes, English.works] { stamp(root.appendingPathComponent(w.folder + "/" + p)) }
         }
         return parts.joined(separator: "|")
+    }
+
+    /// English: the Quotes deck the laptop makes from the quote bank (every quote to learn, front the work, the place and what it
+    /// is about, back its words), under the deck id english-quotes so its reviews are the laptop's. Nothing when there are none.
+    static func quotesDeck(_ root: URL, _ w: Workstream) -> [StudyFolder.DeckFile] {
+        func rd(_ rel: String) -> String? {
+            let u = root.appendingPathComponent(w.folder + "/" + rel)
+            return FileManager.default.fileExists(atPath: u.path) ? try? FolderAccess.read(u) : nil
+        }
+        guard let worksText = rd(English.works), let home = English.parseWorks(worksText),
+              let qText = rd(English.quotes), let qs = try? English.parseQuotes(qText),
+              let text = English.deckText(qs, works: home.works) else { return [] }
+        let p = StudyDeck.parse(text, fileId: English.deckId)
+        return [StudyFolder.DeckFile(path: w.folder + "/" + English.quotes, fileId: English.deckId, deck: p.deck, error: p.error, problems: p.problems)]
     }
 
     // MARK: writing

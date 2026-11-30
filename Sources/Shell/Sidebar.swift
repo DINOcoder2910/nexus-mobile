@@ -126,6 +126,8 @@ struct Sidebar: View {
         .task(id: store.snapshot.loadedAt) { StudyLibrary.shared.refreshIfChanged(store) }
         // the Spanish workstreams (the Spanish row), read with the folder too
         .task(id: store.snapshot.loadedAt) { SpanishLibrary.shared.refreshIfChanged(store) }
+        // the English workstreams (Study's English link), read with the folder too
+        .task(id: store.snapshot.loadedAt) { EnglishLibrary.shared.refreshIfChanged(store) }
     }
 
     // MARK: the full list
