@@ -184,6 +184,10 @@ public enum StudyFolder {
         public var id: String { path }
         /// The id review.yaml keys the deck by.
         public var deckId: String { deck?.id ?? fileId }
+
+        public init(path: String, fileId: String, deck: StudyDeck?, error: String?, problems: [String]) {
+            self.path = path; self.fileId = fileId; self.deck = deck; self.error = error; self.problems = problems
+        }
     }
 
     public static func studyPath(_ w: Workstream) -> String { w.folder + "/study" }
