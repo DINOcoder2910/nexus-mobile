@@ -85,6 +85,16 @@ struct StudyPage: View {
                     .accessibilityIdentifier("study-oral-page")
                 }
             }
+            if EnglishLibrary.shared.workstream(workstreamId) != nil {
+                Section {
+                    NavigationLink {
+                        EnglishHome(workstreamId: workstreamId)
+                    } label: {
+                        Label("English: quotes, map, skills, your marked essays", systemImage: "text.book.closed")
+                    }
+                    .accessibilityIdentifier("study-english")
+                }
+            }
             UnitsSection(study: s, openTheme: $openTheme, openUnit: $openUnit)
             Section {
                 if s.decks.isEmpty {
