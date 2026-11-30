@@ -121,7 +121,7 @@ class Areas:
         """(classes or None for every test, [why lines]). covers_only: test files whose only change is their covers line;
         hook_args: for each changed test-hooks file (areas.json "hooks"), the launch arguments its changed lines serve, or None
         when a changed line serves no one argument."""
-        why, picked, full = [], set(), []
+        why, picked, full, quiet = [], set(), [], []
         hook_args = hook_args or {}
         for f in files:
             p = self.hit(self.full, f)
@@ -135,7 +135,7 @@ class Areas:
                 picked.update(hits); why.append(f'{f}: the set-ups of {", ".join(sorted(args))}: {", ".join(hits) or "no test uses them"}')
                 continue
             if f in covers_only:
-                why.append(f'{f}: only its covers line changed, no run'); continue
+                quiet.append(f); continue
             if f in self.tests:
                 cls = self.tests[f]['classes']
                 if not cls:
@@ -147,6 +147,8 @@ class Areas:
             if self.hit(self.none, f):
                 why.append(f'{f}: no UI test needed'); continue
             full.append(f'{f} (no test covers it: add it to a test\'s // covers: line)')
+        if quiet:
+            why.append(f'{len(quiet)} test file(s) changed only in their covers line, no run: ' + ', '.join(os.path.basename(f) for f in quiet))
         if full:
             return None, [f'every test, for {x}' for x in full] + why
         return sorted(picked), why

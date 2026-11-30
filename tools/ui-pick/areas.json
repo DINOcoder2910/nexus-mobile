@@ -31,7 +31,7 @@
     "**/*.md",
     "tools/**",
     ".gitignore",
-    ".github/workflows/build.yml",
+    ".github/**",
     "Packages/NexusCore/Tests/**"
   ],
   "groups": {
