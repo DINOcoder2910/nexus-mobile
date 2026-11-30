@@ -15,46 +15,52 @@ nexus=$(cd "$nexus" && pwd)
 [ -f "$nexus/core/Cargo.toml" ] && [ -f "$nexus/core/ffi/Cargo.toml" ] || { echo "no core/ at $nexus (pass the nexus checkout)"; exit 1; }
 [ -d "$nexus/node_modules/yaml" ] || { echo "run 'npm ci --ignore-scripts' in $nexus first (the goldens need the laptop's store code)"; exit 1; }
 start=$(date +%s)
-step() { echo; echo "== $1 ($(( $(date +%s) - start )) s)"; }
+step() { echo; echo "== $1 ($(( $(date +%s) - start )) s)"; now="$1"; }
+# every check runs, and the ones that failed are listed at the end (core.yml stopped at the first)
+failed=""
+check() { "$@" || { echo "FAILED: $now"; failed="$failed
+  - $now"; }; }
 cd "$nexus"
 echo "nexus $(git rev-parse --short HEAD 2>/dev/null || echo '?') $(git status --porcelain -- core 2>/dev/null | grep -q . && echo '(core/ has uncommitted changes)')"
 
 step "the goldens from the laptop's store code"
-node core/conformance/gen.mjs
+node core/conformance/gen.mjs   # the tests need these: stop here if they can't be made
 if node -e "require.resolve(process.env.PLAYWRIGHT_PATH || 'playwright')" >/dev/null 2>&1; then
   step "the ink pictures (Playwright's Chromium)"
-  node core/conformance/ink.mjs
+  check node core/conformance/ink.mjs
 else
   echo "(no playwright here: the ink pictures are skipped)"
 fi
 
 step "core: cargo test"
-(cd core && cargo test --release --quiet)
+check sh -c 'cd core && cargo test --release --quiet'
 if [ -z "$NEXUS_CORE_QUICK" ]; then
   step "core: clippy"
-  (cd core && cargo clippy --quiet --all-targets -- -D warnings)
+  check sh -c 'cd core && cargo clippy --quiet --all-targets -- -D warnings'
 fi
 
 step "core/ffi (the iPad's and iPhone's library): cargo test"
-(cd core/ffi && cargo test --release --quiet)
+check sh -c 'cd core/ffi && cargo test --release --quiet'
 if [ -z "$NEXUS_CORE_QUICK" ]; then
   step "core/ffi: clippy, and the core without db and watch as the iPad builds it"
-  (cd core/ffi && cargo clippy --quiet --all-targets -- -D warnings && cargo clippy --quiet --no-default-features --lib --manifest-path ../Cargo.toml -- -D warnings)
+  check sh -c 'cd core/ffi && cargo clippy --quiet --all-targets -- -D warnings && cargo clippy --quiet --no-default-features --lib --manifest-path ../Cargo.toml -- -D warnings'
 fi
 
 step "the shared cases through the laptop's code (dev/unit-shared.mjs)"
-node dev/unit-shared.mjs
+check node dev/unit-shared.mjs
 
 step "the Swift the core makes against core/ffi/swift and this repo's copy"
 # as core/ffi/bindings.sh makes it, into a temporary folder (bindings.sh writes swift/ in place and looks for a .so or .dylib only)
-(cd core/ffi && cargo build --release --features bindgen --quiet)
+check sh -c 'cd core/ffi && cargo build --release --features bindgen --quiet'
 lib=""
-for f in libnexus_core_ffi.so libnexus_core_ffi.dylib nexus_core_ffi.dll; do [ -f "core/ffi/target/release/$f" ] && lib="core/ffi/target/release/$f" && break; done
-[ -n "$lib" ] || { echo "no built library in core/ffi/target/release"; exit 1; }
-gen=core/ffi/target/release/uniffi-bindgen
-[ -f "$gen" ] || gen="$gen.exe"
+for f in libnexus_core_ffi.so libnexus_core_ffi.dylib nexus_core_ffi.dll; do [ -f "core/ffi/target/release/$f" ] && lib="target/release/$f" && break; done
+[ -n "$lib" ] || { echo "no built library in core/ffi/target/release"; echo "FAILED:$failed
+  - $now"; exit 1; }
+gen=./target/release/uniffi-bindgen
+[ -f "core/ffi/$gen" ] || gen="$gen.exe"
 tmp=$(mktemp -d)
-"$gen" generate --library "$lib" --language swift --out-dir "$tmp" --no-format >/dev/null
+# from core/ffi, as bindings.sh runs it (the generator reads the crate's cargo metadata)
+check sh -c "cd core/ffi && '$gen' generate --library '$lib' --language swift --out-dir '$tmp' --no-format >/dev/null"
 bad=0
 for f in "$tmp"/*; do
   n=$(basename "$f")
@@ -66,6 +72,9 @@ else
   echo "note: this repo's NexusRust Swift differs from this core (library from nexus $(cat "$here/Packages/NexusCore/Rust/COMMIT" 2>/dev/null || echo '?')); sh tools/rust-core/copy.sh brings it over"
 fi
 rm -rf "$tmp"
-[ "$bad" = 0 ]
+[ "$bad" = 0 ] || { echo "FAILED: $now"; failed="$failed
+  - $now"; }
 
-step "the core passed"
+echo
+if [ -n "$failed" ]; then echo "== the core FAILED ($(( $(date +%s) - start )) s):$failed"; exit 1; fi
+echo "== the core passed ($(( $(date +%s) - start )) s)"
