@@ -1,3 +1,4 @@
+// covers: Sources/Common/PdfPage.swift, NC/PdfSharpness.swift, Sources/Boards/BoardImage.swift, @notebooks, @boardbar
 import XCTest
 
 /// The Files picker for a PDF must open and close without freezing the app (Nov 12: pressing a PDF button showed an empty picker

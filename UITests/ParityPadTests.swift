@@ -1,3 +1,4 @@
+// covers: @smoke
 import XCTest
 
 /// The iPad's side of "every feature on both devices" (Nov 16 2026): Home, Files, How Nexus works and Share into Nexus from the

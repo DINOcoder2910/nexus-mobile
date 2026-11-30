@@ -1,3 +1,4 @@
+// covers: @notebooks, @boardbar
 import XCTest
 
 /// The sidebar with a folder the size of the OneNote import (Nov 16 2026: 1,440 boards in 12 notebooks of 10 sections,

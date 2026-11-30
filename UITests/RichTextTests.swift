@@ -1,3 +1,4 @@
+// covers: Sources/Writing/**, Sources/Boards/{TextBlockView,BoardHoldMenu,BoardShortcuts}.swift, Sources/Boards/BoardController+{Writing,Drafts,Marks}.swift, NC/{RichWords,TextLook,BlockFacts,Drafts,Marks,MarkdownEdit,LiveMarkdown,Anchor,Critic,Review,Chem,Cards}.swift, NC/Resources/richcore.js, Resources/RichText/**, Sources/Screens/ShortcutsView.swift, @board
 import XCTest
 
 /// Typing in a board block with the laptop's rich-text editor (Sources/Writing/RichEditor.swift): a block opens in the web view,

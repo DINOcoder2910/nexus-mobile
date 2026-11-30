@@ -1,3 +1,4 @@
+// covers: Sources/Applications/**, NC/{Apps,AppsModel,AppsYaml,Unis,SchoolProfile,SiteFacts}.swift, Resources/Data/**
 import XCTest
 
 /// Applications on the iPhone (Nov 16 2026): from More, the Tracker (runway, essays, write order), a school's page with its menu and

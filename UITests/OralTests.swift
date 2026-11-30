@@ -1,3 +1,4 @@
+// covers: Sources/Spanish/{OralViews,OralLibrary,SpanishHome,SpanishTextBox,SpanishChatView,SpanishChecker,SpanishDemo}.swift, Sources/Writing/{BoardSpanish,SpanishTools,MarkViews}.swift, NC/{SpanishOral,SpanishBlock,SpanishCheck,SpanishCore,SpanishYAML,Recording}.swift, Sources/Tutor/TutorPanel.swift
 import XCTest
 
 /// Spanish › Oral and the board's Spanish underlines on the iPad, with the demo (-NexusSpanishDemo: three past orals in the sample's

@@ -1,3 +1,4 @@
+// covers: Sources/Common/{PanelChecklist,TaskDetailView,TaskFilesUI}.swift, Sources/Common/PdfPage.swift, NC/{TaskFiles,TaskFile,TimeLog}.swift, Sources/Spanish/{OralViews,OralLibrary}.swift, Sources/Study/StudyViews.swift, @boardbar
 import XCTest
 import UIKit
 

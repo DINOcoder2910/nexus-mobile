@@ -1,3 +1,4 @@
+// covers: Sources/Boards/HandoutScan.swift, NC/Handout.swift, Sources/Screens/FilesView.swift, @notebooks, @boardbar
 import XCTest
 
 /// Scanning a handout twice (Nov 14: the second scan never started, so a handout had to come in from photos). The simulator has no

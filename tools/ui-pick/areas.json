@@ -1,0 +1,81 @@
+{
+  "about": [
+    "Which UI tests a push runs (tools/ui-pick/pick.py, read by .github/workflows/ui-check.yml). Each file in UITests/ names the",
+    "files it tests in its own '// covers:' lines: globs (* within a folder, ** across folders, {a,b} for either), or @group for",
+    "a group below. A push runs the test classes whose covers match a file the branch changed (against main), plus the classes in",
+    "any test file it changed. A change to a file in 'full' runs every test; a file in 'none' runs none; a file nothing names",
+    "runs every test too (so a new file is never left untested: name it in a test's covers). A change to a file in 'hooks' (the",
+    "UI tests' set-ups, one function a launch argument) runs the tests that pass the launch arguments its changed lines serve.",
+    "'NC/' is short for NexusCore's sources. Check the map with: python3 tools/ui-pick/test_pick.py"
+  ],
+  "aliases": {
+    "NC/": "Packages/NexusCore/Sources/NexusCore/"
+  },
+  "full": [
+    "Sources/App.swift",
+    "Sources/Kit/**",
+    "Sources/Store/**",
+    "Sources/Common/{Theme,Device,HangWatch}.swift",
+    "Sources/Shell/Sidebar.swift",
+    "Sources/Screens/SettingsView.swift",
+    "project.yml",
+    "Resources/Fonts/**",
+    "Packages/NexusCore/Package.swift",
+    "NC/{DataFolder,Model,SampleFolder,YamlEdit,JSONValue}.swift"
+  ],
+  "hooks": [
+    "Sources/Common/TestHooks.swift"
+  ],
+  "none": [
+    "docs/**",
+    "**/*.md",
+    "tools/**",
+    ".gitignore",
+    ".github/**",
+    "Packages/NexusCore/Tests/**"
+  ],
+  "groups": {
+    "board": [
+      "Sources/Boards/{BoardBar,BoardBar+Compact,BoardBar+Modes,PhoneToolPill,BoardController,BoardController+Bar,BoardController+Edit,BoardController+Tools}.swift",
+      "Sources/Boards/{BoardViewController,BoardHost,BoardStore,BoardsView,BoardTheme,BoardItemViews,BoardTools,ToolViews,BoardPanes}.swift",
+      "Sources/Boards/{BoardHoldMenu,BoardShortcuts,QuickRing,HoldWatcher,InkConvert,StrokeExport,BoardImage,BoardExport,TextBlockView,Tape,SideBySide}.swift",
+      "NC/{Board,BoardFit,Shapes,Tools,TextLook,BlockFacts}.swift"
+    ],
+    "boardbar": [
+      "Sources/Boards/{BoardBar,BoardBar+Compact,BoardBar+Modes,PhoneToolPill,BoardController+Bar}.swift"
+    ],
+    "notebooks": [
+      "Sources/Shell/{NotebooksList,NotebookTreeModel,NotebookPage,SubjectPage}.swift",
+      "NC/{NotebookTree,NotebookFind,SubjectNotebooks}.swift"
+    ],
+    "today": [
+      "Sources/Screens/{TodayView,TodayParts,HomeView}.swift",
+      "Sources/Claude/DayBriefCard.swift",
+      "NC/{Planning,TodayPlan,DayLayout,DayOrder,Days,DayBrief,PlannerShow}.swift"
+    ],
+    "tasks": [
+      "Sources/Screens/TasksView.swift",
+      "Sources/Common/{TaskRow,TaskDetailView,CaptureSheet,TaskActivitySection,TaskFilesUI,PanelChecklist,UndoBar}.swift",
+      "Sources/Writing/AddTaskSheet.swift",
+      "NC/{TaskEditor,TaskFields,TaskFile,TaskFiles,TaskLenses,TaskActivity,CaptureParse,Cards,Reminders}.swift",
+      "NC/Resources/activitycore.js"
+    ],
+    "rustcore": [
+      "Packages/NexusCore/Rust/**",
+      "Packages/NexusCore/Sources/NexusRust/**",
+      "NC/{RustCore,TutorSteps,TutorReply}.swift"
+    ],
+    "smoke": [
+      ".github/workflows/ui-check.yml",
+      "Sources/Screens/{GuideView,FilesView,ShortcutsView}.swift",
+      "Sources/Intents/**",
+      "Sources/Reminders/**",
+      "Sources/Render/**",
+      "Sources/Shortcuts/**",
+      "Sources/Calendar/**",
+      "Sources/Boards/{BoardPanes,BoardController+Bar,SideBySide}.swift",
+      "Resources/Render/**",
+      "NC/{Shared,Shortcuts,Accents}.swift"
+    ]
+  }
+}
