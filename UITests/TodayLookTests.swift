@@ -1,3 +1,4 @@
+// covers: @today, Sources/Common/{TaskRow,UndoBar}.swift, Sources/Calendar/CalendarStore.swift
 import XCTest
 import UIKit
 

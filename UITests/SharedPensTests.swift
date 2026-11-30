@@ -1,3 +1,4 @@
+// covers: NC/Pens.swift, Sources/Boards/{BoardTools,BoardController+PenExtras,BoardController+Bench}.swift, @board
 import XCTest
 
 /// The pens shared with the laptop through the data folder's nexus-pens.json (Sources/Boards/BoardTools.swift, NexusCore Pens):

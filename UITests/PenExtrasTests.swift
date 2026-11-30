@@ -1,3 +1,4 @@
+// covers: Sources/Boards/BoardController+PenExtras.swift, NC/{Pens,Shapes}.swift, @board
 import XCTest
 
 /// The pen panel's extras on the iPad (Sources/Boards/BoardController+PenExtras.swift), as on the laptop: Copy from a stroke

@@ -1,3 +1,4 @@
+// covers: Sources/Common/PdfPage.swift, NC/PdfSharpness.swift, @board
 import XCTest
 
 /// Zoomed far into a PDF printout, the page must stay drawn, and stay drawn when zoomed back out (Nov 13 2026: on the iPad a page

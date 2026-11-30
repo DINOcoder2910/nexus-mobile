@@ -1,3 +1,4 @@
+// covers: @board, Sources/Boards/BoardController+{Bench,History}.swift, Sources/Boards/HistoryViewController.swift, NC/{BoardHistory,BoardLinks,Pens,Marks,Drafts}.swift
 import XCTest
 
 /// A board as full as a long lesson's (4000 handwritten strokes over a PDF page) must save quickly: the iPad saves on the main

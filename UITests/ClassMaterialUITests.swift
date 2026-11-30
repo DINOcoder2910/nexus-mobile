@@ -1,3 +1,4 @@
+// covers: Sources/Shell/ClassMaterialButton.swift, NC/ClassMaterial.swift, Sources/Screens/FilesView.swift, @notebooks
 import XCTest
 
 /// Get class material on a notebook page (ClassMaterialButton.swift): the button shows on a notebook the G14 fills, and a press shows

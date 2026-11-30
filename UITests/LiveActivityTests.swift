@@ -1,3 +1,4 @@
+// covers: Sources/LiveActivity/**, Widgets/**, Sources/Time/**, NC/TimeLog.swift
 import XCTest
 import UIKit
 
