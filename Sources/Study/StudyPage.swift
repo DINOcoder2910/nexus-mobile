@@ -40,11 +40,8 @@ struct StudyPage: View {
         .navigationBarTitleDisplayMode(.inline)
         .studyRefresh(store)
         .task(id: lib.study(workstreamId)?.sheets.sheets.count ?? -1) {
-            // the question bank: read with the study folder, then every few seconds (the laptop sorts, sync brings it)
-            while !Task.isCancelled {
-                if let s = lib.study(workstreamId) { BankLibrary.shared.refresh(s, root: store.folder) }
-                try? await Task.sleep(for: .seconds(5))
-            }
+            // the question bank: read with the study folder, and again when sync brings a change (BankLibrary)
+            if lib.study(workstreamId) != nil { BankLibrary.shared.refresh(workstreamId, store: store) }
         }
         .onAppear {
             // back from a board opened at a question (Write on it): that question again
