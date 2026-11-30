@@ -8,7 +8,7 @@ enum EnglishDemo {
     static let active = ProcessInfo.processInfo.arguments.contains("-NexusEnglishDemo")
     static let folder = "classes/english-sl"
 
-    static func prepare(_ store: NexusStore) {
+    @MainActor static func prepare(_ store: NexusStore) {
         guard active, store.snapshot.isDataFolder else { return }
         let root = store.folder
         guard !FileManager.default.fileExists(atPath: root.appendingPathComponent(folder + "/workstream.yaml").path) else { return }
