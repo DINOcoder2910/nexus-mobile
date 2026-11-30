@@ -31,6 +31,7 @@ public enum English {
         public var course = "language and literature"
         public var level = "SL"
         public var works: [Work] = []
+        public init() {}
         public var courseName: String {
             "English A" + (course == "language and literature" ? ": Language and Literature" : course == "literature" ? ": Literature" : "") + " " + level
         }
