@@ -1,3 +1,4 @@
+// covers: Sources/English/**, NC/English.swift, Sources/Study/{StudyPage,StudyLibrary,StudyViews}.swift
 import XCTest
 
 /// English on the iPad with the demo (-NexusEnglishDemo: an English workstream in the sample data with quotes, feedback, a focus and a
