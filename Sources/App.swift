@@ -178,6 +178,10 @@ enum Screen: Hashable {
     case subject(String), studyPage(String)
     /// A Spanish subject's Oral practice page (Today's From Study oral card).
     case oralPage(String)
+    /// A subject's Study pages opened on top of it (by its workstream id): a theme's units, a unit, a question of the bank. Screens
+    /// of their own so that they sit in the stack's path: pages a view pushed itself went whenever the split view looked at its
+    /// stack again (stepping out of a subject in the sidebar, a board closing), so Back "went all the way back" (Dec 1 2026).
+    case studyTheme(String, String), studyUnit(String, String), bankQuestion(String, String, String)
 }
 
 /// The shell: the sidebar on the left (where you go), the screen on the right, and the task panel, add sheet and undo bar over both.
@@ -396,13 +400,14 @@ struct RootView: View {
         store.openBoard = nil
         if s == screen { toFirstPage(); return }
         if let i = detailPath.lastIndex(of: s) { detailPath.removeSubrange((i + 1)...); return }
+        NavTrace.note("push \(s)")
         detailPath.append(s)
     }
 
     /// The screens that are places of the sidebar (a row or an icon of their own): a link to one picks it.
     static func isPlace(_ s: Screen) -> Bool {
         switch s {
-        case .workstream, .notebook, .school, .subject, .studyPage, .oralPage: return false
+        case .workstream, .notebook, .school, .subject, .studyPage, .oralPage, .studyTheme, .studyUnit, .bankQuestion: return false
         case .files(let path): return path.isEmpty
         default: return true
         }
@@ -437,6 +442,9 @@ struct RootView: View {
         case .subject(let id): return store.workstream(id).map { "\($0.name)'s page (\($0.folder))" } ?? id
         case .studyPage(let id): return store.workstream(id).map { "\($0.name)'s Study (\($0.folder)/study)" } ?? id
         case .oralPage(let id): return store.workstream(id).map { "\($0.name)'s Oral practice (\($0.folder)/study/spanish/oral)" } ?? id
+        case .studyTheme(let id, let code): return (store.workstream(id).map { "\($0.name)'s Study" } ?? id) + ", the theme \(code)"
+        case .studyUnit(let id, let code): return (store.workstream(id).map { "\($0.name)'s Study" } ?? id) + ", the unit \(code)"
+        case .bankQuestion(let id, let paper, let q): return (store.workstream(id).map { "\($0.name)'s question bank" } ?? id) + ", \(paper) question \(q)"
         }
     }
 
@@ -504,9 +512,14 @@ struct RootView: View {
         screenView(screen ?? .today, go: openOnTop)
     }
 
-    /// One screen. `go` is where a link inside it goes (the split view's selection, or a push on the iPhone's tab).
-    @ViewBuilder
+    /// One screen. `go` is where a link inside it goes (the split view's selection, or a push on the iPhone's tab); pages inside it
+    /// that open more pages (Study) get it as `pushPage`.
     private func screenView(_ s: Screen, go: @escaping (Screen) -> Void) -> some View {
+        screenBody(s, go: go).environment(\.pushPage, go)
+    }
+
+    @ViewBuilder
+    private func screenBody(_ s: Screen, go: @escaping (Screen) -> Void) -> some View {
         if !store.snapshot.isDataFolder, s != .boards, s != .settings, s != .calendar, s != .guide {
             FolderSetupView()
         } else {
@@ -536,6 +549,9 @@ struct RootView: View {
             case .subject(let id): SubjectPage(workstreamId: id, go: go)
             case .studyPage(let id): StudyPage(workstreamId: id)
             case .oralPage(let id): OralPage(workstreamId: id)
+            case .studyTheme(let id, let code): ThemeUnitsView(workstreamId: id, theme: code)
+            case .studyUnit(let id, let code): UnitDetailView(workstreamId: id, code: code)
+            case .bankQuestion(let id, let paper, let q): BankQuestionView(workstreamId: id, paper: paper, q: q)
             }
         }
     }
@@ -649,7 +665,13 @@ struct RootView: View {
 private struct SelectScreenKey: EnvironmentKey { static let defaultValue: ((Screen) -> Void)? = nil }
 /// The iPad's sidebar list picking the screen it already has: the board closes, and the screens a link opened on top go.
 private struct ScreenAgainKey: EnvironmentKey { static let defaultValue: (() -> Void)? = nil }
+/// Where a page inside a screen opens another on top (the stack's path, so Back goes one page at a time); nil outside a screen.
+private struct PushPageKey: EnvironmentKey { static let defaultValue: ((Screen) -> Void)? = nil }
 extension EnvironmentValues {
+    var pushPage: ((Screen) -> Void)? {
+        get { self[PushPageKey.self] }
+        set { self[PushPageKey.self] = newValue }
+    }
     var selectScreen: ((Screen) -> Void)? {
         get { self[SelectScreenKey.self] }
         set { self[SelectScreenKey.self] = newValue }

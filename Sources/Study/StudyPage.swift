@@ -16,6 +16,21 @@ struct StudyPage: View {
     @State private var openTheme: String?
     @State private var openUnit: String?
     @State private var openQuestion: BankTarget?
+    @Environment(\.pushPage) private var pushPage
+
+    /// What the units card and the bank open: on top, in the stack's path (Screen.studyTheme…), so it stays and Back goes one page
+    /// at a time; pushed by this page where there is no path (a page of its own outside a screen).
+    private var themeLink: Binding<String?> {
+        Binding(get: { openTheme }, set: { v in if let v, let pushPage { pushPage(.studyTheme(workstreamId, v)) } else { openTheme = v } })
+    }
+    private var unitLink: Binding<String?> {
+        Binding(get: { openUnit }, set: { v in if let v, let pushPage { pushPage(.studyUnit(workstreamId, v)) } else { openUnit = v } })
+    }
+    private var questionLink: Binding<BankTarget?> {
+        Binding(get: { openQuestion }, set: { v in
+            if let v, let pushPage { pushPage(.bankQuestion(workstreamId, v.paper, v.q)) } else { openQuestion = v }
+        })
+    }
 
     private var lib: StudyLibrary { StudyLibrary.shared }
 
@@ -36,9 +51,8 @@ struct StudyPage: View {
                 EmptyNote(title: "No study folder here", detail: "A workstream's Study comes from its study/ folder, which the laptop's Study tab makes.", icon: "questionmark.folder")
             }
         }
-        // what the units card and the bank open, on top with Back to here. On the page, not on the list inside it: the list is one
-        // of two layouts (wide or narrow) and goes while the folder is read again, and a destination that goes takes every page
-        // it opened with it, so Back "went all the way back" (Dec 1 2026)
+        // where there is no stack path to open them in (see themeLink): on the page, not on the list inside it (the list is one of
+        // two layouts and goes while the folder is read again, taking every page it opened with it)
         .navigationDestination(item: $openTheme) { code in ThemeUnitsView(workstreamId: workstreamId, theme: code) }
         .navigationDestination(item: $openUnit) { code in UnitDetailView(workstreamId: workstreamId, code: code) }
         .navigationDestination(item: $openQuestion) { t in BankQuestionView(workstreamId: workstreamId, paper: t.paper, q: t.q) }
@@ -59,7 +73,7 @@ struct StudyPage: View {
             // back from a board opened at a question (Write on it): that question again
             if store.openBoard == nil, let r = BankLibrary.shared.returnTo, r.workstream == workstreamId {
                 BankLibrary.shared.returnTo = nil
-                openQuestion = r.target
+                questionLink.wrappedValue = r.target
             }
         }
         .quickLookPreview($preview)
@@ -104,7 +118,7 @@ struct StudyPage: View {
                     .accessibilityIdentifier("study-english")
                 }
             }
-            UnitsSection(study: s, openTheme: $openTheme, openUnit: $openUnit)
+            UnitsSection(study: s, openTheme: themeLink, openUnit: unitLink)
             Section {
                 if s.decks.isEmpty {
                     Text("Put a deck in study/decks/ (a YAML file of cards) on the laptop and it shows here, with spaced-repetition review.")
@@ -146,7 +160,7 @@ struct StudyPage: View {
                 }
             }
             // the question bank (the laptop's Study home shows it too): Open, the papers being worked on, Review later
-            BankGlance(workstreamId: workstreamId, open: $openQuestion)
+            BankGlance(workstreamId: workstreamId, open: questionLink)
         }
         .listStyle(.insetGrouped)
         .refreshable { lib.load(store) }
@@ -399,8 +413,19 @@ struct StatusChip: View {
 /// One theme's units.
 struct ThemeUnitsView: View {
     @Environment(NexusStore.self) private var store
+    @Environment(\.pushPage) private var pushPage
     let workstreamId: String
     let theme: String
+
+    /// A unit, on top: in the stack's path where there is one (see Screen.studyUnit), else pushed from here.
+    @ViewBuilder
+    private func unitLink<L: View>(_ code: String, @ViewBuilder label: () -> L) -> some View {
+        if pushPage != nil {
+            NavigationLink(value: Screen.studyUnit(workstreamId, code), label: label)
+        } else {
+            NavigationLink(destination: { UnitDetailView(workstreamId: workstreamId, code: code) }, label: label)
+        }
+    }
 
     var body: some View {
         let s = StudyLibrary.shared.study(workstreamId)
@@ -408,9 +433,7 @@ struct ThemeUnitsView: View {
         List {
             if let s, let t {
                 Section {
-                    NavigationLink {
-                        UnitDetailView(workstreamId: workstreamId, code: t.code)
-                    } label: {
+                    unitLink(t.code) {
                         HStack {
                             Text("Every sheet in \(t.name.main)")
                             Spacer()
@@ -422,9 +445,7 @@ struct ThemeUnitsView: View {
                 }
                 Section {
                     ForEach(t.units) { u in
-                        NavigationLink {
-                            UnitDetailView(workstreamId: workstreamId, code: u.code)
-                        } label: {
+                        unitLink(u.code) {
                             HStack(spacing: 10) {
                                 StatusDot(status: u.status)
                                 VStack(alignment: .leading, spacing: 2) {

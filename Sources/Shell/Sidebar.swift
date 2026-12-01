@@ -29,8 +29,6 @@ struct Sidebar: View {
     @AppStorage("openSubjects") private var openSubjects = ""
     /// The subject the sidebar has stepped inside (its name was tapped), or nil for the full list. Per window.
     @State private var inside: String?
-    /// The rows are changing (the sidebar stepping into or out of a subject): the list's picks meanwhile are its own, not taps.
-    @State private var settling = false
     /// The notebook the sidebar has stepped inside (its row was tapped, its page opened), or "" for the list. Per window. It comes
     /// before a subject: Back from a top notebook returns to the subject the sidebar was inside, if any.
     @State private var inNotebook = ""
@@ -529,7 +527,6 @@ struct Sidebar: View {
         Section {
             Button {
                 NavTrace.note("step out")
-                settle()
                 withAnimation(Kit.spring) { inside = nil }
             } label: {
                 HStack(spacing: 8) {
@@ -809,9 +806,7 @@ struct Sidebar: View {
     /// name steps inside it.
     private var listSelection: Binding<SidebarItem?> {
         Binding<SidebarItem?>(get: { picked }, set: { new in
-            NavTrace.note("list set \(String(describing: new)) picked \(String(describing: picked))\(settling ? " (settling, ignored)" : "")")
-            // the rows changing (stepping into or out of a subject) make the list set picks of its own: not the user's
-            if settling { return }
+            NavTrace.note("list set \(String(describing: new)) picked \(String(describing: picked))")
             // The list also sets the pick it already has (the row picked again, and on its own when its rows change: stepping out
             // of a subject did, which took the page back to its first page, Dec 1 2026). That only closes the board, and takes back
             // the screens a link opened on top; a part or a screen picked anew starts from its first page.
@@ -834,12 +829,6 @@ struct Sidebar: View {
                 if store.openBoard != nil { store.openBoard = nil }
             }
         })
-    }
-
-    /// A moment while the rows change, in which the list's own picks are let go.
-    private func settle() {
-        settling = true
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { settling = false }
     }
 
     private func again() {
