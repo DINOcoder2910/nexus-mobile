@@ -232,8 +232,12 @@ struct RootView: View {
         .onChange(of: store.openBoard?.id) { old, now in
             NavTrace.note((now == nil ? "board closed" : "board open") + ", path \(detailPath.count), kept \(pathUnderBoard.count)")
             withAnimation { columns = now == nil ? .all : .detailOnly }
-            // the pages under a board: kept while it is open (the stack goes for it), back when it closes
-            if old == nil, now != nil { pathUnderBoard = detailPath }
+            // the pages under a board: put aside while it is open, back when it closes. The split view's detail column keeps the
+            // stack's pushed pages even when the board takes the stack's place, and they cover the board, so the path is emptied.
+            if old == nil, now != nil {
+                pathUnderBoard = detailPath
+                if !detailPath.isEmpty { detailPath = [] }
+            }
             if now == nil {
                 if detailPath.isEmpty && !pathUnderBoard.isEmpty { detailPath = pathUnderBoard }
                 pathUnderBoard = []
@@ -332,8 +336,8 @@ struct RootView: View {
         } detail: {
             // An open board takes the detail column, beside the sidebar (its bar shows and hides the sidebar). Closing it comes back
             // to the very page it was opened from (a Study unit, a question, a subject's tab), not to the screen's first page (Dec 1
-            // 2026: Back "went all the way back"): the pages are the stack's path, kept here, so the stack opens on them again. (The
-            // stack can't stay under the board hidden: a page pushed in it showed through the board.)
+            // 2026: Back "went all the way back"): the pages are the stack's path, put aside while the board shows (pathUnderBoard)
+            // and given back after, so the stack opens on them again. (Pages pushed in the column cover anything put in their place.)
             if let target = store.openBoard {
                 BoardPanes(main: target, columns: $columns).id(target.id)
             } else {
