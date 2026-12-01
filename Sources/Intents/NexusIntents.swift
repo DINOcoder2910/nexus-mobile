@@ -133,6 +133,32 @@ struct NexusShortcuts: AppShortcutsProvider {
         AppShortcut(intent: StartRecordingIntent(),
                     phrases: ["Record a meeting in \(.applicationName)", "Start a \(.applicationName) recording"],
                     shortTitle: "Record a meeting", systemImageName: "mic.circle")
+        // your laptop (LaptopIntents.swift; ten is the most an app may list)
+        AppShortcut(intent: RingLaptopIntent(),
+                    phrases: ["Ring my laptop with \(.applicationName)", "Find my laptop with \(.applicationName)"],
+                    shortTitle: "Ring my laptop", systemImageName: "laptopcomputer")
+        AppShortcut(intent: SendClipboardToLaptopIntent(),
+                    phrases: ["Send my clipboard to the laptop with \(.applicationName)", "\(.applicationName) send clipboard to laptop"],
+                    shortTitle: "Send clipboard to laptop", systemImageName: "doc.on.clipboard")
+        AppShortcut(intent: PasteFromLaptopIntent(),
+                    phrases: ["Paste from my laptop with \(.applicationName)", "\(.applicationName) paste from laptop"],
+                    shortTitle: "Paste from laptop", systemImageName: "clipboard")
+    }
+}
+
+/// Ring my laptop (Siri, Shortcuts, the Action button), without opening Nexus: a ring in this device's file, sent to the hub at once;
+/// the laptop's window comes up and rings until Stop there.
+struct RingLaptopIntent: AppIntent {
+    static let title: LocalizedStringResource = "Ring my laptop"
+    static let description = IntentDescription("Rings your laptop through Nexus sync until you press Stop there.")
+    static let openAppWhenRun = false
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        AppServices.start()
+        AppServices.store.reloadIfChanged()
+        let words = await DeviceLinkService.shared.ringLaptop()
+        return .result(dialog: IntentDialog(stringLiteral: words))
     }
 }
 
