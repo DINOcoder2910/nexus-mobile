@@ -16,6 +16,8 @@ struct StudyPage: View {
     @State private var openTheme: String?
     @State private var openUnit: String?
     @State private var openQuestion: BankTarget?
+    /// back to the bank's questions list (a board opened from it closed)
+    @State private var openList: BankTarget?
 
     private var lib: StudyLibrary { StudyLibrary.shared }
 
@@ -40,17 +42,14 @@ struct StudyPage: View {
         .navigationBarTitleDisplayMode(.inline)
         .studyRefresh(store)
         .task(id: lib.study(workstreamId)?.sheets.sheets.count ?? -1) {
-            // the question bank: read with the study folder, then every few seconds (the laptop sorts, sync brings it)
-            while !Task.isCancelled {
-                if let s = lib.study(workstreamId) { BankLibrary.shared.refresh(s, root: store.folder) }
-                try? await Task.sleep(for: .seconds(5))
-            }
+            // the question bank: read with the study folder, and again when sync brings a change (BankLibrary)
+            if lib.study(workstreamId) != nil { BankLibrary.shared.refresh(workstreamId, store: store) }
         }
         .onAppear {
             // back from a board opened at a question (Write on it): that question again
             if store.openBoard == nil, let r = BankLibrary.shared.returnTo, r.workstream == workstreamId {
                 BankLibrary.shared.returnTo = nil
-                openQuestion = r.target
+                if r.target.list { openList = r.target } else { openQuestion = r.target }
             }
         }
         .quickLookPreview($preview)
@@ -144,6 +143,7 @@ struct StudyPage: View {
         .navigationDestination(item: $openTheme) { code in ThemeUnitsView(workstreamId: workstreamId, theme: code) }
         .navigationDestination(item: $openUnit) { code in UnitDetailView(workstreamId: workstreamId, code: code) }
         .navigationDestination(item: $openQuestion) { t in BankQuestionView(workstreamId: workstreamId, paper: t.paper, q: t.q) }
+        .navigationDestination(item: $openList) { t in BankView(workstreamId: workstreamId, paper: t.inPaper) }
     }
 }
 

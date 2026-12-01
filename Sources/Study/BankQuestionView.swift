@@ -6,6 +6,7 @@ import NexusCore
 /// board there, ink included; tap it to write there), what it was sorted as and by whom, the markscheme at this question one tap
 /// away (M), and the marks: 1 Done, 2 Hard, 3 Review later. J and K go to the next and the previous question of the paper; B keeps
 /// your place in it (the bookmark Study shows). The laptop writes in a live clip of the board; here the board opens at the question.
+/// Everything it shows is the laptop's backend's `bankQuestion` (BankLibrary).
 struct BankQuestionView: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.horizontalSizeClass) private var size
@@ -17,8 +18,9 @@ struct BankQuestionView: View {
     /// the data booklet beside the question (D), in place of the markscheme (BookletPane)
     @State private var showBook = false
     @State private var hasBooklet = false
-    @State private var ms: BankPdf.Spot?
-    @State private var msLooked = false
+    /// the question as the backend has it (nil while it is asked for)
+    @State private var detail: BankLibrary.Question?
+    @State private var loaded = false
     @State private var clip: UIImage?
     @State private var clipKey = ""
 
@@ -29,35 +31,37 @@ struct BankQuestionView: View {
     }
 
     private var lib: BankLibrary { BankLibrary.shared }
+    private var ms: BankLibrary.Spot? { detail?.markscheme }
 
     var body: some View {
-        let b = lib.bank(workstreamId)
-        let sp = b?.questions[paper]
-        let v = sp?.merged(q)
-        let order = sp?.questions.keys ?? []
+        let d = detail?.q == q ? detail : nil
+        let order = d?.order ?? []
         let i = order.firstIndex(of: q) ?? 0
+        let bookmark = lib.bank(workstreamId)?.papers.first { $0.path == paper }?.bookmark
         Group {
-            if let b, let v {
+            if let d {
                 if size == .regular && showBook {
                     HStack(spacing: 0) {
-                        page(b, v, order: order, i: i).frame(minWidth: 380)
+                        page(d, order: order, i: i).frame(minWidth: 380)
                         Divider().ignoresSafeArea()
                         BookletPane(subject: workstreamId, close: { showBook = false })
                     }
                 } else if size == .regular && showMs, let ms {
                     HStack(spacing: 0) {
-                        page(b, v, order: order, i: i).frame(minWidth: 380)
+                        page(d, order: order, i: i).frame(minWidth: 380)
                         Divider().ignoresSafeArea()
                         MarkschemePane(root: store.folder, spot: ms, close: { showMs = false })
                     }
                 } else {
-                    page(b, v, order: order, i: i)
+                    page(d, order: order, i: i)
                 }
+            } else if !loaded {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 EmptyNote(title: "This question isn't in the bank", detail: "The laptop may have sorted the paper again: open it from the bank.", icon: "questionmark.circle")
             }
         }
-        .navigationTitle((v?["label"]?.string) ?? QuestionBank.qName(q))
+        .navigationTitle(d?.label ?? BankRow.qName(q))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
@@ -67,7 +71,7 @@ struct BankQuestionView: View {
                     .accessibilityIdentifier("bq-count")
                 Button { go(order, i + 1) } label: { Label("Next question", systemImage: "chevron.down") }
                     .disabled(i >= order.count - 1).keyboardShortcut("j", modifiers: []).accessibilityIdentifier("bq-next")
-                Button { keepPlace() } label: { Label("Keep my place", systemImage: b?.marks.bookmark(paper) == q ? "bookmark.fill" : "bookmark") }
+                Button { keepPlace() } label: { Label("Keep my place", systemImage: bookmark == q ? "bookmark.fill" : "bookmark") }
                     .keyboardShortcut("b", modifiers: []).accessibilityIdentifier("bq-bookmark")
             }
         }
@@ -84,16 +88,16 @@ struct BankQuestionView: View {
                 .presentationDetents([.medium, .large])
                 .presentationBackgroundInteraction(.enabled(upThrough: .medium))
         }
-        .task(id: q) { await lookUpMarkscheme() }
-        .task { hasBooklet = !BookletShelf.list(store, first: workstreamId).isEmpty }
-        .task(id: "\(q)|\(placeKey(b))") { renderClip(b) }
-        .studyRefresh(store)
-        .task {
-            while !Task.isCancelled {
-                if let s = StudyLibrary.shared.study(workstreamId) { lib.refresh(s, root: store.folder) }
-                try? await Task.sleep(for: .seconds(4))
-            }
+        .task(id: "\(q)|\(lib.version)") {
+            let got = await lib.question(workstreamId, paper: paper, q: q, folder: store.folder)
+            guard !Task.isCancelled, got == nil || got?.q == q else { return }
+            detail = got
+            loaded = true
         }
+        .task { hasBooklet = !BookletShelf.list(store, first: workstreamId).isEmpty }
+        .task(id: "\(q)|\(placeKey(d))") { renderClip(d) }
+        .studyRefresh(store)
+        .task { lib.refresh(workstreamId, store: store) }
         .onAppear { lib.returnTo = nil }
         // on the iPhone the board covers this page, which stays: back here, nothing to go back to
         .onChange(of: store.openBoard == nil) { _, closed in
@@ -101,17 +105,17 @@ struct BankQuestionView: View {
                 lib.returnTo = nil
                 BankClip.forget()
                 clipKey = ""
-                if let s = StudyLibrary.shared.study(workstreamId) { lib.refresh(s, root: store.folder, force: true) }
+                lib.refresh(workstreamId, store: store)
             }
         }
     }
 
     @ViewBuilder
-    private func page(_ b: BankLibrary.Bank, _ v: JSONValue, order: [String], i: Int) -> some View {
-        let r = QuestionBank.Row(paper: paper, q: q, title: "", isClass: false, facts: .object([]), sort: v)
-        let place = b.places[paper + "#" + q]
-        let mark = b.marks.mark(paper, q)
-        let facts = b.questions[paper]?.facts.value ?? .object([])
+    private func page(_ d: BankLibrary.Question, order: [String], i: Int) -> some View {
+        let r = d.row
+        let place = d.place
+        let mark = d.mark
+        let facts = d.facts
         List {
             Section {
                 VStack(alignment: .leading, spacing: 4) {
@@ -124,7 +128,7 @@ struct BankQuestionView: View {
                 if facts["kind"]?.string == "class" {
                     Button { store.openBoard = .init(path: paper, focus: nil) } label: {
                         Label {
-                            Text("From \(facts["from"]?.string ?? QuestionBank.boardName(paper))" + (facts["classDate"]?.string.map { ", class \($0)" } ?? "")
+                            Text("From \(facts["from"]?.string ?? BankRow.boardName(paper))" + (facts["classDate"]?.string.map { ", class \($0)" } ?? "")
                                  + (facts["course"]?.string.map { " · \($0)" } ?? ""))
                         } icon: { Image(systemName: "rectangle.on.rectangle") }
                         .font(.nx(.callout))
@@ -171,12 +175,13 @@ struct BankQuestionView: View {
             }
             Section {
                 HStack(spacing: 8) {
-                    ForEach(Array(QuestionBank.marks.enumerated()), id: \.element) { k, m in
-                        Button { lib.mark(store, workstreamId, paper: paper, q: q, m) } label: {
+                    ForEach(Array(BankRow.marks.enumerated()), id: \.element) { k, m in
+                        // the same one again takes it back
+                        Button { lib.mark(store, workstreamId, paper: paper, q: q, mark == m ? nil : m) } label: {
                             HStack(spacing: 6) {
                                 Text("\(k + 1)").font(.nx(.caption, .semibold)).padding(.horizontal, 5).padding(.vertical, 1)
                                     .background(.quaternary, in: RoundedRectangle(cornerRadius: 4))
-                                Text(QuestionBank.markWord[m] ?? m).font(.nx(.callout, .medium)).lineLimit(1).minimumScaleFactor(0.75)
+                                Text(BankRow.markWord[m] ?? m).font(.nx(.callout, .medium)).lineLimit(1).minimumScaleFactor(0.75)
                             }
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 9)
@@ -193,11 +198,11 @@ struct BankQuestionView: View {
                 .listRowInsets(EdgeInsets(top: 8, leading: 10, bottom: 8, trailing: 10))
                 if let ms {
                     Button { showMs.toggle(); if showMs { showBook = false } } label: {
-                        Label(showMs ? "Hide the markscheme" : "Markscheme" + (ms.q.map { " at \(QuestionBank.qName($0))" } ?? ""), systemImage: "checkmark.seal")
+                        Label(showMs ? "Hide the markscheme" : "Markscheme" + (ms.q.map { " at \(BankRow.qName($0))" } ?? ""), systemImage: "checkmark.seal")
                     }
                     .keyboardShortcut("m", modifiers: [])
                     .accessibilityIdentifier("bq-ms")
-                } else if msLooked {
+                } else {
                     Text("No markscheme found for this paper.").font(.nx(.callout)).foregroundStyle(.secondary)
                 }
                 // as the laptop's Data booklet (D): this subject's IB data booklet, or another subject's, beside the question
@@ -211,10 +216,10 @@ struct BankQuestionView: View {
             } header: {
                 SectionTitle(title: "How did it go?")
             } footer: {
-                if let m = mark, let at = b.marks.markedAt(paper, q) { Text("\(QuestionBank.markWord[m] ?? m), \(BankView.when(at)). Tap it again to take it back.") }
+                if let m = mark, let at = d.markedAt { Text("\(BankRow.markWord[m] ?? m), \(BankView.when(at)). Tap it again to take it back.") }
             }
             Section {
-                fixRows(b, r)
+                fixRows(r)
             } header: {
                 SectionTitle(title: "Sorted wrong? Change it")
             } footer: {
@@ -225,23 +230,24 @@ struct BankQuestionView: View {
     }
 
     @ViewBuilder
-    private func fixRows(_ b: BankLibrary.Bank, _ r: QuestionBank.Row) -> some View {
+    private func fixRows(_ r: BankRow) -> some View {
+        let b = lib.bank(workstreamId)
         Picker("Unit", selection: Binding(get: { r.topics.first ?? "" }, set: { u in
             lib.fix(store, workstreamId, paper: paper, q: q, [("topics", u.isEmpty ? nil : JSONValue.array([.string(u)]))])
         })) {
             Text(r.fixed.contains("topics") ? "As sorted" : (r.topics.first.map { "\($0) (as sorted)" } ?? "None")).tag("")
-            ForEach(b.units, id: \.code) { u in Text("\(u.code) \(u.title)").tag(u.code) }
+            ForEach(b?.units ?? [], id: \.code) { u in Text("\(u.code) \(u.title)").tag(u.code) }
         }
         .disabled(!lib.canWrite(store))
         .accessibilityIdentifier("bq-fix-unit")
         Picker("Type", selection: Binding(get: { r.type }, set: { t in lib.fix(store, workstreamId, paper: paper, q: q, [("type", .string(t))]) })) {
-            ForEach(QuestionBank.types, id: \.self) { t in Text(QuestionBank.typeWord[t] ?? t).tag(t) }
+            ForEach(b?.types ?? BankRow.types, id: \.self) { t in Text(BankRow.typeWord[t] ?? t).tag(t) }
         }
         .disabled(!lib.canWrite(store))
         .accessibilityIdentifier("bq-fix-type")
     }
 
-    static func sortedBy(_ r: QuestionBank.Row) -> String {
+    static func sortedBy(_ r: BankRow) -> String {
         let by = ["decider": "the decision model", "claude": "Claude", "decider+claude": "the decision model and Claude", "none": "nobody yet"][r.by] ?? r.by
         var s = "Sorted by \(by)"
         if let sure = r.sure, r.by != "claude" { s += " (\(Int((sure * 100).rounded()))% sure)" }
@@ -254,15 +260,13 @@ struct BankQuestionView: View {
     private func go(_ order: [String], _ to: Int) {
         guard order.indices.contains(to) else { return }
         clip = nil
-        ms = nil
-        msLooked = false
         q = order[to]
     }
 
     private func keepPlace() {
         lib.bookmark(store, workstreamId, paper: paper, q: q)
         let name = ((paper as NSString).lastPathComponent as NSString).deletingPathExtension
-        store.toast = .init(message: "Your place in \(name) is \(QuestionBank.qName(q)).")
+        store.toast = .init(message: "Your place in \(name) is \(BankRow.qName(q)).")
     }
 
     /// The board, opened at the question (and back to this question when it closes). `solve`: full screen, the question across
@@ -276,31 +280,15 @@ struct BankQuestionView: View {
         rects.map { CGRect(x: $0[0], y: $0[1], width: $0[2] - $0[0], height: $0[3] - $0[1]) }.reduce(CGRect?.none) { a, r in a.map { $0.union(r) } ?? r }
     }
 
-    private func placeKey(_ b: BankLibrary.Bank?) -> String {
-        guard let p = b?.places[paper + "#" + q] else { return "" }
-        return "\(p.board)|\(p.strokes)|\(p.last)|\(p.rects)"
-    }
-
-    private func lookUpMarkscheme() async {
-        // a question imported with its answers' place (a textbook's answers pages: ms {page, y, path?}) has it stored, as on the laptop
-        if let m = lib.bank(workstreamId)?.questions[paper]?.merged(q)?["ms"], let page = m["page"]?.number, let y = m["y"]?.number {
-            ms = BankPdf.Spot(path: m["path"]?.string ?? paper, q: nil, page: Int(page), y: y)
-            msLooked = true
-            return
-        }
-        guard paper.lowercased().hasSuffix(".pdf") else { msLooked = true; return }
-        let root = store.folder, paper = paper, q = q
-        let msPath = lib.bank(workstreamId)?.papers.first { $0.path == paper }?.markscheme
-        let spot = await Task.detached(priority: .userInitiated) { BankPdf.markschemeSpot(root: root, paper: paper, q: q, markscheme: msPath) }.value
-        guard q == self.q else { return }
-        ms = spot
-        msLooked = true
+    private func placeKey(_ d: BankLibrary.Question?) -> String {
+        guard let p = d?.place else { return "" }
+        return "\(p.board)|\(p.strokes)|\(p.rects)"
     }
 
     /// The question's place on its board as a picture: the printout's pages there with the ink, each part of the place under the last.
-    private func renderClip(_ b: BankLibrary.Bank?) {
-        let key = placeKey(b)
-        guard let place = b?.places[paper + "#" + q], key != clipKey || clip == nil else { return }
+    private func renderClip(_ d: BankLibrary.Question?) {
+        let key = placeKey(d)
+        guard let place = d?.place, key != clipKey || clip == nil else { return }
         clipKey = key
         clip = BankClip.image(root: store.folder, board: place.board, rects: place.rects, width: 900)
     }
@@ -384,13 +372,13 @@ enum BankClip {
 /// The markscheme at a question: its PDF, scrolled to where the answer starts.
 struct MarkschemePane: View {
     let root: URL
-    let spot: BankPdf.Spot
+    let spot: BankLibrary.Spot
     let close: () -> Void
 
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Label(spot.q.map { "Markscheme at \(QuestionBank.qName($0))" } ?? "Markscheme", systemImage: "checkmark.seal")
+                Label(spot.q.map { "Markscheme at \(BankRow.qName($0))" } ?? "Markscheme", systemImage: "checkmark.seal")
                     .font(.nx(.callout, .semibold))
                 Spacer()
                 Button(action: close) { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }

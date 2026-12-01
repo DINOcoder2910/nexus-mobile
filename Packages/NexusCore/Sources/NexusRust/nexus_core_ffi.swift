@@ -460,7 +460,13 @@ fileprivate final class UniffiHandleMap<T>: @unchecked Sendable {
 
 
 // Public interface members begin here.
-
+// Magic number for the Rust proxy to call using the same mechanism as every other method,
+// to free the callback once it's dropped by Rust.
+private let IDX_CALLBACK_FREE: Int32 = 0
+// Callback return codes
+private let UNIFFI_CALLBACK_SUCCESS: Int32 = 0
+private let UNIFFI_CALLBACK_ERROR: Int32 = 1
+private let UNIFFI_CALLBACK_UNEXPECTED_ERROR: Int32 = 2
 
 #if swift(>=5.8)
 @_documentation(visibility: private)
@@ -579,6 +585,464 @@ fileprivate struct FfiConverterString: FfiConverter {
         writeBytes(&buf, value.utf8)
     }
 }
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterData: FfiConverterRustBuffer {
+    typealias SwiftType = Data
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Data {
+        let len: Int32 = try readInt(&buf)
+        return Data(try readBytes(&buf, count: Int(len)))
+    }
+
+    public static func write(_ value: Data, into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        writeBytes(&buf, value)
+    }
+}
+
+
+
+
+/**
+ * The laptop's backend (desktop/backend) over a data folder: the same commands, by the same names and with the same JSON, as the
+ * laptop's screens call (`call("bankHome", {"id": "chemistry"})`), so a feature's reading, writing and working out is written once.
+ * The answer is `{"ok": …}` or `{"error": "…"}`, as nexus-serve answers over HTTP. One command at a time (a lock); open it once
+ * per folder and keep it. The iPad has no folder watcher: when its sync writes files, tell it with `call("changed", {"paths": […]})`.
+ */
+public protocol BackendProtocol: AnyObject, Sendable {
+    
+    /**
+     * One command: `args` is a JSON object; the answer `{"ok": …}` or `{"error": "…"}`.
+     */
+    func call(cmd: String, args: String)  -> String
+    
+}
+/**
+ * The laptop's backend (desktop/backend) over a data folder: the same commands, by the same names and with the same JSON, as the
+ * laptop's screens call (`call("bankHome", {"id": "chemistry"})`), so a feature's reading, writing and working out is written once.
+ * The answer is `{"ok": …}` or `{"error": "…"}`, as nexus-serve answers over HTTP. One command at a time (a lock); open it once
+ * per folder and keep it. The iPad has no folder watcher: when its sync writes files, tell it with `call("changed", {"paths": […]})`.
+ */
+open class Backend: BackendProtocol, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_nexus_core_ffi_fn_clone_backend(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_nexus_core_ffi_fn_free_backend(handle, $0) }
+    }
+
+    
+    /**
+     * Read the data folder at `dir` (an absolute path). Fails with the reason when it is not a Nexus folder.
+     */
+public static func `open`(dir: String)throws  -> Backend  {
+    return try  FfiConverterTypeBackend_lift(try rustCallWithError(FfiConverterTypeBackendError_lift) {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_constructor_backend_open(
+        FfiConverterString.lower(dir),uniffiCallStatus
+    )
+})
+}
+    
+
+    
+    /**
+     * One command: `args` is a JSON object; the answer `{"ok": …}` or `{"error": "…"}`.
+     */
+open func call(cmd: String, args: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_method_backend_call(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(cmd),
+        FfiConverterString.lower(args),uniffiCallStatus
+    )
+})
+}
+    
+
+    
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeBackend: FfiConverter {
+    typealias FfiType = UInt64
+    typealias SwiftType = Backend
+
+    public static func lift(_ handle: UInt64) throws -> Backend {
+        return Backend(unsafeFromHandle: handle)
+    }
+
+    public static func lower(_ value: Backend) -> UInt64 {
+        return value.uniffiCloneHandle()
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Backend {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: Backend, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeBackend_lift(_ handle: UInt64) throws -> Backend {
+    return try FfiConverterTypeBackend.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeBackend_lower(_ value: Backend) -> UInt64 {
+    return FfiConverterTypeBackend.lower(value)
+}
+
+
+
+
+
+
+/**
+ * How the iPad and iPhone read a PDF for the backend (PDFKit; the laptop has PDFium). JSON across, as the rest of this file:
+ * - `info`: `{"sizes": [[w, h], …], "outline": [{"title", "page", "depth"}, …]}` (points; pages from 0), or `{"error": "…"}`
+ * - `pieces`: each page's pieces of text, `[[{"x", "y", "text"}, …], …]`, x and y where a piece starts as fractions of the page
+ * from its top left (the backend puts them into lines as PDFium's are), or `{"error": "…"}`
+ * - `page_png`: page `page` (from 0) as a PNG `width` pixels wide; empty when it can't
+ */
+public protocol PdfKit: AnyObject, Sendable {
+    
+    func info(path: String)  -> String
+    
+    func pieces(path: String)  -> String
+    
+    func pagePng(path: String, page: UInt32, width: UInt32)  -> Data
+    
+}
+/**
+ * How the iPad and iPhone read a PDF for the backend (PDFKit; the laptop has PDFium). JSON across, as the rest of this file:
+ * - `info`: `{"sizes": [[w, h], …], "outline": [{"title", "page", "depth"}, …]}` (points; pages from 0), or `{"error": "…"}`
+ * - `pieces`: each page's pieces of text, `[[{"x", "y", "text"}, …], …]`, x and y where a piece starts as fractions of the page
+ * from its top left (the backend puts them into lines as PDFium's are), or `{"error": "…"}`
+ * - `page_png`: page `page` (from 0) as a PNG `width` pixels wide; empty when it can't
+ */
+open class PdfKitImpl: PdfKit, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_nexus_core_ffi_fn_clone_pdfkit(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_nexus_core_ffi_fn_free_pdfkit(handle, $0) }
+    }
+
+    
+
+    
+open func info(path: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_method_pdfkit_info(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(path),uniffiCallStatus
+    )
+})
+}
+    
+open func pieces(path: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_method_pdfkit_pieces(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(path),uniffiCallStatus
+    )
+})
+}
+    
+open func pagePng(path: String, page: UInt32, width: UInt32) -> Data  {
+    return try!  FfiConverterData.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_method_pdfkit_page_png(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(path),
+        FfiConverterUInt32.lower(page),
+        FfiConverterUInt32.lower(width),uniffiCallStatus
+    )
+})
+}
+    
+
+    
+}
+
+
+
+// Put the implementation in a struct so we don't pollute the top-level namespace
+fileprivate struct UniffiCallbackInterfacePdfKit {
+
+    // Create the VTable using a series of closures.
+    // Swift automatically converts these into C callback functions.
+    //
+    // Store the vtable directly.
+    static let vtable: UniffiVTableCallbackInterfacePdfKit = UniffiVTableCallbackInterfacePdfKit(
+        uniffiFree: { (uniffiHandle: UInt64) -> () in
+            do {
+                try FfiConverterTypePdfKit.handleMap.remove(handle: uniffiHandle)
+            } catch {
+                print("Uniffi callback interface PdfKit: handle missing in uniffiFree")
+            }
+        },
+        uniffiClone: { (uniffiHandle: UInt64) -> UInt64 in
+            do {
+                return try FfiConverterTypePdfKit.handleMap.clone(handle: uniffiHandle)
+            } catch {
+                fatalError("Uniffi callback interface PdfKit: handle missing in uniffiClone")
+            }
+        },
+        info: { (
+            uniffiHandle: UInt64,
+            path: RustBuffer,
+            uniffiOutReturn: UnsafeMutablePointer<RustBuffer>,
+            uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
+        ) in
+            let makeCall = {
+                () throws -> String in
+                guard let uniffiObj = try? FfiConverterTypePdfKit.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return uniffiObj.info(
+                     path: try FfiConverterString.lift(path)
+                )
+            }
+
+            
+            let writeReturn = { uniffiOutReturn.pointee = FfiConverterString.lower($0) }
+            uniffiTraitInterfaceCall(
+                callStatus: uniffiCallStatus,
+                makeCall: makeCall,
+                writeReturn: writeReturn
+            )
+        },
+        pieces: { (
+            uniffiHandle: UInt64,
+            path: RustBuffer,
+            uniffiOutReturn: UnsafeMutablePointer<RustBuffer>,
+            uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
+        ) in
+            let makeCall = {
+                () throws -> String in
+                guard let uniffiObj = try? FfiConverterTypePdfKit.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return uniffiObj.pieces(
+                     path: try FfiConverterString.lift(path)
+                )
+            }
+
+            
+            let writeReturn = { uniffiOutReturn.pointee = FfiConverterString.lower($0) }
+            uniffiTraitInterfaceCall(
+                callStatus: uniffiCallStatus,
+                makeCall: makeCall,
+                writeReturn: writeReturn
+            )
+        },
+        pagePng: { (
+            uniffiHandle: UInt64,
+            path: RustBuffer,
+            page: UInt32,
+            width: UInt32,
+            uniffiOutReturn: UnsafeMutablePointer<RustBuffer>,
+            uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
+        ) in
+            let makeCall = {
+                () throws -> Data in
+                guard let uniffiObj = try? FfiConverterTypePdfKit.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return uniffiObj.pagePng(
+                     path: try FfiConverterString.lift(path),
+                     page: try FfiConverterUInt32.lift(page),
+                     width: try FfiConverterUInt32.lift(width)
+                )
+            }
+
+            
+            let writeReturn = { uniffiOutReturn.pointee = FfiConverterData.lower($0) }
+            uniffiTraitInterfaceCall(
+                callStatus: uniffiCallStatus,
+                makeCall: makeCall,
+                writeReturn: writeReturn
+            )
+        }
+    )
+
+    // Rust stores this pointer for future callback invocations, so it must live
+    // for the process lifetime (not just for the init function call).
+    //
+    // `nonisolated(unsafe)` is needed under Swift 6 strict concurrency.
+    // This is safe because the pointee is initialized once during static init
+    // and never mutated by either side of the FFI.  Its fields are C function pointers.
+    nonisolated(unsafe) static let vtablePtr: UnsafePointer<UniffiVTableCallbackInterfacePdfKit> = {
+        let ptr = UnsafeMutablePointer<UniffiVTableCallbackInterfacePdfKit>.allocate(capacity: 1)
+        ptr.initialize(to: vtable)
+        return UnsafePointer(ptr)
+    }()
+}
+
+private func uniffiCallbackInitPdfKit() {
+    uniffi_nexus_core_ffi_fn_init_callback_vtable_pdfkit(UniffiCallbackInterfacePdfKit.vtablePtr)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePdfKit: FfiConverter {
+    fileprivate static let handleMap = UniffiHandleMap<PdfKit>()
+
+    typealias FfiType = UInt64
+    typealias SwiftType = PdfKit
+
+    public static func lift(_ handle: UInt64) throws -> PdfKit {
+        if ((handle & 1) == 0) {
+            // Rust-generated handle, construct a new class that uses the handle to implement the
+            // interface
+            return PdfKitImpl(unsafeFromHandle: handle)
+        } else {
+            // Swift-generated handle, get the object from the handle map
+            return try handleMap.remove(handle: handle)
+        }
+    }
+
+    public static func lower(_ value: PdfKit) -> UInt64 {
+         if let rustImpl = value as? PdfKitImpl {
+             // Rust-implemented object.  Clone the handle and return it
+            return rustImpl.uniffiCloneHandle()
+         } else {
+            // Swift object, generate a new vtable handle and return that.
+            return handleMap.insert(obj: value)
+         }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PdfKit {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: PdfKit, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePdfKit_lift(_ handle: UInt64) throws -> PdfKit {
+    return try FfiConverterTypePdfKit.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePdfKit_lower(_ value: PdfKit) -> UInt64 {
+    return FfiConverterTypePdfKit.lower(value)
+}
+
+
 
 
 
@@ -946,6 +1410,81 @@ public func FfiConverterTypeStepCheck_lower(_ value: StepCheck) -> RustBuffer {
     return FfiConverterTypeStepCheck.lower(value)
 }
 
+
+public 
+enum BackendError: Swift.Error, Equatable, Hashable, Foundation.LocalizedError {
+
+    
+    
+    case Open(reason: String
+    )
+
+    
+
+    
+
+    
+    public var errorDescription: String? {
+        String(reflecting: self)
+    }
+    
+}
+
+#if compiler(>=6)
+extension BackendError: Sendable {}
+#endif
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeBackendError: FfiConverterRustBuffer {
+    typealias SwiftType = BackendError
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> BackendError {
+        let variant: Int32 = try readInt(&buf)
+        switch variant {
+
+        
+
+        
+        case 1: return .Open(
+            reason: try FfiConverterString.read(from: &buf)
+            )
+
+         default: throw UniffiInternalError.unexpectedEnumCase
+        }
+    }
+
+    public static func write(_ value: BackendError, into buf: inout [UInt8]) {
+        switch value {
+
+        
+
+        
+        
+        case let .Open(reason):
+            writeInt(&buf, Int32(1))
+            FfiConverterString.write(reason, into: &buf)
+            
+        }
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeBackendError_lift(_ buf: RustBuffer) throws -> BackendError {
+    return try FfiConverterTypeBackendError.lift(buf)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeBackendError_lower(_ value: BackendError) -> RustBuffer {
+    return FfiConverterTypeBackendError.lower(value)
+}
+
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
@@ -1152,6 +1691,16 @@ public func mathsCheck(lines: [String]) -> MathsCheck  {
 })
 }
 /**
+ * Hand the backend the app's PDF reader, once, before opening a `Backend`.
+ */
+public func setPdfReader(reader: PdfKit)  {try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_set_pdf_reader(
+        FfiConverterTypePdfKit_lower(reader),uniffiCallStatus
+    )
+}
+}
+/**
  * Events (JSON array, as the reader gives them) as beats: `[{"say", "steps"}]`.
  */
 public func tutorBeats(events: String) -> String  {
@@ -1257,6 +1806,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_nexus_core_ffi_checksum_func_maths_check() != 1330) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_nexus_core_ffi_checksum_func_set_pdf_reader() != 4683) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_nexus_core_ffi_checksum_func_tutor_beats() != 51600) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -1278,6 +1830,18 @@ private let initializationResult: InitializationResult = {
     if (uniffi_nexus_core_ffi_checksum_func_tutor_system_prompt() != 51894) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_nexus_core_ffi_checksum_method_backend_call() != 26161) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_method_pdfkit_info() != 1535) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_method_pdfkit_pieces() != 61614) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_method_pdfkit_page_png() != 24282) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_nexus_core_ffi_checksum_method_replyreader_end() != 3940) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -1290,10 +1854,14 @@ private let initializationResult: InitializationResult = {
     if (uniffi_nexus_core_ffi_checksum_method_replyreader_sentences() != 28382) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_nexus_core_ffi_checksum_constructor_backend_open() != 35324) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_nexus_core_ffi_checksum_constructor_replyreader_new() != 29446) {
         return InitializationResult.apiChecksumMismatch
     }
 
+    uniffiCallbackInitPdfKit()
     return InitializationResult.ok
 }()
 
