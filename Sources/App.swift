@@ -337,6 +337,10 @@ struct RootView: View {
         .environment(\.selectScreen, { s in
             if s == screen { toFirstPage() } else { screen = s }
         })
+        .environment(\.screenAgain, {
+            store.openBoard = nil
+            if !detailPath.isEmpty { detailPath = [] }
+        })
     }
 
     /// The screen and the pages opened from it, with Back between them.
@@ -633,10 +637,16 @@ struct RootView: View {
 
 /// Picks a screen in the iPad's sidebar (a workstream just made opens there, and the sidebar follows); nil on the iPhone.
 private struct SelectScreenKey: EnvironmentKey { static let defaultValue: ((Screen) -> Void)? = nil }
+/// The iPad's sidebar list picking the screen it already has: the board closes, and the screens a link opened on top go.
+private struct ScreenAgainKey: EnvironmentKey { static let defaultValue: (() -> Void)? = nil }
 extension EnvironmentValues {
     var selectScreen: ((Screen) -> Void)? {
         get { self[SelectScreenKey.self] }
         set { self[SelectScreenKey.self] = newValue }
+    }
+    var screenAgain: (() -> Void)? {
+        get { self[ScreenAgainKey.self] }
+        set { self[ScreenAgainKey.self] = newValue }
     }
 }
 

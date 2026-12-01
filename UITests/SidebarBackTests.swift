@@ -108,7 +108,10 @@ final class SidebarBackTests: XCTestCase {
         shot("nav-unit-\(mode)")
 
         // 4. A board over the unit (found from the sidebar), closed: the unit is still there, not the subject's first page
+        // the sidebar stepping back out of the subject leaves the page where it is
         el("subject-back").tap()
+        sleep(2)
+        XCTAssertTrue(unitBar.exists, "stepping out of the subject in the sidebar took the page off R1.2")
         let field = app.textFields["notebook-find"].firstMatch
         var up = 0
         while !(field.exists && field.isHittable) && up < 8 { sidebar.swipeDown(velocity: .slow); up += 1 }

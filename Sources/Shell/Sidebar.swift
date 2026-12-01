@@ -39,6 +39,8 @@ struct Sidebar: View {
     @Environment(\.scenePhase) private var phase
     /// The iPad picks a screen through the window (the screen showing, picked again, goes back to its first page); nil on the iPhone.
     @Environment(\.selectScreen) private var selectScreen
+    /// The iPad: the screen's row picked again by the list (closes the board, takes back what a link opened on top).
+    @Environment(\.screenAgain) private var screenAgain
     /// What the find field at the top holds; while it holds something, the sidebar lists what it finds.
     @State private var find = ""
     @FocusState private var findFocused: Bool
@@ -802,29 +804,41 @@ struct Sidebar: View {
     /// screen shows it (and closes the board, also when it is the screen that was showing under the board). Picking a subject's
     /// name steps inside it.
     private var listSelection: Binding<SidebarItem?> {
-        Binding<SidebarItem?>(get: {
-            if let b = store.openBoard { return SidebarItem.board(b.path) }
-            // a subject's page: the part it shows, where the sidebar shows the subject's parts
-            if case .subject(let id)? = selection, inside == id || isOpen(id) { return .part(id, SubjectNav.shared.tab(id)) }
-            return selection.map { SidebarItem.screen($0) }
-        }, set: { new in
+        Binding<SidebarItem?>(get: { picked }, set: { new in
+            // The list also sets the pick it already has (the row picked again, and on its own when its rows change: stepping out
+            // of a subject did, which took the page back to its first page, Dec 1 2026). That only closes the board, and takes back
+            // the screens a link opened on top; a part or a screen picked anew starts from its first page.
+            if new != nil, new == picked { again(); return }
             switch new {
             case .board(let p)?:
                 if store.openBoard?.path != p { store.openBoard = .init(path: p, focus: nil) }
             case .part(let id, let tab)?:
+                if selection == .subject(id) && SubjectNav.shared.tab(id) == tab { again(); return }
                 SubjectNav.shared.tabs[id] = tab
                 go(.subject(id))
             case .screen(var s)?:
                 if case .subject(let id) = s, inside != id { withAnimation(Kit.spring) { inside = id } }
                 // a notebook's row steps inside it, also when its page is the one already showing
                 if case .notebook(let p) = s { s = .notebook(step(into: p)) }
-                go(s)
+                if s == selection { again() } else { go(s) }
             case nil:
                 // the collapsed split view (a narrow window) going back to the sidebar
                 selection = nil
                 if store.openBoard != nil { store.openBoard = nil }
             }
         })
+    }
+
+    private func again() {
+        if let screenAgain { screenAgain() } else { store.openBoard = nil }
+    }
+
+    /// What the list shows as picked: the open board's row, a subject's part where its parts show, else the screen's row.
+    private var picked: SidebarItem? {
+        if let b = store.openBoard { return SidebarItem.board(b.path) }
+        // a subject's page: the part it shows, where the sidebar shows the subject's parts
+        if case .subject(let id)? = selection, inside == id || isOpen(id) { return .part(id, SubjectNav.shared.tab(id)) }
+        return selection.map { SidebarItem.screen($0) }
     }
 
     /// Groups are open unless closed; the closed ones are remembered. A group of schools only (Applications lists them) starts
