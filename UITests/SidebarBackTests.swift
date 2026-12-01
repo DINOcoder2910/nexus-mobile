@@ -1,0 +1,138 @@
+// covers: Sources/Shell/{Sidebar,SubjectPage}.swift, Sources/Study/StudyPage.swift, Sources/App.swift
+import XCTest
+
+/// Getting around on the iPad (Dec 1 2026: the sidebar was "annoying to navigate", Back "went all the way back", especially in
+/// Chemistry, and the folder arrow acted like a tap on the whole subject). The arrow only opens the folder; inside a subject the
+/// sidebar's parts show the subject page's own tabs; pages opened inside go Back one at a time; and a board opened over a page
+/// comes back to that very page when it closes. The screenshots ("nav-…") are in the UI check's artifact.
+final class SidebarBackTests: XCTestCase {
+    var app = XCUIApplication()
+
+    override func setUpWithError() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom != .pad, "iPad only")
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .landscapeLeft
+    }
+
+    func shot(_ name: String) {
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.name = name
+        a.lifetime = .keepAlways
+        add(a)
+        print("UISTEP \(Date().timeIntervalSince1970) \(name)")
+    }
+
+    func el(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
+
+    /// The sidebar's list (by its own label, not by a row scrolling can take away).
+    var sidebar: XCUIElement { app.collectionViews["Sidebar"].exists ? app.collectionViews["Sidebar"] : app.collectionViews.firstMatch }
+
+    /// Swipes the sidebar up (then back down, for a row above the screen) until `e` can be tapped, clear of the footer icons.
+    func reach(_ e: XCUIElement, _ what: String) {
+        var tries = 0
+        while !(e.exists && e.isHittable) && tries < 10 { sidebar.swipeUp(velocity: .slow); tries += 1 }
+        var back = 0
+        while !(e.exists && e.isHittable) && back < 12 { sidebar.swipeDown(velocity: .slow); back += 1 }
+        let bottom = app.windows.firstMatch.frame.maxY
+        if e.exists && e.frame.maxY > bottom - 140 { sidebar.swipeUp(velocity: .slow) }
+        XCTAssertTrue(e.waitForExistence(timeout: 5) && e.isHittable, "can't reach " + what)
+    }
+
+    /// The page's own Back: the first button of the navigation bar furthest right (the sidebar has a bar of its own, "Nexus").
+    func pageBack(_ why: String) {
+        let bars = app.navigationBars.allElementsBoundByIndex.filter { $0.exists && $0.frame.width > 0 }
+        let bar = bars.max { $0.frame.minX < $1.frame.minX }
+        let b = bar?.buttons.element(boundBy: 0)
+        XCTAssertTrue(b?.exists == true, why)
+        b?.tap()
+        sleep(2)
+    }
+
+    /// Taps a field until it has the keyboard, then types (a tap on a settling screen can be dropped).
+    func enter(_ text: String, into field: XCUIElement) {
+        var tries = 0
+        repeat {
+            field.tap()
+            tries += 1
+            if (field.value(forKey: "hasKeyboardFocus") as? Bool) == true { break }
+            sleep(1)
+        } while tries < 5
+        field.typeText(text)
+    }
+
+    func run(dark: Bool) {
+        let mode = dark ? "dark" : "light"
+        app.launchArguments = ["-NexusTestNestedNotebooks"] + (dark ? ["-NexusTestDark"] : [])
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Today"].firstMatch.waitForExistence(timeout: 30), "the sidebar isn't up")
+        sleep(2)
+        shot("nav-sidebar-\(mode)")
+
+        // 1. The folder arrow opens the folder, and only that: the sidebar stays on every subject, the page stays on Today
+        let arrow = app.buttons["Expand Chemistry HL"].firstMatch
+        reach(arrow, "Chemistry HL's arrow")
+        arrow.tap()
+        let folderStudy = el("subject-study-chemistry-hl")
+        if !folderStudy.waitForExistence(timeout: 5) { sidebar.swipeUp(velocity: .slow) }
+        // a stalled simulator can take half a minute to open a folder (ci-lessons, SidebarTreeTests' "School")
+        XCTAssertTrue(folderStudy.waitForExistence(timeout: 40), "Chemistry HL didn't open as a folder")
+        XCTAssertFalse(el("subject-back").exists, "the arrow stepped inside Chemistry HL as well as opening it")
+        XCTAssertFalse(el("ws-menu").exists, "the arrow opened Chemistry HL's page as well as the folder")
+        sleep(1)
+        shot("nav-folder-\(mode)")
+        app.buttons["Collapse Chemistry HL"].firstMatch.tap()
+        sleep(1)
+
+        // 2. The name steps inside; the sidebar's Study is the page's Study tab (the page's header stays)
+        let name = sidebar.staticTexts["Chemistry HL"].firstMatch
+        reach(name, "Chemistry HL's name")
+        name.tap()
+        XCTAssertTrue(el("subject-back").waitForExistence(timeout: 10), "didn't step inside Chemistry HL")
+        XCTAssertTrue(el("ws-menu").waitForExistence(timeout: 15), "Chemistry HL's page didn't open")
+        let study = el("subject-study-chemistry-hl")
+        XCTAssertTrue(study.waitForExistence(timeout: 10), "no Study among Chemistry HL's parts")
+        study.tap()
+        XCTAssertTrue(el("study-theme-R1").waitForExistence(timeout: 15), "the sidebar's Study didn't show the units")
+        XCTAssertTrue(el("ws-menu").exists, "the sidebar's Study replaced the subject's page instead of showing its Study tab")
+        sleep(2)
+        shot("nav-subject-study-\(mode)")
+
+        // 3. Two pages in: a theme, then a unit
+        el("study-theme-R1").tap()
+        let unitRow = el("study-unit-R1.2")
+        XCTAssertTrue(unitRow.waitForExistence(timeout: 10), "R1's units didn't open")
+        unitRow.tap()
+        let unitBar = app.navigationBars["R1.2"].firstMatch
+        XCTAssertTrue(unitBar.waitForExistence(timeout: 10), "R1.2 didn't open")
+        sleep(1)
+        shot("nav-unit-\(mode)")
+
+        // 4. A board over the unit (found from the sidebar), closed: the unit is still there, not the subject's first page
+        el("subject-back").tap()
+        let field = app.textFields["notebook-find"].firstMatch
+        var up = 0
+        while !(field.exists && field.isHittable) && up < 8 { sidebar.swipeDown(velocity: .slow); up += 1 }
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "no find field at the top of the sidebar")
+        enter("Calorimetry\n", into: field)
+        let close = app.buttons.matching(NSPredicate(format: "label == 'Close the board'")).firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 30), "Calorimetry didn't open")
+        sleep(3)
+        shot("nav-board-\(mode)")
+        close.tap()
+        XCTAssertTrue(unitBar.waitForExistence(timeout: 15), "closing the board didn't come back to R1.2")
+        sleep(1)
+        shot("nav-after-board-\(mode)")
+
+        // 5. Back one step at a time: the unit's theme, then the subject's Study tab (still on Study)
+        pageBack("no Back on R1.2")
+        XCTAssertTrue(unitRow.waitForExistence(timeout: 10), "Back from R1.2 didn't go to R1's units")
+        shot("nav-back-1-\(mode)")
+        pageBack("no Back on R1's units")
+        XCTAssertTrue(el("study-theme-R1").waitForExistence(timeout: 10), "Back from R1's units didn't go to the Study tab")
+        XCTAssertTrue(el("ws-menu").exists, "Back went past Chemistry HL's page")
+        shot("nav-back-2-\(mode)")
+    }
+
+    func testGettingAroundLight() { run(dark: false) }
+    func testGettingAroundDark() { run(dark: true) }
+}

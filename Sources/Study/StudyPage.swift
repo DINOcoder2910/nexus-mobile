@@ -36,6 +36,12 @@ struct StudyPage: View {
                 EmptyNote(title: "No study folder here", detail: "A workstream's Study comes from its study/ folder, which the laptop's Study tab makes.", icon: "questionmark.folder")
             }
         }
+        // what the units card and the bank open, on top with Back to here. On the page, not on the list inside it: the list is one
+        // of two layouts (wide or narrow) and goes while the folder is read again, and a destination that goes takes every page
+        // it opened with it, so Back "went all the way back" (Dec 1 2026)
+        .navigationDestination(item: $openTheme) { code in ThemeUnitsView(workstreamId: workstreamId, theme: code) }
+        .navigationDestination(item: $openUnit) { code in UnitDetailView(workstreamId: workstreamId, code: code) }
+        .navigationDestination(item: $openQuestion) { t in BankQuestionView(workstreamId: workstreamId, paper: t.paper, q: t.q) }
         .navigationTitle(lib.study(workstreamId).map { "\($0.workstream.name) · Study" } ?? "Study")
         .navigationBarTitleDisplayMode(.inline)
         .studyRefresh(store)
@@ -141,9 +147,6 @@ struct StudyPage: View {
         }
         .listStyle(.insetGrouped)
         .refreshable { lib.load(store) }
-        .navigationDestination(item: $openTheme) { code in ThemeUnitsView(workstreamId: workstreamId, theme: code) }
-        .navigationDestination(item: $openUnit) { code in UnitDetailView(workstreamId: workstreamId, code: code) }
-        .navigationDestination(item: $openQuestion) { t in BankQuestionView(workstreamId: workstreamId, paper: t.paper, q: t.q) }
     }
 }
 

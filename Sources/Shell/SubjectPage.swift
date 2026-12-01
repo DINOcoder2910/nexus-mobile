@@ -10,7 +10,12 @@ struct SubjectPage: View {
     let go: (Screen) -> Void
     @Environment(NexusStore.self) private var store
     @Environment(\.horizontalSizeClass) private var size
-    @State private var tab: Tab = .overview
+    @Environment(\.selectScreen) private var selectScreen
+    /// Which part shows, kept per subject (SubjectNav): the sidebar's parts inside the subject pick it too, and it stays when a
+    /// page opened from it closes or a board over it closes.
+    private var tab: Binding<Tab> {
+        Binding(get: { SubjectNav.shared.tab(workstreamId) }, set: { SubjectNav.shared.tabs[workstreamId] = $0 })
+    }
     @State private var notebooks: [String] = []
     @State private var boards: [Notebook.BoardRef] = []
     @State private var actions = NotebookActions()
@@ -42,7 +47,7 @@ struct SubjectPage: View {
                 .padding(.horizontal, size == .regular ? 28 : 16)
                 .padding(.top, 4)
             Group {
-                switch tab {
+                switch tab.wrappedValue {
                 case .overview: overview(w)
                 case .tasks: WorkstreamView(workstreamId: w.id)
                 case .notebooks: notebooksTab(w)
@@ -62,7 +67,7 @@ struct SubjectPage: View {
                     .disabled(store.snapshot.readOnlyReason != nil)
                 let due = lib.due(w.id)
                 if due > 0 {
-                    Button { withAnimation(Kit.spring) { tab = .study } } label: { Text("Review \(due)") }
+                    Button { withAnimation(Kit.spring) { tab.wrappedValue = .study } } label: { Text("Review \(due)") }
                         .buttonStyle(.kitPrimary)
                 }
                 // the workstream's menu (the laptop's ⋯ on a subject page)
@@ -71,7 +76,10 @@ struct SubjectPage: View {
             }
         }
         .workstreamPrompts(wsActions, store: store)
-        .onAppear { wsActions.made = { id in go(.subject(id)) } }
+        .onAppear {
+            // a workstream made from here opens in the sidebar (which steps inside it) on the iPad; pushed on the iPhone's tab
+            wsActions.made = { id in if let selectScreen { selectScreen(.subject(id)) } else { go(.subject(id)) } }
+        }
         .spanishSetupMenu(w.id)
         .notebookPrompts(actions, store: store)
         .task(id: "\(w.id)|\(store.notebooksVersion)|\(store.snapshot.loadedAt)") { readNotebooks(w) }
@@ -90,7 +98,7 @@ struct SubjectPage: View {
                 Text(summary(w)).font(.nx(.body)).foregroundStyle(Kit.muted)
             }
             ScrollView(.horizontal, showsIndicators: false) {
-                KitSwitch(items: tabs(w), selection: $tab)
+                KitSwitch(items: tabs(w), selection: tab)
             }
             .padding(.bottom, 12)
         }
@@ -159,7 +167,7 @@ struct SubjectPage: View {
 
     private func nextUp(_ w: Workstream) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            cardHead("Next up", link: "All") { withAnimation(Kit.spring) { tab = .tasks } }
+            cardHead("Next up", link: "All") { withAnimation(Kit.spring) { tab.wrappedValue = .tasks } }
             let list = next(w)
             VStack(spacing: 0) {
                 if list.isEmpty {
@@ -182,7 +190,7 @@ struct SubjectPage: View {
     private func studyCard(_ w: Workstream) -> some View {
         if let s = lib.study(w.id) {
             VStack(alignment: .leading, spacing: 10) {
-                cardHead("Study", link: "Open") { withAnimation(Kit.spring) { tab = .study } }
+                cardHead("Study", link: "Open") { withAnimation(Kit.spring) { tab.wrappedValue = .study } }
                 VStack(alignment: .leading, spacing: 12) {
                     let units = s.units ?? []
                     if units.isEmpty {
@@ -217,7 +225,7 @@ struct SubjectPage: View {
 
     private func notebooksCard(_ w: Workstream) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            cardHead("Notebooks", link: notebooks.isEmpty ? nil : "All") { withAnimation(Kit.spring) { tab = .notebooks } }
+            cardHead("Notebooks", link: notebooks.isEmpty ? nil : "All") { withAnimation(Kit.spring) { tab.wrappedValue = .notebooks } }
             if boards.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(notebooks.isEmpty ? "No notebook is named for \(w.name) yet. A notebook called \(w.name.components(separatedBy: " ")[0]) shows here."
@@ -263,8 +271,8 @@ struct SubjectPage: View {
 
     private func filesCard(_ w: Workstream) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            cardHead("Files", link: "All") { withAnimation(Kit.spring) { tab = .files } }
-            Button { withAnimation(Kit.spring) { tab = .files } } label: {
+            cardHead("Files", link: "All") { withAnimation(Kit.spring) { tab.wrappedValue = .files } }
+            Button { withAnimation(Kit.spring) { tab.wrappedValue = .files } } label: {
                 HStack(spacing: 12) {
                     Image(systemName: "folder").font(.system(size: 18)).foregroundStyle(Kit.muted)
                         .frame(width: 38, height: 38).background(Kit.hover, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
@@ -311,6 +319,15 @@ struct SubjectPage: View {
         notebooks = SubjectNotebooks.match(name: w.name, aliases: w.aliases, candidates: candidates)
         boards = Array(notebooks.flatMap { Notebook.level(root, $0).boards }.prefix(8))
     }
+}
+
+/// Which part of each subject's page shows (Overview, Tasks, Notebooks, Study, Files), shared by the page and the sidebar's parts
+/// inside the subject, so the two are one set of buttons (Dec 1 2026: the sidebar's Study replaced the page with another Study screen).
+@Observable
+final class SubjectNav {
+    static let shared = SubjectNav()
+    var tabs: [String: SubjectPage.Tab] = [:]
+    func tab(_ id: String) -> SubjectPage.Tab { tabs[id] ?? .overview }
 }
 
 /// How much of a subject's units is covered, as a ring: done in the accent, partly in amber.

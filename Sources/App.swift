@@ -191,6 +191,11 @@ struct RootView: View {
     /// This window's phase.
     @Environment(\.scenePhase) private var phase
     @State private var screen: Screen? = .today
+    /// The iPad: the screens a link inside the screen opened on top of it (a subject's notebook, Today's study card, a school), so
+    /// Back goes one step at a time; picking a place in the sidebar starts again from that place (Dec 1 2026).
+    @State private var detailPath: [Screen] = []
+    /// Changed to take the screen back to its first page (the sidebar's row picked again, also over pages a page pushed itself).
+    @State private var detailRound = 0
     @State private var columns = NavigationSplitViewVisibility.all
     /// On the iPhone the sidebar and the screen are one stack: it opens on the screen (Today), with the sidebar one step back.
     @State private var compactColumn = NavigationSplitViewColumn.detail
@@ -225,6 +230,7 @@ struct RootView: View {
             guard let now else { return }
             if !Device.isPhone && ClaudeChatSession.shared.presented == "main" { ClaudeChatSession.shared.conversation("main").looking = lookingName(now) }
             store.openBoard = nil
+            detailPath = []
             // the iPhone has no selection: the screen goes to its tab, and the ask is cleared so the same one works again
             if Device.isPhone { showOnPhone(now); screen = nil }
         }
@@ -309,39 +315,83 @@ struct RootView: View {
             Sidebar(selection: $screen)
                 .navigationSplitViewColumnWidth(min: 240, ideal: 280, max: 340)
         } detail: {
-            // an open board takes the detail column, beside the sidebar (its bar shows and hides the sidebar)
-            if let target = store.openBoard {
-                BoardPanes(main: target, columns: $columns).id(target.id)
-            } else {
-                NavigationStack {
-                    detail
-                        .toolbar {
-                            // the laptop's pinned Claude column (Ctrl+Shift+J): the conversation beside the screen
-                            if screen != .claude && store.snapshot.isDataFolder {
-                                ToolbarItem(placement: .topBarTrailing) {
-                                    Button {
-                                        if claude.presented == nil { ClaudeChatSession.open(looking: lookingName(screen ?? .today)) } else { claude.presented = nil }
-                                    } label: {
-                                        Label("Claude", systemImage: claude.presented == nil ? "sparkles" : "sparkles.rectangle.stack.fill")
-                                    }
-                                    .accessibilityIdentifier("claude-column")
-                                }
-                            }
-                        }
-                }
-                .id(screen)
-                .inspector(isPresented: Binding(get: { claude.presented != nil && screen != .claude }, set: { if !$0 { claude.presented = nil } })) {
-                    // its own header row in view (an inspector's toolbar items would join the screen's toolbar, even while it is closed)
-                    Group {
-                        if let key = claude.presented {
-                            ClaudeChatView(conversation: key, onClose: { claude.presented = nil }, inColumn: true)
-                        }
+            // An open board takes the detail column, beside the sidebar (its bar shows and hides the sidebar). The screen's pages stay
+            // under it, hidden, so closing the board comes back to the very page it was opened from (a Study unit, a question, a
+            // subject's tab), not to the screen's first page (Dec 1 2026: Back "went all the way back"). The board is the stack's
+            // overlay, so the stack stays the column's own (its bar is the column's, with the sidebar button).
+            let boardOpen = store.openBoard != nil
+            detailStack
+                .opacity(boardOpen ? 0 : 1)
+                .allowsHitTesting(!boardOpen)
+                .accessibilityHidden(boardOpen)
+                // its keys (Esc, Return…) wait under the board too
+                .disabled(boardOpen)
+                .overlay {
+                    if let target = store.openBoard {
+                        BoardPanes(main: target, columns: $columns).id(target.id)
                     }
-                    .inspectorColumnWidth(min: 320, ideal: 400, max: 520)
                 }
-            }
         }
         .overlay(alignment: .bottom) { UndoBar().animation(.snappy, value: store.toast) }
+        // the sidebar's rows and a workstream just made pick a screen; the one showing, picked again, goes back to its first page
+        .environment(\.selectScreen, { s in
+            if s == screen { toFirstPage() } else { screen = s }
+        })
+    }
+
+    /// The screen and the pages opened from it, with Back between them.
+    private var detailStack: some View {
+        NavigationStack(path: $detailPath) {
+            detail
+                .claudeColumnButton(screen ?? .today, store: store, looking: lookingName)
+                .navigationDestination(for: Screen.self) { s in
+                    screenView(s, go: openOnTop)
+                        .claudeColumnButton(s, store: store, looking: lookingName)
+                }
+        }
+        .id(DetailKey(screen: screen, round: detailRound))
+        .inspector(isPresented: Binding(get: { claude.presented != nil && screen != .claude && store.openBoard == nil }, set: { if !$0 { claude.presented = nil } })) {
+            // its own header row in view (an inspector's toolbar items would join the screen's toolbar, even while it is closed)
+            Group {
+                if let key = claude.presented {
+                    ClaudeChatView(conversation: key, onClose: { claude.presented = nil }, inColumn: true)
+                }
+            }
+            .inspectorColumnWidth(min: 320, ideal: 400, max: 520)
+        }
+    }
+
+    /// What tells the screen to start again: another screen, or the same one picked again.
+    private struct DetailKey: Hashable {
+        let screen: Screen?
+        let round: Int
+    }
+
+    /// Back to the screen's first page (and the board closed): its sidebar row picked again.
+    private func toFirstPage() {
+        store.openBoard = nil
+        detailPath = []
+        detailRound += 1
+    }
+
+    /// A link inside a screen on the iPad. A place of its own in the sidebar (Today, Planner, Settings…) is picked there; anything
+    /// else (a subject, a notebook, a school, a Study page, a folder) opens on top, with Back to the page it was opened from. A page
+    /// already in the stack (a notebook's crumbs) goes back to it instead of opening again.
+    private func openOnTop(_ s: Screen) {
+        if Self.isPlace(s) { screen = s; return }
+        store.openBoard = nil
+        if s == screen { toFirstPage(); return }
+        if let i = detailPath.lastIndex(of: s) { detailPath.removeSubrange((i + 1)...); return }
+        detailPath.append(s)
+    }
+
+    /// The screens that are places of the sidebar (a row or an icon of their own): a link to one picks it.
+    static func isPlace(_ s: Screen) -> Bool {
+        switch s {
+        case .workstream, .notebook, .school, .subject, .studyPage, .oralPage: return false
+        case .files(let path): return path.isEmpty
+        default: return true
+        }
     }
 
     private var claude: ClaudeChatSession { .shared }
@@ -437,7 +487,7 @@ struct RootView: View {
 
     @ViewBuilder
     private var detail: some View {
-        screenView(screen ?? .today, go: { screen = $0 })
+        screenView(screen ?? .today, go: openOnTop)
     }
 
     /// One screen. `go` is where a link inside it goes (the split view's selection, or a push on the iPhone's tab).
@@ -577,6 +627,35 @@ struct RootView: View {
         case .inbox: tab = .inbox; inboxPath = []
         case .notebook, .boardSearch, .boards, .subject: tab = .subjects; subjectsPath = [s]
         default: tab = .more; morePath = [s]
+        }
+    }
+}
+
+/// Picks a screen in the iPad's sidebar (a workstream just made opens there, and the sidebar follows); nil on the iPhone.
+private struct SelectScreenKey: EnvironmentKey { static let defaultValue: ((Screen) -> Void)? = nil }
+extension EnvironmentValues {
+    var selectScreen: ((Screen) -> Void)? {
+        get { self[SelectScreenKey.self] }
+        set { self[SelectScreenKey.self] = newValue }
+    }
+}
+
+private extension View {
+    /// The laptop's pinned Claude column (Ctrl+Shift+J): the ✦ in the screen's toolbar opens the conversation beside it.
+    @MainActor
+    func claudeColumnButton(_ s: Screen, store: NexusStore, looking: @escaping (Screen) -> String) -> some View {
+        toolbar {
+            if s != .claude && store.snapshot.isDataFolder {
+                ToolbarItem(placement: .topBarTrailing) {
+                    let claude = ClaudeChatSession.shared
+                    Button {
+                        if claude.presented == nil { ClaudeChatSession.open(looking: looking(s)) } else { claude.presented = nil }
+                    } label: {
+                        Label("Claude", systemImage: claude.presented == nil ? "sparkles" : "sparkles.rectangle.stack.fill")
+                    }
+                    .accessibilityIdentifier("claude-column")
+                }
+            }
         }
     }
 }

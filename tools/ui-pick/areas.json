@@ -37,7 +37,7 @@
   "groups": {
     "board": [
       "Sources/Boards/{BoardBar,BoardBar+Compact,BoardBar+Modes,PhoneToolPill,BoardController,BoardController+Bar,BoardController+Edit,BoardController+Tools}.swift",
-      "Sources/Boards/{BoardViewController,BoardHost,BoardStore,BoardsView,BoardTheme,BoardItemViews,BoardTools,ToolViews,BoardPanes}.swift",
+      "Sources/Boards/{BoardViewController,BoardHost,BoardStore,BoardsView,BoardTheme,BoardItemViews,BoardTools,ToolViews,BoardPanes,BoardController+Open}.swift",
       "Sources/Boards/{BoardHoldMenu,BoardShortcuts,QuickRing,HoldWatcher,InkConvert,StrokeExport,BoardImage,BoardExport,TextBlockView,Tape,SideBySide}.swift",
       "NC/{Board,BoardFit,Shapes,Tools,TextLook,BlockFacts}.swift"
     ],
