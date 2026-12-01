@@ -1,0 +1,184 @@
+import Foundation
+
+/// Your devices together, Phone Link-style (the laptop's docs/sync.md "Between your devices"): the clipboard passed between the
+/// iPhone or iPad and the laptop, Ring my laptop, and each device's battery. Nothing new on the hub: each device writes only its
+/// own small file in the data folder, `devices/<slug>.device` (JSON), and a copied picture beside it as `devices/<slug>-clip.png`;
+/// sync carries them like any file. The same shape and slug rule as the laptop's backend devices.rs.
+///
+/// ```json
+/// { "version": 1, "device": "Murtaza's iPhone", "app": "nexus-mobile", "at": "2026-12-01T14:02:11.000Z",
+///   "battery": { "level": 0.82, "charging": true, "at": "…" },
+///   "clip": { "id": "…", "at": "…", "kind": "text", "text": "…" },      (or "kind": "image", "file": "devices/<slug>-clip.png")
+///   "ring": { "id": "…", "at": "…", "to": "Zephyrus Duo 16" } }         (to: null rings every other device)
+/// ```
+public enum DeviceLink {
+    public static let folder = "devices"
+    public static let app = "nexus-mobile"
+    public static let laptopApp = "nexus-desktop"
+    /// a clip or a ring older than this is not acted on
+    public static let freshSeconds: TimeInterval = 120
+    /// what a shared copy may be: longer text or bigger pictures stay on the device they were copied on
+    public static let textMax = 256 * 1024
+    public static let imageMax = 12 * 1024 * 1024
+    public static let gitignore = "# your devices' clipboard and status (Nexus): synced between them, never backed up\n*\n!.gitignore\n"
+
+    /// The device's name as a file name: "Zephyrus Duo 16" -> "zephyrus-duo-16", "Murtaza’s iPhone" -> "murtaza-s-iphone".
+    public static func slug(_ name: String) -> String {
+        var out = ""
+        for u in name.trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars {
+            let ascii = u.isASCII ? Character(u).lowercased() : ""
+            if let c = ascii.first, c.isLetter || c.isNumber {
+                out.append(c)
+            } else if !out.isEmpty && !out.hasSuffix("-") {
+                out.append("-")
+            }
+        }
+        while out.hasSuffix("-") { out.removeLast() }
+        return out.isEmpty ? "device" : out
+    }
+
+    public static func filePath(_ device: String) -> String { "\(folder)/\(slug(device)).device" }
+    public static func clipPath(_ device: String) -> String { "\(folder)/\(slug(device))-clip.png" }
+
+    /// A fresh id for a clip or a ring.
+    public static func newId() -> String { String(UUID().uuidString.replacingOccurrences(of: "-", with: "").prefix(16)).lowercased() }
+
+    /// Every device's file in a data folder (conflict copies and unreadable files left out), the newest first.
+    public static func all(_ root: URL) -> [DeviceInfo] {
+        let dir = root.appendingPathComponent(folder, isDirectory: true)
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: dir.path) else { return [] }
+        var out: [DeviceInfo] = []
+        for n in names.sorted() where n.hasSuffix(".device") && !n.contains(" (conflict ") {
+            guard let d = try? Data(contentsOf: dir.appendingPathComponent(n)), let v = DeviceInfo.parse(d) else { continue }
+            out.append(v)
+        }
+        return out.sorted { $0.at > $1.at }
+    }
+
+    /// The laptop (the newest-heard of, when there are several), from this device's point of view.
+    public static func laptop(_ root: URL, me: String) -> DeviceInfo? {
+        all(root).first { $0.app == laptopApp && $0.device.caseInsensitiveCompare(me) != .orderedSame }
+    }
+
+    /// The newest copy shared by another device that is still worth pasting (any age: Paste from laptop is asked for by hand).
+    public static func newestClip(_ root: URL, me: String) -> (from: DeviceInfo, clip: DeviceClip)? {
+        let others = all(root).filter { $0.device.caseInsensitiveCompare(me) != .orderedSame }
+        return others.compactMap { d in d.clip.map { (d, $0) } }.max { $0.1.at < $1.1.at }
+    }
+
+    /// Whether a clip's or a ring's time is within the last two minutes (a minute ahead allowed for clocks).
+    public static func isFresh(_ at: String, now: Date = Date()) -> Bool {
+        guard let d = DropFolder.date(at) else { return false }
+        let age = now.timeIntervalSince(d)
+        return age <= freshSeconds && age >= -60
+    }
+
+    /// This device's file changed by `change` (what was there kept), as the text to write; with the battery, clip or ring set.
+    public static func updated(_ old: Data?, device: String, now: Date = Date(), _ change: (inout [String: Any]) -> Void) -> String {
+        var o: [String: Any] = (old.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]) ?? [:]
+        change(&o)
+        o["version"] = 1
+        o["device"] = device
+        o["app"] = app
+        o["at"] = DropFolder.stamp(now)
+        let d = (try? JSONSerialization.data(withJSONObject: o, options: [.prettyPrinted, .sortedKeys])) ?? Data("{}".utf8)
+        return String(decoding: d, as: UTF8.self) + "\n"
+    }
+
+    /// The battery as the file keeps it (level 0...1, rounded to a hundredth).
+    public static func battery(level: Double, charging: Bool, now: Date = Date()) -> [String: Any] {
+        ["level": (min(max(level, 0), 1) * 100).rounded() / 100, "charging": charging, "at": DropFolder.stamp(now)]
+    }
+
+    /// Whether the battery is worth writing again: moved 5% or more, started or stopped charging, or 15 minutes since.
+    public static func batteryChanged(_ old: DeviceBattery?, level: Double, charging: Bool, now: Date = Date()) -> Bool {
+        guard let old, let at = DropFolder.date(old.at) else { return true }
+        return abs(old.level - level) >= 0.05 || old.charging != charging || now.timeIntervalSince(at) >= 15 * 60
+    }
+
+    /// A text clip, or nil when it is empty or too long to share.
+    public static func textClip(_ text: String, now: Date = Date()) -> [String: Any]? {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, text.utf8.count <= textMax else { return nil }
+        return ["id": newId(), "at": DropFolder.stamp(now), "kind": "text", "text": text]
+    }
+
+    /// A picture clip pointing at this device's PNG beside the file.
+    public static func imageClip(device: String, now: Date = Date()) -> [String: Any] {
+        ["id": newId(), "at": DropFolder.stamp(now), "kind": "image", "file": clipPath(device)]
+    }
+
+    /// A ring for one device (or every other one, `to` nil).
+    public static func ring(to: String?, now: Date = Date()) -> [String: Any] {
+        ["id": newId(), "at": DropFolder.stamp(now), "to": to.map { $0 as Any } ?? NSNull()]
+    }
+
+    /// "2 min ago", "just now", "3 h ago", "2 days ago" (as the laptop's Settings › Phone and iPad says it).
+    public static func ago(_ iso: String?, now: Date = Date()) -> String {
+        guard let iso, let d = DropFolder.date(iso) else { return "" }
+        let m = Int((now.timeIntervalSince(d) / 60).rounded())
+        if m < 1 { return "just now" }
+        if m < 60 { return "\(m) min ago" }
+        if m < 48 * 60 { return "\(Int((Double(m) / 60).rounded())) h ago" }
+        return "\(Int((Double(m) / 1440).rounded())) days ago"
+    }
+}
+
+public struct DeviceBattery: Equatable, Sendable {
+    public var level: Double
+    public var charging: Bool
+    public var at: String
+    public init(level: Double, charging: Bool, at: String) { self.level = level; self.charging = charging; self.at = at }
+    /// "64%, charging"
+    public var words: String { "\(Int((level * 100).rounded()))%\(charging ? ", charging" : "")" }
+}
+
+public struct DeviceClip: Equatable, Sendable {
+    public var id: String
+    public var at: String
+    /// "text" or "image"
+    public var kind: String
+    public var text: String?
+    /// the picture, relative to the data folder ("devices/<slug>-clip.png")
+    public var file: String?
+    public init(id: String, at: String, kind: String, text: String? = nil, file: String? = nil) {
+        self.id = id; self.at = at; self.kind = kind; self.text = text; self.file = file
+    }
+    /// A picture's path only when it is inside devices/ (a file can't point elsewhere in the folder).
+    public var safeFile: String? {
+        guard let f = file, f.hasPrefix(DeviceLink.folder + "/"), !f.contains("..") else { return nil }
+        return f
+    }
+}
+
+public struct DeviceRing: Equatable, Sendable {
+    public var id: String
+    public var at: String
+    public var to: String?
+}
+
+/// One device's file, read.
+public struct DeviceInfo: Equatable, Sendable {
+    public var device: String
+    public var app: String
+    public var at: String
+    public var battery: DeviceBattery?
+    public var clip: DeviceClip?
+    public var ring: DeviceRing?
+
+    public var isLaptop: Bool { app == DeviceLink.laptopApp }
+
+    public static func parse(_ data: Data) -> DeviceInfo? {
+        guard let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any], let device = o["device"] as? String, !device.isEmpty else { return nil }
+        var v = DeviceInfo(device: device, app: o["app"] as? String ?? "", at: o["at"] as? String ?? "")
+        if let b = o["battery"] as? [String: Any], let level = (b["level"] as? NSNumber)?.doubleValue {
+            v.battery = DeviceBattery(level: level, charging: (b["charging"] as? Bool) ?? false, at: b["at"] as? String ?? "")
+        }
+        if let c = o["clip"] as? [String: Any], let at = c["at"] as? String {
+            v.clip = DeviceClip(id: c["id"] as? String ?? "", at: at, kind: c["kind"] as? String ?? "text", text: c["text"] as? String, file: c["file"] as? String)
+        }
+        if let r = o["ring"] as? [String: Any], let at = r["at"] as? String {
+            v.ring = DeviceRing(id: r["id"] as? String ?? "", at: at, to: r["to"] as? String)
+        }
+        return v
+    }
+}
