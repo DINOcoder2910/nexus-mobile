@@ -200,6 +200,8 @@ struct RootView: View {
     @State private var detailPath: [Screen] = []
     /// Changed to take the screen back to its first page (the sidebar's row picked again, also over pages a page pushed itself).
     @State private var detailRound = 0
+    /// The pages that were open under the board showing (the stack goes while a board takes the column), for when it closes.
+    @State private var pathUnderBoard: [Screen] = []
     @State private var columns = NavigationSplitViewVisibility.all
     /// On the iPhone the sidebar and the screen are one stack: it opens on the screen (Today), with the sidebar one step back.
     @State private var compactColumn = NavigationSplitViewColumn.detail
@@ -227,8 +229,15 @@ struct RootView: View {
             if let id = store.openTaskId { TaskDetailView(taskId: id).id(id) }
         }
         .sheet(item: $store.capture) { start in CaptureSheet(start: start) }
-        .onChange(of: store.openBoard?.id) { _, now in
+        .onChange(of: store.openBoard?.id) { old, now in
+            NavTrace.note((now == nil ? "board closed" : "board open") + ", path \(detailPath.count), kept \(pathUnderBoard.count)")
             withAnimation { columns = now == nil ? .all : .detailOnly }
+            // the pages under a board: kept while it is open (the stack goes for it), back when it closes
+            if old == nil, now != nil { pathUnderBoard = detailPath }
+            if now == nil {
+                if detailPath.isEmpty && !pathUnderBoard.isEmpty { detailPath = pathUnderBoard }
+                pathUnderBoard = []
+            }
         }
         .onChange(of: screen) { _, now in
             NavTrace.note("screen -> \(String(describing: now))")
@@ -236,6 +245,7 @@ struct RootView: View {
             if !Device.isPhone && ClaudeChatSession.shared.presented == "main" { ClaudeChatSession.shared.conversation("main").looking = lookingName(now) }
             store.openBoard = nil
             detailPath = []
+            pathUnderBoard = []
             // the iPhone has no selection: the screen goes to its tab, and the ask is cleared so the same one works again
             if Device.isPhone { showOnPhone(now); screen = nil }
         }
@@ -320,22 +330,15 @@ struct RootView: View {
             Sidebar(selection: $screen)
                 .navigationSplitViewColumnWidth(min: 240, ideal: 280, max: 340)
         } detail: {
-            // An open board takes the detail column, beside the sidebar (its bar shows and hides the sidebar). The screen's pages stay
-            // under it, hidden, so closing the board comes back to the very page it was opened from (a Study unit, a question, a
-            // subject's tab), not to the screen's first page (Dec 1 2026: Back "went all the way back"). The board is the stack's
-            // overlay, so the stack stays the column's own (its bar is the column's, with the sidebar button).
-            let boardOpen = store.openBoard != nil
-            detailStack
-                .opacity(boardOpen ? 0 : 1)
-                .allowsHitTesting(!boardOpen)
-                .accessibilityHidden(boardOpen)
-                // its keys (Esc, Return…) wait under the board too
-                .disabled(boardOpen)
-                .overlay {
-                    if let target = store.openBoard {
-                        BoardPanes(main: target, columns: $columns).id(target.id)
-                    }
-                }
+            // An open board takes the detail column, beside the sidebar (its bar shows and hides the sidebar). Closing it comes back
+            // to the very page it was opened from (a Study unit, a question, a subject's tab), not to the screen's first page (Dec 1
+            // 2026: Back "went all the way back"): the pages are the stack's path, kept here, so the stack opens on them again. (The
+            // stack can't stay under the board hidden: a page pushed in it showed through the board.)
+            if let target = store.openBoard {
+                BoardPanes(main: target, columns: $columns).id(target.id)
+            } else {
+                detailStack
+            }
         }
         .overlay(alignment: .bottom) { UndoBar().animation(.snappy, value: store.toast) }
         .overlay(alignment: .topLeading) {
@@ -351,6 +354,7 @@ struct RootView: View {
         })
         .environment(\.screenAgain, {
             NavTrace.note("screenAgain path \(detailPath.count)")
+            pathUnderBoard = []
             store.openBoard = nil
             if !detailPath.isEmpty { detailPath = [] }
         })
@@ -388,6 +392,7 @@ struct RootView: View {
     /// Back to the screen's first page (and the board closed): its sidebar row picked again.
     private func toFirstPage() {
         NavTrace.note("toFirstPage")
+        pathUnderBoard = []
         store.openBoard = nil
         detailPath = []
         detailRound += 1
@@ -398,6 +403,8 @@ struct RootView: View {
     /// already in the stack (a notebook's crumbs) goes back to it instead of opening again.
     private func openOnTop(_ s: Screen) {
         if Self.isPlace(s) { screen = s; return }
+        // from a board: on top of the pages that were under it
+        if store.openBoard != nil, detailPath.isEmpty { detailPath = pathUnderBoard }
         store.openBoard = nil
         if s == screen { toFirstPage(); return }
         if let i = detailPath.lastIndex(of: s) { detailPath.removeSubrange((i + 1)...); return }

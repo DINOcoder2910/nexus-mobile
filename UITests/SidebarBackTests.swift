@@ -126,7 +126,9 @@ final class SidebarBackTests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 10), "no find field at the top of the sidebar")
         enter("Calorimetry\n", into: field)
         let close = app.buttons.matching(NSPredicate(format: "label == 'Close the board'")).firstMatch
-        XCTAssertTrue(close.waitForExistence(timeout: 30), "Calorimetry didn't open")
+        let opened = close.waitForExistence(timeout: 30)
+        trace("after find")
+        XCTAssertTrue(opened, "Calorimetry didn't open")
         sleep(3)
         shot("nav-board-\(mode)")
         close.tap()
