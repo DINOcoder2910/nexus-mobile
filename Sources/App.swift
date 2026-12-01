@@ -244,7 +244,8 @@ struct RootView: View {
                 } else {
                     var quiet = Transaction()
                     quiet.disablesAnimations = true
-                    withTransaction(quiet) { detailPath = [] }
+                    // a new stack too: the column let go of its pushed pages only when the stack itself was new (toFirstPage)
+                    withTransaction(quiet) { detailPath = []; detailRound += 1 }
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
                         boardShown = store.openBoard != nil
                         NavTrace.note("board shown, path \(detailPath.count)")
