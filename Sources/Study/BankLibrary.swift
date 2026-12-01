@@ -185,8 +185,10 @@ final class BankLibrary {
 
     /// The bank's questions with the filters, in the laptop's order (bank.rs `bankQuestions`: pinned papers first, then the paper's
     /// own order; or the last written on first).
-    func questions(_ id: String, _ f: BankFilter, recent: Bool, folder: URL) async -> [BankRow] {
-        let filter: [(String, JSONValue)] = recent ? f.json + [("sort", JSONValue.string("recent"))] : f.json
+    /// `order`: "" the papers' own, "number" (every question 1 first), "unit" (the syllabus' order) or "recent" (bank.rs `order_rows`);
+    /// by number or unit each row has its `group`.
+    func questions(_ id: String, _ f: BankFilter, order: String = "", folder: URL) async -> [BankRow] {
+        let filter: [(String, JSONValue)] = order.isEmpty ? f.json : f.json + [("sort", JSONValue.string(order))]
         let got = await Task.detached(priority: .userInitiated) {
             try? SharedBackend.shared.call("bankQuestions", [("id", .string(id)), ("filter", .object(filter))], folder: folder)
         }.value
@@ -293,12 +295,14 @@ struct BankRow: Identifiable, Equatable {
     var place: BankLibrary.Place?
     var from: (page: Int, y: Double)?
     var to: (page: Int, y: Double)?
+    /// sorted by question number or unit: its number, or its unit's code ("" for none)
+    var group: String?
     var id: String { paper + "#" + q }
 
     static func == (a: BankRow, b: BankRow) -> Bool {
         a.paper == b.paper && a.q == b.q && a.title == b.title && a.sort == b.sort && a.mark == b.mark && a.markedAt == b.markedAt
             && a.written == b.written && a.strokes == b.strokes && a.place == b.place && a.pinned == b.pinned && a.bookmark == b.bookmark
-            && a.from?.page == b.from?.page && a.from?.y == b.from?.y && a.to?.page == b.to?.page && a.to?.y == b.to?.y
+            && a.from?.page == b.from?.page && a.from?.y == b.from?.y && a.to?.page == b.to?.page && a.to?.y == b.to?.y && a.group == b.group
     }
 
     init(_ v: JSONValue) {
@@ -319,6 +323,7 @@ struct BankRow: Identifiable, Equatable {
         place = BankLibrary.place(v["place"], strokes: strokes)
         from = BankLibrary.pageSpot(v["from"])
         to = BankLibrary.pageSpot(v["to"])
+        group = v["group"]?.string
     }
 
     var topics: [String] { sort["topics"]?.array?.compactMap(\.string) ?? [] }
@@ -354,6 +359,10 @@ struct BankRow: Identifiable, Equatable {
 
     /// "c3" -> "Question 3", "3a(ii)" -> "3(a)(ii)" (the laptop's Bank.tsx `qName`).
     static func qName(_ q: String) -> String {
+        // in the second part of a PDF whose numbering starts over ("P2 3a"): "Part 2 · 3(a)" (the laptop's Bank.tsx)
+        if let r = q.range(of: #"^P\d+ "#, options: .regularExpression) {
+            return "Part \(q[r].dropFirst().dropLast()) · " + qName(String(q[r.upperBound...]))
+        }
         if q.range(of: #"^c\d+$"#, options: .regularExpression) != nil { return "Question " + q.dropFirst() }
         guard let r = q.range(of: #"^(\d+)([a-h])"#, options: .regularExpression) else { return q }
         let head = q[r]

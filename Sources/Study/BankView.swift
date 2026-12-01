@@ -24,7 +24,7 @@ struct BankView: View {
     var paper: String?
 
     @State private var filter = BankFilter()
-    @State private var recent = false
+    @State private var order: String
     @State private var rows: [BankRow] = []
     @State private var open: BankTarget?
     @State private var openPaper: String?
@@ -35,6 +35,16 @@ struct BankView: View {
     @AppStorage("bank.markschemes") private var showMs = false
 
     private var lib: BankLibrary { BankLibrary.shared }
+    /// Each subject's order of the questions, kept while the app runs (opening a question or a paper and coming back keeps it).
+    nonisolated(unsafe) private static var orders: [String: String] = [:]
+    /// the orders bank.rs knows, as the laptop's Bank.tsx names them
+    static let orderNames: [(id: String, label: String)] = [("", "Paper order"), ("number", "Question number"), ("unit", "Unit"), ("recent", "Last worked on")]
+
+    init(workstreamId: String, paper: String? = nil) {
+        self.workstreamId = workstreamId
+        self.paper = paper
+        _order = State(initialValue: Self.orders[workstreamId] ?? "")
+    }
 
     private var listKey: String { workstreamId + "|" + (paper ?? "") }
 
@@ -67,18 +77,17 @@ struct BankView: View {
         .navigationBarTitleDisplayMode(.inline)
         .studyRefresh(store)
         .task(id: StudyLibrary.shared.study(workstreamId)?.sheets.sheets.count ?? -1) { lib.refresh(workstreamId, store: store) }
-        .task(id: "\(filter)|\(recent)|\(paper ?? "")|\(lib.version)") {
+        .task(id: "\(filter)|\(order)|\(paper ?? "")|\(lib.version)") {
             var f = filter
             f.paper = paper ?? ""
-            let got = await lib.questions(workstreamId, f, recent: recent, folder: store.folder)
+            let got = await lib.questions(workstreamId, f, order: order, folder: store.folder)
             if !Task.isCancelled { rows = got }
         }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
-                    Picker("Order", selection: $recent) {
-                        Text("Paper order").tag(false)
-                        Text("Last worked on").tag(true)
+                    Picker("Order", selection: Binding(get: { order }, set: { order = $0; Self.orders[workstreamId] = $0 })) {
+                        ForEach(Self.orderNames, id: \.id) { o in Text(o.label).tag(o.id) }
                     }
                 } label: { Label("Order", systemImage: "arrow.up.arrow.down") }
                 .accessibilityIdentifier("bank-order")
@@ -95,6 +104,7 @@ struct BankView: View {
     private func content(_ b: BankLibrary.Bank) -> some View {
         let papers = paper.map { p in b.papers.filter { $0.path == p } } ?? b.papers
         let total = b.papers.reduce(0) { $0 + $1.questions }, sortedN = b.papers.filter(\.sorted).count
+        let groups = Self.groups(rows, order, units: b.units)
         Section {
             Text(b.papers.isEmpty ? "No papers yet: put them in the sheets folder, or upload one."
                  : "\(Self.plural(total, "question")) from \(Self.plural(sortedN, "paper")) sorted, of \(b.papers.count). The laptop sorts a paper (its decision model, and Claude for what it is unsure of); your marks, pins and places are kept on every device.")
@@ -125,16 +135,44 @@ struct BankView: View {
                     .font(.nx(.callout)).foregroundStyle(.secondary)
             } else {
                 listControls
-                ForEach(rows) { r in
-                    let folded = full == against.contains(r.id)
-                    BankQuestionCard(workstreamId: workstreamId, r: r, inPaper: paper, folded: folded, showMs: showMs,
-                             fold: { if against.contains(r.id) { against.remove(r.id) } else { against.insert(r.id) } },
-                             open: { open = BankTarget(paper: r.paper, q: r.q) })
-                        .id(r.id)
-                        .listRowInsets(EdgeInsets(top: 6, leading: 10, bottom: 8, trailing: 10))
-                }
+                if groups.isEmpty { ForEach(rows) { r in card(r) } }
             }
         } header: { SectionTitle(title: "Questions", count: rows.count) }
+        // sorted by question number or unit: a section for each, headed by it, with how many
+        ForEach(groups, id: \.key) { g in
+            Section {
+                ForEach(g.rows) { r in card(r) }
+            } header: {
+                SectionTitle(title: g.title, count: g.rows.count)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("bank-q-head-" + g.key)
+            }
+        }
+    }
+
+    private func card(_ r: BankRow) -> some View {
+        BankQuestionCard(workstreamId: workstreamId, r: r, inPaper: paper, folded: full == against.contains(r.id), showMs: showMs,
+                         fold: { if against.contains(r.id) { against.remove(r.id) } else { against.insert(r.id) } },
+                         open: { open = BankTarget(paper: r.paper, q: r.q) })
+            .id(r.id)
+            .listRowInsets(EdgeInsets(top: 6, leading: 10, bottom: 8, trailing: 10))
+    }
+
+    struct QGroup { var key: String; var title: String; var rows: [BankRow] }
+
+    /// The rows (in bank.rs' order, each with its `group`) cut where the group changes: "Question 3", "R3.2 Electron transfer
+    /// reactions", and "No question number" / "No unit yet" for the rest. None in the papers' order or last worked on.
+    static func groups(_ rows: [BankRow], _ order: String, units: [(code: String, title: String)]) -> [QGroup] {
+        guard order == "number" || order == "unit" else { return [] }
+        var out: [QGroup] = []
+        for r in rows {
+            let k = r.group ?? ""
+            if out.last?.key == (k.isEmpty ? "none" : k) { out[out.count - 1].rows.append(r); continue }
+            let title = order == "number" ? (k.isEmpty ? "No question number" : "Question \(k)")
+                : k.isEmpty ? "No unit yet" : ([k] + units.filter { $0.code == k }.map(\.title)).joined(separator: " ")
+            out.append(QGroup(key: k.isEmpty ? "none" : k, title: title, rows: [r]))
+        }
+        return out
     }
 
     /// Collapse all / Show all in full, and Show markschemes.
@@ -428,7 +466,7 @@ struct BankGlance: View {
             .task(id: lib.version) {
                 var f = BankFilter()
                 f.mark = "review"
-                let got = await lib.questions(workstreamId, f, recent: false, folder: store.folder)
+                let got = await lib.questions(workstreamId, f, folder: store.folder)
                 if !Task.isCancelled { review = got }
             }
         }
