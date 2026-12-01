@@ -1,0 +1,167 @@
+import SwiftUI
+import UIKit
+import NexusCore
+
+/// Your devices together, Phone Link-style (the laptop's docs/sync.md "Between your devices"; NexusCore DeviceFile.swift): this
+/// iPhone or iPad writes only its own `devices/<slug>.device`, and sync carries it to the laptop, which pastes, rings or shows the
+/// battery. iOS lets an app read the pasteboard only while it is on screen, so Send clipboard to laptop and Paste from laptop open
+/// Nexus for a moment (Settings › Laptop, the Control Center buttons, Shortcuts, `nexus://devices/send` and `/paste`); Ring my
+/// laptop also runs in the background (Siri, Shortcuts, the Action button). The laptop's alerts reach this phone through ntfy.
+@MainActor
+@Observable
+final class DeviceLinkService {
+    static let shared = DeviceLinkService()
+
+    /// What the last button did, in words (Settings › Laptop shows it).
+    private(set) var note: String?
+    /// Goes up after each write, so Settings › Laptop reads the files again.
+    private(set) var version = 0
+
+    private var store: NexusStore { AppServices.store }
+    private var me: String { AppServices.sync.thisDevice }
+
+    /// The laptop's file, as last synced here.
+    func laptop() -> DeviceInfo? { DeviceLink.laptop(store.folder, me: me) }
+    /// This device's own file.
+    func mine() -> DeviceInfo? {
+        (try? Data(contentsOf: store.folder.appendingPathComponent(DeviceLink.filePath(me)))).flatMap(DeviceInfo.parse)
+    }
+
+    // MARK: the three buttons
+
+    /// What is on this device's clipboard, for the laptop (it lands on the laptop's clipboard with a notice).
+    @discardableResult
+    func sendClipboard() async -> String {
+        let pb = UIPasteboard.general
+        var written: [String] = []
+        var clip: [String: Any]?
+        var what = ""
+        if pb.hasImages, let png = pb.image?.pngData() {
+            guard png.count <= DeviceLink.imageMax else { return said("That picture is too big to send (12 MB at most).") }
+            let rel = DeviceLink.clipPath(me)
+            do { try FolderAccess.writeData(store.folder.appendingPathComponent(rel), png) } catch { return said("Couldn't save the picture: \(error.localizedDescription)") }
+            written.append(rel)
+            clip = DeviceLink.imageClip(device: me)
+            what = "A picture"
+        } else if let text = pb.string {
+            clip = DeviceLink.textClip(text)
+            if clip == nil { return said(text.utf8.count > DeviceLink.textMax ? "That's too long to send (256 KB of text at most)." : "Nothing to send: the clipboard is empty.") }
+            what = "“\(Self.gist(text))”"
+        } else {
+            return said("Nothing to send: the clipboard is empty.")
+        }
+        guard let clip else { return said("Nothing to send: the clipboard is empty.") }
+        guard write({ $0["clip"] = clip }, also: written) else { return note ?? "" }
+        await AppServices.sync.backgroundCycle(store)
+        return said("\(what) is on its way to \(laptop()?.device ?? "the laptop").")
+    }
+
+    /// The laptop's newest copy onto this device's clipboard (synced first, so it is the one just copied).
+    @discardableResult
+    func pasteFromLaptop() async -> String {
+        await AppServices.sync.backgroundCycle(store)
+        guard let hit = DeviceLink.newestClip(store.folder, me: me) else {
+            return said(laptop() == nil ? Self.noLaptop : "Nothing copied on the laptop yet. Copy something there first (with sharing on in its Settings › Phone and iPad).")
+        }
+        let from = hit.from, clip = hit.clip
+        if clip.kind == "image" {
+            guard let rel = clip.safeFile, let d = try? Data(contentsOf: store.folder.appendingPathComponent(rel)), let img = UIImage(data: d) else {
+                return said("The picture copied on \(from.device) hasn't arrived yet. Try again in a moment.")
+            }
+            UIPasteboard.general.image = img
+            return said("The picture copied on \(from.device) \(DeviceLink.ago(clip.at)) is ready to paste.")
+        }
+        UIPasteboard.general.string = clip.text ?? ""
+        return said("“\(Self.gist(clip.text ?? ""))” from \(from.device), copied \(DeviceLink.ago(clip.at)), is ready to paste.")
+    }
+
+    /// Rings the laptop: its window comes up, the sound goes up, and it rings until Stop there.
+    @discardableResult
+    func ringLaptop() async -> String {
+        let to = laptop()?.device
+        guard write({ $0["ring"] = DeviceLink.ring(to: to) }) else { return note ?? "" }
+        await AppServices.sync.backgroundCycle(store)
+        guard let to else { return said("Ringing your laptop. " + Self.noLaptop) }
+        return said("Ringing \(to). Press Stop there to stop it.")
+    }
+
+    /// This device's battery, for the laptop's Settings › Phone and iPad (when Nexus comes on screen; written only when it moved).
+    func noteBattery() {
+        guard AppServices.sync.enabled || Self.testing else { return }
+        let dev = UIDevice.current
+        dev.isBatteryMonitoringEnabled = true
+        let level = Double(dev.batteryLevel)
+        guard level >= 0 else { return } // the simulator has none
+        let charging = dev.batteryState == .charging || dev.batteryState == .full
+        guard DeviceLink.batteryChanged(mine()?.battery, level: level, charging: charging) else { return }
+        write { $0["battery"] = DeviceLink.battery(level: level, charging: charging) }
+    }
+
+    /// `nexus://devices/send`, `/paste`, `/ring` (the Control Center buttons and Shortcuts open the app with these).
+    func open(_ url: URL) async -> String? {
+        switch url.lastPathComponent {
+        case "send": return await sendClipboard()
+        case "paste": return await pasteFromLaptop()
+        case "ring": return await ringLaptop()
+        default: return nil
+        }
+    }
+
+    // MARK: helpers
+
+    static let noLaptop = "The laptop shows up here once the new Nexus has run on it with sync on."
+
+    static func gist(_ s: String) -> String {
+        let one = s.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return one.count > 60 ? String(one.prefix(60)) + "…" : one
+    }
+
+    private func said(_ words: String) -> String {
+        note = words
+        return words
+    }
+
+    /// This device's file changed by `change`, written with the folder's .gitignore the first time, and sync told.
+    @discardableResult
+    private func write(_ change: (inout [String: Any]) -> Void, also: [String] = []) -> Bool {
+        let rel = DeviceLink.filePath(me)
+        let url = store.folder.appendingPathComponent(rel)
+        let ignore = DeviceLink.folder + "/.gitignore"
+        var touched = [rel] + also
+        do {
+            let ign = store.folder.appendingPathComponent(ignore)
+            if !FileManager.default.fileExists(atPath: ign.path) {
+                try FolderAccess.write(ign, DeviceLink.gitignore)
+                touched.append(ignore)
+            }
+            let old = try? Data(contentsOf: url)
+            try FolderAccess.write(url, DeviceLink.updated(old, device: me, change))
+        } catch {
+            _ = said("Couldn't write to the Nexus folder: \(error.localizedDescription)")
+            return false
+        }
+        version += 1
+        store.didWrite(touched: touched)
+        return true
+    }
+
+    // MARK: UI check
+
+    static var testing: Bool { ProcessInfo.processInfo.arguments.contains("-NexusTestLaptop") }
+
+    /// `-NexusTestLaptop` (UITests/LaptopLinkTests): a laptop named Duo as sync would bring it, at 82% and charging, with
+    /// "Room 204 at 3:15" copied a minute ago. Nothing reaches a hub (sync is off in the UI check).
+    func seedForTest() {
+        guard Self.testing, store.snapshot.isDataFolder, laptop() == nil else { return }
+        let now = Date()
+        let at = DropFolder.stamp(now.addingTimeInterval(-60))
+        let laptop: [String: Any] = [
+            "version": 1, "device": "Duo", "app": DeviceLink.laptopApp, "at": at,
+            "battery": ["level": 0.82, "charging": true, "at": at],
+            "clip": ["id": "test1", "at": at, "kind": "text", "text": "Room 204 at 3:15"],
+        ]
+        guard let d = try? JSONSerialization.data(withJSONObject: laptop, options: [.prettyPrinted, .sortedKeys]) else { return }
+        try? FolderAccess.writeData(store.folder.appendingPathComponent(DeviceLink.filePath("Duo")), d)
+        version += 1
+    }
+}

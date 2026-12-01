@@ -114,6 +114,7 @@ targets:
       - Sources/LiveActivity/NexusActivity.swift
       - Sources/LiveActivity/LiveActivityViews.swift
       - Sources/LiveActivity/LiveActivityIntents.swift
+      - Sources/Intents/LaptopIntents.swift
     info:
       path: Support/LiveActivity-Info.plist
       properties:

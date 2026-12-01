@@ -109,6 +109,8 @@ final class SyncService {
         let n = deviceName.trimmingCharacters(in: .whitespacesAndNewlines)
         return n.isEmpty ? Device.name : n
     }
+    /// This device's name on the hub (its file in devices/: DeviceLinkService).
+    var thisDevice: String { cleanDevice }
 
     // MARK: settings
 

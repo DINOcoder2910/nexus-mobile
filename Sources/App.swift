@@ -48,6 +48,8 @@ struct NexusMobileApp: App {
             LiveActivities.refresh()
             calendar.refreshStatus()
             sync.becameActive()
+            // this device's battery, for the laptop's Settings › Phone and iPad
+            DeviceLinkService.shared.noteBattery()
             Task { await reminders.refreshStatus() }
         case .background:
             sync.enteredBackground()
@@ -250,6 +252,12 @@ struct RootView: View {
             case "today": screen = .today
             // Snap on a recording's Live Activity: the camera (filming: this moment marked for a picture from the film)
             case "snap": RecordingService.shared.snap()
+            // the laptop's alerts through ntfy (files in Drop), and your laptop's buttons (DeviceLinkService)
+            case "drop": screen = .drop
+            case "devices":
+                Task { @MainActor in
+                    if let words = await DeviceLinkService.shared.open(url) { store.toast = .init(message: words) }
+                }
             default: break
             }
         }

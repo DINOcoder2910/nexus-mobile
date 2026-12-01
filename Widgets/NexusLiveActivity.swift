@@ -11,6 +11,12 @@ struct NexusWidgets: WidgetBundle {
     var body: some Widget {
         NexusLiveWidget()
         NexusDayWidget() // the Home Screen widgets (NexusHomeWidget.swift), in this same extension: no slot of their own
+        // your laptop's buttons in Control Center (LaptopControls.swift)
+        if #available(iOS 18.0, *) {
+            SendClipboardControl()
+            PasteFromLaptopControl()
+            RingLaptopControl()
+        }
     }
 }
 
