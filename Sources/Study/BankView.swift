@@ -127,7 +127,7 @@ struct BankView: View {
                 listControls
                 ForEach(rows) { r in
                     let folded = full == against.contains(r.id)
-                    BankCard(workstreamId: workstreamId, r: r, inPaper: paper, folded: folded, showMs: showMs,
+                    BankQuestionCard(workstreamId: workstreamId, r: r, inPaper: paper, folded: folded, showMs: showMs,
                              fold: { if against.contains(r.id) { against.remove(r.id) } else { against.insert(r.id) } },
                              open: { open = BankTarget(paper: r.paper, q: r.q) })
                         .id(r.id)

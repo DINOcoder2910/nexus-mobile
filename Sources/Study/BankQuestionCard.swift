@@ -7,7 +7,7 @@ import NexusCore
 /// back), the question itself (cut from its board with your ink, or from its PDF when no board has it yet) which opens the board
 /// at it when tapped, and under it the markscheme's part for it when Show markschemes is on. Folded, it is one line. Its own page
 /// (BankQuestionView) is still one tap away for the rest (unit and type fixes, the data booklet, J and K).
-struct BankCard: View {
+struct BankQuestionCard: View {
     @Environment(NexusStore.self) private var store
     let workstreamId: String
     let r: BankRow
