@@ -44,9 +44,14 @@ class MailTests: XCTestCase {
         }
         var row = app.buttons["sidebar-mail"].firstMatch
         if !row.waitForExistence(timeout: 15) { row = app.buttons["Mail"].firstMatch }
-        let list = app.collectionViews.firstMatch
+        // the iPhone's More list is a table, the iPad's sidebar a collection view; swipe whichever is there
         var swipes = 0
-        while !(row.exists && row.isHittable) && swipes < 8 { list.swipeUp(); swipes += 1 }
+        while !(row.exists && row.isHittable) && swipes < 8 {
+            if app.collectionViews.firstMatch.exists { app.collectionViews.firstMatch.swipeUp() }
+            else if app.tables.firstMatch.exists { app.tables.firstMatch.swipeUp() }
+            else { app.swipeUp() }
+            swipes += 1
+        }
         XCTAssertTrue(row.exists, "no Mail row in the sidebar")
         row.tap()
     }
