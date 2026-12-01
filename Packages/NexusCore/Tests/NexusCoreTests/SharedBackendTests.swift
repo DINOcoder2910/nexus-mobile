@@ -65,7 +65,11 @@ final class SharedBackendTests: XCTestCase {
         XCTAssertEqual(review.first?["paper"]?.string, energetics)
         XCTAssertEqual(review.first?["type"]?.string, "structured")
         // pinned papers first
-        XCTAssertEqual(try call("bankQuestions", [])["questions"]?.array?.first?["paper"]?.string, acids)
+        let all = try call("bankQuestions", [])["questions"]?.array ?? []
+        XCTAssertEqual(all.first?["paper"]?.string, acids)
+        // each with where it is in its PDF, for showing it in full in the list
+        XCTAssertEqual(all.first?["from"]?["y"]?.number, 0.1057)
+        XCTAssertEqual(all.first?["to"]?["y"]?.number, 0.1366)
     }
 
     func testMarksAndFixesAreWrittenAsTheLaptopWritesThem() throws {
@@ -88,6 +92,8 @@ final class SharedBackendTests: XCTestCase {
         // the markscheme beside the paper (… MS.pdf), at question 1, read by PDFKit for the backend
         XCTAssertEqual(q["markscheme"]?["path"]?.string, acids.replacingOccurrences(of: ".pdf", with: " MS.pdf"))
         XCTAssertEqual(q["markscheme"]?["q"]?.string, "1")
+        // and where its answer ends (the next one's start), for a picture of just this answer
+        XCTAssertNotNil(q["markscheme"]?["to"]?["y"]?.number)
     }
 
     func testPDFKitReadsAPaperForTheBackend() throws {

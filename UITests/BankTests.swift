@@ -1,4 +1,4 @@
-// covers: Sources/Study/{BankLibrary,BankQuestionView,BankView,BookletPane}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap}.swift, NC/{SharedBackend,Booklets,Paper}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
+// covers: Sources/Study/{BankLibrary,BankQuestionView,BankView,BankCard,BookletPane,StudyPage}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap}.swift, NC/{SharedBackend,Booklets,Paper}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
 import XCTest
 
 /// The question bank on the iPad (Nov 23 2026), as on the laptop: Study's Question bank (the papers, Working on, the questions with their
@@ -177,4 +177,65 @@ final class BankTests: XCTestCase {
         back.tap()
         XCTAssertTrue(el("bq-count").waitForExistence(timeout: 15), "closing the full screen board didn't come back to the question")
     }
+
+    func testSolvingFromTheListOnTheIPad() {
+        launch()
+        tap("sidebar-Study", "no Study row")
+        sleep(2)
+        tap("study-page-chemistry-hl", "no Study page row for Chemistry HL", in: app.collectionViews.element(boundBy: 1))
+        XCTAssertTrue(el("study-theme-R1").waitForExistence(timeout: 10), "no units on the Study page")
+        tap("study-bank", "no Question bank on the Study page", in: app.collectionViews.firstMatch)
+        XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 10), "the question bank didn't open")
+        sleep(2)
+        solveFromTheList("pad")
+    }
+
+    /// Solving from the list (Murtaza, Dec 1): every question of the filter in full, Done and Hard on each, Show markschemes, Collapse
+    /// all, and a question's picture opens its board, which comes back to the list.
+    func solveFromTheList(_ p: String) {
+        let clip = el("bank-card-clip-2")
+        tap("bank-card-clip-2", "the questions aren't shown in full")
+        // the tap opened its board: close it and look at the list
+        let close = app.buttons["Close the board"].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 30), "tapping a question in the list didn't open its board")
+        sleep(3)
+        shot("\(p)-bank-list-board")
+        close.tap()
+        XCTAssertTrue(clip.waitForExistence(timeout: 20), "closing the board didn't come back to the questions list")
+        sleep(2)
+        shot("\(p)-bank-list")
+
+        // Done, then Hard in its place, then Hard off again
+        let done = el("bank-card-done-2"), hard = el("bank-card-hard-2")
+        tap("bank-card-done-2", "no Done on the question")
+        XCTAssertTrue(waitOn(done), "Done didn't come on")
+        tap("bank-card-hard-2", "no Hard on the question")
+        XCTAssertTrue(waitOn(hard), "Hard didn't come on")
+        XCTAssertEqual(done.value as? String, "off", "Done stayed on with Hard")
+        shot("\(p)-bank-list-hard")
+        tap("bank-card-hard-2", "no Hard on the question")
+        sleep(1)
+
+        // each question's markscheme part under it
+        tap("bank-show-ms", "no Show markschemes")
+        let ms = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'bank-card-ms-' OR identifier BEGINSWITH 'bank-card-no-ms-'")).firstMatch
+        XCTAssertTrue(ms.waitForExistence(timeout: 20), "Show markschemes showed none")
+        sleep(2)
+        shot("\(p)-bank-list-markschemes")
+        tap("bank-show-ms", "no Hide markschemes")
+
+        // Collapse all: one line each; Show all in full again
+        tap("bank-fold-all", "no Collapse all")
+        sleep(1)
+        XCTAssertFalse(el("bank-card-clip-2").exists, "Collapse all left the questions in full")
+        shot("\(p)-bank-list-collapsed")
+        tap("bank-fold-all", "no Show all in full")
+        XCTAssertTrue(el("bank-card-clip-2").waitForExistence(timeout: 10), "Show all in full didn't bring the questions back")
+    }
+
+    func waitOn(_ e: XCUIElement) -> Bool {
+        let done = expectation(for: NSPredicate(format: "value == 'on'"), evaluatedWith: e)
+        return XCTWaiter().wait(for: [done], timeout: 8) == .completed
+    }
+
 }

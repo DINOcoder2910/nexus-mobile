@@ -80,7 +80,7 @@ public final class SharedBackend: @unchecked Sendable {
 }
 
 /// What the backend asks of a PDF, answered with PDFKit (nexus core/ffi `PdfKit`): the page sizes as a board lays the printout out
-/// (the media box, turned when the page is), the outline, each page's lines of text where they start (fractions of the page from its
+/// (the media box, turned when the page is), the outline, each page's lines of text where they start and how tall they are (fractions of the page from its
 /// top left; the backend joins pieces on one line as it does PDFium's), and a page drawn as a PNG.
 final class KitReader: PdfKit, @unchecked Sendable {
     private let lock = NSLock()
@@ -128,7 +128,8 @@ final class KitReader: PdfKit, @unchecked Sendable {
                 let t = (l.string ?? "").trimmingCharacters(in: .newlines)
                 guard !t.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
                 let b = l.bounds(for: page)
-                return .object([("x", .number(Double((b.minX - box.minX) / box.width))), ("y", .number(Double((box.maxY - b.maxY) / box.height))), ("text", .string(t))])
+                return .object([("x", .number(Double((b.minX - box.minX) / box.width))), ("y", .number(Double((box.maxY - b.maxY) / box.height))),
+                                ("h", .number(Double(b.height / box.height))), ("text", .string(t))])
             })
         }
         return JSONValue.array(pages).text

@@ -5,6 +5,10 @@ import NexusCore
 struct BankTarget: Hashable, Identifiable {
     var paper: String
     var q: String
+    /// back to the questions list at this question (a board opened from the list), not to its page
+    var list = false
+    /// that list was one paper's
+    var inPaper: String?
     var id: String { paper + "#" + q }
 }
 
@@ -24,17 +28,41 @@ struct BankView: View {
     @State private var rows: [BankRow] = []
     @State private var open: BankTarget?
     @State private var openPaper: String?
+    /// every question shown in full (the default), or one line each; the ones folded or opened against that
+    @AppStorage("bank.full") private var full = true
+    @State private var against: Set<String> = []
+    /// each question's markscheme part under it
+    @AppStorage("bank.markschemes") private var showMs = false
 
     private var lib: BankLibrary { BankLibrary.shared }
 
+    private var listKey: String { workstreamId + "|" + (paper ?? "") }
+
     var body: some View {
         let b = lib.bank(workstreamId)
-        List {
-            if let b {
-                content(b)
+        ScrollViewReader { proxy in
+            List {
+                if let b {
+                    content(b)
+                }
+            }
+            .listStyle(.insetGrouped)
+            // back from a board opened from this list: at the question again
+            .onChange(of: rows.map(\.id)) { _, ids in
+                guard let at = lib.lastAt, ids.contains(at) else { return }
+                lib.lastAt = nil
+                DispatchQueue.main.async { proxy.scrollTo(at, anchor: .top) }
             }
         }
-        .listStyle(.insetGrouped)
+        .onAppear { if let f = lib.filters[listKey] { filter = f } }
+        .onChange(of: filter) { _, f in lib.filters[listKey] = f }
+        // a board opened from the list closed (the iPhone, where the list stays under it): its new ink shows
+        .onChange(of: store.openBoard == nil) { _, closed in
+            guard closed else { return }
+            BankClip.forget()
+            BankClip.forgetPictures()
+            if lib.returnTo?.target.list == true { lib.returnTo = nil; lib.lastAt = nil }
+        }
         .navigationTitle(paper.flatMap { p in b?.papers.first { $0.path == p }?.title } ?? "Question bank")
         .navigationBarTitleDisplayMode(.inline)
         .studyRefresh(store)
@@ -96,13 +124,39 @@ struct BankView: View {
                 Text(b.papers.contains(where: \.sorted) ? "No question matches." : "Once the laptop has sorted a paper, its questions show here, each with its unit, type, marks and how much you have written.")
                     .font(.nx(.callout)).foregroundStyle(.secondary)
             } else {
+                listControls
                 ForEach(rows) { r in
-                    Button { open = BankTarget(paper: r.paper, q: r.q) } label: { QuestionRowView(r: r) }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("bank-q-" + r.q)
+                    let folded = full == against.contains(r.id)
+                    BankCard(workstreamId: workstreamId, r: r, inPaper: paper, folded: folded, showMs: showMs,
+                             fold: { if against.contains(r.id) { against.remove(r.id) } else { against.insert(r.id) } },
+                             open: { open = BankTarget(paper: r.paper, q: r.q) })
+                        .id(r.id)
+                        .listRowInsets(EdgeInsets(top: 6, leading: 10, bottom: 8, trailing: 10))
                 }
             }
         } header: { SectionTitle(title: "Questions", count: rows.count) }
+    }
+
+    /// Collapse all / Show all in full, and Show markschemes.
+    private var listControls: some View {
+        HStack(spacing: 8) {
+            Button {
+                full.toggle()
+                against = []
+            } label: {
+                Label(full ? "Collapse all" : "Show all in full", systemImage: full ? "rectangle.compress.vertical" : "rectangle.expand.vertical")
+            }
+            .accessibilityIdentifier("bank-fold-all")
+            Spacer(minLength: 8)
+            Button { showMs.toggle() } label: {
+                Label(showMs ? "Hide markschemes" : "Show markschemes", systemImage: showMs ? "checkmark.seal.fill" : "checkmark.seal")
+            }
+            .accessibilityValue(showMs ? "on" : "off")
+            .accessibilityIdentifier("bank-show-ms")
+        }
+        .font(.nx(.callout, .medium))
+        .buttonStyle(.borderless)
+        .tint(Theme.accent)
     }
 
     private func paperRow(_ p: BankLibrary.Paper) -> some View {

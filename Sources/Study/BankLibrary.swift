@@ -55,12 +55,29 @@ final class BankLibrary {
         var strokes: Int
     }
 
-    /// Where a question's answer is: a PDF, and the page and how far down it (nil: the PDF from its top).
+    /// Where a question's answer is: a PDF, and the page and how far down it (nil: the PDF from its top), and where it ends when
+    /// that is known (the next answer's start).
     struct Spot: Equatable {
         var path: String
         var q: String?
         var page: Int
         var y: Double
+        var to: (page: Int, y: Double)?
+
+        static func == (a: Spot, b: Spot) -> Bool {
+            a.path == b.path && a.q == b.q && a.page == b.page && a.y == b.y && a.to?.page == b.to?.page && a.to?.y == b.to?.y
+        }
+    }
+
+    /// A place on a PDF's pages (bank.rs `spot`).
+    static func pageSpot(_ v: JSONValue?) -> (page: Int, y: Double)? {
+        guard let v, let y = v["y"]?.number else { return nil }
+        return (Int(v["page"]?.number ?? 0), y)
+    }
+
+    static func place(_ v: JSONValue?, strokes: Int) -> Place? {
+        guard let p = v, let board = p["board"]?.string else { return nil }
+        return Place(board: board, rects: p["rects"]?.array?.map { $0.array?.compactMap(\.number) ?? [] } ?? [], strokes: strokes)
     }
 
     /// One question's page (bank.rs `bankQuestion`).
@@ -93,8 +110,14 @@ final class BankLibrary {
     private(set) var version = 0
     /// A save that could not be made, for the screen to show.
     var problem: String?
-    /// The question a board was opened from (Write on it): Study goes back to it when the board closes.
+    /// The question a board was opened from (Write on it): Study goes back to it when the board closes (to its page, or to the
+    /// questions list at it when it was opened from there).
     var returnTo: (workstream: String, target: BankTarget)?
+    /// Each list's filters while the app runs (by subject, and paper when the list is one paper's), so coming back from a board
+    /// finds the list as it was.
+    var filters: [String: BankFilter] = [:]
+    /// The question the list was last at (scrolled back to when the list comes back).
+    var lastAt: String?
     @ObservationIgnored private var reading: Set<String> = []
     @ObservationIgnored private var again: Set<String> = []
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
@@ -179,13 +202,10 @@ final class BankLibrary {
         let facts = v["facts"] ?? .object([])
         var row = BankRow(.object([("paper", .string(paper)), ("q", .string(q)), ("facts", facts)]))
         row.sort = sort
-        let place = v["place"].flatMap { p -> Place? in
-            guard let board = p["board"]?.string else { return nil }
-            return Place(board: board, rects: p["rects"]?.array?.map { $0.array?.compactMap(\.number) ?? [] } ?? [], strokes: Int(v["strokes"]?.number ?? 0))
-        }
+        let place = Self.place(v["place"], strokes: Int(v["strokes"]?.number ?? 0))
         let ms = v["markscheme"].flatMap { m -> Spot? in
             guard let path = m["path"]?.string else { return nil }
-            return Spot(path: path, q: m["q"]?.string, page: Int(m["page"]?.number ?? 0), y: m["y"]?.number ?? 0)
+            return Spot(path: path, q: m["q"]?.string, page: Int(m["page"]?.number ?? 0), y: m["y"]?.number ?? 0, to: Self.pageSpot(m["to"]))
         }
         return Question(paper: paper, q: q, row: row, facts: facts, place: place, mark: v["mark"]?.string, markedAt: v["markedAt"]?.string,
                         markscheme: ms, order: v["order"]?.array?.compactMap(\.string) ?? [q])
@@ -269,7 +289,17 @@ struct BankRow: Identifiable, Equatable {
     var board: String?
     var pinned: Bool
     var bookmark: Bool
+    /// where it is: its place on a board (with the ink there), else where it is in its PDF (from, to)
+    var place: BankLibrary.Place?
+    var from: (page: Int, y: Double)?
+    var to: (page: Int, y: Double)?
     var id: String { paper + "#" + q }
+
+    static func == (a: BankRow, b: BankRow) -> Bool {
+        a.paper == b.paper && a.q == b.q && a.title == b.title && a.sort == b.sort && a.mark == b.mark && a.markedAt == b.markedAt
+            && a.written == b.written && a.strokes == b.strokes && a.place == b.place && a.pinned == b.pinned && a.bookmark == b.bookmark
+            && a.from?.page == b.from?.page && a.from?.y == b.from?.y && a.to?.page == b.to?.page && a.to?.y == b.to?.y
+    }
 
     init(_ v: JSONValue) {
         paper = v["paper"]?.string ?? ""
@@ -286,6 +316,9 @@ struct BankRow: Identifiable, Equatable {
         board = v["board"]?.string
         pinned = v["pinned"]?.bool ?? false
         bookmark = v["bookmark"]?.bool ?? false
+        place = BankLibrary.place(v["place"], strokes: strokes)
+        from = BankLibrary.pageSpot(v["from"])
+        to = BankLibrary.pageSpot(v["to"])
     }
 
     var topics: [String] { sort["topics"]?.array?.compactMap(\.string) ?? [] }
