@@ -22,6 +22,12 @@ final class SidebarBackTests: XCTestCase {
         print("UISTEP \(Date().timeIntervalSince1970) \(name)")
     }
 
+    /// What moved the pages (the app's "nav-trace", with -NexusTestNavTrace), into the log, for a failure's why.
+    func trace(_ at: String) {
+        let t = el("nav-trace")
+        print("UISTEP trace \(at): " + (t.exists ? t.label : "(none)"))
+    }
+
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
 
     /// The sidebar's list (by its own label, not by a row scrolling can take away).
@@ -62,7 +68,7 @@ final class SidebarBackTests: XCTestCase {
 
     func run(dark: Bool) {
         let mode = dark ? "dark" : "light"
-        app.launchArguments = ["-NexusTestNestedNotebooks"] + (dark ? ["-NexusTestDark"] : [])
+        app.launchArguments = ["-NexusTestNestedNotebooks", "-NexusTestNavTrace"] + (dark ? ["-NexusTestDark"] : [])
         app.launch()
         XCTAssertTrue(app.staticTexts["Today"].firstMatch.waitForExistence(timeout: 30), "the sidebar isn't up")
         sleep(2)
@@ -106,11 +112,13 @@ final class SidebarBackTests: XCTestCase {
         XCTAssertTrue(unitBar.waitForExistence(timeout: 10), "R1.2 didn't open")
         sleep(1)
         shot("nav-unit-\(mode)")
+        trace("on R1.2")
 
         // 4. A board over the unit (found from the sidebar), closed: the unit is still there, not the subject's first page
         // the sidebar stepping back out of the subject leaves the page where it is
         el("subject-back").tap()
         sleep(2)
+        trace("after stepping out")
         XCTAssertTrue(unitBar.exists, "stepping out of the subject in the sidebar took the page off R1.2")
         let field = app.textFields["notebook-find"].firstMatch
         var up = 0
@@ -122,6 +130,8 @@ final class SidebarBackTests: XCTestCase {
         sleep(3)
         shot("nav-board-\(mode)")
         close.tap()
+        sleep(1)
+        trace("after closing the board")
         XCTAssertTrue(unitBar.waitForExistence(timeout: 15), "closing the board didn't come back to R1.2")
         sleep(1)
         shot("nav-after-board-\(mode)")

@@ -330,6 +330,19 @@ final class SubjectNav {
     func tab(_ id: String) -> SubjectPage.Tab { tabs[id] ?? .overview }
 }
 
+/// For the UI tests (-NexusTestNavTrace): what moved the iPad's pages, in order, read from an element "nav-trace". Off otherwise.
+@Observable
+final class NavTrace {
+    static let shared = NavTrace()
+    static let on = ProcessInfo.processInfo.arguments.contains("-NexusTestNavTrace")
+    var lines: [String] = []
+    static func note(_ s: String) {
+        guard on else { return }
+        let line = s
+        DispatchQueue.main.async { shared.lines = Array((shared.lines + [line]).suffix(40)) }
+    }
+}
+
 /// How much of a subject's units is covered, as a ring: done in the accent, partly in amber.
 struct UnitRing: View {
     let done: Int

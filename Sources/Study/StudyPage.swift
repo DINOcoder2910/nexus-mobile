@@ -42,6 +42,9 @@ struct StudyPage: View {
         .navigationDestination(item: $openTheme) { code in ThemeUnitsView(workstreamId: workstreamId, theme: code) }
         .navigationDestination(item: $openUnit) { code in UnitDetailView(workstreamId: workstreamId, code: code) }
         .navigationDestination(item: $openQuestion) { t in BankQuestionView(workstreamId: workstreamId, paper: t.paper, q: t.q) }
+        .onAppear { NavTrace.note("study appear") }
+        .onDisappear { NavTrace.note("study gone") }
+        .onChange(of: openTheme) { _, v in NavTrace.note("theme \(v ?? "nil")") }
         .navigationTitle(lib.study(workstreamId).map { "\($0.workstream.name) · Study" } ?? "Study")
         .navigationBarTitleDisplayMode(.inline)
         .studyRefresh(store)

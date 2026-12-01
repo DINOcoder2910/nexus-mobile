@@ -227,6 +227,7 @@ struct RootView: View {
             withAnimation { columns = now == nil ? .all : .detailOnly }
         }
         .onChange(of: screen) { _, now in
+            NavTrace.note("screen -> \(String(describing: now))")
             guard let now else { return }
             if !Device.isPhone && ClaudeChatSession.shared.presented == "main" { ClaudeChatSession.shared.conversation("main").looking = lookingName(now) }
             store.openBoard = nil
@@ -333,11 +334,19 @@ struct RootView: View {
                 }
         }
         .overlay(alignment: .bottom) { UndoBar().animation(.snappy, value: store.toast) }
+        .overlay(alignment: .topLeading) {
+            if NavTrace.on {
+                Text(NavTrace.shared.lines.joined(separator: " | ")).font(.system(size: 1)).opacity(0.02).frame(width: 2, height: 2)
+                    .accessibilityIdentifier("nav-trace").accessibilityLabel(NavTrace.shared.lines.joined(separator: " | "))
+            }
+        }
         // the sidebar's rows and a workstream just made pick a screen; the one showing, picked again, goes back to its first page
         .environment(\.selectScreen, { s in
+            NavTrace.note("selectScreen \(s) on \(String(describing: screen))")
             if s == screen { toFirstPage() } else { screen = s }
         })
         .environment(\.screenAgain, {
+            NavTrace.note("screenAgain path \(detailPath.count)")
             store.openBoard = nil
             if !detailPath.isEmpty { detailPath = [] }
         })
@@ -373,6 +382,7 @@ struct RootView: View {
 
     /// Back to the screen's first page (and the board closed): its sidebar row picked again.
     private func toFirstPage() {
+        NavTrace.note("toFirstPage")
         store.openBoard = nil
         detailPath = []
         detailRound += 1
