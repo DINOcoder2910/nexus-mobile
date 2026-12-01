@@ -238,7 +238,8 @@ struct RootView: View {
             // stack's pushed pages even when the board takes the stack's place, and they cover the board: the stack takes them back
             // first (while it still shows), then the board comes.
             if old == nil, now != nil {
-                pathUnderBoard = detailPath
+                // (pages still waiting to come back from the last board stay put aside)
+                if !detailPath.isEmpty { pathUnderBoard = detailPath }
                 if detailPath.isEmpty {
                     boardShown = true
                 } else {
@@ -253,9 +254,9 @@ struct RootView: View {
                 }
             }
             if now == nil {
+                // the stack comes back and gives the pages back itself (restoreUnderBoard): a new stack empties its path as it
+                // starts, so the pages are set a moment after it shows
                 boardShown = false
-                if detailPath.isEmpty && !pathUnderBoard.isEmpty { detailPath = pathUnderBoard }
-                pathUnderBoard = []
             }
         }
         .onChange(of: screen) { _, now in
@@ -353,11 +354,11 @@ struct RootView: View {
             // to the very page it was opened from (a Study unit, a question, a subject's tab), not to the screen's first page (Dec 1
             // 2026: Back "went all the way back"): the pages are the stack's path, put aside while the board shows (pathUnderBoard)
             // and given back after, so the stack opens on them again. (Pages pushed in the column cover anything put in their place.)
-            if boardShown, let target = store.openBoard {
+            if let target = store.openBoard, boardShown || (detailPath.isEmpty && pathUnderBoard.isEmpty) {
                 BoardPanes(main: target, columns: $columns).id(target.id)
             } else {
                 detailStack
-                    .onAppear { if store.openBoard != nil && detailPath.isEmpty { boardShown = true } }
+                    .onAppear { restoreUnderBoard() }
             }
         }
         .overlay(alignment: .bottom) { UndoBar().animation(.snappy, value: store.toast) }
@@ -423,13 +424,34 @@ struct RootView: View {
     /// already in the stack (a notebook's crumbs) goes back to it instead of opening again.
     private func openOnTop(_ s: Screen) {
         if Self.isPlace(s) { screen = s; return }
-        // from a board: on top of the pages that were under it
-        if store.openBoard != nil, detailPath.isEmpty { detailPath = pathUnderBoard }
+        // from a board: on top of the pages that were under it, given back when the stack shows again
+        if store.openBoard != nil, !pathUnderBoard.isEmpty, s != screen {
+            var p = pathUnderBoard
+            if let i = p.lastIndex(of: s) { p.removeSubrange((i + 1)...) } else { p.append(s) }
+            pathUnderBoard = p
+            store.openBoard = nil
+            return
+        }
         store.openBoard = nil
         if s == screen { toFirstPage(); return }
         if let i = detailPath.lastIndex(of: s) { detailPath.removeSubrange((i + 1)...); return }
         NavTrace.note("push \(s)")
         detailPath.append(s)
+    }
+
+    /// The pages put aside under a board that has closed: back into the stack a moment after it shows (as it starts, a new stack
+    /// empties its path, which took them away again, Dec 1 2026).
+    private func restoreUnderBoard() {
+        guard store.openBoard == nil, !pathUnderBoard.isEmpty else { return }
+        let pages = pathUnderBoard
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+            guard store.openBoard == nil, pathUnderBoard == pages else { return }
+            pathUnderBoard = []
+            var quiet = Transaction()
+            quiet.disablesAnimations = true
+            withTransaction(quiet) { detailPath = pages }
+            NavTrace.note("pages back \(pages.count)")
+        }
     }
 
     /// The screens that are places of the sidebar (a row or an icon of their own): a link to one picks it.
