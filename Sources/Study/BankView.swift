@@ -409,7 +409,7 @@ struct PaperCard: View {
                 Spacer()
                 if let q = p.bookmark {
                     Button { open(BankTarget(paper: p.path, q: q)) } label: { Chip(text: "Go on at \(BankRow.qName(q))", icon: "bookmark.fill", color: Theme.accent) }
-                        .buttonStyle(.borderless)
+                        .buttonStyle(.borderless).accessibilityIdentifier("bank-paper-continue")
                 } else if let b = p.boards.first {
                     Button { store.openBoard = .init(path: b, focus: nil) } label: { Chip(text: "Open", icon: "pencil.and.scribble", color: Theme.accent) }
                         .buttonStyle(.borderless)
