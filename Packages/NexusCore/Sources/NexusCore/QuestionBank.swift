@@ -21,8 +21,12 @@ public enum QuestionBank {
     /// How far above a line's box a question's place starts (a fraction of the page).
     public static let linePad = 0.012
 
-    /// "c3" -> "Question 3", "3a(ii)" -> "3(a)(ii)".
+    /// "c3" -> "Question 3", "3a(ii)" -> "3(a)(ii)"; in the second part of a PDF whose numbering starts over ("P2 3a"),
+    /// "Part 2 · 3(a)" (the laptop's Bank.tsx).
     public static func qName(_ q: String) -> String {
+        if let r = q.range(of: #"^P\d+ "#, options: .regularExpression) {
+            return "Part \(q[r].dropFirst().dropLast()) · " + qName(String(q[r.upperBound...]))
+        }
         if q.range(of: #"^c\d+$"#, options: .regularExpression) != nil { return "Question " + q.dropFirst() }
         guard let r = q.range(of: #"^(\d+)([a-h])"#, options: .regularExpression) else { return q }
         let head = q[r]
@@ -532,15 +536,74 @@ public enum QuestionBank {
         return true
     }
 
-    /// Pinned papers first, then the paper order; or the last written on first.
-    public static func ordered(_ rows: [Row], recent: Bool) -> [Row] {
-        var out = rows.enumerated().sorted { a, b in a.element.pinned != b.element.pinned ? a.element.pinned : a.offset < b.offset }.map(\.element)
-        if recent {
-            out = out.enumerated().sorted { a, b in
-                let x = a.element.lastWritten ?? "", y = b.element.lastWritten ?? ""
-                return x != y ? x > y : a.offset < b.offset
-            }.map(\.element)
+    /// The questions' order, as the laptop's bank.rs `order_rows` has it: the papers' own (pinned papers first), by question number
+    /// (every paper's question 1, then every question 2...), by unit (the syllabus' order, by each question's first unit) or last
+    /// worked on first.
+    public enum Order: String, CaseIterable, Sendable {
+        case paper, number, unit, recent
+        public var label: String {
+            switch self {
+            case .paper: "Paper order"
+            case .number: "Question number"
+            case .unit: "Unit"
+            case .recent: "Last worked on"
+            }
         }
-        return out
+        /// Whether the list is cut into groups with a heading each (`group`).
+        public var grouped: Bool { self == .number || self == .unit }
+    }
+
+    /// A question's number and what follows it, from its key: "3a(ii)" is (3, "a(ii)"), "P2 3a" (a part numbered from 1 again) is
+    /// (3, "a"), "c4" (marked on a class board) is (4, ""), a textbook's "A.1 MCQ 12" is (12, ""); one with no number is (nil, key).
+    public static func qNumber(_ q: String) -> (number: Int?, rest: String) {
+        var last = Substring(q.split(separator: " ").last ?? Substring(q))
+        if last.first == "c", last.dropFirst().first?.isNumber == true { last = last.dropFirst() }
+        let digits = last.prefix { $0.isASCII && $0.isNumber }
+        guard let n = Int(digits) else { return (nil, q) }
+        return (n, String(last.dropFirst(digits.count)))
+    }
+
+    /// The place of a unit code among the units (a sub-unit "S1.1.2" is under "S1.1"), or nil.
+    static func unitIndex(_ code: String, _ units: [String]) -> Int? {
+        units.firstIndex(of: code) ?? units.firstIndex { code.hasPrefix($0 + ".") || $0.hasPrefix(code + ".") }
+    }
+
+    /// The group a row is under when sorted by number or unit: the number ("3"), or the unit's code; "" for none.
+    public static func group(_ r: Row, _ order: Order, units: [String]) -> String {
+        switch order {
+        case .number: return qNumber(r.q).number.map(String.init) ?? ""
+        case .unit: return r.topics.first.flatMap { unitIndex($0, units) }.map { units[$0] } ?? ""
+        default: return ""
+        }
+    }
+
+    public static func ordered(_ rows: [Row], _ order: Order, units: [String] = []) -> [Row] {
+        func stable<K: Comparable>(_ rs: [Row], _ key: (Row) -> K) -> [Row] {
+            rs.enumerated().map { (key($0.element), $0.offset, $0.element) }.sorted { $0.0 != $1.0 ? $0.0 < $1.0 : $0.1 < $1.1 }.map { $0.2 }
+        }
+        switch order {
+        case .number:
+            return stable(rows) { r in let n = qNumber(r.q); return Pair(n.number ?? .max, n.rest) }
+        case .unit:
+            return stable(rows) { r in r.topics.first.flatMap { unitIndex($0, units) } ?? .max }
+        case .paper, .recent:
+            var out = stable(rows) { $0.pinned ? 0 : 1 }
+            if order == .recent {
+                out = out.enumerated().sorted { a, b in
+                    let x = a.element.lastWritten ?? "", y = b.element.lastWritten ?? ""
+                    return x != y ? x > y : a.offset < b.offset
+                }.map(\.element)
+            }
+            return out
+        }
+    }
+
+    /// Pinned papers first, then the paper order; or the last written on first.
+    public static func ordered(_ rows: [Row], recent: Bool) -> [Row] { ordered(rows, recent ? .recent : .paper) }
+
+    private struct Pair: Comparable {
+        var a: Int, b: String
+        init(_ a: Int, _ b: String) { self.a = a; self.b = b }
+        static func < (x: Pair, y: Pair) -> Bool { x.a != y.a ? x.a < y.a : x.b < y.b }
     }
 }

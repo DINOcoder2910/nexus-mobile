@@ -20,11 +20,19 @@ struct BankView: View {
     var paper: String?
 
     @State private var filter = QuestionBank.Filter()
-    @State private var recent = false
+    @State private var order: QuestionBank.Order
     @State private var open: BankTarget?
     @State private var openPaper: String?
 
     private var lib: BankLibrary { BankLibrary.shared }
+    /// Each subject's order of the questions, kept while the app runs (opening a question or a paper and coming back keeps it).
+    nonisolated(unsafe) private static var orders: [String: QuestionBank.Order] = [:]
+
+    init(workstreamId: String, paper: String? = nil) {
+        self.workstreamId = workstreamId
+        self.paper = paper
+        _order = State(initialValue: Self.orders[workstreamId] ?? .paper)
+    }
 
     var body: some View {
         let b = lib.bank(workstreamId)
@@ -47,9 +55,8 @@ struct BankView: View {
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
-                    Picker("Order", selection: $recent) {
-                        Text("Paper order").tag(false)
-                        Text("Last worked on").tag(true)
+                    Picker("Order", selection: Binding(get: { order }, set: { order = $0; Self.orders[workstreamId] = $0 })) {
+                        ForEach(QuestionBank.Order.allCases, id: \.self) { o in Text(o.label).tag(o) }
                     }
                 } label: { Label("Order", systemImage: "arrow.up.arrow.down") }
                 .accessibilityIdentifier("bank-order")
@@ -88,21 +95,51 @@ struct BankView: View {
         Section {
             ForEach(papers) { p in paperRow(p) }
         } header: { SectionTitle(title: paper == nil ? "Papers" : "This paper", count: papers.count) }
-        let rows = lib.rows(workstreamId, { var f = filter; f.paper = paper ?? ""; return f }(), recent: recent)
+        let rows = lib.rows(workstreamId, { var f = filter; f.paper = paper ?? ""; return f }(), order: order)
+        let groups = order.grouped ? Self.groups(rows, order, units: b.units) : []
         Section {
             filters(b)
                 .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
             if rows.isEmpty {
                 Text(b.papers.contains(where: \.sorted) ? "No question matches." : "Once the laptop has sorted a paper, its questions show here, each with its unit, type, marks and how much you have written.")
                     .font(.nx(.callout)).foregroundStyle(.secondary)
-            } else {
-                ForEach(rows) { r in
-                    Button { open = BankTarget(paper: r.paper, q: r.q) } label: { QuestionRowView(r: r) }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("bank-q-" + r.q)
-                }
+            } else if groups.isEmpty {
+                ForEach(rows) { r in questionRow(r) }
             }
         } header: { SectionTitle(title: "Questions", count: rows.count) }
+        // sorted by question number or unit: a section for each, headed by it, with how many
+        ForEach(groups, id: \.key) { g in
+            Section {
+                ForEach(g.rows) { r in questionRow(r) }
+            } header: {
+                SectionTitle(title: g.title, count: g.rows.count)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("bank-q-head-" + g.key)
+            }
+        }
+    }
+
+    private func questionRow(_ r: QuestionBank.Row) -> some View {
+        Button { open = BankTarget(paper: r.paper, q: r.q) } label: { QuestionRowView(r: r) }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("bank-q-" + r.q)
+    }
+
+    struct QGroup { var key: String; var title: String; var rows: [QuestionBank.Row] }
+
+    /// The rows (already in order) cut where their number or unit changes: "Question 3", "R3.2 Electron transfer reactions",
+    /// and "No question number" / "No unit yet" for the rest.
+    static func groups(_ rows: [QuestionBank.Row], _ order: QuestionBank.Order, units: [(code: String, title: String)]) -> [QGroup] {
+        let codes = units.map(\.code)
+        var out: [QGroup] = []
+        for r in rows {
+            let k = QuestionBank.group(r, order, units: codes)
+            if out.last?.key == k { out[out.count - 1].rows.append(r); continue }
+            let title = order == .number ? (k.isEmpty ? "No question number" : "Question \(k)")
+                : k.isEmpty ? "No unit yet" : ([k] + units.filter { $0.code == k }.map(\.title)).joined(separator: " ")
+            out.append(QGroup(key: k.isEmpty ? "none" : k, title: title, rows: [r]))
+        }
+        return out
     }
 
     private func paperRow(_ p: BankLibrary.Paper) -> some View {

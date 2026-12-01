@@ -118,8 +118,8 @@ final class BankLibrary {
         return out
     }
 
-    /// Every question of the bank, in the paper's order, with its mark and how much is written.
-    func rows(_ id: String, _ f: QuestionBank.Filter, recent: Bool = false) -> [QuestionBank.Row] {
+    /// Every question of the bank, in the order asked (the papers' own by default), with its mark and how much is written.
+    func rows(_ id: String, _ f: QuestionBank.Filter, order: QuestionBank.Order = .paper) -> [QuestionBank.Row] {
         guard let b = banks[id] else { return [] }
         var out: [QuestionBank.Row] = []
         for p in b.papers where f.paper.isEmpty || f.paper == p.path {
@@ -136,7 +136,7 @@ final class BankLibrary {
                 if QuestionBank.keep(r, f) { out.append(r) }
             }
         }
-        return QuestionBank.ordered(out, recent: recent)
+        return QuestionBank.ordered(out, order, units: b.units.map(\.code))
     }
 
     static func day(_ seconds: Double) -> String? {

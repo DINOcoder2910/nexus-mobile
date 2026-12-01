@@ -286,6 +286,31 @@ final class QuestionBankTests: XCTestCase {
         XCTAssertEqual(QuestionBank.ordered(rows, recent: true).map(\.q), ["4", "2", "3", "1"])
     }
 
+    func testByQuestionNumberAcrossPapersAndByUnitInTheSyllabusOrder() {
+        XCTAssertEqual(QuestionBank.qNumber("3a(ii)").number, 3)
+        XCTAssertEqual(QuestionBank.qNumber("3a(ii)").rest, "a(ii)")
+        XCTAssertEqual(QuestionBank.qNumber("P2 12").number, 12)
+        XCTAssertEqual(QuestionBank.qNumber("c4").number, 4)
+        XCTAssertEqual(QuestionBank.qNumber("A.1 MCQ 7").number, 7)
+        XCTAssertNil(QuestionBank.qNumber("intro").number)
+        func row(_ paper: String, _ q: String, _ topic: String?, pinned: Bool = false) -> QuestionBank.Row {
+            QuestionBank.Row(paper: paper, q: q, title: "", isClass: false, facts: .object([]),
+                             sort: .object([("topics", .array(topic.map { [.string($0)] } ?? []))]), pinned: pinned)
+        }
+        let rows = [row("a", "1", "R3.2"), row("a", "2", "S1.1"), row("a", "10", nil), row("b", "1", "S1.1.2", pinned: true),
+                    row("b", "2a", "R3.2", pinned: true), row("b", "P2 1", "S2.1", pinned: true)]
+        let key = { (r: QuestionBank.Row) in r.paper + r.q }
+        let units = ["S1.1", "S2.1", "R3.2"]
+        XCTAssertEqual(QuestionBank.ordered(rows, .paper).map(key), ["b1", "b2a", "bP2 1", "a1", "a2", "a10"])
+        let byN = QuestionBank.ordered(rows, .number)
+        XCTAssertEqual(byN.map(key), ["a1", "b1", "bP2 1", "a2", "b2a", "a10"])
+        XCTAssertEqual(byN.map { QuestionBank.group($0, .number, units: units) }, ["1", "1", "1", "2", "2", "10"])
+        let byU = QuestionBank.ordered(rows, .unit, units: units)
+        XCTAssertEqual(byU.map(key), ["a2", "b1", "bP2 1", "a1", "b2a", "a10"])
+        XCTAssertEqual(byU.map { QuestionBank.group($0, .unit, units: units) }, ["S1.1", "S1.1", "S2.1", "R3.2", "R3.2", ""])
+        XCTAssertEqual(QuestionBank.qName("P2 3a"), "Part 2 · 3(a)")
+    }
+
     func testNames() {
         XCTAssertEqual(QuestionBank.qName("c3"), "Question 3")
         XCTAssertEqual(QuestionBank.qName("3a(ii)"), "3(a)(ii)")

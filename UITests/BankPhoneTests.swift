@@ -73,6 +73,33 @@ final class BankPhoneTests: XCTestCase {
         sleep(1)
         shot("phone-bank-questions")
 
+        // the questions of every paper by question number (every question 1 under one heading), then by unit in the syllabus' order
+        func order(_ name: String) {
+            let o = el("bank-order")
+            XCTAssertTrue(o.waitForExistence(timeout: 5), "no Order menu")
+            o.tap()
+            let b = app.buttons[name].firstMatch
+            XCTAssertTrue(b.waitForExistence(timeout: 5), "the Order menu has no \(name)")
+            b.tap()
+            sleep(2)
+        }
+        func heading(_ text: String) -> XCUIElement {
+            app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", text)).firstMatch
+        }
+        order("Question number")
+        XCTAssertTrue(heading("Question 1").waitForExistence(timeout: 8) || { app.collectionViews.firstMatch.swipeUp(); return heading("Question 1").waitForExistence(timeout: 5) }(), "no Question 1 heading")
+        shot("phone-bank-by-number")
+        XCTAssertTrue(heading("Question 2").waitForExistence(timeout: 2) || { app.collectionViews.firstMatch.swipeUp(); return heading("Question 2").waitForExistence(timeout: 5) }(), "no Question 2 heading")
+        shot("phone-bank-by-number-2")
+        order("Unit")
+        let unit = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Electron configurations'")).firstMatch
+        XCTAssertTrue(unit.waitForExistence(timeout: 8) || { app.collectionViews.firstMatch.swipeUp(); return unit.waitForExistence(timeout: 5) }(), "no S1.3 Electron configurations heading")
+        shot("phone-bank-by-unit")
+        order("Paper order")
+        app.collectionViews.firstMatch.swipeDown(velocity: .fast)
+        app.collectionViews.firstMatch.swipeDown(velocity: .fast)
+        sleep(1)
+
         tap("bank-paper-continue", "no Go on at for the bookmarked paper")
         XCTAssertTrue(el("bq-count").waitForExistence(timeout: 10), "the question's page didn't open")
         XCTAssertTrue(el("bq-clip").waitForExistence(timeout: 15), "no clip of the question from its board")
