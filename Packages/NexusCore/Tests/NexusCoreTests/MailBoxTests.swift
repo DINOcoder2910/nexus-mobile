@@ -42,6 +42,8 @@ final class MailBoxTests: XCTestCase {
         XCTAssertEqual(f.to, "")
         XCTAssertEqual(MailBox.addresses("\"Doe, Jo\" <jo@x.com>; ana@y.com"), ["\"Doe, Jo\" <jo@x.com>", "ana@y.com"])
         XCTAssertEqual(MailBox.name("\"Doe, Jo\" <jo@x.com>"), "Doe, Jo")
+        XCTAssertEqual(MailBox.name("Syanne (Viral Doshi's office)"), "Syanne (Viral Doshi's office)")
+        XCTAssertEqual(MailBox.name("Ana@Y.com"), "ana@y.com")
     }
 
     func testWhenAndColours() {

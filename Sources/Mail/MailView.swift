@@ -315,10 +315,13 @@ struct MailReader: View {
                         Button { start(.reply, c) } label: {
                             Label("Reply to \(last.mine ? "all" : MailBox.name(last.from.isEmpty ? last.fromAddr : last.from))", systemImage: "arrowshape.turn.up.left")
                                 .font(.nx(.callout)).foregroundStyle(Kit.faint)
+                                .lineLimit(1)
                                 .frame(maxWidth: .infinity, alignment: .leading).padding(14)
                                 .background(Kit.page, in: RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous))
                         }
                         .buttonStyle(.plain)
+                        // the iPhone's capture button sits at the bottom right: keep the row clear of it
+                        .padding(.trailing, sizeClass == .compact ? 76 : 0)
                         .accessibilityIdentifier("mail-reply-box")
                     }
                 } else if let e = error {
@@ -517,7 +520,7 @@ private struct MailMessageCard: View {
                         Image(systemName: "sparkles").foregroundStyle(Theme.claude)
                         Text("A draft waiting in Gmail, maybe from Claude Duet.").font(.nx(.footnote)).foregroundStyle(Kit.muted)
                         Spacer(minLength: 4)
-                        Button(action: f) { Label("Finish and send", systemImage: "square.and.pencil") }
+                        Button(action: f) { Label("Finish and send", systemImage: "square.and.pencil").lineLimit(1).fixedSize() }
                             .buttonStyle(KitButtonStyle(kind: .primary, small: true))
                             .accessibilityIdentifier("mail-finish-draft")
                     }
