@@ -1,6 +1,21 @@
 # Mobile CI lessons
 
-Every iPad or iPhone CI or build failure goes here, with its cause and fix, so it doesn't happen twice. Mac jobs are scarce (README, "Building"): read this before pushing mobile work. Newest first.
+Every iPad or iPhone CI or build failure goes here, with its cause and fix, so it doesn't happen twice. Mac jobs are scarce (README, "Building"). Newest first under each heading.
+
+**Don't read this file whole** (it is long and every line stays in your context). Before pushing, go through the checklist below; when a build or test fails, grep the lessons for the error's words or the class name (`grep -n -i "<words>" docs/ci-lessons.md`) and read only the entries that match. A new lesson goes under its heading; if it gives a rule to check before pushing, add the rule to the checklist too.
+
+## Before you push (the rules the lessons below gave)
+
+- Code that isn't a View and calls into a `@MainActor` class (`EnglishLibrary`, `SpanishLibrary`, …) is `@MainActor` itself.
+- Every NexusCore type the app constructs (`Type(`, `.init(`) has a public init; an implicit memberwise one is internal.
+- No `x?.a = x?.…` on a `var` struct in one statement (overlapping access): read into a local first.
+- Every new name in a test function: `grep -n "let <name>\b\|var <name>\b"` on the file, since the functions are long and redeclare easily.
+- Binary operators have a space on both sides: `git diff -U0 | grep '^+' | grep -P '\S(\+=|==|&&)\s|\s(\+=|==|&&)\S'` finds none.
+- No `await` on the right of `||` / `&&` (an autoclosure): await into a variable first.
+- A new type: grep `Sources` and `Packages/NexusCore/Sources` for `(struct|class|enum) <Name>\b` (Linux builds only the core, so an app clash shows first on the Mac).
+- A new sidebar row: grep UITests for `reach(` and `Expand ` and check each against the sidebar's new length.
+- A UI test that finds a row by its text: check which field the row shows. Assert `isHittable`, not `exists`, for what must be on screen, and look at the step's screenshot first when it fails.
+- Push in batches; a new UITests file starts with a `// covers:` line (README, "Building").
 
 ## Compiling
 
