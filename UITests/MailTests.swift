@@ -74,10 +74,12 @@ class MailTests: XCTestCase {
         meeting.tap()
         XCTAssertTrue(element("mail-subject").waitForExistence(timeout: 15), "the conversation didn't open")
         XCTAssertTrue(element("mail-flagged").exists, "Duet's label doesn't show")
-        let finish = element("mail-finish-draft")
+        // by its id, or by its words (a card's own id once hid the button's on the runner)
+        let finish = element("mail-finish-draft").exists ? element("mail-finish-draft") : app.buttons["Finish and send"].firstMatch
+        let reader = element("mail-subject")
         var swipes = 0
-        while !(finish.exists && finish.isHittable) && swipes < 4 { app.swipeUp(velocity: .slow); swipes += 1 }
-        XCTAssertTrue(finish.exists, "Duet's draft has no Finish and send")
+        while !(finish.exists && finish.isHittable) && swipes < 4 { reader.swipeUp(velocity: .slow); swipes += 1 }
+        XCTAssertTrue(element("mail-finish-draft").exists || app.buttons["Finish and send"].exists, "Duet's draft has no Finish and send")
         shot("mail-2-reading")
 
         // reply to all: everyone but me

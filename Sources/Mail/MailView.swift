@@ -529,7 +529,7 @@ private struct MailMessageCard: View {
         .overlay {
             if m.draft { RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous).stroke(Theme.soon.opacity(0.55), lineWidth: 1.5) }
         }
-        .accessibilityIdentifier("mail-msg")
+        .accessibilityElement(children: .contain)
     }
 
     private func recipients(_ m: MailBox.Message) -> String {
