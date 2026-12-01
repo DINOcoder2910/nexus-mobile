@@ -29,6 +29,8 @@ struct Sidebar: View {
     @AppStorage("openSubjects") private var openSubjects = ""
     /// The subject the sidebar has stepped inside (its name was tapped), or nil for the full list. Per window.
     @State private var inside: String?
+    /// The list's pick (see listSelection): not changed by stepping in or out, which would empty the page's stack.
+    @State private var listPick: SidebarItem?
     /// The notebook the sidebar has stepped inside (its row was tapped, its page opened), or "" for the list. Per window. It comes
     /// before a subject: Back from a top notebook returns to the subject the sidebar was inside, if any.
     @State private var inNotebook = ""
@@ -85,10 +87,20 @@ struct Sidebar: View {
         }
         .notebookPrompts(notebookActions, store: store)
         .workstreamPrompts(wsActions, store: store)
-        .onAppear { wsActions.made = { id in if !pushes { selection = .subject(id) } } }
+        .onAppear {
+            wsActions.made = { id in if !pushes { selection = .subject(id) } }
+            if !pushes { followScreen() }
+        }
+        // the subject's page showing another part (its switch, Review): the list lights that part
+        .onChange(of: shownPart) { _, _ in if !pushes { followScreen() } }
+        // a board picked in the list, closed: the list lights the screen again
+        .onChange(of: store.openBoard == nil) { _, closed in
+            if !pushes, closed, case .board? = listPick { followScreen() }
+        }
         // a subject's page opened from elsewhere (a workstream just made, a link) while the sidebar is inside another: it follows
         .onChange(of: selection) { _, new in
             if case .subject(let id)? = new, let i = inside, i != id { withAnimation(Kit.spring) { inside = id } }
+            if !pushes { followScreen() }
             if case .subject(_)? = new, !inNotebook.isEmpty { withAnimation(Kit.spring) { inNotebook = "" } }
             // a notebook's page opened (its row, a card on another notebook's page, a found or pinned one): the sidebar steps inside it
             if case .notebook(let p)? = new, !pushes {
@@ -772,6 +784,7 @@ struct Sidebar: View {
         if w.kind == "school" { go(.school(w.id)); return }
         if inside != w.id { withAnimation(Kit.spring) { inside = w.id } }
         SubjectNav.shared.tabs[w.id] = .overview
+        listPick = .part(w.id, .overview)
         go(.subject(w.id))
     }
 
@@ -801,20 +814,23 @@ struct Sidebar: View {
         }
     }
 
-    /// The iPad's selection: the open board's row while a board is open, else the screen's. Picking a board opens it; picking a
-    /// screen shows it (and closes the board, also when it is the screen that was showing under the board). Picking a subject's
-    /// name steps inside it.
+    /// The iPad's selection. The split view takes any change of the list's pick for a new screen and empties the page's stack
+    /// (Dec 1 2026: Back "went all the way back", stepping out of Chemistry or closing a board took the page off a Study unit). So
+    /// the list's pick changes only when a row is picked, or when the screen or the subject's part changes; stepping in or out
+    /// of a subject, or a board opened elsewhere, leaves it (the subject's row is lit by hand). Picking a board opens it; picking a
+    /// screen shows it (and closes the board); a subject's part shows that tab of its page.
     private var listSelection: Binding<SidebarItem?> {
-        Binding<SidebarItem?>(get: { picked }, set: { new in
-            NavTrace.note("list set \(String(describing: new)) picked \(String(describing: picked))")
-            // The list also sets the pick it already has (the row picked again, and on its own when its rows change: stepping out
-            // of a subject did, which took the page back to its first page, Dec 1 2026). That only closes the board, and takes back
-            // the screens a link opened on top; a part or a screen picked anew starts from its first page.
-            if new != nil, new == picked { again(); return }
+        Binding<SidebarItem?>(get: { listPick }, set: { new in
+            NavTrace.note("list set \(String(describing: new)) pick \(String(describing: listPick))")
+            // The list also sets the pick it already has (the row picked again): that only closes the board, and takes back the
+            // screens a link opened on top; a part or a screen picked anew starts from its first page.
+            if new != nil, new == listPick { again(); return }
             switch new {
             case .board(let p)?:
+                listPick = new
                 if store.openBoard?.path != p { store.openBoard = .init(path: p, focus: nil) }
             case .part(let id, let tab)?:
+                listPick = new
                 if selection == .subject(id) && SubjectNav.shared.tab(id) == tab { again(); return }
                 SubjectNav.shared.tabs[id] = tab
                 go(.subject(id))
@@ -822,9 +838,11 @@ struct Sidebar: View {
                 if case .subject(let id) = s, inside != id { withAnimation(Kit.spring) { inside = id } }
                 // a notebook's row steps inside it, also when its page is the one already showing
                 if case .notebook(let p) = s { s = .notebook(step(into: p)) }
+                listPick = .screen(s)
                 if s == selection { again() } else { go(s) }
             case nil:
                 // the collapsed split view (a narrow window) going back to the sidebar
+                listPick = nil
                 selection = nil
                 if store.openBoard != nil { store.openBoard = nil }
             }
@@ -835,12 +853,21 @@ struct Sidebar: View {
         if let screenAgain { screenAgain() } else { store.openBoard = nil }
     }
 
-    /// What the list shows as picked: the open board's row, a subject's part where its parts show, else the screen's row.
+    /// The pick for the screen showing: a subject's part where the sidebar shows the subject's parts, else the screen's row.
     private var picked: SidebarItem? {
-        if let b = store.openBoard { return SidebarItem.board(b.path) }
-        // a subject's page: the part it shows, where the sidebar shows the subject's parts
         if case .subject(let id)? = selection, inside == id || isOpen(id) { return .part(id, SubjectNav.shared.tab(id)) }
         return selection.map { SidebarItem.screen($0) }
+    }
+
+    /// The part a subject's page shows, while one shows (the page's own switch changes it too).
+    private var shownPart: SubjectPage.Tab? {
+        if case .subject(let id)? = selection { return SubjectNav.shared.tab(id) }
+        return nil
+    }
+
+    /// The list's pick follows the screen when it changes (a new screen starts at its first page anyway).
+    private func followScreen() {
+        if listPick != picked { listPick = picked }
     }
 
     /// Groups are open unless closed; the closed ones are remembered. A group of schools only (Applications lists them) starts

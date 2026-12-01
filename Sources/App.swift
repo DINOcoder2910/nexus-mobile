@@ -366,6 +366,7 @@ struct RootView: View {
                         .claudeColumnButton(s, store: store, looking: lookingName)
                 }
         }
+        .onChange(of: detailPath) { old, new in NavTrace.note("path \(old.count) -> \(new.count)") }
         .id(DetailKey(screen: screen, round: detailRound))
         .inspector(isPresented: Binding(get: { claude.presented != nil && screen != .claude && store.openBoard == nil }, set: { if !$0 { claude.presented = nil } })) {
             // its own header row in view (an inspector's toolbar items would join the screen's toolbar, even while it is closed)
