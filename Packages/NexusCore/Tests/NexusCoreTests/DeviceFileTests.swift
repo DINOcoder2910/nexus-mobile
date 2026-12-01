@@ -20,7 +20,8 @@ final class DeviceFileTests: XCTestCase {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
         let now = Date()
-        let recent = DropFolder.stamp(now.addingTimeInterval(-30))
+        // under half a minute: "just now" (half a minute rounds to "1 min ago", as on the laptop)
+        let recent = DropFolder.stamp(now.addingTimeInterval(-20))
         let older = DropFolder.stamp(now.addingTimeInterval(-3600))
         // what the laptop writes (serde_json pretty)
         let laptop = """
