@@ -202,6 +202,8 @@ struct RootView: View {
     @State private var detailRound = 0
     /// The pages that were open under the board showing (the stack goes while a board takes the column), for when it closes.
     @State private var pathUnderBoard: [Screen] = []
+    /// The board takes the column (a moment after it opens, once the pages under it are taken back).
+    @State private var boardShown = false
     @State private var columns = NavigationSplitViewVisibility.all
     /// On the iPhone the sidebar and the screen are one stack: it opens on the screen (Today), with the sidebar one step back.
     @State private var compactColumn = NavigationSplitViewColumn.detail
@@ -232,13 +234,25 @@ struct RootView: View {
         .onChange(of: store.openBoard?.id) { old, now in
             NavTrace.note((now == nil ? "board closed" : "board open") + ", path \(detailPath.count), kept \(pathUnderBoard.count)")
             withAnimation { columns = now == nil ? .all : .detailOnly }
-            // the pages under a board: put aside while it is open, back when it closes. The split view's detail column keeps the
-            // stack's pushed pages even when the board takes the stack's place, and they cover the board, so the path is emptied.
+            // The pages under a board: put aside while it is open, back when it closes. The split view's detail column keeps the
+            // stack's pushed pages even when the board takes the stack's place, and they cover the board: the stack takes them back
+            // first (while it still shows), then the board comes.
             if old == nil, now != nil {
                 pathUnderBoard = detailPath
-                if !detailPath.isEmpty { detailPath = [] }
+                if detailPath.isEmpty {
+                    boardShown = true
+                } else {
+                    var quiet = Transaction()
+                    quiet.disablesAnimations = true
+                    withTransaction(quiet) { detailPath = [] }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                        boardShown = store.openBoard != nil
+                        NavTrace.note("board shown, path \(detailPath.count)")
+                    }
+                }
             }
             if now == nil {
+                boardShown = false
                 if detailPath.isEmpty && !pathUnderBoard.isEmpty { detailPath = pathUnderBoard }
                 pathUnderBoard = []
             }
@@ -338,10 +352,11 @@ struct RootView: View {
             // to the very page it was opened from (a Study unit, a question, a subject's tab), not to the screen's first page (Dec 1
             // 2026: Back "went all the way back"): the pages are the stack's path, put aside while the board shows (pathUnderBoard)
             // and given back after, so the stack opens on them again. (Pages pushed in the column cover anything put in their place.)
-            if let target = store.openBoard {
+            if boardShown, let target = store.openBoard {
                 BoardPanes(main: target, columns: $columns).id(target.id)
             } else {
                 detailStack
+                    .onAppear { if store.openBoard != nil && detailPath.isEmpty { boardShown = true } }
             }
         }
         .overlay(alignment: .bottom) { UndoBar().animation(.snappy, value: store.toast) }
