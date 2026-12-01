@@ -177,6 +177,8 @@ struct Sidebar: View {
                         .accessibilityIdentifier("sidebar-recordings")
                     row(.drop, "Drop", "paperplane", count: DropCount.new(store, version: sync.dropVersion))
                         .accessibilityIdentifier("sidebar-drop")
+                    row(.mail, "Mail", "envelope", count: MailService.shared.status.unread > 0 ? MailService.shared.status.unread : nil)
+                        .accessibilityIdentifier("sidebar-mail")
                     row(.inbox, "Inbox", "tray", count: p.openCount(nil))
                     row(.someday, "Someday", "moon.zzz", count: nil)
                 }
