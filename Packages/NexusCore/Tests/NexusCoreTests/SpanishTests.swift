@@ -362,4 +362,13 @@ final class SpanishTests: XCTestCase {
         let sys = SpanishMemory.tutorSystem(base: "Spanish", model: "sonnet")
         XCTAssertTrue(sys.contains("Explanations are in English") && sys.contains("```check") && sys.contains("Spanish/study/spanish/profile.md") && sys.contains("from scratch"))
     }
+
+    /// Set up Spanish study is offered only where the workstream's name or folder says Spanish, never in Chemistry.
+    func testSetupOfferedOnlyInSpanishWorkstreams() {
+        XCTAssertTrue(Spanish.offersSetup(name: "Spanish ab initio", folder: "classes/spanish"))
+        XCTAssertTrue(Spanish.offersSetup(name: "Español", folder: "classes/es"))
+        XCTAssertTrue(Spanish.offersSetup(name: "Languages", folder: "classes/spanish-b"))
+        XCTAssertFalse(Spanish.offersSetup(name: "Chemistry HL", folder: "classes/chemistry-hl"))
+        XCTAssertFalse(Spanish.offersSetup(name: "Maths AA HL", folder: "classes/math-aa-hl"))
+    }
 }
