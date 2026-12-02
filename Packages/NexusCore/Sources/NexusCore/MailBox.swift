@@ -1,4 +1,5 @@
 import Foundation
+import Yams
 
 /// Mail on the iPad and iPhone (nexus docs/areas.md "Mail"): the laptop's Gmail, through the hub (`POST /v2/mail` {cmd, args}), which
 /// hands each question to the G14's Nexus; it answers with the laptop's own commands (`mailList`, `mailThread`, `mailSend`, …), so the
@@ -15,13 +16,162 @@ public enum MailBox {
         public var error = ""
         public var reconnect = false
         public var labels: [(id: String, name: String)] = []
+        /// Claude Duet's other lists (Waiting on them, Deadline, …), "Duet/" already off their names, with how many each holds
+        public var duetLabels: [(id: String, name: String, count: Int)] = []
         public init() {}
         public static func == (a: Status, b: Status) -> Bool {
             a.connected == b.connected && a.email == b.email && a.flagLabel == b.flagLabel && a.unread == b.unread && a.flagged == b.flagged
                 && a.error == b.error && a.reconnect == b.reconnect && a.labels.map(\.id) == b.labels.map(\.id)
+                && a.duetLabels.map { "\($0.id)=\($0.name)=\($0.count)" } == b.duetLabels.map { "\($0.id)=\($0.name)=\($0.count)" }
         }
-        /// the label id of Duet's label, when Gmail has it
-        public var flagId: String? { labels.first { $0.name.lowercased() == flagLabel.lowercased() }?.id }
+        /// the label id of Duet's label, when Gmail has it (as "Needs reply" or "Duet/Needs reply")
+        public var flagId: String? {
+            let f = flagLabel.lowercased()
+            return labels.first { $0.name.lowercased() == f || $0.name.lowercased() == "duet/" + f }?.id
+        }
+    }
+
+    /// One of the lists along the top of Mail: the Inbox, Duet's lists, Starred, Drafts, Sent, then your own labels.
+    public struct ViewItem: Identifiable, Equatable {
+        public let id: String
+        public let label: String
+        public let icon: String
+        public let count: Int
+        /// Claude Duet's (drawn in Claude's colour)
+        public let duet: Bool
+        public init(id: String, label: String, icon: String, count: Int, duet: Bool) {
+            self.id = id; self.label = label; self.icon = icon; self.count = count; self.duet = duet
+        }
+    }
+
+    /// "Duet/Waiting on them" -> "Waiting on them" (a name without the prefix stays itself)
+    public static func duetName(_ name: String) -> String {
+        let t = name.trimmingCharacters(in: .whitespaces)
+        guard let slash = t.firstIndex(of: "/"), t[..<slash].trimmingCharacters(in: .whitespaces).lowercased() == "duet" else { return t }
+        let rest = t[t.index(after: slash)...].trimmingCharacters(in: .whitespaces)
+        return rest.isEmpty ? t : rest
+    }
+
+    static let duetIcons: [String: String] = ["waiting on them": "clock", "deadline": "calendar", "school": "graduationcap",
+                                              "applications": "doc.on.doc", "read later": "bookmark"]
+
+    /// The laptop's `views` in Mail.tsx: Duet's other lists sit under its Needs reply; a label that is Duet's (or the bare "Duet"
+    /// parent) isn't listed again with your own.
+    public static func views(_ s: Status) -> [ViewItem] {
+        let flag = s.flagId
+        var v = [ViewItem(id: "inbox", label: "Inbox", icon: "tray", count: s.unread, duet: false),
+                 ViewItem(id: "flagged", label: s.flagLabel, icon: "sparkles", count: s.flagged, duet: true)]
+        for d in s.duetLabels {
+            let n = duetName(d.name)
+            v.append(ViewItem(id: "label:" + d.id, label: n, icon: duetIcons[n.lowercased()] ?? "tag", count: d.count, duet: true))
+        }
+        v.append(ViewItem(id: "starred", label: "Starred", icon: "star", count: 0, duet: false))
+        v.append(ViewItem(id: "drafts", label: "Drafts", icon: "pencil", count: 0, duet: false))
+        v.append(ViewItem(id: "sent", label: "Sent", icon: "paperplane", count: 0, duet: false))
+        let duetIds = Set(s.duetLabels.map(\.id))
+        for l in s.labels {
+            let n = l.name.lowercased()
+            if l.id == flag || duetIds.contains(l.id) || n == "duet" || n == s.flagLabel.lowercased() { continue }
+            v.append(ViewItem(id: "label:" + l.id, label: l.name, icon: "tag", count: 0, duet: false))
+        }
+        return v
+    }
+
+    /// One thing Claude suggests from a mail: a task, a key date, an event (a time on a day) or keeping the mail in a class.
+    public struct Suggestion: Identifiable, Equatable {
+        public var id: String
+        public var what: String
+        public var title: String
+        public var due: String?
+        public var time: String?
+        public var why: String
+        public var subject: String?
+        public init(id: String, what: String, title: String, due: String?, time: String?, why: String, subject: String?) {
+            self.id = id; self.what = what; self.title = title; self.due = due; self.time = time; self.why = why; self.subject = subject
+        }
+        public var icon: String {
+            switch what {
+            case "date": return "star"
+            case "event": return "clock"
+            case "save": return "folder"
+            default: return "checkmark.circle"
+            }
+        }
+    }
+
+    /// What Claude read in one conversation (the laptop's `mailSuggested`): its one line, the class the sender is in, and its suggestions.
+    public struct Read: Equatable {
+        public var key: String
+        public var summary: String
+        public var subjectName: String
+        public var error: String
+        public var reading: Bool
+        public var suggestions: [Suggestion]
+        public init(key: String, summary: String = "", subjectName: String = "", error: String = "", reading: Bool = false, suggestions: [Suggestion] = []) {
+            self.key = key; self.summary = summary; self.subjectName = subjectName; self.error = error; self.reading = reading; self.suggestions = suggestions
+        }
+        /// nothing to show for it
+        public var isEmpty: Bool { summary.isEmpty && !reading && error.isEmpty && suggestions.isEmpty }
+    }
+
+    /// `mailSuggested`'s `{items: {<threadId>: {…}}}`
+    public static func reads(_ v: JSONValue) -> [String: Read] {
+        var out: [String: Read] = [:]
+        for (id, r) in v["items"]?.object ?? [] {
+            let sugs: [Suggestion] = (r["suggestions"]?.array ?? []).compactMap { x in
+                guard let sid = x["id"]?.string, let title = x["title"]?.string else { return nil }
+                return Suggestion(id: sid, what: x["what"]?.string ?? "task", title: title, due: x["due"]?.string, time: x["time"]?.string,
+                                  why: x["why"]?.string ?? "", subject: x["subject"]?.string)
+            }
+            let key = r["key"]?.string ?? id
+            out[id] = Read(key: key.isEmpty ? id : key, summary: r["summary"]?.string ?? "", subjectName: r["subjectName"]?.string ?? "",
+                           error: r["error"]?.string ?? "", reading: r["reading"]?.bool ?? false, suggestions: sugs)
+        }
+        return out
+    }
+
+    /// A suggestion's day and time: "Fri 4 Dec 17:00" (empty without a day).
+    public static func suggestionWhen(_ s: Suggestion) -> String {
+        guard let due = s.due, let d = Days.date(due) else { return "" }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_GB")
+        f.dateFormat = "EEE d MMM"
+        let t = (s.time ?? "").trimmingCharacters(in: .whitespaces)
+        return f.string(from: d) + (t.isEmpty ? "" : " " + t)
+    }
+
+    /// The Add button's words for what is ticked.
+    public static func addWords(picked: Int, of all: Int) -> String {
+        if picked == all { return all == 1 ? "Add it" : "Add all \(all)" }
+        return "Add \(picked)"
+    }
+
+    /// One line of Home's Needs reply: mail Claude Duet labelled, or a followed WhatsApp chat waiting on you.
+    public struct ReplyItem: Identifiable, Equatable {
+        public var kind: String
+        public var key: String
+        public var from: String
+        public var line: String
+        public var at: Double
+        /// the conversation to open (mail), or nil (WhatsApp is the laptop's)
+        public var thread: String?
+        public var id: String { kind + "-" + key }
+        public var isMail: Bool { kind == "mail" }
+        public init(kind: String, key: String, from: String, line: String, at: Double, thread: String?) {
+            self.kind = kind; self.key = key; self.from = from; self.line = line; self.at = at; self.thread = thread
+        }
+    }
+
+    /// `needsReply`'s `{items: [{kind, id, from, line, at, open: {place, at?}}]}`, newest first
+    public static func needsReply(_ v: JSONValue) -> [ReplyItem] {
+        let items: [ReplyItem] = (v["items"]?.array ?? []).compactMap { r in
+            guard let id = r["id"]?.string else { return nil }
+            let kind = r["kind"]?.string ?? "mail"
+            let open = r["open"]
+            let thread: String? = kind == "mail" && open?["place"]?.string != "whatsapp" ? (open?["at"]?.string ?? id) : nil
+            return ReplyItem(kind: kind, key: id, from: r["from"]?.string ?? "", line: r["line"]?.string ?? "", at: r["at"]?.number ?? 0, thread: thread)
+        }
+        return items.sorted { $0.at > $1.at }
     }
 
     /// One conversation in a list.
@@ -37,9 +187,11 @@ public enum MailBox {
         public var count: Int
         /// the Gmail draft's id, for a row in Drafts
         public var draft: String?
-        public init(id: String, subject: String, from: String, snippet: String, at: Double, unread: Bool, starred: Bool, labels: [String], count: Int, draft: String?) {
+        /// who wrote it, as an address
+        public var addr: String
+        public init(id: String, subject: String, from: String, snippet: String, at: Double, unread: Bool, starred: Bool, labels: [String], count: Int, draft: String?, addr: String = "") {
             self.id = id; self.subject = subject; self.from = from; self.snippet = snippet; self.at = at
-            self.unread = unread; self.starred = starred; self.labels = labels; self.count = count; self.draft = draft
+            self.unread = unread; self.starred = starred; self.labels = labels; self.count = count; self.draft = draft; self.addr = addr
         }
     }
 
@@ -124,6 +276,10 @@ public enum MailBox {
             guard let id = l["id"]?.string, let name = l["name"]?.string else { return nil }
             return (id: id, name: name)
         }
+        s.duetLabels = (v["duetLabels"]?.array ?? []).compactMap { l in
+            guard let id = l["id"]?.string, let name = l["name"]?.string else { return nil }
+            return (id: id, name: duetName(name), count: Int(l["count"]?.number ?? 0))
+        }
         return s
     }
 
@@ -132,7 +288,8 @@ public enum MailBox {
             guard let id = r["id"]?.string else { return nil }
             return Row(id: id, subject: r["subject"]?.string ?? "", from: r["from"]?.string ?? "", snippet: r["snippet"]?.string ?? "",
                        at: r["at"]?.number ?? 0, unread: r["unread"]?.bool ?? false, starred: r["starred"]?.bool ?? false,
-                       labels: (r["labels"]?.array ?? []).compactMap(\.string), count: Int(r["count"]?.number ?? 1), draft: r["draft"]?.string)
+                       labels: (r["labels"]?.array ?? []).compactMap(\.string), count: Int(r["count"]?.number ?? 1), draft: r["draft"]?.string,
+                       addr: r["addr"]?.string ?? "")
         }
     }
 
@@ -309,4 +466,70 @@ public enum MailBox {
         if n < 1_048_576 { return "\(Int((Double(n) / 1024).rounded())) KB" }
         return String(format: "%.1f MB", Double(n) / 1_048_576)
     }
+}
+
+// MARK: - search: tap filters and saved searches
+
+/// Mail's saved searches: `mail/searches.yaml` in the data folder, the same file the laptop writes (nexus mail.rs `SEARCHES`), so a
+/// search saved on one device shows on every one. Only a name and Gmail's search words, never any mail.
+public enum MailSearches {
+    public static let file = "mail/searches.yaml"
+
+    public struct Saved: Equatable, Identifiable, Sendable {
+        public var name: String
+        public var q: String
+        public var id: String { q }
+        public init(name: String, q: String) { self.name = name; self.q = q }
+    }
+
+    /// a tap filter: Gmail's own search word for it
+    public struct Filter: Identifiable, Sendable {
+        public let id: String, word: String, label: String, icon: String
+    }
+    public static let filters: [Filter] = [
+        Filter(id: "unread", word: "is:unread", label: "Unread", icon: "envelope.badge"),
+        Filter(id: "files", word: "has:attachment", label: "Attachments", icon: "paperclip"),
+        Filter(id: "week", word: "newer_than:7d", label: "This week", icon: "clock"),
+        Filter(id: "starred", word: "is:starred", label: "Starred", icon: "star"),
+    ]
+
+    static func words(_ q: String) -> [String] { q.split(whereSeparator: \.isWhitespace).map(String.init) }
+    public static func has(_ q: String, _ w: String) -> Bool { words(q).contains { $0.lowercased() == w } }
+    /// a filter word on or off in the search, the rest kept as typed
+    public static func toggle(_ q: String, _ w: String) -> String {
+        (has(q, w) ? words(q).filter { $0.lowercased() != w } : words(q) + [w]).joined(separator: " ")
+    }
+
+    public static func parse(_ text: String?) -> [Saved] {
+        guard let text, let any = try? Yams.load(yaml: text), let list = any as? [Any] else { return [] }
+        var out: [Saved] = []
+        for case let x as [String: Any] in list {
+            let q = "\(x["q"] ?? "")".trimmingCharacters(in: .whitespaces)
+            if q.isEmpty || out.contains(where: { $0.q == q }) { continue }
+            let n = (x["name"] as? String)?.trimmingCharacters(in: .whitespaces) ?? ""
+            out.append(Saved(name: n.isEmpty ? q : n, q: q))
+        }
+        return out
+    }
+
+    static func quote(_ s: String) -> String {
+        (try? JSONSerialization.data(withJSONObject: s, options: [.fragmentsAllowed, .withoutEscapingSlashes])).flatMap { String(data: $0, encoding: .utf8) } ?? "\"\""
+    }
+
+    public static func serialize(_ list: [Saved]) -> String {
+        var s = "# Mail › saved searches. Nexus writes this when you save or remove one in Mail (laptop, iPad or iPhone).\n# name: what Mail's list shows; q: Gmail's search words (from:, has:attachment, is:unread, newer_than:7d ...).\n"
+        if list.isEmpty { s += "[]\n" }
+        for x in list { s += "- name: \(quote(x.name))\n  q: \(quote(x.q))\n" }
+        return s
+    }
+
+    /// save (the same words again renames, never doubles) or remove
+    public static func saving(_ list: [Saved], name: String, q: String) -> [Saved] {
+        let q = q.trimmingCharacters(in: .whitespaces), n = name.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return list }
+        var out = list
+        if let i = out.firstIndex(where: { $0.q == q }) { out[i].name = n.isEmpty ? q : n } else { out.append(Saved(name: n.isEmpty ? q : n, q: q)) }
+        return out
+    }
+    public static func removing(_ list: [Saved], q: String) -> [Saved] { list.filter { $0.q != q } }
 }

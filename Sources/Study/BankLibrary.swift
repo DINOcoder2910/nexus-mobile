@@ -162,6 +162,10 @@ final class BankLibrary {
     var filters: [String: BankFilter] = [:]
     /// The question the list was last at (scrolled back to when the list comes back).
     var lastAt: String?
+    /// Each list's questions as it last showed them, and what it asked for (filters, order, version): a list built again (the iPad,
+    /// back from a board) shows them at once instead of reading them again first (Dec 2 2026: Back showed the top of the list, and
+    /// the question about 8 s later).
+    @ObservationIgnored var shownRows: [String: (ask: String, rows: [BankRow])] = [:]
     @ObservationIgnored private var reading: Set<String> = []
     @ObservationIgnored private var again: Set<String> = []
     @ObservationIgnored private var observers: [NSObjectProtocol] = []

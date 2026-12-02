@@ -24,6 +24,12 @@ final class BankTests: XCTestCase {
 
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
 
+    /// What moved the iPad's pages and boards (the app's NavTrace), printed with the steps.
+    func trace(_ at: String) {
+        let t = el("nav-trace")
+        print("UISTEP trace \(at): " + (t.exists ? t.label : "(none)"))
+    }
+
     /// Taps what has this identifier (or label), scrolling the list it is in until it can be tapped.
     func tap(_ id: String, _ why: String, in list: XCUIElement? = nil) {
         let e = el(id)
@@ -50,7 +56,7 @@ final class BankTests: XCTestCase {
     }
 
     func launch() {
-        app.launchArguments = ["-NexusTestBank"]
+        app.launchArguments = ["-NexusTestBank", "-NexusTestNavTrace"]
         app.launch()
         // a cold simulator can drop the first tap (docs/ci-lessons.md, Nov 22)
         let sample = app.buttons["Try with sample data"]
@@ -182,7 +188,9 @@ final class BankTests: XCTestCase {
 
         // Write on it opens the paper's board; Insert › Mark as question boxes a question into the bank
         tap("bq-board", "no Write on it")
-        XCTAssertTrue(app.buttons["Insert"].firstMatch.waitForExistence(timeout: 30), "the paper's board didn't open")
+        let boardOpened = app.buttons["Insert"].firstMatch.waitForExistence(timeout: 30)
+        trace("after Write on it")
+        XCTAssertTrue(boardOpened, "the paper's board didn't open")
         sleep(3)
         shot("pad-bank-board")
         // the board's Markscheme opens beside it at the answer to the question in view (when the paper's answers are found)
@@ -251,7 +259,9 @@ final class BankTests: XCTestCase {
         tap("bank-card-clip-2", "the questions aren't shown in full")
         // the tap opened its board: close it and look at the list
         let close = app.buttons["Close the board"].firstMatch
-        XCTAssertTrue(close.waitForExistence(timeout: 30), "tapping a question in the list didn't open its board")
+        let listBoard = close.waitForExistence(timeout: 30)
+        trace("after tapping a question in the list")
+        XCTAssertTrue(listBoard, "tapping a question in the list didn't open its board")
         sleep(3)
         shot("\(p)-bank-list-board")
         close.tap()
