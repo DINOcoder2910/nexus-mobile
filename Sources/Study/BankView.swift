@@ -33,17 +33,30 @@ struct BankView: View {
     @State private var against: Set<String> = []
     /// each question's markscheme part under it
     @AppStorage("bank.markschemes") private var showMs = false
+    /// finding papers (the practice sheet finder's filters, and where each is from), their order, and all of them shown
+    @State private var pf: PaperFilter
+    @State private var pOrder: String
+    @State private var allPapers = false
 
     private var lib: BankLibrary { BankLibrary.shared }
     /// Each subject's order of the questions, kept while the app runs (opening a question or a paper and coming back keeps it).
     nonisolated(unsafe) private static var orders: [String: String] = [:]
+    /// Each subject's papers' filters and order, kept while the app runs.
+    nonisolated(unsafe) private static var paperFilters: [String: PaperFilter] = [:]
+    nonisolated(unsafe) private static var paperOrders: [String: String] = [:]
     /// the orders bank.rs knows, as the laptop's Bank.tsx names them
-    static let orderNames: [(id: String, label: String)] = [("", "Paper order"), ("number", "Question number"), ("unit", "Unit"), ("recent", "Last worked on")]
+    static let orderNames: [(id: String, label: String)] = [("", "Paper order"), ("origin", "Where it's from"), ("number", "Question number"), ("unit", "Unit"), ("recent", "Last worked on")]
+    /// the papers' orders, as the laptop's Bank.tsx names them: their folder, where they're from, their first unit, A–Z
+    static let paperOrderNames: [(id: String, label: String)] = [("", "Folder"), ("origin", "Where it's from"), ("unit", "Unit"), ("az", "A–Z")]
+    /// the papers shown before Show all (the questions of every paper are below them)
+    static let fold = 12
 
     init(workstreamId: String, paper: String? = nil) {
         self.workstreamId = workstreamId
         self.paper = paper
         _order = State(initialValue: Self.orders[workstreamId] ?? "")
+        _pf = State(initialValue: Self.paperFilters[workstreamId] ?? PaperFilter())
+        _pOrder = State(initialValue: Self.paperOrders[workstreamId] ?? "")
     }
 
     private var listKey: String { workstreamId + "|" + (paper ?? "") }
@@ -66,6 +79,8 @@ struct BankView: View {
         }
         .onAppear { if let f = lib.filters[listKey] { filter = f } }
         .onChange(of: filter) { _, f in lib.filters[listKey] = f }
+        .onChange(of: pf) { _, f in Self.paperFilters[workstreamId] = f }
+        .onChange(of: pOrder) { _, o in Self.paperOrders[workstreamId] = o }
         // a board opened from the list closed (the iPhone, where the list stays under it): its new ink shows
         .onChange(of: store.openBoard == nil) { _, closed in
             guard closed else { return }
@@ -102,9 +117,10 @@ struct BankView: View {
 
     @ViewBuilder
     private func content(_ b: BankLibrary.Bank) -> some View {
-        let papers = paper.map { p in b.papers.filter { $0.path == p } } ?? b.papers
+        let shown = paper.map { p in b.papers.filter { $0.path == p } } ?? b.papers.filter { !$0.hidden }
+        let papers = paper == nil ? shown.filter(pf.keeps) : shown
         let total = b.papers.reduce(0) { $0 + $1.questions }, sortedN = b.papers.filter(\.sorted).count
-        let groups = Self.groups(rows, order, units: b.units)
+        let groups = Self.groups(rows, order, units: b.units, origins: b.origins)
         Section {
             Text(b.papers.isEmpty ? "No papers yet: put them in the sheets folder, or upload one."
                  : "\(Self.plural(total, "question")) from \(Self.plural(sortedN, "paper")) sorted, of \(b.papers.count). The laptop sorts a paper (its decision model, and Claude for what it is unsure of); your marks, pins and places are kept on every device.")
@@ -124,9 +140,40 @@ struct BankView: View {
                 .accessibilityIdentifier("bank-working")
             }
         }
-        Section {
-            ForEach(papers) { p in paperRow(p) }
-        } header: { SectionTitle(title: paper == nil ? "Papers" : "This paper", count: papers.count) }
+        if paper == nil && shown.count > 1 {
+            Section {
+                paperFilters(b, matched: papers.count, of: shown.count)
+                    .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
+                if pf.any && papers.isEmpty {
+                    Button("No paper matches. Clear the filters") { pf = PaperFilter() }
+                        .font(.nx(.callout)).accessibilityIdentifier("bank-papers-none")
+                }
+            } header: { SectionTitle(title: "Papers", count: pf.any ? papers.count : shown.count) }
+            // the papers under their headings (their folder, where they're from, their unit; one list A–Z), the first few
+            // while there are many and you aren't looking for some
+            let folded = !pf.any && !allPapers && papers.count > Self.fold
+            let cut = Self.cut(Self.paperGroups(papers, pOrder, b), to: folded ? Self.fold : Int.max)
+            ForEach(cut, id: \.key) { g in
+                Section {
+                    ForEach(g.list) { p in paperRow(p, origins: b.origins) }
+                    if g.key == cut.last?.key && papers.count > Self.fold && !pf.any {
+                        Button(folded ? "Show all \(papers.count) papers" : "Show only the first \(Self.fold)") { allPapers.toggle() }
+                            .font(.nx(.callout, .medium)).tint(Theme.accent)
+                            .accessibilityIdentifier(folded ? "bank-papers-show" : "bank-papers-hide")
+                    }
+                } header: {
+                    if !g.title.isEmpty {
+                        SectionTitle(title: g.title, count: g.total)
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("bank-paper-group-" + g.key)
+                    }
+                }
+            }
+        } else {
+            Section {
+                ForEach(papers) { p in paperRow(p, origins: b.origins) }
+            } header: { SectionTitle(title: paper == nil ? "Papers" : "This paper", count: papers.count) }
+        }
         Section {
             filters(b)
                 .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
@@ -161,19 +208,113 @@ struct BankView: View {
     struct QGroup { var key: String; var title: String; var rows: [BankRow] }
 
     /// The rows (in bank.rs' order, each with its `group`) cut where the group changes: "Question 3", "R3.2 Electron transfer
-    /// reactions", and "No question number" / "No unit yet" for the rest. None in the papers' order or last worked on.
-    static func groups(_ rows: [BankRow], _ order: String, units: [(code: String, title: String)]) -> [QGroup] {
-        guard order == "number" || order == "unit" else { return [] }
+    /// reactions", "NotebookLM", and "No question number" / "No unit yet" for the rest. None in the papers' order or last worked on.
+    static func groups(_ rows: [BankRow], _ order: String, units: [(code: String, title: String)], origins: [BankLibrary.Choice] = []) -> [QGroup] {
+        guard order == "number" || order == "unit" || order == "origin" else { return [] }
         var out: [QGroup] = []
         for r in rows {
             let k = r.group ?? ""
             if out.last?.key == (k.isEmpty ? "none" : k) { out[out.count - 1].rows.append(r); continue }
-            let title = order == "number" ? (k.isEmpty ? "No question number" : "Question \(k)")
+            let title = order == "origin" ? (origins.first { $0.key == k }?.label ?? "Other")
+                : order == "number" ? (k.isEmpty ? "No question number" : "Question \(k)")
                 : k.isEmpty ? "No unit yet" : ([k] + units.filter { $0.code == k }.map(\.title)).joined(separator: " ")
             out.append(QGroup(key: k.isEmpty ? "none" : k, title: title, rows: [r]))
         }
         return out
     }
+
+    struct PGroup { var key: String; var title: String; var list: [BankLibrary.Paper]; var total: Int }
+
+    /// The papers under headings, as the laptop's Bank.tsx has them: in their folder's order (the sheets folder's first, then each
+    /// notebook folder's printouts), by where they're from, by their first unit in the syllabus' order, or one list A–Z.
+    static func paperGroups(_ papers: [BankLibrary.Paper], _ order: String, _ b: BankLibrary.Bank) -> [PGroup] {
+        var out: [PGroup] = []
+        func put(_ key: String, _ title: String, _ p: BankLibrary.Paper) {
+            if let i = out.firstIndex(where: { $0.key == key }) { out[i].list.append(p); out[i].total += 1 } else { out.append(PGroup(key: key, title: title, list: [p], total: 1)) }
+        }
+        switch order {
+        case "origin":
+            let at = { (p: BankLibrary.Paper) in b.origins.firstIndex { $0.key == p.origin.first } ?? 999 }
+            for p in papers.enumerated().sorted(by: { (at($0.element), $0.offset) < (at($1.element), $1.offset) }).map(\.element) {
+                let o = b.origins.first { $0.key == p.origin.first }
+                put(o?.key ?? "other", o?.label ?? "Other", p)
+            }
+        case "unit":
+            let at = { (p: BankLibrary.Paper) in b.units.firstIndex { u in p.covers.contains { PaperFilter.sameUnit(u.code, $0) } } ?? 9999 }
+            for p in papers.enumerated().sorted(by: { (at($0.element), $0.offset) < (at($1.element), $1.offset) }).map(\.element) {
+                let i = at(p)
+                put(i < b.units.count ? b.units[i].code : "none", i < b.units.count ? b.units[i].code + " " + b.units[i].title : "No unit yet", p)
+            }
+        case "az":
+            for p in papers.sorted(by: { $0.title.localizedStandardCompare($1.title) == .orderedAscending }) { put("all", "", p) }
+        default:
+            for p in papers where p.whereOn == nil { put("sheets", "", p) }
+            let wheres = Set(papers.compactMap(\.whereOn)).sorted()
+            for w in wheres { for p in papers where p.whereOn == w { put("w:" + w, w.isEmpty ? "Notebooks" : w, p) } }
+        }
+        return out
+    }
+
+    /// The groups cut to their first `n` papers (each keeps its whole count for its heading).
+    static func cut(_ groups: [PGroup], to n: Int) -> [PGroup] {
+        var left = n
+        return groups.compactMap { g in
+            guard left > 0 else { return nil }
+            var x = g
+            x.list = Array(g.list.prefix(left))
+            left -= x.list.count
+            return x
+        }
+    }
+
+    // MARK: finding papers
+
+    /// Find a paper, then where it's from, what it is, its unit, level, markscheme and syllabus (as the laptop's paper filters and
+    /// the practice sheet finder have them), the papers' order, and what the picked "where it's from" means.
+    private func paperFilters(_ b: BankLibrary.Bank, matched: Int, of all: Int) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField("Find a paper", text: $pf.find)
+                    .textFieldStyle(.plain)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                    .accessibilityIdentifier("bank-find-paper")
+                if pf.any { Button("Clear") { pf = PaperFilter() }.font(.nx(.callout)).buttonStyle(.borderless).accessibilityIdentifier("bank-papers-clear") }
+            }
+            .padding(.horizontal, 10).padding(.vertical, 7)
+            .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 9))
+            let origins: Options = [(id: "", label: "From anywhere")] + b.origins.map { (id: $0.key, label: "\($0.label) (\($0.n))") }
+            let kinds: Options = [(id: "", label: "Any kind")] + b.kinds.map { (id: $0.key, label: "\($0.label) (\($0.n))") }
+            let orders: Options = Self.paperOrderNames.map { (id: $0.id, label: $0.label) }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    chip("Where it's from", $pf.origin, origins, id: "bank-pfilter-origin")
+                    chip("What it is", $pf.kind, kinds, id: "bank-pfilter-kind")
+                    chip("Unit", $pf.unit, Self.unitOptions(b), id: "bank-pfilter-unit")
+                    chip("Level", $pf.level, Self.levelOptions, id: "bank-pfilter-level")
+                    chip("Markscheme", $pf.ms, Self.msOptions, id: "bank-pfilter-ms")
+                    chip("Syllabus", $pf.era, Self.eraOptions, id: "bank-pfilter-era")
+                    Menu {
+                        Picker("Order", selection: $pOrder) { ForEach(orders, id: \.id) { Text($0.label).tag($0.id) } }
+                    } label: {
+                        Label(orders.first { $0.id == pOrder }?.label ?? "Folder", systemImage: "arrow.up.arrow.down")
+                            .font(.nx(.callout)).foregroundStyle(Theme.accent)
+                            .padding(.horizontal, 10).padding(.vertical, 6)
+                    }
+                    .accessibilityIdentifier("bank-papers-order")
+                }
+            }
+            let picked = b.origins.first { $0.key == pf.origin }
+            Text((picked.map { "\($0.label): \($0.hint). " } ?? "") + (pf.any ? "\(Self.plural(matched, "paper")) of \(all). " : "")
+                 + "Where a paper is from is read off its folder and name; if one is wrong, set it on the laptop with the paper's tag button.")
+                .font(.nx(.caption)).foregroundStyle(Kit.faint)
+                .accessibilityIdentifier("bank-papers-hint")
+        }
+    }
+
+    static let msOptions: Options = [(id: "", label: "Markscheme or not"), (id: "with", label: "With a markscheme"), (id: "none", label: "No markscheme found")]
+    static let eraOptions: Options = [(id: "", label: "Any syllabus"), (id: "2025", label: "New syllabus (2025)"), (id: "pre-2025", label: "Old syllabus (before 2025)"), (id: "unknown", label: "Syllabus not said")]
 
     /// Collapse all / Show all in full, and Show markschemes.
     private var listControls: some View {
@@ -197,7 +338,7 @@ struct BankView: View {
         .tint(Theme.accent)
     }
 
-    private func paperRow(_ p: BankLibrary.Paper) -> some View {
+    private func paperRow(_ p: BankLibrary.Paper, origins: [BankLibrary.Choice]) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Button { openBoard(p) } label: {
@@ -207,6 +348,11 @@ struct BankView: View {
                 .accessibilityIdentifier("bank-paper-title")
                 if p.isClass { Chip(text: "class", color: Theme.soon) }
                 if p.working { Chip(text: "working on", color: Theme.accent) }
+                if !p.isClass {
+                    ForEach(p.origin, id: \.self) { o in
+                        Chip(text: origins.first { $0.key == o }?.label ?? o, color: Theme.soon).accessibilityIdentifier("bank-paper-origin-" + o)
+                    }
+                }
                 Spacer(minLength: 4)
                 Button { lib.pin(store, workstreamId, paper: p.path, on: !p.pinned) } label: {
                     Image(systemName: p.pinned ? "pin.fill" : "pin").foregroundStyle(p.pinned ? Theme.accent : .secondary)
@@ -276,7 +422,7 @@ struct BankView: View {
                         chip("Marked", $filter.mark, Self.markOptions)
                         chip("Written", $filter.written, Self.writtenOptions)
                         chip("Difficulty", $filter.difficulty, Self.difficultyOptions)
-                        chip("From", $filter.source, Self.sourceOptions)
+                        chip("Where it's from", $filter.origin, Self.originOptions(b), id: "bank-filter-origin")
                         chip("Level", $filter.level, Self.levelOptions)
                     }
                 }
@@ -288,7 +434,7 @@ struct BankView: View {
 
     /// The iPhone's filters: one Filter menu with each filter as a submenu (as the practice sheets have it there).
     private func filterMenu(_ b: BankLibrary.Bank) -> some View {
-        let n = [filter.unit, filter.type, filter.command, filter.mark, filter.written, filter.difficulty, filter.source, filter.level].filter { !$0.isEmpty }.count
+        let n = [filter.unit, filter.type, filter.command, filter.mark, filter.written, filter.difficulty, filter.origin, filter.level].filter { !$0.isEmpty }.count
         return Menu {
             Menu("Unit") { Picker("Unit", selection: $filter.unit) { ForEach(Self.unitOptions(b), id: \.id) { Text($0.label).tag($0.id) } } }
             Menu("Type") { Picker("Type", selection: $filter.type) { ForEach(Self.typeOptions(b), id: \.id) { Text($0.label).tag($0.id) } } }
@@ -296,7 +442,7 @@ struct BankView: View {
             Menu("Marked") { Picker("Marked", selection: $filter.mark) { ForEach(Self.markOptions, id: \.id) { Text($0.label).tag($0.id) } } }
             Menu("Written") { Picker("Written", selection: $filter.written) { ForEach(Self.writtenOptions, id: \.id) { Text($0.label).tag($0.id) } } }
             Menu("Difficulty") { Picker("Difficulty", selection: $filter.difficulty) { ForEach(Self.difficultyOptions, id: \.id) { Text($0.label).tag($0.id) } } }
-            Menu("From") { Picker("From", selection: $filter.source) { ForEach(Self.sourceOptions, id: \.id) { Text($0.label).tag($0.id) } } }
+            Menu("Where it's from") { Picker("Where it's from", selection: $filter.origin) { ForEach(Self.originOptions(b), id: \.id) { Text($0.label).tag($0.id) } } }
             Menu("Level") { Picker("Level", selection: $filter.level) { ForEach(Self.levelOptions, id: \.id) { Text($0.label).tag($0.id) } } }
         } label: {
             Label(n == 0 ? "Filter" : "Filter (\(n))", systemImage: n == 0 ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
@@ -318,10 +464,11 @@ struct BankView: View {
     static let markOptions: Options = [(id: "", label: "Marked or not"), (id: "none", label: "Not marked yet"), (id: "done", label: "Done"), (id: "hard", label: "Hard"), (id: "review", label: "Review later")]
     static let writtenOptions: Options = [(id: "", label: "Written or not"), (id: "none", label: "Nothing written"), (id: "started", label: "Started"), (id: "plenty", label: "Written on")]
     static let difficultyOptions: Options = [(id: "", label: "Any difficulty"), (id: "easy", label: "Easy"), (id: "medium", label: "Medium"), (id: "hard", label: "Hard")]
-    static let sourceOptions: Options = [(id: "", label: "Papers and class"), (id: "papers", label: "Papers"), (id: "class", label: "Class boards")]
+    /// where its paper is from (bank.rs ORIGINS, those any paper is from)
+    static func originOptions(_ b: BankLibrary.Bank) -> Options { [(id: "", label: "From anywhere")] + b.origins.map { (id: $0.key, label: $0.label) } }
     static let levelOptions: Options = [(id: "", label: "HL or SL"), (id: "SL", label: "SL"), (id: "HL", label: "HL")]
 
-    private func chip(_ title: String, _ value: Binding<String>, _ options: Options) -> some View {
+    private func chip(_ title: String, _ value: Binding<String>, _ options: Options, id: String? = nil) -> some View {
         let on = !value.wrappedValue.isEmpty
         let text = on ? (options.first { $0.id == value.wrappedValue }?.label ?? value.wrappedValue) : (options.first?.label ?? title)
         return Menu {
@@ -336,7 +483,7 @@ struct BankView: View {
             .padding(.horizontal, 10).padding(.vertical, 6)
             .background(on ? Theme.accent.opacity(0.14) : Color(uiColor: .tertiarySystemFill), in: Capsule())
         }
-        .accessibilityIdentifier("bank-filter-" + title.lowercased())
+        .accessibilityIdentifier(id ?? "bank-filter-" + title.lowercased())
     }
 
     static func plural(_ n: Int, _ word: String) -> String { n == 1 ? "1 \(word)" : "\(n) \(word)s" }

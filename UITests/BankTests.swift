@@ -1,4 +1,4 @@
-// covers: Sources/Study/{BankLibrary,BankQuestionView,BankView,BankQuestionCard,BookletPane,StudyPage}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap}.swift, NC/{SharedBackend,Booklets,Paper}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
+// covers: Sources/Study/{BankLibrary,BankQuestionView,BankView,BankQuestionCard,BookletPane,StudyPage}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap,Sheets}.swift, Sources/Boards/SideBySide.swift, NC/MarkschemeAt.swift, NC/{SharedBackend,Booklets,Paper}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
 import XCTest
 
 /// The question bank on the iPad (Nov 23 2026), as on the laptop: Study's Question bank (the papers, Working on, the questions with their
@@ -78,6 +78,18 @@ final class BankTests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Go on at'")).firstMatch.exists,
                       "the pinned Acids paper has no Go on at its bookmark")
 
+        // finding papers: where each is from (read off its folder and name), here the old-syllabus test from a past year
+        tap("bank-pfilter-origin", "no Where it's from filter over the papers")
+        let past = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Past years'")).firstMatch
+        XCTAssertTrue(past.waitForExistence(timeout: 5), "Where it's from has no Past years' school tests")
+        past.tap()
+        sleep(1)
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Mole & Atomic Structure'")).firstMatch.waitForExistence(timeout: 5),
+                      "the past year's test isn't listed")
+        shot("pad-bank-papers-past-tests")
+        tap("bank-papers-clear", "no Clear for the papers' filters")
+        sleep(1)
+
         // a filter: only what is marked Review later
         tap("bank-filter-marked", "no Marked filter")
         let review = app.buttons["Review later"].firstMatch
@@ -108,6 +120,8 @@ final class BankTests: XCTestCase {
         shot("pad-bank-by-number")
         XCTAssertTrue(heading("Question 2").waitForExistence(timeout: 2) || { app.collectionViews.firstMatch.swipeUp(); return heading("Question 2").waitForExistence(timeout: 5) }(), "no Question 2 heading")
         shot("pad-bank-by-number-2")
+        order("Where it's from")
+        shot("pad-bank-by-origin")
         order("Unit")
         let unit = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Electron configurations'")).firstMatch
         XCTAssertTrue(unit.waitForExistence(timeout: 8) || { app.collectionViews.firstMatch.swipeUp(); return unit.waitForExistence(timeout: 5) }(), "no S1.3 Electron configurations heading")
@@ -168,6 +182,13 @@ final class BankTests: XCTestCase {
         XCTAssertTrue(app.buttons["Insert"].firstMatch.waitForExistence(timeout: 30), "the paper's board didn't open")
         sleep(3)
         shot("pad-bank-board")
+        // the board's Markscheme opens beside it at the answer to the question in view (when the paper's answers are found)
+        if el("board-ms").waitForExistence(timeout: 5) {
+            el("board-ms").tap()
+            sleep(3)
+            shot("pad-bank-board-markscheme")
+            if el("board-ms").exists { el("board-ms").tap(); sleep(1) }
+        }
         if el("board-mode-menu").exists { el("board-mode-menu").tap(); app.buttons["Insert"].firstMatch.tap(); sleep(1) } // a folded bar
         else { el("board-mode-insert").tap(); sleep(1) }
         tap("insert-question", "Insert has no Mark as question", in: app)

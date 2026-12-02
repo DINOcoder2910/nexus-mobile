@@ -116,8 +116,9 @@ final class BoardSplitController: UIViewController {
         show(b)
     }
 
-    func showPDF(_ url: URL, title: String) {
-        show(PdfPaneController(url: url, title: title, onClose: { [weak self] in self?.closeSide() }))
+    /// A PDF in the second pane, from its start or from a page and how far down it (a markscheme at a question's answer).
+    func showPDF(_ url: URL, title: String, at: (page: Int, y: Double)? = nil) {
+        show(PdfPaneController(url: url, title: title, at: at, onClose: { [weak self] in self?.closeSide() }))
     }
 
     /// Today or the Calendar in the second pane (the app's own screen, with its own navigation).
@@ -163,13 +164,27 @@ final class PdfFilesPick: NSObject, UIDocumentPickerDelegate {
 final class PdfPaneController: UIViewController {
     let url: URL
     let onClose: () -> Void
+    /// where it opens: a page (from 0) and how far down it (0 to 1); nil for its start
+    let start: (page: Int, y: Double)?
     private let pdf = PDFView()
+    private var went = false
 
-    init(url: URL, title: String, onClose: @escaping () -> Void) {
+    init(url: URL, title: String, at start: (page: Int, y: Double)? = nil, onClose: @escaping () -> Void) {
         self.url = url
         self.onClose = onClose
+        self.start = start
         super.init(nibName: nil, bundle: nil)
         self.title = title
+    }
+
+    // once it is laid out (autoScales has its scale), at the start place: the answer's line a little under the top
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        guard !went, let s = start, pdf.bounds.height > 0, let p = pdf.document?.page(at: s.page) else { return }
+        went = true
+        let box = p.bounds(for: .mediaBox)
+        let at = CGPoint(x: box.minX, y: min(box.maxY, box.maxY - CGFloat(s.y) * box.height + 24))
+        DispatchQueue.main.async { [pdf] in pdf.go(to: PDFDestination(page: p, at: at)) }
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }

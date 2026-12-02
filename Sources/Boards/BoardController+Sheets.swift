@@ -33,22 +33,40 @@ extension BoardController {
 
     private func showingInSide(_ rel: String) -> Bool {
         guard let nav = split?.side as? UINavigationController, let p = nav.viewControllers.first as? PdfPaneController else { return false }
-        return p.url.standardizedFileURL == root.appendingPathComponent(rel).standardizedFileURL
+        // the markscheme the laptop's backend paired (or the answers at the end of the paper itself) counts as this one
+        return p.url.standardizedFileURL == root.appendingPathComponent(rel).standardizedFileURL || p.title?.hasPrefix("Markscheme at ") == true
     }
 
+    /// The markscheme beside the board, at the answer to the question in view (the laptop's backend finds the paper's questions
+    /// and their answers, `sheetMap`); at its start when that isn't found. Pressed again, it closes.
     func toggleMarkscheme(_ ms: String) {
-        if showingInSide(ms) { split?.closeSide() } else { showClean(ms, title: "Markscheme") }
-        refreshExtraButtons()
+        if showingInSide(ms) { split?.closeSide(); refreshExtraButtons(); return }
+        guard let pdf = paperOfBoard, let id = pdfs.first(where: { BoardLinks.resolve(path, $0.value.item.src ?? "") == pdf })?.key,
+              let at = MarkschemeAt.spot(pdfs[id]?.segments ?? [], visible: visibleBoard) else {
+            showClean(ms, title: "Markscheme"); refreshExtraButtons(); return
+        }
+        let folder = root
+        Task { [weak self] in
+            let map = await Task.detached(priority: .userInitiated) { try? SharedBackend.shared.call("sheetMap", [("path", .string(pdf))], folder: folder) }.value
+            guard let self else { return }
+            if let a = MarkschemeAt.answer(map, page: at.page, y: at.y) {
+                self.showClean(a.path, title: "Markscheme at \(BankRow.qName(a.q))", page: a.page, y: a.y)
+            } else {
+                self.showClean(ms, title: "Markscheme")
+            }
+            self.refreshExtraButtons()
+        }
     }
 
-    /// A PDF on its own, in the second pane (or over the board where there is none).
-    func showClean(_ rel: String, title: String) {
+    /// A PDF on its own, in the second pane (or over the board where there is none), from a page and how far down it.
+    func showClean(_ rel: String, title: String, page: Int? = nil, y: Double = 0) {
         let url = root.appendingPathComponent(rel)
         guard FileManager.default.fileExists(atPath: url.path) else { toast("\((rel as NSString).lastPathComponent) isn't in the folder"); return }
+        let start = page.map { (page: $0, y: y) }
         if let split {
-            split.showPDF(url, title: title)
+            split.showPDF(url, title: title, at: start)
         } else {
-            let pane = PdfPaneController(url: url, title: title, onClose: { [weak self] in self?.dismiss(animated: true) })
+            let pane = PdfPaneController(url: url, title: title, at: start, onClose: { [weak self] in self?.dismiss(animated: true) })
             let nav = UINavigationController(rootViewController: pane)
             nav.modalPresentationStyle = .pageSheet
             present(nav, animated: true)
