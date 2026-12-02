@@ -184,6 +184,8 @@ enum Screen: Hashable {
     /// of their own so that they sit in the stack's path: pages a view pushed itself went whenever the split view looked at its
     /// stack again (stepping out of a subject in the sidebar, a board closing), so Back "went all the way back" (Dec 1 2026).
     case studyTheme(String, String), studyUnit(String, String), bankQuestion(String, String, String)
+    /// A subject's question bank (one paper's questions, or every paper's), opened on top as those pages are (Dec 2 2026).
+    case bank(String, String?)
 }
 
 /// The shell: the sidebar on the left (where you go), the screen on the right, and the task panel, add sheet and undo bar over both.
@@ -254,7 +256,9 @@ struct RootView: View {
             }
             if now == nil {
                 // the stack comes back and gives the pages back itself (restoreUnderBoard): a new stack empties its path as it
-                // starts, so the pages are set a moment after it shows
+                // starts, so the pages are set a moment after it shows. The pages come back themselves, so the question bank's way
+                // back to its question (returnTo, for pages that weren't in the path) is not wanted: it would open them twice.
+                if !pathUnderBoard.isEmpty { BankLibrary.shared.returnTo = nil }
                 boardShown = false
             }
         }
@@ -465,7 +469,7 @@ struct RootView: View {
     /// The screens that are places of the sidebar (a row or an icon of their own): a link to one picks it.
     static func isPlace(_ s: Screen) -> Bool {
         switch s {
-        case .workstream, .notebook, .school, .subject, .studyPage, .oralPage, .studyTheme, .studyUnit, .bankQuestion: return false
+        case .workstream, .notebook, .school, .subject, .studyPage, .oralPage, .studyTheme, .studyUnit, .bankQuestion, .bank: return false
         case .files(let path): return path.isEmpty
         default: return true
         }
@@ -503,6 +507,7 @@ struct RootView: View {
         case .studyTheme(let id, let code): return (store.workstream(id).map { "\($0.name)'s Study" } ?? id) + ", the theme \(code)"
         case .studyUnit(let id, let code): return (store.workstream(id).map { "\($0.name)'s Study" } ?? id) + ", the unit \(code)"
         case .bankQuestion(let id, let paper, let q): return (store.workstream(id).map { "\($0.name)'s question bank" } ?? id) + ", \(paper) question \(q)"
+        case .bank(let id, let paper): return (store.workstream(id).map { "\($0.name)'s question bank" } ?? id) + (paper.map { ", \($0)" } ?? "")
         }
     }
 
@@ -610,6 +615,7 @@ struct RootView: View {
             case .studyTheme(let id, let code): ThemeUnitsView(workstreamId: id, theme: code)
             case .studyUnit(let id, let code): UnitDetailView(workstreamId: id, code: code)
             case .bankQuestion(let id, let paper, let q): BankQuestionView(workstreamId: id, paper: paper, q: q)
+            case .bank(let id, let paper): BankView(workstreamId: id, paper: paper)
             }
         }
     }

@@ -28,6 +28,7 @@ struct BankView: View {
     @State private var rows: [BankRow] = []
     @State private var open: BankTarget?
     @State private var openPaper: String?
+    @Environment(\.pushPage) private var pushPage
     /// every question shown in full (the default), or one line each; the ones folded or opened against that
     @AppStorage("bank.full") private var full = true
     @State private var against: Set<String> = []
@@ -39,6 +40,16 @@ struct BankView: View {
     nonisolated(unsafe) private static var orders: [String: String] = [:]
     /// the orders bank.rs knows, as the laptop's Bank.tsx names them
     static let orderNames: [(id: String, label: String)] = [("", "Paper order"), ("number", "Question number"), ("unit", "Unit"), ("recent", "Last worked on")]
+
+    /// On the iPad a question and a paper's list open as pages of the stack's path (Screen), so a board opened from them closes
+    /// back to them, and Back goes one page at a time (Dec 2 2026); on the iPhone (and outside a screen) as pages of their own.
+    private var pages: ((Screen) -> Void)? { Device.isPhone ? nil : pushPage }
+    private func show(_ t: BankTarget) {
+        if let go = pages { go(.bankQuestion(workstreamId, t.paper, t.q)) } else { open = t }
+    }
+    private func showPaper(_ p: String) {
+        if let go = pages { go(.bank(workstreamId, p)) } else { openPaper = p }
+    }
 
     init(workstreamId: String, paper: String? = nil) {
         self.workstreamId = workstreamId
@@ -119,7 +130,7 @@ struct BankView: View {
             let pinned = b.papers.filter(\.pinned)
             if !pinned.isEmpty {
                 Section {
-                    ForEach(pinned) { p in PaperCard(workstreamId: workstreamId, paper: p, today: Days.today(), open: { open = $0 }) }
+                    ForEach(pinned) { p in PaperCard(workstreamId: workstreamId, paper: p, today: Days.today(), open: { show($0) }) }
                 } header: { SectionTitle(title: "Working on") }
                 .accessibilityIdentifier("bank-working")
             }
@@ -153,7 +164,7 @@ struct BankView: View {
     private func card(_ r: BankRow) -> some View {
         BankQuestionCard(workstreamId: workstreamId, r: r, inPaper: paper, folded: full == against.contains(r.id), showMs: showMs,
                          fold: { if against.contains(r.id) { against.remove(r.id) } else { against.insert(r.id) } },
-                         open: { open = BankTarget(paper: r.paper, q: r.q) })
+                         open: { show(BankTarget(paper: r.paper, q: r.q)) })
             .id(r.id)
             .listRowInsets(EdgeInsets(top: 6, leading: 10, bottom: 8, trailing: 10))
     }
@@ -230,12 +241,12 @@ struct BankView: View {
             if p.sorted {
                 FlowRow(spacing: 6) {
                     if paper == nil {
-                        Button { openPaper = p.path } label: { Chip(text: Self.plural(p.questions, "question"), icon: "list.bullet", color: Theme.accent) }
+                        Button { showPaper(p.path) } label: { Chip(text: Self.plural(p.questions, "question"), icon: "list.bullet", color: Theme.accent) }
                             .buttonStyle(.borderless)
                             .fixedSize().accessibilityIdentifier("bank-paper-questions")
                     }
                     if let q = p.bookmark {
-                        Button { open = BankTarget(paper: p.path, q: q) } label: { Chip(text: "Go on at \(BankRow.qName(q))", icon: "bookmark.fill", color: Theme.accent) }
+                        Button { show(BankTarget(paper: p.path, q: q)) } label: { Chip(text: "Go on at \(BankRow.qName(q))", icon: "bookmark.fill", color: Theme.accent) }
                             .buttonStyle(.borderless)
                             .fixedSize().accessibilityIdentifier("bank-paper-continue")
                     }
@@ -433,13 +444,23 @@ struct BankGlance: View {
     @Binding var open: BankTarget?
     @State private var review: [BankRow] = []
 
+    @Environment(\.pushPage) private var pushPage
+
+    /// The whole bank: on the iPad a page of the stack's path (Screen.bank), as the Study pages (Dec 2 2026).
+    @ViewBuilder
+    private func bankLink<L: View>(@ViewBuilder _ label: () -> L) -> some View {
+        if pushPage != nil, !Device.isPhone {
+            NavigationLink(value: Screen.bank(workstreamId, nil), label: label)
+        } else {
+            NavigationLink(destination: { BankView(workstreamId: workstreamId) }, label: label)
+        }
+    }
+
     var body: some View {
         let lib = BankLibrary.shared
         if let b = lib.bank(workstreamId), !b.papers.isEmpty {
             Section {
-                NavigationLink {
-                    BankView(workstreamId: workstreamId)
-                } label: {
+                bankLink {
                     Label {
                         HStack {
                             Text("Question bank")
