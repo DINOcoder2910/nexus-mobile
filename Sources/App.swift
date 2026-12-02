@@ -238,21 +238,18 @@ struct RootView: View {
             withAnimation { columns = now == nil ? .all : .detailOnly }
             // The pages under a board: put aside while it is open, back when it closes. The split view's detail column keeps the
             // stack's pushed pages even when the board takes the stack's place, and they cover the board: the stack takes them back
-            // first (while it still shows), then the board comes.
+            // first (while it still shows), then the board comes. Always, also with no pages in the path: pages a page pushed itself
+            // (Study › Question bank › a question, Write on it) are not in it and cover the board just the same (Dec 2 2026).
             if old == nil, now != nil {
                 // (pages still waiting to come back from the last board stay put aside)
                 if !detailPath.isEmpty { pathUnderBoard = detailPath }
-                if detailPath.isEmpty {
-                    boardShown = true
-                } else {
-                    var quiet = Transaction()
-                    quiet.disablesAnimations = true
-                    // a new stack too: the column let go of its pushed pages only when the stack itself was new (toFirstPage)
-                    withTransaction(quiet) { detailPath = []; detailRound += 1 }
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                        boardShown = store.openBoard != nil
-                        NavTrace.note("board shown, path \(detailPath.count)")
-                    }
+                var quiet = Transaction()
+                quiet.disablesAnimations = true
+                // a new stack too: the column let go of its pushed pages only when the stack itself was new (toFirstPage)
+                withTransaction(quiet) { detailPath = []; detailRound += 1 }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                    boardShown = store.openBoard != nil
+                    NavTrace.note("board shown, path \(detailPath.count)")
                 }
             }
             if now == nil {
@@ -362,7 +359,7 @@ struct RootView: View {
             // to the very page it was opened from (a Study unit, a question, a subject's tab), not to the screen's first page (Dec 1
             // 2026: Back "went all the way back"): the pages are the stack's path, put aside while the board shows (pathUnderBoard)
             // and given back after, so the stack opens on them again. (Pages pushed in the column cover anything put in their place.)
-            if let target = store.openBoard, boardShown || (detailPath.isEmpty && pathUnderBoard.isEmpty) {
+            if let target = store.openBoard, boardShown {
                 BoardPanes(main: target, columns: $columns).id(target.id)
             } else {
                 detailStack
@@ -370,6 +367,8 @@ struct RootView: View {
             }
         }
         .overlay(alignment: .bottom) { UndoBar().animation(.snappy, value: store.toast) }
+        // a board already open as the window starts (no stack under it to take back)
+        .onAppear { if store.openBoard != nil { boardShown = true } }
         .overlay(alignment: .topLeading) {
             if NavTrace.on {
                 Text(NavTrace.shared.lines.joined(separator: " | ")).font(.system(size: 1)).opacity(0.02).frame(width: 2, height: 2)
