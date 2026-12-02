@@ -24,6 +24,8 @@ struct SpanishTextBox: UIViewRepresentable {
     /// A box of one fixed height (maxLines) that scrolls inside, like a TextEditor: Writing's essay box. A box that grows a line as
     /// the words wrap relays the page out mid-key, and a long piece typed into it lost a letter at each new line.
     var fixed = false
+    /// false in a practice paper in exam conditions: nothing is read or underlined while he writes.
+    var checks = true
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -102,6 +104,8 @@ struct SpanishTextBox: UIViewRepresentable {
 
         init(_ p: SpanishTextBox) { parent = p; pushed = p.text }
 
+        /// Live corrections on, and this box checked (not a paper in exam conditions)
+        var live: Bool { BoardSpanish.liveOn && parent.checks }
         func watch() { watching = BoardSpanish.shared.onChange { [weak self] in self?.restyle() } }
         func stop() {
             timer?.invalidate(); timer = nil
@@ -120,7 +124,7 @@ struct SpanishTextBox: UIViewRepresentable {
             let s = v.textStorage
             let text = v.text ?? ""
             var want: [(NSRange, String)] = []
-            if BoardSpanish.liveOn {
+            if live {
                 let ok = Set(Self.lines(text))
                 var at = 0
                 for line in text.components(separatedBy: "\n") {
@@ -163,7 +167,7 @@ struct SpanishTextBox: UIViewRepresentable {
             timer?.invalidate()
             timer = Timer.scheduledTimer(withTimeInterval: 2.5, repeats: false) { [weak self] _ in
                 Task { @MainActor in
-                    guard let self, BoardSpanish.liveOn, let v = self.view else { return }
+                    guard let self, self.live, let v = self.view else { return }
                     BoardSpanish.shared.ask(Self.lines(v.text ?? ""), ws: self.parent.wsId) { AppServices.store.toast = .init(message: $0) }
                 }
             }
@@ -187,7 +191,7 @@ struct SpanishTextBox: UIViewRepresentable {
         func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool { mark(at: g.location(in: view)) != nil }
 
         private func mark(at p: CGPoint) -> (range: NSRange, mark: SpanishCheck.Mark)? {
-            guard let v = view, BoardSpanish.liveOn else { return nil }
+            guard let v = view, live else { return nil }
             let lm = v.layoutManager
             let pt = CGPoint(x: p.x - v.textContainerInset.left, y: p.y - v.textContainerInset.top)
             let i = lm.characterIndex(for: pt, in: v.textContainer, fractionOfDistanceBetweenInsertionPoints: nil)

@@ -82,8 +82,10 @@ public enum SpanishGrade {
         public var id, text, unit: String
         public var types: [String]
         public var task, source, added: String
-        public init(id: String, text: String, unit: String = "", types: [String] = [], task: String = "", source: String = "", added: String = "") {
-            self.id = id; self.text = text; self.unit = unit; self.types = types; self.task = task; self.source = source; self.added = added
+        /// "claude" for Claude's practice prompts (the laptop's spanishAskPrompts, or this app's), else empty
+        public var by: String
+        public init(id: String, text: String, unit: String = "", types: [String] = [], task: String = "", source: String = "", added: String = "", by: String = "") {
+            self.id = id; self.text = text; self.unit = unit; self.types = types; self.task = task; self.source = source; self.added = added; self.by = by
         }
     }
 
@@ -94,7 +96,7 @@ public enum SpanishGrade {
         let list = (v["prompts"]?.list ?? []).compactMap { p -> Prompt? in
             let id = p["id"]?.str ?? "", t = p["text"]?.str ?? ""
             if id.isEmpty || t.isEmpty { return nil }
-            return Prompt(id: id, text: t.trimmed, unit: p["unit"]?.str ?? "", types: p["types"]?.strings ?? [], task: p["task"]?.str ?? "", source: p["source"]?.str ?? "", added: p["added"]?.str ?? "")
+            return Prompt(id: id, text: t.trimmed, unit: p["unit"]?.str ?? "", types: p["types"]?.strings ?? [], task: p["task"]?.str ?? "", source: p["source"]?.str ?? "", added: p["added"]?.str ?? "", by: p["by"]?.str ?? "")
         }
         return (true, nil, list)
     }
@@ -107,6 +109,7 @@ public enum SpanishGrade {
             if !p.task.isEmpty { m.append(.init("task", .string(p.task))) }
             if !p.source.isEmpty { m.append(.init("source", .string(p.source))) }
             if !p.added.isEmpty { m.append(.init("added", .string(p.added))) }
+            if !p.by.isEmpty { m.append(.init("by", .string(p.by))) }
             return .map(m)
         }
         return "# Your tutor's writing prompts (Nexus never writes prompts). text, unit, the text types offered, the source.\n" + YValue.map([.init("prompts", .list(items))]).yaml
@@ -136,7 +139,7 @@ public enum SpanishGrade {
     }
 
     /// `guide`: the conventions of the text type the student says they wrote (SpanishTextTypes.conventions), judged under C as the laptop does.
-    public static func gradePrompt(prompt: Prompt, text: String, count: Count, samples: [Sample] = [], guide: String = "") -> String {
+    public static func gradePrompt(prompt: Prompt, text: String, count: Count, samples: [Sample] = [], guide: String = "", course: String = "") -> String {
         let rubric = criteria.map { c in
             "Criterion \(c.key): \(c.name) (0-\(c.max))\n" + c.bands.map { "  \($0.lo == $0.hi ? "\($0.lo)" : "\($0.lo)-\($0.hi)"): \($0.text)" }.joined(separator: "\n") + "\n  0: the work does not reach a standard described above."
         }.joined(separator: "\n")
@@ -147,6 +150,7 @@ public enum SpanishGrade {
                 guideSection, "",
                 "## The response", text, "", "## Word count (counted the IB way: \(skipped)): \(count.counted) words, \(count.paragraphs) paragraph\(count.paragraphs == 1 ? "" : "s").", "",
                 "## The criteria", rubric, "", "## The examiners' rules", rules.map { "- " + $0 }.joined(separator: "\n"), "",
+                course.isEmpty ? "" : course + "\n",
                 samples.isEmpty ? "" : "## Pieces the student's teacher marked (match this standard)\n" + samples.map { "\($0.text)\nMarks: A \(fmt($0.A)), B \(fmt($0.B)), C \(fmt($0.C)). \($0.comment)" }.joined(separator: "\n\n") + "\n",
                 "Give each criterion its mark with the descriptors met and missed, short quotes as evidence and the one or two changes that would move it up a band. List the language mistakes (wrong text exactly as written, the fix, a skill id, why). Set the flags honestly; the app applies the caps.",
                 "Skill ids: \(Spanish.skills.map(\.id).joined(separator: ", "))", "", "Answer with only one JSON object, in this shape: " + shape].filter { !$0.isEmpty }.joined(separator: "\n")
@@ -211,11 +215,17 @@ public enum SpanishGrade {
 
     // MARK: a piece: writing/<YYYY-MM-DD> <slug>.md, the marks in front matter, the text, then the feedback
 
-    public static func pieceFile(prompt: Prompt, text: String, count: Count, grade: Grade?, day: String) -> String {
+    /// `paper`: the practice paper the piece was one task of (its id, "A" or "B", the minutes it took)
+    public static func pieceFile(prompt: Prompt, text: String, count: Count, grade: Grade?, day: String, paper: (id: String, task: String, minutes: Int?)? = nil) -> String {
         var fm: [YValue.YPair] = [.init("prompt", .string(prompt.id)), .init("unit", .string(prompt.unit)), .init("written", .string(day)), .init("words", .int(count.counted))]
         if let g = grade { fm.append(.init("marks", .map([.init("A", .int(g.A.mark)), .init("B", .int(g.B.mark)), .init("C", .int(g.C.mark)), .init("total", .int(g.total))]))) }
         else { fm.append(.init("marks", .null)) }
         fm.append(.init("textType", .string(grade?.textType ?? "")))
+        if let paper, !paper.id.isEmpty {
+            fm.append(.init("paper", .string(paper.id)))
+            fm.append(.init("task", .string(paper.task == "B" ? "B" : "A")))
+            if let m = paper.minutes, m > 0 { fm.append(.init("minutes", .int(m))) }
+        }
         var fb: [String] = []
         if let g = grade {
             fb += ["## Marks", "", "**\(g.total)/15** · A Language \(g.A.mark)/6 · B Message \(g.B.mark)/6 · C Conceptual understanding \(g.C.mark)/3", "", g.overall, ""]
@@ -236,11 +246,17 @@ public enum SpanishGrade {
         public var path, prompt, written: String
         public var words: Int
         public var total: Int?
-        public init(path: String, prompt: String, written: String, words: Int, total: Int?) { self.path = path; self.prompt = prompt; self.written = written; self.words = words; self.total = total }
+        /// a practice paper's piece: the paper's id, its task (A or B) and the minutes the paper took
+        public var paper = "", task = ""
+        public var minutes: Int?
+        public init(path: String, prompt: String, written: String, words: Int, total: Int?, paper: String = "", task: String = "", minutes: Int? = nil) {
+            self.path = path; self.prompt = prompt; self.written = written; self.words = words; self.total = total; self.paper = paper; self.task = task; self.minutes = minutes
+        }
     }
     public static func pieceInfo(_ text: String, path: String) -> PieceInfo? {
         guard let m = JS.match(#"^---\n([\s\S]*?)\n---"#, text), let fm = try? YValue.parse(m[1]), fm.map != nil else { return nil }
         let total = fm["marks"]?["total"]?.number
-        return PieceInfo(path: path, prompt: fm["prompt"]?.str ?? "", written: fm["written"]?.str ?? "", words: Int(fm["words"]?.number ?? 0), total: total.map { Int($0) })
+        return PieceInfo(path: path, prompt: fm["prompt"]?.str ?? "", written: fm["written"]?.str ?? "", words: Int(fm["words"]?.number ?? 0), total: total.map { Int($0) },
+                         paper: fm["paper"]?.str ?? "", task: fm["task"]?.str ?? "", minutes: fm["minutes"]?.number.map { Int($0) })
     }
 }

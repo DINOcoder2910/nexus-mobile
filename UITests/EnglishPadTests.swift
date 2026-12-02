@@ -1,4 +1,4 @@
-// covers: Sources/English/**, NC/English.swift, Sources/Study/{StudyPage,StudyLibrary,StudyViews}.swift
+// covers: Sources/English/**, NC/English.swift, NC/EnglishPaper1.swift, Sources/Study/{StudyPage,StudyLibrary,StudyViews}.swift
 import XCTest
 
 /// English on the iPad with the demo (-NexusEnglishDemo: an English workstream in the sample data with quotes, feedback, a focus and a
@@ -35,6 +35,13 @@ final class EnglishPadTests: XCTestCase {
     func reveal(_ e: XCUIElement) {
         var swipes = 0
         while !e.waitForExistence(timeout: 2) && swipes < 8 { app.swipeUp(); swipes += 1 }
+    }
+
+    /// The pushed page's Back (the system's BackButton; the first bar button if there's none).
+    func goBack() {
+        let b = app.navigationBars.buttons.matching(identifier: "BackButton").firstMatch
+        (b.waitForExistence(timeout: 3) ? b : app.navigationBars.buttons.firstMatch).tap()
+        sleep(1)
     }
 
     func openStudyPage() {
@@ -121,5 +128,90 @@ final class EnglishPadTests: XCTestCase {
         XCTAssertTrue(text("Both novels show servitude").waitForExistence(timeout: 10), "the essay didn't open")
         sleep(1)
         shot("pad-english-essay")
+    }
+
+    /// Paper 1: a text read from a photo opens beside the guide for its kind (ticked as things are found, the 15-minute clock),
+    /// a checked plan reads, Types lists the guides and every term, and Annotate opens the text on a board.
+    func testPaper1OnTheIPad() {
+        openStudyPage()
+        let link = el("study-english")
+        var ups = 0
+        while !link.isHittable && ups < 8 { app.swipeDown(); ups += 1 }
+        link.tap()
+        XCTAssertTrue(el("english-quote").waitForExistence(timeout: 10), "English didn't open")
+        tab("Paper 1")
+        let row = el("english-p1-text")
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "no Paper 1 texts")
+        XCTAssertTrue(any("Every drop counts").exists, "the appeal read from a photo isn't listed")
+        XCTAssertTrue(any("A mayor's speech").exists, "the speech found on the web isn't listed")
+        XCTAssertTrue(el("english-p1-plan").exists, "the plan Claude checked isn't listed")
+        shot("pad-english-p1-list")
+
+        // the appeal: its picture, the guiding question, the appeal guide beside it
+        row.tap()
+        XCTAssertTrue(el("english-p1-picture").waitForExistence(timeout: 10), "the text's picture isn't shown")
+        XCTAssertTrue(el("english-p1-guiding").exists, "no guiding question")
+        XCTAssertTrue(any("Charity appeal or campaign").waitForExistence(timeout: 5), "the appeal's guide isn't beside it")
+        let count = el("english-p1-count")
+        XCTAssertTrue(count.waitForExistence(timeout: 5), "no Look for count")
+        XCTAssertTrue(count.label.hasPrefix("0/"), "ticks before any: \(count.label)")
+        let tick = el("english-p1-tick")
+        tick.tap()
+        sleep(1)
+        XCTAssertTrue(count.label.hasPrefix("1/"), "the tick wasn't counted: \(count.label)")
+        let clock = el("english-p1-clock")
+        XCTAssertTrue(clock.waitForExistence(timeout: 5), "no plan clock")
+        clock.tap()
+        sleep(2)
+        XCTAssertTrue(el("english-p1-clock").label.contains("left"), "the plan clock didn't start: \(el("english-p1-clock").label)")
+        shot("pad-english-p1-text")
+
+        // Annotate: the text on a board to write on
+        let annotate = el("english-p1-annotate")
+        XCTAssertTrue(annotate.waitForExistence(timeout: 5), "no Annotate")
+        annotate.tap()
+        XCTAssertTrue(app.buttons["Insert"].firstMatch.waitForExistence(timeout: 60), "the annotation board didn't open")
+        sleep(2)
+        shot("pad-english-p1-board")
+    }
+
+    func testTextTypesOnTheIPad() {
+        openStudyPage()
+        let link = el("study-english")
+        var ups = 0
+        while !link.isHittable && ups < 8 { app.swipeDown(); ups += 1 }
+        link.tap()
+        XCTAssertTrue(el("english-quote").waitForExistence(timeout: 10), "English didn't open")
+
+        // the plan Claude checked, to read
+        tab("Paper 1")
+        let plan = el("english-p1-plan")
+        reveal(plan)
+        XCTAssertTrue(plan.waitForExistence(timeout: 10), "no checked plan")
+        plan.tap()
+        XCTAssertTrue(text("Not money. Not time.").waitForExistence(timeout: 10), "the plan didn't open")
+        shot("pad-english-p1-plan")
+        goBack()
+
+        tab("Types")
+        let speech = el("english-type-speech")
+        XCTAssertTrue(speech.waitForExistence(timeout: 10), "no speech guide")
+        XCTAssertTrue(el("english-type-approach").exists, "no guide to any text")
+        shot("pad-english-types")
+        speech.tap()
+        XCTAssertTrue(el("english-guide-look").waitForExistence(timeout: 10), "the guide has no Look for")
+        sleep(1)
+        shot("pad-english-type-guide")
+        goBack()
+
+        let terms = el("english-terms-open")
+        XCTAssertTrue(terms.waitForExistence(timeout: 10), "no list of every term")
+        terms.tap()
+        let find = el("english-terms-find")
+        XCTAssertTrue(find.waitForExistence(timeout: 10), "no term finder")
+        find.tap()
+        find.typeText("epistrophe")
+        XCTAssertTrue(el("english-term").waitForExistence(timeout: 5), "epistrophe isn't found")
+        shot("pad-english-terms")
     }
 }
