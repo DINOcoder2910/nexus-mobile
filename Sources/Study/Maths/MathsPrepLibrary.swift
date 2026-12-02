@@ -1,0 +1,304 @@
+import SwiftUI
+import NexusCore
+
+/// Maths' practice papers and the no-calculator drill, as the laptop's Study › Practice papers has them (`desktop/backend/src/mathsprep.rs`
+/// and `mathsdrill.rs`, through NexusCore's SharedBackend): papers made from the question bank, sat against the clock, marked beside the
+/// markscheme, the questions that lost marks back to redo, and three-minute drill rounds. The iPad draws what the laptop's backend
+/// answers; every rule (which questions, how long, what is weak) is there.
+@Observable
+final class MathsPrepLibrary {
+    static let shared = MathsPrepLibrary()
+
+    /// Bumped after each change, so the screens read again.
+    var version = 0
+    /// A change that could not be made, for the screen to show.
+    var problem: String?
+    /// The practice paper a board was opened from (Write on it): Study goes back to it when the board closes.
+    var returnTo: (workstream: String, paper: String)?
+
+    static let papersFile = "study/maths/papers.yaml"
+    static let drillFile = "study/maths/drill.yaml"
+
+    @ObservationIgnored private var observers: [NSObjectProtocol] = []
+
+    init() {
+        // the folder changed underneath (sync, another window): the backend is told, the screens read again
+        let nc = NotificationCenter.default
+        observers.append(nc.addObserver(forName: NexusStore.readAgain, object: nil, queue: .main) { [weak self] n in
+            SharedBackend.shared.changed(n.userInfo?["touched"] as? [String])
+            self?.version += 1
+        })
+        observers.append(nc.addObserver(forName: NexusStore.folderChanged, object: nil, queue: .main) { [weak self] _ in
+            self?.version += 1
+        })
+    }
+
+    /// A maths subject (as the backend's `subject_word`: its name says maths).
+    static func isMaths(_ name: String) -> Bool { name.range(of: "math", options: .caseInsensitive) != nil }
+
+    /// One read off the main thread: the answer, or why the backend refused it.
+    static func read(_ cmd: String, _ id: String, _ args: [(String, JSONValue)] = [], folder: URL) async -> Result<JSONValue, Error> {
+        await Task.detached(priority: .userInitiated) {
+            Result { try SharedBackend.shared.call(cmd, [("id", .string(id))] + args, folder: folder) }
+        }.value
+    }
+
+    func canWrite(_ store: NexusStore) -> Bool { store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil }
+
+    /// One change through the backend, then sync is told (the file it wrote) and the screens read again.
+    @discardableResult
+    func change(_ store: NexusStore, _ id: String, _ cmd: String, _ args: [(String, JSONValue)], file: String = papersFile) -> JSONValue? {
+        guard canWrite(store) else { problem = "This folder is read-only here."; return nil }
+        do {
+            let v = try SharedBackend.shared.call(cmd, [("id", .string(id))] + args, folder: store.folder)
+            if let w = store.snapshot.workstreams[id] { store.didWrite(touched: [w.folder + "/" + file]) } else { store.didWrite() }
+            problem = nil
+            version += 1
+            return v
+        } catch {
+            problem = "\(error)"
+            return nil
+        }
+    }
+
+    /// Now in milliseconds, as the laptop's screens send it.
+    static var nowMs: Double { (Date().timeIntervalSince1970 * 1000).rounded() }
+
+    /// "1:05:09" or "54:09" from seconds.
+    static func clock(_ secs: Int) -> String {
+        let s = max(0, secs)
+        let h = s / 3600, m = (s % 3600) / 60, r = s % 60
+        return h > 0 ? String(format: "%d:%02d:%02d", h, m, r) : String(format: "%d:%02d", m, r)
+    }
+
+    /// The five topics' short names (the laptop's TOPIC_SHORT).
+    static let topicShort = ["Number & algebra", "Functions", "Geometry & trig", "Stats & probability", "Calculus"]
+
+    /// A share as the laptop's bars colour it: a paper's marks good from 70%, middling from 45% (the drill's skills: 80 and 60).
+    static func tone(_ got: Double, _ of: Double, good: Double = 0.7, mid: Double = 0.45) -> Color {
+        guard of > 0 else { return Kit.faint }
+        let p = got / of
+        return p >= good ? Theme.accent : p >= mid ? Theme.soon : Theme.late
+    }
+}
+
+/// A share as a thin bar (the laptop's `.mp-bar`).
+struct MathsBar: View {
+    let got: Double
+    let of: Double
+    var width: CGFloat? = nil
+    var good = 0.7
+    var mid = 0.45
+
+    var body: some View {
+        GeometryReader { g in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Kit.hover)
+                Capsule().fill(MathsPrepLibrary.tone(got, of, good: good, mid: mid))
+                    .frame(width: of > 0 ? g.size.width * min(1, got / of) : 0)
+            }
+        }
+        .frame(width: width, height: 6)
+        .accessibilityHidden(true)
+    }
+}
+
+// MARK: what the backend answers (mathsprep.rs)
+
+/// A place in a PDF: a page and how far down it.
+typealias MathsPrepAt = (page: Int, y: Double)
+
+/// One practice paper as Practice papers lists it (`mathsPrepHome`).
+struct MathsPrepRow: Identifiable {
+    var id: String
+    var made: String
+    var title: String
+    var minutes: Int
+    var marks: Int
+    var questions: Int
+    var started: Bool
+    var running: Double?
+    var ended: Bool
+    var used: Int
+    var got: Int
+    var of: Int
+    var marked: Int
+
+    init(_ v: JSONValue) {
+        id = v["id"]?.string ?? ""
+        made = v["made"]?.string ?? ""
+        title = v["title"]?.string ?? "Practice paper"
+        minutes = Int(v["minutes"]?.number ?? 0)
+        marks = Int(v["marks"]?.number ?? 0)
+        questions = Int(v["questions"]?.number ?? 0)
+        started = v["started"]?.number != nil
+        running = v["running"]?.number
+        ended = v["ended"]?.number != nil
+        used = Int(v["used"]?.number ?? 0)
+        got = Int(v["got"]?.number ?? 0)
+        of = Int(v["of"]?.number ?? 0)
+        marked = Int(v["marked"]?.number ?? 0)
+    }
+
+    var done: Bool { ended && marked >= questions }
+
+    /// "not started", "clock running", "paused, 41:20 left", "3 of 12 marked", "71 of 98 · 72%"
+    var state: String {
+        if !started { return "not started" }
+        if !ended { return running != nil ? "clock running" : "paused, \(MathsPrepLibrary.clock(minutes * 60 - used)) left" }
+        if marked < questions { return "\(marked) of \(questions) marked" }
+        return "\(got) of \(of) · \(MathsPrepLibrary.pct(got, of))%"
+    }
+}
+
+/// One question of a practice paper (`mathsPrepPaper`): a whole question of the bank, its parts together.
+struct MathsPrepQuestion: Identifiable {
+    var n: Int
+    var section: String
+    var paper: String
+    var key: String
+    var parts: [String]
+    var marks: Int
+    var guessed: Bool
+    var topics: [String]
+    var from: MathsPrepAt?
+    var to: MathsPrepAt?
+    var place: BankLibrary.Place?
+    var title: String?
+    var mark: (got: Int, of: Int)?
+    var id: Int { n }
+
+    init(_ v: JSONValue) {
+        n = Int(v["n"]?.number ?? 0)
+        section = v["section"]?.string ?? "A"
+        paper = v["paper"]?.string ?? ""
+        key = v["key"]?.string ?? ""
+        parts = v["parts"]?.array?.compactMap(\.string) ?? [key]
+        marks = Int(v["marks"]?.number ?? 0)
+        guessed = v["guessed"]?.bool ?? false
+        topics = v["topics"]?.array?.compactMap(\.string) ?? []
+        from = BankLibrary.pageSpot(v["from"])
+        to = BankLibrary.pageSpot(v["to"])
+        place = BankLibrary.place(v["place"], strokes: Int(v["strokes"]?.number ?? 0))
+        title = v["title"]?.string
+        if let m = v["mark"], let g = m["got"]?.number, let o = m["of"]?.number { mark = (got: Int(g), of: Int(o)) }
+    }
+
+    var strokes: Int { place?.strokes ?? 0 }
+    var isPdf: Bool { paper.lowercased().hasSuffix(".pdf") }
+}
+
+/// One practice paper, to sit and mark (`mathsPrepPaper`).
+struct MathsPrepPaper {
+    var id: String
+    var title: String
+    var calc: String
+    var minutes: Int
+    var marks: Int
+    var questions: [MathsPrepQuestion]
+    var started: Bool
+    var running: Double?
+    var ended: Bool
+    var used: Int
+    var got: Int
+    var of: Int
+    var markedCount: Int
+
+    init(_ v: JSONValue) {
+        id = v["id"]?.string ?? ""
+        title = v["title"]?.string ?? "Practice paper"
+        calc = v["calc"]?.string ?? ""
+        minutes = Int(v["minutes"]?.number ?? 0)
+        marks = Int(v["marks"]?.number ?? 0)
+        questions = v["questions"]?.array?.map(MathsPrepQuestion.init) ?? []
+        started = v["started"]?.number != nil
+        running = v["running"]?.number
+        ended = v["ended"]?.number != nil
+        used = Int(v["used"]?.number ?? 0)
+        got = Int(v["got"]?.number ?? 0)
+        of = Int(v["of"]?.number ?? 0)
+        markedCount = Int(v["markedCount"]?.number ?? 0)
+    }
+
+    /// Seconds left on the clock at `now` (below 0 once over).
+    func left(at now: Date) -> Int {
+        var u = Double(used)
+        if let r = running { u += max(0, now.timeIntervalSince1970 - r / 1000) }
+        return minutes * 60 - Int(u.rounded(.down))
+    }
+}
+
+/// A question that lost marks, back to redo (`mathsPrepHome`'s `redo`).
+struct MathsPrepRedo: Identifiable {
+    var id: String
+    var paper: String
+    var key: String
+    var parts: [String]
+    var topics: [String]
+    var marks: Int
+    var got: Int
+    var of: Int
+    var due: Bool
+    var inDays: Int
+    var from: MathsPrepAt?
+    var to: MathsPrepAt?
+
+    init(_ v: JSONValue) {
+        id = v["id"]?.string ?? ""
+        paper = v["paper"]?.string ?? ""
+        key = v["key"]?.string ?? ""
+        parts = v["parts"]?.array?.compactMap(\.string) ?? [key]
+        topics = v["topics"]?.array?.compactMap(\.string) ?? []
+        marks = Int(v["marks"]?.number ?? 0)
+        got = Int(v["got"]?.number ?? 0)
+        of = Int(v["of"]?.number ?? 0)
+        due = v["due"]?.bool ?? false
+        inDays = Int(v["inDays"]?.number ?? 0)
+        from = BankLibrary.pageSpot(v["q"]?["from"])
+        to = BankLibrary.pageSpot(v["q"]?["to"])
+    }
+}
+
+/// Practice papers' home (`mathsPrepHome`).
+struct MathsPrepHomeData {
+    var sl: Bool
+    var today: String
+    var papers: [MathsPrepRow]
+    var redo: [MathsPrepRedo]
+    /// topics 1 to 5: (n, name, got, of)
+    var topics: [(n: Int, name: String, got: Int, of: Int)]
+    var weakest: [(code: String, got: Int, of: Int)]
+    var units: [(code: String, title: String)]
+
+    init(_ v: JSONValue) {
+        sl = v["sl"]?.bool ?? false
+        today = v["today"]?.string ?? Days.today()
+        papers = v["papers"]?.array?.map(MathsPrepRow.init) ?? []
+        redo = v["redo"]?.array?.map(MathsPrepRedo.init) ?? []
+        topics = v["results"]?["topics"]?.array?.map { t in
+            (n: Int(t["n"]?.number ?? 0), name: t["name"]?.string ?? "", got: Int(t["got"]?.number ?? 0), of: Int(t["of"]?.number ?? 0))
+        } ?? []
+        weakest = v["results"]?["weakest"]?.array?.map { w in
+            (code: w["code"]?.string ?? "", got: Int(w["got"]?.number ?? 0), of: Int(w["of"]?.number ?? 0))
+        } ?? []
+        units = v["units"]?.array?.map { u in (code: u["code"]?.string ?? "", title: u["title"]?.string ?? "") } ?? []
+    }
+
+    func unitTitle(_ code: String) -> String { units.first { $0.code == code }?.title ?? "" }
+}
+
+extension MathsPrepLibrary {
+    static func pct(_ got: Int, _ of: Int) -> Int { of > 0 ? Int((Double(got) / Double(of) * 100).rounded()) : 0 }
+
+    /// The topic (1 to 5) a unit code is in ("5.12" -> 5).
+    static func topicOf(_ code: String) -> Int { Int(code.split(separator: ".").first ?? "") ?? 0 }
+
+    /// A paper's name from its path ("…/May 2024 Paper 1.pdf" -> "May 2024 Paper 1").
+    static func nameOf(_ path: String) -> String {
+        let b = (path as NSString).lastPathComponent
+        for ext in [".pdf", ".PDF", ".board"] where b.hasSuffix(ext) { return String(b.dropLast(ext.count)) }
+        return b
+    }
+
+    static func plural(_ n: Int, _ word: String) -> String { n == 1 ? "1 \(word)" : "\(n) \(word)s" }
+}

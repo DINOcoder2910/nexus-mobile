@@ -18,6 +18,8 @@ struct StudyPage: View {
     @State private var openQuestion: BankTarget?
     /// back to the bank's questions list (a board opened from it closed)
     @State private var openList: BankTarget?
+    /// back to a maths practice paper (a board opened from it closed)
+    @State private var openMathsPaper: String?
 
     private var lib: StudyLibrary { StudyLibrary.shared }
 
@@ -50,6 +52,11 @@ struct StudyPage: View {
             if store.openBoard == nil, let r = BankLibrary.shared.returnTo, r.workstream == workstreamId {
                 BankLibrary.shared.returnTo = nil
                 if r.target.list { openList = r.target } else { openQuestion = r.target }
+            }
+            // back from a board opened at a practice paper's question: that paper again
+            if store.openBoard == nil, let r = MathsPrepLibrary.shared.returnTo, r.workstream == workstreamId {
+                MathsPrepLibrary.shared.returnTo = nil
+                openMathsPaper = r.paper
             }
         }
         .quickLookPreview($preview)
@@ -92,6 +99,22 @@ struct StudyPage: View {
                         Label("English: quotes, map, skills, your marked essays", systemImage: "text.book.closed")
                     }
                     .accessibilityIdentifier("study-english")
+                }
+            }
+            if MathsPrepLibrary.isMaths(s.workstream.name) {
+                Section {
+                    NavigationLink {
+                        MathsPrepHome(workstreamId: workstreamId)
+                    } label: {
+                        Label("Practice papers: made from your question bank, timed, marked", systemImage: "doc.text")
+                    }
+                    .accessibilityIdentifier("tool-maths-papers")
+                    NavigationLink {
+                        MathsDrillView(workstreamId: workstreamId)
+                    } label: {
+                        Label("No-calculator drill: three-minute rounds", systemImage: "gauge.with.dots.needle.67percent")
+                    }
+                    .accessibilityIdentifier("tool-maths-drill")
                 }
             }
             UnitsSection(study: s, openTheme: $openTheme, openUnit: $openUnit)
@@ -150,6 +173,7 @@ struct StudyPage: View {
         .navigationDestination(item: $openUnit) { code in UnitDetailView(workstreamId: workstreamId, code: code) }
         .navigationDestination(item: $openQuestion) { t in BankQuestionView(workstreamId: workstreamId, paper: t.paper, q: t.q) }
         .navigationDestination(item: $openList) { t in BankView(workstreamId: workstreamId, paper: t.inPaper) }
+        .navigationDestination(item: $openMathsPaper) { key in MathsPrepPaperView(workstreamId: workstreamId, paper: key) }
     }
 }
 
