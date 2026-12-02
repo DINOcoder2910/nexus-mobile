@@ -85,19 +85,22 @@ struct TaskRow: View {
     }
 }
 
-/// The ring: tap to tick (with its open subtasks) or untick.
+/// The ring: tap to tick (with its open subtasks) or untick. `day`: the day it is shown on (a Planner card's), which a repeat's
+/// tick is for; today when nil.
 struct TickRing: View {
     @Environment(NexusStore.self) private var store
     let task: NexusTask
+    var day: String? = nil
 
     var body: some View {
         let color = store.color(task)
+        let done = task.isDone(on: day ?? store.today)
         Button {
-            withAnimation(.snappy) { store.toggleDone(task) }
+            withAnimation(.snappy) { store.toggleDone(task, on: day) }
         } label: {
             ZStack {
                 Circle().strokeBorder(color, lineWidth: 1.8)
-                if task.isDone(on: store.today) {
+                if done {
                     Circle().fill(color)
                     Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
                 }
@@ -108,7 +111,7 @@ struct TickRing: View {
         }
         .buttonStyle(.plain)
         .disabled(!store.canEdit(task))
-        .accessibilityLabel(task.isDone(on: store.today) ? "Mark not done" : "Mark done")
+        .accessibilityLabel(done ? "Mark not done" : "Mark done")
     }
 }
 
@@ -122,7 +125,8 @@ struct TaskMenu: View {
         let today = store.today
         Button { store.open(task) } label: { Label("Open", systemImage: "arrow.up.right.square") }
         if store.canEdit(task) {
-            Button { store.toggleDone(task) } label: { Label(task.isDone(on: today) ? "Not done" : "Done", systemImage: task.isDone(on: today) ? "circle" : "checkmark.circle") }
+            let doneThen = task.isDone(on: day ?? today)
+            Button { store.toggleDone(task, on: day) } label: { Label(doneThen ? "Not done" : "Done", systemImage: doneThen ? "circle" : "checkmark.circle") }
             if !task.done || TimeTracker.shared.isRunning(task.id) {
                 let on = TimeTracker.shared.isRunning(task.id)
                 Button { TimeTracker.shared.toggle(task, store: store) } label: { Label(on ? "Stop timer" : "Start timer", systemImage: on ? "stop.circle" : "timer") }

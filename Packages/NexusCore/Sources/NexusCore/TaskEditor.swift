@@ -56,9 +56,10 @@ public struct TaskEditor {
     // MARK: the edits
 
     /// Done, with every open task under it (one date for all). Says when this was the parent's last open subtask.
-    public func tick(_ t: NexusTask, in s: Snapshot, today: String) throws -> Change {
+    /// `day`: the day it is ticked on (a Planner card's day; today when nil), which a repeat records (the laptop's `tick` `day`).
+    public func tick(_ t: NexusTask, in s: Snapshot, today: String, on day: String? = nil) throws -> Change {
         // a live repeat: its day goes into `ticked:` instead, so it comes back on its next day (the laptop's core repeat.rs)
-        if let d = t.tickDay(today) {
+        if let d = t.tickDay(day ?? today) {
             return try writeTicked(t, Repeat.ticked(t.tickedDays, day: d, done: true, today: today), in: s,
                               message: d == today ? "Done for today: \(t.text)" : "Done for \(Days.label(d)): \(t.text)")
         }
@@ -79,10 +80,11 @@ public struct TaskEditor {
     }
 
     /// Not done; a done task above it opens again too (as on the laptop). With `today`, a repeat ticked for that day (or its coming
-    /// day) is unticked for that day only.
-    public func untick(_ t: NexusTask, in s: Snapshot, today: String? = nil) throws -> Change {
-        if let today, let d = t.untickDay(today) {
-            return try writeTicked(t, Repeat.ticked(t.tickedDays, day: d, done: false, today: today), in: s, message: "Not done today: \(t.text)")
+    /// day) is unticked for that day only; `day` (a Planner card's) in place of today.
+    public func untick(_ t: NexusTask, in s: Snapshot, today: String? = nil, on day: String? = nil) throws -> Change {
+        if let today, let d = t.untickDay(day ?? today) {
+            return try writeTicked(t, Repeat.ticked(t.tickedDays, day: d, done: false, today: today), in: s,
+                                   message: d == today ? "Not done today: \(t.text)" : "Not done for \(Days.label(d)): \(t.text)")
         }
         let above = s.ancestors(of: t).filter(\.done)
         return try edit(t, in: s, message: above.isEmpty ? "Not done: \(t.text)" : "Reopened “\(above.last!.text)” too") { text in

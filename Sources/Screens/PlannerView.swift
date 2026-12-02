@@ -717,7 +717,7 @@ private struct PlanCard: View {
         let color = store.color(task)
         VStack(alignment: .leading, spacing: 3) {
             HStack(alignment: .top, spacing: small ? 5 : 7) {
-                TickRing(task: task).scaleEffect(small ? 0.62 : 0.78).frame(width: small ? 14 : 18, height: small ? 14 : 18)
+                TickRing(task: task, day: day).scaleEffect(small ? 0.62 : 0.78).frame(width: small ? 14 : 18, height: small ? 14 : 18)
                 Text((task.key ? "★ " : "") + task.text).font(.nx(size: small ? 11.5 : 13, .medium)).foregroundStyle(Kit.ink)
                     .lineLimit(small ? 1 : 3).multilineTextAlignment(.leading)
             }

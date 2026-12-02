@@ -210,11 +210,12 @@ final class NexusStore {
         }
     }
 
-    /// Done or not done. A repeat is ticked for its day (today, or its coming day) only, so it comes back (NexusCore TaskEditor).
-    func toggleDone(_ t: NexusTask) {
-        if t.isDone(on: today) { perform { try $0.untick(t, in: $1, today: today) } } else {
+    /// Done or not done. A repeat is ticked for its day (`day`, a Planner card's, else today; or its coming day) only, so it comes
+    /// back (NexusCore TaskEditor).
+    func toggleDone(_ t: NexusTask, on day: String? = nil) {
+        if t.isDone(on: day ?? today) { perform { try $0.untick(t, in: $1, today: today, on: day) } } else {
             TimeTracker.shared.ticked(t, store: self) // a timer on it (or a subtask the tick ticks) stops
-            perform { try $0.tick(t, in: $1, today: today) }
+            perform { try $0.tick(t, in: $1, today: today, on: day) }
         }
     }
 
