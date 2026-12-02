@@ -91,9 +91,10 @@ final class MathsPrepTests: XCTestCase {
         tap("mp-redo-m-5", "no 5 marks on the redo")
         tap("mp-redo-save", "no Save on the redo")
         sleep(2)
-        // full marks: off the list, and no other is ready, so back on Practice papers
-        if !el("mp-lede").exists { back() }
-        XCTAssertTrue(el("mp-lede").waitForExistence(timeout: 10), "not back on Practice papers after the redo")
+        // full marks: off the list, and no other is ready, so back on Practice papers. Its list is still scrolled down, so
+        // the lede is out of the tree: the toolbar's drill button says which screen this is (PR #88's run)
+        if !el("mp-drill").waitForExistence(timeout: 6) { back() }
+        XCTAssertTrue(el("mp-drill").waitForExistence(timeout: 10), "not back on Practice papers after the redo")
         app.collectionViews.firstMatch.swipeDown(velocity: .fast)
         app.collectionViews.firstMatch.swipeDown(velocity: .fast)
         sleep(1)
@@ -149,7 +150,7 @@ final class MathsPrepTests: XCTestCase {
 
         // back on Practice papers: the paper is marked, its lost marks waiting three days under To redo
         back()
-        XCTAssertTrue(el("mp-lede").waitForExistence(timeout: 10), "not back on Practice papers")
+        XCTAssertTrue(el("mp-drill").waitForExistence(timeout: 10), "not back on Practice papers")
         sleep(2)
         shot("pad-maths-papers-after")
 
