@@ -97,7 +97,7 @@ struct TickRing: View {
         } label: {
             ZStack {
                 Circle().strokeBorder(color, lineWidth: 1.8)
-                if task.done {
+                if task.isDone(on: store.today) {
                     Circle().fill(color)
                     Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
                 }
@@ -108,7 +108,7 @@ struct TickRing: View {
         }
         .buttonStyle(.plain)
         .disabled(!store.canEdit(task))
-        .accessibilityLabel(task.done ? "Mark not done" : "Mark done")
+        .accessibilityLabel(task.isDone(on: store.today) ? "Mark not done" : "Mark done")
     }
 }
 
@@ -122,7 +122,7 @@ struct TaskMenu: View {
         let today = store.today
         Button { store.open(task) } label: { Label("Open", systemImage: "arrow.up.right.square") }
         if store.canEdit(task) {
-            Button { store.toggleDone(task) } label: { Label(task.done ? "Not done" : "Done", systemImage: task.done ? "circle" : "checkmark.circle") }
+            Button { store.toggleDone(task) } label: { Label(task.isDone(on: today) ? "Not done" : "Done", systemImage: task.isDone(on: today) ? "circle" : "checkmark.circle") }
             if !task.done || TimeTracker.shared.isRunning(task.id) {
                 let on = TimeTracker.shared.isRunning(task.id)
                 Button { TimeTracker.shared.toggle(task, store: store) } label: { Label(on ? "Stop timer" : "Start timer", systemImage: on ? "stop.circle" : "timer") }
@@ -150,7 +150,7 @@ extension View {
         self
             .swipeActions(edge: .leading, allowsFullSwipe: true) {
                 if store.canEdit(task) {
-                    Button { store.toggleDone(task) } label: { Label(task.done ? "Not done" : "Done", systemImage: "checkmark") }.tint(store.color(task))
+                    Button { store.toggleDone(task) } label: { Label(task.isDone(on: store.today) ? "Not done" : "Done", systemImage: "checkmark") }.tint(store.color(task))
                 }
             }
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {

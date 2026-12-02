@@ -57,6 +57,11 @@ public struct TaskEditor {
 
     /// Done, with every open task under it (one date for all). Says when this was the parent's last open subtask.
     public func tick(_ t: NexusTask, in s: Snapshot, today: String) throws -> Change {
+        // a live repeat: its day goes into `ticked:` instead, so it comes back on its next day (the laptop's core repeat.rs)
+        if let d = t.tickDay(today) {
+            return try writeTicked(t, Repeat.ticked(t.tickedDays, day: d, done: true, today: today), in: s,
+                              message: d == today ? "Done for today: \(t.text)" : "Done for \(Days.label(d)): \(t.text)")
+        }
         let open = ([t] + s.descendants(of: t)).filter { !$0.done }
         var c = try edit(t, in: s, message: open.count > 1 ? "Ticked “\(t.text)” and \(open.count - 1) open subtask\(open.count == 2 ? "" : "s")" : "Done: \(t.text)") { text in
             try open.reduce(text) { try YamlEdit.setField($0, id: $1.id, key: "done", yaml: today) }
@@ -68,8 +73,17 @@ public struct TaskEditor {
         return c
     }
 
-    /// Not done; a done task above it opens again too (as on the laptop).
-    public func untick(_ t: NexusTask, in s: Snapshot) throws -> Change {
+    /// A repeat's `ticked:` list written (none left removes the field).
+    func writeTicked(_ t: NexusTask, _ days: [String], in s: Snapshot, message: String) throws -> Change {
+        try field(t, "ticked", days.isEmpty ? nil : YamlEdit.flow(days), in: s, message: message)
+    }
+
+    /// Not done; a done task above it opens again too (as on the laptop). With `today`, a repeat ticked for that day (or its coming
+    /// day) is unticked for that day only.
+    public func untick(_ t: NexusTask, in s: Snapshot, today: String? = nil) throws -> Change {
+        if let today, let d = t.untickDay(today) {
+            return try writeTicked(t, Repeat.ticked(t.tickedDays, day: d, done: false, today: today), in: s, message: "Not done today: \(t.text)")
+        }
         let above = s.ancestors(of: t).filter(\.done)
         return try edit(t, in: s, message: above.isEmpty ? "Not done: \(t.text)" : "Reopened “\(above.last!.text)” too") { text in
             try ([t] + above).reduce(text) { try YamlEdit.setField($0, id: $1.id, key: "done", yaml: nil) }

@@ -312,7 +312,7 @@ struct TodayRow: View {
         }
         .padding(.horizontal, 12)
         .frame(minHeight: 52)
-        .opacity(task.done ? 0.5 : 1)
+        .opacity(task.isDone(on: store.today) ? 0.5 : 1)
         .background(Kit.page)
         .contentShape(Rectangle())
         .onTapGesture { store.open(task) }
@@ -325,14 +325,14 @@ struct TodayRow: View {
     }
 
     private var note: (text: String, late: Bool, near: Bool)? {
-        if task.done { return ("done", false, false) }
+        if task.isDone(on: store.today) { return ("done", false, false) }
         if repeating, let r = task.every { return (r.text.lowercased(), false, false) }
         return task.due.map { TimeWords.due($0, today: v.today) }
     }
 
     private var title: some View {
         ((task.key ? Text("★ ").foregroundColor(Theme.key) : Text(""))
-            + Text(task.text).foregroundColor(Kit.ink).strikethrough(task.done, color: Kit.muted))
+            + Text(task.text).foregroundColor(Kit.ink).strikethrough(task.isDone(on: store.today), color: Kit.muted))
             .font(.nx(size: 15.5, .regular)).lineLimit(1)
     }
 }
