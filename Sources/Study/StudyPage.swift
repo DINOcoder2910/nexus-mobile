@@ -94,6 +94,16 @@ struct StudyPage: View {
                     .accessibilityIdentifier("study-english")
                 }
             }
+            if s.isPhysics {
+                Section {
+                    NavigationLink {
+                        PhysicsPaper1View(workstreamId: workstreamId)
+                    } label: {
+                        Label("Paper 1: drill, timed paper, mistakes, 1B", systemImage: "checklist")
+                    }
+                    .accessibilityIdentifier("study-physics")
+                }
+            }
             UnitsSection(study: s, openTheme: $openTheme, openUnit: $openUnit)
             Section {
                 if s.decks.isEmpty {

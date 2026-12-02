@@ -1,0 +1,118 @@
+// covers: Sources/Study/{PhysicsPaper1,StudyPage,StudyLibrary,BookletPane}.swift, Sources/Common/TestHooks.swift, NC/SharedBackend.swift, @rustcore
+import XCTest
+
+/// Physics Paper 1 on the iPhone (Dec 2 2026): the same as PhysicsTests on the iPad, laid out for the phone (the data booklet and
+/// the book's answer in sheets). `-NexusTestPhysics` gives Physics HL with a textbook of keyed MCQs. Screenshots ("phone-physics-…")
+/// are printed in the ui-check log. Skips on the iPad.
+final class PhysicsPhoneTests: XCTestCase {
+    let app = XCUIApplication()
+
+    override func setUpWithError() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "iPhone only")
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+    }
+
+    func shot(_ name: String) {
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.name = name
+        a.lifetime = .keepAlways
+        add(a)
+        print("UISTEP \(Date().timeIntervalSince1970) \(name)")
+    }
+
+    func el(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
+
+    /// Taps a row of a list, scrolling it into the top 70% of the screen (BankPhoneTests' way).
+    func tap(_ id: String, _ why: String) {
+        var e = el(id)
+        if !e.waitForExistence(timeout: 8) { e = app.buttons[id].firstMatch }
+        let list = app.collectionViews.firstMatch
+        var tries = 0
+        while !e.exists && tries < 4 { list.swipeDown(); sleep(1); tries += 1 }
+        tries = 0
+        while !(e.exists && e.isHittable && e.frame.maxY < app.frame.height * 0.7) && tries < 8 {
+            if e.exists && e.frame.maxY < list.frame.minY + 100 { list.swipeDown(velocity: .slow) } else { list.swipeUp(velocity: .slow) }
+            sleep(1)
+            tries += 1
+        }
+        XCTAssertTrue(e.waitForExistence(timeout: 5), why)
+        e.tap()
+    }
+
+    /// Taps a control on a drill or mock page (a scroll view, not a list), scrolling down until it can be tapped.
+    func press(_ id: String, _ why: String) {
+        var e = el(id)
+        if !e.waitForExistence(timeout: 10) { e = app.buttons[id].firstMatch }
+        XCTAssertTrue(e.waitForExistence(timeout: 5), why)
+        var tries = 0
+        while !(e.isHittable && e.frame.maxY < app.frame.height * 0.85) && tries < 5 { app.scrollViews.firstMatch.swipeUp(velocity: .slow); sleep(1); tries += 1 }
+        e.tap()
+    }
+
+    func testPaper1OnTheIPhone() {
+        app.launchArguments = ["-NexusTestPhysics"]
+        app.launch()
+        let sample = app.buttons["Try with sample data"]
+        if sample.waitForExistence(timeout: 20) {
+            sample.tap()
+            if sample.waitForExistence(timeout: 3) { sample.tap() }
+        }
+        let more = app.tabBars.buttons["More"]
+        XCTAssertTrue(more.waitForExistence(timeout: 15), "no More tab")
+        more.tap()
+        tap("sidebar-Study", "no Study row")
+        sleep(2)
+        tap("study-page-physics-hl", "no Study page row for Physics HL")
+        tap("study-physics", "no Paper 1 on Physics' Study page")
+
+        XCTAssertTrue(el("physics-lede").waitForExistence(timeout: 15), "Paper 1 didn't open")
+        sleep(2)
+        shot("phone-physics-home")
+        app.collectionViews.firstMatch.swipeUp(velocity: .slow)
+        sleep(1)
+        shot("phone-physics-units")
+
+        // a drill of A.1, marked at once
+        tap("physics-unit-A.1", "no A.1 row")
+        let drill = el("physics-drill")
+        XCTAssertTrue(drill.waitForExistence(timeout: 5) && drill.isEnabled, "Drill isn't on after picking A.1")
+        drill.tap()
+        XCTAssertTrue(el("physics-question").waitForExistence(timeout: 15), "the drill shows no question")
+        sleep(3)
+        shot("phone-physics-drill")
+        press("physics-opt-A", "no option A")
+        XCTAssertTrue(el("physics-result").waitForExistence(timeout: 10), "the answer wasn't marked")
+        sleep(1)
+        shot("phone-physics-drill-marked")
+        press("physics-booklet", "no Data booklet button")
+        XCTAssertTrue(el("bq-booklet-pane").waitForExistence(timeout: 10), "the data booklet didn't open")
+        sleep(2)
+        shot("phone-physics-booklet")
+        app.buttons["Close the booklet"].firstMatch.tap()
+        sleep(1)
+        let back = app.navigationBars.buttons["Paper 1"].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "no way back to Paper 1")
+        back.tap()
+
+        // a 1A mock: answer one, hand in, the score
+        tap("physics-mock", "no Start the mock")
+        XCTAssertTrue(el("physics-clock").waitForExistence(timeout: 15), "the mock has no clock")
+        press("physics-opt-B", "no option B in the mock")
+        sleep(2)
+        shot("phone-physics-mock")
+        press("physics-handin", "no Hand in")
+        XCTAssertTrue(el("physics-score").waitForExistence(timeout: 15), "the mock wasn't marked")
+        sleep(1)
+        shot("phone-physics-mock-score")
+        let back2 = app.navigationBars.buttons["Paper 1"].firstMatch
+        XCTAssertTrue(back2.waitForExistence(timeout: 5), "no way back to Paper 1 after the mock")
+        back2.tap()
+
+        // 1B
+        tap("physics-1b", "no 1B practice")
+        XCTAssertTrue(el("physics-1b-q").waitForExistence(timeout: 15), "no 1B question listed")
+        sleep(1)
+        shot("phone-physics-1b")
+    }
+}
