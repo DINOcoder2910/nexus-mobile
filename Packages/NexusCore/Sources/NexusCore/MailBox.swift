@@ -1,0 +1,312 @@
+import Foundation
+
+/// Mail on the iPad and iPhone (nexus docs/areas.md "Mail"): the laptop's Gmail, through the hub (`POST /v2/mail` {cmd, args}), which
+/// hands each question to the G14's Nexus; it answers with the laptop's own commands (`mailList`, `mailThread`, `mailSend`, …), so the
+/// shapes here are the laptop's. Claude Duet is the brain: what it labels (default "Needs reply") is its own list, and its drafts wait
+/// in the conversation to finish and send. Nothing is ever sent but by the Send button. This is the reading of the answers and the
+/// words; the screens are the app's (Sources/Mail).
+public enum MailBox {
+    public struct Status: Equatable {
+        public var connected = false
+        public var email = ""
+        public var flagLabel = "Needs reply"
+        public var unread = 0
+        public var flagged = 0
+        public var error = ""
+        public var reconnect = false
+        public var labels: [(id: String, name: String)] = []
+        public init() {}
+        public static func == (a: Status, b: Status) -> Bool {
+            a.connected == b.connected && a.email == b.email && a.flagLabel == b.flagLabel && a.unread == b.unread && a.flagged == b.flagged
+                && a.error == b.error && a.reconnect == b.reconnect && a.labels.map(\.id) == b.labels.map(\.id)
+        }
+        /// the label id of Duet's label, when Gmail has it
+        public var flagId: String? { labels.first { $0.name.lowercased() == flagLabel.lowercased() }?.id }
+    }
+
+    /// One conversation in a list.
+    public struct Row: Identifiable, Equatable {
+        public var id: String
+        public var subject: String
+        public var from: String
+        public var snippet: String
+        public var at: Double
+        public var unread: Bool
+        public var starred: Bool
+        public var labels: [String]
+        public var count: Int
+        /// the Gmail draft's id, for a row in Drafts
+        public var draft: String?
+        public init(id: String, subject: String, from: String, snippet: String, at: Double, unread: Bool, starred: Bool, labels: [String], count: Int, draft: String?) {
+            self.id = id; self.subject = subject; self.from = from; self.snippet = snippet; self.at = at
+            self.unread = unread; self.starred = starred; self.labels = labels; self.count = count; self.draft = draft
+        }
+    }
+
+    public struct Attachment: Identifiable, Equatable {
+        public var id: String
+        public var name: String
+        public var size: Int
+        public var mime: String
+        public init(id: String, name: String, size: Int, mime: String) { self.id = id; self.name = name; self.size = size; self.mime = mime }
+    }
+
+    public struct Message: Identifiable, Equatable {
+        public var id: String
+        public var from: String
+        public var fromAddr: String
+        public var mine: Bool
+        public var to: String
+        public var cc: String
+        public var replyTo: String
+        public var subject: String
+        public var messageId: String
+        public var references: String
+        public var at: Double
+        public var text: String
+        public var draft: Bool
+        public var attachments: [Attachment]
+        public init(id: String, from: String, fromAddr: String, mine: Bool, to: String, cc: String, replyTo: String, subject: String, messageId: String,
+                    references: String, at: Double, text: String, draft: Bool, attachments: [Attachment]) {
+            self.id = id; self.from = from; self.fromAddr = fromAddr; self.mine = mine; self.to = to; self.cc = cc; self.replyTo = replyTo
+            self.subject = subject; self.messageId = messageId; self.references = references; self.at = at; self.text = text; self.draft = draft
+            self.attachments = attachments
+        }
+    }
+
+    public struct Conversation: Equatable {
+        public var id: String
+        public var subject: String
+        public var labels: [String]
+        public var starred: Bool
+        public var messages: [Message]
+        public var link: String
+        public init(id: String, subject: String, labels: [String], starred: Bool, messages: [Message], link: String) {
+            self.id = id; self.subject = subject; self.labels = labels; self.starred = starred; self.messages = messages; self.link = link
+        }
+    }
+
+    /// What the composer holds; its fields are `mailSend`'s and `mailSaveDraft`'s arguments.
+    public struct Draft: Equatable {
+        public enum Kind: String { case new, reply, replyAll, forward, draft }
+        public var kind: Kind
+        public var to = ""
+        public var cc = ""
+        public var subject = ""
+        public var body = ""
+        public var threadId = ""
+        public var inReplyTo = ""
+        public var references = ""
+        public var draftId = ""
+        public init(kind: Kind) { self.kind = kind }
+        public var args: JSONValue {
+            var o: [(String, JSONValue)] = [("to", .string(to)), ("cc", .string(cc)), ("subject", .string(subject)), ("body", .string(body))]
+            if !threadId.isEmpty { o.append(("threadId", .string(threadId))) }
+            if !inReplyTo.isEmpty { o.append(("inReplyTo", .string(inReplyTo))) }
+            if !references.isEmpty { o.append(("references", .string(references))) }
+            if !draftId.isEmpty { o.append(("draftId", .string(draftId))) }
+            return .object(o)
+        }
+    }
+
+    // MARK: reading the answers
+
+    public static func status(_ v: JSONValue) -> Status {
+        var s = Status()
+        s.connected = v["connected"]?.bool ?? false
+        s.email = v["email"]?.string ?? ""
+        s.flagLabel = v["flagLabel"]?.string ?? "Needs reply"
+        s.unread = Int(v["unread"]?.number ?? 0)
+        s.flagged = Int(v["flagged"]?.number ?? 0)
+        s.error = v["error"]?.string ?? ""
+        s.reconnect = v["reconnect"]?.bool ?? false
+        s.labels = (v["labels"]?.array ?? []).compactMap { l in
+            guard let id = l["id"]?.string, let name = l["name"]?.string else { return nil }
+            return (id: id, name: name)
+        }
+        return s
+    }
+
+    public static func rows(_ v: JSONValue) -> [Row] {
+        (v["items"]?.array ?? []).compactMap { r in
+            guard let id = r["id"]?.string else { return nil }
+            return Row(id: id, subject: r["subject"]?.string ?? "", from: r["from"]?.string ?? "", snippet: r["snippet"]?.string ?? "",
+                       at: r["at"]?.number ?? 0, unread: r["unread"]?.bool ?? false, starred: r["starred"]?.bool ?? false,
+                       labels: (r["labels"]?.array ?? []).compactMap(\.string), count: Int(r["count"]?.number ?? 1), draft: r["draft"]?.string)
+        }
+    }
+
+    public static func conversation(_ v: JSONValue) -> Conversation? {
+        guard let id = v["id"]?.string else { return nil }
+        let msgs: [Message] = (v["messages"]?.array ?? []).compactMap { m in
+            guard let mid = m["id"]?.string else { return nil }
+            let text = m["text"]?.string ?? m["html"]?.string.map(plainText) ?? ""
+            let atts: [Attachment] = (m["attachments"]?.array ?? []).compactMap { a in
+                guard let aid = a["id"]?.string else { return nil }
+                return Attachment(id: aid, name: a["name"]?.string ?? "attachment", size: Int(a["size"]?.number ?? 0), mime: a["mime"]?.string ?? "")
+            }
+            return Message(id: mid, from: m["from"]?.string ?? "", fromAddr: m["fromAddr"]?.string ?? "", mine: m["mine"]?.bool ?? false,
+                           to: m["to"]?.string ?? "", cc: m["cc"]?.string ?? "", replyTo: m["replyTo"]?.string ?? "", subject: m["subject"]?.string ?? "",
+                           messageId: m["messageId"]?.string ?? "", references: m["references"]?.string ?? "", at: m["at"]?.number ?? 0,
+                           text: text, draft: m["draft"]?.bool ?? false, attachments: atts)
+        }
+        return Conversation(id: id, subject: v["subject"]?.string ?? "", labels: (v["labels"]?.array ?? []).compactMap(\.string),
+                            starred: v["starred"]?.bool ?? false, messages: msgs, link: v["link"]?.string ?? "")
+    }
+
+    public static func draft(_ v: JSONValue) -> Draft {
+        var d = Draft(kind: .draft)
+        d.to = v["to"]?.string ?? ""
+        d.cc = v["cc"]?.string ?? ""
+        d.subject = v["subject"]?.string ?? ""
+        d.body = v["body"]?.string ?? ""
+        d.threadId = v["threadId"]?.string ?? ""
+        d.inReplyTo = v["inReplyTo"]?.string ?? ""
+        d.references = v["references"]?.string ?? ""
+        d.draftId = v["draftId"]?.string ?? ""
+        return d
+    }
+
+    // MARK: addresses
+
+    /// The addresses of a To or Cc line (a comma inside quotes or angle brackets is a name's).
+    public static func addresses(_ s: String) -> [String] {
+        var out: [String] = []
+        var cur = ""
+        var quoted = false
+        var angled = false
+        for ch in s {
+            if ch == "\"" { quoted.toggle() } else if ch == "<" { angled = true } else if ch == ">" { angled = false }
+            if (ch == "," || ch == ";") && !quoted && !angled {
+                let t = cur.trimmingCharacters(in: .whitespaces)
+                if !t.isEmpty { out.append(t) }
+                cur = ""
+            } else {
+                cur.append(ch)
+            }
+        }
+        let t = cur.trimmingCharacters(in: .whitespaces)
+        if !t.isEmpty { out.append(t) }
+        return out
+    }
+
+    /// "Ana <ana@x.com>" -> "ana@x.com"
+    public static func address(_ s: String) -> String {
+        var a = s
+        if let l = s.firstIndex(of: "<"), let r = s[l...].firstIndex(of: ">") { a = String(s[s.index(after: l)..<r]) }
+        return a.trimmingCharacters(in: CharacterSet(charactersIn: "\" ").union(.whitespaces)).lowercased()
+    }
+
+    /// "Ana <ana@x.com>" -> "Ana"; a bare address stays itself
+    public static func name(_ s: String) -> String {
+        // a bare name ("Syanne (Viral Doshi's office)") stays as written; only an address is lowercased
+        guard let l = s.firstIndex(of: "<") else { return s.contains("@") ? address(s) : s.trimmingCharacters(in: CharacterSet(charactersIn: "\"").union(.whitespaces)) }
+        let n = s[..<l].trimmingCharacters(in: CharacterSet(charactersIn: "\" ").union(.whitespaces))
+        return n.isEmpty ? address(s) : n
+    }
+
+    /// A name and address as a To line takes them (a name with a comma or brackets in quotes).
+    public static func person(_ name: String, _ addr: String) -> String {
+        if name.isEmpty || name == addr { return addr }
+        let special = CharacterSet(charactersIn: "()<>@,;:\\\".[]")
+        if name.unicodeScalars.contains(where: { special.contains($0) }) {
+            let clean = name.replacingOccurrences(of: "\"", with: "").replacingOccurrences(of: "\\", with: "")
+            return "\"\(clean)\" <\(addr)>"
+        }
+        return "\(name) <\(addr)>"
+    }
+
+    static func prefixed(_ subject: String, _ p: String) -> String {
+        let s = subject.trimmingCharacters(in: .whitespaces)
+        return s.lowercased().hasPrefix(p.lowercased() + ":") ? s : "\(p): \(s)"
+    }
+
+    /// A reply, a reply to all or a forward of one message, ready for the composer (the laptop's replyTo in Mail.tsx).
+    public static func reply(to c: Conversation, message m: Message, kind: Draft.Kind, me: String, when: String) -> Draft {
+        var d = Draft(kind: kind)
+        let subject = m.subject.isEmpty ? c.subject : m.subject
+        if kind == .forward {
+            var head = ["---------- Forwarded message ---------", "From: \(m.from) <\(m.fromAddr)>", "Date: \(when)", "Subject: \(subject)", "To: \(m.to)"]
+            if !m.cc.isEmpty { head.append("Cc: \(m.cc)") }
+            d.subject = prefixed(subject, "Fwd")
+            d.body = "\n\n" + head.joined(separator: "\n") + "\n\n" + m.text
+            return d
+        }
+        let meLower = me.lowercased()
+        let to = m.mine ? addresses(m.to) : [m.replyTo.isEmpty ? person(m.from, m.fromAddr) : m.replyTo]
+        let toSet = Set(to.map(address))
+        var cc: [String] = []
+        if kind == .replyAll {
+            let pool = m.mine ? addresses(m.cc) : addresses(m.to) + addresses(m.cc)
+            var seen = Set<String>()
+            for x in pool {
+                let a = address(x)
+                if a == meLower || toSet.contains(a) || seen.contains(a) { continue }
+                seen.insert(a)
+                cc.append(x)
+            }
+        }
+        d.to = to.joined(separator: ", ")
+        d.cc = cc.joined(separator: ", ")
+        d.subject = prefixed(subject, "Re")
+        if !m.text.isEmpty {
+            let quoted = m.text.trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: "\n").map { "> " + $0 }.joined(separator: "\n")
+            d.body = "\n\nOn \(when), \(m.from) wrote:\n" + quoted
+        }
+        d.threadId = c.id
+        d.inReplyTo = m.messageId
+        d.references = m.references
+        return d
+    }
+
+    // MARK: words
+
+    /// A row's time: the clock today, Yesterday, the weekday this week, else the day and month.
+    public static func when(_ ms: Double, now: Date, calendar: Calendar = .current) -> String {
+        if ms <= 0 { return "" }
+        let d = Date(timeIntervalSince1970: ms / 1000)
+        let f = DateFormatter()
+        f.calendar = calendar
+        f.timeZone = calendar.timeZone
+        f.locale = Locale(identifier: "en_GB")
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: d), to: calendar.startOfDay(for: now)).day ?? 0
+        if days == 0 {
+            f.dateFormat = "h:mma"
+            return f.string(from: d).lowercased()
+        }
+        if days == 1 { return "Yesterday" }
+        if days > 1 && days < 7 { f.dateFormat = "EEEE"; return f.string(from: d) }
+        f.dateFormat = "d MMM"
+        return f.string(from: d)
+    }
+
+    /// The first letter for a person's round mark, and which of the ten colours is theirs (the same person, the same colour).
+    public static func initial(_ name: String) -> String {
+        let t = name.trimmingCharacters(in: CharacterSet(charactersIn: "\"'( "))
+        return t.first.map { String($0).uppercased() } ?? "?"
+    }
+    public static func hue(_ name: String) -> Int {
+        let t = name.trimmingCharacters(in: CharacterSet(charactersIn: "\"'( ")).lowercased()
+        var h: UInt32 = 0
+        for u in t.unicodeScalars { h = h &* 31 &+ u.value }
+        return Int(h % 10)
+    }
+
+    /// An HTML body as plain words (a mail with no text part).
+    public static func plainText(_ html: String) -> String {
+        var s = html
+        for (pattern, with) in [("(?is)<(script|style|head)[^>]*>.*?</\\1>", ""), ("(?i)<br\\s*/?>", "\n"), ("(?i)</(p|div|h[1-6]|li|tr)>", "\n\n"), ("<[^>]+>", "")] {
+            s = s.replacingOccurrences(of: pattern, with: with, options: .regularExpression)
+        }
+        for (e, c) in [("&nbsp;", " "), ("&amp;", "&"), ("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&#39;", "'")] { s = s.replacingOccurrences(of: e, with: c) }
+        s = s.replacingOccurrences(of: "\n{3,}", with: "\n\n", options: .regularExpression)
+        return s.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// "2048" -> "2 KB"
+    public static func size(_ n: Int) -> String {
+        if n < 1024 { return "\(n) B" }
+        if n < 1_048_576 { return "\(Int((Double(n) / 1024).rounded())) KB" }
+        return String(format: "%.1f MB", Double(n) / 1_048_576)
+    }
+}
