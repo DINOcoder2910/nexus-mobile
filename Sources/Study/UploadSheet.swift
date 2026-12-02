@@ -493,6 +493,8 @@ struct UploadSheetView: View {
                 }
             }
         }
+        // files dragged in from the Files app: the way in when the picker opens empty (FilePicker.swift)
+        .onDrop(of: [.item], isTargeted: nil) { FilePicker.dropped($0) { addFiles($0) } }
         .onAppear {
             if UploadDemo.on && up.items.isEmpty { up.add([UploadDemo.sample]) }
         }
@@ -504,12 +506,15 @@ struct UploadSheetView: View {
     private func chooseFiles() {
         let types: [UTType] = [.pdf, .png, .jpeg, .heic, .plainText, UTType(filenameExtension: "md") ?? .plainText,
                                UTType(filenameExtension: "docx") ?? .data]
-        FilePicker.pick(types) { urls in
-            let files: [(name: String, data: Data)] = urls.compactMap { u in (try? Data(contentsOf: u)).map { (name: u.lastPathComponent, data: $0) } }
-            guard !files.isEmpty else { return }
-            if up.done { up.items = [] }
-            up.add(files)
-        }
+        FilePicker.pick(types) { addFiles($0) }
+    }
+
+    /// Picked or dragged-in files, read into the upload.
+    private func addFiles(_ urls: [URL]) {
+        let files: [(name: String, data: Data)] = urls.compactMap { u in (try? Data(contentsOf: u)).map { (name: u.lastPathComponent, data: $0) } }
+        guard !files.isEmpty else { return }
+        if up.done { up.items = [] }
+        up.add(files)
     }
 
     private var start: some View {

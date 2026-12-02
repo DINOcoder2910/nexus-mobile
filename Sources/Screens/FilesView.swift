@@ -77,6 +77,8 @@ struct FilesView: View {
             Button("Make") { makeFolder(newName) }
             Button("Cancel", role: .cancel) {}
         }
+        // files dragged in from the Files app: the way in when the picker opens empty (FilePicker.swift)
+        .onDrop(of: [.item], isTargeted: nil) { FilePicker.dropped($0) { bringIn($0) } }
         .confirmationDialog(deleting.map { "Delete “\($0.name)”?" } ?? "", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                             titleVisibility: .visible) {
             Button("Delete", role: .destructive) { if let e = deleting { delete(e) } }

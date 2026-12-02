@@ -81,6 +81,8 @@ struct DropView: View {
             DropCount.markSeen()
         }
         .refreshable { sync.syncNow(); reload() }
+        // files dragged in from the Files app: the way in when the picker opens empty (FilePicker.swift)
+        .onDrop(of: [.item], isTargeted: nil) { FilePicker.dropped($0) { add($0, scoped: false) } }
         .quickLookPreview($preview)
         .photosPicker(isPresented: $pickingPhotos, selection: $photos, matching: .any(of: [.images, .videos]), photoLibrary: .shared())
         .onChange(of: photos) { _, picked in

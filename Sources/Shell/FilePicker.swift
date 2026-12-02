@@ -36,6 +36,34 @@ final class FilePicker: NSObject, UIDocumentPickerDelegate {
         top.present(picker, animated: true)
     }
 
+    /// Files dragged in (from the Files app beside Nexus, or any app): the way in that doesn't need the picker, which on iPadOS 26
+    /// sometimes opens with nothing in it (Apple's bug, forums 805004 and 838148). Each is copied to a temporary folder first, since
+    /// a dragged file's URL lasts only for its callback; `done` gets the copies on the main thread. False when nothing came.
+    nonisolated static func dropped(_ providers: [NSItemProvider], done: @escaping ([URL]) -> Void) -> Bool {
+        guard !providers.isEmpty else { return false }
+        let group = DispatchGroup()
+        let lock = NSLock()
+        var urls: [URL] = []
+        for p in providers {
+            let type = p.registeredTypeIdentifiers.first ?? UTType.data.identifier
+            group.enter()
+            p.loadFileRepresentation(forTypeIdentifier: type) { url, _ in
+                defer { group.leave() }
+                guard let url else { return }
+                let fm = FileManager.default
+                let dir = fm.temporaryDirectory.appendingPathComponent("dropped-" + UUID().uuidString, isDirectory: true)
+                try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+                let to = dir.appendingPathComponent(url.lastPathComponent)
+                guard (try? fm.copyItem(at: url, to: to)) != nil else { return }
+                lock.lock()
+                urls.append(to)
+                lock.unlock()
+            }
+        }
+        group.notify(queue: .main) { done(urls) }
+        return true
+    }
+
     /// The screen on top: the key window's root, then whatever it presents (skipping one on its way out).
     static func topController() -> UIViewController? {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
