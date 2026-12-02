@@ -182,6 +182,12 @@ enum Screen: Hashable {
     case subject(String), studyPage(String)
     /// A Spanish subject's Oral practice page (Today's From Study oral card).
     case oralPage(String)
+    /// A subject's Study pages opened on top of it (by its workstream id): a theme's units, a unit, a question of the bank. Screens
+    /// of their own so that they sit in the stack's path: pages a view pushed itself went whenever the split view looked at its
+    /// stack again (stepping out of a subject in the sidebar, a board closing), so Back "went all the way back" (Dec 1 2026).
+    case studyTheme(String, String), studyUnit(String, String), bankQuestion(String, String, String)
+    /// A subject's question bank (one paper's questions, or every paper's), opened on top as those pages are (Dec 2 2026).
+    case bank(String, String?)
 }
 
 /// The shell: the sidebar on the left (where you go), the screen on the right, and the task panel, add sheet and undo bar over both.
@@ -195,6 +201,15 @@ struct RootView: View {
     /// This window's phase.
     @Environment(\.scenePhase) private var phase
     @State private var screen: Screen? = .today
+    /// The iPad: the screens a link inside the screen opened on top of it (a subject's notebook, Today's study card, a school), so
+    /// Back goes one step at a time; picking a place in the sidebar starts again from that place (Dec 1 2026).
+    @State private var detailPath: [Screen] = []
+    /// Changed to take the screen back to its first page (the sidebar's row picked again, also over pages a page pushed itself).
+    @State private var detailRound = 0
+    /// The pages that were open under the board showing (the stack goes while a board takes the column), for when it closes.
+    @State private var pathUnderBoard: [Screen] = []
+    /// The board takes the column (a moment after it opens, once the pages under it are taken back).
+    @State private var boardShown = false
     @State private var columns = NavigationSplitViewVisibility.all
     /// On the iPhone the sidebar and the screen are one stack: it opens on the screen (Today), with the sidebar one step back.
     @State private var compactColumn = NavigationSplitViewColumn.detail
@@ -222,13 +237,40 @@ struct RootView: View {
             if let id = store.openTaskId { TaskDetailView(taskId: id).id(id) }
         }
         .sheet(item: $store.capture) { start in CaptureSheet(start: start) }
-        .onChange(of: store.openBoard?.id) { _, now in
+        .onChange(of: store.openBoard?.id) { old, now in
+            NavTrace.note((now == nil ? "board closed" : "board open") + ", path \(detailPath.count), kept \(pathUnderBoard.count)")
             withAnimation { columns = now == nil ? .all : .detailOnly }
+            // The pages under a board: put aside while it is open, back when it closes. The split view's detail column keeps the
+            // stack's pushed pages even when the board takes the stack's place, and they cover the board: the stack takes them back
+            // first (while it still shows), then the board comes. Always, also with no pages in the path: pages a page pushed itself
+            // (Study › Question bank › a question, Write on it) are not in it and cover the board just the same (Dec 2 2026).
+            if old == nil, now != nil {
+                // (pages still waiting to come back from the last board stay put aside)
+                if !detailPath.isEmpty { pathUnderBoard = detailPath }
+                var quiet = Transaction()
+                quiet.disablesAnimations = true
+                // a new stack too: the column let go of its pushed pages only when the stack itself was new (toFirstPage)
+                withTransaction(quiet) { detailPath = []; detailRound += 1 }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                    boardShown = store.openBoard != nil
+                    NavTrace.note("board shown, path \(detailPath.count)")
+                }
+            }
+            if now == nil {
+                // the stack comes back and gives the pages back itself (restoreUnderBoard): a new stack empties its path as it
+                // starts, so the pages are set a moment after it shows. The pages come back themselves, so the question bank's way
+                // back to its question (returnTo, for pages that weren't in the path) is not wanted: it would open them twice.
+                if !pathUnderBoard.isEmpty { BankLibrary.shared.returnTo = nil }
+                boardShown = false
+            }
         }
         .onChange(of: screen) { _, now in
+            NavTrace.note("screen -> \(String(describing: now))")
             guard let now else { return }
             if !Device.isPhone && ClaudeChatSession.shared.presented == "main" { ClaudeChatSession.shared.conversation("main").looking = lookingName(now) }
             store.openBoard = nil
+            detailPath = []
+            pathUnderBoard = []
             // the iPhone has no selection: the screen goes to its tab, and the ask is cleared so the same one works again
             if Device.isPhone { showOnPhone(now); screen = nil }
         }
@@ -320,39 +362,150 @@ struct RootView: View {
             Sidebar(selection: $screen)
                 .navigationSplitViewColumnWidth(min: 240, ideal: 280, max: 340)
         } detail: {
-            // an open board takes the detail column, beside the sidebar (its bar shows and hides the sidebar)
-            if let target = store.openBoard {
+            // An open board takes the detail column, beside the sidebar (its bar shows and hides the sidebar). Closing it comes back
+            // to the very page it was opened from (a Study unit, a question, a subject's tab), not to the screen's first page (Dec 1
+            // 2026: Back "went all the way back"): the pages are the stack's path, put aside while the board shows (pathUnderBoard)
+            // and given back after, so the stack opens on them again. (Pages pushed in the column cover anything put in their place.)
+            if let target = store.openBoard, boardShown {
                 BoardPanes(main: target, columns: $columns).id(target.id)
             } else {
-                NavigationStack {
-                    detail
-                        .toolbar {
-                            // the laptop's pinned Claude column (Ctrl+Shift+J): the conversation beside the screen
-                            if screen != .claude && store.snapshot.isDataFolder {
-                                ToolbarItem(placement: .topBarTrailing) {
-                                    Button {
-                                        if claude.presented == nil { ClaudeChatSession.open(looking: lookingName(screen ?? .today)) } else { claude.presented = nil }
-                                    } label: {
-                                        Label("Claude", systemImage: claude.presented == nil ? "sparkles" : "sparkles.rectangle.stack.fill")
-                                    }
-                                    .accessibilityIdentifier("claude-column")
-                                }
-                            }
-                        }
-                }
-                .id(screen)
-                .inspector(isPresented: Binding(get: { claude.presented != nil && screen != .claude }, set: { if !$0 { claude.presented = nil } })) {
-                    // its own header row in view (an inspector's toolbar items would join the screen's toolbar, even while it is closed)
-                    Group {
-                        if let key = claude.presented {
-                            ClaudeChatView(conversation: key, onClose: { claude.presented = nil }, inColumn: true)
-                        }
-                    }
-                    .inspectorColumnWidth(min: 320, ideal: 400, max: 520)
-                }
+                detailStack
+                    .onAppear { restoreUnderBoard() }
             }
         }
         .overlay(alignment: .bottom) { UndoBar().animation(.snappy, value: store.toast) }
+        // what a page in the path opens (PagePushes): an observed value read in the detail column didn't wake RootView (Dec 2)
+        .onReceive(NotificationCenter.default.publisher(for: PagePushes.name)) { n in
+            if let s = n.userInfo?["screen"] as? Screen { openOnTop(s) }
+        }
+        // a board already open as the window starts (no stack under it to take back)
+        .onAppear { if store.openBoard != nil { boardShown = true } }
+        .overlay(alignment: .topLeading) {
+            if NavTrace.on {
+                Text(NavTrace.shared.lines.joined(separator: " | ")).font(.system(size: 1)).opacity(0.02).frame(width: 2, height: 2)
+                    .accessibilityIdentifier("nav-trace").accessibilityLabel(NavTrace.shared.lines.joined(separator: " | "))
+            }
+        }
+        // the sidebar's rows and a workstream just made pick a screen; the one showing, picked again, goes back to its first page
+        .environment(\.selectScreen, { s in
+            NavTrace.note("selectScreen \(s) on \(String(describing: screen))")
+            if s == screen { toFirstPage() } else { screen = s }
+        })
+        .environment(\.screenAgain, {
+            NavTrace.note("screenAgain path \(detailPath.count)")
+            pathUnderBoard = []
+            store.openBoard = nil
+            if !detailPath.isEmpty { detailPath = [] }
+        })
+    }
+
+    /// The screen and the pages opened from it, with Back between them.
+    private var detailStack: some View {
+        NavigationStack(path: $detailPath) {
+            detail
+                .claudeColumnButton(screen ?? .today, store: store, looking: lookingName)
+                .onAppear { DetailTop.shown = nil }
+                .navigationDestination(for: Screen.self) { s in
+                    // a page's links go through PagePushes: RootView's state written from this closure later was dropped
+                    screenView(s, go: { PagePushes.ask($0) })
+                        .claudeColumnButton(s, store: store, looking: lookingName)
+                        .onAppear { DetailTop.shown = s }
+                }
+        }
+        .onChange(of: detailPath) { old, new in NavTrace.note("path \(old.count) -> \(new.count)") }
+
+        .id(DetailKey(screen: screen, round: detailRound))
+        .inspector(isPresented: Binding(get: { claude.presented != nil && screen != .claude && store.openBoard == nil }, set: { if !$0 { claude.presented = nil } })) {
+            // its own header row in view (an inspector's toolbar items would join the screen's toolbar, even while it is closed)
+            Group {
+                if let key = claude.presented {
+                    ClaudeChatView(conversation: key, onClose: { claude.presented = nil }, inColumn: true)
+                }
+            }
+            .inspectorColumnWidth(min: 320, ideal: 400, max: 520)
+        }
+    }
+
+    /// What tells the screen to start again: another screen, or the same one picked again.
+    private struct DetailKey: Hashable {
+        let screen: Screen?
+        let round: Int
+    }
+
+    /// Back to the screen's first page (and the board closed): its sidebar row picked again.
+    private func toFirstPage() {
+        NavTrace.note("toFirstPage")
+        pathUnderBoard = []
+        store.openBoard = nil
+        detailPath = []
+        detailRound += 1
+    }
+
+    /// A link inside a screen on the iPad. A place of its own in the sidebar (Today, Planner, Settings…) is picked there; anything
+    /// else (a subject, a notebook, a school, a Study page, a folder) opens on top, with Back to the page it was opened from. A page
+    /// already in the stack (a notebook's crumbs) goes back to it instead of opening again.
+    private func openOnTop(_ s: Screen) {
+        NavTrace.note("openOnTop \(s), board \(store.openBoard != nil)")
+        if Self.isPlace(s) { screen = s; return }
+        // from a board: on top of the pages that were under it, given back when the stack shows again
+        if store.openBoard != nil, !pathUnderBoard.isEmpty, s != screen {
+            var p = pathUnderBoard
+            if let i = p.lastIndex(of: s) { p.removeSubrange((i + 1)...) } else { p.append(s) }
+            pathUnderBoard = p
+            store.openBoard = nil
+            return
+        }
+        store.openBoard = nil
+        if s == screen { toFirstPage(); return }
+        var p = detailPath
+        if let i = p.lastIndex(of: s) { p.removeSubrange((i + 1)...) } else { p.append(s) }
+        NavTrace.note("push \(s) on \(detailPath.count)")
+        setPath(p)
+    }
+
+    /// The stack's pages changed from here (not by a link of its own). A stack showing pushed pages kept them and let the change
+    /// go (the path said 3, the column still showed 2: "Go on at", a Study theme, Dec 2 2026), so where the top page didn't show,
+    /// the stack starts again and is given the pages a moment after it shows, as after a board (restoreUnderBoard).
+    private func setPath(_ p: [Screen]) {
+        let wasEmpty = detailPath.isEmpty
+        detailPath = p
+        guard !wasEmpty, let top = p.last else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+            guard detailPath == p, store.openBoard == nil, DetailTop.shown != top else { return }
+            NavTrace.note("stack kept \(String(describing: DetailTop.shown)), new stack for \(p.count)")
+            var quiet = Transaction()
+            quiet.disablesAnimations = true
+            withTransaction(quiet) {
+                pathUnderBoard = p
+                detailPath = []
+                detailRound += 1
+            }
+            restoreUnderBoard()
+        }
+    }
+
+    /// The pages put aside under a board that has closed: back into the stack a moment after it shows (as it starts, a new stack
+    /// empties its path, which took them away again, Dec 1 2026).
+    private func restoreUnderBoard() {
+        guard store.openBoard == nil, !pathUnderBoard.isEmpty else { return }
+        let pages = pathUnderBoard
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+            guard store.openBoard == nil, pathUnderBoard == pages else { return }
+            pathUnderBoard = []
+            var quiet = Transaction()
+            quiet.disablesAnimations = true
+            withTransaction(quiet) { detailPath = pages }
+            NavTrace.note("pages back \(pages.count)")
+        }
+    }
+
+    /// The screens that are places of the sidebar (a row or an icon of their own): a link to one picks it.
+    static func isPlace(_ s: Screen) -> Bool {
+        switch s {
+        case .workstream, .notebook, .school, .subject, .studyPage, .oralPage, .studyTheme, .studyUnit, .bankQuestion, .bank: return false
+        case .files(let path): return path.isEmpty
+        default: return true
+        }
     }
 
     private var claude: ClaudeChatSession { .shared }
@@ -385,6 +538,10 @@ struct RootView: View {
         case .subject(let id): return store.workstream(id).map { "\($0.name)'s page (\($0.folder))" } ?? id
         case .studyPage(let id): return store.workstream(id).map { "\($0.name)'s Study (\($0.folder)/study)" } ?? id
         case .oralPage(let id): return store.workstream(id).map { "\($0.name)'s Oral practice (\($0.folder)/study/spanish/oral)" } ?? id
+        case .studyTheme(let id, let code): return (store.workstream(id).map { "\($0.name)'s Study" } ?? id) + ", the theme \(code)"
+        case .studyUnit(let id, let code): return (store.workstream(id).map { "\($0.name)'s Study" } ?? id) + ", the unit \(code)"
+        case .bankQuestion(let id, let paper, let q): return (store.workstream(id).map { "\($0.name)'s question bank" } ?? id) + ", \(paper) question \(q)"
+        case .bank(let id, let paper): return (store.workstream(id).map { "\($0.name)'s question bank" } ?? id) + (paper.map { ", \($0)" } ?? "")
         }
     }
 
@@ -449,12 +606,17 @@ struct RootView: View {
 
     @ViewBuilder
     private var detail: some View {
-        screenView(screen ?? .today, go: { screen = $0 })
+        screenView(screen ?? .today, go: openOnTop)
     }
 
-    /// One screen. `go` is where a link inside it goes (the split view's selection, or a push on the iPhone's tab).
-    @ViewBuilder
+    /// One screen. `go` is where a link inside it goes (the split view's selection, or a push on the iPhone's tab); pages inside it
+    /// that open more pages (Study) get it as `pushPage`.
     private func screenView(_ s: Screen, go: @escaping (Screen) -> Void) -> some View {
+        screenBody(s, go: go).environment(\.pushPage, go)
+    }
+
+    @ViewBuilder
+    private func screenBody(_ s: Screen, go: @escaping (Screen) -> Void) -> some View {
         if !store.snapshot.isDataFolder, s != .boards, s != .settings, s != .calendar, s != .guide {
             FolderSetupView()
         } else {
@@ -485,6 +647,10 @@ struct RootView: View {
             case .subject(let id): SubjectPage(workstreamId: id, go: go)
             case .studyPage(let id): StudyPage(workstreamId: id)
             case .oralPage(let id): OralPage(workstreamId: id)
+            case .studyTheme(let id, let code): ThemeUnitsView(workstreamId: id, theme: code)
+            case .studyUnit(let id, let code): UnitDetailView(workstreamId: id, code: code)
+            case .bankQuestion(let id, let paper, let q): BankQuestionView(workstreamId: id, paper: paper, q: q)
+            case .bank(let id, let paper): BankView(workstreamId: id, paper: paper)
             }
         }
     }
@@ -590,6 +756,64 @@ struct RootView: View {
         case .inbox: tab = .inbox; inboxPath = []
         case .notebook, .boardSearch, .boards, .subject: tab = .subjects; subjectsPath = [s]
         default: tab = .more; morePath = [s]
+        }
+    }
+}
+
+/// The links of a page opened on top (a Study page, the question bank) on the iPad: RootView opens them (openOnTop). A closure
+/// handed to a page from `navigationDestination(for:)` that set RootView's state itself was ignored (the push never reached the
+/// path, Dec 2 2026), so the pages ask here and RootView, watching, does it.
+/// The page on top of the iPad's detail stack, as it last showed (nil: the screen's first page): what tells RootView whether a
+/// change to the path reached the column (setPath).
+enum DetailTop {
+    nonisolated(unsafe) static var shown: Screen?
+}
+
+enum PagePushes {
+    static let name = Notification.Name("NexusPushPage")
+    static func ask(_ s: Screen) {
+        NavTrace.note("page asks \(s)")
+        NotificationCenter.default.post(name: name, object: nil, userInfo: ["screen": s])
+    }
+}
+
+/// Picks a screen in the iPad's sidebar (a workstream just made opens there, and the sidebar follows); nil on the iPhone.
+private struct SelectScreenKey: EnvironmentKey { static let defaultValue: ((Screen) -> Void)? = nil }
+/// The iPad's sidebar list picking the screen it already has: the board closes, and the screens a link opened on top go.
+private struct ScreenAgainKey: EnvironmentKey { static let defaultValue: (() -> Void)? = nil }
+/// Where a page inside a screen opens another on top (the stack's path, so Back goes one page at a time); nil outside a screen.
+private struct PushPageKey: EnvironmentKey { static let defaultValue: ((Screen) -> Void)? = nil }
+extension EnvironmentValues {
+    var pushPage: ((Screen) -> Void)? {
+        get { self[PushPageKey.self] }
+        set { self[PushPageKey.self] = newValue }
+    }
+    var selectScreen: ((Screen) -> Void)? {
+        get { self[SelectScreenKey.self] }
+        set { self[SelectScreenKey.self] = newValue }
+    }
+    var screenAgain: (() -> Void)? {
+        get { self[ScreenAgainKey.self] }
+        set { self[ScreenAgainKey.self] = newValue }
+    }
+}
+
+private extension View {
+    /// The laptop's pinned Claude column (Ctrl+Shift+J): the ✦ in the screen's toolbar opens the conversation beside it.
+    @MainActor
+    func claudeColumnButton(_ s: Screen, store: NexusStore, looking: @escaping (Screen) -> String) -> some View {
+        toolbar {
+            if s != .claude && store.snapshot.isDataFolder {
+                ToolbarItem(placement: .topBarTrailing) {
+                    let claude = ClaudeChatSession.shared
+                    Button {
+                        if claude.presented == nil { ClaudeChatSession.open(looking: looking(s)) } else { claude.presented = nil }
+                    } label: {
+                        Label("Claude", systemImage: claude.presented == nil ? "sparkles" : "sparkles.rectangle.stack.fill")
+                    }
+                    .accessibilityIdentifier("claude-column")
+                }
+            }
         }
     }
 }

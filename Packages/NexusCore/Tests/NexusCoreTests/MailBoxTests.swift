@@ -57,4 +57,80 @@ final class MailBoxTests: XCTestCase {
         XCTAssertEqual(MailBox.hue("Ana"), MailBox.hue("ana"))
         XCTAssertEqual(MailBox.initial("\"Syanne"), "S")
     }
+
+    func testDuetListsSitUnderNeedsReply() throws {
+        let st = MailBox.status(try JSONValue.parse("""
+        {"connected":true,"flagLabel":"Needs reply","unread":2,"flagged":1,"labels":[{"id":"L1","name":"Duet/Needs reply"},{"id":"L2","name":"School stuff"},
+        {"id":"L3","name":"Duet/Waiting on them"},{"id":"L4","name":"Duet"},{"id":"L5","name":"Duet/Trips"}],
+        "duetLabels":[{"id":"L3","name":"Waiting on them","count":3},{"id":"L5","name":"Duet/Trips","count":0}]}
+        """))
+        XCTAssertEqual(st.flagId, "L1")
+        XCTAssertEqual(st.duetLabels.map(\.name), ["Waiting on them", "Trips"])
+        let v = MailBox.views(st)
+        XCTAssertEqual(v.map(\.id), ["inbox", "flagged", "label:L3", "label:L5", "starred", "drafts", "sent", "label:L2"])
+        XCTAssertEqual(v[2].icon, "clock")
+        XCTAssertEqual(v[2].count, 3)
+        XCTAssertTrue(v[2].duet && !v[7].duet)
+        XCTAssertEqual(MailBox.duetName(" duet / Read later "), "Read later")
+        XCTAssertEqual(MailBox.duetName("Duet/"), "Duet/")
+        XCTAssertEqual(MailBox.duetName("School"), "School")
+        let rows = MailBox.rows(try JSONValue.parse(#"{"items":[{"id":"t1","from":"Ms Rao","addr":"rao@school.org"}]}"#))
+        XCTAssertEqual(rows.first?.addr, "rao@school.org")
+    }
+
+    func testWhatClaudeReadAndNeedsReply() throws {
+        let v = try JSONValue.parse("""
+        {"items":{"t3":{"kind":"mail","key":"t3","label":"Email · Ms Rao: Redox","link":"x","subject":"chem","subjectName":"Chemistry HL","title":"Redox",
+        "from":"Ms Rao","at":1,"upto":1,"summary":"The redox set is due Thursday.","reading":false,"suggestions":[
+        {"id":"s1","what":"task","title":"Do the redox set","due":"2026-12-03","time":null,"why":"Due Thursday"},
+        {"id":"s2","what":"event","title":"Meet Mr Doshi","due":"2026-12-04","time":"17:00","why":""},{"what":"task","title":"no id"}]},
+        "t2":{"kind":"mail","key":"t2","suggestions":[],"reading":true}}}
+        """)
+        let r = MailBox.reads(v)
+        let t3 = try XCTUnwrap(r["t3"])
+        XCTAssertEqual(t3.summary, "The redox set is due Thursday.")
+        XCTAssertEqual(t3.subjectName, "Chemistry HL")
+        XCTAssertEqual(t3.suggestions.map(\.id), ["s1", "s2"])
+        XCTAssertNil(t3.suggestions[0].time)
+        XCTAssertEqual(MailBox.suggestionWhen(t3.suggestions[1]), "Fri 4 Dec 17:00")
+        XCTAssertEqual(MailBox.suggestionWhen(t3.suggestions[0]), "Thu 3 Dec")
+        XCTAssertEqual(t3.suggestions[1].icon, "clock")
+        XCTAssertTrue(r["t2"]?.reading ?? false)
+        XCTAssertFalse(r["t2"]?.isEmpty ?? true)
+        XCTAssertTrue(MailBox.Read(key: "x").isEmpty)
+        XCTAssertEqual(MailBox.addWords(picked: 2, of: 2), "Add all 2")
+        XCTAssertEqual(MailBox.addWords(picked: 1, of: 1), "Add it")
+        XCTAssertEqual(MailBox.addWords(picked: 1, of: 3), "Add 1")
+
+        let n = MailBox.needsReply(try JSONValue.parse("""
+        {"items":[{"kind":"mail","id":"t1","from":"Syanne","line":"Third meeting","at":100,"open":{"place":"mail","at":"t1"}},
+        {"kind":"whatsapp","id":"mr-rao","from":"Mr Rao","line":"Lab write-up?","at":200,"open":{"place":"whatsapp"}}]}
+        """))
+        XCTAssertEqual(n.map(\.id), ["whatsapp-mr-rao", "mail-t1"])
+        XCTAssertNil(n[0].thread)
+        XCTAssertEqual(n[1].thread, "t1")
+        XCTAssertTrue(n[1].isMail)
+    }
+
+    func testSavedSearchesAndFilters() {
+        // the laptop's file (nexus mail.rs searches_text) reads back the same
+        let laptop = "# Mail › saved searches.\n# name: ...\n- name: \"Class files\"\n  q: \"has:attachment\"\n- name: \"Lopez\"\n  q: \"from:lopez@school.org \\\"lab\\\"\"\n"
+        let l = MailSearches.parse(laptop)
+        XCTAssertEqual(l, [.init(name: "Class files", q: "has:attachment"), .init(name: "Lopez", q: "from:lopez@school.org \"lab\"")])
+        XCTAssertEqual(MailSearches.parse(MailSearches.serialize(l)), l)
+        XCTAssertEqual(MailSearches.parse(MailSearches.serialize([])), [])
+        XCTAssertTrue(MailSearches.serialize([]).contains("[]"))
+        XCTAssertEqual(MailSearches.parse(nil), [])
+        XCTAssertEqual(MailSearches.parse("- q: is:unread\n- name: x\n  q: ''\n"), [.init(name: "is:unread", q: "is:unread")])
+        // saving the same words renames; removing takes it out
+        let s = MailSearches.saving(l, name: "Files", q: "has:attachment")
+        XCTAssertEqual(s.map(\.name), ["Files", "Lopez"])
+        XCTAssertEqual(MailSearches.saving(s, name: "", q: "is:unread").last, .init(name: "is:unread", q: "is:unread"))
+        XCTAssertEqual(MailSearches.saving(s, name: "x", q: "  "), s)
+        XCTAssertEqual(MailSearches.removing(s, q: "has:attachment").map(\.q), ["from:lopez@school.org \"lab\""])
+        // tap filters are words in the search, on and off
+        XCTAssertEqual(MailSearches.toggle("redox", "is:unread"), "redox is:unread")
+        XCTAssertEqual(MailSearches.toggle("redox Is:Unread", "is:unread"), "redox")
+        XCTAssertTrue(MailSearches.has("a has:attachment", "has:attachment"))
+    }
 }

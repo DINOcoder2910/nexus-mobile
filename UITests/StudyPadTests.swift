@@ -87,7 +87,7 @@ final class StudyPadTests: XCTestCase {
         shot("pad-study-practice-answer")
         back()
 
-        for (tool, name) in [("vsepr", "pad-study-vsepr"), ("enthalpies", "pad-study-enthalpies"), ("molecules", "pad-study-molecules")] {
+        for (tool, name) in [("vsepr", "pad-study-vsepr"), ("enthalpies", "pad-study-enthalpies"), ("molecules", "pad-study-molecules"), ("acidbase", "pad-study-acidbase")] {
             tap("study-tool-" + tool, "no \(tool) row", in: app.collectionViews.firstMatch)
             // the tool is a web page: wait for its words, not a fixed time (the first page of a run loads slowest)
             XCTAssertTrue(app.webViews.firstMatch.staticTexts.firstMatch.waitForExistence(timeout: 30), "the \(tool) page stayed blank")
