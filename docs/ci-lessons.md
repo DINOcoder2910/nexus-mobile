@@ -17,6 +17,7 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 - A UI test that finds a row by its text: check which field the row shows. Assert `isHittable`, not `exists`, for what must be on screen, and look at the step's screenshot first when it fails.
 - A struct that relies on its memberwise init: an optional stored property gets its own `var` line, never `var a: T?, b: U`.
 - Push in batches; a new UITests file starts with a `// covers:` line (README, "Building").
+- A branch push builds no preview IPA: put `[preview]` in the message only when the user will install that branch.
 - Never `[skip ci]` in a commit on a PR branch: the squash merge copies it into main's message and main isn't built or published.
 
 ## Compiling
@@ -39,6 +40,8 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 - **Nov 21: "invalid redeclaration of 'RecordingBar'"** (build on 50ebdd2). The new Recordings code named its top bar `RecordingBar`, a name the tutor's board recorder (`Sources/Tutor/BoardRecorder.swift`) already used; the app target is one module, so the clash also broke that file's lines ("requires that 'RecordingBar' conform to 'View'"). Fix: renamed to `RecordingTopBar`. Before pushing a new type, grep `Sources` and `Packages/NexusCore/Sources` for `(struct|class|enum) <Name>\b`: Linux can only build the core, so a clash in the app shows first on the Mac.
 
 ## Time limits
+
+- **Dec 2: about nine runs (eight branches) waited at once for a Mac** (5 Mac jobs per account). Each branch push took two Macs: build.yml (device build + preview IPA) and ui-check (simulator build + UI tests), compiling the same code twice; one branch's build had sat queued for 4.5 hours. Fix: a branch push takes one Mac, ui-check, which now also runs the NexusCore tests when `Packages/` changed and always builds the app (even when no UI test is picked); build.yml runs on main, Run workflow, or `[preview]` in the push's message. ui-check now also watches `Widgets/`. Superseded pushes on a branch were already cancelled (`concurrency`, per branch). That PR's own commit message described the marker, so its push built a preview anyway: never write `[preview]` in a message unless you want the build.
 
 - **Dec 2: PR #82's ui-check and main's build on its merge (9e2cdf3) were cancelled: "The job was not acquired by Runner of type hosted even after multiple attempts"** (GitHub's macOS arm64 capacity). No step ran; nothing in the code. Fix: one re-run of the ui-check (every new English test passed on it); main's next merge (5ed4087) built the IPA. On that re-run `EnglishPhoneTests.testEnglishOnTheIPhone` failed "Failed to launch" at `app.launch()` (EnglishPhoneTests.swift:42) before any step, while the next test in the same class launched and passed: the simulator, not the change.
 - **Dec 2: "not acquired by Runner" on the build and ui-check of PR #73 (7b9b2a0), and again on the ui-check's re-run** (09:03 and 09:20 UTC, each after 15-45 minutes of waiting). No step ran. Fix: the next push (with more work in it) instead of a third re-run; when a re-run fails the same way, batch the next change or wait an hour rather than re-running at once.

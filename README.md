@@ -83,7 +83,7 @@ The code: `Packages/NexusCore/Sources/NexusCore/Sync*.swift` (the paths, the sta
 
 ## Building
 
-There is no Mac in the loop: every push builds on a GitHub-hosted Mac (`.github/workflows/build.yml`), running the NexusCore tests (when the push changed `Packages/`) and then building the app, in one job. The project file is generated from `project.yml` with XcodeGen, and the build is unsigned. `main` publishes **Releases › latest › NexusMobile.ipa**; any other branch publishes **Releases › preview-<branch>**.
+There is no Mac in the loop: every push to `main` builds on a GitHub-hosted Mac (`.github/workflows/build.yml`), running the NexusCore tests (when the push changed `Packages/`) and then building the app, in one job. The project file is generated from `project.yml` with XcodeGen, and the build is unsigned. `main` publishes **Releases › latest › NexusMobile.ipa**. A `claude/**` branch push takes one Mac only, the UI check, which runs the NexusCore tests (when the push changed `Packages/`), builds the app and runs the picked UI tests (since Dec 2 2026); a branch publishes **Releases › preview-<branch>** only when the push's message has `[preview]` or build.yml is run by hand on it.
 
 **Mac jobs are scarce.** The account may run only 5 GitHub-hosted Mac jobs at once, shared by every branch, so most of a build's time is spent queued, not building (Nov 2026: 6 minutes of work, 30 to 70 minutes of waiting when several branches push). When you write or change a workflow:
 
