@@ -434,13 +434,13 @@ struct SpanishWorkstreamSection: View {
     }
 }
 
-/// The workstream page's … menu: Set up Spanish study (as the laptop's).
+/// The workstream page's … menu: Set up Spanish study, in a workstream whose name or folder says Spanish (as the laptop's).
 struct SpanishSetupMenu: ViewModifier {
     let workstreamId: String?
     @Environment(NexusStore.self) private var store
     func body(content: Content) -> some View {
         content.toolbar {
-            if let id = workstreamId, SpanishLibrary.shared.workstream(id) == nil, let w = store.workstream(id), store.snapshot.readOnlyReason == nil {
+            if let id = workstreamId, SpanishLibrary.shared.workstream(id) == nil, let w = store.workstream(id), Spanish.offersSetup(name: w.name, folder: w.folder), store.snapshot.readOnlyReason == nil {
                 ToolbarItem(placement: .secondaryAction) {
                     Button {
                         let n = SpanishLibrary.shared.setUp(store, w)

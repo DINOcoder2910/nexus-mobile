@@ -252,8 +252,9 @@ final class SpanishPadTests: XCTestCase {
         shot("pad-spanish-paper-marked")
     }
 
-    /// Set up Spanish study from a workstream's … menu.
-    func testSetUpFromAWorkstream() {
+    /// Set up Spanish study is offered only in a workstream whose name says Spanish: Physics HL's … menu doesn't have it (it used to
+    /// be offered in every workstream, Chemistry's too). The gate itself is NexusCore's Spanish.offersSetup (SpanishTests).
+    func testSetUpNotOfferedOutsideSpanish() {
         openSpanish()
         // the sidebar's find field and Drop row put Classes at its foot (main, Nov 25): scroll the sidebar to the row, and lift it clear
         // of the footer icons (NewLookTests' reach)
@@ -264,17 +265,11 @@ final class SpanishPadTests: XCTestCase {
         XCTAssertTrue(phys.waitForExistence(timeout: 5) && phys.isHittable, "can't reach Physics HL in the sidebar")
         phys.tap()
         let more = app.navigationBars.buttons["More"].firstMatch
-        XCTAssertTrue(more.waitForExistence(timeout: 5), "no … menu on the workstream")
-        more.tap()
-        let setup = app.buttons["Set up Spanish study"].firstMatch
-        XCTAssertTrue(setup.waitForExistence(timeout: 5), "no Set up Spanish study")
-        shot("pad-spanish-setup-menu")
-        setup.tap()
-        // the link sits under the new Spanish decks, below the fold of a list that only makes the rows on screen
-        let link = el("workstream-spanish")
-        var down = 0
-        while !link.waitForExistence(timeout: 3) && down < 8 { app.swipeUp(); down += 1 }
-        XCTAssertTrue(link.waitForExistence(timeout: 10), "the workstream page didn't get its Spanish link")
-        shot("pad-spanish-setup-done")
+        if more.waitForExistence(timeout: 5) {
+            more.tap()
+            sleep(1)
+            shot("pad-spanish-setup-menu")
+        }
+        XCTAssertFalse(app.buttons["Set up Spanish study"].firstMatch.exists, "Physics HL offers Set up Spanish study")
     }
 }
