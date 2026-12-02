@@ -105,14 +105,14 @@ final class SpanishPadTests: XCTestCase {
         el("spanish-history-toggle").tap()
         sleep(1)
         shot("pad-spanish-history")
-        // the history is a list of its own (380 high) that starts below the fold: bring it up, then scroll inside it, as its rows are
-        // only made when they show
+        // the history is a list of its own (380 high) that starts below the fold, oldest first and opened at the newest: bring it up,
+        // then scroll back inside it, as its rows are only made when they show
         let hist = app.collectionViews.containing(NSPredicate(format: "label BEGINSWITH 'Pick:'")).firstMatch
         func pick(_ label: String) {
             let b = app.buttons["Pick: " + label].firstMatch
             var lift = 0
             while !(b.exists && b.isHittable) && lift < 10 {
-                if hist.exists && hist.isHittable && hist.frame.maxY < app.windows.firstMatch.frame.maxY { hist.swipeUp(velocity: .slow) }
+                if hist.exists && hist.isHittable && hist.frame.maxY < app.windows.firstMatch.frame.maxY { hist.swipeDown(velocity: .slow) }
                 else { app.swipeUp(velocity: .slow) }
                 lift += 1; sleep(1)
             }
