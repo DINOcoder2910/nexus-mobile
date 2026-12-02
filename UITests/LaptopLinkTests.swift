@@ -1,0 +1,101 @@
+// covers: Sources/Sync/DeviceLinkService.swift, Sources/Screens/LaptopSettings.swift, Sources/Intents/LaptopIntents.swift, Widgets/LaptopControls.swift, NC/DeviceFile.swift
+import XCTest
+import UIKit
+
+/// Settings › Laptop (the laptop's docs/sync.md "Between your devices"): `-NexusTestLaptop` puts a laptop named Duo in the folder as
+/// sync would bring it (82%, charging, "Room 204 at 3:15" copied a minute ago; DeviceLinkService.seedForTest). Paste from laptop puts
+/// its copy on this clipboard, Ring my laptop writes the ring, Send clipboard to laptop sends what is copied here (the copy the app
+/// just made, so iOS doesn't ask). Nothing reaches a hub: sync is off. iPad here, the iPhone below; screenshots "laptop-…".
+class LaptopLinkTests: XCTestCase {
+    var app = XCUIApplication()
+    class var forPhone: Bool { false }
+    var device: String { Self.forPhone ? "iphone" : "ipad" }
+
+    override func setUpWithError() throws {
+        let phone = UIDevice.current.userInterfaceIdiom == .phone
+        try XCTSkipIf(phone != Self.forPhone, Self.forPhone ? "iPhone only" : "iPad only")
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = Self.forPhone ? .portrait : .landscapeLeft
+    }
+
+    func shot(_ name: String) {
+        let full = "laptop-\(device)-" + name
+        print("UISTEP \(Date().timeIntervalSince1970) \(full)")
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.name = full
+        a.lifetime = .keepAlways
+        add(a)
+    }
+
+    func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+
+    func shown(_ e: XCUIElement) -> Bool {
+        guard e.exists, e.isHittable else { return false }
+        let w = app.windows.firstMatch.frame
+        return e.frame.minY > w.minY + 60 && e.frame.maxY < w.maxY - 60
+    }
+
+    func reveal(_ e: XCUIElement) {
+        var swipes = 0
+        while !shown(e) && swipes < 16 { app.swipeUp(velocity: .slow); swipes += 1 }
+    }
+
+    func openSettings() {
+        if Self.forPhone {
+            let more = app.tabBars.buttons["More"]
+            XCTAssertTrue(more.waitForExistence(timeout: 20), "no More tab")
+            more.tap()
+            let row = app.buttons["Settings"].firstMatch
+            var n = 0
+            while !(row.exists && row.isHittable) && n < 8 { app.collectionViews.firstMatch.swipeUp(); n += 1 }
+            row.tap()
+        } else {
+            let settings = app.buttons["sidebar-Settings"].firstMatch
+            XCTAssertTrue(settings.waitForExistence(timeout: 20), "no Settings icon at the sidebar's foot")
+            settings.tap()
+        }
+        sleep(2)
+    }
+
+    /// The note under the buttons says what the last one did.
+    func waitNote(_ words: String, _ why: String) {
+        let note = el("laptop-note")
+        let ok = XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "label CONTAINS %@", words), evaluatedWith: note)], timeout: 15) == .completed
+        XCTAssertTrue(ok, "\(why) (the note says: \(note.exists ? note.label : "nothing"))")
+    }
+
+    func run(dark: Bool) {
+        let mode = dark ? "dark" : "light"
+        app = XCUIApplication()
+        app.launchArguments = ["-NexusTestLaptop"] + (dark ? ["-NexusTestDark"] : [])
+        app.launch()
+        let sample = app.buttons["Try with sample data"]
+        if sample.waitForExistence(timeout: 15) { sample.tap() }
+        openSettings()
+
+        reveal(el("laptop-ring"))
+        XCTAssertTrue(el("laptop-ring").waitForExistence(timeout: 15), "Settings has no Laptop section")
+        let name = app.staticTexts["Duo"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 15), "the Laptop section doesn't name Duo")
+        let battery = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "82%, charging")).firstMatch
+        XCTAssertTrue(battery.exists, "the Laptop section doesn't give Duo's battery")
+        shot("settings-\(mode)")
+
+        el("laptop-paste").tap()
+        waitNote("Room 204 at 3:15", "Paste from laptop didn't take the laptop's copy")
+        el("laptop-ring").tap()
+        waitNote("Ringing Duo", "Ring my laptop didn't ring Duo")
+        el("laptop-send").tap()
+        waitNote("on its way to Duo", "Send clipboard to laptop didn't send")
+        reveal(el("laptop-note"))
+        shot("sent-\(mode)")
+        app.terminate()
+    }
+
+    func testLaptopLight() { run(dark: false) }
+    func testLaptopDark() { run(dark: true) }
+}
+
+final class LaptopLinkPhoneTests: LaptopLinkTests {
+    override class var forPhone: Bool { true }
+}

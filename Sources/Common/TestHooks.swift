@@ -410,7 +410,7 @@ enum TestHooks {
         try? FolderAccess.write(board.appendingPathComponent("board.json"), BoardFormat.boardJSON())
         var c = BoardContent()
         c.items = [BoardItem(id: "pdf1", type: "pdf", x: 0, y: 0, fields: [
-            ("src", .string(QuestionBank.relTo(board: rel, acids))), ("w", .number(BoardFormat.pdfWidth)), ("gap", .number(BoardFormat.pdfGap)),
+            ("src", .string(BoardLinks.rel(from: rel, to: acids))), ("w", .number(BoardFormat.pdfWidth)), ("gap", .number(BoardFormat.pdfGap)),
         ])]
         // three lines of handwriting under question 2 (page y 0.15 to 0.25 of an 820-wide page)
         for (k, y) in [205.0, 245.0, 285.0].enumerated() {

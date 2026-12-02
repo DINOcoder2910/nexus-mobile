@@ -53,6 +53,8 @@ struct SettingsView: View {
 
             SyncSettings()
 
+            LaptopSettings()
+
             CalendarSettings()
 
             ReminderSettingsView()

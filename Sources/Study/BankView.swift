@@ -5,13 +5,17 @@ import NexusCore
 struct BankTarget: Hashable, Identifiable {
     var paper: String
     var q: String
+    /// back to the questions list at this question (a board opened from the list), not to its page
+    var list = false
+    /// that list was one paper's
+    var inPaper: String?
     var id: String { paper + "#" + q }
 }
 
 /// The question bank (a subject's Study › Question bank), as the laptop's `Bank.tsx` has it: the papers first, the ones you're working
 /// on pinned on top, each with how much of it is written on and done; below them the questions, each with its unit, type, marks,
 /// command term and difficulty, filtered. A question opens on its own page (BankQuestionView). Sorting a paper is the laptop's: a paper
-/// it hasn't sorted shows "Sort it on the laptop".
+/// it hasn't sorted shows "Sort it on the laptop". What it shows comes from the laptop's own backend (BankLibrary).
 struct BankView: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.horizontalSizeClass) private var size
@@ -19,37 +23,71 @@ struct BankView: View {
     /// One paper only (its questions), or every paper.
     var paper: String?
 
-    @State private var filter = QuestionBank.Filter()
-    @State private var recent = false
+    @State private var filter = BankFilter()
+    @State private var order: String
+    @State private var rows: [BankRow] = []
     @State private var open: BankTarget?
     @State private var openPaper: String?
+    /// every question shown in full (the default), or one line each; the ones folded or opened against that
+    @AppStorage("bank.full") private var full = true
+    @State private var against: Set<String> = []
+    /// each question's markscheme part under it
+    @AppStorage("bank.markschemes") private var showMs = false
 
     private var lib: BankLibrary { BankLibrary.shared }
+    /// Each subject's order of the questions, kept while the app runs (opening a question or a paper and coming back keeps it).
+    nonisolated(unsafe) private static var orders: [String: String] = [:]
+    /// the orders bank.rs knows, as the laptop's Bank.tsx names them
+    static let orderNames: [(id: String, label: String)] = [("", "Paper order"), ("number", "Question number"), ("unit", "Unit"), ("recent", "Last worked on")]
+
+    init(workstreamId: String, paper: String? = nil) {
+        self.workstreamId = workstreamId
+        self.paper = paper
+        _order = State(initialValue: Self.orders[workstreamId] ?? "")
+    }
+
+    private var listKey: String { workstreamId + "|" + (paper ?? "") }
 
     var body: some View {
         let b = lib.bank(workstreamId)
-        List {
-            if let b {
-                content(b)
+        ScrollViewReader { proxy in
+            List {
+                if let b {
+                    content(b)
+                }
+            }
+            .listStyle(.insetGrouped)
+            // back from a board opened from this list: at the question again
+            .onChange(of: rows.map(\.id)) { _, ids in
+                guard let at = lib.lastAt, ids.contains(at) else { return }
+                lib.lastAt = nil
+                DispatchQueue.main.async { proxy.scrollTo(at, anchor: .top) }
             }
         }
-        .listStyle(.insetGrouped)
+        .onAppear { if let f = lib.filters[listKey] { filter = f } }
+        .onChange(of: filter) { _, f in lib.filters[listKey] = f }
+        // a board opened from the list closed (the iPhone, where the list stays under it): its new ink shows
+        .onChange(of: store.openBoard == nil) { _, closed in
+            guard closed else { return }
+            BankClip.forget()
+            BankClip.forgetPictures()
+            if lib.returnTo?.target.list == true { lib.returnTo = nil; lib.lastAt = nil }
+        }
         .navigationTitle(paper.flatMap { p in b?.papers.first { $0.path == p }?.title } ?? "Question bank")
         .navigationBarTitleDisplayMode(.inline)
         .studyRefresh(store)
-        .task(id: StudyLibrary.shared.study(workstreamId)?.sheets.sheets.count ?? -1) {
-            if let s = StudyLibrary.shared.study(workstreamId) { lib.refresh(s, root: store.folder) }
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(4))
-                if let s = StudyLibrary.shared.study(workstreamId) { lib.refresh(s, root: store.folder) }
-            }
+        .task(id: StudyLibrary.shared.study(workstreamId)?.sheets.sheets.count ?? -1) { lib.refresh(workstreamId, store: store) }
+        .task(id: "\(filter)|\(order)|\(paper ?? "")|\(lib.version)") {
+            var f = filter
+            f.paper = paper ?? ""
+            let got = await lib.questions(workstreamId, f, order: order, folder: store.folder)
+            if !Task.isCancelled { rows = got }
         }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
-                    Picker("Order", selection: $recent) {
-                        Text("Paper order").tag(false)
-                        Text("Last worked on").tag(true)
+                    Picker("Order", selection: Binding(get: { order }, set: { order = $0; Self.orders[workstreamId] = $0 })) {
+                        ForEach(Self.orderNames, id: \.id) { o in Text(o.label).tag(o.id) }
                     }
                 } label: { Label("Order", systemImage: "arrow.up.arrow.down") }
                 .accessibilityIdentifier("bank-order")
@@ -66,13 +104,14 @@ struct BankView: View {
     private func content(_ b: BankLibrary.Bank) -> some View {
         let papers = paper.map { p in b.papers.filter { $0.path == p } } ?? b.papers
         let total = b.papers.reduce(0) { $0 + $1.questions }, sortedN = b.papers.filter(\.sorted).count
+        let groups = Self.groups(rows, order, units: b.units)
         Section {
             Text(b.papers.isEmpty ? "No papers yet: put them in the sheets folder, or upload one."
                  : "\(Self.plural(total, "question")) from \(Self.plural(sortedN, "paper")) sorted, of \(b.papers.count). The laptop sorts a paper (its decision model, and Claude for what it is unsure of); your marks, pins and places are kept on every device.")
                 .font(.nx(.callout)).foregroundStyle(.secondary)
                 .accessibilityIdentifier("bank-lede")
-            if b.questionsBroken || b.marksBroken {
-                Label("\(b.questionsBroken ? "questions.yaml" : "question-marks.yaml") isn't in the form Nexus writes, so it is only read here.", systemImage: "exclamationmark.triangle")
+            if let problem = b.problem {
+                Label(problem, systemImage: "exclamationmark.triangle")
                     .font(.nx(.callout)).foregroundStyle(Theme.late)
             }
         }
@@ -88,7 +127,6 @@ struct BankView: View {
         Section {
             ForEach(papers) { p in paperRow(p) }
         } header: { SectionTitle(title: paper == nil ? "Papers" : "This paper", count: papers.count) }
-        let rows = lib.rows(workstreamId, { var f = filter; f.paper = paper ?? ""; return f }(), recent: recent)
         Section {
             filters(b)
                 .listRowInsets(EdgeInsets(top: 6, leading: 12, bottom: 6, trailing: 12))
@@ -96,13 +134,67 @@ struct BankView: View {
                 Text(b.papers.contains(where: \.sorted) ? "No question matches." : "Once the laptop has sorted a paper, its questions show here, each with its unit, type, marks and how much you have written.")
                     .font(.nx(.callout)).foregroundStyle(.secondary)
             } else {
-                ForEach(rows) { r in
-                    Button { open = BankTarget(paper: r.paper, q: r.q) } label: { QuestionRowView(r: r) }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("bank-q-" + r.q)
-                }
+                listControls
+                if groups.isEmpty { ForEach(rows) { r in card(r) } }
             }
         } header: { SectionTitle(title: "Questions", count: rows.count) }
+        // sorted by question number or unit: a section for each, headed by it, with how many
+        ForEach(groups, id: \.key) { g in
+            Section {
+                ForEach(g.rows) { r in card(r) }
+            } header: {
+                SectionTitle(title: g.title, count: g.rows.count)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("bank-q-head-" + g.key)
+            }
+        }
+    }
+
+    private func card(_ r: BankRow) -> some View {
+        BankQuestionCard(workstreamId: workstreamId, r: r, inPaper: paper, folded: full == against.contains(r.id), showMs: showMs,
+                         fold: { if against.contains(r.id) { against.remove(r.id) } else { against.insert(r.id) } },
+                         open: { open = BankTarget(paper: r.paper, q: r.q) })
+            .id(r.id)
+            .listRowInsets(EdgeInsets(top: 6, leading: 10, bottom: 8, trailing: 10))
+    }
+
+    struct QGroup { var key: String; var title: String; var rows: [BankRow] }
+
+    /// The rows (in bank.rs' order, each with its `group`) cut where the group changes: "Question 3", "R3.2 Electron transfer
+    /// reactions", and "No question number" / "No unit yet" for the rest. None in the papers' order or last worked on.
+    static func groups(_ rows: [BankRow], _ order: String, units: [(code: String, title: String)]) -> [QGroup] {
+        guard order == "number" || order == "unit" else { return [] }
+        var out: [QGroup] = []
+        for r in rows {
+            let k = r.group ?? ""
+            if out.last?.key == (k.isEmpty ? "none" : k) { out[out.count - 1].rows.append(r); continue }
+            let title = order == "number" ? (k.isEmpty ? "No question number" : "Question \(k)")
+                : k.isEmpty ? "No unit yet" : ([k] + units.filter { $0.code == k }.map(\.title)).joined(separator: " ")
+            out.append(QGroup(key: k.isEmpty ? "none" : k, title: title, rows: [r]))
+        }
+        return out
+    }
+
+    /// Collapse all / Show all in full, and Show markschemes.
+    private var listControls: some View {
+        HStack(spacing: 8) {
+            Button {
+                full.toggle()
+                against = []
+            } label: {
+                Label(full ? "Collapse all" : "Show all in full", systemImage: full ? "rectangle.compress.vertical" : "rectangle.expand.vertical")
+            }
+            .accessibilityIdentifier("bank-fold-all")
+            Spacer(minLength: 8)
+            Button { showMs.toggle() } label: {
+                Label(showMs ? "Hide markschemes" : "Show markschemes", systemImage: showMs ? "checkmark.seal.fill" : "checkmark.seal")
+            }
+            .accessibilityValue(showMs ? "on" : "off")
+            .accessibilityIdentifier("bank-show-ms")
+        }
+        .font(.nx(.callout, .medium))
+        .buttonStyle(.borderless)
+        .tint(Theme.accent)
     }
 
     private func paperRow(_ p: BankLibrary.Paper) -> some View {
@@ -143,7 +235,7 @@ struct BankView: View {
                             .fixedSize().accessibilityIdentifier("bank-paper-questions")
                     }
                     if let q = p.bookmark {
-                        Button { open = BankTarget(paper: p.path, q: q) } label: { Chip(text: "Go on at \(QuestionBank.qName(q))", icon: "bookmark.fill", color: Theme.accent) }
+                        Button { open = BankTarget(paper: p.path, q: q) } label: { Chip(text: "Go on at \(BankRow.qName(q))", icon: "bookmark.fill", color: Theme.accent) }
                             .buttonStyle(.borderless)
                             .fixedSize().accessibilityIdentifier("bank-paper-continue")
                     }
@@ -179,8 +271,8 @@ struct BankView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         chip("Unit", $filter.unit, Self.unitOptions(b))
-                        chip("Type", $filter.type, Self.typeOptions)
-                        chip("Command", $filter.command, Self.commandOptions)
+                        chip("Type", $filter.type, Self.typeOptions(b))
+                        chip("Command", $filter.command, Self.commandOptions(b))
                         chip("Marked", $filter.mark, Self.markOptions)
                         chip("Written", $filter.written, Self.writtenOptions)
                         chip("Difficulty", $filter.difficulty, Self.difficultyOptions)
@@ -199,8 +291,8 @@ struct BankView: View {
         let n = [filter.unit, filter.type, filter.command, filter.mark, filter.written, filter.difficulty, filter.source, filter.level].filter { !$0.isEmpty }.count
         return Menu {
             Menu("Unit") { Picker("Unit", selection: $filter.unit) { ForEach(Self.unitOptions(b), id: \.id) { Text($0.label).tag($0.id) } } }
-            Menu("Type") { Picker("Type", selection: $filter.type) { ForEach(Self.typeOptions, id: \.id) { Text($0.label).tag($0.id) } } }
-            Menu("Command") { Picker("Command", selection: $filter.command) { ForEach(Self.commandOptions, id: \.id) { Text($0.label).tag($0.id) } } }
+            Menu("Type") { Picker("Type", selection: $filter.type) { ForEach(Self.typeOptions(b), id: \.id) { Text($0.label).tag($0.id) } } }
+            Menu("Command") { Picker("Command", selection: $filter.command) { ForEach(Self.commandOptions(b), id: \.id) { Text($0.label).tag($0.id) } } }
             Menu("Marked") { Picker("Marked", selection: $filter.mark) { ForEach(Self.markOptions, id: \.id) { Text($0.label).tag($0.id) } } }
             Menu("Written") { Picker("Written", selection: $filter.written) { ForEach(Self.writtenOptions, id: \.id) { Text($0.label).tag($0.id) } } }
             Menu("Difficulty") { Picker("Difficulty", selection: $filter.difficulty) { ForEach(Self.difficultyOptions, id: \.id) { Text($0.label).tag($0.id) } } }
@@ -220,8 +312,9 @@ struct BankView: View {
         for u in b.units { out.append((id: u.code, label: u.code + " " + u.title)) }
         return out
     }
-    static let typeOptions: Options = [(id: "", label: "Any type")] + QuestionBank.types.map { t -> (id: String, label: String) in (id: t, label: QuestionBank.typeWord[t] ?? t) }
-    static let commandOptions: Options = [(id: "", label: "Any command")] + QuestionFinder.commands.map { c -> (id: String, label: String) in (id: c, label: c.prefix(1).uppercased() + String(c.dropFirst())) }
+    /// the types and command terms the laptop's bank knows (bank.rs TYPES, COMMANDS)
+    static func typeOptions(_ b: BankLibrary.Bank) -> Options { [(id: "", label: "Any type")] + b.types.map { t -> (id: String, label: String) in (id: t, label: BankRow.typeWord[t] ?? t) } }
+    static func commandOptions(_ b: BankLibrary.Bank) -> Options { [(id: "", label: "Any command")] + b.commands.map { c -> (id: String, label: String) in (id: c, label: c.prefix(1).uppercased() + String(c.dropFirst())) } }
     static let markOptions: Options = [(id: "", label: "Marked or not"), (id: "none", label: "Not marked yet"), (id: "done", label: "Done"), (id: "hard", label: "Hard"), (id: "review", label: "Review later")]
     static let writtenOptions: Options = [(id: "", label: "Written or not"), (id: "none", label: "Nothing written"), (id: "started", label: "Started"), (id: "plenty", label: "Written on")]
     static let difficultyOptions: Options = [(id: "", label: "Any difficulty"), (id: "easy", label: "Easy"), (id: "medium", label: "Medium"), (id: "hard", label: "Hard")]
@@ -252,7 +345,7 @@ struct BankView: View {
     static func factsLine(_ p: BankLibrary.Paper) -> String {
         var parts: [String] = []
         if let u = p.unit { parts.append(u) }
-        parts.append(QuestionBank.paperFacts(p.facts))
+        parts.append(BankRow.paperFacts(p.facts))
         if p.isClass, let d = p.facts["classDate"]?.string { parts.append("class " + BankView.when(d)) }
         return parts.filter { !$0.isEmpty }.joined(separator: " · ")
     }
@@ -268,11 +361,11 @@ struct BankView: View {
 
 /// One question as the bank lists it: its number, its paper, what it was sorted as, how much is written, its mark.
 struct QuestionRowView: View {
-    let r: QuestionBank.Row
+    let r: BankRow
 
     var body: some View {
         HStack(alignment: .center, spacing: 10) {
-            Text(QuestionBank.qName(r.q)).font(.nx(.callout, .semibold)).monospacedDigit()
+            Text(BankRow.qName(r.q)).font(.nx(.callout, .semibold)).monospacedDigit()
                 .frame(minWidth: 54, alignment: .leading)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 4) {
@@ -285,7 +378,7 @@ struct QuestionRowView: View {
             if r.written != "none" {
                 Text(r.written == "some" ? "started" : "written").font(.nx(.caption)).foregroundStyle(Kit.muted)
             }
-            if let m = r.mark { Chip(text: QuestionBank.markWord[m] ?? m, color: BankMarks.color(m), strong: true) }
+            if let m = r.mark { Chip(text: BankRow.markWord[m] ?? m, color: BankMarks.color(m), strong: true) }
         }
         .contentShape(Rectangle())
         .padding(.vertical, 2)
@@ -308,20 +401,21 @@ struct PaperCard: View {
         let p = paper
         VStack(alignment: .leading, spacing: 6) {
             Text(p.title).font(.nx(.body, .medium))
-            let facts = [QuestionBank.paperFacts(p.facts), p.lastWritten.map { "last written \(BankView.when($0))" } ?? ""].filter { !$0.isEmpty }
+            let facts = [BankRow.paperFacts(p.facts), p.lastWritten.map { "last written \(BankView.when($0))" } ?? ""].filter { !$0.isEmpty }
             if !facts.isEmpty { Text(facts.joined(separator: " · ")).font(.nx(.caption)).foregroundStyle(.secondary) }
             ProgressView(value: p.questions > 0 ? Double(p.written) / Double(p.questions) : 0).tint(Theme.accent)
             HStack {
                 Text("\(p.written) of \(p.questions) written on").font(.nx(.caption)).foregroundStyle(Kit.muted)
                 Spacer()
                 if let q = p.bookmark {
-                    Button { open(BankTarget(paper: p.path, q: q)) } label: { Chip(text: "Go on at \(QuestionBank.qName(q))", icon: "bookmark.fill", color: Theme.accent) }
+                    Button { open(BankTarget(paper: p.path, q: q)) } label: { Chip(text: "Go on at \(BankRow.qName(q))", icon: "bookmark.fill", color: Theme.accent) }
                         .buttonStyle(.borderless)
                 } else if let b = p.boards.first {
                     Button { store.openBoard = .init(path: b, focus: nil) } label: { Chip(text: "Open", icon: "pencil.and.scribble", color: Theme.accent) }
                         .buttonStyle(.borderless)
-                } else if let q = BankLibrary.shared.bank(workstreamId)?.questions[p.path]?.questions.keys.first {
-                    Button { open(BankTarget(paper: p.path, q: q)) } label: { Chip(text: "Open", color: Theme.accent) }
+                } else if p.isPdf {
+                    // as the laptop's Open: the paper's board, made the first time (Write on it)
+                    Button { store.writeOn(pdf: p.path) } label: { Chip(text: "Open", color: Theme.accent) }
                         .buttonStyle(.borderless)
                 }
             }
@@ -337,11 +431,11 @@ struct BankGlance: View {
     @Environment(NexusStore.self) private var store
     let workstreamId: String
     @Binding var open: BankTarget?
+    @State private var review: [BankRow] = []
 
     var body: some View {
         let lib = BankLibrary.shared
         if let b = lib.bank(workstreamId), !b.papers.isEmpty {
-            let review = lib.rows(workstreamId, { var f = QuestionBank.Filter(); f.mark = "review"; return f }())
             Section {
                 NavigationLink {
                     BankView(workstreamId: workstreamId)
@@ -368,6 +462,12 @@ struct BankGlance: View {
                 if review.isEmpty && !b.papers.contains(where: \.pinned) {
                     Text("Pin a paper you're working on and it stays here; questions marked Review later show here too.")
                 }
+            }
+            .task(id: lib.version) {
+                var f = BankFilter()
+                f.mark = "review"
+                let got = await lib.questions(workstreamId, f, folder: store.folder)
+                if !Task.isCancelled { review = got }
             }
         }
     }
