@@ -254,6 +254,8 @@ final class BankPhoneTests: XCTestCase {
         tap("bank-show-ms", "no Hide markschemes")
 
         // Collapse all: one line each; Show all in full again
+        // "every question in full" is kept between launches (AppStorage bank.full), so an earlier test can leave it at one line each
+        if el("bank-fold-all").label.contains("Show all") { tap("bank-fold-all", "no Show all in full"); sleep(1) }
         tap("bank-fold-all", "no Collapse all")
         // the list redraws every card: wait for the picture to go rather than looking once after a second (Dec 2 run)
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: el("bank-card-clip-2"))

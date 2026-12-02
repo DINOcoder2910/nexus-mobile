@@ -105,13 +105,22 @@ final class SpanishPadTests: XCTestCase {
         el("spanish-history-toggle").tap()
         sleep(1)
         shot("pad-spanish-history")
-        // the history starts below the fold since the practice paper's link joined the page, and its rows are only made on screen
-        let gusta = app.buttons["Pick: Me gusta los deportes."].firstMatch
-        let ayer = app.buttons["Pick: Ayer compre una camiseta para mi madre."].firstMatch
-        var lift = 0
-        while !(gusta.exists && gusta.isHittable && ayer.exists && ayer.isHittable) && lift < 6 { app.swipeUp(velocity: .slow); lift += 1; sleep(1) }
-        gusta.tap()
-        ayer.tap()
+        // the history is a list of its own (380 high) that starts below the fold: bring it up, then scroll inside it, as its rows are
+        // only made when they show
+        let hist = app.collectionViews.containing(NSPredicate(format: "label BEGINSWITH 'Pick:'")).firstMatch
+        func pick(_ label: String) {
+            let b = app.buttons["Pick: " + label].firstMatch
+            var lift = 0
+            while !(b.exists && b.isHittable) && lift < 10 {
+                if hist.exists && hist.isHittable && hist.frame.maxY < app.windows.firstMatch.frame.maxY { hist.swipeUp(velocity: .slow) }
+                else { app.swipeUp(velocity: .slow) }
+                lift += 1; sleep(1)
+            }
+            XCTAssertTrue(b.exists, "no \(label) in the history")
+            b.tap()
+        }
+        pick("Me gusta los deportes.")
+        pick("Ayer compre una camiseta para mi madre.")
         sleep(1)
         print("UISTEP move enabled: \(el("spanish-move").isEnabled)")
         shot("pad-spanish-picked")
