@@ -111,7 +111,8 @@ final class MathsPrepTests: XCTestCase {
 
         // finish, then mark each question beside its markscheme
         tap("mp-finish", "no Finish")
-        let finish = app.alerts.buttons["Finish"]
+        // the alert's own Finish, not the toolbar's behind it (the alert's buttons can match twice: firstMatch)
+        let finish = app.alerts.firstMatch.buttons["Finish"].firstMatch
         XCTAssertTrue(finish.waitForExistence(timeout: 5), "Finish didn't ask first")
         finish.tap()
         XCTAssertTrue(el("mp-markbox").waitForExistence(timeout: 10), "no marks to give once finished")
