@@ -24,6 +24,7 @@ public enum ToolCatalog {
         Tool(name: "molecules", title: "Molecules", desc: "Type or draw a molecule: Lewis structure, shape, charges, oxidation states", w: 760, h: 620),
         Tool(name: "vsepr", title: "VSEPR chart", desc: "Every shape by bonding and lone pairs, with a model to turn", w: 900, h: 640),
         Tool(name: "enthalpies", title: "Enthalpies", desc: "Born–Haber cycles, every enthalpy term, which method to use", w: 820, h: 620),
+        Tool(name: "acidbase", title: "Acids and bases", desc: "pH with the ICE table, titration curves, buffers, salts, oxides and hydrides, Brønsted–Lowry and Lewis", w: 980, h: 720),
     ]
     public static let dir = ".nexus-tools"
     public static let indexFile = dir + "/tools.json"

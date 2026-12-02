@@ -22,6 +22,7 @@ enum StudyTools {
         switch name {
         case "vsepr": return "cube.transparent"
         case "enthalpies": return "flame"
+        case "acidbase": return "drop"
         default: return "atom"
         }
     }
