@@ -20,6 +20,21 @@ struct StudyPage: View {
     @State private var openList: BankTarget?
     /// back to a maths practice paper (a board opened from it closed)
     @State private var openMathsPaper: String?
+    @Environment(\.pushPage) private var pushPage
+
+    /// What the units card and the bank open: on top, in the stack's path (Screen.studyTheme…), so it stays and Back goes one page
+    /// at a time; pushed by this page where there is no path (a page of its own outside a screen).
+    private var themeLink: Binding<String?> {
+        Binding(get: { openTheme }, set: { v in if let v, let pushPage { pushPage(.studyTheme(workstreamId, v)) } else { openTheme = v } })
+    }
+    private var unitLink: Binding<String?> {
+        Binding(get: { openUnit }, set: { v in if let v, let pushPage { pushPage(.studyUnit(workstreamId, v)) } else { openUnit = v } })
+    }
+    private var questionLink: Binding<BankTarget?> {
+        Binding(get: { openQuestion }, set: { v in
+            if let v, let pushPage { pushPage(.bankQuestion(workstreamId, v.paper, v.q)) } else { openQuestion = v }
+        })
+    }
 
     private var lib: StudyLibrary { StudyLibrary.shared }
 
@@ -40,6 +55,21 @@ struct StudyPage: View {
                 EmptyNote(title: "No study folder here", detail: "A workstream's Study comes from its study/ folder, which the laptop's Study tab makes.", icon: "questionmark.folder")
             }
         }
+        // where there is no stack path to open them in (see themeLink): on the page, not on the list inside it (the list is one of
+        // two layouts and goes while the folder is read again, taking every page it opened with it). Only there: a page in a stack's
+        // path that has item destinations of its own made the stack drop what was added to the path after it (Dec 2 2026).
+        .pageDestinations(pushPage == nil) { page in
+            page
+                .navigationDestination(item: $openTheme) { code in ThemeUnitsView(workstreamId: workstreamId, theme: code) }
+                .navigationDestination(item: $openUnit) { code in UnitDetailView(workstreamId: workstreamId, code: code) }
+                .navigationDestination(item: $openQuestion) { t in BankQuestionView(workstreamId: workstreamId, paper: t.paper, q: t.q) }
+                .navigationDestination(item: $openList) { t in BankView(workstreamId: workstreamId, paper: t.inPaper) }
+        }
+        // back to a maths practice paper after its board (MathsPrepLibrary.returnTo)
+        .navigationDestination(item: $openMathsPaper) { key in MathsPrepPaperView(workstreamId: workstreamId, paper: key) }
+        .onAppear { NavTrace.note("study appear") }
+        .onDisappear { NavTrace.note("study gone") }
+        .onChange(of: openTheme) { _, v in NavTrace.note("theme \(v ?? "nil")") }
         .navigationTitle(lib.study(workstreamId).map { "\($0.workstream.name) · Study" } ?? "Study")
         .navigationBarTitleDisplayMode(.inline)
         .studyRefresh(store)
@@ -51,7 +81,9 @@ struct StudyPage: View {
             // back from a board opened at a question (Write on it): that question again
             if store.openBoard == nil, let r = BankLibrary.shared.returnTo, r.workstream == workstreamId {
                 BankLibrary.shared.returnTo = nil
-                if r.target.list { openList = r.target } else { openQuestion = r.target }
+                if r.target.list {
+                    if let pushPage { pushPage(.bank(workstreamId, r.target.inPaper)) } else { openList = r.target }
+                } else { questionLink.wrappedValue = r.target }
             }
             // back from a board opened at a practice paper's question: that paper again
             if store.openBoard == nil, let r = MathsPrepLibrary.shared.returnTo, r.workstream == workstreamId {
@@ -117,7 +149,7 @@ struct StudyPage: View {
                     .accessibilityIdentifier("tool-maths-drill")
                 }
             }
-            UnitsSection(study: s, openTheme: $openTheme, openUnit: $openUnit)
+                        UnitsSection(study: s, openTheme: themeLink, openUnit: unitLink)
             Section {
                 if s.decks.isEmpty {
                     Text("Put a deck in study/decks/ (a YAML file of cards) on the laptop and it shows here, with spaced-repetition review.")
@@ -165,15 +197,10 @@ struct StudyPage: View {
                 }
             }
             // the question bank (the laptop's Study home shows it too): Open, the papers being worked on, Review later
-            BankGlance(workstreamId: workstreamId, open: $openQuestion)
+            BankGlance(workstreamId: workstreamId, open: questionLink)
         }
         .listStyle(.insetGrouped)
         .refreshable { lib.load(store) }
-        .navigationDestination(item: $openTheme) { code in ThemeUnitsView(workstreamId: workstreamId, theme: code) }
-        .navigationDestination(item: $openUnit) { code in UnitDetailView(workstreamId: workstreamId, code: code) }
-        .navigationDestination(item: $openQuestion) { t in BankQuestionView(workstreamId: workstreamId, paper: t.paper, q: t.q) }
-        .navigationDestination(item: $openList) { t in BankView(workstreamId: workstreamId, paper: t.inPaper) }
-        .navigationDestination(item: $openMathsPaper) { key in MathsPrepPaperView(workstreamId: workstreamId, paper: key) }
     }
 }
 
@@ -423,8 +450,19 @@ struct StatusChip: View {
 /// One theme's units.
 struct ThemeUnitsView: View {
     @Environment(NexusStore.self) private var store
+    @Environment(\.pushPage) private var pushPage
     let workstreamId: String
     let theme: String
+
+    /// A unit, on top: in the stack's path where there is one (see Screen.studyUnit), else pushed from here.
+    @ViewBuilder
+    private func unitLink<L: View>(_ code: String, @ViewBuilder label: () -> L) -> some View {
+        if pushPage != nil {
+            NavigationLink(value: Screen.studyUnit(workstreamId, code), label: label)
+        } else {
+            NavigationLink(destination: { UnitDetailView(workstreamId: workstreamId, code: code) }, label: label)
+        }
+    }
 
     var body: some View {
         let s = StudyLibrary.shared.study(workstreamId)
@@ -432,9 +470,7 @@ struct ThemeUnitsView: View {
         List {
             if let s, let t {
                 Section {
-                    NavigationLink {
-                        UnitDetailView(workstreamId: workstreamId, code: t.code)
-                    } label: {
+                    unitLink(t.code) {
                         HStack {
                             Text("Every sheet in \(t.name.main)")
                             Spacer()
@@ -446,9 +482,7 @@ struct ThemeUnitsView: View {
                 }
                 Section {
                     ForEach(t.units) { u in
-                        NavigationLink {
-                            UnitDetailView(workstreamId: workstreamId, code: u.code)
-                        } label: {
+                        unitLink(u.code) {
                             HStack(spacing: 10) {
                                 StatusDot(status: u.status)
                                 VStack(alignment: .leading, spacing: 2) {
@@ -561,5 +595,15 @@ struct PracticeRows: View {
                 .accessibilityIdentifier("study-practice-" + d.id)
             }
         }
+    }
+}
+
+extension View {
+    /// A page's own item destinations, only where its links don't open pages in the stack's path (`pushPage`): in a path, a page with
+    /// item destinations made the stack drop the pages added to the path after it ("Go on at", a theme: the push never showed,
+    /// Dec 2 2026).
+    @ViewBuilder
+    func pageDestinations<V: View>(_ on: Bool, _ add: (Self) -> V) -> some View {
+        if on { add(self) } else { self }
     }
 }

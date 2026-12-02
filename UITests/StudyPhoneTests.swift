@@ -101,7 +101,7 @@ final class StudyPhoneTests: XCTestCase {
         shot("phone-study-practice-answer")
         back()
 
-        for (tool, name) in [("vsepr", "phone-study-vsepr"), ("molecules", "phone-study-molecules")] {
+        for (tool, name) in [("vsepr", "phone-study-vsepr"), ("molecules", "phone-study-molecules"), ("acidbase", "phone-study-acidbase")] {
             tap("study-tool-" + tool, "no \(tool) row")
             // the tool is a web page: wait for its words, not a fixed time (the first page of a run loads slowest)
             XCTAssertTrue(app.webViews.firstMatch.staticTexts.firstMatch.waitForExistence(timeout: 30), "the \(tool) page stayed blank")

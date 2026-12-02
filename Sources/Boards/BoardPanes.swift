@@ -11,7 +11,7 @@ struct BoardPanes: View {
     @Binding var columns: NavigationSplitViewVisibility
 
     var body: some View {
-        BoardHost(target: main, root: store.folder, store: store, onClose: { store.openBoard = nil }, onSaved: { path in
+        BoardHost(target: main, root: store.folder, store: store, onClose: { NavTrace.note("board onClose"); store.openBoard = nil }, onSaved: { path in
             // a save writes inside the board's folder only: sync looks there, not at the whole data folder
             store.boardsChanged(touched: [path])
             HandwritingIndex.shared.boardSaved(path, root: store.folder)

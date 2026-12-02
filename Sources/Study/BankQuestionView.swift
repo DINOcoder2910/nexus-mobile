@@ -273,6 +273,7 @@ struct BankQuestionView: View {
     /// the width with room under it, as the laptop's Solve full screen.
     private func writeHere(_ place: BankLibrary.Place, solve: Bool = false) {
         lib.returnTo = (workstreamId, BankTarget(paper: paper, q: q))
+        NavTrace.note("write here \(q)")
         store.openBoard = .init(path: place.board, focus: Self.union(place.rects), solve: solve)
     }
 
