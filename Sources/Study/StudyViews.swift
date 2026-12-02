@@ -56,14 +56,23 @@ struct StudyHome: View {
 /// A row that opens a workstream's whole Study page (units, sheets, tools), with what it has.
 struct StudyPageRow: View {
     let study: StudyLibrary.Study
+    @Environment(\.pushPage) private var pushPage
+
+    /// On the iPad the Study page is a page of the stack's path (Screen.studyPage), so a board opened under it closes back to it.
+    @ViewBuilder
+    private func pageLink<L: View>(@ViewBuilder _ label: () -> L) -> some View {
+        if pushPage != nil, !Device.isPhone {
+            NavigationLink(value: Screen.studyPage(study.id), label: label)
+        } else {
+            NavigationLink(destination: { StudyPage(workstreamId: study.id) }, label: label)
+        }
+    }
 
     var body: some View {
         let units = study.units ?? []
         let done = units.filter { $0.status == "done" }.count
         let parts = [units.isEmpty ? nil : "\(done) of \(units.count) units done", sheetCount(study.sheets.sheets.count), study.isChemistry ? "tools" : nil].compactMap { $0 }
-        NavigationLink {
-            StudyPage(workstreamId: study.id)
-        } label: {
+        pageLink {
             HStack(spacing: 10) {
                 Image(systemName: "books.vertical").foregroundStyle(Theme.accent).frame(width: 22)
                 VStack(alignment: .leading, spacing: 2) {

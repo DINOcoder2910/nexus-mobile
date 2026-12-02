@@ -28,6 +28,7 @@ struct BankView: View {
     @State private var rows: [BankRow] = []
     @State private var open: BankTarget?
     @State private var openPaper: String?
+    @Environment(\.pushPage) private var pushPage
     /// every question shown in full (the default), or one line each; the ones folded or opened against that
     @AppStorage("bank.full") private var full = true
     @State private var against: Set<String> = []
@@ -40,10 +41,24 @@ struct BankView: View {
     /// the orders bank.rs knows, as the laptop's Bank.tsx names them
     static let orderNames: [(id: String, label: String)] = [("", "Paper order"), ("number", "Question number"), ("unit", "Unit"), ("recent", "Last worked on")]
 
+    /// On the iPad a question and a paper's list open as pages of the stack's path (Screen), so a board opened from them closes
+    /// back to them, and Back goes one page at a time (Dec 2 2026); on the iPhone (and outside a screen) as pages of their own.
+    private var pages: ((Screen) -> Void)? { Device.isPhone ? nil : pushPage }
+    private func show(_ t: BankTarget) {
+        if let go = pages { go(.bankQuestion(workstreamId, t.paper, t.q)) } else { open = t }
+    }
+    private func showPaper(_ p: String) {
+        if let go = pages { go(.bank(workstreamId, p)) } else { openPaper = p }
+    }
+
     init(workstreamId: String, paper: String? = nil) {
         self.workstreamId = workstreamId
         self.paper = paper
         _order = State(initialValue: Self.orders[workstreamId] ?? "")
+        // as the list last was (back from a board): its filters and its questions from the start, so it opens where it was
+        let key = workstreamId + "|" + (paper ?? "")
+        _filter = State(initialValue: BankLibrary.shared.filters[key] ?? BankFilter())
+        _rows = State(initialValue: BankLibrary.shared.shownRows[key]?.rows ?? [])
     }
 
     private var listKey: String { workstreamId + "|" + (paper ?? "") }
@@ -58,11 +73,9 @@ struct BankView: View {
             }
             .listStyle(.insetGrouped)
             // back from a board opened from this list: at the question again
-            .onChange(of: rows.map(\.id)) { _, ids in
-                guard let at = lib.lastAt, ids.contains(at) else { return }
-                lib.lastAt = nil
-                DispatchQueue.main.async { proxy.scrollTo(at, anchor: .top) }
-            }
+            .onChange(of: rows.map(\.id)) { _, ids in backAt(ids, proxy) }
+            // the questions already there (shownRows): straight to it
+            .onAppear { backAt(rows.map(\.id), proxy) }
         }
         .onAppear { if let f = lib.filters[listKey] { filter = f } }
         .onChange(of: filter) { _, f in lib.filters[listKey] = f }
@@ -78,10 +91,16 @@ struct BankView: View {
         .studyRefresh(store)
         .task(id: StudyLibrary.shared.study(workstreamId)?.sheets.sheets.count ?? -1) { lib.refresh(workstreamId, store: store) }
         .task(id: "\(filter)|\(order)|\(paper ?? "")|\(lib.version)") {
+            let ask = "\(filter)|\(order)|\(lib.version)"
+            // the questions shown last time, for the same ask: nothing to read again
+            if let shown = lib.shownRows[listKey], shown.ask == ask, !rows.isEmpty, rows.map(\.id) == shown.rows.map(\.id) { return }
             var f = filter
             f.paper = paper ?? ""
             let got = await lib.questions(workstreamId, f, order: order, folder: store.folder)
-            if !Task.isCancelled { rows = got }
+            if !Task.isCancelled {
+                rows = got
+                lib.shownRows[listKey] = (ask, got)
+            }
         }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -93,11 +112,22 @@ struct BankView: View {
                 .accessibilityIdentifier("bank-order")
             }
         }
-        .navigationDestination(item: $open) { t in BankQuestionView(workstreamId: workstreamId, paper: t.paper, q: t.q) }
-        .navigationDestination(item: $openPaper) { p in BankView(workstreamId: workstreamId, paper: p) }
+        // only where a question and a paper open as pages of their own (see StudyPage.pageDestinations)
+        .pageDestinations(pages == nil) { page in
+            page
+                .navigationDestination(item: $open) { t in BankQuestionView(workstreamId: workstreamId, paper: t.paper, q: t.q) }
+                .navigationDestination(item: $openPaper) { p in BankView(workstreamId: workstreamId, paper: p) }
+        }
         .alert("Question bank", isPresented: Binding(get: { lib.problem != nil }, set: { if !$0 { lib.problem = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(lib.problem ?? "") }
+    }
+
+    /// Back from a board opened from this list: at its question again, at once.
+    private func backAt(_ ids: [String], _ proxy: ScrollViewProxy) {
+        guard let at = lib.lastAt, ids.contains(at) else { return }
+        lib.lastAt = nil
+        DispatchQueue.main.async { proxy.scrollTo(at, anchor: .top) }
     }
 
     @ViewBuilder
@@ -119,7 +149,7 @@ struct BankView: View {
             let pinned = BankLibrary.Paper.workingOn(b.papers)
             if !pinned.isEmpty {
                 Section {
-                    ForEach(pinned) { p in PaperCard(workstreamId: workstreamId, paper: p, today: Days.today(), open: { open = $0 }) }
+                    ForEach(pinned) { p in PaperCard(workstreamId: workstreamId, paper: p, today: Days.today(), open: { show($0) }) }
                 } header: { SectionTitle(title: "Working on") }
                 .accessibilityIdentifier("bank-working")
             }
@@ -153,7 +183,7 @@ struct BankView: View {
     private func card(_ r: BankRow) -> some View {
         BankQuestionCard(workstreamId: workstreamId, r: r, inPaper: paper, folded: full == against.contains(r.id), showMs: showMs,
                          fold: { if against.contains(r.id) { against.remove(r.id) } else { against.insert(r.id) } },
-                         open: { open = BankTarget(paper: r.paper, q: r.q) })
+                         open: { show(BankTarget(paper: r.paper, q: r.q)) })
             .id(r.id)
             .listRowInsets(EdgeInsets(top: 6, leading: 10, bottom: 8, trailing: 10))
     }
@@ -230,12 +260,12 @@ struct BankView: View {
             if p.sorted {
                 FlowRow(spacing: 6) {
                     if paper == nil {
-                        Button { openPaper = p.path } label: { Chip(text: Self.plural(p.questions, "question"), icon: "list.bullet", color: Theme.accent) }
+                        Button { showPaper(p.path) } label: { Chip(text: Self.plural(p.questions, "question"), icon: "list.bullet", color: Theme.accent) }
                             .buttonStyle(.borderless)
                             .fixedSize().accessibilityIdentifier("bank-paper-questions")
                     }
                     if let q = p.bookmark {
-                        Button { open = BankTarget(paper: p.path, q: q) } label: { Chip(text: "Go on at \(BankRow.qName(q))", icon: "bookmark.fill", color: Theme.accent) }
+                        Button { show(BankTarget(paper: p.path, q: q)) } label: { Chip(text: "Go on at \(BankRow.qName(q))", icon: "bookmark.fill", color: Theme.accent) }
                             .buttonStyle(.borderless)
                             .fixedSize().accessibilityIdentifier("bank-paper-continue")
                     }
@@ -433,13 +463,23 @@ struct BankGlance: View {
     @Binding var open: BankTarget?
     @State private var review: [BankRow] = []
 
+    @Environment(\.pushPage) private var pushPage
+
+    /// The whole bank: on the iPad a page of the stack's path (Screen.bank), as the Study pages (Dec 2 2026).
+    @ViewBuilder
+    private func bankLink<L: View>(@ViewBuilder _ label: () -> L) -> some View {
+        if pushPage != nil, !Device.isPhone {
+            NavigationLink(value: Screen.bank(workstreamId, nil), label: label)
+        } else {
+            NavigationLink(destination: { BankView(workstreamId: workstreamId) }, label: label)
+        }
+    }
+
     var body: some View {
         let lib = BankLibrary.shared
         if let b = lib.bank(workstreamId), !b.papers.isEmpty {
             Section {
-                NavigationLink {
-                    BankView(workstreamId: workstreamId)
-                } label: {
+                bankLink {
                     Label {
                         HStack {
                             Text("Question bank")
