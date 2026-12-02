@@ -131,6 +131,12 @@ struct StudyPage: View {
             }
             if s.isChemistry {
                 Section {
+                    NavigationLink {
+                        ChemPaper1View(workstreamId: workstreamId)
+                    } label: {
+                        Label("Paper 1: 1A multiple choice, 1B, timed", systemImage: "clock")
+                    }
+                    .accessibilityIdentifier("study-paper1")
                     StudyToolRows()
                 } header: {
                     SectionTitle(title: "Tools")
