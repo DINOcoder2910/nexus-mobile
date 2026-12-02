@@ -80,6 +80,20 @@ final class MathsPrepTests: XCTestCase {
         sleep(1)
         XCTAssertTrue(el("mp-res-3").waitForExistence(timeout: 5), "no By topic row for Geometry and trig")
         shot("pad-maths-papers-below")
+        // redo question 3 against the markscheme first: a new paper may ask it again and, marked short today, it would wait
+        // three more days (PR #88's run)
+        tap("mp-redo-q", "no question to redo")
+        XCTAssertTrue(el("mp-redo-title").waitForExistence(timeout: 10), "the redo didn't open")
+        tap("mp-redo-ms", "no Markscheme on the redo")
+        XCTAssertTrue(el("mp-ms-pane").waitForExistence(timeout: 8), "no markscheme on the redo")
+        sleep(2)
+        shot("pad-maths-redo")
+        tap("mp-redo-m-5", "no 5 marks on the redo")
+        tap("mp-redo-save", "no Save on the redo")
+        sleep(2)
+        // full marks: off the list, and no other is ready, so back on Practice papers
+        if !el("mp-lede").exists { back() }
+        XCTAssertTrue(el("mp-lede").waitForExistence(timeout: 10), "not back on Practice papers after the redo")
         app.collectionViews.firstMatch.swipeDown(velocity: .fast)
         app.collectionViews.firstMatch.swipeDown(velocity: .fast)
         sleep(1)
@@ -133,23 +147,13 @@ final class MathsPrepTests: XCTestCase {
         sleep(1)
         shot("pad-maths-paper-results")
 
-        // back on Practice papers: the paper is marked; redo question 3 against the markscheme
+        // back on Practice papers: the paper is marked, its lost marks waiting three days under To redo
         back()
         XCTAssertTrue(el("mp-lede").waitForExistence(timeout: 10), "not back on Practice papers")
         sleep(2)
         shot("pad-maths-papers-after")
-        tap("mp-redo-q", "no question to redo")
-        XCTAssertTrue(el("mp-redo-title").waitForExistence(timeout: 10), "the redo didn't open")
-        tap("mp-redo-ms", "no Markscheme on the redo")
-        XCTAssertTrue(el("mp-ms-pane").waitForExistence(timeout: 8), "no markscheme on the redo")
-        sleep(2)
-        shot("pad-maths-redo")
-        tap("mp-redo-m-5", "no 5 marks on the redo")
-        tap("mp-redo-save", "no Save on the redo")
-        sleep(2)
 
         // the drill: a round, answered by tapping, stopped, its score
-        if !el("mp-lede").exists { back() }
         XCTAssertTrue(el("mp-drill").waitForExistence(timeout: 10), "no No-calculator drill on Practice papers")
         el("mp-drill").tap()
         XCTAssertTrue(el("dr-start").waitForExistence(timeout: 10), "the drill didn't open")
