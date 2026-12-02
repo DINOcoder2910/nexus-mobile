@@ -6,6 +6,20 @@ import WidgetKit
 // Paste from laptop and Ring my laptop. In the Live Activity's extension, so no app ID of their own; each opens Nexus for a
 // moment, where the app does the work (Sources/Intents/LaptopIntents.swift, Sources/Sync/DeviceLinkService.swift).
 
+/// Capture: Nexus opens on the Capture sheet (a task or an idea, a photo); what it adds syncs through the hub like any file.
+@available(iOS 18.0, *)
+struct CaptureControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "app.nexus.mobile.control.capture") {
+            ControlWidgetButton(action: OpenCaptureFromControlIntent()) {
+                Label("Capture", systemImage: "plus.bubble")
+            }
+        }
+        .displayName("Capture in Nexus")
+        .description("Opens Nexus ready to type a task or an idea, or add a photo.")
+    }
+}
+
 @available(iOS 18.0, *)
 struct SendClipboardControl: ControlWidget {
     var body: some ControlWidgetConfiguration {

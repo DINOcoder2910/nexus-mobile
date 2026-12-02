@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 import NexusCore
 
 /// Add a task. The line is read as the laptop reads it (NexusCore's CaptureParse): "physics hw sheet by fri; q1-5 by thu on wed 45m"
@@ -30,8 +31,65 @@ struct CaptureSheet: View {
     @State private var pickingDue = false
     @State private var pickingPlan = false
     @FocusState private var focused: Bool
+    // Task or Idea: picked with the switch, else the line's own reading (Ideas.captureKind); a photo makes it an idea
+    @State private var kindPick: String?
+    @State private var photoItem: PhotosPickerItem?
+    @State private var photo: UIImage?
 
     var parent: NexusTask? { store.task(start.parent) }
+
+    // MARK: task or idea
+
+    /// a subtask is always a task
+    private var canIdea: Bool { parent == nil }
+    private var hasFacts: Bool { parsed.kind == .task && (parsed.facts.due != nil || !parsed.facts.planEntries.isEmpty || parsed.facts.est != nil) }
+    private var guess: Ideas.CaptureKind { Ideas.captureKind(title, hasFacts: hasFacts) }
+    private var kind: String { photo != nil ? "idea" : (kindPick ?? guess.kind) }
+    private var isIdea: Bool { canIdea && kind == "idea" && (photo != nil || !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
+    private var canAdd: Bool { isIdea || (parsed.kind == .task && parsed.ok) }
+
+    /// Task | Idea, over the card
+    private var kindSwitch: some View {
+        Picker("Task or idea", selection: Binding(get: { kind }, set: { k in kindPick = k; if k == "task" { photo = nil; photoItem = nil } })) {
+            Label("Task", systemImage: "checkmark").tag("task")
+            Label("Idea", systemImage: "lightbulb").tag("idea")
+        }
+        .pickerStyle(.segmented)
+        .frame(maxWidth: 220)
+        .accessibilityIdentifier("capture-kind")
+    }
+
+    /// The idea that will be added: its words, the photo, where it goes.
+    private var ideaCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("Add an idea").font(.nx(.subheadline)).foregroundStyle(Kit.faint)
+                Text(guess.kind == "idea" ? guess.text : title.trimmingCharacters(in: .whitespacesAndNewlines)).foregroundColor(Kit.ink)
+            }
+            .font(.nx(size: 18, .semibold))
+            if let photo {
+                ZStack(alignment: .topTrailing) {
+                    Image(uiImage: photo).resizable().scaledToFill()
+                        .frame(width: 160, height: 110).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    Button { self.photo = nil; photoItem = nil } label: {
+                        Image(systemName: "xmark").font(.system(size: 11, weight: .bold)).foregroundStyle(Kit.muted)
+                            .frame(width: 24, height: 24).background(.thinMaterial, in: Circle())
+                    }
+                    .buttonStyle(.plain).padding(5).accessibilityLabel("Take the photo off")
+                }
+                .accessibilityIdentifier("capture-photo")
+            }
+            Text(photo == nil ? "Goes to Ideas. Claude sorts it into a topic." : "Goes to Ideas with the photo (kept in Capture). Claude sorts it into a topic.")
+                .font(.nx(.footnote)).foregroundStyle(Kit.muted)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Kit.page, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Kit.line))
+        .shadow(color: .black.opacity(0.05), radius: 8, y: 2)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("capture-idea")
+    }
     /// the workstream of the place the sheet was opened from
     var context: String? { parent?.workstream ?? start.workstream }
 
@@ -56,9 +114,12 @@ struct CaptureSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    card
-                    fields
-                    if pickingDue || pickingPlan { picker }
+                    if canIdea && (!title.isEmpty || photo != nil) { kindSwitch }
+                    if isIdea { ideaCard } else {
+                        card
+                        fields
+                    }
+                    if !isIdea && (pickingDue || pickingPlan) { picker }
                     if !added.isEmpty {
                         VStack(alignment: .leading, spacing: 6) {
                             Text("Added").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.muted)
@@ -70,17 +131,27 @@ struct CaptureSheet: View {
             }
             .background(Kit.page)
             .safeAreaInset(edge: .bottom, spacing: 0) { inputBar }
-            .navigationTitle(parent == nil ? "New task" : "New subtask")
+            .navigationTitle(parent != nil ? "New subtask" : isIdea ? "New idea" : "Capture")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(added.isEmpty ? "Cancel" : "Close") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) { Button("Add", action: addIt).disabled(!(parsed.kind == .task && parsed.ok)) }
+                ToolbarItem(placement: .confirmationAction) { Button("Add", action: addIt).disabled(!canAdd) }
             }
             .onAppear {
                 reparse()
                 focused = true
             }
-            .onChange(of: title) { reparse() }
+            .onChange(of: title) {
+                reparse()
+                if title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && photo == nil { kindPick = nil }
+            }
+            .onChange(of: photoItem) {
+                guard let item = photoItem else { return }
+                Task {
+                    if let data = try? await item.loadTransferable(type: Data.self), let img = UIImage(data: data) { photo = img }
+                    else { store.problem = "Couldn't read that photo." }
+                }
+            }
         }
     }
 
@@ -89,8 +160,16 @@ struct CaptureSheet: View {
     /// The line at the bottom, as the laptop's capture bar: a plus, the words, and the round Add.
     private var inputBar: some View {
         HStack(alignment: .bottom, spacing: 10) {
-            Image(systemName: "plus").font(.system(size: 15, weight: .medium)).foregroundStyle(Kit.faint).padding(.bottom, 9)
-            TextField(parent == nil ? "What needs doing? “chem lab report by fri 2h; data; graph by mon”" : "Subtask", text: $title, axis: .vertical)
+            if canIdea {
+                PhotosPicker(selection: $photoItem, matching: .images) {
+                    Image(systemName: "photo").font(.system(size: 16, weight: .medium)).foregroundStyle(Kit.muted).frame(width: 30, height: 38)
+                }
+                .accessibilityLabel("Add a photo")
+                .accessibilityIdentifier("capture-photo-pick")
+            } else {
+                Image(systemName: "plus").font(.system(size: 15, weight: .medium)).foregroundStyle(Kit.faint).padding(.bottom, 9)
+            }
+            TextField(parent == nil ? "A task or an idea: “chem lab report by fri 2h”, “idea: …”" : "Subtask", text: $title, axis: .vertical)
                 .font(.nx(size: 18))
                 .lineLimit(1...4)
                 .focused($focused)
@@ -102,10 +181,10 @@ struct CaptureSheet: View {
             Button(action: addIt) {
                 Image(systemName: "arrow.up").font(.system(size: 16, weight: .bold)).foregroundStyle(.white)
                     .frame(width: 38, height: 38)
-                    .background(parsed.kind == .task && parsed.ok ? Theme.accent : Kit.faint, in: Circle())
+                    .background(canAdd ? Theme.accent : Kit.faint, in: Circle())
             }
             .buttonStyle(.plain)
-            .disabled(!(parsed.kind == .task && parsed.ok))
+            .disabled(!canAdd)
             .accessibilityLabel("Add it")
         }
         .padding(.leading, 16).padding(.trailing, 8).padding(.vertical, 8)
@@ -352,7 +431,15 @@ struct CaptureSheet: View {
         let old = parsed
         let oldTag = landed?.how == .tag ? landed?.workstream?.id : nil
         // a leading / or > is part of the title here: the iPad has no Claude panel or command palette
-        let p = CaptureParse.parseLine(title, in: store.snapshot, today: store.today, plan: start.plan, commands: false)
+        // a typed "task:" is read without it (blanked, so the lit parts keep their places in the line)
+        let said = Ideas.captureKind(title, hasFacts: false)
+        var line = title
+        if said.said && said.kind == "task" {
+            let trimmedEnd = String(title.reversed().drop { $0.isWhitespace }.reversed())
+            let lead = max(0, trimmedEnd.count - said.text.count)
+            line = String(repeating: " ", count: lead) + String(title.dropFirst(lead))
+        }
+        let p = CaptureParse.parseLine(line, in: store.snapshot, today: store.today, plan: start.plan, commands: false)
         let l = CaptureParse.land(p, in: store.snapshot, context: context)
         // typing a new value after picking one wins, as on the laptop (a workstream only by a #tag, not by a guess from the words)
         if let d = p.facts.due, d != old.facts.due { duePicked = false }
@@ -367,7 +454,30 @@ struct CaptureSheet: View {
 
     // MARK: adding
 
+    /// An idea into Ideas (Claude sorts it with the next batch), with the photo in Capture/ when there is one.
+    private func addIdea() {
+        let words = guess.kind == "idea" ? guess.text : title.trimmingCharacters(in: .whitespacesAndNewlines)
+        var file: String?
+        if let photo {
+            guard let data = photo.jpegData(compressionQuality: 0.85) else { store.problem = "Couldn't save the photo."; return }
+            var n = 1
+            var rel = "Capture/\(store.today) \(n).jpg"
+            while FileManager.default.fileExists(atPath: store.folder.appendingPathComponent(rel).path) { n += 1; rel = "Capture/\(store.today) \(n).jpg" }
+            do { try FolderAccess.writeData(store.folder.appendingPathComponent(rel), data) }
+            catch { store.problem = "Couldn't save the photo: \(error.localizedDescription)"; return }
+            file = rel
+        }
+        guard IdeasFile.add(words, store: store, file: file) else { return }
+        added.append("Idea: " + (words.isEmpty ? "Photo" : words))
+        title = ""
+        kindPick = nil
+        photo = nil
+        photoItem = nil
+        focused = true
+    }
+
     private func addIt() {
+        if isIdea { addIdea(); return }
         let p = parsed
         guard p.kind == .task, p.ok else { return }
         let ws = effWorkstream

@@ -13,6 +13,8 @@ public struct Idea: Equatable, Sendable, Identifiable {
     public var note: String?
     public var topic: String?
     public var kind: String?
+    /// a photo captured with it (the Capture sheet, the laptop's quick capture), a data-folder path in Capture/
+    public var file: String?
     public var added: String?
     public var from: String?
     public var organised: String?
@@ -97,7 +99,7 @@ public enum Ideas {
         guard let m = n.mapping else { return nil }
         var vals: [String: String] = [:]
         var extra: [Idea.Extra] = []
-        let known: Set<String> = ["id", "text", "title", "note", "topic", "kind", "added", "from", "organised", "same_as", "who", "sent", "reply", "done", "edited"]
+        let known: Set<String> = ["id", "text", "title", "note", "topic", "kind", "file", "added", "from", "organised", "same_as", "who", "sent", "reply", "done", "edited"]
         for (k, v) in m {
             guard let key = k.scalar?.string else { continue }
             if known.contains(key) { if let s = v.scalar { vals[key] = s.string } }
@@ -109,7 +111,7 @@ public enum Ideas {
         var x = Idea(id: id.isEmpty ? wordsId(text) : id, text: text)
         func one(_ k: String, block: Bool = false) -> String? { let v = block ? trim(vals[k]) : line(vals[k]); return v.isEmpty ? nil : v }
         func day(_ k: String) -> String? { let v = trim(vals[k]); return v.isEmpty || v == "false" ? nil : v }
-        x.title = one("title"); x.note = one("note", block: true); x.topic = one("topic"); x.from = one("from"); x.sameAs = one("same_as")
+        x.title = one("title"); x.note = one("note", block: true); x.topic = one("topic"); x.from = one("from"); x.sameAs = one("same_as"); x.file = one("file")
         x.reply = one("reply", block: true); x.edited = one("edited")
         x.added = day("added"); x.organised = day("organised"); x.sent = day("sent"); x.done = day("done")
         let kind = trim(vals["kind"]).lowercased(); x.kind = kinds.contains(kind) ? kind : nil
@@ -161,7 +163,7 @@ public enum Ideas {
         out += "\n"
         for x in items {
             var rows: [(String, String)] = [("id", x.id), ("text", x.text)]
-            let opt: [(String, String?)] = [("title", x.title), ("note", x.note), ("topic", x.topic), ("kind", x.kind), ("added", x.added), ("from", x.from), ("organised", x.organised),
+            let opt: [(String, String?)] = [("title", x.title), ("note", x.note), ("topic", x.topic), ("kind", x.kind), ("file", x.file), ("added", x.added), ("from", x.from), ("organised", x.organised),
                                              ("same_as", x.sameAs), ("who", x.who), ("sent", x.sent), ("reply", x.reply), ("done", x.done), ("edited", x.edited)]
             for (k, v) in opt { if let v, !v.isEmpty { rows.append((k, v)) } }
             for (i, r) in rows.enumerated() { out += (i == 0 ? "  - " : "    ") + r.0 + ":" + value(r.1, indent: 6) + "\n" }
@@ -235,13 +237,74 @@ public enum Ideas {
         if let now { y.edited = now }
         var out = items; out[i] = y; return out
     }
-    public static func add(_ items: [Idea], _ text: String, today: String?, now: String?, from: String?) -> [Idea] {
+    public static func add(_ items: [Idea], _ text: String, today: String?, now: String?, from: String?, file: String? = nil) -> [Idea] {
         var t = trim(text).replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
         t = t.replacingOccurrences(of: #"[ \t]+"#, with: " ", options: .regularExpression).replacingOccurrences(of: #"\n{3,}"#, with: "\n\n", options: .regularExpression)
+        let photo = file.map { line($0) }.flatMap { $0.isEmpty ? nil : $0 }
+        if t.isEmpty, photo != nil { t = "Photo" }
         guard !t.isEmpty else { return items }
         var x = Idea(id: newId(taken: Set(items.map(\.id))), text: t)
+        x.file = photo
         x.added = today; x.from = from.map { line($0) }; x.edited = now
         return items + [x]
+    }
+
+    // MARK: Capture: a line as a task or an idea (the laptop's ideas.js captureKind; shared cases dev/shared/capture-kind)
+
+    public struct CaptureKind: Equatable, Sendable { public var kind: String; public var text: String; public var said: Bool }
+
+    /// A leading "idea:" / "💡" or "task:" / "todo:" says which and is taken off; else a line with a date, time, plan or estimate
+    /// (hasFacts) is a task, one that reads like a thought ("what if…", "maybe…", a question) an idea, and anything else a task.
+    public static func captureKind(_ text: String, hasFacts: Bool) -> CaptureKind {
+        let t = trim(text)
+        if let rest = saidIdea(t) { return CaptureKind(kind: "idea", text: trim(rest), said: true) }
+        if let rest = saidTask(t) { return CaptureKind(kind: "task", text: trim(rest), said: true) }
+        if !hasFacts && (thought(t) || t.hasSuffix("?")) { return CaptureKind(kind: "idea", text: t, said: false) }
+        return CaptureKind(kind: "task", text: t, said: false)
+    }
+    private static let seps: Set<Character> = [":", "-", "–", "—"]
+    private static func dropSpaces(_ s: Substring) -> Substring { s.drop { $0.isWhitespace } }
+    /// after a word (case aside) at the start: the rest, or nil
+    private static func after(_ s: Substring, _ word: String) -> Substring? {
+        guard s.count >= word.count, s.prefix(word.count).lowercased() == word else { return nil }
+        return s.dropFirst(word.count)
+    }
+    /// "idea", spaces, one of : - – — (the separator is needed)
+    private static func ideaSep(_ s: Substring) -> Substring? {
+        guard let r = after(s, "idea") else { return nil }
+        let r2 = dropSpaces(r)
+        guard let c = r2.first, seps.contains(c) else { return nil }
+        return r2.dropFirst()
+    }
+    private static func saidIdea(_ t: String) -> String? {
+        let s = Substring(t)
+        if s.first == "💡" {
+            var r = dropSpaces(s.dropFirst())
+            if let w = after(r, "idea") { r = dropSpaces(w) }
+            if let c = r.first, seps.contains(c) { r = r.dropFirst() }
+            return String(r)
+        }
+        return ideaSep(s).map(String.init)
+    }
+    private static func saidTask(_ t: String) -> String? {
+        let s = Substring(t)
+        for w in ["task", "todo", "to-do", "to do"] {
+            guard let r = after(s, w) else { continue }
+            let r2 = dropSpaces(r)
+            if let c = r2.first, seps.contains(c) { return String(r2.dropFirst()) }
+        }
+        return nil
+    }
+    private static let thoughts = ["what if", "maybe", "perhaps", "i wonder", "imagine", "how about", "wouldn't it be", "wouldn’t it be", "wouldnt it be",
+                                   "it would be nice", "it would be cool", "it would be good", "it would be great", "it would be fun",
+                                   "would be nice", "would be cool", "would be good", "would be great", "would be fun"]
+    private static func thought(_ t: String) -> Bool {
+        let l = t.lowercased()
+        if thoughts.contains(where: { l.hasPrefix($0) }) { return true }
+        // "idea" as a whole word ("ideally" is not)
+        guard l.hasPrefix("idea") else { return false }
+        let next = l.dropFirst(4).first
+        return next == nil || !(next!.isLetter || next!.isNumber || next! == "_")
     }
     public static func rename(_ items: [Idea], _ id: String, _ title: String, now: String?) -> [Idea] {
         let t = line(title)

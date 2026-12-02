@@ -1,0 +1,21 @@
+{
+  "about": "Capture: a line as a task or an idea (renderer/src/ideas.js captureKind, NexusCore Ideas.captureKind). hasFacts: the task reading found a date, time, plan or estimate.",
+  "cases": [
+    { "text": "essay draft by fri 2h", "hasFacts": true, "expect": { "kind": "task", "text": "essay draft by fri 2h", "said": false } },
+    { "text": "buy printer paper", "hasFacts": false, "expect": { "kind": "task", "text": "buy printer paper", "said": false } },
+    { "text": "idea: a timer that hides WhatsApp", "hasFacts": false, "expect": { "kind": "idea", "text": "a timer that hides WhatsApp", "said": true } },
+    { "text": "Idea - flashcards from my boards", "hasFacts": false, "expect": { "kind": "idea", "text": "flashcards from my boards", "said": true } },
+    { "text": "💡 study playlist", "hasFacts": false, "expect": { "kind": "idea", "text": "study playlist", "said": true } },
+    { "text": "idea: ask Ms Lee about the IA tomorrow", "hasFacts": true, "expect": { "kind": "idea", "text": "ask Ms Lee about the IA tomorrow", "said": true } },
+    { "text": "task: what if the hub dies", "hasFacts": false, "expect": { "kind": "task", "text": "what if the hub dies", "said": true } },
+    { "text": "todo: email Mr Khan?", "hasFacts": false, "expect": { "kind": "task", "text": "email Mr Khan?", "said": true } },
+    { "text": "what if Nexus read my Schoology comments", "hasFacts": false, "expect": { "kind": "idea", "text": "what if Nexus read my Schoology comments", "said": false } },
+    { "text": "Maybe learn the guitar", "hasFacts": false, "expect": { "kind": "idea", "text": "Maybe learn the guitar", "said": false } },
+    { "text": "it would be nice to see study time per subject", "hasFacts": false, "expect": { "kind": "idea", "text": "it would be nice to see study time per subject", "said": false } },
+    { "text": "wouldn’t it be cool to have a focus timer", "hasFacts": false, "expect": { "kind": "idea", "text": "wouldn’t it be cool to have a focus timer", "said": false } },
+    { "text": "should the planner show exams?", "hasFacts": false, "expect": { "kind": "idea", "text": "should the planner show exams?", "said": false } },
+    { "text": "what if I start the IA on monday", "hasFacts": true, "expect": { "kind": "task", "text": "what if I start the IA on monday", "said": false } },
+    { "text": "ideally finish chem notes", "hasFacts": false, "expect": { "kind": "task", "text": "ideally finish chem notes", "said": false } },
+    { "text": "  ", "hasFacts": false, "expect": { "kind": "task", "text": "", "said": false } }
+  ]
+}
