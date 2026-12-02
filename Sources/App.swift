@@ -398,11 +398,17 @@ struct RootView: View {
             detail
                 .claudeColumnButton(screen ?? .today, store: store, looking: lookingName)
                 .navigationDestination(for: Screen.self) { s in
-                    screenView(s, go: openOnTop)
+                    // a page's links go through PagePushes: RootView's state written from this closure later was dropped
+                    screenView(s, go: { PagePushes.shared.asked.append($0) })
                         .claudeColumnButton(s, store: store, looking: lookingName)
                 }
         }
         .onChange(of: detailPath) { old, new in NavTrace.note("path \(old.count) -> \(new.count)") }
+        .onChange(of: PagePushes.shared.asked) { _, asked in
+            guard !asked.isEmpty else { return }
+            PagePushes.shared.asked = []
+            for s in asked { openOnTop(s) }
+        }
         .id(DetailKey(screen: screen, round: detailRound))
         .inspector(isPresented: Binding(get: { claude.presented != nil && screen != .claude && store.openBoard == nil }, set: { if !$0 { claude.presented = nil } })) {
             // its own header row in view (an inspector's toolbar items would join the screen's toolbar, even while it is closed)
@@ -723,6 +729,15 @@ struct RootView: View {
         default: tab = .more; morePath = [s]
         }
     }
+}
+
+/// The links of a page opened on top (a Study page, the question bank) on the iPad: RootView opens them (openOnTop). A closure
+/// handed to a page from `navigationDestination(for:)` that set RootView's state itself was ignored (the push never reached the
+/// path, Dec 2 2026), so the pages ask here and RootView, watching, does it.
+@Observable
+final class PagePushes {
+    static let shared = PagePushes()
+    var asked: [Screen] = []
 }
 
 /// Picks a screen in the iPad's sidebar (a workstream just made opens there, and the sidebar follows); nil on the iPhone.
