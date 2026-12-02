@@ -88,7 +88,10 @@ struct MailView: View {
                     HStack(spacing: 6) {
                         ForEach(views) { v in
                             MailChip(label: v.label, icon: v.icon, count: v.count, on: view == v.id && searched.isEmpty, duet: v.id == "flagged") {
+                                // Same view tapped while showing search results: onChange(of: view) won't fire, so reload here.
+                                let same = view == v.id && !searched.isEmpty
                                 withAnimation(Kit.snap) { searched = ""; query = ""; view = v.id }
+                                if same { Task { await load() } }
                             }
                             .accessibilityIdentifier("mail-view-\(v.id.replacingOccurrences(of: ":", with: "-"))")
                         }
