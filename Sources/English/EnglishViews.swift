@@ -5,8 +5,10 @@ import NexusCore
 /// - Quotes: the bank, found by words, work, theme and character (the Quotes deck itself is in Memorize, as on the laptop)
 /// - Map: each theme and character across the Nights or chapters, by how many quotes there are; a square opens its quotes
 /// - Skills: next steps, every skill's standing with how to get better and the evidence from your writing, the focus (up to three)
+/// - Paper 1: the unseen texts beside their guides, a plan clock, annotating on a board, the plans Claude checked (EnglishPaper1Views)
+/// - Types: the text type guides and every term
 /// - Essays: the marked essays, each opened to read its marks and notes
-/// Quotes are added, and essays written and marked, on the laptop.
+/// Quotes and texts are added, and essays written and marked, on the laptop.
 struct EnglishHome: View {
     let workstreamId: String
     @Environment(NexusStore.self) private var store
@@ -14,7 +16,7 @@ struct EnglishHome: View {
     @State private var filter = English.Filter()
     var lib: EnglishLibrary { .shared }
 
-    enum Tab: String, CaseIterable, Identifiable { case quotes = "Quotes", map = "Map", skills = "Skills", essays = "Essays"; var id: String { rawValue } }
+    enum Tab: String, CaseIterable, Identifiable { case quotes = "Quotes", map = "Map", paper1 = "Paper 1", types = "Types", skills = "Skills", essays = "Essays"; var id: String { rawValue } }
 
     var body: some View {
         let d = lib.data(workstreamId)
@@ -28,6 +30,8 @@ struct EnglishHome: View {
             switch tab {
             case .quotes: EnglishQuotes(d: d, filter: $filter)
             case .map: EnglishMap(d: d) { f in filter = f; tab = .quotes }
+            case .paper1: EnglishPaper1List(workstreamId: workstreamId, d: d)
+            case .types: EnglishTypesList(d: d)
             case .skills: EnglishSkills(workstreamId: workstreamId, d: d)
             case .essays: EnglishEssays(d: d)
             }
