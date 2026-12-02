@@ -35,6 +35,8 @@ struct BankView: View {
     @AppStorage("bank.markschemes") private var showMs = false
     /// finding papers (the practice sheet finder's filters, and where each is from), their order, and all of them shown
     @State private var pf: PaperFilter
+    /// the paper whose board is being made (finding a board already holding it reads the subject's boards): "Opening…" on it
+    @State private var opening: String?
     @State private var pOrder: String
     @State private var allPapers = false
 
@@ -67,6 +69,9 @@ struct BankView: View {
             List {
                 if let b {
                     content(b)
+                } else {
+                    HStack(spacing: 8) { ProgressView(); Text("Opening the question bank…").foregroundStyle(.secondary) }
+                        .accessibilityIdentifier("bank-loading")
                 }
             }
             .listStyle(.insetGrouped)
@@ -78,6 +83,7 @@ struct BankView: View {
             }
         }
         .onAppear { if let f = lib.filters[listKey] { filter = f } }
+        .onChange(of: store.openBoard?.path) { _, _ in opening = nil }
         .onChange(of: filter) { _, f in lib.filters[listKey] = f }
         .onChange(of: pf) { _, f in Self.paperFilters[workstreamId] = f }
         .onChange(of: pOrder) { _, o in Self.paperOrders[workstreamId] = o }
@@ -346,6 +352,10 @@ struct BankView: View {
                 }
                 .buttonStyle(.borderless)
                 .accessibilityIdentifier("bank-paper-title")
+                if opening == p.path {
+                    HStack(spacing: 4) { ProgressView().controlSize(.mini); Text("Opening…").font(.nx(.caption)).foregroundStyle(.secondary) }
+                        .accessibilityIdentifier("bank-paper-opening")
+                }
                 if p.isClass { Chip(text: "class", color: Theme.soon) }
                 if p.working { Chip(text: "working on", color: Theme.accent) }
                 if !p.isClass {
@@ -395,7 +405,13 @@ struct BankView: View {
 
     /// The paper's board, or Write on it for a paper with none yet.
     private func openBoard(_ p: BankLibrary.Paper) {
-        if let b = p.boards.first { store.openBoard = .init(path: b, focus: nil) } else if p.isPdf { store.writeOn(pdf: p.path) }
+        if let b = p.boards.first { store.openBoard = .init(path: b, focus: nil); return }
+        guard p.isPdf, opening == nil else { return }
+        opening = p.path
+        store.writeOn(pdf: p.path)
+        // the board opens over the list; if it doesn't (a toast instead), the sign goes after a while
+        let path = p.path
+        DispatchQueue.main.asyncAfter(deadline: .now() + 30) { if opening == path { opening = nil } }
     }
 
     // MARK: the filters
@@ -436,14 +452,14 @@ struct BankView: View {
     private func filterMenu(_ b: BankLibrary.Bank) -> some View {
         let n = [filter.unit, filter.type, filter.command, filter.mark, filter.written, filter.difficulty, filter.origin, filter.level].filter { !$0.isEmpty }.count
         return Menu {
-            Menu("Unit") { Picker("Unit", selection: $filter.unit) { ForEach(Self.unitOptions(b), id: \.id) { Text($0.label).tag($0.id) } } }
-            Menu("Type") { Picker("Type", selection: $filter.type) { ForEach(Self.typeOptions(b), id: \.id) { Text($0.label).tag($0.id) } } }
-            Menu("Command") { Picker("Command", selection: $filter.command) { ForEach(Self.commandOptions(b), id: \.id) { Text($0.label).tag($0.id) } } }
-            Menu("Marked") { Picker("Marked", selection: $filter.mark) { ForEach(Self.markOptions, id: \.id) { Text($0.label).tag($0.id) } } }
-            Menu("Written") { Picker("Written", selection: $filter.written) { ForEach(Self.writtenOptions, id: \.id) { Text($0.label).tag($0.id) } } }
-            Menu("Difficulty") { Picker("Difficulty", selection: $filter.difficulty) { ForEach(Self.difficultyOptions, id: \.id) { Text($0.label).tag($0.id) } } }
-            Menu("Where it's from") { Picker("Where it's from", selection: $filter.origin) { ForEach(Self.originOptions(b), id: \.id) { Text($0.label).tag($0.id) } } }
-            Menu("Level") { Picker("Level", selection: $filter.level) { ForEach(Self.levelOptions, id: \.id) { Text($0.label).tag($0.id) } } }
+            multiMenu("Unit", $filter.unit, Self.unitOptions(b))
+            multiMenu("Type", $filter.type, Self.typeOptions(b))
+            multiMenu("Command", $filter.command, Self.commandOptions(b))
+            multiMenu("Marked", $filter.mark, Self.markOptions)
+            multiMenu("Written", $filter.written, Self.writtenOptions)
+            multiMenu("Difficulty", $filter.difficulty, Self.difficultyOptions)
+            multiMenu("Where it's from", $filter.origin, Self.originOptions(b))
+            multiMenu("Level", $filter.level, Self.levelOptions)
         } label: {
             Label(n == 0 ? "Filter" : "Filter (\(n))", systemImage: n == 0 ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
                 .font(.nx(.callout, n == 0 ? .regular : .semibold))
@@ -468,11 +484,42 @@ struct BankView: View {
     static func originOptions(_ b: BankLibrary.Bank) -> Options { [(id: "", label: "From anywhere")] + b.origins.map { (id: $0.key, label: $0.label) } }
     static let levelOptions: Options = [(id: "", label: "HL or SL"), (id: "SL", label: "SL"), (id: "HL", label: "HL")]
 
+    /// A filter's menu: several choices at once (kept as "a|b", as the laptop's bank takes them; any of them matches); a choice
+    /// tapped again goes, and the first line (its "any") clears them.
+    static func toggled(_ value: String, _ id: String) -> String {
+        guard !id.isEmpty else { return "" }
+        var on = value.split(separator: "|").map(String.init)
+        if let i = on.firstIndex(of: id) { on.remove(at: i) } else { on.append(id) }
+        return on.joined(separator: "|")
+    }
+
+    /// The iPhone's submenu of one filter, with the same choosing as `chip`.
+    private func multiMenu(_ title: String, _ value: Binding<String>, _ options: Options) -> some View {
+        let picked = value.wrappedValue.split(separator: "|").map(String.init)
+        return Menu(picked.isEmpty ? title : "\(title) (\(picked.count))") {
+            ForEach(options, id: \.id) { o in
+                Button {
+                    value.wrappedValue = Self.toggled(value.wrappedValue, o.id)
+                } label: {
+                    if !o.id.isEmpty && picked.contains(o.id) { Label(o.label, systemImage: "checkmark") } else { Text(o.label) }
+                }
+            }
+        }
+    }
+
     private func chip(_ title: String, _ value: Binding<String>, _ options: Options, id: String? = nil) -> some View {
-        let on = !value.wrappedValue.isEmpty
-        let text = on ? (options.first { $0.id == value.wrappedValue }?.label ?? value.wrappedValue) : (options.first?.label ?? title)
+        let picked = value.wrappedValue.split(separator: "|").map(String.init)
+        let on = !picked.isEmpty
+        let words = picked.map { p in options.first { $0.id == p }?.label ?? p }
+        let text = on ? (words.count > 1 ? "\(words[0]) + \(words.count - 1)" : words[0]) : (options.first?.label ?? title)
         return Menu {
-            Picker(title, selection: value) { ForEach(options, id: \.id) { Text($0.label).tag($0.id) } }
+            ForEach(options, id: \.id) { o in
+                Button {
+                    value.wrappedValue = Self.toggled(value.wrappedValue, o.id)
+                } label: {
+                    if !o.id.isEmpty && picked.contains(o.id) { Label(o.label, systemImage: "checkmark") } else { Text(o.label) }
+                }
+            }
         } label: {
             HStack(spacing: 4) {
                 Text(text).lineLimit(1)

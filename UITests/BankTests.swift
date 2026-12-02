@@ -84,8 +84,11 @@ final class BankTests: XCTestCase {
         XCTAssertTrue(past.waitForExistence(timeout: 5), "Where it's from has no Past years' school tests")
         past.tap()
         sleep(1)
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Mole & Atomic Structure'")).firstMatch.waitForExistence(timeout: 5),
-                      "the past year's test isn't listed")
+        // the list draws only the rows on screen, and the papers sit under Working on: scroll to it (Dec 2, PR #89)
+        let atomic = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Mole & Atomic Structure'")).firstMatch
+        var pastSwipes = 0
+        while !atomic.exists && pastSwipes < 4 { app.collectionViews.firstMatch.swipeUp(velocity: .slow); pastSwipes += 1 }
+        XCTAssertTrue(atomic.waitForExistence(timeout: 5), "the past year's test isn't listed")
         shot("pad-bank-papers-past-tests")
         tap("bank-papers-clear", "no Clear for the papers' filters")
         sleep(1)

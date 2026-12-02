@@ -333,14 +333,13 @@ struct PaperFilter: Equatable, Hashable {
     func keeps(_ p: BankLibrary.Paper) -> Bool {
         let f = find.trimmingCharacters(in: .whitespaces).lowercased()
         if !f.isEmpty && !"\(p.title) \(p.whereOn ?? "") \(p.unit ?? "")".lowercased().contains(f) { return false }
-        if !origin.isEmpty && !p.origin.contains(origin) { return false }
-        if !kind.isEmpty && p.kind != kind { return false }
-        if !unit.isEmpty && !p.covers.contains(where: { Self.sameUnit(unit, $0) }) { return false }
-        if !level.isEmpty && !(p.level ?? "").contains(level) { return false }
-        if ms == "with" && p.markscheme == nil { return false }
-        if ms == "none" && p.markscheme != nil { return false }
-        if era == "unknown" ? p.era != nil : (!era.isEmpty && p.era != era) { return false }
-        return true
+        // each list's choices joined by "|": a paper passes a list when it matches any of them
+        func any(_ v: String, _ ok: (String) -> Bool) -> Bool { v.isEmpty || v.split(separator: "|").contains { ok(String($0)) } }
+        return any(origin) { p.origin.contains($0) } && any(kind) { p.kind == $0 }
+            && any(unit) { u in p.covers.contains { Self.sameUnit(u, $0) } }
+            && any(level) { (p.level ?? "").contains($0) }
+            && any(ms) { $0 == "with" ? p.markscheme != nil : p.markscheme == nil }
+            && any(era) { $0 == "unknown" ? p.era == nil : p.era == $0 }
     }
 }
 
