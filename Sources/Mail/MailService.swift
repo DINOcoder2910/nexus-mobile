@@ -1,0 +1,221 @@
+import Foundation
+import NexusCore
+
+/// Mail's questions (NexusCore MailBox): each goes to the hub (`POST /v2/mail` {cmd, args}), which hands it to the G14's Nexus, which
+/// holds the Gmail sign-in the laptop handed over (the laptop's Settings › Mail › Use this Gmail on the iPad and iPhone). The answers
+/// are the laptop's own. `-NexusTestMail` answers from a small pretend mailbox here instead (MailFake), for the UI tests.
+@MainActor
+@Observable
+final class MailService {
+    static let shared = MailService()
+    static let test = ProcessInfo.processInfo.arguments.contains("-NexusTestMail")
+
+    private(set) var status = MailBox.Status()
+    /// The status has been asked once (so "not set up" isn't shown before the hub has answered).
+    private(set) var loaded = false
+    /// Why the hub couldn't be asked (no hub set up, the G14 is off, …).
+    private(set) var problem: String?
+    /// What was sent, archived or changed, so the lists look again.
+    private(set) var version = 0
+    private let fake = MailFake()
+
+    func refresh() async {
+        do {
+            let v = try await call("mailStatus")
+            status = MailBox.status(v)
+            problem = nil
+        } catch {
+            problem = (error as? MailError)?.words ?? error.localizedDescription
+        }
+        loaded = true
+    }
+
+    func changed() { version += 1 }
+
+    func call(_ cmd: String, _ args: [(String, JSONValue)] = []) async throws -> JSONValue {
+        let a = JSONValue.object(args)
+        if Self.test {
+            try? await Task.sleep(for: .milliseconds(150))
+            return try fake.answer(cmd, a)
+        }
+        let d = UserDefaults.standard
+        let token = (Keychain.get("hub-token") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let hub = HTTPSyncTransport.hubURL(d.string(forKey: "sync.hubAddress") ?? ""), !token.isEmpty else {
+            throw MailError(words: "Set up sync with the hub first (Settings › Sync). Mail comes through it.")
+        }
+        var r = URLRequest(url: hub.appendingPathComponent("v2/mail"))
+        r.httpMethod = "POST"
+        r.timeoutInterval = cmd == "mailAttachment" ? 120 : 40
+        r.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
+        r.setValue(d.string(forKey: "sync.deviceName") ?? Device.name, forHTTPHeaderField: "X-Nexus-Device")
+        r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        r.httpBody = Data(JSONValue.object([("cmd", .string(cmd)), ("args", a)]).text.utf8)
+        let (data, resp) = try await URLSession.shared.data(for: r)
+        let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
+        let v = try? JSONValue.parse(String(decoding: data, as: UTF8.self))
+        if code == 404 { throw MailError(words: "The hub has no Mail yet: update it on the G14.") }
+        if code == 401 { throw MailError(words: "The hub refused this \(Device.name)'s token. Check it in Settings › Sync.") }
+        if let e = v?["error"]?.string { throw MailError(words: e) }
+        if code != 200 { throw MailError(words: "The hub answered with an error (\(code)).") }
+        return v?["ok"] ?? .null
+    }
+}
+
+struct MailError: Error { let words: String }
+
+/// The pretend mailbox for `-NexusTestMail`: Claude Duet's "Needs reply" mail from Viral Doshi's office with Duet's draft in it, a class
+/// mail with a PDF, a newsletter, and what was sent. It answers the commands the screens use, the laptop's way.
+@MainActor
+final class MailFake {
+    struct Msg { var id: String; var from: String; var addr: String; var mine: Bool; var to: String; var cc: String; var text: String; var at: Double; var draft: Bool; var att: Bool }
+    struct Thread { var id: String; var subject: String; var labels: Set<String>; var msgs: [Msg] }
+    private var threads: [Thread]
+    private(set) var sent: [JSONValue] = []
+
+    init() {
+        let now = Date().timeIntervalSince1970 * 1000
+        let min = 60_000.0
+        threads = [
+            Thread(id: "t3", subject: "Redox practice set", labels: ["INBOX", "UNREAD", "Label_2"], msgs: [
+                Msg(id: "m3", from: "Ms Rao", addr: "ms.rao@school.example", mine: false, to: "me@example.com", cc: "",
+                    text: "Hi all,\n\nThe redox set is attached. Due Thursday.\n\nMs Rao", at: now - 50 * min, draft: false, att: true)]),
+            Thread(id: "t1", subject: "Third meeting: Friday, 4th December at 5:00pm", labels: ["INBOX", "Label_1", "STARRED"], msgs: [
+                Msg(id: "m1", from: "Syanne (Viral Doshi's office)", addr: "office@doshi.example", mine: false, to: "Ali <ali@example.com>",
+                    cc: "Umaima <umaima@example.com>, Me <me@example.com>",
+                    text: "Dear Ali,\n\nMr. Doshi can meet the final 10 universities shortlist on Friday, 4th December at 5:00pm, at our Tardeo office.\nPlease confirm by tomorrow.\n\nRegards,\nSyanne",
+                    at: now - 26 * 60 * min, draft: false, att: false),
+                Msg(id: "m5", from: "Me", addr: "me@example.com", mine: true, to: "office@doshi.example", cc: "umaima@example.com",
+                    text: "Hi,\n\nThank you for the appointment on such short notice. We can come to meet Mr. Doshi on Friday, 4th December at 5:00pm.\n\nThank you,\nAli",
+                    at: now - 20 * min, draft: true, att: false)]),
+            Thread(id: "t2", subject: "This week in revision", labels: ["INBOX", "UNREAD"], msgs: [
+                Msg(id: "m2", from: "Study Weekly", addr: "news@study.example", mine: false, to: "me@example.com", cc: "",
+                    text: "This week: three new chemistry papers and a revision guide.", at: now - 3 * 60 * min, draft: false, att: false)]),
+            Thread(id: "t4", subject: "Notes from Tuesday", labels: ["SENT"], msgs: [
+                Msg(id: "m4", from: "Me", addr: "me@example.com", mine: true, to: "Ben <ben@example.com>", cc: "", text: "Here are the notes.",
+                    at: now - 5 * 24 * 60 * min, draft: false, att: false)]),
+        ]
+    }
+
+    private typealias Fields = [(String, JSONValue)]
+
+    private func status() -> JSONValue {
+        let unread = threads.filter { $0.labels.contains("INBOX") && $0.labels.contains("UNREAD") }.count
+        let flagged = threads.filter { $0.labels.contains("Label_1") }.count
+        let l1: Fields = [("id", .string("Label_1")), ("name", .string("Needs reply"))]
+        let l2: Fields = [("id", .string("Label_2")), ("name", .string("School"))]
+        var o: Fields = [("connected", .bool(true)), ("email", .string("me@example.com")), ("flagLabel", .string("Needs reply"))]
+        o.append(("unread", .number(Double(unread))))
+        o.append(("flagged", .number(Double(flagged))))
+        o.append(("error", .string("")))
+        o.append(("reconnect", .bool(false)))
+        o.append(("labels", .array([.object(l1), .object(l2)])))
+        return .object(o)
+    }
+
+    private func labelList(_ t: Thread) -> JSONValue { .array(t.labels.sorted().map { JSONValue.string($0) }) }
+    private func latest(_ t: Thread) -> Double { t.msgs.map(\.at).max() ?? 0 }
+
+    private func row(_ t: Thread, draft: String? = nil) -> JSONValue {
+        let last = t.msgs.last { !$0.draft } ?? t.msgs[0]
+        let who = draft != nil ? "Me" : last.from
+        let rid: String = draft.map { "draft:" + $0 } ?? t.id
+        let snippet = String(last.text.prefix(90)).replacingOccurrences(of: "\n", with: " ")
+        let count = Double(t.msgs.filter { !$0.draft }.count)
+        var o: Fields = [("id", .string(rid)), ("subject", .string(t.subject)), ("from", .string(who))]
+        o.append(("snippet", .string(snippet)))
+        o.append(("at", .number(latest(t))))
+        o.append(("unread", .bool(t.labels.contains("UNREAD"))))
+        o.append(("starred", .bool(t.labels.contains("STARRED"))))
+        o.append(("labels", labelList(t)))
+        o.append(("count", .number(count)))
+        if let d = draft { o.append(("draft", .string(d))) } else { o.append(("draft", .null)) }
+        return .object(o)
+    }
+
+    private func message(_ m: Msg, in t: Thread) -> JSONValue {
+        var o: Fields = [("id", .string(m.id)), ("from", .string(m.from)), ("fromAddr", .string(m.addr)), ("mine", .bool(m.mine))]
+        o.append(("to", .string(m.to)))
+        o.append(("cc", .string(m.cc)))
+        o.append(("replyTo", .string("")))
+        o.append(("subject", .string(m.draft ? "Re: " + t.subject : t.subject)))
+        o.append(("messageId", .string("<\(m.id)@example>")))
+        o.append(("references", .string("")))
+        o.append(("at", .number(m.at)))
+        o.append(("text", .string(m.text)))
+        o.append(("html", .null))
+        o.append(("draft", .bool(m.draft)))
+        o.append(("unread", .bool(false)))
+        var atts: [JSONValue] = []
+        if m.att {
+            let a: Fields = [("id", .string("att1")), ("name", .string("redox-set.pdf")), ("size", .number(2048)), ("mime", .string("application/pdf"))]
+            atts.append(.object(a))
+        }
+        o.append(("attachments", .array(atts)))
+        return .object(o)
+    }
+
+    func answer(_ cmd: String, _ a: JSONValue) throws -> JSONValue {
+        let arg = { (k: String) in a[k]?.string ?? "" }
+        switch cmd {
+        case "mailStatus", "mailSync": return status()
+        case "mailList":
+            let view = arg("view").isEmpty ? "inbox" : arg("view")
+            let q = arg("q").lowercased()
+            let sorted = threads.sorted { latest($0) > latest($1) }
+            if view == "drafts" && q.isEmpty {
+                return .object([("items", .array(sorted.filter { $0.msgs.contains { $0.draft } }.map { row($0, draft: "r1") })), ("next", .null)])
+            }
+            let named: [String: String] = ["inbox": "INBOX", "flagged": "Label_1", "starred": "STARRED", "sent": "SENT"]
+            var want: String? = named[view]
+            if want == nil && view.hasPrefix("label:") { want = String(view.dropFirst(6)) }
+            if !q.isEmpty { want = nil }
+            let items = sorted.filter { t in
+                if let w = want, !t.labels.contains(w) { return false }
+                if t.labels.contains("TRASH") { return false }
+                if !q.isEmpty { return (t.subject + " " + t.msgs.map { $0.from + " " + $0.text }.joined(separator: " ")).lowercased().contains(q) }
+                return true
+            }
+            return .object([("items", .array(items.map { row($0) })), ("next", .null)])
+        case "mailThread":
+            guard let i = threads.firstIndex(where: { $0.id == arg("id") }) else { throw MailError(words: "That conversation is gone.") }
+            threads[i].labels.remove("UNREAD")
+            let t = threads[i]
+            let msgs: [JSONValue] = t.msgs.map { message($0, in: t) }
+            var o: Fields = [("id", .string(t.id)), ("subject", .string(t.subject)), ("labels", labelList(t))]
+            o.append(("starred", .bool(t.labels.contains("STARRED"))))
+            o.append(("messages", .array(msgs)))
+            o.append(("link", .string("https://mail.google.com/mail/u/0/#all/" + t.id)))
+            return .object(o)
+        case "mailModify", "mailTrash", "mailUndo":
+            guard let i = threads.firstIndex(where: { $0.id == arg("id") }) else { throw MailError(words: "That conversation is gone.") }
+            let ids = { (k: String) in (a[k]?.array ?? []).compactMap(\.string).map { $0 == "flag" ? "Label_1" : $0 } }
+            if cmd == "mailTrash" { threads[i].labels.insert("TRASH") }
+            for l in ids("add") { threads[i].labels.insert(l) }
+            for l in ids("remove") { threads[i].labels.remove(l) }
+            return .object([("id", .string(threads[i].id))])
+        case "mailDraft":
+            guard let t = threads.first(where: { $0.msgs.contains { $0.draft } }), let m = t.msgs.first(where: { $0.draft }) else { throw MailError(words: "That draft is gone.") }
+            let o: Fields = [("draftId", .string("r1")), ("threadId", .string(t.id)), ("to", .string(m.to)), ("cc", .string(m.cc)),
+                             ("subject", .string("Re: " + t.subject)), ("body", .string(m.text)), ("inReplyTo", .string("<m1@example>")), ("references", .string(""))]
+            return .object(o)
+        case "mailSend":
+            sent.append(a)
+            if !arg("draftId").isEmpty, let i = threads.firstIndex(where: { $0.msgs.contains { $0.draft } }) {
+                threads[i].msgs.removeAll { $0.draft }
+            }
+            let tid = arg("threadId")
+            let body = arg("body")
+            let msg = Msg(id: "s\(sent.count)", from: "Me", addr: "me@example.com", mine: true, to: arg("to"), cc: arg("cc"), text: body,
+                          at: Date().timeIntervalSince1970 * 1000, draft: false, att: false)
+            if let i = threads.firstIndex(where: { $0.id == tid }) { threads[i].msgs.append(msg); threads[i].labels.insert("SENT") }
+            else { threads.append(Thread(id: "t\(100 + sent.count)", subject: arg("subject"), labels: ["SENT"], msgs: [msg])) }
+            return .object([("id", .string(msg.id)), ("threadId", .string(tid))])
+        case "mailSaveDraft": return .object([("draftId", .string("r9"))])
+        case "mailAttachment":
+            let data = Data("%PDF-1.4 pretend".utf8).base64EncodedString()
+            let o: Fields = [("name", .string("redox-set.pdf")), ("size", .number(9)), ("program", .bool(false)), ("data", .string(data))]
+            return .object(o)
+        default: throw MailError(words: "Not here: \(cmd)")
+        }
+    }
+}

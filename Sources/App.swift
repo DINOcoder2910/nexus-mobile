@@ -176,6 +176,8 @@ enum Screen: Hashable {
     case recordings
     /// Drop: files sent between your devices through the hub (Drop/ at the data folder's top).
     case drop
+    /// Mail: the laptop's Gmail through the hub (Sources/Mail).
+    case mail
     /// A subject's page (a workstream in the new look: its next tasks, notebooks, study and files), and its Study page.
     case subject(String), studyPage(String)
     /// A Spanish subject's Oral practice page (Today's From Study oral card).
@@ -296,6 +298,7 @@ struct RootView: View {
             case "snap": RecordingService.shared.snap()
             // the laptop's alerts through ntfy (files in Drop), and your laptop's buttons (DeviceLinkService)
             case "drop": screen = .drop
+            case "mail": screen = .mail
             case "devices":
                 Task { @MainActor in
                     if let words = await DeviceLinkService.shared.open(url) { store.toast = .init(message: words) }
@@ -531,6 +534,7 @@ struct RootView: View {
         case .files(let path): return path.isEmpty ? "Files (the data folder)" : "Files: \(path)"
         case .recordings: return "Recordings (recordings/)"
         case .drop: return "Drop (files sent between your devices, Drop/)"
+        case .mail: return "Mail (your Gmail, through the hub)"
         case .subject(let id): return store.workstream(id).map { "\($0.name)'s page (\($0.folder))" } ?? id
         case .studyPage(let id): return store.workstream(id).map { "\($0.name)'s Study (\($0.folder)/study)" } ?? id
         case .oralPage(let id): return store.workstream(id).map { "\($0.name)'s Oral practice (\($0.folder)/study/spanish/oral)" } ?? id
@@ -639,6 +643,7 @@ struct RootView: View {
             case .claude: ClaudeChatView()
             case .recordings: RecordingsView()
             case .drop: DropView()
+            case .mail: MailView()
             case .subject(let id): SubjectPage(workstreamId: id, go: go)
             case .studyPage(let id): StudyPage(workstreamId: id)
             case .oralPage(let id): OralPage(workstreamId: id)

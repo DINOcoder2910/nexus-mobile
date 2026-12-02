@@ -18,6 +18,8 @@ struct StudyPage: View {
     @State private var openQuestion: BankTarget?
     /// back to the bank's questions list (a board opened from it closed)
     @State private var openList: BankTarget?
+    /// back to a maths practice paper (a board opened from it closed)
+    @State private var openMathsPaper: String?
     @Environment(\.pushPage) private var pushPage
 
     /// What the units card and the bank open: on top, in the stack's path (Screen.studyTheme…), so it stays and Back goes one page
@@ -63,6 +65,8 @@ struct StudyPage: View {
                 .navigationDestination(item: $openQuestion) { t in BankQuestionView(workstreamId: workstreamId, paper: t.paper, q: t.q) }
                 .navigationDestination(item: $openList) { t in BankView(workstreamId: workstreamId, paper: t.inPaper) }
         }
+        // back to a maths practice paper after its board (MathsPrepLibrary.returnTo)
+        .navigationDestination(item: $openMathsPaper) { key in MathsPrepPaperView(workstreamId: workstreamId, paper: key) }
         .onAppear { NavTrace.note("study appear") }
         .onDisappear { NavTrace.note("study gone") }
         .onChange(of: openTheme) { _, v in NavTrace.note("theme \(v ?? "nil")") }
@@ -80,6 +84,11 @@ struct StudyPage: View {
                 if r.target.list {
                     if let pushPage { pushPage(.bank(workstreamId, r.target.inPaper)) } else { openList = r.target }
                 } else { questionLink.wrappedValue = r.target }
+            }
+            // back from a board opened at a practice paper's question: that paper again
+            if store.openBoard == nil, let r = MathsPrepLibrary.shared.returnTo, r.workstream == workstreamId {
+                MathsPrepLibrary.shared.returnTo = nil
+                openMathsPaper = r.paper
             }
         }
         .quickLookPreview($preview)
@@ -124,7 +133,23 @@ struct StudyPage: View {
                     .accessibilityIdentifier("study-english")
                 }
             }
-            UnitsSection(study: s, openTheme: themeLink, openUnit: unitLink)
+            if MathsPrepLibrary.isMaths(s.workstream.name) {
+                Section {
+                    NavigationLink {
+                        MathsPrepHome(workstreamId: workstreamId)
+                    } label: {
+                        Label("Practice papers: made from your question bank, timed, marked", systemImage: "doc.text")
+                    }
+                    .accessibilityIdentifier("tool-maths-papers")
+                    NavigationLink {
+                        MathsDrillView(workstreamId: workstreamId)
+                    } label: {
+                        Label("No-calculator drill: three-minute rounds", systemImage: "gauge.with.dots.needle.67percent")
+                    }
+                    .accessibilityIdentifier("tool-maths-drill")
+                }
+            }
+                        UnitsSection(study: s, openTheme: themeLink, openUnit: unitLink)
             Section {
                 if s.decks.isEmpty {
                     Text("Put a deck in study/decks/ (a YAML file of cards) on the laptop and it shows here, with spaced-repetition review.")
@@ -138,6 +163,12 @@ struct StudyPage: View {
             }
             if s.isChemistry {
                 Section {
+                    NavigationLink {
+                        ChemPaper1View(workstreamId: workstreamId)
+                    } label: {
+                        Label("Paper 1: 1A multiple choice, 1B, timed", systemImage: "clock")
+                    }
+                    .accessibilityIdentifier("study-paper1")
                     StudyToolRows()
                 } header: {
                     SectionTitle(title: "Tools")

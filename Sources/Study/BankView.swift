@@ -13,7 +13,7 @@ struct BankTarget: Hashable, Identifiable {
 }
 
 /// The question bank (a subject's Study › Question bank), as the laptop's `Bank.tsx` has it: the papers first, the ones you're working
-/// on pinned on top, each with how much of it is written on and done; below them the questions, each with its unit, type, marks,
+/// on on top (pinned, or written on in the last two weeks and not all done), each with how much of it is written on and done; below them the questions, each with its unit, type, marks,
 /// command term and difficulty, filtered. A question opens on its own page (BankQuestionView). Sorting a paper is the laptop's: a paper
 /// it hasn't sorted shows "Sort it on the laptop". What it shows comes from the laptop's own backend (BankLibrary).
 struct BankView: View {
@@ -146,7 +146,7 @@ struct BankView: View {
             }
         }
         if paper == nil {
-            let pinned = b.papers.filter(\.pinned)
+            let pinned = BankLibrary.Paper.workingOn(b.papers)
             if !pinned.isEmpty {
                 Section {
                     ForEach(pinned) { p in PaperCard(workstreamId: workstreamId, paper: p, today: Days.today(), open: { show($0) }) }
@@ -236,7 +236,7 @@ struct BankView: View {
                 .buttonStyle(.borderless)
                 .accessibilityIdentifier("bank-paper-title")
                 if p.isClass { Chip(text: "class", color: Theme.soon) }
-                if p.pinned { Chip(text: "working on", color: Theme.accent) }
+                if p.working { Chip(text: "working on", color: Theme.accent) }
                 Spacer(minLength: 4)
                 Button { lib.pin(store, workstreamId, paper: p.path, on: !p.pinned) } label: {
                     Image(systemName: p.pinned ? "pin.fill" : "pin").foregroundStyle(p.pinned ? Theme.accent : .secondary)
@@ -439,7 +439,7 @@ struct PaperCard: View {
                 Spacer()
                 if let q = p.bookmark {
                     Button { open(BankTarget(paper: p.path, q: q)) } label: { Chip(text: "Go on at \(BankRow.qName(q))", icon: "bookmark.fill", color: Theme.accent) }
-                        .buttonStyle(.borderless)
+                        .buttonStyle(.borderless).accessibilityIdentifier("bank-paper-continue")
                 } else if let b = p.boards.first {
                     Button { store.openBoard = .init(path: b, focus: nil) } label: { Chip(text: "Open", icon: "pencil.and.scribble", color: Theme.accent) }
                         .buttonStyle(.borderless)
@@ -489,7 +489,7 @@ struct BankGlance: View {
                     } icon: { Image(systemName: "list.number") }
                 }
                 .accessibilityIdentifier("study-bank")
-                ForEach(b.papers.filter(\.pinned)) { p in PaperCard(workstreamId: workstreamId, paper: p, today: Days.today(), open: { open = $0 }) }
+                ForEach(BankLibrary.Paper.workingOn(b.papers)) { p in PaperCard(workstreamId: workstreamId, paper: p, today: Days.today(), open: { open = $0 }) }
                 if !review.isEmpty {
                     ForEach(review.prefix(5)) { r in
                         Button { open = BankTarget(paper: r.paper, q: r.q) } label: { QuestionRowView(r: r) }
@@ -499,8 +499,8 @@ struct BankGlance: View {
             } header: {
                 SectionTitle(title: "Question bank")
             } footer: {
-                if review.isEmpty && !b.papers.contains(where: \.pinned) {
-                    Text("Pin a paper you're working on and it stays here; questions marked Review later show here too.")
+                if review.isEmpty && !b.papers.contains(where: \.working) {
+                    Text("Papers you write on show here while you work on them (or pin one to keep it); questions marked Review later show here too.")
                 }
             }
             .task(id: lib.version) {

@@ -54,6 +54,14 @@ final class SpanishLibrary {
     var grades: [String: SpanishGradeRun] = [:]
     /// the text type picked for a prompt's piece (SpanishGradeRun.key), when it isn't the first the prompt offers
     var guidePicks: [String: String] = [:]
+    /// Each workstream's practice paper (the sitting is kept in UserDefaults until it is handed in).
+    @ObservationIgnored var papers: [String: SpanishPaperRun] = [:]
+    func paper(_ wsId: String) -> SpanishPaperRun {
+        if let r = papers[wsId] { return r }
+        let r = SpanishPaperRun(wsId: wsId)
+        papers[wsId] = r
+        return r
+    }
     @ObservationIgnored private var stamps: [String: String] = [:]
     @ObservationIgnored private var listStamp = ""
 
@@ -243,8 +251,25 @@ final class SpanishLibrary {
         } catch { problem = "Could not add the prompt: \(error.localizedDescription)"; return false }
     }
 
+    /// Claude's practice prompts added to prompts.yaml (read again first, so one added on the laptop is kept); returns how many.
+    func addClaudePrompts(_ store: NexusStore, _ wsId: String, answer: JSONValue?) -> Int {
+        guard let w = workstream(wsId) else { return 0 }
+        let path = w.folder + "/" + Spanish.P.prompts
+        let parsed = SpanishGrade.parsePrompts(read(store.folder, path))
+        guard parsed.ok else { problem = (parsed.error ?? "prompts.yaml does not parse") + ": Claude's prompts were not added."; return 0 }
+        let new = SpanishPaper.claudePrompts(answer, existing: parsed.prompts, day: Days.today())
+        guard !new.isEmpty else { return 0 }
+        do {
+            try write(store, path, SpanishGrade.serializePrompts(parsed.prompts + new))
+            data[wsId]?.prompts = parsed.prompts + new
+            store.didWrite(touched: [path])
+            return new.count
+        } catch { problem = "Could not add the prompts: \(error.localizedDescription)"; return 0 }
+    }
+
     /// A marked piece, saved as writing/<day> <words>.md; returns its path.
-    func savePiece(_ store: NexusStore, _ wsId: String, prompt: SpanishGrade.Prompt, text: String, count: SpanishGrade.Count, grade: SpanishGrade.Grade) -> String? {
+    func savePiece(_ store: NexusStore, _ wsId: String, prompt: SpanishGrade.Prompt, text: String, count: SpanishGrade.Count, grade: SpanishGrade.Grade,
+                   paper: (id: String, task: String, minutes: Int?)? = nil) -> String? {
         guard let w = workstream(wsId) else { return nil }
         let day = Days.today()
         let words = prompt.text.split(whereSeparator: { $0.isWhitespace }).prefix(6).joined(separator: " ")
@@ -252,8 +277,9 @@ final class SpanishLibrary {
         var path = base + ".md", n = 2
         while FileManager.default.fileExists(atPath: store.folder.appendingPathComponent(path).path) { path = "\(base) \(n).md"; n += 1 }
         do {
-            try write(store, path, SpanishGrade.pieceFile(prompt: prompt, text: text, count: count, grade: grade, day: day))
-            data[wsId]?.pieces.insert(.init(path: path, prompt: prompt.id, written: day, words: count.counted, total: grade.total), at: 0)
+            try write(store, path, SpanishGrade.pieceFile(prompt: prompt, text: text, count: count, grade: grade, day: day, paper: paper))
+            data[wsId]?.pieces.insert(.init(path: path, prompt: prompt.id, written: day, words: count.counted, total: grade.total,
+                                            paper: paper?.id ?? "", task: paper?.task ?? "", minutes: paper?.minutes), at: 0)
             store.didWrite(touched: [path])
             return path
         } catch { problem = "Could not save the piece: \(error.localizedDescription)"; return nil }

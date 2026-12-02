@@ -1,4 +1,4 @@
-// covers: Sources/English/**, NC/English.swift, Sources/Study/{StudyPage,StudyLibrary,StudyViews}.swift
+// covers: Sources/English/**, NC/English.swift, NC/EnglishPaper1.swift, Sources/Study/{StudyPage,StudyLibrary,StudyViews}.swift
 import XCTest
 
 /// English on the iPhone with the demo (-NexusEnglishDemo: an English workstream in the sample data with quotes, feedback, a focus and a
@@ -124,5 +124,29 @@ final class EnglishPhoneTests: XCTestCase {
         XCTAssertTrue(text("Both novels show servitude").waitForExistence(timeout: 10), "the essay didn't open")
         sleep(1)
         shot("phone-english-essay")
+    }
+
+    /// Paper 1 on the iPhone: the texts, one opened with its guide below it, and the text type guides.
+    func testPaper1OnTheIPhone() {
+        openStudyPage()
+        el("study-english").tap()
+        XCTAssertTrue(el("english-quote").waitForExistence(timeout: 10), "English didn't open")
+        tab("Paper 1")
+        let row = el("english-p1-text")
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "no Paper 1 texts")
+        shot("phone-english-p1-list")
+        row.tap()
+        XCTAssertTrue(el("english-p1-picture").waitForExistence(timeout: 10), "the text's picture isn't shown")
+        shot("phone-english-p1-text")
+        let guide = el("english-p1-count")
+        reveal(guide)
+        XCTAssertTrue(guide.waitForExistence(timeout: 5), "the guide isn't below the text")
+        shot("phone-english-p1-guide")
+        let back = app.navigationBars.buttons.matching(identifier: "BackButton").firstMatch
+        (back.waitForExistence(timeout: 3) ? back : app.navigationBars.buttons.firstMatch).tap()
+        sleep(1)
+        tab("Types")
+        XCTAssertTrue(el("english-type-speech").waitForExistence(timeout: 10), "no speech guide")
+        shot("phone-english-types")
     }
 }

@@ -1,0 +1,60 @@
+import XCTest
+@testable import NexusCore
+
+/// Mail through the hub (MailBox.swift): the laptop's answers read here, addresses, a reply to all, the words.
+final class MailBoxTests: XCTestCase {
+    func testAListAndAConversationAsTheLaptopAnswers() throws {
+        let list = try JSONValue.parse("""
+        {"items":[{"id":"t1","subject":"Third meeting","from":"Syanne (Viral Doshi's office)","people":[],"snippet":"Mr. Doshi can meet","at":1796155000000,"unread":false,"starred":true,"labels":["INBOX","Label_1"],"count":2,"history":"9","draft":null},
+        {"id":"draft:r1","subject":"Re: x","from":"Me","snippet":"","at":0,"unread":false,"starred":false,"labels":["DRAFT"],"count":1,"draft":"r1"}],"next":null,"view":"inbox"}
+        """)
+        let rows = MailBox.rows(list)
+        XCTAssertEqual(rows.count, 2)
+        XCTAssertEqual(rows[0].count, 2)
+        XCTAssertTrue(rows[0].starred)
+        XCTAssertNil(rows[0].draft)
+        XCTAssertEqual(rows[1].draft, "r1")
+
+        let t = try JSONValue.parse("""
+        {"id":"t1","subject":"Third meeting","labels":["INBOX"],"starred":false,"link":"https://mail.google.com/x","messages":[
+        {"id":"m1","from":"Syanne","fromAddr":"office@doshi.example","mine":false,"to":"Ali <ali@example.com>","cc":"Umaima <umaima@example.com>, Me <me@example.com>","replyTo":"","subject":"Third meeting","messageId":"<doshi-1@doshi.example>","references":"","at":1,"snippet":"","text":null,"html":"<p>Dear Ali,</p><p>Friday &amp; 5pm</p>","attachments":[{"id":"a1","name":"set.pdf","size":2048,"mime":"application/pdf","cid":""}],"unread":false,"draft":false}]}
+        """)
+        let c = try XCTUnwrap(MailBox.conversation(t))
+        XCTAssertEqual(c.messages[0].text, "Dear Ali,\n\nFriday & 5pm")
+        XCTAssertEqual(c.messages[0].attachments.first?.name, "set.pdf")
+        XCTAssertEqual(MailBox.size(2048), "2 KB")
+    }
+
+    func testReplyToAllLeavesMeOutAndQuotesANameWithBrackets() throws {
+        let m = MailBox.Message(id: "m1", from: "Syanne (Viral Doshi's office)", fromAddr: "office@doshi.example", mine: false,
+                                to: "Ali <ali@example.com>", cc: "Umaima <umaima@example.com>, Me <me@example.com>", replyTo: "",
+                                subject: "Third meeting", messageId: "<doshi-1@doshi.example>", references: "", at: 0, text: "Hi\nthere", draft: false, attachments: [])
+        let c = MailBox.Conversation(id: "t1", subject: "Third meeting", labels: [], starred: false, messages: [m], link: "")
+        let d = MailBox.reply(to: c, message: m, kind: .replyAll, me: "me@example.com", when: "Tue 1 Dec")
+        XCTAssertEqual(d.to, "\"Syanne (Viral Doshi's office)\" <office@doshi.example>")
+        XCTAssertEqual(d.cc, "Ali <ali@example.com>, Umaima <umaima@example.com>")
+        XCTAssertEqual(d.subject, "Re: Third meeting")
+        XCTAssertEqual(d.inReplyTo, "<doshi-1@doshi.example>")
+        XCTAssertEqual(d.threadId, "t1")
+        XCTAssertTrue(d.body.hasSuffix("> Hi\n> there"))
+        let f = MailBox.reply(to: c, message: m, kind: .forward, me: "me@example.com", when: "Tue 1 Dec")
+        XCTAssertEqual(f.subject, "Fwd: Third meeting")
+        XCTAssertEqual(f.to, "")
+        XCTAssertEqual(MailBox.addresses("\"Doe, Jo\" <jo@x.com>; ana@y.com"), ["\"Doe, Jo\" <jo@x.com>", "ana@y.com"])
+        XCTAssertEqual(MailBox.name("\"Doe, Jo\" <jo@x.com>"), "Doe, Jo")
+        XCTAssertEqual(MailBox.name("Syanne (Viral Doshi's office)"), "Syanne (Viral Doshi's office)")
+        XCTAssertEqual(MailBox.name("Ana@Y.com"), "ana@y.com")
+    }
+
+    func testWhenAndColours() {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "UTC")!
+        let now = Date(timeIntervalSince1970: 1_796_155_000) // Tue 1 Dec 2026, 19:56 UTC
+        XCTAssertEqual(MailBox.when(1_796_155_000_000 - 3_600_000, now: now, calendar: cal), "6:56pm")
+        XCTAssertEqual(MailBox.when(1_796_155_000_000 - 86_400_000, now: now, calendar: cal), "Yesterday")
+        XCTAssertEqual(MailBox.when(1_796_155_000_000 - 3 * 86_400_000, now: now, calendar: cal), "Saturday")
+        XCTAssertEqual(MailBox.when(1_796_155_000_000 - 30 * 86_400_000, now: now, calendar: cal), "1 Nov")
+        XCTAssertEqual(MailBox.hue("Ana"), MailBox.hue("ana"))
+        XCTAssertEqual(MailBox.initial("\"Syanne"), "S")
+    }
+}

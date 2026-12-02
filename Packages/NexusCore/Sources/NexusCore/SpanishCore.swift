@@ -23,6 +23,13 @@ public enum Spanish {
         public static let readme = dir + "/README.md"
     }
 
+    /// "Set up Spanish study" is offered only in a workstream whose name or folder says Spanish (as the laptop's canSetupSpanish,
+    /// spanishSetup.ts): it used to be offered in every workstream without it, so Chemistry's … menu had it too.
+    public static func offersSetup(name: String, folder: String) -> Bool {
+        let t = "\(name) \(folder)".lowercased()
+        return t.contains("spanish") || t.contains("español") || t.contains("espanol")
+    }
+
     // MARK: the skills
 
     public struct Skill: Equatable, Sendable, Identifiable {
