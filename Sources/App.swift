@@ -294,6 +294,8 @@ struct RootView: View {
                 if store.task(id) != nil { store.openTaskId = id }
             case "recordings": screen = .recordings
             case "today": screen = .today
+            // back from a focus's shortcut (FocusMode.swift)
+            case "time": screen = .time
             // Snap on a recording's Live Activity: the camera (filming: this moment marked for a picture from the film)
             case "snap": RecordingService.shared.snap()
             // the laptop's alerts through ntfy (files in Drop), and your laptop's buttons (DeviceLinkService)
