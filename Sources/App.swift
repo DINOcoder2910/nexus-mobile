@@ -430,6 +430,7 @@ struct RootView: View {
     /// else (a subject, a notebook, a school, a Study page, a folder) opens on top, with Back to the page it was opened from. A page
     /// already in the stack (a notebook's crumbs) goes back to it instead of opening again.
     private func openOnTop(_ s: Screen) {
+        NavTrace.note("openOnTop \(s), board \(store.openBoard != nil)")
         if Self.isPlace(s) { screen = s; return }
         // from a board: on top of the pages that were under it, given back when the stack shows again
         if store.openBoard != nil, !pathUnderBoard.isEmpty, s != screen {

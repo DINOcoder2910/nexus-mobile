@@ -344,6 +344,7 @@ struct Sidebar: View {
         if e.kind == .board {
             store.openBoard = .init(path: e.path, focus: nil)
         } else if !pushes {
+            NavTrace.note("openEntry closes the board")
             store.openBoard = nil
             selection = .notebook(e.path)
         }
@@ -776,7 +777,7 @@ struct Sidebar: View {
     // MARK: rows and selection
 
     private func go(_ s: Screen) {
-        if let selectScreen { selectScreen(s) } else if selection == s { store.openBoard = nil } else { selection = s }
+        if let selectScreen { selectScreen(s) } else if selection == s { NavTrace.note("go closes the board"); store.openBoard = nil } else { selection = s }
     }
 
     /// A subject's name on the iPad: the sidebar steps inside it and its page opens at its Overview (a school's page opens).
@@ -844,13 +845,13 @@ struct Sidebar: View {
                 // the collapsed split view (a narrow window) going back to the sidebar
                 listPick = nil
                 selection = nil
-                if store.openBoard != nil { store.openBoard = nil }
+                if store.openBoard != nil { NavTrace.note("list nil closes the board"); store.openBoard = nil }
             }
         })
     }
 
     private func again() {
-        if let screenAgain { screenAgain() } else { store.openBoard = nil }
+        if let screenAgain { screenAgain() } else { NavTrace.note("again closes the board"); store.openBoard = nil }
     }
 
     /// The pick for the screen showing: a subject's part where the sidebar shows the subject's parts, else the screen's row.
