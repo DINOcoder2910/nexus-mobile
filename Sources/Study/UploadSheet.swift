@@ -444,7 +444,6 @@ struct UploadSheetView: View {
     let workstreamId: String
 
     @State private var up: SheetUpload
-    @State private var importing = false
     @State private var scanning = false
     @State private var message: String?
     @State private var model = SheetUpload.model
@@ -494,24 +493,24 @@ struct UploadSheetView: View {
                 }
             }
         }
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.pdf, .png, .jpeg, .heic, .plainText, UTType(filenameExtension: "md") ?? .plainText,
-                                                                   UTType(filenameExtension: "docx") ?? .data], allowsMultipleSelection: true) { r in
-            guard case .success(let urls) = r else { return }
-            var files: [(name: String, data: Data)] = []
-            for u in urls {
-                let ok = u.startAccessingSecurityScopedResource()
-                defer { if ok { u.stopAccessingSecurityScopedResource() } }
-                if let d = try? Data(contentsOf: u) { files.append((u.lastPathComponent, d)) }
-            }
-            if up.done { up.items = [] }
-            up.add(files)
-        }
         .onAppear {
             if UploadDemo.on && up.items.isEmpty { up.add([UploadDemo.sample]) }
         }
     }
 
     // MARK: choosing
+
+    /// The Files app's picker (FilePicker: local copies, so reading them can't wait on iCloud).
+    private func chooseFiles() {
+        let types: [UTType] = [.pdf, .png, .jpeg, .heic, .plainText, UTType(filenameExtension: "md") ?? .plainText,
+                               UTType(filenameExtension: "docx") ?? .data]
+        FilePicker.pick(types) { urls in
+            let files: [(name: String, data: Data)] = urls.compactMap { u in (try? Data(contentsOf: u)).map { (name: u.lastPathComponent, data: $0) } }
+            guard !files.isEmpty else { return }
+            if up.done { up.items = [] }
+            up.add(files)
+        }
+    }
 
     private var start: some View {
         List {
@@ -528,7 +527,7 @@ struct UploadSheetView: View {
                 }
             }
             Section {
-                Button { importing = true } label: { Label("Choose files", systemImage: "folder") }
+                Button { chooseFiles() } label: { Label("Choose files", systemImage: "folder") }
                     .accessibilityIdentifier("upload-choose")
                 if ScanCamera.isSupported {
                     Button { scan() } label: { Label("Scan pages", systemImage: "doc.viewfinder") }

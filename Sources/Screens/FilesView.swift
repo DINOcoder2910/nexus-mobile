@@ -22,7 +22,6 @@ struct FilesView: View {
     @State private var newName = ""
     @State private var deleting: FileEntry?
     @State private var makingFolder = false
-    @State private var importing = false
     @State private var showHidden = false
 
     private var folder: URL { path.isEmpty ? store.folder : store.folder.appendingPathComponent(path, isDirectory: true) }
@@ -57,7 +56,7 @@ struct FilesView: View {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
                     Button { newName = ""; makingFolder = true } label: { Label("New folder", systemImage: "folder.badge.plus") }
-                    Button { importing = true } label: { Label("Bring in from Files…", systemImage: "square.and.arrow.down") }
+                    Button { FilePicker.pick([.item]) { bringIn($0) } } label: { Label("Bring in from Files…", systemImage: "square.and.arrow.down") }
                     Divider()
                     Toggle(isOn: $showHidden) { Label("Show hidden files", systemImage: "eye") }
                 } label: { Label("Add", systemImage: "plus") }
@@ -83,9 +82,6 @@ struct FilesView: View {
             Button("Delete", role: .destructive) { if let e = deleting { delete(e) } }
         } message: {
             Text("It goes to the bin in this \(Device.name)'s Nexus folder (.trash), and away from your other devices when they sync.")
-        }
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { r in
-            if case .success(let urls) = r { bringIn(urls) }
         }
     }
 
