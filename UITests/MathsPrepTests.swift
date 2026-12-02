@@ -170,7 +170,9 @@ final class MathsPrepTests: XCTestCase {
             sleep(2)
         }
         tap("dr-stop", "no Stop")
-        XCTAssertTrue(el("dr-score").waitForExistence(timeout: 10), "no score after the round")
+        // the round's section carries "dr-done", which its texts take over (the score's own "dr-score" doesn't show; PR #88's run)
+        XCTAssertTrue(el("dr-done").waitForExistence(timeout: 10), "no score after the round")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "^[0-9]+/[0-9]+$")).firstMatch.exists, "no right/asked score")
         sleep(1)
         shot("pad-maths-drill-done")
     }
