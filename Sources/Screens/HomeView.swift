@@ -2,7 +2,7 @@ import SwiftUI
 import NexusCore
 
 /// Home, the laptop's first screen (its `home.js`): the day's greeting and one sentence of where it stands, the day brief, the key
-/// dates, the Inbox while it has something in it (tick, add, open it), and "Where things stand" (slipped, waiting on, workstreams).
+/// dates, Needs reply (mail and WhatsApp), the Inbox while it has something in it (tick, add, open it), and "Where things stand" (slipped, waiting on, workstreams).
 /// The iPad lays it out as the laptop does: the brief across, then the Inbox beside the figures. The iPhone puts the figures first as
 /// one row of three numbers to glance at, then the key dates and the Inbox under them.
 struct HomeView: View {
@@ -30,6 +30,7 @@ struct HomeView: View {
                             standGrid(p).frame(width: min(400, geo.size.width * 0.4))
                         }
                         if !p.keyDates.isEmpty { keyStrip(p) }
+                        if !MailService.shared.needsReply.isEmpty { MailNeedsReplyCard(go: go) }
                         if inbox(p).isEmpty { quietInbox } else { inboxCard(p) }
                     } else {
                         // the day brief (Claude's, or the plain one) and Plan with Claude, as at the top of the laptop's Home
@@ -37,6 +38,8 @@ struct HomeView: View {
                         PlanWithClaudeButton(prominent: true)
                         figureRow(p)
                         if !p.keyDates.isEmpty { keyStrip(p) }
+                        // mail Claude Duet flagged and WhatsApp chats waiting (Sources/Mail/MailClaude.swift; hidden without Mail)
+                        if !MailService.shared.needsReply.isEmpty { MailNeedsReplyCard(go: go) }
                         if !inbox(p).isEmpty { inboxCard(p) }
                     }
                 }
@@ -46,6 +49,7 @@ struct HomeView: View {
                 .frame(maxWidth: .infinity)
             }
             .refreshable { store.reload() }
+            .task { await MailService.shared.lookNeedsReply() }
         }
         .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle("Home")
