@@ -55,6 +55,10 @@ struct BankView: View {
         self.workstreamId = workstreamId
         self.paper = paper
         _order = State(initialValue: Self.orders[workstreamId] ?? "")
+        // as the list last was (back from a board): its filters and its questions from the start, so it opens where it was
+        let key = workstreamId + "|" + (paper ?? "")
+        _filter = State(initialValue: BankLibrary.shared.filters[key] ?? BankFilter())
+        _rows = State(initialValue: BankLibrary.shared.shownRows[key]?.rows ?? [])
     }
 
     private var listKey: String { workstreamId + "|" + (paper ?? "") }
@@ -69,11 +73,9 @@ struct BankView: View {
             }
             .listStyle(.insetGrouped)
             // back from a board opened from this list: at the question again
-            .onChange(of: rows.map(\.id)) { _, ids in
-                guard let at = lib.lastAt, ids.contains(at) else { return }
-                lib.lastAt = nil
-                DispatchQueue.main.async { proxy.scrollTo(at, anchor: .top) }
-            }
+            .onChange(of: rows.map(\.id)) { _, ids in backAt(ids, proxy) }
+            // the questions already there (shownRows): straight to it
+            .onAppear { backAt(rows.map(\.id), proxy) }
         }
         .onAppear { if let f = lib.filters[listKey] { filter = f } }
         .onChange(of: filter) { _, f in lib.filters[listKey] = f }
@@ -89,10 +91,16 @@ struct BankView: View {
         .studyRefresh(store)
         .task(id: StudyLibrary.shared.study(workstreamId)?.sheets.sheets.count ?? -1) { lib.refresh(workstreamId, store: store) }
         .task(id: "\(filter)|\(order)|\(paper ?? "")|\(lib.version)") {
+            let ask = "\(filter)|\(order)|\(lib.version)"
+            // the questions shown last time, for the same ask: nothing to read again
+            if let shown = lib.shownRows[listKey], shown.ask == ask, !rows.isEmpty, rows.map(\.id) == shown.rows.map(\.id) { return }
             var f = filter
             f.paper = paper ?? ""
             let got = await lib.questions(workstreamId, f, order: order, folder: store.folder)
-            if !Task.isCancelled { rows = got }
+            if !Task.isCancelled {
+                rows = got
+                lib.shownRows[listKey] = (ask, got)
+            }
         }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -113,6 +121,13 @@ struct BankView: View {
         .alert("Question bank", isPresented: Binding(get: { lib.problem != nil }, set: { if !$0 { lib.problem = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(lib.problem ?? "") }
+    }
+
+    /// Back from a board opened from this list: at its question again, at once.
+    private func backAt(_ ids: [String], _ proxy: ScrollViewProxy) {
+        guard let at = lib.lastAt, ids.contains(at) else { return }
+        lib.lastAt = nil
+        DispatchQueue.main.async { proxy.scrollTo(at, anchor: .top) }
     }
 
     @ViewBuilder
