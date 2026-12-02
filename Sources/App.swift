@@ -453,8 +453,9 @@ struct RootView: View {
         store.openBoard = nil
         if s == screen { toFirstPage(); return }
         if let i = detailPath.lastIndex(of: s) { detailPath.removeSubrange((i + 1)...); return }
-        NavTrace.note("push \(s)")
+        NavTrace.note("push \(s) on \(detailPath.count)")
         detailPath.append(s)
+        if NavTrace.on { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { NavTrace.note("path now \(detailPath.count)") } }
     }
 
     /// The pages put aside under a board that has closed: back into the stack a moment after it shows (as it starts, a new stack

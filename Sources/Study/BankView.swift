@@ -104,8 +104,12 @@ struct BankView: View {
                 .accessibilityIdentifier("bank-order")
             }
         }
-        .navigationDestination(item: $open) { t in BankQuestionView(workstreamId: workstreamId, paper: t.paper, q: t.q) }
-        .navigationDestination(item: $openPaper) { p in BankView(workstreamId: workstreamId, paper: p) }
+        // only where a question and a paper open as pages of their own (see StudyPage.pageDestinations)
+        .pageDestinations(pages == nil) { page in
+            page
+                .navigationDestination(item: $open) { t in BankQuestionView(workstreamId: workstreamId, paper: t.paper, q: t.q) }
+                .navigationDestination(item: $openPaper) { p in BankView(workstreamId: workstreamId, paper: p) }
+        }
         .alert("Question bank", isPresented: Binding(get: { lib.problem != nil }, set: { if !$0 { lib.problem = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(lib.problem ?? "") }

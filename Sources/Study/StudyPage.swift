@@ -54,11 +54,15 @@ struct StudyPage: View {
             }
         }
         // where there is no stack path to open them in (see themeLink): on the page, not on the list inside it (the list is one of
-        // two layouts and goes while the folder is read again, taking every page it opened with it)
-        .navigationDestination(item: $openTheme) { code in ThemeUnitsView(workstreamId: workstreamId, theme: code) }
-        .navigationDestination(item: $openUnit) { code in UnitDetailView(workstreamId: workstreamId, code: code) }
-        .navigationDestination(item: $openQuestion) { t in BankQuestionView(workstreamId: workstreamId, paper: t.paper, q: t.q) }
-        .navigationDestination(item: $openList) { t in BankView(workstreamId: workstreamId, paper: t.inPaper) }
+        // two layouts and goes while the folder is read again, taking every page it opened with it). Only there: a page in a stack's
+        // path that has item destinations of its own made the stack drop what was added to the path after it (Dec 2 2026).
+        .pageDestinations(pushPage == nil) { page in
+            page
+                .navigationDestination(item: $openTheme) { code in ThemeUnitsView(workstreamId: workstreamId, theme: code) }
+                .navigationDestination(item: $openUnit) { code in UnitDetailView(workstreamId: workstreamId, code: code) }
+                .navigationDestination(item: $openQuestion) { t in BankQuestionView(workstreamId: workstreamId, paper: t.paper, q: t.q) }
+                .navigationDestination(item: $openList) { t in BankView(workstreamId: workstreamId, paper: t.inPaper) }
+        }
         .onAppear { NavTrace.note("study appear") }
         .onDisappear { NavTrace.note("study gone") }
         .onChange(of: openTheme) { _, v in NavTrace.note("theme \(v ?? "nil")") }
@@ -73,7 +77,9 @@ struct StudyPage: View {
             // back from a board opened at a question (Write on it): that question again
             if store.openBoard == nil, let r = BankLibrary.shared.returnTo, r.workstream == workstreamId {
                 BankLibrary.shared.returnTo = nil
-                if r.target.list { openList = r.target } else { questionLink.wrappedValue = r.target }
+                if r.target.list {
+                    if let pushPage { pushPage(.bank(workstreamId, r.target.inPaper)) } else { openList = r.target }
+                } else { questionLink.wrappedValue = r.target }
             }
         }
         .quickLookPreview($preview)
@@ -558,5 +564,15 @@ struct PracticeRows: View {
                 .accessibilityIdentifier("study-practice-" + d.id)
             }
         }
+    }
+}
+
+extension View {
+    /// A page's own item destinations, only where its links don't open pages in the stack's path (`pushPage`): in a path, a page with
+    /// item destinations made the stack drop the pages added to the path after it ("Go on at", a theme: the push never showed,
+    /// Dec 2 2026).
+    @ViewBuilder
+    func pageDestinations<V: View>(_ on: Bool, _ add: (Self) -> V) -> some View {
+        if on { add(self) } else { self }
     }
 }
