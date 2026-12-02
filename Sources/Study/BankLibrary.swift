@@ -26,6 +26,8 @@ final class BankLibrary {
         var pinned: Bool
         var bookmark: String?
         var lastWritten: String?
+        /// pinned, or written on in the last two weeks and not all done (the laptop's bank.rs `working_on`)
+        var working: Bool
         var id: String { path }
         var isPdf: Bool { path.lowercased().hasSuffix(".pdf") }
 
@@ -45,6 +47,13 @@ final class BankLibrary {
             if let p = v["pinned"], p != .null { pinned = true } else { pinned = false }
             bookmark = v["bookmark"]?.string
             lastWritten = v["lastWritten"]?.string
+            working = v["working"]?.bool ?? pinned
+        }
+
+        /// The papers you're working on: pinned ones first, then the last written on (copies and hidden sheets left out).
+        static func workingOn(_ papers: [Paper]) -> [Paper] {
+            papers.filter { $0.working && $0.facts["hidden"]?.bool != true }
+                .sorted { a, b in a.pinned != b.pinned ? a.pinned : (a.lastWritten ?? "") > (b.lastWritten ?? "") }
         }
     }
 

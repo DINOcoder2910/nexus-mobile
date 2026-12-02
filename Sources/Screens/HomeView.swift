@@ -19,19 +19,22 @@ struct HomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: wide ? 22 : 16) {
                     header(p, wide: wide)
-                    // the day brief (Claude's, or the plain one) and Plan with Claude, as at the top of the laptop's Home
-                    DayBriefCard()
-                    PlanWithClaudeButton(prominent: true)
                     if wide {
-                        if !p.keyDates.isEmpty { keyStrip(p) }
+                        // as the laptop's Home (Dec 1 2026): the brief, lit, beside Where things stand; the key dates across; the Inbox
                         HStack(alignment: .top, spacing: 18) {
-                            VStack(spacing: 18) {
-                                if inbox(p).isEmpty { quietInbox } else { inboxCard(p) }
+                            VStack(alignment: .leading, spacing: 12) {
+                                DayBriefCard(lit: true)
+                                PlanWithClaudeButton(prominent: true)
                             }
                             .frame(maxWidth: .infinity)
-                            standCard(p).frame(width: min(380, geo.size.width * 0.38))
+                            standGrid(p).frame(width: min(400, geo.size.width * 0.4))
                         }
+                        if !p.keyDates.isEmpty { keyStrip(p) }
+                        if inbox(p).isEmpty { quietInbox } else { inboxCard(p) }
                     } else {
+                        // the day brief (Claude's, or the plain one) and Plan with Claude, as at the top of the laptop's Home
+                        DayBriefCard()
+                        PlanWithClaudeButton(prominent: true)
                         figureRow(p)
                         if !p.keyDates.isEmpty { keyStrip(p) }
                         if !inbox(p).isEmpty { inboxCard(p) }
@@ -54,7 +57,7 @@ struct HomeView: View {
     private func header(_ p: Planning, wide: Bool) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(Self.kicker(store.today)).font(.nx(.subheadline, .semibold)).foregroundStyle(Theme.accent)
-            Text(Self.greeting(Date())).font(wide ? .system(size: 40, weight: .bold) : .largeTitle.weight(.bold))
+            Text(Self.greeting(Date())).font(wide ? .nx(size: 40, .bold, display: true, relativeTo: .largeTitle) : .nx(.largeTitle, .bold))
             Text(Self.hero(p)).font(wide ? .title3 : .body).foregroundStyle(.secondary)
         }
         .accessibilityElement(children: .combine)
@@ -128,32 +131,42 @@ struct HomeView: View {
         ]
     }
 
+    /// The iPad's fourth figure, so the two by two is full: what is planned today, and about how long it takes.
+    private func plannedFigure(_ p: Planning) -> Figure {
+        let n = p.planned(on: p.today).count
+        let h = p.load(on: p.today)
+        return Figure(id: "planned", n: n, label: "planned today", sub: n == 0 ? "nothing yet" : "about " + Self.hours(h), to: .today)
+    }
+
     /// The laptop's `ageLabel`: 5d, 3w, 2mo.
     static func age(_ d: Int) -> String { d < 14 ? "\(d)d" : d < 120 ? "\(d / 7)w" : "\(d / 30)mo" }
 
-    /// The iPad's figure column, as the laptop's.
-    private func standCard(_ p: Planning) -> some View {
-        Card(title: "Where things stand", icon: "chart.bar") {
-            ForEach(figures(p)) { f in
-                Button { go(f.to) } label: {
-                    HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        Text("\(f.n)").font(.system(size: 30, weight: .semibold, design: .rounded)).monospacedDigit()
-                            .foregroundStyle(f.n > 0 && f.id == "slipped" ? Theme.late : .primary)
-                            .frame(minWidth: 44, alignment: .trailing)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(f.label).font(.nx(.body, .medium))
-                            Text(f.sub).font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(2)
+    /// The iPad's figures beside the brief, as the laptop's: two by two on a resting surface, the slipped count amber when it has any.
+    private func standGrid(_ p: Planning) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Where things stand").font(.nx(.headline))
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8, alignment: .top), GridItem(.flexible(), spacing: 8, alignment: .top)], alignment: .leading, spacing: 8) {
+                ForEach([plannedFigure(p)] + figures(p)) { f in
+                    Button { go(f.to) } label: {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("\(f.n)").font(.nx(size: 30, .semibold, display: true, relativeTo: .title)).monospacedDigit()
+                                .foregroundStyle(f.n > 0 && f.id == "slipped" ? Theme.soon : f.n == 0 ? Color.secondary : Color.primary)
+                            Text(f.label).font(.nx(.subheadline, .medium))
+                            Text(f.sub).font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.leading)
                         }
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.right").font(.nx(.caption)).foregroundStyle(.tertiary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(12)
+                        .background(Color(uiColor: .systemGroupedBackground).opacity(0.6), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .contentShape(Rectangle())
                     }
-                    .padding(.vertical, 6)
-                    .contentShape(Rectangle())
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("home-fig-\(f.id)")
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("home-fig-\(f.id)")
             }
         }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
     /// The iPhone's: three numbers in a row, each a button to the place that owns it.

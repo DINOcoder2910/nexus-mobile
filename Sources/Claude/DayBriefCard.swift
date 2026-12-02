@@ -64,6 +64,9 @@ final class DayBriefWriter {
 /// chip. `showsGreeting`: the "Good morning." line above it (Home's header may show its own).
 struct DayBriefCard: View {
     var showsGreeting = false
+    /// Home on the iPad: the brief as the page's one lit surface (the laptop's), a wash from Claude's blue to the accent's green, Claude's
+    /// edge on the left and a soft glow in the corner.
+    var lit = false
     @Environment(NexusStore.self) private var store
     @Environment(CalendarStore.self) private var calendar
     private var writer: DayBriefWriter { .shared }
@@ -74,7 +77,7 @@ struct DayBriefCard: View {
         VStack(alignment: .leading, spacing: 10) {
             if showsGreeting { Text(base.greeting).font(.nx(.title2, .semibold)) }
             Text(written ?? base.text)
-                .font(.nx(.body))
+                .font(lit ? .nx(.title3) : .nx(.body))
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("day-brief")
             HStack(spacing: 10) {
@@ -100,9 +103,22 @@ struct DayBriefCard: View {
                 Text(e).font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(2)
             }
         }
-        .padding(16)
+        .padding(lit ? 20 : 16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+        .background { if lit { litSurface } else { RoundedRectangle(cornerRadius: 14).fill(Color(uiColor: .secondarySystemGroupedBackground)) } }
         .task(id: store.today) { writer.ensure(store, calendar: calendar) }
+    }
+
+    private var litSurface: some View {
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        return shape
+            .fill(LinearGradient(colors: [Theme.claudeTint, Color(uiColor: .secondarySystemGroupedBackground), Kit.accentWash.opacity(0.7)],
+                                 startPoint: .topLeading, endPoint: .bottomTrailing))
+            .overlay(alignment: .topTrailing) {
+                Circle().fill(RadialGradient(colors: [Theme.claude.opacity(0.16), .clear], center: .center, startRadius: 0, endRadius: 120))
+                    .frame(width: 240, height: 240).offset(x: 70, y: -90).allowsHitTesting(false)
+            }
+            .overlay(alignment: .leading) { Rectangle().fill(Theme.claude).frame(width: 3) }
+            .clipShape(shape)
     }
 }
