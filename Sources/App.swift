@@ -401,10 +401,12 @@ struct RootView: View {
         NavigationStack(path: $detailPath) {
             detail
                 .claudeColumnButton(screen ?? .today, store: store, looking: lookingName)
+                .onAppear { DetailTop.shown = nil }
                 .navigationDestination(for: Screen.self) { s in
                     // a page's links go through PagePushes: RootView's state written from this closure later was dropped
                     screenView(s, go: { PagePushes.ask($0) })
                         .claudeColumnButton(s, store: store, looking: lookingName)
+                        .onAppear { DetailTop.shown = s }
                 }
         }
         .onChange(of: detailPath) { old, new in NavTrace.note("path \(old.count) -> \(new.count)") }
@@ -452,10 +454,31 @@ struct RootView: View {
         }
         store.openBoard = nil
         if s == screen { toFirstPage(); return }
-        if let i = detailPath.lastIndex(of: s) { detailPath.removeSubrange((i + 1)...); return }
+        var p = detailPath
+        if let i = p.lastIndex(of: s) { p.removeSubrange((i + 1)...) } else { p.append(s) }
         NavTrace.note("push \(s) on \(detailPath.count)")
-        detailPath.append(s)
-        if NavTrace.on { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { NavTrace.note("path now \(detailPath.count)") } }
+        setPath(p)
+    }
+
+    /// The stack's pages changed from here (not by a link of its own). A stack showing pushed pages kept them and let the change
+    /// go (the path said 3, the column still showed 2: "Go on at", a Study theme, Dec 2 2026), so where the top page didn't show,
+    /// the stack starts again and is given the pages a moment after it shows, as after a board (restoreUnderBoard).
+    private func setPath(_ p: [Screen]) {
+        let wasEmpty = detailPath.isEmpty
+        detailPath = p
+        guard !wasEmpty, let top = p.last else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+            guard detailPath == p, store.openBoard == nil, DetailTop.shown != top else { return }
+            NavTrace.note("stack kept \(String(describing: DetailTop.shown)), new stack for \(p.count)")
+            var quiet = Transaction()
+            quiet.disablesAnimations = true
+            withTransaction(quiet) {
+                pathUnderBoard = p
+                detailPath = []
+                detailRound += 1
+            }
+            restoreUnderBoard()
+        }
     }
 
     /// The pages put aside under a board that has closed: back into the stack a moment after it shows (as it starts, a new stack
@@ -735,6 +758,12 @@ struct RootView: View {
 /// The links of a page opened on top (a Study page, the question bank) on the iPad: RootView opens them (openOnTop). A closure
 /// handed to a page from `navigationDestination(for:)` that set RootView's state itself was ignored (the push never reached the
 /// path, Dec 2 2026), so the pages ask here and RootView, watching, does it.
+/// The page on top of the iPad's detail stack, as it last showed (nil: the screen's first page): what tells RootView whether a
+/// change to the path reached the column (setPath).
+enum DetailTop {
+    nonisolated(unsafe) static var shown: Screen?
+}
+
 enum PagePushes {
     static let name = Notification.Name("NexusPushPage")
     static func ask(_ s: Screen) {
