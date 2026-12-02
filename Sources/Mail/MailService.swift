@@ -172,7 +172,17 @@ final class MailFake {
             let items = sorted.filter { t in
                 if let w = want, !t.labels.contains(w) { return false }
                 if t.labels.contains("TRASH") { return false }
-                if !q.isEmpty { return (t.subject + " " + t.msgs.map { $0.from + " " + $0.text }.joined(separator: " ")).lowercased().contains(q) }
+                // a few of Gmail's search words; the rest is plain text
+                for w in q.split(separator: " ").map(String.init) {
+                    switch w {
+                    case "is:unread": if !t.labels.contains("UNREAD") { return false }
+                    case "is:starred": if !t.labels.contains("STARRED") { return false }
+                    case "has:attachment": if !t.msgs.contains(where: { $0.att }) { return false }
+                    case _ where w.hasPrefix("newer_than:"): if latest(t) < (Date().timeIntervalSince1970 - 7 * 86_400) * 1000 { return false }
+                    case _ where w.hasPrefix("from:"): if !t.msgs.contains(where: { ($0.from + " " + $0.addr).lowercased().contains(w.dropFirst(5)) }) { return false }
+                    default: if !(t.subject + " " + t.msgs.map { $0.from + " " + $0.text }.joined(separator: " ")).lowercased().contains(w) { return false }
+                    }
+                }
                 return true
             }
             return .object([("items", .array(items.map { row($0) })), ("next", .null)])

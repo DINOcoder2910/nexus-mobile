@@ -1,4 +1,5 @@
 import Foundation
+import Yams
 
 /// Mail on the iPad and iPhone (nexus docs/areas.md "Mail"): the laptop's Gmail, through the hub (`POST /v2/mail` {cmd, args}), which
 /// hands each question to the G14's Nexus; it answers with the laptop's own commands (`mailList`, `mailThread`, `mailSend`, …), so the
@@ -309,4 +310,70 @@ public enum MailBox {
         if n < 1_048_576 { return "\(Int((Double(n) / 1024).rounded())) KB" }
         return String(format: "%.1f MB", Double(n) / 1_048_576)
     }
+}
+
+// MARK: - search: tap filters and saved searches
+
+/// Mail's saved searches: `mail/searches.yaml` in the data folder, the same file the laptop writes (nexus mail.rs `SEARCHES`), so a
+/// search saved on one device shows on every one. Only a name and Gmail's search words, never any mail.
+public enum MailSearches {
+    public static let file = "mail/searches.yaml"
+
+    public struct Saved: Equatable, Identifiable, Sendable {
+        public var name: String
+        public var q: String
+        public var id: String { q }
+        public init(name: String, q: String) { self.name = name; self.q = q }
+    }
+
+    /// a tap filter: Gmail's own search word for it
+    public struct Filter: Identifiable, Sendable {
+        public let id: String, word: String, label: String, icon: String
+    }
+    public static let filters: [Filter] = [
+        Filter(id: "unread", word: "is:unread", label: "Unread", icon: "envelope.badge"),
+        Filter(id: "files", word: "has:attachment", label: "Attachments", icon: "paperclip"),
+        Filter(id: "week", word: "newer_than:7d", label: "This week", icon: "clock"),
+        Filter(id: "starred", word: "is:starred", label: "Starred", icon: "star"),
+    ]
+
+    static func words(_ q: String) -> [String] { q.split(whereSeparator: \.isWhitespace).map(String.init) }
+    public static func has(_ q: String, _ w: String) -> Bool { words(q).contains { $0.lowercased() == w } }
+    /// a filter word on or off in the search, the rest kept as typed
+    public static func toggle(_ q: String, _ w: String) -> String {
+        (has(q, w) ? words(q).filter { $0.lowercased() != w } : words(q) + [w]).joined(separator: " ")
+    }
+
+    public static func parse(_ text: String?) -> [Saved] {
+        guard let text, let any = try? Yams.load(yaml: text), let list = any as? [Any] else { return [] }
+        var out: [Saved] = []
+        for case let x as [String: Any] in list {
+            let q = "\(x["q"] ?? "")".trimmingCharacters(in: .whitespaces)
+            if q.isEmpty || out.contains(where: { $0.q == q }) { continue }
+            let n = (x["name"] as? String)?.trimmingCharacters(in: .whitespaces) ?? ""
+            out.append(Saved(name: n.isEmpty ? q : n, q: q))
+        }
+        return out
+    }
+
+    static func quote(_ s: String) -> String {
+        (try? JSONSerialization.data(withJSONObject: s, options: [.fragmentsAllowed, .withoutEscapingSlashes])).flatMap { String(data: $0, encoding: .utf8) } ?? "\"\""
+    }
+
+    public static func serialize(_ list: [Saved]) -> String {
+        var s = "# Mail › saved searches. Nexus writes this when you save or remove one in Mail (laptop, iPad or iPhone).\n# name: what Mail's list shows; q: Gmail's search words (from:, has:attachment, is:unread, newer_than:7d ...).\n"
+        if list.isEmpty { s += "[]\n" }
+        for x in list { s += "- name: \(quote(x.name))\n  q: \(quote(x.q))\n" }
+        return s
+    }
+
+    /// save (the same words again renames, never doubles) or remove
+    public static func saving(_ list: [Saved], name: String, q: String) -> [Saved] {
+        let q = q.trimmingCharacters(in: .whitespaces), n = name.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return list }
+        var out = list
+        if let i = out.firstIndex(where: { $0.q == q }) { out[i].name = n.isEmpty ? q : n } else { out.append(Saved(name: n.isEmpty ? q : n, q: q)) }
+        return out
+    }
+    public static func removing(_ list: [Saved], q: String) -> [Saved] { list.filter { $0.q != q } }
 }

@@ -8,6 +8,7 @@ import NexusCore
 /// Nothing is sent but by Send.
 struct MailView: View {
     @State private var mail = MailService.shared
+    @Environment(NexusStore.self) private var store
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var view = "inbox"
     @State private var rows: [MailBox.Row] = []
@@ -17,6 +18,10 @@ struct MailView: View {
     @State private var searched = ""
     @State private var open: String?
     @State private var compose: MailCompose?
+    @State private var searching = false
+    @State private var saved: [MailSearches.Saved] = []
+    @State private var naming = false
+    @State private var name = ""
 
     var body: some View {
         Group {
@@ -43,8 +48,8 @@ struct MailView: View {
             }
         }
         .navigationTitle("Mail")
-        .searchable(text: $query, prompt: "Search mail")
-        .onSubmit(of: .search) { searched = query; Task { await load() } }
+        .searchable(text: $query, isPresented: $searching, prompt: "Search mail")
+        .onSubmit(of: .search) { run(query) }
         .onChange(of: query) { _, q in if q.isEmpty && !searched.isEmpty { searched = ""; Task { await load() } } }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
@@ -53,8 +58,13 @@ struct MailView: View {
             }
         }
         .sheet(item: $compose) { c in MailComposer(draft: c.draft) }
-        .task { await mail.refresh(); await load() }
-        .onChange(of: mail.version) { _, _ in Task { await load(quiet: true) } }
+        .alert("Save this search", isPresented: $naming) {
+            TextField("Its name in the list", text: $name).accessibilityIdentifier("mail-save-name")
+            Button("Save") { saveSearch() }.accessibilityIdentifier("mail-save-ok")
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("It shows under your mail lists here, on the laptop and on your other devices.") }
+        .task { readSaved(); await mail.refresh(); await load() }
+        .onChange(of: mail.version) { _, _ in readSaved(); Task { await load(quiet: true) } }
         .onChange(of: view) { _, _ in open = nil; Task { await load() } }
     }
 
@@ -82,12 +92,40 @@ struct MailView: View {
                             }
                             .accessibilityIdentifier("mail-view-\(v.id.replacingOccurrences(of: ":", with: "-"))")
                         }
+                        ForEach(saved) { s in
+                            MailChip(label: s.name, icon: "bookmark", count: 0, on: searched == s.q, duet: false) { run(s.q) }
+                                .contextMenu { Button(role: .destructive) { writeSaved(MailSearches.removing(saved, q: s.q)) } label: { Label("Remove this search", systemImage: "trash") } }
+                                .accessibilityIdentifier("mail-saved")
+                        }
                     }
                     .padding(.vertical, 2)
                 }
                 .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
                 .listRowSeparator(.hidden)
                 .listRowBackground(Color.clear)
+                filterRow
+                    .listRowInsets(EdgeInsets(top: 0, leading: 12, bottom: 4, trailing: 12))
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+                if !searched.isEmpty {
+                    HStack(spacing: 8) {
+                        Text("Results for ").foregroundStyle(Kit.muted) + Text(searched).foregroundStyle(Kit.ink)
+                        Spacer(minLength: 4)
+                        let isSaved = saved.contains { $0.q == searched }
+                        Button {
+                            if isSaved { writeSaved(MailSearches.removing(saved, q: searched)) } else { name = ""; naming = true }
+                        } label: {
+                            Label(isSaved ? "Saved" : "Save search", systemImage: isSaved ? "bookmark.fill" : "bookmark")
+                                .font(.nx(.subheadline, .medium)).lineLimit(1).fixedSize()
+                        }
+                        .buttonStyle(.plain).foregroundStyle(isSaved ? Theme.accent : Kit.muted)
+                        .accessibilityIdentifier(isSaved ? "mail-unsave" : "mail-save-search")
+                    }
+                    .font(.nx(.subheadline)).lineLimit(1)
+                    .listRowInsets(EdgeInsets(top: 2, leading: 16, bottom: 4, trailing: 16))
+                    .listRowSeparator(.hidden)
+                    .listRowBackground(Color.clear)
+                }
             }
             if let e = listError {
                 Text(e).font(.nx(.subheadline)).foregroundStyle(Theme.soon)
@@ -127,6 +165,45 @@ struct MailView: View {
         .refreshable { _ = try? await mail.call("mailSync"); await mail.refresh(); await load(quiet: true) }
         .contentMargins(.bottom, Device.isPhone ? 84 : 0, for: .scrollContent)
     }
+
+    /// the tap filters: Gmail's own search words, on and off; From… starts a from: search
+    private var filterRow: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(MailSearches.filters) { f in
+                    MailChip(label: f.label, icon: f.icon, count: 0, on: MailSearches.has(searched, f.word), duet: false) { run(MailSearches.toggle(searched, f.word)) }
+                        .accessibilityIdentifier("mail-chip-\(f.id)")
+                }
+                MailChip(label: "From…", icon: "person", count: 0, on: false, duet: false) {
+                    query = (searched.isEmpty ? "" : searched + " ") + "from:"
+                    searching = true
+                }
+                .accessibilityIdentifier("mail-chip-from")
+            }
+            .padding(.vertical, 2)
+        }
+    }
+
+    private func run(_ q: String) {
+        let q = q.trimmingCharacters(in: .whitespaces)
+        query = q; searched = q; open = nil
+        Task { await load() }
+    }
+
+    private var searchesFile: URL { store.folder.appendingPathComponent(MailSearches.file) }
+    private func readSaved() {
+        let next = MailSearches.parse(try? FolderAccess.read(searchesFile))
+        if next != saved { saved = next }
+    }
+    private func writeSaved(_ next: [MailSearches.Saved]) {
+        guard store.snapshot.isDataFolder, store.snapshot.readOnlyReason == nil else { listError = "Your data folder can't be written here, so the search wasn't saved."; return }
+        do {
+            try FolderAccess.write(searchesFile, MailSearches.serialize(next))
+            withAnimation(Kit.snap) { saved = next }
+            store.didWrite(touched: [MailSearches.file])
+        } catch { listError = "Couldn't save the search: \(error.localizedDescription)" }
+    }
+    private func saveSearch() { writeSaved(MailSearches.saving(saved, name: name, q: searched)) }
 
     private func pick(_ r: MailBox.Row) {
         if let d = r.draft {

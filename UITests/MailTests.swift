@@ -115,6 +115,54 @@ class MailTests: XCTestCase {
         shot("mail-4-sent")
     }
 
+    /// Search: the tap filters are Gmail's search words; a saved search lands in the data folder (mail/searches.yaml) and shows with the lists.
+    func testMailSearch() {
+        launch()
+        openMail()
+        XCTAssertTrue(element("mail-row-t1").waitForExistence(timeout: 20), "the meeting mail isn't in the Inbox")
+        let unread = element("mail-chip-unread")
+        XCTAssertTrue(unread.waitForExistence(timeout: 10), "no Unread filter")
+        unread.tap()
+        var waits = 0
+        while element("mail-row-t1").exists && waits < 20 { usleep(500_000); waits += 1 }
+        XCTAssertFalse(element("mail-row-t1").exists, "Unread still lists the read meeting mail")
+        XCTAssertTrue(element("mail-row-t3").exists && element("mail-row-t2").exists, "Unread lost the unread mail")
+        element("mail-chip-files").tap()
+        waits = 0
+        while element("mail-row-t2").exists && waits < 20 { usleep(500_000); waits += 1 }
+        XCTAssertFalse(element("mail-row-t2").exists, "Attachments still lists the newsletter")
+        XCTAssertTrue(element("mail-row-t3").exists, "Attachments lost the class mail")
+        sleep(1)
+        shot("mail-6-filters")
+
+        // save it
+        let save = element("mail-save-search")
+        XCTAssertTrue(save.waitForExistence(timeout: 10), "no Save search")
+        save.tap()
+        let field = app.alerts.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "no name box")
+        field.tap()
+        field.typeText("Class files")
+        app.alerts.buttons["Save"].firstMatch.tap()
+        let saved = element("mail-saved")
+        XCTAssertTrue(saved.waitForExistence(timeout: 10), "the saved search doesn't show with the lists")
+        XCTAssertTrue(element("mail-unsave").waitForExistence(timeout: 5), "the search doesn't show as saved")
+        // back to the Inbox, then the saved search again
+        element("mail-view-inbox").tap()
+        XCTAssertTrue(element("mail-row-t1").waitForExistence(timeout: 10), "the Inbox didn't come back")
+        saved.tap()
+        waits = 0
+        while element("mail-row-t1").exists && waits < 20 { usleep(500_000); waits += 1 }
+        XCTAssertFalse(element("mail-row-t1").exists, "the saved search didn't run")
+        XCTAssertTrue(element("mail-row-t3").exists, "the saved search lost the class mail")
+        sleep(1)
+        shot("mail-7-saved-search")
+        element("mail-unsave").tap()
+        waits = 0
+        while saved.exists && waits < 20 { usleep(500_000); waits += 1 }
+        XCTAssertFalse(saved.exists, "the saved search is still there after removing it")
+    }
+
     func testMailDark() {
         launch(["-NexusTestDark"])
         openMail()

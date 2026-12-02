@@ -57,4 +57,26 @@ final class MailBoxTests: XCTestCase {
         XCTAssertEqual(MailBox.hue("Ana"), MailBox.hue("ana"))
         XCTAssertEqual(MailBox.initial("\"Syanne"), "S")
     }
+
+    func testSavedSearchesAndFilters() {
+        // the laptop's file (nexus mail.rs searches_text) reads back the same
+        let laptop = "# Mail › saved searches.\n# name: ...\n- name: \"Class files\"\n  q: \"has:attachment\"\n- name: \"Lopez\"\n  q: \"from:lopez@school.org \\\"lab\\\"\"\n"
+        let l = MailSearches.parse(laptop)
+        XCTAssertEqual(l, [.init(name: "Class files", q: "has:attachment"), .init(name: "Lopez", q: "from:lopez@school.org \"lab\"")])
+        XCTAssertEqual(MailSearches.parse(MailSearches.serialize(l)), l)
+        XCTAssertEqual(MailSearches.parse(MailSearches.serialize([])), [])
+        XCTAssertTrue(MailSearches.serialize([]).contains("[]"))
+        XCTAssertEqual(MailSearches.parse(nil), [])
+        XCTAssertEqual(MailSearches.parse("- q: is:unread\n- name: x\n  q: ''\n"), [.init(name: "is:unread", q: "is:unread")])
+        // saving the same words renames; removing takes it out
+        let s = MailSearches.saving(l, name: "Files", q: "has:attachment")
+        XCTAssertEqual(s.map(\.name), ["Files", "Lopez"])
+        XCTAssertEqual(MailSearches.saving(s, name: "", q: "is:unread").last, .init(name: "is:unread", q: "is:unread"))
+        XCTAssertEqual(MailSearches.saving(s, name: "x", q: "  "), s)
+        XCTAssertEqual(MailSearches.removing(s, q: "has:attachment").map(\.q), ["from:lopez@school.org \"lab\""])
+        // tap filters are words in the search, on and off
+        XCTAssertEqual(MailSearches.toggle("redox", "is:unread"), "redox is:unread")
+        XCTAssertEqual(MailSearches.toggle("redox Is:Unread", "is:unread"), "redox")
+        XCTAssertTrue(MailSearches.has("a has:attachment", "has:attachment"))
+    }
 }
