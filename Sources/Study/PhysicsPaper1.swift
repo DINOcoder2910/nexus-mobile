@@ -510,19 +510,25 @@ struct PhysicsRunView: View {
                 .accessibilityIdentifier("physics-question")
             PhysicsOptions(picked: picked, answer: answer) { l in Task { await answerDrill(it, l) } }
             if let a = answer {
-                HStack(spacing: 10) {
-                    Text(picked == a ? "Right." : "Not quite: it's \(a).").font(.nx(.headline))
-                        .foregroundStyle(picked == a ? Theme.accent : Theme.late)
-                        .accessibilityIdentifier("physics-result")
-                    if picked != a { Text("It comes back in two days.").font(.nx(.subheadline)).foregroundStyle(Kit.muted) }
-                    Spacer()
-                    if it.ms != nil {
-                        Button { showMs = true } label: { Label("Book's answer", systemImage: "doc.text") }
-                            .buttonStyle(.kit).accessibilityIdentifier("physics-ms")
+                // the words above the buttons, so a phone's width fits both (CI's phone shot, Dec 2)
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(picked == a ? "Right." : "Not quite: it's \(a).").font(.nx(.headline))
+                            .foregroundStyle(picked == a ? Theme.accent : Theme.late)
+                            .accessibilityIdentifier("physics-result")
+                        if picked != a { Text("It comes back in two days.").font(.nx(.subheadline)).foregroundStyle(Kit.muted) }
                     }
-                    Button(idx + 1 >= items.count ? "See the score" : "Next") { next() }
-                        .buttonStyle(.kitPrimary).accessibilityIdentifier("physics-next")
+                    HStack(spacing: 10) {
+                        if it.ms != nil {
+                            Button { showMs = true } label: { Label("Book's answer", systemImage: "doc.text").fixedSize() }
+                                .buttonStyle(.kit).accessibilityIdentifier("physics-ms")
+                        }
+                        Spacer()
+                        Button(idx + 1 >= items.count ? "See the score" : "Next") { next() }
+                            .buttonStyle(.kitPrimary).accessibilityIdentifier("physics-next")
+                    }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(12)
                 .kitSurface(picked == a ? Kit.accentWash : Kit.lateWash)
                 .frame(maxWidth: 820)
@@ -643,17 +649,20 @@ struct PhysicsRunView: View {
             Text("Wrong \(at + 1) of \(wrong.count) · question \(i + 1) · \(it.label) · \(it.topic)").font(.nx(.caption)).foregroundStyle(Kit.faint)
             PhysicsQuestionPicture(paper: it.paper, from: it.from, to: it.to)
             PhysicsOptions(picked: row.picked, answer: row.answer) { _ in }
-            HStack {
+            VStack(alignment: .leading, spacing: 10) {
                 Text(row.picked.map { "You picked \($0); it's \(row.answer)." } ?? "Left blank; it's \(row.answer).")
                     .font(.nx(.headline)).foregroundStyle(Theme.late).accessibilityIdentifier("physics-review")
-                Spacer()
-                if it.ms != nil { Button { showMs = true } label: { Label("Book's answer", systemImage: "doc.text") }.buttonStyle(.kit) }
-                if at + 1 < wrong.count {
-                    Button("Next wrong one") { reviewAt = at + 1 }.buttonStyle(.kitPrimary).accessibilityIdentifier("physics-review-next")
-                } else {
-                    Button("Back to the score") { reviewAt = nil }.buttonStyle(.kitPrimary)
+                HStack(spacing: 10) {
+                    if it.ms != nil { Button { showMs = true } label: { Label("Book's answer", systemImage: "doc.text").fixedSize() }.buttonStyle(.kit) }
+                    Spacer()
+                    if at + 1 < wrong.count {
+                        Button("Next wrong one") { reviewAt = at + 1 }.buttonStyle(.kitPrimary).accessibilityIdentifier("physics-review-next")
+                    } else {
+                        Button("Back to the score") { reviewAt = nil }.buttonStyle(.kitPrimary)
+                    }
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(12)
             .kitSurface(Kit.lateWash)
             .frame(maxWidth: 820)
