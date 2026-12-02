@@ -35,6 +35,11 @@ enum ChemP1 {
         let h = t / 3600, m = (t % 3600) / 60, x = t % 60
         return h > 0 ? String(format: "%d:%02d:%02d", h, m, x) : String(format: "%d:%02d", m, x)
     }
+    static func mistakesLine(due: Int, all: Int) -> String {
+        if all == 0 { return "What you get wrong comes back here two days later." }
+        let more = all > due ? ", \(all - due) more in a day or two." : "."
+        return plural(due, "question") + " ready to redo" + more
+    }
     static func plural(_ n: Int, _ one: String, _ many: String? = nil) -> String { "\(n) " + (n == 1 ? one : (many ?? one + "s")) }
 }
 
@@ -149,7 +154,7 @@ struct ChemPaper1View: View {
             }
             let mi = h["mistakes"] ?? .null
             let due = Int(mi["due"]?.number ?? 0), all = Int(mi["all"]?.number ?? 0)
-            startRow("Mistakes", all > 0 ? "\(ChemP1.plural(due, "question")) ready to redo" + (all > due ? ", \(all - due) more in a day or two." : ".") : "What you get wrong comes back here two days later.", icon: "arrow.counterclockwise") {
+            startRow("Mistakes", ChemP1.mistakesLine(due: due, all: all), icon: "arrow.counterclockwise") {
                 pill("Redo", id: "p1-redo", disabled: all == 0) { start([("kind", .string("mistakes"))], timed: false) }
             }
         } header: { SectionTitle(title: "Start") }
@@ -237,7 +242,7 @@ struct ChemPaper1View: View {
 /// A set to open, by its run.
 struct P1RunKey: Hashable, Identifiable {
     var set: P1Set
-    var id: String { set.run }
+    var id: String { self.set.run }
     static func == (a: P1RunKey, b: P1RunKey) -> Bool { a.set.run == b.set.run }
     func hash(into h: inout Hasher) { h.combine(set.run) }
 }
@@ -266,7 +271,7 @@ struct P1RunView: View {
     @State private var result: JSONValue?
     @State private var problem: String?
 
-    private var q: P1Question { set.questions[i] }
+    private var q: P1Question { self.set.questions[i] }
     private var a: P1Answer? { answers[q.id] }
     private var shown: Bool { !timed || ended != nil }
 
@@ -344,10 +349,7 @@ struct P1RunView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 4) {
                 ForEach(Array(set.questions.enumerated()), id: \.offset) { k, x in
-                    let v = answers[x.id]
-                    let right = v.map { $0.right == true || ($0.got != nil && $0.got! >= x.of) } ?? false
-                    let wrong = v.map { $0.right == false || ($0.got != nil && $0.got! < x.of) } ?? false
-                    let bg: Color = v == nil ? Kit.rests : !shown ? Kit.selected : right ? Kit.accentWash : wrong ? Kit.lateWash : Kit.selected
+                    let bg = dotColor(x)
                     Button { go(k) } label: {
                         Text("\(k + 1)").font(.nx(.caption, .semibold)).monospacedDigit().frame(width: 30, height: 30)
                             .background(bg, in: RoundedRectangle(cornerRadius: x.kind == "1b" ? 15 : Kit.chipRadius, style: .continuous))
@@ -365,14 +367,11 @@ struct P1RunView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
                 ForEach(["A", "B", "C", "D"], id: \.self) { l in
-                    let picked = a?.pick == l
-                    let isRight = shown && a?.pick != nil && a?.answer == l && a?.right == false
-                    let fill: Color = picked ? (shown && a?.right == true ? Theme.accent : shown && a?.right == false ? Kit.lateWash : Kit.ink) : isRight ? Theme.accent : Kit.rests
-                    let ink: Color = picked ? (shown && a?.right == false ? .red : Kit.page) : isRight ? .white : Kit.ink
+                    let colors = optionColors(l)
                     Button { pick(l) } label: {
                         Text(l).font(.nx(.title2, .semibold)).frame(maxWidth: 110, minHeight: 52)
-                            .foregroundStyle(ink)
-                            .background(fill, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
+                            .foregroundStyle(colors.1)
+                            .background(colors.0, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("p1-opt-\(l)")
@@ -394,6 +393,33 @@ struct P1RunView: View {
                 }
             }
         }
+    }
+
+    /// a dot's colour: not answered, answered (timed), right, wrong
+    private func dotColor(_ x: P1Question) -> Color {
+        guard let v = answers[x.id] else { return Kit.rests }
+        if !shown { return Kit.selected }
+        var right = v.right == true
+        var wrong = v.right == false
+        if let g = v.got {
+            right = right || g >= x.of
+            wrong = wrong || g < x.of
+        }
+        if right { return Kit.accentWash }
+        if wrong { return Kit.lateWash }
+        return Kit.selected
+    }
+
+    /// an answer button's fill and ink: your pick (right, wrong, or not shown yet), the right one when you were wrong, the rest
+    private func optionColors(_ l: String) -> (Color, Color) {
+        let picked = a?.pick == l
+        if picked {
+            if shown && a?.right == true { return (Theme.accent, Kit.page) }
+            if shown && a?.right == false { return (Kit.lateWash, Color.red) }
+            return (Kit.ink, Kit.page)
+        }
+        let isRight = shown && a?.pick != nil && a?.answer == l && a?.right == false
+        return isRight ? (Theme.accent, Color.white) : (Kit.rests, Kit.ink)
     }
 
     private func keyButtons(_ set: @escaping (String) -> Void) -> some View {
@@ -489,8 +515,8 @@ struct P1RunView: View {
         let d = await BankLibrary.shared.question(workstreamId, paper: x.row.paper, q: x.row.q, folder: store.folder)
         guard x.id == q.id else { return }
         if let m = d?.markscheme {
-            let to = m.to ?? (m.page, 1.0)
-            ms = BankClip.pdf(root: store.folder, path: m.path, from: (m.page, m.y), to: to, width: 900)
+            let to = m.to ?? (page: m.page, y: 1.0)
+            ms = BankClip.pdf(root: store.folder, path: m.path, from: (page: m.page, y: m.y), to: to, width: 900)
         }
         msLooked = true
     }
@@ -518,7 +544,8 @@ struct P1RunView: View {
             case .success(let v):
                 var old = answers[x.id] ?? P1Answer()
                 old.answer = v["answer"]?.string
-                old.right = old.pick.map { $0 == old.answer }
+                let key = old.answer
+                old.right = old.pick.map { $0 == key }
                 answers[x.id] = old
                 if result != nil { await finish(again: true) }
             case .failure(let e): problem = "\(e)"
@@ -543,8 +570,8 @@ struct P1RunView: View {
                      ("paperNo", .string(x.kind == "1a" ? "1A" : "1B")), ("marks", .number(Double(x.of))), ("topics", .array(x.row.topics.map { .string($0) }))])
         }
         let r = await ChemP1.write(store, workstreamId, "chemP1Finish", [("run", .string(set.run)), ("kind", .string(set.kind)), ("title", .string(set.title)),
-                                                                        ("paper", set.paper.map { .string($0) } ?? .null), ("secs", .number(total.rounded())),
-                                                                        ("limit", timed ? .number(set.limit) : .null), ("questions", .array(qs))])
+                                                                        ("paper", set.paper.map(JSONValue.string) ?? JSONValue.null), ("secs", .number(total.rounded())),
+                                                                        ("limit", timed ? JSONValue.number(set.limit) : JSONValue.null), ("questions", .array(qs))])
         switch r {
         case .success(let v): result = v
         case .failure(let e): problem = "\(e)"
@@ -562,7 +589,7 @@ struct P1MarkBar: View {
             Text("Marks you got").font(.nx(.callout)).foregroundStyle(Kit.muted)
             ForEach(0...max(0, of), id: \.self) { g in
                 Button("\(g)") { mark(g) }
-                    .buttonStyle(.bordered).tint(got == g ? Theme.accent : .secondary)
+                    .buttonStyle(.bordered).tint(got == g ? Theme.accent : Color.secondary)
                     .accessibilityIdentifier("p1-mark-\(g)")
             }
             Text("of \(of)").font(.nx(.caption)).foregroundStyle(Kit.faint)
@@ -645,7 +672,7 @@ struct P1ResultsView: View {
                     ForEach(Array(redo.enumerated()), id: \.offset) { _, x in
                         VStack(alignment: .leading, spacing: 2) {
                             Text(BankRow.qName(x["q"]?.string ?? "")).font(.nx(.callout, .semibold))
-                            Text("\(x["title"]?.string ?? "") · " + (x["pick"]?.string.map { "you said \($0)" } ?? ((x["of"]?.number ?? 1) > 1 ? "\(JSONValue.format(x["got"]?.number ?? 0)) of \(JSONValue.format(x["of"]?.number ?? 0))" : "not answered")))
+                            Text(redoLine(x))
                                 .font(.nx(.caption)).foregroundStyle(Kit.faint)
                         }
                     }
@@ -653,6 +680,15 @@ struct P1ResultsView: View {
             }
         }
         .listStyle(.insetGrouped)
+    }
+
+    /// a question to go over: its title, then what you said (multiple choice) or what you got (1B)
+    private func redoLine(_ x: JSONValue) -> String {
+        let title = x["title"]?.string ?? ""
+        if let p = x["pick"]?.string { return title + " · you said " + p }
+        let of = x["of"]?.number ?? 1
+        if of > 1 { return title + " · " + JSONValue.format(x["got"]?.number ?? 0) + " of " + JSONValue.format(of) }
+        return title + " · not answered"
     }
 
     @ViewBuilder
@@ -663,7 +699,7 @@ struct P1ResultsView: View {
         } else {
             ProgressView().task(id: x.id) {
                 let d = await BankLibrary.shared.question(workstreamId, paper: x.row.paper, q: x.row.q, folder: store.folder)
-                if let m = d?.markscheme, let img = BankClip.pdf(root: store.folder, path: m.path, from: (m.page, m.y), to: m.to ?? (m.page, 1.0), width: 900) { ms[x.id] = img }
+                if let m = d?.markscheme, let img = BankClip.pdf(root: store.folder, path: m.path, from: (page: m.page, y: m.y), to: m.to ?? (page: m.page, y: 1.0), width: 900) { ms[x.id] = img }
             }
         }
     }
