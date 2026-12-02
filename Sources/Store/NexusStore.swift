@@ -310,19 +310,45 @@ final class NexusStore {
         }
     }
 
-    /// Writes a whole text file of the data folder (a workstream's notes.md), with Undo on the bar.
-    func writeText(_ rel: String, _ text: String, message: String) {
-        guard snapshot.readOnlyReason == nil else { problem = snapshot.readOnlyReason; return }
+    /// What a text save that didn't write the file says to the editor: `kept` when the words are safe in a conflict copy.
+    struct TextSaveNote { let message: String; let kept: Bool }
+
+    /// Writes a whole text file of the data folder (a workstream's notes.md), with Undo on the bar. `base` is the text as the
+    /// editor opened it: when the file has changed since (a laptop edit synced in), the file is left alone and `text` goes to
+    /// a conflict copy beside it, named as the hub names them; the returned note tells the editor.
+    @discardableResult
+    func writeText(_ rel: String, _ text: String, base: String? = nil, message: String) -> TextSaveNote? {
+        if let r = snapshot.readOnlyReason { return TextSaveNote(message: r, kept: false) }
         let url = folder.appendingPathComponent(rel)
         let before = (try? FolderAccess.read(url)) ?? ""
-        guard text != before else { return }
+        guard text != before else { return nil }
+        if let base, before != base {
+            let device = UserDefaults.standard.string(forKey: "sync.deviceName") ?? Device.name
+            let now = Date()
+            var n = 1
+            var copy = SyncPaths.conflictCopyPath(rel, device: device, at: now, n: n)
+            while n < 50 && FileManager.default.fileExists(atPath: folder.appendingPathComponent(copy).path) {
+                n += 1
+                copy = SyncPaths.conflictCopyPath(rel, device: device, at: now, n: n)
+            }
+            do {
+                try FolderAccess.write(folder.appendingPathComponent(copy), text)
+                reload()
+                didWrite()
+                let name = (copy as NSString).lastPathComponent
+                return TextSaveNote(message: "This file changed on another device while you were editing, so it was left as it is. Your version is saved beside it as “\(name)”.", kept: true)
+            } catch {
+                return TextSaveNote(message: "This file changed on another device while you were editing, and your version couldn't be saved beside it (\(error.localizedDescription)). Your text is still here: copy it before closing.", kept: false)
+            }
+        }
         do {
             try FolderAccess.write(url, text)
             reload()
             didWrite()
             toast = Toast(message: message, change: Change(file: rel, before: before, after: text, message: message))
+            return nil
         } catch {
-            problem = "Couldn't save \(rel): \(error.localizedDescription)"
+            return TextSaveNote(message: "Couldn't save \(rel): \(error.localizedDescription). Your text is still here.", kept: false)
         }
     }
 
