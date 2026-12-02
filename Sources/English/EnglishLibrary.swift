@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import NexusCore
 
 /// English A on the iPhone and iPad: the laptop's English study (a workstream with `study/english/works.yaml`; nexus docs/guide.md
@@ -19,6 +20,12 @@ final class EnglishLibrary {
         var feedbackError: String?
         var focus: [String] = []
         var essays: [English.Essay] = []
+        /// Paper 1: the text type guides, the texts, the plans Claude checked, the annotation boards' names
+        var guides: [EnglishP1.Guide] = []
+        var texts: [EnglishP1.Text] = []
+        var textsError: String?
+        var plans: [EnglishP1.Plan] = []
+        var boards: [String] = []
         var skills: English.Skills { English.skillsView(evidence, focus: focus) }
     }
 
@@ -84,7 +91,59 @@ final class EnglishLibrary {
             let rel = base + English.essays + "/" + n
             return read(root, rel).flatMap { English.parseEssay($0, path: rel) }
         }
+        let listed = { (rel: String) -> [String] in ((try? FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent(base + rel).path)) ?? []).filter { !SyncPaths.isConflictCopy($0) } }
+        d.guides = EnglishP1.sorted(listed(EnglishP1.typesDir).filter { $0.lowercased().hasSuffix(".md") }.compactMap { n -> EnglishP1.Guide? in
+            let rel = base + EnglishP1.typesDir + "/" + n
+            guard let t = read(root, rel) else { return nil }
+            var g = EnglishP1.parse(slug: String(n.dropLast(3)), text: t)
+            g.path = rel
+            return g
+        })
+        if let t = read(root, base + EnglishP1.practice) {
+            do { d.texts = try EnglishP1.parseTexts(t) } catch { d.textsError = "practice.yaml: \(error)" }
+        }
+        d.plans = listed(EnglishP1.plans).filter { $0.lowercased().hasSuffix(".md") }.sorted(by: >).compactMap { n in
+            let rel = base + EnglishP1.plans + "/" + n
+            return read(root, rel).flatMap { EnglishP1.parsePlan($0, path: rel) }
+        }
+        d.boards = listed(EnglishP1.annotations).filter { $0.lowercased().hasSuffix(".board") }
         byId[w.id] = d
+    }
+
+    /// The board a Paper 1 text is annotated on: the one the laptop or this device made, else a new one in annotations/ with the
+    /// text's pictures down it (each 760 wide, as the laptop places them) or, with none, the text as one block. Nil when it can't be.
+    func annotationBoard(_ store: NexusStore, workstream id: String, text t: EnglishP1.Text) -> String? {
+        guard let w = workstream(id) else { return nil }
+        let dirRel = w.folder + "/" + EnglishP1.annotations
+        if let b = EnglishP1.boardFor(t, names: data(id).boards) { return dirRel + "/" + b }
+        guard canWrite(store) else { problem = store.snapshot.readOnlyReason ?? "The data folder is read-only."; return nil }
+        let rel = dirRel + "/" + EnglishP1.boardName(t)
+        let board = store.folder.appendingPathComponent(rel, isDirectory: true)
+        do {
+            try FolderAccess.write(board.appendingPathComponent("board.json"), BoardFormat.boardJSON())
+            var c = BoardContent()
+            var y = 40.0
+            for (i, p) in t.images.enumerated() {
+                guard let bytes = try? Foundation.Data(contentsOf: store.folder.appendingPathComponent(p)), let img = UIImage(data: bytes) else { continue }
+                let ext = (p as NSString).pathExtension.isEmpty ? "png" : (p as NSString).pathExtension.lowercased()
+                let file = "files/text-\(i + 1).\(ext)"
+                try FolderAccess.writeData(board.appendingPathComponent(file), bytes)
+                let h = (Double(img.size.height) * 760 / max(1, Double(img.size.width))).rounded()
+                c.items.append(BoardItem(id: "text\(i + 1)", type: "image", x: 40, y: y, fields: [("src", .string(file)), ("w", .number(760)), ("h", .number(h))]))
+                y += h + 40
+            }
+            if c.items.isEmpty {
+                c.items = [BoardItem(id: "textp", type: "text", x: 40, y: 40, fields: [("w", .number(760))])]
+                c.texts["textp"] = EnglishP1.boardText(t)
+            }
+            _ = try BoardFiles.save(c, to: board, write: { u, text in try FolderAccess.write(u, text) })
+            byId[id, default: Data()].boards.append(EnglishP1.boardName(t))
+            store.boardsChanged(listChanged: true)
+            return rel
+        } catch {
+            problem = "Couldn't make the board: \(error.localizedDescription)"
+            return nil
+        }
     }
 
     func canWrite(_ store: NexusStore) -> Bool { store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil }
