@@ -46,7 +46,8 @@ final class SidebarBackTests: XCTestCase {
 
     /// The page's own Back: the first button of the navigation bar furthest right (the sidebar has a bar of its own, "Nexus").
     func pageBack(_ why: String) {
-        let bars = app.navigationBars.allElementsBoundByIndex.filter { $0.exists && $0.frame.width > 0 }
+        // not the sidebar's own bar ("Nexus"): after a board closed, its frame could come first, and its first button is New task
+        let bars = app.navigationBars.allElementsBoundByIndex.filter { $0.exists && $0.frame.width > 0 && $0.identifier != "Nexus" }
         let bar = bars.max { $0.frame.minX < $1.frame.minX }
         let b = bar?.buttons.element(boundBy: 0)
         XCTAssertTrue(b?.exists == true, why)
