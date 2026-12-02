@@ -200,4 +200,53 @@ final class SpanishPhoneTests: XCTestCase {
         sleep(2)
         shot("phone-spanish-skills")
     }
+
+    /// A practice paper on the iPhone: Claude's prompts, one for each task, the clock, both written, marked out of 30.
+    func testAPracticePaperOnTheIPhone() {
+        openSpanish()
+        app.swipeUp()
+        el("spanish-go-Writing").tap()
+        let open = el("spanish-paper-open")
+        XCTAssertTrue(open.waitForExistence(timeout: 10), "Writing has no practice paper")
+        open.tap()
+        XCTAssertTrue(el("spanish-paper-A").waitForExistence(timeout: 10), "the practice paper didn't open")
+        if !el("spanish-claudes").exists {
+            let ask = el("spanish-paper-ask")
+            var down = 0
+            while !ask.isHittable && down < 6 { app.swipeUp(); down += 1 }
+            ask.tap()
+            XCTAssertTrue(el("spanish-claudes").waitForExistence(timeout: 15), "Claude's prompts aren't shown as Claude's")
+            app.swipeDown(); app.swipeDown()
+        }
+        sleep(1)
+        shot("phone-spanish-paper-pick")
+        let optA = el("spanish-paper-A").descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'spanish-paper-opt-'")).firstMatch
+        let optB = el("spanish-paper-B").descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'spanish-paper-opt-'")).firstMatch
+        XCTAssertTrue(optA.waitForExistence(timeout: 5), "Task A has no prompt to pick")
+        optA.tap()
+        var lift = 0
+        while !optB.isHittable && lift < 8 { app.swipeUp(); lift += 1 }
+        optB.tap()
+        let start = el("spanish-paper-start")
+        lift = 0
+        while (!start.isHittable || start.frame.maxY > app.frame.height * 0.8) && lift < 6 { app.swipeUp(); lift += 1 }
+        start.tap()
+        XCTAssertTrue(el("spanish-paper-clock").waitForExistence(timeout: 10), "the clock didn't start")
+        type("spanish-paper-in-A", "¡Hola Marta!\n\nLa semana pasada fui a la playa con mi familia. Nos quedamos en un hotel cerca del mar.\n\nUn abrazo,\nAli")
+        hideKeyboard()
+        let taskB = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Task B'")).firstMatch
+        XCTAssertTrue(taskB.waitForExistence(timeout: 5), "no Task B to switch to")
+        taskB.tap()
+        type("spanish-paper-in-B", "Estimados lectores:\n\nEl centro deportivo de mi ciudad es muy bueno. Hay una piscina grande.\n\nAli")
+        hideKeyboard()
+        sleep(1)
+        shot("phone-spanish-paper-writing")
+        let hand = el("spanish-paper-hand")
+        lift = 0
+        while hand.frame.maxY > app.frame.height * 0.75 && lift < 4 { app.swipeUp(); lift += 1 }
+        hand.tap()
+        XCTAssertTrue(el("spanish-paper-total").waitForExistence(timeout: 25), "the paper wasn't marked")
+        sleep(1)
+        shot("phone-spanish-paper-marked")
+    }
 }

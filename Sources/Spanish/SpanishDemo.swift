@@ -249,6 +249,17 @@ enum SpanishDemo {
         """#
     }
 
+    /// Claude's practice prompts (the practice paper's "Claude writes six prompts"), two personal and two mass media.
+    static func prompts() -> String {
+        #"""
+        {"prompts": [
+         {"text": "Has pasado un fin de semana en el campo con tu familia. Escribe un texto para contar qué hiciste y qué te gustó. Tipos de texto: blog, diario, correo electrónico", "unit": "G12.1", "kind": "personal"},
+         {"text": "Tu amigo quiere visitar tu ciudad. Escribe un texto para invitarle y explicar qué vais a hacer. Tipos de texto: correo electrónico, postal, mensaje", "unit": "G11.2", "kind": "personal"},
+         {"text": "Tu colegio organiza una semana de la salud. Escribe un texto para los estudiantes con consejos para comer bien. Tipos de texto: folleto, artículo, anuncio", "unit": "G12.2", "kind": "mass media"},
+         {"text": "Has probado una aplicación nueva para estudiar. Escribe un texto para la revista del colegio con tu opinión. Tipos de texto: reseña, artículo, blog", "unit": "G12.3", "kind": "mass media"}]}
+        """#
+    }
+
     /// One text type guide, as the laptop writes it (nexus desktop/backend/texttypes/correo-informal.md), for Writing's guide and Text
     /// types: with the rest of the demo, or on its own when an earlier test already set Spanish up (never before workstream.yaml is
     /// there, so the folder is a workstream from its first file on).

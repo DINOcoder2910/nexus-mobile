@@ -1,10 +1,11 @@
 import SwiftUI
 import NexusCore
 
-/// Writing, the IB Paper 1 way (nexus app/spanishview.js writingSection / writeView): the prompts your tutor gives you (added by you;
-/// Nexus never writes prompts), a piece written for one with the word count as the IB counts it, and Mark it: Claude marks it by the
-/// official criteria and the examiners' rules (and your teacher's marked samples, if any), the caps are applied in code, and the piece is
-/// saved as writing/<day> <words>.md with its marks.
+/// Writing, the IB Paper 1 way (nexus app/spanishview.js writingSection / writeView): the prompts your tutor gives you (added by you,
+/// plus Claude's practice prompts when asked for, marked by: claude), a piece written for one with the word count as the IB counts it,
+/// and Mark it: Claude marks it by the official criteria and the examiners' rules (and your teacher's marked samples, if any), the caps
+/// are applied in code, the advice keeps to the grammar taught (SpanishPaper.courseLine), and the piece is saved as
+/// writing/<day> <words>.md with its marks. A practice paper (both tasks on the clock) is SpanishPaperView.
 @MainActor
 @Observable
 final class SpanishGradeRun {
@@ -27,7 +28,8 @@ final class SpanishGradeRun {
         g.text = text
         lib.grades[k] = g
         let guide = lib.guide(wsId, prompt: prompt).map(SpanishTextTypes.conventions) ?? ""
-        let ask = SpanishGrade.gradePrompt(prompt: prompt, text: text, count: count, samples: lib.data(wsId).samples, guide: guide)
+        let ask = SpanishGrade.gradePrompt(prompt: prompt, text: text, count: count, samples: lib.data(wsId).samples, guide: guide,
+                                           course: SpanishPaper.courseLine(lib.data(wsId).status))
         Task {
             do {
                 let reply = try await SpanishClaude.once(model: SpanishModel.current, system: SpanishGrade.system, prompt: ask, maxTokens: 6000, demo: { SpanishDemo.grade() })
@@ -52,8 +54,9 @@ struct SpanishPromptRows: View {
         if let e = d.promptsError {
             Label(e, systemImage: "exclamationmark.triangle").font(.nx(.footnote)).foregroundStyle(Theme.late)
         }
+        SpanishPaperLink(workstreamId: workstreamId)
         if d.prompts.isEmpty {
-            Text("Add the prompts your tutor gives you. Nexus never writes prompts; it marks what you write exactly as the IB does.")
+            Text("Add the prompts your tutor gives you, or let Claude write practice prompts from Practice paper. Nexus marks what you write exactly as the IB does.")
                 .font(.nx(.callout)).foregroundStyle(.secondary)
                 .accessibilityIdentifier("spanish-prompts-empty")
         }
@@ -64,9 +67,16 @@ struct SpanishPromptRows: View {
             } label: {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(p.text).lineLimit(3).font(.nx(.callout))
-                    let facts = [p.unit.isEmpty ? "" : Spanish.units.first { $0.code == p.unit }?.title ?? p.unit, p.types.joined(separator: ", "), p.source,
+                    let facts = [p.unit.isEmpty ? "" : Spanish.units.first { $0.code == p.unit }?.title ?? p.unit, p.types.joined(separator: ", "), p.by == "claude" ? "" : p.source,
                                  mine.isEmpty ? "" : "\(mine.count) \(mine.count == 1 ? "piece" : "pieces")" + (mine.first?.total.map { ", last \($0)/15" } ?? "")].filter { !$0.isEmpty }
-                    if !facts.isEmpty { Text(facts.joined(separator: " · ")).font(.nx(.caption)).foregroundStyle(.secondary) }
+                    HStack(spacing: 6) {
+                        if p.by == "claude" {
+                            Text("Claude's").font(.nx(.caption, .medium)).foregroundStyle(Theme.claude)
+                                .padding(.horizontal, 6).padding(.vertical, 1)
+                                .background(Theme.claude.opacity(0.12), in: Capsule())
+                        }
+                        if !facts.isEmpty { Text(facts.joined(separator: " · ")).font(.nx(.caption)).foregroundStyle(.secondary) }
+                    }
                 }
                 .padding(.vertical, 2)
             }

@@ -208,6 +208,50 @@ final class SpanishPadTests: XCTestCase {
         shot("pad-spanish-skills")
     }
 
+    /// A practice paper: Claude writes practice prompts (marked Claude's), one picked for each task, the clock, both written in exam
+    /// conditions, handed in and marked out of 30.
+    func testAPracticePaperOnTheIPad() {
+        openSpanish()
+        let open = el("spanish-paper-open")
+        var down = 0
+        while !open.isHittable && down < 6 { app.swipeUp(); down += 1 }
+        open.tap()
+        XCTAssertTrue(el("spanish-paper-A").waitForExistence(timeout: 10), "the practice paper didn't open")
+        if !el("spanish-claudes").exists {
+            el("spanish-paper-ask").tap()
+            XCTAssertTrue(el("spanish-claudes").waitForExistence(timeout: 15), "Claude's prompts aren't shown as Claude's")
+        }
+        sleep(1)
+        let optA = el("spanish-paper-A").descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'spanish-paper-opt-'")).firstMatch
+        let optB = el("spanish-paper-B").descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'spanish-paper-opt-'")).firstMatch
+        XCTAssertTrue(optA.waitForExistence(timeout: 5) && optB.waitForExistence(timeout: 5), "a task has no prompt to pick")
+        optA.tap()
+        var lift = 0
+        while !optB.isHittable && lift < 4 { app.swipeUp(); lift += 1 }
+        optB.tap()
+        sleep(1)
+        shot("pad-spanish-paper-pick")
+        let start = el("spanish-paper-start")
+        lift = 0
+        while !start.isHittable && lift < 4 { app.swipeUp(); lift += 1 }
+        start.tap()
+        XCTAssertTrue(el("spanish-paper-clock").waitForExistence(timeout: 10), "the clock didn't start")
+        type("spanish-paper-in-A", "¡Hola Marta!\n\nLa semana pasada fui a la playa con mi familia. Fuimos en coche y nos quedamos en un hotel cerca del mar.\n\nUn abrazo,\nAli")
+        hideKeyboard()
+        let taskB = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Task B'")).firstMatch
+        XCTAssertTrue(taskB.waitForExistence(timeout: 5), "no Task B to switch to")
+        taskB.tap()
+        type("spanish-paper-in-B", "Estimados lectores:\n\nEl centro deportivo de mi ciudad es muy bueno. Hay una piscina grande y clases de yoga.\n\nAli")
+        hideKeyboard()
+        sleep(1)
+        shot("pad-spanish-paper-writing")
+        el("spanish-paper-hand").tap()
+        XCTAssertTrue(el("spanish-paper-total").waitForExistence(timeout: 25), "the paper wasn't marked")
+        XCTAssertTrue(el("spanish-graded-piece").waitForExistence(timeout: 5), "the marked pieces aren't shown")
+        sleep(1)
+        shot("pad-spanish-paper-marked")
+    }
+
     /// Set up Spanish study is offered only in a workstream whose name says Spanish: Physics HL's … menu doesn't have it (it used to
     /// be offered in every workstream, Chemistry's too). The gate itself is NexusCore's Spanish.offersSetup (SpanishTests).
     func testSetUpNotOfferedOutsideSpanish() {
