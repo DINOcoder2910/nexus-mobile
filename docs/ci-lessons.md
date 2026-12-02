@@ -15,11 +15,13 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 - A new type: grep `Sources` and `Packages/NexusCore/Sources` for `(struct|class|enum) <Name>\b` (Linux builds only the core, so an app clash shows first on the Mac).
 - A new sidebar row: grep UITests for `reach(` and `Expand ` and check each against the sidebar's new length.
 - A UI test that finds a row by its text: check which field the row shows. Assert `isHittable`, not `exists`, for what must be on screen, and look at the step's screenshot first when it fails.
+- An edit anchored on a line: that line occurs once in the file (`grep -c`), else it may land in another view.
 - Push in batches; a new UITests file starts with a `// covers:` line (README, "Building").
 - Never `[skip ci]` in a commit on a PR branch: the squash merge copies it into main's message and main isn't built or published.
 
 ## Compiling
 
+- **Dec 2: "cannot find 'noting' in scope"** (build on a5a39a2, PR #95). A scripted edit anchored on `.sheet(item: $sheet) { m in SessionSheet(mode: m) }`, which TimeViews.swift has twice (the task panel's Time section and the Time screen); the first match was the wrong view, so the alert used the Time screen's `@State` from another struct. Fix: moved it to the Time screen's copy. When an edit anchors on a line, check it occurs once in the file (`grep -c`), or anchor on lines around it that are unique.
 - **Dec 2: "expected '{' to start setter definition"** (build on d6d7b5b, PR #83). A view with a property named `set` had computed properties `var id: String { set.run }` and `private var q: P1Question { set.questions[i] }`. A getter whose body starts with the word `set` is read as a `set` accessor. Fix: `self.set.run`. Name a property something other than `get`, `set`, `willSet` or `didSet`, or write `self.` when a getter starts with it.
 - **Dec 1: MailPhoneTests "Failed to swipe up CollectionView (First Match): No matches found"** (a21ddf2). The Mail row under the iPhone's More wasn't hittable at once, and that list had no collection view to swipe. Fix: swipe whichever of a collection view, a table or the window is there. (The iPad's MailTests passed in the same run; the first try again got no Mac.)
 - **Dec 1: MailTests "Duet's draft has no Finish and send"** (iPad and iPhone, 48635b5), while the screenshot showed the button on screen. The message card carried its own `.accessibilityIdentifier("mail-msg")` on a plain VStack; the button's id inside it was never found. Fix: the card is `.accessibilityElement(children: .contain)` with no id of its own, and the test also finds the button by its words and swipes on the reader, not the middle of the window. The first try of that push never got a Mac ("not acquired"); one re-run did.
