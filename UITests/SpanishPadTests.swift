@@ -105,8 +105,13 @@ final class SpanishPadTests: XCTestCase {
         el("spanish-history-toggle").tap()
         sleep(1)
         shot("pad-spanish-history")
-        app.buttons["Pick: Me gusta los deportes."].firstMatch.tap()
-        app.buttons["Pick: Ayer compre una camiseta para mi madre."].firstMatch.tap()
+        // the history starts below the fold since the practice paper's link joined the page, and its rows are only made on screen
+        let gusta = app.buttons["Pick: Me gusta los deportes."].firstMatch
+        let ayer = app.buttons["Pick: Ayer compre una camiseta para mi madre."].firstMatch
+        var lift = 0
+        while !(gusta.exists && gusta.isHittable && ayer.exists && ayer.isHittable) && lift < 6 { app.swipeUp(velocity: .slow); lift += 1; sleep(1) }
+        gusta.tap()
+        ayer.tap()
         sleep(1)
         print("UISTEP move enabled: \(el("spanish-move").isEnabled)")
         shot("pad-spanish-picked")

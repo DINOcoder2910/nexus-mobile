@@ -255,8 +255,9 @@ final class BankPhoneTests: XCTestCase {
 
         // Collapse all: one line each; Show all in full again
         tap("bank-fold-all", "no Collapse all")
-        sleep(1)
-        XCTAssertFalse(el("bank-card-clip-2").exists, "Collapse all left the questions in full")
+        // the list redraws every card: wait for the picture to go rather than looking once after a second (Dec 2 run)
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: el("bank-card-clip-2"))
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 8), .completed, "Collapse all left the questions in full")
         shot("\(p)-bank-list-collapsed")
         tap("bank-fold-all", "no Show all in full")
         XCTAssertTrue(el("bank-card-clip-2").waitForExistence(timeout: 10), "Show all in full didn't bring the questions back")
