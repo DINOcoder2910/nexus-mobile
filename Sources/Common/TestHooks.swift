@@ -17,6 +17,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDayOrder") { dayOrder(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDayEdges") { dayEdges(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBank") { questionBank(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestPaper1") { paper1(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDrop") { dropFiles(store); return }
         guard ProcessInfo.processInfo.arguments.contains("-NexusTestPdfBoard") else { return }
         if !store.snapshot.isDataFolder { store.makeSample() }
@@ -224,6 +225,40 @@ enum TestHooks {
         if let meta = c.meta ?? (try? JSONValue.parse(BoardFormat.boardJSON())) { c.meta = BoardFormat.withFeature(meta, BoardLinks.feature) }
         _ = try? BoardFiles.save(c, to: board, write: { u, t in try FolderAccess.write(u, t) })
         store.openBoard = .init(path: rel, focus: nil)
+    }
+
+    /// `-NexusTestPaper1` (UITests/Paper1Tests): the bank's sample, then Chemistry HL's Paper 1 papers sorted, made fresh at each
+    /// launch: a 1A paper of 5 (R3.2, R3.2, R1.1, R1.3 not taught yet, R2.1) with its markscheme's answer key, a 1B paper whose
+    /// question 1 has two parts, and a 3-question multiple choice quiz with no markscheme. Nothing answered yet (no paper1.yaml).
+    static func paper1(_ store: NexusStore) {
+        questionBank(store)
+        let chem = "classes/chemistry-hl", dir = chem + "/files/Sheets/09 Multi-Topic Papers"
+        let a = dir + "/Paper 1 — HL, May 2024 [2025]/Chem paper 1 May 2024.pdf"
+        let b = dir + "/Paper 1B — HL, Nov 2024 [2025]/Chem paper 1B Nov 2024.pdf"
+        let n = dir + "/Mixed MCQ — quiz, 3 Q, no MS [2025]/Mixed MCQ.pdf"
+        func put(_ rel: String, _ lines: [String]) { try? FolderAccess.writeData(store.folder.appendingPathComponent(rel), SampleFolder.pdf(lines)) }
+        put(a, ["Chemistry HL paper 1A", "1. Which is oxidised? A. Cu B. Zn C. Fe D. Ag", "2. What is the oxidation state of Mn in MnO4-?",
+                "3. Which change is exothermic?", "4. Which fuel releases the most energy?", "5. Which sample has the most moles?"])
+        put(a.replacingOccurrences(of: ".pdf", with: " MS.pdf"), ["Markscheme", "Question Answer Question Answer", "1. B 4. D", "2. C 5. A", "3. A"])
+        put(b, ["Chemistry HL paper 1B", "1. (a) Plot the data. [2]", "(b) Deduce the rate expression. [3]"])
+        put(b.replacingOccurrences(of: ".pdf", with: " MS.pdf"), ["Markscheme", "1. (a) axes labelled; points plotted", "(b) rate = k[A][B]"])
+        put(n, ["Mixed multiple choice", "1. Which is a strong acid?", "2. Which is a lattice enthalpy?", "3. Which bond is the most polar?"])
+        func j(_ s: String) -> String { JSONValue.string(s).text }
+        // line k of SampleFolder.pdf (an 18 pt title at 770, then a line every 26 pt on an 842 pt page) as a fraction of the page
+        func at(_ k: Int) -> String { String(format: "%.4f", Double(63 + 26 * k) / 842) }
+        func q(_ topic: String, _ type: String, _ paper: String, _ line: Int, _ extra: String = "") -> String {
+            #"{"topics":["\#(topic)"],"type":"\#(type)","paper":"\#(paper)","sure":0.95,"by":"decider","from":{"page":0,"y":\#(at(line))},"to":{"page":0,"y":\#(at(line + 1))}\#(extra)}"#
+        }
+        let mcqs = [("R3.2", 1), ("R3.2", 2), ("R1.1", 3), ("R1.3", 4), ("R2.1", 5)].map { "      \"\($0.1)\": \(q($0.0, "mcq", "1A", $0.1))\n" }.joined()
+        let quiz = [1, 2, 3].map { "      \"\($0)\": \(q("R1.2", "mcq", "1A", $0))\n" }.joined()
+        let questions = "papers:\n"
+            + "  \(j(a)):\n    facts: {\"paper\":\"1A\",\"level\":\"HL\",\"year\":2024,\"session\":\"May\"}\n    questions:\n" + mcqs
+            + "  \(j(b)):\n    facts: {\"paper\":\"1B\",\"level\":\"HL\",\"year\":2024,\"session\":\"Nov\"}\n    questions:\n"
+            + "      \"1a\": \(q("R3.1", "data", "1B", 1, #","marks":2"#))\n      \"1b\": \(q("R3.1", "data", "1B", 2, #","marks":3"#))\n"
+            + "  \(j(n)):\n    facts: {}\n    questions:\n" + quiz
+        try? FolderAccess.write(store.folder.appendingPathComponent(chem + "/study/questions.yaml"), questions)
+        try? FileManager.default.removeItem(at: store.folder.appendingPathComponent(chem + "/study/chem"))
+        store.didWrite(listChanged: true)
     }
 
     /// `-NexusTestTime`: sample data with time tracked this week on this device and on the laptop, and a timer running on
