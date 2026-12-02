@@ -17,6 +17,8 @@ final class MailService {
     private(set) var problem: String?
     /// What was sent, archived or changed, so the lists look again.
     private(set) var version = 0
+    /// a conversation to open when Mail next shows (Home's Needs reply)
+    var openNext: String?
     private let fake = MailFake()
 
     func refresh() async {
@@ -31,6 +33,14 @@ final class MailService {
     }
 
     func changed() { version += 1 }
+
+    /// Home's Needs reply: mail Claude Duet flagged and the followed WhatsApp chats waiting (empty while Mail isn't set up)
+    private(set) var needsReply: [MailBox.ReplyItem] = []
+    func lookNeedsReply() async {
+        if !loaded { await refresh() }
+        guard status.connected, let v = try? await call("needsReply") else { needsReply = []; return }
+        needsReply = MailBox.needsReply(v)
+    }
 
     func call(_ cmd: String, _ args: [(String, JSONValue)] = []) async throws -> JSONValue {
         let a = JSONValue.object(args)
@@ -90,10 +100,41 @@ final class MailFake {
             Thread(id: "t2", subject: "This week in revision", labels: ["INBOX", "UNREAD"], msgs: [
                 Msg(id: "m2", from: "Study Weekly", addr: "news@study.example", mine: false, to: "me@example.com", cc: "",
                     text: "This week: three new chemistry papers and a revision guide.", at: now - 3 * 60 * min, draft: false, att: false)]),
-            Thread(id: "t4", subject: "Notes from Tuesday", labels: ["SENT"], msgs: [
+            Thread(id: "t4", subject: "Notes from Tuesday", labels: ["SENT", "Label_3"], msgs: [
                 Msg(id: "m4", from: "Me", addr: "me@example.com", mine: true, to: "Ben <ben@example.com>", cc: "", text: "Here are the notes.",
                     at: now - 5 * 24 * 60 * min, draft: false, att: false)]),
         ]
+        // what Claude read (the laptop's suggest/pending/mail-<id>.json): the class mail and the meeting; the newsletter on Suggest
+        let task: Fields = [("id", .string("s1")), ("what", .string("task")), ("title", .string("Do the redox practice set")),
+                            ("due", .string(Days.iso(Date().addingTimeInterval(2 * 86_400)))), ("time", .null), ("why", .string("Due Thursday"))]
+        let save: Fields = [("id", .string("s2")), ("what", .string("save")), ("title", .string("Keep the email in Chemistry HL")),
+                            ("due", .null), ("time", .null), ("why", .string("Class material")), ("subject", .string("chemistry-hl"))]
+        let meet: Fields = [("id", .string("s3")), ("what", .string("event")), ("title", .string("Meet Mr Doshi at the Tardeo office")),
+                            ("due", .string("2026-12-04")), ("time", .string("17:00")), ("why", .string("Confirm by tomorrow"))]
+        reads = [
+            "t3": (summary: "Ms Rao sent the redox practice set, due Thursday.", subjectName: "Chemistry HL", suggestions: [.object(task), .object(save)]),
+            "t1": (summary: "Mr Doshi can meet on Friday 4 Dec at 5pm; confirm by tomorrow.", subjectName: "", suggestions: [.object(meet)]),
+        ]
+    }
+
+    private var reads: [String: (summary: String, subjectName: String, suggestions: [JSONValue])] = [:]
+    /// Suggest pressed: the next look says Claude is reading, the one after has its line
+    private var asked: [String: Int] = [:]
+    private(set) var accepted: [String] = []
+
+    /// `asking`: this conversation's own look (the list's look for every row doesn't move Claude's reading on)
+    private func read(_ id: String, asking: Bool) -> JSONValue? {
+        if asking, let n = asked[id], n > 0 {
+            asked[id] = n - 1
+            if n == 1 && reads[id] == nil { reads[id] = (summary: "Three new chemistry papers and a revision guide this week.", subjectName: "", suggestions: []) }
+            return .object([("kind", .string("mail")), ("key", .string(id)), ("suggestions", .array([])), ("reading", .bool(true))])
+        }
+        guard let r = reads[id] else { return nil }
+        var o: Fields = [("kind", .string("mail")), ("key", .string(id)), ("label", .string("Email")), ("link", .string("")), ("summary", .string(r.summary))]
+        o.append(("subjectName", r.subjectName.isEmpty ? JSONValue.null : JSONValue.string(r.subjectName)))
+        o.append(("reading", .bool(false)))
+        o.append(("suggestions", .array(r.suggestions)))
+        return .object(o)
     }
 
     private typealias Fields = [(String, JSONValue)]
@@ -103,12 +144,17 @@ final class MailFake {
         let flagged = threads.filter { $0.labels.contains("Label_1") }.count
         let l1: Fields = [("id", .string("Label_1")), ("name", .string("Needs reply"))]
         let l2: Fields = [("id", .string("Label_2")), ("name", .string("School"))]
+        let l3: Fields = [("id", .string("Label_3")), ("name", .string("Duet/Waiting on them"))]
+        let l4: Fields = [("id", .string("Label_4")), ("name", .string("Duet"))]
+        let waiting = Double(threads.filter { $0.labels.contains("Label_3") }.count)
+        let d3: Fields = [("id", .string("Label_3")), ("name", .string("Waiting on them")), ("count", .number(waiting))]
         var o: Fields = [("connected", .bool(true)), ("email", .string("me@example.com")), ("flagLabel", .string("Needs reply"))]
         o.append(("unread", .number(Double(unread))))
         o.append(("flagged", .number(Double(flagged))))
         o.append(("error", .string("")))
         o.append(("reconnect", .bool(false)))
-        o.append(("labels", .array([.object(l1), .object(l2)])))
+        o.append(("labels", .array([.object(l1), .object(l2), .object(l3), .object(l4)])))
+        o.append(("duetLabels", .array([.object(d3)])))
         return .object(o)
     }
 
@@ -121,7 +167,7 @@ final class MailFake {
         let rid: String = draft.map { "draft:" + $0 } ?? t.id
         let snippet = String(last.text.prefix(90)).replacingOccurrences(of: "\n", with: " ")
         let count = Double(t.msgs.filter { !$0.draft }.count)
-        var o: Fields = [("id", .string(rid)), ("subject", .string(t.subject)), ("from", .string(who))]
+        var o: Fields = [("id", .string(rid)), ("subject", .string(t.subject)), ("from", .string(who)), ("addr", .string(draft != nil ? "me@example.com" : last.addr))]
         o.append(("snippet", .string(snippet)))
         o.append(("at", .number(latest(t))))
         o.append(("unread", .bool(t.labels.contains("UNREAD"))))
@@ -221,6 +267,41 @@ final class MailFake {
             else { threads.append(Thread(id: "t\(100 + sent.count)", subject: arg("subject"), labels: ["SENT"], msgs: [msg])) }
             return .object([("id", .string(msg.id)), ("threadId", .string(tid))])
         case "mailSaveDraft": return .object([("draftId", .string("r9"))])
+        case "mailSuggested":
+            let asking = a["ids"]?.array != nil
+            let ids = a["ids"]?.array?.compactMap(\.string) ?? threads.map(\.id)
+            var items: Fields = []
+            for id in ids { if let r = read(id, asking: asking) { items.append((id, r)) } }
+            return .object([("items", .object(items))])
+        case "mailSuggest":
+            let id = arg("id")
+            guard threads.contains(where: { $0.id == id }) else { throw MailError(words: "That mail isn't in Mail's lists yet: open Mail once and try again.") }
+            asked[id] = 2
+            return .object([("id", .string(id)), ("job", .number(1)), ("reading", .bool(true))])
+        case "suggestAccept", "suggestDismiss":
+            let key = arg("key")
+            let ids = (a["ids"]?.array ?? []).compactMap(\.string)
+            guard arg("kind") == "mail", var r = reads[key] else { throw MailError(words: "Nothing waits for that mail.") }
+            let before = r.suggestions.count
+            r.suggestions.removeAll { ids.contains($0["id"]?.string ?? "") }
+            reads[key] = r
+            if cmd == "suggestDismiss" { return .object([("items", .array([]))]) }
+            accepted += ids
+            let changes: [JSONValue] = ids.map { JSONValue.object([("change", .string("c-" + $0))]) }
+            return .object([("added", .number(Double(before - r.suggestions.count))), ("changes", .array(changes))])
+        case "needsReply":
+            var items: [JSONValue] = threads.filter { $0.labels.contains("Label_1") }.map { (t: Thread) -> JSONValue in
+                let first = t.msgs.first { !$0.draft && !$0.mine } ?? t.msgs[0]
+                let open: Fields = [("place", .string("mail")), ("at", .string(t.id))]
+                let o: Fields = [("kind", .string("mail")), ("id", .string(t.id)), ("from", .string(first.from)), ("line", .string(t.subject)),
+                                 ("at", .number(latest(t))), ("open", .object(open))]
+                return .object(o)
+            }
+            let wa: Fields = [("kind", .string("whatsapp")), ("id", .string("mr-rao-physics")), ("from", .string("Mr Rao Physics")),
+                              ("line", .string("Can you send the lab write-up tonight?")), ("at", .number(Date().timeIntervalSince1970 * 1000 - 2 * 3_600_000)),
+                              ("open", .object([("place", .string("whatsapp"))]))]
+            items.append(.object(wa))
+            return .object([("items", .array(items))])
         case "mailAttachment":
             let data = Data("%PDF-1.4 pretend".utf8).base64EncodedString()
             let o: Fields = [("name", .string("redox-set.pdf")), ("size", .number(9)), ("program", .bool(false)), ("data", .string(data))]

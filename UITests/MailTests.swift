@@ -4,7 +4,8 @@ import UIKit
 
 /// Mail on the iPad (this class) and the iPhone (MailPhoneTests), with the pretend mailbox (-NexusTestMail, Sources/Mail/MailService.swift
 /// MailFake) standing in for the hub: the sidebar's Mail, the Inbox with who wrote and what is unread, Claude Duet's Needs reply and its
-/// draft with Finish and send, a reply to all that leaves me out, and Send. "mail-…" / "phone-mail-…" screenshots are in ui-check's log.
+/// draft with Finish and send, a reply to all that leaves me out, and Send; Claude's line and suggestions (Add, Dismiss, Suggest), Duet's
+/// other lists, and Home's Needs reply (mail and WhatsApp). "mail-…" / "phone-mail-…" screenshots are in ui-check's log.
 class MailTests: XCTestCase {
     let app = XCUIApplication()
     var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
@@ -81,16 +82,17 @@ class MailTests: XCTestCase {
         XCTAssertTrue(element("mail-flagged").exists, "Duet's label doesn't show")
         // by its id, or by its words (a card's own id once hid the button's on the runner)
         let finish = element("mail-finish-draft").exists ? element("mail-finish-draft") : app.buttons["Finish and send"].firstMatch
-        let reader = element("mail-subject")
+        // swipe on the reader's own scroll view (Claude's card above the messages pushes the draft lower)
+        let reader = element("mail-thread")
         var swipes = 0
-        while !(finish.exists && finish.isHittable) && swipes < 4 { reader.swipeUp(velocity: .slow); swipes += 1 }
+        while !(finish.exists && finish.isHittable) && swipes < 6 { reader.swipeUp(velocity: .slow); swipes += 1 }
         XCTAssertTrue(element("mail-finish-draft").exists || app.buttons["Finish and send"].exists, "Duet's draft has no Finish and send")
         shot("mail-2-reading")
 
         // reply to all: everyone but me
         let all = element("mail-reply-all")
         swipes = 0
-        while !(all.exists && all.isHittable) && swipes < 6 { app.swipeDown(velocity: .slow); swipes += 1 }
+        while !(all.exists && all.isHittable) && swipes < 8 { reader.swipeDown(velocity: .slow); swipes += 1 }
         all.tap()
         let to = app.textFields["mail-to"].firstMatch
         XCTAssertTrue(to.waitForExistence(timeout: 10), "the composer didn't open")
@@ -161,6 +163,104 @@ class MailTests: XCTestCase {
         waits = 0
         while saved.exists && waits < 20 { usleep(500_000); waits += 1 }
         XCTAssertFalse(saved.exists, "the saved search is still there after removing it")
+    }
+
+    /// Round 2: Claude's line in the row and the reader, the sender's class, the suggestions ticked and added, Dismiss, Suggest; Duet's lists.
+    func testMailSuggestions() {
+        launch()
+        openMail()
+        let redox = element("mail-row-t3")
+        XCTAssertTrue(redox.waitForExistence(timeout: 20), "the class mail isn't in the Inbox")
+        sleep(1)
+        XCTAssertTrue(redox.label.contains("due Thursday") || app.staticTexts["Ms Rao sent the redox practice set, due Thursday."].exists,
+                      "the row doesn't show Claude's line: \(redox.label)")
+
+        // Duet's other list, "Duet/" off its name
+        let waiting = element("mail-view-label-Label_3")
+        XCTAssertTrue(waiting.waitForExistence(timeout: 10), "no Waiting on them list")
+        if !waiting.isHittable { element("mail-view-inbox").swipeLeft() }
+        XCTAssertTrue(waiting.label.contains("Waiting on them") && !waiting.label.contains("Duet/"), "Duet's list's name: \(waiting.label)")
+        waiting.tap()
+        XCTAssertTrue(element("mail-row-t4").waitForExistence(timeout: 10), "Waiting on them doesn't list the sent notes")
+        XCTAssertFalse(element("mail-row-t3").exists, "Waiting on them lists the class mail")
+        sleep(1)
+        shot("mail-9-duet-lists")
+        let inbox = element("mail-view-inbox")
+        if !inbox.isHittable { waiting.swipeRight() }
+        inbox.tap()
+        XCTAssertTrue(redox.waitForExistence(timeout: 10), "the Inbox didn't come back")
+
+        // the reader: the line, the class chip, two suggestions; untick one, Add the other
+        redox.tap()
+        XCTAssertTrue(element("mail-summary").waitForExistence(timeout: 15), "the reader doesn't show Claude's line")
+        XCTAssertTrue(element("mail-subject-chip").exists, "no class chip for the sender")
+        let first = element("mail-sug-s1")
+        let second = element("mail-sug-s2")
+        XCTAssertTrue(first.waitForExistence(timeout: 5) && second.exists, "the suggestions aren't shown")
+        let addButton = element("mail-sug-add")
+        XCTAssertTrue(addButton.label.contains("Add all 2"), "Add's words: \(addButton.label)")
+        second.tap()
+        var waits = 0
+        while !addButton.label.contains("Add 1") && waits < 10 { usleep(300_000); waits += 1 }
+        XCTAssertTrue(addButton.label.contains("Add 1"), "unticking didn't change Add: \(addButton.label)")
+        shot("mail-10-suggestions")
+        addButton.tap()
+        waits = 0
+        while first.exists && waits < 20 { usleep(500_000); waits += 1 }
+        XCTAssertFalse(first.exists, "the added suggestion is still there")
+        XCTAssertTrue(second.exists, "the unticked one went too")
+        element("mail-sug-dismiss").tap()
+        waits = 0
+        while second.exists && waits < 20 { usleep(500_000); waits += 1 }
+        XCTAssertFalse(second.exists, "Dismiss left the suggestion")
+        XCTAssertTrue(element("mail-summary").exists, "Dismiss took Claude's line too")
+
+        // Suggest on a mail Claude hasn't read
+        if phone {
+            app.navigationBars.buttons.element(boundBy: 0).tap()
+        }
+        let news = element("mail-row-t2")
+        XCTAssertTrue(news.waitForExistence(timeout: 10), "the newsletter isn't in the Inbox")
+        news.tap()
+        // the newsletter's reader, not the class mail's still going
+        waits = 0
+        while element("mail-subject").label != "This week in revision" && waits < 30 { usleep(500_000); waits += 1 }
+        XCTAssertEqual(element("mail-subject").label, "This week in revision", "the newsletter didn't open")
+        let suggestButton = element("mail-suggest")
+        XCTAssertTrue(suggestButton.waitForExistence(timeout: 15), "no Suggest")
+        XCTAssertFalse(element("mail-summary").exists, "the newsletter already has a line")
+        suggestButton.tap()
+        XCTAssertTrue(element("mail-reading").waitForExistence(timeout: 5), "no Claude is reading it")
+        XCTAssertTrue(element("mail-summary").waitForExistence(timeout: 20), "Claude's line didn't come")
+        sleep(1)
+        shot("mail-11-suggested")
+    }
+
+    /// Home's one Needs reply: Duet's mail and a followed WhatsApp chat, each with its chip; the mail opens in Mail.
+    func testHomeNeedsReply() {
+        launch()
+        if phone {
+            let more = app.tabBars.buttons["More"]
+            XCTAssertTrue(more.waitForExistence(timeout: 20), "no More tab")
+            more.tap()
+        }
+        var home = app.buttons["Home"].firstMatch
+        if !home.waitForExistence(timeout: 15) { home = app.staticTexts["Home"].firstMatch }
+        XCTAssertTrue(home.exists, "no Home in the sidebar")
+        home.tap()
+        let mailLine = element("home-reply-mail-t1")
+        let chatLine = element("home-reply-whatsapp-mr-rao-physics")
+        XCTAssertTrue(mailLine.waitForExistence(timeout: 20), "Home has no Needs reply mail")
+        var swipes = 0
+        while !(mailLine.isHittable && chatLine.exists && chatLine.isHittable) && swipes < 5 { app.swipeUp(velocity: .slow); swipes += 1 }
+        XCTAssertTrue(chatLine.exists, "Home's Needs reply has no WhatsApp chat")
+        XCTAssertTrue(chatLine.label.contains("WhatsApp") && chatLine.label.contains("On the laptop"), "the chat's line: \(chatLine.label)")
+        XCTAssertTrue(mailLine.label.contains("Mail"), "the mail's line has no Mail chip: \(mailLine.label)")
+        sleep(1)
+        shot("mail-8-home-needs-reply")
+        mailLine.tap()
+        XCTAssertTrue(element("mail-subject").waitForExistence(timeout: 20), "the mail didn't open in Mail")
+        XCTAssertTrue(element("mail-flagged").waitForExistence(timeout: 5), "it isn't the meeting mail Duet labelled")
     }
 
     func testMailDark() {

@@ -12,6 +12,8 @@ struct MailView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var view = "inbox"
     @State private var rows: [MailBox.Row] = []
+    /// what Claude read in each conversation: its line shows in the row in place of the first words
+    @State private var reads: [String: MailBox.Read] = [:]
     @State private var loading = false
     @State private var listError: String?
     @State private var query = ""
@@ -63,22 +65,20 @@ struct MailView: View {
             Button("Save") { saveSearch() }.accessibilityIdentifier("mail-save-ok")
             Button("Cancel", role: .cancel) {}
         } message: { Text("It shows under your mail lists here, on the laptop and on your other devices.") }
-        .task { readSaved(); await mail.refresh(); await load() }
+        .task { readSaved(); await mail.refresh(); await load(); openPending() }
+        .onChange(of: mail.openNext) { _, _ in openPending() }
         .onChange(of: mail.version) { _, _ in readSaved(); Task { await load(quiet: true) } }
         .onChange(of: view) { _, _ in open = nil; Task { await load() } }
     }
 
-    private var views: [MailViewItem] {
-        let s = mail.status
-        var v = [MailViewItem(id: "inbox", label: "Inbox", icon: "tray", count: s.unread),
-                 MailViewItem(id: "flagged", label: s.flagLabel, icon: "sparkles", count: s.flagged),
-                 MailViewItem(id: "starred", label: "Starred", icon: "star", count: 0),
-                 MailViewItem(id: "drafts", label: "Drafts", icon: "pencil", count: 0),
-                 MailViewItem(id: "sent", label: "Sent", icon: "paperplane", count: 0)]
-        for l in s.labels where l.name.lowercased() != s.flagLabel.lowercased() {
-            v.append(MailViewItem(id: "label:" + l.id, label: l.name, icon: "tag", count: 0))
-        }
-        return v
+    /// Inbox, Duet's Needs reply and its other lists, Starred, Drafts, Sent, your labels (NexusCore MailBox.views)
+    private var views: [MailBox.ViewItem] { MailBox.views(mail.status) }
+
+    /// Home's Needs reply asked for one conversation
+    private func openPending() {
+        guard let t = mail.openNext else { return }
+        mail.openNext = nil
+        open = t
     }
 
     private var list: some View {
@@ -87,7 +87,7 @@ struct MailView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
                         ForEach(views) { v in
-                            MailChip(label: v.label, icon: v.icon, count: v.count, on: view == v.id && searched.isEmpty, duet: v.id == "flagged") {
+                            MailChip(label: v.label, icon: v.icon, count: v.count, on: view == v.id && searched.isEmpty, duet: v.duet) {
                                 // Same view tapped while showing search results: onChange(of: view) won't fire, so reload here.
                                 let same = view == v.id && !searched.isEmpty
                                 withAnimation(Kit.snap) { searched = ""; query = ""; view = v.id }
@@ -142,7 +142,7 @@ struct MailView: View {
                     .listRowSeparator(.hidden).listRowBackground(Color.clear)
             }
             ForEach(rows) { r in
-                Button { pick(r) } label: { MailRowView(row: r, on: open == r.id && sizeClass != .compact) }
+                Button { pick(r) } label: { MailRowView(row: r, read: reads[r.id], on: open == r.id && sizeClass != .compact) }
                     .buttonStyle(.plain)
                     .listRowInsets(EdgeInsets(top: 1, leading: 8, bottom: 1, trailing: 8))
                     .listRowSeparator(.hidden)
@@ -229,6 +229,8 @@ struct MailView: View {
             let v = try await mail.call("mailList", args)
             withAnimation(Kit.snap) { rows = MailBox.rows(v) }
             listError = nil
+            // Claude's lines (a hub without round 2's commands answers an error: the rows keep their first words)
+            if let r = try? await mail.call("mailSuggested") { reads = MailBox.reads(r) }
         } catch {
             listError = (error as? MailError)?.words ?? error.localizedDescription
         }
@@ -247,8 +249,6 @@ struct MailView: View {
 }
 
 struct MailCompose: Identifiable { let id = UUID(); var draft: MailBox.Draft }
-
-struct MailViewItem: Identifiable { let id: String; let label: String; let icon: String; let count: Int }
 
 /// A person's round mark: their first letter on their own colour (the subjects' colours, so both themes suit it).
 struct MailAvatar: View {
@@ -291,6 +291,7 @@ private struct MailChip: View {
 
 private struct MailRowView: View {
     let row: MailBox.Row
+    let read: MailBox.Read?
     let on: Bool
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
@@ -316,7 +317,19 @@ private struct MailRowView: View {
                 }
                 Text(row.subject.isEmpty ? "(no subject)" : row.subject).font(.nx(.subheadline, row.unread ? .semibold : .regular))
                     .foregroundStyle(row.unread ? Kit.ink : Kit.muted).lineLimit(1)
-                if !row.snippet.isEmpty {
+                if let r = read, !r.summary.isEmpty {
+                    // Claude's line on it in place of the first words, and how many suggestions wait in it
+                    HStack(spacing: 5) {
+                        Image(systemName: "sparkles").font(.system(size: 10, weight: .medium)).foregroundStyle(Theme.claude)
+                        Text(r.summary).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(1)
+                        if !r.suggestions.isEmpty {
+                            Text("\(r.suggestions.count)").font(.nx(.caption2, .semibold)).foregroundStyle(Theme.claude)
+                                .padding(.horizontal, 6).padding(.vertical, 1).background(Theme.claudeTint, in: Capsule())
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("mail-row-summary")
+                } else if !row.snippet.isEmpty {
                     Text(row.snippet).font(.nx(.footnote)).foregroundStyle(Kit.faint).lineLimit(1)
                 }
             }
@@ -375,6 +388,10 @@ struct MailReader: View {
     @State private var convo: MailBox.Conversation?
     @State private var error: String?
     @State private var preview: URL?
+    /// what Claude read in it: its line, the sender's class, the suggestions (mailSuggested)
+    @State private var read: MailBox.Read?
+    @State private var busy = false
+    @Environment(NexusStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -386,6 +403,9 @@ struct MailReader: View {
             VStack(alignment: .leading, spacing: 12) {
                 if let c = convo {
                     header(c)
+                    if let r = read, !r.isEmpty {
+                        MailClaudeCard(read: r, busy: busy, add: { ids in Task { await accept(ids) } }, dismiss: { Task { await dismissAll() } })
+                    }
                     ForEach(c.messages) { m in
                         MailMessageCard(message: m, open: m.id == c.messages.last?.id || c.messages.count <= 2,
                                         finish: m.draft ? { Task { await finish(m) } } : nil,
@@ -417,7 +437,7 @@ struct MailReader: View {
         .background(Kit.rests)
         .navigationBarTitleDisplayMode(.inline)
         .quickLookPreview($preview)
-        .task(id: id) { await load() }
+        .task(id: id) { await load(); await loadRead() }
         .onChange(of: mail.version) { _, _ in Task { await load() } }
         .accessibilityIdentifier("mail-thread")
     }
@@ -428,6 +448,11 @@ struct MailReader: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("mail-subject")
             HStack(spacing: 2) {
+                if sizeClass == .compact {
+                    iconButton("sparkles", "Suggest", tint: Theme.claude) { Task { await suggest() } }
+                        .disabled(read?.reading == true)
+                        .accessibilityIdentifier("mail-suggest")
+                }
                 iconButton("archivebox", "Archive") { Task { await modify(add: [], remove: ["INBOX"], leave: true) } }
                     .accessibilityIdentifier("mail-archive")
                 iconButton(c.starred ? "star.fill" : "star", c.starred ? "Unstar" : "Star", tint: c.starred ? Theme.key : Kit.muted) {
@@ -455,6 +480,13 @@ struct MailReader: View {
             }
             .background(Kit.page, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
             Spacer(minLength: 0)
+            // Claude reads it now: a line on it and what to add (the iPhone has it with the icons at the top)
+            if sizeClass != .compact {
+                Button { Task { await suggest() } } label: { Label("Suggest", systemImage: "sparkles").lineLimit(1).fixedSize() }
+                    .buttonStyle(KitButtonStyle(kind: .claude, small: true))
+                    .disabled(read?.reading == true)
+                    .accessibilityIdentifier("mail-suggest")
+            }
             if flagged {
                 Button { Task { await modify(add: [], remove: ["flag"], leave: false) } } label: { Label("Done", systemImage: "checkmark") }
                     .buttonStyle(KitButtonStyle(kind: .plain, small: true))
@@ -500,6 +532,55 @@ struct MailReader: View {
     private func load() async {
         do { convo = MailBox.conversation(try await mail.call("mailThread", [("id", .string(id))])); error = nil }
         catch { self.error = (error as? MailError)?.words ?? error.localizedDescription }
+    }
+
+    /// mailSuggested for this conversation; while Claude reads it, again every second and a half
+    private func loadRead() async {
+        var looks = 0
+        while !Task.isCancelled {
+            // a hub without round 2's commands answers an error: nothing is shown
+            guard let v = try? await mail.call("mailSuggested", [("ids", .array([.string(id)]))]) else { return }
+            let r = MailBox.reads(v)[id]
+            withAnimation(Kit.snap) { read = r }
+            looks += 1
+            guard r?.reading == true, looks < 80 else { return }
+            try? await Task.sleep(for: .milliseconds(1500))
+        }
+    }
+
+    private func suggest() async {
+        do {
+            _ = try await mail.call("mailSuggest", [("id", .string(id))])
+            withAnimation(Kit.snap) { read = MailBox.Read(key: id, summary: read?.summary ?? "", subjectName: read?.subjectName ?? "", reading: true, suggestions: read?.suggestions ?? []) }
+            await loadRead()
+        } catch {
+            self.error = (error as? MailError)?.words ?? error.localizedDescription
+        }
+    }
+
+    /// Add: the ticked suggestions go in on the G14 (Claude Duet's change log, with Undo on the laptop); they come here with sync
+    private func accept(_ ids: [String]) async {
+        guard let key = read?.key, !ids.isEmpty else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            let v = try await mail.call("suggestAccept", [("kind", .string("mail")), ("key", .string(key)), ("ids", .array(ids.map { JSONValue.string($0) }))])
+            let n = Int(v["added"]?.number ?? Double(ids.count))
+            store.toast = .init(message: "Added \(n). It reaches this \(Device.name) with the next sync.")
+        } catch {
+            store.toast = .init(message: (error as? MailError)?.words ?? error.localizedDescription)
+        }
+        await loadRead()
+    }
+
+    private func dismissAll() async {
+        guard let r = read else { return }
+        busy = true
+        defer { busy = false }
+        let ids = r.suggestions.map { JSONValue.string($0.id) }
+        do { _ = try await mail.call("suggestDismiss", [("kind", .string("mail")), ("key", .string(r.key)), ("ids", .array(ids))]) }
+        catch { store.toast = .init(message: (error as? MailError)?.words ?? error.localizedDescription) }
+        await loadRead()
     }
 
     private func modify(add: [String], remove: [String], leave: Bool) async {
