@@ -109,7 +109,13 @@ enum PhysicsPaper {
     }
 
     struct Result {
-        struct Row { var picked: String?, answer: String, right: Bool }
+        // an explicit init: the memberwise one of `var picked: String?, answer: String, …` on one line doesn't compile (ci-lessons, Dec 2)
+        struct Row {
+            var picked: String?
+            var answer: String
+            var right: Bool
+            init(picked: String?, answer: String, right: Bool) { self.picked = picked; self.answer = answer; self.right = right }
+        }
         var right: Int, n: Int, rows: [Row], units: [(code: String, right: Int, n: Int)]
     }
 
