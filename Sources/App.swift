@@ -371,6 +371,10 @@ struct RootView: View {
             }
         }
         .overlay(alignment: .bottom) { UndoBar().animation(.snappy, value: store.toast) }
+        // what a page in the path opens (PagePushes): an observed value read in the detail column didn't wake RootView (Dec 2)
+        .onReceive(NotificationCenter.default.publisher(for: PagePushes.name)) { n in
+            if let s = n.userInfo?["screen"] as? Screen { openOnTop(s) }
+        }
         // a board already open as the window starts (no stack under it to take back)
         .onAppear { if store.openBoard != nil { boardShown = true } }
         .overlay(alignment: .topLeading) {
@@ -399,16 +403,12 @@ struct RootView: View {
                 .claudeColumnButton(screen ?? .today, store: store, looking: lookingName)
                 .navigationDestination(for: Screen.self) { s in
                     // a page's links go through PagePushes: RootView's state written from this closure later was dropped
-                    screenView(s, go: { PagePushes.shared.asked.append($0) })
+                    screenView(s, go: { PagePushes.ask($0) })
                         .claudeColumnButton(s, store: store, looking: lookingName)
                 }
         }
         .onChange(of: detailPath) { old, new in NavTrace.note("path \(old.count) -> \(new.count)") }
-        .onChange(of: PagePushes.shared.asked) { _, asked in
-            guard !asked.isEmpty else { return }
-            PagePushes.shared.asked = []
-            for s in asked { openOnTop(s) }
-        }
+
         .id(DetailKey(screen: screen, round: detailRound))
         .inspector(isPresented: Binding(get: { claude.presented != nil && screen != .claude && store.openBoard == nil }, set: { if !$0 { claude.presented = nil } })) {
             // its own header row in view (an inspector's toolbar items would join the screen's toolbar, even while it is closed)
@@ -734,10 +734,12 @@ struct RootView: View {
 /// The links of a page opened on top (a Study page, the question bank) on the iPad: RootView opens them (openOnTop). A closure
 /// handed to a page from `navigationDestination(for:)` that set RootView's state itself was ignored (the push never reached the
 /// path, Dec 2 2026), so the pages ask here and RootView, watching, does it.
-@Observable
-final class PagePushes {
-    static let shared = PagePushes()
-    var asked: [Screen] = []
+enum PagePushes {
+    static let name = Notification.Name("NexusPushPage")
+    static func ask(_ s: Screen) {
+        NavTrace.note("page asks \(s)")
+        NotificationCenter.default.post(name: name, object: nil, userInfo: ["screen": s])
+    }
 }
 
 /// Picks a screen in the iPad's sidebar (a workstream just made opens there, and the sidebar follows); nil on the iPhone.
