@@ -503,6 +503,22 @@ fileprivate struct FfiConverterUInt32: FfiConverterPrimitive {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterInt32: FfiConverterPrimitive {
+    typealias FfiType = Int32
+    typealias SwiftType = Int32
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> Int32 {
+        return try lift(readInt(&buf))
+    }
+
+    public static func write(_ value: Int32, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterInt64: FfiConverterPrimitive {
     typealias FfiType = Int64
     typealias SwiftType = Int64
@@ -966,6 +982,211 @@ public func FfiConverterTypeClaudeKit_lift(_ handle: UInt64) throws -> ClaudeKit
 #endif
 public func FfiConverterTypeClaudeKit_lower(_ value: ClaudeKit) -> UInt64 {
     return FfiConverterTypeClaudeKit.lower(value)
+}
+
+
+
+
+
+
+/**
+ * The device's time zone as the app knows it (Foundation's `TimeZone`): the offset from UTC in seconds at a moment.
+ */
+public protocol HostZone: AnyObject, Sendable {
+    
+    func offsetAt(utcSeconds: Int64)  -> Int32
+    
+}
+/**
+ * The device's time zone as the app knows it (Foundation's `TimeZone`): the offset from UTC in seconds at a moment.
+ */
+open class HostZoneImpl: HostZone, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_nexus_core_ffi_fn_clone_hostzone(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_nexus_core_ffi_fn_free_hostzone(handle, $0) }
+    }
+
+    
+
+    
+open func offsetAt(utcSeconds: Int64) -> Int32  {
+    return try!  FfiConverterInt32.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_method_hostzone_offset_at(
+            self.uniffiCloneHandle(),
+        FfiConverterInt64.lower(utcSeconds),uniffiCallStatus
+    )
+})
+}
+    
+
+    
+}
+
+
+
+// Put the implementation in a struct so we don't pollute the top-level namespace
+fileprivate struct UniffiCallbackInterfaceHostZone {
+
+    // Create the VTable using a series of closures.
+    // Swift automatically converts these into C callback functions.
+    //
+    // Store the vtable directly.
+    static let vtable: UniffiVTableCallbackInterfaceHostZone = UniffiVTableCallbackInterfaceHostZone(
+        uniffiFree: { (uniffiHandle: UInt64) -> () in
+            do {
+                try FfiConverterTypeHostZone.handleMap.remove(handle: uniffiHandle)
+            } catch {
+                print("Uniffi callback interface HostZone: handle missing in uniffiFree")
+            }
+        },
+        uniffiClone: { (uniffiHandle: UInt64) -> UInt64 in
+            do {
+                return try FfiConverterTypeHostZone.handleMap.clone(handle: uniffiHandle)
+            } catch {
+                fatalError("Uniffi callback interface HostZone: handle missing in uniffiClone")
+            }
+        },
+        offsetAt: { (
+            uniffiHandle: UInt64,
+            utcSeconds: Int64,
+            uniffiOutReturn: UnsafeMutablePointer<Int32>,
+            uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
+        ) in
+            let makeCall = {
+                () throws -> Int32 in
+                guard let uniffiObj = try? FfiConverterTypeHostZone.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return uniffiObj.offsetAt(
+                     utcSeconds: try FfiConverterInt64.lift(utcSeconds)
+                )
+            }
+
+            
+            let writeReturn = { uniffiOutReturn.pointee = FfiConverterInt32.lower($0) }
+            uniffiTraitInterfaceCall(
+                callStatus: uniffiCallStatus,
+                makeCall: makeCall,
+                writeReturn: writeReturn
+            )
+        }
+    )
+
+    // Rust stores this pointer for future callback invocations, so it must live
+    // for the process lifetime (not just for the init function call).
+    //
+    // `nonisolated(unsafe)` is needed under Swift 6 strict concurrency.
+    // This is safe because the pointee is initialized once during static init
+    // and never mutated by either side of the FFI.  Its fields are C function pointers.
+    nonisolated(unsafe) static let vtablePtr: UnsafePointer<UniffiVTableCallbackInterfaceHostZone> = {
+        let ptr = UnsafeMutablePointer<UniffiVTableCallbackInterfaceHostZone>.allocate(capacity: 1)
+        ptr.initialize(to: vtable)
+        return UnsafePointer(ptr)
+    }()
+}
+
+private func uniffiCallbackInitHostZone() {
+    uniffi_nexus_core_ffi_fn_init_callback_vtable_hostzone(UniffiCallbackInterfaceHostZone.vtablePtr)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeHostZone: FfiConverter {
+    fileprivate static let handleMap = UniffiHandleMap<HostZone>()
+
+    typealias FfiType = UInt64
+    typealias SwiftType = HostZone
+
+    public static func lift(_ handle: UInt64) throws -> HostZone {
+        if ((handle & 1) == 0) {
+            // Rust-generated handle, construct a new class that uses the handle to implement the
+            // interface
+            return HostZoneImpl(unsafeFromHandle: handle)
+        } else {
+            // Swift-generated handle, get the object from the handle map
+            return try handleMap.remove(handle: handle)
+        }
+    }
+
+    public static func lower(_ value: HostZone) -> UInt64 {
+         if let rustImpl = value as? HostZoneImpl {
+             // Rust-implemented object.  Clone the handle and return it
+            return rustImpl.uniffiCloneHandle()
+         } else {
+            // Swift object, generate a new vtable handle and return that.
+            return handleMap.insert(obj: value)
+         }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> HostZone {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: HostZone, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeHostZone_lift(_ handle: UInt64) throws -> HostZone {
+    return try FfiConverterTypeHostZone.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeHostZone_lower(_ value: HostZone) -> UInt64 {
+    return FfiConverterTypeHostZone.lower(value)
 }
 
 
@@ -1729,6 +1950,30 @@ fileprivate struct FfiConverterOptionUInt32: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionInt64: FfiConverterRustBuffer {
+    typealias SwiftType = Int64?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterInt64.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterInt64.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionBool: FfiConverterRustBuffer {
     typealias SwiftType = Bool?
 
@@ -1777,6 +2022,30 @@ fileprivate struct FfiConverterOptionString: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterOptionTypeHostZone: FfiConverterRustBuffer {
+    typealias SwiftType = HostZone?
+
+    public static func write(_ value: SwiftType, into buf: inout [UInt8]) {
+        guard let value = value else {
+            writeInt(&buf, Int8(0))
+            return
+        }
+        writeInt(&buf, Int8(1))
+        FfiConverterTypeHostZone.write(value, into: &buf)
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> SwiftType {
+        switch try readInt(&buf) as Int8 {
+        case 0: return nil
+        case 1: return try FfiConverterTypeHostZone.read(from: &buf)
+        default: throw UniffiInternalError.unexpectedOptionalTag
+        }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterOptionTypeMathsLine: FfiConverterRustBuffer {
     typealias SwiftType = MathsLine?
 
@@ -1795,6 +2064,31 @@ fileprivate struct FfiConverterOptionTypeMathsLine: FfiConverterRustBuffer {
         case 1: return try FfiConverterTypeMathsLine.read(from: &buf)
         default: throw UniffiInternalError.unexpectedOptionalTag
         }
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+fileprivate struct FfiConverterSequenceUInt32: FfiConverterRustBuffer {
+    typealias SwiftType = [UInt32]
+
+    public static func write(_ value: [UInt32], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterUInt32.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [UInt32] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [UInt32]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterUInt32.read(from: &buf))
+        }
+        return seq
     }
 }
 
@@ -1848,17 +2142,66 @@ fileprivate struct FfiConverterSequenceOptionTypeMathsLine: FfiConverterRustBuff
     }
 }
 /**
- * The capture line read as the laptop reads it (`capture.rs`, its taskparse.js): the same JSON. `workstream_tags`: the tags that
- * name a workstream; `plan`: the day a line typed on a day's page lands on.
+ * 90 -> "1h30m".
  */
-public func captureParse(text: String, today: String, plan: String?, workstreamTags: [String]) -> String  {
+public func captureEstToken(minutes: Int64) -> String?  {
+    return try!  FfiConverterOptionString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_capture_est_token(
+        FfiConverterInt64.lower(minutes),uniffiCallStatus
+    )
+})
+}
+/**
+ * "1h30", "90 min" -> minutes.
+ */
+public func captureEstimateOf(text: String) -> Int64?  {
+    return try!  FfiConverterOptionInt64.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_capture_estimate_of(
+        FfiConverterString.lower(text),uniffiCallStatus
+    )
+})
+}
+/**
+ * "fri", "next week", "12 nov" -> "YYYY-MM-DD" from `today`.
+ */
+public func captureNaturalDate(text: String, today: String) -> String?  {
+    return try!  FfiConverterOptionString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_capture_natural_date(
+        FfiConverterString.lower(text),
+        FfiConverterString.lower(today),uniffiCallStatus
+    )
+})
+}
+/**
+ * The capture line read as the laptop reads it (`capture.rs`, its taskparse.js and captureland.js's "@fri"): the same JSON.
+ * `workstream_tags`: the tags that name a workstream; `plan`: the day a line typed on a day's page lands on; `ignore`: the parts
+ * taken back, JSON `[{start, end, kind}]` in UTF-16 units of `text` (as the answer's spans are); `commands` false reads a leading
+ * / or > as part of a task.
+ */
+public func captureParse(text: String, today: String, plan: String?, workstreamTags: [String], ignore: String, commands: Bool) -> String  {
     return try!  FfiConverterString.lift(try! rustCall() {
         uniffiCallStatus in
     uniffi_nexus_core_ffi_fn_func_capture_parse(
         FfiConverterString.lower(text),
         FfiConverterString.lower(today),
         FfiConverterOptionString.lower(plan),
-        FfiConverterSequenceString.lower(workstreamTags),uniffiCallStatus
+        FfiConverterSequenceString.lower(workstreamTags),
+        FfiConverterString.lower(ignore),
+        FfiConverterBool.lower(commands),uniffiCallStatus
+    )
+})
+}
+/**
+ * "4pm", "16:30" -> "HH:MM".
+ */
+public func captureTimeOf(text: String) -> String?  {
+    return try!  FfiConverterOptionString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_capture_time_of(
+        FfiConverterString.lower(text),uniffiCallStatus
     )
 })
 }
@@ -1869,6 +2212,106 @@ public func coreVersion() -> String  {
     return try!  FfiConverterString.lift(try! rustCall() {
         uniffiCallStatus in
     uniffi_nexus_core_ffi_fn_func_core_version(uniffiCallStatus
+    )
+})
+}
+/**
+ * A time ("HH:MM") as minutes for a day's order; a time before the day's start hour counts after midnight.
+ */
+public func dayOrderMinutes(hm: String?, dayStart: UInt32) -> UInt32?  {
+    return try!  FfiConverterOptionUInt32.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_day_order_minutes(
+        FfiConverterOptionString.lower(hm),
+        FfiConverterUInt32.lower(dayStart),uniffiCallStatus
+    )
+})
+}
+/**
+ * nexus-day-order.yaml read: JSON `{day: [ids]}`.
+ */
+public func dayOrderParse(text: String?) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_day_order_parse(
+        FfiConverterOptionString.lower(text),uniffiCallStatus
+    )
+})
+}
+/**
+ * A day's rows in order (the laptop's dayorder.rs `compare`): `facts` JSON `[{key, time, due, path, pos}]`, `keys` the day's
+ * dragged order. The answer: the rows' positions, in their new order.
+ */
+public func dayOrderSort(facts: String, keys: [String], dayStart: UInt32) -> [UInt32]  {
+    return try!  FfiConverterSequenceUInt32.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_day_order_sort(
+        FfiConverterString.lower(facts),
+        FfiConverterSequenceString.lower(keys),
+        FfiConverterUInt32.lower(dayStart),uniffiCallStatus
+    )
+})
+}
+/**
+ * nexus-day-order.yaml written from JSON `{day: [ids]}`, the days before `today` - 14 dropped.
+ */
+public func dayOrderText(days: String, today: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_day_order_text(
+        FfiConverterString.lower(days),
+        FfiConverterString.lower(today),uniffiCallStatus
+    )
+})
+}
+/**
+ * JSON `{day: [ids]}` with `day` set to `keys` (an empty list removes it).
+ */
+public func dayOrderWith(days: String, day: String, keys: [String]) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_day_order_with(
+        FfiConverterString.lower(days),
+        FfiConverterString.lower(day),
+        FfiConverterSequenceString.lower(keys),uniffiCallStatus
+    )
+})
+}
+/**
+ * The start of the Nexus day `ms` falls in.
+ */
+public func fsrsDayStartOf(ms: Int64, dayStart: UInt32) -> Int64  {
+    return try!  FfiConverterInt64.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_fsrs_day_start_of(
+        FfiConverterInt64.lower(ms),
+        FfiConverterUInt32.lower(dayStart),uniffiCallStatus
+    )
+})
+}
+/**
+ * Whole Nexus days from `a_ms` to `b_ms`.
+ */
+public func fsrsDaysBetween(aMs: Int64, bMs: Int64, dayStart: UInt32) -> Int64  {
+    return try!  FfiConverterInt64.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_fsrs_days_between(
+        FfiConverterInt64.lower(aMs),
+        FfiConverterInt64.lower(bMs),
+        FfiConverterUInt32.lower(dayStart),uniffiCallStatus
+    )
+})
+}
+/**
+ * The start of the Nexus day `days` after the one `now_ms` falls in.
+ */
+public func fsrsDueOnDay(nowMs: Int64, days: Int64, dayStart: UInt32) -> Int64  {
+    return try!  FfiConverterInt64.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_fsrs_due_on_day(
+        FfiConverterInt64.lower(nowMs),
+        FfiConverterInt64.lower(days),
+        FfiConverterUInt32.lower(dayStart),uniffiCallStatus
     )
 })
 }
@@ -1899,11 +2342,82 @@ public func fsrsReview(card: String, grade: UInt8, nowMs: Int64, dayStart: UInt3
     )
 })
 }
+/**
+ * How long until `due`: "10 min", "3 h", else whole Nexus days ("3 days", "2 mo").
+ */
+public func fsrsUntilWords(dueMs: Int64, nowMs: Int64, dayStart: UInt32) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_fsrs_until_words(
+        FfiConverterInt64.lower(dueMs),
+        FfiConverterInt64.lower(nowMs),
+        FfiConverterUInt32.lower(dayStart),uniffiCallStatus
+    )
+})
+}
 public func mathsCheck(lines: [String]) -> MathsCheck  {
     return try!  FfiConverterTypeMathsCheck_lift(try! rustCall() {
         uniffiCallStatus in
     uniffi_nexus_core_ffi_fn_func_maths_check(
         FfiConverterSequenceString.lower(lines),uniffiCallStatus
+    )
+})
+}
+/**
+ * An `every:`'s weekdays (0 = Sunday): JSON `null` when it isn't a repeat, `{"days": null}` for every day, else `{"days": [..]}`.
+ */
+public func repeatDays(freq: String, on: [String], until: String?, anchor: String?) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_repeat_days(
+        FfiConverterString.lower(freq),
+        FfiConverterSequenceString.lower(on),
+        FfiConverterOptionString.lower(until),
+        FfiConverterOptionString.lower(anchor),uniffiCallStatus
+    )
+})
+}
+/**
+ * Whether it falls on `day`.
+ */
+public func repeatFalls(freq: String, on: [String], until: String?, anchor: String?, day: String) -> Bool  {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_repeat_falls(
+        FfiConverterString.lower(freq),
+        FfiConverterSequenceString.lower(on),
+        FfiConverterOptionString.lower(until),
+        FfiConverterOptionString.lower(anchor),
+        FfiConverterString.lower(day),uniffiCallStatus
+    )
+})
+}
+/**
+ * The first day it falls on from `from`, and whether that day is still live (not after `until`): JSON `{day, live}` or `null`.
+ */
+public func repeatNext(freq: String, on: [String], until: String?, anchor: String?, from: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_repeat_next(
+        FfiConverterString.lower(freq),
+        FfiConverterSequenceString.lower(on),
+        FfiConverterOptionString.lower(until),
+        FfiConverterOptionString.lower(anchor),
+        FfiConverterString.lower(from),uniffiCallStatus
+    )
+})
+}
+/**
+ * The `ticked:` list after a tick (`done`) or untick of `day`.
+ */
+public func repeatTicked(list: [String], day: String, done: Bool, today: String) -> [String]  {
+    return try!  FfiConverterSequenceString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_repeat_ticked(
+        FfiConverterSequenceString.lower(list),
+        FfiConverterString.lower(day),
+        FfiConverterBool.lower(done),
+        FfiConverterString.lower(today),uniffiCallStatus
     )
 })
 }
@@ -1924,6 +2438,16 @@ public func setPdfReader(reader: PdfKit)  {try! rustCall() {
         uniffiCallStatus in
     uniffi_nexus_core_ffi_fn_func_set_pdf_reader(
         FfiConverterTypePdfKit_lower(reader),uniffiCallStatus
+    )
+}
+}
+/**
+ * Count days (the study cards' due days, the day's start) in this zone from now on; None goes back to the system's own.
+ */
+public func setZone(zone: HostZone?)  {try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_set_zone(
+        FfiConverterOptionTypeHostZone.lower(zone),uniffiCallStatus
     )
 }
 }
@@ -2018,10 +2542,46 @@ private let initializationResult: InitializationResult = {
     if bindings_contract_version != scaffolding_contract_version {
         return InitializationResult.contractVersionMismatch
     }
-    if (uniffi_nexus_core_ffi_checksum_func_capture_parse() != 10624) {
+    if (uniffi_nexus_core_ffi_checksum_func_capture_est_token() != 8519) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_capture_estimate_of() != 9122) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_capture_natural_date() != 46475) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_capture_parse() != 17122) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_capture_time_of() != 14172) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_func_core_version() != 62792) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_day_order_minutes() != 13075) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_day_order_parse() != 20810) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_day_order_sort() != 11014) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_day_order_text() != 42196) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_day_order_with() != 52501) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_fsrs_day_start_of() != 2776) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_fsrs_days_between() != 60406) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_fsrs_due_on_day() != 43676) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_func_fsrs_preview() != 52366) {
@@ -2030,13 +2590,31 @@ private let initializationResult: InitializationResult = {
     if (uniffi_nexus_core_ffi_checksum_func_fsrs_review() != 45396) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_nexus_core_ffi_checksum_func_fsrs_until_words() != 17968) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_nexus_core_ffi_checksum_func_maths_check() != 1330) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_repeat_days() != 23728) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_repeat_falls() != 55562) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_repeat_next() != 44979) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_repeat_ticked() != 4491) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_func_set_claude() != 31878) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_func_set_pdf_reader() != 4683) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_set_zone() != 7412) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_func_tutor_beats() != 51600) {
@@ -2064,6 +2642,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_method_claudekit_ask() != 14025) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_method_hostzone_offset_at() != 49329) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_method_pdfkit_info() != 1535) {
@@ -2095,6 +2676,7 @@ private let initializationResult: InitializationResult = {
     }
 
     uniffiCallbackInitClaudeKit()
+    uniffiCallbackInitHostZone()
     uniffiCallbackInitPdfKit()
     return InitializationResult.ok
 }()
