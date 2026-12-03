@@ -29,7 +29,8 @@ final class StudyPhoneTests: XCTestCase {
         // a list only keeps the rows on screen: a row that is gone may be above (the page is still scrolled down), so look up first, then down
         let list = app.collectionViews.firstMatch
         var tries = 0
-        while !e.exists && tries < 4 { list.swipeDown(); tries += 1 }
+        // (10: back from the sheets the page is at its foot, and the Study page has grown: R1 is far above)
+        while !e.exists && tries < 10 { list.swipeDown(); tries += 1 }
         tries = 0
         while !(e.exists && e.isHittable) && tries < 8 { list.swipeUp(); tries += 1 }
         XCTAssertTrue(e.waitForExistence(timeout: 5), why)
