@@ -46,6 +46,23 @@ enum ChemLab {
         return m.formatted(.number.precision(.fractionLength(1))) + " × 10^" + String(e)
     }
     static func strings(_ v: JSONValue?) -> [String] { v?.array?.compactMap { $0.string } ?? [] }
+    /// ΔG = ΔH − TΔS in kJ mol⁻¹ (ΔH in kJ, ΔS in J K⁻¹)
+    static func dg(_ dh: Double, _ ds: Double, _ t: Double) -> Double {
+        let tds: Double = t * ds / 1000
+        return dh - tds
+    }
+    /// K from ΔG = −RT ln K
+    static func k(_ dh: Double, _ ds: Double, _ t: Double) -> Double {
+        let g: Double = dg(dh, ds, t) * 1000
+        let rt: Double = 8.314 * t
+        return exp(-g / rt)
+    }
+    /// a value's place on a plot from `lo` (the bottom, less `pad`) across `span`
+    static func plotY(_ v: Double, lo: Double, span: Double, h: CGFloat, pad: CGFloat, room: CGFloat) -> CGFloat {
+        let frac = CGFloat((v - lo) / span)
+        let used: CGFloat = h - room
+        return h - pad - frac * used
+    }
 }
 
 struct ChemLabView: View {
@@ -374,7 +391,7 @@ struct LabReactionSections: View {
         if on("gibbs") {
             LabLens(id: "gibbs") {
                 if let gdh, let gds {
-                    let dg = gdh - temp * gds / 1000
+                    let dg = ChemLab.dg(gdh, gds, temp)
                     Text("ΔH° \(ChemLab.signed(gdh)) kJ mol⁻¹, ΔS° \(ChemLab.signed(gds)) J K⁻¹ mol⁻¹").monospacedDigit()
                     if let s = g?["dsSum"]?.string, !s.isEmpty { Text(s).font(.system(.footnote, design: .monospaced)).foregroundStyle(.secondary) }
                     HStack {
@@ -399,7 +416,7 @@ struct LabReactionSections: View {
                 if let kp = q?["kp"]?.string { Text("Kp = " + kp).font(.system(.callout, design: .monospaced)) }
                 Text("Moles of gas: \(Int(q?["gasLeft"]?.number ?? 0)) on the left, \(Int(q?["gasRight"]?.number ?? 0)) on the right")
                 if let gdh, let gds {
-                    let k = exp(-(gdh - temp * gds / 1000) * 1000 / (8.314 * temp))
+                    let k = ChemLab.k(gdh, gds, temp)
                     Text("K at \(Int(temp)) K ≈ " + ChemLab.sci(k) + " (from ΔG = −RT ln K)").monospacedDigit()
                 }
                 ForEach(Array((q?["shifts"]?.array ?? []).enumerated()), id: \.offset) { _, s in
@@ -521,11 +538,11 @@ struct LabGibbsPlot: View {
         GeometryReader { geo in
             let w = geo.size.width
             let h = geo.size.height
-            let g0 = dh - 200 * ds / 1000
-            let g1 = dh - 1500 * ds / 1000
+            let g0 = ChemLab.dg(dh, ds, 200)
+            let g1 = ChemLab.dg(dh, ds, 1500)
             let lo = min(0, g0, g1)
             let span = max(max(0, g0, g1) - lo, 1)
-            let y = { (gv: Double) -> CGFloat in h - 8 - CGFloat((gv - lo) / span) * (h - 16) }
+            let y = { (gv: Double) -> CGFloat in ChemLab.plotY(gv, lo: lo, span: span, h: h, pad: 8, room: 16) }
             let x = { (t: Double) -> CGFloat in CGFloat((t - 200) / 1300) * w }
             ZStack(alignment: .topLeading) {
                 Path { p in
@@ -538,7 +555,7 @@ struct LabGibbsPlot: View {
                     p.addLine(to: CGPoint(x: w, y: y(g1)))
                 }
                 .stroke(Theme.accent, lineWidth: 2)
-                Circle().fill(Theme.accent).frame(width: 9, height: 9).position(x: x(temp), y: y(dh - temp * ds / 1000))
+                Circle().fill(Theme.accent).frame(width: 9, height: 9).position(x: x(temp), y: y(ChemLab.dg(dh, ds, temp)))
                 Text("ΔG = 0").font(.caption2).foregroundStyle(.secondary).position(x: 28, y: y(0) - 9)
                 Text("200 K").font(.caption2).foregroundStyle(.secondary).position(x: 20, y: h - 2)
                 Text("1500 K").font(.caption2).foregroundStyle(.secondary).position(x: w - 24, y: h - 2)
@@ -559,7 +576,7 @@ struct LabProfile: View {
             let h = geo.size.height
             let lo = min(0, dh)
             let span = max(ea - lo, 1)
-            let y = { (e: Double) -> CGFloat in h - 10 - CGFloat((e - lo) / span) * (h - 26) }
+            let y = { (e: Double) -> CGFloat in ChemLab.plotY(e, lo: lo, span: span, h: h, pad: 10, room: 26) }
             ZStack(alignment: .topLeading) {
                 Path { p in
                     p.move(to: CGPoint(x: 0, y: y(0)))
@@ -610,7 +627,7 @@ struct LabMB: View {
         for i in 0...80 {
             let e = Double(i) / 80
             let f = sqrt(e) * exp(-e / kt) / pow(kt, 1.5)
-            let pt = CGPoint(x: CGFloat(e) * w, y: h - CGFloat(f / peak) * (h - 6))
+            let pt = CGPoint(x: CGFloat(e) * w, y: ChemLab.plotY(f / peak, lo: 0, span: 1, h: h, pad: 0, room: 6))
             if i == 0 { path.move(to: pt) } else { path.addLine(to: pt) }
         }
         return path

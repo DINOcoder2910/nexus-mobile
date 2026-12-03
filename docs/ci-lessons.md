@@ -10,6 +10,7 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 - Every NexusCore type the app constructs (`Type(`, `.init(`) has a public init; an implicit memberwise one is internal.
 - No `x?.a = x?.…` on a `var` struct in one statement (overlapping access): read into a local first.
 - Every new name in a test function: `grep -n "let <name>\b\|var <name>\b"` on the file, since the functions are long and redeclare easily.
+- Arithmetic with more than two operators inside a SwiftUI builder goes in a function with typed lets (the type checker times out).
 - Binary operators have a space on both sides: `git diff -U0 | grep '^+' | grep -P '\S(\+=|==|&&)\s|\s(\+=|==|&&)\S'` finds none.
 - No `await` on the right of `||` / `&&` (an autoclosure): await into a variable first.
 - A new type: grep `Sources` and `Packages/NexusCore/Sources` for `(struct|class|enum) <Name>\b` (Linux builds only the core, so an app clash shows first on the Mac).
@@ -23,6 +24,7 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 
 ## Compiling
 
+- **Dec 3: "the compiler is unable to type-check this expression in reasonable time"** (ui-check on a9bf7b7, PR #109). In a view's builder closure, `let k = exp(-(gdh - temp * gds / 1000) * 1000 / (8.314 * temp))` mixed literals, a `@Binding` Double and optionals' unwrapped values in one expression. Fix: the maths moved into small static functions with typed `let`s (`ChemLab.dg`, `ChemLab.k`, `ChemLab.plotY`). Before pushing, arithmetic with more than two operators inside a SwiftUI builder goes into a function with explicit types.
 - **Dec 2: "return from initializer without initializing all stored properties" on `struct Row { var picked: String?, answer: String, right: Bool }`** (ui-check build on 2b232a9, PR #85). A struct whose optional stored property shares one `var` with others gets a memberwise init the compiler rejects (the optional's implicit `= nil` in a multi-variable declaration). Fix: one property per line and an explicit init. Before pushing, a struct that relies on its memberwise init declares an optional on its own line.
 - **Dec 2: "expected '{' to start setter definition"** (build on d6d7b5b, PR #83). A view with a property named `set` had computed properties `var id: String { set.run }` and `private var q: P1Question { set.questions[i] }`. A getter whose body starts with the word `set` is read as a `set` accessor. Fix: `self.set.run`. Name a property something other than `get`, `set`, `willSet` or `didSet`, or write `self.` when a getter starts with it.
 - **Dec 1: MailPhoneTests "Failed to swipe up CollectionView (First Match): No matches found"** (a21ddf2). The Mail row under the iPhone's More wasn't hittable at once, and that list had no collection view to swipe. Fix: swipe whichever of a collection view, a table or the window is there. (The iPad's MailTests passed in the same run; the first try again got no Mac.)
