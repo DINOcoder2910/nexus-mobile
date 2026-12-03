@@ -174,24 +174,6 @@ public enum DataFolder {
         return parts.joined(separator: "|")
     }
 
-    /// Whether a write of these paths (relative to the folder) can change what `load` or `fingerprint` read: the top's YAML, a
-    /// group.yaml, a workstream's workstream.yaml or tasks.yaml, shortcuts, time, or a folder near the top (made or renamed). A board,
-    /// a recording, a study file or a note can't, so the other windows need not walk the folder for it.
-    public static func touchesSnapshot(_ touched: [String]) -> Bool {
-        touched.contains { raw in
-            let parts = raw.split(separator: "/").map(String.init)
-            guard let first = parts.first, let last = parts.last else { return false }
-            if first == shortcutsFolder || first == TimeLog.dir { return true }
-            if skip.contains(first) || first.hasPrefix(".") { return false }
-            switch parts.count {
-            case 1: return last.hasSuffix(".yaml") || !last.contains(".")
-            case 2: return last == "group.yaml" || !last.contains(".")
-            case 3: return last == "workstream.yaml" || last == "tasks.yaml"
-            default: return false
-            }
-        }
-    }
-
     /// Reads a text file of the folder (a workstream's notes.md), or nil.
     public static func text(_ root: URL, _ rel: String) -> String? {
         guard let d = try? Data(contentsOf: root.appendingPathComponent(rel)) else { return nil }
