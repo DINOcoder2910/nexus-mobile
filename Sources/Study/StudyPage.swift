@@ -174,6 +174,12 @@ struct StudyPage: View {
             if s.isChemistry {
                 Section {
                     NavigationLink {
+                        ChemLabView(workstreamId: workstreamId)
+                    } label: {
+                        Label("Chemistry lab: substances and reactions, through lenses", systemImage: "flask")
+                    }
+                    .accessibilityIdentifier("study-chemlab")
+                    NavigationLink {
                         ChemPaper1View(workstreamId: workstreamId)
                     } label: {
                         Label("Paper 1: 1A multiple choice, 1B, timed", systemImage: "clock")
