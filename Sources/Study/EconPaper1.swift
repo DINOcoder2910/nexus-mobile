@@ -3,10 +3,10 @@ import PencilKit
 import NexusCore
 
 /// Economics' Paper 1 prep on the iPad and iPhone (Dec 3 2026), the laptop's Study › Economics (macro): Paper 1 questions written
-/// and marked by Claude against the markbands with your diagrams drawn in, a plan-only mode, Claude's new questions, your marked
-/// pieces; the 18 diagrams drawn from memory against the model and its checklist; the terms; your examples; the evaluation angles
+/// and marked by Claude against the markbands with your diagrams drawn in, a plan-only mode, your marked pieces (new questions
+/// from Claude stay on the laptop: they search the web there); the 18 diagrams drawn from memory against the model and its checklist; the terms; your examples; the evaluation angles
 /// and a short evaluation drill. All of it is the laptop's backend (nexus `desktop/backend` econ.rs: `econ`, `econMark`,
-/// `econAskQuestion`, `econDiagram`, `econDrill`) through NexusCore SharedBackend, its Claude turns answered by this app's Claude
+/// `econDiagram`, `econDrill`) through NexusCore SharedBackend, its Claude turns answered by this app's Claude
 /// (API or plan through the hub); the diagram models are the laptop's, exported as pictures (Resources/Tools/econ). Shown on a subject
 /// whose folder has study/econ/questions.yaml (the laptop's "Set up Economics study").
 enum Econ {
@@ -33,7 +33,7 @@ enum Econ {
     /// The backend's Claude turns, answered here: the API with the user's key or the plan through the hub (ClaudeClient), the
     /// screenshots' canned answers under -NexusClaudeDemo.
     private static let claudeOnce: Void = {
-        SharedBackend.useClaude { system, model, blocks in
+        SharedBackend.useClaude { system, blocks, model in
             final class Box: @unchecked Sendable { var v = JSONValue.object([("error", .string("Claude didn't answer"))]) }
             let box = Box(), done = DispatchSemaphore(value: 0)
             let parts: [ClaudeBlock] = ((try? JSONValue.parse(blocks))?.array ?? []).compactMap { b in
@@ -47,7 +47,7 @@ enum Econ {
             Task.detached {
                 do {
                     let r = ClaudeDemo.active ? await ClaudeDemo.stream(req, onText: { _ in }) : try await ClaudeClient.shared.stream(req, onText: { _ in })
-                    box.v = .object([("text", .string(r.text))])
+                    box.v = .object([("text", .string(r.text)), ("model", .string(r.model))])
                 } catch {
                     box.v = .object([("error", .string("\(error)"))])
                 }
@@ -139,7 +139,6 @@ struct EconHome: View {
     let workstreamId: String
     @State private var home: Econ.Home?
     @State private var problem: String?
-    @State private var asking = false
     @AppStorage("nexus.econ.tab") private var tab = "paper1"
 
     var body: some View {
@@ -169,29 +168,12 @@ struct EconHome: View {
         }
         .navigationTitle("Economics")
         .accessibilityIdentifier("econ-home")
-        .toolbar {
-            if tab == "paper1" {
-                ToolbarItem(placement: .primaryAction) {
-                    Button { Task { await ask() } } label: {
-                        if asking { ProgressView() } else { Label("New question from Claude", systemImage: "sparkles") }
-                    }
-                    .disabled(asking)
-                    .accessibilityIdentifier("econ-ask")
-                }
-            }
-        }
         .task { await load() }
         .onAppear { Task { await load() } }
     }
 
     private func load() async {
         do { home = Econ.Home(try await Econ.call("econ", [("id", .string(workstreamId))], folder: store.folder)); problem = nil } catch { problem = "\(error)" }
-    }
-
-    private func ask() async {
-        asking = true
-        defer { asking = false }
-        do { _ = try await Econ.job("econAskQuestion", [("id", .string(workstreamId))], folder: store.folder); await load() } catch { problem = "Claude couldn't write a question: \(error)" }
     }
 
     // MARK: Paper 1
