@@ -361,7 +361,7 @@ struct EconHome: View {
 struct EconPad: UIViewRepresentable {
     @Binding var drawing: PKDrawing
     func makeUIView(context: Context) -> PKCanvasView {
-        let v = PKCanvasView()
+        let v = PadCanvas()
         v.drawingPolicy = .default // a finger draws, unless Settings › Apple Pencil › Only Draw with Apple Pencil is on (then it scrolls)
         v.isScrollEnabled = false // the page scrolls, not the pad
         v.tool = PKInkingTool(.pen, color: .label, width: 3)
@@ -378,6 +378,25 @@ struct EconPad: UIViewRepresentable {
         var pad: EconPad
         init(_ p: EconPad) { pad = p }
         func canvasViewDrawingDidChange(_ v: PKCanvasView) { pad.drawing = v.drawing }
+    }
+}
+
+/// A canvas whose strokes win over the navigation's swipe back: on iOS 26 a sideways drag anywhere on a page goes back, so a
+/// finger drawing left to right closed the page. Back still works from the rest of the page, and from the pad when a finger
+/// doesn't draw (Only Draw with Apple Pencil).
+final class PadCanvas: PKCanvasView {
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        guard window != nil else { return }
+        var r: UIResponder? = self
+        while let next = r?.next {
+            if let nav = next as? UINavigationController {
+                nav.interactivePopGestureRecognizer?.require(toFail: drawingGestureRecognizer)
+                if #available(iOS 26.0, *) { nav.interactiveContentPopGestureRecognizer?.require(toFail: drawingGestureRecognizer) }
+                return
+            }
+            r = next
+        }
     }
 }
 
