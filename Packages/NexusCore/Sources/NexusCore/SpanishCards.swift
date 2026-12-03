@@ -102,7 +102,12 @@ public enum SpanishCards {
         if let p = picture {
             if !p.from.isEmpty { fields.append("from: \(SpanishYAML.scalar(p.from))") }
             fields.append("picture: \(SpanishYAML.scalar(p.picture))")
-            fields.append("masks: [" + p.masks.map { "[" + $0.map(num).joined(separator: ", ") + "]" }.joined(separator: ", ") + "]")
+            var boxes: [String] = []
+            for m in p.masks {
+                let nums: [String] = m.map(num)
+                boxes.append("[\(nums.joined(separator: ", "))]")
+            }
+            fields.append("masks: [\(boxes.joined(separator: ", "))]")
             fields.append("ask: \(p.ask)")
         }
         if let day, !day.isEmpty { fields.append("added: \(SpanishYAML.scalar(day))") }

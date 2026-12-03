@@ -11,13 +11,22 @@ public enum PictureCards {
         public init(box: [Double], answer: String = "") { self.box = box; self.answer = answer }
     }
 
+    /// a fraction kept to 4 decimals, within 0...1
+    static func clamp(_ x: Double) -> Double {
+        let r: Double = (x * 10000).rounded() / 10000
+        return Swift.min(1, Swift.max(0, r))
+    }
+
     /// The deck file with the cards added at the end of its `cards:` (the rest kept as it was), and their ids.
     public static func add(_ text: String, title: String, picture: String, from: String, parts: [Part], day: String) throws -> (text: String, ids: [String]) {
-        let clamp = { (x: Double) in min(1, max(0, (x * 10000).rounded() / 10000)) }
-        let kept = parts.map { Part(box: $0.box.map(clamp), answer: $0.answer.trimmed) }.filter { $0.box.count == 4 && $0.box[2] > 0 && $0.box[3] > 0 }
+        var kept: [Part] = []
+        for p in parts {
+            let box: [Double] = p.box.map(Self.clamp)
+            if box.count == 4, box[2] > 0, box[3] > 0 { kept.append(Part(box: box, answer: p.answer.trimmed)) }
+        }
         guard !kept.isEmpty else { throw PictureCardsError("Cover at least one part of the picture") }
         let name = title.trimmed.isEmpty ? "Picture" : String(title.trimmed.prefix(80))
-        let masks = kept.map(\.box)
+        let masks: [[Double]] = kept.map { (p: Part) -> [Double] in p.box }
         var out = text, ids: [String] = []
         for (i, p) in kept.enumerated() {
             let back = p.answer.isEmpty ? "part \(i + 1) uncovered on the picture" : p.answer

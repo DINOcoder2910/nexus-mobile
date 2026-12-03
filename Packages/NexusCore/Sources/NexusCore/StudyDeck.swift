@@ -77,11 +77,16 @@ public struct StudyDeck: Equatable, Sendable {
 
     /// A picture card's covered parts: [x, y, w, h] each, kept only when it lies on the picture (fractions 0...1) and has a size.
     static func masks(_ n: Node?) -> [[Double]] {
-        (n?.sequence ?? []).compactMap { m -> [Double]? in
-            let v = (m.sequence ?? []).compactMap { Double(str($0)) }
-            guard v.count == 4, v.allSatisfy({ $0 >= 0 && $0 <= 1 }), v[2] > 0, v[3] > 0 else { return nil }
-            return v
+        var out: [[Double]] = []
+        for m in n?.sequence ?? [] {
+            var v: [Double] = []
+            for x in m.sequence ?? [] { if let d = Double(str(x)) { v.append(d) } }
+            guard v.count == 4, v[2] > 0, v[3] > 0 else { continue }
+            var inside = true
+            for d in v where d < 0 || d > 1 { inside = false }
+            if inside { out.append(v) }
         }
+        return out
     }
 
     public enum Direction: String, CaseIterable, Sendable { case forward, reverse }

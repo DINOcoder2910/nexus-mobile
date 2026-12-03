@@ -74,13 +74,22 @@ struct PictureCardsSheet: View {
 
     private var picture: UIImage {
         guard let c = crop, let cg = full.cgImage else { return full }
-        let px = CGRect(x: c.minX * CGFloat(cg.width), y: c.minY * CGFloat(cg.height), width: c.width * CGFloat(cg.width), height: c.height * CGFloat(cg.height)).integral
+        let w = CGFloat(cg.width), h = CGFloat(cg.height)
+        let px: CGRect = CGRect(x: c.minX * w, y: c.minY * h, width: c.width * w, height: c.height * h).integral
         guard let part = cg.cropping(to: px) else { return full }
         return UIImage(cgImage: part, scale: full.scale, orientation: full.imageOrientation)
     }
     struct Choice: Identifiable { var path: String; var label: String; var ws: String; var id: String { path } }
     private var decks: [Choice] {
-        StudyLibrary.shared.studies.flatMap { s in s.decks.compactMap { f in f.deck.map { Choice(path: f.path, label: s.workstream.name + " · " + $0.title, ws: s.workstream.id) } } }
+        var out: [Choice] = []
+        for s in StudyLibrary.shared.studies {
+            for f in s.decks {
+                guard let d = f.deck else { continue }
+                let label: String = s.workstream.name + " · " + d.title
+                out.append(Choice(path: f.path, label: label, ws: s.workstream.id))
+            }
+        }
+        return out
     }
 
     var body: some View {

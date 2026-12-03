@@ -16,6 +16,7 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 - A new sidebar row: grep UITests for `reach(` and `Expand ` and check each against the sidebar's new length.
 - A UI test that finds a row by its text: check which field the row shows. Assert `isHittable`, not `exists`, for what must be on screen, and look at the step's screenshot first when it fails.
 - A struct that relies on its memberwise init: an optional stored property gets its own `var` line, never `var a: T?, b: U`.
+- No chained or nested closures (`map`/`filter`/`flatMap`) holding arithmetic, `min`/`max` or literals: a loop with annotated types (the type checker times out on the Mac).
 - Push in batches; a new UITests file starts with a `// covers:` line (README, "Building").
 - After "Try with sample data", wait for the screen it lands on (Today's `today-list`) before tapping a tab.
 - A branch push builds no preview IPA: put `[preview]` in the message only when the user will install that branch.
@@ -23,6 +24,7 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 
 ## Compiling
 
+- **Dec 3: "unable to type-check this expression in reasonable time" and "cannot infer key path type"** (ui on 8ddccb1, PR #105) in NexusCore `PictureCards.swift`: one chained `map { … min(1, max(0, …)) }.filter { $0.box.count == 4 … }` over literals, inside a type with its own static members. Linux's swift isn't run here, so only the Mac saw it. Fix: a plain `for` loop, explicit types (`let box: [Double]`), a static helper using `Swift.min` / `Swift.max`, and a typed closure for the `map`. The app's nested `flatMap { compactMap { map {…} } }` for the deck list went the same way before it could fail. Before pushing, no chain of closures holding arithmetic or literals: loop, and annotate the types.
 - **Dec 2: "return from initializer without initializing all stored properties" on `struct Row { var picked: String?, answer: String, right: Bool }`** (ui-check build on 2b232a9, PR #85). A struct whose optional stored property shares one `var` with others gets a memberwise init the compiler rejects (the optional's implicit `= nil` in a multi-variable declaration). Fix: one property per line and an explicit init. Before pushing, a struct that relies on its memberwise init declares an optional on its own line.
 - **Dec 2: "expected '{' to start setter definition"** (build on d6d7b5b, PR #83). A view with a property named `set` had computed properties `var id: String { set.run }` and `private var q: P1Question { set.questions[i] }`. A getter whose body starts with the word `set` is read as a `set` accessor. Fix: `self.set.run`. Name a property something other than `get`, `set`, `willSet` or `didSet`, or write `self.` when a getter starts with it.
 - **Dec 1: MailPhoneTests "Failed to swipe up CollectionView (First Match): No matches found"** (a21ddf2). The Mail row under the iPhone's More wasn't hittable at once, and that list had no collection view to swipe. Fix: swipe whichever of a collection view, a table or the window is there. (The iPad's MailTests passed in the same run; the first try again got no Mac.)
