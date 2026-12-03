@@ -393,16 +393,19 @@ struct MathsQuestionPicture: View {
         .buttonStyle(.plain)
         .accessibilityLabel("Question \(q.n): tap to write on it")
         .accessibilityIdentifier(q.place != nil ? "mp-clip" : "mp-pdf")
-        .task(id: key) { draw() }
+        .task(id: key) { await draw() }
     }
 
     @MainActor
-    private func draw() {
+    private func draw() async {
         if let p = q.place {
             picture = BankClip.remembered(key) { BankClip.image(root: store.folder, board: p.board, rects: p.rects, width: 900) }
         } else if let f = q.from, q.isPdf {
             let t = q.to ?? (f.page, 1.0)
-            picture = BankClip.remembered(key) { BankClip.pdf(root: store.folder, path: q.paper, from: f, to: t, width: 900) }
+            // the paper opened and drawn off the main thread
+            let drawn = await BankClip.rememberedPDF(key, root: store.folder, path: q.paper, from: f, to: t, width: 900)
+            guard !Task.isCancelled else { return }
+            picture = drawn
         }
         looked = true
     }
@@ -490,9 +493,10 @@ struct MathsMsPart: View {
             guard !Task.isCancelled else { return }
             if let m = d?.markscheme {
                 let to = m.to ?? (m.page, 1.0)
-                picture = BankClip.remembered("ms|\(m.path)|\(m.page)|\(m.y)|\(to.page)|\(to.y)") {
-                    BankClip.pdf(root: store.folder, path: m.path, from: (m.page, m.y), to: to, width: 900)
-                }
+                let drawn = await BankClip.rememberedPDF("ms|\(m.path)|\(m.page)|\(m.y)|\(to.page)|\(to.y)", root: store.folder, path: m.path,
+                                                         from: (m.page, m.y), to: to, width: 900)
+                guard !Task.isCancelled else { return }
+                picture = drawn
             }
             looked = true
         }

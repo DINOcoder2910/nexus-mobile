@@ -51,7 +51,7 @@ struct MathsPrepRedoView: View {
         .task(id: lib.version) {
             if case .success(let v) = await MathsPrepLibrary.read("mathsPrepHome", workstreamId, folder: store.folder) { home = MathsPrepHomeData(v) }
         }
-        .task(id: redoId + "|" + (r.map { "\($0.from?.page ?? -1) \($0.from?.y ?? 0)" } ?? "")) { draw(r) }
+        .task(id: redoId + "|" + (r.map { "\($0.from?.page ?? -1) \($0.from?.y ?? 0)" } ?? "")) { await draw(r) }
     }
 
     private func page(_ r: MathsPrepRedo, _ h: MathsPrepHomeData) -> some View {
@@ -127,12 +127,16 @@ struct MathsPrepRedoView: View {
     }
 
     @MainActor
-    private func draw(_ r: MathsPrepRedo?) {
+    private func draw(_ r: MathsPrepRedo?) async {
         guard let r else { return }
         picture = nil
         if let f = r.from, r.paper.lowercased().hasSuffix(".pdf") {
             let t = r.to ?? (f.page, 1.0)
-            picture = BankClip.remembered("redo|\(r.paper)#\(r.key)|\(f.page) \(f.y)") { BankClip.pdf(root: store.folder, path: r.paper, from: f, to: t, width: 900) }
+            // the paper opened and drawn off the main thread; the spinner meanwhile
+            looked = false
+            let drawn = await BankClip.rememberedPDF("redo|\(r.paper)#\(r.key)|\(f.page) \(f.y)", root: store.folder, path: r.paper, from: f, to: t, width: 900)
+            guard !Task.isCancelled else { return }
+            picture = drawn
         }
         looked = true
     }

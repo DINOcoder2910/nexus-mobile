@@ -27,7 +27,7 @@ final class SharedCasesTests: XCTestCase {
 
     /// Every rule folder is one this file runs (a new rule needs a runner here and in the laptop's dev/unit-shared.mjs).
     func testTheRules() {
-        XCTAssertEqual(dirs(shared), ["capture", "day-order-file", "fsrs", "order", "recordings", "tutor"])
+        XCTAssertEqual(dirs(shared), ["capture", "day-order-file", "fsrs", "order", "recordings", "repeat", "tutor"])
     }
 
     /// order/<case>: Today's plan and each day's planned tasks, from the case's data folder, in the one order (DayOrder.swift).
@@ -47,6 +47,41 @@ final class SharedCasesTests: XCTestCase {
             for (day, ids) in days(expect["days"]) {
                 XCTAssertEqual(p.planned(on: day).map(\.id), ids, "order/\(name): \(day)")
             }
+        }
+    }
+
+    /// repeat/: a repeat's rule (cases.json `falls`), its `ticked:` list after a tick (`ticks`), and repeats on Today and the days
+    /// ahead (`plan/`), by Model.swift's `Repeat` and Planning, as the laptop's core repeat.rs.
+    func testRepeat() throws {
+        let c = try json(shared.appendingPathComponent("repeat").appendingPathComponent("cases.json"))
+        let falls = c["falls"] as? [[String: Any]] ?? []
+        XCTAssertFalse(falls.isEmpty)
+        for x in falls {
+            let about = x["about"] as? String ?? ""
+            let e = x["every"] as? [String: Any] ?? [:]
+            let on = (e["on"] as? [String]) ?? (e["on"] as? String).map { [$0] } ?? []
+            let r = Repeat(freq: e["freq"] as? String ?? "", on: on, until: e["until"] as? String)
+            let from = x["from"] as? String ?? ""
+            let anchor = x["anchor"] as? String
+            let n = r.next(today: from, anchor: anchor)
+            XCTAssertEqual(n?.day, x["next"] as? String, "falls: \(about): next")
+            XCTAssertEqual(n?.live, x["live"] as? Bool, "falls: \(about): live")
+            XCTAssertEqual(r.falls(on: from, anchor: anchor), x["falls"] as? Bool, "falls: \(about)")
+        }
+        for x in c["ticks"] as? [[String: Any]] ?? [] {
+            let got = Repeat.ticked(x["ticked"] as? [String] ?? [], day: x["day"] as? String ?? "", done: x["done"] as? Bool ?? false, today: x["today"] as? String ?? "")
+            XCTAssertEqual(got, x["expect"] as? [String], "ticks: \(x["about"] ?? "")")
+        }
+        let dir = shared.appendingPathComponent("repeat").appendingPathComponent("plan")
+        let p = try json(dir.appendingPathComponent("case.json"))
+        let s = DataFolder.load(dir.appendingPathComponent("data"))
+        XCTAssertEqual(s.problems.map(\.message), [], "repeat/plan: the folder reads cleanly")
+        let today = try XCTUnwrap(p["today"] as? String)
+        let plan = Planning(s, today: today, dayStart: p["dayStart"] as? Int ?? 0)
+        let expect = p["expect"] as? [String: Any] ?? [:]
+        XCTAssertEqual(plan.todayPlan.map(\.id), expect["today"] as? [String] ?? [], "repeat/plan: Today")
+        for (day, ids) in days(expect["days"]) {
+            XCTAssertEqual(plan.dayRows(on: day).map(\.id), ids, "repeat/plan: \(day)")
         }
     }
 

@@ -88,6 +88,22 @@ class SyncTests: XCTestCase {
         XCTAssertFalse(SyncPaths.isConflictCopy("notes/conflict notes.md"))
     }
 
+    func testConflictCopyPath() {
+        let at = Date(timeIntervalSince1970: 1_762_935_300) // 2025-11-12 08:15 UTC
+        let utc = TimeZone(identifier: "UTC")!
+        let one = SyncPaths.conflictCopyPath("classes/beta/notes.md", device: "iPad", at: at, timeZone: utc)
+        XCTAssertEqual(one, "classes/beta/notes (conflict iPad 2025-11-12 0815).md")
+        XCTAssertTrue(SyncPaths.isConflictCopy(one))
+        let two = SyncPaths.conflictCopyPath("classes/beta/notes.md", device: "iPad", at: at, timeZone: utc, n: 2)
+        XCTAssertEqual(two, "classes/beta/notes (conflict iPad 2025-11-12 0815 2).md")
+        XCTAssertTrue(SyncPaths.isConflictCopy(two))
+        XCTAssertEqual(SyncPaths.conflictCopyPath("notes", device: "iPhone", at: at, timeZone: utc), "notes (conflict iPhone 2025-11-12 0815)")
+        let odd = SyncPaths.conflictCopyPath("a/b.md", device: "Ali's iPad (2)", at: at, timeZone: utc)
+        XCTAssertEqual(odd, "a/b (conflict Ali's iPad -2- 2025-11-12 0815).md")
+        XCTAssertTrue(SyncPaths.isConflictCopy(odd))
+        XCTAssertTrue(SyncPaths.isSafe(odd))
+    }
+
     func testHubAddress() {
         XCTAssertEqual(HTTPSyncTransport.hubURL("100.64.0.1")?.absoluteString, "http://100.64.0.1:8743")
         XCTAssertEqual(HTTPSyncTransport.hubURL(" g14 ")?.absoluteString, "http://g14:8743")

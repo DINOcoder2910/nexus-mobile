@@ -191,7 +191,7 @@ struct TodayView: View {
 
     private func list(_ v: TodayPlan.Day) -> some View {
         let sugg = Dictionary(v.suggestions.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
-        let repeats = store.planning.repeatsToday
+        // a repeat is on the list on its days (NexusCore Planning.dayPlan), with its rule as its note
         return VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text("Today's list").font(.nx(size: 22, .bold, display: true)).foregroundStyle(Kit.ink)
@@ -203,18 +203,11 @@ struct TodayView: View {
             .padding(.bottom, 10)
             ForEach(v.list) { t in
                 Rectangle().fill(Kit.line).frame(height: 1)
-                TodayRow(task: t, v: v, suggestion: sugg[t.id])
+                TodayRow(task: t, v: v, suggestion: sugg[t.id], repeating: t.every != nil)
                     .dropDestination(for: String.self) { ids, _ in drop(ids, before: t, v) }
             }
             Rectangle().fill(Kit.line).frame(height: 1)
             addRow(v)
-            if !repeats.isEmpty {
-                Text("Repeats today").font(.nx(.caption, .semibold)).foregroundStyle(Kit.muted).padding(.horizontal, 12).padding(.top, 12).padding(.bottom, 4)
-                ForEach(repeats) { t in
-                    Rectangle().fill(Kit.line).frame(height: 1)
-                    TodayRow(task: t, v: v, suggestion: nil, repeating: true)
-                }
-            }
             ForEach(v.done) { t in
                 Rectangle().fill(Kit.line).frame(height: 1)
                 TodayRow(task: t, v: v, suggestion: nil)
