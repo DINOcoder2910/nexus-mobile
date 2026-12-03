@@ -23,6 +23,15 @@ final class StudyPrepPhoneTests: XCTestCase {
 
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
 
+    /// The app's first launch asks to send notifications; that alert sits over the screen and eats taps (SpaceLiveTests' way).
+    func answerAlert() {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for name in ["Allow", "Don\u{2019}t Allow", "Don't Allow"] {
+            let b = springboard.buttons[name].firstMatch
+            if b.waitForExistence(timeout: 2) { b.tap(); print("UISTEP answered the notifications alert"); return }
+        }
+    }
+
     /// Taps a row of a list, scrolling it into the top 70% of the screen (PhysicsPhoneTests' way).
     func tap(_ id: String, _ why: String) {
         var e = el(id)
@@ -50,16 +59,19 @@ final class StudyPrepPhoneTests: XCTestCase {
             sample.tap()
             if sample.waitForExistence(timeout: 3) { sample.tap() }
         }
+        answerAlert()
         let more = app.tabBars.buttons["More"]
         XCTAssertTrue(more.waitForExistence(timeout: 15), "no More tab")
         more.tap()
         tap("sidebar-Study", "no Study row")
         sleep(2)
+        answerAlert()
         tap(page, why)
     }
 
     func testChemistryPaper1OnTheIPhone() {
         openStudy(["-NexusTestPaper1"], page: "study-page-chemistry-hl", why: "no Study page row for Chemistry HL")
+        answerAlert()
         tap("study-paper1", "no Paper 1 on Chemistry's Study page")
         XCTAssertTrue(el("p1-lede").waitForExistence(timeout: 15), "Paper 1 didn't open")
         sleep(1)
@@ -81,6 +93,7 @@ final class StudyPrepPhoneTests: XCTestCase {
 
     func testMathsPracticePapersOnTheIPhone() {
         openStudy(["-NexusTestMaths"], page: "study-page-math-aa-hl", why: "no Study page row for Math AA HL")
+        answerAlert()
         tap("tool-maths-papers", "no Practice papers on Math AA HL's Study page")
         XCTAssertTrue(el("mp-lede").waitForExistence(timeout: 15), "Practice papers didn't open")
         sleep(1)
@@ -101,12 +114,13 @@ final class StudyPrepPhoneTests: XCTestCase {
             sample.tap()
             if sample.waitForExistence(timeout: 3) { sample.tap() }
         }
+        answerAlert()
         let more = app.tabBars.buttons["More"]
         XCTAssertTrue(more.waitForExistence(timeout: 15), "no More tab")
         more.tap()
         let row = app.buttons["Settings"].firstMatch
         var n = 0
-        while !(row.exists && row.isHittable) && n < 8 { app.swipeUp(velocity: .slow); n += 1 }
+        while !(row.exists && row.isHittable) && n < 8 { app.collectionViews.firstMatch.swipeUp(); n += 1 }
         XCTAssertTrue(row.exists, "no Settings row under More")
         row.tap()
         sleep(2)
