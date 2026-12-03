@@ -149,6 +149,7 @@ struct GradesView: View {
                 if !Grades.ibScale(i) { Text(Grades.score(i)).font(.nx(.callout)).foregroundStyle(Kit.muted).monospacedDigit() }
                 Text(Grades.grade(i)).font(.nx(.body, .semibold)).monospacedDigit().accessibilityIdentifier("grades-grade")
             }
+            .contentShape(Rectangle()) // a plain button takes taps only on what it draws: the gap between title and grade too
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("grades-item")

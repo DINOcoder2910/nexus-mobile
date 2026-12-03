@@ -52,16 +52,26 @@ final class EconPhoneTests: XCTestCase {
         while !(e.isHittable && e.frame.maxY < app.frame.height * 0.8) && swipes < 8 { scrollPage(); sleep(1); swipes += 1 }
     }
 
-    /// Scrolls the page up by a drag above where the keyboard sits. The page is the scroll view named "econ-page": the first
-    /// scroll view can be a pad (a PencilKit canvas is one, and a finger there draws) or a text box. The drag runs down the page's
-    /// right margin: the pads stop before it, and on the iPad the sidebar floats over the page's left side (iPadOS 26), so a drag
-    /// there scrolls the sidebar. It stays well above the screen's foot, which an upward drag would take as "go home".
+    /// Scrolls the page up by a drag. The page is the scroll view named "econ-page" (the first scroll view can be a pad or a
+    /// text box). The drag starts in the middle of the part of the page that is on the screen (the iPad runs apps in windows,
+    /// and a drag at a window's edge moves or resizes it), above the keyboard, and not on a pad (a finger there draws).
     func scrollPage() {
         let named = app.scrollViews["econ-page"].firstMatch
         if !named.exists { print("UIDEBUG no econ-page scroll view:\n\(app.debugDescription)") }
         let page = named.exists ? named : app.scrollViews.firstMatch
-        page.coordinate(withNormalizedOffset: CGVector(dx: 0.985, dy: 0.42))
-            .press(forDuration: 0.05, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.985, dy: 0.12)))
+        let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        var area = page.frame.intersection(board.frame).insetBy(dx: 30, dy: 12)
+        if app.keyboards.count > 0 {
+            let k = app.keyboards.firstMatch.frame
+            if k.minY > area.minY { area.size.height = min(area.height, k.minY - area.minY - 16) }
+        }
+        let pads = app.descendants(matching: .any).matching(identifier: "econ-pad").allElementsBoundByIndex.map { $0.frame.insetBy(dx: -6, dy: -6) }
+        let x = area.midX
+        var y = area.minY + area.height * 0.85
+        while y > area.minY + 30 && pads.contains(where: { $0.contains(CGPoint(x: x, y: y)) }) { y -= 16 }
+        let zero = board.coordinate(withNormalizedOffset: .zero)
+        zero.withOffset(CGVector(dx: x, dy: y))
+            .press(forDuration: 0.05, thenDragTo: zero.withOffset(CGVector(dx: x, dy: max(area.minY + 4, y - area.height * 0.45))))
     }
 
     /// Economics' list (on the iPad the sidebar is a list too).
