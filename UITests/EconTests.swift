@@ -49,26 +49,28 @@ final class EconTests: XCTestCase {
 
     /// Taps a control on a page that is a scroll view, scrolling down until it can be tapped.
     func press(_ id: String, _ why: String) {
-        reveal(el(id), id, why)
+        reveal(el(id), why)
         el(id).tap()
     }
 
-    /// Scrolls the page holding `id` until it is on screen, clear of the foot (a drag also puts the keyboard away).
-    func reveal(_ e: XCUIElement, _ id: String, _ why: String) {
+    /// Scrolls the page until the element is on screen, clear of the foot (a drag also puts the keyboard away).
+    func reveal(_ e: XCUIElement, _ why: String) {
         XCTAssertTrue(e.waitForExistence(timeout: 10), why)
-        if app.keyboards.count > 0 { scrollPage(id); sleep(1) }
+        if app.keyboards.count > 0 { scrollPage(); sleep(1) }
         var swipes = 0
-        while !(e.isHittable && e.frame.maxY < app.frame.height * 0.9) && swipes < 8 { scrollPage(id); sleep(1); swipes += 1 }
+        while !(e.isHittable && e.frame.maxY < app.frame.height * 0.9) && swipes < 8 { scrollPage(); sleep(1); swipes += 1 }
     }
 
-    /// Scrolls up the innermost scroll view holding `id`, dragging along its left edge: the first scroll view can be the page
-    /// left behind or a pad (a PencilKit canvas is one), and a finger on a pad draws instead of scrolling. Starts above where
-    /// the keyboard sits, so the drag never lands on it.
-    func scrollPage(_ id: String) {
-        let all = app.scrollViews.containing(.any, identifier: id)
-        let page = all.count > 0 ? all.element(boundBy: all.count - 1) : app.scrollViews.firstMatch
-        page.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.42))
-            .press(forDuration: 0.05, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.01, dy: 0.1)))
+    /// Scrolls the page up by a drag above where the keyboard sits. The page is the scroll view named "econ-page": the first
+    /// scroll view can be a pad (a PencilKit canvas is one, and a finger there draws) or a text box. The drag starts just inside
+    /// the page's left edge (the pads start further in) and well above the screen's foot, which an upward drag would take
+    /// as "go home".
+    func scrollPage() {
+        let named = app.scrollViews["econ-page"].firstMatch
+        if !named.exists { print("UIDEBUG no econ-page scroll view:\n\(app.debugDescription)") }
+        let page = named.exists ? named : app.scrollViews.firstMatch
+        page.coordinate(withNormalizedOffset: CGVector(dx: 0.035, dy: 0.42))
+            .press(forDuration: 0.05, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.035, dy: 0.12)))
     }
 
     /// A stroke across the middle of a pad.
@@ -79,6 +81,22 @@ final class EconTests: XCTestCase {
         let a = pad.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.2))
         let b = pad.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.8))
         a.press(forDuration: 0.1, thenDragTo: b)
+    }
+
+    /// Economics' list (on the iPad the sidebar is a list too).
+    func econList() -> XCUIElement {
+        let named = app.collectionViews["econ-home"].firstMatch
+        return named.exists ? named : app.collectionViews.element(boundBy: max(0, app.collectionViews.count - 1))
+    }
+
+    /// Back on Economics: its title, then its list scrolled to the top, where the tabs are (a list drops rows that are off screen
+    /// from the tree, so the lede and the tabs vanish once a question further down was tapped).
+    func backOnEconomics() {
+        XCTAssertTrue(app.navigationBars["Economics"].firstMatch.waitForExistence(timeout: 10), "not back on Economics")
+        let tab = app.buttons["Diagrams"].firstMatch
+        var n = 0
+        while !(tab.exists && tab.isHittable) && n < 8 { econList().swipeDown(); sleep(1); n += 1 }
+        XCTAssertTrue(tab.exists && tab.isHittable, "Economics' tabs aren't on screen")
     }
 
     func testEconAndGradesLight() { run(dark: false) }
@@ -114,7 +132,7 @@ final class EconTests: XCTestCase {
         app.typeText("The business cycle shows real GDP rising and falling around its long-term trend. In an expansion output grows and unemployment falls; at the peak the economy is above potential and inflation rises. ")
         let pads = app.descendants(matching: .any).matching(identifier: "econ-pad")
         XCTAssertTrue(pads.firstMatch.waitForExistence(timeout: 5), "no pad to draw on")
-        reveal(pads.element(boundBy: 0), "econ-pad", "the pad for (a) isn't on screen")
+        reveal(pads.element(boundBy: 0), "the pad for (a) isn't on screen")
         draw(on: pads.element(boundBy: 0))
         press("econ-b", "no box for (b)")
         app.typeText("GDP figures miss inequality, the informal economy and the environment, so comparing countries needs care. ")
@@ -125,8 +143,12 @@ final class EconTests: XCTestCase {
         sleep(1)
         shot("pad-econ-marked-\(mode)")
         app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(el("econ-lede").waitForExistence(timeout: 10), "not back on Economics")
-        XCTAssertTrue(el("econ-essay").waitForExistence(timeout: 10), "the marked piece isn't listed")
+        XCTAssertTrue(app.navigationBars["Economics"].firstMatch.waitForExistence(timeout: 10), "not back on Economics")
+        let essay = el("econ-essay")
+        var downs = 0
+        while !essay.exists && downs < 10 { econList().swipeUp(); sleep(1); downs += 1 }
+        XCTAssertTrue(essay.exists, "the marked piece isn't listed")
+        backOnEconomics()
 
         // a diagram from memory: drawn, then the model and its checklist
         app.buttons["Diagrams"].firstMatch.tap()
@@ -134,6 +156,7 @@ final class EconTests: XCTestCase {
         shot("pad-econ-diagrams-\(mode)")
         tap("econ-diagram-ad-as", "no AD/AS diagram")
         XCTAssertTrue(pads.firstMatch.waitForExistence(timeout: 10), "no pad on the diagram")
+        reveal(pads.firstMatch, "the diagram's pad isn't on screen")
         draw(on: pads.firstMatch)
         press("econ-show-model", "no Show the model")
         XCTAssertTrue(el("econ-model").waitForExistence(timeout: 5), "the model isn't shown")
@@ -145,7 +168,7 @@ final class EconTests: XCTestCase {
         app.navigationBars.buttons.firstMatch.tap()
 
         // the evaluation drill, marked out of 4
-        XCTAssertTrue(app.buttons["Evaluation"].firstMatch.waitForExistence(timeout: 10), "not back on Economics' tabs")
+        backOnEconomics()
         app.buttons["Evaluation"].firstMatch.tap()
         sleep(1)
         shot("pad-econ-evaluation-\(mode)")

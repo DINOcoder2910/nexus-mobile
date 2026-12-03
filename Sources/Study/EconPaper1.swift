@@ -380,8 +380,8 @@ struct EconPad: UIViewRepresentable {
     @Binding var drawing: PKDrawing
     func makeUIView(context: Context) -> PKCanvasView {
         let v = PKCanvasView()
-        v.drawingPolicy = .anyInput
-        v.isScrollEnabled = false // the page scrolls, not the pad (a finger on the pad draws)
+        v.drawingPolicy = .default // a finger draws, unless Settings › Apple Pencil › Only Draw with Apple Pencil is on (then it scrolls)
+        v.isScrollEnabled = false // the page scrolls, not the pad
         v.tool = PKInkingTool(.pen, color: .label, width: 3)
         v.backgroundColor = .clear
         v.isOpaque = false
@@ -469,6 +469,7 @@ struct EconDiagramView: View {
             }
             .padding()
         }
+        .accessibilityIdentifier("econ-page") // the page's own scroll view, for the UI tests (a pad is a scroll view too)
         .navigationTitle(diagram.title)
     }
 
@@ -523,6 +524,7 @@ struct EconWriteView: View {
                 .frame(maxWidth: .infinity)
             }
             .scrollDismissesKeyboard(.immediately)
+            .accessibilityIdentifier("econ-page")
             // the grade replaces the boxes: show it from its top, not where the boxes were scrolled to
             .onChange(of: grade == nil) { withAnimation { reader.scrollTo("econ-top", anchor: .top) } }
         }
@@ -802,6 +804,7 @@ struct EconDrillView: View {
             .frame(maxWidth: .infinity)
         }
         .scrollDismissesKeyboard(.immediately)
+        .accessibilityIdentifier("econ-page")
         .navigationTitle("Evaluation drill")
         .onAppear { if claim.isEmpty { claim = topic.title } }
     }
