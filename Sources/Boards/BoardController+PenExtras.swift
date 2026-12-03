@@ -110,6 +110,35 @@ extension BoardController {
         hidePickBox()
     }
 
+    /// The lassoed strokes' ids in the files (the ledger says which canvas stroke is which after a sync).
+    func lassoedStrokeIds() -> Set<String> {
+        guard let p = currentLassoPick() else { return [] }
+        syncStrokes()
+        let ids = ledger.lastIds
+        return Set(p.indices.compactMap { ids.indices.contains($0) ? ids[$0] : nil })
+    }
+
+    /// The one ink mark all the lassoed ink is attached to, if it is (the row then offers Detach instead of Attach).
+    func lassoedMark() -> String? {
+        let marks = lassoedStrokeIds().map { inkMark(ofStroke: $0) }
+        guard let m = marks.first ?? nil, marks.allSatisfy({ $0 == m }) else { return nil }
+        return m
+    }
+
+    /// Attach to text (or Detach from text) for the lassoed ink, from the Select tool's row: the touch and hold on ink is
+    /// PencilKit's own with the Select tool, so the row carries it, as the laptop's selection bar does.
+    func attachLassoed() {
+        guard !readOnly else { return }
+        let ids = lassoedStrokeIds()
+        guard !ids.isEmpty else {
+            toast("Circle some ink first, then attach it")
+            return
+        }
+        if let m = lassoedMark() { detachInk(m) } else { attachToText(ids) }
+        clearLassoPick()
+        bar.refresh()
+    }
+
     /// A stroke's points in the drawing's units, a few board units apart.
     func strokePoints(_ k: PKStroke) -> [SIMD2<Double>] {
         k.path.interpolatedPoints(by: .distance(4)).map {
