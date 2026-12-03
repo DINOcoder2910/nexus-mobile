@@ -211,7 +211,13 @@ final class CaptureParseTests: XCTestCase {
         XCTAssertEqual(d("12th of october 2027", today), "2027-10-12")
         XCTAssertEqual(d("31 feb", today), nil)
         XCTAssertEqual(d("2026-13-01", today), nil)
-        XCTAssertEqual(d("10/12/27", today), "2027-10-12")
+        // a slash date is day first (he is in India): 3/12 is 3 December; a month name or an ISO date as before
+        XCTAssertEqual(d("10/12/27", today), "2027-12-10")
+        XCTAssertEqual(d("3/12", today), "2026-12-03")
+        XCTAssertEqual(d("25/12", today), "2026-12-25")
+        XCTAssertEqual(d("12/25", today), nil)
+        XCTAssertEqual(d("dec 3", today), "2026-12-03")
+        XCTAssertEqual(d("2026-12-03", today), "2026-12-03")
         XCTAssertEqual(d("eoy", today), "2026-12-31")
     }
 

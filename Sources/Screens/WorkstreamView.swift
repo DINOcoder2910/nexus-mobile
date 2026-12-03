@@ -53,9 +53,11 @@ struct WorkstreamView: View {
         .task(id: "\(workstreamId ?? "")|\(store.snapshot.loadedAt.timeIntervalSince1970)") { load() }
         .sheet(isPresented: Binding(get: { editingNotes != nil }, set: { if !$0 { editingNotes = nil } })) {
             if let w = ws {
-                NotesEditor(title: "\(w.name) notes", text: editingNotes ?? "") { new in
-                    store.writeText(w.folder + "/notes.md", new, message: "Notes saved: \(w.name)")
+                let base = editingNotes ?? ""
+                NotesEditor(title: "\(w.name) notes", text: base) { new in
+                    let note = store.writeText(w.folder + "/notes.md", new, base: base, message: "Notes saved: \(w.name)")
                     load()
+                    return note
                 }
             }
         }
@@ -212,7 +214,7 @@ struct WorkstreamView: View {
             if !empty || editable {
                 Section {
                     if empty {
-                        Button { editingNotes = "" } label: { Label("Add notes", systemImage: "square.and.pencil") }
+                        Button { editingNotes = text } label: { Label("Add notes", systemImage: "square.and.pencil") }
                     } else {
                         NoteText(text: text).padding(.vertical, 6)
                     }
@@ -307,12 +309,15 @@ struct WorkstreamView: View {
     }
 }
 
-/// notes.md as plain markdown text, saved whole when Save is pressed (Undo on the bar).
+/// notes.md as plain markdown text, saved whole when Save is pressed (Undo on the bar). When the save says why it didn't write
+/// the file (it changed on another device meanwhile, or it couldn't be written), the editor says so: it closes after OK
+/// when the words are safe in a conflict copy, and stays open with them otherwise.
 struct NotesEditor: View {
     let title: String
     @State var text: String
-    let save: (String) -> Void
+    let save: (String) -> NexusStore.TextSaveNote?
     @Environment(\.dismiss) private var dismiss
+    @State private var note: NexusStore.TextSaveNote?
 
     var body: some View {
         NavigationStack {
@@ -327,10 +332,18 @@ struct NotesEditor: View {
                         Button("Save") {
                             var t = text.replacingOccurrences(of: "\r\n", with: "\n")
                             if !t.isEmpty && !t.hasSuffix("\n") { t += "\n" }
-                            save(t)
-                            dismiss()
+                            if let n = save(t) { note = n } else { dismiss() }
                         }
                     }
+                }
+                .alert(note?.kept == true ? "Saved as a copy" : "Not saved", isPresented: Binding(get: { note != nil }, set: { if !$0 { note = nil } })) {
+                    if note?.kept == true {
+                        Button("OK") { dismiss() }
+                    } else {
+                        Button("OK", role: .cancel) {}
+                    }
+                } message: {
+                    Text(note?.message ?? "")
                 }
         }
     }

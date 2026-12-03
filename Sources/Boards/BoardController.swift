@@ -680,8 +680,26 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     @objc func undo() { canvas.undoManager?.undo() }
     @objc func redo() { canvas.undoManager?.redo() }
 
-    func tell(_ message: String, brief: Bool = false) {
-        guard presentedViewController == nil else { return }
+    /// A message over the board. With a sheet or popover up, a brief note is dropped and anything else (a failed save) goes on
+    /// top of it; while an alert is up or a sheet is leaving, it waits and tries again, so it never passes unseen.
+    func tell(_ message: String, brief: Bool = false, tries: Int = 0) {
+        if let shown = presentedViewController {
+            if brief { return }
+            var top = shown
+            while let next = top.presentedViewController { top = next }
+            if top is UIAlertController || top.isBeingDismissed || top.isBeingPresented {
+                guard tries < 120 else { return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                    guard let self, self.view.window != nil else { return }
+                    self.tell(message, tries: tries + 1)
+                }
+                return
+            }
+            let a = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+            a.addAction(UIAlertAction(title: "OK", style: .default))
+            top.present(a, animated: true)
+            return
+        }
         let a = UIAlertController(title: nil, message: message, preferredStyle: .alert)
         if brief {
             present(a, animated: true)
