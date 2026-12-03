@@ -55,7 +55,7 @@ final class StudyLibrary {
         guard let deck = f.deck else { return nil }
         let p = DeckPrefs.of(s.workstream.id, deck.id)
         let dir: StudyDeck.Direction = deck.flip || !deck.reversible ? .forward : p.dir
-        return FSRS.counts(StudySession.cardIds(deck, tag: deck.flip ? p.tag : ""), s.book.states(deck.id, dir), now)
+        return FSRS.counts(StudySession.cardIds(deck, tag: deck.flip ? p.tag : "", dir: dir), s.book.states(deck.id, dir), now)
     }
 
     /// Cards due now in every deck (the sidebar's number).

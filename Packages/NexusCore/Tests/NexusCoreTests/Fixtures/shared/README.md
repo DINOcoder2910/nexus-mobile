@@ -17,6 +17,10 @@ without failing on the other, and when the Rust core takes a rule over (the swit
   says it, the status from the files, Claude's answer read into a proposal, `summary.md`, a filed task's note, `teaching.md`. The old app
   has no recordings, so the Rust core (`core/tests/shared.rs`) and NexusCore run it; `dev/unit-shared.mjs` only knows the folder.
 
+- `repeat/`: repeating tasks (`every:`; the core's `repeat.rs`, NexusCore `Repeat` and `Planning`). `cases.json` `falls`: the rule's next
+  day from a day, whether it is live and whether it falls that day (the old app's `parseEvery` runs these too); `ticks`: the `ticked:`
+  list after a tick or untick of a day. `plan/`: a data folder and `case.json` with Today's plan and the days ahead with repeats on
+  them (the old app lists repeats apart, so only the core and NexusCore run it).
 - `capture/cases.json`: the capture line read into a task (`renderer/src/taskparse.js`, the core's `capture.rs`, NexusCore
   `CaptureParse.swift`), as `{title, ...facts, subs, flags}`; the answers are the laptop's table in `dev/unit-taskparse.mjs`.
 - `fsrs/cases.json`: a study card after a grade (`renderer/src/studyfsrs.js`, the core's `study/fsrs.rs`, NexusCore `StudyFSRS.swift`),

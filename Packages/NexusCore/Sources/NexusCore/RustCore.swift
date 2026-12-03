@@ -73,14 +73,40 @@ public enum RustCore {
 
     // MARK: capture and study cards
 
-    /// The capture line as the laptop reads it (the core's capture.rs): `{kind, ok, title, facts, subtasks, flags, match, spans}`.
-    public static func capture(_ text: String, today: String, plan: String? = nil, workstreamTags: [String] = []) -> JSONValue {
-        json(captureParse(text: text, today: today, plan: plan, workstreamTags: workstreamTags)) ?? .null
+    /// The capture line as the laptop reads it (the core's capture.rs): `{kind, ok, title, facts, subtasks, flags, match, spans}`,
+    /// positions in UTF-16 units. `ignore`: JSON `[{start, end, kind}]`, the parts taken back; `commands` false: / and > are text.
+    public static func capture(_ text: String, today: String, plan: String? = nil, workstreamTags: [String] = [], ignore: String = "[]",
+                               commands: Bool = true) -> JSONValue {
+        json(captureParse(text: text, today: today, plan: plan, workstreamTags: workstreamTags, ignore: ignore, commands: commands)) ?? .null
     }
 
     /// A study card (`{state, due, s, d, reps, lapses, last}`) after a grade, 1 Again .. 4 Easy, the day starting at `dayStart`.
     public static func review(card: JSONValue, grade: Int, now: Int64, dayStart: Int) -> JSONValue {
-        json(fsrsReview(card: card.text, grade: UInt8(max(1, min(4, grade))), nowMs: now, dayStart: UInt32(max(0, dayStart)))) ?? .null
+        useZone(FSRS.timeZone)
+        return json(fsrsReview(card: card.text, grade: UInt8(max(1, min(4, grade))), nowMs: now, dayStart: UInt32(max(0, dayStart)))) ?? .null
+    }
+
+    /// What each grade would do now: `[{g, label, due, in}]`.
+    public static func preview(card: JSONValue, now: Int64, dayStart: Int) -> JSONValue {
+        useZone(FSRS.timeZone)
+        return json(fsrsPreview(card: card.text, nowMs: now, dayStart: UInt32(max(0, dayStart)))) ?? .null
+    }
+
+    // MARK: the device's time zone
+
+    /// Foundation's zone, for the core to count days in (it can't count on finding the system's zone files on iOS).
+    final class Zone: HostZone, @unchecked Sendable {
+        let tz: TimeZone
+        init(_ tz: TimeZone) { self.tz = tz }
+        func offsetAt(utcSeconds: Int64) -> Int32 { Int32(tz.secondsFromGMT(for: Date(timeIntervalSince1970: TimeInterval(utcSeconds)))) }
+    }
+    static let zoneLock = NSLock()
+    static var zoneNow: TimeZone?
+    /// Hands the core `tz` when it isn't the one it has (FSRS.timeZone can change: the tests set it).
+    public static func useZone(_ tz: TimeZone) {
+        zoneLock.lock(); defer { zoneLock.unlock() }
+        if zoneNow == tz { return }
+        setZone(zone: Zone(tz)); zoneNow = tz
     }
 }
 

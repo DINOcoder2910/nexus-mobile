@@ -241,7 +241,10 @@ struct RootView: View {
         .sheet(item: $store.capture) { start in CaptureSheet(start: start) }
         .onChange(of: store.openBoard?.id) { old, now in
             NavTrace.note((now == nil ? "board closed" : "board open") + ", path \(detailPath.count), kept \(pathUnderBoard.count)")
-            withAnimation { columns = now == nil ? .all : .detailOnly }
+            // the sidebar goes at once as a board opens, so the board is laid out once, at its own width, and opens straight at its
+            // question (sliding it away made the board start at one width and fit the question to another while it was read, Dec 2
+            // 2026: "it opens in full, then moves to the question, slow and laggy"); it slides back as the board closes
+            if now == nil { withAnimation { columns = .all } } else { columns = .detailOnly }
             // The pages under a board: put aside while it is open, back when it closes. The split view's detail column keeps the
             // stack's pushed pages even when the board takes the stack's place, and they cover the board: the stack takes them back
             // first (while it still shows), then the board comes. Always, also with no pages in the path: pages a page pushed itself

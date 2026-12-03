@@ -69,9 +69,11 @@ struct SchoolPage: View {
         .navigationTitle(s.short)
         .toolbar { ToolbarItem(placement: .primaryAction) { moreMenu(s, m, r) } }
         .sheet(isPresented: Binding(get: { editingNotes != nil }, set: { if !$0 { editingNotes = nil } })) {
-            NotesEditor(title: "\(s.short) notes", text: editingNotes ?? "") { new in
-                store.writeText(s.folder + "/notes.md", new, message: "Notes saved: \(s.short)")
+            let base = editingNotes ?? ""
+            NotesEditor(title: "\(s.short) notes", text: base) { new in
+                let note = store.writeText(s.folder + "/notes.md", new, base: base, message: "Notes saved: \(s.short)")
                 notes = DataFolder.text(store.folder, s.folder + "/notes.md")
+                return note
             }
         }
         .sheet(isPresented: $addingEssay) { AddEssaySheet(school: s) }

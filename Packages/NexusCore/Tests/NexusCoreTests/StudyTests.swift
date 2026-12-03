@@ -63,12 +63,7 @@ final class StudyTests: XCTestCase {
         }
     }
 
-    func testGoldenWordsAndFormulas() {
-        for row in golden["inWords"] as? [[Any]] ?? [] { XCTAssertEqual(FSRS.inWords(i64(row[0])), row[1] as? String) }
-        for row in golden["dayWords"] as? [[Any]] ?? [] { XCTAssertEqual(FSRS.dayWords(Int(i64(row[0]))), row[1] as? String) }
-        for row in golden["intervals"] as? [[Any]] ?? [] { XCTAssertEqual(FSRS.intervalDays(dbl(row[0])), Int(i64(row[1])), "interval \(row[0])") }
-        for row in golden["retrievability"] as? [[Any]] ?? [] { XCTAssertEqual(FSRS.retrievability(dbl(row[0]), dbl(row[1])), dbl(row[2]), accuracy: 1e-12) }
-    }
+    // (the words and formulas on their own are the core's, checked by its tests/study.rs; here they show up through preview and untilWords)
 
     // MARK: golden: decks
 
@@ -218,7 +213,6 @@ final class StudyTests: XCTestCase {
         XCTAssertEqual(lapse.state, .relearning); XCTAssertEqual(lapse.lapses, 1); XCTAssertEqual(lapse.due - c2.due, 10 * MIN); XCTAssertLessThan(lapse.s, c2.s)
         let (h, g, e) = (FSRS.review(c2, 2, c2.due).due, FSRS.review(c2, 3, c2.due).due, FSRS.review(c2, 4, c2.due).due)
         XCTAssertTrue(h < g && g < e)
-        XCTAssertEqual((FSRS.retrievability(10, 10) * 1000).rounded() / 1000, 0.9)
         var b = c2; b.due = T0 - DAY
         let st = ["a": c2, "b": b, "c": lapse]
         XCTAssertEqual(FSRS.counts(["a", "b", "c", "d"], st, c2.due - 1), FSRS.Counts(due: 1, new: 1, learning: 1, known: 1, total: 4))

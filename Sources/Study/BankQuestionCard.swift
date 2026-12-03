@@ -37,7 +37,7 @@ struct BankQuestionCard: View {
         }
         .padding(.vertical, 4)
         .onChange(of: r.mark, initial: true) { _, m in mark = m }
-        .task(id: folded ? "" : pictureKey) { if !folded { draw() } }
+        .task(id: folded ? "" : pictureKey) { if !folded { await draw() } }
         .task(id: showMs && !folded ? r.id : "") { if showMs && !folded { await lookUpMarkscheme() } }
     }
 
@@ -135,12 +135,15 @@ struct BankQuestionCard: View {
     }
 
     @MainActor
-    private func draw() {
+    private func draw() async {
         let key = pictureKey
         if let p = r.place {
             picture = BankClip.remembered(key) { BankClip.image(root: store.folder, board: p.board, rects: p.rects, width: 900) }
         } else if let f = r.from, let t = r.to, r.paper.lowercased().hasSuffix(".pdf") {
-            picture = BankClip.remembered(key) { BankClip.pdf(root: store.folder, path: r.paper, from: f, to: t, width: 900) }
+            // the paper opened and drawn off the main thread
+            let drawn = await BankClip.rememberedPDF(key, root: store.folder, path: r.paper, from: f, to: t, width: 900)
+            guard !Task.isCancelled else { return }
+            picture = drawn
         }
         looked = true
     }
@@ -176,9 +179,10 @@ struct BankQuestionCard: View {
         if let m = ms {
             // to the next answer's start, else the rest of its page
             let to = m.to ?? (m.page, 1.0)
-            msPicture = BankClip.remembered("ms|\(m.path)|\(m.page)|\(m.y)|\(to.page)|\(to.y)") {
-                BankClip.pdf(root: store.folder, path: m.path, from: (m.page, m.y), to: to, width: 900)
-            }
+            let drawn = await BankClip.rememberedPDF("ms|\(m.path)|\(m.page)|\(m.y)|\(to.page)|\(to.y)", root: store.folder, path: m.path,
+                                                     from: (m.page, m.y), to: to, width: 900)
+            guard !Task.isCancelled else { return }
+            msPicture = drawn
         }
         msLooked = true
     }
@@ -199,6 +203,28 @@ extension BankClip {
 
     /// Forget the list's pictures (a board was written on).
     @MainActor static func forgetPictures() { pictures = [] }
+
+    /// A picture already kept under `key`, or nil.
+    @MainActor
+    static func picture(_ key: String) -> UIImage? { pictures.first(where: { $0.key == key })?.image }
+
+    /// The key a question's place in its paper is kept under (the list's card uses the same, so either screen's drawing
+    /// serves the other).
+    static func paperKey(_ r: BankRow, from f: (page: Int, y: Double), to t: (page: Int, y: Double)) -> String {
+        "\(r.id)||\(f.page) \(f.y)|\(t.page) \(t.y)"
+    }
+
+    /// `remembered` for part of a PDF, opened and drawn off the main thread (a paper's part can take long enough to stall
+    /// the screen); the picture comes back on the main actor and is kept like the others.
+    @MainActor
+    static func rememberedPDF(_ key: String, root: URL, path: String, from: (page: Int, y: Double), to: (page: Int, y: Double), width: CGFloat) async -> UIImage? {
+        if let i = picture(key) { return i }
+        let image = await Task.detached(priority: .userInitiated) {
+            BankClip.pdf(root: root, path: path, from: from, to: to, width: width)
+        }.value
+        guard let image else { return nil }
+        return remembered(key) { image }
+    }
 
     /// Part of a PDF as a picture: from a place on one page to a place on the same or a later page (each page's part under the
     /// last), `width` points wide. A question's place in its paper before any board has it, and a markscheme's part.

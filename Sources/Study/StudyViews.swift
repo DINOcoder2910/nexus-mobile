@@ -219,7 +219,7 @@ struct DeckView: View {
     private func canAddCard(_ d: StudyDeck) -> Bool { d.flip && SpanishLibrary.shared.workstream(workstreamId) != nil && lib.canWrite(store) }
 
     private func dir(_ deck: StudyDeck) -> StudyDeck.Direction { deck.flip || !deck.reversible ? .forward : prefs.dir }
-    private func ids(_ deck: StudyDeck) -> [String] { StudySession.cardIds(deck, tag: deck.flip ? prefs.tag : "") }
+    private func ids(_ deck: StudyDeck) -> [String] { StudySession.cardIds(deck, tag: deck.flip ? prefs.tag : "", dir: dir(deck)) }
 
     @ViewBuilder
     private func content(_ study: StudyLibrary.Study, _ deck: StudyDeck) -> some View {
