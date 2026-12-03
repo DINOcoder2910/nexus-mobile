@@ -7,6 +7,7 @@ struct SettingsView: View {
     @Environment(NexusStore.self) private var store
     @State private var picking = false
     @State private var confirmSample = false
+    @AppStorage(Days.dayStartKey) private var dayStart = 4
 
     var body: some View {
         let s = store.snapshot
@@ -87,7 +88,15 @@ struct SettingsView: View {
 
             Section("About") {
                 LabeledContent("Version", value: (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "?")
-                LabeledContent("Day starts at", value: "\(Days.dayStartHour):00")
+                // until this hour it is still the day before (a task ticked at 1 am lands on the evening's day), as on the laptop
+                Picker("Day starts at", selection: Binding(get: { dayStart }, set: { h in
+                    dayStart = h
+                    Days.dayStartHour = h
+                    store.reload()
+                })) {
+                    ForEach(Days.dayStartHours, id: \.self) { h in Text(h == 0 ? "Midnight" : "\(h):00").tag(h) }
+                }
+                .accessibilityIdentifier("settings-day-start")
             }
         }
         .navigationTitle("Settings")

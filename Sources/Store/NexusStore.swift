@@ -80,6 +80,8 @@ final class NexusStore {
         observers.append(nc.addObserver(forName: Self.wrote, object: nil, queue: .main) { [weak self] n in
             guard let self, (n.object as AnyObject?) !== self else { return }
             if (n.userInfo?["list"] as? Bool) == true { notebooksVersion += 1 }
+            // a write that names its files and none of them is read into the snapshot (a board, a grade, a recording): no folder walk
+            if let touched = n.userInfo?["touched"] as? [String], !DataFolder.touchesSnapshot(touched) { return }
             reloadIfChanged()
         })
         observers.append(nc.addObserver(forName: Self.readAgain, object: nil, queue: .main) { [weak self] n in
