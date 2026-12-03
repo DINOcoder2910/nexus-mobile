@@ -156,7 +156,7 @@ struct GradesView: View {
         if on {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Teacher's comment").font(.nx(.caption, .medium)).foregroundStyle(Kit.muted)
-                if let c = i["comment"]?.string, !c.isEmpty { Text(c).font(.nx(.callout)).accessibilityIdentifier("grades-teacher") } else { Text("No comment on this one.").font(.nx(.callout)).foregroundStyle(Kit.faint) }
+                if let c = i["comment"]?.string, !c.isEmpty { Text(c).font(.nx(.callout)).fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("grades-teacher") } else { Text("No comment on this one.").font(.nx(.callout)).foregroundStyle(Kit.faint) }
                 notes(i["notes"]?.string ?? "", "Your notes: what to fix next time", at: at(co, p, i))
                 Text("Copies of the test").font(.nx(.caption, .medium)).foregroundStyle(Kit.muted)
                 ForEach((i["files"]?.array ?? []).compactMap(\.string), id: \.self) { f in
