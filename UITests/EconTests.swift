@@ -62,15 +62,15 @@ final class EconTests: XCTestCase {
     }
 
     /// Scrolls the page up by a drag above where the keyboard sits. The page is the scroll view named "econ-page": the first
-    /// scroll view can be a pad (a PencilKit canvas is one, and a finger there draws) or a text box. The drag starts just inside
-    /// the page's left edge (the pads start further in) and well above the screen's foot, which an upward drag would take
-    /// as "go home".
+    /// scroll view can be a pad (a PencilKit canvas is one, and a finger there draws) or a text box. The drag runs down the page's
+    /// right margin: the pads stop before it, and on the iPad the sidebar floats over the page's left side (iPadOS 26), so a drag
+    /// there scrolls the sidebar. It stays well above the screen's foot, which an upward drag would take as "go home".
     func scrollPage() {
         let named = app.scrollViews["econ-page"].firstMatch
         if !named.exists { print("UIDEBUG no econ-page scroll view:\n\(app.debugDescription)") }
         let page = named.exists ? named : app.scrollViews.firstMatch
-        page.coordinate(withNormalizedOffset: CGVector(dx: 0.035, dy: 0.42))
-            .press(forDuration: 0.05, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.035, dy: 0.12)))
+        page.coordinate(withNormalizedOffset: CGVector(dx: 0.985, dy: 0.42))
+            .press(forDuration: 0.05, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.985, dy: 0.12)))
     }
 
     /// A stroke across the middle of a pad.
