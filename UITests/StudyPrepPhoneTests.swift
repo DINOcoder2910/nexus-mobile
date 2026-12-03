@@ -1,0 +1,94 @@
+// covers: Sources/Study/{ChemPaper1View,StudyPage,BankQuestionCard,BookletPane}.swift, Sources/Study/Maths/**, Sources/Common/TestHooks.swift, NC/SharedBackend.swift, @rustcore
+import XCTest
+
+/// Chemistry's Paper 1 and Maths' practice papers on the iPhone (Dec 3 2026; the iPad has Paper1Tests and MathsPrepTests): each
+/// opens from its subject's Study page, a 1A question is answered and marked, and the maths papers page shows its drill. The
+/// screenshots ("phone-paper1-…", "phone-maths-…") are printed in the ui-check log. Skips on the iPad.
+final class StudyPrepPhoneTests: XCTestCase {
+    let app = XCUIApplication()
+
+    override func setUpWithError() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "iPhone only")
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .portrait
+    }
+
+    func shot(_ name: String) {
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.name = name
+        a.lifetime = .keepAlways
+        add(a)
+        print("UISTEP \(Date().timeIntervalSince1970) \(name)")
+    }
+
+    func el(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
+
+    /// Taps a row of a list, scrolling it into the top 70% of the screen (PhysicsPhoneTests' way).
+    func tap(_ id: String, _ why: String) {
+        var e = el(id)
+        if !e.waitForExistence(timeout: 8) { e = app.buttons[id].firstMatch }
+        let list = app.collectionViews.firstMatch
+        var tries = 0
+        while !e.exists && tries < 4 { list.swipeDown(); sleep(1); tries += 1 }
+        tries = 0
+        while !(e.exists && e.isHittable && e.frame.maxY < app.frame.height * 0.7) && tries < 8 {
+            if e.exists && e.frame.maxY < list.frame.minY + 100 { list.swipeDown(velocity: .slow) } else { list.swipeUp(velocity: .slow) }
+            sleep(1)
+            tries += 1
+        }
+        XCTAssertTrue(e.waitForExistence(timeout: 5), why)
+        e.tap()
+    }
+
+    /// Starts with the sample data, then More › Study › the subject's Study page.
+    func openStudy(_ args: [String], page: String, why: String) {
+        app.launchArguments = args
+        app.launch()
+        // a cold simulator can drop the first tap (docs/ci-lessons.md, Nov 22)
+        let sample = app.buttons["Try with sample data"]
+        if sample.waitForExistence(timeout: 20) {
+            sample.tap()
+            if sample.waitForExistence(timeout: 3) { sample.tap() }
+        }
+        let more = app.tabBars.buttons["More"]
+        XCTAssertTrue(more.waitForExistence(timeout: 15), "no More tab")
+        more.tap()
+        tap("sidebar-Study", "no Study row")
+        sleep(2)
+        tap(page, why)
+    }
+
+    func testChemistryPaper1OnTheIPhone() {
+        openStudy(["-NexusTestPaper1"], page: "study-page-chemistry-hl", why: "no Study page row for Chemistry HL")
+        tap("study-paper1", "no Paper 1 on Chemistry's Study page")
+        XCTAssertTrue(el("p1-lede").waitForExistence(timeout: 15), "Paper 1 didn't open")
+        sleep(1)
+        shot("phone-paper1-home")
+        tap("p1-1a-10", "no 1A set of 10")
+        XCTAssertTrue(el("p1-picture").waitForExistence(timeout: 10), "the set didn't start")
+        sleep(1)
+        shot("phone-paper1-question")
+        let opt = el("p1-opt-B")
+        XCTAssertTrue(opt.waitForExistence(timeout: 8), "no option B")
+        var tries = 0
+        while !opt.isHittable && tries < 4 { app.swipeUp(velocity: .slow); sleep(1); tries += 1 }
+        opt.tap()
+        if el("p1-key-B").waitForExistence(timeout: 3) { el("p1-key-B").tap() }
+        XCTAssertTrue(el("p1-verdict").waitForExistence(timeout: 8), "the answer wasn't marked")
+        sleep(1)
+        shot("phone-paper1-marked")
+    }
+
+    func testMathsPracticePapersOnTheIPhone() {
+        openStudy(["-NexusTestMaths"], page: "study-page-math-aa-hl", why: "no Study page row for Math AA HL")
+        tap("tool-maths-papers", "no Practice papers on Math AA HL's Study page")
+        XCTAssertTrue(el("mp-lede").waitForExistence(timeout: 15), "Practice papers didn't open")
+        sleep(1)
+        shot("phone-maths-papers")
+        let drill = el("mp-drill")
+        var tries = 0
+        while !(drill.exists && drill.isHittable) && tries < 6 { app.swipeUp(velocity: .slow); sleep(1); tries += 1 }
+        XCTAssertTrue(drill.exists, "no no-calculator drill on the phone")
+        shot("phone-maths-papers-below")
+    }
+}

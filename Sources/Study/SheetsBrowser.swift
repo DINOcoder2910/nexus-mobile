@@ -120,7 +120,7 @@ struct SheetsBrowser: View {
                     .textInputAutocapitalization(.never)
                     .accessibilityIdentifier("study-sheets-search")
                 if !filter.q.isEmpty {
-                    Button { filter.q = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }.buttonStyle(.plain)
+                    Button { filter.q = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }.buttonStyle(.plain).accessibilityLabel("Clear")
                 }
             }
             .padding(.horizontal, 10).padding(.vertical, 7)

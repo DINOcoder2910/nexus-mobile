@@ -253,7 +253,7 @@ struct SchoolPage: View {
                             if !q.note.isEmpty { Text(q.note).font(.nx(.caption)).foregroundStyle(.secondary) }
                         }
                         Spacer(minLength: 0)
-                        if !q.src.isEmpty, let u = URL(string: q.src) { Button { openURL(u) } label: { Image(systemName: "link").font(.nx(.caption)) }.buttonStyle(.plain).foregroundStyle(.secondary) }
+                        if !q.src.isEmpty, let u = URL(string: q.src) { Button { openURL(u) } label: { Image(systemName: "link").font(.nx(.caption)) }.buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("Open the source") }
                     }
                     .contextMenu {
                         Button { AppsData.shared.edit(store) { e, _ in try e.toggleRequirement(s, at: i, na: true) } } label: { Label(q.na ? "Needed after all" : "Not needed", systemImage: "minus.circle") }
