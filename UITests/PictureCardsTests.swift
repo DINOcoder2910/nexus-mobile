@@ -63,10 +63,19 @@ final class PictureCardsTests: XCTestCase {
         XCTAssertTrue(picture.waitForNonExistence(timeout: 10), "Add didn't close the sheet")
 
         // Study › Chemistry HL › Pictures: the review
-        let side = app.buttons.matching(identifier: "Sidebar").allElementsBoundByIndex.first { $0.exists && $0.isHittable }
-        side?.tap()
-        sleep(1)
+        // the sidebar again over the board: its button is found by its label ("Sidebar"), as NotebookFindTests does
         let study = el("sidebar-Study")
+        if !(study.exists && study.isHittable) {
+            let side = app.buttons["Sidebar"].firstMatch
+            XCTAssertTrue(side.waitForExistence(timeout: 5), "no Sidebar button on the board")
+            side.tap()
+            sleep(2)
+        }
+        // the Study row is near the top of the sidebar, which may be scrolled down to the open board's row
+        for _ in 0..<4 where !(study.exists && study.isHittable) {
+            app.collectionViews.firstMatch.swipeDown()
+            sleep(1)
+        }
         XCTAssertTrue(study.waitForExistence(timeout: 8), "no Study row")
         study.tap()
         sleep(2)
