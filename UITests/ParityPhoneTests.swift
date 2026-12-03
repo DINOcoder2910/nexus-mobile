@@ -66,12 +66,19 @@ final class ParityPhoneTests: XCTestCase {
         if sample.waitForExistence(timeout: 10) { sample.tap() }
         let more = app.tabBars.buttons["More"]
         XCTAssertTrue(more.waitForExistence(timeout: 15), "no More tab")
+        // the sample data lands on Today a moment after the tap, which took the app back from More (Dec 2: "More has no Home",
+        // "Home has no figures" on a slow runner): wait for Today's list first, and tap More again whenever it isn't the tab shown
+        _ = app.descendants(matching: .any)["today-list"].waitForExistence(timeout: 20)
+        sleep(1)
         more.tap()
 
         func openRow(_ name: String) {
             let row = app.buttons[name].firstMatch
             var tries = 0
-            while !row.waitForExistence(timeout: 2) && tries < 8 { app.swipeUp(); tries += 1 }
+            while !row.waitForExistence(timeout: 2) && tries < 8 {
+                if !more.isSelected { more.tap(); tries += 1; continue }
+                app.swipeUp(); tries += 1
+            }
             XCTAssertTrue(row.waitForExistence(timeout: 10), "More has no \(name)")
             row.tap()
             sleep(2)
