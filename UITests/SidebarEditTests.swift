@@ -22,6 +22,9 @@ final class SidebarEditTests: XCTestCase {
 
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
 
+    /// On screen and tappable (isHittable alone fails on an element that isn't there).
+    func can(_ e: XCUIElement) -> Bool { e.exists && e.isHittable }
+
     var sidebar: XCUIElement { app.collectionViews["Sidebar"].exists ? app.collectionViews["Sidebar"] : app.collectionViews.firstMatch }
 
     func testEditSidebar() {
@@ -42,15 +45,18 @@ final class SidebarEditTests: XCTestCase {
         XCTAssertFalse(el("sidebar-Planner").exists, "Planner is still in the list")
 
         // More shows it (the section opens from its header; a soft step, the screenshot shows it)
+        let more = sidebar.staticTexts["More 1"].firstMatch
         var swipes = 0
-        while !app.staticTexts["More 1"].firstMatch.isHittable && swipes < 8 { sidebar.swipeUp(velocity: .slow); swipes += 1 }
-        if app.staticTexts["More 1"].firstMatch.isHittable { app.staticTexts["More 1"].firstMatch.tap(); sleep(1) }
+        while !can(more) && swipes < 8 { sidebar.swipeUp(velocity: .slow); swipes += 1 }
+        if can(more) { more.tap(); sleep(1) }
         shot("side-more")
 
         // 2. Edit sidebar, from another row's hold menu: every place with how it shows; Reset brings Planner back
+        let today = el("sidebar-Today")
         var ups = 0
-        while !el("sidebar-Today").isHittable && ups < 10 { sidebar.swipeDown(velocity: .slow); ups += 1 }
-        el("sidebar-Today").press(forDuration: 1.2)
+        while !can(today) && ups < 10 { sidebar.swipeDown(velocity: .slow); ups += 1 }
+        XCTAssertTrue(can(today), "can't reach Today")
+        today.press(forDuration: 1.2)
         let edit = app.buttons["Edit sidebar…"].firstMatch
         XCTAssertTrue(edit.waitForExistence(timeout: 5), "the hold menu has no Edit sidebar…")
         edit.tap()
@@ -66,10 +72,11 @@ final class SidebarEditTests: XCTestCase {
         // 3. The Inbox has its sources on top (Drop, Mail, Recordings, Ideas), one tap away
         let inbox = el("sidebar-Inbox")
         var downs = 0
-        while !inbox.isHittable && downs < 8 { sidebar.swipeUp(velocity: .slow); downs += 1 }
+        while !can(inbox) && downs < 8 { sidebar.swipeUp(velocity: .slow); downs += 1 }
+        XCTAssertTrue(can(inbox), "can't reach Inbox")
         inbox.tap()
         XCTAssertTrue(el("inbox-strip").waitForExistence(timeout: 10), "the Inbox has no strip of its sources")
-        XCTAssertTrue(el("inbox-src-drop").isHittable, "Drop isn't on the Inbox's strip")
+        XCTAssertTrue(can(el("inbox-src-drop")), "Drop isn't on the Inbox's strip")
         sleep(1)
         shot("side-inbox")
     }
