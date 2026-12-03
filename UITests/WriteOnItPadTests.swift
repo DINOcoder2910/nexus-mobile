@@ -1,4 +1,4 @@
-// covers: Sources/Boards/{WriteOnItStore,BoardController+Sheets}.swift, NC/WriteOnIt.swift, Sources/Common/PdfPage.swift, Sources/Study/SheetsBrowser.swift, Sources/Search/**, NC/HandwritingShare.swift, @boardbar
+// covers: Sources/Boards/{WriteOnItStore,BoardController+Sheets}.swift, NC/WriteOnIt.swift, Sources/Common/PdfPage.swift, Sources/Study/SheetsBrowser.swift, Sources/Search/**, NC/HandwritingShare.swift, NC/PdfFind.swift, @boardbar
 import XCTest
 
 /// Write on it beyond a task's PDF (Nov 23 2026), as on the laptop: a Study sheet opens on its PDF page (the clean PDF, its subject,
@@ -138,6 +138,21 @@ final class WriteOnItPadTests: XCTestCase {
         XCTAssertTrue(el("write-on-it").waitForExistence(timeout: 30), "the searched PDF's page has no Write on it")
         sleep(2)
         shot("write-search-pdf")
+        el("pdf-close").tap()
+
+        // search finds words inside a PDF (not in its name), and opens it at that page with the words lit
+        let clear = field.buttons["Clear text"]
+        if clear.waitForExistence(timeout: 5) { clear.tap() }
+        field.tap()
+        field.typeText("graphite")
+        let inside = el("search-pdf-inside")
+        XCTAssertTrue(inside.waitForExistence(timeout: 60), "search didn't find the words inside the Bonding PDF")
+        sleep(1)
+        shot("search-inside-pdf")
+        inside.tap()
+        XCTAssertTrue(el("write-on-it").waitForExistence(timeout: 30), "the PDF found by its words didn't open")
+        sleep(2)
+        shot("search-inside-pdf-opened")
         el("pdf-close").tap()
     }
 }
