@@ -1,0 +1,64 @@
+import XCTest
+@testable import NexusCore
+
+/// The sidebar's layout in nexus.yaml (the laptop's Edit sidebar and pins, Dec 2026): the iPad reads the laptop's choices with its
+/// own `ipad:` over them, writes only `ipad:` and the shared pins, and leaves the rest of the file as it was.
+final class SidebarLayoutTests: XCTestCase {
+    let laptop = """
+    # my folder
+    nexus: 2
+    fields: {}
+    sidebar:
+      order: [calendar, home]
+      hidden: [planner, "s:physics"]
+      quiet: [mail]
+      pins:
+        - {title: "Chemistry › Bank", to: "subject/chemistry/study/banktab:questions"}
+      tabs: {chemistry: [grades]}
+    """ + "\n"
+
+    func testNoSidebarKeepsTheIPadAsItWas() {
+        let l = SidebarLayout.forIPad("nexus: 2\n")
+        XCTAssertEqual(l.show("drop"), .shown)
+        XCTAssertEqual(l.show("today"), .shown)
+        XCTAssertEqual(l.ordered(["home", "today", "inbox"]), ["home", "today", "inbox"])
+    }
+
+    func testReadsTheLaptopsLayoutThenTheIPadsOwn() {
+        var l = SidebarLayout.forIPad(laptop)
+        XCTAssertEqual(l.ordered(["home", "today", "calendar"]), ["calendar", "home", "today"])
+        XCTAssertEqual(l.show("planner"), .hidden)
+        XCTAssertEqual(l.show("mail"), .quiet)
+        XCTAssertEqual(l.show("drop"), .shown, "a layout he set has no default quiet rows")
+        XCTAssertEqual(l.pins, [.init(title: "Chemistry › Bank", to: "subject/chemistry/study/banktab:questions")])
+        XCTAssertEqual(l.tabs["chemistry"], ["grades"])
+        l = SidebarLayout.forIPad(laptop.replacingOccurrences(of: "  tabs: {chemistry: [grades]}\n", with: "  tabs: {chemistry: [grades]}\n  ipad:\n    order: [today]\n"))
+        XCTAssertEqual(l.ordered(["home", "today", "calendar"]), ["today", "home", "calendar"])
+        XCTAssertEqual(l.show("planner"), .hidden, "what the iPad doesn't say stays the laptop's")
+    }
+
+    func testWritesOnlyTheIPadsPartAndThePins() throws {
+        let pad = SidebarLayout.forIPad(laptop).setting("drop", .hidden)
+        let out = try SidebarLayout.writingIPad(laptop, pad, pins: [.init(title: "Physics", to: "subject/physics/overview")])
+        XCTAssertTrue(out.hasPrefix("# my folder\nnexus: 2\nfields: {}\n"), out)
+        let doc = try YamlValue.document(out)
+        XCTAssertEqual(SidebarLayout.words(doc["sidebar"]?["order"]), ["calendar", "home"], "the laptop's part stays")
+        XCTAssertEqual(SidebarLayout.words(doc["sidebar"]?["ipad"]?["hidden"]), ["planner", "s:physics", "drop"])
+        let back = SidebarLayout.forIPad(out)
+        XCTAssertEqual(back.show("drop"), .hidden)
+        XCTAssertEqual(back.pins.map(\.to), ["subject/physics/overview"])
+        // Reset: the iPad's part goes, the laptop's stays
+        let reset = try SidebarLayout.writingIPad(out, nil, pins: back.pins)
+        XCTAssertNil(try YamlValue.document(reset)["sidebar"]?["ipad"])
+        XCTAssertEqual(SidebarLayout.forIPad(reset).show("drop"), .shown)
+    }
+
+    func testPlacePaths() {
+        XCTAssertEqual(PlacePath("place/mail"), .place("mail"))
+        XCTAssertEqual(PlacePath("subject/chemistry/study/banktab:questions"), .subject("chemistry", view: "study", at: "banktab:questions"))
+        XCTAssertEqual(PlacePath("subject/maths/overview"), .subject("maths", view: "overview", at: nil))
+        XCTAssertEqual(PlacePath("notebook/notebooks/Chem/R3"), .notebook("notebooks/Chem/R3"))
+        XCTAssertEqual(PlacePath("grapher"), .screen("grapher"))
+        XCTAssertNil(PlacePath("search/x"))
+    }
+}
