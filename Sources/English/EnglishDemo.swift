@@ -69,6 +69,10 @@ enum EnglishDemo {
             source: "Found by Claude: a city council's speech, 2025 (demo)"
             url: https://example.com/rebuild
             added: \(d2)
+          - id: q-demo-1
+            paper: 2
+            text: How do two of the works you have studied present the struggle for freedom?
+            added: \(d2)
 
         """
     }

@@ -44,6 +44,11 @@ struct OralPage: View {
         let pts = Array(h.rows.filter { $0.share != nil }.prefix(20).reversed())
         return List {
             Section {
+                NavigationLink { OralPracticePage(workstreamId: w.id) } label: {
+                    OralGo(icon: "person.wave.2", title: "Practice an oral", detail: "With the examiner's voice: a picture, the prep, three parts, then Claude marks it")
+                }
+                .disabled(!lib.canWrite(store))
+                .accessibilityIdentifier("oral-practice-row")
                 Button { adding = true } label: {
                     OralGo(icon: "mic", title: "Add a recording", detail: "A session with \(h.settings.tutor), or an oral \(h.settings.teacher) marked: record it here or choose a file")
                 }
@@ -54,7 +59,7 @@ struct OralPage: View {
                 }
                 .accessibilityIdentifier("oral-test-row")
             } footer: {
-                Text("Practice orals with the examiner's voice, the pictures and Claude's marking are on the laptop's Oral page.")
+                Text("A practice oral here is written down by this device and marked by Claude as on the laptop; how you said it (sounds, pauses) is heard only by the laptop's ears.")
             }
             if h.waiting > 0 {
                 Section {
@@ -258,6 +263,7 @@ struct OralDetail: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("oral-claude")
             }
+            OralMarkCard(workstreamId: workstreamId, oral: o, feedback: lib.url(store, w, "orals/\(o.id)/feedback.md"))
             if let heard = SpanishOral.heard(o.listening) { listening(heard) }
             if let p = h.images.first(where: { $0.file == o.image }) {
                 card {
