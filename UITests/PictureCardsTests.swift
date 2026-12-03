@@ -63,18 +63,17 @@ final class PictureCardsTests: XCTestCase {
         XCTAssertTrue(picture.waitForNonExistence(timeout: 10), "Add didn't close the sheet")
 
         // Study › Chemistry HL › Pictures: the review
-        // the sidebar again over the board: its button is found by its label ("Sidebar"), as NotebookFindTests does
+        // the board's own Sidebar shows the notebooks, not the app's rows: close the board (BoardBar "Close the board")
+        let close = app.buttons["Close the board"].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 5), "the board has no Close the board")
+        close.tap()
+        sleep(2)
         let study = el("sidebar-Study")
-        if !(study.exists && study.isHittable) {
-            let side = app.buttons["Sidebar"].firstMatch
-            XCTAssertTrue(side.waitForExistence(timeout: 5), "no Sidebar button on the board")
-            side.tap()
-            sleep(2)
-        }
-        // the Study row is near the top of the sidebar, which may be scrolled down to the open board's row
-        for _ in 0..<4 where !(study.exists && study.isHittable) {
-            app.collectionViews.firstMatch.swipeDown()
-            sleep(1)
+        if !study.waitForExistence(timeout: 5) {
+            for name in ["ToggleSidebar", "Show Sidebar", "Sidebar"] where !study.exists {
+                let b = app.buttons[name].firstMatch
+                if b.exists && b.isHittable { b.tap(); sleep(2) }
+            }
         }
         XCTAssertTrue(study.waitForExistence(timeout: 8), "no Study row")
         study.tap()
