@@ -138,9 +138,63 @@ public actor SyncClient {
 
     private func saveState() throws {
         dirty = 0
-        if let savedState, savedState == state { return }
+        if let savedState, savedState == state {
+            if replayed { clearJournal() }
+            return
+        }
         try state.save(to: stateURL)
         savedState = state
+        if replayed { clearJournal() }
+    }
+
+    // MARK: the journal (bases set since the state was last written)
+
+    /// A download lands on disk at once, but the state with its new base was written only every 25 changes and when the cycle
+    /// ended. An app killed in between (iOS ends a background sync, or a suspended app is ended) came back with files newer than
+    /// their saved bases, and the next cycle, which pushes before it pulls, sent them as edits on the old base: the hub saved
+    /// the ones that had moved on since as conflict copies (the iPhone, Dec 2 2026). So each base a cycle sets for a file it
+    /// wrote, deleted or found already agreeing is first added to this small file beside the state, one line each; the first
+    /// cycle of a new client takes back every line whose file still has that hash, and a save empties it.
+    private var journalURL: URL { stateURL.appendingPathExtension("journal") }
+    /// The journal has been read back once since this client was made (only then does a save empty it).
+    private var replayed = false
+
+    private struct JournalLine: Codable {
+        var p: String
+        var h: String?
+    }
+
+    /// Adds "`rel`'s base is now `hash`" (nil: no file, no base) to the journal. Written before the file itself changes, so a
+    /// line whose change never landed is passed over when it is read back.
+    private func journal(_ rel: String, _ hash: String?) {
+        guard var line = try? JSONEncoder().encode(JournalLine(p: rel, h: hash)) else { return }
+        line.append(0x0A)
+        if let fh = try? FileHandle(forWritingTo: journalURL) {
+            defer { try? fh.close() }
+            _ = try? fh.seekToEnd()
+            try? fh.write(contentsOf: line)
+        } else {
+            try? fm.createDirectory(at: journalURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? line.write(to: journalURL)
+        }
+    }
+
+    private func clearJournal() {
+        if fm.fileExists(atPath: journalURL.path) { try? fm.removeItem(at: journalURL) }
+    }
+
+    /// The bases a cycle set but never saved (the app was killed before the state was written): each line whose file here has
+    /// that hash now (or, for a deletion, is still gone) becomes the base again, so a download isn't taken for an edit here.
+    private func replayJournal() {
+        replayed = true
+        guard let d = try? Data(contentsOf: journalURL), !d.isEmpty else { return }
+        let decoder = JSONDecoder()
+        for raw in d.split(separator: 0x0A) {
+            guard let line = try? decoder.decode(JournalLine.self, from: Data(raw)), SyncPaths.isSafe(line.p) else { continue }
+            let here: String?
+            do { here = try localHash(line.p) } catch { continue }
+            if here == line.h { state.bases[line.p] = line.h }
+        }
     }
 
     // MARK: the cycle
@@ -158,6 +212,7 @@ public actor SyncClient {
         hubFeatures = hello.features
         hubImpl = hello.v2?.hub?.impl
         guard folderExists() else { return .notADataFolder }
+        if !replayed { replayJournal() }
 
         if state.folderId != hello.folderId {
             // First sync, or the hub's folder was made again: the bases mean nothing now.
@@ -441,6 +496,7 @@ public actor SyncClient {
             }
             switch r.result {
             case "ok", "same":
+                journal(p, r.hash ?? sent)
                 state.bases[p] = r.hash ?? sent
             case "merged", "conflict":
                 // The hub holds the result (merged, or its own version with ours saved as a conflict copy): take it, if the
@@ -511,6 +567,7 @@ public actor SyncClient {
                 // Else it was changed here: the edit is sent next time and wins over the deletion.
             } else if let h = c.hash {
                 if here == h {
+                    if base != h { journal(p, h) }
                     state.bases[p] = h
                 } else if here == base {
                     // Unchanged here since the base (or absent with no base): take the hub's.
@@ -747,6 +804,7 @@ public actor SyncClient {
         let got = try SyncHash.file(temp)
         if let header, header.lowercased() != got { throw SyncError.hashMismatch(rel) }
         guard try localHash(rel) == expected else { return .changedHere }
+        journal(rel, got) // before the file changes: a kill after the rename still finds its base (see `journal`)
         if rename(temp.path, target.path) != 0 {
             throw SyncError.local("Couldn't write it: \(String(cString: strerror(errno)))")
         }
@@ -758,6 +816,7 @@ public actor SyncClient {
     /// Deletes `rel` if it still has `expected`, and any folder that leaves empty.
     private func removeLocal(_ rel: String, expecting expected: String) throws -> Bool {
         guard try localHash(rel) == expected else { return false }
+        journal(rel, nil)
         try fm.removeItem(at: folder.appendingPathComponent(rel))
         state.hashCache[rel] = nil
         hints.insert(rel)

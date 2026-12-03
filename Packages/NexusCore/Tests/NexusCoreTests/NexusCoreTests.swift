@@ -72,6 +72,48 @@ final class FolderTests: XCTestCase {
         XCTAssertEqual(c.offerParent, "lab2")
     }
 
+    /// A daily repeat ticked today goes into `ticked:` (not `done`), leaves today's plan and is back tomorrow; unticking takes the day out.
+    func testTickARepeatTicksItsDayOnly() throws {
+        let s = DataFolder.load(dir)
+        let t = try XCTUnwrap(s.tasks["rzdt"])
+        XCTAssertTrue(Planning(s, today: "2026-11-11").todayPlan.map(\.id).contains("rzdt"), "a repeat is on its day unplanned")
+        let e = TaskEditor(root: dir)
+        _ = try e.tick(t, in: s, today: "2026-11-11")
+        let file = try text("projects/alpha/tasks.yaml")
+        XCTAssertTrue(file.contains("    title: Study with no end\n    every: {freq: day}\n    ticked: [2026-11-11]\n"), file)
+        let s2 = DataFolder.load(dir)
+        let t2 = try XCTUnwrap(s2.tasks["rzdt"])
+        XCTAssertFalse(t2.done)
+        XCTAssertTrue(t2.isDone(on: "2026-11-11"))
+        XCTAssertFalse(t2.isDone(on: "2026-11-12"))
+        XCTAssertFalse(Planning(s2, today: "2026-11-11").todayPlan.map(\.id).contains("rzdt"), "ticked today: off today's list")
+        XCTAssertEqual(TodayPlan.day(Planning(s2, today: "2026-11-11"), now: 600, events: { _ in [] }).done.map(\.id).filter { $0 == "rzdt" }, ["rzdt"])
+        XCTAssertTrue(Planning(s2, today: "2026-11-12").todayPlan.map(\.id).contains("rzdt"), "back the next day")
+        _ = try e.untick(t2, in: s2, today: "2026-11-11")
+        XCTAssertFalse(try text("projects/alpha/tasks.yaml").contains("ticked:"))
+        // a repeat that is over (until 2026-12-01) is ticked for good
+        let s3 = DataFolder.load(dir)
+        _ = try e.tick(try XCTUnwrap(s3.tasks["b585"]), in: s3, today: "2026-12-02")
+        XCTAssertEqual(DataFolder.load(dir).tasks["b585"]?.doneOn, "2026-12-02")
+    }
+
+    /// A Planner card's ring ticks a repeat for that card's day, not today (the laptop's `tick` with `day`), and unticks it again.
+    func testTickARepeatOnACardsDay() throws {
+        let e = TaskEditor(root: dir)
+        let s = DataFolder.load(dir)
+        let c = try e.tick(try XCTUnwrap(s.tasks["rzdt"]), in: s, today: "2026-11-11", on: "2026-11-13")
+        XCTAssertTrue(c.message.hasPrefix("Done for "), c.message)
+        XCTAssertTrue(try text("projects/alpha/tasks.yaml").contains("    every: {freq: day}\n    ticked: [2026-11-13]\n"))
+        let s2 = DataFolder.load(dir)
+        let card = try XCTUnwrap(s2.tasks["rzdt"])
+        XCTAssertFalse(card.done)
+        XCTAssertTrue(card.isDone(on: "2026-11-13"))
+        XCTAssertFalse(card.isDone(on: "2026-11-11"), "today is still open")
+        XCTAssertTrue(Planning(s2, today: "2026-11-11").todayPlan.map(\.id).contains("rzdt"))
+        _ = try e.untick(card, in: s2, today: "2026-11-11", on: "2026-11-13")
+        XCTAssertFalse(try text("projects/alpha/tasks.yaml").contains("ticked:"))
+    }
+
     func testTickAParentTicksItsOpenSubtasks() throws {
         let s = DataFolder.load(dir)
         let c = try TaskEditor(root: dir).tick(s.tasks["lab3"]!, in: s, today: "2026-11-11")
