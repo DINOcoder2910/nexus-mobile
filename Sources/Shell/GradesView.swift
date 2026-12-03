@@ -170,6 +170,7 @@ struct GradesView: View {
                     .accessibilityIdentifier("grades-attach")
             }
             .padding(.vertical, 4)
+            .accessibilityElement(children: .contain) // its own id, the comment keeps "grades-teacher"
             .accessibilityIdentifier("grades-open")
         }
     }
