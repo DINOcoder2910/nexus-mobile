@@ -26,6 +26,10 @@ final class ClassMaterialUITests: XCTestCase {
     /// A notebook by that name, opened on its page (made when the sample doesn't have it yet).
     func openNotebook(_ name: String) {
         let row = app.staticTexts[name].firstMatch
+        // the sidebar steps inside a notebook opened before (Dec 2, PR #73): step back out to the top list first
+        let out = app.buttons["notebook-back"].firstMatch
+        var outs = 0
+        while !row.exists && out.exists && outs < 4 { out.tap(); sleep(1); outs += 1 }
         if !row.waitForExistence(timeout: 3) {
             let make = app.buttons["New notebook…"]
             var swipes = 0

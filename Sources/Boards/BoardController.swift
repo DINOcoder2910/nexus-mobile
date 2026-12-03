@@ -64,6 +64,9 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     let edge: CGFloat = 300
     var shifting = false
     var didFirstLayout = false
+    /// Where showStart put a question asked for (`focus`), at what width: while the view is still as it put it, a new width (the
+    /// sidebar going, a turn) fits the question to it again, instead of leaving it where the old width had it.
+    var startPlace: (width: CGFloat, zoom: CGFloat, at: CGPoint)?
     var currentPage = ""
     var saveWork: DispatchWorkItem?
     var poll: Timer?
@@ -229,6 +232,9 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
             didFirstLayout = true
             updateContentSize()
             if focus != nil || !restorePlace() { showStart() }
+        } else if let s = startPlace, focus != nil, abs(view.bounds.width - s.width) > 1,
+                  canvas.zoomScale == s.zoom, canvas.contentOffset == s.at {
+            showStart(again: true)
         }
         updateContentSize()
         syncWorld()
@@ -324,8 +330,12 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     }
 
     /// Where to look first: the place asked for, the first PDF page, or the top left of what is there.
-    func showStart() {
+    func showStart(again: Bool = false) {
         let W = view.bounds.width, top = topInset, H = view.bounds.height - top
+        NavTrace.note("board start \(again ? "again " : "")at width \(Int(W))")
+        defer {
+            if focus != nil { startPlace = (width: W, zoom: canvas.zoomScale, at: canvas.contentOffset) } else { startPlace = nil }
+        }
         if solving, let f = focus {
             // as the laptop's BoardFull: the question across the width (40 pt either side, 8 on a phone), its top just under the bar
             let side: CGFloat = W < BoardBar.compactWidth ? 8 : 40
@@ -333,7 +343,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
             canvas.zoomScale = z
             updateContentSize()
             scroll(toBoard: CGPoint(x: f.minX - side / z, y: f.minY - (24 + top) / z))
-            toast("Esc or ‹ goes back to the question · what you write stays on the board", hold: 3)
+            if !again { toast("Esc or ‹ goes back to the question · what you write stays on the board", hold: 3) }
         } else if let f = focus {
             let z = min(2, max(0.5, min(W / max(f.width + 200, 1), H / max(f.height + 200, 1))))
             canvas.zoomScale = z
