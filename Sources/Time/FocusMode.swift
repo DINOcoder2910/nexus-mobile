@@ -37,11 +37,11 @@ enum FocusMode {
         set { UserDefaults.standard.set(newValue, forKey: shortcutsKey) }
     }
 
-    /// Runs "Nexus Focus On" or "Off" in Shortcuts (only from a tap here, never when another device starts one), back to Nexus after.
+    /// Runs "Nexus Focus On" or "Off" in Shortcuts (only from a tap here, never when another device starts one), back to Nexus after (nexus://, the screen as it was).
     static func runShortcut(on: Bool) {
         guard runsShortcuts else { return }
         let enc = { (s: String) in s.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? s }
-        if let url = URL(string: "shortcuts://x-callback-url/run-shortcut?name=\(enc(on ? onShortcut : offShortcut))&x-success=\(enc("nexus://time"))") {
+        if let url = URL(string: "shortcuts://x-callback-url/run-shortcut?name=\(enc(on ? onShortcut : offShortcut))&x-success=\(enc("nexus://"))") {
             UIApplication.shared.open(url)
         }
     }
@@ -103,7 +103,6 @@ struct FocusSetupView: View {
         }
         .listStyle(.insetGrouped)
         .navigationTitle("Focus on this \(Device.isPhone ? "iPhone" : "iPad")")
-        .accessibilityIdentifier("focus-setup")
     }
 
     private func step(_ s: String) -> some View { Text(s).font(.nx(.callout)) }

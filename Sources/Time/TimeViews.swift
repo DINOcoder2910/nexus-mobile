@@ -425,7 +425,6 @@ struct TimeView: View {
                 }
             }
         }
-        .accessibilityIdentifier("focus-row")
     }
 
     /// A focus just ended: what was done, kept on its line.
