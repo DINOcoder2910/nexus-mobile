@@ -1,4 +1,4 @@
-// covers: Sources/Shell/{Sidebar,SidebarLayoutModel}.swift, Packages/NexusCore/Sources/NexusCore/SidebarLayout.swift
+// covers: Sources/Shell/{Sidebar,SidebarLayoutModel,InboxStrip,SubjectPage}.swift,Packages/NexusCore/Sources/NexusCore/SidebarLayout.swift
 import XCTest
 
 /// Edit sidebar on the iPad (Dec 2026 navigation rework): a row's hold menu moves it under More, Edit sidebar shows every place
@@ -62,5 +62,15 @@ final class SidebarEditTests: XCTestCase {
         el("edit-done").tap()
         XCTAssertTrue(el("sidebar-Planner").waitForExistence(timeout: 10), "Reset didn't bring Planner back")
         shot("side-reset")
+
+        // 3. The Inbox has its sources on top (Drop, Mail, Recordings, Ideas), one tap away
+        let inbox = el("sidebar-Inbox")
+        var downs = 0
+        while !inbox.isHittable && downs < 8 { sidebar.swipeUp(velocity: .slow); downs += 1 }
+        inbox.tap()
+        XCTAssertTrue(el("inbox-strip").waitForExistence(timeout: 10), "the Inbox has no strip of its sources")
+        XCTAssertTrue(el("inbox-src-drop").isHittable, "Drop isn't on the Inbox's strip")
+        sleep(1)
+        shot("side-inbox")
     }
 }

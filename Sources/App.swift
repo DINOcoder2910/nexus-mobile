@@ -632,7 +632,11 @@ struct RootView: View {
             case .calendar: CalendarView()
             case .tasks: TasksView(lens: .all)
             case .someday: TasksView(lens: .someday)
-            case .inbox: WorkstreamView(workstreamId: nil)
+            case .inbox:
+                VStack(spacing: 0) {
+                    InboxSourcesStrip(go: go)
+                    WorkstreamView(workstreamId: nil)
+                }
             case .workstream(let id): WorkstreamView(workstreamId: id)
             case .boards: BoardsView()
             case .boardSearch: BoardSearchView()
