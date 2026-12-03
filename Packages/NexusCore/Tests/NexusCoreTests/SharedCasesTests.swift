@@ -27,8 +27,7 @@ final class SharedCasesTests: XCTestCase {
 
     /// Every rule folder is one this file runs (a new rule needs a runner here and in the laptop's dev/unit-shared.mjs).
     func testTheRules() {
-<<<<<<< HEAD
-        XCTAssertEqual(dirs(shared), ["capture", "capture-kind", "day-order-file", "fsrs", "order", "recordings", "tutor"])
+        XCTAssertEqual(dirs(shared), ["capture", "capture-kind", "day-order-file", "fsrs", "order", "recordings", "repeat", "tutor"])
     }
 
     /// capture-kind/cases.json: a captured line as a task or an idea (Ideas.captureKind; the laptop's ideas.js captureKind).
@@ -43,9 +42,6 @@ final class SharedCasesTests: XCTestCase {
             XCTAssertEqual(k.text, x["expect"]?["text"]?.string, "text: \(text)")
             XCTAssertEqual(k.said, x["expect"]?["said"]?.bool, "said: \(text)")
         }
-=======
-        XCTAssertEqual(dirs(shared), ["capture", "day-order-file", "fsrs", "order", "recordings", "repeat", "tutor"])
->>>>>>> origin/main
     }
 
     /// order/<case>: Today's plan and each day's planned tasks, from the case's data folder, in the one order (DayOrder.swift).
