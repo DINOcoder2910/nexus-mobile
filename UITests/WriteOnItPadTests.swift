@@ -86,9 +86,7 @@ final class WriteOnItPadTests: XCTestCase {
         shot("write-pdf-markscheme")
 
         // Write on it: the paper's board in the subject's notebook, opened
-        // (the laptop's backend finds a board already made for the same paper, an identical copy included: then it is Your board)
-        let write = el("write-on-it")
-        (write.waitForExistence(timeout: 5) ? write : el("pdf-board")).tap()
+        el("write-on-it").tap()
         XCTAssertTrue(app.buttons["Insert"].firstMatch.waitForExistence(timeout: 120), "the paper's board didn't open")
         sleep(3)
         let boardMs = el("board-ms")
@@ -137,7 +135,7 @@ final class WriteOnItPadTests: XCTestCase {
         sleep(1)
         shot("write-search")
         hit.tap()
-        XCTAssertTrue(el("write-on-it").waitForExistence(timeout: 30) || el("pdf-board").exists, "the searched PDF's page has no Write on it or Your board")
+        XCTAssertTrue(el("write-on-it").waitForExistence(timeout: 30), "the searched PDF's page has no Write on it")
         sleep(2)
         shot("write-search-pdf")
         el("pdf-close").tap()

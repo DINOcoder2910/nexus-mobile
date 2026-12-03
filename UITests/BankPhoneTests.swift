@@ -256,7 +256,9 @@ final class BankPhoneTests: XCTestCase {
 
         // Collapse all: one line each; Show all in full again
         tap("bank-fold-all", "no Collapse all")
-        sleep(1)
+        // a tap while the list still glides after the swipes only stops it: tap again if the questions are still in full
+        sleep(2)
+        if el("bank-card-clip-2").exists, el("bank-fold-all").label.hasPrefix("Collapse") { el("bank-fold-all").tap(); sleep(2) }
         XCTAssertFalse(el("bank-card-clip-2").exists, "Collapse all left the questions in full")
         shot("\(p)-bank-list-collapsed")
         tap("bank-fold-all", "no Show all in full")
