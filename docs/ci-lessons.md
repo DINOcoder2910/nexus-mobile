@@ -17,6 +17,7 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 - A UI test that finds a row by its text: check which field the row shows. Assert `isHittable`, not `exists`, for what must be on screen, and look at the step's screenshot first when it fails.
 - A struct that relies on its memberwise init: an optional stored property gets its own `var` line, never `var a: T?, b: U`.
 - A List row has at most one NavigationLink (two in one row: a tap follows the last).
+- A test scrolls the scroll view that holds its target, never `app.scrollViews.firstMatch` (a PencilKit pad or the page behind can be first); a segmented Picker's identifier can't be found.
 - Push in batches; a new UITests file starts with a `// covers:` line (README, "Building").
 - After "Try with sample data", wait for the screen it lands on (Today's `today-list`) before tapping a tab.
 - A branch push builds no preview IPA: put `[preview]` in the message only when the user will install that branch.
@@ -80,6 +81,7 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 
 ## Writing UI tests
 
+- **Dec 3: EconTests "Not hittable: TextView … econ-b" and EconPhoneTests "not back on Economics"** (ui-check on 94dbe60, PR #101). iPad: after drawing on the pad, `reveal` swiped `app.scrollViews.firstMatch`, which wasn't the write page (the PencilKit pad is a scroll view, and the page left behind stays in the tree): econ-b's frame never moved. Fix: the tests drag the innermost scroll view that holds the target (`app.scrollViews.containing(.any, identifier:)`, last match), along its left edge so a finger never lands on a pad (it draws there) and above the keyboard; the pad's own scrolling is off. iPhone: a segmented `Picker`'s `.accessibilityIdentifier` isn't findable; wait on a text the tab shows (`econ-lede`) or a segment's button.
 - **Dec 3: EconTests and EconPhoneTests "Failed to tap econ-a" / "no box for (a)"** (ui-check on e283106, PR #101), right after tapping a question. Its List row held two NavigationLinks (the answer and "Plan it in 10 minutes") in one VStack; a tap on such a row follows the last link, so the plan page opened, which has no (a) box. Fix: each link its own row. And a box typed into leaves the keyboard over what follows: the write pages dismiss it on scroll (`.scrollDismissesKeyboard(.immediately)`) and the tests' `reveal` swipes once while a keyboard is up.
 
 - **Dec 2: `ParityPhoneTests.testMoreHasTheNewPlaces` "More has no Home", and on the try before "Home has no figures"** (ui-check on a48ec27, PR #93, which changed no app code). The app's hierarchy at the failure showed the Today tab selected: "Try with sample data" lands on Today a moment after the tap, which took the app back from More (or from Home, opened from More) on a slow runner. Fix: wait for Today's `today-list` before tapping More, and tap More again in the row search whenever it isn't the selected tab. After "Try with sample data", wait for the screen it lands on before navigating.

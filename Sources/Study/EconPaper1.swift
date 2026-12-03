@@ -381,6 +381,7 @@ struct EconPad: UIViewRepresentable {
     func makeUIView(context: Context) -> PKCanvasView {
         let v = PKCanvasView()
         v.drawingPolicy = .anyInput
+        v.isScrollEnabled = false // the page scrolls, not the pad (a finger on the pad draws)
         v.tool = PKInkingTool(.pen, color: .label, width: 3)
         v.backgroundColor = .clear
         v.isOpaque = false
@@ -511,16 +512,20 @@ struct EconWriteView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                questionCard
-                if let g = grade { EconGradeView(grade: g) } else { writing }
+        ScrollViewReader { reader in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 16) {
+                    questionCard.id("econ-top")
+                    if let g = grade { EconGradeView(grade: g) } else { writing }
+                }
+                .padding()
+                .frame(maxWidth: 820)
+                .frame(maxWidth: .infinity)
             }
-            .padding()
-            .frame(maxWidth: 820)
-            .frame(maxWidth: .infinity)
+            .scrollDismissesKeyboard(.immediately)
+            // the grade replaces the boxes: show it from its top, not where the boxes were scrolled to
+            .onChange(of: grade == nil) { withAnimation { reader.scrollTo("econ-top", anchor: .top) } }
         }
-        .scrollDismissesKeyboard(.immediately)
         .navigationTitle(plan ? "Plan" : "Paper 1")
         .toolbar {
             ToolbarItem(placement: .principal) {
