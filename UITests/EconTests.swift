@@ -49,11 +49,16 @@ final class EconTests: XCTestCase {
 
     /// Taps a control on a page that is a scroll view, scrolling down until it can be tapped.
     func press(_ id: String, _ why: String) {
-        let e = el(id)
+        reveal(el(id), why)
+        el(id).tap()
+    }
+
+    /// Scrolls a page that is a scroll view until the element is on screen, clear of the foot (a swipe also puts the keyboard away).
+    func reveal(_ e: XCUIElement, _ why: String) {
         XCTAssertTrue(e.waitForExistence(timeout: 10), why)
+        if app.keyboards.count > 0 { app.scrollViews.firstMatch.swipeUp(velocity: .slow); sleep(1) }
         var swipes = 0
         while !(e.isHittable && e.frame.maxY < app.frame.height * 0.9) && swipes < 6 { app.scrollViews.firstMatch.swipeUp(velocity: .slow); sleep(1); swipes += 1 }
-        e.tap()
     }
 
     /// A stroke across the middle of a pad.
@@ -95,12 +100,13 @@ final class EconTests: XCTestCase {
         tap("econ-q-q-3-1-b", "no business cycle question")
         press("econ-start", "no Start the clock")
         XCTAssertTrue(el("econ-clock").waitForExistence(timeout: 5), "the clock didn't start")
-        el("econ-a").tap()
+        press("econ-a", "no box for (a)")
         app.typeText("The business cycle shows real GDP rising and falling around its long-term trend. In an expansion output grows and unemployment falls; at the peak the economy is above potential and inflation rises. ")
         let pads = app.descendants(matching: .any).matching(identifier: "econ-pad")
         XCTAssertTrue(pads.firstMatch.waitForExistence(timeout: 5), "no pad to draw on")
+        reveal(pads.element(boundBy: 0), "the pad for (a) isn't on screen")
         draw(on: pads.element(boundBy: 0))
-        el("econ-b").tap()
+        press("econ-b", "no box for (b)")
         app.typeText("GDP figures miss inequality, the informal economy and the environment, so comparing countries needs care. ")
         sleep(1)
         shot("pad-econ-write-\(mode)")
@@ -138,7 +144,7 @@ final class EconTests: XCTestCase {
         var swipes = 0
         while !topic.isHittable && swipes < 6 { app.collectionViews.firstMatch.swipeUp(velocity: .slow); swipes += 1 }
         topic.tap()
-        el("econ-drill-text").tap()
+        press("econ-drill-text", "no box for the drill")
         app.typeText("In the short run higher rates cut demand, but in the long run the effect depends on how far firms and households borrow, as India found in 2022. ")
         press("econ-drill-check", "no Check my evaluation")
         XCTAssertTrue(el("econ-drill-score").waitForExistence(timeout: 30), "the drill wasn't marked")

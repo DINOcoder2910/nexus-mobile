@@ -208,30 +208,28 @@ struct EconHome: View {
             Section {
                 ForEach(h.questions.filter { $0.unit == u }) { q in
                     let done = h.essays.filter { $0.question == q.id && $0.mode != "plan" }
-                    VStack(alignment: .leading, spacing: 6) {
-                        NavigationLink {
-                            EconWriteView(workstreamId: workstreamId, question: q, plan: false, unitName: h.unitName(q.unit))
-                        } label: {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text("(a) " + q.a).font(.nx(.body))
-                                Text("(b) " + q.b).font(.nx(.subheadline)).foregroundStyle(Kit.muted)
-                                HStack(spacing: 8) {
-                                    if let best = done.map(\.total).max() { Text("best \(best)/25").foregroundStyle(Theme.accent) }
-                                    if h.essays.contains(where: { $0.question == q.id && $0.mode == "plan" }) { Text("planned").foregroundStyle(Kit.faint) }
-                                    if !q.source.isEmpty { Text(q.source).foregroundStyle(Kit.faint).lineLimit(1) }
-                                }
-                                .font(.nx(.caption))
+                    NavigationLink {
+                        EconWriteView(workstreamId: workstreamId, question: q, plan: false, unitName: h.unitName(q.unit))
+                    } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("(a) " + q.a).font(.nx(.body))
+                            Text("(b) " + q.b).font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+                            HStack(spacing: 8) {
+                                if let best = done.map(\.total).max() { Text("best \(best)/25").foregroundStyle(Theme.accent) }
+                                if h.essays.contains(where: { $0.question == q.id && $0.mode == "plan" }) { Text("planned").foregroundStyle(Kit.faint) }
+                                if !q.source.isEmpty { Text(q.source).foregroundStyle(Kit.faint).lineLimit(1) }
                             }
+                            .font(.nx(.caption))
                         }
-                        .accessibilityIdentifier("econ-q-" + q.id)
-                        NavigationLink {
-                            EconWriteView(workstreamId: workstreamId, question: q, plan: true, unitName: h.unitName(q.unit))
-                        } label: {
-                            Label("Plan it in 10 minutes", systemImage: "list.bullet.rectangle").font(.nx(.caption))
-                        }
-                        .accessibilityIdentifier("econ-plan-" + q.id)
                     }
-                    .padding(.vertical, 2)
+                    .accessibilityIdentifier("econ-q-" + q.id)
+                    NavigationLink {
+                        EconWriteView(workstreamId: workstreamId, question: q, plan: true, unitName: h.unitName(q.unit))
+                    } label: {
+                        Label("Plan it in 10 minutes", systemImage: "list.bullet.rectangle").font(.nx(.caption))
+                    }
+                    .accessibilityIdentifier("econ-plan-" + q.id)
+                        .padding(.leading, 12)
                 }
             } header: { SectionTitle(title: h.unitName(u)) }
         }
@@ -522,6 +520,7 @@ struct EconWriteView: View {
             .frame(maxWidth: 820)
             .frame(maxWidth: .infinity)
         }
+        .scrollDismissesKeyboard(.immediately)
         .navigationTitle(plan ? "Plan" : "Paper 1")
         .toolbar {
             ToolbarItem(placement: .principal) {
@@ -797,6 +796,7 @@ struct EconDrillView: View {
             .frame(maxWidth: 760)
             .frame(maxWidth: .infinity)
         }
+        .scrollDismissesKeyboard(.immediately)
         .navigationTitle("Evaluation drill")
         .onAppear { if claim.isEmpty { claim = topic.title } }
     }

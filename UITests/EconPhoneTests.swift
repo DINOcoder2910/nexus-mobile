@@ -40,11 +40,16 @@ final class EconPhoneTests: XCTestCase {
 
     /// Taps a control on a page that is a scroll view, scrolling down until it can be tapped.
     func press(_ id: String, _ why: String) {
-        let e = el(id)
+        reveal(el(id), why)
+        el(id).tap()
+    }
+
+    /// Scrolls a page that is a scroll view until the element is on screen, clear of the foot (a swipe also puts the keyboard away).
+    func reveal(_ e: XCUIElement, _ why: String) {
         XCTAssertTrue(e.waitForExistence(timeout: 10), why)
+        if app.keyboards.count > 0 { app.scrollViews.firstMatch.swipeUp(velocity: .slow); sleep(1) }
         var swipes = 0
         while !(e.isHittable && e.frame.maxY < app.frame.height * 0.8) && swipes < 8 { app.scrollViews.firstMatch.swipeUp(velocity: .slow); sleep(1); swipes += 1 }
-        e.tap()
     }
 
     func testEconAndGradesOnTheIPhoneLight() { run(dark: false) }
