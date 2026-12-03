@@ -104,9 +104,16 @@ struct StudyPage: View {
         }
     }
 
+    /// the question bank with a filter set (Practise now): the bank keeps its filters per list, so it opens on them
+    private func openBank(_ f: BankFilter) {
+        BankLibrary.shared.filters[workstreamId + "|"] = f
+        if let pushPage { pushPage(.bank(workstreamId, nil)) } else { openList = BankTarget(paper: "", q: "", list: true) }
+    }
+
     @ViewBuilder
     private func overview(_ s: StudyLibrary.Study, wide: Bool) -> some View {
         List {
+            PractiseNowSection(workstreamId: workstreamId, openBank: openBank)
             if SpanishLibrary.shared.workstream(workstreamId) != nil {
                 Section {
                     NavigationLink {
