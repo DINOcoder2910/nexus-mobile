@@ -97,9 +97,12 @@ final class RecordingService: NSObject {
             }
             UIApplication.shared.isIdleTimerDisabled = true
         } else {
-            let url = FileManager.default.temporaryDirectory.appendingPathComponent("rec-\(id).m4a")
+            // a CAF (readable after a kill, unlike an m4a, which is only whole once stopped) in Application Support, which iPadOS
+            // doesn't clear: a recording cut off by a kill is finished at the next launch (resume, recover; nexus Atlas M2, Dec 3 2026)
+            let url = Self.pending.appendingPathComponent("rec-\(id).caf")
             tempURL = url
             do {
+                try FileManager.default.createDirectory(at: Self.pending, withIntermediateDirectories: true)
                 try RecordingService.configureSession()
                 let r = try AVAudioRecorder(url: url, settings: [
                     AVFormatIDKey: Int(kAudioFormatMPEG4AAC), AVSampleRateKey: 16_000, AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: 32_000,
@@ -152,7 +155,7 @@ final class RecordingService: NSObject {
             if let o = interruption { NotificationCenter.default.removeObserver(o); interruption = nil }
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
             if let t = tempURL {
-                do { try move(t, to: folder.appendingPathComponent(Recordings.audioFile)) } catch { failed = "The sound couldn't be saved: \(error.localizedDescription)" }
+                do { try await Self.finish(t, into: folder) } catch { failed = "The sound couldn't be saved: \(error.localizedDescription)" }
             }
         }
         tempURL = nil
@@ -354,7 +357,13 @@ final class RecordingService: NSObject {
             switch e.status {
             case .transcribing, .preparing: Task { await process(e.path) }
             case .recording:
-                // the app ended while recording: the sound in the temporary file is lost
+                // the app ended while recording: the sound so far is in its CAF, finished now; without one it is lost
+                let caf = Self.pending.appendingPathComponent("rec-\(e.meta.id).caf")
+                if FileManager.default.fileExists(atPath: caf.path) {
+                    let path = e.path
+                    Task { await self.recover(caf, path: path) }
+                    continue
+                }
                 var m = e.meta
                 m.state = "failed"; m.problem = "Nexus closed while this was recording, so the sound was lost."
                 try? writeMeta(e.path, m)
@@ -434,6 +443,39 @@ final class RecordingService: NSObject {
                 guard let self, let a = self.active else { return }
                 self.elapsed = self.recorder?.currentTime ?? Date().timeIntervalSince(a.began)
             }
+        }
+    }
+
+    /// Where a sound recording is written while it runs (rec-<its id>.caf).
+    static var pending: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Recording", isDirectory: true)
+    }
+
+    /// A recording's sound (the CAF) as its folder's audio.m4a, then the CAF and its note gone.
+    static func finish(_ caf: URL, into folder: URL) async throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try await exportAudio(from: caf, to: folder.appendingPathComponent(Recordings.audioFile))
+        try? FileManager.default.removeItem(at: caf)
+    }
+
+    /// A sound recording cut off by iPadOS ending the app (or a crash): its sound so far is saved into its folder, and it is turned
+    /// into words as a stopped one is.
+    func recover(_ caf: URL, path: String) async {
+        guard var meta = readMeta(path) else { return }
+        let folder = root.appendingPathComponent(path)
+        do {
+            try await Self.finish(caf, into: folder)
+            let secs = try? await AVURLAsset(url: folder.appendingPathComponent(Recordings.audioFile)).load(.duration).seconds
+            meta.duration = secs ?? meta.duration
+            meta.state = "transcribing"
+            try writeMeta(path, meta)
+            store.didWrite(touched: [path])
+            version += 1
+            await process(path)
+        } catch {
+            meta.state = "failed"; meta.problem = "Nexus closed while this was recording, and its sound couldn't be saved: \(error.localizedDescription)"
+            try? writeMeta(path, meta)
+            version += 1
         }
     }
 

@@ -757,6 +757,221 @@ public func FfiConverterTypeBackend_lower(_ value: Backend) -> UInt64 {
 
 
 /**
+ * How the iPad and iPhone answer the backend's questions to Claude (Econ's marking, its drill and new questions): their own
+ * client, API or plan through the hub. `blocks` is the message's content as JSON (text and base64 image blocks, as the API takes
+ * them); the answer is `{"text": "…"}` or `{"error": "…"}`. Called on the backend's job thread, so it may block until the reply.
+ */
+public protocol ClaudeAsk: AnyObject, Sendable {
+    
+    func ask(system: String, model: String, blocks: String)  -> String
+    
+}
+/**
+ * How the iPad and iPhone answer the backend's questions to Claude (Econ's marking, its drill and new questions): their own
+ * client, API or plan through the hub. `blocks` is the message's content as JSON (text and base64 image blocks, as the API takes
+ * them); the answer is `{"text": "…"}` or `{"error": "…"}`. Called on the backend's job thread, so it may block until the reply.
+ */
+open class ClaudeAskImpl: ClaudeAsk, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_nexus_core_ffi_fn_clone_claudeask(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_nexus_core_ffi_fn_free_claudeask(handle, $0) }
+    }
+
+    
+
+    
+open func ask(system: String, model: String, blocks: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_method_claudeask_ask(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(system),
+        FfiConverterString.lower(model),
+        FfiConverterString.lower(blocks),uniffiCallStatus
+    )
+})
+}
+    
+
+    
+}
+
+
+
+// Put the implementation in a struct so we don't pollute the top-level namespace
+fileprivate struct UniffiCallbackInterfaceClaudeAsk {
+
+    // Create the VTable using a series of closures.
+    // Swift automatically converts these into C callback functions.
+    //
+    // Store the vtable directly.
+    static let vtable: UniffiVTableCallbackInterfaceClaudeAsk = UniffiVTableCallbackInterfaceClaudeAsk(
+        uniffiFree: { (uniffiHandle: UInt64) -> () in
+            do {
+                try FfiConverterTypeClaudeAsk.handleMap.remove(handle: uniffiHandle)
+            } catch {
+                print("Uniffi callback interface ClaudeAsk: handle missing in uniffiFree")
+            }
+        },
+        uniffiClone: { (uniffiHandle: UInt64) -> UInt64 in
+            do {
+                return try FfiConverterTypeClaudeAsk.handleMap.clone(handle: uniffiHandle)
+            } catch {
+                fatalError("Uniffi callback interface ClaudeAsk: handle missing in uniffiClone")
+            }
+        },
+        ask: { (
+            uniffiHandle: UInt64,
+            system: RustBuffer,
+            model: RustBuffer,
+            blocks: RustBuffer,
+            uniffiOutReturn: UnsafeMutablePointer<RustBuffer>,
+            uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
+        ) in
+            let makeCall = {
+                () throws -> String in
+                guard let uniffiObj = try? FfiConverterTypeClaudeAsk.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return uniffiObj.ask(
+                     system: try FfiConverterString.lift(system),
+                     model: try FfiConverterString.lift(model),
+                     blocks: try FfiConverterString.lift(blocks)
+                )
+            }
+
+            
+            let writeReturn = { uniffiOutReturn.pointee = FfiConverterString.lower($0) }
+            uniffiTraitInterfaceCall(
+                callStatus: uniffiCallStatus,
+                makeCall: makeCall,
+                writeReturn: writeReturn
+            )
+        }
+    )
+
+    // Rust stores this pointer for future callback invocations, so it must live
+    // for the process lifetime (not just for the init function call).
+    //
+    // `nonisolated(unsafe)` is needed under Swift 6 strict concurrency.
+    // This is safe because the pointee is initialized once during static init
+    // and never mutated by either side of the FFI.  Its fields are C function pointers.
+    nonisolated(unsafe) static let vtablePtr: UnsafePointer<UniffiVTableCallbackInterfaceClaudeAsk> = {
+        let ptr = UnsafeMutablePointer<UniffiVTableCallbackInterfaceClaudeAsk>.allocate(capacity: 1)
+        ptr.initialize(to: vtable)
+        return UnsafePointer(ptr)
+    }()
+}
+
+private func uniffiCallbackInitClaudeAsk() {
+    uniffi_nexus_core_ffi_fn_init_callback_vtable_claudeask(UniffiCallbackInterfaceClaudeAsk.vtablePtr)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeClaudeAsk: FfiConverter {
+    fileprivate static let handleMap = UniffiHandleMap<ClaudeAsk>()
+
+    typealias FfiType = UInt64
+    typealias SwiftType = ClaudeAsk
+
+    public static func lift(_ handle: UInt64) throws -> ClaudeAsk {
+        if ((handle & 1) == 0) {
+            // Rust-generated handle, construct a new class that uses the handle to implement the
+            // interface
+            return ClaudeAskImpl(unsafeFromHandle: handle)
+        } else {
+            // Swift-generated handle, get the object from the handle map
+            return try handleMap.remove(handle: handle)
+        }
+    }
+
+    public static func lower(_ value: ClaudeAsk) -> UInt64 {
+         if let rustImpl = value as? ClaudeAskImpl {
+             // Rust-implemented object.  Clone the handle and return it
+            return rustImpl.uniffiCloneHandle()
+         } else {
+            // Swift object, generate a new vtable handle and return that.
+            return handleMap.insert(obj: value)
+         }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ClaudeAsk {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: ClaudeAsk, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeClaudeAsk_lift(_ handle: UInt64) throws -> ClaudeAsk {
+    return try FfiConverterTypeClaudeAsk.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeClaudeAsk_lower(_ value: ClaudeAsk) -> UInt64 {
+    return FfiConverterTypeClaudeAsk.lower(value)
+}
+
+
+
+
+
+
+/**
  * How the iPad and iPhone read a PDF for the backend (PDFKit; the laptop has PDFium). JSON across, as the rest of this file:
  * - `info`: `{"sizes": [[w, h], …], "outline": [{"title", "page", "depth"}, …]}` (points; pages from 0), or `{"error": "…"}`
  * - `pieces`: each page's pieces of text, `[[{"x", "y", "text"}, …], …]`, x and y where a piece starts as fractions of the page
@@ -1691,6 +1906,16 @@ public func mathsCheck(lines: [String]) -> MathsCheck  {
 })
 }
 /**
+ * Hand the backend the app's Claude, once; turns that need tools (web search) then say they need the laptop.
+ */
+public func setClaude(asker: ClaudeAsk)  {try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_set_claude(
+        FfiConverterTypeClaudeAsk_lower(asker),uniffiCallStatus
+    )
+}
+}
+/**
  * Hand the backend the app's PDF reader, once, before opening a `Backend`.
  */
 public func setPdfReader(reader: PdfKit)  {try! rustCall() {
@@ -1806,6 +2031,9 @@ private let initializationResult: InitializationResult = {
     if (uniffi_nexus_core_ffi_checksum_func_maths_check() != 1330) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_nexus_core_ffi_checksum_func_set_claude() != 63536) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_nexus_core_ffi_checksum_func_set_pdf_reader() != 4683) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -1831,6 +2059,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_method_backend_call() != 26161) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_method_claudeask_ask() != 15648) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_method_pdfkit_info() != 1535) {
@@ -1861,6 +2092,7 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
 
+    uniffiCallbackInitClaudeAsk()
     uniffiCallbackInitPdfKit()
     return InitializationResult.ok
 }()

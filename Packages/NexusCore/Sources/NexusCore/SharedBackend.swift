@@ -75,6 +75,18 @@ public final class SharedBackend: @unchecked Sendable {
         }
     }
 
+    /// The app's Claude for the backend's turns without tools (Econ's marking, its drill and new questions), which on the laptop run
+    /// Claude Code: `ask(system, model, blocks)` gets the message's content as the API's JSON blocks and answers `{"text": …}` or
+    /// `{"error": …}`. It is called on the backend's job thread and may block until the reply. Set once; later calls replace it.
+    public static func useClaude(_ ask: @escaping @Sendable (_ system: String, _ model: String, _ blocks: String) -> String) {
+        setClaude(asker: ClosureAsk(fn: ask))
+    }
+    private final class ClosureAsk: ClaudeAsk, @unchecked Sendable {
+        let fn: @Sendable (String, String, String) -> String
+        init(fn: @escaping @Sendable (String, String, String) -> String) { self.fn = fn }
+        func ask(system: String, model: String, blocks: String) -> String { fn(system, model, blocks) }
+    }
+
     /// PDFKit reads the PDFs for the backend (the laptop has PDFium), handed in once.
     private static let readerOnce: Void = { setPdfReader(reader: KitReader()) }()
 }

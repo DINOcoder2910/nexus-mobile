@@ -243,6 +243,13 @@ typedef void (*UniffiForeignFutureCompleteVoid)(uint64_t, UniffiForeignFutureRes
     );
 
 #endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_CLAUDE_ASK_METHOD0
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_CLAUDE_ASK_METHOD0
+typedef void (*UniffiCallbackInterfaceClaudeAskMethod0)(uint64_t, RustBuffer, RustBuffer, RustBuffer, RustBuffer* _Nonnull, 
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
 #ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_PDF_KIT_METHOD0
 #define UNIFFI_FFIDEF_CALLBACK_INTERFACE_PDF_KIT_METHOD0
 typedef void (*UniffiCallbackInterfacePdfKitMethod0)(uint64_t, RustBuffer, RustBuffer* _Nonnull, 
@@ -262,6 +269,15 @@ typedef void (*UniffiCallbackInterfacePdfKitMethod1)(uint64_t, RustBuffer, RustB
 typedef void (*UniffiCallbackInterfacePdfKitMethod2)(uint64_t, RustBuffer, uint32_t, uint32_t, RustBuffer* _Nonnull, 
         RustCallStatus *_Nonnull uniffiCallStatus
     );
+
+#endif
+#ifndef UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_CLAUDE_ASK
+#define UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_CLAUDE_ASK
+typedef struct UniffiVTableCallbackInterfaceClaudeAsk {
+    UniffiCallbackInterfaceFree _Nonnull uniffiFree;
+    UniffiCallbackInterfaceClone _Nonnull uniffiClone;
+    UniffiCallbackInterfaceClaudeAskMethod0 _Nonnull ask;
+} UniffiVTableCallbackInterfaceClaudeAsk;
 
 #endif
 #ifndef UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_PDF_KIT
@@ -293,6 +309,26 @@ uint64_t uniffi_nexus_core_ffi_fn_constructor_backend_open(RustBuffer dir, RustC
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_BACKEND_CALL
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_BACKEND_CALL
 RustBuffer uniffi_nexus_core_ffi_fn_method_backend_call(uint64_t ptr, RustBuffer cmd, RustBuffer args, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_CLONE_CLAUDEASK
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_CLONE_CLAUDEASK
+uint64_t uniffi_nexus_core_ffi_fn_clone_claudeask(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FREE_CLAUDEASK
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FREE_CLAUDEASK
+void uniffi_nexus_core_ffi_fn_free_claudeask(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_INIT_CALLBACK_VTABLE_CLAUDEASK
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_INIT_CALLBACK_VTABLE_CLAUDEASK
+void uniffi_nexus_core_ffi_fn_init_callback_vtable_claudeask(const UniffiVTableCallbackInterfaceClaudeAsk* _Nonnull vtable
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_CLAUDEASK_ASK
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_CLAUDEASK_ASK
+RustBuffer uniffi_nexus_core_ffi_fn_method_claudeask_ask(uint64_t ptr, RustBuffer system, RustBuffer model, RustBuffer blocks, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_CLONE_PDFKIT
@@ -385,6 +421,11 @@ RustBuffer uniffi_nexus_core_ffi_fn_func_fsrs_review(RustBuffer card, uint8_t gr
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_MATHS_CHECK
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_MATHS_CHECK
 RustBuffer uniffi_nexus_core_ffi_fn_func_maths_check(RustBuffer lines, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_SET_CLAUDE
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_SET_CLAUDE
+void uniffi_nexus_core_ffi_fn_func_set_claude(uint64_t asker, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_SET_PDF_READER
@@ -718,6 +759,12 @@ uint16_t uniffi_nexus_core_ffi_checksum_func_maths_check(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_SET_CLAUDE
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_SET_CLAUDE
+uint16_t uniffi_nexus_core_ffi_checksum_func_set_claude(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_SET_PDF_READER
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_SET_PDF_READER
 uint16_t uniffi_nexus_core_ffi_checksum_func_set_pdf_reader(void
@@ -769,6 +816,12 @@ uint16_t uniffi_nexus_core_ffi_checksum_func_tutor_system_prompt(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_BACKEND_CALL
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_BACKEND_CALL
 uint16_t uniffi_nexus_core_ffi_checksum_method_backend_call(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_CLAUDEASK_ASK
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_CLAUDEASK_ASK
+uint16_t uniffi_nexus_core_ffi_checksum_method_claudeask_ask(void
     
 );
 #endif

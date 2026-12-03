@@ -21,7 +21,7 @@ struct SubjectPage: View {
     @State private var actions = NotebookActions()
     @State private var wsActions = WorkstreamActions()
 
-    enum Tab: Hashable { case overview, tasks, notebooks, study, files }
+    enum Tab: Hashable { case overview, tasks, notebooks, study, grades, files }
 
     private var lib: StudyLibrary { StudyLibrary.shared }
 
@@ -36,6 +36,7 @@ struct SubjectPage: View {
     private func tabs(_ w: Workstream) -> [(Tab, String)] {
         var t: [(Tab, String)] = [(.overview, "Overview"), (.tasks, "Tasks"), (.notebooks, "Notebooks")]
         if lib.study(w.id) != nil { t.append((.study, "Study")) }
+        if Grades.has(store, w) { t.append((.grades, "Grades")) }
         t.append((.files, "Files"))
         return t
     }
@@ -52,6 +53,7 @@ struct SubjectPage: View {
                 case .tasks: WorkstreamView(workstreamId: w.id)
                 case .notebooks: notebooksTab(w)
                 case .study: StudyPage(workstreamId: w.id)
+                case .grades: GradesView(workstreamId: w.id)
                 case .files: FilesView(path: w.folder, go: go)
                 }
             }

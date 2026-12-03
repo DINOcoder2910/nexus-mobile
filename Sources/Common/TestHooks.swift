@@ -19,6 +19,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestMaths") { mathsPrep(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBank") { questionBank(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPhysics") { physicsPaper1(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestEcon") { economics(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPaper1") { paper1(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDrop") { dropFiles(store); return }
         guard ProcessInfo.processInfo.arguments.contains("-NexusTestPdfBoard") else { return }
@@ -372,6 +373,52 @@ enum TestHooks {
         for (title, day, time, est) in adds where !store.snapshot.tasks.values.contains(where: { $0.text == title }) {
             _ = store.add(title: title, workstream: "physics-hl", plan: [PlanEntry(day: day, time: time)], est: est)
         }
+    }
+
+    /// `-NexusTestEcon`: sample data, then Economics HL set up as the laptop's "Set up Economics study" does (its questions, terms,
+    /// examples and evaluation, by the shared backend's econSetup), and Schoology grades for it (UITests/EconTests, EconPhoneTests).
+    /// The drafts, marked pieces and diagram tries an earlier run left are taken away, so every run starts fresh.
+    static func economics(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let p = "classes/economics-hl", root = store.folder
+        try? FolderAccess.write(root.appendingPathComponent(p + "/workstream.yaml"), "id: economics-hl\nname: Economics HL\ncolor: amber\nstatus: active\n")
+        if !FileManager.default.fileExists(atPath: root.appendingPathComponent(p + "/tasks.yaml").path) {
+            try? FolderAccess.write(root.appendingPathComponent(p + "/tasks.yaml"), "tasks:\n  - {id: ec1, title: Paper 1 practice, due: 2026-12-10}\n")
+        }
+        for d in ["study/econ/drafts", "study/econ/essays", "study/econ/drawings", "study/econ/diagrams.yaml", "study/econ/drills.yaml", "study/econ/habits.yaml"] {
+            try? FileManager.default.removeItem(at: root.appendingPathComponent(p + "/" + d))
+        }
+        try? FolderAccess.write(root.appendingPathComponent(p + "/grades/grades.yaml"), """
+        # Economics' grades from Schoology. notes and files are yours.
+        courses:
+          - id: 8476154160
+            name: Econ 12 HL
+            year: 12
+            grade: 6
+            periods:
+              - name: Semester 1
+                grade: 87%
+                items:
+                  - id: "901"
+                    title: Unit 3 test (macro)
+                    category: Summative
+                    due: 2026-11-14
+                    score: 6
+                    max: 7
+                    grade: "6"
+                    comment: Strong diagrams; the evaluation needs a judgement at the end.
+                  - id: "902"
+                    title: Paper 1 practice essay
+                    category: Formative
+                    due: 2026-11-28
+                    score: 19
+                    max: 25
+
+        """)
+        store.reload()
+        SharedBackend.shared.changed(nil)
+        _ = try? SharedBackend.shared.call("econSetup", [("id", .string("economics-hl"))], folder: root)
+        store.reload()
     }
 
     /// `-NexusTestPhysics`: sample data, then Physics HL's Paper 1 as the laptop's physics.mjs test has it (UITests/PhysicsTests,
