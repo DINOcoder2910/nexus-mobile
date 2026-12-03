@@ -1,9 +1,9 @@
-// covers: Sources/Study/{ChemPaper1View,StudyPage,BankQuestionCard,BookletPane}.swift, Sources/Study/Maths/**, Sources/Common/TestHooks.swift, NC/SharedBackend.swift, @rustcore
+// covers: Sources/Study/{ChemPaper1View,StudyPage,BankQuestionCard,BookletPane}.swift, Sources/Study/Maths/**, Sources/Common/TestHooks.swift, Sources/Screens/SettingsView.swift, NC/SharedBackend.swift, @rustcore
 import XCTest
 
 /// Chemistry's Paper 1 and Maths' practice papers on the iPhone (Dec 3 2026; the iPad has Paper1Tests and MathsPrepTests): each
 /// opens from its subject's Study page, a 1A question is answered and marked, and the maths papers page shows its drill. The
-/// screenshots ("phone-paper1-…", "phone-maths-…") are printed in the ui-check log. Skips on the iPad.
+/// screenshots ("phone-paper1-…", "phone-maths-…", "phone-day-start-…") are printed in the ui-check log. Skips on the iPad.
 final class StudyPrepPhoneTests: XCTestCase {
     let app = XCUIApplication()
 
@@ -90,5 +90,41 @@ final class StudyPrepPhoneTests: XCTestCase {
         while !(drill.exists && drill.isHittable) && tries < 6 { app.swipeUp(velocity: .slow); sleep(1); tries += 1 }
         XCTAssertTrue(drill.exists, "no no-calculator drill on the phone")
         shot("phone-maths-papers-below")
+    }
+
+    /// Settings › About's "Day starts at" picker: set to 6:00, shown, then put back to 4:00 so later tests on this simulator keep
+    /// the usual day.
+    func testDayStartInSettingsOnTheIPhone() {
+        app.launch()
+        let sample = app.buttons["Try with sample data"]
+        if sample.waitForExistence(timeout: 20) {
+            sample.tap()
+            if sample.waitForExistence(timeout: 3) { sample.tap() }
+        }
+        let more = app.tabBars.buttons["More"]
+        XCTAssertTrue(more.waitForExistence(timeout: 15), "no More tab")
+        more.tap()
+        let row = app.buttons["Settings"].firstMatch
+        var n = 0
+        while !(row.exists && row.isHittable) && n < 8 { app.swipeUp(velocity: .slow); n += 1 }
+        XCTAssertTrue(row.exists, "no Settings row under More")
+        row.tap()
+        sleep(2)
+        let picker = el("settings-day-start")
+        n = 0
+        while !(picker.exists && picker.isHittable) && n < 16 { app.swipeUp(velocity: .slow); n += 1 }
+        XCTAssertTrue(picker.isHittable, "no Day starts at in Settings › About")
+        shot("phone-day-start-settings")
+        picker.tap()
+        let six = app.buttons["6:00"].firstMatch
+        XCTAssertTrue(six.waitForExistence(timeout: 5), "the day start menu didn't open")
+        shot("phone-day-start-menu")
+        six.tap()
+        sleep(1)
+        XCTAssertTrue(el("settings-day-start").label.contains("6:00") || app.staticTexts["6:00"].exists, "the day start didn't change to 6:00")
+        shot("phone-day-start-six")
+        el("settings-day-start").tap()
+        let four = app.buttons["4:00"].firstMatch
+        if four.waitForExistence(timeout: 5) { four.tap() }
     }
 }
