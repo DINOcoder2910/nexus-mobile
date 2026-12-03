@@ -18,22 +18,27 @@ final class OralPracticeRun {
     var kind = "full"
     var offered: [OralRun.Pic] = []
     var pic: OralRun.Pic?
-    var theme = "", other = ""
+    var theme = ""
+    var other = ""
     var notes = ""
     var preset = OralRun.preset("missk")
-    var mode = "exam", source = "claude", showText = true
+    var mode = "exam"
+    var source = "claude"
+    var showText = true
     var questions: [OralRun.BankQ] = []
     var taught: [String] = []
     var covered: [(id: String, now: Bool)] = []
     var bank: [OralRun.Pic] = []
     var framework = ""
-    var id = "", started = ""
+    var id = ""
+    var started = ""
     var segments: [OralRun.Seg] = []
     var turns: [Int: [OralRun.Turn]] = [2: [], 3: []]
     var asked: [String] = []
     var q: OralRun.Q?
     var gloss = false
-    var t0 = Date(), partStart = Date()
+    var t0 = Date()
+    var partStart = Date()
     var answering = false
     var thinking: String?
     var warn: String?

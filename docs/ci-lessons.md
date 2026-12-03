@@ -16,12 +16,15 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 - A new sidebar row: grep UITests for `reach(` and `Expand ` and check each against the sidebar's new length.
 - A UI test that finds a row by its text: check which field the row shows. Assert `isHittable`, not `exists`, for what must be on screen, and look at the step's screenshot first when it fails.
 - A struct that relies on its memberwise init: an optional stored property gets its own `var` line, never `var a: T?, b: U`.
+- An `@Observable` class: one stored property per `var` line (`grep -n "^    var .*=.*, [a-z]"`), and a new assertion on an existing test fixture is checked against the whole fixture.
 - Push in batches; a new UITests file starts with a `// covers:` line (README, "Building").
 - After "Try with sample data", wait for the screen it lands on (Today's `today-list`) before tapping a tab.
 - A branch push builds no preview IPA: put `[preview]` in the message only when the user will install that branch.
 - Never `[skip ci]` in a commit on a PR branch: the squash merge copies it into main's message and main isn't built or published.
 
 ## Compiling
+
+- **Dec 3: "accessor macro 'ObservationTracked()' can only apply to a single variable"** (ui-check build on 5e4c607, PR #104). An `@Observable` class declared `var theme = "", other = ""`: the macro needs one property per `var`. Fix: one stored property per line. Before pushing, an `@Observable` class has no `var a = …, b = …`.
 
 - **Dec 3: `EnglishPaper1Tests` failed in ui-check's `swift test` step, so no UI test ran** (71dd7fe, PR #104). A new assertion expected "no Paper 2 questions" from a test fixture that has one further up the file. Fix: assert what the fixture really holds. Before pushing, a new assertion on an existing fixture is checked against the whole fixture (grep it for the field), since the core tests gate the UI tests.
 
