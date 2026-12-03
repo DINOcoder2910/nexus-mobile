@@ -139,10 +139,18 @@ struct MathsPrepHome: View {
                             Button("\(u.code) \(u.title)") { topics = [u.code] }
                         }
                     } label: {
-                        Label("Or one unit…", systemImage: "chevron.up.chevron.down").font(.nx(.callout))
-                            .padding(.horizontal, 10).padding(.vertical, 5)
-                            .background(Kit.hover, in: RoundedRectangle(cornerRadius: Kit.chipRadius, style: .continuous))
+                        // its own text and chevron (a Label in a menu shows only its icon), at its own size inside the flow
+                        HStack(spacing: 4) {
+                            Text("Or one unit…")
+                            Image(systemName: "chevron.up.chevron.down").font(.caption)
+                        }
+                        .font(.nx(.callout)).foregroundStyle(Kit.ink)
+                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        .background(Kit.hover, in: RoundedRectangle(cornerRadius: Kit.chipRadius, style: .continuous))
                     }
+                    .menuStyle(.button)
+                    .buttonStyle(.plain)
+                    .fixedSize()
                     .accessibilityIdentifier("mp-unit")
                     ForEach(topics.filter { $0.contains(".") }, id: \.self) { u in
                         chip("\(u) \(h.unitTitle(u))  ✕", on: true, id: "mp-unit-on") { toggle(u) }

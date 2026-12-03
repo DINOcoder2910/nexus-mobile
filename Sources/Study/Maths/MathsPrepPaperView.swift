@@ -525,8 +525,12 @@ struct MathsPrepResults: View {
                 if per[t].of > 0 {
                     HStack(spacing: 10) {
                         Text("\(t)").font(.nx(.caption, .semibold)).foregroundStyle(.secondary).frame(width: 16)
-                        Text(MathsPrepLibrary.topicShort[t - 1]).font(.nx(.callout)).lineLimit(1).frame(width: 150, alignment: .leading)
+                        // the name gives way before the bar does (the paper's column is narrow beside the markscheme)
+                        Text(MathsPrepLibrary.topicShort[t - 1]).font(.nx(.callout)).lineLimit(1).minimumScaleFactor(0.8)
+                            .frame(minWidth: 96, maxWidth: 150, alignment: .leading)
                         MathsBar(got: Double(per[t].got), of: Double(per[t].of))
+                            .frame(minWidth: 56)
+                            .layoutPriority(1)
                         Text("\(MathsPrepLibrary.pct(per[t].got, per[t].of))%").font(.nx(.callout, .semibold)).monospacedDigit().frame(width: 44, alignment: .trailing)
                         Text("\(per[t].got)/\(per[t].of)").font(.nx(.caption)).foregroundStyle(Kit.faint).monospacedDigit().frame(width: 50, alignment: .trailing)
                     }
