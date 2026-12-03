@@ -16,7 +16,7 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 - A new sidebar row: grep UITests for `reach(` and `Expand ` and check each against the sidebar's new length.
 - A UI test that finds a row by its text: check which field the row shows. Assert `isHittable`, not `exists`, for what must be on screen, and look at the step's screenshot first when it fails.
 - A struct that relies on its memberwise init: an optional stored property gets its own `var` line, never `var a: T?, b: U`.
-- An `@Observable` class: one stored property per `var` line (`grep -n "^    var .*=.*, [a-z]"`), and a new assertion on an existing test fixture is checked against the whole fixture.
+- No test id on a page's root view (`.accessibilityIdentifier` on a container is taken by everything inside it). An `@Observable` class: one stored property per `var` line (`grep -n "^    var .*=.*, [a-z]"`), and a new assertion on an existing test fixture is checked against the whole fixture.
 - Push in batches; a new UITests file starts with a `// covers:` line (README, "Building").
 - After "Try with sample data", wait for the screen it lands on (Today's `today-list`) before tapping a tab.
 - A branch push builds no preview IPA: put `[preview]` in the message only when the user will install that branch.
@@ -83,6 +83,8 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 - **Nov 22: ui-check's iPad step hit its 100-minute limit** (PR #51, 1050fea). All 85 iPad tests had run (102 min); the step was cut off while xcodebuild wrapped up, so the job failed with every result in. Fix: step 115, job 195. Grow the limit with the suite.
 
 ## Writing UI tests
+
+- **Dec 3: `testWriteAndMarkOnTheIPad/IPhone` "the writing page didn't open", `OralTests.testAPracticeOral` "the marks' total isn't shown", `OralPhoneTests.testTheOralPage` 2 < 3 orals** (ui on c359640, PR #104). (1) The page's root had `.accessibilityIdentifier("english-write-page")`, which every element inside took (the Dec 2 `dr-done` lesson again): no test id on a page's root. (2) The demo answers at once, so the presentation is under 30 s and Nexus caps B1 at 2: the total is 18, not 20; work out a demo's marks through the backend's caps. (3) A new first row on the Oral page pushed the third oral off the iPhone's screen: a count of rows only counts what is on screen, so a new row above a counted list changes its tests.
 
 - **Dec 2: `ParityPhoneTests.testMoreHasTheNewPlaces` "More has no Home", and on the try before "Home has no figures"** (ui-check on a48ec27, PR #93, which changed no app code). The app's hierarchy at the failure showed the Today tab selected: "Try with sample data" lands on Today a moment after the tap, which took the app back from More (or from Home, opened from More) on a slow runner. Fix: wait for Today's `today-list` before tapping More, and tap More again in the row search whenever it isn't the selected tab. After "Try with sample data", wait for the screen it lands on before navigating.
 

@@ -74,7 +74,6 @@ struct EnglishWritePage: View {
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { checked = nil } } }
             }
         }
-        .accessibilityIdentifier("english-write-page")
     }
 
     // MARK: what is written on

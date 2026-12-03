@@ -171,7 +171,8 @@ final class OralTests: XCTestCase {
         el("oral-practice-next").tap()
         let marked = el("oral-practice-marked")
         XCTAssertTrue(marked.waitForExistence(timeout: 90), "the oral wasn't marked")
-        XCTAssertTrue(text("Marked: 20/30").exists, "the marks' total isn't shown")
+        // the demo presses on at once, so the presentation is under 30 s: Nexus caps B1 at 2 (8 + 2 + 4 + 4)
+        XCTAssertTrue(text("Marked: 18/30").exists, "the marks' total isn't shown")
         shot("pad-oral-practice-marked")
         el("oral-practice-open").tap()
         XCTAssertTrue(el("oral-claude").waitForExistence(timeout: 10), "the marked oral didn't open with Claude's marks")
@@ -334,7 +335,8 @@ final class OralPhoneTests: XCTestCase {
 
     func testTheOralPage() {
         openOral()
-        XCTAssertGreaterThanOrEqual(app.descendants(matching: .any).matching(identifier: "oral-row").count, 3, "the demo's three orals aren't listed")
+        // (the iPhone shows two under Practice an oral and the other rows; Formative IO, the third, is found below)
+        XCTAssertGreaterThanOrEqual(app.descendants(matching: .any).matching(identifier: "oral-row").count, 2, "the demo's orals aren't listed")
         XCTAssertTrue(el("oral-trend").exists, "no marks over time")
         reveal(text("Formative IO"), "the teacher's oral, listed by its title")
         XCTAssertTrue(text("23/30").exists, "the teacher's mark isn't shown")

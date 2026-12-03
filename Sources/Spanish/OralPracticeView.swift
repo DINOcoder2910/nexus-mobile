@@ -264,7 +264,6 @@ struct OralPracticePage: View {
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { BackendClaude.install(); if run.phase == .loading { run.load(store) } }
         .onDisappear { if run.answering { run.mic.cancel() } }
-        .accessibilityIdentifier("oral-practice")
     }
 
     @ViewBuilder
