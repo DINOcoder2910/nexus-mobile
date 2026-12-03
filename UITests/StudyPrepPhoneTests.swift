@@ -129,6 +129,8 @@ final class StudyPrepPhoneTests: XCTestCase {
         while !(picker.exists && picker.isHittable) && n < 16 { app.swipeUp(velocity: .slow); n += 1 }
         XCTAssertTrue(picker.isHittable, "no Day starts at in Settings › About")
         shot("phone-day-start-settings")
+        // no floating + on Settings: it covered the picker's value
+        XCTAssertFalse(app.buttons["Add a task"].firstMatch.exists, "the floating + is on Settings")
         picker.tap()
         let six = app.buttons["6:00"].firstMatch
         XCTAssertTrue(six.waitForExistence(timeout: 5), "the day start menu didn't open")
