@@ -1,5 +1,0 @@
-tasks:
-  - id: ri01
-    title: Water the plants
-    every: {freq: week, on: sat}
-    plan: [2026-12-05]
