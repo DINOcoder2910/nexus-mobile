@@ -1,4 +1,4 @@
-// covers: Sources/Ideas/**, NC/{Ideas,UsageShare}.swift, Sources/Claude/UsageSettings.swift
+// covers: Sources/Ideas/**, NC/{Ideas,UsageShare,AtlasDoc}.swift, Sources/Claude/UsageSettings.swift
 import XCTest
 
 /// Ideas (Sources/Ideas/): the screen from the sidebar on the iPad and from More on the iPhone, on the UI check's ideas
@@ -78,6 +78,53 @@ final class IdeasTests: XCTestCase {
         launch(["-NexusTestDark"])
         openIdeasFromSidebar()
         shot("ideas-ipad-list-dark")
+        openAtlas()
+        shot("ideas-ipad-atlas-dark")
+    }
+
+    /// a segment of Ideas' Ideas | Atlas switch (the sidebar also has an "Ideas" button)
+    func tab(_ name: String) -> XCUIElement {
+        let seg = app.segmentedControls["ideas.tabs"]
+        return seg.exists ? seg.buttons[name] : app.buttons[name].firstMatch
+    }
+
+    func openAtlas() {
+        let atlasTab = tab("Atlas")
+        XCTAssertTrue(atlasTab.waitForExistence(timeout: 10), "no Ideas | Atlas switch")
+        atlasTab.tap()
+        XCTAssertTrue(app.staticTexts["atlas.findings"].firstMatch.waitForExistence(timeout: 15), "the seeded Atlas didn't show")
+    }
+
+    /// Ideas › Atlas: the laptop's copy in atlas/atlas.json (seeded here), the open findings, ways to make it better by kind, and
+    /// Add to Ideas putting one in Ideas.
+    func testAtlasIPad() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad only") }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        launch()
+        openIdeasFromSidebar()
+        openAtlas()
+        XCTAssertEqual(app.staticTexts["atlas.findings"].firstMatch.label, "Needs attention · 2 open, 1 fixed")
+        XCTAssertTrue(app.staticTexts["Sync conflicts are listed but can't be resolved"].firstMatch.exists, "an open finding")
+        XCTAssertFalse(app.staticTexts["A full disk can empty a task file"].firstMatch.exists, "a fixed finding is left out")
+        shot("ideas-ipad-atlas-light")
+        let better = app.staticTexts["One chemistry model: a reaction opens in every tool"].firstMatch
+        for _ in 0..<6 where !(better.exists && better.isHittable) { app.swipeUp() }
+        XCTAssertTrue(better.isHittable, "no ways to make it better")
+        XCTAssertFalse(app.staticTexts["Planner drag"].firstMatch.exists, "a shipped improvement is left out")
+        shot("ideas-ipad-atlas-better-light")
+        let integrations = app.buttons["Integrations"].firstMatch
+        XCTAssertTrue(integrations.exists)
+        integrations.tap()
+        XCTAssertTrue(app.staticTexts["One mistakes deck across subjects"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["One chemistry model: a reaction opens in every tool"].firstMatch.exists, "only integrations")
+        app.swipeDown(); app.swipeDown()
+        let add = app.buttons.matching(identifier: "atlas.add").firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 5) && add.isHittable, "no Add to Ideas on screen")
+        add.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["atlas.inIdeas"].firstMatch.waitForExistence(timeout: 10), "the row didn't say In Ideas")
+        tab("Ideas").tap()
+        XCTAssertTrue(app.staticTexts["New · 3"].firstMatch.waitForExistence(timeout: 10), "the idea wasn't added")
+        shot("ideas-ipad-atlas-added-light")
     }
 }
 
@@ -105,5 +152,10 @@ final class IdeasPhoneTests: XCTestCase {
         shot("ideas-phone-list")
         app.swipeUp()
         shot("ideas-phone-list-lower")
+        let atlas = app.buttons["Atlas"].firstMatch
+        XCTAssertTrue(atlas.waitForExistence(timeout: 10), "no Ideas | Atlas switch on the iPhone")
+        atlas.tap()
+        XCTAssertTrue(app.staticTexts["atlas.findings"].firstMatch.waitForExistence(timeout: 15), "the seeded Atlas didn't show")
+        shot("ideas-phone-atlas")
     }
 }
