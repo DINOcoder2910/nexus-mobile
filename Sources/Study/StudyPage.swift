@@ -171,6 +171,9 @@ struct StudyPage: View {
             } header: {
                 SectionTitle(title: "Memorize")
             }
+            // the question bank (the laptop's Study home shows it too): Open, the papers being worked on, Review later; right
+            // under Memorize so every subject's bank is near the top, not under the tools and the sheets
+            BankGlance(workstreamId: workstreamId, open: questionLink)
             if s.isChemistry {
                 Section {
                     NavigationLink {
@@ -206,8 +209,6 @@ struct StudyPage: View {
                     Text("From \(s.config.sheets) in this workstream.")
                 }
             }
-            // the question bank (the laptop's Study home shows it too): Open, the papers being worked on, Review later
-            BankGlance(workstreamId: workstreamId, open: questionLink)
         }
         .listStyle(.insetGrouped)
         .refreshable { lib.load(store) }

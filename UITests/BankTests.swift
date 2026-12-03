@@ -73,7 +73,12 @@ final class BankTests: XCTestCase {
         tap("study-page-chemistry-hl", "no Study page row for Chemistry HL", in: app.collectionViews.element(boundBy: 1))
         XCTAssertTrue(el("study-theme-R1").waitForExistence(timeout: 10), "no units on the Study page")
 
-        // Study's page: the bank in a few lines, the paper pinned as Working on
+        // Study's page: the bank right under Memorize, on screen without scrolling past the tools and the sheets
+        let bankRow = el("study-bank")
+        XCTAssertTrue(bankRow.waitForExistence(timeout: 10), "no Question bank on the Study page")
+        shot("pad-study-bank-up")
+        XCTAssertTrue(bankRow.isHittable, "the Question bank is under Memorize, near the top")
+        // the bank in a few lines, the paper pinned as Working on
         tap("study-bank", "no Question bank on the Study page", in: app.collectionViews.firstMatch)
         XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 10), "the question bank didn't open")
         sleep(2)
