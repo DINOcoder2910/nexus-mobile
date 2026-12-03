@@ -80,6 +80,21 @@ final class MathsPrepTests: XCTestCase {
         sleep(1)
         XCTAssertTrue(el("mp-res-3").waitForExistence(timeout: 5), "no By topic row for Geometry and trig")
         shot("pad-maths-papers-below")
+        // redo question 3 against the markscheme first: a new paper may ask it again and, marked short today, it would wait
+        // three more days (PR #88's run)
+        tap("mp-redo-q", "no question to redo")
+        XCTAssertTrue(el("mp-redo-title").waitForExistence(timeout: 10), "the redo didn't open")
+        tap("mp-redo-ms", "no Markscheme on the redo")
+        XCTAssertTrue(el("mp-ms-pane").waitForExistence(timeout: 8), "no markscheme on the redo")
+        sleep(2)
+        shot("pad-maths-redo")
+        tap("mp-redo-m-5", "no 5 marks on the redo")
+        tap("mp-redo-save", "no Save on the redo")
+        sleep(2)
+        // full marks: off the list, and no other is ready, so back on Practice papers. Its list is still scrolled down, so
+        // the lede is out of the tree: the toolbar's drill button says which screen this is (PR #88's run)
+        if !el("mp-drill").waitForExistence(timeout: 6) { back() }
+        XCTAssertTrue(el("mp-drill").waitForExistence(timeout: 10), "not back on Practice papers after the redo")
         app.collectionViews.firstMatch.swipeDown(velocity: .fast)
         app.collectionViews.firstMatch.swipeDown(velocity: .fast)
         sleep(1)
@@ -111,7 +126,8 @@ final class MathsPrepTests: XCTestCase {
 
         // finish, then mark each question beside its markscheme
         tap("mp-finish", "no Finish")
-        let finish = app.alerts.buttons["Finish"]
+        // the alert's own Finish, not the toolbar's behind it (the alert's buttons can match twice: firstMatch)
+        let finish = app.alerts.firstMatch.buttons["Finish"].firstMatch
         XCTAssertTrue(finish.waitForExistence(timeout: 5), "Finish didn't ask first")
         finish.tap()
         XCTAssertTrue(el("mp-markbox").waitForExistence(timeout: 10), "no marks to give once finished")
@@ -132,23 +148,13 @@ final class MathsPrepTests: XCTestCase {
         sleep(1)
         shot("pad-maths-paper-results")
 
-        // back on Practice papers: the paper is marked; redo question 3 against the markscheme
+        // back on Practice papers: the paper is marked, its lost marks waiting three days under To redo
         back()
-        XCTAssertTrue(el("mp-lede").waitForExistence(timeout: 10), "not back on Practice papers")
+        XCTAssertTrue(el("mp-drill").waitForExistence(timeout: 10), "not back on Practice papers")
         sleep(2)
         shot("pad-maths-papers-after")
-        tap("mp-redo-q", "no question to redo")
-        XCTAssertTrue(el("mp-redo-title").waitForExistence(timeout: 10), "the redo didn't open")
-        tap("mp-redo-ms", "no Markscheme on the redo")
-        XCTAssertTrue(el("mp-ms-pane").waitForExistence(timeout: 8), "no markscheme on the redo")
-        sleep(2)
-        shot("pad-maths-redo")
-        tap("mp-redo-m-5", "no 5 marks on the redo")
-        tap("mp-redo-save", "no Save on the redo")
-        sleep(2)
 
         // the drill: a round, answered by tapping, stopped, its score
-        if !el("mp-lede").exists { back() }
         XCTAssertTrue(el("mp-drill").waitForExistence(timeout: 10), "no No-calculator drill on Practice papers")
         el("mp-drill").tap()
         XCTAssertTrue(el("dr-start").waitForExistence(timeout: 10), "the drill didn't open")
@@ -164,7 +170,9 @@ final class MathsPrepTests: XCTestCase {
             sleep(2)
         }
         tap("dr-stop", "no Stop")
-        XCTAssertTrue(el("dr-score").waitForExistence(timeout: 10), "no score after the round")
+        // the round's section carries "dr-done", which its texts take over (the score's own "dr-score" doesn't show; PR #88's run)
+        XCTAssertTrue(el("dr-done").waitForExistence(timeout: 10), "no score after the round")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "^[0-9]+/[0-9]+$")).firstMatch.exists, "no right/asked score")
         sleep(1)
         shot("pad-maths-drill-done")
     }

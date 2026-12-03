@@ -27,6 +27,10 @@ concurrency:
 
 jobs:
   build:
+    # Since Dec 2 2026 a claude/** push doesn't take a second Mac here: ui-check (one Mac) already builds the app and runs the
+    # NexusCore tests for it, and nine branches' builds were waiting behind the 5-Mac cap. A branch's preview download is built
+    # only when the push's message has `[preview]`, or by Run workflow on that branch. A skipped job takes no runner.
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[preview]')
     runs-on: macos-latest
     timeout-minutes: 40
     steps:

@@ -24,6 +24,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDayEdges") { dayEdges(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestMaths") { mathsPrep(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBank") { questionBank(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestPhysics") { physicsPaper1(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPaper1") { paper1(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDrop") { dropFiles(store); return }
         guard ProcessInfo.processInfo.arguments.contains("-NexusTestPdfBoard") else { return }
@@ -377,6 +378,55 @@ enum TestHooks {
         for (title, day, time, est) in adds where !store.snapshot.tasks.values.contains(where: { $0.text == title }) {
             _ = store.add(title: title, workstream: "physics-hl", plan: [PlanEntry(day: day, time: time)], est: est)
         }
+    }
+
+    /// `-NexusTestPhysics`: sample data, then Physics HL's Paper 1 as the laptop's physics.mjs test has it (UITests/PhysicsTests,
+    /// PhysicsPhoneTests): units A.1, A.2 and A.5 (not yet), a textbook with three keyed A.1 MCQs, one keyed and one unkeyed A.2 MCQ
+    /// and an A.2 1B question, all on one sample page, with the book's answers at the foot. No answers yet: physics-paper1.yaml is
+    /// taken away at each launch, so every run starts fresh.
+    static func physicsPaper1(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let p = "classes/physics-hl", book = p + "/files/Textbooks/Physics MCQ book.pdf"
+        // SampleFolder.pdf: 18 pt title at 770, then a line every 26 pt on an 842 pt page, so line n's top is at (58 + 26n) / 842
+        func y(_ line: Int) -> String { String(format: "%.4f", Double(58 + 26 * line) / 842) }
+        func q(_ unit: String, _ from: Int, _ to: Int, _ extra: String = "") -> String {
+            #"{"topics":["\#(unit)"],"type":"mcq","marks":1,"level":"SL","paper":"1A","from":{"page":0,"y":\#(y(from))},"to":{"page":0,"y":\#(y(to))},"ms":{"page":0,"y":\#(y(14))}\#(extra)}"#
+        }
+        try? FolderAccess.write(store.folder.appendingPathComponent(p + "/study/units.yaml"), """
+        units:
+          - {code: A.1, title: Kinematics, status: done}
+          - {code: A.2, title: Forces and momentum, status: done}
+          - {code: A.5, title: Galilean and special relativity, status: not-yet}
+
+        """)
+        try? FolderAccess.writeData(store.folder.appendingPathComponent(book), SampleFolder.pdf([
+            "A.1 Kinematics and A.2 Forces",
+            "1. A ball is thrown straight up. At the top its acceleration is", "A. zero", "B. 9.8 m s-2 downwards", "C. 9.8 m s-2 upwards", "D. changing direction",
+            "2. A car goes 100 m in 5 s from rest at constant acceleration. Its acceleration is", "A. 4 m s-2   B. 20 m s-2   C. 2 m s-2   D. 8 m s-2",
+            "3. Which is a vector?   A. momentum   B. energy   C. power   D. mass",
+            "4. The unit of impulse is   A. N s   B. N m   C. J s   D. kg m-1",
+            "5. Which is conserved in an inelastic collision?   A. momentum   B. kinetic energy   C. speed   D. none",
+            "1B. A trolley rolls down a ramp. The table shows its distance and time. Plot a graph and find the acceleration [4]",
+            "", "Answers: A.1 MCQ 1 B, 2 A, 3 A; A.2 MCQ 1 A, 2 A",
+        ]))
+        try? FolderAccess.writeData(store.folder.appendingPathComponent(p + "/files/IB physics data booklet.pdf"), SampleFolder.pdf([
+            "Physics data booklet", "Fundamental constants: g = 9.81 m s-2, c = 3.00 x 10^8 m s-1", "A.1 Kinematics: s = ut + at^2 / 2, v^2 = u^2 + 2as",
+        ]))
+        try? FolderAccess.write(store.folder.appendingPathComponent(p + "/study/questions.yaml"), """
+        papers:
+          \(JSONValue.string(book).text):
+            facts: {"kind":"textbook"}
+            questions:
+              "A.1 MCQ 1": \(q("A.1", 1, 6, #","answer":"B""#))
+              "A.1 MCQ 2": \(q("A.1", 6, 8, #","answer":"A""#))
+              "A.1 MCQ 3": \(q("A.1", 8, 9, #","answer":"A""#))
+              "A.2 MCQ 1": \(q("A.2", 9, 10, #","answer":"A""#))
+              "A.2 MCQ 2": \(q("A.2", 10, 11))
+              "A.2 P1B 1": {"topics":["A.2"],"type":"data","marks":4,"paper":"1B","from":{"page":0,"y":\(y(11))},"to":{"page":0,"y":\(y(12))}}
+
+        """)
+        try? FileManager.default.removeItem(at: store.folder.appendingPathComponent(p + "/study/physics-paper1.yaml"))
+        store.reload()
     }
 
     /// `-NexusTestBank`: sample data, then Chemistry HL's question bank as the laptop leaves it (UITests/BankTests, BankPhoneTests): three

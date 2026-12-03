@@ -20,7 +20,7 @@ on:
     branches: ["claude/**"]
     # every push that can change what the app does or what the tests check (the app's code, its core package, its resources,
     # the project file, the tests); docs-only and other workflows' pushes don't run it
-    paths: ["Sources/**", "Packages/**", "Resources/**", "Support/**", "project.yml", "UITests/**", ".github/workflows/ui-check.yml"]
+    paths: ["Sources/**", "Packages/**", "Resources/**", "Support/**", "Widgets/**", "project.yml", "UITests/**", ".github/workflows/ui-check.yml"]
 
 concurrency:
   group: ui-check-${{ github.ref }}
@@ -71,15 +71,36 @@ jobs:
           echo "iPad: ${PAD:-NONE}"; echo "iPhone: ${PHONE:-NONE}"
           if [ -z "$PAD" ] && [ -z "$PHONE" ]; then echo "none=yes" >> "$GITHUB_OUTPUT"; echo 0 > status.txt; echo 0 > phone-status.txt; fi
 
+      # Since Dec 2 2026 a branch push takes ONE Mac, this job: build.yml builds branches only on `[preview]` or Run workflow. So
+      # this job also runs the NexusCore tests when the push changed Packages/, and always builds the app (even when no UI test
+      # is picked), so a compile error still shows on the branch.
+      - name: Did this push change the core package?
+        id: core
+        if: github.event_name == 'push'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          # run the tests unless we can tell for sure that Packages/ didn't change (a new branch or a force push can't tell)
+          RUN=yes
+          if [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            if git diff --quiet "$BEFORE" "$GITHUB_SHA" -- Packages/; then RUN=no; fi
+          fi
+          echo "Run the NexusCore tests: $RUN"
+          echo "run=$RUN" >> "$GITHUB_OUTPUT"
+
+      - name: NexusCore tests (data folder, YAML edits, planning)
+        if: steps.core.outputs.run == 'yes'
+        run: |
+          set -o pipefail
+          swift test --package-path Packages/NexusCore 2>&1 | tee /tmp/test.log | tail -n 150 || { echo "---- failures"; grep -E "error:|failed \(" /tmp/test.log | head -n 80; exit 1; }
+
       - name: Generate the Xcode project
-        if: steps.pick.outputs.none != 'yes'
         run: |
           command -v xcodegen >/dev/null || brew install xcodegen
           xcodegen generate
 
       - name: Pick an iPad simulator
         id: sim
-        if: steps.pick.outputs.none != 'yes'
         run: |
           xcrun simctl list devices available
           UDID=$(xcrun simctl list devices available -j | python3 -c '
@@ -93,7 +114,6 @@ jobs:
           xcrun simctl privacy "$UDID" grant calendar app.nexus.mobile || true
 
       - name: Build for testing
-        if: steps.pick.outputs.none != 'yes'
         run: |
           set -o pipefail
           xcodebuild build-for-testing -project NexusMobile.xcodeproj -scheme NexusMobileUITests \

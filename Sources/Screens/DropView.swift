@@ -18,7 +18,6 @@ struct DropView: View {
     @State private var preview: URL?
     @State private var pickingPhotos = false
     @State private var photos: [PhotosPickerItem] = []
-    @State private var importing = false
     @State private var snapping = false
     @State private var deleting: DropRow?
     @State private var clearing = false
@@ -33,7 +32,7 @@ struct DropView: View {
             Section {
                 Button { pickingPhotos = true } label: { Label("Photos and videos", systemImage: "photo.on.rectangle") }
                     .accessibilityIdentifier("drop-photos")
-                Button { importing = true } label: { Label("From the Files app", systemImage: "folder") }
+                Button { FilePicker.pick([.item]) { add($0, scoped: false) } } label: { Label("From the Files app", systemImage: "folder") }
                     .accessibilityIdentifier("drop-files")
                 Button { snapping = true } label: { Label("Take a photo", systemImage: "camera") }
                 if busy { HStack { ProgressView(); Text("Adding…").foregroundStyle(.secondary) } }
@@ -82,15 +81,14 @@ struct DropView: View {
             DropCount.markSeen()
         }
         .refreshable { sync.syncNow(); reload() }
+        // files dragged in from the Files app: the way in when the picker opens empty (FilePicker.swift)
+        .onDrop(of: [.item], isTargeted: nil) { FilePicker.dropped($0) { add($0, scoped: false) } }
         .quickLookPreview($preview)
         .photosPicker(isPresented: $pickingPhotos, selection: $photos, matching: .any(of: [.images, .videos]), photoLibrary: .shared())
         .onChange(of: photos) { _, picked in
             guard !picked.isEmpty else { return }
             photos = []
             Task { await addPhotos(picked) }
-        }
-        .fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { r in
-            if case .success(let urls) = r { add(urls, scoped: true) }
         }
         .sheet(isPresented: $snapping) {
             SnapCamera { img in

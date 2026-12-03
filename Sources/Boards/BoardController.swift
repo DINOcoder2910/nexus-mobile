@@ -64,6 +64,9 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     let edge: CGFloat = 300
     var shifting = false
     var didFirstLayout = false
+    /// Where showStart put a question asked for (`focus`), at what width: while the view is still as it put it, a new width (the
+    /// sidebar going, a turn) fits the question to it again, instead of leaving it where the old width had it.
+    var startPlace: (width: CGFloat, zoom: CGFloat, at: CGPoint)?
     var currentPage = ""
     var saveWork: DispatchWorkItem?
     var poll: Timer?
@@ -229,6 +232,9 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
             didFirstLayout = true
             updateContentSize()
             if focus != nil || !restorePlace() { showStart() }
+        } else if let s = startPlace, focus != nil, abs(view.bounds.width - s.width) > 1,
+                  canvas.zoomScale == s.zoom, canvas.contentOffset == s.at {
+            showStart(again: true)
         }
         updateContentSize()
         syncWorld()
@@ -324,8 +330,12 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     }
 
     /// Where to look first: the place asked for, the first PDF page, or the top left of what is there.
-    func showStart() {
+    func showStart(again: Bool = false) {
         let W = view.bounds.width, top = topInset, H = view.bounds.height - top
+        NavTrace.note("board start \(again ? "again " : "")at width \(Int(W))")
+        defer {
+            if focus != nil { startPlace = (width: W, zoom: canvas.zoomScale, at: canvas.contentOffset) } else { startPlace = nil }
+        }
         if solving, let f = focus {
             // as the laptop's BoardFull: the question across the width (40 pt either side, 8 on a phone), its top just under the bar
             let side: CGFloat = W < BoardBar.compactWidth ? 8 : 40
@@ -333,7 +343,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
             canvas.zoomScale = z
             updateContentSize()
             scroll(toBoard: CGPoint(x: f.minX - side / z, y: f.minY - (24 + top) / z))
-            toast("Esc or ‹ goes back to the question · what you write stays on the board", hold: 3)
+            if !again { toast("Esc or ‹ goes back to the question · what you write stays on the board", hold: 3) }
         } else if let f = focus {
             let z = min(2, max(0.5, min(W / max(f.width + 200, 1), H / max(f.height + 200, 1))))
             canvas.zoomScale = z
@@ -680,8 +690,26 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     @objc func undo() { canvas.undoManager?.undo() }
     @objc func redo() { canvas.undoManager?.redo() }
 
-    func tell(_ message: String, brief: Bool = false) {
-        guard presentedViewController == nil else { return }
+    /// A message over the board. With a sheet or popover up, a brief note is dropped and anything else (a failed save) goes on
+    /// top of it; while an alert is up or a sheet is leaving, it waits and tries again, so it never passes unseen.
+    func tell(_ message: String, brief: Bool = false, tries: Int = 0) {
+        if let shown = presentedViewController {
+            if brief { return }
+            var top = shown
+            while let next = top.presentedViewController { top = next }
+            if top is UIAlertController || top.isBeingDismissed || top.isBeingPresented {
+                guard tries < 120 else { return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                    guard let self, self.view.window != nil else { return }
+                    self.tell(message, tries: tries + 1)
+                }
+                return
+            }
+            let a = UIAlertController(title: nil, message: message, preferredStyle: .alert)
+            a.addAction(UIAlertAction(title: "OK", style: .default))
+            top.present(a, animated: true)
+            return
+        }
         let a = UIAlertController(title: nil, message: message, preferredStyle: .alert)
         if brief {
             present(a, animated: true)

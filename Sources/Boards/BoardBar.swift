@@ -419,8 +419,17 @@ final class BoardBar: UIView {
             }
             rowStack.addArrangedSubview(divider())
             let n = b.lassoedCount
-            let hint = label(n > 0 ? "\(n) stroke\(n == 1 ? "" : "s") picked: tap a colour or size to change them." :
-                                     "Circle ink to move it, or to change its colour or size here. Touch and hold ink to attach it to words.")
+            if n > 0, !b.readOnly {
+                // with the Select tool a touch and hold on ink is PencilKit's (its colour menu), so attaching lives here
+                let attached = b.lassoedMark() != nil
+                let attach = textButton(attached ? "Detach from text" : "Attach to text", attached ? "link.badge.plus" : "link") { [weak b] in
+                    b?.attachLassoed()
+                }
+                attach.accessibilityIdentifier = "lasso-attach"
+                rowStack.addArrangedSubview(attach)
+            }
+            let hint = label(n > 0 ? "\(n) stroke\(n == 1 ? "" : "s") picked: tap a colour or size to change them, or attach them to the words beside them." :
+                                     "Circle ink to move it, change its colour or size, or attach it to the words beside it.")
             hint.accessibilityIdentifier = "lasso-hint"
             rowStack.addArrangedSubview(hint)
         } else if t == .hand {

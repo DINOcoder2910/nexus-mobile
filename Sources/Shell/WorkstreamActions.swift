@@ -147,7 +147,7 @@ extension View {
             .sheet(isPresented: Binding(get: { actions.note != nil }, set: { if !$0 { actions.note = nil } })) {
                 if let n = actions.note {
                     NotesEditor(title: (n.path as NSString).lastPathComponent.replacingOccurrences(of: ".md", with: ""), text: n.text) { new in
-                        store.writeText(n.path, new, message: "Session note saved")
+                        store.writeText(n.path, new, base: n.text, message: "Session note saved")
                     }
                 }
             }

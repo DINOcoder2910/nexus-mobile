@@ -725,7 +725,7 @@ extension CaptureParse {
         if let g = CaptureRx.groups(#"^([0-9]{1,2})(?:st|nd|rd|th)? (?:of )?([a-z]{3,9})(?:,? ([0-9]{4}))?$"#, s), let w = g[2], monIndex(w) >= 0, let d = Int(g[1] ?? "") {
             return fromMD(t, monIndex(w), d, g[3].flatMap { Int($0) })
         }
-        if let g = CaptureRx.groups(#"^([0-9]{1,2})/([0-9]{1,2})(?:/([0-9]{2,4}))?$"#, s), let m = Int(g[1] ?? ""), let d = Int(g[2] ?? "") {
+        if let g = CaptureRx.groups(#"^([0-9]{1,2})/([0-9]{1,2})(?:/([0-9]{2,4}))?$"#, s), let d = Int(g[1] ?? ""), let m = Int(g[2] ?? "") { // day first: 3/12 is 3 December (the laptop's capture.rs)
             let y = g[3].flatMap { ys in Int(ys).map { ys.count == 2 ? 2000 + $0 : $0 } }
             return fromMD(t, m - 1, d, y)
         }

@@ -25,6 +25,16 @@ struct NexusDayEntry: TimelineEntry {
     let problem: String?
     /// When the app wrote the card.
     let updated: Date?
+    /// Set when the hub couldn't be reached and this is the last card read from it today, at that time.
+    var asOf: Date? = nil
+
+    /// "as of 14:05" for a card kept from an earlier read.
+    var asOfText: String? {
+        guard let asOf else { return nil }
+        let f = DateFormatter()
+        f.dateFormat = "HH:mm"
+        return "as of " + f.string(from: asOf)
+    }
 }
 
 struct NexusDayProvider: AppIntentTimelineProvider {
@@ -67,12 +77,31 @@ struct NexusDayProvider: AppIntentTimelineProvider {
             if code == 404 { return NexusDayEntry(date: Date(), state: nil, problem: "Open Nexus on your \(key.device) once: it hasn't sent its day to the hub yet.", updated: nil) }
             if code == 401 { return NexusDayEntry(date: Date(), state: nil, problem: "The hub didn't take the key. Copy it again in Nexus › Settings.", updated: nil) }
             guard (200..<300).contains(code), let f = try? NexusWidgetShare.decoder.decode(NexusWidgetShare.File.self, from: data) else {
-                return NexusDayEntry(date: Date(), state: nil, problem: "The hub's answer didn't read (\(code)).", updated: nil)
+                return Self.kept(key.device) ?? NexusDayEntry(date: Date(), state: nil, problem: "The hub's answer didn't read (\(code)).", updated: nil)
             }
+            Self.keep(data, device: key.device)
             return NexusDayEntry(date: Date(), state: f.state, problem: nil, updated: f.updated)
         } catch {
-            return NexusDayEntry(date: Date(), state: nil, problem: "Can't reach the hub right now.", updated: nil)
+            return Self.kept(key.device) ?? NexusDayEntry(date: Date(), state: nil, problem: "Can't reach the hub right now.", updated: nil)
         }
+    }
+
+    // The last card read from the hub, kept in the extension's own defaults (no app group under free signing), so a hub that
+    // can't be reached shows it "as of" that read instead of a blank widget. Only today's: yesterday's day would mislead.
+    private static func cardKey(_ device: String) -> String { "lastCard." + device }
+    private static func timeKey(_ device: String) -> String { "lastCardAt." + device }
+
+    private static func keep(_ data: Data, device: String) {
+        UserDefaults.standard.set(data, forKey: cardKey(device))
+        UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: timeKey(device))
+    }
+
+    private static func kept(_ device: String) -> NexusDayEntry? {
+        let d = UserDefaults.standard
+        guard let data = d.data(forKey: cardKey(device)) else { return nil }
+        let at = Date(timeIntervalSince1970: d.double(forKey: timeKey(device)))
+        guard Calendar.current.isDateInToday(at), let f = try? NexusWidgetShare.decoder.decode(NexusWidgetShare.File.self, from: data) else { return nil }
+        return NexusDayEntry(date: Date(), state: f.state, problem: nil, updated: f.updated, asOf: at)
     }
 }
 
@@ -121,6 +150,7 @@ struct NexusDayWidgetView: View {
             }
             Text(s.title).font(.system(size: 15, weight: .semibold)).lineLimit(3).minimumScaleFactor(0.85)
             Text(s.detail).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
+            if let a = entry.asOfText { Text(a).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1) }
             Spacer(minLength: 0)
             NexusLiveDay(state: s)
         }
@@ -134,7 +164,7 @@ struct NexusDayWidgetView: View {
                 NexusLiveIcon(state: s, size: 34)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(s.title).font(.system(size: 16, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
-                    Text(s.detail).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
+                    Text(entry.asOfText.map { s.detail + " · " + $0 } ?? s.detail).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 4)
                 NexusLiveDay(state: s, trailing: true).fixedSize()
@@ -150,7 +180,7 @@ struct NexusDayWidgetView: View {
             Text(s.title).font(.headline).lineLimit(1)
             if s.clocks(Date()) { NexusLiveClock(state: s, alignment: .leading).font(.body.monospacedDigit()) }
             else { Text(s.detail).font(.caption).lineLimit(1) }
-            Text("\(s.done) of \(s.total) done").font(.caption2).foregroundStyle(.secondary)
+            Text("\(s.done) of \(s.total) done" + (entry.asOfText.map { " · " + $0 } ?? "")).font(.caption2).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

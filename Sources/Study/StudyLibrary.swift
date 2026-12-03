@@ -32,6 +32,8 @@ final class StudyLibrary {
         var themes: [StudyUnits.Theme] { StudyUnits.themesOf(units ?? []) }
         /// A chemistry workstream gets the VSEPR chart, Enthalpies and Molecules (the laptop's hasVsepr).
         var isChemistry: Bool { (workstream.name + " " + workstream.folder).range(of: "chem", options: .caseInsensitive) != nil }
+        /// A physics workstream gets Paper 1 practice (the laptop's Study › Physics › Paper 1).
+        var isPhysics: Bool { (workstream.name + " " + workstream.folder).range(of: "phys", options: .caseInsensitive) != nil }
         var isSpanish: Bool { config.language == "spanish" }
     }
 
