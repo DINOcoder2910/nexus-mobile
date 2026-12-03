@@ -57,4 +57,24 @@ public enum SyncPaths {
         let name = path.split(separator: "/").last.map(String.init) ?? path
         return conflictPattern.firstMatch(in: name, range: NSRange(name.startIndex..., in: name)) != nil
     }
+
+    /// A conflict copy's path beside `path`, named as the hub names them: `notes (conflict iPad 2026-11-12 0815).md`.
+    /// `n` above 1 numbers a further copy of the same minute (`… 0815 2).md`). Used when this device keeps its own words
+    /// beside a file that changed elsewhere while they were being edited.
+    public static func conflictCopyPath(_ path: String, device: String, at date: Date, timeZone: TimeZone = .current, n: Int = 1) -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = timeZone
+        f.dateFormat = "yyyy-MM-dd HHmm"
+        let slash = path.lastIndex(of: "/")
+        let dir = slash.map { String(path[...$0]) } ?? ""
+        let name = slash.map { String(path[path.index(after: $0)...]) } ?? path
+        var dot = name.lastIndex(of: ".")
+        if dot == name.startIndex { dot = nil }
+        let stem = dot.map { String(name[..<$0]) } ?? name
+        let ext = dot.map { String(name[$0...]) } ?? ""
+        let who = String(device.map { "/\\:()<>\"|?*".contains($0) ? "-" : $0 }).trimmingCharacters(in: .whitespaces)
+        let tag = "conflict " + (who.isEmpty ? "device" : who) + " " + f.string(from: date) + (n > 1 ? " \(n)" : "")
+        return dir + stem + " (" + tag + ")" + ext
+    }
 }

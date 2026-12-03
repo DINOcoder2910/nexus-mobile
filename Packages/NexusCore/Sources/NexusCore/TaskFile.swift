@@ -56,6 +56,7 @@ public enum TaskFile {
                     else { t.waitingOn = string(w) ?? "" }
                 }
                 if let e = value(m, "every") { (t.every, t.everyRaw) = repeatOf(e) }
+                t.tickedDays = list(value(m, "ticked")).filter(Days.isIso)
                 t.ownSomeday = truthy(value(m, "someday"))
                 t.someday = t.ownSomeday || (parent?.someday ?? false)
                 t.tags = list(value(m, "tags"))

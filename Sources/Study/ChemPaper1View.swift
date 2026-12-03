@@ -342,7 +342,7 @@ struct P1RunView: View {
             .frame(maxWidth: 900, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
-        .task(id: q.id) { draw() }
+        .task(id: q.id) { await draw() }
     }
 
     private var dots: some View {
@@ -500,12 +500,18 @@ struct P1RunView: View {
         else if r.paper.lowercased().hasSuffix(".pdf") { store.writeOn(pdf: r.paper) }
     }
 
-    private func draw() {
+    private func draw() async {
         let r = q.row
         if let p = r.place {
             picture = BankClip.image(root: store.folder, board: p.board, rects: p.rects, width: 900)
         } else if let f = r.from, let t = r.to, r.paper.lowercased().hasSuffix(".pdf") {
-            picture = BankClip.pdf(root: store.folder, path: r.paper, from: f, to: t, width: 900)
+            // drawn off the main thread and kept (the bank's list keeps the same pictures); no last question's picture meanwhile
+            let key = BankClip.paperKey(r, from: f, to: t)
+            if let kept = BankClip.picture(key) { picture = kept; return }
+            picture = nil
+            let drawn = await BankClip.rememberedPDF(key, root: store.folder, path: r.paper, from: f, to: t, width: 900)
+            guard r.id == q.row.id, !Task.isCancelled else { return }
+            picture = drawn
         } else {
             picture = nil
         }
@@ -516,7 +522,10 @@ struct P1RunView: View {
         guard x.id == q.id else { return }
         if let m = d?.markscheme {
             let to = m.to ?? (page: m.page, y: 1.0)
-            ms = BankClip.pdf(root: store.folder, path: m.path, from: (page: m.page, y: m.y), to: to, width: 900)
+            let drawn = await BankClip.rememberedPDF("ms|\(m.path)|\(m.page)|\(m.y)|\(to.page)|\(to.y)", root: store.folder, path: m.path,
+                                                     from: (page: m.page, y: m.y), to: to, width: 900)
+            guard x.id == q.id else { return }
+            ms = drawn
         }
         msLooked = true
     }
@@ -699,7 +708,11 @@ struct P1ResultsView: View {
         } else {
             ProgressView().task(id: x.id) {
                 let d = await BankLibrary.shared.question(workstreamId, paper: x.row.paper, q: x.row.q, folder: store.folder)
-                if let m = d?.markscheme, let img = BankClip.pdf(root: store.folder, path: m.path, from: (page: m.page, y: m.y), to: m.to ?? (page: m.page, y: 1.0), width: 900) { ms[x.id] = img }
+                if let m = d?.markscheme {
+                    let to = m.to ?? (page: m.page, y: 1.0)
+                    if let img = await BankClip.rememberedPDF("ms|\(m.path)|\(m.page)|\(m.y)|\(to.page)|\(to.y)", root: store.folder, path: m.path,
+                                                             from: (page: m.page, y: m.y), to: to, width: 900) { ms[x.id] = img }
+                }
             }
         }
     }

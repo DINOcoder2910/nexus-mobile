@@ -28,10 +28,15 @@ final class StudyPhoneTests: XCTestCase {
         if !e.waitForExistence(timeout: 8) { e = app.buttons[id].firstMatch }
         // a list only keeps the rows on screen: a row that is gone may be above (the page is still scrolled down), so look up first, then down
         let list = app.collectionViews.firstMatch
+        // slow swipes, back the other way once the row is seen: a fast swipe flew past the units card once the Study page had more
+        // tools above it (Dec 2)
         var tries = 0
         while !e.exists && tries < 4 { list.swipeDown(); tries += 1 }
         tries = 0
-        while !(e.exists && e.isHittable) && tries < 8 { list.swipeUp(); tries += 1 }
+        while !(e.exists && e.isHittable) && tries < 12 {
+            if e.exists && e.frame.midY < list.frame.midY { list.swipeDown(velocity: .slow) } else { list.swipeUp(velocity: .slow) }
+            tries += 1
+        }
         XCTAssertTrue(e.waitForExistence(timeout: 5), why)
         e.tap()
     }

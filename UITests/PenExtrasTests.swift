@@ -175,6 +175,11 @@ final class PenExtrasTests: XCTestCase {
         XCTAssertTrue(hint.waitForExistence(timeout: 5), "no hint in the Select tool's row")
         let one = NSPredicate(format: "label BEGINSWITH '1 stroke picked'")
         XCTAssertTrue(app.staticTexts.matching(one).firstMatch.waitForExistence(timeout: 5), "the lasso should hold the blue line: \(hint.label)")
+        // attaching lives in the row: with the Select tool a touch and hold on ink is PencilKit's own colour menu
+        let attach = app.buttons["lasso-attach"].firstMatch
+        XCTAssertTrue(attach.waitForExistence(timeout: 5), "no Attach to text in the Select tool's row")
+        XCTAssertEqual(attach.label, "Attach to text")
+        shot("extras-lasso-attach-\(theme)")
         let green = colours("Change to this colour").element(boundBy: 3)
         XCTAssertTrue(green.waitForExistence(timeout: 5), "no colours in the Select tool's row")
         green.tap()

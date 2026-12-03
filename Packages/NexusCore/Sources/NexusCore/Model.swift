@@ -34,7 +34,9 @@ public struct Repeat: Hashable {
         case "week":
             let names = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
             var out: [Int] = []
-            for w in on.map({ $0.lowercased() }) where !w.isEmpty {
+            // "mon fri" in one entry is two days, as on the laptop
+            let words = on.flatMap { entry in entry.lowercased().split(whereSeparator: { c in c == "," || c == " " }).map(String.init) }
+            for w in words where !w.isEmpty {
                 guard w.count >= 3, let i = names.firstIndex(where: { $0.hasPrefix(w) }) else { return nil }
                 out.append(i)
             }
@@ -55,6 +57,25 @@ public struct Repeat: Hashable {
             }
         }
         return nil
+    }
+
+    /// Whether it falls on `day`: one of its weekdays and not after `until` (false for an unknown shape). The laptop's core
+    /// `repeat.rs` and the shared cases in `Fixtures/shared/repeat` have the same rule.
+    public func falls(on day: String, anchor: String?) -> Bool {
+        guard let ds = days(anchor: anchor) else { return false }
+        if let u = until { guard Days.isIso(u), day <= u else { return false } }
+        return ds.map { $0.contains(Days.weekday(day)) } ?? true
+    }
+
+    /// Days more than this before today drop off a repeat's `ticked:` list when it is written.
+    public static let keepTickedDays = 14
+
+    /// The `ticked:` list after a tick (`done`) or untick of `day`: sorted, each day once, days before `today` - 14 dropped.
+    public static func ticked(_ list: [String], day: String, done: Bool, today: String) -> [String] {
+        let from = Days.isIso(today) ? Days.add(today, -keepTickedDays) : ""
+        var out = list.filter { Days.isIso($0) && $0 >= from && $0 != day }
+        if done && Days.isIso(day) { out.append(day) }
+        return Array(Set(out)).sorted()
     }
 
     public var text: String {
@@ -81,6 +102,8 @@ public struct NexusTask: Identifiable, Hashable {
     public var waitingSince: String?
     public var every: Repeat?
     public var everyRaw: String?
+    /// A repeat's ticked days (`ticked:`): a tick on a live repeat records its day here instead of setting `done`.
+    public var tickedDays: [String] = []
     /// Its own flag or a parked parent's.
     public var someday = false
     public var ownSomeday = false
@@ -104,6 +127,32 @@ public struct NexusTask: Identifiable, Hashable {
 
     public var estHours: Double? { hoursOf(est) }
     public var plannedDays: [String] { plan.map(\.day) }
+
+    // MARK: repeats (the laptop's core repeat.rs)
+
+    /// The day a weekly repeat with no day keeps the weekday of: its added day, else its first planned day.
+    public var repeatAnchor: String? {
+        if let a = added, a.count >= 10, Days.isIso(String(a.prefix(10))) { return String(a.prefix(10)) }
+        return plannedDays.first(where: Days.isIso)
+    }
+    /// An open repeat that falls on `day`.
+    public func repeats(on day: String) -> Bool { !done && (every?.falls(on: day, anchor: repeatAnchor) ?? false) }
+    /// A repeat whose `day` is ticked.
+    public func ticked(on day: String) -> Bool { every != nil && tickedDays.contains(day) }
+    /// The day a tick on `day` records in `ticked:`: the repeat's next day from `day` (`day` itself when it falls then) while it is
+    /// live; nil for a task that is not an open repeat, or a repeat that is over (the tick then sets `done`).
+    public func tickDay(_ day: String) -> String? {
+        guard !done, let n = every?.next(today: day, anchor: repeatAnchor), n.live else { return nil }
+        return n.day
+    }
+    /// The ticked day an untick on `day` takes out (`day`, else the day a tick on `day` records), or nil for an ordinary untick.
+    public func untickDay(_ day: String) -> String? {
+        guard !done, every != nil else { return nil }
+        if tickedDays.contains(day) { return day }
+        return tickDay(day).flatMap { tickedDays.contains($0) ? $0 : nil }
+    }
+    /// Done as far as `day` goes: a repeat whose day is ticked, any other task when done.
+    public func isDone(on day: String) -> Bool { done || untickDay(day) != nil }
     public func time(on day: String) -> String? { plan.first { $0.day == day }?.time }
     /// Title with `[[links]]` shown as their text.
     public var text: String {

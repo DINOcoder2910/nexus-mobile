@@ -115,9 +115,11 @@ public enum TodayPlan {
         let gapsAll = gaps(busyToday, from: dayFrom, to: dayTo)
 
         let listIds = Set(list.map(\.id))
-        let done = p.s.order.compactMap { p.s.tasks[$0] }
+        var done = p.s.order.compactMap { p.s.tasks[$0] }
             .filter { $0.done && $0.doneOn.map { $0.hasPrefix(today) } == true && !listIds.contains($0.id) && ($0.plannedDays.contains(today) || $0.due == today) }
             .sorted { ($0.doneOn ?? "") < ($1.doneOn ?? "") }
+        // and a repeat whose today is ticked (it stays open, so after the ones ticked for good)
+        done += p.open.filter { $0.ticked(on: today) && !listIds.contains($0.id) }
 
         // Next up: a timed task going on or next; else the first in your list
         let timedNext = list.compactMap { t -> (Int, NexusTask)? in
@@ -229,7 +231,7 @@ public enum WeekPlan {
         let count = max(1, count)
         for i in 0..<count {
             let d = Days.add(start, i)
-            let rows = d >= today ? p.planned(on: d) : []
+            let rows = d >= today ? p.dayRows(on: d) : []
             let busy = TodayPlan.busy(rows, on: d, events: events(d))
             let free = TodayPlan.gaps(busy, from: d == today ? max(now, TodayPlan.dayFrom) : TodayPlan.dayFrom, to: TodayPlan.dayTo)
             days.append(Day(date: d, planned: rows, deadlines: p.open.filter { $0.due == d }, load: rows.reduce(0) { $0 + TodayPlan.minutes($1) },
@@ -255,11 +257,13 @@ public enum WeekPlan {
 }
 
 extension Planning {
-    /// A day's list as Today has it: planned that day, and due that day without being planned for it (not a repeat), open, in the
-    /// one order.
+    /// A day's list as Today has it (the laptop's core `day_plan`): planned that day, due that day without being planned for it (not
+    /// a repeat), and the repeats that fall that day; open, a repeat ticked that day left out; in the one order.
     public func dayPlan(on day: String) -> [NexusTask] {
-        let planned = open.filter { $0.plannedDays.contains(day) }
-        let due = open.filter { $0.due == day && !$0.plannedDays.contains(day) && $0.every == nil && $0.everyRaw == nil }
-        return DayOrder.sorted(planned + due, keys: s.dayOrder[day] ?? [], dayStart: dayStart) { DayOrder.Facts(id: $0.id, time: $0.time(on: day), due: $0.due, file: $0.file, pos: $0.order) }
+        let all = open.filter { !$0.ticked(on: day) }
+        let planned = all.filter { $0.plannedDays.contains(day) }
+        let due = all.filter { $0.due == day && !$0.plannedDays.contains(day) && $0.every == nil && $0.everyRaw == nil }
+        let repeats = all.filter { $0.repeats(on: day) && !$0.plannedDays.contains(day) }
+        return DayOrder.sorted(planned + due + repeats, keys: s.dayOrder[day] ?? [], dayStart: dayStart) { DayOrder.Facts(id: $0.id, time: $0.time(on: day), due: $0.due, file: $0.file, pos: $0.order) }
     }
 }
