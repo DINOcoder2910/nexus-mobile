@@ -15,6 +15,8 @@ struct NexusMobileApp: App {
     init() {
         // the kit's type (Gabarito and Onest), before the first window draws
         KitFonts.register()
+        // the day start chosen in Settings, before anything works out today
+        Days.loadDayStart()
         WebRender.warmUp()
         // Applications' Ask Claude opens the Claude chat on its own conversation, with what the page shows
         AppsData.askHandler = { looking, ctx in ClaudeChatSession.open(conversation: "apps", looking: looking, context: { ctx }) }
