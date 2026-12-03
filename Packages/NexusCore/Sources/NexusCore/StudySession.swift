@@ -58,7 +58,7 @@ public struct StudySession: Sendable {
         self.show = deck.flip ? show : nil
         self.tag = deck.flip ? tag : ""
         self.practise = practise
-        ids = Self.cardIds(deck, tag: self.tag)
+        ids = Self.cardIds(deck, tag: self.tag, dir: self.dir)
         let q = FSRS.sessionQueue(ids, states, now, newLimit: newLimit, all: practise)
         if q.isEmpty { return nil }
         queue = q
@@ -69,11 +69,14 @@ public struct StudySession: Sendable {
     }
 
     /// The cards a session asks: every card, or a flip deck's cards with the tag.
-    public static func cardIds(_ deck: StudyDeck, tag: String) -> [String] {
-        deck.cards.filter { tag.isEmpty || $0.tags.contains(tag) }.map(\.id)
+    /// (a picture card is asked one way only: its picture)
+    public static func cardIds(_ deck: StudyDeck, tag: String, dir: StudyDeck.Direction = .forward) -> [String] {
+        deck.cards.filter { (tag.isEmpty || $0.tags.contains(tag)) && (dir == .forward || !$0.isPicture) }.map(\.id)
     }
 
     public var card: StudyDeck.Card? { current.flatMap { id in deck.cards.first { $0.id == id } } }
+    /// How the current card is asked: a picture card is always turned over (its answer is on the picture).
+    public var cardMode: Mode { card?.isPicture == true ? .flip : mode }
 
     /// The current card as asked: its prompt, answer and what else counts.
     public var side: StudyDeck.Side? {
@@ -83,7 +86,7 @@ public struct StudySession: Sendable {
 
     /// The grade Enter takes: none for flip (you grade yourself), Good when right, Hard for capitals only, else Again.
     public var suggested: Int? {
-        guard mode != .flip, phase == .shown else { return nil }
+        guard cardMode != .flip, phase == .shown else { return nil }
         return result == .right ? 3 : result == .case ? 2 : 1
     }
 
@@ -121,7 +124,7 @@ public struct StudySession: Sendable {
         guard phase == .shown, let cur = current else { return nil }
         let prev = states[cur]
         var next = FSRS.review(prev ?? SRSCard(), g, now)
-        next.log = (prev?.log ?? []) + [.init(at: now, grade: min(4, max(1, g)), mode: mode.rawValue)]
+        next.log = (prev?.log ?? []) + [.init(at: now, grade: min(4, max(1, g)), mode: cardMode.rawValue)]
         history.append(Step(card: cur, prev: prev, queue: queue, done: done, right: right, reviewed: reviewed))
         states[cur] = next
         if !reviewed.contains(cur) { reviewed.insert(cur); if g >= 3 { right += 1 } }
@@ -139,7 +142,7 @@ public struct StudySession: Sendable {
         states[last.card] = last.prev
         queue = last.queue; done = last.done; right = last.right; reviewed = last.reviewed
         current = last.card; phase = .ask; typed = ""; result = nil; picked = nil
-        choices = mode == .mcq ? card.map { deck.choices($0, dir, seed: seed + String(done)) } : nil
+        choices = cardMode == .mcq ? card.map { deck.choices($0, dir, seed: seed + String(done)) } : nil
         return practise ? nil : (last.card, last.prev)
     }
 
@@ -151,7 +154,7 @@ public struct StudySession: Sendable {
         current = queue.isEmpty ? nil : queue.removeFirst()
         phase = current == nil ? .end : .ask
         typed = ""; result = nil; picked = nil
-        choices = mode == .mcq ? card.map { deck.choices($0, dir, seed: seed + String(done)) } : nil
+        choices = cardMode == .mcq ? card.map { deck.choices($0, dir, seed: seed + String(done)) } : nil
     }
 
     // MARK: a deck's numbers
