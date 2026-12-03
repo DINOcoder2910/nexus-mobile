@@ -560,9 +560,12 @@ struct Sidebar: View {
     private func subjectParts(_ w: Workstream, indent: Int) -> some View {
         let pad = CGFloat(indent) * 18
         let lib = StudyLibrary.shared
-        part(w.id, .tasks, "Tasks", "checklist", count: store.planning.openCount(w.id).nonZero, pad: pad)
+        if !SubjectPage.isOff(w.id, .tasks) {
+            part(w.id, .tasks, "Tasks", "checklist", count: store.planning.openCount(w.id).nonZero, pad: pad)
+        }
         let nbs = subjectNotebooks(w)
         let nbOpen = isOpen("nb:" + w.id)
+        if !SubjectPage.isOff(w.id, .notebooks) {
         HStack(spacing: 2) {
             Color.clear.frame(width: pad, height: 1)
             arrow(nbOpen, name: "Notebooks of " + w.name) { setOpen("nb:" + w.id, !nbOpen) }
@@ -594,7 +597,8 @@ struct Sidebar: View {
                 }
             }
         }
-        if lib.study(w.id) != nil {
+        }
+        if lib.study(w.id) != nil, !SubjectPage.isOff(w.id, .study) {
             let due = lib.due(w.id)
             HStack(spacing: 2) {
                 Color.clear.frame(width: pad + Self.arrowWidth, height: 1)
@@ -609,7 +613,9 @@ struct Sidebar: View {
             .tag(SidebarItem.part(w.id, .study))
             .accessibilityIdentifier("subject-study-" + w.id)
         }
-        part(w.id, .files, "Files", "folder", count: nil, pad: pad)
+        if !SubjectPage.isOff(w.id, .files) {
+            part(w.id, .files, "Files", "folder", count: nil, pad: pad)
+        }
     }
 
     /// One of a subject's parts: it shows that part on the subject's own page (the page's switch says the same), so the sidebar and

@@ -21,7 +21,12 @@ struct SubjectPage: View {
     @State private var actions = NotebookActions()
     @State private var wsActions = WorkstreamActions()
 
-    enum Tab: Hashable { case overview, tasks, notebooks, study, files }
+    enum Tab: String, Hashable { case overview, tasks, notebooks, study, files }
+
+    /// A tab he turned off for this subject (nexus.yaml `sidebar: tabs:`, the laptop's right-click on a tab); Overview never is.
+    static func isOff(_ subject: String, _ t: Tab) -> Bool {
+        t != .overview && (SidebarLayoutModel.shared.layout.tabs[subject] ?? []).contains(t.rawValue)
+    }
 
     private var lib: StudyLibrary { StudyLibrary.shared }
 
@@ -37,7 +42,8 @@ struct SubjectPage: View {
         var t: [(Tab, String)] = [(.overview, "Overview"), (.tasks, "Tasks"), (.notebooks, "Notebooks")]
         if lib.study(w.id) != nil { t.append((.study, "Study")) }
         t.append((.files, "Files"))
-        return t
+        let now = tab.wrappedValue
+        return t.filter { $0.0 == now || !Self.isOff(w.id, $0.0) }
     }
 
     @ViewBuilder
