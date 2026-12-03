@@ -70,10 +70,16 @@ final class PictureCardsTests: XCTestCase {
         sleep(2)
         let study = el("sidebar-Study")
         if !study.waitForExistence(timeout: 5) {
-            for name in ["ToggleSidebar", "Show Sidebar", "Sidebar"] where !study.exists {
+            for name in ["ToggleSidebar", "Show Sidebar"] where !study.exists {
                 let b = app.buttons[name].firstMatch
                 if b.exists && b.isHittable { b.tap(); sleep(2) }
             }
+        }
+        // the sidebar comes back scrolled down to the board's notebook; Study is near its top
+        let list = app.collectionViews["Sidebar"].firstMatch
+        for _ in 0..<6 where !(study.exists && study.isHittable) && list.exists {
+            list.swipeDown()
+            sleep(1)
         }
         XCTAssertTrue(study.waitForExistence(timeout: 8), "no Study row")
         study.tap()
