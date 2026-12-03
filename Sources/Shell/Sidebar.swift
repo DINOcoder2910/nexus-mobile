@@ -89,7 +89,9 @@ struct Sidebar: View {
         .workstreamPrompts(wsActions, store: store)
         .onAppear {
             wsActions.made = { id in if !pushes { selection = .subject(id) } }
-            if !pushes { followScreen() }
+            // the sidebar shown again over an open board (its Sidebar button): the board's row stays lit, not its notebook's page
+            // (Dec 3 2026: SidebarSpeedTests "Page 04's row isn't the selected one")
+            if !pushes, let b = store.openBoard { listPick = .board(b.path) } else if !pushes { followScreen() }
         }
         // the subject's page showing another part (its switch, Review): the list lights that part
         .onChange(of: shownPart) { _, _ in if !pushes { followScreen() } }
