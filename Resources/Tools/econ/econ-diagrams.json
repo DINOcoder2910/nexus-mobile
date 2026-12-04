@@ -1,0 +1,389 @@
+{
+ "note": "Made by nexus desktop/tools/econ-diagrams.mjs from econDiagrams.tsx; do not edit here.",
+ "diagrams": [
+  {
+   "id": "circular-flow",
+   "title": "Circular flow of income",
+   "units": [
+    "3.1"
+   ],
+   "check": [
+    "Households and firms",
+    "Income flow (factor payments) from firms to households",
+    "Expenditure flow from households to firms",
+    "Leakages: saving, taxes, imports",
+    "Injections: investment, government spending, exports",
+    "The financial sector, government and the rest of the world as the three middle boxes"
+   ],
+   "explain": "Firms pay households incomes (wages, rent, interest, profit) for the factors of production, and households spend that income on firms' output. Some income leaks out as saving, taxes and imports; injections of investment, government spending and exports flow back in. National income rises when injections exceed leakages and falls when leakages exceed injections.",
+   "cues": [
+    "circular flow",
+    "leakages",
+    "injections",
+    "national income"
+   ]
+  },
+  {
+   "id": "business-cycle",
+   "title": "The business cycle",
+   "units": [
+    "3.1"
+   ],
+   "check": [
+    "Axes: real GDP and time",
+    "The long-term growth trend (potential output)",
+    "Actual output fluctuating around the trend",
+    "Peak and trough labelled",
+    "Expansion and contraction (recession) phases labelled"
+   ],
+   "explain": "Actual real GDP rises and falls around the long-term growth trend, which shows potential output. In an expansion output grows faster than trend to a peak, where it is above potential (an inflationary gap); in a contraction it falls to a trough below potential (a deflationary gap), and two quarters of falling real GDP is a recession.",
+   "cues": [
+    "business cycle",
+    "recession",
+    "boom",
+    "fluctuations"
+   ]
+  },
+  {
+   "id": "ad-as",
+   "title": "AD and AS: short-run equilibrium",
+   "units": [
+    "3.2"
+   ],
+   "check": [
+    "Axes: average price level and real GDP",
+    "AD sloping down",
+    "SRAS sloping up",
+    "Equilibrium where they cross",
+    "P and Y marked on the axes"
+   ],
+   "explain": "AD slopes down because a lower price level raises real wealth (the wealth effect), lowers interest rates and makes exports cheaper. SRAS slopes up because, with wages fixed in the short run, a higher price level raises firms' profits from producing more. Equilibrium is where AD meets SRAS, at price level P and real GDP Y.",
+   "cues": [
+    "equilibrium",
+    "aggregate demand",
+    "aggregate supply",
+    "price level"
+   ]
+  },
+  {
+   "id": "lras",
+   "title": "Long-run equilibrium (neoclassical)",
+   "units": [
+    "3.2"
+   ],
+   "check": [
+    "LRAS vertical at potential output (Yp)",
+    "AD and SRAS crossing on the LRAS",
+    "P and Yp marked",
+    "Labelled as long-run equilibrium"
+   ],
+   "explain": "In the neoclassical view, LRAS is vertical at potential output, set by the quantity and quality of resources, not the price level. The economy is in long-run equilibrium where AD and SRAS meet on LRAS: there is no output gap and unemployment is at its natural rate.",
+   "cues": [
+    "long run",
+    "potential output",
+    "full employment",
+    "neoclassical"
+   ]
+  },
+  {
+   "id": "inflationary-gap",
+   "title": "An inflationary gap",
+   "units": [
+    "3.2",
+    "3.3"
+   ],
+   "check": [
+    "LRAS at Yp",
+    "AD shifted right to AD2",
+    "New equilibrium beyond Yp (Y2 > Yp)",
+    "Higher price level P2",
+    "The gap between Yp and Y2 labelled"
+   ],
+   "explain": "When AD rises (AD1 to AD2) the economy produces beyond potential output: real GDP Y2 is above Yp and unemployment falls below its natural rate. The price level rises from P1 to P2. In the neoclassical long run, rising wages shift SRAS left until output returns to Yp at a still higher price level.",
+   "cues": [
+    "inflationary gap",
+    "overheating",
+    "boom",
+    "demand-pull"
+   ]
+  },
+  {
+   "id": "deflationary-gap",
+   "title": "A deflationary (recessionary) gap",
+   "units": [
+    "3.2",
+    "3.3"
+   ],
+   "check": [
+    "LRAS at Yp",
+    "AD shifted left to AD2",
+    "New equilibrium below Yp (Y2 < Yp)",
+    "Lower price level P2",
+    "The gap between Y2 and Yp labelled"
+   ],
+   "explain": "When AD falls (AD1 to AD2) real GDP falls below potential output to Y2 and the price level falls to P2. The difference between Y2 and Yp is the deflationary gap: there is spare capacity and cyclical unemployment. Neoclassical economists argue wages fall and SRAS shifts right in time; Keynesians argue wages are sticky, so the gap can last.",
+   "cues": [
+    "deflationary gap",
+    "recessionary gap",
+    "recession",
+    "cyclical unemployment"
+   ]
+  },
+  {
+   "id": "keynesian-as",
+   "title": "The Keynesian AS curve",
+   "units": [
+    "3.2"
+   ],
+   "check": [
+    "AS horizontal at low output (spare capacity)",
+    "Upward-sloping middle section",
+    "Vertical at full-employment output (Yf)",
+    "AD crossing in the horizontal part",
+    "A deflationary gap between Y1 and Yf"
+   ],
+   "explain": "Keynesians argue that with a lot of spare capacity output can rise without the price level rising, so AS is horizontal; as resources become scarce, bottlenecks push prices up; at full-employment output Yf the curve is vertical. An economy can sit in equilibrium below Yf (AD1 here) for a long time, which is why Keynesians favour demand-side policy in a recession.",
+   "cues": [
+    "Keynesian",
+    "spare capacity",
+    "full employment",
+    "sticky wages"
+   ]
+  },
+  {
+   "id": "multiplier",
+   "title": "The multiplier effect on AD",
+   "units": [
+    "3.2",
+    "3.6"
+   ],
+   "check": [
+    "AD1 to AD2: the initial injection (e.g. ΔG)",
+    "AD2 to AD3: the multiplier effect",
+    "Real GDP rising Y1 to Y2 to Y3",
+    "The multiplier formula k = 1 / (1 − MPC)",
+    "An AS curve (Keynesian with spare capacity)"
+   ],
+   "explain": "An injection such as higher government spending shifts AD right by the amount spent (AD1 to AD2). That spending becomes income for households, who spend a fraction (the MPC) of it, which becomes someone else's income, and so on: AD shifts further, to AD3. The final rise in real GDP is k times the injection, where k = 1 / (1 − MPC). With spare capacity the price level barely rises.",
+   "cues": [
+    "multiplier",
+    "government spending",
+    "injection",
+    "fiscal stimulus"
+   ]
+  },
+  {
+   "id": "demand-pull",
+   "title": "Demand-pull inflation",
+   "units": [
+    "3.3",
+    "3.5",
+    "3.6"
+   ],
+   "check": [
+    "AD1 shifting right to AD2",
+    "Upward-sloping SRAS",
+    "Price level rising P1 to P2",
+    "Real GDP rising Y1 to Y2",
+    "A cause of the AD shift named (consumption, investment, G, net exports)"
+   ],
+   "explain": "An increase in a component of AD (higher consumption from rising confidence, lower interest rates, more government spending) shifts AD right from AD1 to AD2. Near full capacity firms meet the extra demand only at higher costs, so the price level rises from P1 to P2 as output rises from Y1 to Y2.",
+   "cues": [
+    "demand-pull",
+    "inflation",
+    "aggregate demand increases"
+   ]
+  },
+  {
+   "id": "cost-push",
+   "title": "Cost-push inflation (stagflation)",
+   "units": [
+    "3.3"
+   ],
+   "check": [
+    "SRAS1 shifting left to SRAS2",
+    "AD unchanged",
+    "Price level rising P1 to P2",
+    "Real GDP falling Y1 to Y2",
+    "A cause named (oil, wages, raw materials, a weaker currency)"
+   ],
+   "explain": "A rise in firms' costs, such as higher oil prices or wages, shifts SRAS left from SRAS1 to SRAS2. The price level rises from P1 to P2 while real GDP falls from Y1 to Y2, so inflation and unemployment rise together: stagflation. Demand-side policy faces a dilemma, since fighting inflation deepens the fall in output.",
+   "cues": [
+    "cost-push",
+    "stagflation",
+    "oil prices",
+    "supply shock",
+    "wages"
+   ]
+  },
+  {
+   "id": "lras-shift",
+   "title": "Supply-side growth: LRAS shifts right",
+   "units": [
+    "3.3",
+    "3.7"
+   ],
+   "check": [
+    "LRAS1 shifting right to LRAS2",
+    "Potential output rising Yp1 to Yp2",
+    "AD shown",
+    "Price level falling (or rising less) P1 to P2",
+    "A cause named (education, infrastructure, technology, deregulation)"
+   ],
+   "explain": "Supply-side policies and investment raise the quantity or quality of factors of production, shifting LRAS right from LRAS1 to LRAS2. Potential output rises from Yp1 to Yp2, so the economy can grow without inflation; with AD unchanged the price level falls from P1 to P2. This is long-term growth, as opposed to the short-term growth of a rise in AD.",
+   "cues": [
+    "supply-side",
+    "potential output",
+    "long-term growth",
+    "productivity"
+   ]
+  },
+  {
+   "id": "ppc-growth",
+   "title": "Economic growth on a PPC",
+   "units": [
+    "3.3"
+   ],
+   "check": [
+    "Axes: two goods (capital and consumer goods)",
+    "PPC1 bowed out",
+    "PPC2 shifted outward (growth in potential)",
+    "A point inside the curve (unemployment, actual vs potential)",
+    "Arrows from the point to the curve and between curves"
+   ],
+   "explain": "The PPC shows the combinations of two goods an economy can make with all its resources. A point inside it (A) means unemployed resources; moving to the curve is a rise in actual output. An outward shift from PPC1 to PPC2 is a rise in potential output, from more or better resources or technology.",
+   "cues": [
+    "production possibilities",
+    "PPC",
+    "growth",
+    "unemployed resources"
+   ]
+  },
+  {
+   "id": "labour-market",
+   "title": "Real-wage (disequilibrium) unemployment",
+   "units": [
+    "3.3"
+   ],
+   "check": [
+    "Axes: real wage and quantity of labour",
+    "Demand for labour (ADL) sloping down",
+    "Supply of labour (ASL) sloping up",
+    "A wage set above equilibrium (Wmin)",
+    "Unemployment: the gap between labour supplied and demanded at Wmin"
+   ],
+   "explain": "When a minimum wage or union bargaining holds the real wage at Wmin, above the equilibrium We, firms demand less labour (Qd) than workers supply (Qs). The gap Qs − Qd is real-wage unemployment. It is a cost to weigh against the minimum wage's benefits for low-paid workers.",
+   "cues": [
+    "minimum wage",
+    "real wage",
+    "labour market",
+    "disequilibrium unemployment"
+   ]
+  },
+  {
+   "id": "phillips-sr",
+   "title": "The short-run Phillips curve",
+   "units": [
+    "3.3"
+   ],
+   "check": [
+    "Axes: inflation rate and unemployment rate",
+    "SRPC sloping down, convex",
+    "Two points showing the trade-off",
+    "The trade-off explained (lower unemployment, higher inflation)"
+   ],
+   "explain": "The short-run Phillips curve shows an inverse relationship between inflation and unemployment: when AD rises, unemployment falls but inflation rises (A to B). Governments seemed to face a trade-off, choosing a point on the curve. The stagflation of the 1970s broke the simple relationship.",
+   "cues": [
+    "Phillips curve",
+    "trade-off",
+    "inflation and unemployment"
+   ]
+  },
+  {
+   "id": "phillips-lr",
+   "title": "The long-run Phillips curve",
+   "units": [
+    "3.3"
+   ],
+   "check": [
+    "LRPC vertical at the natural rate of unemployment (NRU)",
+    "SRPC1 and a higher SRPC2",
+    "A → B (short run) → C (long run) marked",
+    "Higher inflation, same unemployment in the long run",
+    "Expectations explained"
+   ],
+   "explain": "Unemployment pushed below the natural rate (A to B) raises inflation. Workers then expect higher inflation and demand higher wages, so the SRPC shifts up to SRPC2 and unemployment returns to the natural rate at a higher inflation rate (C). In the long run the Phillips curve is vertical at the NRU: there is no lasting trade-off, so only supply-side policy lowers the NRU.",
+   "cues": [
+    "long-run Phillips",
+    "natural rate",
+    "expectations",
+    "no trade-off"
+   ]
+  },
+  {
+   "id": "lorenz",
+   "title": "Lorenz curve and the Gini coefficient",
+   "units": [
+    "3.4"
+   ],
+   "check": [
+    "Axes: cumulative % of population and of income (both to 100%)",
+    "Line of perfect equality (the diagonal)",
+    "Lorenz curve bowed below it",
+    "Area A (between) and B (below) labelled",
+    "Gini = A / (A + B)",
+    "A curve closer to the diagonal after taxes and transfers"
+   ],
+   "explain": "The Lorenz curve shows the share of income received by each cumulative share of the population; the diagonal is perfect equality. The further the curve bows from the diagonal, the more unequal the distribution. The Gini coefficient is area A divided by A + B, from 0 (equal) to 1. Progressive taxes and transfers move the curve towards the diagonal and lower the Gini.",
+   "cues": [
+    "Lorenz",
+    "Gini",
+    "inequality",
+    "income distribution",
+    "progressive tax"
+   ]
+  },
+  {
+   "id": "money-market",
+   "title": "The money market and the interest rate",
+   "units": [
+    "3.5"
+   ],
+   "check": [
+    "Axes: interest rate and quantity of money",
+    "Money supply vertical (set by the central bank)",
+    "Money demand sloping down",
+    "Sm1 shifting to Sm2 (expansionary)",
+    "The interest rate falling i1 to i2"
+   ],
+   "explain": "The central bank sets the money supply, so Sm is vertical; money demand slopes down because a higher interest rate raises the cost of holding money. When the central bank increases the money supply (Sm1 to Sm2, expansionary monetary policy) the interest rate falls from i1 to i2, which encourages borrowing for consumption and investment and so raises AD.",
+   "cues": [
+    "interest rate",
+    "money supply",
+    "central bank",
+    "monetary policy"
+   ]
+  },
+  {
+   "id": "crowding-out",
+   "title": "Crowding out (loanable funds)",
+   "units": [
+    "3.6"
+   ],
+   "check": [
+    "Axes: real interest rate and quantity of loanable funds",
+    "Supply of loanable funds sloping up",
+    "Demand shifting right as the government borrows (D1 to D2)",
+    "The interest rate rising r1 to r2",
+    "Private investment crowded out"
+   ],
+   "explain": "To finance a deficit the government borrows, raising the demand for loanable funds from D1 to D2. The real interest rate rises from r1 to r2, so firms and households borrow less: private investment and consumption are crowded out, which weakens the multiplier of expansionary fiscal policy. Crowding out is small when there is a lot of spare capacity and saving.",
+   "cues": [
+    "crowding out",
+    "budget deficit",
+    "government borrowing",
+    "interest rates"
+   ]
+  }
+ ]
+}

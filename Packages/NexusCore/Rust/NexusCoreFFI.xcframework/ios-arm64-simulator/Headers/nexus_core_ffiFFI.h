@@ -243,6 +243,13 @@ typedef void (*UniffiForeignFutureCompleteVoid)(uint64_t, UniffiForeignFutureRes
     );
 
 #endif
+#ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_CLAUDE_KIT_METHOD0
+#define UNIFFI_FFIDEF_CALLBACK_INTERFACE_CLAUDE_KIT_METHOD0
+typedef void (*UniffiCallbackInterfaceClaudeKitMethod0)(uint64_t, RustBuffer, RustBuffer, RustBuffer, RustBuffer* _Nonnull, 
+        RustCallStatus *_Nonnull uniffiCallStatus
+    );
+
+#endif
 #ifndef UNIFFI_FFIDEF_CALLBACK_INTERFACE_HOST_ZONE_METHOD0
 #define UNIFFI_FFIDEF_CALLBACK_INTERFACE_HOST_ZONE_METHOD0
 typedef void (*UniffiCallbackInterfaceHostZoneMethod0)(uint64_t, int64_t, int32_t* _Nonnull, 
@@ -269,6 +276,15 @@ typedef void (*UniffiCallbackInterfacePdfKitMethod1)(uint64_t, RustBuffer, RustB
 typedef void (*UniffiCallbackInterfacePdfKitMethod2)(uint64_t, RustBuffer, uint32_t, uint32_t, RustBuffer* _Nonnull, 
         RustCallStatus *_Nonnull uniffiCallStatus
     );
+
+#endif
+#ifndef UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_CLAUDE_KIT
+#define UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_CLAUDE_KIT
+typedef struct UniffiVTableCallbackInterfaceClaudeKit {
+    UniffiCallbackInterfaceFree _Nonnull uniffiFree;
+    UniffiCallbackInterfaceClone _Nonnull uniffiClone;
+    UniffiCallbackInterfaceClaudeKitMethod0 _Nonnull ask;
+} UniffiVTableCallbackInterfaceClaudeKit;
 
 #endif
 #ifndef UNIFFI_FFIDEF_V_TABLE_CALLBACK_INTERFACE_HOST_ZONE
@@ -309,6 +325,26 @@ uint64_t uniffi_nexus_core_ffi_fn_constructor_backend_open(RustBuffer dir, RustC
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_BACKEND_CALL
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_BACKEND_CALL
 RustBuffer uniffi_nexus_core_ffi_fn_method_backend_call(uint64_t ptr, RustBuffer cmd, RustBuffer args, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_CLONE_CLAUDEKIT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_CLONE_CLAUDEKIT
+uint64_t uniffi_nexus_core_ffi_fn_clone_claudekit(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FREE_CLAUDEKIT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FREE_CLAUDEKIT
+void uniffi_nexus_core_ffi_fn_free_claudekit(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_INIT_CALLBACK_VTABLE_CLAUDEKIT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_INIT_CALLBACK_VTABLE_CLAUDEKIT
+void uniffi_nexus_core_ffi_fn_init_callback_vtable_claudekit(const UniffiVTableCallbackInterfaceClaudeKit* _Nonnull vtable
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_CLAUDEKIT_ASK
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_CLAUDEKIT_ASK
+RustBuffer uniffi_nexus_core_ffi_fn_method_claudekit_ask(uint64_t ptr, RustBuffer system, RustBuffer blocks, RustBuffer model, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_CLONE_HOSTZONE
@@ -428,6 +464,31 @@ RustBuffer uniffi_nexus_core_ffi_fn_func_core_version(RustCallStatus *_Nonnull o
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_DAY_ORDER_MINUTES
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_DAY_ORDER_MINUTES
+RustBuffer uniffi_nexus_core_ffi_fn_func_day_order_minutes(RustBuffer hm, uint32_t day_start, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_DAY_ORDER_PARSE
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_DAY_ORDER_PARSE
+RustBuffer uniffi_nexus_core_ffi_fn_func_day_order_parse(RustBuffer text, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_DAY_ORDER_SORT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_DAY_ORDER_SORT
+RustBuffer uniffi_nexus_core_ffi_fn_func_day_order_sort(RustBuffer facts, RustBuffer keys, uint32_t day_start, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_DAY_ORDER_TEXT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_DAY_ORDER_TEXT
+RustBuffer uniffi_nexus_core_ffi_fn_func_day_order_text(RustBuffer days, RustBuffer today, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_DAY_ORDER_WITH
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_DAY_ORDER_WITH
+RustBuffer uniffi_nexus_core_ffi_fn_func_day_order_with(RustBuffer days, RustBuffer day, RustBuffer keys, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_FSRS_DAY_START_OF
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_FSRS_DAY_START_OF
 int64_t uniffi_nexus_core_ffi_fn_func_fsrs_day_start_of(int64_t ms, uint32_t day_start, RustCallStatus *_Nonnull out_status
@@ -461,6 +522,31 @@ RustBuffer uniffi_nexus_core_ffi_fn_func_fsrs_until_words(int64_t due_ms, int64_
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_MATHS_CHECK
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_MATHS_CHECK
 RustBuffer uniffi_nexus_core_ffi_fn_func_maths_check(RustBuffer lines, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_REPEAT_DAYS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_REPEAT_DAYS
+RustBuffer uniffi_nexus_core_ffi_fn_func_repeat_days(RustBuffer freq, RustBuffer on, RustBuffer until, RustBuffer anchor, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_REPEAT_FALLS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_REPEAT_FALLS
+int8_t uniffi_nexus_core_ffi_fn_func_repeat_falls(RustBuffer freq, RustBuffer on, RustBuffer until, RustBuffer anchor, RustBuffer day, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_REPEAT_NEXT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_REPEAT_NEXT
+RustBuffer uniffi_nexus_core_ffi_fn_func_repeat_next(RustBuffer freq, RustBuffer on, RustBuffer until, RustBuffer anchor, RustBuffer from, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_REPEAT_TICKED
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_REPEAT_TICKED
+RustBuffer uniffi_nexus_core_ffi_fn_func_repeat_ticked(RustBuffer list, RustBuffer day, int8_t done, RustBuffer today, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_SET_CLAUDE
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_SET_CLAUDE
+void uniffi_nexus_core_ffi_fn_func_set_claude(uint64_t kit, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_SET_PDF_READER
@@ -805,6 +891,36 @@ uint16_t uniffi_nexus_core_ffi_checksum_func_core_version(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_DAY_ORDER_MINUTES
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_DAY_ORDER_MINUTES
+uint16_t uniffi_nexus_core_ffi_checksum_func_day_order_minutes(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_DAY_ORDER_PARSE
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_DAY_ORDER_PARSE
+uint16_t uniffi_nexus_core_ffi_checksum_func_day_order_parse(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_DAY_ORDER_SORT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_DAY_ORDER_SORT
+uint16_t uniffi_nexus_core_ffi_checksum_func_day_order_sort(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_DAY_ORDER_TEXT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_DAY_ORDER_TEXT
+uint16_t uniffi_nexus_core_ffi_checksum_func_day_order_text(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_DAY_ORDER_WITH
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_DAY_ORDER_WITH
+uint16_t uniffi_nexus_core_ffi_checksum_func_day_order_with(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_FSRS_DAY_START_OF
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_FSRS_DAY_START_OF
 uint16_t uniffi_nexus_core_ffi_checksum_func_fsrs_day_start_of(void
@@ -844,6 +960,36 @@ uint16_t uniffi_nexus_core_ffi_checksum_func_fsrs_until_words(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_MATHS_CHECK
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_MATHS_CHECK
 uint16_t uniffi_nexus_core_ffi_checksum_func_maths_check(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_REPEAT_DAYS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_REPEAT_DAYS
+uint16_t uniffi_nexus_core_ffi_checksum_func_repeat_days(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_REPEAT_FALLS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_REPEAT_FALLS
+uint16_t uniffi_nexus_core_ffi_checksum_func_repeat_falls(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_REPEAT_NEXT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_REPEAT_NEXT
+uint16_t uniffi_nexus_core_ffi_checksum_func_repeat_next(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_REPEAT_TICKED
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_REPEAT_TICKED
+uint16_t uniffi_nexus_core_ffi_checksum_func_repeat_ticked(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_SET_CLAUDE
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_SET_CLAUDE
+uint16_t uniffi_nexus_core_ffi_checksum_func_set_claude(void
     
 );
 #endif
@@ -904,6 +1050,12 @@ uint16_t uniffi_nexus_core_ffi_checksum_func_tutor_system_prompt(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_BACKEND_CALL
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_BACKEND_CALL
 uint16_t uniffi_nexus_core_ffi_checksum_method_backend_call(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_CLAUDEKIT_ASK
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_CLAUDEKIT_ASK
+uint16_t uniffi_nexus_core_ffi_checksum_method_claudekit_ask(void
     
 );
 #endif

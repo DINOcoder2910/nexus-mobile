@@ -773,6 +773,223 @@ public func FfiConverterTypeBackend_lower(_ value: Backend) -> UInt64 {
 
 
 /**
+ * The app's way to ask Claude (the API with the key, or the plan through the hub), so the backend's one-question jobs (marking
+ * an essay or an oral, checking a plan) run on the iPad and iPhone as on the laptop. `ask` is called on the job's own thread and
+ * may wait there: `blocks` is the message's content as the API takes it (JSON), `model` sonnet, haiku or opus; the answer is
+ * `{"text": …, "model": …}` or `{"error": …}`.
+ */
+public protocol ClaudeKit: AnyObject, Sendable {
+    
+    func ask(system: String, blocks: String, model: String)  -> String
+    
+}
+/**
+ * The app's way to ask Claude (the API with the key, or the plan through the hub), so the backend's one-question jobs (marking
+ * an essay or an oral, checking a plan) run on the iPad and iPhone as on the laptop. `ask` is called on the job's own thread and
+ * may wait there: `blocks` is the message's content as the API takes it (JSON), `model` sonnet, haiku or opus; the answer is
+ * `{"text": …, "model": …}` or `{"error": …}`.
+ */
+open class ClaudeKitImpl: ClaudeKit, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_nexus_core_ffi_fn_clone_claudekit(self.handle, $0) }
+    }
+    // No primary constructor declared for this class.
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_nexus_core_ffi_fn_free_claudekit(handle, $0) }
+    }
+
+    
+
+    
+open func ask(system: String, blocks: String, model: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_method_claudekit_ask(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(system),
+        FfiConverterString.lower(blocks),
+        FfiConverterString.lower(model),uniffiCallStatus
+    )
+})
+}
+    
+
+    
+}
+
+
+
+// Put the implementation in a struct so we don't pollute the top-level namespace
+fileprivate struct UniffiCallbackInterfaceClaudeKit {
+
+    // Create the VTable using a series of closures.
+    // Swift automatically converts these into C callback functions.
+    //
+    // Store the vtable directly.
+    static let vtable: UniffiVTableCallbackInterfaceClaudeKit = UniffiVTableCallbackInterfaceClaudeKit(
+        uniffiFree: { (uniffiHandle: UInt64) -> () in
+            do {
+                try FfiConverterTypeClaudeKit.handleMap.remove(handle: uniffiHandle)
+            } catch {
+                print("Uniffi callback interface ClaudeKit: handle missing in uniffiFree")
+            }
+        },
+        uniffiClone: { (uniffiHandle: UInt64) -> UInt64 in
+            do {
+                return try FfiConverterTypeClaudeKit.handleMap.clone(handle: uniffiHandle)
+            } catch {
+                fatalError("Uniffi callback interface ClaudeKit: handle missing in uniffiClone")
+            }
+        },
+        ask: { (
+            uniffiHandle: UInt64,
+            system: RustBuffer,
+            blocks: RustBuffer,
+            model: RustBuffer,
+            uniffiOutReturn: UnsafeMutablePointer<RustBuffer>,
+            uniffiCallStatus: UnsafeMutablePointer<RustCallStatus>
+        ) in
+            let makeCall = {
+                () throws -> String in
+                guard let uniffiObj = try? FfiConverterTypeClaudeKit.handleMap.get(handle: uniffiHandle) else {
+                    throw UniffiInternalError.unexpectedStaleHandle
+                }
+                return uniffiObj.ask(
+                     system: try FfiConverterString.lift(system),
+                     blocks: try FfiConverterString.lift(blocks),
+                     model: try FfiConverterString.lift(model)
+                )
+            }
+
+            
+            let writeReturn = { uniffiOutReturn.pointee = FfiConverterString.lower($0) }
+            uniffiTraitInterfaceCall(
+                callStatus: uniffiCallStatus,
+                makeCall: makeCall,
+                writeReturn: writeReturn
+            )
+        }
+    )
+
+    // Rust stores this pointer for future callback invocations, so it must live
+    // for the process lifetime (not just for the init function call).
+    //
+    // `nonisolated(unsafe)` is needed under Swift 6 strict concurrency.
+    // This is safe because the pointee is initialized once during static init
+    // and never mutated by either side of the FFI.  Its fields are C function pointers.
+    nonisolated(unsafe) static let vtablePtr: UnsafePointer<UniffiVTableCallbackInterfaceClaudeKit> = {
+        let ptr = UnsafeMutablePointer<UniffiVTableCallbackInterfaceClaudeKit>.allocate(capacity: 1)
+        ptr.initialize(to: vtable)
+        return UnsafePointer(ptr)
+    }()
+}
+
+private func uniffiCallbackInitClaudeKit() {
+    uniffi_nexus_core_ffi_fn_init_callback_vtable_claudekit(UniffiCallbackInterfaceClaudeKit.vtablePtr)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypeClaudeKit: FfiConverter {
+    fileprivate static let handleMap = UniffiHandleMap<ClaudeKit>()
+
+    typealias FfiType = UInt64
+    typealias SwiftType = ClaudeKit
+
+    public static func lift(_ handle: UInt64) throws -> ClaudeKit {
+        if ((handle & 1) == 0) {
+            // Rust-generated handle, construct a new class that uses the handle to implement the
+            // interface
+            return ClaudeKitImpl(unsafeFromHandle: handle)
+        } else {
+            // Swift-generated handle, get the object from the handle map
+            return try handleMap.remove(handle: handle)
+        }
+    }
+
+    public static func lower(_ value: ClaudeKit) -> UInt64 {
+         if let rustImpl = value as? ClaudeKitImpl {
+             // Rust-implemented object.  Clone the handle and return it
+            return rustImpl.uniffiCloneHandle()
+         } else {
+            // Swift object, generate a new vtable handle and return that.
+            return handleMap.insert(obj: value)
+         }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> ClaudeKit {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: ClaudeKit, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeClaudeKit_lift(_ handle: UInt64) throws -> ClaudeKit {
+    return try FfiConverterTypeClaudeKit.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypeClaudeKit_lower(_ value: ClaudeKit) -> UInt64 {
+    return FfiConverterTypeClaudeKit.lower(value)
+}
+
+
+
+
+
+
+/**
  * The device's time zone as the app knows it (Foundation's `TimeZone`): the offset from UTC in seconds at a moment.
  */
 public protocol HostZone: AnyObject, Sendable {
@@ -1853,6 +2070,31 @@ fileprivate struct FfiConverterOptionTypeMathsLine: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceUInt32: FfiConverterRustBuffer {
+    typealias SwiftType = [UInt32]
+
+    public static func write(_ value: [UInt32], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterUInt32.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [UInt32] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [UInt32]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterUInt32.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceString: FfiConverterRustBuffer {
     typealias SwiftType = [String]
 
@@ -1974,6 +2216,68 @@ public func coreVersion() -> String  {
 })
 }
 /**
+ * A time ("HH:MM") as minutes for a day's order; a time before the day's start hour counts after midnight.
+ */
+public func dayOrderMinutes(hm: String?, dayStart: UInt32) -> UInt32?  {
+    return try!  FfiConverterOptionUInt32.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_day_order_minutes(
+        FfiConverterOptionString.lower(hm),
+        FfiConverterUInt32.lower(dayStart),uniffiCallStatus
+    )
+})
+}
+/**
+ * nexus-day-order.yaml read: JSON `{day: [ids]}`.
+ */
+public func dayOrderParse(text: String?) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_day_order_parse(
+        FfiConverterOptionString.lower(text),uniffiCallStatus
+    )
+})
+}
+/**
+ * A day's rows in order (the laptop's dayorder.rs `compare`): `facts` JSON `[{key, time, due, path, pos}]`, `keys` the day's
+ * dragged order. The answer: the rows' positions, in their new order.
+ */
+public func dayOrderSort(facts: String, keys: [String], dayStart: UInt32) -> [UInt32]  {
+    return try!  FfiConverterSequenceUInt32.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_day_order_sort(
+        FfiConverterString.lower(facts),
+        FfiConverterSequenceString.lower(keys),
+        FfiConverterUInt32.lower(dayStart),uniffiCallStatus
+    )
+})
+}
+/**
+ * nexus-day-order.yaml written from JSON `{day: [ids]}`, the days before `today` - 14 dropped.
+ */
+public func dayOrderText(days: String, today: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_day_order_text(
+        FfiConverterString.lower(days),
+        FfiConverterString.lower(today),uniffiCallStatus
+    )
+})
+}
+/**
+ * JSON `{day: [ids]}` with `day` set to `keys` (an empty list removes it).
+ */
+public func dayOrderWith(days: String, day: String, keys: [String]) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_day_order_with(
+        FfiConverterString.lower(days),
+        FfiConverterString.lower(day),
+        FfiConverterSequenceString.lower(keys),uniffiCallStatus
+    )
+})
+}
+/**
  * The start of the Nexus day `ms` falls in.
  */
 public func fsrsDayStartOf(ms: Int64, dayStart: UInt32) -> Int64  {
@@ -2058,6 +2362,74 @@ public func mathsCheck(lines: [String]) -> MathsCheck  {
         FfiConverterSequenceString.lower(lines),uniffiCallStatus
     )
 })
+}
+/**
+ * An `every:`'s weekdays (0 = Sunday): JSON `null` when it isn't a repeat, `{"days": null}` for every day, else `{"days": [..]}`.
+ */
+public func repeatDays(freq: String, on: [String], until: String?, anchor: String?) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_repeat_days(
+        FfiConverterString.lower(freq),
+        FfiConverterSequenceString.lower(on),
+        FfiConverterOptionString.lower(until),
+        FfiConverterOptionString.lower(anchor),uniffiCallStatus
+    )
+})
+}
+/**
+ * Whether it falls on `day`.
+ */
+public func repeatFalls(freq: String, on: [String], until: String?, anchor: String?, day: String) -> Bool  {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_repeat_falls(
+        FfiConverterString.lower(freq),
+        FfiConverterSequenceString.lower(on),
+        FfiConverterOptionString.lower(until),
+        FfiConverterOptionString.lower(anchor),
+        FfiConverterString.lower(day),uniffiCallStatus
+    )
+})
+}
+/**
+ * The first day it falls on from `from`, and whether that day is still live (not after `until`): JSON `{day, live}` or `null`.
+ */
+public func repeatNext(freq: String, on: [String], until: String?, anchor: String?, from: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_repeat_next(
+        FfiConverterString.lower(freq),
+        FfiConverterSequenceString.lower(on),
+        FfiConverterOptionString.lower(until),
+        FfiConverterOptionString.lower(anchor),
+        FfiConverterString.lower(from),uniffiCallStatus
+    )
+})
+}
+/**
+ * The `ticked:` list after a tick (`done`) or untick of `day`.
+ */
+public func repeatTicked(list: [String], day: String, done: Bool, today: String) -> [String]  {
+    return try!  FfiConverterSequenceString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_repeat_ticked(
+        FfiConverterSequenceString.lower(list),
+        FfiConverterString.lower(day),
+        FfiConverterBool.lower(done),
+        FfiConverterString.lower(today),uniffiCallStatus
+    )
+})
+}
+/**
+ * Hand the backend the app's way to ask Claude, once, before the first job.
+ */
+public func setClaude(kit: ClaudeKit)  {try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_set_claude(
+        FfiConverterTypeClaudeKit_lower(kit),uniffiCallStatus
+    )
+}
 }
 /**
  * Hand the backend the app's PDF reader, once, before opening a `Backend`.
@@ -2188,6 +2560,21 @@ private let initializationResult: InitializationResult = {
     if (uniffi_nexus_core_ffi_checksum_func_core_version() != 62792) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_nexus_core_ffi_checksum_func_day_order_minutes() != 13075) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_day_order_parse() != 20810) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_day_order_sort() != 11014) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_day_order_text() != 42196) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_day_order_with() != 52501) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_nexus_core_ffi_checksum_func_fsrs_day_start_of() != 2776) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -2207,6 +2594,21 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_func_maths_check() != 1330) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_repeat_days() != 23728) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_repeat_falls() != 55562) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_repeat_next() != 44979) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_repeat_ticked() != 4491) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_set_claude() != 31878) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_func_set_pdf_reader() != 4683) {
@@ -2237,6 +2639,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_method_backend_call() != 26161) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_method_claudekit_ask() != 14025) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_method_hostzone_offset_at() != 49329) {
@@ -2270,6 +2675,7 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
 
+    uniffiCallbackInitClaudeKit()
     uniffiCallbackInitHostZone()
     uniffiCallbackInitPdfKit()
     return InitializationResult.ok
