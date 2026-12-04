@@ -51,6 +51,8 @@ struct Sidebar: View {
 
     var body: some View {
         let s = store.snapshot
+        // read here so the body follows it (a Binding's get alone isn't observed, and the sheet never showed: ci-lessons, Dec 4)
+        let editing = !subjectsTab && SidebarLayoutModel.shared.editing
         ScrollViewReader { proxy in
             Group {
                 if pushes {
@@ -150,7 +152,7 @@ struct Sidebar: View {
         .task(id: store.snapshot.loadedAt) { EnglishLibrary.shared.refreshIfChanged(store) }
         // the sidebar's layout in nexus.yaml (the laptop's Edit sidebar and pins, the iPad's own over them), read with the folder
         .task(id: store.snapshot.loadedAt) { SidebarLayoutModel.shared.refresh(store) }
-        .sheet(isPresented: Binding(get: { !subjectsTab && SidebarLayoutModel.shared.editing }, set: { SidebarLayoutModel.shared.editing = $0 })) {
+        .sheet(isPresented: Binding(get: { editing }, set: { SidebarLayoutModel.shared.editing = $0 })) {
             let s = store.snapshot
             SidebarEditSheet(rows: placeRows, subjects: s.groups.flatMap { s.workstreams(in: $0) }.filter { !$0.finished && $0.kind != "school" })
         }
@@ -339,7 +341,8 @@ struct Sidebar: View {
         Button { layoutModel.setShow(store, id, .quiet) } label: { Label("Show only when it has something new", systemImage: now == .quiet ? "checkmark" : "bell") }
         Button { layoutModel.setShow(store, id, .hidden) } label: { Label("Move under More", systemImage: now == .hidden ? "checkmark" : "eye.slash") }
         Divider()
-        Button { layoutModel.editing = true } label: { Label("Edit sidebar…", systemImage: "slider.horizontal.3") }
+        // after the hold menu has gone: a sheet asked for while the menu is still closing isn't shown
+        Button { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { layoutModel.editing = true } } label: { Label("Edit sidebar…", systemImage: "slider.horizontal.3") }
     }
 
     /// A pin from nexus.yaml: opens its place (a subject on its tab, the question bank on top of the page, a board).
