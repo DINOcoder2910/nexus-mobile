@@ -1,4 +1,4 @@
-// covers: Sources/Recordings/**, NC/{Recording,Recordings,SpeechJoin}.swift, Sources/Tutor/BoardRecorder.swift
+// covers: Sources/Recordings/**, NC/{Recording,Recordings,SpeechJoin,WavRepair}.swift, Sources/Tutor/BoardRecorder.swift
 import XCTest
 import UIKit
 

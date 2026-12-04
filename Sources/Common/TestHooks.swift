@@ -192,6 +192,8 @@ enum TestHooks {
             }
             guard let rel = try? NotebookActions().makeBoard("Long lesson", in: dir, store, items: items) else { return }
             let board = store.folder.appendingPathComponent(rel, isDirectory: true)
+            // as if it had been left at its top, zoomed in: it opens with the ink there first, then the rest (BoardController+Open)
+            if !isSpaceDragRun { UserDefaults.standard.set([0.0, 0.0, 1.5], forKey: "board.place." + rel) }
             // written away from the main thread (seconds in the debug build), so the UI test can read the screen meanwhile
             DispatchQueue.global(qos: .userInitiated).async {
             if var c = try? BoardFiles.load(board) {
