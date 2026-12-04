@@ -66,12 +66,14 @@ final class TutorTests: XCTestCase {
         // a laptop grid cell is no reason to drop the step: it is placed like one without "at"
         XCTAssertNil(step(#"{"type":"widget","kind":"projectile","id":"p1","at":"A1","v":20}"#)?.at)
         XCTAssertNotNil(step(#"{"type":"widget","kind":"projectile","id":"p1","at":"A1","v":20}"#))
-        // rounds 4, 6, 7, 8, 11 and 12's pictures (nexus d2aefed1 … 33e98c49): each with the key it needs
+        // rounds 4, 6-8 and 11-14's pictures (nexus d2aefed1 … 6ded7a1c): each with the key it needs
         for raw in [#"{"type":"widget","kind":"bornhaber","id":"b1","steps":[{"label":"atomise Na","dH":107}],"formation":-411}"#,
                     #"{"type":"widget","kind":"lens","id":"l1","f":10,"u":25}"#, #"{"type":"widget","kind":"pv","id":"v1","cycle":"otto","r":8}"#,
                     #"{"type":"widget","kind":"unitcircle","id":"u1","angle":150}"#, #"{"type":"widget","kind":"fourier","id":"f1","wave":"square","terms":5}"#, #"{"type":"widget","kind":"argand","id":"a1","points":["1+i"]}"#, #"{"type":"widget","kind":"bode","id":"o1","poles":[-10]}"#,
                     #"{"type":"widget","kind":"taylor","id":"ty1","f":"sin x","orders":[1,3,5]}"#, #"{"type":"widget","kind":"riemann","id":"r1","f":"x^2","from":0,"to":2,"n":6}"#,
                     #"{"type":"widget","kind":"buckling","id":"bk1","ends":"all"}"#, #"{"type":"widget","kind":"wall","id":"w1","layers":[{"t":0.1,"k":0.7}],"Tin":20,"Tout":0}"#, #"{"type":"widget","kind":"vibration","id":"v2","zeta":0.1,"wn":6.28}"#,
+                    #"{"type":"widget","kind":"kinetics","id":"k1","order":1}"#, #"{"type":"widget","kind":"slopefield","id":"s1","dy":"x - y"}"#, #"{"type":"widget","kind":"distribution","id":"d1","dist":"normal"}"#,
+                    #"{"type":"widget","kind":"rc","id":"rc1","R":1000,"C":0.001}"#, #"{"type":"widget","kind":"phasor","id":"ph1","R":10,"f":50}"#,
                     #"{"type":"widget","kind":"truss","id":"t1","nodes":{"A":[0,0],"B":[3,0],"C":[1.5,2]},"members":[["A","B"],["A","C"],["B","C"]],"supports":{"A":"pin","B":"roller"},"loads":[{"at":"C","fy":-12}]}"#] {
             XCTAssertNotNil(step(raw), raw)
         }
