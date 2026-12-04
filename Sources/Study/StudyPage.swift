@@ -588,6 +588,7 @@ struct UnitDetailView: View {
                         .font(.nx(.callout))
                 }
             }
+            CourseLearnSection(workstreamId: workstreamId, code: code)
         }
         .listStyle(.insetGrouped)
         .navigationTitle(code)
