@@ -22,6 +22,7 @@ struct PractiseNowSection: View {
     }
 
     @State private var rows: [Row] = []
+    @State private var loaded = false
 
     var body: some View {
         Group {
@@ -77,6 +78,9 @@ struct PractiseNowSection: View {
     }
 
     private func load() async {
+        // the bank's version moves in bursts (a read, then sync's): wait for it to settle rather than queue a studyStand per step
+        if loaded { try? await Task.sleep(for: .milliseconds(600)) }
+        if Task.isCancelled { return }
         let folder = store.folder, id = workstreamId
         let got = await Task.detached(priority: .userInitiated) {
             try? SharedBackend.shared.call("studyStand", [("id", .string(id))], folder: folder)
@@ -88,6 +92,9 @@ struct PractiseNowSection: View {
             return Row(count: Int(v["count"]?.number ?? 0), label: v["label"]?.string ?? "", at: v["at"]?.string ?? "",
                        unit: unit?["code"]?.string ?? "", unitTitle: unit?["title"]?.string ?? "", mark: filter?["mark"]?.string ?? "")
         }
-        if !Task.isCancelled { rows = parsed }
+        // kept even when a newer version cancelled this one: the next load replaces it (dropping it could leave the list empty
+        // while the version keeps moving, BankTests Dec 4)
+        if got != nil { rows = parsed }
+        loaded = true
     }
 }

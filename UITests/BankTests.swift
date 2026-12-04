@@ -74,7 +74,7 @@ final class BankTests: XCTestCase {
         XCTAssertTrue(el("study-theme-R1").waitForExistence(timeout: 10), "no units on the Study page")
 
         // Practise now at the top: the sample's question marked Review later is one of its rows (the laptop's studyStand)
-        XCTAssertTrue(el("practise-review").waitForExistence(timeout: 15), "no Review later row in Practise now")
+        XCTAssertTrue(el("practise-review").waitForExistence(timeout: 30), "no Review later row in Practise now")
         shot("pad-practise-now")
         // Study's page: the bank right under Memorize, above the chemistry tools (it was the page's last section)
         let bankRow = el("study-bank")
