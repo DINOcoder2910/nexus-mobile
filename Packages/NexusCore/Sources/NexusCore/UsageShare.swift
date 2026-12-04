@@ -82,6 +82,8 @@ public enum UsageShare {
     }
     public struct Plan: Equatable, Sendable {
         public let plan: String, rows: [PlanRow], at: Date?
+        /// who read it: "laptop", or the hub's computer ("G14") while the laptop is shut (nexus planshare.js)
+        public var from: String = "laptop"
     }
     static let windows: [(String, String)] = [("five_hour", "Current session (5 hours)"), ("seven_day", "This week, all models"), ("seven_day_opus", "This week, Opus"), ("seven_day_sonnet", "This week, Sonnet")]
     static let planNames = ["max": "Max", "pro": "Pro", "team": "Team", "enterprise": "Enterprise"]
@@ -134,6 +136,8 @@ public enum UsageShare {
         }
         guard !rows.isEmpty else { return nil }
         let sub = (obj["subscription"] as? String) ?? ""
-        return Plan(plan: planNames[sub.lowercased()] ?? sub, rows: rows, at: date(obj["at"]))
+        var p = Plan(plan: planNames[sub.lowercased()] ?? sub, rows: rows, at: date(obj["at"]))
+        if let f = obj["from"] as? String, !f.isEmpty { p.from = f }
+        return p
     }
 }
