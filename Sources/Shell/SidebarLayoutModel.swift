@@ -93,7 +93,7 @@ struct SidebarEditSheet: View {
                 } header: {
                     Text("Places")
                 } footer: {
-                    Text("Drag to reorder. Under More, a row is one tap away. The laptop's layout comes first; what you change here is for this iPad.")
+                    Text("Drag to reorder. Under More, a row is one tap away. The laptop's layout comes first; what you change here is for this iPad, and Reset goes back to the laptop's.")
                 }
                 if !subjects.isEmpty {
                     Section("Subjects") {
@@ -103,15 +103,15 @@ struct SidebarEditSheet: View {
                         }
                     }
                 }
-                Section {
-                    Button("Reset to the laptop's layout", role: .destructive) { model.reset(store) }
-                        .accessibilityIdentifier("edit-reset")
-                }
             }
             .environment(\.editMode, .constant(.active))
             .navigationTitle("Edit sidebar")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                // Reset at the top beside Done, as on the laptop (at the list's foot it was below the fold)
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Reset", role: .destructive) { model.reset(store) }.accessibilityIdentifier("edit-reset")
+                }
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.accessibilityIdentifier("edit-done") }
             }
         }
