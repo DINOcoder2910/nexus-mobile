@@ -308,6 +308,16 @@ struct MsgChat: View {
                 }
                 .padding(.horizontal, 14).padding(.vertical, 6).background(Kit.rests).accessibilityIdentifier("msg-pre")
             }
+            ForEach(msg.outbox.filter { $0.conv == conv }) { q in
+                HStack(spacing: 8) {
+                    Image(systemName: "clock").font(.nx(.caption))
+                    Text("Waiting for a connection: ").font(.nx(.footnote)).foregroundStyle(Kit.muted) + Text(q.text).font(.nx(.footnote))
+                    Spacer(minLength: 4)
+                    Button { msg.cancelQueued(q.id) } label: { Image(systemName: "xmark") }.accessibilityLabel("Don't send it")
+                }
+                .lineLimit(1).padding(.horizontal, 14).padding(.vertical, 6)
+                .accessibilityIdentifier("msg-queued")
+            }
             composer
         }
         .navigationTitle(title)

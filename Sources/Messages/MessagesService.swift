@@ -37,6 +37,10 @@ final class MessagesService {
     /// a chat marked unread counts as 1 until it's opened
     private(set) var archived: Set<String> = []
     private(set) var marked: Set<String> = []
+    /// messages sent with no connection (outbox.json, as the laptop's queued later.json): they go, in order, at the next pull that
+    /// reaches the server
+    struct Queued: Identifiable, Equatable { var id: String; var conv: String; var text: String; var body: JSONValue }
+    private(set) var outbox: [Queued] = []
     /// what friends share (person -> words, until when in ms; 0: no end), e.g. "Focusing until 21:30" from their Nexus timer
     private var status: [String: (String, Double)] = [:]
     private var pins: [String: String] = [:]
@@ -79,6 +83,9 @@ final class MessagesService {
         cursor = Int(read("state.json")?["cursor"]?.number ?? 0)
         for (k, v) in read("reads.json")?.object ?? [] { reads[k] = v.number ?? 0 }
         for (k, _) in read("muted.json")?.object ?? [] { muted.insert(k) }
+        for q in read("outbox.json")?.array ?? [] {
+            if let body = q["body"] { outbox.append(Queued(id: q["id"]?.string ?? UUID().uuidString, conv: q["conv"]?.string ?? "", text: q["text"]?.string ?? "", body: body)) }
+        }
         for (k, v) in read("flags.json")?.object ?? [] {
             if v["archived"]?.bool == true { archived.insert(k) }
             if v["unread"]?.bool == true { marked.insert(k) }
@@ -220,6 +227,7 @@ final class MessagesService {
         guard !pulling, let a = account, let secret = Data(base64Encoded: a.secret) else { return }
         pulling = true
         defer { pulling = false }
+        if !outbox.isEmpty { await flushOutbox() }
         let r = try await ask("GET", "sync?after=\(cursor)&wait=\(wait)", timeout: Double(wait) / 1000 + 15)
         let events = r["events"]?.array ?? []
         var needPeople = people.isEmpty
@@ -352,8 +360,26 @@ final class MessagesService {
     func send(_ conv: String, _ text: String, reply: String?) async throws {
         var b: [(String, JSONValue)] = [("t", .string("text")), ("text", .string(text))]
         if let reply { b.append(("reply", .string(reply))) }
-        try await post(conv, .object(b))
+        do { try await post(conv, .object(b)) }
+        catch let f as Failure where f.words.hasPrefix("The Messages server can't be reached") {
+            outbox.append(Queued(id: UUID().uuidString, conv: conv, text: text, body: .object(b)))
+            saveOutbox()
+            return
+        }
         await markRead(conv)
+    }
+    func cancelQueued(_ id: String) { outbox.removeAll { $0.id == id }; saveOutbox() }
+    private func saveOutbox() {
+        write("outbox.json", .array(outbox.map { .object([("id", .string($0.id)), ("conv", .string($0.conv)), ("text", .string($0.text)), ("body", $0.body)]) }))
+        version += 1
+    }
+    /// send what waited for a connection, in order; stop at the first that still can't get through
+    private func flushOutbox() async {
+        while let q = outbox.first {
+            do { _ = try await post(q.conv, q.body) } catch let f as Failure where f.words.hasPrefix("The Messages server can't be reached") { return } catch {}
+            outbox.removeAll { $0.id == q.id }
+            saveOutbox()
+        }
     }
     func react(_ conv: String, _ to: String, _ emoji: String) async throws { try await post(conv, .object([("t", .string("react")), ("to", .string(to)), ("emoji", .string(emoji))])) }
     func edit(_ conv: String, _ to: String, _ text: String) async throws { try await post(conv, .object([("t", .string("edit")), ("to", .string(to)), ("text", .string(text))])) }
