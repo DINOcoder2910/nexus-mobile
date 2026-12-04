@@ -36,8 +36,10 @@ final class BankPhoneTests: XCTestCase {
         // a list only keeps the rows on screen: a row that is gone may be above (the page is still scrolled down), so look up first, then down
         let list = app.collectionViews.firstMatch
         var tries = 0
-        // (8: with every markscheme shown the list is long, and Hide markschemes is at its top)
-        while !e.exists && tries < 8 { list.swipeDown(velocity: .fast); sleep(1); tries += 1 }
+        // with every markscheme shown the list is long and Hide markschemes is at its top: a tap on the status bar scrolls
+        // the list to its top first, then up to 12 fast swipes (8 weren't always enough, Dec 4)
+        if !e.exists { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.01)).tap(); sleep(2) }
+        while !e.exists && tries < 12 { list.swipeDown(velocity: .fast); sleep(1); tries += 1 }
         tries = 0
         // into the top 70% of the screen, clear of the tab bar and the timer pill (docs/ci-lessons.md, Nov 22). Each swipe is let
         // settle: a tap while the list still glides only stops it (6de89d9, Nov 24: Go on at was tapped mid-glide and nothing opened)
