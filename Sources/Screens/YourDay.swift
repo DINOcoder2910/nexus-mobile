@@ -136,6 +136,14 @@ final class DayLibrary {
 
 extension JSONValue {
     var int: Int? { number.map { Int($0) } }
+    /// the string, or "" (kept simple for the type checker: long `+` chains of `?? ""` time it out on the Mac)
+    var str: String { string ?? "" }
+}
+
+/// `prefix + v` when there is a v, else "".
+func pre(_ prefix: String, _ v: String?) -> String {
+    guard let v else { return "" }
+    return prefix + v
 }
 
 // MARK: words
@@ -143,7 +151,10 @@ extension JSONValue {
 enum DayWords {
     static func inDays(_ n: Int) -> String { n < 0 ? "\(-n)d ago" : n == 0 ? "Today" : n == 1 ? "Tomorrow" : "in \(n) days" }
 
-    static func plural(_ n: Int, _ one: String, _ many: String? = nil) -> String { "\(n) " + (n == 1 ? one : many ?? one + "s") }
+    static func plural(_ n: Int, _ one: String, _ many: String? = nil) -> String {
+        let word: String = n == 1 ? one : (many ?? "\(one)s")
+        return "\(n) \(word)"
+    }
 
     /// "Mon 7 Dec"
     static func day(_ iso: String) -> String {
@@ -179,7 +190,7 @@ struct FinalsStrip: View {
         let rows = DayLibrary.shared.finals
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                SectionHead(title: "Finals", note: rows.isEmpty ? "no exam dates yet" : DayWords.plural(rows.count, "exam") + " to come")
+                SectionHead(title: "Finals", note: rows.isEmpty ? "no exam dates yet" : "\(DayWords.plural(rows.count, "exam")) to come")
                 Spacer()
                 Button(rows.isEmpty ? "Add exam dates" : "Exam dates") { editing = true }
                     .font(.nx(.subheadline, .semibold))
@@ -205,7 +216,7 @@ struct FinalsStrip: View {
         return HStack(spacing: 8) {
             Image(systemName: "checkmark.seal").foregroundStyle(store.color(workstream: a["ws"]?["id"]?.string))
             VStack(alignment: .leading, spacing: 1) {
-                Text("How did " + (a["ws"]?["name"]?.string ?? "") + " " + (a["paper"]?.string ?? "the paper") + " go?").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
+                Text("How did \(a["ws"]?["name"]?.str ?? "") \(a["paper"]?.string ?? "the paper") go?").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
                 Text(DayWords.day(a["date"]?.string ?? "")).font(.nx(.caption)).foregroundStyle(.secondary)
             }
             Spacer()
@@ -232,9 +243,9 @@ struct FinalsStrip: View {
                     Text(n == 0 ? "Today" : "\(n)").font(.nx(size: 30, .bold, display: true, relativeTo: .title)).foregroundStyle(tone)
                     if n > 0 { Text(n == 1 ? "day" : "days").font(.nx(.subheadline, .semibold)).foregroundStyle(tone) }
                 }
-                Text((r["ws"]?["name"]?.string ?? "") + " · " + (r["paper"]?.string ?? ""))
+                Text("\(r["ws"]?["name"]?.str ?? "") · \(r["paper"]?.str ?? "")")
                     .font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink).lineLimit(2).multilineTextAlignment(.leading)
-                Text(DayWords.day(r["date"]?.string ?? "") + (r["time"]?.string.map { " at " + $0 } ?? ""))
+                Text("\(DayWords.day(r["date"]?.str ?? ""))\(pre(" at ", r["time"]?.string))")
                     .font(.nx(.caption)).foregroundStyle(.secondary)
                 if !practice.isEmpty {
                     Text("Due now: " + practice.joined(separator: ", ")).font(.nx(.caption)).foregroundStyle(store.color(workstream: wsId)).lineLimit(2)
@@ -300,7 +311,7 @@ struct ExamsSheet: View {
                     Text(s["name"]?.string ?? id).font(.nx(.body, .semibold)).foregroundStyle(Kit.ink)
                     Spacer()
                     if has, let e = exam {
-                        Text((e["paper"]?.string ?? "") + " · " + DayWords.day(e["date"]?.string ?? "") + (e["time"]?.string.map { " " + $0 } ?? ""))
+                        Text("\(e["paper"]?.str ?? "") · \(DayWords.day(e["date"]?.str ?? ""))\(pre(" ", e["time"]?.string))")
                             .font(.nx(.subheadline)).foregroundStyle(.secondary)
                         Text(DayWords.inDays(e["days"]?.int ?? 0)).font(.nx(.caption, .semibold)).foregroundStyle(Theme.accent)
                     } else {
@@ -333,7 +344,7 @@ struct ExamsSheet: View {
         let felt = p["felt"]?.string
         let score = p["score"]?.string ?? p["score"]?.number.map { String(Int($0)) } ?? ""
         return HStack(spacing: 8) {
-            Text((p["paper"]?.string ?? "") + " · " + DayWords.day(p["date"]?.string ?? "") + (felt.map { ", went " + $0 } ?? ""))
+            Text("\(p["paper"]?.str ?? "") · \(DayWords.day(p["date"]?.str ?? ""))\(pre(", went ", felt))")
                 .font(.nx(.subheadline)).foregroundStyle(.secondary)
             Spacer()
             ScoreField(value: score) { v in
@@ -425,7 +436,7 @@ struct MorningPlanCard: View {
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Label("Morning plan", systemImage: "sun.horizon").font(.nx(.headline)).foregroundStyle(Kit.ink)
-                Text("by \(by)" + (d["at"]?.string.map { " at " + $0 } ?? "")).font(.nx(.subheadline)).foregroundStyle(.secondary)
+                Text("by \(by)\(pre(" at ", d["at"]?.string))").font(.nx(.subheadline)).foregroundStyle(.secondary)
                 Spacer()
             }
             if let say = d["say"]?.string, !say.isEmpty { Text(say).font(.nx(.subheadline)).foregroundStyle(.secondary) }
@@ -436,7 +447,7 @@ struct MorningPlanCard: View {
                 }
                 ForEach(Array(asks.enumerated()), id: \.offset) { _, q in
                     row(key: "ask:\(q["kind"]?.string ?? ""):\(q["key"]?.string ?? ""):\(q["id"]?.string ?? "")", time: q["time"]?.string,
-                        title: q["title"]?.string ?? "", sub: "new task, asked in " + (q["label"]?.string ?? "a chat"))
+                        title: q["title"]?.string ?? "", sub: "new task, asked in \(q["label"]?.string ?? "a chat")")
                 }
             }
             if let said { Text(said).font(.nx(.footnote)).foregroundStyle(Theme.late) }
@@ -447,7 +458,8 @@ struct MorningPlanCard: View {
                 Button("Not today") { Task { await DayLibrary.shared.write("morningSkip", store: store) } }
                     .buttonStyle(.bordered).disabled(busy)
                 Spacer()
-                Text(DayWords.plural(place.count + asks.count - off.count, "thing") + " to keep").font(.nx(.caption)).foregroundStyle(.secondary)
+                let keeping: Int = place.count + asks.count - off.count
+                Text("\(DayWords.plural(keeping, "thing")) to keep").font(.nx(.caption)).foregroundStyle(.secondary)
             }
         }
         .padding(16)
@@ -480,7 +492,7 @@ struct MorningPlanCard: View {
     private func kept(_ d: JSONValue) -> some View {
         HStack(spacing: 10) {
             Image(systemName: "sun.horizon").foregroundStyle(Theme.accent)
-            Text("Morning plan kept" + (d["kept"]?["at"]?.string.map { " at " + $0 } ?? "")).font(.nx(.subheadline)).foregroundStyle(.secondary)
+            Text("Morning plan kept\(pre(" at ", d["kept"]?["at"]?.string))").font(.nx(.subheadline)).foregroundStyle(.secondary)
             Spacer()
             Button("Undo") { Task { await DayLibrary.shared.write("morningUndo", store: store) } }
                 .font(.nx(.subheadline, .semibold)).accessibilityIdentifier("morning-undo")
@@ -534,7 +546,8 @@ struct ShutdownStrip: View {
     static func line(_ s: JSONValue?) -> String {
         let done = s?["done"]?.array?.count ?? 0
         let left = s?["left"]?.array?.count ?? 0
-        return "\(done) done today" + (left > 0 ? ", \(left) still open" : ", nothing left open")
+        let rest: String = left > 0 ? ", \(left) still open" : ", nothing left open"
+        return "\(done) done today\(rest)"
     }
 }
 
@@ -603,10 +616,11 @@ struct ShutdownSheet: View {
         let due = t?["due"]?.array ?? []
         let events = t?["events"]?.int ?? 0
         if let first = t?["first"], let start = first["start"]?.string {
-            Text("First: " + (first["title"]?.string ?? "an event") + " at " + String(start.suffix(5)))
+            Text("First: \(first["title"]?.string ?? "an event") at \(String(start.suffix(5)))")
         }
         // the backend's calendar is the laptop's; the iPad's own events aren't in it, so the count shows only when it has some
-        Text(DayWords.plural(planned, "thing") + " planned" + (events > 0 ? ", " + DayWords.plural(events, "event") : ""))
+        let evs: String = events > 0 ? ", \(DayWords.plural(events, "event"))" : ""
+        Text("\(DayWords.plural(planned, "thing")) planned\(evs)")
         if !due.isEmpty {
             Text("Due: " + DayWords.names(due.compactMap { $0["title"]?.string }, max: 3)).foregroundStyle(Theme.soon)
         }
@@ -642,7 +656,7 @@ struct NeedsYouCard: View {
     var body: some View {
         let rows = Self.rows(home: DayLibrary.shared.home, side: DayLibrary.shared.side, replies: MailService.shared.needsReply.count)
         VStack(alignment: .leading, spacing: 8) {
-            SectionHead(title: "Needs you", note: rows.isEmpty ? "all clear" : DayWords.plural(rows.count, "thing") + ", the most pressing first")
+            SectionHead(title: "Needs you", note: rows.isEmpty ? "all clear" : "\(DayWords.plural(rows.count, "thing")), the most pressing first")
             if rows.isEmpty {
                 Text("Nothing is waiting on you right now.").font(.nx(.subheadline)).foregroundStyle(.secondary)
                     .accessibilityIdentifier("needs-you-clear")
