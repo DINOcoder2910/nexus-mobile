@@ -56,14 +56,17 @@ class ProjectPageTests: XCTestCase {
             row.tap()
         } else {
             // the project's row, not the sidebar's own "Nexus" title: the last text that reads just "Nexus"
-            let named = app.collectionViews.firstMatch.staticTexts.matching(NSPredicate(format: "label == %@", "Nexus"))
-            XCTAssertTrue(named.firstMatch.waitForExistence(timeout: 20), "no Nexus in the sidebar")
+            // (the Projects group sits below the classes, so it is drawn only once the sidebar is scrolled to it)
+            let sidebar = app.collectionViews.firstMatch
+            XCTAssertTrue(sidebar.waitForExistence(timeout: 30), "no sidebar")
+            let named = sidebar.staticTexts.matching(NSPredicate(format: "label == %@", "Nexus"))
             var row = named.element(boundBy: max(0, named.count - 1))
             var swipes = 0
-            while !(row.exists && row.isHittable) && swipes < 10 {
-                app.collectionViews.firstMatch.swipeUp(velocity: .slow); swipes += 1
+            while !(named.count > 0 && row.exists && row.isHittable) && swipes < 12 {
+                sidebar.swipeUp(velocity: .slow); swipes += 1
                 row = named.element(boundBy: max(0, named.count - 1))
             }
+            XCTAssertTrue(row.exists, "no Nexus in the sidebar")
             row.tap()
         }
 
