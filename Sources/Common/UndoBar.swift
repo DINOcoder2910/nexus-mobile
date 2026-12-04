@@ -17,7 +17,7 @@ struct UndoBar: View {
                 if toast.change != nil {
                     Button("Undo") { store.undo() }.fontWeight(.semibold)
                 }
-                Button { store.toast = nil } label: { Image(systemName: "xmark").imageScale(.small) }
+                Button { store.toast = nil } label: { Image(systemName: "xmark").imageScale(.small) }.accessibilityLabel("Dismiss")
                     .foregroundStyle(.secondary)
             }
             .font(.nx(.callout))

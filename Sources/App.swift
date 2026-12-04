@@ -15,6 +15,8 @@ struct NexusMobileApp: App {
     init() {
         // the kit's type (Gabarito and Onest), before the first window draws
         KitFonts.register()
+        // the day start chosen in Settings, before anything works out today
+        Days.loadDayStart()
         WebRender.warmUp()
         // Applications' Ask Claude opens the Claude chat on its own conversation, with what the page shows
         AppsData.askHandler = { looking, ctx in ClaudeChatSession.open(conversation: "apps", looking: looking, context: { ctx }) }
@@ -709,8 +711,9 @@ struct RootView: View {
             }
         }
         .overlay(alignment: .bottomTrailing) {
-            // the Calendar has its own + (a new event) in its bottom bar; Claude has its box and send button there
-            if which != .calendar && path.wrappedValue.last != .claude && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil {
+            // the Calendar has its own + (a new event) in its bottom bar; Claude has its box and send button there; Settings has no
+            // tasks to add, and the + would cover its last row's value (About › Day starts at)
+            if which != .calendar && path.wrappedValue.last != .claude && path.wrappedValue.last != .settings && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil {
                 Button { addFrom(which, path.wrappedValue.last) } label: {
                     Image(systemName: "plus")
                         .font(.nx(.title2, .semibold))

@@ -165,4 +165,34 @@ final class RecordingsTests: XCTestCase {
         XCTAssertEqual(got, [.init(at: 724, kind: "exam", by: "auto", said: "They always ask this in Paper 2"), .init(at: 61.3, kind: "homework", by: "auto", said: "Sheet by Monday")])
         XCTAssertEqual(Recordings.parseLivePins("no idea"), [])
     }
+
+    func testWavCutOffByAKillIsRepaired() {
+        // what AVAudioRecorder leaves when the app is ended: sizes unwritten, a filler chunk before the sound, half a sample at the end
+        func le32(_ v: UInt32) -> [UInt8] { [UInt8(v & 0xff), UInt8(v >> 8 & 0xff), UInt8(v >> 16 & 0xff), UInt8(v >> 24 & 0xff)] }
+        func le16(_ v: UInt16) -> [UInt8] { [UInt8(v & 0xff), UInt8(v >> 8)] }
+        var b: [UInt8] = Array("RIFF".utf8) + le32(0) + Array("WAVE".utf8)
+        b += Array("fmt ".utf8)
+        b += le32(16)
+        b += le16(1)
+        b += le16(1)
+        b += le32(16_000)
+        b += le32(32_000)
+        b += le16(2)
+        b += le16(16)
+        b += Array("FLLR".utf8)
+        b += le32(4)
+        b += [0, 0, 0, 0]
+        b += Array("data".utf8)
+        b += le32(0)
+        b += [UInt8](repeating: 7, count: 64_001)
+        let fixed = WavRepair.repaired(Data(b))
+        XCTAssertNotNil(fixed)
+        let f = [UInt8](fixed ?? Data())
+        XCTAssertEqual(f.count, b.count - 1, "the half sample goes")
+        XCTAssertEqual(Array(f[4..<8]), le32(UInt32(f.count - 8)))
+        XCTAssertEqual(Array(f[b.count - 64_001 - 4..<b.count - 64_001]), le32(64_000))
+        XCTAssertEqual(WavRepair.seconds(fixed ?? Data()), 2)
+        XCTAssertNil(WavRepair.repaired(Data(Array("RIFF".utf8) + le32(0) + Array("WAVE".utf8) + Array("data".utf8) + le32(0))), "no sound")
+        XCTAssertNil(WavRepair.repaired(Data("not a wav".utf8)))
+    }
 }

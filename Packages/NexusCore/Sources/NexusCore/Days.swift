@@ -4,6 +4,14 @@ import Foundation
 /// that hour"), so a task ticked at 1 am still lands on the evening's day.
 public enum Days {
     public static var dayStartHour = 4
+    /// Settings › About › Day starts at (midnight to 8 am), kept in the app's own settings like the laptop's Day & planning one.
+    public static let dayStartKey = "dayStartHour"
+    public static let dayStartHours = Array(0...8)
+
+    /// The hour saved in Settings, if any, as the app's day start (at launch).
+    public static func loadDayStart(_ d: UserDefaults = .standard) {
+        if d.object(forKey: dayStartKey) != nil, dayStartHours.contains(d.integer(forKey: dayStartKey)) { dayStartHour = d.integer(forKey: dayStartKey) }
+    }
 
     static let calendar: Calendar = {
         var c = Calendar(identifier: .gregorian)
