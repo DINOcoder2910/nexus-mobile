@@ -256,6 +256,39 @@ class MailTests: XCTestCase {
         if away.waitForExistence(timeout: 3) { away.tap() }
     }
 
+    /// Rounds 6-8 through the G14: the To line suggests people from your mail, Remind me if no reply (listed in Snoozed), the Attach row.
+    func testMailPeopleAndRemind() {
+        launch()
+        openMail()
+        element("mail-new").tap()
+        let to = app.textFields["mail-to"].firstMatch
+        XCTAssertTrue(to.waitForExistence(timeout: 10), "the composer didn't open")
+        to.tap(); to.typeText("dos")
+        let hit = element("mail-addr-hit")
+        XCTAssertTrue(hit.waitForExistence(timeout: 10), "no suggestion for dos")
+        shot("mail-12-to-suggest")
+        hit.tap()
+        XCTAssertTrue((to.value as? String ?? "").contains("office@doshi.example"), "the pick isn't on the To line: \(to.value as? String ?? "")")
+        let subject = app.textFields["mail-subject-field"].firstMatch
+        subject.tap(); subject.typeText("Shortlist question")
+        let body = app.textViews["mail-body"].firstMatch
+        body.tap(); body.typeText("Is Friday still on?")
+        XCTAssertTrue(element("mail-attach").exists, "no Attach")
+        element("mail-remind").tap()
+        let two = button(startingWith: "In 2 days")
+        XCTAssertTrue(two.waitForExistence(timeout: 5), "no In 2 days in Remind me")
+        two.tap()
+        XCTAssertTrue(element("mail-remind-chip").waitForExistence(timeout: 5), "the reminder doesn't show")
+        shot("mail-13-remind")
+        app.buttons["mail-send"].firstMatch.tap()
+        // Undo send's few seconds, then it goes and the reminder is kept with it
+        sleep(6)
+        tapView("mail-view-snoozed")
+        let kept = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'If no reply'")).firstMatch
+        XCTAssertTrue(kept.waitForExistence(timeout: 15), "Snoozed doesn't list the reminder")
+        shot("mail-14-remind-snoozed")
+    }
+
     /// Round 2: Claude's line in the row and the reader, the sender's class, the suggestions ticked and added, Dismiss, Suggest; Duet's lists.
     func testMailSuggestions() {
         launch()

@@ -199,6 +199,8 @@ public enum MailBox {
         public var until: Double? = nil
         /// in Scheduled: Send later (not Undo send's few seconds)
         public var later = false
+        /// in Snoozed: Remind me if no reply (it comes back only if nobody answered)
+        public var nudge = false
         public init(id: String, subject: String, from: String, snippet: String, at: Double, unread: Bool, starred: Bool, labels: [String], count: Int, draft: String?, addr: String = "") {
             self.id = id; self.subject = subject; self.from = from; self.snippet = snippet; self.at = at
             self.unread = unread; self.starred = starred; self.labels = labels; self.count = count; self.draft = draft; self.addr = addr
@@ -260,6 +262,10 @@ public enum MailBox {
         public var inReplyTo = ""
         public var references = ""
         public var draftId = ""
+        /// Remind me if no reply: when (ms), kept with the conversation once it is sent
+        public var remind: Double? = nil
+        /// files going with it (round 7 on the laptop)
+        public var files: [File] = []
         public init(kind: Kind) { self.kind = kind }
         public var args: JSONValue {
             var o: [(String, JSONValue)] = [("to", .string(to)), ("cc", .string(cc)), ("subject", .string(subject)), ("body", .string(body))]
@@ -267,8 +273,51 @@ public enum MailBox {
             if !inReplyTo.isEmpty { o.append(("inReplyTo", .string(inReplyTo))) }
             if !references.isEmpty { o.append(("references", .string(references))) }
             if !draftId.isEmpty { o.append(("draftId", .string(draftId))) }
+            if let r = remind { o.append(("remind", .number(r))) }
+            if !files.isEmpty {
+                o.append(("files", .array(files.map { .object([("name", .string($0.name)), ("type", .string($0.type)), ("data", .string($0.data))]) })))
+            }
             return .object(o)
         }
+    }
+
+    /// a file on a message: its name, type and bytes as base64
+    public struct File: Equatable, Identifiable {
+        public var id: String { name + String(size) }
+        public var name: String
+        public var type: String
+        public var size: Int
+        public var data: String
+        public init(name: String, type: String, data: Data) {
+            self.name = name; self.type = type; self.size = data.count; self.data = data.base64EncodedString()
+        }
+    }
+    /// what Gmail takes on one message
+    public static let filesMax = 25 * 1_048_576
+
+    /// someone from your mail, for the To line (`mailContacts`)
+    public struct Person: Equatable, Identifiable {
+        public var id: String { addr }
+        public var name: String
+        public var addr: String
+        public init(name: String, addr: String) { self.name = name; self.addr = addr }
+    }
+    public static func people(_ v: JSONValue) -> [Person] {
+        (v["items"]?.array ?? []).compactMap { p in
+            guard let a = p["addr"]?.string, !a.isEmpty else { return nil }
+            return Person(name: p["name"]?.string ?? "", addr: a)
+        }
+    }
+    /// what is being typed on a To line: after its last comma
+    public static func typed(_ line: String) -> String {
+        let tail = line.split(separator: ",", omittingEmptySubsequences: false).last.map(String.init) ?? line
+        return tail.trimmingCharacters(in: .whitespaces)
+    }
+    /// the line with what was being typed replaced by a picked person, ready for the next
+    public static func pick(_ line: String, _ p: Person) -> String {
+        let head: String
+        if let i = line.lastIndex(of: ",") { head = String(line[...i]) + " " } else { head = "" }
+        return head + person(p.name, p.addr) + ", "
     }
 
     // MARK: reading the answers
@@ -303,6 +352,7 @@ public enum MailBox {
                           labels: (r["labels"]?.array ?? []).compactMap(\.string), count: Int(r["count"]?.number ?? 1), draft: r["draft"]?.string,
                           addr: r["addr"]?.string ?? "")
             row.until = r["until"]?.number
+            row.nudge = r["nudge"]?.bool ?? false
             return row
         }
     }
@@ -362,6 +412,12 @@ public enum MailBox {
         d.inReplyTo = v["inReplyTo"]?.string ?? ""
         d.references = v["references"]?.string ?? ""
         d.draftId = v["draftId"]?.string ?? ""
+        // Undo or Edit on a message with files or a reminder: they come back with it
+        d.remind = v["remind"]?.number
+        d.files = (v["files"]?.array ?? []).compactMap { f in
+            guard let name = f["name"]?.string, let data = Data(base64Encoded: f["data"]?.string ?? "") else { return nil }
+            return File(name: name, type: f["type"]?.string ?? "application/octet-stream", data: data)
+        }
         return d
     }
 

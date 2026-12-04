@@ -77,4 +77,37 @@ final class MailTimesTests: XCTestCase {
         XCTAssertEqual(back.threadId, "t9")
         XCTAssertEqual(back.subject, "Re: Lab")
     }
+
+    // Remind me if no reply (the laptop's mailNudge): a few days on, at 8; the To line's suggestions and the draft's new fields
+    func testRemindChoicesThePeopleOnTheToLineAndWhatADraftSends() throws {
+        let now = at(2026, 12, 5, 3, 40)
+        let r = MailTimes.remind(now: now, calendar: cal())
+        XCTAssertEqual(r.map(\.id), ["2d", "4d", "week"])
+        XCTAssertEqual(r[0].at, at(2026, 12, 7, 8))
+        XCTAssertEqual(r[2].at, at(2026, 12, 12, 8))
+        let rows = MailBox.rows(try JSONValue.parse("""
+        {"items": [{"id": "t9", "subject": "Lab", "from": "To Ana", "snippet": "", "at": 1, "until": 99, "nudge": true}]}
+        """))
+        XCTAssertTrue(rows[0].nudge)
+        XCTAssertEqual(rows[0].until, 99)
+        let people = MailBox.people(try JSONValue.parse("""
+        {"items": [{"name": "Syanne (Viral Doshi's office)", "addr": "office@doshi.example"}, {"name": "", "addr": "bo@example.com"}, {"name": "x"}]}
+        """))
+        XCTAssertEqual(people.count, 2)
+        XCTAssertEqual(MailBox.typed("Ms Rao <ms.rao@school.example>,  dos"), "dos")
+        XCTAssertEqual(MailBox.typed("ana"), "ana")
+        XCTAssertEqual(MailBox.pick("ana", people[1]), "bo@example.com, ")
+        XCTAssertEqual(MailBox.pick("Ms Rao <ms.rao@school.example>, dos", people[0]), "Ms Rao <ms.rao@school.example>, \"Syanne (Viral Doshi's office)\" <office@doshi.example>, ")
+        var d = MailBox.Draft(kind: .new)
+        d.to = "ana@example.com"
+        d.remind = 1234
+        d.files = [MailBox.File(name: "n.txt", type: "text/plain", data: Data("hi".utf8))]
+        XCTAssertEqual(d.files[0].size, 2)
+        XCTAssertEqual(d.args["remind"]?.number, 1234)
+        XCTAssertEqual(d.args["files"]?.array?.first?["data"]?.string, Data("hi".utf8).base64EncodedString())
+        // Undo brings them back
+        let back = MailBox.draft(d.args)
+        XCTAssertEqual(back.files, d.files)
+        XCTAssertEqual(back.remind, 1234)
+    }
 }
