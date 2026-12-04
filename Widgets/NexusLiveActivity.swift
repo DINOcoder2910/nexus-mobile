@@ -14,6 +14,7 @@ struct NexusWidgets: WidgetBundle {
         NexusGlanceWidget() // the next class, due today and the exam countdown (same file, same key)
         // your laptop's buttons in Control Center (LaptopControls.swift)
         if #available(iOS 18.0, *) {
+            CaptureControl()
             SendClipboardControl()
             PasteFromLaptopControl()
             RingLaptopControl()
