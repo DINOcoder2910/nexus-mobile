@@ -197,7 +197,8 @@ final class EconTests: XCTestCase {
         // the grades: Economics HL's page (its name in the sidebar), then its Grades
         let row = app.staticTexts["Economics HL"].firstMatch
         swipes = 0
-        while !(row.exists && row.isHittable) && swipes < 10 { app.collectionViews.firstMatch.swipeUp(velocity: .slow); swipes += 1 }
+        // clear of the sidebar's foot, where its toolbar (Files, Settings…) sits over the list and takes the tap
+        while !(row.exists && row.isHittable && row.frame.maxY < app.frame.height * 0.75) && swipes < 10 { app.collectionViews.firstMatch.swipeUp(velocity: .slow); sleep(1); swipes += 1 }
         XCTAssertTrue(row.exists, "no Economics HL in the sidebar")
         row.tap()
         let grades = app.buttons["Grades"].firstMatch
