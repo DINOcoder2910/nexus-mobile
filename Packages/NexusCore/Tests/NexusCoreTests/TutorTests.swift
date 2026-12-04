@@ -61,8 +61,11 @@ final class TutorTests: XCTestCase {
         XCTAssertTrue(TutorSteps.iPadPrompt.contains("\"kind\":\"circuit\""), "the picture widgets too")
         XCTAssertFalse(TutorSteps.iPadPrompt.contains("\"kind\":\"space\""), "no live widgets on the iPad")
         // a widget keeps its description for the picture; empty axes are fine when they are named for curves to come
-        let w = step(#"{"type":"widget","kind":"econ","id":"e1","at":"A1","curves":[{"name":"D","from":[1,9],"to":[9,2]}]}"#)
+        let w = step(#"{"type":"widget","kind":"econ","id":"e1","at":{"below":"t1"},"curves":[{"name":"D","from":[1,9],"to":[9,2]}]}"#)
         XCTAssertEqual(w?.kind, "econ"); XCTAssertEqual(w?.widget?["curves"]?.array?.count, 1); XCTAssertNotNil(w?.at)
+        // a laptop grid cell is no reason to drop the step: it is placed like one without "at"
+        XCTAssertNil(step(#"{"type":"widget","kind":"projectile","id":"p1","at":"A1","v":20}"#)?.at)
+        XCTAssertNotNil(step(#"{"type":"widget","kind":"projectile","id":"p1","at":"A1","v":20}"#))
         XCTAssertNil(step(#"{"type":"widget","kind":"space","lines":["A = (1, 2, 3)"]}"#))
         XCTAssertNotNil(step(#"{"type":"graph","id":"g1","x":[0,10],"y":[0,5]}"#))
         XCTAssertNil(step(#"{"type":"graph","x":[0,10],"y":[0,5]}"#))

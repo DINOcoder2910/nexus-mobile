@@ -178,7 +178,8 @@ public enum TutorSteps {
         }
 
         if placedTypes.contains(type) {
-            if let at = raw["at"], at != .null {
+            // (a laptop grid cell such as "A1" means nothing here: the step goes where the board puts the next one)
+            if let at = raw["at"], at != .null, at.string == nil {
                 guard let p = place(at) else { return bad(type + ": bad at") }
                 s.at = p
             }

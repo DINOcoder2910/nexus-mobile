@@ -29,6 +29,7 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 
 ## Compiling
 
+- **Dec 4: TutorTests.testPromptsCarryEveryType: a widget with "at":"A1" came back nil** (PR #122, 883bf03). The iPad has no grid cells, so `place` refused the string and dropped the step. Fix: a string `at` is ignored (placed as without one). Before pushing, a new test step uses an `at` the iPad understands ([x, y] or {"below": id}).
 - **Dec 4: "value of type 'JSONValue' has no member 'model'"** (ui-check build on e64cfe9, PR #122). A tutor turn is a `JSONValue`, read with a subscript (`t["model"]?.string`), not a property. Before pushing, a new field read from a `JSONValue` uses `["key"]` and `.string`/`.number`.
 - **Dec 3: "accessor macro 'ObservationTracked()' can only apply to a single variable"** (ui-check build on 5e4c607, PR #104). An `@Observable` class declared `var theme = "", other = ""`: the macro needs one property per `var`. Fix: one stored property per line. Before pushing, an `@Observable` class has no `var a = …, b = …`.
 
