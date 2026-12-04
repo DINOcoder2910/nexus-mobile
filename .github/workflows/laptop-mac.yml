@@ -65,6 +65,11 @@ jobs:
             ~/.npm
           key: laptop-mac-deps-${{ hashFiles('nexus/desktop/src-tauri/Cargo.lock', 'nexus/desktop/package-lock.json', 'nexus/package-lock.json') }}
           restore-keys: laptop-mac-deps-
+      # whisper.cpp for the Mac (public source, built by nexus's desktop/tools/whisper.mjs): kept between builds by that script's pin
+      - uses: actions/cache@v4
+        with:
+          path: nexus/desktop/whisper
+          key: laptop-mac-whisper-${{ hashFiles('nexus/desktop/tools/whisper.mjs') }}
       - name: Packages
         working-directory: nexus
         run: |
