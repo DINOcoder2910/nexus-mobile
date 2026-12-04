@@ -14,6 +14,7 @@ struct MessagesView: View {
     @State private var open: String?
     @State private var sheet: MsgSheet?
     @State private var query = ""
+    @State private var showArchived = false
 
     var body: some View {
         Group {
@@ -74,7 +75,31 @@ struct MessagesView: View {
                     }
                 }
             }
-            ForEach(msg.rows) { r in rowButton(r) }
+            let rows = msg.rows
+            if showArchived {
+                Button { showArchived = false } label: { Label("Archived chats", systemImage: "chevron.left").font(.nx(.subheadline, .semibold)) }
+                    .accessibilityIdentifier("msg-archived-back")
+            } else if rows.contains(where: \.archived) {
+                Button { showArchived = true } label: {
+                    HStack { Label("Archived", systemImage: "archivebox"); Spacer(); Text("\(rows.filter(\.archived).count)").foregroundStyle(Kit.faint) }
+                        .font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.muted)
+                }
+                .accessibilityIdentifier("msg-archived")
+            }
+            ForEach(rows.filter { $0.archived == showArchived }) { r in
+                rowButton(r)
+                    .swipeActions(edge: .trailing) {
+                        Button { msg.setFlag(r.id, archived: !r.archived) } label: { Label(r.archived ? "Unarchive" : "Archive", systemImage: r.archived ? "tray.and.arrow.up" : "archivebox") }.tint(Kit.muted)
+                    }
+                    .swipeActions(edge: .leading) {
+                        Button { flipUnread(r) } label: { Label(r.unread > 0 ? "Read" : "Unread", systemImage: r.unread > 0 ? "envelope.open" : "envelope.badge") }.tint(Theme.accent)
+                    }
+                    .contextMenu {
+                        Button { msg.setFlag(r.id, archived: !r.archived) } label: { Label(r.archived ? "Take out of Archived" : "Archive", systemImage: "archivebox") }
+                        Button { flipUnread(r) } label: { Label(r.unread > 0 ? "Mark as read" : "Mark as unread", systemImage: "envelope.badge") }
+                        Button { msg.setMuted(r.id, !r.muted) } label: { Label(r.muted ? "Unmute" : "Mute", systemImage: r.muted ? "bell" : "bell.slash") }
+                    }
+            }
         }
         .searchable(text: $query, prompt: "Find words in any chat")
         .listStyle(.plain)
@@ -96,13 +121,19 @@ struct MessagesView: View {
         .foregroundStyle(Theme.accent).padding(.horizontal, 16).padding(.vertical, 6)
     }
 
+    private func flipUnread(_ r: MessagesService.Row) {
+        if r.unread > 0 { Task { await msg.markRead(r.id) } } else { if open == r.id { open = nil }; msg.setFlag(r.id, unread: true) }
+    }
+
     private func rowButton(_ r: MessagesService.Row) -> some View {
             Button { open = r.id } label: {
                 HStack(spacing: 10) {
                     MsgAvatar(name: r.title, group: r.kind != "dm")
                     VStack(alignment: .leading, spacing: 2) {
                         Text(r.title).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink).lineLimit(1)
-                        if let st = r.status {
+                        if open != r.id, let d = UserDefaults.standard.string(forKey: "msg-draft-" + r.id)?.trimmingCharacters(in: .whitespacesAndNewlines), !d.isEmpty {
+                            (Text("Draft: ").font(.nx(.footnote, .semibold)) + Text(d).font(.nx(.footnote))).foregroundStyle(Theme.accent).lineLimit(1).accessibilityIdentifier("msg-conv-draft")
+                        } else if let st = r.status {
                             Text("◉ " + st).font(.nx(.footnote)).foregroundStyle(Theme.accent).lineLimit(1).accessibilityIdentifier("msg-conv-status")
                         } else {
                             Text(MsgRich.plain(r.last)).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(1)

@@ -18,7 +18,7 @@ final class MessagesService {
     struct Person: Identifiable, Equatable { var id: String; var name: String; var admin: Bool; var devices: [Device] }
     struct Conv: Identifiable, Equatable { var id: String; var kind: String; var members: [String]; var admins: [String]; var at: Double }
     struct Account: Codable { var server: String; var account: String; var device: String; var token: String; var secret: String; var admin: Bool }
-    struct Row: Identifiable, Equatable { var id: String; var title: String; var kind: String; var last: String; var at: Double; var unread: Int; var muted = false; var status: String? }
+    struct Row: Identifiable, Equatable { var id: String; var title: String; var kind: String; var last: String; var at: Double; var unread: Int; var muted = false; var status: String?; var archived = false; var marked = false }
     struct Failure: Error { var words: String }
 
     private(set) var account: Account?
@@ -33,6 +33,10 @@ final class MessagesService {
     private var reads: [String: Double] = [:]
     /// chats muted on this device (muted.json, as the laptop's msg.rs): not in the count
     private(set) var muted: Set<String> = []
+    /// this device's own marks (flags.json, as the laptop's msg.rs `msgFlag`): archived chats leave the list and the count;
+    /// a chat marked unread counts as 1 until it's opened
+    private(set) var archived: Set<String> = []
+    private(set) var marked: Set<String> = []
     /// what friends share (person -> words, until when in ms; 0: no end), e.g. "Focusing until 21:30" from their Nexus timer
     private var status: [String: (String, Double)] = [:]
     private var pins: [String: String] = [:]
@@ -75,6 +79,10 @@ final class MessagesService {
         cursor = Int(read("state.json")?["cursor"]?.number ?? 0)
         for (k, v) in read("reads.json")?.object ?? [] { reads[k] = v.number ?? 0 }
         for (k, _) in read("muted.json")?.object ?? [] { muted.insert(k) }
+        for (k, v) in read("flags.json")?.object ?? [] {
+            if v["archived"]?.bool == true { archived.insert(k) }
+            if v["unread"]?.bool == true { marked.insert(k) }
+        }
         for (k, v) in read("pins.json")?.object ?? [] { pins[k] = v.string ?? "" }
         if let p = read("people.json") { people = Self.people(p) }
         if let c = read("convs.json") { convs = Self.convs(c) }
@@ -302,13 +310,15 @@ final class MessagesService {
             for l in ls where MsgModel.shown(l["m"]) && l["from"]?.string != me && (l["at"]?.number ?? 0) > readAt { unread += 1 }
             var text = "No messages yet"
             if let l = last { text = (l["from"]?.string == me ? "You: " : "") + MsgModel.gist(l["m"]) }
-            out.append(Row(id: c.id, title: title(c), kind: c.kind, last: text, at: last?["at"]?.number ?? c.at, unread: unread, muted: muted.contains(c.id), status: statusOf(c)))
+            if marked.contains(c.id) { unread = max(unread, 1) }
+            out.append(Row(id: c.id, title: title(c), kind: c.kind, last: text, at: last?["at"]?.number ?? c.at, unread: unread, muted: muted.contains(c.id), status: statusOf(c),
+                           archived: archived.contains(c.id), marked: marked.contains(c.id)))
         }
         return out.sorted { $0.at > $1.at }
     }
     var unread: Int {
         var n = 0
-        for r in rows where !r.muted { n += r.unread }
+        for r in rows where !r.muted && !r.archived { n += r.unread }
         return n
     }
 
@@ -398,6 +408,19 @@ final class MessagesService {
     }
     func pin(_ conv: String, _ to: String, on: Bool) async throws { try await post(conv, .object([("t", .string("pin")), ("to", .string(to)), ("on", .bool(on))])) }
     func pinned(_ conv: String) -> [MsgItem] { MsgModel.pinned(lines: history[conv] ?? [], items: messages(conv)) }
+    func setFlag(_ conv: String, archived on: Bool? = nil, unread: Bool? = nil) {
+        if let on { if on { archived.insert(conv) } else { archived.remove(conv) } }
+        if let unread { if unread { marked.insert(conv) } else { marked.remove(conv) } }
+        var list: [(String, JSONValue)] = []
+        for c in archived.union(marked).sorted() {
+            var f: [(String, JSONValue)] = []
+            if archived.contains(c) { f.append(("archived", .bool(true))) }
+            if marked.contains(c) { f.append(("unread", .bool(true))) }
+            list.append((c, .object(f)))
+        }
+        write("flags.json", .object(list))
+        version += 1
+    }
     func setMuted(_ conv: String, _ on: Bool) {
         if on { muted.insert(conv) } else { muted.remove(conv) }
         let now: Double = Date().timeIntervalSince1970 * 1000
@@ -411,6 +434,7 @@ final class MessagesService {
 
     /// Read up to the newest message; tells the others (their ticks go green) when it was theirs.
     func markRead(_ conv: String) async {
+        if marked.contains(conv) { setFlag(conv, unread: false) }
         guard let last = (history[conv] ?? []).last(where: { MsgModel.shown($0["m"]) }) else { return }
         let at = last["at"]?.number ?? 0
         if at <= (reads[conv] ?? 0) { return }
