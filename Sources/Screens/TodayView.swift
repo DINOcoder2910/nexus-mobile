@@ -13,6 +13,8 @@ struct TodayView: View {
     @State private var eventSheet: EventSheet?
     @State private var adding = ""
     @FocusState private var addFocused: Bool
+    /// every subject's practice due, the laptop's one list (`practiceDue`); nil until read
+    @State private var practice: [String: PracticeDue]?
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { tl in
@@ -42,6 +44,10 @@ struct TodayView: View {
         .navigationBarTitleDisplayMode(.inline)
         .eventSheet($eventSheet, store: cal)
         .task { StudyLibrary.shared.refreshIfChanged(store) }
+        // read again whenever the folder or the bank's marks change (off the main thread: the backend can be busy)
+        .task(id: "\(store.snapshot.loadedAt.timeIntervalSince1970)-\(BankLibrary.shared.version)") {
+            if store.snapshot.isDataFolder, let p = await PracticeDue.load(folder: store.folder) { practice = p }
+        }
         .toolbar {
             if Device.isPhone && store.snapshot.isDataFolder {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -127,7 +133,7 @@ struct TodayView: View {
         let study = VStack(alignment: .leading, spacing: 10) {
             SectionHead(title: "From Study")
             if items.isEmpty {
-                QuietCard(text: "Nothing due from your decks today.")
+                QuietCard(text: "Nothing due from Study today.")
             } else {
                 // up to two subjects' cards, and every oral reminder
                 ForEach(Array(items.filter { !$0.oral }.prefix(2)) + items.filter(\.oral)) { s in StudyDueCard(item: s) { go(s.oral ? .oralPage(s.workstream.id) : .studyPage(s.workstream.id)) } }
@@ -144,19 +150,35 @@ struct TodayView: View {
         }
     }
 
-    /// Cards due in each subject's decks (study/review.yaml), as the laptop's From Study.
+    /// Each subject's practice due, as the laptop's From Study: the one list (`practiceDue`: its mistakes to redo, questions to
+    /// review later, cards due) once read, with the decks named here; until then, the cards due counted here.
     private func studyItems() -> [StudyDue] {
         let lib = StudyLibrary.shared
         let now = StudyLibrary.now
-        return lib.studies.compactMap { s in
-            guard !s.workstream.parked else { return nil }
-            var n = 0, decks: [String] = []
+        var seen = Set<String>()
+        var out: [StudyDue] = []
+        for s in lib.studies where !s.workstream.parked {
+            seen.insert(s.workstream.id)
+            var n = 0
+            var decks: [String] = []
             for f in s.decks {
                 let d = lib.counts(s, f, now: now)?.due ?? 0
                 if d > 0 { n += d; decks.append(f.deck?.title ?? f.fileId) }
             }
-            return n > 0 ? StudyDue(workstream: s.workstream, count: n, decks: decks) : nil
-        } + oralItems()
+            if let practice {
+                guard let p = practice[s.workstream.id] else { continue }
+                out.append(StudyDue(workstream: s.workstream, count: p.cards, decks: decks, practice: p.lines))
+            } else if n > 0 {
+                out.append(StudyDue(workstream: s.workstream, count: n, decks: decks))
+            }
+        }
+        // a subject with practice due but no decks (only a bank or a practice page)
+        for (id, p) in practice ?? [:] where !seen.contains(id) {
+            if let w = store.snapshot.workstreams[id], !w.parked {
+                out.append(StudyDue(workstream: w, count: p.cards, decks: [], practice: p.lines))
+            }
+        }
+        return out + oralItems()
     }
 
     /// Spanish oral practice in each subject that has it (study/spanish/oral), with the days since the last oral (orals/ files are

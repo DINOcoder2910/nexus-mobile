@@ -126,10 +126,47 @@ struct KeyDateCard: View {
 
 // MARK: From Study
 
+/// A subject's practice due, the laptop's one list (nexus exams.rs `practice_of`, served as `practiceDue`): the Finals strip,
+/// Practise now, Cram and Today all read it, so its mistakes to redo, questions to review later and cards due agree everywhere.
+struct PracticeDue {
+    var cards = 0
+    /// the rest, as words: "1 question to redo", "2 questions to review later"
+    var lines: [String] = []
+
+    /// every subject's, by its id; nil when the backend couldn't be read (From Study then counts the decks itself)
+    static func load(folder: URL) async -> [String: PracticeDue]? {
+        let got = await Task.detached(priority: .utility) {
+            try? SharedBackend.shared.call("practiceDue", [], folder: folder)
+        }.value
+        guard let v = got else { return nil }
+        return parse(v)
+    }
+
+    static func parse(_ v: JSONValue) -> [String: PracticeDue] {
+        var out: [String: PracticeDue] = [:]
+        for s in v["subjects"]?.array ?? [] {
+            guard let id = s["ws"]?["id"]?.string else { continue }
+            var p = PracticeDue()
+            for x in s["items"]?.array ?? [] {
+                let n = Int(x["count"]?.number ?? 0)
+                if x["kind"]?.string == "cards" {
+                    p.cards = n
+                } else {
+                    p.lines.append("\(n) \(x["label"]?.string ?? "")")
+                }
+            }
+            out[id] = p
+        }
+        return out
+    }
+}
+
 struct StudyDue: Identifiable {
     var workstream: Workstream
     var count: Int
     var decks: [String]
+    /// the subject's other practice due (its mistakes to redo, questions to review later), from the one list
+    var practice: [String] = []
     /// Spanish oral practice (study/spanish/oral) rather than cards: days since the last oral, nil when there is none yet.
     var oral = false
     var lastDays: Int?
@@ -171,6 +208,24 @@ struct StudyDueCard: View {
         .accessibilityIdentifier("study-oral")
     }
 
+    /// "12 cards due", or the first other practice when no card is due
+    private var title: String {
+        if item.count > 0 { return "\(item.count) card\(item.count == 1 ? "" : "s") due" }
+        return item.practice.first ?? item.workstream.name
+    }
+
+    /// the rest of the subject's practice, then its decks and the minutes they take
+    private var sub: String {
+        var parts: [String] = item.count > 0 ? item.practice : Array(item.practice.dropFirst())
+        if item.count > 0 {
+            let decks = item.decks.joined(separator: ", ")
+            parts.append((decks.isEmpty ? "" : decks + " · ") + "about \((item.count * 2 + 2) / 3) min")
+        } else {
+            parts.append(item.workstream.name)
+        }
+        return parts.joined(separator: " · ")
+    }
+
     private var cards: some View {
         let color = store.color(workstream: item.workstream.id)
         return HStack(spacing: 12) {
@@ -180,12 +235,11 @@ struct StudyDueCard: View {
                 .frame(width: 38, height: 38)
                 .background(color.opacity(0.13), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(item.count) card\(item.count == 1 ? "" : "s") due").font(.nx(.body, .medium)).foregroundStyle(Kit.ink)
-                Text(item.decks.joined(separator: ", ") + " · about \((item.count * 2 + 2) / 3) min")
-                    .font(.nx(.caption)).foregroundStyle(Kit.faint).lineLimit(1)
+                Text(title).font(.nx(.body, .medium)).foregroundStyle(Kit.ink)
+                Text(sub).font(.nx(.caption)).foregroundStyle(Kit.faint).lineLimit(1)
             }
             Spacer(minLength: 8)
-            Button("Review", action: open).buttonStyle(KitButtonStyle(kind: .primary, small: true))
+            Button(item.count > 0 ? "Review" : "Open", action: open).buttonStyle(KitButtonStyle(kind: .primary, small: true))
         }
         .padding(.horizontal, 14).padding(.vertical, 12)
         .kitSurface(Kit.rests, radius: 16)
