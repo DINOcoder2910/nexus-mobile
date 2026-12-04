@@ -77,7 +77,9 @@ final class ChemLabTests: XCTestCase {
     func testLabReadsAReactionAndASubstanceThroughLenses() {
         launch()
         openLab()
-        let list = app.collectionViews.containing(.any, identifier: "lab-search").firstMatch
+        // the lab's own list (once the search row scrolls away, a list found by what it contains is lost: PR #109's first run)
+        let byId = app.collectionViews["lab-list"]
+        let list = byId.waitForExistence(timeout: 5) ? byId : app.collectionViews.element(boundBy: app.collectionViews.count - 1)
         sleep(1)
         shot("pad-chemlab-empty")
 

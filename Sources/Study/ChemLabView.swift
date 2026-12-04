@@ -131,6 +131,7 @@ struct ChemLabView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .accessibilityIdentifier("lab-list")
         .navigationTitle("Chemistry lab")
         .task { await loadLab() }
     }
