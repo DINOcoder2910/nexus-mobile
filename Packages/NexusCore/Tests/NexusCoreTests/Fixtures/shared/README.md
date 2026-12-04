@@ -23,6 +23,8 @@ without failing on the other, and when the Rust core takes a rule over (the swit
   them (the old app lists repeats apart, so only the core and NexusCore run it).
 - `capture/cases.json`: the capture line read into a task (`renderer/src/taskparse.js`, the core's `capture.rs`, NexusCore
   `CaptureParse.swift`), as `{title, ...facts, subs, flags}`; the answers are the laptop's table in `dev/unit-taskparse.mjs`.
+- `capture-kind/cases.json`: a captured line as a task or an idea (`renderer/src/ideas.js` `captureKind`, NexusCore `Ideas.captureKind`):
+  a typed "idea:" / "task:" wins and is taken off, a line with a date, time, plan or estimate is a task, one that reads like a thought is an idea.
 - `fsrs/cases.json`: a study card after a grade (`renderer/src/studyfsrs.js`, the core's `study/fsrs.rs`, NexusCore `StudyFSRS.swift`),
   in UTC with the day starting at 4; worked from the FSRS-5 formulas.
 - `tutor/cases.json`: the tutor's reply read as it streams in, one drawing step checked (`renderer/src/tutor/reply.js` and `steps.js`, the

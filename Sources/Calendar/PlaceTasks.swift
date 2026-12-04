@@ -48,7 +48,7 @@ struct PlaceTasksList: View {
                     Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                     TextField("Find a task", text: $find).autocorrectionDisabled()
                     if !find.isEmpty {
-                        Button { find = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary) }.buttonStyle(.plain)
+                        Button { find = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary) }.buttonStyle(.plain).accessibilityLabel("Clear")
                     }
                 }
             } footer: {

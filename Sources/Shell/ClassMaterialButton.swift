@@ -1,7 +1,7 @@
 import SwiftUI
 import NexusCore
 
-/// "Get class material" on a notebook page (ClassMaterial.swift): asks the hub, which asks Nexus on the G14 to read Schoology and make
+/// "Check Schoology" on a notebook page (ClassMaterial.swift): asks the hub, which asks Nexus on the G14 to read Schoology and make
 /// the new chemistry slide boards and maths lesson folders. They arrive by sync; the page shows one line on how it went. The notebooks
 /// it fills come from the G14's answer and are kept, so the button shows offline too. `-NexusTestClassMaterial` answers without a hub.
 @MainActor
@@ -29,12 +29,13 @@ final class ClassMaterialModel {
     func look() async {
         if busy { return }
         busy = true
-        line = "Getting class material from Schoology…"
+        line = "Checking Schoology…"
         defer { busy = false }
         if Self.test {
             try? await Task.sleep(for: .seconds(1.5))
             var s = ClassMaterial.Status()
             s.made = ["notebooks/Chem class/R3.2.8.board"]
+            s.grades = [ClassMaterial.GradeRead(course: "Chem 12 HL-B", new: 1, changed: 1)]
             line = ClassMaterial.words(s)
             return
         }
@@ -92,7 +93,7 @@ struct ClassMaterialToolbarButton: View {
     var body: some View {
         if ClassMaterial.shows(on: path, roots: model.roots) {
             Button { Task { await model.look() } } label: {
-                if model.busy { ProgressView() } else { Label("Get class material", systemImage: "arrow.down.doc") }
+                if model.busy { ProgressView() } else { Label("Check Schoology", systemImage: "arrow.down.doc") }
             }
             .disabled(model.busy)
             .accessibilityIdentifier("class-material")
