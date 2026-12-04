@@ -25,7 +25,10 @@ public enum ToolCatalog {
         Tool(name: "vsepr", title: "VSEPR chart", desc: "Every shape by bonding and lone pairs, with a model to turn", w: 900, h: 640),
         Tool(name: "enthalpies", title: "Enthalpies", desc: "Born–Haber cycles, every enthalpy term, which method to use", w: 820, h: 620),
         Tool(name: "acidbase", title: "Acids and bases", desc: "pH with the ICE table, titration curves, buffers, salts, oxides and hydrides, Brønsted–Lowry and Lewis", w: 980, h: 720),
+        Tool(name: "grapher", title: "Grapher", desc: "A graphing calculator: y = x², functions, circles, regions, sums; points, lines and planes in 3D, with the working", w: 900, h: 600),
     ]
+    /// The chemistry tools (a chemistry subject's Study › Tools); the rest (the grapher) are for maths and physics.
+    public static let chemistry: Set<String> = ["molecules", "vsepr", "enthalpies", "acidbase"]
     public static let dir = ".nexus-tools"
     public static let indexFile = dir + "/tools.json"
     public static let format = "nexus-tools/1"

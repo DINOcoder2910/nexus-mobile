@@ -677,22 +677,27 @@ private struct DeadlineChip: View {
     let task: NexusTask
 
     var body: some View {
-        Button { store.open(task) } label: {
-            Text((task.key ? "★ " : "") + task.text)
-                .font(.nx(size: 12)).foregroundStyle(task.key ? Theme.key : Kit.ink).lineLimit(1)
-                .padding(.horizontal, 7).padding(.vertical, 3)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(task.key ? Theme.key.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+        // a tick on the chip, as on the laptop (every task row opens and ticks)
+        HStack(spacing: 4) {
+            TickRing(task: task, size: 15)
+            Button { store.open(task) } label: {
+                Text((task.key ? "★ " : "") + task.text)
+                    .font(.nx(size: 12)).foregroundStyle(task.key ? Theme.key : Kit.ink).lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Deadline: \(task.text)")
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Deadline: \(task.text)")
+        .padding(.horizontal, 6).padding(.vertical, 3)
+        .background(task.key ? Theme.key.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
     }
 }
 
 /// The meta line of a planner card: its time, estimate and deadline (late in red, near in amber).
 private func planMeta(_ t: NexusTask, day: String?, today: String) -> Text {
     var parts: [Text] = []
-    if let day, let m = TodayPlan.clock(t.time(on: day)) { parts.append(Text(TimeWords.clock(m))) }
+    if let day, let m = TodayPlan.clock(t.time(on: day)) { parts.append(Text(TimeWords.clockAp(m))) }
     let est = TodayPlan.minutes(t)
     if est > 0 { parts.append(Text(TimeWords.dur(est))) }
     if let d = t.due {

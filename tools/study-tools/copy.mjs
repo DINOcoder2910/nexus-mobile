@@ -1,5 +1,5 @@
 // Copies the laptop's study tool pages (nexus dist/tools/{molecules,vsepr,enthalpies}.html, which `node build.js` makes there, and
-// desktop/dist/tools/acidbase.html, which `npm run build` in desktop/ makes) into
+// desktop/dist/tools/{acidbase,grapher}.html, which `npm run build` in desktop/ makes) into
 // Resources/Tools/, so the iPhone and iPad have the VSEPR chart, Enthalpies and Molecules before the laptop has sent its own copies to
 // the data folder's .nexus-tools/ (which win when present: they follow the laptop). Run it again when the laptop's tools change:
 //   (in nexus) node build.js   then   node tools/study-tools/copy.mjs <path to nexus>
@@ -21,7 +21,7 @@ for (const n of ['molecules', 'vsepr', 'enthalpies']) {
   console.log(`${n}.html  ${(fs.statSync(src).size / 1024).toFixed(0)} KB`);
 }
 // the new app's own tool pages (nexus desktop/dist/tools/<name>.html, which `npm run build` in nexus/desktop makes)
-for (const n of ['acidbase']) {
+for (const n of ['acidbase', 'grapher']) {
   const src = path.join(nexus, 'desktop', 'dist', 'tools', n + '.html');
   if (!fs.existsSync(src)) { console.error(`${src} is missing: run npm run build in ${path.join(nexus, 'desktop')} first`); process.exit(1); }
   fs.copyFileSync(src, path.join(out, n + '.html'));

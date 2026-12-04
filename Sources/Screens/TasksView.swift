@@ -179,7 +179,7 @@ struct TasksView: View {
             }
             .padding(3).background(Kit.rests, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             HStack(spacing: 0) {
-                seg(group == "none", lens == .someday ? "In order" : "Lens order") { group = "none" }
+                seg(group == "none", "In order") { group = "none" }
                 seg(group == "subject", "By subject") { group = "subject" }.accessibilityIdentifier("group-subject")
             }
             .padding(3).background(Kit.rests, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
