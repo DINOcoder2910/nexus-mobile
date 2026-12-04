@@ -92,6 +92,8 @@ final class IdeasTests: XCTestCase {
         let atlasTab = tab("Atlas")
         XCTAssertTrue(atlasTab.waitForExistence(timeout: 10), "no Ideas | Atlas switch")
         atlasTab.tap()
+        // a tap that lands while the list is still settling can be lost (PR #110's second run): once more if the tab didn't switch
+        if !app.staticTexts["atlas.findings"].firstMatch.waitForExistence(timeout: 6) && !atlasTab.isSelected { atlasTab.tap() }
         XCTAssertTrue(app.staticTexts["atlas.findings"].firstMatch.waitForExistence(timeout: 15), "the seeded Atlas didn't show")
     }
 
