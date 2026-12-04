@@ -199,6 +199,8 @@ struct Sidebar: View {
                         .accessibilityIdentifier("sidebar-drop")
                     row(.mail, "Mail", "envelope", count: MailService.shared.status.unread > 0 ? MailService.shared.status.unread : nil)
                         .accessibilityIdentifier("sidebar-mail")
+                    row(.messages, "Messages", "bubble.left.and.bubble.right", count: MessagesService.shared.unread > 0 ? MessagesService.shared.unread : nil)
+                        .accessibilityIdentifier("sidebar-messages")
                     row(.inbox, "Inbox", "tray", count: p.openCount(nil))
                     row(.someday, "Someday", "moon.zzz", count: nil)
                 }
