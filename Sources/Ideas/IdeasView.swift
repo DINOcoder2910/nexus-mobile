@@ -3,6 +3,7 @@ import NexusCore
 
 /// The Ideas screen (the sidebar's Ideas row; on the iPhone in More): add an idea (type or dictate), Claude sorts the new ones into
 /// topics, and on each idea Claude or Me. The laptop shows the same file on its Customize screen (nexus docs/guide.md "Ideas").
+/// Its Atlas tab (AtlasView) is the daily run's map of Nexus, findings and ideas for improving it, each one an Add to Ideas away.
 struct IdeasView: View {
     @Environment(NexusStore.self) private var store
     @State private var model = IdeasModel()
@@ -10,8 +11,23 @@ struct IdeasView: View {
     @State private var renaming: Idea?
     @State private var newTitle = ""
     @FocusState private var adding: Bool
+    /// Ideas or its Atlas tab (AtlasView): the toolbar's switch
+    @State private var tab = "ideas"
 
     var body: some View {
+        Group {
+            if tab == "atlas" { AtlasView(model: model).navigationTitle("Atlas") } else { list }
+        }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Picker("Show", selection: $tab) { Text("Ideas").tag("ideas"); Text("Atlas").tag("atlas") }
+                    .pickerStyle(.segmented).frame(width: 170)
+                    .accessibilityIdentifier("ideas.tabs")
+            }
+        }
+    }
+
+    @ViewBuilder private var list: some View {
         let g = Ideas.group(model.items)
         List {
             Section {
