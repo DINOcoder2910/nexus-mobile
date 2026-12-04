@@ -25,7 +25,7 @@ struct TodayView: View {
                         // your day (Sources/Screens/YourDay.swift): the morning plan, the evening shutdown, the finals' countdown
                         MorningPlanCard()
                         ShutdownStrip()
-                        if !DayLibrary.shared.finals.isEmpty { FinalsStrip(go: go) }
+                        if !DayLibrary.shared.finals.isEmpty || !DayLibrary.shared.asks.isEmpty { FinalsStrip(go: go) }
                         top(v, wide: wide)
                         if let n = v.next { NextUpCard(task: n, v: v) }
                         middle(v, wide: wide)

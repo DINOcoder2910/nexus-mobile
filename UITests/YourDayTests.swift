@@ -74,6 +74,13 @@ final class YourDayTests: XCTestCase {
             XCTAssertTrue(el("morning-kept").waitForExistence(timeout: 15), "keeping the morning plan didn't show it kept")
             sleep(1)
             shot("your-day-kept-\(mode)")
+            let okay = el("exam-felt-okay")
+            XCTAssertTrue(okay.waitForExistence(timeout: 5), "the finals don't ask how yesterday's paper went")
+            okay.tap()
+            let ask = el("finals-ask")
+            let gone = NSPredicate(format: "exists == false")
+            expectation(for: gone, evaluatedWith: ask)
+            waitForExpectations(timeout: 15)
         }
     }
 

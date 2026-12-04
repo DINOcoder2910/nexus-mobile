@@ -17,6 +17,8 @@ final class DayLibrary {
     static let shared = DayLibrary()
 
     private(set) var finals: [JSONValue] = []
+    /// papers that are over and not yet told how they went (`finals`' asks)
+    private(set) var asks: [JSONValue] = []
     private(set) var morning: JSONValue?
     private(set) var shutdown: JSONValue?
     private(set) var home: JSONValue?
@@ -79,6 +81,7 @@ final class DayLibrary {
                 return out
             }.value
             finals = got["finals"]?["rows"]?.array ?? []
+            asks = got["finals"]?["asks"]?.array ?? []
             morning = got["morningGet"]
             shutdown = got["shutdown"]
             home = got["home"]
@@ -182,6 +185,7 @@ struct FinalsStrip: View {
                     .font(.nx(.subheadline, .semibold))
                     .accessibilityIdentifier("finals-dates")
             }
+            ForEach(Array(DayLibrary.shared.asks.enumerated()), id: \.offset) { _, a in ask(a) }
             if !rows.isEmpty {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 10) {
@@ -193,6 +197,28 @@ struct FinalsStrip: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("finals")
         .sheet(isPresented: $editing) { ExamsSheet() }
+    }
+
+    /// A paper that is over: how did it go? Well, okay or badly ticks it (`examSat`), and its subject stops pushing that paper.
+    private func ask(_ a: JSONValue) -> some View {
+        let id = a["id"]?.string ?? ""
+        return HStack(spacing: 8) {
+            Image(systemName: "checkmark.seal").foregroundStyle(store.color(workstream: a["ws"]?["id"]?.string))
+            VStack(alignment: .leading, spacing: 1) {
+                Text("How did " + (a["ws"]?["name"]?.string ?? "") + " " + (a["paper"]?.string ?? "the paper") + " go?").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
+                Text(DayWords.day(a["date"]?.string ?? "")).font(.nx(.caption)).foregroundStyle(.secondary)
+            }
+            Spacer()
+            ForEach(["well", "okay", "badly"], id: \.self) { f in
+                Button(f.capitalized) { Task { await DayLibrary.shared.write("examSat", [("id", .string(id)), ("felt", .string(f))], store: store) } }
+                    .buttonStyle(.bordered).font(.nx(.subheadline))
+                    .accessibilityIdentifier("exam-felt-\(f)")
+            }
+        }
+        .padding(12)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("finals-ask")
     }
 
     private func card(_ r: JSONValue) -> some View {
@@ -285,6 +311,7 @@ struct ExamsSheet: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("exam-subject-\(id)")
+            ForEach(Array((s["sat"]?.array ?? []).enumerated()), id: \.offset) { _, p in sat(p) }
             if open == id {
                 TextField("Paper", text: $paper).textFieldStyle(.roundedBorder)
                 DatePicker("Day", selection: $date, displayedComponents: .date)
@@ -299,6 +326,21 @@ struct ExamsSheet: View {
             }
         }
         .padding(.vertical, 2)
+    }
+
+    /// A paper sat: when, how it went, and its score once known (`examScore`).
+    private func sat(_ p: JSONValue) -> some View {
+        let felt = p["felt"]?.string
+        let score = p["score"]?.string ?? p["score"]?.number.map { String(Int($0)) } ?? ""
+        return HStack(spacing: 8) {
+            Text((p["paper"]?.string ?? "") + " · " + DayWords.day(p["date"]?.string ?? "") + (felt.map { ", went " + $0 } ?? ""))
+                .font(.nx(.subheadline)).foregroundStyle(.secondary)
+            Spacer()
+            ScoreField(value: score) { v in
+                Task { await DayLibrary.shared.write("examScore", [("id", .string(p["id"]?.string ?? "")), ("score", .string(v))], store: store) }
+            }
+        }
+        .padding(.leading, 17)
     }
 
     private func start(_ exam: JSONValue?) {
@@ -339,6 +381,22 @@ struct ExamsSheet: View {
             open = nil
             await reload()
         }
+    }
+}
+
+/// A paper's score, saved when typed in (as "78/110" or "6").
+private struct ScoreField: View {
+    let value: String
+    let save: (String) -> Void
+    @State private var text = ""
+
+    var body: some View {
+        TextField("Score", text: $text)
+            .textFieldStyle(.roundedBorder)
+            .frame(width: 90)
+            .multilineTextAlignment(.trailing)
+            .onAppear { text = value }
+            .onSubmit { if text != value { save(text) } }
     }
 }
 

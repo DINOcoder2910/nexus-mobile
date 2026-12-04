@@ -275,7 +275,7 @@ enum TestHooks {
     /// `-NexusTestDrop` (UITests/DropTests): sample data, then Drop/ as a sync would leave it: a photo and a PDF from the laptop,
     /// notes from the iPhone (or the iPad on an iPhone), a sheet put in the G14's Drop by hand, and a photo sent from here, with
     /// this device's record of who sent what; Drop never looked at, so the sidebar counts the arrivals. Made again at every launch.
-    /// `-NexusTestYourDay`: sample data, then two exams (Chemistry in 3 days at 09:00, Physics in 6), a morning plan drafted by
+    /// `-NexusTestYourDay`: sample data, then three exams (Physics' Paper 1 yesterday, Chemistry in 3 days at 09:00, Physics' Paper 2 in 6), a morning plan drafted by
     /// Claude for two open tasks, and the backend's clock at 21:30 so the evening shutdown shows (UITests/YourDayTests).
     static func yourDay(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
@@ -283,6 +283,8 @@ enum TestHooks {
         let root = store.folder, b = SharedBackend.shared
         b.changed(nil)
         _ = try? b.call("setNow", [("now", .string("21:30"))], folder: root)
+        // a paper already sat (yesterday): the finals ask how it went
+        _ = try? b.call("examSet", [("subject", .string("physics-hl")), ("date", .string(Days.add(store.today, -1))), ("time", .string("09:00")), ("paper", .string("Paper 1"))], folder: root)
         _ = try? b.call("examSet", [("subject", .string("chemistry-hl")), ("date", .string(Days.add(store.today, 3))), ("time", .string("09:00")), ("paper", .string("Paper 1"))], folder: root)
         _ = try? b.call("examSet", [("subject", .string("physics-hl")), ("date", .string(Days.add(store.today, 6))), ("paper", .string("Paper 2"))], folder: root)
         try? FileManager.default.removeItem(at: root.appendingPathComponent("claude/morning"))
