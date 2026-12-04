@@ -25,6 +25,11 @@ enum TestHooks {
         guard ProcessInfo.processInfo.arguments.contains("-NexusTestPdfBoard") else { return }
         if !store.snapshot.isDataFolder { store.makeSample() }
         sharedPens(store)
+        // `-NexusTestPictureDeck`: an empty Chemistry deck "Pictures" for picture cards (UITests/PictureCardsTests)
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestPictureDeck") {
+            try? FolderAccess.write(store.folder.appendingPathComponent("classes/chemistry-hl/study/decks/pictures.yaml"), "id: pictures\ntitle: Pictures\ncards: []\n")
+            store.didWrite(touched: ["classes/chemistry-hl/study/decks/pictures.yaml"])
+        }
         let dir = "notebooks/PDF zoom"
         let url = store.folder.appendingPathComponent(dir, isDirectory: true)
         // made by an earlier test on this simulator: open it again (UITests/PenOptionsTests runs after PdfZoomTests)

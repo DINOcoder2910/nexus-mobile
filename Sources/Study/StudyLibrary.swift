@@ -13,7 +13,7 @@ final class StudyLibrary {
         var workstream: Workstream
         var decks: [StudyFolder.DeckFile]
         var book: ReviewBook
-        /// review.yaml does not parse: nothing is saved until it does (as the laptop does).
+        /// review.yaml does not parse: it is kept aside before the next save (as the laptop does).
         var reviewBroken = false
         /// The review file as this app last read or wrote it.
         var lastWritten: String?
@@ -55,7 +55,7 @@ final class StudyLibrary {
         guard let deck = f.deck else { return nil }
         let p = DeckPrefs.of(s.workstream.id, deck.id)
         let dir: StudyDeck.Direction = deck.flip || !deck.reversible ? .forward : p.dir
-        return FSRS.counts(StudySession.cardIds(deck, tag: deck.flip ? p.tag : ""), s.book.states(deck.id, dir), now)
+        return FSRS.counts(StudySession.cardIds(deck, tag: deck.flip ? p.tag : "", dir: dir), s.book.states(deck.id, dir), now)
     }
 
     /// Cards due now in every deck (the sidebar's number).
@@ -210,10 +210,11 @@ final class StudyLibrary {
         let disk = FileManager.default.fileExists(atPath: url.path) ? (try? FolderAccess.read(url)) : nil
         let r = ReviewBook.reconcile(mine: studies[i].book, disk: disk, lastWritten: studies[i].lastWritten)
         do {
-            if r.keepBrokenAside || studies[i].reviewBroken {
-                // never written over: writing would keep only this card and restart every other deck (nexus Atlas S7, Dec 3 2026)
-                problem = "study/review.yaml can't be read, so this answer wasn't saved (saving would restart every deck). Fix the file on the laptop, or bring back yesterday's from the backup."
-                return false
+            if r.keepBrokenAside || (studies[i].reviewBroken && disk != nil && disk == studies[i].lastWritten) {
+                // never written over: kept beside it first (review.broken-<day>-<n>.yaml), once
+                let name = "review.broken-\(Days.today())-\(String(Self.now).suffix(6)).yaml"
+                try FolderAccess.write(url.deletingLastPathComponent().appendingPathComponent(name), disk ?? "")
+                problem = "study/review.yaml did not parse, so it is kept as \(name); your progress is saved again from here."
             }
             try FolderAccess.write(url, r.text)
             studies[i].book = r.book

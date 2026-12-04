@@ -1,7 +1,7 @@
 // covers: Sources/Shell/ClassMaterialButton.swift, NC/ClassMaterial.swift, Sources/Screens/FilesView.swift, @notebooks
 import XCTest
 
-/// Get class material on a notebook page (ClassMaterialButton.swift): the button shows on a notebook the G14 fills, and a press shows
+/// Check Schoology on a notebook page (ClassMaterialButton.swift): the button shows on a notebook the G14 fills, and a press shows
 /// how the look went. `-NexusTestClassMaterial` answers without a hub (it fills "notebooks/Chem class" and makes "R3.2.8").
 final class ClassMaterialUITests: XCTestCase {
     let app = XCUIApplication()
@@ -51,12 +51,12 @@ final class ClassMaterialUITests: XCTestCase {
         XCTAssertFalse(app.buttons["class-material"].waitForExistence(timeout: 3), "the button shows on a notebook the G14 doesn't fill")
         openNotebook("Chem class")
         let button = app.buttons["class-material"].firstMatch
-        XCTAssertTrue(button.waitForExistence(timeout: 10), "no Get class material on the notebook it fills")
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "no Check Schoology on the notebook it fills")
         step("class-button")
         button.tap()
         let line = app.staticTexts["class-material-line"].firstMatch
         XCTAssertTrue(line.waitForExistence(timeout: 10), "no line after the press")
-        let done = NSPredicate(format: "label == %@", "New board: R3.2.8.")
+        let done = NSPredicate(format: "label == %@", "New board: R3.2.8. Grades: 1 new and 1 updated in Chem 12 HL-B.")
         expectation(for: done, evaluatedWith: line)
         waitForExpectations(timeout: 15)
         step("class-done")
