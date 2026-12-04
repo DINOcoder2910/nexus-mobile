@@ -1,0 +1,91 @@
+name: laptop-mac
+# The LAPTOP app (repository nexus, private) built for a Mac: its friends edition, Apple silicon, ad-hoc signed, as a .dmg. It runs
+# here because this repository is public (free Mac minutes) and nexus has none; nexus is checked out with a read-only deploy key
+# (secret NEXUS_DEPLOY_KEY). The build itself is nexus's tools/build-mac.mjs, which keeps this public log to error lines only.
+# tools/laptop-mac/README.md says how it is started.
+on:
+  workflow_dispatch:
+    inputs:
+      ref: { description: "nexus commit or branch to build", required: true }
+      version: { description: "the version (empty: the minute it starts)", required: false, default: "" }
+      pubkey: { description: "the updater's public key (release-friends.mjs passes it)", required: false, default: "" }
+      publish: { description: "upload the .dmg and the packed app to the laptop-friends release", type: boolean, default: false }
+      shots: { description: "screenshots of the built app in the log", type: boolean, default: false }
+  push:
+    branches: ["claude/**"]
+    paths: ["tools/laptop-mac/build.json", ".github/workflows/laptop-mac.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: laptop-mac-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: mobile, sparse-checkout: tools/laptop-mac }
+      - name: What to build
+        id: what
+        env:
+          IN_REF: ${{ inputs.ref }}
+          IN_VERSION: ${{ inputs.version }}
+          IN_PUBKEY: ${{ inputs.pubkey }}
+          IN_PUBLISH: ${{ inputs.publish }}
+          IN_SHOTS: ${{ inputs.shots }}
+          HAS_KEY: ${{ secrets.NEXUS_DEPLOY_KEY != '' }}
+        run: |
+          if [ "$HAS_KEY" != "true" ]; then echo "::error::secret NEXUS_DEPLOY_KEY is missing (nexus docs/mac.md, setup once)"; exit 1; fi
+          if [ "${{ github.event_name }}" = "push" ]; then
+            f=mobile/tools/laptop-mac/build.json
+            { echo "ref=$(jq -r .ref $f)"; echo "version="; echo "pubkey="; echo "publish=false"; echo "shots=$(jq -r '.shots // true' $f)"; } >> "$GITHUB_OUTPUT"
+          else
+            { echo "ref=$IN_REF"; echo "version=$IN_VERSION"; echo "pubkey=$IN_PUBKEY"; echo "publish=$IN_PUBLISH"; echo "shots=$IN_SHOTS"; } >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@v4
+        with:
+          repository: DINOcoder2910/nexus
+          ref: ${{ steps.what.outputs.ref }}
+          ssh-key: ${{ secrets.NEXUS_DEPLOY_KEY }}
+          persist-credentials: false
+          path: nexus
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      # only public downloads are cached (crates and npm packages), never the private build
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            ~/.npm
+          key: laptop-mac-deps-${{ hashFiles('nexus/desktop/src-tauri/Cargo.lock', 'nexus/desktop/package-lock.json', 'nexus/package-lock.json') }}
+          restore-keys: laptop-mac-deps-
+      - name: Packages
+        working-directory: nexus
+        run: |
+          rustup target add aarch64-apple-darwin > /dev/null
+          npm ci --ignore-scripts --no-audit --no-fund --loglevel=error > /dev/null
+          (cd desktop && npm ci --no-audit --no-fund --loglevel=error > /dev/null)
+      - name: Build (and screenshots)
+        working-directory: nexus
+        env:
+          VERSION: ${{ steps.what.outputs.version }}
+          PUBKEY: ${{ steps.what.outputs.pubkey }}
+          SHOTS: ${{ steps.what.outputs.shots }}
+        run: |
+          args=()
+          [ -n "$VERSION" ] && args+=(--version "$VERSION")
+          [ -n "$PUBKEY" ] && args+=(--pubkey "$PUBKEY")
+          [ "$SHOTS" = "true" ] && args+=(--shots)
+          node tools/build-mac.mjs "${args[@]}"
+      - name: Upload to the laptop-friends release
+        if: steps.what.outputs.publish == 'true'
+        working-directory: nexus
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload laptop-friends release-friends/*-mac/*.dmg release-friends/*-mac/*.app.tar.gz --repo "${{ github.repository }}" --clobber
