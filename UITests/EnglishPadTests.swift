@@ -65,6 +65,19 @@ final class EnglishPadTests: XCTestCase {
         sleep(1)
     }
 
+    /// Taps the Study page's English link, swiping toward it: Practise now and the unit bars above it can push it below the screen
+    /// as well as above (ui on 92c300f, Dec 4: only swiping down, Write and mark never reached it and "English didn't open").
+    func openEnglish() {
+        let link = el("study-english")
+        var tries = 0
+        while !(link.exists && link.isHittable) && tries < 8 {
+            if link.exists && link.frame.midY > app.frame.midY { app.swipeUp(velocity: .slow) } else { app.swipeDown() }
+            sleep(1)
+            tries += 1
+        }
+        link.tap()
+    }
+
     func testEnglishOnTheIPad() {
         openStudyPage()
         // the Quotes deck sits in Memorize, made from the quote bank as the laptop makes it
@@ -136,10 +149,7 @@ final class EnglishPadTests: XCTestCase {
     /// Paper 2 essay written on a question and marked, opening as a marked essay.
     func testWriteAndMarkOnTheIPad() {
         openStudyPage()
-        let link = el("study-english")
-        var ups = 0
-        while !link.isHittable && ups < 8 { app.swipeDown(); ups += 1 }
-        link.tap()
+        openEnglish()
         XCTAssertTrue(el("english-quote").waitForExistence(timeout: 10), "English didn't open")
 
         // Paper 1: a text's Write, its plan checked
@@ -180,10 +190,7 @@ final class EnglishPadTests: XCTestCase {
 
     func testPaper1OnTheIPad() {
         openStudyPage()
-        let link = el("study-english")
-        var ups = 0
-        while !link.isHittable && ups < 8 { app.swipeDown(); ups += 1 }
-        link.tap()
+        openEnglish()
         XCTAssertTrue(el("english-quote").waitForExistence(timeout: 10), "English didn't open")
         tab("Paper 1")
         let row = el("english-p1-text")
@@ -223,10 +230,7 @@ final class EnglishPadTests: XCTestCase {
 
     func testTextTypesOnTheIPad() {
         openStudyPage()
-        let link = el("study-english")
-        var ups = 0
-        while !link.isHittable && ups < 8 { app.swipeDown(); ups += 1 }
-        link.tap()
+        openEnglish()
         XCTAssertTrue(el("english-quote").waitForExistence(timeout: 10), "English didn't open")
 
         // the plan Claude checked, to read
