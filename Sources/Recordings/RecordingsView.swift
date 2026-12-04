@@ -8,6 +8,7 @@ struct RecordingsView: View {
     @Environment(NexusStore.self) private var store
     @State private var rec = RecordingService.shared
     @State private var find = ""
+    @State private var allFiled = false
 
     var body: some View {
         let _ = rec.version
@@ -35,7 +36,14 @@ struct RecordingsView: View {
             }
             let filed = all.filter { $0.status == .filed }
             if !filed.isEmpty {
-                Section("Filed") { ForEach(filed) { row($0) } }
+                // a term of classes files a lot: the newest twelve, the rest a tap away (Find what was said reaches every one)
+                Section("Filed") {
+                    ForEach(allFiled ? filed : Array(filed.prefix(12))) { row($0) }
+                    if !allFiled && filed.count > 12 {
+                        Button("Show \(filed.count - 12) older") { allFiled = true }
+                            .accessibilityIdentifier("rec-filed-more")
+                    }
+                }
             }
             if all.isEmpty {
                 Section { Text("No recordings yet.").foregroundStyle(.secondary) }
