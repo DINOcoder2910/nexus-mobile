@@ -76,6 +76,18 @@ final class BankTests: XCTestCase {
         // Practise now at the top: the sample's question marked Review later is one of its rows (the laptop's studyStand)
         XCTAssertTrue(el("practise-review").waitForExistence(timeout: 30), "no Review later row in Practise now")
         shot("pad-practise-now")
+        // each unit's bank: a bar on its chip, and on its page how much is done with the questions not done (R3.1: the Acids paper's two)
+        let chip = el("study-chip-R3.1")
+        XCTAssertTrue(chip.waitForExistence(timeout: 10), "no R3.1 chip")
+        XCTAssertTrue(chip.label.contains("0 of 2 bank questions done"), "the R3.1 chip doesn't say its bank: \(chip.label)")
+        chip.tap()
+        let facts = el("unit-bank")
+        XCTAssertTrue(facts.waitForExistence(timeout: 15), "no Question bank on R3.1's page")
+        XCTAssertTrue(el("unit-bank-go").exists, "no Practise the 2 not done")
+        shot("pad-unit-bank")
+        let back = app.navigationBars.buttons.matching(identifier: "BackButton").firstMatch
+        (back.waitForExistence(timeout: 3) ? back : app.navigationBars.buttons.firstMatch).tap()
+        XCTAssertTrue(el("practise-review").waitForExistence(timeout: 10), "Back didn't return to the Study page")
         // Study's page: the bank right under Memorize, above the chemistry tools (it was the page's last section)
         let bankRow = el("study-bank")
         for _ in 0..<8 where !(bankRow.exists && bankRow.isHittable) { app.collectionViews.firstMatch.swipeUp() }

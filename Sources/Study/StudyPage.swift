@@ -219,6 +219,7 @@ struct StudyPage: View {
         }
         .listStyle(.insetGrouped)
         .refreshable { lib.load(store) }
+        .readsStand(workstreamId, store: store)
     }
 }
 
@@ -301,7 +302,7 @@ private struct ThemeRow: View {
         .buttonStyle(.borderless)
         .accessibilityIdentifier("study-theme-" + theme.code)
         let count = Text(sheetCount(n)).font(.nx(.subheadline)).foregroundStyle(Kit.faint).opacity(n == 0 ? 0.6 : 1).monospacedDigit()
-        let chips = FlowChips(units: theme.units, now: now, color: color, openUnit: openUnit)
+        let chips = FlowChips(units: theme.units, now: now, color: color, bank: StandLibrary.shared.stands[study.id]?.units ?? [:], openUnit: openUnit)
         // a row of three columns where there is room (the iPad's Study tab), else the chips under the name
         ViewThatFits(in: .horizontal) {
             HStack(spacing: 14) {
@@ -329,6 +330,8 @@ private struct FlowChips: View {
     let units: [StudyUnits.Unit]
     let now: String?
     let color: Color
+    /// each unit's question bank (studyStand), for the bar under its code
+    let bank: [String: StandLibrary.UnitBank]
     let openUnit: (String) -> Void
 
     var body: some View {
@@ -348,10 +351,17 @@ private struct FlowChips: View {
 
     private func chip(_ u: StudyUnits.Unit) -> some View {
         Button { openUnit(u.code) } label: {
-            UnitChip(code: u.code, status: u.code == now ? "now" : u.status, color: color)
+            UnitChip(code: u.code, status: u.code == now ? "now" : u.status, color: color, bank: bank[u.code])
         }
         .buttonStyle(.borderless)
-        .accessibilityLabel("\(u.code) \(u.code == now ? "now" : StudyUnits.statusLabel(u.status))")
+        .accessibilityLabel(chipLabel(u))
+        .accessibilityIdentifier("study-chip-" + u.code)
+    }
+
+    private func chipLabel(_ u: StudyUnits.Unit) -> String {
+        let status = u.code == now ? "now" : StudyUnits.statusLabel(u.status)
+        guard let b = bank[u.code], b.questions > 0 else { return u.code + " " + status }
+        return u.code + " " + status + ", " + b.facts
     }
 }
 
@@ -361,6 +371,8 @@ struct UnitChip: View {
     let code: String
     let status: String
     let color: Color
+    /// the unit's question bank: a thin bar under the code for how much of it is done (the laptop's `.ubar.chip`)
+    var bank: StandLibrary.UnitBank? = nil
 
     var body: some View {
         HStack(spacing: 6) {
@@ -375,6 +387,11 @@ struct UnitChip: View {
         .background(bg, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
         .overlay {
             if status == "now" { RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(color, lineWidth: 2) }
+        }
+        .overlay(alignment: .bottom) {
+            if let bank, bank.questions > 0 {
+                UnitBar(share: bank.share, height: 3).foregroundStyle(fg).padding(.horizontal, 9).padding(.bottom, 3)
+            }
         }
     }
 
@@ -540,6 +557,7 @@ struct UnitDetailView: View {
     @State private var pdf: PdfOpen?
     @State private var filter = StudySheets.Filter()
     @State private var browsing = false
+    @State private var bankOpen = false
 
     var body: some View {
         let s = StudyLibrary.shared.study(workstreamId)
@@ -561,6 +579,7 @@ struct UnitDetailView: View {
                 }
                 .padding(.vertical, 4)
             }
+            UnitBankSection(workstreamId: workstreamId, code: code) { bankOpen = true }
             Section {
                 if list.isEmpty {
                     Text("No sheet is linked to this unit yet. Sheets link by their unit folder, the codes in their names and the topics in their titles.")
@@ -585,6 +604,8 @@ struct UnitDetailView: View {
         .navigationDestination(isPresented: $browsing) {
             SheetsBrowser(workstreamId: workstreamId, filter: $filter, embedded: false)
         }
+        .navigationDestination(isPresented: $bankOpen) { BankView(workstreamId: workstreamId) }
+        .readsStand(workstreamId, store: store)
     }
 }
 

@@ -230,18 +230,31 @@ final class BankLibrary {
 
     func canWrite(_ store: NexusStore) -> Bool { store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil }
 
-    /// One change through the backend, then sync is told (the file it wrote) and the bank is read again.
-    @discardableResult
-    private func change(_ store: NexusStore, _ id: String, _ cmd: String, _ args: [(String, JSONValue)], file: String, failed: String) -> JSONValue? {
-        guard canWrite(store) else { return nil }
-        do {
-            let v = try SharedBackend.shared.call(cmd, [("id", .string(id))] + args, folder: store.folder)
-            if let w = store.snapshot.workstreams[id] { store.didWrite(touched: [w.folder + "/" + file]) } else { store.didWrite() }
-            refresh(id, store: store)
-            return v
-        } catch {
-            problem = "\(failed): \(error)"
-            return nil
+    /// The last change sent, so the next waits for it: changes reach the backend in the order they were tapped.
+    @ObservationIgnored private var lastChange: Task<Void, Never>?
+
+    /// One change through the backend, off the main thread (a long read on another thread holds the backend, and the app must not
+    /// stop answering while it waits: Dec 4), then sync is told (the file it wrote), the bank is read again and `done` gets the answer
+    /// (nil when it couldn't be saved).
+    private func change(_ store: NexusStore, _ id: String, _ cmd: String, _ args: [(String, JSONValue)], file: String, failed: String,
+                        done: ((JSONValue?) -> Void)? = nil) {
+        guard canWrite(store) else { done?(nil); return }
+        let folder = store.folder, before = lastChange
+        let all: [(String, JSONValue)] = [("id", .string(id))] + args
+        lastChange = Task { @MainActor in
+            await before?.value
+            let got = await Task.detached(priority: .userInitiated) {
+                Result { try SharedBackend.shared.call(cmd, all, folder: folder) }
+            }.value
+            switch got {
+            case .success(let v):
+                if let w = store.snapshot.workstreams[id] { store.didWrite(touched: [w.folder + "/" + file]) } else { store.didWrite() }
+                self.refresh(id, store: store)
+                done?(v)
+            case .failure(let e):
+                self.problem = "\(failed): \(e)"
+                done?(nil)
+            }
         }
     }
 
@@ -268,12 +281,14 @@ final class BankLibrary {
     }
 
     /// Mark as question (from a board): the box becomes the board's next question, with the words under it read off a printout.
-    /// Returns its key and its units, or nil when it couldn't be saved.
-    func addMarked(_ store: NexusStore, _ id: String, board: String, rect: [Double]) -> (q: String, units: [String])? {
+    /// `done` gets its key and its units, or nil when it couldn't be saved.
+    func addMarked(_ store: NexusStore, _ id: String, board: String, rect: [Double], done: @escaping ((q: String, units: [String])?) -> Void) {
         let r = JSONValue.array(rect.map { .number(($0 * 10).rounded() / 10) })
-        guard let v = change(store, id, "bankAdd", [("board", .string(board)), ("rect", r)], file: Self.questionsFile, failed: "Couldn't add it to the question bank"),
-              let q = v["q"]?.string else { return nil }
-        return (q, v["sort"]?["topics"]?.array?.compactMap(\.string) ?? [])
+        change(store, id, "bankAdd", [("board", .string(board)), ("rect", r)], file: Self.questionsFile, failed: "Couldn't add it to the question bank") { v in
+            guard let v, let q = v["q"]?.string else { done(nil); return }
+            let units: [String] = v["sort"]?["topics"]?.array?.compactMap(\.string) ?? []
+            done((q, units))
+        }
     }
 }
 

@@ -51,12 +51,15 @@ extension BoardController {
         let lib = BankLibrary.shared
         // the board's last edits on disk first: the backend reads the printouts under the box from its files
         saveNow()
-        guard let got = lib.addMarked(store, id, board: path, rect: [rect.minX, rect.minY, rect.maxX, rect.maxY]) else {
-            toast(lib.problem ?? "Couldn't add it to the question bank", hold: 3)
-            lib.problem = nil
-            return
+        lib.addMarked(store, id, board: path, rect: [rect.minX, rect.minY, rect.maxX, rect.maxY]) { [weak self] got in
+            guard let self else { return }
+            guard let got else {
+                self.toast(lib.problem ?? "Couldn't add it to the question bank", hold: 3)
+                lib.problem = nil
+                return
+            }
+            self.toast("\(BankRow.qName(got.q)) is in the question bank" + (got.units.isEmpty ? "; pick its unit there" : " (\(got.units.joined(separator: ", ")))"), hold: 3)
         }
-        toast("\(BankRow.qName(got.q)) is in the question bank" + (got.units.isEmpty ? "; pick its unit there" : " (\(got.units.joined(separator: ", ")))"), hold: 3)
     }
 }
 
