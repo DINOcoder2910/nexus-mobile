@@ -10,6 +10,7 @@ struct BoardSearchView: View {
     @State private var pdf: PdfOpen?
 
     private var index: HandwritingIndex { HandwritingIndex.shared }
+    private var pdfWords: PdfTextIndex { PdfTextIndex.shared }
 
     var body: some View {
         let hits: [HandwritingIndex.Hit] = index.search(query)
@@ -42,6 +43,20 @@ struct BoardSearchView: View {
                     Text("PDFs").font(.nx(.headline)).foregroundStyle(.primary).textCase(nil)
                 }
             }
+            let inside = words.joined().count >= 2 ? pdfWords.search(query, skip: Set(pdfs)) : []
+            if !inside.isEmpty {
+                Section {
+                    ForEach(inside) { h in
+                        Button { pdf = PdfOpen(path: h.path, page: h.page, find: query) } label: { insideRow(h, words: words) }
+                            .contextMenu {
+                                Button { store.writeOn(pdf: h.path) } label: { Label("Write on it", systemImage: "pencil.and.scribble") }
+                            }
+                            .accessibilityIdentifier("search-pdf-inside")
+                    }
+                } header: {
+                    Text("Inside PDFs").font(.nx(.headline)).foregroundStyle(.primary).textCase(nil)
+                }
+            }
             if !groups.isEmpty {
                 ForEach(groups) { g in
                     Section {
@@ -59,13 +74,15 @@ struct BoardSearchView: View {
                 }
             }
         }
-        .overlay { emptyState(found: !hits.isEmpty || !BoardSearchView.pdfHits(pdfNames, words: words).isEmpty) }
+        .overlay { emptyState(found: !hits.isEmpty || !BoardSearchView.pdfHits(pdfNames, words: words).isEmpty || (words.joined().count >= 2 && !pdfWords.search(query, skip: []).isEmpty)) }
         .pdfPage($pdf)
         .task(id: "\(store.folder.path)|\(store.notebooksVersion)") {
             let root = store.folder
-            pdfNames = await Task.detached(priority: .utility) { BoardSearchView.pdfFiles(root) }.value
+            let names = await Task.detached(priority: .utility) { BoardSearchView.pdfFiles(root) }.value
+            pdfNames = names
+            await MainActor.run { PdfTextIndex.shared.refresh(root: root, pdfs: names) }
         }
-        .searchable(text: $query, prompt: "Words on your boards, or a PDF's name")
+        .searchable(text: $query, prompt: "Words on your boards or inside PDFs, or a PDF's name")
         .autocorrectionDisabled()
         .navigationTitle("Search boards")
         .toolbar {
@@ -100,6 +117,27 @@ struct BoardSearchView: View {
                 }
             }
         }
+        if pdfWords.isReading {
+            HStack(spacing: 10) {
+                ProgressView()
+                Text("Reading the words inside PDFs… \(pdfWords.done) of \(pdfWords.total)").font(.nx(.caption)).foregroundStyle(.secondary)
+            }
+            .accessibilityIdentifier("search-pdf-reading")
+        }
+    }
+
+    /// A PDF found by the words inside it: its name, the page and folder, and the line there with the words lit.
+    private func insideRow(_ h: PdfFind.Hit, words: [String]) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: "doc.text.magnifyingglass").foregroundStyle(.secondary).frame(width: 20)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(((h.path as NSString).lastPathComponent as NSString).deletingPathExtension).foregroundStyle(.primary).lineLimit(1)
+                BoardSearchView.highlighted(pdfWords.snippet(h, words: PdfFind.words(query)), words: words)
+                    .font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(2)
+                Text("page \(h.page + 1) · " + (h.path as NSString).deletingLastPathComponent).font(.nx(.caption2)).foregroundStyle(.tertiary).lineLimit(1)
+            }
+        }
+        .contentShape(Rectangle())
     }
 
     private var progressLine: String {
