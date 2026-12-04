@@ -94,3 +94,42 @@ struct InboxFileAllButton: View {
         }
     }
 }
+
+/// Where an Inbox task came from (Mail, its link's label or site) and, after a week, how long it has waited: the laptop's Inbox
+/// chips (home.rs `via` / `age`).
+struct InboxFrom: View {
+    @Environment(NexusStore.self) private var store
+    let task: NexusTask
+
+    static func via(_ t: NexusTask) -> String? {
+        if t.email != nil { return "Mail" }
+        if let l = t.sourceLabel?.trimmingCharacters(in: .whitespaces), !l.isEmpty { return l }
+        guard let u = t.sourceURL, let host = URL(string: u)?.host else { return nil }
+        return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+    }
+
+    /// days since it was added, when the file says
+    private func age() -> Int? {
+        guard let a = task.added, a.count >= 10 else { return nil }
+        let day = String(a.prefix(10))
+        guard Days.isIso(day) else { return nil }
+        let n: Int = Days.between(day, store.today)
+        return n
+    }
+
+    var body: some View {
+        let days = age()
+        HStack(spacing: 6) {
+            if let v = Self.via(task) {
+                Text(v).font(.nx(.caption)).foregroundStyle(Theme.accent)
+                    .padding(.horizontal, 7).padding(.vertical, 2)
+                    .background(Kit.accentWash, in: Capsule())
+                    .accessibilityIdentifier("inbox-via")
+            }
+            if let a = days, a > 7 {
+                Text("\(a) days here").font(.nx(.caption)).foregroundStyle(Theme.soon)
+                    .accessibilityIdentifier("inbox-old")
+            }
+        }
+    }
+}

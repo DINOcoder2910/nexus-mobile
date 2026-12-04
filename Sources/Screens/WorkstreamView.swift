@@ -131,7 +131,10 @@ struct WorkstreamView: View {
                 HStack(alignment: .top, spacing: 6) {
                     TaskTreeRow(row: r, folded: $folded)
                     // the Inbox: File in <its subject> and Move to…, as on the laptop
-                    if workstreamId == nil && r.level == 0 { InboxFileControls(task: r.task).padding(.top, 2) }
+                    if workstreamId == nil && r.level == 0 {
+                        InboxFrom(task: r.task).padding(.top, 4)
+                        InboxFileControls(task: r.task).padding(.top, 2)
+                    }
                 }
                 .taskSwipes(r.task, store: store)
             }

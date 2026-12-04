@@ -5,6 +5,8 @@ import Foundation
 public enum TaskLenses {
     /// Days the Done lens looks back.
     public static let doneDays = 14
+    /// Days since it was added before an open task with nothing planned counts as untouched (tasks.rs `QUIET_DAYS`).
+    public static let quietDays = 21
 
     public static func rows(_ p: Planning, _ lens: Planning.Lens) -> [NexusTask] {
         let s = p.s, today = p.today
@@ -29,6 +31,12 @@ public enum TaskLenses {
                 let n = Days.between(d, today)
                 return n >= 0 && n < doneDays
             case .someday: return !t.done && t.someday && (t.ownSomeday || top(t))
+            case .quiet:
+                guard open(t), top(t), t.waitingOn == nil, t.every == nil, t.everyRaw == nil, !future(t) else { return false }
+                guard let a = t.added.map({ String($0.prefix(10)) }), Days.isIso(a), Days.between(a, today) >= quietDays else { return false }
+                guard let d = hard(t) else { return true }
+                let away: Int = Days.between(today, d)
+                return away > 14
             }
         }
         // a stable sort: the comparison, then file order
@@ -61,6 +69,9 @@ public enum TaskLenses {
                 return nil
             case .noDate:
                 return nil
+            case .quiet:
+                if (a.added ?? "") != (b.added ?? "") { return (a.added ?? "") < (b.added ?? "") }
+                return sameTitle(a, b) ? nil : title(a, b)
             }
         }
         return indexed.sorted { x, y in less(x.1, y.1) ?? (x.0 < y.0) }.map(\.1)
@@ -76,5 +87,35 @@ public enum TaskLenses {
     public static func late(_ t: NexusTask, today: String) -> Int? {
         guard let d = t.due, Days.isIso(d), d < today else { return nil }
         return Days.between(d, today)
+    }
+
+    /// Open tasks whose titles say the same thing (desktop `improve.rs` `alike`): the same words, or three or more shared with
+    /// at most one different, the little words left out. Each pair once, the first in file order first.
+    public static func lookAlikes(_ p: Planning) -> [(NexusTask, NexusTask)] {
+        let open = rows(p, .all).filter { $0.every == nil && $0.everyRaw == nil }
+        var out: [(NexusTask, NexusTask)] = []
+        var seen = Set<String>()
+        for (i, a) in open.enumerated() {
+            for b in open.dropFirst(i + 1) where !seen.contains(b.id) && alike(a.title, b.title) {
+                seen.insert(b.id)
+                out.append((a, b))
+            }
+        }
+        return out
+    }
+
+    static func titleWords(_ t: String) -> Set<String> {
+        let small: Set<String> = ["the", "a", "an", "to", "of", "for", "and", "on", "in", "my", "with", "at"]
+        let words = t.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)
+        return Set(words.filter { !small.contains($0) })
+    }
+
+    public static func alike(_ a: String, _ b: String) -> Bool {
+        let x = titleWords(a), y = titleWords(b)
+        if x.isEmpty || y.isEmpty { return false }
+        if x == y { return true }
+        let same = x.intersection(y).count
+        let all = x.union(y).count
+        return same >= 3 && all - same <= 1
     }
 }

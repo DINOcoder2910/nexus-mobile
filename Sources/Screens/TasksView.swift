@@ -30,6 +30,7 @@ struct TasksView: View {
         case .waiting: return "Waiting on someone, the longest wait first"
         case .noDate: return "No deadline, not waiting, not repeating"
         case .slipped: return "Past their deadline with no day planned"
+        case .quiet: return "Added 3 weeks ago or more, nothing planned and no deadline close: do it, plan it, or let it go"
         case .done: return "Ticked in the last 14 days, newest first"
         case .someday: return "Parked for someday"
         }
@@ -42,6 +43,7 @@ struct TasksView: View {
         case .waiting: return "Not waiting on anyone. Set Waiting on in a task's panel when the next move is someone else's."
         case .noDate: return "Every open task has a date or a reason."
         case .slipped: return "Nothing slipped."
+        case .quiet: return "Nothing has gone quiet."
         case .done: return "Nothing ticked in the last 14 days."
         case .someday: return "Nothing parked. Switch on Someday in a task's panel to park it here."
         }
@@ -66,6 +68,7 @@ struct TasksView: View {
                 lensTabs(p)
                 toolbar(pool.count, rows.count)
                 chips(pool)
+                if lens == .all && subjects.isEmpty { LookAlikesCard(planning: p) }
                 if rows.isEmpty {
                     Text(pool.isEmpty ? Self.empty(lens) : "Nothing matches. Clear the filters to see every task here.")
                         .font(.nx(.callout)).foregroundStyle(Kit.faint).padding(.vertical, 24)
