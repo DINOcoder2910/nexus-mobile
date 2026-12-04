@@ -101,7 +101,9 @@ struct RecordButtons: View {
                     running(a, words: false)
                 }
                 LiveButtons(big: big)
-                if rec.listening {
+                if a.meta.kind == .meeting && LiveHelp.shared.running {
+                    LiveHelpView()
+                } else if rec.listening {
                     Label("Listening for exam tips, homework and what to remember", systemImage: "ear").font(.caption).foregroundStyle(.secondary)
                         .accessibilityIdentifier("rec-listening")
                 }

@@ -117,6 +117,18 @@ class RecordingsTests: XCTestCase {
         XCTAssertTrue(app.buttons["rec-stop"].firstMatch.waitForExistence(timeout: 10), "recording didn't start")
         sleep(1)
         shot("rec-7-recording")
+        // live help: the Hinglish line in English, a card with its figures and the answer, a task as said, Catch me up
+        let card = app.otherElements["live-card"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 15), "no live help card")
+        XCTAssertTrue(app.staticTexts["About 57% of applicants get in."].firstMatch.waitForExistence(timeout: 5), "the card has no answer")
+        XCTAssertTrue(app.staticTexts["What is Virginia Tech's acceptance rate?"].firstMatch.exists, "the line isn't in English")
+        let catchUp = app.buttons["live-catchup"].firstMatch
+        reveal(catchUp)
+        catchUp.tap()
+        XCTAssertTrue(app.staticTexts["live-catch"].firstMatch.waitForExistence(timeout: 10), "Catch me up showed nothing")
+        reveal(card)
+        sleep(1)
+        shot("rec-7a-live-help")
         // on another screen the pill shows the recording, with its own Stop
         if phone { app.tabBars.buttons["Today"].tap() } else { app.buttons["Today"].firstMatch.tap() }
         XCTAssertTrue(app.buttons["rec-pill-stop"].firstMatch.waitForExistence(timeout: 10), "no recording pill on Today")

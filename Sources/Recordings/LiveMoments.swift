@@ -205,6 +205,8 @@ struct RecordingSettings: View {
     @AppStorage(MomentSettings.autoKey) private var auto = true
     @AppStorage(MomentSettings.claudeKey) private var claude = true
     @AppStorage(MomentSettings.popupsKey) private var popups = true
+    @AppStorage(LiveHelpSettings.onKey) private var liveHelp = true
+    @AppStorage(LiveHelpSettings.machineKey) private var liveMachine = "auto"
 
     var body: some View {
         Section {
@@ -225,6 +227,19 @@ struct RecordingSettings: View {
             Toggle("Pop-ups while recording", isOn: $popups).accessibilityIdentifier("rec-setting-popups")
         } footer: {
             Text("Nexus listens for things like “this comes up every year”, homework and “write this down”, and pins them" + (auto && claude ? "; Haiku catches the ones said another way (it needs the internet)" : "") + ". Filming, it takes a picture at each. A pop-up shows each one found, with Snap and Undo.")
+        }
+        Section {
+            Toggle("Live help in meetings", isOn: $liveHelp).accessibilityIdentifier("rec-setting-livehelp")
+            if liveHelp {
+                Picker("Runs on", selection: $liveMachine) {
+                    Text("Auto (Duo, else G14)").tag("auto")
+                    Text("Duo").tag("duo")
+                    Text("G14").tag("g14")
+                }
+                .accessibilityIdentifier("rec-setting-livemachine")
+            }
+        } footer: {
+            Text("While a meeting records, a laptop with Nexus open answers through the hub: English for Hindi, a card for each thing named with its figures, tasks as they're said, Ask Live and Catch me up. Auto uses the Duo, and the G14 when the Duo is closed.")
         }
     }
 
