@@ -33,6 +33,20 @@ public struct MsgPoll: Equatable {
 }
 
 /// a Nexus task shared into a chat (msg.rs `card`): a friend can add it to their own Nexus
+/// a link's card as the sender's laptop made it (round 28): only an http(s) url, short words and a small data: picture
+public struct MsgLink: Equatable {
+    public var url: String, title: String, desc: String, site: String
+    public var img: String?
+    public init?(_ v: JSONValue?) {
+        let url = v?["url"]?.string ?? "", title = v?["title"]?.string ?? ""
+        guard url.hasPrefix("https://") || url.hasPrefix("http://"), !title.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        self.url = url; self.title = String(title.prefix(200))
+        desc = String((v?["desc"]?.string ?? "").prefix(300)); site = String((v?["site"]?.string ?? "").prefix(80))
+        let i = v?["img"]?.string ?? ""
+        img = i.count < 400_000 && ["data:image/jpeg;base64,", "data:image/png;base64,", "data:image/webp;base64,", "data:image/gif;base64,"].contains(where: { i.hasPrefix($0) }) ? i : nil
+    }
+}
+
 public struct MsgCard: Equatable {
     public var title: String
     public var due: String?
@@ -66,6 +80,7 @@ public struct MsgItem: Identifiable, Equatable {
     public var poll: MsgPoll? = nil
     /// a shared task
     public var card: MsgCard? = nil
+    public var link: MsgLink? = nil
     /// disappearing messages: when it goes (ms), from the chat's timer when it was sent
     public var expires: Double? = nil
 }
@@ -189,6 +204,7 @@ public enum MsgModel {
                                     mention: from != me && mentions(str(b, "text"), myName), fwd: b?["fwd"]?.bool == true,
                                     card: str(b?["card"], "kind") == "task" ? MsgCard(title: str(b?["card"], "title"), due: b?["card"]?["due"]?.string) : nil))
                 if timer > 0 { msgs[msgs.count - 1].expires = when + timer * 1000 }
+                msgs[msgs.count - 1].link = MsgLink(b?["link"])
             case "timer":
                 timer = max(0, b?["secs"]?.number ?? 0)
                 let who = from == me ? "You" : nameOf(from)

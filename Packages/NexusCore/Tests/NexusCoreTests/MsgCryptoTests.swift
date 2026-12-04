@@ -113,6 +113,14 @@ final class MsgCryptoTests: XCTestCase {
         XCTAssertFalse(String(MsgRich.attributed("a ||secret|| b", hide: true).characters).contains("secret"))
     }
 
+    /// a link card from a friend keeps only an http(s) url, its words and a data: picture (the laptop's msg.rs link_card)
+    func testLinkCard() throws {
+        let ok = MsgLink(try JSONValue.parse(#"{"url":"https://chem.org/t","title":"Titration","desc":"pH","site":"Chem","img":"data:image/png;base64,AAAA"}"#))
+        XCTAssertEqual(ok?.title, "Titration"); XCTAssertEqual(ok?.img, "data:image/png;base64,AAAA")
+        XCTAssertNil(MsgLink(try JSONValue.parse(#"{"url":"javascript:alert(1)","title":"x"}"#)))
+        XCTAssertNil(MsgLink(try JSONValue.parse(#"{"url":"https://a.org","title":"x","img":"data:text/html;base64,AA"}"#))?.img)
+    }
+
     /// pins (shared, latest first, an unpin takes it off) and @mentions, as the laptop's msg.rs
     func testPinsAndMentions() throws {
         let lines = try [

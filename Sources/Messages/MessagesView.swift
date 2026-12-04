@@ -378,6 +378,7 @@ struct MsgChat: View {
                         .padding(8).background(RoundedRectangle(cornerRadius: 10).fill(Kit.paper))
                         .accessibilityElement(children: .contain).accessibilityIdentifier("msg-card")
                     }
+                    if let l = m.link, !m.deleted { MsgLinkBox(link: l) }
                     if let n = m.replyName {
                         VStack(alignment: .leading, spacing: 1) {
                             Text(n).font(.nx(.caption, .semibold))
@@ -857,5 +858,33 @@ struct MsgForwardSheet: View {
             .navigationTitle("Forward to…").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
+    }
+}
+
+
+/// a link's card in a bubble: its picture, site, title and a line of description; tapping opens the link
+struct MsgLinkBox: View {
+    let link: MsgLink
+    @Environment(\.openURL) private var openURL
+    var body: some View {
+        Button { if let u = URL(string: link.url) { openURL(u) } } label: {
+            HStack(alignment: .top, spacing: 8) {
+                if let i = link.img, let d = Data(base64Encoded: String(i.split(separator: ",").last ?? "")), let ui = UIImage(data: d) {
+                    Image(uiImage: ui).resizable().scaledToFill().frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 7))
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    if !link.site.isEmpty { Text(link.site).font(.nx(.caption2)).foregroundStyle(Kit.faint) }
+                    Text(link.title).font(.nx(.footnote, .semibold)).foregroundStyle(Kit.ink).lineLimit(2)
+                    if !link.desc.isEmpty { Text(link.desc).font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(2) }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(8)
+            .background(RoundedRectangle(cornerRadius: 10).fill(Kit.ink.opacity(0.05)))
+            .overlay(alignment: .leading) { Rectangle().fill(Theme.accent).frame(width: 3) }
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("msg-linkcard")
     }
 }
