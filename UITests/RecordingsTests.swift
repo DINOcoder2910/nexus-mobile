@@ -117,6 +117,33 @@ class RecordingsTests: XCTestCase {
         XCTAssertTrue(app.buttons["rec-stop"].firstMatch.waitForExistence(timeout: 10), "recording didn't start")
         sleep(1)
         shot("rec-7-recording")
+        // live help: the Hinglish line in English, a card with its figures and the answer, a task as said, Catch me up
+        let card = app.otherElements["live-card"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 15), "no live help card")
+        XCTAssertTrue(app.staticTexts["About 57% of applicants get in."].firstMatch.waitForExistence(timeout: 5), "the card has no answer")
+        XCTAssertTrue(app.staticTexts["What is Virginia Tech's acceptance rate?"].firstMatch.exists, "the line isn't in English")
+        let catchUp = app.buttons["live-catchup"].firstMatch
+        reveal(catchUp)
+        catchUp.tap()
+        XCTAssertTrue(app.staticTexts["live-catch"].firstMatch.waitForExistence(timeout: 10), "Catch me up showed nothing")
+        // your name said: at the top; keep the card in your notes; English only
+        XCTAssertTrue(app.otherElements["live-named"].firstMatch.waitForExistence(timeout: 5), "your name wasn't caught")
+        let keep = app.buttons["live-card-keep"].firstMatch
+        reveal(keep)
+        keep.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["live-note"].firstMatch.waitForExistence(timeout: 5), "the card is not in the notes")
+        let english = app.descendants(matching: .any)["live-english"].firstMatch
+        reveal(english)
+        english.tap()
+        XCTAssertFalse(app.staticTexts["Ayaan, Virginia Tech ka acceptance rate kya hai?"].firstMatch.exists, "English only still shows the Hinglish")
+        // away and back: Catch me up comes by itself
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        app.activate()
+        XCTAssertTrue(app.staticTexts["live-away"].firstMatch.waitForExistence(timeout: 15), "no Catch me up on the way back")
+        reveal(card)
+        sleep(1)
+        shot("rec-7a-live-help")
         // on another screen the pill shows the recording, with its own Stop
         if phone { app.tabBars.buttons["Today"].tap() } else { app.buttons["Today"].firstMatch.tap() }
         XCTAssertTrue(app.buttons["rec-pill-stop"].firstMatch.waitForExistence(timeout: 10), "no recording pill on Today")
