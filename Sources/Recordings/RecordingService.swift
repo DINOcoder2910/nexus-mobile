@@ -259,7 +259,7 @@ final class RecordingService: NSObject {
             demoLive = Task {
                 try? await Task.sleep(for: .seconds(2))
                 if help {
-                    self.heard(self.elapsed, "Virginia Tech ka acceptance rate kya hai?")
+                    self.heard(self.elapsed, "Ayaan, Virginia Tech ka acceptance rate kya hai?")
                     self.heard(self.elapsed, "Send me your activities list by Friday.")
                 } else {
                     self.heard(self.elapsed, "Don't forget, this comes up every year in Paper 2.")

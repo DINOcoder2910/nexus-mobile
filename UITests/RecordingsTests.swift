@@ -126,6 +126,21 @@ class RecordingsTests: XCTestCase {
         reveal(catchUp)
         catchUp.tap()
         XCTAssertTrue(app.staticTexts["live-catch"].firstMatch.waitForExistence(timeout: 10), "Catch me up showed nothing")
+        // your name said: at the top; keep the card in your notes; English only
+        XCTAssertTrue(app.otherElements["live-named"].firstMatch.waitForExistence(timeout: 5), "your name wasn't caught")
+        let keep = app.buttons["live-card-keep"].firstMatch
+        reveal(keep)
+        keep.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["live-note"].firstMatch.waitForExistence(timeout: 5), "the card is not in the notes")
+        let english = app.descendants(matching: .any)["live-english"].firstMatch
+        reveal(english)
+        english.tap()
+        XCTAssertFalse(app.staticTexts["Ayaan, Virginia Tech ka acceptance rate kya hai?"].firstMatch.exists, "English only still shows the Hinglish")
+        // away and back: Catch me up comes by itself
+        XCUIDevice.shared.press(.home)
+        sleep(2)
+        app.activate()
+        XCTAssertTrue(app.staticTexts["live-away"].firstMatch.waitForExistence(timeout: 15), "no Catch me up on the way back")
         reveal(card)
         sleep(1)
         shot("rec-7a-live-help")

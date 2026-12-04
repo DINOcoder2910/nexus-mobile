@@ -1,4 +1,5 @@
 import SwiftUI
+import UserNotifications
 import NexusCore
 
 /// Live help while a meeting records on the iPad or iPhone: the device's own speech recognition hears it, and a laptop answers
@@ -12,6 +13,12 @@ enum LiveHelpSettings {
     static var on: Bool { UserDefaults.standard.object(forKey: onKey) as? Bool ?? true }
     /// "auto" (the Duo, else the G14), "duo" or "g14"
     static var machine: String { UserDefaults.standard.string(forKey: machineKey) ?? "auto" }
+    /// your first name: a line that says it pings you
+    static let nameKey = "live.name"
+    static var name: String {
+        let n = (UserDefaults.standard.string(forKey: nameKey) ?? "").trimmingCharacters(in: .whitespaces)
+        return n.isEmpty && RecordingDemo.on ? "Ayaan" : n
+    }
 }
 
 @MainActor @Observable
@@ -24,6 +31,7 @@ final class LiveHelp {
         var text: String
         var en: String?
         var answer: String?
+        var named = false
     }
     struct Fact: Identifiable {
         var label: String
@@ -52,6 +60,11 @@ final class LiveHelp {
         var kept: Bool
         var id: String { text }
     }
+    struct Note: Identifiable {
+        var at: Double
+        var text: String
+        var id: String { "\(at)" + text }
+    }
     struct QA: Identifiable {
         var q: String
         var a: String?
@@ -66,18 +79,27 @@ final class LiveHelp {
     var suggest: [String] = []
     var asked: [QA] = []
     var catchup: String?
+    var notes: [Note] = []
     var catching = false
+    /// the last line that said your name
+    var named: Line?
+    /// Catch me up came by itself as you came back to the app
+    var back = false
+    /// show only the English of a translated line
+    var englishOnly = false
     /// "Duo" or "G14": the computer that answered last
     var via: String?
     var problem: String?
     @ObservationIgnored private var sent = 0
     @ObservationIgnored private var pump: Task<Void, Never>?
     @ObservationIgnored private var clock: @MainActor () -> Double = { 0 }
+    @ObservationIgnored private var awayAt: Date?
 
     /// A meeting starts: `now` gives the recording's moment in seconds.
     func begin(now: @escaping @MainActor () -> Double) {
-        lines = []; cards = []; todos = []; suggest = []; asked = []
+        lines = []; cards = []; todos = []; suggest = []; asked = []; notes = []
         catchup = nil; via = nil; problem = nil; sent = 0
+        named = nil; back = false; awayAt = nil
         clock = now
         running = true
         pump?.cancel()
@@ -95,7 +117,51 @@ final class LiveHelp {
         guard running else { return }
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return }
-        lines.append(Line(id: lines.count, at: at, text: t))
+        var l = Line(id: lines.count, at: at, text: t)
+        if saysName(t) {
+            l.named = true
+            named = l
+            ping(t)
+        }
+        lines.append(l)
+    }
+
+    private func saysName(_ t: String) -> Bool {
+        let n = LiveHelpSettings.name.split(separator: " ").first.map(String.init) ?? ""
+        guard n.count >= 3 else { return false }
+        let words = t.lowercased().split { !$0.isLetter }
+        return words.contains { $0 == n.lowercased() }
+    }
+
+    /// a notification when the app isn't in front (the recording goes on in the background)
+    private func ping(_ t: String) {
+        guard !RecordingDemo.on, UIApplication.shared.applicationState != .active else { return }
+        let c = UNMutableNotificationContent()
+        c.title = "Your name came up"
+        c.body = t
+        c.sound = .default
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "live-name-\(lines.count)", content: c, trigger: nil))
+    }
+
+    /// the app went to the background / came back: away two minutes or more during a meeting, Catch me up comes by itself
+    func left() { if running { awayAt = Date() } }
+    func returned() async {
+        guard let a = awayAt else { return }
+        awayAt = nil
+        let gone: Double = Date().timeIntervalSince(a)
+        let least: Double = RecordingDemo.on ? 0 : 120
+        guard running, lines.count >= 2, gone >= least else { return }
+        await catchUp()
+        back = true
+    }
+
+    /// a card's figures and answers as a pinned note: Claude's summary of the recording gets it
+    func keep(_ c: Card) {
+        var parts: [String] = []
+        for a in c.answers { parts.append(a.about + ": " + a.answer) }
+        for f in c.facts { parts.append(f.label + " " + f.value) }
+        let body = parts.isEmpty ? c.about : parts.joined(separator: "; ")
+        notes.append(Note(at: clock(), text: c.name + ": " + body))
     }
 
     /// The meeting ends: what was found goes into `live.json` beside the recording (when there is anything).
@@ -132,7 +198,7 @@ final class LiveHelp {
         guard !q.isEmpty else { return }
         asked.append(QA(q: q, a: nil, at: clock()))
         let i = asked.count - 1
-        let args: JSONValue = .object([("lines", .array(lines.map(json))), ("notes", .array([])), ("question", .string(q))])
+        let args: JSONValue = .object([("lines", .array(lines.map(json))), ("notes", .array(notesJSON)), ("question", .string(q))])
         do {
             let r = try await ask("meetingAsk", args)
             if i < asked.count { asked[i].a = r["text"]?.string ?? "No answer." }
@@ -143,9 +209,10 @@ final class LiveHelp {
 
     /// Catch me up: where the meeting stands, in three lines.
     func catchUp() async {
+        back = false
         catching = true
         defer { catching = false }
-        let args: JSONValue = .object([("lines", .array(lines.map(json))), ("notes", .array([]))])
+        let args: JSONValue = .object([("lines", .array(lines.map(json))), ("notes", .array(notesJSON))])
         do {
             let r = try await ask("meetingCatchup", args)
             catchup = r["text"]?.string
@@ -176,6 +243,12 @@ final class LiveHelp {
             }
         }
         throw HubAsk.Failure(kind: "hub", words: last)
+    }
+
+    private var notesJSON: [JSONValue] {
+        var out: [JSONValue] = []
+        for n in notes { out.append(.object([("at", .number(n.at)), ("text", .string(n.text))])) }
+        return out
     }
 
     private func json(_ l: Line) -> JSONValue {
@@ -240,7 +313,7 @@ final class LiveHelp {
         }
         var qs: [JSONValue] = []
         for q in asked { qs.append(.object([("q", .string(q.q)), ("a", q.a.map { JSONValue.string($0) } ?? JSONValue.null), ("at", .number(q.at))])) }
-        var o: [(String, JSONValue)] = [("format", .string("nexus-live/1")), ("lines", .array(lines.map(json))), ("notes", .array([]))]
+        var o: [(String, JSONValue)] = [("format", .string("nexus-live/1")), ("lines", .array(lines.map(json))), ("notes", .array(notesJSON))]
         o.append(("cards", .array(cs)))
         o.append(("todos", .array(ts)))
         o.append(("asked", .array(qs)))
@@ -286,6 +359,7 @@ final class LiveHelp {
 struct LiveHelpView: View {
     @State private var help = LiveHelp.shared
     @State private var question = ""
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -300,18 +374,42 @@ struct LiveHelpView: View {
             if let p = help.problem {
                 Text(p).font(.caption).foregroundStyle(.orange).accessibilityIdentifier("live-problem")
             }
+            if let n = help.named {
+                HStack(alignment: .top) {
+                    Image(systemName: "bell.fill").foregroundStyle(.orange)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Your name, at " + Recordings.clock(n.at)).font(.caption.weight(.semibold))
+                        Text(n.text).font(.callout)
+                    }
+                    Spacer()
+                    Button { help.named = nil } label: { Image(systemName: "xmark") }.buttonStyle(.borderless)
+                }
+                .padding(10)
+                .background(Color.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("live-named")
+            }
             if let c = help.catchup {
+                if help.back { Text("While you were away").font(.caption.weight(.semibold)).accessibilityIdentifier("live-away") }
                 Text(c).font(.callout).padding(10).frame(maxWidth: .infinity, alignment: .leading)
                     .background(Theme.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 10))
                     .accessibilityIdentifier("live-catch")
             }
-            ForEach(help.cards) { c in LiveHelpCard(card: c) }
+            ForEach(help.cards) { c in LiveHelpCard(card: c) { help.keep(c) } }
+            if help.lines.contains(where: { $0.en != nil }) {
+                Toggle("English only", isOn: $help.englishOnly).font(.caption).toggleStyle(.button).buttonStyle(.bordered)
+                    .accessibilityIdentifier("live-english")
+            }
             ForEach(help.lines.suffix(4)) { l in
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(l.text).font(.callout).foregroundStyle(l.en == nil ? .primary : .secondary)
+                    if !(help.englishOnly && l.en != nil) {
+                        Text(l.text).font(.callout).foregroundStyle(l.en == nil ? .primary : .secondary)
+                    }
                     if let en = l.en { Text(en).font(.callout.weight(.medium)).accessibilityIdentifier("live-en") }
                     if let a = l.answer { Text(a).font(.caption).foregroundStyle(Theme.accent) }
                 }
+                .padding(.leading, l.named ? 6 : 0)
+                .overlay(alignment: .leading) { if l.named { Rectangle().fill(.orange).frame(width: 3) } }
             }
             if !help.todos.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
@@ -326,8 +424,11 @@ struct LiveHelpView: View {
                 }
             }
             ForEach(help.suggest, id: \.self) { s in
-                Button { question = s } label: { Label(s, systemImage: "questionmark.bubble").font(.caption) }
+                Button { Task { await help.askLive(s) } } label: { Label(s, systemImage: "questionmark.bubble").font(.caption) }
                     .buttonStyle(.borderless).accessibilityIdentifier("live-suggest")
+            }
+            ForEach(help.notes) { n in
+                Label(n.text, systemImage: "pin.fill").font(.caption).accessibilityIdentifier("live-note")
             }
             ForEach(help.asked) { q in
                 VStack(alignment: .leading, spacing: 2) {
@@ -343,6 +444,10 @@ struct LiveHelpView: View {
         }
         .padding(12)
         .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 14))
+        .onChange(of: phase) { _, p in
+            if p == .background { help.left() }
+            if p == .active { Task { await help.returned() } }
+        }
     }
 
     private var heading: String {
@@ -365,6 +470,7 @@ struct LiveHelpView: View {
 /// One thing named in the meeting: what it is, its figures, answers to what was asked about it.
 struct LiveHelpCard: View {
     var card: LiveHelp.Card
+    var keep: () -> Void = {}
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -373,6 +479,8 @@ struct LiveHelpCard: View {
                 Text(card.kind).font(.caption2).foregroundStyle(.secondary)
                 Spacer()
                 Text(Recordings.clock(card.at)).font(.caption2.monospacedDigit()).foregroundStyle(.secondary)
+                Button(action: keep) { Image(systemName: "pin") }.buttonStyle(.borderless)
+                    .accessibilityLabel("Keep in notes").accessibilityIdentifier("live-card-keep")
             }
             if !card.about.isEmpty { Text(card.about).font(.callout).foregroundStyle(.secondary) }
             ForEach(card.answers) { a in

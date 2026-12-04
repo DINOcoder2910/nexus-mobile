@@ -207,6 +207,7 @@ struct RecordingSettings: View {
     @AppStorage(MomentSettings.popupsKey) private var popups = true
     @AppStorage(LiveHelpSettings.onKey) private var liveHelp = true
     @AppStorage(LiveHelpSettings.machineKey) private var liveMachine = "auto"
+    @AppStorage(LiveHelpSettings.nameKey) private var liveName = ""
 
     var body: some View {
         Section {
@@ -237,6 +238,9 @@ struct RecordingSettings: View {
                     Text("G14").tag("g14")
                 }
                 .accessibilityIdentifier("rec-setting-livemachine")
+                TextField("Your first name (a line that says it pings you)", text: $liveName)
+                    .textInputAutocapitalization(.words).autocorrectionDisabled()
+                    .accessibilityIdentifier("rec-setting-livename")
             }
         } footer: {
             Text("While a meeting records, a laptop with Nexus open answers through the hub: English for Hindi, a card for each thing named with its figures, tasks as they're said, Ask Live and Catch me up. Auto uses the Duo, and the G14 when the Duo is closed.")
