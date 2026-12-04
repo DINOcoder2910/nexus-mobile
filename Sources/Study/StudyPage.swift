@@ -549,6 +549,17 @@ struct UnitDetailView: View {
     @Environment(NexusStore.self) private var store
     let workstreamId: String
     let code: String
+
+    /// how far the class got with this unit: its status line in study/units.yaml (the laptop's In class switch, shared backend)
+    private func setStatus(_ status: String) {
+        do {
+            _ = try SharedBackend.shared.call("studyUnitStatus", [("id", .string(workstreamId)), ("code", .string(code)), ("status", .string(status))], folder: store.folder)
+            store.didWrite()
+            StudyLibrary.shared.load(store)
+        } catch {
+            store.toast = .init(message: (error as? SharedBackend.Failure)?.description ?? error.localizedDescription)
+        }
+    }
     @State private var preview: URL?
     @State private var pdf: PdfOpen?
     @State private var filter = StudySheets.Filter()
@@ -573,6 +584,15 @@ struct UnitDetailView: View {
                     }
                 }
                 .padding(.vertical, 4)
+                if let u, StudyLibrary.shared.canWrite(store) {
+                    Picker("In class", selection: Binding(get: { u.status }, set: { setStatus($0) })) {
+                        Text("Done").tag("done")
+                        Text("Partly").tag("partial")
+                        Text("Not yet").tag("not-yet")
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("unit-status")
+                }
             }
             Section {
                 if list.isEmpty {
