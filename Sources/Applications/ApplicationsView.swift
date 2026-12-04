@@ -256,7 +256,8 @@ struct EssayBoard: View {
     }
 }
 
-/// An essay: its school, title, limit and Google Doc; the menu links a doc, changes its kind or marks it picked.
+/// An essay: its written tick (the laptop's too: `done` on its entry), its school, title, limit and Google Doc; the menu links a doc,
+/// changes its kind or marks it picked.
 struct EssayLine: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.openURL) private var openURL
@@ -270,6 +271,13 @@ struct EssayLine: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
+            Button { change(essay.done ? "Not written yet: \(essay.title)" : "Written: \(essay.title)") { $0.done.toggle() } } label: {
+                Image(systemName: essay.done ? "checkmark.circle.fill" : "circle").font(.system(size: 18))
+                    .foregroundStyle(essay.done ? Theme.accent : .secondary)
+            }
+            .buttonStyle(.plain).padding(.top, 1)
+            .accessibilityIdentifier("essay-written").accessibilityLabel(essay.done ? "Written" : "Not written")
+            .disabled(store.snapshot.readOnlyReason != nil)
             Circle().fill(store.schoolColor(essay.general ? "common-app" : essay.school)).frame(width: 8, height: 8).padding(.top, 6)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
@@ -278,7 +286,7 @@ struct EssayLine: View {
                     if !cut.isEmpty { Chip(text: cut, color: .secondary) }
                     if !essay.limitText.isEmpty { Text(essay.limitText).font(.nx(.caption)).foregroundStyle(.secondary) }
                 }
-                Text(essay.title).font(.nx(.subheadline)).lineLimit(3)
+                Text(essay.title).font(.nx(.subheadline)).lineLimit(3).foregroundStyle(essay.done ? .secondary : .primary)
             }
             Spacer(minLength: 0)
             if !essay.doc.isEmpty, let u = URL(string: essay.doc) {

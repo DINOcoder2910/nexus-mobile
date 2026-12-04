@@ -193,6 +193,11 @@ final class AppsTests: XCTestCase {
         w.done = true
         XCTAssertEqual(Essay.from(w.written, index: 0, school: id).done, true)
         XCTAssertEqual(AppsEditor.essayList([w]).array?.first?["done"]?.bool, true)
+        // marked written on the iPad: the essay board's tick
+        let marked = try editor.editEssay(try XCTUnwrap(m.school(id)?.essays.first), model: m, message: "Written") { $0.done = true }
+        (s, m) = model()
+        XCTAssertEqual(m.school(id)?.essays.first?.done, true)
+        try TaskEditor(root: dir).undo(marked)
         try TaskEditor(root: dir).undo(e)
         try TaskEditor(root: dir).undo(c)
         (s, m) = model()
