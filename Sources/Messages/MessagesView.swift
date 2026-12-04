@@ -287,8 +287,19 @@ struct MsgChat: View {
                 Button { msg.setMuted(conv, !on) } label: { Image(systemName: on ? "bell.slash" : "bell") }
                     .accessibilityLabel(on ? "Unmute" : "Mute this chat on this device").accessibilityIdentifier("msg-mute")
             }
+            ToolbarItem(placement: .primaryAction) {
+                let t = msg.timer(conv)
+                Menu {
+                    Section("Disappearing messages, for everyone here") {
+                        ForEach([(0.0, "Off"), (3600.0, "1 hour"), (86400.0, "1 day"), (604800.0, "1 week"), (7776000.0, "90 days")], id: \.0) { secs, label in
+                            Button { Task { try? await msg.setTimer(conv, secs) } } label: { if t == secs { Label(label, systemImage: "checkmark") } else { Text(label) } }
+                        }
+                    }
+                } label: { Image(systemName: t > 0 ? "timer.circle.fill" : "timer") }
+                    .accessibilityLabel(t > 0 ? "Disappearing messages: \(MsgModel.timerWord(t))" : "Disappearing messages: off").accessibilityIdentifier("msg-timer")
+            }
         }
-        .task { await msg.markRead(conv) }
+        .task { msg.prune(conv); await msg.markRead(conv) }
         // what's typed stays with the chat on this device until it's sent
         .onAppear { if text.isEmpty { text = UserDefaults.standard.string(forKey: "msg-draft-" + conv) ?? "" } }
         .onChange(of: text) { _, v in UserDefaults.standard.set(v, forKey: "msg-draft-" + conv) }
@@ -340,6 +351,7 @@ struct MsgChat: View {
                         Spacer(minLength: 0)
                         if m.edited && !m.deleted { Text("edited").font(.nx(.caption2)) }
                         Text(Date(timeIntervalSince1970: m.at / 1000), style: .time).font(.nx(.caption2))
+                        if m.expires != nil { Image(systemName: "timer").font(.nx(.caption2)).foregroundStyle(Kit.faint).accessibilityIdentifier("msg-expires") }
                         if m.mine && !m.deleted {
                             Text(m.read ? "✓✓" : "✓").font(.nx(.caption2, .semibold)).foregroundStyle(m.read ? Theme.accent : Kit.faint).accessibilityIdentifier("msg-tick")
                         }

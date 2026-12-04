@@ -312,6 +312,20 @@ final class MessagesService {
         return n
     }
 
+    /// disappearing messages: drop the ones whose time is up from this device's history and its file copies (msg.rs `prune`)
+    func prune(_ conv: String) {
+        let all = history[conv] ?? []
+        guard all.contains(where: { $0["m"]?["t"]?.string == "timer" }) else { return }
+        let gone = MsgModel.expired(all, now: Date().timeIntervalSince1970 * 1000)
+        if gone.isEmpty { return }
+        let keep = all.filter { !gone.contains($0["id"]?.string ?? "") }
+        history[conv] = keep
+        try? Data(keep.map { $0.text + "\n" }.joined().utf8).write(to: dir.appendingPathComponent("chats/\(conv).jsonl"))
+        for id in gone { try? FileManager.default.removeItem(at: dir.appendingPathComponent("files/\(id)")) }
+    }
+    func timer(_ conv: String) -> Double { MsgModel.timer(history[conv] ?? []) }
+    func setTimer(_ conv: String, _ secs: Double) async throws { try await post(conv, .object([("t", .string("timer")), ("secs", .number(secs))])) }
+
     func messages(_ conv: String) -> [MsgItem] {
         guard let c = convs.first(where: { $0.id == conv }) else { return [] }
         var names: [String: String] = [:]

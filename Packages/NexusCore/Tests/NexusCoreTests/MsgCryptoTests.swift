@@ -60,6 +60,27 @@ final class MsgCryptoTests: XCTestCase {
         XCTAssertEqual(MsgModel.splitInvite("nx-abc").code, "nx-abc")
     }
 
+    /// disappearing messages, as msg.rs: a message keeps the timer it was sent under; when its time is up it and what points at it go
+    func testDisappearing() throws {
+        let lines = try [
+            #"{"at":1000,"id":"a","from":"k","m":{"t":"text","text":"before"}}"#,
+            #"{"at":2000,"id":"t1","from":"me","m":{"t":"timer","secs":60}}"#,
+            #"{"at":3000,"id":"b","from":"k","m":{"t":"text","text":"secret"}}"#,
+            #"{"at":3500,"id":"r","from":"me","m":{"t":"react","to":"b","emoji":"👍"}}"#,
+            #"{"at":4000,"id":"t2","from":"k","m":{"t":"timer","secs":0}}"#,
+            #"{"at":5000,"id":"c","from":"k","m":{"t":"text","text":"after"}}"#,
+        ].map { try JSONValue.parse($0) }
+        let early = MsgModel.fold(lines: lines, me: "me", members: ["me", "k"], nameOf: { $0 == "me" ? "Murtaza" : "Kyra" }, now: 10_000)
+        XCTAssertEqual(early.map(\.text), ["before", "You turned on disappearing messages: 1 minute", "secret", "Kyra turned off disappearing messages", "after"])
+        XCTAssertEqual(early[2].expires, 63_000)
+        XCTAssertNil(early[0].expires)
+        let late = MsgModel.fold(lines: lines, me: "me", members: ["me", "k"], nameOf: { _ in "Kyra" }, now: 70_000)
+        XCTAssertFalse(late.contains { $0.text == "secret" })
+        XCTAssertEqual(MsgModel.expired(lines, now: 70_000), ["b", "r"])
+        XCTAssertEqual(MsgModel.timer(lines), 0)
+        XCTAssertEqual(MsgModel.timerWord(7_776_000), "90 days")
+    }
+
     /// links and marks, as the laptop's messages/format.tsx: a link's own _ is not a mark
     func testRichText() {
         let s = MsgRich.spans("*Bold* plan: _redo_ ~unit 7~ then `pH = -log[H+]` at https://example.com/a_b_c")
