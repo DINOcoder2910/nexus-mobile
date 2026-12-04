@@ -326,6 +326,18 @@ final class StudyTests: XCTestCase {
         XCTAssertNil(s.grade(3, now: 1), "practising keeps nothing")
     }
 
+    func testCramAsksOnlyTheGivenCardsInOrderUnscheduled() throws {
+        let deck = try XCTUnwrap(StudyDeck.parse(ionsYaml).deck)
+        let ids = StudySession.cardIds(deck, tag: "")
+        let weakFirst = [ids[1], ids[0], "gone"]
+        var cram = try XCTUnwrap(StudySession(deck: deck, dir: .forward, mode: .flip, newLimit: 0, states: [:], now: 0, only: weakFirst))
+        XCTAssertTrue(cram.practise, "a cram never moves the schedule")
+        XCTAssertEqual(cram.total, 2, "a card no longer in the deck is left out")
+        XCTAssertEqual(cram.current, ids[1], "weakest first")
+        XCTAssertNil(cram.grade(3, now: 1), "practising keeps nothing")
+        XCTAssertNil(StudySession(deck: deck, dir: .forward, mode: .flip, newLimit: 0, states: [:], now: 0, only: []), "no weak cards: nothing to ask")
+    }
+
     func testFlipDeckOneScheduleAndTags() throws {
         let y = "id: es\nflip: true\nreversible: true\ncards:\n- {id: casa, front: la casa, back: the house, tags: [home]}\n- {id: perro, front: el perro, back: the dog}\n"
         let deck = try XCTUnwrap(StudyDeck.parse(y).deck)

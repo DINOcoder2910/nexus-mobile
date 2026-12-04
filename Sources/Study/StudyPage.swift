@@ -107,6 +107,14 @@ struct StudyPage: View {
     @ViewBuilder
     private func overview(_ s: StudyLibrary.Study, wide: Bool) -> some View {
         List {
+            Section {
+                NavigationLink {
+                    CramPage(workstreamId: workstreamId)
+                } label: {
+                    Label("Cram: the last hours before the paper", systemImage: "lightbulb")
+                }
+                .accessibilityIdentifier("study-cram")
+            }
             if SpanishLibrary.shared.workstream(workstreamId) != nil {
                 Section {
                     NavigationLink {
