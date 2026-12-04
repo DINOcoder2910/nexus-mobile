@@ -29,6 +29,13 @@ public struct MsgPoll: Equatable {
     public init(q: String, multi: Bool, opts: [MsgReaction]) { self.q = q; self.multi = multi; self.opts = opts }
 }
 
+/// a Nexus task shared into a chat (msg.rs `card`): a friend can add it to their own Nexus
+public struct MsgCard: Equatable {
+    public var title: String
+    public var due: String?
+    public init(title: String, due: String?) { self.title = title; self.due = due }
+}
+
 public struct MsgItem: Identifiable, Equatable {
     public var id: String
     public var from: String
@@ -54,6 +61,8 @@ public struct MsgItem: Identifiable, Equatable {
     public var fwd: Bool = false
     /// a poll (its answers in `opts[i].emoji`, who picked it in `who`)
     public var poll: MsgPoll? = nil
+    /// a shared task
+    public var card: MsgCard? = nil
 }
 
 public enum MsgModel {
@@ -72,6 +81,7 @@ public enum MsgModel {
     public static func gist(_ m: JSONValue?) -> String {
         let t = str(m, "t")
         if t == "poll" { return "📊 \(str(m, "q"))" }
+        if str(m?["card"], "kind") == "task" { return "✅ \(str(m?["card"], "title"))" }
         if t == "calllog" {
             let what = m?["video"]?.bool == true ? "🎥 Video call" : "📞 Voice call"
             return m?["missed"]?.bool == true ? "\(what) · missed" : "\(what) · \(mmss(m?["secs"]?.number ?? 0))"
@@ -146,7 +156,8 @@ public enum MsgModel {
                 msgs.append(MsgItem(id: id, from: from, name: nameOf(from), mine: from == me, system: false, at: when,
                                     text: broken ? "This message couldn't be opened on this device." : str(b, "text"), gist: gist(b), file: file, broken: broken,
                                     replyName: replyName, replyText: replyText, edited: false, deleted: false, reactions: [], read: false, call: false, missed: false,
-                                    mention: from != me && mentions(str(b, "text"), myName), fwd: b?["fwd"]?.bool == true))
+                                    mention: from != me && mentions(str(b, "text"), myName), fwd: b?["fwd"]?.bool == true,
+                                    card: str(b?["card"], "kind") == "task" ? MsgCard(title: str(b?["card"], "title"), due: b?["card"]?["due"]?.string) : nil))
             case "poll":
                 var opts: [MsgReaction] = []
                 for o in b?["opts"]?.array ?? [] { if let t = o.string { opts.append(MsgReaction(emoji: t, who: [])) } }

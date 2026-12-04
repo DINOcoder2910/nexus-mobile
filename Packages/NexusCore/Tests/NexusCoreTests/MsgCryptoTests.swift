@@ -84,10 +84,13 @@ final class MsgCryptoTests: XCTestCase {
             #"{"at":3,"id":"v2","from":"k","m":{"t":"vote","to":"q1","picks":[1]}}"#,
             #"{"at":4,"id":"v3","from":"me","m":{"t":"vote","to":"q1","picks":[1, 0]}}"#,
             #"{"at":5,"id":"f1","from":"k","m":{"t":"text","text":"from #general","fwd":true}}"#,
+            #"{"at":6,"id":"c1","from":"k","m":{"t":"text","text":"Lab write-up","card":{"kind":"task","title":"Lab write-up","due":"2026-12-09"}}}"#,
         ].map { try JSONValue.parse($0) }
         let pf = MsgModel.fold(lines: pl, me: "me", members: ["me", "k"], nameOf: { $0 })
         XCTAssertEqual(pf[0].poll?.opts.map(\.who.count), [0, 2])
         XCTAssertEqual(pf[0].gist, "📊 Study when?")
         XCTAssertTrue(pf[1].fwd)
+        XCTAssertEqual(pf[2].card, MsgCard(title: "Lab write-up", due: "2026-12-09"))
+        XCTAssertEqual(pf[2].gist, "✅ Lab write-up")
     }
 }

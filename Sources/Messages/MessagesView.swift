@@ -219,6 +219,7 @@ struct MsgChat: View {
     @FocusState private var focused: Bool
     @State private var forwarding: MsgItem?
     @State private var polling = false
+    @Environment(NexusStore.self) private var store
     private let quick = ["👍", "❤️", "😂", "😮", "😢", "🙏"]
 
     private var items: [MsgItem] { msg.messages(conv) }
@@ -305,6 +306,22 @@ struct MsgChat: View {
                 VStack(alignment: .leading, spacing: 4) {
                     if m.fwd { Label("Forwarded", systemImage: "arrowshape.turn.up.right").font(.nx(.caption2)).italic().foregroundStyle(Kit.faint) }
                     if let p = m.poll { MsgPollBody(conv: conv, id: m.id, poll: p, me: msg.me) }
+                    if let card = m.card, !m.deleted {
+                        HStack(spacing: 8) {
+                            Image(systemName: "checklist").foregroundStyle(Theme.accent)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(card.title).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
+                                if let d = card.due { Text("due " + d).font(.nx(.caption)).foregroundStyle(Kit.faint) }
+                            }
+                            Spacer(minLength: 6)
+                            if !m.mine {
+                                Button("Add to my tasks") { store.add(title: card.title, workstream: nil, due: card.due) }
+                                    .font(.nx(.caption, .semibold)).buttonStyle(.bordered).accessibilityIdentifier("msg-card-add")
+                            }
+                        }
+                        .padding(8).background(RoundedRectangle(cornerRadius: 10).fill(Kit.paper))
+                        .accessibilityElement(children: .contain).accessibilityIdentifier("msg-card")
+                    }
                     if let n = m.replyName {
                         VStack(alignment: .leading, spacing: 1) {
                             Text(n).font(.nx(.caption, .semibold))
@@ -316,7 +333,7 @@ struct MsgChat: View {
                     if let f = m.file, !m.deleted { MsgFileBody(conv: conv, id: m.id, file: f) }
                     if m.deleted {
                         Text(m.mine ? "You deleted this message" : "This message was deleted").font(.nx(.subheadline)).italic().foregroundStyle(Kit.muted)
-                    } else if !m.text.isEmpty {
+                    } else if !m.text.isEmpty && m.text != m.card?.title {
                         Text(m.text).font(.nx(.body)).foregroundStyle(Kit.ink).textSelection(.enabled)
                     }
                     HStack(spacing: 4) {
