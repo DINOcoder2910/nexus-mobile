@@ -77,6 +77,7 @@ struct CoursesView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text(c.name).font(.nx(.headline))
+                    .accessibilityIdentifier("course-\(c.id)")
                 Spacer()
                 if let w = c.started {
                     Button("Open") { open = w }
@@ -106,7 +107,8 @@ struct CoursesView: View {
             }
         }
         .padding(.vertical, 4)
-        .accessibilityIdentifier("course-\(c.id)")
+        // the id is on the name: an id on this container would be taken by its Start button too (docs/ci-lessons.md, Dec 5)
+        .accessibilityElement(children: .contain)
     }
 
     private func load() async {
