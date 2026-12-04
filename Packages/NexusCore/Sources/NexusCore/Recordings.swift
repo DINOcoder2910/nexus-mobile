@@ -1,4 +1,5 @@
 import Foundation
+import NexusRust
 
 /// Recordings: an in-person meeting, a class, a call or a screen, recorded on one device, turned into words on that device, then read
 /// by Claude, who prepares a title, a subject, a summary, tasks and dates. Nothing is filed until the user accepts it (review first,
@@ -192,14 +193,7 @@ public enum Recordings {
     public static let pinKinds = ["important", "lost", "exam", "homework"]
 
     /// A pin's kind as the buttons and the summary say it.
-    public static func pinLabel(_ kind: String) -> String {
-        switch kind {
-        case "lost": return "Lost me"
-        case "exam": return "Exam tip"
-        case "homework": return "Homework"
-        default: return "Important"
-        }
-    }
+    public static func pinLabel(_ kind: String) -> String { core("pinLabel", [("kind", .string(kind))]).string ?? "Important" }
 
     public static func pinIcon(_ kind: String) -> String {
         switch kind {
@@ -229,14 +223,7 @@ public enum Recordings {
     }
 
     /// At most 140 characters, cut at a word with "…".
-    public static func pinSaid(_ text: String) -> String {
-        let t = text.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
-        if t.count <= 140 { return t }
-        var cut = String(t.prefix(139))
-        if let sp = cut.lastIndex(of: " "), cut.distance(from: cut.startIndex, to: sp) > 60 { cut = String(cut[..<sp]) }
-        while let l = cut.last, [",", ";", ":", " "].contains(l) { cut.removeLast() }
-        return cut + "…"
-    }
+    public static func pinSaid(_ text: String) -> String { core("pinSaid", [("text", .string(text))]).string ?? text }
 
     /// The pins found by what was said (nexus docs/data-format.md "Recordings"): new ones only, in time order.
     public static func autoPins(_ segments: [Segment], existing: [Pin]) -> [Pin] {
@@ -371,15 +358,8 @@ public enum Recordings {
 
     /// The state from the recorder's part and the files present.
     public static func status(_ m: Meta, transcript: Bool, proposal: Bool, filed: Bool) -> Status {
-        switch m.state {
-        case "recording": return .recording
-        case "transcribing": return .transcribing
-        case "failed": return .failed
-        default: break
-        }
-        if filed { return .filed }
-        if proposal { return .review }
-        return transcript ? .preparing : .failed
+        let v = core("status", [("meta", m.json), ("transcript", .bool(transcript)), ("proposal", .bool(proposal)), ("filed", .bool(filed))])
+        return v.string.flatMap(Status.init(rawValue:)) ?? .failed
     }
 
     /// One recording found in the data folder.
@@ -710,78 +690,40 @@ public enum Recordings {
 
     /// The JSON object in Claude's answer (bare, or in a ``` fence, with words around it).
     public static func parseReply(_ text: String, subjects: Set<String>?) -> Proposal? {
-        var t = text
-        if let f = t.range(of: "```") {
-            var rest = t[f.upperBound...]
-            if let nl = rest.firstIndex(of: "\n") { rest = rest[rest.index(after: nl)...] }
-            if let end = rest.range(of: "```") { t = String(rest[..<end.lowerBound]) }
-        }
-        guard let a = t.firstIndex(of: "{"), let b = t.lastIndex(of: "}"), a < b, let v = try? JSONValue.parse(String(t[a...b])) else { return nil }
-        return Proposal(json: v, subjects: subjects)
+        var args: [(String, JSONValue)] = [("text", .string(text))]
+        if let subjects { args.append(("subjects", .array(subjects.sorted().map { JSONValue.string($0) }))) }
+        let v = core("parseReply", args)
+        return v == .null ? nil : Proposal(json: v, subjects: subjects)
     }
 
     // MARK: accepting
 
     /// summary.md, written when the user accepts.
     public static func summaryMarkdown(meta: Meta, proposal p: Proposal, subjectName: String?, zone: TimeZone = .current) -> String {
-        var l = ["# \(p.title)", ""]
-        let when = meta.startedDate.map { localStamp($0, zone: zone) } ?? meta.started
-        var facts = ["\(meta.kind.word), \(when), \(clock(meta.duration))"]
-        if let s = subjectName { facts.append(s) }
-        l.append(facts.joined(separator: " · "))
-        if !p.people.isEmpty { l += ["", "With: " + p.people.joined(separator: ", ")] }
-        l += ["", "## Summary", "", p.summary.trimmingCharacters(in: .whitespacesAndNewlines)]
-        if !p.decisions.isEmpty { l += ["", "## Decided", ""] + p.decisions.map { "- \($0)" } }
-        let tasks = p.tasks.filter(\.take)
-        if !tasks.isEmpty {
-            l += ["", "## To do", ""] + tasks.map { t in "- [ ] \(t.title)" + (t.due.map { " (by \($0))" } ?? "") + (t.at.map { " · \(clock($0))" } ?? "") }
-        }
-        if !p.dates.isEmpty {
-            l += ["", "## Dates", ""] + p.dates.map { d in "- \(d.date)" + (d.time.map { " \($0)" } ?? "") + ": \(d.what)" }
-        }
-        if let c = p.classNotes {
-            l += ["", "## What was taught" + (c.unit.map { " (\($0))" } ?? ""), "", c.taught.trimmingCharacters(in: .whitespacesAndNewlines)]
-            if !c.examples.isEmpty { l += ["", "## Examples", ""] + c.examples.map { "- \($0)" } }
-            if !c.teaching.isEmpty { l += ["", "## How it was taught", "", c.teaching.trimmingCharacters(in: .whitespacesAndNewlines)] }
-        }
-        if !p.moments.isEmpty {
-            l += ["", "## Moments", ""] + p.moments.map { "- \(clock($0.at)) · \(pinLabel($0.kind)): \($0.what.trimmingCharacters(in: .whitespacesAndNewlines))" }
-        }
-        if !meta.pictures.isEmpty {
-            l += ["", "## Pictures", ""] + meta.pictures.map { "- \(clock($0.at)): ![](\($0.file))" }
-        }
-        l += ["", "[The full transcript](\(transcriptText))", ""]
-        return l.joined(separator: "\n")
+        var args: [(String, JSONValue)] = [("meta", meta.json), ("proposal", p.json), ("offset", .number(Double(offset(meta.startedDate ?? Date(), zone))))]
+        if let n = subjectName { args.append(("subjectName", .string(n))) }
+        return core("summary", args).string ?? ""
     }
 
     /// The task's note: where it came from.
     public static func taskNote(_ t: ProposedTask, title: String, path: String) -> String {
-        var n = "From the recording “\(title)”" + (t.at.map { " at \(clock($0))" } ?? "") + " (\(path))."
-        if let x = t.note, !x.isEmpty { n = x + "\n" + n }
-        return n
+        var task: [(String, JSONValue)] = [("title", .string(t.title))]
+        if let a = t.at { task.append(("at", .number(a))) }
+        if let n = t.note { task.append(("note", .string(n))) }
+        return core("taskNote", [("task", .object(task)), ("title", .string(title)), ("path", .string(path))]).string ?? ""
     }
 
     /// The subject's teaching.md with this class added at the top (newest first), under its heading.
     /// `moments`: the proposal's; the "lost" ones are listed, so the tutor knows where the user got lost.
     public static func addTeaching(_ existing: String?, subjectName: String, date: String, title: String, path: String, notes c: ClassNotes,
                                    moments: [Moment] = []) -> String {
-        let head = "# How \(subjectName) is taught\n\nWhat each recorded class showed about how it is taught, newest first. The tutor reads this to explain things the way your class does.\n"
-        var body = (existing ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        if body.isEmpty { body = head.trimmingCharacters(in: .whitespacesAndNewlines) }
-        var entry = ["## \(date): \(title)" + (c.unit.map { " (\($0))" } ?? ""), ""]
-        entry.append(c.teaching.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "(nothing noted)" : c.teaching.trimmingCharacters(in: .whitespacesAndNewlines))
-        if !c.examples.isEmpty { entry += ["", "Examples used:"] + c.examples.map { "- \($0)" } }
-        let lost = moments.filter { $0.kind == "lost" }
-        if !lost.isEmpty { entry += ["", "Where I got lost:"] + lost.map { "- \(clock($0.at)): \($0.what.trimmingCharacters(in: .whitespacesAndNewlines))" } }
-        entry += ["", "[The class](\(path)/\(summaryFile))"]
-        // the entry goes after the head (the part before the first "## ")
-        if let r = body.range(of: "\n## ") {
-            var above = String(body[..<r.lowerBound])
-            while above.last?.isWhitespace == true { above.removeLast() }
-            let below = String(body[r.lowerBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
-            return above + "\n\n" + entry.joined(separator: "\n") + "\n\n" + below + "\n"
-        }
-        return body + "\n\n" + entry.joined(separator: "\n") + "\n"
+        var cls: [(String, JSONValue)] = [("taught", .string(c.taught)), ("examples", .array(c.examples.map { JSONValue.string($0) })), ("teaching", .string(c.teaching))]
+        if let u = c.unit { cls.append(("unit", .string(u))) }
+        var args: [(String, JSONValue)] = [("subjectName", .string(subjectName)), ("date", .string(date)), ("title", .string(title)), ("path", .string(path)),
+                                           ("class", .object(cls)),
+                                           ("moments", .array(moments.map { m in JSONValue.object([("at", .number(m.at)), ("kind", .string(m.kind)), ("what", .string(m.what))]) }))]
+        if let e = existing { args.append(("existing", .string(e))) }
+        return core("addTeaching", args).string ?? (existing ?? "")
     }
 
     /// filed.json: what accepting added.
@@ -830,11 +772,15 @@ public enum Recordings {
     static func r1(_ x: Double) -> Double { (x * 10).rounded() / 10 }
 
     /// 75 -> "1:15", 3725 -> "1:02:05".
-    public static func clock(_ seconds: Double) -> String {
-        let s = Int(max(0, seconds.rounded(.down)))
-        let h = s / 3600, m = (s % 3600) / 60, sec = s % 60
-        return h > 0 ? String(format: "%d:%02d:%02d", h, m, sec) : String(format: "%d:%02d", m, sec)
+    public static func clock(_ seconds: Double) -> String { core("clock", [("seconds", .number(seconds.isFinite ? seconds : 0))]).string ?? "0:00" }
+
+    /// The shared Rust core's recordings.rs, the laptop's own rules, by name (nexus core/ffi `recordings_call`).
+    static func core(_ name: String, _ args: [(String, JSONValue)]) -> JSONValue {
+        RustCore.json(recordingsCall(name: name, args: JSONValue.object(args).text)) ?? .null
     }
+    /// The zone's minutes from UTC at `d`.
+    static func offset(_ d: Date, _ zone: TimeZone) -> Int { zone.secondsFromGMT(for: d) / 60 }
+    static func unix(_ d: Date) -> Double { d.timeIntervalSince1970.rounded(.down) }
 
     /// a recording's length as said (the laptop's `lengthOf`): 36 -> "36 s", 2940 -> "49 min", 3900 -> "1 h 5 min".
     public static func length(_ seconds: Double) -> String {
@@ -878,15 +824,11 @@ public enum Recordings {
 
     /// "Sat 21 Nov 2026, 14:30" in the device's time zone (fixed English names: the Rust core writes the same).
     public static func localStamp(_ d: Date, zone: TimeZone = .current) -> String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = zone; f.dateFormat = "EEE d MMM yyyy, HH:mm"
-        return f.string(from: d)
+        core("localStamp", [("unix", .number(unix(d))), ("offset", .number(Double(offset(d, zone))))]).string ?? ""
     }
 
     /// YYYY-MM-DD in the device's time zone.
     public static func localDay(_ d: Date, zone: TimeZone = .current) -> String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = zone; f.dateFormat = "yyyy-MM-dd"
-        return f.string(from: d)
+        core("localDay", [("unix", .number(unix(d))), ("offset", .number(Double(offset(d, zone))))]).string ?? ""
     }
 }
