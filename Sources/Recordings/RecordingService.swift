@@ -97,12 +97,15 @@ final class RecordingService: NSObject {
             }
             UIApplication.shared.isIdleTimerDisabled = true
         } else {
-            let url = FileManager.default.temporaryDirectory.appendingPathComponent("rec-\(id).m4a")
+            // plain WAV in Application Support, not an M4A in tmp: if iPadOS ends the app, `resume` repairs it and keeps the sound
+            let url = RecordingService.inProgress(id)
             tempURL = url
             do {
+                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try RecordingService.configureSession()
                 let r = try AVAudioRecorder(url: url, settings: [
-                    AVFormatIDKey: Int(kAudioFormatMPEG4AAC), AVSampleRateKey: 16_000, AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: 32_000,
+                    AVFormatIDKey: Int(kAudioFormatLinearPCM), AVSampleRateKey: 16_000, AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 16,
+                    AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false,
                 ])
                 guard r.record() else { throw RecError("the microphone didn't start") }
                 recorder = r
@@ -152,7 +155,10 @@ final class RecordingService: NSObject {
             if let o = interruption { NotificationCenter.default.removeObserver(o); interruption = nil }
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
             if let t = tempURL {
-                do { try move(t, to: folder.appendingPathComponent(Recordings.audioFile)) } catch { failed = "The sound couldn't be saved: \(error.localizedDescription)" }
+                do {
+                    try await Self.exportAudio(from: t, to: folder.appendingPathComponent(Recordings.audioFile))
+                    try? FileManager.default.removeItem(at: t)
+                } catch { failed = "The sound couldn't be saved: \(error.localizedDescription)" }
             }
         }
         tempURL = nil
@@ -354,13 +360,50 @@ final class RecordingService: NSObject {
             switch e.status {
             case .transcribing, .preparing: Task { await process(e.path) }
             case .recording:
-                // the app ended while recording: the sound in the temporary file is lost
-                var m = e.meta
-                m.state = "failed"; m.problem = "Nexus closed while this was recording, so the sound was lost."
-                try? writeMeta(e.path, m)
+                // the app ended while recording: the sound recorded so far is kept, unless there is none (a film, or before this fix)
+                if FileManager.default.fileExists(atPath: Self.inProgress(e.meta.id).path) {
+                    let path = e.path, meta = e.meta
+                    working[path] = "Saving the sound"
+                    Task { await self.recover(path, meta) }
+                } else {
+                    var m = e.meta
+                    m.state = "failed"; m.problem = "Nexus closed while this was recording, so the sound was lost."
+                    try? writeMeta(e.path, m)
+                }
             default: break
             }
         }
+    }
+
+    /// Where a sound recording is written while it runs (Application Support, which iPadOS keeps when it ends the app).
+    static func inProgress(_ id: String) -> URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("recording-now", isDirectory: true).appendingPathComponent("rec-\(id).wav")
+    }
+
+    /// A recording the app was ended in the middle of: its WAV's sizes set from what is there (`WavRepair`), saved as the
+    /// recording's audio.m4a, then turned into words as after a Stop.
+    private func recover(_ path: String, _ meta: Recordings.Meta) async {
+        let wav = Self.inProgress(meta.id)
+        var m = meta
+        do {
+            guard let data = try? Data(contentsOf: wav), let fixed = WavRepair.repaired(data) else { throw RecError("no sound was recorded") }
+            try fixed.write(to: wav, options: .atomic)
+            try await Self.exportAudio(from: wav, to: root.appendingPathComponent(path).appendingPathComponent(Recordings.audioFile))
+            try? FileManager.default.removeItem(at: wav)
+            let secs = WavRepair.seconds(fixed) ?? 0
+            m.duration = secs
+            m.state = "transcribing"
+            m.problem = nil
+        } catch {
+            m.state = "failed"
+            m.problem = "Nexus closed while this was recording, and the sound couldn't be saved: \(error.localizedDescription)"
+        }
+        try? writeMeta(path, m)
+        working[path] = nil
+        store.didWrite(touched: [path])
+        version += 1
+        if m.state == "transcribing" { await process(path) }
     }
 
     /// Something wrote a recording's files (accepting, a subject changed): the lists read the folder again.

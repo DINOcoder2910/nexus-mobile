@@ -56,14 +56,37 @@ public struct StudyDeck: Equatable, Sendable {
         public var tags: [String]
         public var example: String
         public var added: String
+        /// A picture card (image occlusion, made from a box of a board): the picture (a data folder path), the parts covered on
+        /// it ([x, y, w, h], fractions of the picture) and the one this card asks; the others stay covered on both sides.
+        public var picture: String
+        public var masks: [[Double]]
+        public var ask: Int?
 
         public init(id: String, group: String = "", level: String = "required", fields: [String: String] = [:], front: String, back: String,
                     accept: [String] = [], acceptReverse: [String] = [], options: [String]? = nil, note: String = "", covers: [String] = [],
-                    tags: [String] = [], example: String = "", added: String = "") {
+                    tags: [String] = [], example: String = "", added: String = "", picture: String = "", masks: [[Double]] = [], ask: Int? = nil) {
             self.id = id; self.group = group; self.level = level; self.fields = fields; self.front = front; self.back = back
             self.accept = accept; self.acceptReverse = acceptReverse; self.options = options; self.note = note; self.covers = covers
             self.tags = tags; self.example = example; self.added = added
+            self.picture = picture; self.masks = masks; self.ask = ask
         }
+        public var isPicture: Bool { !picture.isEmpty && !masks.isEmpty }
+        /// the words a picture card's back has when nothing was typed for its part
+        public var bareBack: Bool { back.range(of: #"^part \d+ uncovered on the picture$"#, options: .regularExpression) != nil }
+    }
+
+    /// A picture card's covered parts: [x, y, w, h] each, kept only when it lies on the picture (fractions 0...1) and has a size.
+    static func masks(_ n: Node?) -> [[Double]] {
+        var out: [[Double]] = []
+        for m in n?.sequence ?? [] {
+            var v: [Double] = []
+            for x in m.sequence ?? [] { if let d = Double(str(x)) { v.append(d) } }
+            guard v.count == 4, v[2] > 0, v[3] > 0 else { continue }
+            var inside = true
+            for d in v where d < 0 || d > 1 { inside = false }
+            if inside { out.append(v) }
+        }
+        return out
     }
 
     public enum Direction: String, CaseIterable, Sendable { case forward, reverse }
@@ -107,7 +130,8 @@ public struct StudyDeck: Equatable, Sendable {
                 options: (opts?.count ?? 0) >= 2 ? opts : nil, note: str(val(c, "note")).trimmed,
                 covers: (strList(val(c, "covers")) ?? []).filter { !$0.isEmpty },
                 tags: (strList(val(c, "tags")) ?? []).map(\.trimmed).filter { !$0.isEmpty },
-                example: str(val(c, "example")).trimmed, added: str(val(c, "added")).trimmed))
+                example: str(val(c, "example")).trimmed, added: str(val(c, "added")).trimmed,
+                picture: str(val(c, "picture")).trimmed, masks: masks(val(c, "masks")), ask: Int(str(val(c, "ask")).trimmed).flatMap { $0 >= 0 ? $0 : nil }))
             fieldKeysInOrder.append(contentsOf: fieldOrder)
         }
         let fieldKeys = unique(fieldKeysInOrder)

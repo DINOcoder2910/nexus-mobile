@@ -7,7 +7,7 @@ import NexusCore
 ///   opens with its pictures, words and guiding question beside the guide for its kind: tick what you find, the questions to ask,
 ///   the terms; a 15-minute plan clock; **Annotate** opens the text on a board to write on (the laptop's board, or a new one).
 /// - Text types: every guide by group, one guide whole, and every term with what it does.
-/// Texts are added and plans checked on the laptop.
+/// Texts are added on the laptop; a plan is checked and an answer written and marked here too (EnglishWriteViews).
 struct EnglishPaper1List: View {
     let workstreamId: String
     let d: EnglishLibrary.Data
@@ -128,6 +128,10 @@ struct EnglishP1TextPage: View {
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 planClock
+                NavigationLink {
+                    EnglishWritePage(workstreamId: workstreamId, task: .p1(text))
+                } label: { Label("Write", systemImage: "square.and.pencil") }
+                .accessibilityIdentifier("english-p1-write")
                 Button {
                     if let b = lib.annotationBoard(store, workstream: workstreamId, text: text) { store.openBoard = .init(path: b, focus: nil) }
                 } label: { Label("Annotate", systemImage: "pencil.tip.crop.circle") }

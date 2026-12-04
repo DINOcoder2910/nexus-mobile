@@ -1,0 +1,121 @@
+import Foundation
+
+/// The Nexus Atlas (nexus docs/data-format.md `atlas/`; the laptop's Ideas › Atlas, claude/Atlas.tsx): how Nexus fits together,
+/// what needs attention, ways to make it better and what could come next, written each morning by the daily cloud run. The laptop
+/// copies it into the data folder's `atlas/atlas.json`, so it reaches here through sync. Pure: the file's text in, the lists out.
+public enum AtlasDoc {
+    public static let file = "atlas/atlas.json"
+
+    public struct Finding: Codable, Hashable, Identifiable, Sendable {
+        public var id: String
+        public var sev: String
+        public var area: String
+        public var title: String
+        public var why: String?
+        public var place: String?
+        public var status: String
+        enum CodingKeys: String, CodingKey { case id, sev, area, title, why, status, place = "where" }
+    }
+    public struct Improvement: Codable, Hashable, Identifiable, Sendable {
+        public var title: String
+        public var kind: String
+        public var why: String
+        public var areas: [String]?
+        public var size: String?
+        public var status: String?
+        public var id: String { title }
+    }
+    public struct Now: Codable, Hashable, Identifiable, Sendable {
+        public var what: String
+        public var who: String?
+        public var state: String
+        public var id: String { what }
+    }
+    public struct Big: Codable, Hashable, Sendable {
+        public var title: String
+        public var pitch: String
+        public var size: String?
+    }
+    public struct Gap: Codable, Hashable, Sendable {
+        public var gap: String
+        public var seen: String?
+        public var why: String?
+        public var status: String?
+    }
+    public struct Missing: Codable, Hashable, Sendable {
+        public var text: String
+        public var status: String
+    }
+    public struct Connections: Codable, Hashable, Sendable {
+        public var missing: [Missing]?
+    }
+    public struct Roadmap: Codable, Hashable, Sendable {
+        public var now: [Now]?
+        public var big: [Big]?
+    }
+    public struct Doc: Codable, Hashable, Sendable {
+        public var updated: String?
+        public var summary: String?
+        public var findings: [Finding]?
+        public var improvements: [Improvement]?
+        public var gaps: [Gap]?
+        public var connections: Connections?
+        public var roadmap: Roadmap?
+    }
+    /// one row of "What could come next": a feature, a gap or a missing link, with the words Add to Ideas writes
+    public struct Next: Hashable, Identifiable, Sendable {
+        public var title: String
+        public var why: String?
+        public var tag: String
+        public var id: String { title }
+    }
+
+    /// the file's text as the Atlas (nil when it isn't one); unknown keys (the map, parity) are left out
+    public static func parse(_ text: String) -> Doc? {
+        guard let data = text.data(using: .utf8) else { return nil }
+        return try? JSONDecoder().decode(Doc.self, from: data)
+    }
+
+    /// shipped, fixed, merged or done: out of the open lists
+    public static func closed(_ status: String?) -> Bool {
+        let s = (status ?? "").lowercased()
+        return ["shipped", "fixed", "merged", "done"].contains { s.hasPrefix($0) }
+    }
+
+    /// the open findings, most serious first
+    public static func open(_ d: Doc) -> [Finding] {
+        let rank = ["high": 0, "medium": 1, "low": 2]
+        return (d.findings ?? []).filter { !closed($0.status) }.enumerated()
+            .sorted { (rank[$0.element.sev] ?? 3, $0.offset) < (rank[$1.element.sev] ?? 3, $1.offset) }.map(\.element)
+    }
+    public static func fixedCount(_ d: Doc) -> Int { (d.findings ?? []).filter { closed($0.status) }.count }
+
+    /// the open improvements, of one kind ("" for all)
+    public static func better(_ d: Doc, kind: String = "") -> [Improvement] {
+        (d.improvements ?? []).filter { !closed($0.status) && (kind.isEmpty || $0.kind == kind) }
+    }
+    public static let kinds: [(id: String, label: String)] = [("", "All"), ("polish", "Polish"), ("rework", "Reworks"), ("merge", "Merges"), ("integration", "Integrations")]
+    public static func kindLabel(_ k: String) -> String {
+        let l = kinds.first { $0.id == k }?.label ?? k
+        return l.hasSuffix("s") ? String(l.dropLast()) : l
+    }
+
+    public static func inProgress(_ d: Doc) -> [Now] { (d.roadmap?.now ?? []).filter { !closed($0.state) } }
+
+    public static func next(_ d: Doc) -> [Next] {
+        (d.roadmap?.big ?? []).map { Next(title: $0.title, why: $0.pitch, tag: $0.size ?? "") }
+            + (d.gaps ?? []).filter { !closed($0.status) }.map { Next(title: $0.gap, why: $0.why, tag: "gap") }
+            + (d.connections?.missing ?? []).filter { !closed($0.status) }.map { Next(title: $0.text, why: nil, tag: "link") }
+    }
+
+    /// the idea Add to Ideas writes (the laptop's words: the title, then the reason)
+    public static func ideaText(_ title: String, _ why: String?) -> String {
+        guard let w = why?.trimmingCharacters(in: .whitespaces), !w.isEmpty else { return title }
+        return "\(title). \(w)"
+    }
+    /// an idea already holds this title (its text or tidy title): the row says In Ideas
+    public static func inIdeas(_ title: String, _ ideas: [Idea]) -> Bool {
+        let t = title.lowercased()
+        return ideas.contains { "\($0.text)\n\($0.title ?? "")".lowercased().contains(t) }
+    }
+}

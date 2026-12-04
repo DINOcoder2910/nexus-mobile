@@ -529,6 +529,42 @@ class SyncTests: XCTestCase {
         XCTAssertEqual(r.pulled, [])
     }
 
+    /// Dec 2 2026: the iPhone, killed in the middle of a cycle, came back with downloaded files newer than its saved bases and
+    /// pushed them as edits on the old base; the hub saved the ones that had moved on since as conflict copies.
+    func testADownloadIsNotSentBackAfterTheAppWasKilledMidCycle() async throws {
+        let c = try await agreed()
+        hub.write("notes/a.md", "A, edited on the laptop\n")
+        hub.write("b.yaml", "b: 2\n")
+        let stateDir = stateURL.deletingLastPathComponent()
+        let killed = root.appendingPathComponent("killed-state")
+        // The app is killed while b.yaml comes down: notes/a.md is written, b.yaml isn't yet, and the state isn't saved.
+        hub.onDownload = { [unowned self] p in
+            if p == "b.yaml" { try? self.fm.copyItem(at: stateDir, to: killed) }
+        }
+        _ = synced(try await c.cycle())
+        hub.onDownload = nil
+        XCTAssertFalse(fm.fileExists(atPath: stateURL.appendingPathExtension("journal").path), "a saved state empties the journal")
+        try fm.removeItem(at: stateDir)
+        try fm.moveItem(at: killed, to: stateDir)
+        try put("b.yaml", "b: 1\n")
+        let saved = try XCTUnwrap(SyncState.load(stateURL))
+        XCTAssertEqual(saved.bases["notes/a.md"], hash("A\n"), "the kill left the old base behind")
+
+        // Meanwhile the laptop changes notes/a.md again; the app starts again.
+        hub.write("notes/a.md", "A, edited twice on the laptop\n")
+        hub.resetCounts()
+        let again = client()
+        let r = synced(try await again.cycle())
+        XCTAssertEqual(hub.puts, [], "nothing that only came down is sent back")
+        XCTAssertEqual(read("notes/a.md"), "A, edited twice on the laptop\n")
+        XCTAssertEqual(read("b.yaml"), "b: 2\n")
+        XCTAssertEqual(r.conflictCopies, [])
+        XCTAssertNil(hub.files.keys.first(where: { $0.contains("conflict") }))
+        let s = await again.state
+        XCTAssertEqual(s.bases["notes/a.md"], hash("A, edited twice on the laptop\n"))
+        XCTAssertEqual(s.bases["b.yaml"], hash("b: 2\n"))
+    }
+
     // MARK: quick scans (a folder of 16,000 files was walked twice a cycle, Nov 2026)
 
     func testAQuickScanLooksOnlyWhereTheAppSaysAndNeverInventsADeletion() async throws {
