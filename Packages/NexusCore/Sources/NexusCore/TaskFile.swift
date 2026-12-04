@@ -62,6 +62,10 @@ public enum TaskFile {
                 t.tags = list(value(m, "tags"))
                 t.note = string(value(m, "note"))
                 t.email = string(value(m, "email"))
+                if let sm = value(m, "source")?.mapping {
+                    t.sourceURL = string(value(sm, "url"))
+                    t.sourceLabel = string(value(sm, "label"))
+                }
                 t.added = string(value(m, "added"))
                 t.order = out.count
                 let index = out.count

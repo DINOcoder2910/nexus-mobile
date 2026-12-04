@@ -693,6 +693,9 @@ struct SlippedCard: View {
                 Button("Today") { withAnimation(Kit.spring) { store.move(r.task, from: r.late ? nil : r.was, to: v.today) } }
                     .buttonStyle(KitButtonStyle(kind: .tone, small: true))
                     .accessibilityIdentifier("to-today")
+                Button("Tomorrow") { withAnimation(Kit.spring) { store.move(r.task, from: r.late ? nil : r.was, to: Days.add(v.today, 1)) } }
+                    .buttonStyle(KitButtonStyle(kind: .plain, small: true))
+                    .accessibilityIdentifier("to-tomorrow")
             }
         }
         .padding(.vertical, 10).padding(.horizontal, 6)
@@ -721,6 +724,7 @@ struct TomorrowCard: View {
     @Environment(CalendarStore.self) private var cal
     let v: TodayPlan.Day
     @State private var stripWidth: CGFloat = 0
+    @State private var closing = false
 
     var body: some View {
         let t = v.tomorrow
@@ -732,7 +736,14 @@ struct TomorrowCard: View {
         let untimed = t.list.filter { $0.time(on: t.date) == nil && $0.hasId }
         let pick = untimed.first
         VStack(alignment: .leading, spacing: 10) {
-            SectionHead(title: "Tomorrow", note: TodayView.weekday(t.date, short: true))
+            HStack(alignment: .firstTextBaseline) {
+                SectionHead(title: "Tomorrow", note: TodayView.weekday(t.date, short: true))
+                Spacer(minLength: 8)
+                // the evening shutdown (ShutdownSheet): done, still open, tomorrow, what's on your mind
+                Button { closing = true } label: { Label("Close the day", systemImage: "moon") }
+                    .buttonStyle(KitButtonStyle(kind: .plain, small: true))
+                    .accessibilityIdentifier("shutdown-open")
+            }
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .top, spacing: 16) {
                     VStack(spacing: 0) {
@@ -766,7 +777,21 @@ struct TomorrowCard: View {
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("tomorrow")
+            // from 9 pm until the day is closed on this device: the evening's line
+            if ShutdownSheet.due(today: v.today) {
+                Button { closing = true } label: {
+                    Label("It's evening. Close the day: what got done, what moves to tomorrow.", systemImage: "moon.stars")
+                        .font(.nx(.footnote, .medium)).foregroundStyle(Kit.ink)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(12)
+                        .background(Theme.claude.opacity(0.08), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("shutdown-strip")
+            }
         }
+        .sheet(isPresented: $closing) { ShutdownSheet(v: v) }
     }
 
     private func ring(_ t: TodayPlan.Tomorrow, _ ratio: Double) -> some View {

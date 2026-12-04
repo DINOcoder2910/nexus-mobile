@@ -1,0 +1,75 @@
+import XCTest
+@testable import NexusCore
+
+/// Round 5 of joining up Nexus's places (Dec 4 2026): `nexus://` links as the laptop writes them, a task's `source:` read and
+/// written, an event's subject, and the widget's glance, on the sample folder.
+final class NexusLinksTests: XCTestCase {
+    var dir: URL!
+    let today = "2026-11-11"
+
+    override func setUpWithError() throws {
+        dir = FileManager.default.temporaryDirectory.appendingPathComponent("nexus-links-\(UUID().uuidString)")
+        try SampleFolder.make(at: dir, today: today)
+    }
+
+    override func tearDownWithError() throws { try? FileManager.default.removeItem(at: dir) }
+
+    func testLinksAsTheLaptopWritesThem() {
+        XCTAssertEqual(NexusLinkTarget.read("nexus://board/notebooks%2FChem%2FR3%2FLesson%201.board?at=120.5,-40"),
+                       .board(path: "notebooks/Chem/R3/Lesson 1.board", x: 120.5, y: -40))
+        XCTAssertEqual(NexusLinkTarget.read("nexus://board/notebooks%2FChem%2FWeek.board"), .board(path: "notebooks/Chem/Week.board", x: nil, y: nil))
+        XCTAssertEqual(NexusLinkTarget.read("nexus://recording/recordings%2F2026-12%2Fclass.m4a?at=93.2"),
+                       .recording(path: "recordings/2026-12/class.m4a", at: 93.2))
+        XCTAssertEqual(NexusLinkTarget.read("nexus://idea/i8k2"), .idea("i8k2"))
+        XCTAssertEqual(NexusLinkTarget.read("nexus://school/northwestern/essays?name=Northwestern"), .school(id: "northwestern", name: "Northwestern"))
+        XCTAssertEqual(NexusLinkTarget.read("nexus://whatsapp/Mr%20Rao%20Physics"), .whatsapp(chat: "Mr Rao Physics"))
+        XCTAssertEqual(NexusLinkTarget.read("nexus://task/smp3"), .task("smp3"))
+        XCTAssertEqual(NexusLinkTarget.read(NexusLinkTarget.subjectLink("chemistry-hl")), .subject("chemistry-hl"))
+        XCTAssertEqual(NexusLinkTarget.read("nexus://today"), .place("today"))
+        XCTAssertNil(NexusLinkTarget.read("https://example.com/a"))
+        XCTAssertNil(NexusLinkTarget.read("nexus://board/"))
+        XCTAssertEqual(NexusLinkTarget.school(id: "northwestern", name: "Northwestern").words, "Open Northwestern's essays")
+    }
+
+    func testSourceReadAndWritten() throws {
+        var s = DataFolder.load(dir)
+        let t = try XCTUnwrap(s.tasks["smap3"])
+        XCTAssertEqual(t.sourceURL, "nexus://school/northwestern/essays?name=Northwestern")
+        XCTAssertEqual(t.sourceLabel, "Northwestern's essays")
+        let e = TaskEditor(root: dir)
+        let c = try e.setSource(try XCTUnwrap(s.tasks["smp1"]), url: "https://example.com/trip?form=1", label: "The trip: form", in: s)
+        XCTAssertTrue(c.after.contains("source: {url: 'https://example.com/trip?form=1', label: 'The trip: form'}"), c.after)
+        s = DataFolder.load(dir)
+        XCTAssertEqual(s.tasks["smp1"]?.sourceURL, "https://example.com/trip?form=1")
+        XCTAssertEqual(s.tasks["smp1"]?.sourceLabel, "The trip: form")
+        XCTAssertEqual(s.problems, [])
+        _ = try e.setSource(try XCTUnwrap(s.tasks["smp1"]), url: nil, label: nil, in: s)
+        s = DataFolder.load(dir)
+        XCTAssertNil(s.tasks["smp1"]?.sourceURL)
+    }
+
+    func testSharedLinkLabel() {
+        XCTAssertEqual(Shared.linkLabel("https://www.nytimes.com/2026/12/04/a.html"), "nytimes.com")
+        XCTAssertEqual(Shared.linkLabel("https://ib.example.org/p?q=1"), "ib.example.org")
+        XCTAssertEqual(Shared.linkLabel("not a link"), "not a link")
+    }
+
+    func testEventSubjectAndGlance() throws {
+        let s = DataFolder.load(dir)
+        XCTAssertEqual(CaptureParse.eventWorkstream("Chemistry", in: s)?.id, "chemistry-hl")
+        XCTAssertEqual(CaptureParse.eventWorkstream("Physics lesson", in: s)?.id, "physics-hl")
+        XCTAssertNil(CaptureParse.eventWorkstream("", in: s))
+        let day = try XCTUnwrap(Days.date(today))
+        func at(_ h: Double) -> Date { day.addingTimeInterval(h * 3600) }
+        let events = [DayGlance.Event(title: "Assembly", start: at(8), end: at(9)),
+                      DayGlance.Event(title: "Lunch", start: at(12), end: at(13)),
+                      DayGlance.Event(title: "Chemistry", start: at(13), end: at(14))]
+        let g = DayGlance.make(s, today: today, now: at(10), events: events)
+        XCTAssertEqual(g.nextClass, "Chemistry", "the next class, not the next event")
+        XCTAssertEqual(g.classAt, at(13))
+        XCTAssertEqual(g.exam, "Unit test")
+        XCTAssertEqual(g.examDay, Days.add(today, 5))
+        let late = DayGlance.make(s, today: today, now: at(15), events: events)
+        XCTAssertNil(late.nextClass, "nothing after the day's last event")
+    }
+}

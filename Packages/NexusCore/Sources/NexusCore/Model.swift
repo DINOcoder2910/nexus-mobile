@@ -110,6 +110,9 @@ public struct NexusTask: Identifiable, Hashable {
     public var tags: [String] = []
     public var note: String?
     public var email: String?
+    /// Where it came from (`source: {url, label}`): a web page, a mail, or a place in Nexus (`nexus://board/…`, NexusLinkTarget).
+    public var sourceURL: String?
+    public var sourceLabel: String?
     public var added: String?
     public var children: [String] = []
     public var parent: String?

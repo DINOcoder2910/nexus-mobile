@@ -8,6 +8,7 @@ import NexusCore
 struct TaskDetailView: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
     let taskId: String
 
     @State private var title = ""
@@ -80,6 +81,9 @@ struct TaskDetailView: View {
                     row("Someday", icon: "archivebox") { someday(t) }
                 }
                 .disabled(!editable)
+                if let u = t.sourceURL, !u.isEmpty {
+                    row("From", icon: "link") { source(t, url: u) }
+                }
                 let files = store.files(of: t)
                 if !files.isEmpty {
                     row("Files", icon: "paperclip") {
@@ -345,6 +349,71 @@ struct TaskDetailView: View {
                 .background(Kit.rests, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .accessibilityIdentifier("panel-wait")
             if let s = t.waitingSince { Text("since \(Days.label(s))").font(.nx(.footnote)).foregroundStyle(Kit.faint) }
+            if t.waitingOn != nil, let r = WaitReplies.shared.byTask[t.id] { replied(t, r) }
+        }
+        .task(id: t.id) { if t.waitingOn != nil { await WaitReplies.shared.look() } }
+    }
+
+    /// The answer came (WaitReplies, the laptop's waitReplies): who, their line, Open it (the mail) and Stop waiting.
+    private func replied(_ t: NexusTask, _ r: WaitReplies.Reply) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label {
+                (Text("\(r.from) replied").fontWeight(.semibold) + Text(r.line.isEmpty ? "" : ": \(r.line)"))
+                    .font(.nx(.footnote)).foregroundStyle(Kit.ink).lineLimit(2)
+            } icon: {
+                Image(systemName: r.kind == "mail" ? "envelope" : "bubble.left").foregroundStyle(Theme.accent)
+            }
+            HStack(spacing: 8) {
+                if let thread = r.thread {
+                    Button("Open it") {
+                        MailService.shared.openNext = thread
+                        WindowRouter.shared.link = URL(string: "nexus://mail")
+                        store.openTaskId = nil
+                    }
+                    .buttonStyle(KitButtonStyle(kind: .tone, small: true))
+                    .accessibilityIdentifier("panel-replied-open")
+                }
+                Button("Stop waiting") {
+                    waitingText = ""
+                    store.setWaiting(t, on: nil, since: nil)
+                    WaitReplies.shared.forget(t.id)
+                }
+                .buttonStyle(KitButtonStyle(kind: .plain, small: true))
+                .accessibilityIdentifier("panel-replied-stop")
+            }
+        }
+        .padding(10)
+        .background(Theme.accent.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("panel-replied")
+    }
+
+    /// Where the task came from (`source:`): a place in Nexus opens here (a board at its spot, a school's essays, a recording, an
+    /// idea; NexusCore NexusLinkTarget), a web page or a mail in the browser.
+    private func source(_ t: NexusTask, url u: String) -> some View {
+        let target = NexusLinkTarget.read(u)
+        let own = t.sourceLabel?.trimmingCharacters(in: .whitespaces) ?? ""
+        let words: String = own.isEmpty ? (target?.words ?? (URL(string: u)?.host ?? u)) : own
+        return Button {
+            commitTitle(t); commitFields(t)
+            guard let url = URL(string: u) else { return }
+            if target != nil { WindowRouter.shared.link = url; store.openTaskId = nil } else { openURL(url) }
+        } label: {
+            Label(words, systemImage: TaskDetailView.sourceIcon(target)).lineLimit(1)
+        }
+        .buttonStyle(KitButtonStyle(kind: .tone, small: true))
+        .accessibilityIdentifier("panel-source")
+    }
+
+    static func sourceIcon(_ target: NexusLinkTarget?) -> String {
+        switch target {
+        case .board?: return "rectangle.and.pencil.and.ellipsis"
+        case .recording?: return "mic"
+        case .idea?: return "lightbulb"
+        case .school?: return "graduationcap"
+        case .whatsapp?: return "bubble.left"
+        case .task?, .subject?, .place?: return "arrow.up.right.square"
+        case nil: return "globe"
         }
     }
 
