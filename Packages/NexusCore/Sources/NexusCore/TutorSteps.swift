@@ -18,7 +18,7 @@ public enum TutorSteps {
     /// (angle: a right-angle square or an arc at a corner; yourturn: the tutor stops and the student writes the next step)
     public static let stepTypes = blockTypes + lineTypes + markTypes + ["angle", "erase", "yourturn"]
     /// The widgets drawn as pictures by the laptop's own code (Sources/Render, nexus desktop/src/tutor/widgets.ts and diagrams.ts).
-    public static let pictureWidgets = ["vectors", "forces", "circuit", "econ", "titration", "beam", "shaft", "stress", "mohr", "energy", "boltzmann", "orbitals", "galvanic", "spectrum", "phase", "equilibrium", "field", "wave", "projectile", "bornhaber", "lens", "pv", "unitcircle", "truss", "fourier", "argand", "bode"]
+    public static let pictureWidgets = ["vectors", "forces", "circuit", "econ", "titration", "beam", "shaft", "stress", "mohr", "energy", "boltzmann", "orbitals", "galvanic", "spectrum", "phase", "equilibrium", "field", "wave", "projectile", "bornhaber", "lens", "pv", "unitcircle", "truss", "fourier", "argand", "bode", "taylor", "riemann", "buckling", "wall", "vibration"]
     /// The ones that may be `brief`: shown while their sentence is said, then gone.
     public static let briefTypes = ["arrow", "line"] + markTypes + ["angle"]
     public static let screenTypes = ["point", "circle", "underline", "highlight"]
@@ -472,6 +472,11 @@ public enum TutorSteps {
             case "fourier": w = 600; h = 430
             case "argand": w = 540; h = 440
             case "bode": w = 600; h = 400
+            case "taylor": w = 650; h = 430
+            case "riemann": w = 600; h = 400
+            case "buckling": w = 560; h = 470
+            case "wall": w = 640; h = 410
+            case "vibration": w = 640; h = 400
             default: break
             }
             let ww: Double = s.w ?? w
