@@ -90,6 +90,28 @@ final class EnglishPadTests: XCTestCase {
         app.buttons["Clear"].firstMatch.tap()
         sleep(1)
 
+        // quotes added here from the copy of the book (Dec 4: no laptop needed): its words looked up, then Claude (the demo's) finding
+        // some, each checked word for word against the copy, and one kept
+        el("english-add-quotes").tap()
+        XCTAssertTrue(el("english-finder-copy").waitForExistence(timeout: 15), "Add quotes doesn't show the copy of The White Tiger")
+        let words = el("english-finder-words")
+        words.tap()
+        words.typeText("coop")
+        app.buttons["Find"].firstMatch.tap()
+        XCTAssertTrue(text("The roosters in the coop smell the blood").waitForExistence(timeout: 10), "the copy's sentence with the word isn't found")
+        let ask = el("english-finder-ask")
+        ask.tap()
+        ask.typeText("the rooster coop")
+        el("english-finder-claude").tap()
+        XCTAssertTrue(text("They do not rebel").waitForExistence(timeout: 20), "Claude's quote from the copy isn't shown")
+        XCTAssertTrue(any("weren't word for word").exists, "the quote not in the copy wasn't left out")
+        shot("pad-english-add-quotes")
+        app.buttons.matching(identifier: "english-finder-keep").element(boundBy: app.buttons.matching(identifier: "english-finder-keep").count - 1).tap()
+        sleep(1)
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(text("They do not rebel").waitForExistence(timeout: 10), "the kept quote isn't in the bank")
+        shot("pad-english-quote-kept")
+
         // the map: a square opens its quotes
         tab("Map")
         XCTAssertTrue(el("english-map-white-tiger").waitForExistence(timeout: 10), "no map for The White Tiger")

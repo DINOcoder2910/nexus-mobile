@@ -8,7 +8,8 @@ import NexusCore
 /// - Paper 1: the unseen texts beside their guides, a plan clock, annotating on a board, the plans Claude checked (EnglishPaper1Views)
 /// - Types: the text type guides and every term
 /// - Essays: the marked essays, each opened to read its marks and notes
-/// Quotes and texts are added on the laptop; Paper 1 and Paper 2 are written and marked here too (EnglishWriteViews).
+/// Quotes are added here too, from your copy of the book or with Claude (EnglishQuoteFinder); Paper 1 and Paper 2 are written and
+/// marked here too (EnglishWriteViews). Paper 1 texts are added on the laptop.
 struct EnglishHome: View {
     let workstreamId: String
     @Environment(NexusStore.self) private var store
@@ -28,7 +29,7 @@ struct EnglishHome: View {
             .padding(.horizontal, 16).padding(.vertical, 8)
             .accessibilityIdentifier("english-tabs")
             switch tab {
-            case .quotes: EnglishQuotes(d: d, filter: $filter)
+            case .quotes: EnglishQuotes(workstreamId: workstreamId, d: d, filter: $filter)
             case .map: EnglishMap(d: d) { f in filter = f; tab = .quotes }
             case .paper1: EnglishPaper1List(workstreamId: workstreamId, d: d)
             case .types: EnglishTypesList(d: d)
@@ -56,8 +57,10 @@ private func shortTitle(_ d: EnglishLibrary.Data, _ id: String) -> String {
 // MARK: Quotes
 
 struct EnglishQuotes: View {
+    let workstreamId: String
     let d: EnglishLibrary.Data
     @Binding var filter: English.Filter
+    @State private var adding = false
 
     var body: some View {
         let shown = English.filter(d.quotes, filter)
@@ -77,13 +80,15 @@ struct EnglishQuotes: View {
                     Spacer(minLength: 0)
                     if !filter.isEmpty { Button("Clear") { filter = .init() }.font(.nx(.callout)).buttonStyle(.borderless) }
                 }
+                Button { adding = true } label: { Label("Add quotes", systemImage: "plus.magnifyingglass") }
+                    .accessibilityIdentifier("english-add-quotes")
             } footer: {
-                Text(filter.isEmpty ? "\(d.quotes.count) quotes in your bank. Add them on the laptop (Study › English › Quotes); Learn it puts one in Memorize's Quotes deck."
+                Text(filter.isEmpty ? "\(d.quotes.count) quotes in your bank. Add quotes finds them in your copy of the book, by its words or with Claude; Learn it puts one in Memorize's Quotes deck."
                      : "\(shown.count) of \(d.quotes.count) quotes")
             }
             if let e = d.quotesError { Text(e).foregroundStyle(Theme.late).font(.nx(.callout)) }
             if d.quotes.isEmpty {
-                EmptyNote(title: "No quotes yet", detail: "Your quote bank is made on the laptop, from your copies of the books, so every quote is word for word.", icon: "quote.opening")
+                EmptyNote(title: "No quotes yet", detail: "Add quotes finds them in your copy of the book, so every quote is word for word.", icon: "quote.opening")
             } else if shown.isEmpty {
                 Text("None match.").foregroundStyle(.secondary)
             }
@@ -103,6 +108,7 @@ struct EnglishQuotes: View {
             }
         }
         .scrollDismissesKeyboard(.immediately)
+        .sheet(isPresented: $adding) { EnglishQuoteFinder(workstreamId: workstreamId) }
     }
 
     private func pick(_ label: String, value: String, all: [(String, String)], set: @escaping (String) -> Void) -> some View {
