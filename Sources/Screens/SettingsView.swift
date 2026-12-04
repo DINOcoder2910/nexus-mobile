@@ -64,6 +64,8 @@ struct SettingsView: View {
 
             ClaudeSettings()
 
+            DuetChangesSection()
+
             UsageSettings()
 
             ClaudeChatSettings()
