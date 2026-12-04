@@ -97,6 +97,7 @@ final class BoardBar: UIView {
         titleButton.setContentCompressionResistancePriority(.init(200), for: .horizontal)
         titleButton.setContentHuggingPriority(.init(200), for: .horizontal)
         titleButton.showsMenuAsPrimaryAction = true
+        titleButton.accessibilityIdentifier = "board-title"
 
         for p in [pagePill, zoomPill] {
             var c = UIButton.Configuration.gray()
