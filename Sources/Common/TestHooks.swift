@@ -22,6 +22,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestEcon") { economics(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPaper1") { paper1(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDrop") { dropFiles(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestYourDay") { yourDay(store); return }
         guard ProcessInfo.processInfo.arguments.contains("-NexusTestPdfBoard") else { return }
         if !store.snapshot.isDataFolder { store.makeSample() }
         sharedPens(store)
@@ -274,6 +275,31 @@ enum TestHooks {
     /// `-NexusTestDrop` (UITests/DropTests): sample data, then Drop/ as a sync would leave it: a photo and a PDF from the laptop,
     /// notes from the iPhone (or the iPad on an iPhone), a sheet put in the G14's Drop by hand, and a photo sent from here, with
     /// this device's record of who sent what; Drop never looked at, so the sidebar counts the arrivals. Made again at every launch.
+    /// `-NexusTestYourDay`: sample data, then two exams (Chemistry in 3 days at 09:00, Physics in 6), a morning plan drafted by
+    /// Claude for two open tasks, and the backend's clock at 21:30 so the evening shutdown shows (UITests/YourDayTests).
+    static func yourDay(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        UserDefaults.standard.removeObject(forKey: DayLibrary.closedKey)
+        let root = store.folder, b = SharedBackend.shared
+        b.changed(nil)
+        _ = try? b.call("setNow", [("now", .string("21:30"))], folder: root)
+        _ = try? b.call("examSet", [("subject", .string("chemistry-hl")), ("date", .string(Days.add(store.today, 3))), ("time", .string("09:00")), ("paper", .string("Paper 1"))], folder: root)
+        _ = try? b.call("examSet", [("subject", .string("physics-hl")), ("date", .string(Days.add(store.today, 6))), ("paper", .string("Paper 2"))], folder: root)
+        try? FileManager.default.removeItem(at: root.appendingPathComponent("claude/morning"))
+        store.reload()
+        var open: [NexusTask] = []
+        for t in store.snapshot.tasks.values where !t.done && !t.someday && t.workstream != nil { open.append(t) }
+        open.sort { $0.id < $1.id }
+        var place: [JSONValue] = []
+        for (i, t) in open.prefix(2).enumerated() {
+            let time = i == 0 ? "10:00" : "14:30"
+            place.append(.object([("id", .string(t.id)), ("time", .string(time))]))
+        }
+        b.changed(nil)
+        _ = try? b.call("morningSet", [("by", .string("claude")), ("say", .string("A light day before the Chemistry paper: two blocks, then cards.")), ("place", .array(place))], folder: root)
+        store.reload()
+    }
+
     static func dropFiles(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
         let fm = FileManager.default

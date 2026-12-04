@@ -1,0 +1,677 @@
+import SwiftUI
+import NexusCore
+
+/// Your day on the iPad and iPhone (Dec 4 2026), drawn from the laptop's own backend through SharedBackend, so both apps show the
+/// same thing (nexus `docs/decisions.md` 2026-11-30, "one feature, both apps"):
+/// - the finals: each exam to come with its countdown and that subject's practice due (`finals`), and the exam dates set or
+///   changed here (`exams`, `examSet`, `examClear`), the same starred, exam-tagged tasks the laptop's Exams panel writes;
+/// - the morning plan the laptop or Claude Duet drafted (`morningGet`): untick rows, Keep, Not today, Undo (`morningKeep`, …);
+/// - the evening shutdown from its time (`shutdown`): what got done, what is left (each to tomorrow, done or let go), tomorrow
+///   at a glance and one line on the week. Closing it is this device's own, as the laptop keeps its own in its app folder;
+/// - Needs you on Home: one row per place with something waiting, from the backend's `home` and `sidebar`, as the laptop's
+///   `NeedsYou.tsx` makes them (its sign-in, background and sync rows are the laptop's own and stay there).
+/// Every call runs off the main thread.
+@MainActor
+@Observable
+final class DayLibrary {
+    static let shared = DayLibrary()
+
+    private(set) var finals: [JSONValue] = []
+    private(set) var morning: JSONValue?
+    private(set) var shutdown: JSONValue?
+    private(set) var home: JSONValue?
+    private(set) var side: JSONValue?
+    private(set) var loaded = false
+    var problem: String?
+
+    @ObservationIgnored private var observers: [NSObjectProtocol] = []
+    @ObservationIgnored private weak var store: NexusStore?
+    @ObservationIgnored private var loading = false
+    @ObservationIgnored private var again = false
+    @ObservationIgnored private var soon: DispatchWorkItem?
+
+    init() {
+        let nc = NotificationCenter.default
+        for name in [NexusStore.wrote, NexusStore.readAgain] {
+            observers.append(nc.addObserver(forName: name, object: nil, queue: .main) { [weak self] n in
+                let touched = n.userInfo?["touched"] as? [String]
+                MainActor.assumeIsolated {
+                    SharedBackend.shared.changed(touched)
+                    self?.later()
+                }
+            })
+        }
+        observers.append(nc.addObserver(forName: NexusStore.folderChanged, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                SharedBackend.shared.close()
+                self?.later()
+            }
+        })
+    }
+
+    private func later() {
+        soon?.cancel()
+        let w = DispatchWorkItem { [weak self] in
+            Task { @MainActor in
+                guard let self, let store = self.store else { return }
+                await self.load(store)
+            }
+        }
+        soon = w
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: w)
+    }
+
+    /// Reads the day's parts again (off the main thread).
+    func load(_ store: NexusStore) async {
+        self.store = store
+        guard store.snapshot.isDataFolder else { return }
+        if loading { again = true; return }
+        loading = true
+        defer { loading = false }
+        repeat {
+            again = false
+            let folder = store.folder
+            let got: [String: JSONValue] = await Task.detached(priority: .userInitiated) {
+                var out: [String: JSONValue] = [:]
+                for cmd in ["finals", "morningGet", "shutdown", "home", "sidebar"] {
+                    if let v = try? SharedBackend.shared.call(cmd, folder: folder) { out[cmd] = v }
+                }
+                return out
+            }.value
+            finals = got["finals"]?["rows"]?.array ?? []
+            morning = got["morningGet"]
+            shutdown = got["shutdown"]
+            home = got["home"]
+            side = got["sidebar"]
+            loaded = true
+        } while again
+    }
+
+    /// One command that writes (the morning plan's Keep, an exam date): the folder is read again after it, and sync told.
+    @discardableResult
+    func write(_ cmd: String, _ args: [(String, JSONValue)] = [], store: NexusStore) async -> JSONValue? {
+        let folder = store.folder
+        do {
+            let v = try await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call(cmd, args, folder: folder) }.value
+            problem = nil
+            store.reload()
+            store.didWrite()
+            await load(store)
+            return v
+        } catch {
+            problem = "\(error)"
+            return nil
+        }
+    }
+
+    /// A read that isn't kept here (the Exams sheet's subjects).
+    func read(_ cmd: String, store: NexusStore) async -> JSONValue? {
+        let folder = store.folder
+        return try? await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call(cmd, folder: folder) }.value
+    }
+
+    // MARK: the shutdown, closed on this device
+
+    static let closedKey = "nexus.shutdown.closed"
+
+    var closedToday: Bool {
+        guard let today = shutdown?["today"]?.string else { return false }
+        return UserDefaults.standard.string(forKey: Self.closedKey) == today
+    }
+
+    func closeDay(_ store: NexusStore, undo: Bool = false) {
+        if undo { UserDefaults.standard.removeObject(forKey: Self.closedKey) } else {
+            UserDefaults.standard.set(shutdown?["today"]?.string ?? store.today, forKey: Self.closedKey)
+        }
+        // the backend's own record (its app folder; none on the iPad, so this changes nothing there) and a fresh look
+        Task { await write("shutdownClose", undo ? [("undo", .bool(true))] : [], store: store) }
+    }
+
+    /// The strip shows from the shutdown's time until the day is closed.
+    var shutdownDue: Bool { shutdown?["evening"]?.bool == true && !closedToday }
+}
+
+extension JSONValue {
+    var int: Int? { number.map { Int($0) } }
+}
+
+// MARK: words
+
+enum DayWords {
+    static func inDays(_ n: Int) -> String { n < 0 ? "\(-n)d ago" : n == 0 ? "Today" : n == 1 ? "Tomorrow" : "in \(n) days" }
+
+    static func plural(_ n: Int, _ one: String, _ many: String? = nil) -> String { "\(n) " + (n == 1 ? one : many ?? one + "s") }
+
+    /// "Mon 7 Dec"
+    static func day(_ iso: String) -> String {
+        guard let d = Days.date(iso) else { return iso }
+        let f = DateFormatter()
+        f.dateFormat = "EEE d MMM"
+        return f.string(from: d)
+    }
+
+    static func names(_ xs: [String], max: Int = 2) -> String {
+        var seen: [String] = []
+        for x in xs where !x.isEmpty && !seen.contains(x) { seen.append(x) }
+        let shown = seen.prefix(max).joined(separator: ", ")
+        return seen.count > max ? "\(shown) and \(seen.count - max) more" : shown
+    }
+
+    static func clip(_ t: String) -> String {
+        let s = t.components(separatedBy: " — ").first ?? t
+        return s.count > 40 ? String(s.prefix(39)) + "…" : s
+    }
+}
+
+// MARK: the finals
+
+/// The exams to come, soonest first: the countdown, the day and time, and that subject's practice due now. Tap one for its
+/// subject; Exam dates sets them.
+struct FinalsStrip: View {
+    @Environment(NexusStore.self) private var store
+    var go: (Screen) -> Void = { _ in }
+    @State private var editing = false
+
+    var body: some View {
+        let rows = DayLibrary.shared.finals
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                SectionHead(title: "Finals", note: rows.isEmpty ? "no exam dates yet" : DayWords.plural(rows.count, "exam") + " to come")
+                Spacer()
+                Button(rows.isEmpty ? "Add exam dates" : "Exam dates") { editing = true }
+                    .font(.nx(.subheadline, .semibold))
+                    .accessibilityIdentifier("finals-dates")
+            }
+            if !rows.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) {
+                        ForEach(Array(rows.enumerated()), id: \.offset) { _, r in card(r) }
+                    }
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("finals")
+        .sheet(isPresented: $editing) { ExamsSheet() }
+    }
+
+    private func card(_ r: JSONValue) -> some View {
+        let n = r["days"]?.int ?? 0
+        let wsId = r["ws"]?["id"]?.string
+        let practice = (r["practice"]?.array ?? []).map { p in "\(p["count"]?.int ?? 0) \(p["label"]?.string ?? "")" }
+        let tone: Color = n <= 2 ? Theme.late : n <= 7 ? Theme.soon : Theme.accent
+        return Button { if let wsId { go(.subject(wsId)) } } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(n == 0 ? "Today" : "\(n)").font(.nx(size: 30, .bold, display: true, relativeTo: .title)).foregroundStyle(tone)
+                    if n > 0 { Text(n == 1 ? "day" : "days").font(.nx(.subheadline, .semibold)).foregroundStyle(tone) }
+                }
+                Text((r["ws"]?["name"]?.string ?? "") + " · " + (r["paper"]?.string ?? ""))
+                    .font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink).lineLimit(2).multilineTextAlignment(.leading)
+                Text(DayWords.day(r["date"]?.string ?? "") + (r["time"]?.string.map { " at " + $0 } ?? ""))
+                    .font(.nx(.caption)).foregroundStyle(.secondary)
+                if !practice.isEmpty {
+                    Text("Due now: " + practice.joined(separator: ", ")).font(.nx(.caption)).foregroundStyle(store.color(workstream: wsId)).lineLimit(2)
+                }
+            }
+            .frame(width: 190, alignment: .leading)
+            .padding(12)
+            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+            .overlay(alignment: .leading) { RoundedRectangle(cornerRadius: 2).fill(store.color(workstream: wsId)).frame(width: 3).padding(.vertical, 12) }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("finals-exam")
+    }
+}
+
+/// Exam dates: each class subject with its next exam; set its day, start time and paper, or take it away. The same exam task the
+/// laptop's Exams panel writes (a starred task tagged exam in the subject's own tasks file).
+struct ExamsSheet: View {
+    @Environment(NexusStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var subjects: [JSONValue] = []
+    @State private var open: String?
+    @State private var date = Date()
+    @State private var timed = true
+    @State private var time = Calendar.current.date(bySettingHour: 9, minute: 0, second: 0, of: Date()) ?? Date()
+    @State private var paper = "Paper 1"
+
+    var body: some View {
+        NavigationStack {
+            List {
+                if let p = DayLibrary.shared.problem { Text(p).foregroundStyle(Theme.late).font(.nx(.footnote)) }
+                Section {
+                    ForEach(Array(subjects.enumerated()), id: \.offset) { _, s in row(s) }
+                } footer: {
+                    Text("An exam is a starred task on its day, so it also counts down in Key dates and sits on that day's Today.")
+                }
+            }
+            .navigationTitle("Exam dates")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+            .task { await reload() }
+        }
+    }
+
+    private func reload() async {
+        subjects = await DayLibrary.shared.read("exams", store: store)?["subjects"]?.array ?? []
+    }
+
+    @ViewBuilder
+    private func row(_ s: JSONValue) -> some View {
+        let id = s["id"]?.string ?? ""
+        let exam = s["exam"]
+        let has = exam?["date"]?.string != nil
+        VStack(alignment: .leading, spacing: 8) {
+            Button {
+                let opening = open != id
+                if opening { start(exam) }
+                withAnimation { open = opening ? id : nil }
+            } label: {
+                HStack {
+                    Circle().fill(store.color(workstream: id)).frame(width: 9, height: 9)
+                    Text(s["name"]?.string ?? id).font(.nx(.body, .semibold)).foregroundStyle(Kit.ink)
+                    Spacer()
+                    if has, let e = exam {
+                        Text((e["paper"]?.string ?? "") + " · " + DayWords.day(e["date"]?.string ?? "") + (e["time"]?.string.map { " " + $0 } ?? ""))
+                            .font(.nx(.subheadline)).foregroundStyle(.secondary)
+                        Text(DayWords.inDays(e["days"]?.int ?? 0)).font(.nx(.caption, .semibold)).foregroundStyle(Theme.accent)
+                    } else {
+                        Text("No exam").font(.nx(.subheadline)).foregroundStyle(.tertiary)
+                    }
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("exam-subject-\(id)")
+            if open == id {
+                TextField("Paper", text: $paper).textFieldStyle(.roundedBorder)
+                DatePicker("Day", selection: $date, displayedComponents: .date)
+                Toggle("Start time", isOn: $timed)
+                if timed { DatePicker("Starts", selection: $time, displayedComponents: .hourAndMinute) }
+                HStack {
+                    Button("Save") { Task { await save(id, exam) } }.buttonStyle(.borderedProminent).accessibilityIdentifier("exam-save")
+                    if has, let eid = exam?["id"]?.string {
+                        Button("Remove", role: .destructive) { Task { await remove(eid) } }.buttonStyle(.bordered)
+                    }
+                }
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    private func start(_ exam: JSONValue?) {
+        paper = exam?["paper"]?.string ?? "Paper 1"
+        date = exam?["date"]?.string.flatMap { Days.date($0) } ?? Calendar.current.date(byAdding: .day, value: 7, to: Date()) ?? Date()
+        if let t = exam?["time"]?.string {
+            let parts = t.split(separator: ":").compactMap { Int($0) }
+            timed = true
+            if parts.count == 2 { time = Calendar.current.date(bySettingHour: parts[0], minute: parts[1], second: 0, of: Date()) ?? time }
+        } else { timed = exam == nil || exam?["date"]?.string == nil }
+    }
+
+    private static func iso(_ d: Date) -> String {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f.string(from: d)
+    }
+
+    private static func hm(_ d: Date) -> String {
+        let c = Calendar.current.dateComponents([.hour, .minute], from: d)
+        return String(format: "%02d:%02d", c.hour ?? 9, c.minute ?? 0)
+    }
+
+    private func save(_ subject: String, _ exam: JSONValue?) async {
+        var args: [(String, JSONValue)] = [("subject", .string(subject)), ("date", .string(Self.iso(date))), ("paper", .string(paper.isEmpty ? "Paper 1" : paper))]
+        if timed { args.append(("time", .string(Self.hm(time)))) }
+        if let eid = exam?["id"]?.string, exam?["date"]?.string != nil { args.append(("id", .string(eid))) }
+        if await DayLibrary.shared.write("examSet", args, store: store) != nil {
+            open = nil
+            await reload()
+        }
+    }
+
+    private func remove(_ id: String) async {
+        if await DayLibrary.shared.write("examClear", [("id", .string(id))], store: store) != nil {
+            open = nil
+            await reload()
+        }
+    }
+}
+
+// MARK: the morning plan
+
+/// Today's morning plan, as the laptop or Claude Duet drafted it: each row to keep or untick, then Keep (the times go on), Not
+/// today, or Undo after keeping. Nothing shows when there is no draft, or it was skipped.
+struct MorningPlanCard: View {
+    @Environment(NexusStore.self) private var store
+    @State private var off: Set<String> = []
+    @State private var busy = false
+    @State private var said: String?
+
+    var body: some View {
+        let lib = DayLibrary.shared
+        if let d = lib.morning?["draft"], d["day"]?.string != nil, lib.morning?["off"]?.bool != true {
+            let state = d["state"]?.string ?? "draft"
+            if state == "draft" { draft(d) } else if state == "kept" { kept(d) }
+        }
+    }
+
+    private func draft(_ d: JSONValue) -> some View {
+        let place = d["place"]?.array ?? []
+        let asks = d["asks"]?.array ?? []
+        let by = d["by"]?.string == "duet" ? "Claude Duet" : "Claude"
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Label("Morning plan", systemImage: "sun.horizon").font(.nx(.headline)).foregroundStyle(Kit.ink)
+                Text("by \(by)" + (d["at"]?.string.map { " at " + $0 } ?? "")).font(.nx(.subheadline)).foregroundStyle(.secondary)
+                Spacer()
+            }
+            if let say = d["say"]?.string, !say.isEmpty { Text(say).font(.nx(.subheadline)).foregroundStyle(.secondary) }
+            VStack(spacing: 0) {
+                ForEach(Array(place.enumerated()), id: \.offset) { _, p in
+                    row(key: p["id"]?.string ?? "", time: p["time"]?.string, title: p["title"]?.string ?? "",
+                        sub: p["from"]?.string.map { "from " + DayWords.day($0) })
+                }
+                ForEach(Array(asks.enumerated()), id: \.offset) { _, q in
+                    row(key: "ask:\(q["kind"]?.string ?? ""):\(q["key"]?.string ?? ""):\(q["id"]?.string ?? "")", time: q["time"]?.string,
+                        title: q["title"]?.string ?? "", sub: "new task, asked in " + (q["label"]?.string ?? "a chat"))
+                }
+            }
+            if let said { Text(said).font(.nx(.footnote)).foregroundStyle(Theme.late) }
+            HStack(spacing: 10) {
+                Button { keep() } label: { Text(busy ? "Keeping…" : "Keep").frame(minWidth: 70) }
+                    .buttonStyle(.borderedProminent).disabled(busy || store.snapshot.readOnlyReason != nil)
+                    .accessibilityIdentifier("morning-keep")
+                Button("Not today") { Task { await DayLibrary.shared.write("morningSkip", store: store) } }
+                    .buttonStyle(.bordered).disabled(busy)
+                Spacer()
+                Text(DayWords.plural(place.count + asks.count - off.count, "thing") + " to keep").font(.nx(.caption)).foregroundStyle(.secondary)
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Kit.accentWash, in: RoundedRectangle(cornerRadius: 16))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("morning-plan")
+    }
+
+    private func row(key: String, time: String?, title: String, sub: String?) -> some View {
+        let on = !off.contains(key)
+        return Button {
+            if on { off.insert(key) } else { off.remove(key) }
+        } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Image(systemName: on ? "checkmark.circle.fill" : "circle").foregroundStyle(on ? Theme.accent : Color.secondary)
+                Text(time ?? "today").font(.nx(.subheadline, .semibold).monospacedDigit()).foregroundStyle(Kit.ink).frame(width: 52, alignment: .leading)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).font(.nx(.body)).foregroundStyle(on ? Kit.ink : Kit.faint).strikethrough(!on).multilineTextAlignment(.leading)
+                    if let sub { Text(sub).font(.nx(.caption)).foregroundStyle(.secondary) }
+                }
+                Spacer()
+            }
+            .padding(.vertical, 6)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func kept(_ d: JSONValue) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: "sun.horizon").foregroundStyle(Theme.accent)
+            Text("Morning plan kept" + (d["kept"]?["at"]?.string.map { " at " + $0 } ?? "")).font(.nx(.subheadline)).foregroundStyle(.secondary)
+            Spacer()
+            Button("Undo") { Task { await DayLibrary.shared.write("morningUndo", store: store) } }
+                .font(.nx(.subheadline, .semibold)).accessibilityIdentifier("morning-undo")
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("morning-kept")
+    }
+
+    private func keep() {
+        busy = true
+        let skip: [JSONValue] = off.map { .string($0) }
+        Task {
+            let r = await DayLibrary.shared.write("morningKeep", [("skip", .array(skip)), ("by", .string(Device.isPhone ? "iphone" : "ipad"))], store: store)
+            said = r == nil ? DayLibrary.shared.problem : nil
+            off = []
+            busy = false
+        }
+    }
+}
+
+// MARK: the evening shutdown
+
+/// From the shutdown's time (Settings on the laptop, 21:00) until the day is closed: one strip that opens the shutdown.
+struct ShutdownStrip: View {
+    @State private var showing = false
+
+    var body: some View {
+        if DayLibrary.shared.shutdownDue {
+            Button { showing = true } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "moon.stars").foregroundStyle(Theme.accent)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Shut down the day").font(.nx(.headline)).foregroundStyle(Kit.ink)
+                        Text(Self.line(DayLibrary.shared.shutdown)).font(.nx(.subheadline)).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+                }
+                .padding(14)
+                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("shutdown-strip")
+            .sheet(isPresented: $showing) { ShutdownSheet() }
+        }
+    }
+
+    static func line(_ s: JSONValue?) -> String {
+        let done = s?["done"]?.array?.count ?? 0
+        let left = s?["left"]?.array?.count ?? 0
+        return "\(done) done today" + (left > 0 ? ", \(left) still open" : ", nothing left open")
+    }
+}
+
+/// The shutdown: what got done, what is still open from today's plan (each to tomorrow, done, or let go), tomorrow at a glance and
+/// one line on the week, then Close the day.
+struct ShutdownSheet: View {
+    @Environment(NexusStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let s = DayLibrary.shared.shutdown
+        NavigationStack {
+            List {
+                Section("Done today") {
+                    let done = s?["done"]?.array ?? []
+                    if done.isEmpty { Text("Nothing ticked today.").foregroundStyle(.secondary) }
+                    ForEach(Array(done.enumerated()), id: \.offset) { _, t in
+                        Label(t["title"]?.string ?? "", systemImage: "checkmark.circle.fill").foregroundStyle(Kit.ink)
+                    }
+                }
+                Section {
+                    let left = s?["left"]?.array ?? []
+                    if left.isEmpty { Text("Nothing left open. A clean finish.").foregroundStyle(.secondary) }
+                    ForEach(Array(left.enumerated()), id: \.offset) { _, t in leftRow(t, tomorrow: s?["tomorrow"]?["date"]?.string) }
+                } header: { Text("Still open") } footer: { Text("Move each one to tomorrow, tick it, or let it go from today.") }
+                Section("Tomorrow") { tomorrow(s?["tomorrow"]) }
+                Section("The week so far") { Text(Self.week(s?["week"])).foregroundStyle(.secondary) }
+                Section {
+                    Button {
+                        DayLibrary.shared.closeDay(store)
+                        dismiss()
+                    } label: { Label("Close the day", systemImage: "moon.zzz").frame(maxWidth: .infinity) }
+                        .accessibilityIdentifier("shutdown-close")
+                }
+            }
+            .navigationTitle("Shut down the day")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Later") { dismiss() } } }
+            .accessibilityIdentifier("shutdown")
+        }
+    }
+
+    @ViewBuilder
+    private func leftRow(_ r: JSONValue, tomorrow: String?) -> some View {
+        let task = store.task(r["id"]?.string)
+        VStack(alignment: .leading, spacing: 6) {
+            Text(r["title"]?.string ?? task?.text ?? "").foregroundStyle(Kit.ink)
+            if let task {
+                HStack(spacing: 8) {
+                    if let tomorrow {
+                        Button("Tomorrow") { store.move(task, from: store.today, to: tomorrow) }.buttonStyle(.bordered)
+                    }
+                    Button("Done") { store.toggleDone(task) }.buttonStyle(.bordered)
+                    Button("Let go") { store.unplan(task, from: store.today) }.buttonStyle(.bordered)
+                }
+                .font(.nx(.subheadline))
+                .disabled(store.snapshot.readOnlyReason != nil)
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    @ViewBuilder
+    private func tomorrow(_ t: JSONValue?) -> some View {
+        let planned = t?["list"]?.array?.count ?? 0
+        let due = t?["due"]?.array ?? []
+        let events = t?["events"]?.int ?? 0
+        if let first = t?["first"], let start = first["start"]?.string {
+            Text("First: " + (first["title"]?.string ?? "an event") + " at " + String(start.suffix(5)))
+        }
+        // the backend's calendar is the laptop's; the iPad's own events aren't in it, so the count shows only when it has some
+        Text(DayWords.plural(planned, "thing") + " planned" + (events > 0 ? ", " + DayWords.plural(events, "event") : ""))
+        if !due.isEmpty {
+            Text("Due: " + DayWords.names(due.compactMap { $0["title"]?.string }, max: 3)).foregroundStyle(Theme.soon)
+        }
+    }
+
+    static func week(_ w: JSONValue?) -> String {
+        let done = w?["done"]?.int ?? 0
+        let ms = w?["trackedMs"]?.number ?? 0
+        let mins = Int(ms / 60000)
+        let due = w?["due"]?.int ?? 0
+        var s = DayWords.plural(done, "task") + " done since Monday"
+        if mins > 0 { s += ", " + HomeView.hours(Double(mins) / 60) + " tracked" }
+        s += due > 0 ? ", " + DayWords.plural(due, "deadline") + " in the next 7 days." : ", no deadlines in the next 7 days."
+        return s
+    }
+}
+
+// MARK: Needs you
+
+/// Home's Needs you: one row per place with something waiting, the most pressing first, each opening where it is dealt with.
+struct NeedsYouCard: View {
+    var go: (Screen) -> Void = { _ in }
+
+    struct Need: Identifiable {
+        let id: String
+        let icon: String
+        let n: Int?
+        let text: String
+        let sub: String
+        let to: Screen
+    }
+
+    var body: some View {
+        let rows = Self.rows(home: DayLibrary.shared.home, side: DayLibrary.shared.side, replies: MailService.shared.needsReply.count)
+        VStack(alignment: .leading, spacing: 8) {
+            SectionHead(title: "Needs you", note: rows.isEmpty ? "all clear" : DayWords.plural(rows.count, "thing") + ", the most pressing first")
+            if rows.isEmpty {
+                Text("Nothing is waiting on you right now.").font(.nx(.subheadline)).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("needs-you-clear")
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(rows) { r in
+                        Button { go(r.to) } label: { line(r) }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("needs-you-\(r.id)")
+                        if r.id != rows.last?.id { Divider().padding(.leading, 40) }
+                    }
+                }
+                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("needs-you")
+    }
+
+    private func line(_ r: Need) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: r.icon).foregroundStyle(Theme.accent).frame(width: 22)
+            VStack(alignment: .leading, spacing: 1) {
+                (r.n.map { Text("\($0) ").bold() } ?? Text("")) + Text(r.text)
+                Text(r.sub).font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(1)
+            }
+            .font(.nx(.subheadline))
+            .foregroundStyle(Kit.ink)
+            Spacer()
+            Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+        }
+        .padding(.horizontal, 12).padding(.vertical, 10)
+        .contentShape(Rectangle())
+    }
+
+    /// The laptop's `needsYou` rows (NeedsYou.tsx), for what the iPad has: the day, people, applications, the Inbox, cards, recordings.
+    static func rows(home v: JSONValue?, side: JSONValue?, replies: Int) -> [Need] {
+        var out: [Need] = []
+        guard let v else { return out }
+        let due = v["dueToday"]?.int ?? 0
+        if due > 0 {
+            let names = (v["dueNames"]?.array ?? []).compactMap { $0.string.map(DayWords.clip) }
+            out.append(Need(id: "due", icon: "flag", n: due, text: "due today", sub: DayWords.names(names), to: .today))
+        }
+        let slipped = v["slipped"]?.int ?? 0
+        if slipped > 0 {
+            out.append(Need(id: "slipped", icon: "clock", n: slipped, text: slipped == 1 ? "task slipped" : "tasks slipped",
+                            sub: "missed their day or deadline: replan or let go", to: .today))
+        }
+        if replies > 0 {
+            out.append(Need(id: "reply", icon: "bubble.left.and.bubble.right", n: replies, text: "waiting on your reply", sub: "in Mail and WhatsApp", to: .mail))
+        }
+        let quiet = v["waits"]?["quiet"]?.array ?? []
+        if !quiet.isEmpty {
+            let names = quiet.compactMap { $0["title"]?.string.map(DayWords.clip) }
+            out.append(Need(id: "quiet", icon: "person.2", n: quiet.count, text: quiet.count == 1 ? "wait has gone quiet" : "waits have gone quiet",
+                            sub: "worth a nudge: " + DayWords.names(names), to: .tasks))
+        }
+        if let next = v["apps"]?["next"], let days = next["days"]?.int, days <= 7 {
+            out.append(Need(id: "apps", icon: "graduationcap", n: nil, text: "Application due " + DayWords.inDays(days).lowercased(),
+                            sub: next["name"]?.string ?? "", to: .applications))
+        }
+        let inbox = v["inbox"]?.array ?? []
+        if !inbox.isEmpty {
+            let names = inbox.compactMap { $0["title"]?.string.map(DayWords.clip) }
+            out.append(Need(id: "inbox", icon: "tray", n: inbox.count, text: "in the Inbox to file", sub: DayWords.names(names), to: .inbox))
+        }
+        var decks: [(id: String, name: String, due: Int)] = []
+        for g in side?["groups"]?.array ?? [] {
+            for s in g["subjects"]?.array ?? [] {
+                let n: Int = s["studyDue"]?.int ?? 0
+                if n > 0 { decks.append((s["id"]?.string ?? "", s["name"]?.string ?? "", n)) }
+            }
+        }
+        decks.sort { $0.due > $1.due }
+        var cards = 0
+        for d in decks { cards += d.due }
+        if cards > 0, let top = decks.first {
+            let names: [String] = decks.map { "\($0.name) \($0.due)" }
+            out.append(Need(id: "cards", icon: "rectangle.stack", n: cards, text: cards == 1 ? "card to review" : "cards to review",
+                            sub: DayWords.names(names, max: 3), to: .subject(top.id)))
+        }
+        let recs = side?["counts"]?["recordings"]?.int ?? 0
+        if recs > 0 {
+            out.append(Need(id: "recordings", icon: "mic", n: recs, text: recs == 1 ? "recording to review" : "recordings to review",
+                            sub: "what Claude took from a class", to: .recordings))
+        }
+        return out
+    }
+}

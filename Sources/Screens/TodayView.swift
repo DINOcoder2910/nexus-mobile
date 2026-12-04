@@ -22,6 +22,10 @@ struct TodayView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 26) {
                         header(v, wide: wide)
+                        // your day (Sources/Screens/YourDay.swift): the morning plan, the evening shutdown, the finals' countdown
+                        MorningPlanCard()
+                        ShutdownStrip()
+                        if !DayLibrary.shared.finals.isEmpty { FinalsStrip(go: go) }
                         top(v, wide: wide)
                         if let n = v.next { NextUpCard(task: n, v: v) }
                         middle(v, wide: wide)
@@ -35,6 +39,7 @@ struct TodayView: View {
                     .frame(maxWidth: .infinity)
                 }
                 .refreshable { store.reload() }
+                .task(id: store.today) { await DayLibrary.shared.load(store) }
             }
         }
         .background(Kit.page)
