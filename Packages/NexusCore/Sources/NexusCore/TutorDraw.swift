@@ -464,6 +464,9 @@ public enum TutorDraw {
         public var y: [Double]
         /// How many curves the graph has (more drawn into it take the next colours).
         public var curves = 0
+        public init(X0: Double, X1: Double, Y0: Double, Y1: Double, x: [Double], y: [Double], curves: Int = 0) {
+            self.X0 = X0; self.X1 = X1; self.Y0 = Y0; self.Y1 = Y1; self.x = x; self.y = y; self.curves = curves
+        }
     }
 
     public struct GraphPlan {

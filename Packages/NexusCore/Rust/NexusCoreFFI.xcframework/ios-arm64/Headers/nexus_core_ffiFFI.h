@@ -559,6 +559,11 @@ void uniffi_nexus_core_ffi_fn_func_set_pdf_reader(uint64_t reader, RustCallStatu
 void uniffi_nexus_core_ffi_fn_func_set_zone(RustBuffer zone, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_AUTO_MODEL
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_AUTO_MODEL
+RustBuffer uniffi_nexus_core_ffi_fn_func_tutor_auto_model(RustBuffer words, int8_t check, int8_t image, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_BEATS
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_BEATS
 RustBuffer uniffi_nexus_core_ffi_fn_func_tutor_beats(RustBuffer events, RustCallStatus *_Nonnull out_status
@@ -567,6 +572,12 @@ RustBuffer uniffi_nexus_core_ffi_fn_func_tutor_beats(RustBuffer events, RustCall
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_CHECK_STEP
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_CHECK_STEP
 RustBuffer uniffi_nexus_core_ffi_fn_func_tutor_check_step(RustBuffer raw, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_PICTURE_WIDGETS_PROMPT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_PICTURE_WIDGETS_PROMPT
+RustBuffer uniffi_nexus_core_ffi_fn_func_tutor_picture_widgets_prompt(RustCallStatus *_Nonnull out_status
+    
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_READ_REPLY
@@ -1005,6 +1016,12 @@ uint16_t uniffi_nexus_core_ffi_checksum_func_set_zone(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_AUTO_MODEL
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_AUTO_MODEL
+uint16_t uniffi_nexus_core_ffi_checksum_func_tutor_auto_model(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_BEATS
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_BEATS
 uint16_t uniffi_nexus_core_ffi_checksum_func_tutor_beats(void
@@ -1014,6 +1031,12 @@ uint16_t uniffi_nexus_core_ffi_checksum_func_tutor_beats(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_CHECK_STEP
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_CHECK_STEP
 uint16_t uniffi_nexus_core_ffi_checksum_func_tutor_check_step(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_PICTURE_WIDGETS_PROMPT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_PICTURE_WIDGETS_PROMPT
+uint16_t uniffi_nexus_core_ffi_checksum_func_tutor_picture_widgets_prompt(void
     
 );
 #endif

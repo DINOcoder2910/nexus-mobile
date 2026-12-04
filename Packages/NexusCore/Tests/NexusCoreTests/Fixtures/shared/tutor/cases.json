@@ -29,5 +29,17 @@
     { "about": "a lost middle term", "lines": ["(x+1)^2", "x^2 + x + 1"], "ok": [null, false], "first": 1, "answer": null },
     { "about": "dividing by x loses x = 0", "lines": ["x^2 = 4x", "x = 4"], "ok": [null, false], "first": 1, "answer": "x = 0 or x = 4" },
     { "about": "LaTeX as the board writes it", "lines": ["\\frac{6x}{2} = 9", "3x = 9", "x = 3"], "ok": [null, true, true], "first": null, "answer": "x = 3" }
+  ],
+  "autoModel": [
+    { "about": "a quick concept", "words": "What is a lone pair?", "check": false, "image": false, "expect": "sonnet" },
+    { "about": "a why question", "words": "Why is the sky blue?", "check": false, "image": false, "expect": "sonnet" },
+    { "about": "a proof", "words": "Prove by induction that 1 plus 3 up to 2n minus 1 is n squared.", "check": false, "image": false, "expect": "opus" },
+    { "about": "a calculation", "words": "Calculate the PED when the price goes up.", "check": false, "image": false, "expect": "opus" },
+    { "about": "a problem with data", "words": "A 5 kg block on a 30 degree slope with friction 0.2", "check": false, "image": false, "expect": "opus" },
+    { "about": "two numbers are not a problem", "words": "Is 3 bigger than 2?", "check": false, "image": false, "expect": "sonnet" },
+    { "about": "Check my work", "words": "", "check": true, "image": true, "expect": "opus" },
+    { "about": "a picture of a question", "words": "Can you help with this one?", "check": false, "image": true, "expect": "opus" },
+    { "about": "no picture", "words": "Can you help with this one?", "check": false, "image": false, "expect": "sonnet" },
+    { "about": "any case", "words": "Explain the Born-Haber cycle STEP BY STEP", "check": false, "image": false, "expect": "opus" }
   ]
 }
