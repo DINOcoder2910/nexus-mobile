@@ -544,7 +544,7 @@ struct ShutdownStrip: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("shutdown-strip")
-            .sheet(isPresented: $showing) { ShutdownSheet() }
+            .sheet(isPresented: $showing) { EveningShutdownSheet() }
         }
     }
 
@@ -558,7 +558,7 @@ struct ShutdownStrip: View {
 
 /// The shutdown: what got done, what is still open from today's plan (each to tomorrow, done, or let go), tomorrow at a glance and
 /// one line on the week, then Close the day.
-struct ShutdownSheet: View {
+struct EveningShutdownSheet: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.dismiss) private var dismiss
 
