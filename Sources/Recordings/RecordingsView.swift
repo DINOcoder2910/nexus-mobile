@@ -72,7 +72,7 @@ struct RecordingsView: View {
 
     private func subtitle(_ e: Recordings.Entry) -> String {
         var parts: [String] = []
-        if let d = e.meta.startedDate { parts.append(d.formatted(date: .abbreviated, time: .shortened)) }
+        if let d = e.meta.startedDate { parts.append(RecordingWhen.nice(d)) }
         parts.append(Recordings.clock(e.meta.duration))
         if let s = e.meta.subject, let w = store.workstream(s) { parts.append(w.name) }
         parts.append(rec.working[e.path] ?? e.status.label)
@@ -221,7 +221,7 @@ struct RecordingPage: View {
                 Label(m.kind.word + (m.video != nil ? " (filmed)" : ""), systemImage: m.video != nil ? "video" : m.kind.icon)
                     .font(.subheadline).foregroundStyle(.secondary)
                 Text(m.title).font(.title2.weight(.semibold))
-                Text([m.startedDate.map { $0.formatted(date: .complete, time: .shortened) }, Recordings.clock(m.duration), m.device].compactMap { $0 }.joined(separator: " · "))
+                Text([m.startedDate.map { RecordingWhen.nice($0) }, Recordings.clock(m.duration), m.device].compactMap { $0 }.joined(separator: " · "))
                     .font(.footnote).foregroundStyle(.secondary)
             }
             if let v = m.video, FileManager.default.fileExists(atPath: folder.appendingPathComponent(v).path), let player {
@@ -575,5 +575,20 @@ enum RecordingsCount {
         let n = Recordings.list(store.folder).filter { $0.status == .review }.count
         cache = (key, n)
         return n == 0 ? nil : n
+    }
+}
+
+/// A recording's start as you'd say it: "Today, 9:34 AM", "Yesterday, 4:00 PM", "Wed, Dec 2, 9:34 AM" (the year only when it isn't
+/// this one), as the laptop's Recordings say it (Dec 4 2026 improvement rounds).
+enum RecordingWhen {
+    static func nice(_ d: Date) -> String {
+        let cal = Calendar.current
+        let t = d.formatted(date: .omitted, time: .shortened)
+        if cal.isDateInToday(d) { return "Today, " + t }
+        if cal.isDateInYesterday(d) { return "Yesterday, " + t }
+        if cal.component(.year, from: d) == cal.component(.year, from: Date()) {
+            return d.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) + ", " + t
+        }
+        return d.formatted(date: .abbreviated, time: .shortened)
     }
 }

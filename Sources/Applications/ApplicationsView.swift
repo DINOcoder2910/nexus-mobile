@@ -143,6 +143,9 @@ struct RunwayStrip: View {
                 }
                 .padding(.vertical, 2)
             }
+            // the right edge fades, so more dates past it read as "scroll on" (the laptop's runway does the same); the last card scrolls clear of it
+            .contentMargins(.trailing, 36, for: .scrollContent)
+            .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.93), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing))
             Text("\(Apps.dur(model.runway.openHours)) of open work").font(.nx(.caption)).foregroundStyle(.secondary)
         }
         .sheet(item: $open) { g in GateSheet(gate: g, model: model, go: go) }

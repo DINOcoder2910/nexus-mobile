@@ -8,11 +8,38 @@ struct SettingsView: View {
     @State private var picking = false
     @State private var confirmSample = false
     @AppStorage(Days.dayStartKey) private var dayStart = 4
+    @State private var find = ""
+
+    /// the words each section answers to, for the find field (as the laptop's Settings find): every word typed must be among them
+    private enum W {
+        static let folder = "data folder files workstreams tasks sample read"
+        static let shortcuts = "shortcuts keys keyboard gestures conflicts"
+        static let notes = "notes notebooks pencil writing handwriting"
+        static let sync = "sync hub g14 download upload backup"
+        static let laptop = "laptop duo computer"
+        static let calendar = "calendar events google outlook"
+        static let reminders = "reminders notifications alerts nudges"
+        static let share = "share sheet send"
+        static let claude = "claude ai model key api"
+        static let duet = "claude duet changes undo changed"
+        static let usage = "usage tokens cost spend limit"
+        static let chat = "claude chat conversation"
+        static let tutor = "tutor study textbooks"
+        static let recordings = "recordings microphone audio transcripts meetings record"
+        static let live = "live activity activities lock screen dynamic island timer"
+        static let widgets = "widgets home screen"
+        static let about = "about version day starts midnight hour"
+        static let all = [folder, shortcuts, notes, sync, laptop, calendar, reminders, share, claude, duet, usage, chat, tutor, recordings, live, widgets, about]
+    }
+    private func shows(_ words: String) -> Bool {
+        let q = find.lowercased().split(separator: " ")
+        return q.allSatisfy { words.contains($0) }
+    }
 
     var body: some View {
         let s = store.snapshot
         Form {
-            Section {
+            if shows(W.folder) { Section {
                 LabeledContent("Folder", value: store.folderName)
                 if s.isDataFolder {
                     LabeledContent("Workstreams", value: "\(s.workstreams.count) in \(s.groups.count) groups")
@@ -33,9 +60,9 @@ struct SettingsView: View {
                 if !s.isDataFolder && !store.pickedFolder { Button("Fill it with sample data to try the app") { confirmSample = true } }
             } footer: {
                 Text("Sync (below) keeps this folder the same as the laptop's through the hub on the G14. You can also copy a data folder into \(Device.defaultFolder) with the Files app, or pick a folder another app keeps in sync.")
-            }
+            } }
 
-            Section {
+            if shows(W.shortcuts) { Section {
                 NavigationLink {
                     ShortcutsView()
                 } label: {
@@ -48,34 +75,38 @@ struct SettingsView: View {
                 }
             } footer: {
                 Text("Every key and gesture that does something in Nexus, on the iPad and on the laptop, and changing them.")
+            } }
+
+            if shows(W.notes) { NotesSettings() }
+
+            if shows(W.sync) { SyncSettings() }
+
+            if shows(W.laptop) { LaptopSettings() }
+
+            if shows(W.calendar) { CalendarSettings() }
+
+            if shows(W.reminders) { ReminderSettingsView() }
+
+            if shows(W.share) { ShareSettings() }
+
+            if shows(W.claude) { ClaudeSettings() }
+
+            if shows(W.duet) { DuetChangesSection() }
+
+            if shows(W.usage) { UsageSettings() }
+
+            if shows(W.chat) { ClaudeChatSettings() }
+
+            if shows(W.tutor) { TutorSettings() }
+
+            if shows(W.recordings) { RecordingSettings() }
+
+            if shows(W.live) { LiveActivitySettings() }
+            if shows(W.widgets) { WidgetSettings() } // the Home Screen widgets (WidgetShare.swift)
+
+            if !W.all.contains(where: { shows($0) }) {
+                Section { Text("No setting has that.").foregroundStyle(.secondary).accessibilityIdentifier("settings-none") }
             }
-
-            NotesSettings()
-
-            SyncSettings()
-
-            LaptopSettings()
-
-            CalendarSettings()
-
-            ReminderSettingsView()
-
-            ShareSettings()
-
-            ClaudeSettings()
-
-            DuetChangesSection()
-
-            UsageSettings()
-
-            ClaudeChatSettings()
-
-            TutorSettings()
-
-            RecordingSettings()
-
-            LiveActivitySettings()
-            WidgetSettings() // the Home Screen widgets (WidgetShare.swift)
 
             if !s.problems.isEmpty {
                 Section("Things to check") {
@@ -88,7 +119,7 @@ struct SettingsView: View {
                 }
             }
 
-            Section("About") {
+            if shows(W.about) { Section("About") {
                 LabeledContent("Version", value: (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "?")
                 // until this hour it is still the day before (a task ticked at 1 am lands on the evening's day), as on the laptop
                 Picker("Day starts at", selection: Binding(get: { dayStart }, set: { h in
@@ -99,9 +130,10 @@ struct SettingsView: View {
                     ForEach(Days.dayStartHours, id: \.self) { h in Text(h == 0 ? "Midnight" : "\(h):00").tag(h) }
                 }
                 .accessibilityIdentifier("settings-day-start")
-            }
+            } }
         }
         .navigationTitle("Settings")
+        .searchable(text: $find, prompt: "Find a setting")
         .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { result in
             if case .success(let url) = result { store.useFolder(url) }
         }
