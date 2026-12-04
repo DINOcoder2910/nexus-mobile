@@ -81,6 +81,26 @@ final class TaskMoveTests: XCTestCase {
         XCTAssertTrue(snap().brokenFiles.isEmpty)
     }
 
+    /// The Inbox's "File N where they point": several moves, some into the same file, and one Undo puts every file back.
+    func testSeveralMovesUndoAsOne() throws {
+        let e = TaskEditor(root: dir)
+        let chem = text("classes/chem/tasks.yaml")
+        let inbox = text("inbox.yaml")
+        let s0 = snap()
+        let moves: [(task: NexusTask, to: String?)] = [(s0.tasks["c1"]!, "phys"), (s0.tasks["c3"]!, "phys"), (s0.tasks["in1"]!, "chem")]
+        let c = try e.moveTasks(moves, in: s0, message: "Filed 3 tasks")
+        let s = snap()
+        XCTAssertEqual(s.tasks["c1"]?.workstream, "phys")
+        XCTAssertEqual(s.tasks["c3"]?.workstream, "phys")
+        XCTAssertEqual(s.tasks["in1"]?.workstream, "chem")
+        XCTAssertEqual(c.message, "Filed 3 tasks")
+        XCTAssertTrue(s.brokenFiles.isEmpty)
+        try e.undo(c)
+        XCTAssertEqual(text("classes/chem/tasks.yaml"), chem)
+        XCTAssertEqual(text("inbox.yaml"), inbox)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: dir.appendingPathComponent("classes/phys/tasks.yaml").path))
+    }
+
     func testOneUndoPutsBothFilesBack() throws {
         let e = TaskEditor(root: dir)
         let chem = text("classes/chem/tasks.yaml")
