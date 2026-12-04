@@ -11,8 +11,11 @@ struct PlaceTasksList: View {
 
     @State private var find = ""
     @State private var placing: NexusTask?
+    @State private var opened: NexusTask?
 
     private static let most = 60
+
+    private func openTask(_ t: NexusTask) { if close != nil { opened = t } else { store.open(t) } }
 
     private var pool: [NexusTask] {
         store.planning.bank.filter { $0.waitingOn == nil && store.canEdit($0) }
@@ -83,26 +86,36 @@ struct PlaceTasksList: View {
         .sheet(item: $placing) { t in
             PlaceAtTime(task: t, day: day).presentationDetents([.medium])
         }
+        // in the iPhone's sheet the task opens over it (the window's own task sheet can't show while this one is up)
+        .sheet(item: $opened) { t in TaskDetailView(taskId: t.id) }
     }
 
+    /// A row, as the laptop's: the ring ticks it, a tap opens it, the clock button plans it at a day and a time (or drag it).
     private func row(_ t: NexusTask) -> some View {
-        Button { placing = t } label: {
-            HStack(spacing: 10) {
-                RoundedRectangle(cornerRadius: 2).fill(store.color(t)).frame(width: 4, height: 30)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text((t.key ? "★ " : "") + t.text).lineLimit(2).multilineTextAlignment(.leading)
-                    HStack(spacing: 4) {
-                        Text(store.workstreamName(t))
-                        if let d = t.due { Text("· due " + Days.relative(d, today: store.today)) }
-                        if let e = t.est { Text("· " + e) }
+        HStack(spacing: 10) {
+            TickRing(task: t, size: 20)
+            Button { openTask(t) } label: {
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text((t.key ? "★ " : "") + t.text).lineLimit(2).multilineTextAlignment(.leading)
+                        HStack(spacing: 4) {
+                            Text(store.workstreamName(t))
+                            if let d = t.due { Text("· due " + Days.relative(d, today: store.today)) }
+                            if let e = t.est { Text("· " + e) }
+                        }
+                        .font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(1)
                     }
-                    .font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(1)
+                    Spacer(minLength: 0)
                 }
-                Spacer(minLength: 0)
+                .contentShape(Rectangle())
             }
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("place-open")
+            Button { placing = t } label: { Image(systemName: "calendar.badge.plus").font(.nx(.body)).frame(width: 34, height: 34).contentShape(Rectangle()) }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Plan at a time")
+                .accessibilityIdentifier("place-at")
         }
-        .buttonStyle(.plain)
         .draggable(t.id) {
             Text(t.text).font(.nx(.callout)).padding(8)
                 .background(store.color(t).opacity(0.2), in: RoundedRectangle(cornerRadius: 8))
