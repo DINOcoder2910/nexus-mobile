@@ -8,7 +8,7 @@ import NexusCore
 /// - Paper 1: the unseen texts beside their guides, a plan clock, annotating on a board, the plans Claude checked (EnglishPaper1Views)
 /// - Types: the text type guides and every term
 /// - Essays: the marked essays, each opened to read its marks and notes
-/// Quotes and texts are added, and essays written and marked, on the laptop.
+/// Quotes and texts are added on the laptop; Paper 1 and Paper 2 are written and marked here too (EnglishWriteViews).
 struct EnglishHome: View {
     let workstreamId: String
     @Environment(NexusStore.self) private var store
@@ -33,7 +33,7 @@ struct EnglishHome: View {
             case .paper1: EnglishPaper1List(workstreamId: workstreamId, d: d)
             case .types: EnglishTypesList(d: d)
             case .skills: EnglishSkills(workstreamId: workstreamId, d: d)
-            case .essays: EnglishEssays(d: d)
+            case .essays: EnglishEssays(workstreamId: workstreamId, d: d)
             }
         }
         .frame(maxWidth: 980)
@@ -316,12 +316,14 @@ struct EnglishSkills: View {
 // MARK: Essays
 
 struct EnglishEssays: View {
+    let workstreamId: String
     let d: EnglishLibrary.Data
 
     var body: some View {
         List {
+            EnglishQuestionsSection(workstreamId: workstreamId, d: d)
             if d.essays.isEmpty {
-                EmptyNote(title: "No marked essays yet", detail: "Write and mark Paper 1 and Paper 2 on the laptop (Study › English); they show here to read again.", icon: "doc.text")
+                EmptyNote(title: "No marked essays yet", detail: "Write Paper 2 on a question above, or Paper 1 on a text (Paper 1 › a text › Write), here or on the laptop; Claude marks it and it shows here to read again.", icon: "doc.text")
             }
             ForEach(d.essays) { e in
                 NavigationLink {

@@ -7,7 +7,9 @@ public enum SampleFolder {
         func d(_ n: Int) -> String { Days.add(today, n) }
         let files: [String: String] = [
             "nexus.yaml": "nexus: 2\nfields: {}\nviewers: {}\n",
-            "inbox.yaml": "tasks:\n  - id: smp1\n    title: Ask about the field trip form\n    added: \(today)\n  - id: smp2\n    title: Learn to juggle\n    someday: true\n",
+            "inbox.yaml": "tasks:\n  - id: smp1\n    title: Ask about the field trip form\n    added: \(today)\n  - id: smpib1\n    title: Return the phys lab goggles\n    added: \(today)\n  - id: smpib2\n    title: Chemistry HL mole worksheet copies\n    added: \(today)\n  - id: smp2\n    title: Learn to juggle\n    someday: true\n",
+            // what Claude Duet changed (Settings › Changed by Claude Duet; backend duet.rs's log)
+            "claude/duet/claude-duet.jsonl": "{\"id\":\"dsmp1\",\"t\":\"\(today)T04:10:00Z\",\"by\":\"claude-duet\",\"action\":\"edit\",\"task\":\"smp3\",\"title\":\"Physics HW sheet\",\"words\":\"Changed the estimate of “Physics HW sheet”\",\"undo\":[{\"act\":\"set\",\"id\":\"smp3\",\"field\":\"est\",\"expect\":\"2h\",\"to\":null}]}\n{\"id\":\"dsmp2\",\"t\":\"\(today)T03:40:00Z\",\"by\":\"claude-duet\",\"action\":\"plan\",\"task\":\"smp4\",\"title\":\"Q1–5\",\"words\":\"Planned “Q1–5” for today at 16:00\",\"undo\":[{\"act\":\"set\",\"id\":\"smp4\",\"field\":\"plan\",\"expect\":null,\"to\":null}]}\n",
             "classes/group.yaml": "label: Classes\norder: 1\nkind: class\n",
             "classes/physics-hl/workstream.yaml": "id: physics-hl\nname: Physics HL\ncolor: blue\naliases: [phys]\nstatus: active\n",
             "classes/physics-hl/tasks.yaml": """

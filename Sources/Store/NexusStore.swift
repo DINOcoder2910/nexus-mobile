@@ -274,6 +274,8 @@ final class NexusStore {
     func delete(_ t: NexusTask) { perform { try $0.delete(t, in: $1) } }
     /// Moves a task with its subtasks to another subject's list (nil: the Inbox): the task panel's subject menu.
     func moveTask(_ t: NexusTask, to workstream: String?) { perform { try $0.moveTask(t, to: workstream, in: $1) } }
+    /// Several moves as one step with one Undo (the Inbox's "File N where they point").
+    func moveTasks(_ moves: [(task: NexusTask, to: String?)], message: String) { perform { try $0.moveTasks(moves, in: $1, message: message) } }
     /// The checklist's moves: under the one above, back out after its parent, up or down among the ones beside it.
     func nest(_ t: NexusTask) { perform { try $0.nest(t, in: $1) } }
     func unnest(_ t: NexusTask) { perform { try $0.unnest(t, in: $1) } }

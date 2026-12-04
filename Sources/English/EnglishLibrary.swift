@@ -24,6 +24,8 @@ final class EnglishLibrary {
         var guides: [EnglishP1.Guide] = []
         var texts: [EnglishP1.Text] = []
         var textsError: String?
+        /// Paper 2: the questions to write on
+        var questions: [EnglishP1.Question] = []
         var plans: [EnglishP1.Plan] = []
         var boards: [String] = []
         var skills: English.Skills { English.skillsView(evidence, focus: focus) }
@@ -101,6 +103,7 @@ final class EnglishLibrary {
         })
         if let t = read(root, base + EnglishP1.practice) {
             do { d.texts = try EnglishP1.parseTexts(t) } catch { d.textsError = "practice.yaml: \(error)" }
+            d.questions = EnglishP1.parseQuestions(t)
         }
         d.plans = listed(EnglishP1.plans).filter { $0.lowercased().hasSuffix(".md") }.sorted(by: >).compactMap { n in
             let rel = base + EnglishP1.plans + "/" + n
