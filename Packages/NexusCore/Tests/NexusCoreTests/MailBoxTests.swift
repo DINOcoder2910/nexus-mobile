@@ -133,4 +133,15 @@ final class MailBoxTests: XCTestCase {
         XCTAssertEqual(MailSearches.toggle("redox Is:Unread", "is:unread"), "redox")
         XCTAssertTrue(MailSearches.has("a has:attachment", "has:attachment"))
     }
+
+    /// the laptop's deadlineHint cases (desktop/src/dates.ts)
+    func testDeadlineHint() {
+        XCTAssertEqual(MailBox.deadlineHint("Please send it by Friday, thanks"), "friday")
+        XCTAssertEqual(MailBox.deadlineHint("Lab report\nDue Thursday"), "thursday")
+        XCTAssertEqual(MailBox.deadlineHint("due on the form before this Monday"), "monday")
+        XCTAssertEqual(MailBox.deadlineHint("hand in by 12th of December"), "12 december")
+        XCTAssertEqual(MailBox.deadlineHint("deadline: Dec 3rd"), "dec 3")
+        XCTAssertEqual(MailBox.deadlineHint("finish it tonight, no later than tonight"), "today")
+        XCTAssertNil(MailBox.deadlineHint("see you on Friday"))
+    }
 }

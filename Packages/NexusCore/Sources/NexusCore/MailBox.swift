@@ -354,6 +354,23 @@ public enum MailBox {
         return a.trimmingCharacters(in: CharacterSet(charactersIn: "\" ").union(.whitespaces)).lowercased()
     }
 
+    /// A deadline a message names ("by Friday", "due 12 Dec", "before Monday"), as words the capture box reads after "by", or nil:
+    /// the laptop's `deadlineHint` (desktop/src/dates.ts), word for word.
+    public static func deadlineHint(_ text: String) -> String? {
+        let day = "(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?"
+        let mon = "(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*"
+        let pattern = "\\b(?:by|due(?: on| by)?|before|deadline(?: is)?:?|until|no later than)\\s+((?:next |this )?" + day + "\\b|tomorrow|tonight|today|\\d{1,2}(?:st|nd|rd|th)?(?: of)? " + mon + "\\b|" + mon + " \\d{1,2}(?:st|nd|rd|th)?\\b)"
+        guard let re = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return nil }
+        let flat = text.components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.joined(separator: " ")
+        let ns = flat as NSString
+        guard let m = re.firstMatch(in: flat, range: NSRange(location: 0, length: ns.length)), m.range(at: 1).location != NSNotFound else { return nil }
+        var w = ns.substring(with: m.range(at: 1)).lowercased()
+        if w.hasPrefix("this ") { w.removeFirst(5) }
+        w = w.replacingOccurrences(of: "(\\d)(?:st|nd|rd|th)", with: "$1", options: .regularExpression)
+        if let r = w.range(of: " of ") { w.replaceSubrange(r, with: " ") }
+        return w == "tonight" ? "today" : w
+    }
+
     /// "Ana <ana@x.com>" -> "Ana"; a bare address stays itself
     public static func name(_ s: String) -> String {
         // a bare name ("Syanne (Viral Doshi's office)") stays as written; only an address is lowercased
