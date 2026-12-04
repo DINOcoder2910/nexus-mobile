@@ -98,6 +98,8 @@ final class BankLibrary {
         var place: Place?
         var mark: String?
         var markedAt: String?
+        /// why it lost marks (careless, didnt-know, command-term, time), given on a Hard question (bank.rs `bankWhy`)
+        var why: String?
         var markscheme: Spot?
         /// the paper's questions, in its order (J and K)
         var order: [String]
@@ -223,7 +225,7 @@ final class BankLibrary {
             return Spot(path: path, q: m["q"]?.string, page: Int(m["page"]?.number ?? 0), y: m["y"]?.number ?? 0, to: Self.pageSpot(m["to"]))
         }
         return Question(paper: paper, q: q, row: row, facts: facts, place: place, mark: v["mark"]?.string, markedAt: v["markedAt"]?.string,
-                        markscheme: ms, order: v["order"]?.array?.compactMap(\.string) ?? [q])
+                        why: v["why"]?.string, markscheme: ms, order: v["order"]?.array?.compactMap(\.string) ?? [q])
     }
 
     // MARK: writing
@@ -265,6 +267,15 @@ final class BankLibrary {
     func mark(_ store: NexusStore, _ id: String, paper: String, q: String, _ mark: String?) {
         change(store, id, "bankMark", [("paper", .string(paper)), ("q", .string(q)), ("mark", mark.map { .string($0) } ?? .null)], file: Self.marksFile, failed: "Couldn't save your mark")
     }
+
+    /// Why a Hard question lost marks; nil takes the reason away. Cram counts them.
+    func why(_ store: NexusStore, _ id: String, paper: String, q: String, _ why: String?) {
+        change(store, id, "bankWhy", [("paper", .string(paper)), ("q", .string(q)), ("why", why.map { .string($0) } ?? .null)], file: Self.marksFile, failed: "Couldn't save the reason")
+    }
+
+    /// The reasons a question loses marks, as the laptop's bank asks them (bank.rs `WHY`), with their words.
+    static let whys: [(id: String, word: String)] = [("careless", "Careless slip"), ("didnt-know", "Didn't know it"),
+                                                     ("command-term", "Misread the command term"), ("time", "Ran out of time")]
 
     func pin(_ store: NexusStore, _ id: String, paper: String, on: Bool) {
         change(store, id, "bankPin", [("paper", .string(paper)), ("on", .bool(on))], file: Self.marksFile, failed: "Couldn't save it")

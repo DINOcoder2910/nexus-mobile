@@ -1,0 +1,178 @@
+import SwiftUI
+import NexusCore
+
+/// Cram: the last hours before a subject's paper on one page, as the laptop's `Cram.tsx` has it (the laptop's own backend, nexus
+/// `desktop/backend/src/cram.rs`, through the shared library): what the paper is and when, why you lost marks most, the subject's
+/// own mistakes to redo, its weakest topics, how many cards you hold least well, its data or formula booklet, and its last-hours
+/// pages. Each part opens the subject's own page where the iPad has one; this page only reads.
+struct CramView: View {
+    @Environment(NexusStore.self) private var store
+    let workstreamId: String
+
+    struct Item: Hashable {
+        var label: String
+        var sub: String
+        var at: String
+    }
+
+    struct Cram {
+        var paper = "", date = "", time = ""
+        var days: Int?
+        var paperLine = ""
+        var why: (top: String, n: Int, of: Int)?
+        var redo: [Item] = []
+        var weak: [Item] = []
+        var cards = 0
+        var booklet: (path: String, title: String)?
+        var pages: [Item] = []
+    }
+
+    @State private var cram: Cram?
+    @State private var problem: String?
+    @State private var pdf: PdfOpen?
+    @State private var preview: URL?
+
+    var body: some View {
+        List {
+            if let c = cram {
+                Section {
+                    Text(lede(c)).font(.nx(.body)).accessibilityIdentifier("cram-lede")
+                }
+                if let w = c.why {
+                    Section {
+                        Text("You lost most marks to **\(Self.lost[w.top] ?? w.top)** (\(w.n) of the \(w.of) \(w.of == 1 ? "question" : "questions") you gave a reason for). In the paper, \(Self.tip[w.top] ?? "keep it in mind").")
+                            .font(.nx(.callout))
+                            .accessibilityIdentifier("cram-why")
+                    }
+                }
+                items("Redo your mistakes", "first: they are the marks you know you can lose", c.redo, icon: "arrow.counterclockwise", key: "redo")
+                items("Your weakest topics", "from your own marked practice", c.weak, icon: "gauge.with.dots.needle.33percent", key: "weak")
+                if c.cards > 0 {
+                    Section {
+                        Label("\(c.cards) \(c.cards == 1 ? "card" : "cards") you hold least well: review them under Memorize", systemImage: "rectangle.on.rectangle")
+                            .accessibilityIdentifier("cram-cards")
+                    } header: { SectionTitle(title: "Cards") }
+                }
+                if let b = c.booklet {
+                    Section {
+                        Button {
+                            PdfOpen.route(store.folder.appendingPathComponent(b.path), root: store.folder, pdf: $pdf, preview: $preview)
+                        } label: { Label(b.title, systemImage: "book.pages") }
+                            .accessibilityIdentifier("cram-booklet")
+                    } header: { SectionTitle(title: "Key formulas") } footer: { Text("What the exam gives you, so you know where each one is.") }
+                }
+                items("Last hours", nil, c.pages, icon: "lightbulb", key: "page")
+                if c.redo.isEmpty && c.weak.isEmpty && c.cards == 0 && c.booklet == nil && c.pages.isEmpty {
+                    Text("Nothing to cram yet: practise a paper or review some cards in this subject and its weak spots show here.")
+                        .font(.nx(.callout)).foregroundStyle(.secondary)
+                }
+            } else if let problem {
+                Text(problem).font(.nx(.callout)).foregroundStyle(.secondary)
+            } else {
+                ProgressView()
+            }
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle(cram.map { $0.paper.isEmpty ? "Cram" : "Cram for \($0.paper)" } ?? "Cram")
+        .navigationBarTitleDisplayMode(.inline)
+        .task(id: BankLibrary.shared.version) { await load() }
+        .quickLookPreview($preview)
+        .pdfPage($pdf)
+        .accessibilityIdentifier("cram")
+    }
+
+    @ViewBuilder
+    private func items(_ title: String, _ footer: String?, _ list: [Item], icon: String, key: String) -> some View {
+        if !list.isEmpty {
+            Section {
+                ForEach(list, id: \.self) { x in
+                    link(x) {
+                        Label {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(x.label)
+                                if !x.sub.isEmpty { Text(x.sub).font(.nx(.caption)).foregroundStyle(.secondary) }
+                            }
+                        } icon: { Image(systemName: icon) }
+                    }
+                    .accessibilityIdentifier("cram-" + key)
+                }
+            } header: {
+                SectionTitle(title: title)
+            } footer: {
+                if let footer { Text(footer) }
+            }
+        }
+    }
+
+    /// the subject's own page for a part, where the iPad has one; else the part as words
+    @ViewBuilder
+    private func link<L: View>(_ x: Item, @ViewBuilder label: () -> L) -> some View {
+        if x.at == "paper1" {
+            NavigationLink { ChemPaper1View(workstreamId: workstreamId) } label: { label() }
+        } else if x.at.hasPrefix("physics") {
+            NavigationLink { PhysicsPaper1View(workstreamId: workstreamId) } label: { label() }
+        } else if x.at.hasPrefix("maths") {
+            NavigationLink { MathsPrepHome(workstreamId: workstreamId) } label: { label() }
+        } else {
+            label()
+        }
+    }
+
+    private func lede(_ c: Cram) -> String {
+        var s = ""
+        if let d = c.days {
+            let when = d == 0 ? "Today" : d == 1 ? "Tomorrow" : "In \(d) days"
+            s = "\(when), \(c.date)" + (c.time.isEmpty ? "" : " at \(c.time)") + ". "
+        } else {
+            s = "No exam set for this subject: set its day in Exams on the laptop. "
+        }
+        return s + c.paperLine
+    }
+
+    static let lost = ["careless": "careless slips", "didnt-know": "content you didn't know", "command-term": "misreading the command term", "time": "running out of time"]
+    static let tip = ["careless": "check units, signs and significant figures before moving on", "didnt-know": "go through your weakest topics below first",
+                      "command-term": "underline the command term and answer exactly that", "time": "keep to about a minute a mark, and come back to the ones you skip"]
+
+    private func load() async {
+        let folder = store.folder, id = workstreamId
+        let got = await Task.detached(priority: .userInitiated) {
+            Result { try SharedBackend.shared.call("cram", [("id", .string(id))], folder: folder) }
+        }.value
+        switch got {
+        case .success(let v):
+            cram = Self.parse(v)
+            problem = nil
+        case .failure(let e):
+            if cram == nil { problem = "Cram couldn't be read: \(e)" }
+        }
+    }
+
+    static func parse(_ v: JSONValue) -> Cram {
+        var c = Cram()
+        if let e = v["exam"], e["date"]?.string != nil {
+            c.paper = e["paper"]?.string ?? ""
+            c.date = e["date"]?.string ?? ""
+            c.time = e["time"]?.string ?? ""
+            c.days = e["days"]?.number.map { Int($0) }
+        }
+        c.paperLine = v["paperLine"]?.string ?? ""
+        if let w = v["why"], let top = w["top"]?.string {
+            let n: Int = Int(w["n"]?.number ?? 0)
+            let of: Int = Int(w["of"]?.number ?? 0)
+            c.why = (top, n, of)
+        }
+        func list(_ k: String) -> [Item] {
+            var out: [Item] = []
+            for x in v[k]?.array ?? [] {
+                out.append(Item(label: x["label"]?.string ?? "", sub: x["sub"]?.string ?? "", at: x["at"]?.string ?? ""))
+            }
+            return out
+        }
+        c.redo = list("redo")
+        c.weak = list("weak")
+        c.pages = list("pages")
+        c.cards = Int(v["cards"]?.number ?? 0)
+        if let b = v["booklet"], let path = b["path"]?.string { c.booklet = (path, b["title"]?.string ?? "Data booklet") }
+        return c
+    }
+}

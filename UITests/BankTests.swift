@@ -1,4 +1,4 @@
-// covers: Sources/Study/{BankLibrary,BankQuestionView,BankView,BankQuestionCard,BookletPane,StudyPage,PractiseNow}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap}.swift, NC/{SharedBackend,Booklets,Paper}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
+// covers: Sources/Study/{BankLibrary,BankQuestionView,BankView,BankQuestionCard,BookletPane,StudyPage,PractiseNow,CramView}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap}.swift, NC/{SharedBackend,Booklets,Paper}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
 import XCTest
 
 /// The question bank on the iPad (Nov 23 2026), as on the laptop: Study's Question bank (the papers, Working on, the questions with their
@@ -85,9 +85,17 @@ final class BankTests: XCTestCase {
         XCTAssertTrue(facts.waitForExistence(timeout: 15), "no Question bank on R3.1's page")
         XCTAssertTrue(el("unit-bank-go").exists, "no Practise the 2 not done")
         shot("pad-unit-bank")
-        let back = app.navigationBars.buttons.matching(identifier: "BackButton").firstMatch
-        (back.waitForExistence(timeout: 3) ? back : app.navigationBars.buttons.firstMatch).tap()
+        let unitBack = app.navigationBars.buttons.matching(identifier: "BackButton").firstMatch
+        (unitBack.waitForExistence(timeout: 3) ? unitBack : app.navigationBars.buttons.firstMatch).tap()
         XCTAssertTrue(el("practise-review").waitForExistence(timeout: 10), "Back didn't return to the Study page")
+        // Cram: the last hours before the paper, as the laptop's
+        tap("study-cram", "no Cram on the Study page")
+        XCTAssertTrue(el("cram-lede").waitForExistence(timeout: 15), "Cram didn't open")
+        sleep(1)
+        shot("pad-cram")
+        let cramBack = app.navigationBars.buttons.matching(identifier: "BackButton").firstMatch
+        (cramBack.waitForExistence(timeout: 3) ? cramBack : app.navigationBars.buttons.firstMatch).tap()
+        XCTAssertTrue(el("study-theme-R1").waitForExistence(timeout: 10), "Back didn't return to the Study page from Cram")
         // Study's page: the bank right under Memorize, above the chemistry tools (it was the page's last section)
         let bankRow = el("study-bank")
         for _ in 0..<8 where !(bankRow.exists && bankRow.isHittable) { app.collectionViews.firstMatch.swipeUp() }
@@ -158,6 +166,15 @@ final class BankTests: XCTestCase {
         sleep(1)
         XCTAssertTrue(el("bq-done").isSelected, "Done isn't shown as the mark")
         shot("pad-bank-marked")
+        // Hard asks why it lost marks; Done again puts the mark back for what follows
+        tap("bq-hard", "no Hard button")
+        XCTAssertTrue(el("why-command-term").waitForExistence(timeout: 10), "Hard doesn't ask why it lost marks")
+        tap("why-command-term", "no Misread the command term")
+        sleep(1)
+        XCTAssertTrue(el("why-command-term").isSelected, "the reason isn't shown as picked")
+        shot("pad-bank-why")
+        tap("bq-done", "no Done button")
+        sleep(1)
 
         // the markscheme beside the question
         if el("bq-ms").waitForExistence(timeout: 10) {

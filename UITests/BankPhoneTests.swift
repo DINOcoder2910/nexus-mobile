@@ -113,6 +113,8 @@ final class BankPhoneTests: XCTestCase {
         sleep(1)
         XCTAssertTrue(el("bq-hard").isSelected, "Hard isn't shown as the mark")
         shot("phone-bank-marked")
+        // Hard asks why it lost marks
+        XCTAssertTrue(el("why-time").waitForExistence(timeout: 10), "Hard doesn't ask why it lost marks")
 
         if el("bq-ms").waitForExistence(timeout: 10) {
             tap("bq-ms", "no Markscheme button")

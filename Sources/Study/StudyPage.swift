@@ -114,6 +114,12 @@ struct StudyPage: View {
     private func overview(_ s: StudyLibrary.Study, wide: Bool) -> some View {
         List {
             PractiseNowSection(workstreamId: workstreamId, openBank: openBank)
+            Section {
+                NavigationLink { CramView(workstreamId: workstreamId) } label: {
+                    Label("Cram: the last hours before the paper", systemImage: "lightbulb")
+                }
+                .accessibilityIdentifier("study-cram")
+            }
             if SpanishLibrary.shared.workstream(workstreamId) != nil {
                 Section {
                     NavigationLink {
