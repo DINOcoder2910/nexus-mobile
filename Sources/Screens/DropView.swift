@@ -130,6 +130,14 @@ struct DropView: View {
 
     /// Files into Drop (a free name when one is taken), then a sync soon.
     private func add(_ urls: [URL], scoped: Bool, rename: [URL: String] = [:]) {
+        if !Self.copyIn(urls, scoped: scoped, rename: rename, store: store, sync: sync).isEmpty { reload() }
+    }
+
+    /// Copies files into Drop/ (a name taken gets " 2"), tells sync, and says so; the paths written. Files' "Send to your other
+    /// devices" uses it too.
+    @MainActor @discardableResult
+    static func copyIn(_ urls: [URL], scoped: Bool, rename: [URL: String] = [:], store: NexusStore, sync: SyncService) -> [String] {
+        let dropURL = store.folder.appendingPathComponent(DropFolder.folder, isDirectory: true)
         let fm = FileManager.default
         try? fm.createDirectory(at: dropURL, withIntermediateDirectories: true)
         var touched: [String] = []
@@ -154,12 +162,12 @@ struct DropView: View {
                 touched.append(rel)
             } catch { store.problem = "Couldn't add “\(want)”: \(error.localizedDescription)" }
         }
-        guard !touched.isEmpty else { return }
+        guard !touched.isEmpty else { return [] }
         store.didWrite(listChanged: true, touched: touched)
         sync.wake(touched: touched)
         let first = (touched[0] as NSString).lastPathComponent
         store.toast = .init(message: touched.count == 1 ? "Sending “\(first)” to your other devices" : "Sending \(touched.count) files to your other devices")
-        reload()
+        return touched
     }
 
     /// Photos and videos from the library, as files (a HEIC photo goes as a JPEG, which every device opens).
