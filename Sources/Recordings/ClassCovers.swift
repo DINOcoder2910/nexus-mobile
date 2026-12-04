@@ -46,10 +46,17 @@ struct ClassCoversSection: View {
 
     /// one task in the subject to practise what the class covered, its questions in the note (the laptop's "make a practice task")
     private func practise(_ f: Found) {
-        let what = f.units.isEmpty ? "today's class" : f.units.map { $0.title.isEmpty ? $0.code : $0.code + " " + $0.title }.joined(separator: ", ")
+        var names: [String] = []
+        for u in f.units {
+            let n: String = u.title.isEmpty ? u.code : "\(u.code) \(u.title)"
+            names.append(n)
+        }
+        let what: String = names.isEmpty ? "today's class" : names.joined(separator: ", ")
         do {
             let made = try SharedBackend.shared.call("capture", [("text", .string("Practise " + what)), ("pick", .string(f.subject))], folder: store.folder)
-            let qs = f.questions.prefix(5).map { "- \($0.title) question \($0.q)" }.joined(separator: "\n")
+            var lines: [String] = []
+            for q in f.questions.prefix(5) { lines.append("- \(q.title) question \(q.q)") }
+            let qs: String = lines.joined(separator: "\n")
             if let id = made["id"]?.string, !qs.isEmpty {
                 _ = try? SharedBackend.shared.call("taskEdit", [("id", .string(id)), ("set", .object([("note", .string("From the class recording. Questions on it:\n" + qs))]))], folder: store.folder)
             }
