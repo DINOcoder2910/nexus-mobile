@@ -205,6 +205,8 @@ struct Sidebar: View {
                 // the iPad has these as icons at the foot; the iPhone's More lists them
                 if pushes {
                     row(.ideas, "Ideas", "lightbulb", count: nil)
+                    row(.youtube, "YouTube", "play.rectangle", count: nil)
+                        .accessibilityIdentifier("sidebar-youtube")
                     if s.isDataFolder {
                         row(.claude, "Claude", "sparkles", count: ClaudeChatSession.shared.conversation("main").pendingCount)
                             .accessibilityIdentifier("sidebar-claude")
@@ -726,6 +728,7 @@ struct Sidebar: View {
         var items: [SidebarIcon] = []
         if s.isDataFolder { items.append(.init(screen: .claude, title: "Claude", icon: "sparkles", id: "sidebar-claude")) }
         items.append(.init(screen: .ideas, title: "Ideas", icon: "lightbulb"))
+        items.append(.init(screen: .youtube, title: "YouTube", icon: "play.rectangle", id: "sidebar-youtube"))
         if s.isDataFolder {
             items.append(.init(screen: .time, title: "Time", icon: "timer"))
             items.append(.init(screen: .files(""), title: "Files", icon: "folder"))
