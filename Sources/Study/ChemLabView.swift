@@ -43,9 +43,19 @@ enum ChemLab {
         let e = Int(floor(log10(k)))
         if abs(e) < 3 { return k.formatted(.number.precision(.significantDigits(3))) }
         let m = k / pow(10, Double(e))
-        return m.formatted(.number.precision(.fractionLength(1))) + " × 10^" + String(e)
+        return m.formatted(.number.precision(.fractionLength(1))) + " × 10" + sup(e)
     }
     static func strings(_ v: JSONValue?) -> [String] { v?.array?.compactMap { $0.string } ?? [] }
+    /// an exponent in superscript digits (10⁵, 10⁻³)
+    static func sup(_ e: Int) -> String {
+        let digits: [Character: Character] = ["0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹", "-": "⁻"]
+        return String(String(e).map { digits[$0] ?? $0 })
+    }
+    /// where Eₐ sits on the Maxwell–Boltzmann sketch's energy axis (0 to 1): always in the tail, further out for a bigger barrier
+    static func eaPlace(_ ea: Double) -> Double {
+        let capped: Double = min(ea, 300)
+        return 0.35 + 0.6 * capped / 300
+    }
     /// ΔG = ΔH − TΔS in kJ mol⁻¹ (ΔH in kJ, ΔS in J K⁻¹)
     static func dg(_ dh: Double, _ ds: Double, _ t: Double) -> Double {
         let tds: Double = t * ds / 1000
@@ -418,8 +428,8 @@ struct LabReactionSections: View {
         if on("equilibrium") {
             LabLens(id: "equilibrium") {
                 let q = r["equilibrium"]
-                Text("Kc = " + (q?["kc"]?.string ?? "")).font(.system(.callout, design: .monospaced)).accessibilityIdentifier("lab-kc")
-                if let kp = q?["kp"]?.string { Text("Kp = " + kp).font(.system(.callout, design: .monospaced)) }
+                Text(q?["kc"]?.string ?? "").font(.system(.callout, design: .monospaced)).accessibilityIdentifier("lab-kc")
+                if let kp = q?["kp"]?.string { Text(kp).font(.system(.callout, design: .monospaced)) }
                 Text("Moles of gas: \(Int(q?["gasLeft"]?.number ?? 0)) on the left, \(Int(q?["gasRight"]?.number ?? 0)) on the right")
                 if let gdh, let gds {
                     let k = ChemLab.k(gdh, gds, temp)
@@ -446,7 +456,7 @@ struct LabReactionSections: View {
                 Text("Forward barrier \(Int(top)) kJ, back barrier \(Int((top - d).rounded())) kJ. A catalyst lowers both by the same amount; ΔH stays.")
                     .foregroundStyle(.secondary)
                 LabMB(temp: temp, ea: top).frame(height: 110)
-                Text("Maxwell–Boltzmann at \(Int(temp)) K (blue) and \(Int(temp) + 100) K (orange): more particles have E ≥ Eₐ (dashed) when it's hotter, so more collisions succeed.")
+                Text("Maxwell–Boltzmann at \(Int(temp)) K (green) and \(Int(temp) + 100) K (orange): more particles have E ≥ Eₐ (dashed) when it's hotter, so more collisions succeed.")
                     .font(.nx(.footnote)).foregroundStyle(.secondary)
             }
         }
@@ -610,7 +620,7 @@ struct LabMB: View {
         GeometryReader { geo in
             let w = geo.size.width
             let h = geo.size.height
-            let ex = min(0.95, max(0.15, ea / 300)) * w
+            let ex = CGFloat(ChemLab.eaPlace(ea)) * w
             ZStack {
                 curve(temp, base: temp, w, h).stroke(Theme.accent, lineWidth: 2)
                 curve(temp + 100, base: temp, w, h).stroke(Color.orange, lineWidth: 2)
