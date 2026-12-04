@@ -524,6 +524,11 @@ RustBuffer uniffi_nexus_core_ffi_fn_func_fsrs_until_words(int64_t due_ms, int64_
 RustBuffer uniffi_nexus_core_ffi_fn_func_maths_check(RustBuffer lines, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_RECORDINGS_CALL
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_RECORDINGS_CALL
+RustBuffer uniffi_nexus_core_ffi_fn_func_recordings_call(RustBuffer name, RustBuffer args, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_REPEAT_DAYS
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_REPEAT_DAYS
 RustBuffer uniffi_nexus_core_ffi_fn_func_repeat_days(RustBuffer freq, RustBuffer on, RustBuffer until, RustBuffer anchor, RustCallStatus *_Nonnull out_status
@@ -971,6 +976,12 @@ uint16_t uniffi_nexus_core_ffi_checksum_func_fsrs_until_words(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_MATHS_CHECK
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_MATHS_CHECK
 uint16_t uniffi_nexus_core_ffi_checksum_func_maths_check(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_RECORDINGS_CALL
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_RECORDINGS_CALL
+uint16_t uniffi_nexus_core_ffi_checksum_func_recordings_call(void
     
 );
 #endif

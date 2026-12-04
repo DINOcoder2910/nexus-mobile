@@ -2364,6 +2364,21 @@ public func mathsCheck(lines: [String]) -> MathsCheck  {
 })
 }
 /**
+ * The recording format's rules (the core's recordings.rs, what the laptop runs), by name, with JSON arguments and a JSON answer:
+ * clock {seconds}, status {meta, transcript, proposal, filed}, parseReply {text, subjects?}, summary {meta, proposal, subjectName?,
+ * offset}, taskNote {task, title, path}, addTeaching {existing?, subjectName, date, title, path, class, moments}, localStamp and
+ * localDay {unix, offset}, pinLabel {kind}, pinSaid {text}. `offset`: the device's minutes from UTC at that moment. Unknown: null.
+ */
+public func recordingsCall(name: String, args: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_recordings_call(
+        FfiConverterString.lower(name),
+        FfiConverterString.lower(args),uniffiCallStatus
+    )
+})
+}
+/**
  * An `every:`'s weekdays (0 = Sunday): JSON `null` when it isn't a repeat, `{"days": null}` for every day, else `{"days": [..]}`.
  */
 public func repeatDays(freq: String, on: [String], until: String?, anchor: String?) -> String  {
@@ -2617,6 +2632,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_func_maths_check() != 1330) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_recordings_call() != 51235) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_func_repeat_days() != 23728) {
