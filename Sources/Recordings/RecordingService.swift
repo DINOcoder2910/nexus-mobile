@@ -122,7 +122,7 @@ final class RecordingService: NSObject {
         store.didWrite(touched: [path])
         version += 1
         LiveActivities.refresh()
-        if kind == .lesson && !film { await startListening() }
+        if !film && (kind == .lesson || kind == .meeting) { await startListening() }
     }
 
     /// Stops, moves the sound (and film) into the folder, then turns it into words and asks Claude. `waitForWords` false (the Live
@@ -240,6 +240,8 @@ final class RecordingService: NSObject {
     func heard(_ at: Double, _ text: String) {
         guard active != nil else { return }
         heardLines.append(.init(start: at, end: at, text: text))
+        LiveHelp.shared.heard(at, text)
+        guard active?.meta.kind == .lesson else { return }
         if let kind = Recordings.pinKind(of: text) { pin(kind, by: "auto", said: Recordings.pinSaid(text), at: at) }
     }
 
@@ -247,12 +249,21 @@ final class RecordingService: NSObject {
     /// minute Haiku over the new lines (when that is on). Nothing here stops the recording if it fails.
     private func startListening() async {
         heardLines = []; askedUpTo = -1
-        guard MomentSettings.auto else { return }
+        let lesson = active?.meta.kind == .lesson
+        let help = active?.meta.kind == .meeting && LiveHelpSettings.on
+        guard (lesson && MomentSettings.auto) || help else { return }
+        // a meeting's live help (LiveHelp.swift): a laptop answers what is heard through the hub
+        if help { LiveHelp.shared.begin { [weak self] in self?.elapsed ?? 0 } }
         if RecordingDemo.on {
             listening = true
             demoLive = Task {
                 try? await Task.sleep(for: .seconds(2))
-                self.heard(self.elapsed, "Don't forget, this comes up every year in Paper 2.")
+                if help {
+                    self.heard(self.elapsed, "Ayaan, Virginia Tech ka acceptance rate kya hai?")
+                    self.heard(self.elapsed, "Send me your activities list by Friday.")
+                } else {
+                    self.heard(self.elapsed, "Don't forget, this comes up every year in Paper 2.")
+                }
             }
             return
         }
@@ -266,7 +277,7 @@ final class RecordingService: NSObject {
             await e.stop()
             return
         }
-        guard MomentSettings.claude else { return }
+        guard lesson, MomentSettings.claude else { return }
         asking = Task {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(60))
@@ -282,6 +293,7 @@ final class RecordingService: NSObject {
     private func stopListening() async {
         asking?.cancel(); asking = nil
         demoLive?.cancel(); demoLive = nil
+        if LiveHelp.shared.running, let p = active?.path { await LiveHelp.shared.end(folder: root.appendingPathComponent(p)) }
         if #available(iOS 26.0, *), let e = ears as? LiveEars { await e.stop() }
         ears = nil
         listening = false
@@ -589,7 +601,7 @@ final class RecordingService: NSObject {
         store.didWrite(touched: [path])
         version += 1
         LiveActivities.refresh()
-        if kind == .lesson && !film { Task { await startListening() } }
+        if !film && (kind == .lesson || kind == .meeting) { Task { await startListening() } }
     }
 
     private func stopDemo(_ a: Active) async {

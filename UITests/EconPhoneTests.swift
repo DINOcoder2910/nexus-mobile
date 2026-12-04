@@ -1,4 +1,4 @@
-// covers: Sources/Study/{EconPaper1,StudyPage,StudyLibrary}.swift, Sources/Shell/{GradesView,SubjectPage}.swift, Sources/Claude/ClaudeDemo.swift, Sources/Common/TestHooks.swift, Resources/Tools/econ, NC/SharedBackend.swift, @rustcore
+// covers: Sources/Study/{EconPaper1,StudyPage,StudyLibrary}.swift, Sources/Shell/{GradesView,SubjectPage}.swift, Sources/Claude/ClaudeDemo.swift, Sources/Common/TestHooks.swift, Resources/Tools/econ/**, NC/SharedBackend.swift, @rustcore
 import XCTest
 
 /// EconTests on the iPhone (Dec 3 2026): Economics' page from More › Study, an answer marked, a diagram against its model, then the

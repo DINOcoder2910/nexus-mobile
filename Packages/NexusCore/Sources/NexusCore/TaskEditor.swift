@@ -166,7 +166,7 @@ public struct TaskEditor {
 
     /// Deletes a task and everything under it (Undo puts it back).
     public func delete(_ t: NexusTask, in s: Snapshot) throws -> Change {
-        guard t.hasId else { throw Failure.readOnly("This task has no id yet; open the folder in Nexus on the laptop once and it gets one") }
+        guard t.hasId else { throw Failure.readOnly("This task has no id yet; open it and tap Give it an id") }
         guard s.canEdit(t.file) else { throw Failure.readOnly(s.readOnlyReason ?? "\(t.file) does not parse; fix it on the laptop first") }
         let url = root.appendingPathComponent(t.file)
         let before = try read(url)
@@ -179,7 +179,7 @@ public struct TaskEditor {
 
     /// Moves a task, with everything under it, to the end of another subject's list (nil: the Inbox). One Undo puts both files back.
     public func moveTask(_ t: NexusTask, to workstream: String?, in s: Snapshot) throws -> Change {
-        guard t.hasId else { throw Failure.readOnly("This task has no id yet; open the folder in Nexus on the laptop once and it gets one") }
+        guard t.hasId else { throw Failure.readOnly("This task has no id yet; open it and tap Give it an id") }
         let target = workstream.flatMap { s.workstreams[$0]?.tasksFile } ?? "inbox.yaml"
         let name = workstream.flatMap { s.workstreams[$0]?.name } ?? "Inbox"
         guard target != t.file || t.parent != nil else { return Change(file: t.file, before: "", after: "", message: "Already in \(name)") }
@@ -246,7 +246,7 @@ public struct TaskEditor {
         }
         if let b = before, b.file != t.file || b.parent != parent?.id || b.id == t.id { throw Failure.readOnly("That place isn't beside it") }
         guard t.hasId, parent?.hasId ?? true, before?.hasId ?? true else {
-            throw Failure.readOnly("This task has no id yet; open the folder in Nexus on the laptop once and it gets one")
+            throw Failure.readOnly("This task has no id yet; open it and tap Give it an id")
         }
         return try edit(t, in: s, message: message) { text in
             let r = try YamlEdit.removeTask(text, id: t.id)
@@ -320,7 +320,7 @@ public struct TaskEditor {
     }
 
     func edit(_ t: NexusTask, in s: Snapshot, message: String, _ change: (String) throws -> String) throws -> Change {
-        guard t.hasId else { throw Failure.readOnly("This task has no id yet; open the folder in Nexus on the laptop once and it gets one") }
+        guard t.hasId else { throw Failure.readOnly("This task has no id yet; open it and tap Give it an id") }
         guard s.canEdit(t.file) else { throw Failure.readOnly(s.readOnlyReason ?? "\(t.file) does not parse; fix it on the laptop first") }
         let url = root.appendingPathComponent(t.file)
         let before = try read(url)

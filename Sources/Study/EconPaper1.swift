@@ -4,7 +4,7 @@ import NexusCore
 
 /// Economics' Paper 1 prep on the iPad and iPhone (Dec 3 2026), the laptop's Study › Economics (macro): Paper 1 questions written
 /// and marked by Claude against the markbands with your diagrams drawn in, a plan-only mode, your marked pieces (new questions
-/// from Claude stay on the laptop: they search the web there); the 18 diagrams drawn from memory against the model and its checklist; the terms; your examples; the evaluation angles
+/// from Claude stay on the laptop); the 18 diagrams drawn from memory against the model and its checklist; the terms; your examples; the evaluation angles
 /// and a short evaluation drill. All of it is the laptop's backend (nexus `desktop/backend` econ.rs: `econ`, `econMark`,
 /// `econDiagram`, `econDrill`) through NexusCore SharedBackend, its Claude turns answered by this app's Claude
 /// (API or plan through the hub); the diagram models are the laptop's, exported as pictures (Resources/Tools/econ). Shown on a subject
@@ -36,14 +36,10 @@ enum Econ {
         SharedBackend.useClaude { system, blocks, model in
             final class Box: @unchecked Sendable { var v = JSONValue.object([("error", .string("Claude didn't answer"))]) }
             let box = Box(), done = DispatchSemaphore(value: 0)
-            let parts: [ClaudeBlock] = ((try? JSONValue.parse(blocks))?.array ?? []).compactMap { b in
-                switch b["type"]?.string {
-                case "text": return b["text"]?.string.map { .text($0) }
-                case "image": return b["source"]?["data"]?.string.map { .image(mediaType: b["source"]?["media_type"]?.string ?? "image/png", base64: $0) }
-                default: return nil
-                }
-            }
-            let req = ClaudeRequest(model: model, system: system, messages: [ClaudeMessage(role: "user", content: parts)], maxTokens: 4096)
+            let parts: [ClaudeBlock] = ((try? JSONValue.parse(blocks))?.array ?? []).compactMap(ClaudeBlock.from)
+            // "sonnet+web": a job that searches the web (Find examples): the API's web tools, or the relay's (the G14's)
+            let web = model.hasSuffix("+web")
+            let req = ClaudeRequest(model: web ? String(model.dropLast(4)) : model, system: system, messages: [ClaudeMessage(role: "user", content: parts)], maxTokens: web ? 8192 : 4096, web: web)
             Task.detached {
                 do {
                     let r = ClaudeDemo.active ? await ClaudeDemo.stream(req, onText: { _ in }) : try await ClaudeClient.shared.stream(req, onText: { _ in })
@@ -140,6 +136,13 @@ struct EconHome: View {
     @State private var home: Econ.Home?
     @State private var problem: String?
     @AppStorage("nexus.econ.tab") private var tab = "paper1"
+    // Find examples: the unit and topic asked about, Claude's finds (each kept with Keep), what it is doing
+    @State private var findUnit = ""
+    @State private var findTopic = ""
+    @State private var finding = false
+    @State private var found: [JSONValue] = []
+    @State private var kept: Set<String> = []
+    @State private var findProblem: String?
 
     var body: some View {
         List {
@@ -169,6 +172,25 @@ struct EconHome: View {
         .navigationTitle("Economics")
         .accessibilityIdentifier("econ-home")
         .onAppear { Task { await load() } } // on first showing and on coming back (a new marked piece, a diagram's tries)
+    }
+
+    private func findExamples() async {
+        finding = true; findProblem = nil; kept = []
+        defer { finding = false }
+        do {
+            let v = try await Econ.job("econFindExamples", [("id", .string(workstreamId)), ("unit", .string(findUnit)), ("topic", .string(findTopic))], folder: store.folder)
+            if let e = v["error"]?.string { findProblem = e; return }
+            found = v["examples"]?.array ?? []
+            if found.isEmpty { findProblem = "Claude found none this time: try again, or name a narrower topic." }
+        } catch { findProblem = "\(error)" }
+    }
+
+    private func keep(_ x: JSONValue) async {
+        do {
+            _ = try await Econ.call("econExample", [("id", .string(workstreamId)), ("example", x)], folder: store.folder)
+            kept.insert(x["title"]?.string ?? "")
+            await load()
+        } catch { findProblem = "\(error)" }
     }
 
     private func load() async {
@@ -300,7 +322,37 @@ struct EconHome: View {
 
     @ViewBuilder
     private func examples(_ h: Econ.Home) -> some View {
-        Section { Text("Your real-world examples for part (b). Claude finds more with web search on the laptop.").font(.nx(.callout)).foregroundStyle(Kit.muted) }
+        Section { Text("Your real-world examples for part (b). Claude finds more on the web: pick a unit, name a topic if you like, and keep the ones you want.").font(.nx(.callout)).foregroundStyle(Kit.muted) }
+        Section {
+            Picker("Unit", selection: $findUnit) {
+                ForEach(Array(h.units.enumerated()), id: \.offset) { _, u in Text("\(u.code) \(u.title)").tag(u.code) }
+            }
+            .accessibilityIdentifier("econ-find-unit")
+            TextField("A topic (optional), e.g. minimum wages", text: $findTopic)
+                .accessibilityIdentifier("econ-find-topic")
+            Button { Task { await findExamples() } } label: {
+                if finding { HStack(spacing: 6) { ProgressView().controlSize(.small); Text("Searching the web…") } } else { Label("Find examples", systemImage: "globe") }
+            }
+            .disabled(finding || findUnit.isEmpty)
+            .accessibilityIdentifier("econ-find")
+            if let findProblem { Text(findProblem).font(.nx(.caption)).foregroundStyle(Theme.late) }
+            ForEach(Array(found.enumerated()), id: \.offset) { _, x in
+                let title = x["title"]?.string ?? ""
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text([title, x["country"]?.string, x["year"]?.string].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")).font(.nx(.body, .semibold))
+                        if let w = x["what"]?.string, !w.isEmpty { Text(w).font(.nx(.subheadline)) }
+                        if let n = x["numbers"]?.string, !n.isEmpty { Text(n).font(.nx(.caption)).foregroundStyle(Kit.muted) }
+                        if let s = x["source"]?.string, !s.isEmpty { Text(s).font(.nx(.caption)).foregroundStyle(Kit.faint) }
+                    }
+                    Spacer()
+                    if kept.contains(title) { Image(systemName: "checkmark").foregroundStyle(Theme.accent) }
+                    else { Button("Keep") { Task { await keep(x) } }.buttonStyle(.bordered).accessibilityIdentifier("econ-find-keep") }
+                }
+                .accessibilityIdentifier("econ-found")
+            }
+        } header: { SectionTitle(title: "Find more") }
+        .onAppear { if findUnit.isEmpty { findUnit = h.units.first?.code ?? "" } }
         ForEach(Array(Set(h.examples.compactMap { $0["unit"]?.string })).sorted(), id: \.self) { u in
             Section {
                 ForEach(Array(h.examples.filter { $0["unit"]?.string == u }.enumerated()), id: \.offset) { _, x in

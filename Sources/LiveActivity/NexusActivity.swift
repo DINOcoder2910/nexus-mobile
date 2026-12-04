@@ -58,6 +58,32 @@ struct NexusActivityAttributes: ActivityAttributes, Hashable {
         var tracked: Double = 0
         var counting: Bool = false
         var stamp: Date = Date()
+        /// The Home Screen glance widget's facts; only the widgets' card carries them (WidgetShare), never the Live Activity, and a
+        /// card written before them still reads (an optional is read only when present).
+        var glance: Glance? = nil
+    }
+
+    /// The glance widget (Widgets/NexusHomeWidget.swift, NexusGlanceWidget): the next class today, what's due today, the next exam
+    /// (NexusCore DayGlance works them out in the app).
+    struct Glance: Codable, Hashable {
+        var nextClass: String?
+        var classAt: Date?
+        var due: [String] = []
+        var exam: String?
+        /// The exam's day, YYYY-MM-DD.
+        var examDay: String?
+
+        /// Whole days from `now`'s day to the exam's day (0: today), in this device's calendar.
+        func daysToExam(from now: Date) -> Int? {
+            guard let d = examDay, d.count == 10 else { return nil }
+            let f = DateFormatter()
+            f.calendar = Calendar(identifier: .gregorian)
+            f.locale = Locale(identifier: "en_US_POSIX")
+            f.dateFormat = "yyyy-MM-dd"
+            guard let day = f.date(from: d) else { return nil }
+            let cal = Calendar.current
+            return cal.dateComponents([.day], from: cal.startOfDay(for: now), to: cal.startOfDay(for: day)).day
+        }
     }
 
     /// One activity at a time: the same one is updated from the Lock Screen's buttons too (iOS lets only an app in front start one).

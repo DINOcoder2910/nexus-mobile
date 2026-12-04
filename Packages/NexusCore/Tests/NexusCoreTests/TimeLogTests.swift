@@ -52,6 +52,17 @@ final class TimeLogTests: XCTestCase {
         XCTAssertEqual(try TimeLog.parse("entries:\n  - {task: \"a\"}\n  - {task: \"b\", start: \"2026-11-16T10:00:00Z\", end: \"2026-11-16T10:30:00Z\"}\n").entries.map(\.task), ["b"])
     }
 
+    func testFocusGoalAndNote() throws {
+        // a focus session's minutes and what was done ride on the line, as the laptop writes them (nexus core timelog.rs)
+        let e = TimeLog.Entry(task: "s1", title: "Q1-5", start: "2026-11-20T10:15:00+05:30", end: "2026-11-20T10:45:00+05:30", goal: 25, note: " Q1–5 done ")
+        XCTAssertEqual(TimeLog.line(e), #"  - {task: "s1", title: "Q1-5", start: "2026-11-20T10:15:00+05:30", end: "2026-11-20T10:45:00+05:30", goal: 25, note: "Q1–5 done"}"#)
+        let back = try XCTUnwrap(try TimeLog.parse(TimeLog.append(nil, device: "iphone", e)).entries.first)
+        XCTAssertEqual(back.goal, 25)
+        XCTAssertEqual(back.note, "Q1–5 done")
+        XCTAssertEqual(back.goalEnd, back.startDate?.addingTimeInterval(25 * 60))
+        XCTAssertNil(TimeLog.Entry(task: "a", start: "2026-11-20T10:15:00+05:30").goalEnd)
+    }
+
     func testSameSecondAndHandWritten() throws {
         let same = "2026-11-16T15:00:00+05:30"
         var t = TimeLog.append(nil, device: "ipad", .init(task: "a", start: same, end: "2026-11-16T15:00:30+05:30"))

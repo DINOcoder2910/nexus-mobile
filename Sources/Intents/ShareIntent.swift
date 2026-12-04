@@ -102,6 +102,8 @@ enum ShareSave {
                 case .link, .text:
                     guard let t = Shared.task(kind), let id = store.add(title: t.title, workstream: nil) else { r.skipped += 1; continue }
                     if let note = t.note, let task = store.task(id) { store.setNote(task, note) }
+                    // a link keeps where it came from: the task's From opens the page again (the laptop's `source:`)
+                    if case .link(let u) = kind, let task = store.task(id) { store.setSource(task, url: u, label: Shared.linkLabel(u)) }
                     r.tasks.append(t.title)
                 case .unknown:
                     r.skipped += 1

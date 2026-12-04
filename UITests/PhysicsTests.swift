@@ -1,4 +1,4 @@
-// covers: Sources/Study/{PhysicsPaper1,StudyPage,StudyLibrary,BookletPane}.swift, Sources/Common/TestHooks.swift, NC/SharedBackend.swift, @rustcore
+// covers: Sources/Study/{PhysicsPaper1,StudyPage,StudyLibrary,BookletPane,BankQuestionView}.swift, Sources/Common/TestHooks.swift, NC/SharedBackend.swift, @rustcore
 import XCTest
 
 /// Physics Paper 1 on the iPad (Dec 2 2026), as the laptop's Study › Physics › Paper 1: the page (the 1A mock, Mistakes, Weakest
@@ -85,6 +85,9 @@ final class PhysicsTests: XCTestCase {
         shot("pad-physics-drill")
         press("physics-opt-A", "no option A")
         XCTAssertTrue(el("physics-result").waitForExistence(timeout: 10), "the answer wasn't marked")
+        if el("physics-result").label.hasPrefix("Not") {
+            XCTAssertTrue(el("why-careless").waitForExistence(timeout: 5), "a wrong answer doesn't ask why it lost the mark")
+        }
         sleep(1)
         shot("pad-physics-drill-marked")
         press("physics-booklet", "no Data booklet button")

@@ -1,4 +1,4 @@
-// covers: Sources/Screens/HomeView.swift, Sources/Claude/DayBriefCard.swift
+// covers: Sources/Screens/HomeView.swift, Sources/Screens/ProjectQuestions.swift, Sources/Claude/DayBriefCard.swift
 import XCTest
 
 /// Home's look on the iPad (Dec 1 2026, "Make the Nexus UI wow"): the day brief lit beside Where things stand, the key dates, the
@@ -33,6 +33,16 @@ final class HomeLookTests: XCTestCase {
         sleep(2)
         shot("home-look-\(mode)")
         XCTAssertTrue(app.descendants(matching: .any)["day-brief"].firstMatch.isHittable, "the day brief is on screen")
+        // the sample's Nexus project asked a question: it waits on Home with a field to answer it (projects.rs projAnswer)
+        let field = app.descendants(matching: .any)["home-question-answer-smpq"].firstMatch
+        for _ in 0..<4 where !field.exists || !field.isHittable { app.swipeUp() }
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "Home shows no question from the projects")
+        if dark { return }
+        field.tap()
+        field.typeText("Yes, keep it")
+        shot("home-question-\(mode)")
+        app.buttons["home-question-send-smpq"].firstMatch.tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 10), "the answered question stays on Home")
     }
 
     func testHomeLight() { run(dark: false) }

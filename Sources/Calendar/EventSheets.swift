@@ -1,5 +1,6 @@
 import EventKit
 import EventKitUI
+import NexusCore
 import SwiftUI
 
 /// What the calendar's sheet shows: an event (the system's event view, with Edit and Delete), or a new event at a time.
@@ -21,8 +22,7 @@ extension View {
         sheet(item: item) { s in
             switch s {
             case .show(let e):
-                EventDetailSheet(event: e) { item.wrappedValue = nil; store.reloadCalendars() }
-                    .ignoresSafeArea()
+                EventShow(event: e) { item.wrappedValue = nil; store.reloadCalendars() }
             case .new(let d):
                 EventEditSheet(store: store.ek, start: d) { item.wrappedValue = nil; store.reloadCalendars() }
                     .ignoresSafeArea()
@@ -31,10 +31,31 @@ extension View {
     }
 }
 
-/// The system's event view (what Apple's Calendar shows): details, Edit, Delete, the reply to an invitation.
-struct EventDetailSheet: UIViewControllerRepresentable {
+/// An event's sheet, with a button to the class or person it is about (the capture's word match on its title, the laptop's
+/// eventWs): "Chemistry" opens Chemistry HL's page, "Meeting with Mr Lopez" Mr Lopez's.
+private struct EventShow: View {
+    @Environment(NexusStore.self) private var store
     let event: EKEvent
     let onDone: () -> Void
+
+    var body: some View {
+        let w: Workstream? = CaptureParse.eventWorkstream(event.title ?? "", in: store.snapshot)
+        EventDetailSheet(event: event, onDone: onDone, subject: w.map { EventDetailSheet.Subject(id: $0.id, name: $0.name) })
+            .ignoresSafeArea()
+    }
+}
+
+/// The system's event view (what Apple's Calendar shows): details, Edit, Delete, the reply to an invitation.
+struct EventDetailSheet: UIViewControllerRepresentable {
+    struct Subject: Equatable {
+        var id: String
+        var name: String
+    }
+
+    let event: EKEvent
+    let onDone: () -> Void
+    /// The class or person the event is about: a button beside Done opens its page.
+    var subject: Subject? = nil
 
     func makeUIViewController(context: Context) -> UINavigationController {
         let vc = EKEventViewController()
@@ -43,7 +64,19 @@ struct EventDetailSheet: UIViewControllerRepresentable {
         vc.allowsCalendarPreview = true
         vc.delegate = context.coordinator
         let done = onDone
-        vc.navigationItem.leftBarButtonItem = UIBarButtonItem(systemItem: .done, primaryAction: UIAction { _ in done() })
+        let doneItem = UIBarButtonItem(systemItem: .done, primaryAction: UIAction { _ in done() })
+        if let subject {
+            let link = URL(string: NexusLinkTarget.subjectLink(subject.id))
+            let open = UIBarButtonItem(title: subject.name, image: UIImage(systemName: "arrow.up.right.circle"), primaryAction: UIAction { _ in
+                done()
+                WindowRouter.shared.link = link
+            }, menu: nil)
+            open.accessibilityIdentifier = "event-subject"
+            open.accessibilityLabel = "Open \(subject.name)"
+            vc.navigationItem.leftBarButtonItems = [doneItem, open]
+        } else {
+            vc.navigationItem.leftBarButtonItem = doneItem
+        }
         return UINavigationController(rootViewController: vc)
     }
 

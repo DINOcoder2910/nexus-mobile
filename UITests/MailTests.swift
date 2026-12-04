@@ -115,6 +115,22 @@ class MailTests: XCTestCase {
         while element("mail-flagged").exists && waits < 20 { usleep(500_000); waits += 1 }
         XCTAssertFalse(element("mail-flagged").exists, "Needs reply is still on after the reply")
         shot("mail-4-sent")
+
+        // Make a task (the laptop's): the box starts as "Reply to <who>: <subject>", the email's deadline in it when it names one
+        let more = element("mail-more")
+        swipes = 0
+        while !(more.exists && more.isHittable) && swipes < 8 { reader.swipeDown(velocity: .slow); swipes += 1 }
+        more.tap()
+        let makeTask = app.buttons["mail-task"].firstMatch
+        XCTAssertTrue(makeTask.waitForExistence(timeout: 5), "the More menu has no Make a task")
+        makeTask.tap()
+        let box = app.alerts.firstMatch.textFields.firstMatch
+        XCTAssertTrue(box.waitForExistence(timeout: 5), "Make a task has no box")
+        let line = box.value as? String ?? ""
+        XCTAssertTrue(line.hasPrefix("Reply to "), "the task line: \(line)")
+        shot("mail-4b-make-task")
+        app.alerts.firstMatch.buttons["Add the task"].tap()
+        XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5), "the box stays up after Add")
     }
 
     /// Search: the tap filters are Gmail's search words; a saved search lands in the data folder (mail/searches.yaml) and shows with the lists.

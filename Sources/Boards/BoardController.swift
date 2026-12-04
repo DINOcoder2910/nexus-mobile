@@ -31,6 +31,11 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     var dirty = false
     /// A big board is being read away from the main thread (BoardController+Open.swift): nothing can be changed until it is in.
     var opening = false
+    /// A very big board's first look is in; the rest of its ink is still being made (BoardController+Open.swift).
+    var inkComing = false
+    /// How many canvas strokes the first look put on, and how long it took to come (the UI check's bench says).
+    var firstLookCount = 0
+    var firstLookTook: Double?
     /// Another device's change to a big board is being read in the background (checkOutside).
     var rereading = false
     var openingCover: UIView?
@@ -146,7 +151,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    var readOnly: Bool { content.readOnly != nil || loadProblem != nil || replay || opening }
+    var readOnly: Bool { content.readOnly != nil || loadProblem != nil || replay || opening || inkComing }
 
     // MARK: setup
 
@@ -248,7 +253,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         watchSystemStyle()
         applyTheme()
         hasAppeared = true
-        if !opening { arrived() }
+        if !opening, !inkComing { arrived() }
     }
 
     /// The board is on screen and read: the Pencil's keys, what is wrong with it or the first-time hint, the UI check's bench.
@@ -647,7 +652,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         // the pens file changed (the laptop, or another board here): the bar and the tool in hand take it in
         if presentedViewController == nil, !penDown, BoardTools.shared.refresh(pensRoot) { toolChanged() }
         pensProbe()
-        guard !opening, !rereading, !dirty, presentedViewController == nil, !penDown, spaceLive == nil else { return }
+        guard !opening, !inkComing, !rereading, !dirty, presentedViewController == nil, !penDown, spaceLive == nil else { return }
         let now = fileStamps()
         guard now != stamps else { return }
         if takeOutsideWords(now) { return } // only words changed (the laptop typing): the ink and its undo stay as they are

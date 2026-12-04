@@ -1,0 +1,133 @@
+import Foundation
+
+// Round 5 of "Join up Nexus's places" (Dec 4 2026): what a `nexus://` link names, the subject a calendar event is about, and the
+// Home Screen widget's glance. Read here once so a task's "From", the app's link handler, the event sheet and the widget agree
+// with the laptop (desktop TaskPanel.tsx `inNexus`, backend timeline.rs `ev_ws`, exams.rs's `exam` tag).
+
+/// What a `nexus://` link opens. The laptop writes `nexus://board/<path>?at=x,y` (a task made on a board), `nexus://recording/
+/// <path>?at=<seconds>` (said in a recording), `nexus://idea/<id>`, `nexus://school/<id>/essays?name=<name>` and
+/// `nexus://whatsapp/<chat>`; the iPad's own Live Activity and alerts use `nexus://task/<id>`, `nexus://today` and the like.
+public enum NexusLinkTarget: Equatable, Sendable {
+    case task(String)
+    /// a board folder ("notebooks/Chem/R3/Lesson 1.board"), and the spot it was written at (board units) when the link says
+    case board(path: String, x: Double?, y: Double?)
+    case recording(path: String, at: Double?)
+    case idea(String)
+    /// a school's page (its essays when the link says so)
+    case school(id: String, name: String)
+    /// a class, project or person's page (`nexus://subject/<id>`: an event's subject)
+    case subject(String)
+    case whatsapp(chat: String)
+    /// a place by name (`nexus://today`, `nexus://mail`, `nexus://recordings`, …): the app's own handler knows them
+    case place(String)
+
+    /// The target of a link, nil when it isn't a `nexus://` one or names nothing.
+    public static func read(_ text: String) -> NexusLinkTarget? {
+        guard let c = URLComponents(string: text.trimmingCharacters(in: .whitespacesAndNewlines)), c.scheme == "nexus",
+              let host = c.host, !host.isEmpty else { return nil }
+        let raw = String(c.percentEncodedPath.drop { $0 == "/" })
+        let path: String = raw.removingPercentEncoding ?? raw
+        let items: [URLQueryItem] = c.queryItems ?? []
+        func query(_ name: String) -> String? { items.first { $0.name == name }?.value }
+        switch host {
+        case "task":
+            return path.isEmpty ? nil : .task(path)
+        case "board":
+            if path.isEmpty { return nil }
+            let xy: [Double] = (query("at") ?? "").split(separator: ",").compactMap { Double(String($0)) }
+            if xy.count == 2 { return .board(path: path, x: xy[0], y: xy[1]) }
+            return .board(path: path, x: nil, y: nil)
+        case "recording":
+            if path.isEmpty { return nil }
+            return .recording(path: path, at: query("at").flatMap { Double($0) })
+        case "idea":
+            return path.isEmpty ? nil : .idea(path)
+        case "school":
+            let id = path.split(separator: "/").first.map(String.init) ?? ""
+            if id.isEmpty { return nil }
+            return .school(id: id, name: query("name") ?? "")
+        case "subject":
+            return path.isEmpty ? nil : .subject(path)
+        case "whatsapp":
+            return .whatsapp(chat: path)
+        default:
+            return .place(host)
+        }
+    }
+
+    /// What a button for it says when the task gives no label of its own.
+    public var words: String {
+        switch self {
+        case .task: return "Open the task"
+        case .board: return "Open the board where it was written"
+        case .recording: return "Open the recording where it was said"
+        case .idea: return "Open the idea it came from"
+        case .school(_, let name): return name.isEmpty ? "Open the school" : "Open \(name)'s essays"
+        case .subject: return "Open its page"
+        case .whatsapp(let chat): return chat.isEmpty ? "A WhatsApp chat" : "WhatsApp: \(chat)"
+        case .place(let p): return "Open \(p)"
+        }
+    }
+
+    /// A link to a class, project or person's page.
+    public static func subjectLink(_ id: String) -> String {
+        "nexus://subject/" + (id.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? id)
+    }
+}
+
+extension CaptureParse {
+    /// The class, project or person an event's title is about: the capture's own word match on it, never a parked one (the laptop's
+    /// `eventWs`). "Chemistry" → Chemistry HL; "Meeting with Mr Lopez" → Mr Lopez's page.
+    public static func eventWorkstream(_ title: String, in s: Snapshot) -> Workstream? {
+        let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        if t.isEmpty { return nil }
+        guard let w = matchCapture(t, in: s).workstream, !w.parked else { return nil }
+        return w
+    }
+}
+
+/// The Home Screen widget's glance (Widgets/NexusHomeWidget.swift, NexusGlance): the next class today, what is due today and the
+/// next exam (a task tagged `exam`, as the laptop's exams.rs), worked out on the iPad or iPhone and sent with the widget's card.
+public enum DayGlance {
+    public struct Event: Equatable {
+        public var title: String
+        public var start: Date
+        public var end: Date
+        public init(title: String, start: Date, end: Date) { self.title = title; self.start = start; self.end = end }
+    }
+
+    public struct Result: Equatable {
+        public var nextClass: String?
+        public var classAt: Date?
+        public var due: [String] = []
+        public var exam: String?
+        public var examDay: String?
+        public init() {}
+    }
+
+    /// `events`: today's timed events. The next class is the first one not over yet whose title names a class (a group of kind
+    /// `class`), else the first one not over yet.
+    public static func make(_ s: Snapshot, today: String, now: Date, events: [Event]) -> Result {
+        var r = Result()
+        let coming: [Event] = events.filter { $0.end > now }.sorted { $0.start < $1.start }
+        var pick: Event? = nil
+        for e in coming {
+            guard let w = CaptureParse.eventWorkstream(e.title, in: s) else { continue }
+            let kind: String? = s.groups.first { $0.id == w.group }?.kind
+            if kind == "class" { pick = e; break }
+        }
+        if pick == nil { pick = coming.first }
+        if let p = pick { r.nextClass = p.title; r.classAt = p.start }
+        let open: [NexusTask] = s.tasks.values.filter { !$0.done && !$0.someday }.sorted { $0.order < $1.order }
+        r.due = open.filter { $0.due == today }.map(\.text)
+        var best: NexusTask? = nil
+        for t in open {
+            guard let d = t.due, Days.isIso(d), d >= today else { continue }
+            guard t.tags.contains(where: { $0.lowercased() == "exam" }) else { continue }
+            if let b = best, let bd = b.due, bd <= d { continue }
+            best = t
+        }
+        if let b = best { r.exam = b.text; r.examDay = b.due }
+        return r
+    }
+}

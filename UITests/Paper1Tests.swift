@@ -1,4 +1,4 @@
-// covers: Sources/Study/{ChemPaper1View,StudyPage,BankQuestionCard,BookletPane}.swift, Sources/Common/TestHooks.swift, NC/SharedBackend.swift, @rustcore
+// covers: Sources/Study/{ChemPaper1View,StudyPage,BankQuestionCard,BankQuestionView,BookletPane}.swift, Sources/Common/TestHooks.swift, NC/SharedBackend.swift, @rustcore
 import XCTest
 
 /// Chemistry's Paper 1 practice on the iPad (Dec 2 2026), as on the laptop: Study › Paper 1 (the sets, the units in play), a 1A set
@@ -89,7 +89,11 @@ final class Paper1Tests: XCTestCase {
             }
             let verdict = el("p1-verdict")
             XCTAssertTrue(verdict.waitForExistence(timeout: 8), "question \(i + 1) wasn't marked")
-            if !shotWrong && verdict.label.hasPrefix("Not") { shot("pad-paper1-wrong"); shotWrong = true }
+            if !shotWrong && verdict.label.hasPrefix("Not") {
+                XCTAssertTrue(el("why-careless").waitForExistence(timeout: 5), "a wrong answer doesn't ask why it lost the mark")
+                shot("pad-paper1-wrong")
+                shotWrong = true
+            }
             if i < 6 {
                 let next = el("p1-next")
                 XCTAssertTrue(next.waitForExistence(timeout: 5), "no Next on question \(i + 1)")

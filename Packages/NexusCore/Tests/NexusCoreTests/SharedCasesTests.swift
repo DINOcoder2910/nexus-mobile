@@ -27,7 +27,21 @@ final class SharedCasesTests: XCTestCase {
 
     /// Every rule folder is one this file runs (a new rule needs a runner here and in the laptop's dev/unit-shared.mjs).
     func testTheRules() {
-        XCTAssertEqual(dirs(shared), ["capture", "day-order-file", "fsrs", "order", "recordings", "repeat", "tutor"])
+        XCTAssertEqual(dirs(shared), ["capture", "capture-kind", "day-order-file", "fsrs", "order", "recordings", "repeat", "tutor"])
+    }
+
+    /// capture-kind/cases.json: a captured line as a task or an idea (Ideas.captureKind; the laptop's ideas.js captureKind).
+    func testCaptureKind() throws {
+        let c = try cases("capture-kind")
+        let all = c["cases"]?.array ?? []
+        XCTAssertFalse(all.isEmpty)
+        for x in all {
+            let text = x["text"]?.string ?? ""
+            let k = Ideas.captureKind(text, hasFacts: x["hasFacts"]?.bool ?? false)
+            XCTAssertEqual(k.kind, x["expect"]?["kind"]?.string, "kind: \(text)")
+            XCTAssertEqual(k.text, x["expect"]?["text"]?.string, "text: \(text)")
+            XCTAssertEqual(k.said, x["expect"]?["said"]?.bool, "said: \(text)")
+        }
     }
 
     /// order/<case>: Today's plan and each day's planned tasks, from the case's data folder, in the one order (DayOrder.swift).
@@ -335,6 +349,13 @@ final class SharedCasesTests: XCTestCase {
                 XCTAssertEqual(core.problem, x["problem"]?.string, "step (core): \(about)")
                 XCTAssertNil(swift.step, "step (Swift): \(about) is refused")
             }
+        }
+        // which model answers on Auto (the core's rule, the same on the laptop)
+        let auto = c["autoModel"]?.array ?? []
+        XCTAssertFalse(auto.isEmpty)
+        for x in auto {
+            XCTAssertEqual(RustCore.autoModel(words: x["words"]?.string ?? "", check: x["check"]?.bool == true, image: x["image"]?.bool == true),
+                           x["expect"]?.string, "autoModel: \(x["about"]?.string ?? "")")
         }
         let maths = c["maths"]?.array ?? []
         XCTAssertFalse(maths.isEmpty)

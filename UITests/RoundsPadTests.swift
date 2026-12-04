@@ -1,4 +1,4 @@
-// covers: Sources/Screens/SettingsView.swift, Sources/Time/TimeViews.swift, Sources/Recordings/RecordingsView.swift, Sources/Applications/ApplicationsView.swift
+// covers: Sources/Screens/SettingsView.swift, Sources/Time/TimeViews.swift, Sources/Recordings/RecordingsView.swift, Sources/Applications/ApplicationsView.swift, Sources/Screens/FilesView.swift, Sources/Screens/DropView.swift
 import XCTest
 
 /// The Dec 4 2026 improvement rounds on the iPad: Settings has a find field that narrows its sections, the Time screen starts a
@@ -11,6 +11,7 @@ final class RoundsPadTests: XCTestCase {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom != .pad, "iPad only")
         continueAfterFailure = true
         XCUIDevice.shared.orientation = .landscapeLeft
+        app.launchArguments = ["-NexusTestRecordings"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.waitForExistence(timeout: 10) { sample.tap() }
@@ -58,6 +59,59 @@ final class RoundsPadTests: XCTestCase {
         shot("rounds-time")
         start.tap()
         XCTAssertTrue(app.buttons["time-start"].firstMatch.waitForNonExistence(timeout: 5), "the Start list stays while a timer runs")
+        // Against the plan: today's estimated tasks with time spent against each estimate
+        let plan = app.descendants(matching: .any)["time-plan-row"].firstMatch
+        var tries = 0
+        while !plan.exists && tries < 5 { app.collectionViews.firstMatch.swipeUp(); tries += 1 }
+        XCTAssertTrue(plan.exists, "no Against the plan rows for today's estimated tasks")
+        shot("rounds-time-plan")
+    }
+
+    func testRecordingsFindWhatWasSaid() {
+        let row = sidebarRow("Recordings")
+        XCTAssertTrue(row.exists, "no Recordings row")
+        row.tap()
+        let field = app.searchFields["Find what was said"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "Recordings has no find field")
+        field.tap()
+        field.typeText("activities list friday")
+        let hit = app.descendants(matching: .any)["rec-found"].firstMatch
+        XCTAssertTrue(hit.waitForExistence(timeout: 10), "the meeting where it was said isn't found")
+        XCTAssertTrue(hit.label.contains("0:17"), "the line with its clock: \(hit.label)")
+        shot("rounds-recordings-find")
+    }
+
+    func testFilesSendsAFileToTheOtherDevices() {
+        let row = sidebarRow("Files")
+        XCTAssertTrue(row.exists, "no Files row")
+        row.tap()
+        let file = app.descendants(matching: .any)["file-inbox.yaml"].firstMatch
+        XCTAssertTrue(file.waitForExistence(timeout: 10), "Files doesn't list inbox.yaml")
+        file.press(forDuration: 1.0)
+        let send = app.buttons["files-send-drop"].firstMatch
+        XCTAssertTrue(send.waitForExistence(timeout: 5), "the file's menu has no Send to your other devices")
+        shot("rounds-files-send-menu")
+        send.tap()
+        let drop = app.buttons["sidebar-Drop"].firstMatch // its badge can change the label, so by id; it sits above Files
+        var tries = 0
+        while !(drop.exists && drop.isHittable) && tries < 8 { app.collectionViews.firstMatch.swipeDown(); tries += 1 }
+        drop.tap()
+        let item = app.descendants(matching: .any)["drop-item-inbox.yaml"].firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 10), "the copy isn't in Drop")
+        shot("rounds-files-sent-drop")
+        // and keep it in a class's folder, out of Drop
+        item.press(forDuration: 1.0)
+        // a submenu in a context menu may not carry its id: its title then
+        var keep = app.buttons["drop-keep"].firstMatch
+        if !keep.waitForExistence(timeout: 3) { keep = app.buttons["Keep it in…"].firstMatch }
+        XCTAssertTrue(keep.waitForExistence(timeout: 5), "the item's menu has no Keep it in")
+        keep.tap()
+        let chem = app.buttons["Chemistry HL"].firstMatch
+        XCTAssertTrue(chem.waitForExistence(timeout: 5), "Keep it in doesn't list the classes")
+        shot("rounds-drop-keep-menu")
+        chem.tap()
+        XCTAssertTrue(item.waitForNonExistence(timeout: 10), "the file is still in Drop")
+        shot("rounds-drop-kept")
     }
 
     func testApplicationsRunway() {

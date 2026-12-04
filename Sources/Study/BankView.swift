@@ -14,8 +14,8 @@ struct BankTarget: Hashable, Identifiable {
 
 /// The question bank (a subject's Study › Question bank), as the laptop's `Bank.tsx` has it: the papers first, the ones you're working
 /// on on top (pinned, or written on in the last two weeks and not all done), each with how much of it is written on and done; below them the questions, each with its unit, type, marks,
-/// command term and difficulty, filtered. A question opens on its own page (BankQuestionView). Sorting a paper is the laptop's: a paper
-/// it hasn't sorted shows "Sort it on the laptop". What it shows comes from the laptop's own backend (BankLibrary).
+/// command term and difficulty, filtered. A question opens on its own page (BankQuestionView). A paper not sorted yet has Sort it, and
+/// one with no markscheme Write a markscheme: both run here on the laptop's own backend (BankLibrary), as everything it shows does.
 struct BankView: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.horizontalSizeClass) private var size
@@ -409,8 +409,35 @@ struct BankView: View {
                     Text("\(p.written) of \(p.questions) written on · \(p.done) done").font(.nx(.caption)).foregroundStyle(Kit.muted)
                         .accessibilityIdentifier("bank-paper-written")
                     if let l = p.lastWritten { Text("last written \(Self.when(l))").font(.nx(.caption)).foregroundStyle(Kit.faint) }
-                } else {
-                    Text(p.isPdf ? "Not sorted yet: sort it on the laptop (Study › Question bank)" : "No questions yet").font(.nx(.caption)).foregroundStyle(Kit.faint)
+                } else if !p.isPdf {
+                    Text("No questions yet").font(.nx(.caption)).foregroundStyle(Kit.faint)
+                } else if lib.busy[p.path] == nil {
+                    Text("Not sorted yet").font(.nx(.caption)).foregroundStyle(Kit.faint)
+                }
+            }
+            // sorting and writing a markscheme run here, on the laptop's own code (BankLibrary.sort / writeMarkscheme)
+            if p.isPdf && !p.isClass {
+                FlowRow(spacing: 6) {
+                    if let b = lib.busy[p.path] {
+                        HStack(spacing: 4) { ProgressView().controlSize(.mini); Text(b).font(.nx(.caption)).foregroundStyle(.secondary) }
+                            .accessibilityIdentifier("bank-paper-busy")
+                    } else {
+                        if !p.sorted && !p.hidden {
+                            Button { lib.sort(store, workstreamId, paper: p.path) } label: { Chip(text: "Sort it", icon: "wand.and.stars", color: Theme.accent) }
+                                .buttonStyle(.borderless).fixedSize()
+                                .disabled(!lib.canWrite(store))
+                                .accessibilityIdentifier("bank-paper-sort")
+                        }
+                        if p.markscheme == nil {
+                            Button { lib.writeMarkscheme(store, workstreamId, paper: p.path) } label: { Chip(text: "Write a markscheme", icon: "checklist", color: Theme.soon) }
+                                .buttonStyle(.borderless).fixedSize()
+                                .disabled(!lib.canWrite(store))
+                                .accessibilityIdentifier("bank-paper-markscheme")
+                        }
+                    }
+                }
+                if let s = lib.said[p.path] {
+                    Text(s).font(.nx(.caption)).foregroundStyle(Kit.muted).accessibilityIdentifier("bank-paper-said")
                 }
             }
             if p.sorted {

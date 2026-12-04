@@ -6,10 +6,10 @@ import NexusCore
 /// app's own process (no extension, so nothing extra to sign when sideloading). The line is read as the add sheet reads it.
 struct AddToNexusIntent: AppIntent {
     static let title: LocalizedStringResource = "Add to Nexus"
-    static let description = IntentDescription("Adds a task the way the add box reads it: “physics sheet by fri 45m #physics”.")
+    static let description = IntentDescription("Captures a line the way the add box reads it: a task (“physics sheet by fri 45m #physics”), or an idea for Ideas when it reads like one (“what if…”, “idea: …”).")
     static let openAppWhenRun = false
 
-    @Parameter(title: "Task", requestValueDialog: "What should I add?")
+    @Parameter(title: "Task or idea", requestValueDialog: "What should I add?")
     var text: String
 
     static var parameterSummary: some ParameterSummary { Summary("Add \(\.$text) to Nexus") }
@@ -20,7 +20,18 @@ struct AddToNexusIntent: AppIntent {
         let store = AppServices.store
         let sync = AppServices.sync
         store.reloadIfChanged()
-        let added = QuickAdd.add(text, store: store)
+        // a thought ("what if…", "idea: …", a question with no date) goes to Ideas, as the Capture sheet files it
+        let p = CaptureParse.parseLine(text, in: store.snapshot, today: store.today, plan: nil, commands: false)
+        let dated = p.kind == .task && (p.facts.due != nil || !p.facts.planEntries.isEmpty || p.facts.est != nil)
+        let k = Ideas.captureKind(text, hasFacts: dated)
+        if k.kind == "idea" {
+            guard IdeasFile.add(k.text, store: store) else {
+                return .result(dialog: IntentDialog(stringLiteral: store.problem ?? "Couldn't save that idea. Is the Nexus folder set up?"))
+            }
+            await sync.backgroundCycle(store)
+            return .result(dialog: IntentDialog(stringLiteral: "Saved in Ideas. Claude sorts it in a few minutes."))
+        }
+        let added = QuickAdd.add(k.said ? k.text : text, store: store)
         guard let added else {
             return .result(dialog: IntentDialog(stringLiteral: store.problem ?? "Couldn't add that. Is the Nexus folder set up?"))
         }
@@ -165,14 +176,15 @@ struct RingLaptopIntent: AppIntent {
 /// One idea added to nexus-ideas.yaml from outside the Ideas screen (the shortcut): read, add as written, write whole (Ideas.swift).
 @MainActor
 enum IdeasFile {
-    static func add(_ text: String, store: NexusStore) -> Bool {
+    /// photo: a data-folder path (Capture/…) the idea points at (the Capture sheet)
+    static func add(_ text: String, store: NexusStore, file photo: String? = nil) -> Bool {
         guard store.snapshot.isDataFolder, store.snapshot.readOnlyReason == nil else { return false }
         let file = store.folder.appendingPathComponent(Ideas.file)
         let parsed: Ideas.Parsed
         if let cur = try? FolderAccess.read(file) { parsed = Ideas.parse(cur) }
         else { parsed = Ideas.parse(nil, todo: try? FolderAccess.read(store.folder.appendingPathComponent(Ideas.todoFile))) }
         if let e = parsed.error { store.problem = Ideas.file + " " + e + ", so the idea wasn't saved."; return false }
-        let next = Ideas.add(parsed.items, text, today: Days.today(), now: Ideas.stamp(), from: Device.name)
+        let next = Ideas.add(parsed.items, text, today: Days.today(), now: Ideas.stamp(), from: Device.name, file: photo)
         guard next != parsed.items else { return false }
         do { try FolderAccess.write(file, Ideas.serialize(next)); store.didWrite(); return true } catch { store.problem = "Couldn't save \(Ideas.file): \(error.localizedDescription)"; return false }
     }

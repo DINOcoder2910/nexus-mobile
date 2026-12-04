@@ -1,4 +1,4 @@
-// covers: Sources/Study/{BankLibrary,BankQuestionView,BankView,BankQuestionCard,BookletPane,StudyPage}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap,Sheets}.swift, Sources/Boards/SideBySide.swift, NC/MarkschemeAt.swift, NC/{SharedBackend,Booklets,Paper}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
+// covers: Sources/Study/{BankLibrary,BankQuestionView,BankView,BankQuestionCard,BookletPane,StudyPage,PractiseNow,CramView}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap,Sheets}.swift, Sources/Boards/SideBySide.swift, NC/MarkschemeAt.swift, NC/{SharedBackend,Booklets,Paper}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
 import XCTest
 
 /// The question bank on the iPad (Nov 23 2026), as on the laptop: Study's Question bank (the papers, Working on, the questions with their
@@ -76,6 +76,29 @@ final class BankTests: XCTestCase {
         tap("study-page-chemistry-hl", "no Study page row for Chemistry HL", in: app.collectionViews.element(boundBy: 1))
         XCTAssertTrue(el("study-theme-R1").waitForExistence(timeout: 10), "no units on the Study page")
 
+        // Practise now at the top: the sample's question marked Review later is one of its rows (the laptop's studyStand)
+        XCTAssertTrue(el("practise-review").waitForExistence(timeout: 30), "no Review later row in Practise now")
+        shot("pad-practise-now")
+        // each unit's bank: a bar on its chip, and on its page how much is done with the questions not done (R3.1: the Acids paper's two)
+        let chip = el("study-chip-R3.1")
+        XCTAssertTrue(chip.waitForExistence(timeout: 10), "no R3.1 chip")
+        XCTAssertTrue(chip.label.contains("0 of 2 bank questions done"), "the R3.1 chip doesn't say its bank: \(chip.label)")
+        chip.tap()
+        let facts = el("unit-bank")
+        XCTAssertTrue(facts.waitForExistence(timeout: 15), "no Question bank on R3.1's page")
+        XCTAssertTrue(el("unit-bank-go").exists, "no Practise the 2 not done")
+        shot("pad-unit-bank")
+        let unitBack = app.navigationBars.buttons.matching(identifier: "BackButton").firstMatch
+        (unitBack.waitForExistence(timeout: 3) ? unitBack : app.navigationBars.buttons.firstMatch).tap()
+        XCTAssertTrue(el("practise-review").waitForExistence(timeout: 10), "Back didn't return to the Study page")
+        // Cram: the last hours before the paper, as the laptop's
+        tap("study-cram", "no Cram on the Study page")
+        XCTAssertTrue(el("cram-lede").waitForExistence(timeout: 15), "Cram didn't open")
+        sleep(1)
+        shot("pad-cram")
+        let cramBack = app.navigationBars.buttons.matching(identifier: "BackButton").firstMatch
+        (cramBack.waitForExistence(timeout: 3) ? cramBack : app.navigationBars.buttons.firstMatch).tap()
+        XCTAssertTrue(el("study-theme-R1").waitForExistence(timeout: 10), "Back didn't return to the Study page from Cram")
         // Study's page: the bank right under Memorize, above the chemistry tools (it was the page's last section)
         let bankRow = el("study-bank")
         for _ in 0..<8 where !(bankRow.exists && bankRow.isHittable) { app.collectionViews.firstMatch.swipeUp() }
@@ -107,6 +130,19 @@ final class BankTests: XCTestCase {
         XCTAssertTrue(atomic.waitForExistence(timeout: 5), "the past year's test isn't listed")
         shot("pad-bank-papers-past-tests")
         tap("bank-papers-clear", "no Clear for the papers' filters")
+        sleep(1)
+
+        // a paper not sorted yet sorts here, and one with no markscheme gets one written here: no laptop needed (Dec 4). Not tapped:
+        // both ask Claude.
+        let sortHere = el("bank-paper-sort")
+        var sortSwipes = 0
+        while !sortHere.exists && sortSwipes < 6 { app.collectionViews.firstMatch.swipeUp(velocity: .slow); sortSwipes += 1 }
+        XCTAssertTrue(sortHere.waitForExistence(timeout: 5), "the Kinetics paper, not sorted yet, has no Sort it")
+        XCTAssertTrue(el("bank-paper-markscheme").exists, "a paper with no markscheme has no Write a markscheme")
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'on the laptop (Study'")).firstMatch.exists,
+                       "a paper still says to sort it on the laptop")
+        shot("pad-bank-sort-here")
+        for _ in 0..<(sortSwipes + 1) { app.collectionViews.firstMatch.swipeDown(velocity: .slow) }
         sleep(1)
 
         // a filter: only what is marked Review later
@@ -163,6 +199,18 @@ final class BankTests: XCTestCase {
         sleep(1)
         XCTAssertTrue(el("bq-done").isSelected, "Done isn't shown as the mark")
         shot("pad-bank-marked")
+        // Hard asks why it lost marks; Done again puts the mark back for what follows
+        tap("bq-hard", "no Hard button")
+        // let the mark's write and the reads after it (the bank, Practise now's stand) settle before asking for the picker: on a
+        // slow runner the first look right after Hard timed out evaluating the page (ui-check on f874fc5, Dec 4)
+        sleep(3)
+        XCTAssertTrue(el("why-command-term").waitForExistence(timeout: 10), "Hard doesn't ask why it lost marks")
+        tap("why-command-term", "no Misread the command term")
+        sleep(1)
+        XCTAssertTrue(el("why-command-term").isSelected, "the reason isn't shown as picked")
+        shot("pad-bank-why")
+        tap("bq-done", "no Done button")
+        sleep(1)
 
         // the markscheme beside the question
         if el("bq-ms").waitForExistence(timeout: 10) {

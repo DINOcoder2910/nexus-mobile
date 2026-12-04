@@ -111,6 +111,8 @@ struct TutorPanel: View {
     @State private var typed = ""
     @State private var voiceSettings = false
     @State private var typing = false
+    /// The tutor's model, kept (BoardTutor.pick reads the same key).
+    @AppStorage(BoardTutor.pickKey) private var modelPick = "auto"
     /// Check my maths' sheet (MathsCheck.swift)
     @State private var maths = false
 
@@ -140,6 +142,27 @@ struct TutorPanel: View {
 
     // MARK: top
 
+    /// Which model answers: Auto (Sonnet, Opus for hard ones), Haiku, Sonnet or Opus, kept until changed.
+    private var modelMenu: some View {
+        let name = BoardTutor.picks.first { $0.id == modelPick }?.name ?? "Auto"
+        return Menu {
+            Picker("Model", selection: $modelPick) {
+                ForEach(BoardTutor.picks, id: \.id) { p in Text("\(p.name): \(p.about)").tag(p.id) }
+            }
+        } label: {
+            HStack(spacing: 3) {
+                Image(systemName: "sparkles").font(.system(size: 10, weight: .semibold))
+                Text(name).font(.caption2.weight(.semibold))
+                Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold))
+            }
+            .padding(.horizontal, 8).frame(height: 20)
+            .foregroundStyle(Theme.claude)
+            .background(Capsule().fill(Theme.claudeTint))
+        }
+        .accessibilityIdentifier("tutor-model")
+        .accessibilityLabel("Tutor model: \(name)")
+    }
+
     private var header: some View {
         HStack(spacing: 10) {
             TutorAvatar(phase: tutor.phase, size: 36)
@@ -148,6 +171,7 @@ struct TutorPanel: View {
                 TutorStatus(tutor: tutor)
             }
             Spacer(minLength: 4)
+            modelMenu
             ClaudeModeChip(small: true)
             Menu { options } label: { HeaderIcon(symbol: "ellipsis") }
                 .accessibilityLabel("Tutor options")
@@ -186,7 +210,7 @@ struct TutorPanel: View {
                         VStack(alignment: .leading, spacing: 8) {
                             QuestionBubble(text: t.q, kind: BoardTutor.kind(of: t.q))
                             AnswerBubble(lines: t.lines, stopped: t.stopped, yourTurn: inline,
-                                         onReplay: { n in tutor.replay(from: i, n: n) }, onRead: read)
+                                         onReplay: { n in tutor.replay(from: i, n: n) }, onRead: read, by: BoardTutor.modelName(t.model))
                         }
                     }
                     if tutor.live { liveTurn }
@@ -726,6 +750,8 @@ struct AnswerBubble: View {
     var yourTurn: String?
     var onReplay: ((Int) -> Void)?
     var onRead: (() -> Void)?
+    /// Who answered ("Opus"), shown under the answer.
+    var by: String?
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
@@ -750,8 +776,9 @@ struct AnswerBubble: View {
                     }
                     Button { UIPasteboard.general.string = lines.joined(separator: " ") } label: { Label("Copy", systemImage: "doc.on.doc") }
                 }
-                if onReplay != nil || onRead != nil {
+                if onReplay != nil || onRead != nil || by != nil {
                     HStack(spacing: 16) {
+                        if let by { Label(by, systemImage: "sparkle").accessibilityIdentifier("tutor-by").accessibilityLabel("Answered by \(by)") }
                         if let onReplay {
                             Button { onReplay(0) } label: { Label("Replay", systemImage: "play.circle") }
                                 .accessibilityLabel("Replay this answer on the board")

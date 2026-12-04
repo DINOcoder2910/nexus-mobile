@@ -60,7 +60,26 @@ final class BoardTutor {
     @ObservationIgnored private var starting = false
     @ObservationIgnored private var stopWanted = false
 
+    /// Check my maths reads handwriting with this one.
     static let model = "sonnet"
+    /// The model picked in the panel, kept: auto, haiku, sonnet or opus. Auto: Opus for a worked solution, an exam question, Check my
+    /// work or a picture of a question, else Sonnet (the core's rule, the laptop's too).
+    static let pickKey = "tutor.model"
+    static let picks: [(id: String, name: String, about: String)] = [
+        ("auto", "Auto", "Sonnet, Opus for hard ones"), ("haiku", "Haiku", "Fastest, cheapest"),
+        ("sonnet", "Sonnet", "Quick and good"), ("opus", "Opus", "Best for worked solutions"),
+    ]
+    static var pick: String { UserDefaults.standard.string(forKey: pickKey) ?? "auto" }
+    static func modelFor(_ words: String, check: Bool, image: Bool) -> String {
+        let p = pick
+        return p == "auto" ? RustCore.autoModel(words: words, check: check, image: image) : p
+    }
+    /// A model's short name for the panel ("claude-opus-5-5" -> "Opus").
+    static func modelName(_ id: String?) -> String? {
+        guard let id = id?.lowercased(), !id.isEmpty, id != "demo" else { return nil }
+        for n in ["opus", "sonnet", "haiku"] where id.contains(n) { return n.capitalized }
+        return nil
+    }
     static let focusSeconds: TimeInterval = 60
     static let cutoffSeconds: TimeInterval = 120
 
@@ -262,7 +281,8 @@ final class BoardTutor {
         if let image { content.append(.image(mediaType: "image/jpeg", base64: image.base64EncodedString())) }
         content.append(.text(text))
         messages.append(ClaudeMessage(role: "user", content: content))
-        var req = ClaudeRequest(model: BoardTutor.model, system: TutorPrompt.iPadSystem(), messages: messages)
+        let model = BoardTutor.modelFor(words, check: asking.check != nil, image: image != nil)
+        var req = ClaudeRequest(model: model, system: TutorPrompt.iPadSystem(), messages: messages)
         req.maxTokens = 2048
         req.effort = "low"
         req.sessionId = s.planResume
@@ -296,7 +316,7 @@ final class BoardTutor {
             let onText: (String) -> Void = { piece in
                 for e in reader.push(piece) { sink.yield(e) }
             }
-            if TutorDemo.active { reply = await TutorDemo.stream(words, asking: asking, onText: onText) } else {
+            if TutorDemo.active { reply = await TutorDemo.stream(words, asking: asking, model: model, onText: onText) } else {
                 reply = try await ClaudeClient.shared.stream(req, onText: onText)
             }
         } catch {

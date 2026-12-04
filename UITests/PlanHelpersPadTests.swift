@@ -1,0 +1,81 @@
+// covers: Sources/Screens/{LookAlikesCard,TasksView,InboxFiling,WorkstreamView}.swift
+import XCTest
+
+/// Round 6 of the planning improvements on the iPad (Dec 4 2026), on sample data: the Tasks' Untouched lens, Look-alikes above
+/// the All lens (Keep this deletes the other, Undo on the bar brings it back), and the Inbox rows' From chip and "N days here".
+/// Round 7: Shortest first. Screenshots ("plan6-…", "plan7-…") are printed in the UI check log. Skips itself on the iPhone.
+final class PlanHelpersPadTests: XCTestCase {
+    var app = XCUIApplication()
+
+    override func setUpWithError() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom != .pad, "iPad only")
+        continueAfterFailure = true
+        XCUIDevice.shared.orientation = .landscapeLeft
+    }
+
+    func shot(_ name: String) {
+        print("UISTEP \(Date().timeIntervalSince1970) \(name)")
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.name = name
+        a.lifetime = .keepAlways
+        add(a)
+    }
+
+    func el(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
+
+    func launch() {
+        app = XCUIApplication()
+        app.launch()
+        // a cold simulator can drop the first tap (docs/ci-lessons.md, Nov 22)
+        let sample = app.buttons["Try with sample data"]
+        if sample.waitForExistence(timeout: 20) {
+            sample.tap()
+            if sample.waitForExistence(timeout: 3) { sample.tap() }
+        }
+        XCTAssertTrue(el("today-list").waitForExistence(timeout: 20), "Today isn't up")
+        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+    }
+
+    func testLookAlikesAndUntouched() {
+        launch()
+        let row = app.staticTexts["Tasks"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 20), "the sidebar isn't up")
+        row.tap()
+        XCTAssertTrue(el("tasks").waitForExistence(timeout: 15), "the Tasks screen isn't up")
+        let card = el("look-alikes")
+        XCTAssertTrue(card.waitForExistence(timeout: 10), "Look-alikes shows the two Ms Rivera tasks")
+        shot("plan6-look-alikes")
+        let keep = el("look-alike-keep")
+        XCTAssertTrue(keep.isHittable, "Keep this can be tapped")
+        keep.tap()
+        XCTAssertFalse(card.waitForExistence(timeout: 3) && card.isHittable, "the pair is gone once one is kept")
+        let undo = app.buttons["Undo"].firstMatch
+        if undo.waitForExistence(timeout: 5) { undo.tap() }
+        XCTAssertTrue(card.waitForExistence(timeout: 10), "Undo brings the other back")
+        let quiet = el("lens-Untouched")
+        XCTAssertTrue(quiet.waitForExistence(timeout: 5), "the Untouched lens is there")
+        quiet.tap()
+        sleep(1)
+        shot("plan6-untouched")
+        // round 7: Shortest first sorts by estimate
+        let short = el("tasks-short")
+        XCTAssertTrue(short.waitForExistence(timeout: 5), "Shortest first is in the toolbar")
+        el("lens-All").tap()
+        short.tap()
+        sleep(1)
+        shot("plan7-shortest-first")
+        short.tap()
+    }
+
+    func testInboxFromAndAge() {
+        launch()
+        let row = app.staticTexts["Inbox"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 20), "the sidebar isn't up")
+        row.tap()
+        let via = el("inbox-via")
+        XCTAssertTrue(via.waitForExistence(timeout: 15), "an Inbox task from mail says Mail")
+        XCTAssertTrue(el("inbox-old").exists, "the slip that waited 24 days says so")
+        shot("plan6-inbox")
+    }
+}

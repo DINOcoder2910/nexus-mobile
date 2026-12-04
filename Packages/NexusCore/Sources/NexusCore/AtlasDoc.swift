@@ -53,7 +53,20 @@ public enum AtlasDoc {
         public var now: [Now]?
         public var big: [Big]?
     }
+    /// where a feature runs with the Duo shut (atlas.json `runs`, kept by the daily run): "ipad" alone, "g14", or "duo" only;
+    /// `plan` says what moves ("move: …", "stay: …", "later: …")
+    public struct Run: Codable, Hashable, Identifiable, Sendable {
+        public var feature: String
+        public var domain: String?
+        /// "ipad", "g14" or "duo" (`where` in the file)
+        public var place: String
+        public var closed: String?
+        public var plan: String?
+        public var id: String { feature }
+        enum CodingKeys: String, CodingKey { case feature, domain, place = "where", closed, plan }
+    }
     public struct Doc: Codable, Hashable, Sendable {
+        public var runs: [Run]?
         public var updated: String?
         public var summary: String?
         public var findings: [Finding]?
@@ -74,6 +87,21 @@ public enum AtlasDoc {
     public static func parse(_ text: String) -> Doc? {
         guard let data = text.data(using: .utf8) else { return nil }
         return try? JSONDecoder().decode(Doc.self, from: data)
+    }
+
+    /// the three places in the laptop's order (AtlasMap.tsx `WHERE`): id, heading, what it means
+    public static let places: [(id: String, label: String, sub: String)] = [
+        ("ipad", "iPad and iPhone alone", "with only the G14 hub for sync"),
+        ("g14", "On the G14", "works with the Duo shut"),
+        ("duo", "Needs the Duo", "stops when the Duo is shut"),
+    ]
+
+    /// a run's plan as its kind ("move", "stay", "later") and words, or nil
+    public static func runPlan(_ p: String?) -> (kind: String, text: String)? {
+        guard let p, let colon = p.firstIndex(of: ":") else { return nil }
+        let kind = p[..<colon].trimmingCharacters(in: .whitespaces).lowercased()
+        guard ["move", "stay", "later"].contains(kind) else { return nil }
+        return (kind, p[p.index(after: colon)...].trimmingCharacters(in: .whitespaces))
     }
 
     /// shipped, fixed, merged or done: out of the open lists
