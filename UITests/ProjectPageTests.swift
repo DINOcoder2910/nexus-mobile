@@ -1,0 +1,101 @@
+// covers: Sources/Screens/ProjectPart.swift, NC/Projects.swift
+import XCTest
+import UIKit
+
+/// A side project's page on the iPad (this class) and the iPhone (ProjectPagePhoneTests), on sample data whose Nexus project is
+/// kept by its own Claude (-NexusTestProject, Sources/Common/TestHooks.swift `sideProject`): the overview shows its stage, goal
+/// and next milestone, the question its Claude left, and its log; answering the question takes it away. Screenshots
+/// "project-…" ("phone-project-…" on the iPhone) are printed in ui-check's log.
+class ProjectPageTests: XCTestCase {
+    let app = XCUIApplication()
+    var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+    class var forPhone: Bool { false }
+
+    override func setUpWithError() throws {
+        try XCTSkipIf(phone != Self.forPhone, Self.forPhone ? "iPhone only" : "iPad only")
+        continueAfterFailure = true
+        XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
+    }
+
+    func shot(_ base: String) {
+        let name = phone ? "phone-" + base : base
+        print("UISTEP \(Date().timeIntervalSince1970) \(name)")
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.name = name
+        a.lifetime = .keepAlways
+        add(a)
+    }
+
+    func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+
+    /// Scrolls the page until `e` shows (bounded, both ways).
+    func reveal(_ e: XCUIElement, _ n: Int = 8) {
+        var ups = 0
+        while !(e.exists && e.isHittable) && ups < n { app.swipeUp(velocity: .slow); ups += 1 }
+        var downs = 0
+        while !(e.exists && e.isHittable) && downs < n { app.swipeDown(velocity: .slow); downs += 1 }
+    }
+
+    func testProjectPage() {
+        app.launchArguments = ["-NexusTestProject"]
+        app.launch()
+        let sample = app.buttons["Try with sample data"]
+        if sample.waitForExistence(timeout: 8) { sample.tap() }
+        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+
+        // the Nexus project's page: the iPad's sidebar row, the iPhone's Subjects tab
+        if phone {
+            let tab = app.tabBars.buttons["Subjects"].firstMatch
+            XCTAssertTrue(tab.waitForExistence(timeout: 30), "no Subjects tab")
+            tab.tap()
+            let row = el("subject-nexus")
+            var swipes = 0
+            while !(row.exists && row.isHittable) && swipes < 8 { app.collectionViews.firstMatch.swipeUp(velocity: .slow); swipes += 1 }
+            XCTAssertTrue(row.exists, "no Nexus in Subjects")
+            row.tap()
+        } else {
+            // the project's row, not the sidebar's own "Nexus" title: the last text that reads just "Nexus"
+            let named = app.collectionViews.firstMatch.staticTexts.matching(NSPredicate(format: "label == %@", "Nexus"))
+            XCTAssertTrue(named.firstMatch.waitForExistence(timeout: 20), "no Nexus in the sidebar")
+            var row = named.element(boundBy: max(0, named.count - 1))
+            var swipes = 0
+            while !(row.exists && row.isHittable) && swipes < 10 {
+                app.collectionViews.firstMatch.swipeUp(velocity: .slow); swipes += 1
+                row = named.element(boundBy: max(0, named.count - 1))
+            }
+            row.tap()
+        }
+
+        let standing = el("project-standing")
+        XCTAssertTrue(standing.waitForExistence(timeout: 15), "the project's page has no stage")
+        XCTAssertTrue(standing.label.contains("Building"), "the stage: \(standing.label)")
+        XCTAssertTrue(standing.label.contains("Project pages on the iPad"), "the next milestone: \(standing.label)")
+        XCTAssertTrue(app.staticTexts["Show the log on the iPhone too?"].firstMatch.waitForExistence(timeout: 5), "the question waits")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "from Nexus Claude")).firstMatch.exists, "with who asked")
+        shot("project-page")
+
+        let entry = el("project-log-entry")
+        reveal(entry)
+        XCTAssertTrue(entry.exists, "no log")
+        XCTAssertGreaterThanOrEqual(app.descendants(matching: .any).matching(identifier: "project-log-entry").count, 2, "both log entries")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "project-log-entry", "Widget slow")).firstMatch.exists, "the blocker in the log")
+        shot("project-log")
+
+        // answering: the note gets it, the question is ticked and leaves
+        let box = el("project-answer-box")
+        reveal(box)
+        XCTAssertTrue(box.isHittable, "no answer box")
+        box.tap()
+        box.typeText("Yes, the last three")
+        el("project-answer").tap()
+        let gone = NSPredicate(format: "exists == false")
+        expectation(for: gone, evaluatedWith: app.staticTexts["Show the log on the iPhone too?"].firstMatch)
+        waitForExpectations(timeout: 10)
+        shot("project-answered")
+    }
+}
+
+final class ProjectPagePhoneTests: ProjectPageTests {
+    override class var forPhone: Bool { true }
+}
