@@ -7,11 +7,19 @@ import NexusCore
 struct RecordingsView: View {
     @Environment(NexusStore.self) private var store
     @State private var rec = RecordingService.shared
+    @State private var find = ""
 
     var body: some View {
         let _ = rec.version
         let all = Recordings.list(store.folder)
         List {
+            if !find.trimmingCharacters(in: .whitespaces).isEmpty {
+                let hits = RecordingFind.hits(all, find, folder: store.folder)
+                Section {
+                    ForEach(hits) { h in foundRow(h) }
+                    if hits.isEmpty { Text("Nothing said in a recording has that.").foregroundStyle(.secondary) }
+                } header: { Text("Said in recordings") }
+            } else {
             Section {
                 RecordButtons(big: false)
             } footer: {
@@ -32,9 +40,24 @@ struct RecordingsView: View {
             if all.isEmpty {
                 Section { Text("No recordings yet.").foregroundStyle(.secondary) }
             }
+            }
         }
         .navigationTitle("Recordings")
+        .searchable(text: $find, prompt: "Find what was said")
         .task { RecordingDemo.seed(store); rec.resume(); rec.changed() }
+    }
+
+    /// a recording found by its words: its title, then the line where they were said, opening there
+    private func foundRow(_ h: RecordingFind.Hit) -> some View {
+        NavigationLink {
+            RecordingPage(path: h.entry.path, startAt: h.at)
+        } label: {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(h.title).font(.body.weight(.semibold)).lineLimit(1)
+                Text(h.line).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+            }
+        }
+        .accessibilityIdentifier("rec-found")
     }
 
     private func row(_ e: Recordings.Entry) -> some View {
@@ -152,6 +175,8 @@ struct RecordButtons: View {
 /// One recording: play it, read it, and review what Claude prepared (or see what was filed).
 struct RecordingPage: View {
     let path: String
+    /// where to play from when it opens (a search found the words said there)
+    var startAt: Double? = nil
     @Environment(NexusStore.self) private var store
     @Environment(CalendarStore.self) private var calendar
     @State private var rec = RecordingService.shared
@@ -189,7 +214,7 @@ struct RecordingPage: View {
         }
         .navigationTitle(meta?.title ?? "Recording")
         .navigationBarTitleDisplayMode(.inline)
-        .onAppear(perform: load)
+        .onAppear { load(); if let at = startAt { seek(at) } }
         .onChange(of: rec.version) { _, _ in load() }
         .onDisappear { player?.pause() }
         .sheet(item: Binding(get: { dateSheet.map { DateItem(d: $0) } }, set: { dateSheet = $0?.d })) { item in
@@ -590,5 +615,43 @@ enum RecordingWhen {
             return d.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) + ", " + t
         }
         return d.formatted(date: .abbreviated, time: .shortened)
+    }
+}
+
+/// Search inside recordings (as the laptop's "Said in recordings"): every word typed must be in the title, the summary or the
+/// transcript (case and accents don't matter); the line shown is the first paragraph holding them all, with its clock and speaker.
+enum RecordingFind {
+    struct Hit: Identifiable {
+        let entry: Recordings.Entry
+        let title: String
+        let line: String
+        let at: Double?
+        var id: String { entry.path }
+    }
+
+    static func fold(_ s: String) -> String { s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil) }
+
+    static func hits(_ all: [Recordings.Entry], _ q: String, folder: URL) -> [Hit] {
+        let words: [String] = fold(q).split(separator: " ").map(String.init)
+        var out: [Hit] = []
+        for e in all {
+            let dir = folder.appendingPathComponent(e.path)
+            func json(_ f: String) -> JSONValue? { (try? FolderAccess.read(dir.appendingPathComponent(f))).flatMap { try? JSONValue.parse($0) } }
+            let p = json(Recordings.proposalFile).flatMap { Recordings.Proposal(json: $0) }
+            let title = (p?.title).flatMap { $0.isEmpty ? nil : $0 } ?? e.meta.title
+            let summary = p?.summary ?? ""
+            let paras = json(Recordings.transcriptFile).flatMap { Recordings.Transcript(json: $0) }?.paragraphs() ?? []
+            let names = p?.speakers ?? [:]
+            var lines: [(Double, String)] = []
+            for s in paras {
+                let who = s.speaker.map { names[$0] ?? $0 }.map { " \($0):" } ?? ""
+                lines.append((s.start, Recordings.clock(s.start) + who + " " + s.text))
+            }
+            let everything = fold(title + " " + summary + " " + lines.map { $0.1 }.joined(separator: " "))
+            guard words.allSatisfy({ everything.contains($0) }) else { continue }
+            let said = lines.first { l in let f = fold(l.1); return words.allSatisfy { f.contains($0) } }
+            out.append(Hit(entry: e, title: title, line: said?.1 ?? summary, at: said?.0))
+        }
+        return out
     }
 }

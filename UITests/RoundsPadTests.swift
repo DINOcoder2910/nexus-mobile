@@ -11,6 +11,7 @@ final class RoundsPadTests: XCTestCase {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom != .pad, "iPad only")
         continueAfterFailure = true
         XCUIDevice.shared.orientation = .landscapeLeft
+        app.launchArguments = ["-NexusTestRecordings"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.waitForExistence(timeout: 10) { sample.tap() }
@@ -58,6 +59,26 @@ final class RoundsPadTests: XCTestCase {
         shot("rounds-time")
         start.tap()
         XCTAssertTrue(app.buttons["time-start"].firstMatch.waitForNonExistence(timeout: 5), "the Start list stays while a timer runs")
+        // Against the plan: today's estimated tasks with time spent against each estimate
+        let plan = app.descendants(matching: .any)["time-plan-row"].firstMatch
+        var tries = 0
+        while !plan.exists && tries < 5 { app.collectionViews.firstMatch.swipeUp(); tries += 1 }
+        XCTAssertTrue(plan.exists, "no Against the plan rows for today's estimated tasks")
+        shot("rounds-time-plan")
+    }
+
+    func testRecordingsFindWhatWasSaid() {
+        let row = sidebarRow("Recordings")
+        XCTAssertTrue(row.exists, "no Recordings row")
+        row.tap()
+        let field = app.searchFields["Find what was said"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "Recordings has no find field")
+        field.tap()
+        field.typeText("activities list friday")
+        let hit = app.descendants(matching: .any)["rec-found"].firstMatch
+        XCTAssertTrue(hit.waitForExistence(timeout: 10), "the meeting where it was said isn't found")
+        XCTAssertTrue(hit.label.contains("0:17"), "the line with its clock: \(hit.label)")
+        shot("rounds-recordings-find")
     }
 
     func testApplicationsRunway() {
