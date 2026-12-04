@@ -579,11 +579,44 @@ struct UnitDetailView: View {
     @Environment(NexusStore.self) private var store
     let workstreamId: String
     let code: String
+
+    /// how far the class got with this unit: its status line in study/units.yaml (the laptop's In class switch, shared backend)
+    private func setStatus(_ status: String) {
+        do {
+            _ = try SharedBackend.shared.call("studyUnitStatus", [("id", .string(workstreamId)), ("code", .string(code)), ("status", .string(status))], folder: store.folder)
+            store.didWrite()
+            StudyLibrary.shared.load(store)
+        } catch {
+            store.toast = .init(message: (error as? SharedBackend.Failure)?.description ?? error.localizedDescription)
+        }
+    }
     @State private var preview: URL?
     @State private var pdf: PdfOpen?
     @State private var filter = StudySheets.Filter()
     @State private var browsing = false
     @State private var bankOpen = false
+    @State private var classes: [UnitClass] = []
+
+    struct UnitClass: Equatable { var path: String; var title: String; var when: String }
+
+    /// the class recordings that covered this unit (nexus reading.rs readingUnitClasses through SharedBackend; no Claude)
+    private func loadClasses() async {
+        let folder = store.folder, id = workstreamId, c = code
+        for _ in 0..<30 {
+            guard let v = try? await Task.detached(priority: .utility) { try SharedBackend.shared.call("readingUnitClasses", [("id", .string(id)), ("code", .string(c))], folder: folder) }.value else { return }
+            if let b = v["building"], b != .null {
+                try? await Task.sleep(for: .seconds(1))
+                continue
+            }
+            var out: [UnitClass] = []
+            for r in v["classes"]?.array ?? [] {
+                guard let p = r["path"]?.string else { continue }
+                out.append(UnitClass(path: p, title: r["title"]?.string ?? "Class", when: r["when"]?.string ?? ""))
+            }
+            classes = out
+            return
+        }
+    }
 
     var body: some View {
         let s = StudyLibrary.shared.study(workstreamId)
@@ -604,6 +637,28 @@ struct UnitDetailView: View {
                     }
                 }
                 .padding(.vertical, 4)
+                if let u, StudyLibrary.shared.canWrite(store) {
+                    Picker("In class", selection: Binding(get: { u.status }, set: { setStatus($0) })) {
+                        Text("Done").tag("done")
+                        Text("Partly").tag("partial")
+                        Text("Not yet").tag("not-yet")
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("unit-status")
+                }
+            }
+            if !classes.isEmpty {
+                Section {
+                    ForEach(classes, id: \.path) { c in
+                        NavigationLink { RecordingPage(path: c.path) } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Label(c.title, systemImage: "mic").font(.nx(.subheadline))
+                                if !c.when.isEmpty { Text(c.when).font(.nx(.caption)).foregroundStyle(Kit.muted) }
+                            }
+                        }
+                        .accessibilityIdentifier("unit-class")
+                    }
+                } header: { Text("From class") } footer: { Text("The class recordings whose words match this unit, from your question bank.") }
             }
             UnitBankSection(workstreamId: workstreamId, code: code) { bankOpen = true }
             Section {
@@ -623,6 +678,7 @@ struct UnitDetailView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .task(id: code) { await loadClasses() }
         .navigationTitle(code)
         .navigationBarTitleDisplayMode(.inline)
         .quickLookPreview($preview)
