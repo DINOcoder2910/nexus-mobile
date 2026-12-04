@@ -352,4 +352,13 @@ final class BoardTests: XCTestCase {
         XCTAssertNil(NotebookMeta.color("{\"color\":\"blue\"}"))
         XCTAssertNil(NotebookMeta.color(nil))
     }
+
+    func testNotebookOrderKeepsTheOtherFields() {
+        let old = "{\"color\":\"#007F43\",\"order\":[\"B.board\",\"A.board\"]}"
+        let text = NotebookMeta.json(old, order: ["R3", "A.board", "B.board"])
+        XCTAssertEqual(NotebookMeta.order(text), ["R3", "A.board", "B.board"])
+        XCTAssertEqual(NotebookMeta.color(text), "#007F43")
+        XCTAssertEqual(NotebookMeta.order(NotebookMeta.json(nil, order: ["X.board"])), ["X.board"])
+        XCTAssertTrue(NotebookMeta.json(nil, order: []).contains("nexus-notebook/1"))
+    }
 }

@@ -732,6 +732,16 @@ public enum NotebookMeta {
         }.map(\.element)
     }
 
+    /// The file's text with `order` set (the folder names, sections first, as the laptop's notebookOrder writes it), keeping the
+    /// other fields (2-space JSON).
+    public static func json(_ old: String?, order: [String]) -> String {
+        var v: JSONValue = .object((old.flatMap { try? JSONValue.parse($0) }?.object) ?? [])
+        if v["format"] == nil { v = v.setting("format", .string(format)) }
+        v = v.setting("order", .array(order.map { JSONValue.string($0) }))
+        let body = (v.object ?? []).map { "  " + JSONValue.string($0.0).text + ": " + $0.1.text }.joined(separator: ",\n")
+        return "{\n" + body + "\n}\n"
+    }
+
     /// The file's text with `color` set (nil removes it), keeping the other fields; as the laptop writes it (2-space JSON).
     public static func json(_ old: String?, color: String?) -> String {
         var v: JSONValue = .object((old.flatMap { try? JSONValue.parse($0) }?.object) ?? [])

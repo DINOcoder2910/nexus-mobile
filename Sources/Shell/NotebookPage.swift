@@ -130,12 +130,29 @@ struct NotebookPage: View {
                 Text("No boards here yet. New › Blank board starts one.").foregroundStyle(.secondary)
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 18)], spacing: 22) {
-                    ForEach(shown(nb.boards)) { b in BoardCard(b: b, actions: actions, share: { share(b) }) }
+                    ForEach(shown(nb.boards)) { b in
+                        BoardCard(b: b, actions: actions, share: { share(b) }, place: { moved in placeBefore(moved, b, in: nb) })
+                    }
                 }
             }
         }
         .padding(24)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// In order, a board card dropped on another: it goes before that one, and the notebook keeps the order (sections first).
+    private func placeBefore(_ moved: String, _ target: Notebook.BoardRef, in nb: Notebook) -> Bool {
+        guard sort != "recent", moved != target.path else { return false }
+        let list: [String] = nb.boards.map { $0.path }
+        guard list.contains(moved) else { return false }
+        var rest: [String] = list.filter { $0 != moved }
+        guard let i = rest.firstIndex(of: target.path) else { return false }
+        rest.insert(moved, at: i)
+        var names: [String] = []
+        for sub in nb.notebooks { names.append((sub.path as NSString).lastPathComponent) }
+        for p in rest { names.append((p as NSString).lastPathComponent) }
+        actions.setOrder(path, names, store)
+        return true
     }
 
     /// The boards as the picker asks: the notebook's own order, or the last edited first.
@@ -298,6 +315,8 @@ struct BoardCard: View {
     let b: Notebook.BoardRef
     @Bindable var actions: NotebookActions
     let share: () -> Void
+    /// Another board of this notebook dropped on this card (In order): put it before this one; false when it can't go there.
+    var place: ((String) -> Bool)? = nil
     @Environment(NexusStore.self) private var store
     @State private var thumb: UIImage?
     @State private var edited: Date?
@@ -324,6 +343,10 @@ struct BoardCard: View {
         }
         .buttonStyle(.plain)
         .draggable(b.path)
+        .dropDestination(for: String.self) { paths, _ in
+            guard let place, let moved = paths.first else { return false }
+            return place(moved)
+        }
         .contextMenu {
             Button { store.openBoard = .init(path: b.path, focus: nil) } label: { Label("Open", systemImage: "arrow.up.right.square") }
             NewWindowButton(start: .board(b.path))
