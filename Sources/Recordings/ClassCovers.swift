@@ -9,7 +9,7 @@ struct ClassCoversSection: View {
     @Environment(NexusStore.self) private var store
     @State private var found: Found?
 
-    struct Unit: Equatable, Identifiable { var code: String; var title: String; var id: String { code } }
+    struct Unit: Equatable, Identifiable { var code: String; var title: String; var status: String; var id: String { code } }
     struct Q: Equatable, Identifiable { var paper: String; var q: String; var title: String; var topics: String; var id: String { paper + "#" + q } }
     struct Found: Equatable { var subject: String; var units: [Unit]; var questions: [Q] }
 
@@ -21,8 +21,13 @@ struct ClassCoversSection: View {
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
                             Text(u.code).font(.nx(.subheadline, .semibold)).foregroundStyle(Theme.accent)
                             Text(u.title).font(.nx(.subheadline))
+                            if u.status == "not-yet" {
+                                Spacer()
+                                Button("Mark as taught") { taught(f, u.code) }
+                                    .buttonStyle(.borderless).font(.nx(.caption))
+                                    .accessibilityIdentifier("rec-covers-taught")
+                            }
                         }
-                        .accessibilityElement(children: .combine)
                         .accessibilityIdentifier("rec-covers-unit")
                     }
                     ForEach(f.questions.prefix(5)) { q in
@@ -67,6 +72,20 @@ struct ClassCoversSection: View {
         }
     }
 
+    /// the class taught a unit the syllabus still has as not taught: partly covered in units.yaml (the laptop's "mark as taught")
+    private func taught(_ f: Found, _ code: String) {
+        do {
+            _ = try SharedBackend.shared.call("studyUnitStatus", [("id", .string(f.subject)), ("code", .string(code)), ("status", .string("partial"))], folder: store.folder)
+            var next = f
+            for i in next.units.indices where next.units[i].code == code { next.units[i].status = "partial" }
+            found = next
+            store.didWrite(listChanged: false)
+            store.toast = .init(message: "\(code) is now partly covered")
+        } catch {
+            store.toast = .init(message: (error as? SharedBackend.Failure)?.description ?? error.localizedDescription)
+        }
+    }
+
     private func load() async {
         let folder = store.folder, p = path
         for _ in 0..<30 {
@@ -79,7 +98,7 @@ struct ClassCoversSection: View {
             guard let subject = v["subject"]?.string else { return }
             let units = (v["units"]?.array ?? []).compactMap { u -> Unit? in
                 guard let c = u["code"]?.string else { return nil }
-                return Unit(code: c, title: u["title"]?.string ?? "")
+                return Unit(code: c, title: u["title"]?.string ?? "", status: u["status"]?.string ?? "")
             }
             let qs = (v["questions"]?.array ?? []).compactMap { q -> Q? in
                 guard let paper = q["paper"]?.string, let n = q["q"]?.string else { return nil }
