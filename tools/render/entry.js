@@ -10,6 +10,8 @@ import { MOL_CSS } from 'nexus/app/studymolpage.js';
 import { h } from 'nexus/ui.js';
 import { vectorsSvg, forcesSvg } from 'desktop/tutor/widgets.ts';
 import { circuitSvg, econSvg, titrationSvg } from 'desktop/tutor/diagrams.ts';
+import { beamSvg, shaftSvg, stressStrainSvg, mohrSvg } from 'desktop/tutor/engineering.ts';
+import { energySvg, boltzmannSvg, orbitalsSvg, galvanicSvg } from 'desktop/tutor/chemistry.ts';
 
 // ---- maths: KaTeX into #out, its box measured for the app's snapshot
 // maxW, maxH: the part of the page the app can photograph (on screen). A formula bigger than that is laid out smaller to fit, and `k` says
@@ -121,9 +123,10 @@ window.nexusChem = async (s) => {
   try { return { png: await svgToPng(f.svg, f.w, f.h, 3, CHEM_PAD), w: f.w + 2 * CHEM_PAD, h: f.h + 2 * CHEM_PAD, full: f.full + 2 * CHEM_PAD }; } catch (e) { return { error: String(e && e.message || e) }; }
 };
 // ---- the tutor's picture widgets (the laptop's desktop/src/tutor widgets.ts and diagrams.ts): vectors, forces, a circuit, an economics
-// diagram, a titration curve, drawn from the step's numbers. { png (base64), w, h (board units, card included), plot? (where the
+// diagram, a titration curve, the engineering and chemistry pictures (engineering.ts, chemistry.ts), drawn from the step's numbers. { png (base64), w, h (board units, card included), plot? (where the
 // diagram's own coordinates are, card included, so a step can point at {"in": id, "at": [x, y]}) } or { error }
-const WIDGETS = { vectors: vectorsSvg, forces: forcesSvg, circuit: circuitSvg, econ: econSvg, titration: titrationSvg };
+const WIDGETS = { vectors: vectorsSvg, forces: forcesSvg, circuit: circuitSvg, econ: econSvg, titration: titrationSvg,
+  beam: beamSvg, shaft: shaftSvg, stress: stressStrainSvg, mohr: mohrSvg, energy: energySvg, boltzmann: boltzmannSvg, orbitals: orbitalsSvg, galvanic: galvanicSvg };
 window.nexusWidget = async (s) => {
   const make = WIDGETS[s && s.kind];
   if (!make) return { error: 'no ' + (s && s.kind) + ' widget here' };
