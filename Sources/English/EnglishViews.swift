@@ -32,7 +32,7 @@ struct EnglishHome: View {
             case .quotes: EnglishQuotes(workstreamId: workstreamId, d: d, filter: $filter)
             case .map: EnglishMap(d: d) { f in filter = f; tab = .quotes }
             case .paper1: EnglishPaper1List(workstreamId: workstreamId, d: d)
-            case .types: EnglishTypesList(d: d)
+            case .types: EnglishTypesList(workstreamId: workstreamId, d: d)
             case .skills: EnglishSkills(workstreamId: workstreamId, d: d)
             case .essays: EnglishEssays(workstreamId: workstreamId, d: d)
             }
