@@ -143,12 +143,14 @@ struct MathsPrepRedoView: View {
 
     private func save(_ r: MathsPrepRedo, _ h: MathsPrepHomeData) {
         guard let g = got else { return }
-        guard lib.change(store, workstreamId, "mathsPrepRedo", [("q", .string(r.id)), ("got", .number(Double(g))), ("of", .number(Double(r.of)))]) != nil else { return }
-        saved = g >= r.of ? "Full marks: it is off your list." : "\(g) of \(r.of): it comes back in three days."
-        got = nil
-        ms = false
-        looked = false
-        // on to the next one that is ready, or back to the list
-        if let next = h.redo.first(where: { $0.due && $0.id != r.id }) { redoId = next.id } else { dismiss() }
+        lib.change(store, workstreamId, "mathsPrepRedo", [("q", .string(r.id)), ("got", .number(Double(g))), ("of", .number(Double(r.of)))]) { v in
+            guard v != nil else { return }
+            saved = g >= r.of ? "Full marks: it is off your list." : "\(g) of \(r.of): it comes back in three days."
+            got = nil
+            ms = false
+            looked = false
+            // on to the next one that is ready, or back to the list
+            if let next = h.redo.first(where: { $0.due && $0.id != r.id }) { redoId = next.id } else { dismiss() }
+        }
     }
 }

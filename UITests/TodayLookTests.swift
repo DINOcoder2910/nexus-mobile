@@ -1,4 +1,4 @@
-// covers: @today, Sources/Common/{TaskRow,UndoBar}.swift, Sources/Calendar/CalendarStore.swift
+// covers: @today, Sources/Screens/{TodayView,TodayParts}.swift, Sources/Common/{TaskRow,UndoBar}.swift, Sources/Calendar/CalendarStore.swift
 import XCTest
 import UIKit
 
@@ -56,6 +56,11 @@ class TodayLookTests: XCTestCase {
         launch(dark: dark)
         XCTAssertTrue(el("today-sum").exists, "no summary line")
         XCTAssertTrue(el("key-date").exists, "no Key dates card (the sample has a starred deadline)")
+        // From Study reads the laptop's one practice-due list: a subject's card, the oral reminder (the sample's Spanish has an
+        // oral 3 days ago and nothing else due, ui-check on f874fc5), or the quiet line when nothing is due
+        let fromStudy = el("study-cards").waitForExistence(timeout: 10) || el("study-oral").exists
+            || app.staticTexts["Nothing due from Study today."].exists
+        XCTAssertTrue(fromStudy, "From Study shows neither practice due, the oral reminder nor its quiet line")
         shot("look-today-\(mode)")
         let day = el("day-card")
         reach(day, "the day's hours")

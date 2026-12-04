@@ -518,6 +518,7 @@ struct PhysicsRunView: View {
                             .accessibilityIdentifier("physics-result")
                         if picked != a { Text("It comes back in two days.").font(.nx(.subheadline)).foregroundStyle(Kit.muted) }
                     }
+                    if picked != a { WhyPick(workstreamId: workstreamId, paper: it.paper, q: it.q, why: nil).id(it.id) }
                     HStack(spacing: 10) {
                         if it.ms != nil {
                             Button { showMs = true } label: { Label("Book's answer", systemImage: "doc.text").fixedSize() }
@@ -652,6 +653,7 @@ struct PhysicsRunView: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text(row.picked.map { "You picked \($0); it's \(row.answer)." } ?? "Left blank; it's \(row.answer).")
                     .font(.nx(.headline)).foregroundStyle(Theme.late).accessibilityIdentifier("physics-review")
+                WhyPick(workstreamId: workstreamId, paper: it.paper, q: it.q, why: nil).id(it.id)
                 HStack(spacing: 10) {
                     if it.ms != nil { Button { showMs = true } label: { Label("Book's answer", systemImage: "doc.text").fixedSize() }.buttonStyle(.kit) }
                     Spacer()

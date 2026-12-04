@@ -8,6 +8,9 @@ import NexusCore
 struct PdfOpen: Identifiable, Equatable {
     /// A data-folder path ("classes/chem/files/R1/Test.pdf").
     let path: String
+    /// a page to open at (from 0) and words to light there (search found them inside the PDF)
+    var page: Int?
+    var find: String?
     var id: String { path }
 
     /// A file of the data folder as a path of it, or nil for one outside.
@@ -16,7 +19,7 @@ struct PdfOpen: Identifiable, Equatable {
         guard f.hasPrefix(r + "/") else { return nil }
         path = String(f.dropFirst(r.count + 1))
     }
-    init(path: String) { self.path = path }
+    init(path: String, page: Int? = nil, find: String? = nil) { self.path = path; self.page = page; self.find = find }
 
     static func isPDF(_ url: URL) -> Bool { url.pathExtension.lowercased() == "pdf" }
 
@@ -29,7 +32,7 @@ struct PdfOpen: Identifiable, Equatable {
 extension View {
     /// Shows a PDF's page over the screen while `open` holds one.
     func pdfPage(_ open: Binding<PdfOpen?>) -> some View {
-        fullScreenCover(item: open) { o in PdfPage(path: o.path) }
+        fullScreenCover(item: open) { o in PdfPage(path: o.path, page: o.page, find: o.find) }
     }
 }
 
@@ -38,6 +41,8 @@ struct PdfPage: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var size
     let path: String
+    var page: Int?
+    var find: String?
 
     @State private var board: String?
     @State private var boards: [String] = []
@@ -103,7 +108,7 @@ struct PdfPage: View {
 
     @ViewBuilder
     private var panes: some View {
-        let paper = PdfKitView(url: store.folder.appendingPathComponent(path)).accessibilityIdentifier("pdf-view")
+        let paper = PdfKitView(url: store.folder.appendingPathComponent(path), page: page, find: find).accessibilityIdentifier("pdf-view")
         if showMs, let ms {
             let other = VStack(spacing: 0) {
                 Text("Markscheme · " + ((ms as NSString).lastPathComponent as NSString).deletingPathExtension)
@@ -212,6 +217,9 @@ struct PdfPage: View {
 /// PDFKit's view: the pages down, fitted to the width.
 struct PdfKitView: UIViewRepresentable {
     let url: URL
+    /// opened at this page (from 0), with these words lit there (Search boards' Inside PDFs)
+    var page: Int?
+    var find: String?
 
     func makeUIView(context: Context) -> PDFView {
         let v = PDFView()
@@ -220,7 +228,27 @@ struct PdfKitView: UIViewRepresentable {
         v.displayDirection = .vertical
         v.backgroundColor = .secondarySystemBackground
         v.document = PDFDocument(url: url)
+        if page != nil || find != nil { let (p, f) = (page, find); DispatchQueue.main.async { PdfKitView.show(v, page: p, find: f) } }
         return v
+    }
+
+    /// Go to the page, and light the words found on it (the first one there in view).
+    static func show(_ v: PDFView, page: Int?, find: String?) {
+        guard let doc = v.document else { return }
+        let at = page.flatMap { $0 < doc.pageCount ? doc.page(at: $0) : nil }
+        if let at { v.go(to: at) }
+        guard let find, !find.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        let words = PdfFind.words(find)
+        var lit: [PDFSelection] = []
+        for w in words {
+            for s in doc.findString(w, withOptions: [.caseInsensitive, .diacriticInsensitive]) where at == nil || s.pages.contains(at!) {
+                s.color = .systemYellow
+                lit.append(s)
+                if lit.count > 60 { break }
+            }
+        }
+        v.highlightedSelections = lit
+        if let first = lit.first { v.go(to: first) }
     }
 
     func updateUIView(_ v: PDFView, context: Context) {

@@ -13,6 +13,8 @@ struct BoardRead: @unchecked Sendable {
     var drawing: PKDrawing
     /// seconds it took
     var took: Double
+    /// Only the ink near where the board is first looked at is in `drawing` (and the ledger); the rest follows (`openInBackground`).
+    var firstLook = false
 }
 
 /// Opening a big board without freezing the app. Reading a board's tiles and turning every stroke into PencilKit's ran on the main
@@ -32,6 +34,11 @@ extension BoardController {
 
     /// Reads a board's files and makes its ink. Runs on any thread.
     nonisolated static func read(_ url: URL, pad: CGFloat, markSize: CGFloat) -> BoardRead {
+        withInk(readFiles(url, pad: pad, markSize: markSize))
+    }
+
+    /// A board's files read, without its ink made yet (`withInk`). Runs on any thread.
+    nonisolated static func readFiles(_ url: URL, pad: CGFloat, markSize: CGFloat) -> BoardRead {
         let t0 = CFAbsoluteTimeGetCurrent()
         var content = BoardContent()
         var problem: String?
@@ -45,40 +52,122 @@ extension BoardController {
         }
         let b: CGRect? = r.isNull ? nil : r
         let offset = CGPoint(x: max(pad, pad - (b?.minX ?? 0)), y: max(pad, pad - (b?.minY ?? 0)))
-        let ledger = InkLedger()
-        let drawing = ledger.drawing(content.strokes, offset: offset)
-        return BoardRead(content: content, problem: problem, stamps: stamps, offset: offset, ledger: ledger, drawing: drawing,
+        return BoardRead(content: content, problem: problem, stamps: stamps, offset: offset, ledger: InkLedger(), drawing: PKDrawing(),
                          took: CFAbsoluteTimeGetCurrent() - t0)
+    }
+
+    /// The read with its ink made: every stroke, or (`near`, board units) only those with a point in that box, when they are
+    /// fewer than `firstLookShare` of the board's; nil then (no point in coming in twice). Runs on any thread.
+    nonisolated static func withInk(_ files: BoardRead, near: CGRect?) -> BoardRead? {
+        let t0 = CFAbsoluteTimeGetCurrent()
+        var r = files
+        var strokes = files.content.strokes
+        if let near {
+            var close: [BoardStroke] = []
+            for s in files.content.strokes {
+                var i: Int = 0
+                while i < s.points.count {
+                    let p: [Double] = s.points[i]
+                    if p.count >= 2, near.contains(CGPoint(x: p[0], y: p[1])) { close.append(s); break }
+                    i += 4 // every fourth point is plenty to tell where a stroke is
+                }
+            }
+            strokes = close
+            let most = Double(files.content.strokes.count) * firstLookShare
+            guard Double(strokes.count) < most else { return nil }
+        }
+        r.ledger = InkLedger()
+        r.drawing = r.ledger.drawing(strokes, offset: files.offset)
+        r.firstLook = near != nil
+        r.took = files.took + CFAbsoluteTimeGetCurrent() - t0
+        return r
+    }
+
+    /// The whole board's ink made in one go, as `read`.
+    nonisolated static func withInk(_ files: BoardRead) -> BoardRead { withInk(files, near: nil) ?? files }
+
+    /// A board with this many strokes or more first shows the ink where it is looked at, then the rest (`openInBackground`).
+    nonisolated static let firstLookStrokes = 1500
+    /// ... when that ink is less than this share of the board's.
+    nonisolated static let firstLookShare = 0.6
+
+    /// Where this board will first be looked at (board units, with room round it), from where it was left: nil when it was
+    /// never opened here, or it opens on a question (then the whole board comes in at once).
+    func firstLookBox() -> CGRect? {
+        guard focus == nil, let a = UserDefaults.standard.array(forKey: "board.place." + path) as? [Double], a.count == 3, a[2] > 0
+        else { return nil }
+        let z = CGFloat(a[2])
+        let size = view.bounds.width > 0 ? view.bounds.size : CGSize(width: 1000, height: 1300)
+        let w = size.width / z, h = size.height / z
+        return CGRect(x: CGFloat(a[0]) - w * 0.25, y: CGFloat(a[1]) - h * 0.25, width: w * 1.5, height: h * 1.5)
     }
 
     // MARK: opening
 
     /// A big board starts reading on another thread (true); a small one, a replay or a copy for a picture is read at once (false).
+    /// A very big one (`firstLookStrokes`) opened here before comes in twice (Dec 4 2026): first the ink near where it was left,
+    /// so it is on screen as soon as its files are read, then the rest, a moment later. Between the two it can be looked at and
+    /// scrolled but not changed (`inkComing` makes it read-only), since a save then would write the board without the rest.
     func openInBackground() -> Bool {
         guard !replay, Self.tileBytes(boardURL) >= Self.backgroundBytes else { return false }
         opening = true
         HangWatch.note("board: reading \(path) in the background")
-        let url = boardURL, pad = pad, mark = MarkView.size
+        let url = boardURL, pad = pad, mark = MarkView.size, look = firstLookBox()
         DispatchQueue.global(qos: .userInitiated).async {
-            let r = BoardController.read(url, pad: pad, markSize: mark)
-            Task { @MainActor [weak self] in self?.finishOpening(r) }
+            let files = BoardController.readFiles(url, pad: pad, markSize: mark)
+            if let look, files.content.strokes.count >= BoardController.firstLookStrokes,
+               let first = BoardController.withInk(files, near: look) {
+                Task { @MainActor [weak self] in self?.finishOpening(first) }
+                let all = BoardController.withInk(files)
+                Task { @MainActor [weak self] in self?.restArrived(all) }
+            } else {
+                let r = BoardController.withInk(files)
+                Task { @MainActor [weak self] in self?.finishOpening(r) }
+            }
         }
         return true
     }
 
-    /// The board is read: it comes in, the bar and the tools catch up, the view goes where it would have gone, the cover fades.
+    /// The board is read (or its first look is): it comes in, the bar and the tools catch up, the view goes where it would have
+    /// gone, the cover fades.
     func finishOpening(_ r: BoardRead) {
         guard opening else { return }
         opening = false
         readTook = r.took
-        HangWatch.note("board: read \(path) in \(Int(r.took * 1000)) ms (\(r.content.strokes.count) strokes)")
+        HangWatch.note("board: read \(path) in \(Int(r.took * 1000)) ms (\(r.content.strokes.count) strokes\(r.firstLook ? ", \(r.drawing.strokes.count) near where it was left first" : ""))")
         apply(r)
+        if r.firstLook {
+            inkComing = true
+            firstLookCount = canvas.drawing.strokes.count
+            firstLookTook = r.took
+        }
         focusLinkEnd()
         applyTool()
         updateBar()
         view.setNeedsLayout()
         view.layoutIfNeeded() // viewDidLayoutSubviews: back where it was left, or the start
         hideOpeningCover()
+        if hasAppeared, !inkComing { arrived() }
+    }
+
+    /// The rest of a very big board's ink, after its first look: the whole ink goes on the canvas (in the files' order, so the
+    /// next save writes the tiles as they were) and the board can be changed.
+    func restArrived(_ r: BoardRead) {
+        guard inkComing else { return } // closed, or read again meanwhile
+        inkComing = false
+        // the canvas still holds the first look's ink (nothing put the whole board on it meanwhile)
+        if canvas.drawing.strokes.count == firstLookCount {
+            ledger = r.ledger
+            shifting = true
+            canvas.drawing = r.drawing
+            strokeCount = canvas.drawing.strokes.count
+            shifting = false
+            canvas.undoManager?.removeAllActions()
+        }
+        readTook = r.took
+        HangWatch.note("board: the rest of \(path)'s ink in, \(Int(r.took * 1000)) ms after opening began")
+        applyTool()
+        updateBar()
         if hasAppeared { arrived() }
     }
 

@@ -21,7 +21,12 @@ struct SubjectPage: View {
     @State private var actions = NotebookActions()
     @State private var wsActions = WorkstreamActions()
 
-    enum Tab: Hashable { case overview, tasks, notebooks, study, grades, files }
+    enum Tab: String, Hashable { case overview, tasks, notebooks, study, grades, files }
+
+    /// A tab he turned off for this subject (nexus.yaml `sidebar: tabs:`, the laptop's right-click on a tab); Overview never is.
+    static func isOff(_ subject: String, _ t: Tab) -> Bool {
+        t != .overview && (SidebarLayoutModel.shared.layout.tabs[subject] ?? []).contains(t.rawValue)
+    }
 
     private var lib: StudyLibrary { StudyLibrary.shared }
 
@@ -38,7 +43,8 @@ struct SubjectPage: View {
         if lib.study(w.id) != nil { t.append((.study, "Study")) }
         if Grades.has(store, w) { t.append((.grades, "Grades")) }
         t.append((.files, "Files"))
-        return t
+        let now = tab.wrappedValue
+        return t.filter { $0.0 == now || !Self.isOff(w.id, $0.0) }
     }
 
     @ViewBuilder
@@ -127,7 +133,7 @@ struct SubjectPage: View {
         ScrollView {
             if size == .regular {
                 HStack(alignment: .top, spacing: 24) {
-                    VStack(alignment: .leading, spacing: 24) { nextUp(w); studyCard(w); spanishCard(w) }
+                    VStack(alignment: .leading, spacing: 24) { project(w); nextUp(w); studyCard(w); spanishCard(w) }
                         .frame(maxWidth: .infinity, alignment: .topLeading)
                     VStack(alignment: .leading, spacing: 24) { notebooksCard(w); people(w); DecisionsCard(workstream: w, actions: wsActions); filesCard(w) }
                         .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -136,12 +142,18 @@ struct SubjectPage: View {
                 .padding(.bottom, 28)
             } else {
                 VStack(alignment: .leading, spacing: 22) {
-                    nextUp(w); people(w); notebooksCard(w); studyCard(w); spanishCard(w); DecisionsCard(workstream: w, actions: wsActions); filesCard(w)
+                    project(w); nextUp(w); people(w); notebooksCard(w); studyCard(w); spanishCard(w); DecisionsCard(workstream: w, actions: wsActions); filesCard(w)
                 }
                     .padding(.horizontal, 16)
                     .padding(.bottom, 90)
             }
         }
+    }
+
+    /// A side project's stage, questions for you and log (the laptop's subject page shows them for a project).
+    @ViewBuilder
+    private func project(_ w: Workstream) -> some View {
+        if w.kind == "project" { ProjectPart(workstream: w) }
     }
 
     /// A person's sessions (the laptop's subject page shows them for a person).
@@ -162,7 +174,7 @@ struct SubjectPage: View {
 
     /// The subject's next tasks: planned soonest, then due soonest, then the file's order.
     private func next(_ w: Workstream) -> [NexusTask] {
-        let open = store.planning.open.filter { $0.workstream == w.id }
+        let open = store.planning.open.filter { $0.workstream == w.id && !(w.kind == "project" && Projects.isQuestion($0)) }
         func when(_ t: NexusTask) -> String { ([t.plannedDays.min(), t.due].compactMap { $0 }.min()) ?? "9999" }
         return Array(open.sorted { (when($0), $0.order) < (when($1), $1.order) }.prefix(3))
     }

@@ -43,8 +43,12 @@ final class BankPhoneTests: XCTestCase {
         tries = 0
         // into the top 70% of the screen, clear of the tab bar and the timer pill (docs/ci-lessons.md, Nov 22). Each swipe is let
         // settle: a tap while the list still glides only stops it (6de89d9, Nov 24: Go on at was tapped mid-glide and nothing opened)
-        while !(e.exists && e.isHittable && e.frame.maxY < app.frame.height * 0.7) && tries < 8 {
-            if e.exists && e.frame.maxY < list.frame.minY + 100 { list.swipeDown(velocity: .slow) } else { list.swipeUp(velocity: .slow) }
+        // and below the navigation bar: a row scrolled up under it still counts as hittable, but the tap lands on the bar (f874fc5,
+        // Dec 4: with Hard's why picker the page is longer, Write on it sat at y 14-66 under the bar and the board never opened)
+        let bar = app.navigationBars.firstMatch
+        let top = bar.exists ? bar.frame.maxY : 0
+        while !(e.exists && e.isHittable && e.frame.minY >= top && e.frame.maxY < app.frame.height * 0.7) && tries < 8 {
+            if e.exists && (e.frame.minY < top || e.frame.maxY < list.frame.minY + 100) { list.swipeDown(velocity: .slow) } else { list.swipeUp(velocity: .slow) }
             sleep(1)
             tries += 1
         }
@@ -116,6 +120,8 @@ final class BankPhoneTests: XCTestCase {
         sleep(1)
         XCTAssertTrue(el("bq-hard").isSelected, "Hard isn't shown as the mark")
         shot("phone-bank-marked")
+        // Hard asks why it lost marks
+        XCTAssertTrue(el("why-time").waitForExistence(timeout: 10), "Hard doesn't ask why it lost marks")
 
         if el("bq-ms").waitForExistence(timeout: 10) {
             tap("bq-ms", "no Markscheme button")

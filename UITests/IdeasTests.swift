@@ -127,6 +127,13 @@ final class IdeasTests: XCTestCase {
         tab("Ideas").tap()
         XCTAssertTrue(app.staticTexts["New · 3"].firstMatch.waitForExistence(timeout: 10), "the idea wasn't added")
         shot("ideas-ipad-atlas-added-light")
+        // Where it runs (atlas.json `runs`): each feature under where it works with the Duo shut, the Duo's with its plan
+        openAtlas()
+        let duo = app.staticTexts["atlas.runs.duo"].firstMatch
+        for _ in 0..<10 where !(duo.exists && duo.isHittable) { app.swipeUp() }
+        XCTAssertTrue(duo.exists, "no Where it runs")
+        XCTAssertTrue(app.staticTexts["atlas.runs.g14"].firstMatch.exists, "no G14 group")
+        shot("ideas-ipad-atlas-runs-light")
     }
 }
 

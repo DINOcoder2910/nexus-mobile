@@ -56,6 +56,18 @@ final class IdeasTests: XCTestCase {
         XCTAssertEqual(Ideas.serialize(Ideas.parse(laptop).items), laptop)
     }
 
+    /// A captured photo: the idea's `file` (after `kind`, as the laptop writes it); a photo alone is "Photo".
+    func testACapturedPhoto() {
+        let a = Ideas.add([], "flashcards from my boards", today: "2026-12-02", now: nil, from: "iPhone", file: "Capture/2026-12-02 1.jpg")
+        XCTAssertEqual(a[0].file, "Capture/2026-12-02 1.jpg")
+        let text = Ideas.serialize(a)
+        XCTAssertTrue(text.contains("    file: Capture/2026-12-02 1.jpg\n    added: 2026-12-02\n"), text)
+        XCTAssertEqual(Ideas.parse(text).items[0].file, "Capture/2026-12-02 1.jpg")
+        XCTAssertTrue(Ideas.parse(text).items[0].extra.isEmpty)
+        XCTAssertEqual(Ideas.add([], "  ", today: nil, now: nil, from: nil, file: "Capture/x.jpg")[0].text, "Photo")
+        XCTAssertTrue(Ideas.add([], "  ", today: nil, now: nil, from: nil).isEmpty)
+    }
+
     func testQuotingLikeTheLaptop() {
         // the laptop's yaml package (YAML 1.2 core schema), checked against it
         let cases: [(String, String)] = [("plain words", "plain words"), ("42", "\"42\""), ("3.5", "\"3.5\""), ("yes", "yes"), ("true", "\"true\""), ("null", "\"null\""),

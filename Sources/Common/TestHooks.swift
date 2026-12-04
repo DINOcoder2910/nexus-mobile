@@ -23,6 +23,8 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestEcon") { economics(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPaper1") { paper1(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDrop") { dropFiles(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestProject") { sideProject(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestYourDay") { yourDay(store); return }
         guard ProcessInfo.processInfo.arguments.contains("-NexusTestPdfBoard") else { return }
         if !store.snapshot.isDataFolder { store.makeSample() }
         sharedPens(store)
@@ -192,6 +194,8 @@ enum TestHooks {
             }
             guard let rel = try? NotebookActions().makeBoard("Long lesson", in: dir, store, items: items) else { return }
             let board = store.folder.appendingPathComponent(rel, isDirectory: true)
+            // as if it had been left at its top, zoomed in: it opens with the ink there first, then the rest (BoardController+Open)
+            if !isSpaceDragRun { UserDefaults.standard.set([0.0, 0.0, 1.5], forKey: "board.place." + rel) }
             // written away from the main thread (seconds in the debug build), so the UI test can read the screen meanwhile
             DispatchQueue.global(qos: .userInitiated).async {
             if var c = try? BoardFiles.load(board) {
@@ -275,6 +279,61 @@ enum TestHooks {
     /// `-NexusTestDrop` (UITests/DropTests): sample data, then Drop/ as a sync would leave it: a photo and a PDF from the laptop,
     /// notes from the iPhone (or the iPad on an iPhone), a sheet put in the G14's Drop by hand, and a photo sent from here, with
     /// this device's record of who sent what; Drop never looked at, so the sidebar counts the arrivals. Made again at every launch.
+    /// `-NexusTestProject`: sample data, then the sample's Nexus project as its own Claude keeps it through the connector (nexus
+    /// desktop/backend/src/projects.rs): a stage, goal and next milestone, two log entries and a question for you
+    /// (UITests/ProjectPageTests).
+    static func sideProject(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let p = "projects/nexus", root = store.folder
+        let next = Days.add(store.today, 9)
+        try? FolderAccess.write(root.appendingPathComponent(p + "/workstream.yaml"),
+            "id: nexus\nname: Nexus\ncolor: violet\nstatus: active\nstage: building\ngoal: One calm place for plans, notes and study\nnext: Project pages on the iPad\nnext_due: \(next)\n")
+        try? FolderAccess.write(root.appendingPathComponent(p + "/\(Days.add(store.today, -1)) Sync test.md"),
+            "*progress · Nexus Claude*\n\nThe iPad and the laptop stayed in step through **20 edits** without a conflict.\n")
+        try? FolderAccess.write(root.appendingPathComponent(p + "/\(store.today) Widget slow.md"),
+            "*blocker · Nexus Claude*\n\nThe widget takes 4 s to refresh after a sync; needs a lighter read.\n")
+        store.reload()
+        let title = "Show the log on the iPhone too?"
+        if !store.snapshot.tasks.values.contains(where: { $0.title == title && !$0.done }), let id = store.add(title: title, workstream: "nexus"), let t = store.task(id) {
+            store.setTags(t, [Projects.questionTag])
+            if let t2 = store.task(id) {
+                store.setNote(t2, "It fits, but the phone's page gets long. I'd show the last three entries.\n\nAsked by Nexus Claude. Answer in this note, or tell Nexus Claude; tick it when it's settled.")
+            }
+        }
+        store.toast = nil
+    }
+
+    /// `-NexusTestYourDay`: sample data, then three exams (Physics' Paper 1 yesterday, Chemistry in 3 days at 09:00, Physics' Paper 2 in 6), a morning plan drafted by
+    /// Claude for two open tasks, and the backend's clock at 21:30 so the evening shutdown shows (UITests/YourDayTests).
+    static func yourDay(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        UserDefaults.standard.removeObject(forKey: DayLibrary.closedKey)
+        let root = store.folder, b = SharedBackend.shared
+        b.changed(nil)
+        _ = try? b.call("setNow", [("now", .string("21:30"))], folder: root)
+        // the simulator keeps the folder between the light and dark runs: the last run's exams go first, so none is doubled
+        for t in store.snapshot.tasks.values where t.tags.contains("exam") && !t.done {
+            _ = try? b.call("examClear", [("id", .string(t.id))], folder: root)
+        }
+        // a paper already sat (yesterday): the finals ask how it went
+        _ = try? b.call("examSet", [("subject", .string("physics-hl")), ("date", .string(Days.add(store.today, -1))), ("time", .string("09:00")), ("paper", .string("Paper 1"))], folder: root)
+        _ = try? b.call("examSet", [("subject", .string("chemistry-hl")), ("date", .string(Days.add(store.today, 3))), ("time", .string("09:00")), ("paper", .string("Paper 1"))], folder: root)
+        _ = try? b.call("examSet", [("subject", .string("physics-hl")), ("date", .string(Days.add(store.today, 6))), ("paper", .string("Paper 2"))], folder: root)
+        try? FileManager.default.removeItem(at: root.appendingPathComponent("claude/morning"))
+        store.reload()
+        var open: [NexusTask] = []
+        for t in store.snapshot.tasks.values where !t.done && !t.someday && t.workstream != nil && !t.tags.contains("exam") { open.append(t) }
+        open.sort { $0.id < $1.id }
+        var place: [JSONValue] = []
+        for (i, t) in open.prefix(2).enumerated() {
+            let time = i == 0 ? "10:00" : "14:30"
+            place.append(.object([("id", .string(t.id)), ("time", .string(time))]))
+        }
+        b.changed(nil)
+        _ = try? b.call("morningSet", [("by", .string("claude")), ("say", .string("A light day before the Chemistry paper: two blocks, then cards.")), ("place", .array(place))], folder: root)
+        store.reload()
+    }
+
     static func dropFiles(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
         let fm = FileManager.default
@@ -548,6 +607,10 @@ enum TestHooks {
         ]))
         try? FolderAccess.write(store.folder.appendingPathComponent(chem + "/study/questions.yaml"), questions)
         try? FolderAccess.write(store.folder.appendingPathComponent(chem + "/study/question-marks.yaml"), marks)
+        // a paper not sorted yet and with no markscheme: Sort it and Write a markscheme run here (the check never taps them: no Claude)
+        try? FolderAccess.writeData(store.folder.appendingPathComponent(sheets + "/06 Reactivity 2 — Kinetics/Kinetics — HL test, 30 mk [2025]/Kinetics test.pdf"), SampleFolder.pdf([
+            "Kinetics HL test", "1. Define the rate of a reaction. [1]", "2. Explain why a catalyst increases the rate of a reaction. [2]",
+        ]))
         // the Acids paper's board, as the laptop's Write on it makes it, with an answer written under question 2
         let nb = "notebooks/Bank check"
         let rel = nb + "/Papers/08 Reactivity 3 — Acids and bases/Acids paper 2.board"

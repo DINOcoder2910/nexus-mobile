@@ -111,7 +111,7 @@ public enum SampleFolder {
             "applications/ucla/tasks.yaml": "tasks:\n  - id: smap7\n    title: UC Personal Insight Questions\n    est: 4h\n",
             "applications/tufts/workstream.yaml": "id: tufts\nname: Tufts\nunitid: 168148\ntier: target\nstatus: active\napplying: false\nresearch:\n  rounds:\n    ed: {dl: \(d(21))}\n    rd: {dl: \(d(66))}\n  prompts:\n    - {t: Why Tufts, lim: 150, unit: words, why: true}\n",
             "applications/tufts/tasks.yaml": "tasks: []\n",
-            "projects/nexus/tasks.yaml": "tasks:\n  - id: smpb\n    title: Try the iPad planner\n    plan: [\(today)]\n    est: 15m\n  - id: smpc\n    title: Copy my real data folder over\n",
+            "projects/nexus/tasks.yaml": "tasks:\n  - id: smpb\n    title: Try the iPad planner\n    plan: [\(today)]\n    est: 15m\n  - id: smpc\n    title: Copy my real data folder over\n  - id: smpq\n    title: Should the iPad keep the laptop's order for Home?\n    tags: [question]\n    note: Asked by Nexus Claude while tidying Home.\n    added: \(today)\n",
         ]
         var all = files.mapValues { Data($0.utf8) }
         for (rel, data) in study(today: today) { all[rel] = data }

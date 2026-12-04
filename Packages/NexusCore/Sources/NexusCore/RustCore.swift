@@ -42,6 +42,13 @@ public enum RustCore {
     /// The drawing steps' guide, as the laptop sends it.
     public static var stepsPrompt: String { tutorStepsPrompt() }
 
+    /// The widgets the iPad draws as pictures (vectors, forces, circuit, econ, titration) and the answer-quality rules, from the core.
+    public static var pictureWidgetsPrompt: String { tutorPictureWidgetsPrompt() }
+
+    /// Which model answers on Auto (the laptop's rule, dev/shared/tutor autoModel): Opus for a worked solution, an exam question,
+    /// Check my work or a picture of a question; else Sonnet.
+    public static func autoModel(words: String, check: Bool, image: Bool) -> String { tutorAutoModel(words: words, check: check, image: image) }
+
     // MARK: Check my maths
 
     /// Lines of working checked by the computer (the core's tutor/maths.rs), never guessed by a model: each written line against the

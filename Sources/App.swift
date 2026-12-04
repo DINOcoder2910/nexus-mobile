@@ -161,6 +161,12 @@ struct WindowRoot: View {
     var body: some View {
         RootView(start: start)
             .environment(store)
+            // calls (Messages): the ring card and the call panels over every screen, touchable only where they are
+            .overlay {
+                if MessagesService.shared.setUp {
+                    CallOverlay().ignoresSafeArea().allowsHitTesting(CallState.shared.active)
+                }
+            }
     }
 }
 
@@ -183,6 +189,10 @@ enum Screen: Hashable {
     case drop
     /// Mail: the laptop's Gmail through the hub (Sources/Mail).
     case mail
+    /// YouTube: youtube.com with the video's transcript and description beside it, Snap onto a subject's Videos board (Sources/YouTube).
+    case youtube
+    /// Messages: end-to-end encrypted chats with friends on Nexus (Sources/Messages).
+    case messages
     /// A subject's page (a workstream in the new look: its next tasks, notebooks, study and files), and its Study page.
     case subject(String), studyPage(String)
     /// A Spanish subject's Oral practice page (Today's From Study oral card).
@@ -394,6 +404,8 @@ struct RootView: View {
         // the laptop's alerts through ntfy (files in Drop), and your laptop's buttons (DeviceLinkService)
         case "drop": screen = .drop
         case "mail": screen = .mail
+        case "youtube": screen = .youtube
+        case "messages": screen = .messages
         case "devices":
             Task { @MainActor in
                 if let words = await DeviceLinkService.shared.open(url) { store.toast = .init(message: words) }
@@ -586,6 +598,8 @@ struct RootView: View {
         case .recordings: return "Recordings (recordings/)"
         case .drop: return "Drop (files sent between your devices, Drop/)"
         case .mail: return "Mail (your Gmail, through the hub)"
+        case .youtube: return "YouTube (a video, its transcript and description)"
+        case .messages: return "Messages (encrypted chats with friends)"
         case .subject(let id): return store.workstream(id).map { "\($0.name)'s page (\($0.folder))" } ?? id
         case .studyPage(let id): return store.workstream(id).map { "\($0.name)'s Study (\($0.folder)/study)" } ?? id
         case .oralPage(let id): return store.workstream(id).map { "\($0.name)'s Oral practice (\($0.folder)/study/spanish/oral)" } ?? id
@@ -685,7 +699,11 @@ struct RootView: View {
             case .calendar: CalendarView()
             case .tasks: TasksView(lens: .all)
             case .someday: TasksView(lens: .someday)
-            case .inbox: WorkstreamView(workstreamId: nil)
+            case .inbox:
+                VStack(spacing: 0) {
+                    InboxSourcesStrip(go: go)
+                    WorkstreamView(workstreamId: nil)
+                }
             case .workstream(let id): WorkstreamView(workstreamId: id)
             case .boards: BoardsView()
             case .boardSearch: BoardSearchView()
@@ -700,6 +718,8 @@ struct RootView: View {
             case .recordings: RecordingsView()
             case .drop: DropView()
             case .mail: MailView()
+            case .youtube: YouTubeView()
+            case .messages: MessagesView()
             case .subject(let id): SubjectPage(workstreamId: id, go: go)
             case .studyPage(let id): StudyPage(workstreamId: id)
             case .oralPage(let id): OralPage(workstreamId: id)
@@ -763,8 +783,8 @@ struct RootView: View {
         }
         .overlay(alignment: .bottomTrailing) {
             // the Calendar has its own + (a new event) in its bottom bar; Claude has its box and send button there; Settings has no
-            // tasks to add, and the + would cover its last row's value (About › Day starts at)
-            if which != .calendar && path.wrappedValue.last != .claude && path.wrappedValue.last != .settings && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil {
+            // tasks to add, and the + would cover its last row's value (About › Day starts at); Messages has its own send button there
+            if which != .calendar && path.wrappedValue.last != .claude && path.wrappedValue.last != .settings && path.wrappedValue.last != .messages && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil {
                 Button { addFrom(which, path.wrappedValue.last) } label: {
                     Image(systemName: "plus")
                         .font(.nx(.title2, .semibold))

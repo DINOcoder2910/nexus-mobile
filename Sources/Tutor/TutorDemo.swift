@@ -14,7 +14,7 @@ enum TutorDemo {
     }
 
     /// Instead of Claude: the canned reply, streamed in small pieces.
-    static func stream(_ words: String, asking: TutorPrompt.Asking, onText: (String) -> Void) async -> ClaudeReply {
+    static func stream(_ words: String, asking: TutorPrompt.Asking, model: String = "demo", onText: (String) -> Void) async -> ClaudeReply {
         let text = reply(words, asking: asking)
         try? await Task.sleep(for: .milliseconds(1200))
         var i = text.startIndex
@@ -24,7 +24,7 @@ enum TutorDemo {
             i = j
             try? await Task.sleep(for: .milliseconds(20))
         }
-        return ClaudeReply(text: text, model: "demo", mode: .api, msToFirstText: 1200)
+        return ClaudeReply(text: text, model: model, mode: .api, msToFirstText: 1200) // (the model it would have asked: the panel shows it)
     }
 
     /// Instead of the microphone: the recogniser's results as you ask a question with a pause in it (milliseconds before each). After
@@ -38,6 +38,8 @@ enum TutorDemo {
         if asking.practice { return practice }
         if asking.check != nil { return check }
         if asking.hints { return hint }
+        if words.lowercased().contains("circuit") { return circuit }
+        if words.lowercased().contains("tax") { return tax }
         return explain
     }
 
@@ -55,6 +57,24 @@ Then we divide both sides by two, which undoes the times two.
 So x is four.
 <step>{"type":"box","target":"eq3","color":"green"}</step>
 You can check it: two times four plus six is fourteen.
+"""#
+
+    /// The picture widgets (UITests: a circuit and an economics diagram drawn by the laptop's code, pointed at by their own numbers).
+    static let circuit = #"""
+Here is the circuit: a twelve volt cell with internal resistance, and the two resistors in parallel.
+<step>{"type":"widget","kind":"circuit","id":"c1","parts":[{"type":"cell","label":"ε = 12 V","r":"0.6 Ω"},{"par":[[{"type":"R","label":"4 Ω"}],[{"type":"R","label":"6 Ω"}]]}]}</step>
+The parallel pair is two point four ohms.
+<step>{"type":"math","id":"e1","tex":"\\frac{1}{R_p} = \\frac{1}{4} + \\frac{1}{6} \\Rightarrow R_p = 2.4\\ \\Omega","at":{"right":"c1"}}</step>
+So the current is twelve over three, four amps.
+<step>{"type":"math","id":"e2","tex":"I = \\frac{12}{2.4 + 0.6} = 4.0\\ \\text{A}","color":"green"}</step>
+<step>{"type":"box","target":"e2","color":"green"}</step>
+"""#
+
+    static let tax = #"""
+A tax shifts supply up by the tax, so the price rises and the quantity falls.
+<step>{"type":"widget","kind":"econ","id":"m1","x":"Quantity","y":"Price","curves":[{"name":"D","from":[1,9],"to":[9,2],"color":"blue"},{"name":"S","from":[1,1],"to":[9,8],"color":"green"},{"name":"S + tax","from":[1,4],"to":[7.5,9.7],"color":"red"}],"points":[{"at":"D/S","label":"E1","xLabel":"Q1","yLabel":"P1"},{"at":"D/S + tax","label":"E2","xLabel":"Q2","yLabel":"Pc"}],"shade":[{"poly":["D/S + tax:y","D/S + tax","S@D/S + tax","S@D/S + tax:y"],"color":"orange","label":"tax revenue"}]}</step>
+The new equilibrium is here.
+<step>{"type":"point","target":{"in":"m1","at":[3.85,6.5]},"label":"new equilibrium"}</step>
 """#
 
     static let practice = #"""

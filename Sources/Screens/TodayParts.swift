@@ -128,10 +128,47 @@ struct KeyDateCard: View {
 
 // MARK: From Study
 
+/// A subject's practice due, the laptop's one list (nexus exams.rs `practice_of`, served as `practiceDue`): the Finals strip,
+/// Practise now, Cram and Today all read it, so its mistakes to redo, questions to review later and cards due agree everywhere.
+struct PracticeDue {
+    var cards = 0
+    /// the rest, as words: "1 question to redo", "2 questions to review later"
+    var lines: [String] = []
+
+    /// every subject's, by its id; nil when the backend couldn't be read (From Study then counts the decks itself)
+    static func load(folder: URL) async -> [String: PracticeDue]? {
+        let got = await Task.detached(priority: .utility) {
+            try? SharedBackend.shared.call("practiceDue", [], folder: folder)
+        }.value
+        guard let v = got else { return nil }
+        return parse(v)
+    }
+
+    static func parse(_ v: JSONValue) -> [String: PracticeDue] {
+        var out: [String: PracticeDue] = [:]
+        for s in v["subjects"]?.array ?? [] {
+            guard let id = s["ws"]?["id"]?.string else { continue }
+            var p = PracticeDue()
+            for x in s["items"]?.array ?? [] {
+                let n = Int(x["count"]?.number ?? 0)
+                if x["kind"]?.string == "cards" {
+                    p.cards = n
+                } else {
+                    p.lines.append("\(n) \(x["label"]?.string ?? "")")
+                }
+            }
+            out[id] = p
+        }
+        return out
+    }
+}
+
 struct StudyDue: Identifiable {
     var workstream: Workstream
     var count: Int
     var decks: [String]
+    /// the subject's other practice due (its mistakes to redo, questions to review later), from the one list
+    var practice: [String] = []
     /// Spanish oral practice (study/spanish/oral) rather than cards: days since the last oral, nil when there is none yet.
     var oral = false
     var lastDays: Int?
@@ -173,6 +210,24 @@ struct StudyDueCard: View {
         .accessibilityIdentifier("study-oral")
     }
 
+    /// "12 cards due", or the first other practice when no card is due
+    private var title: String {
+        if item.count > 0 { return "\(item.count) card\(item.count == 1 ? "" : "s") due" }
+        return item.practice.first ?? item.workstream.name
+    }
+
+    /// the rest of the subject's practice, then its decks and the minutes they take
+    private var sub: String {
+        var parts: [String] = item.count > 0 ? item.practice : Array(item.practice.dropFirst())
+        if item.count > 0 {
+            let decks = item.decks.joined(separator: ", ")
+            parts.append((decks.isEmpty ? "" : decks + " · ") + "about \((item.count * 2 + 2) / 3) min")
+        } else {
+            parts.append(item.workstream.name)
+        }
+        return parts.joined(separator: " · ")
+    }
+
     private var cards: some View {
         let color = store.color(workstream: item.workstream.id)
         return HStack(spacing: 12) {
@@ -182,12 +237,11 @@ struct StudyDueCard: View {
                 .frame(width: 38, height: 38)
                 .background(color.opacity(0.13), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(item.count) card\(item.count == 1 ? "" : "s") due").font(.nx(.body, .medium)).foregroundStyle(Kit.ink)
-                Text(item.decks.joined(separator: ", ") + " · about \((item.count * 2 + 2) / 3) min")
-                    .font(.nx(.caption)).foregroundStyle(Kit.faint).lineLimit(1)
+                Text(title).font(.nx(.body, .medium)).foregroundStyle(Kit.ink)
+                Text(sub).font(.nx(.caption)).foregroundStyle(Kit.faint).lineLimit(1)
             }
             Spacer(minLength: 8)
-            Button("Review", action: open).buttonStyle(KitButtonStyle(kind: .primary, small: true))
+            Button(item.count > 0 ? "Review" : "Open", action: open).buttonStyle(KitButtonStyle(kind: .primary, small: true))
         }
         .padding(.horizontal, 14).padding(.vertical, 12)
         .kitSurface(Kit.rests, radius: 16)
@@ -268,8 +322,8 @@ struct NextUpCard: View {
     private func when(_ start: Int?) -> String {
         guard let s = start else { return "NEXT UP" }
         let d = s - v.now
-        if d <= 0 { return "NOW · SINCE \(TimeWords.clock(s))" }
-        return "NEXT UP · \(TimeWords.clock(s)), IN " + (d < 60 ? "\(d) MIN" : TimeWords.dur(d).uppercased())
+        if d <= 0 { return "NOW · SINCE \(TimeWords.clockAp(s).uppercased())" }
+        return "NEXT UP · \(TimeWords.clockAp(s).uppercased()), IN " + (d < 60 ? "\(d) MIN" : TimeWords.dur(d).uppercased())
     }
 }
 
@@ -299,7 +353,7 @@ struct TodayRow: View {
                     .font(.nx(.caption)).foregroundStyle(Kit.faint)
                 }
                 Spacer(minLength: 6)
-                time.frame(minWidth: 44, alignment: .trailing)
+                time.lineLimit(1).minimumScaleFactor(0.8).frame(minWidth: 44, alignment: .trailing)
             } else {
                 title
                 if let n = note {
@@ -309,7 +363,7 @@ struct TodayRow: View {
                 HStack(spacing: 5) { SubjectDot(color: color); Text(store.workstreamName(task)).lineLimit(1) }
                     .font(.nx(.footnote)).foregroundStyle(Kit.faint)
                 Text(TimeWords.dur(m)).font(.nx(.footnote)).foregroundStyle(Kit.faint).frame(width: 52, alignment: .trailing)
-                time.frame(width: 60, alignment: .trailing)
+                time.lineLimit(1).minimumScaleFactor(0.8).frame(width: 78, alignment: .trailing)
             }
         }
         .padding(.horizontal, 12)
@@ -343,9 +397,9 @@ private extension TodayRow {
     var time: some View {
         Group {
             if let t = TodayPlan.clock(v.time(task)) {
-                Text(TimeWords.clock(t)).font(.nx(.subheadline, .medium)).foregroundStyle(Kit.ink)
+                Text(TimeWords.clockAp(t)).font(.nx(.subheadline, .medium)).foregroundStyle(Kit.ink)
             } else if let s = suggestion {
-                Label(TimeWords.clock(s.span.start), systemImage: "sparkles").labelStyle(.titleAndIcon)
+                Label(TimeWords.clockAp(s.span.start), systemImage: "sparkles").labelStyle(.titleAndIcon)
                     .font(.nx(.subheadline, .medium)).foregroundStyle(Theme.claude)
             } else {
                 Text("–").font(.nx(.subheadline)).foregroundStyle(.clear)
@@ -756,7 +810,7 @@ struct TomorrowCard: View {
                     VStack(alignment: .leading, spacing: 4) {
                         (Text(mood).fontWeight(.semibold) + Text(" " + line)).font(.nx(size: 15)).foregroundStyle(Kit.ink)
                         if let l = t.longest {
-                            Text("Your longest free stretch is \(TimeWords.clock(l.start)) to \(TimeWords.clock(l.end))." + (pick.map { " A good time for \($0.text)." } ?? ""))
+                            Text("Your longest free stretch is \(TimeWords.clockAp(l.start)) to \(TimeWords.clockAp(l.end))." + (pick.map { " A good time for \($0.text)." } ?? ""))
                                 .font(.nx(.footnote)).foregroundStyle(Kit.muted)
                         }
                     }

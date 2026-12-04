@@ -33,6 +33,15 @@ final class AtlasDocTests: XCTestCase {
         XCTAssertNil(AtlasDoc.parse("not json"))
     }
 
+    func testWhereItRuns() throws {
+        let d = try XCTUnwrap(AtlasDoc.parse(#"{"runs": [{"feature": "Today and tasks", "where": "ipad"}, {"feature": "Mail", "where": "duo", "closed": "no new mail", "plan": "move: G14 helper"}]}"#))
+        XCTAssertEqual(d.runs?.map(\.place), ["ipad", "duo"])
+        XCTAssertEqual(AtlasDoc.runPlan(d.runs?.last?.plan)?.kind, "move")
+        XCTAssertEqual(AtlasDoc.runPlan("later: after finals")?.text, "after finals")
+        XCTAssertNil(AtlasDoc.runPlan("soon"))
+        XCTAssertNil(AtlasDoc.parse(Self.text)?.runs)
+    }
+
     func testAddToIdeasWordsAndInIdeas() {
         XCTAssertEqual(AtlasDoc.ideaText("Exam mode", "Countdown."), "Exam mode. Countdown.")
         XCTAssertEqual(AtlasDoc.ideaText("A link", nil), "A link")

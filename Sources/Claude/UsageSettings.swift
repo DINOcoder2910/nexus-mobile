@@ -48,11 +48,11 @@ struct UsageSettings: View {
                     }
                     .accessibilityIdentifier("usage.plan.rows")
                     if let at = plan.at {
-                        Text("Read on the laptop " + at.formatted(.relative(presentation: .named)) + ", the same numbers as Claude Code's /usage.")
+                        Text("Read on " + (plan.from == "laptop" ? "the laptop " : "the \(plan.from) (the laptop is shut) ") + at.formatted(.relative(presentation: .named)) + ", the same numbers as Claude Code's /usage.")
                             .font(.nx(.caption)).foregroundStyle(.secondary).accessibilityIdentifier("usage.plan.at")
                     }
                 } else {
-                    Text("Not read yet: your plan's usage comes from Claude Code on the laptop. Nexus there reads it about once an hour, and it shows here after the next sync.")
+                    Text("Not read yet: your plan's usage comes from Claude Code on the laptop, or on the G14 while the laptop is shut. It is read about once an hour and shows here after the next sync.")
                         .font(.nx(.callout)).foregroundStyle(.secondary)
                         .accessibilityIdentifier("usage.plan.none")
                 }
