@@ -231,20 +231,34 @@ struct SharedFile: Identifiable {
     let url: URL
 }
 
-/// A notebook inside the page's notebook.
+/// A notebook inside the page's notebook: the picture of the board inside it drawn last (as the laptop's tiles), its name and count.
 struct NotebookCard: View {
     let nb: Notebook
     let color: String?
     @Bindable var actions: NotebookActions
     let open: () -> Void
     @Environment(NexusStore.self) private var store
+    @State private var cover: UIImage?
 
     var body: some View {
         Button(action: open) {
             HStack(spacing: 12) {
-                Image(systemName: "book.closed.fill")
-                    .font(.nx(.title2))
-                    .foregroundStyle(color.map { Color(uiColor: InkConvert.color($0)) } ?? Color.accentColor)
+                if let cover {
+                    Image(uiImage: cover)
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 64, height: 48, alignment: .topLeading)
+                        .background(Color.white)
+                        .clipShape(RoundedRectangle(cornerRadius: 6))
+                        .overlay(alignment: .leading) {
+                            Rectangle().fill(color.map { Color(uiColor: InkConvert.color($0)) } ?? Color.accentColor).frame(width: 4)
+                        }
+                        .overlay(RoundedRectangle(cornerRadius: 6).stroke(Color(uiColor: .separator)))
+                } else {
+                    Image(systemName: "book.closed.fill")
+                        .font(.nx(.title2))
+                        .foregroundStyle(color.map { Color(uiColor: InkConvert.color($0)) } ?? Color.accentColor)
+                }
                 VStack(alignment: .leading, spacing: 2) {
                     Text(nb.name).font(.nx(.subheadline, .medium)).lineLimit(1)
                     let n = nb.allBoards.count
@@ -259,6 +273,23 @@ struct NotebookCard: View {
         .buttonStyle(.plain)
         .contextMenu { NotebookMenu(nb: nb, actions: actions) }
         .dropDestination(for: String.self) { paths, _ in actions.move(paths, into: nb.path, store) }
+        .task(id: "\(nb.path)|\(store.notebooksVersion)|\(store.openBoard == nil)") {
+            let boards: [String] = nb.allBoards.map { $0.board.path }
+            let root = store.folder
+            cover = await Task.detached(priority: .utility) { NotebookCard.newestThumb(root, boards) }.value
+        }
+    }
+
+    /// The picture (thumb.png) of the board drawn last among `boards`, by the picture's own time.
+    nonisolated static func newestThumb(_ root: URL, _ boards: [String]) -> UIImage? {
+        var best: URL?
+        var bestAt = Date.distantPast
+        for b in boards {
+            let u = root.appendingPathComponent(b, isDirectory: true).appendingPathComponent(BoardThumb.file)
+            guard let at = (try? u.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate else { continue }
+            if at > bestAt { bestAt = at; best = u }
+        }
+        return best.flatMap { UIImage(contentsOfFile: $0.path) }
     }
 }
 
