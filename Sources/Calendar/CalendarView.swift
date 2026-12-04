@@ -44,6 +44,8 @@ struct CalThing: Identifiable {
         case .event: return nil
         }
     }
+    /// The day it is drawn on (the id's last part), which a repeat's tick is for.
+    var day: String? { id.split(separator: "|").last.map(String.init) }
 
     var timeText: String {
         switch kind {

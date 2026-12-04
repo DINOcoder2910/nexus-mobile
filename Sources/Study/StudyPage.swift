@@ -141,6 +141,7 @@ struct StudyPage: View {
                         Label("Paper 1: drill, timed paper, mistakes, 1B", systemImage: "checklist")
                     }
                     .accessibilityIdentifier("study-physics")
+                    StudyToolRows(chemistry: false) // the grapher, as on the laptop's Study tools
                 }
             }
             if Econ.has(store, s.workstream) {
@@ -167,8 +168,10 @@ struct StudyPage: View {
                         Label("No-calculator drill: three-minute rounds", systemImage: "gauge.with.dots.needle.67percent")
                     }
                     .accessibilityIdentifier("tool-maths-drill")
+                    StudyToolRows(chemistry: false)
                 }
             }
+
                         UnitsSection(study: s, openTheme: themeLink, openUnit: unitLink)
             Section {
                 if s.decks.isEmpty {

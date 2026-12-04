@@ -91,6 +91,8 @@ struct TickRing: View {
     @Environment(NexusStore.self) private var store
     let task: NexusTask
     var day: String? = nil
+    /// smaller on a chip or a calendar block (16)
+    var size: CGFloat = 22
 
     var body: some View {
         let color = store.color(task)
@@ -102,11 +104,11 @@ struct TickRing: View {
                 Circle().strokeBorder(color, lineWidth: 1.8)
                 if done {
                     Circle().fill(color)
-                    Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(.white)
+                    Image(systemName: "checkmark").font(.system(size: size * 0.5, weight: .bold)).foregroundStyle(.white)
                 }
             }
-            .frame(width: 22, height: 22)
-            .padding(.top, 1)
+            .frame(width: size, height: size)
+            .padding(.top, size < 22 ? 0 : 1)
             .contentShape(Rectangle().inset(by: -8))
         }
         .buttonStyle(.plain)
