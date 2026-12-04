@@ -36,13 +36,7 @@ enum Econ {
         SharedBackend.useClaude { system, blocks, model in
             final class Box: @unchecked Sendable { var v = JSONValue.object([("error", .string("Claude didn't answer"))]) }
             let box = Box(), done = DispatchSemaphore(value: 0)
-            let parts: [ClaudeBlock] = ((try? JSONValue.parse(blocks))?.array ?? []).compactMap { b in
-                switch b["type"]?.string {
-                case "text": return b["text"]?.string.map { .text($0) }
-                case "image": return b["source"]?["data"]?.string.map { .image(mediaType: b["source"]?["media_type"]?.string ?? "image/png", base64: $0) }
-                default: return nil
-                }
-            }
+            let parts: [ClaudeBlock] = ((try? JSONValue.parse(blocks))?.array ?? []).compactMap(ClaudeBlock.from)
             let req = ClaudeRequest(model: model, system: system, messages: [ClaudeMessage(role: "user", content: parts)], maxTokens: 4096)
             Task.detached {
                 do {

@@ -4,8 +4,9 @@ import NexusCore
 /// The question bank of each subject with a study folder, read and written by the laptop's own backend (nexus
 /// `desktop/backend/src/bank.rs`, through NexusCore's SharedBackend): the papers, their questions as the laptop sorted them, the marks,
 /// pins and bookmarks, how much is written on each question (read from the papers' boards), where its markscheme is, and Mark as
-/// question. Nothing of it is worked out here, so the iPad and iPhone show what the laptop shows. Sorting a paper stays on the laptop
-/// (its decision model runs there or on the G14).
+/// question. Nothing of it is worked out here, so the iPad and iPhone show what the laptop shows. Sorting a paper and writing a
+/// markscheme run here too, on the same code (the decision model on the G14 when it can be reached, Claude for the rest), so neither
+/// needs the laptop open.
 @Observable
 final class BankLibrary {
     static let shared = BankLibrary()
@@ -302,6 +303,88 @@ final class BankLibrary {
     func fix(_ store: NexusStore, _ id: String, paper: String, q: String, _ set: [(String, JSONValue?)]) {
         change(store, id, "bankFix", [("paper", .string(paper)), ("q", .string(q)), ("set", .object(set.map { ($0.0, $0.1 ?? .null) }))],
                file: Self.questionsFile, failed: "Couldn't save the question bank")
+    }
+
+    // MARK: sorting and markschemes here (no laptop needed)
+
+    /// What is running on a paper (its path): "Sorting…", "Sorting 3 of 12…", "Claude is checking 4…", "Writing a markscheme…".
+    private(set) var busy: [String: String] = [:]
+
+    /// The decision model beside the hub (decide.rs `on_hub`: the hub's address, port 8749), for the backend's sort. Over plain
+    /// http only (the iPad's backend has no TLS); when it can't be reached the sort asks Claude for every question instead.
+    static func useDecider() {
+        guard let h = HubAsk.hub, h.url.scheme == "http", let host = h.url.host else { return }
+        setenv("NEXUS_DECIDE_URL", "http://\(host):8749", 1)
+    }
+
+    /// Sort a paper's questions on this device, as the laptop's Sort does (bank.rs `bankSort`: its questions found, then the G14's
+    /// decision model and Claude), written to the subject's questions.yaml and synced.
+    func sort(_ store: NexusStore, _ id: String, paper: String) {
+        run(store, id, paper: paper, cmd: "bankSort", start: "Sorting…", file: Self.questionsFile, failed: "Couldn't sort it") { v in
+            if v["already"]?.bool == true { return "Already sorted." }
+            let n = Int(v["questions"]?.number ?? 0)
+            return "Sorted \(n) question\(n == 1 ? "" : "s")" + (v["by"]?.string == "claude" ? " with Claude." : ".")
+        }
+    }
+
+    /// Claude writes a markscheme for a paper with none (bank.rs `bankMarkscheme`, mswrite.rs), saved beside it as
+    /// "<paper> markscheme.pdf" and labelled as Claude's.
+    func writeMarkscheme(_ store: NexusStore, _ id: String, paper: String) {
+        let to = String(paper.dropLast(4)) + " markscheme.pdf"
+        run(store, id, paper: paper, cmd: "bankMarkscheme", start: "Writing a markscheme…", file: nil, touched: to, failed: "Couldn't write a markscheme") { _ in
+            "Markscheme written (by Claude: check it)."
+        }
+    }
+
+    /// The last thing a sort or markscheme said, by paper, until the bank is read again.
+    private(set) var said: [String: String] = [:]
+
+    private func run(_ store: NexusStore, _ id: String, paper: String, cmd: String, start: String, file: String?, touched: String? = nil,
+                     failed: String, done: @escaping (JSONValue) -> String) {
+        guard canWrite(store), busy[paper] == nil else { return }
+        BackendClaude.install()
+        Self.useDecider()
+        busy[paper] = start
+        said[paper] = nil
+        let folder = store.folder
+        Task.detached(priority: .userInitiated) {
+            let got: Result<JSONValue, Error>
+            do {
+                let v = try await Self.job(cmd, [("id", .string(id)), ("paper", .string(paper))], folder: folder) { text in
+                    Task { @MainActor in if self.busy[paper] != nil { self.busy[paper] = text } }
+                }
+                got = .success(v)
+            } catch {
+                got = .failure(error)
+            }
+            await MainActor.run {
+                self.busy[paper] = nil
+                switch got {
+                case .success(let v):
+                    self.said[paper] = done(v)
+                    if let w = store.snapshot.workstreams[id], let file { store.didWrite(touched: [w.folder + "/" + file]) }
+                    else if let touched { store.didWrite(touched: [touched]) } else { store.didWrite() }
+                case .failure(let e):
+                    self.said[paper] = "\(failed): \(e)"
+                }
+                self.refresh(id, store: store)
+            }
+        }
+    }
+
+    /// A backend job started and asked after until it is done, its progress in words as it goes (bank.rs's sort reports
+    /// `{done, of, step}`; the Claude step `{step: "claude", checking}`).
+    private static func job(_ cmd: String, _ args: [(String, JSONValue)], folder: URL, progress: @escaping (String) -> Void) async throws -> JSONValue {
+        let up = try SharedBackend.shared.call(cmd, args, folder: folder)
+        guard let job = up["job"] else { return up }
+        while true {
+            try await Task.sleep(for: .milliseconds(900))
+            let v = try SharedBackend.shared.call("claudeJob", [("job", job)], folder: folder)
+            if v["done"]?.bool == true { return v["value"] ?? .null }
+            guard let p = v["progress"] else { continue }
+            if p["step"]?.string == "claude" { progress("Claude is checking \(Int(p["checking"]?.number ?? 0))…") }
+            else if let of = p["of"]?.number { progress("Sorting \(Int(p["done"]?.number ?? 0) + 1) of \(Int(of))…") }
+        }
     }
 
     /// Mark as question (from a board): the box becomes the board's next question, with the words under it read off a printout.

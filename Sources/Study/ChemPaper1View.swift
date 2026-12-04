@@ -121,7 +121,7 @@ struct ChemPaper1View: View {
             switch r {
             case .success(let v):
                 let s = P1Set(v)
-                if s.questions.isEmpty { problem = "No questions for that yet: sort more papers in the Question bank on the laptop, or switch more units on." }
+                if s.questions.isEmpty { problem = "No questions for that yet: sort more papers in the Question bank, or switch more units on." }
                 else { runTimed = t; running = s }
             case .failure(let e): problem = "\(e)"
             }
