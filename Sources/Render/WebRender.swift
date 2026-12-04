@@ -194,3 +194,32 @@ enum ChemRender {
 
     struct ChemError: Error, Sendable { let message: String }
 }
+
+/// The tutor's picture widgets (a circuit, an economics diagram, a titration curve, vectors, forces) drawn by the laptop's own code
+/// (render.html's nexusWidget, from nexus desktop/src/tutor widgets.ts and diagrams.ts) as a PNG at 3x on a white card, with its size in
+/// board units and, for a diagram with axes, where its own coordinates are in the picture.
+@MainActor
+enum WidgetRender {
+    struct Picture: Sendable { let png: Data; let w: Double; let h: Double; let plot: [String: Double]?; let xr: [Double]; let yr: [Double] }
+
+    static func picture(_ step: JSONValue) async -> Result<Picture, ChemRender.ChemError> {
+        guard let data = step.text.data(using: .utf8), let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+        else { return .failure(.init(message: "the widget isn't readable")) }
+        let got: Result<Picture, ChemRender.ChemError>? = await WebRender.shared.run { (web: WKWebView) -> Result<Picture, ChemRender.ChemError>? in
+            guard let r = try? await web.callAsyncJavaScript("return await window.nexusWidget(step)", arguments: ["step": obj], in: nil, contentWorld: .page) as? [String: Any]
+            else { return .failure(.init(message: "the widget drawings didn't load")) }
+            if let e = r["error"] as? String { return .failure(.init(message: e)) }
+            guard let b64 = r["png"] as? String, let png = Data(base64Encoded: b64), let w = (r["w"] as? NSNumber)?.doubleValue, let h = (r["h"] as? NSNumber)?.doubleValue, w > 0, h > 0
+            else { return .failure(.init(message: "no picture")) }
+            var plot: [String: Double]?, xr: [Double] = [], yr: [Double] = []
+            if let p = r["plot"] as? [String: Any] {
+                var o: [String: Double] = [:]
+                for k in ["X0", "X1", "Y0", "Y1"] { if let v = (p[k] as? NSNumber)?.doubleValue { o[k] = v } }
+                xr = (p["x"] as? [NSNumber])?.map(\.doubleValue) ?? []; yr = (p["y"] as? [NSNumber])?.map(\.doubleValue) ?? []
+                if o.count == 4, xr.count == 2, yr.count == 2 { plot = o }
+            }
+            return .success(Picture(png: png, w: w, h: h, plot: plot, xr: xr, yr: yr))
+        }
+        return got ?? .failure(.init(message: "the widget drawings didn't load"))
+    }
+}

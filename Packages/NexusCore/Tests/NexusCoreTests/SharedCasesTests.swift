@@ -336,6 +336,13 @@ final class SharedCasesTests: XCTestCase {
                 XCTAssertNil(swift.step, "step (Swift): \(about) is refused")
             }
         }
+        // which model answers on Auto (the core's rule, the same on the laptop)
+        let auto = c["autoModel"]?.array ?? []
+        XCTAssertFalse(auto.isEmpty)
+        for x in auto {
+            XCTAssertEqual(RustCore.autoModel(words: x["words"]?.string ?? "", check: x["check"]?.bool == true, image: x["image"]?.bool == true),
+                           x["expect"]?.string, "autoModel: \(x["about"]?.string ?? "")")
+        }
         let maths = c["maths"]?.array ?? []
         XCTAssertFalse(maths.isEmpty)
         for x in maths {

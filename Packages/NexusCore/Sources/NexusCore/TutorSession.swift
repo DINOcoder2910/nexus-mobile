@@ -172,6 +172,8 @@ public struct TutorSession: Equatable {
         public let lines: [String]
         public let yourTurn: String?
         public let stopped: Bool
+        /// The model that answered ("claude-opus-…", "sonnet"), if the turn kept it.
+        public var model: String? = nil
     }
 
     /// The chat: every turn, oldest first.
@@ -188,7 +190,7 @@ public struct TutorSession: Equatable {
                 case .step(let st): if st.type == "yourturn", let a = st.ask, !a.isEmpty { ask = a }
                 }
             }
-            return ChatTurn(q: you(t), lines: lines, yourTurn: ask, stopped: stopped)
+            return ChatTurn(q: you(t), lines: lines, yourTurn: ask, stopped: stopped, model: t.model)
         }
     }
 

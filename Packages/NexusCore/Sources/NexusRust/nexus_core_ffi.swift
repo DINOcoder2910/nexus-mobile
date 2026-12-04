@@ -2307,6 +2307,19 @@ public func setZone(zone: HostZone?)  {try! rustCall() {
 }
 }
 /**
+ * Which model answers on Auto: Opus for a worked solution, an exam-style question, Check my work or a picture of a question; else Sonnet.
+ */
+public func tutorAutoModel(words: String, check: Bool, image: Bool) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_tutor_auto_model(
+        FfiConverterString.lower(words),
+        FfiConverterBool.lower(check),
+        FfiConverterBool.lower(image),uniffiCallStatus
+    )
+})
+}
+/**
  * Events (JSON array, as the reader gives them) as beats: `[{"say", "steps"}]`.
  */
 public func tutorBeats(events: String) -> String  {
@@ -2322,6 +2335,16 @@ public func tutorCheckStep(raw: String) -> StepCheck  {
         uniffiCallStatus in
     uniffi_nexus_core_ffi_fn_func_tutor_check_step(
         FfiConverterString.lower(raw),uniffiCallStatus
+    )
+})
+}
+/**
+ * The widgets drawn as pictures and the quality rules, added to the iPad's steps guide.
+ */
+public func tutorPictureWidgetsPrompt() -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_tutor_picture_widgets_prompt(uniffiCallStatus
     )
 })
 }
@@ -2445,10 +2468,16 @@ private let initializationResult: InitializationResult = {
     if (uniffi_nexus_core_ffi_checksum_func_set_zone() != 7412) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_nexus_core_ffi_checksum_func_tutor_auto_model() != 5467) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_nexus_core_ffi_checksum_func_tutor_beats() != 51600) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_func_tutor_check_step() != 25175) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_tutor_picture_widgets_prompt() != 60689) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_func_tutor_read_reply() != 58435) {

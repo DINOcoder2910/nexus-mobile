@@ -58,6 +58,14 @@ final class TutorTests: XCTestCase {
         for t in TutorSteps.stepTypes { XCTAssertTrue(TutorSteps.prompt.contains("\"" + t + "\""), t) }
         XCTAssertFalse(TutorSteps.iPadPrompt.contains("\"on\":\"screen\""), "the iPad has no screen overlay")
         XCTAssertTrue(TutorSteps.iPadPrompt.contains("\"kind\":\"lewis\""), "the iPad draws the laptop's chemistry diagrams too (Sources/Render)")
+        XCTAssertTrue(TutorSteps.iPadPrompt.contains("\"kind\":\"circuit\""), "the picture widgets too")
+        XCTAssertFalse(TutorSteps.iPadPrompt.contains("\"kind\":\"space\""), "no live widgets on the iPad")
+        // a widget keeps its description for the picture; empty axes are fine when they are named for curves to come
+        let w = step(#"{"type":"widget","kind":"econ","id":"e1","at":"A1","curves":[{"name":"D","from":[1,9],"to":[9,2]}]}"#)
+        XCTAssertEqual(w?.kind, "econ"); XCTAssertEqual(w?.widget?["curves"]?.array?.count, 1); XCTAssertNotNil(w?.at)
+        XCTAssertNil(step(#"{"type":"widget","kind":"space","lines":["A = (1, 2, 3)"]}"#))
+        XCTAssertNotNil(step(#"{"type":"graph","id":"g1","x":[0,10],"y":[0,5]}"#))
+        XCTAssertNil(step(#"{"type":"graph","x":[0,10],"y":[0,5]}"#))
         let sys = TutorPrompt.iPadSystem(name: "Sam")
         XCTAssertTrue(sys.contains("Sam's study app") && sys.contains("tutor button") && sys.contains("<handwriting>"))
         XCTAssertEqual(TutorPrompt.iPadSystem(name: "Sam"), sys, "the same every turn, so it caches")
