@@ -1,5 +1,5 @@
 name: laptop-mac
-# The LAPTOP app (repository nexus, private) built for a Mac: its friends edition, Apple silicon, ad-hoc signed, as a .dmg. It runs
+# The LAPTOP app (repository nexus, private) built for a Mac: its friends edition, one universal app (Apple silicon and Intel), ad-hoc signed, as a .dmg. It runs
 # here because this repository is public (free Mac minutes) and nexus has none; nexus is checked out with a read-only deploy key
 # (secret NEXUS_DEPLOY_KEY). The build itself is nexus's tools/build-mac.mjs, which keeps this public log to error lines only.
 # tools/laptop-mac/README.md says how it is started.
@@ -68,7 +68,7 @@ jobs:
       - name: Packages
         working-directory: nexus
         run: |
-          rustup target add aarch64-apple-darwin > /dev/null
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin > /dev/null
           npm ci --ignore-scripts --no-audit --no-fund --loglevel=error > /dev/null
           (cd desktop && npm ci --no-audit --no-fund --loglevel=error > /dev/null)
       - name: Build (and screenshots)
