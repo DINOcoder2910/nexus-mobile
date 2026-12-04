@@ -352,6 +352,13 @@ struct TimeView: View {
                     }
                     .accessibilityIdentifier("focus-setup-link")
                 } footer: { Text("Your allowed apps while focusing, and back to Nexus when you open another one.") }
+                // today's planned tasks with an estimate: time spent on each against it (as the laptop's Against the plan)
+                let planned = againstPlan()
+                if !planned.isEmpty {
+                    Section {
+                        ForEach(planned, id: \.task.id) { row in planRow(row) }
+                    } header: { Text("Against the plan") } footer: { Text(planTotal(planned)) }
+                }
                 if !tracker.problems.isEmpty {
                     Section { ForEach(tracker.problems, id: \.self) { Text($0).font(.nx(.caption)).foregroundStyle(Theme.soon) } }
                 }
@@ -389,6 +396,42 @@ struct TimeView: View {
             Button("Cancel", role: .cancel) { noting = nil }
         }
         .refreshable { store.reload() }
+    }
+
+    /// A planned task with its estimate and the time spent on it (seconds).
+    struct PlanSpent { let task: NexusTask; let estimate: TimeInterval; let spent: TimeInterval }
+
+    private func againstPlan() -> [PlanSpent] {
+        var out: [PlanSpent] = []
+        for t in store.planning.todayPlan {
+            guard let hours = store.planning.estimate(t), hours > 0 else { continue }
+            let est: TimeInterval = hours * 3600
+            let spent: TimeInterval = tracker.seconds(t.id, in: store.snapshot)
+            out.append(PlanSpent(task: t, estimate: est, spent: spent))
+        }
+        return out
+    }
+
+    private func planTotal(_ rows: [PlanSpent]) -> String {
+        var est: TimeInterval = 0
+        var spent: TimeInterval = 0
+        for r in rows { est += r.estimate; spent += r.spent }
+        return "\(TimeLog.spent(spent)) of \(TimeLog.spent(est)) estimated"
+    }
+
+    private func planRow(_ r: PlanSpent) -> some View {
+        let over: Bool = r.spent > r.estimate
+        let part: Double = r.estimate > 0 ? min(1, r.spent / r.estimate) : 0
+        return HStack(spacing: 10) {
+            if r.task.done { Image(systemName: "checkmark").font(.nx(.caption)).foregroundStyle(.secondary) }
+            Text(r.task.title).lineLimit(1).foregroundStyle(r.task.done ? .secondary : .primary)
+            Spacer(minLength: 8)
+            ProgressView(value: part).frame(width: 80).tint(over ? Theme.soon : Color.accentColor)
+            Text("\(r.spent > 0 ? TimeLog.spent(r.spent) : "–") / \(TimeLog.spent(r.estimate))")
+                .font(.nx(.caption)).monospacedDigit().foregroundStyle(over ? Theme.soon : .secondary)
+                .frame(minWidth: 84, alignment: .trailing)
+        }
+        .accessibilityIdentifier("time-plan-row")
     }
 
     private func header(days: [String], per: [TimeInterval], today: String, now: Date) -> some View {
