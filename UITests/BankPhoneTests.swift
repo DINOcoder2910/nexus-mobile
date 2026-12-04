@@ -259,8 +259,14 @@ final class BankPhoneTests: XCTestCase {
         if el("bank-fold-all").label.contains("Show all") { tap("bank-fold-all", "no Show all in full"); sleep(1) }
         tap("bank-fold-all", "no Collapse all")
         // the list redraws every card: wait for the picture to go rather than looking once after a second (Dec 2 run)
-        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: el("bank-card-clip-2"))
-        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 8), .completed, "Collapse all left the questions in full")
+        var gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: el("bank-card-clip-2"))
+        if XCTWaiter().wait(for: [gone], timeout: 8) != .completed && el("bank-fold-all").label.contains("Collapse") {
+            // a tap while the list still glided (after Hide markschemes) only stops it: the button still says Collapse all (Dec 4)
+            sleep(1); tap("bank-fold-all", "no Collapse all")
+            gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: el("bank-card-clip-2"))
+            XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 8), .completed, "Collapse all left the questions in full")
+        }
+        XCTAssertFalse(el("bank-card-clip-2").exists, "Collapse all left the questions in full")
         shot("\(p)-bank-list-collapsed")
         tap("bank-fold-all", "no Show all in full")
         XCTAssertTrue(el("bank-card-clip-2").waitForExistence(timeout: 10), "Show all in full didn't bring the questions back")
