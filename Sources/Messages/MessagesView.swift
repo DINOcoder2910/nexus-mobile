@@ -105,7 +105,7 @@ struct MessagesView: View {
                         if let st = r.status {
                             Text("◉ " + st).font(.nx(.footnote)).foregroundStyle(Theme.accent).lineLimit(1).accessibilityIdentifier("msg-conv-status")
                         } else {
-                            Text(r.last).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(1)
+                            Text(MsgRich.plain(r.last)).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(1)
                         }
                     }
                     Spacer(minLength: 4)
@@ -334,7 +334,7 @@ struct MsgChat: View {
                     if m.deleted {
                         Text(m.mine ? "You deleted this message" : "This message was deleted").font(.nx(.subheadline)).italic().foregroundStyle(Kit.muted)
                     } else if !m.text.isEmpty && m.text != m.card?.title {
-                        Text(m.text).font(.nx(.body)).foregroundStyle(Kit.ink).textSelection(.enabled)
+                        Text(MsgRich.attributed(m.text)).font(.nx(.body)).foregroundStyle(Kit.ink).tint(Theme.accent).textSelection(.enabled)
                     }
                     HStack(spacing: 4) {
                         Spacer(minLength: 0)

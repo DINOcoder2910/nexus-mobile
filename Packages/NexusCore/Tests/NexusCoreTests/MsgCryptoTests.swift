@@ -60,6 +60,20 @@ final class MsgCryptoTests: XCTestCase {
         XCTAssertEqual(MsgModel.splitInvite("nx-abc").code, "nx-abc")
     }
 
+    /// links and marks, as the laptop's messages/format.tsx: a link's own _ is not a mark
+    func testRichText() {
+        let s = MsgRich.spans("*Bold* plan: _redo_ ~unit 7~ then `pH = -log[H+]` at https://example.com/a_b_c")
+        XCTAssertEqual(s.first, MsgRich.Span("Bold", bold: true))
+        XCTAssertTrue(s.contains(MsgRich.Span("redo", italic: true)))
+        XCTAssertTrue(s.contains(MsgRich.Span("unit 7", strike: true)))
+        XCTAssertTrue(s.contains(MsgRich.Span("pH = -log[H+]", code: true)))
+        XCTAssertEqual(s.last, MsgRich.Span("https://example.com/a_b_c", link: "https://example.com/a_b_c"))
+        XCTAssertEqual(MsgRich.plain("*Bold* plan: _redo_ ~unit 7~ then `x`"), "Bold plan: redo unit 7 then x")
+        XCTAssertEqual(MsgRich.spans("2*3*4 and snake_case_name"), [MsgRich.Span("2*3*4 and snake_case_name")])
+        XCTAssertEqual(MsgRich.spans("```\nlet x = 1\n```"), [MsgRich.Span("let x = 1", code: true)])
+        XCTAssertEqual(MsgRich.links("see https://a.org and http://b.net/x."), ["https://a.org", "http://b.net/x"])
+    }
+
     /// pins (shared, latest first, an unpin takes it off) and @mentions, as the laptop's msg.rs
     func testPinsAndMentions() throws {
         let lines = try [
