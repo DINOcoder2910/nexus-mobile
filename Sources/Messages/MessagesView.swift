@@ -15,6 +15,8 @@ struct MessagesView: View {
     @State private var sheet: MsgSheet?
     @State private var query = ""
     @State private var showArchived = false
+    /// All · Unread · Groups over the list, as the laptop's chips
+    @State private var only = "all"
 
     var body: some View {
         Group {
@@ -86,7 +88,23 @@ struct MessagesView: View {
                 }
                 .accessibilityIdentifier("msg-archived")
             }
-            ForEach(rows.filter { $0.archived == showArchived }) { r in
+            if !showArchived && query.isEmpty {
+                let unread = rows.filter { !$0.archived && ($0.unread > 0 || $0.marked) }
+                HStack {
+                    Picker("Show", selection: $only) {
+                        Text("All").tag("all")
+                        Text(unread.isEmpty ? "Unread" : "Unread \(unread.count)").tag("unread")
+                        Text("Groups").tag("groups")
+                    }
+                    .pickerStyle(.segmented).frame(maxWidth: 300).accessibilityIdentifier("msg-chips")
+                    Spacer()
+                    if only == "unread" && !unread.isEmpty {
+                        Button("Mark all read") { Task { for r in unread { await msg.markRead(r.id) } } }
+                            .font(.nx(.footnote, .semibold)).buttonStyle(.borderless).accessibilityIdentifier("msg-read-all")
+                    }
+                }
+            }
+            ForEach(rows.filter { $0.archived == showArchived && (showArchived || only == "all" || (only == "unread" ? $0.unread > 0 || $0.marked || $0.id == open : $0.kind != "dm")) }) { r in
                 rowButton(r)
                     .swipeActions(edge: .trailing) {
                         Button { msg.setFlag(r.id, archived: !r.archived) } label: { Label(r.archived ? "Unarchive" : "Archive", systemImage: r.archived ? "tray.and.arrow.up" : "archivebox") }.tint(Kit.muted)
