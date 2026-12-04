@@ -13,6 +13,7 @@ struct MessagesView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var open: String?
     @State private var sheet: MsgSheet?
+    @State private var query = ""
 
     var body: some View {
         Group {
@@ -55,7 +56,47 @@ struct MessagesView: View {
     }
 
     private var list: some View {
-        List(msg.rows) { r in
+        List {
+            // words in any chat (as the laptop's search): a tap opens that chat
+            let hits = msg.search(query)
+            if !hits.isEmpty {
+                Section("In messages") {
+                    ForEach(hits, id: \.id) { h in
+                        Button { open = h.conv; query = "" } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(h.title).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink).lineLimit(1)
+                                Text(h.line).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(2)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("msg-hit")
+                    }
+                }
+            }
+            ForEach(msg.rows) { r in rowButton(r) }
+        }
+        .searchable(text: $query, prompt: "Find words in any chat")
+        .listStyle(.plain)
+        .overlay {
+            if msg.rows.isEmpty {
+                Text("No chats yet. Start one with New chat.").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+            }
+        }
+        .safeAreaInset(edge: .top) { banner }
+    }
+
+    private var banner: some View {
+        HStack(spacing: 5) {
+            Image(systemName: "lock.fill").font(.system(size: 11))
+            Text("End-to-end encrypted").font(.nx(.caption, .medium))
+            if let p = msg.problem { Text("· \(p)").font(.nx(.caption)).foregroundStyle(Theme.late).lineLimit(1) }
+            Spacer()
+        }
+        .foregroundStyle(Theme.accent).padding(.horizontal, 16).padding(.vertical, 6)
+    }
+
+    private func rowButton(_ r: MessagesService.Row) -> some View {
             Button { open = r.id } label: {
                 HStack(spacing: 10) {
                     MsgAvatar(name: r.title, group: r.kind != "dm")
@@ -64,7 +105,7 @@ struct MessagesView: View {
                         if let st = r.status {
                             Text("◉ " + st).font(.nx(.footnote)).foregroundStyle(Theme.accent).lineLimit(1).accessibilityIdentifier("msg-conv-status")
                         } else {
-                            Text(r.last).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(1)
+                            Text(MsgRich.plain(r.last)).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(1)
                         }
                     }
                     Spacer(minLength: 4)
@@ -79,22 +120,6 @@ struct MessagesView: View {
             .buttonStyle(.plain)
             .listRowBackground(open == r.id ? Kit.selected : Color.clear)
             .accessibilityIdentifier("msg-conv")
-        }
-        .listStyle(.plain)
-        .overlay {
-            if msg.rows.isEmpty {
-                Text("No chats yet. Start one with New chat.").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
-            }
-        }
-        .safeAreaInset(edge: .top) {
-            HStack(spacing: 5) {
-                Image(systemName: "lock.fill").font(.system(size: 11))
-                Text("End-to-end encrypted").font(.nx(.caption, .medium))
-                if let p = msg.problem { Text("· \(p)").font(.nx(.caption)).foregroundStyle(Theme.late).lineLimit(1) }
-                Spacer()
-            }
-            .foregroundStyle(Theme.accent).padding(.horizontal, 16).padding(.vertical, 6)
-        }
     }
 }
 
@@ -194,6 +219,7 @@ struct MsgChat: View {
     @FocusState private var focused: Bool
     @State private var forwarding: MsgItem?
     @State private var polling = false
+    @Environment(NexusStore.self) private var store
     private let quick = ["👍", "❤️", "😂", "😮", "😢", "🙏"]
 
     private var items: [MsgItem] { msg.messages(conv) }
@@ -263,6 +289,9 @@ struct MsgChat: View {
             }
         }
         .task { await msg.markRead(conv) }
+        // what's typed stays with the chat on this device until it's sent
+        .onAppear { if text.isEmpty { text = UserDefaults.standard.string(forKey: "msg-draft-" + conv) ?? "" } }
+        .onChange(of: text) { _, v in UserDefaults.standard.set(v, forKey: "msg-draft-" + conv) }
         .onChange(of: items.count) { _, _ in Task { await msg.markRead(conv) } }
         .onChange(of: photo) { _, p in if let p { sendPhoto(p) } }
         .sheet(item: $forwarding) { m in MsgForwardSheet(from: conv, item: m) }
@@ -277,6 +306,22 @@ struct MsgChat: View {
                 VStack(alignment: .leading, spacing: 4) {
                     if m.fwd { Label("Forwarded", systemImage: "arrowshape.turn.up.right").font(.nx(.caption2)).italic().foregroundStyle(Kit.faint) }
                     if let p = m.poll { MsgPollBody(conv: conv, id: m.id, poll: p, me: msg.me) }
+                    if let card = m.card, !m.deleted {
+                        HStack(spacing: 8) {
+                            Image(systemName: "checklist").foregroundStyle(Theme.accent)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(card.title).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
+                                if let d = card.due { Text("due " + d).font(.nx(.caption)).foregroundStyle(Kit.faint) }
+                            }
+                            Spacer(minLength: 6)
+                            if !m.mine {
+                                Button("Add to my tasks") { store.add(title: card.title, workstream: nil, due: card.due) }
+                                    .font(.nx(.caption, .semibold)).buttonStyle(.bordered).accessibilityIdentifier("msg-card-add")
+                            }
+                        }
+                        .padding(8).background(RoundedRectangle(cornerRadius: 10).fill(Kit.paper))
+                        .accessibilityElement(children: .contain).accessibilityIdentifier("msg-card")
+                    }
                     if let n = m.replyName {
                         VStack(alignment: .leading, spacing: 1) {
                             Text(n).font(.nx(.caption, .semibold))
@@ -288,8 +333,8 @@ struct MsgChat: View {
                     if let f = m.file, !m.deleted { MsgFileBody(conv: conv, id: m.id, file: f) }
                     if m.deleted {
                         Text(m.mine ? "You deleted this message" : "This message was deleted").font(.nx(.subheadline)).italic().foregroundStyle(Kit.muted)
-                    } else if !m.text.isEmpty {
-                        Text(m.text).font(.nx(.body)).foregroundStyle(Kit.ink).textSelection(.enabled)
+                    } else if !m.text.isEmpty && m.text != m.card?.title {
+                        Text(MsgRich.attributed(m.text)).font(.nx(.body)).foregroundStyle(Kit.ink).tint(Theme.accent).textSelection(.enabled)
                     }
                     HStack(spacing: 4) {
                         Spacer(minLength: 0)
