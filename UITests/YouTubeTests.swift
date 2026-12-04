@@ -82,7 +82,7 @@ class YouTubeTests: XCTestCase {
         XCTAssertTrue(el("yt-line-3").exists, "the transcript's last line is missing")
         line.tap()
         let snap = el("yt-snap")
-        XCTAssertTrue(waitLabel(snap, "2:16"), "tapping a line didn't go to its second (\(snap.label))")
+        XCTAssertTrue(waitLabel(snap, "2:16", 30), "tapping a line didn't go to its second (\(snap.label))")
         sleep(1)
         shot("youtube-1-transcript-\(tag)")
         if dark { return }
@@ -90,30 +90,36 @@ class YouTubeTests: XCTestCase {
         // Snap: the frame onto Chemistry HL's Videos board
         snap.tap()
         let said = el("yt-said")
-        XCTAssertTrue(waitLabel(said, "saved to Vectors in 3D"), "Snap didn't save (\(said.exists ? said.label : "nothing said"))")
-        XCTAssertTrue(el("yt-snaps").waitForExistence(timeout: 5), "the snapped frame isn't in the strip")
+        // (the page's web view makes each query slow: generous waits)
+        XCTAssertTrue(waitLabel(said, "saved to Vectors in 3D", 40), "Snap didn't save (\(said.exists ? said.label : "nothing said"))")
+        // the strip of this visit's frames (the iPad: the iPhone leaves it out for room)
+        if !phone { XCTAssertTrue(el("yt-snaps").waitForExistence(timeout: 10), "the snapped frame isn't in the strip") }
 
-        // two lines picked and added as one block
-        el("yt-pick-0").tap()
-        el("yt-pick-1").tap()
-        XCTAssertTrue(waitLabel(el("yt-picked"), "2 picked"), "the picks aren't counted")
+        // two lines picked and added as one block (the iPhone's shorter list scrolled back to its top first)
+        if phone { el("yt-lines").swipeDown() }
+        let pick0 = el("yt-pick-0"), pick1 = el("yt-pick-1")
+        XCTAssertTrue(pick0.waitForExistence(timeout: 10), "no + on the first line")
+        pick0.tap()
+        XCTAssertTrue(pick1.waitForExistence(timeout: 10), "no + on the second line")
+        pick1.tap()
+        XCTAssertTrue(waitLabel(el("yt-picked"), "2 picked", 30), "the picks aren't counted")
         el("yt-add-lines").tap()
-        XCTAssertTrue(waitLabel(said, "2 lines added to Vectors in 3D"), "the lines weren't added (\(said.label))")
+        XCTAssertTrue(waitLabel(said, "2 lines added to Vectors in 3D", 40), "the lines weren't added (\(said.label))")
         shot("youtube-2-saved")
 
         // the description and its chapters
         let about = app.segmentedControls.buttons["Description"].firstMatch
         XCTAssertTrue(about.waitForExistence(timeout: 5), "no Description tab")
         about.tap()
-        XCTAssertTrue(el("yt-chapter-1").waitForExistence(timeout: 5), "no chapters")
-        XCTAssertTrue(waitLabel(el("yt-desc"), "Lines and planes"), "no description")
+        XCTAssertTrue(el("yt-chapter-1").waitForExistence(timeout: 15), "no chapters")
+        XCTAssertTrue(waitLabel(el("yt-desc"), "Lines and planes", 30), "no description")
         el("yt-chapter-2").tap()
-        XCTAssertTrue(waitLabel(snap, "10:02"), "a chapter didn't go to its second")
+        XCTAssertTrue(waitLabel(snap, "10:02", 30), "a chapter didn't go to its second")
         shot("youtube-3-description")
 
         // the board the frame and the lines went on
         let open = el("yt-open-board")
-        XCTAssertTrue(open.waitForExistence(timeout: 5), "no Open for the board")
+        XCTAssertTrue(open.waitForExistence(timeout: 15), "no Open for the board")
         open.tap()
         sleep(3)
         shot("youtube-4-board")

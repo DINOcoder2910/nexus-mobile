@@ -332,10 +332,13 @@ struct YouTubeView: View {
         VStack(spacing: 0) {
             bar
             if size == .compact {
-                VStack(spacing: 0) {
-                    YouTubeWeb(web: model.web).frame(maxHeight: .infinity)
-                    Divider()
-                    pane.frame(maxHeight: .infinity)
+                // the iPhone: the page above (its player), the transcript taking the rest
+                GeometryReader { g in
+                    VStack(spacing: 0) {
+                        YouTubeWeb(web: model.web).frame(height: min(g.size.height * 0.42, g.size.width * 0.75))
+                        Divider()
+                        pane.frame(maxHeight: .infinity)
+                    }
                 }
             } else {
                 HStack(spacing: 0) {
@@ -418,7 +421,7 @@ struct YouTubeView: View {
             Text(model.info.title.isEmpty ? model.state.title : model.info.title)
                 .font(.headline).lineLimit(2)
                 .accessibilityIdentifier("yt-title")
-            if !model.info.channel.isEmpty {
+            if !model.info.channel.isEmpty && size != .compact {
                 Text(model.info.channel).font(.subheadline).foregroundStyle(.secondary)
             }
             HStack(spacing: 8) {
@@ -450,7 +453,7 @@ struct YouTubeView: View {
                     }
                 }
             }
-            if !model.thumbs.isEmpty {
+            if !model.thumbs.isEmpty && size != .compact {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
                         ForEach(Array(model.thumbs.prefix(8).enumerated()), id: \.offset) { _, img in
