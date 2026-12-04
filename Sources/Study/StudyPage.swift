@@ -564,6 +564,28 @@ struct UnitDetailView: View {
     @State private var pdf: PdfOpen?
     @State private var filter = StudySheets.Filter()
     @State private var browsing = false
+    @State private var classes: [UnitClass] = []
+
+    struct UnitClass: Equatable { var path: String; var title: String; var when: String }
+
+    /// the class recordings that covered this unit (nexus reading.rs readingUnitClasses through SharedBackend; no Claude)
+    private func loadClasses() async {
+        let folder = store.folder, id = workstreamId, c = code
+        for _ in 0..<30 {
+            guard let v = try? await Task.detached(priority: .utility) { try SharedBackend.shared.call("readingUnitClasses", [("id", .string(id)), ("code", .string(c))], folder: folder) }.value else { return }
+            if let b = v["building"], b != .null {
+                try? await Task.sleep(for: .seconds(1))
+                continue
+            }
+            var out: [UnitClass] = []
+            for r in v["classes"]?.array ?? [] {
+                guard let p = r["path"]?.string else { continue }
+                out.append(UnitClass(path: p, title: r["title"]?.string ?? "Class", when: r["when"]?.string ?? ""))
+            }
+            classes = out
+            return
+        }
+    }
 
     var body: some View {
         let s = StudyLibrary.shared.study(workstreamId)
@@ -594,6 +616,19 @@ struct UnitDetailView: View {
                     .accessibilityIdentifier("unit-status")
                 }
             }
+            if !classes.isEmpty {
+                Section {
+                    ForEach(classes, id: \.path) { c in
+                        NavigationLink { RecordingPage(path: c.path) } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Label(c.title, systemImage: "mic").font(.nx(.subheadline))
+                                if !c.when.isEmpty { Text(c.when).font(.nx(.caption)).foregroundStyle(Kit.muted) }
+                            }
+                        }
+                        .accessibilityIdentifier("unit-class")
+                    }
+                } header: { Text("From class") } footer: { Text("The class recordings whose words match this unit, from your question bank.") }
+            }
             Section {
                 if list.isEmpty {
                     Text("No sheet is linked to this unit yet. Sheets link by their unit folder, the codes in their names and the topics in their titles.")
@@ -611,6 +646,7 @@ struct UnitDetailView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .task(id: code) { await loadClasses() }
         .navigationTitle(code)
         .navigationBarTitleDisplayMode(.inline)
         .quickLookPreview($preview)
