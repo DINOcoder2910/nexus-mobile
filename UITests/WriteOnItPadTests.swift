@@ -124,7 +124,7 @@ final class WriteOnItPadTests: XCTestCase {
         while !yours.exists && n < 4 {
             let f = el("study-sheets-search")
             if !f.exists { openAcidsSheet() }
-            else if !((f.value as? String) ?? "").lowercased().contains("acids") { f.tap(); f.typeText("acids\n"); hideKeyboard() }
+            else if !((f.value as? String) ?? "").lowercased().contains("acids") { f.tap(); f.typeText("acids\n") } // Return puts the keyboard away
             sleep(2); n += 1
         }
         XCTAssertTrue(yours.waitForExistence(timeout: 10), "the sheet's row doesn't say Your board after writing on it")
