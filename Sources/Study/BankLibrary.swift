@@ -274,8 +274,12 @@ final class BankLibrary {
     }
 
     /// The reasons a question loses marks, as the laptop's bank asks them (bank.rs `WHY`), with their words.
-    static let whys: [(id: String, word: String)] = [("careless", "Careless slip"), ("didnt-know", "Didn't know it"),
-                                                     ("command-term", "Misread the command term"), ("time", "Ran out of time")]
+    struct Why: Hashable {
+        let id: String
+        let word: String
+    }
+    static let whys: [Why] = [Why(id: "careless", word: "Careless slip"), Why(id: "didnt-know", word: "Didn't know it"),
+                              Why(id: "command-term", word: "Misread the command term"), Why(id: "time", word: "Ran out of time")]
 
     func pin(_ store: NexusStore, _ id: String, paper: String, on: Bool) {
         change(store, id, "bankPin", [("paper", .string(paper)), ("on", .bool(on))], file: Self.marksFile, failed: "Couldn't save it")

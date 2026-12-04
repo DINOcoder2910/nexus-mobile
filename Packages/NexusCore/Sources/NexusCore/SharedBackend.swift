@@ -81,6 +81,31 @@ public final class SharedBackend: @unchecked Sendable {
 
     /// PDFKit reads the PDFs for the backend (the laptop has PDFium), handed in once.
     private static let readerOnce: Void = { setPdfReader(reader: KitReader()) }()
+
+    /// The app's way to ask Claude for the backend's one-question jobs (englishMark, englishPlanCheck, oralMark…), handed in once
+    /// at launch (ClaudeClient lives in the app, not here): `ask(system, blocks, model)` gets the message's content as the API's JSON
+    /// and answers `{"text", "model"}` or `{"error"}`. It is called on a job's own thread and may wait there.
+    public static func useClaude(_ ask: @escaping @Sendable (_ system: String, _ blocks: String, _ model: String) -> String) {
+        setClaude(kit: KitClaude(ask))
+    }
+
+    /// A job (`englishMark`, `oralMark`…) started and asked after until it is done: its value, or the backend's words as a Failure.
+    /// Call it off the main thread's work (it waits between asks).
+    public func job(_ cmd: String, _ args: [(String, JSONValue)], folder: URL, every: Duration = .milliseconds(800)) async throws -> JSONValue {
+        let up = try call(cmd, args, folder: folder)
+        guard let id = up["job"] else { return up }
+        while true {
+            try await Task.sleep(for: every)
+            let v = try call("claudeJob", [("job", id)], folder: folder)
+            if v["done"]?.bool == true { return v["value"] ?? .null }
+        }
+    }
+}
+
+final class KitClaude: ClaudeKit, @unchecked Sendable {
+    let f: @Sendable (String, String, String) -> String
+    init(_ f: @escaping @Sendable (String, String, String) -> String) { self.f = f }
+    func ask(system: String, blocks: String, model: String) -> String { f(system, blocks, model) }
 }
 
 /// What the backend asks of a PDF, answered with PDFKit (nexus core/ffi `PdfKit`): the page sizes as a board lays the printout out

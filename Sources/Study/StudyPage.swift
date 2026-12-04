@@ -156,6 +156,16 @@ struct StudyPage: View {
                     .accessibilityIdentifier("study-physics")
                 }
             }
+            if Econ.has(store, s.workstream) {
+                Section {
+                    NavigationLink {
+                        EconHome(workstreamId: workstreamId)
+                    } label: {
+                        Label("Paper 1: write and get marked, diagrams, terms, examples, evaluation", systemImage: "chart.line.uptrend.xyaxis")
+                    }
+                    .accessibilityIdentifier("study-econ")
+                }
+            }
             if MathsPrepLibrary.isMaths(s.workstream.name) {
                 Section {
                     NavigationLink {
