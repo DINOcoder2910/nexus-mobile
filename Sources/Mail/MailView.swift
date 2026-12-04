@@ -391,6 +391,9 @@ struct MailReader: View {
     /// what Claude read in it: its line, the sender's class, the suggestions (mailSuggested)
     @State private var read: MailBox.Read?
     @State private var busy = false
+    /// Make a task: the line in the box (a deadline the email names already in it), while the box is up
+    @State private var taskLine = ""
+    @State private var makingTask = false
     @Environment(NexusStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -437,6 +440,11 @@ struct MailReader: View {
         .background(Kit.rests)
         .navigationBarTitleDisplayMode(.inline)
         .quickLookPreview($preview)
+        .alert("Make a task from this email", isPresented: $makingTask) {
+            TextField("The task", text: $taskLine).accessibilityIdentifier("mail-task-line")
+            Button("Cancel", role: .cancel) {}
+            Button("Add the task") { makeTask() }.accessibilityIdentifier("mail-task-add")
+        } message: { Text("Type it as you would in capture: \"by fri\" gives it a deadline. It keeps a link back to this email.") }
         .task(id: id) { await load(); await loadRead() }
         .onChange(of: mail.version) { _, _ in Task { await load() } }
         .accessibilityIdentifier("mail-thread")
@@ -462,6 +470,7 @@ struct MailReader: View {
                 Menu {
                     Button { Task { await modify(add: ["UNREAD"], remove: [], leave: true) } } label: { Label("Mark as unread", systemImage: "envelope.badge") }
                     if let u = URL(string: c.link), !c.link.isEmpty { Button { openURL(u) } label: { Label("Open in Gmail", systemImage: "safari") } }
+                    Button { startTask(c) } label: { Label("Make a task", systemImage: "checklist") }.accessibilityIdentifier("mail-task")
                     Divider()
                     Button(role: .destructive) { Task { await trash() } } label: { Label("Move to the Bin", systemImage: "trash") }
                 } label: {
@@ -591,6 +600,33 @@ struct MailReader: View {
             if leave && sizeClass == .compact { dismiss() }
         } catch {
             self.error = (error as? MailError)?.words ?? error.localizedDescription
+        }
+    }
+
+    /// the laptop's Make a task (Mail.tsx `makeTask`): "Reply to <who>: <subject>", with the deadline the email names
+    private func startTask(_ c: MailBox.Conversation) {
+        let lastIn = c.messages.last { !$0.mine } ?? c.messages.last
+        let who = lastIn.map { MailBox.name($0.from.isEmpty ? $0.fromAddr : $0.from) } ?? ""
+        let by = MailBox.deadlineHint(c.subject + " " + (lastIn?.text ?? ""))
+        taskLine = "Reply to \(who): \(c.subject)" + (by.map { " by \($0)" } ?? "")
+        makingTask = true
+    }
+
+    /// through the laptop's backend (`capture`, then `taskEdit` for the link back), as the laptop does
+    private func makeTask() {
+        let line = taskLine.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !line.isEmpty, let c = convo else { return }
+        do {
+            let made = try SharedBackend.shared.call("capture", [("text", .string(line))], folder: store.folder)
+            if let tid = made["id"]?.string, !c.link.isEmpty {
+                let src: JSONValue = .object([("url", .string(c.link)), ("label", .string("Email: " + c.subject))])
+                _ = try? SharedBackend.shared.call("taskEdit", [("id", .string(tid)), ("set", .object([("source", src)]))], folder: store.folder)
+            }
+            store.didWrite(listChanged: true)
+            let label = made["label"]?.string ?? "the Inbox"
+            store.toast = .init(message: "Added to \(label): \(made["title"]?.string ?? line)")
+        } catch {
+            store.toast = .init(message: (error as? SharedBackend.Failure)?.description ?? error.localizedDescription)
         }
     }
 

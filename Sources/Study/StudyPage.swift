@@ -120,6 +120,7 @@ struct StudyPage: View {
                 }
                 .accessibilityIdentifier("study-cram")
             }
+            ExamReadinessSection(workstreamId: workstreamId)
             if SpanishLibrary.shared.workstream(workstreamId) != nil {
                 Section {
                     NavigationLink {

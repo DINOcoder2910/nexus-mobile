@@ -57,6 +57,17 @@ struct TaskDetailView: View {
         }
     }
 
+    /// the laptop's backend gives every task in that list with no id one (`taskIds`), here
+    private func giveIds(_ t: NexusTask) {
+        do {
+            try SharedBackend.shared.call("taskIds", [("file", .string(t.file))], folder: store.folder)
+            store.didWrite(listChanged: true, touched: [t.file])
+            dismiss()
+        } catch {
+            store.toast = .init(message: (error as? SharedBackend.Failure)?.description ?? error.localizedDescription)
+        }
+    }
+
     // MARK: the panel
 
     private func panel(_ t: NexusTask) -> some View {
@@ -65,9 +76,14 @@ struct TaskDetailView: View {
             VStack(alignment: .leading, spacing: 18) {
                 if !editable {
                     Label(t.hasId ? (store.snapshot.readOnlyReason ?? "\(t.file) does not parse, so it is read-only here.")
-                                  : "This task has no id yet. Open the folder in Nexus on the laptop once and it gets one; then it can be edited here.",
+                                  : "This task was typed in without an id, so it can't be changed yet. Give it one (and any others in its list) and open it again.",
                           systemImage: "lock")
                         .font(.nx(.callout)).foregroundStyle(Kit.muted)
+                    if !t.hasId {
+                        Button { giveIds(t) } label: { Label("Give it an id", systemImage: "number") }
+                            .buttonStyle(.bordered)
+                            .accessibilityIdentifier("task-give-id")
+                    }
                 }
                 head(t, editable: editable)
                 VStack(spacing: 0) {

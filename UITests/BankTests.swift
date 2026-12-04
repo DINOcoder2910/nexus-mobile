@@ -132,6 +132,19 @@ final class BankTests: XCTestCase {
         tap("bank-papers-clear", "no Clear for the papers' filters")
         sleep(1)
 
+        // a paper not sorted yet sorts here, and one with no markscheme gets one written here: no laptop needed (Dec 4). Not tapped:
+        // both ask Claude.
+        let sortHere = el("bank-paper-sort")
+        var sortSwipes = 0
+        while !sortHere.exists && sortSwipes < 6 { app.collectionViews.firstMatch.swipeUp(velocity: .slow); sortSwipes += 1 }
+        XCTAssertTrue(sortHere.waitForExistence(timeout: 5), "the Kinetics paper, not sorted yet, has no Sort it")
+        XCTAssertTrue(el("bank-paper-markscheme").exists, "a paper with no markscheme has no Write a markscheme")
+        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'on the laptop (Study'")).firstMatch.exists,
+                       "a paper still says to sort it on the laptop")
+        shot("pad-bank-sort-here")
+        for _ in 0..<(sortSwipes + 1) { app.collectionViews.firstMatch.swipeDown(velocity: .slow) }
+        sleep(1)
+
         // a filter: only what is marked Review later
         tap("bank-filter-marked", "no Marked filter")
         let review = app.buttons["Review later"].firstMatch

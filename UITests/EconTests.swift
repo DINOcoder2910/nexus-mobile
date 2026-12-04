@@ -178,8 +178,17 @@ final class EconTests: XCTestCase {
         XCTAssertTrue(el("econ-diagram-saved").waitForExistence(timeout: 10), "the try wasn't saved")
         app.navigationBars.buttons.firstMatch.tap()
 
-        // the evaluation drill, marked out of 4
+        // Find examples: Claude (the canned demo here) finds one on the web, Keep adds it to the bank
         backOnEconomics()
+        app.buttons["Examples"].firstMatch.tap()
+        sleep(1)
+        press("econ-find", "no Find examples")
+        XCTAssertTrue(el("econ-found").waitForExistence(timeout: 30), "Claude's example didn't show")
+        press("econ-find-keep", "no Keep")
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'RBI holds the repo rate'")).firstMatch.waitForExistence(timeout: 10), "the kept example isn't in the bank")
+        shot("pad-econ-find-examples-\(mode)")
+
+        // the evaluation drill, marked out of 4
         app.buttons["Evaluation"].firstMatch.tap()
         sleep(1)
         shot("pad-econ-evaluation-\(mode)")

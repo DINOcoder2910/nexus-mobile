@@ -43,6 +43,17 @@ final class ClaudeTests: XCTestCase {
         XCTAssertEqual(back, s)
     }
 
+    func testBackendBlocksKeepThePdf() throws {
+        // the shared backend's jobs (sort a paper, write a markscheme) hand the paper over as a document block
+        let blocks = try JSONValue.parse(#"[{"type":"document","source":{"type":"base64","media_type":"application/pdf","data":"JVBE"}},{"type":"document","source":{"type":"base64","media_type":"text/html","data":"x"}},{"type":"text","text":"sort it"}]"#)
+        let parts = (blocks.array ?? []).compactMap(ClaudeBlock.from)
+        XCTAssertEqual(parts, [.document(mediaType: "application/pdf", base64: "JVBE"), .text("sort it")])
+        let wire = ClaudeWire.apiBody(ClaudeRequest(model: "sonnet", system: "s", messages: [ClaudeMessage(role: "user", content: parts)], maxTokens: 100))
+        let first = wire["messages"]?.array?.first?["content"]?.array?.first
+        XCTAssertEqual(first?["type"]?.string, "document")
+        XCTAssertEqual(first?["source"]?["media_type"]?.string, "application/pdf")
+    }
+
     func testApiBody() throws {
         let r = ClaudeRequest(model: "sonnet", system: "You are a patient tutor.", messages: [
             .user("first"), .assistant("ok"),

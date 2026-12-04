@@ -607,6 +607,10 @@ enum TestHooks {
         ]))
         try? FolderAccess.write(store.folder.appendingPathComponent(chem + "/study/questions.yaml"), questions)
         try? FolderAccess.write(store.folder.appendingPathComponent(chem + "/study/question-marks.yaml"), marks)
+        // a paper not sorted yet and with no markscheme: Sort it and Write a markscheme run here (the check never taps them: no Claude)
+        try? FolderAccess.writeData(store.folder.appendingPathComponent(sheets + "/06 Reactivity 2 — Kinetics/Kinetics — HL test, 30 mk [2025]/Kinetics test.pdf"), SampleFolder.pdf([
+            "Kinetics HL test", "1. Define the rate of a reaction. [1]", "2. Explain why a catalyst increases the rate of a reaction. [2]",
+        ]))
         // the Acids paper's board, as the laptop's Write on it makes it, with an answer written under question 2
         let nb = "notebooks/Bank check"
         let rel = nb + "/Papers/08 Reactivity 3 — Acids and bases/Acids paper 2.board"

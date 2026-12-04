@@ -180,6 +180,7 @@ struct RecordingPage: View {
                 }
                 if filed == nil, proposal != nil { review }
                 if let f = filed, let p = proposal { filedSection(p, f) }
+                if m.kind == .lesson, transcript != nil { ClassCoversSection(path: path) }
                 if !m.pins.isEmpty || !(proposal?.moments.isEmpty ?? true) { momentsSection(m) }
                 if !m.pictures.isEmpty { picturesSection(m) }
                 if let t = transcript { transcriptSection(t) }

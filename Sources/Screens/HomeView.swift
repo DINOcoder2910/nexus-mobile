@@ -36,6 +36,7 @@ struct HomeView: View {
                         if !p.keyDates.isEmpty { keyStrip(p) }
                         NeedsYouCard(go: go)
                         if !MailService.shared.needsReply.isEmpty { MailNeedsReplyCard(go: go) }
+                        ProjectQuestionsCard()
                         if inbox(p).isEmpty { quietInbox } else { inboxCard(p) }
                     } else {
                         // the day brief (Claude's, or the plain one) and Plan with Claude, as at the top of the laptop's Home
@@ -46,6 +47,7 @@ struct HomeView: View {
                         if !p.keyDates.isEmpty { keyStrip(p) }
                         // mail Claude Duet flagged and WhatsApp chats waiting (Sources/Mail/MailClaude.swift; hidden without Mail)
                         if !MailService.shared.needsReply.isEmpty { MailNeedsReplyCard(go: go) }
+                        ProjectQuestionsCard()
                         if !inbox(p).isEmpty { inboxCard(p) }
                     }
                 }
