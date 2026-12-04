@@ -1,4 +1,4 @@
-// covers: Sources/Mail/**, NC/MailBox.swift
+// covers: Sources/Mail/**, NC/MailBox.swift, NC/MailTimes.swift
 import XCTest
 import UIKit
 
@@ -179,6 +179,97 @@ class MailTests: XCTestCase {
         waits = 0
         while saved.exists && waits < 20 { usleep(500_000); waits += 1 }
         XCTAssertFalse(saved.exists, "the saved search is still there after removing it")
+    }
+
+    /// A list chip along the top (they scroll sideways): swiped into view, then tapped.
+    func tapView(_ id: String) {
+        let chip = element(id)
+        XCTAssertTrue(chip.waitForExistence(timeout: 10), "no \(id)")
+        var swipes = 0
+        while !chip.isHittable && swipes < 6 { element("mail-view-inbox").swipeLeft(velocity: .slow); swipes += 1 }
+        chip.tap()
+    }
+
+    /// A button whose words start so (a confirmation dialog's or a menu's).
+    func button(startingWith words: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", words)).firstMatch
+    }
+
+    /// Round 3 through the G14: Snooze from a row (out of the Inbox, in Snoozed with its time, Unsnooze), Send later (Scheduled,
+    /// Send now), Undo send (the words come back to the composer).
+    func testMailSnoozeAndSendLater() {
+        launch()
+        openMail()
+        let redox = element("mail-row-t3")
+        XCTAssertTrue(redox.waitForExistence(timeout: 20), "the class mail isn't in the Inbox")
+        redox.swipeLeft()
+        let snooze = app.buttons["Snooze"].firstMatch
+        XCTAssertTrue(snooze.waitForExistence(timeout: 5), "no Snooze on the row")
+        snooze.tap()
+        let tomorrow = button(startingWith: "Tomorrow")
+        XCTAssertTrue(tomorrow.waitForExistence(timeout: 5), "no Tomorrow in Snooze's choices")
+        shot("mail-8-snooze")
+        tomorrow.tap()
+        var waits = 0
+        while redox.exists && waits < 20 { usleep(500_000); waits += 1 }
+        XCTAssertFalse(redox.exists, "the snoozed mail is still in the Inbox")
+        tapView("mail-view-snoozed")
+        XCTAssertTrue(redox.waitForExistence(timeout: 10), "Snoozed doesn't list it")
+        XCTAssertTrue(redox.label.contains("Tomorrow") || element("mail-row-until").exists, "Snoozed doesn't say when it comes back: \(redox.label)")
+        shot("mail-9-snoozed")
+        redox.swipeLeft()
+        let back = app.buttons["Unsnooze"].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "no Unsnooze")
+        back.tap()
+        waits = 0
+        while redox.exists && waits < 20 { usleep(500_000); waits += 1 }
+        XCTAssertFalse(redox.exists, "still in Snoozed after Unsnooze")
+        tapView("mail-view-inbox")
+        XCTAssertTrue(redox.waitForExistence(timeout: 10), "Unsnooze didn't bring it back to the Inbox")
+
+        // Send later: it waits in Scheduled; Send now sends it
+        func write(_ subject: String) {
+            element("mail-new").tap()
+            let to = app.textFields["mail-to"].firstMatch
+            XCTAssertTrue(to.waitForExistence(timeout: 10), "the composer didn't open")
+            to.tap(); to.typeText("ana@example.com")
+            let subjectField = app.textFields["mail-subject-field"].firstMatch
+            subjectField.tap(); subjectField.typeText(subject)
+            let body = app.textViews["mail-body"].firstMatch
+            body.tap(); body.typeText("See you at the lab.")
+        }
+        write("Notes for Monday")
+        app.buttons["mail-send-later"].firstMatch.tap()
+        let morning = button(startingWith: "Tomorrow morning")
+        XCTAssertTrue(morning.waitForExistence(timeout: 5), "no Tomorrow morning in Send later")
+        morning.tap()
+        XCTAssertTrue(element("mail-undo-send").waitForExistence(timeout: 10), "no Undo after Send later")
+        tapView("mail-view-outbox")
+        let waiting = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'mail-row-out'")).firstMatch
+        XCTAssertTrue(waiting.waitForExistence(timeout: 10), "Scheduled doesn't list it")
+        shot("mail-10-scheduled")
+        waiting.swipeLeft()
+        let now = app.buttons["Send now"].firstMatch
+        XCTAssertTrue(now.waitForExistence(timeout: 5), "no Send now")
+        now.tap()
+        waits = 0
+        while waiting.exists && waits < 20 { usleep(500_000); waits += 1 }
+        XCTAssertFalse(waiting.exists, "still in Scheduled after Send now")
+
+        // Undo send: the words come back
+        tapView("mail-view-inbox")
+        write("Lab on Friday")
+        app.buttons["mail-send"].firstMatch.tap()
+        let undo = element("mail-undo-send")
+        XCTAssertTrue(undo.waitForExistence(timeout: 10), "Send offers no Undo")
+        shot("mail-11-undo-send")
+        undo.tap()
+        let subjectAgain = app.textFields["mail-subject-field"].firstMatch
+        XCTAssertTrue(subjectAgain.waitForExistence(timeout: 10), "Undo didn't open the composer again")
+        XCTAssertEqual(subjectAgain.value as? String, "Lab on Friday", "the composer lost the words")
+        app.buttons["mail-cancel"].firstMatch.tap()
+        let away = button(startingWith: "Throw away")
+        if away.waitForExistence(timeout: 3) { away.tap() }
     }
 
     /// Round 2: Claude's line in the row and the reader, the sender's class, the suggestions ticked and added, Dismiss, Suggest; Duet's lists.

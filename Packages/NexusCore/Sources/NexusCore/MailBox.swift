@@ -18,10 +18,14 @@ public enum MailBox {
         public var labels: [(id: String, name: String)] = []
         /// Claude Duet's other lists (Waiting on them, Deadline, …), "Duet/" already off their names, with how many each holds
         public var duetLabels: [(id: String, name: String, count: Int)] = []
+        /// conversations snoozed and messages waiting to send on the G14 (Snooze, Send later, Undo send)
+        public var snoozed = 0
+        public var outbox = 0
         public init() {}
         public static func == (a: Status, b: Status) -> Bool {
             a.connected == b.connected && a.email == b.email && a.flagLabel == b.flagLabel && a.unread == b.unread && a.flagged == b.flagged
                 && a.error == b.error && a.reconnect == b.reconnect && a.labels.map(\.id) == b.labels.map(\.id)
+                && a.snoozed == b.snoozed && a.outbox == b.outbox
                 && a.duetLabels.map { "\($0.id)=\($0.name)=\($0.count)" } == b.duetLabels.map { "\($0.id)=\($0.name)=\($0.count)" }
         }
         /// the label id of Duet's label, when Gmail has it (as "Needs reply" or "Duet/Needs reply")
@@ -66,6 +70,8 @@ public enum MailBox {
             v.append(ViewItem(id: "label:" + d.id, label: n, icon: duetIcons[n.lowercased()] ?? "tag", count: d.count, duet: true))
         }
         v.append(ViewItem(id: "starred", label: "Starred", icon: "star", count: 0, duet: false))
+        v.append(ViewItem(id: "snoozed", label: "Snoozed", icon: "clock", count: s.snoozed, duet: false))
+        if s.outbox > 0 { v.append(ViewItem(id: "outbox", label: "Scheduled", icon: "calendar.badge.clock", count: s.outbox, duet: false)) }
         v.append(ViewItem(id: "drafts", label: "Drafts", icon: "pencil", count: 0, duet: false))
         v.append(ViewItem(id: "sent", label: "Sent", icon: "paperplane", count: 0, duet: false))
         let duetIds = Set(s.duetLabels.map(\.id))
@@ -189,6 +195,10 @@ public enum MailBox {
         public var draft: String?
         /// who wrote it, as an address
         public var addr: String
+        /// in Snoozed: when it comes back; in Scheduled: when it sends (ms)
+        public var until: Double? = nil
+        /// in Scheduled: Send later (not Undo send's few seconds)
+        public var later = false
         public init(id: String, subject: String, from: String, snippet: String, at: Double, unread: Bool, starred: Bool, labels: [String], count: Int, draft: String?, addr: String = "") {
             self.id = id; self.subject = subject; self.from = from; self.snippet = snippet; self.at = at
             self.unread = unread; self.starred = starred; self.labels = labels; self.count = count; self.draft = draft; self.addr = addr
@@ -272,6 +282,8 @@ public enum MailBox {
         s.flagged = Int(v["flagged"]?.number ?? 0)
         s.error = v["error"]?.string ?? ""
         s.reconnect = v["reconnect"]?.bool ?? false
+        s.snoozed = Int(v["snoozed"]?.number ?? 0)
+        s.outbox = Int(v["outbox"]?.number ?? 0)
         s.labels = (v["labels"]?.array ?? []).compactMap { l in
             guard let id = l["id"]?.string, let name = l["name"]?.string else { return nil }
             return (id: id, name: name)
@@ -286,11 +298,40 @@ public enum MailBox {
     public static func rows(_ v: JSONValue) -> [Row] {
         (v["items"]?.array ?? []).compactMap { r in
             guard let id = r["id"]?.string else { return nil }
-            return Row(id: id, subject: r["subject"]?.string ?? "", from: r["from"]?.string ?? "", snippet: r["snippet"]?.string ?? "",
-                       at: r["at"]?.number ?? 0, unread: r["unread"]?.bool ?? false, starred: r["starred"]?.bool ?? false,
-                       labels: (r["labels"]?.array ?? []).compactMap(\.string), count: Int(r["count"]?.number ?? 1), draft: r["draft"]?.string,
-                       addr: r["addr"]?.string ?? "")
+            var row = Row(id: id, subject: r["subject"]?.string ?? "", from: r["from"]?.string ?? "", snippet: r["snippet"]?.string ?? "",
+                          at: r["at"]?.number ?? 0, unread: r["unread"]?.bool ?? false, starred: r["starred"]?.bool ?? false,
+                          labels: (r["labels"]?.array ?? []).compactMap(\.string), count: Int(r["count"]?.number ?? 1), draft: r["draft"]?.string,
+                          addr: r["addr"]?.string ?? "")
+            row.until = r["until"]?.number
+            return row
         }
+    }
+
+    /// Scheduled (`mailOutbox`): each waiting message as a row, "To …", its time as `until`, a failure in place of its words
+    public static func outboxRows(_ v: JSONValue) -> [Row] {
+        var out: [Row] = []
+        for o in v["items"]?.array ?? [] {
+            guard let id = o["id"]?.string else { continue }
+            let error = o["error"]?.string ?? ""
+            let words = error.isEmpty ? (o["snippet"]?.string ?? "") : "Not sent yet: " + error
+            let subject = o["subject"]?.string ?? ""
+            var row = Row(id: id, subject: subject.isEmpty ? "(no subject)" : subject, from: "To " + (o["to"]?.string ?? ""), snippet: words,
+                          at: o["at"]?.number ?? 0, unread: false, starred: false, labels: [], count: 1, draft: nil)
+            row.until = o["at"]?.number
+            row.later = o["later"]?.bool ?? false
+            out.append(row)
+        }
+        return out
+    }
+
+    /// what Undo send or Edit took back (`mailUnsend`'s args), for the composer again
+    public static func unsent(_ v: JSONValue) -> Draft {
+        let a = v["args"] ?? .null
+        var d = draft(a)
+        let mode = a["mode"]?.string ?? ""
+        d.kind = d.draftId.isEmpty ? (Draft.Kind(rawValue: mode) ?? (d.threadId.isEmpty ? .new : .reply)) : .draft
+        if d.kind == .draft && d.draftId.isEmpty { d.kind = .new }
+        return d
     }
 
     public static func conversation(_ v: JSONValue) -> Conversation? {
