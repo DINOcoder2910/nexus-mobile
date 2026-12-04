@@ -78,6 +78,7 @@ struct ChemLabView: View {
     @State private var busy = false
     @State private var temp: Double = 298
     @State private var ea: Double = 60
+    @FocusState private var typing: Bool
 
     private var off: [String] { ChemLab.strings(lab?["off"]) }
     private var recent: [String] { ChemLab.strings(lab?["recent"]) }
@@ -90,6 +91,7 @@ struct ChemLabView: View {
                     TextField("A formula, a name, an equation, or a reaction like Haber process", text: $text)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
+                        .focused($typing)
                         .onSubmit { search(text) }
                         .accessibilityIdentifier("lab-search")
                     Button("Look") { search(text) }
@@ -98,9 +100,11 @@ struct ChemLabView: View {
                         .accessibilityIdentifier("lab-go")
                 }
                 if !pinned.isEmpty || !recent.isEmpty {
-                    FlowRow {
-                        ForEach(pinned, id: \.self) { p in chip(p, pin: true) }
-                        ForEach(Array(recent.filter { !pinned.contains($0) }.prefix(6)), id: \.self) { p in chip(p, pin: false) }
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(pinned, id: \.self) { p in chip(p, pin: true) }
+                            ForEach(Array(recent.filter { !pinned.contains($0) }.prefix(6)), id: \.self) { p in chip(p, pin: false) }
+                        }
                     }
                 }
                 lensStrip
@@ -199,6 +203,7 @@ struct ChemLabView: View {
         let q = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty else { return }
         text = q
+        typing = false
         busy = true
         problem = nil
         Task {
@@ -364,7 +369,7 @@ struct LabReactionSections: View {
                     .font(.system(.title3, design: .serif))
                     .textSelection(.enabled)
                     .accessibilityIdentifier("lab-equation")
-                FlowRow {
+                HStack(spacing: 6) {
                     if let c = r["class"]?.string { Chip(text: c) }
                     ForEach(ChemLab.strings(r["units"]), id: \.self) { u in Chip(text: u) }
                 }
