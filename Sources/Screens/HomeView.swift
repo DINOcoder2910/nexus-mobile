@@ -195,7 +195,18 @@ struct HomeView: View {
 
     // MARK: key dates
 
+    /// The key dates under their name, as the laptop's Home has them (Dec 4 2026 review: an unnamed row of cards read as stray tasks).
     private func keyStrip(_ p: Planning) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("Key dates").font(.nx(.headline))
+                Text("starred, soonest first").font(.nx(.caption)).foregroundStyle(Kit.muted)
+            }
+            keyCards(p)
+        }
+    }
+
+    private func keyCards(_ p: Planning) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 10) {
                 ForEach(p.keyDates.prefix(6)) { t in
