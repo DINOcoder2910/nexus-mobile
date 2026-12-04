@@ -382,6 +382,22 @@ struct MsgChat: View {
                 VStack(alignment: .leading, spacing: 4) {
                     if m.fwd { Label("Forwarded", systemImage: "arrowshape.turn.up.right").font(.nx(.caption2)).italic().foregroundStyle(Kit.faint) }
                     if let p = m.poll { MsgPollBody(conv: conv, id: m.id, poll: p, me: msg.me, asker: m.mine) }
+                    if let p = m.plan, !m.deleted {
+                        // a study call planned on a laptop: when, who's in, I'm in (calls start from the laptop for now)
+                        let inIt = p.going.contains(msg.me)
+                        HStack(spacing: 10) {
+                            Image(systemName: "calendar").foregroundStyle(Theme.accent).frame(width: 30, height: 30).background(RoundedRectangle(cornerRadius: 8).fill(Theme.accent.opacity(0.14)))
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(p.title).font(.nx(.subheadline, .semibold))
+                                Text("\(p.video ? "Video" : "Voice") call · \(Date(timeIntervalSince1970: p.at / 1000).formatted(date: .abbreviated, time: .shortened))").font(.nx(.caption)).foregroundStyle(Kit.muted)
+                                Text("Going: " + p.going.map { $0 == msg.me ? "You" : msg.name($0) }.joined(separator: ", ")).font(.nx(.caption)).foregroundStyle(Kit.faint)
+                            }
+                            Spacer(minLength: 6)
+                            Button(inIt ? "Can't make it" : "I'm in") { Task { try? await msg.rsvp(conv, m.id, !inIt) } }
+                                .font(.nx(.caption, .semibold)).buttonStyle(.bordered).accessibilityIdentifier("msg-plan-in")
+                        }
+                        .accessibilityElement(children: .contain).accessibilityIdentifier("msg-plan")
+                    }
                     if let card = m.card, !m.deleted {
                         HStack(spacing: 8) {
                             Image(systemName: "checklist").foregroundStyle(Theme.accent)

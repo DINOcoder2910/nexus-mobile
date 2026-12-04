@@ -403,6 +403,11 @@ final class MessagesService {
         if q.trimmingCharacters(in: .whitespaces).isEmpty || list.count < 2 { throw Failure(words: "A question and at least two answers.") }
         try await post(conv, .object([("t", .string("poll")), ("q", .string(q.trimmingCharacters(in: .whitespaces))), ("opts", .array(list)), ("multi", .bool(multi))]))
     }
+    /// I'm in / Can't make it on a planned study call
+    func rsvp(_ conv: String, _ to: String, _ on: Bool) async throws {
+        try await post(conv, .object([("t", .string("rsvp")), ("to", .string(to)), ("on", .bool(on))]))
+    }
+
     func vote(_ conv: String, _ to: String, _ picks: [Int]) async throws {
         var list: [JSONValue] = []
         for p in picks { list.append(.number(Double(p))) }
