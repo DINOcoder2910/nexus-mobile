@@ -1,5 +1,6 @@
 import UIKit
 import WebKit
+import NexusCore
 
 /// The laptop's own renderers on the iPad, offline: Resources/Render/render.html (built by tools/render/build.mjs from the laptop's code)
 /// in one hidden web view. It holds KaTeX at the laptop's version (maths) and the study tools' chemistry diagrams (the tutor's chem steps).
