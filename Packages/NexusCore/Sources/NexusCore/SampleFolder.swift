@@ -55,6 +55,7 @@ public enum SampleFolder {
                     title: Unit test
                     due: \(d(5))
                     key: true
+                    tags: [exam]
                     plan: [\(d(3)), \(d(4))]
 
                 """,
@@ -103,7 +104,7 @@ public enum SampleFolder {
                   - {t: Test scores sent, na: true}
 
                 """,
-            "applications/northwestern/tasks.yaml": "tasks:\n  - id: smap3\n    title: Northwestern supplemental essays\n    due: \(d(20))\n    est: 3h\n    subtasks:\n      - {id: smap4, title: Why Northwestern draft, est: 90m}\n      - {id: smap5, title: Community essay draft}\n",
+            "applications/northwestern/tasks.yaml": "tasks:\n  - id: smap3\n    title: Northwestern supplemental essays\n    due: \(d(20))\n    source: {url: 'nexus://school/northwestern/essays?name=Northwestern', label: Northwestern's essays}\n    est: 3h\n    subtasks:\n      - {id: smap4, title: Why Northwestern draft, est: 90m}\n      - {id: smap5, title: Community essay draft}\n",
             "applications/columbia/workstream.yaml": "id: columbia\nname: Columbia\nunitid: 190150\ntier: dream\nstatus: active\napplying: true\nround: rd\nresearch:\n  rounds:\n    ed: {dl: \(d(20))}\n    rd: {dl: \(d(62))}\nessays:\n  - {id: colu1, title: Why Columbia, lim: 150, fam: why}\n  - {id: colu2, title: A time you faced adversity, lim: 200, fam: story}\nrequirements:\n  - {t: Common App (shared)}\n  - {t: Supplemental essays}\n",
             "applications/columbia/tasks.yaml": "tasks:\n  - id: smap6\n    title: Columbia short answers\n    est: 2h\n",
             "applications/ucla/workstream.yaml": "id: ucla\nname: UCLA\nunitid: 110662\ntier: target\nstatus: active\napplying: true\nround: rd\nresearch:\n  rounds:\n    rd: {dl: \(d(28))}\nessays:\n  - {id: uc-piq1, title: Leadership, lim: 350, fam: comm, sys: uc}\n  - {id: uc-piq6, title: Academic subject, lim: 350, fam: curio, sys: uc}\n",

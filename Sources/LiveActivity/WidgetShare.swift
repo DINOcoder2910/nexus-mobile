@@ -18,7 +18,8 @@ enum WidgetShare {
         guard on else { return }
         let store = AppServices.store
         guard store.snapshot.isDataFolder, store.snapshot.readOnlyReason == nil, let found = LiveActivities.state(now: now, always: true) else { return }
-        let state = found.0
+        var state = found.0
+        state.glance = glance(store, now: now)
         let sig = signature(state, now: now)
         guard sig != lastSignature else { return }
         let url = store.folder.appendingPathComponent(NexusWidgetShare.path(device: Device.name))
@@ -41,6 +42,22 @@ enum WidgetShare {
             try? await Task.sleep(for: .seconds(20))
             if !Task.isCancelled { WidgetCenter.shared.reloadAllTimelines() }
         }
+    }
+
+    /// The glance widget's facts (NexusCore DayGlance): the next class from today's calendar events, what's due today, the next exam.
+    static func glance(_ store: NexusStore, now: Date) -> NexusActivityAttributes.Glance {
+        var events: [DayGlance.Event] = []
+        for e in AppServices.calendar.events(on: store.today) where !e.allDay {
+            events.append(DayGlance.Event(title: e.title, start: e.start, end: e.end))
+        }
+        let r = DayGlance.make(store.snapshot, today: store.today, now: now, events: events)
+        var g = NexusActivityAttributes.Glance()
+        g.nextClass = r.nextClass
+        g.classAt = r.classAt
+        g.due = Array(r.due.prefix(4))
+        g.exam = r.exam
+        g.examDay = r.examDay
+        return g
     }
 
     /// What the card says, without what only the passing of time changes: the tracked time counts on from a fixed start while a timer

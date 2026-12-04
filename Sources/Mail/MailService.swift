@@ -289,6 +289,13 @@ final class MailFake {
             accepted += ids
             let changes: [JSONValue] = ids.map { JSONValue.object([("change", .string("c-" + $0))]) }
             return .object([("added", .number(Double(before - r.suggestions.count))), ("changes", .array(changes))])
+        // the sample folder's Lab report waits on Ms Settle: her answer came by mail (the laptop's waitReplies)
+        case "waitReplies":
+            let open: Fields = [("place", .string("mail")), ("at", .string("t3"))]
+            let o: Fields = [("id", .string("smp7")), ("title", .string("Lab report")), ("on", .string("Ms Settle")), ("kind", .string("mail")),
+                             ("from", .string("Ms Settle")), ("line", .string("Marked: see my comments on the method")),
+                             ("at", .number(Date().timeIntervalSince1970 * 1000 - 3_600_000)), ("open", .object(open))]
+            return .object([("items", .array([.object(o)]))])
         case "needsReply":
             var items: [JSONValue] = threads.filter { $0.labels.contains("Label_1") }.map { (t: Thread) -> JSONValue in
                 let first = t.msgs.first { !$0.draft && !$0.mine } ?? t.msgs[0]

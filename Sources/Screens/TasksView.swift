@@ -102,6 +102,8 @@ struct TasksView: View {
         }
         .background(Kit.page)
         .scrollDismissesKeyboard(.interactively)
+        // who answered a waiting task (WaitReplies): its card says "… replied"
+        .task { await WaitReplies.shared.look() }
         .task(id: ShortcutCenter.shared.searchPending) {
             // Search tasks (a key, Settings › Shortcuts): into Find once the screen is up
             guard ShortcutCenter.shared.searchPending else { return }
@@ -340,6 +342,7 @@ struct TaskFacts: View {
         if let w = task.waitingOn {
             let since = task.waitingSince.map { " · \(max(0, Days.between($0, today)))d" } ?? ""
             out.append(("waiting on \(w)\(since)", Theme.planned, nil))
+            if let r = WaitReplies.shared.byTask[task.id] { out.append(("\(r.from) replied", Theme.accent, r.kind == "mail" ? "envelope" : "bubble.left")) }
         }
         if let r = task.every { out.append((r.text.lowercased(), Kit.muted, "arrow.clockwise")) }
         for t in task.tags { out.append(("#" + t, Kit.faint, nil)) }
