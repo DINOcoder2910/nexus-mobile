@@ -135,7 +135,9 @@ final class GapsPadTests: XCTestCase {
         XCTAssertTrue(grapher.exists, "Physics' Study page has no Grapher")
         shot("gaps-study-grapher-row")
         grapher.tap()
-        sleep(5)
+        // the page is the laptop's own (900 KB with three.js): wait for its words, as StudyPadTests waits for the chemistry tools
+        XCTAssertTrue(app.webViews.firstMatch.staticTexts.firstMatch.waitForExistence(timeout: 30), "the Grapher page stayed blank")
+        sleep(2)
         shot("gaps-grapher")
     }
 }
