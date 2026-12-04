@@ -180,10 +180,16 @@ final class PdfPaneController: UIViewController {
     // once it is laid out (autoScales has its scale), at the start place: the answer's line a little under the top
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
-        guard !went, let s = start, pdf.bounds.height > 0, let p = pdf.document?.page(at: s.page) else { return }
+        guard !went, let s = start, pdf.bounds.height > 0 else { return }
         went = true
+        go(page: s.page, y: s.y)
+    }
+
+    /// To a page (from 0) and how far down it (0 to 1): the line there a little under the top
+    func go(page: Int, y: Double) {
+        guard let p = pdf.document?.page(at: page) else { return }
         let box = p.bounds(for: .mediaBox)
-        let at = CGPoint(x: box.minX, y: min(box.maxY, box.maxY - CGFloat(s.y) * box.height + 24))
+        let at = CGPoint(x: box.minX, y: min(box.maxY, box.maxY - CGFloat(y) * box.height + 24))
         DispatchQueue.main.async { [pdf] in pdf.go(to: PDFDestination(page: p, at: at)) }
     }
 

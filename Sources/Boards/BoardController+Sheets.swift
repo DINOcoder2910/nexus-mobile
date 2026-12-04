@@ -45,14 +45,21 @@ extension BoardController {
               let at = MarkschemeAt.spot(pdfs[id]?.segments ?? [], visible: visibleBoard) else {
             showClean(ms, title: "Markscheme"); refreshExtraButtons(); return
         }
+        // the markscheme at once (finding the answer reads both PDFs, which can take a moment), then at the answer once it is found
+        showClean(ms, title: "Markscheme")
+        refreshExtraButtons()
         let folder = root
         Task { [weak self] in
             let map = await Task.detached(priority: .userInitiated) { try? SharedBackend.shared.call("sheetMap", [("path", .string(pdf))], folder: folder) }.value
-            guard let self else { return }
-            if let a = MarkschemeAt.answer(map, page: at.page, y: at.y) {
+            guard let self, let a = MarkschemeAt.answer(map, page: at.page, y: at.y) else { return }
+            let pane = (self.split?.side as? UINavigationController)?.viewControllers.first as? PdfPaneController
+                ?? ((self.presentedViewController as? UINavigationController)?.viewControllers.first as? PdfPaneController)
+            if let pane, pane.url.standardizedFileURL == self.root.appendingPathComponent(a.path).standardizedFileURL {
+                pane.title = "Markscheme at \(BankRow.qName(a.q))"
+                pane.go(page: a.page, y: a.y)
+            } else if pane != nil, self.split != nil {
+                // the answers are in another file (the end of the paper itself): that one, at the answer
                 self.showClean(a.path, title: "Markscheme at \(BankRow.qName(a.q))", page: a.page, y: a.y)
-            } else {
-                self.showClean(ms, title: "Markscheme")
             }
             self.refreshExtraButtons()
         }
