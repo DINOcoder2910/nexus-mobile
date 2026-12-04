@@ -129,7 +129,7 @@ class MailTests: XCTestCase {
         let line = box.value as? String ?? ""
         XCTAssertTrue(line.hasPrefix("Reply to "), "the task line: \(line)")
         shot("mail-4b-make-task")
-        app.alerts.firstMatch.buttons["Add the task"].tap()
+        app.alerts.firstMatch.buttons["Add the task"].firstMatch.tap()
         XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5), "the box stays up after Add")
     }
 
@@ -186,7 +186,12 @@ class MailTests: XCTestCase {
         let chip = element(id)
         XCTAssertTrue(chip.waitForExistence(timeout: 10), "no \(id)")
         var swipes = 0
-        while !chip.isHittable && swipes < 6 { element("mail-view-inbox").swipeLeft(velocity: .slow); swipes += 1 }
+        // swipe the strip from a chip that is on screen (the Inbox one may have scrolled away), toward the wanted one
+        while !chip.isHittable && swipes < 8 {
+            guard let on = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'mail-view-'")).allElementsBoundByIndex.first(where: { $0.isHittable }) else { break }
+            if chip.frame.minX > on.frame.minX { on.swipeLeft(velocity: .slow) } else { on.swipeRight(velocity: .slow) }
+            swipes += 1
+        }
         chip.tap()
     }
 
