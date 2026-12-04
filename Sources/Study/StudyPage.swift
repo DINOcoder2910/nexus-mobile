@@ -107,6 +107,7 @@ struct StudyPage: View {
     @ViewBuilder
     private func overview(_ s: StudyLibrary.Study, wide: Bool) -> some View {
         List {
+            ExamReadinessSection(workstreamId: workstreamId)
             if SpanishLibrary.shared.workstream(workstreamId) != nil {
                 Section {
                     NavigationLink {
