@@ -61,7 +61,11 @@ struct MessagesView: View {
                     MsgAvatar(name: r.title, group: r.kind != "dm")
                     VStack(alignment: .leading, spacing: 2) {
                         Text(r.title).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink).lineLimit(1)
-                        Text(r.last).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(1)
+                        if let st = r.status {
+                            Text("◉ " + st).font(.nx(.footnote)).foregroundStyle(Theme.accent).lineLimit(1).accessibilityIdentifier("msg-conv-status")
+                        } else {
+                            Text(r.last).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(1)
+                        }
                     }
                     Spacer(minLength: 4)
                     if r.muted { Image(systemName: "bell.slash").font(.nx(.caption)).foregroundStyle(Kit.faint).accessibilityIdentifier("msg-conv-muted") }
@@ -188,6 +192,8 @@ struct MsgChat: View {
     @State private var lastTyped = Date.distantPast
     @StateObject private var voice = MsgVoiceRecorder()
     @FocusState private var focused: Bool
+    @State private var forwarding: MsgItem?
+    @State private var polling = false
     private let quick = ["👍", "❤️", "😂", "😮", "😢", "🙏"]
 
     private var items: [MsgItem] { msg.messages(conv) }
@@ -211,6 +217,10 @@ struct MsgChat: View {
                         }
                         .padding(.horizontal, 14).padding(.vertical, 8).background(Theme.accent.opacity(0.07))
                         .accessibilityElement(children: .contain).accessibilityIdentifier("msg-pinned")
+                    }
+                    if let st = msg.statusOf(conv: conv) {
+                        Text("◉ " + st).font(.nx(.footnote)).foregroundStyle(Theme.accent).frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 14).padding(.vertical, 6).accessibilityIdentifier("msg-status")
                     }
                     ScrollView {
                         LazyVStack(spacing: 6) {
@@ -255,6 +265,8 @@ struct MsgChat: View {
         .task { await msg.markRead(conv) }
         .onChange(of: items.count) { _, _ in Task { await msg.markRead(conv) } }
         .onChange(of: photo) { _, p in if let p { sendPhoto(p) } }
+        .sheet(item: $forwarding) { m in MsgForwardSheet(from: conv, item: m) }
+        .sheet(isPresented: $polling) { MsgNewPoll(conv: conv) }
     }
 
     @ViewBuilder private func bubble(_ m: MsgItem) -> some View {
@@ -263,6 +275,8 @@ struct MsgChat: View {
         } else {
             VStack(alignment: m.mine ? .trailing : .leading, spacing: 3) {
                 VStack(alignment: .leading, spacing: 4) {
+                    if m.fwd { Label("Forwarded", systemImage: "arrowshape.turn.up.right").font(.nx(.caption2)).italic().foregroundStyle(Kit.faint) }
+                    if let p = m.poll { MsgPollBody(conv: conv, id: m.id, poll: p, me: msg.me) }
                     if let n = m.replyName {
                         VStack(alignment: .leading, spacing: 1) {
                             Text(n).font(.nx(.caption, .semibold))
@@ -316,6 +330,9 @@ struct MsgChat: View {
         }
         Button { reply = m; editing = nil; focused = true } label: { Label("Reply", systemImage: "arrowshape.turn.up.left") }
         Button { UIPasteboard.general.string = m.text } label: { Label("Copy", systemImage: "doc.on.doc") }
+        if m.poll == nil {
+            Button { forwarding = m } label: { Label("Forward", systemImage: "arrowshape.turn.up.right") }
+        }
         let isPinned = msg.pinned(conv).contains { $0.id == m.id }
         Button { act { try await msg.pin(conv, m.id, on: !isPinned) } } label: { Label(isPinned ? "Unpin" : "Pin for everyone", systemImage: isPinned ? "pin.slash" : "pin") }
         if m.mine && m.file == nil {
@@ -328,6 +345,10 @@ struct MsgChat: View {
 
     private var composer: some View {
         HStack(alignment: .bottom, spacing: 8) {
+            if msg.convs.first(where: { $0.id == conv })?.kind != "dm" {
+                Button { polling = true } label: { Image(systemName: "chart.bar.doc.horizontal").font(.system(size: 19)) }
+                    .accessibilityLabel("A poll").accessibilityIdentifier("msg-poll-btn")
+            }
             PhotosPicker(selection: $photo, matching: .any(of: [.images, .videos])) { Image(systemName: "paperclip").font(.system(size: 19)) }
                 .accessibilityIdentifier("msg-attach")
             if voice.recording {
@@ -584,6 +605,137 @@ struct MsgPeople: View {
             }
             .navigationTitle("People")
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+    }
+}
+
+
+/// a poll in a message: tap an answer to vote (again to take it back; several when it allows), with counts and a bar
+struct MsgPollBody: View {
+    var conv: String
+    var id: String
+    var poll: MsgPoll
+    var me: String
+    @State private var msg = MessagesService.shared
+
+    private var total: Int {
+        var n = 0
+        for o in poll.opts { n += o.who.count }
+        return n
+    }
+    private var mine: [Int] { poll.opts.indices.filter { poll.opts[$0].who.contains(me) } }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(poll.q).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
+            Text("\(poll.multi ? "Pick any" : "Pick one") · \(total) \(total == 1 ? "vote" : "votes")").font(.nx(.caption)).foregroundStyle(Kit.faint)
+            ForEach(Array(poll.opts.enumerated()), id: \.offset) { i, o in
+                Button { vote(i) } label: { row(o, picked: mine.contains(i)) }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("msg-poll-opt")
+            }
+        }
+        .frame(minWidth: 220)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("msg-poll")
+    }
+
+    private func share(_ n: Int) -> CGFloat {
+        let t: Int = total
+        if t == 0 { return 0 }
+        let f: CGFloat = CGFloat(n) / CGFloat(t)
+        return f
+    }
+
+    @ViewBuilder private func row(_ o: MsgReaction, picked: Bool) -> some View {
+        HStack(spacing: 6) {
+            if picked { Image(systemName: "checkmark").font(.nx(.caption, .semibold)) }
+            Text(o.emoji).font(.nx(.subheadline))
+            Spacer(minLength: 8)
+            Text("\(o.who.count)").font(.nx(.caption)).foregroundStyle(Kit.muted)
+        }
+        .padding(.horizontal, 10).padding(.vertical, 7)
+        .background(alignment: .leading) {
+            GeometryReader { g in Rectangle().fill(Theme.accent.opacity(0.14)).frame(width: g.size.width * share(o.who.count)) }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(picked ? Theme.accent : Kit.line, lineWidth: 1))
+        .contentShape(Rectangle())
+    }
+
+    private func vote(_ i: Int) {
+        var picks = mine
+        if picks.contains(i) { picks.removeAll { $0 == i } } else if poll.multi { picks.append(i) } else { picks = [i] }
+        let chosen = picks
+        Task { try? await msg.vote(conv, id, chosen) }
+    }
+}
+
+/// a new poll: the question and two to six answers, one pick or several
+struct MsgNewPoll: View {
+    var conv: String
+    @State private var msg = MessagesService.shared
+    @State private var q = ""
+    @State private var opts = ["", "", ""]
+    @State private var multi = false
+    @State private var error: String?
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("Ask something", text: $q).accessibilityIdentifier("msg-poll-q")
+                Section("Answers") {
+                    ForEach(opts.indices, id: \.self) { i in
+                        TextField("Answer \(i + 1)", text: $opts[i]).accessibilityIdentifier("msg-poll-a")
+                    }
+                    if opts.count < 6 { Button("Add an answer") { opts.append("") } }
+                }
+                Toggle("People can pick more than one", isOn: $multi)
+                if let error { Text(error).foregroundStyle(Theme.late) }
+            }
+            .navigationTitle("A poll").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Send") {
+                        Task {
+                            do { try await msg.poll(conv, q, opts, multi: multi); dismiss() } catch { self.error = (error as? MessagesService.Failure)?.words ?? error.localizedDescription }
+                        }
+                    }
+                    .accessibilityIdentifier("msg-poll-go")
+                }
+            }
+        }
+    }
+}
+
+/// forward a message into another chat
+struct MsgForwardSheet: View {
+    var from: String
+    var item: MsgItem
+    @State private var msg = MessagesService.shared
+    @State private var error: String?
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Text(item.file != nil ? item.gist : item.text).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(2)
+                ForEach(msg.rows.filter { $0.id != from }) { r in
+                    Button {
+                        Task {
+                            do { try await msg.forward(from, item.id, to: r.id); dismiss() } catch { self.error = (error as? MessagesService.Failure)?.words ?? error.localizedDescription }
+                        }
+                    } label: {
+                        HStack(spacing: 10) { MsgAvatar(name: r.title, group: r.kind != "dm"); Text(r.title).foregroundStyle(Kit.ink) }
+                    }
+                    .accessibilityIdentifier("msg-forward-to")
+                }
+                if let error { Text(error).foregroundStyle(Theme.late) }
+            }
+            .navigationTitle("Forward to…").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
     }
 }

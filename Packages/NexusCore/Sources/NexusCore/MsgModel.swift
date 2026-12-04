@@ -21,6 +21,14 @@ public struct MsgReaction: Equatable {
     public init(emoji: String, who: [String]) { self.emoji = emoji; self.who = who }
 }
 
+/// a poll in a message (msg.rs): its question, its answers with who picked each, one pick or several
+public struct MsgPoll: Equatable {
+    public var q: String
+    public var multi: Bool
+    public var opts: [MsgReaction]
+    public init(q: String, multi: Bool, opts: [MsgReaction]) { self.q = q; self.multi = multi; self.opts = opts }
+}
+
 public struct MsgItem: Identifiable, Equatable {
     public var id: String
     public var from: String
@@ -42,6 +50,10 @@ public struct MsgItem: Identifiable, Equatable {
     public var missed: Bool
     /// the words @mention me (msg.rs `mentions`): it reaches me even in a muted chat
     public var mention: Bool = false
+    /// forwarded from another chat
+    public var fwd: Bool = false
+    /// a poll (its answers in `opts[i].emoji`, who picked it in `who`)
+    public var poll: MsgPoll? = nil
 }
 
 public enum MsgModel {
@@ -50,7 +62,7 @@ public enum MsgModel {
     /// a message the list and notifications show (not a reaction, an edit, a read)
     public static func shown(_ m: JSONValue?) -> Bool {
         let t = str(m, "t")
-        return t == "text" || t == "file" || t == "calllog"
+        return t == "text" || t == "file" || t == "calllog" || t == "poll"
     }
     public static func mmss(_ s: Double) -> String {
         let n = Int(s.rounded())
@@ -59,6 +71,7 @@ public enum MsgModel {
     /// what a message says in a list or a notification
     public static func gist(_ m: JSONValue?) -> String {
         let t = str(m, "t")
+        if t == "poll" { return "📊 \(str(m, "q"))" }
         if t == "calllog" {
             let what = m?["video"]?.bool == true ? "🎥 Video call" : "📞 Voice call"
             return m?["missed"]?.bool == true ? "\(what) · missed" : "\(what) · \(mmss(m?["secs"]?.number ?? 0))"
@@ -133,7 +146,26 @@ public enum MsgModel {
                 msgs.append(MsgItem(id: id, from: from, name: nameOf(from), mine: from == me, system: false, at: when,
                                     text: broken ? "This message couldn't be opened on this device." : str(b, "text"), gist: gist(b), file: file, broken: broken,
                                     replyName: replyName, replyText: replyText, edited: false, deleted: false, reactions: [], read: false, call: false, missed: false,
-                                    mention: from != me && mentions(str(b, "text"), myName)))
+                                    mention: from != me && mentions(str(b, "text"), myName), fwd: b?["fwd"]?.bool == true))
+            case "poll":
+                var opts: [MsgReaction] = []
+                for o in b?["opts"]?.array ?? [] { if let t = o.string { opts.append(MsgReaction(emoji: t, who: [])) } }
+                at[id] = msgs.count
+                msgs.append(MsgItem(id: id, from: from, name: nameOf(from), mine: from == me, system: false, at: when, text: "", gist: gist(b), file: nil, broken: false,
+                                    replyName: nil, replyText: nil, edited: false, deleted: false, reactions: [], read: false, call: false, missed: false,
+                                    poll: MsgPoll(q: str(b, "q"), multi: b?["multi"]?.bool == true, opts: opts)))
+            case "vote":
+                // one vote per person: the latest replaces theirs
+                guard let i = at[str(b, "to")], var p = msgs[i].poll else { continue }
+                for k in p.opts.indices { p.opts[k].who.removeAll { $0 == from } }
+                var n = 0
+                for v in b?["picks"]?.array ?? [] {
+                    let k = Int(v.number ?? -1)
+                    if n > 0 && !p.multi { break }
+                    if k >= 0 && k < p.opts.count { p.opts[k].who.append(from) }
+                    n += 1
+                }
+                msgs[i].poll = p
             case "calllog":
                 at[id] = msgs.count
                 let who = from == me ? "You" : nameOf(from)

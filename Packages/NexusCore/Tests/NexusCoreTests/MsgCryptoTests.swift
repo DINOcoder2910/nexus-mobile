@@ -77,5 +77,17 @@ final class MsgCryptoTests: XCTestCase {
         XCTAssertTrue(MsgModel.mentions("hey @Everyone", "Zara"))
         XCTAssertFalse(MsgModel.mentions("email me@zara.com", "Zara Ali"))
         XCTAssertTrue(MsgModel.mentions("(@zara!)", "Zara Ali"))
+        // a poll: one vote each, a new vote replaces hers
+        let pl = try [
+            #"{"at":1,"id":"q1","from":"me","m":{"t":"poll","q":"Study when?","opts":["6 pm","8 pm"]}}"#,
+            #"{"at":2,"id":"v1","from":"k","m":{"t":"vote","to":"q1","picks":[0]}}"#,
+            #"{"at":3,"id":"v2","from":"k","m":{"t":"vote","to":"q1","picks":[1]}}"#,
+            #"{"at":4,"id":"v3","from":"me","m":{"t":"vote","to":"q1","picks":[1, 0]}}"#,
+            #"{"at":5,"id":"f1","from":"k","m":{"t":"text","text":"from #general","fwd":true}}"#,
+        ].map { try JSONValue.parse($0) }
+        let pf = MsgModel.fold(lines: pl, me: "me", members: ["me", "k"], nameOf: { $0 })
+        XCTAssertEqual(pf[0].poll?.opts.map(\.who.count), [0, 2])
+        XCTAssertEqual(pf[0].gist, "📊 Study when?")
+        XCTAssertTrue(pf[1].fwd)
     }
 }

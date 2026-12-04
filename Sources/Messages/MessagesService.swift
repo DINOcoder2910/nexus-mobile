@@ -18,7 +18,7 @@ final class MessagesService {
     struct Person: Identifiable, Equatable { var id: String; var name: String; var admin: Bool; var devices: [Device] }
     struct Conv: Identifiable, Equatable { var id: String; var kind: String; var members: [String]; var admins: [String]; var at: Double }
     struct Account: Codable { var server: String; var account: String; var device: String; var token: String; var secret: String; var admin: Bool }
-    struct Row: Identifiable, Equatable { var id: String; var title: String; var kind: String; var last: String; var at: Double; var unread: Int; var muted = false }
+    struct Row: Identifiable, Equatable { var id: String; var title: String; var kind: String; var last: String; var at: Double; var unread: Int; var muted = false; var status: String? }
     struct Failure: Error { var words: String }
 
     private(set) var account: Account?
@@ -33,6 +33,8 @@ final class MessagesService {
     private var reads: [String: Double] = [:]
     /// chats muted on this device (muted.json, as the laptop's msg.rs): not in the count
     private(set) var muted: Set<String> = []
+    /// what friends share (person -> words, until when in ms; 0: no end), e.g. "Focusing until 21:30" from their Nexus timer
+    private var status: [String: (String, Double)] = [:]
     private var pins: [String: String] = [:]
     private var cursor = 0
     private var pulling = false
@@ -243,6 +245,10 @@ final class MessagesService {
             guard let body = try? JSONValue.parse(String(decoding: plain, as: UTF8.self)) else { continue }
             if kind == "eph" {
                 if body["t"]?.string == "typing" { typing[conv, default: [:]][from] = Date() }
+                if body["t"]?.string == "status" && from != me {
+                    let words = body["text"]?.string ?? ""
+                    if words.isEmpty { status[from] = nil } else { status[from] = (words, body["until"]?.number ?? 0) }
+                }
                 if body["t"]?.string == "call" { signal(conv: conv, from: from, dev: dev, body: body) }
                 continue
             }
@@ -296,7 +302,7 @@ final class MessagesService {
             for l in ls where MsgModel.shown(l["m"]) && l["from"]?.string != me && (l["at"]?.number ?? 0) > readAt { unread += 1 }
             var text = "No messages yet"
             if let l = last { text = (l["from"]?.string == me ? "You: " : "") + MsgModel.gist(l["m"]) }
-            out.append(Row(id: c.id, title: title(c), kind: c.kind, last: text, at: last?["at"]?.number ?? c.at, unread: unread, muted: muted.contains(c.id)))
+            out.append(Row(id: c.id, title: title(c), kind: c.kind, last: text, at: last?["at"]?.number ?? c.at, unread: unread, muted: muted.contains(c.id), status: statusOf(c)))
         }
         return out.sorted { $0.at > $1.at }
     }
@@ -327,6 +333,36 @@ final class MessagesService {
     }
     func react(_ conv: String, _ to: String, _ emoji: String) async throws { try await post(conv, .object([("t", .string("react")), ("to", .string(to)), ("emoji", .string(emoji))])) }
     func edit(_ conv: String, _ to: String, _ text: String) async throws { try await post(conv, .object([("t", .string("edit")), ("to", .string(to)), ("text", .string(text))])) }
+    /// a friend's shared status on a one-to-one chat, while it holds
+    func statusOf(_ c: Conv) -> String? {
+        guard c.kind == "dm", let other = c.members.first(where: { $0 != me }), let s = status[other] else { return nil }
+        let now: Double = Date().timeIntervalSince1970 * 1000
+        if s.1 > 0 && s.1 < now { return nil }
+        return s.0
+    }
+    func statusOf(conv: String) -> String? {
+        guard let c = convs.first(where: { $0.id == conv }) else { return nil }
+        return statusOf(c)
+    }
+    func poll(_ conv: String, _ q: String, _ opts: [String], multi: Bool) async throws {
+        var list: [JSONValue] = []
+        for o in opts where !o.trimmingCharacters(in: .whitespaces).isEmpty { list.append(.string(o.trimmingCharacters(in: .whitespaces))) }
+        if q.trimmingCharacters(in: .whitespaces).isEmpty || list.count < 2 { throw Failure(words: "A question and at least two answers.") }
+        try await post(conv, .object([("t", .string("poll")), ("q", .string(q.trimmingCharacters(in: .whitespaces))), ("opts", .array(list)), ("multi", .bool(multi))]))
+    }
+    func vote(_ conv: String, _ to: String, _ picks: [Int]) async throws {
+        var list: [JSONValue] = []
+        for p in picks { list.append(.number(Double(p))) }
+        try await post(conv, .object([("t", .string("vote")), ("to", .string(to)), ("picks", .array(list))]))
+    }
+    /// a message (words or a file, its sealed blob and key as they were) into another chat, marked forwarded
+    func forward(_ conv: String, _ id: String, to: String) async throws {
+        guard let line = (history[conv] ?? []).first(where: { $0["id"]?.string == id }), case .object(let fields)? = line["m"] else { return }
+        var out: [(String, JSONValue)] = []
+        for (k, v) in fields where k != "reply" && k != "fwd" { out.append((k, v)) }
+        out.append(("fwd", .bool(true)))
+        try await post(to, .object(out))
+    }
     func pin(_ conv: String, _ to: String, on: Bool) async throws { try await post(conv, .object([("t", .string("pin")), ("to", .string(to)), ("on", .bool(on))])) }
     func pinned(_ conv: String) -> [MsgItem] { MsgModel.pinned(lines: history[conv] ?? [], items: messages(conv)) }
     func setMuted(_ conv: String, _ on: Bool) {
