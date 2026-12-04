@@ -94,3 +94,82 @@ struct InboxFileAllButton: View {
         }
     }
 }
+
+/// Where an Inbox task came from (Mail, its link's label or site) and, after a week, how long it has waited: the laptop's Inbox
+/// chips (home.rs `via` / `age`).
+struct InboxFrom: View {
+    @Environment(NexusStore.self) private var store
+    let task: NexusTask
+
+    static func via(_ t: NexusTask) -> String? {
+        if t.email != nil { return "Mail" }
+        if let l = t.sourceLabel?.trimmingCharacters(in: .whitespaces), !l.isEmpty { return l }
+        guard let u = t.sourceURL, let host = URL(string: u)?.host else { return nil }
+        return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+    }
+
+    /// days since it was added, when the file says
+    private func age() -> Int? {
+        guard let a = task.added, a.count >= 10 else { return nil }
+        let day = String(a.prefix(10))
+        guard Days.isIso(day) else { return nil }
+        let n: Int = Days.between(day, store.today)
+        return n
+    }
+
+    var body: some View {
+        let days = age()
+        HStack(spacing: 6) {
+            if let v = Self.via(task) {
+                Text(v).font(.nx(.caption)).foregroundStyle(Theme.accent)
+                    .padding(.horizontal, 7).padding(.vertical, 2)
+                    .background(Kit.accentWash, in: Capsule())
+                    .accessibilityIdentifier("inbox-via")
+            }
+            if let a = days, a > 7 {
+                Text("\(a) days here").font(.nx(.caption)).foregroundStyle(Theme.soon)
+                    .accessibilityIdentifier("inbox-old")
+            }
+        }
+    }
+}
+
+/// Not now (the laptop's Inbox, round 7): plan an Inbox task for a later day; until then it waits out of the list.
+@MainActor
+enum InboxLater {
+    /// planned only for days after today
+    static func isLater(_ t: NexusTask, today: String) -> Bool {
+        let days = t.plannedDays.filter { Days.isIso($0) }
+        guard !days.isEmpty else { return false }
+        return days.allSatisfy { $0 > today }
+    }
+
+    /// the soonest day one of them comes back
+    static func back(_ tasks: [NexusTask], today: String) -> String {
+        var soonest = Days.add(today, 1)
+        var first = true
+        for t in tasks {
+            for d in t.plannedDays where Days.isIso(d) && d > today {
+                if first || d < soonest { soonest = d; first = false }
+            }
+        }
+        return soonest
+    }
+
+    /// Tomorrow, next Monday, in a week
+    static func days(_ today: String) -> [(label: String, day: String)] {
+        let monday = Days.add(Days.weekStart(today), 7)
+        return [(label: "Tomorrow", day: Days.add(today, 1)), (label: "Next Monday", day: monday), (label: "In a week", day: Days.add(today, 7))]
+    }
+
+    @ViewBuilder
+    static func menu(_ t: NexusTask, store: NexusStore) -> some View {
+        let options = days(store.today)
+        Section("Not now: back on") {
+            ForEach(options.indices, id: \.self) { i in
+                let o = options[i]
+                Button { store.plan(t, on: o.day) } label: { Label("\(o.label) (\(Days.label(o.day)))", systemImage: "clock.arrow.circlepath") }
+            }
+        }
+    }
+}
