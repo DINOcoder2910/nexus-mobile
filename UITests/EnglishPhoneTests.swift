@@ -1,4 +1,4 @@
-// covers: Sources/English/**, NC/English.swift, NC/EnglishPaper1.swift, Sources/Study/{StudyPage,StudyLibrary,StudyViews}.swift
+// covers: Sources/English/**, NC/English.swift, NC/EnglishPaper1.swift, Sources/Study/{StudyPage,StudyLibrary,StudyViews}.swift, Sources/Claude/BackendClaude.swift
 import XCTest
 
 /// English on the iPhone with the demo (-NexusEnglishDemo: an English workstream in the sample data with quotes, feedback, a focus and a
@@ -127,6 +127,27 @@ final class EnglishPhoneTests: XCTestCase {
     }
 
     /// Paper 1 on the iPhone: the texts, one opened with its guide below it, and the text type guides.
+    /// A Paper 2 essay written on the iPhone and marked (the demo's made-up Claude), opening as a marked essay.
+    func testWriteAndMarkOnTheIPhone() {
+        openStudyPage()
+        el("study-english").tap()
+        XCTAssertTrue(el("english-quote").waitForExistence(timeout: 10), "English didn't open")
+        tab("Essays")
+        let q = el("english-p2-question")
+        XCTAssertTrue(q.waitForExistence(timeout: 10), "no Paper 2 question")
+        q.tap()
+        let answer = el("english-write-answer")
+        XCTAssertTrue(answer.waitForExistence(timeout: 10), "the writing page didn't open on the answer")
+        answer.tap()
+        answer.typeText(String(repeating: "Both writers show freedom as something their characters must take for themselves, and each novel ends with a choice that costs them. ", count: 3))
+        shot("phone-english-write-answer")
+        let mark = el("english-write-mark")
+        XCTAssertTrue(mark.waitForExistence(timeout: 5), "no Mark it")
+        mark.tap()
+        XCTAssertTrue(any("A focused answer").waitForExistence(timeout: 60), "the marked essay didn't open")
+        shot("phone-english-marked")
+    }
+
     func testPaper1OnTheIPhone() {
         openStudyPage()
         el("study-english").tap()

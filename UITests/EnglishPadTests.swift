@@ -1,4 +1,4 @@
-// covers: Sources/English/**, NC/English.swift, NC/EnglishPaper1.swift, Sources/Study/{StudyPage,StudyLibrary,StudyViews}.swift
+// covers: Sources/English/**, NC/English.swift, NC/EnglishPaper1.swift, Sources/Study/{StudyPage,StudyLibrary,StudyViews}.swift, Sources/Claude/BackendClaude.swift
 import XCTest
 
 /// English on the iPad with the demo (-NexusEnglishDemo: an English workstream in the sample data with quotes, feedback, a focus and a
@@ -132,6 +132,52 @@ final class EnglishPadTests: XCTestCase {
 
     /// Paper 1: a text read from a photo opens beside the guide for its kind (ticked as things are found, the 15-minute clock),
     /// a checked plan reads, Types lists the guides and every term, and Annotate opens the text on a board.
+    /// Write and mark here (the laptop's marking, through the backend, with the demo's made-up Claude): a Paper 1 plan checked, then a
+    /// Paper 2 essay written on a question and marked, opening as a marked essay.
+    func testWriteAndMarkOnTheIPad() {
+        openStudyPage()
+        let link = el("study-english")
+        var ups = 0
+        while !link.isHittable && ups < 8 { app.swipeDown(); ups += 1 }
+        link.tap()
+        XCTAssertTrue(el("english-quote").waitForExistence(timeout: 10), "English didn't open")
+
+        // Paper 1: a text's Write, its plan checked
+        tab("Paper 1")
+        let row = el("english-p1-text")
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "no Paper 1 texts")
+        row.tap()
+        let write = el("english-p1-write")
+        XCTAssertTrue(write.waitForExistence(timeout: 10), "no Write on the text")
+        write.tap()
+        let plan = el("english-write-plan")
+        XCTAssertTrue(plan.waitForExistence(timeout: 10), "the writing page didn't open on the plan")
+        plan.tap()
+        plan.typeText("Line: the appeal turns guilt into hope. One: the girl's direct gaze and the jug. Two: the short contrasting sentences. Three: the small cost made concrete.")
+        XCTAssertTrue(el("english-write-clock").exists, "no exam clock")
+        shot("pad-english-write-plan")
+        el("english-write-check").tap()
+        XCTAssertTrue(any("A workable plan").waitForExistence(timeout: 60), "the plan's feedback didn't open: \(el("english-write-problem").label)")
+        shot("pad-english-plan-checked")
+        app.buttons["Done"].firstMatch.tap()
+        sleep(1)
+        goBack(); goBack()
+
+        // Paper 2: a question written on and marked
+        tab("Essays")
+        let q = el("english-p2-question")
+        XCTAssertTrue(q.waitForExistence(timeout: 10), "no Paper 2 question")
+        q.tap()
+        let answer = el("english-write-answer")
+        XCTAssertTrue(answer.waitForExistence(timeout: 10), "the writing page didn't open on the answer")
+        answer.tap()
+        answer.typeText(String(repeating: "Both writers show freedom as something their characters must take for themselves, and each novel ends with a choice that costs them. ", count: 3))
+        shot("pad-english-write-answer")
+        el("english-write-mark").tap()
+        XCTAssertTrue(any("A focused answer").waitForExistence(timeout: 60), "the marked essay didn't open: \(el("english-write-problem").label)")
+        shot("pad-english-marked")
+    }
+
     func testPaper1OnTheIPad() {
         openStudyPage()
         let link = el("study-english")
