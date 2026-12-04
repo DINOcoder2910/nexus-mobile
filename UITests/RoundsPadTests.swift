@@ -1,4 +1,4 @@
-// covers: Sources/Screens/SettingsView.swift, Sources/Time/TimeViews.swift, Sources/Recordings/RecordingsView.swift, Sources/Applications/ApplicationsView.swift
+// covers: Sources/Screens/SettingsView.swift, Sources/Time/TimeViews.swift, Sources/Recordings/RecordingsView.swift, Sources/Applications/ApplicationsView.swift, Sources/Screens/FilesView.swift, Sources/Screens/DropView.swift
 import XCTest
 
 /// The Dec 4 2026 improvement rounds on the iPad: Settings has a find field that narrows its sections, the Time screen starts a
@@ -79,6 +79,26 @@ final class RoundsPadTests: XCTestCase {
         XCTAssertTrue(hit.waitForExistence(timeout: 10), "the meeting where it was said isn't found")
         XCTAssertTrue(hit.label.contains("0:17"), "the line with its clock: \(hit.label)")
         shot("rounds-recordings-find")
+    }
+
+    func testFilesSendsAFileToTheOtherDevices() {
+        let row = sidebarRow("Files")
+        XCTAssertTrue(row.exists, "no Files row")
+        row.tap()
+        let file = app.descendants(matching: .any)["file-inbox.yaml"].firstMatch
+        XCTAssertTrue(file.waitForExistence(timeout: 10), "Files doesn't list inbox.yaml")
+        file.press(forDuration: 1.0)
+        let send = app.buttons["files-send-drop"].firstMatch
+        XCTAssertTrue(send.waitForExistence(timeout: 5), "the file's menu has no Send to your other devices")
+        shot("rounds-files-send-menu")
+        send.tap()
+        let drop = app.buttons["sidebar-Drop"].firstMatch // its badge can change the label, so by id; it sits above Files
+        var tries = 0
+        while !(drop.exists && drop.isHittable) && tries < 8 { app.collectionViews.firstMatch.swipeDown(); tries += 1 }
+        drop.tap()
+        let item = app.descendants(matching: .any)["drop-item-inbox.yaml"].firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 10), "the copy isn't in Drop")
+        shot("rounds-files-sent-drop")
     }
 
     func testApplicationsRunway() {
