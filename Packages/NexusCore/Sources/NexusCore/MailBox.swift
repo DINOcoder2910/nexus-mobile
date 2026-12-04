@@ -320,6 +320,42 @@ public enum MailBox {
         return head + person(p.name, p.addr) + ", "
     }
 
+    /// Templates (the laptop keeps them and hands them to the G14): words sent again and again
+    public struct Template: Equatable, Identifiable {
+        public var id: String { name }
+        public var name: String
+        public var subject: String
+        public var body: String
+        public init(name: String, subject: String = "", body: String) { self.name = name; self.subject = subject; self.body = body }
+    }
+    public static func templates(_ v: JSONValue) -> [Template] {
+        (v["items"]?.array ?? []).compactMap { t in
+            guard let n = t["name"]?.string, let b = t["body"]?.string, !n.isEmpty else { return nil }
+            return Template(name: n, subject: t["subject"]?.string ?? "", body: b)
+        }
+    }
+    /// the first name of the first person on a To line ("Ana Lopez <ana@…>" → Ana); "" when it has only an address
+    public static func firstName(_ to: String) -> String {
+        let one = (to.split(separator: ",").first.map(String.init) ?? "").trimmingCharacters(in: .whitespaces)
+        guard let lt = one.firstIndex(of: "<") else { return "" }
+        let name = one[..<lt].trimmingCharacters(in: CharacterSet(charactersIn: "\" ").union(.whitespaces))
+        let words: [String] = name.split(separator: " ").map(String.init)
+        guard let head = words.first else { return "" }
+        // a teacher's title keeps the name after it ("Ms Rao", not "Ms")
+        let titles: Set<String> = ["mr", "mrs", "ms", "miss", "dr", "prof", "mr.", "mrs.", "ms.", "dr.", "prof."]
+        let first: String = titles.contains(head.lowercased()) && words.count > 1 ? head + " " + words[1] : head
+        return first.replacingOccurrences(of: "(", with: "").replacingOccurrences(of: ")", with: "")
+    }
+    /// a template put in a body: its words at the top ({name}: the first name in To, else "there"), above a reply's quote
+    public static func useTemplate(_ t: Template, body: String, to: String) -> String {
+        let first: String = firstName(to)
+        let name: String = first.isEmpty ? "there" : first
+        let words: String = t.body.replacingOccurrences(of: "{name}", with: name).replacingOccurrences(of: "{Name}", with: name)
+        if body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return words }
+        if body.hasPrefix("\n") { return words + body }
+        return words + "\n\n" + body
+    }
+
     // MARK: reading the answers
 
     public static func status(_ v: JSONValue) -> Status {

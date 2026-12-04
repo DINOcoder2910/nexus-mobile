@@ -110,4 +110,16 @@ final class MailTimesTests: XCTestCase {
         XCTAssertEqual(back.files, d.files)
         XCTAssertEqual(back.remind, 1234)
     }
+
+    func testTemplatesTakeTheFirstNameAndSitAboveTheQuote() {
+        let one: JSONValue = .object([("name", .string("Absent")), ("subject", .string("Absent today")), ("body", .string("Dear {name},\n\nI am ill today."))])
+        let v: JSONValue = .object([("items", .array([one]))])
+        let t: [MailBox.Template] = MailBox.templates(v)
+        XCTAssertEqual(t.count, 1)
+        XCTAssertEqual(t[0].subject, "Absent today")
+        XCTAssertEqual(MailBox.firstName("\"Ana Lopez\" <ana@example.com>, bo@example.com"), "Ana")
+        XCTAssertEqual(MailBox.firstName("ana@example.com"), "")
+        XCTAssertEqual(MailBox.useTemplate(t[0], body: "", to: "Ms Rao <rao@school.example>"), "Dear Ms Rao,\n\nI am ill today.")
+        XCTAssertEqual(MailBox.useTemplate(t[0], body: "\n\nOn Fri, Ana wrote:\n> hi", to: "ana@example.com"), "Dear there,\n\nI am ill today.\n\nOn Fri, Ana wrote:\n> hi")
+    }
 }

@@ -358,6 +358,9 @@ final class MailFake {
             threads[i].labels.remove("INBOX")
             snoozed[threads[i].id] = until
             return .object([("ok", .bool(true)), ("until", .number(until))])
+        case "mailTemplates":
+            let one: JSONValue = .object([("name", .string("Absent today")), ("subject", .string("Absent today")), ("body", .string("Dear {name},\n\nI am ill today and will catch up on the notes."))])
+            return .object([("items", .array([one]))])
         case "mailContacts":
             let q = arg("q").lowercased()
             let known: [(String, String)] = [("Ms Rao", "ms.rao@school.example"), ("Syanne (Viral Doshi's office)", "office@doshi.example"), ("Ana Lopez", "ana@example.com")]

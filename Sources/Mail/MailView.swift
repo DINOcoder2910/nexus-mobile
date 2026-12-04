@@ -834,6 +834,8 @@ struct MailComposer: View {
     /// the To line's suggestions (people from your mail, through the G14)
     @State private var hits: [MailBox.Person] = []
     @State private var photo: PhotosPickerItem?
+    /// the templates the laptop handed the G14
+    @State private var templates: [MailBox.Template] = []
     @Environment(\.dismiss) private var dismiss
     @Environment(NexusStore.self) private var store
 
@@ -893,6 +895,7 @@ struct MailComposer: View {
             .background(Kit.page)
             .onChange(of: draft.to) { _, line in Task { await look(line) } }
             .onChange(of: photo) { _, item in Task { await addPhoto(item) } }
+            .task { if let v = try? await mail.call("mailTemplates", []) { templates = MailBox.templates(v) } }
             // files dragged in from the Files app (the picker sometimes opens empty on iPadOS 26)
             .onDrop(of: [.item], isTargeted: nil) { FilePicker.dropped($0) { add($0) } }
             .navigationTitle(title)
@@ -957,6 +960,14 @@ struct MailComposer: View {
                     .accessibilityIdentifier("mail-attach")
                 PhotosPicker(selection: $photo, matching: .images) { Label("Photo", systemImage: "photo") }
                     .accessibilityIdentifier("mail-attach-photo")
+                if !templates.isEmpty {
+                    Menu {
+                        ForEach(templates) { t in
+                            Button(t.name) { use(t) }.accessibilityIdentifier("mail-tpl-\(t.name)")
+                        }
+                    } label: { Label("Templates", systemImage: "rectangle.on.rectangle") }
+                    .accessibilityIdentifier("mail-templates")
+                }
                 Spacer()
                 if let r = draft.remind {
                     Button { draft.remind = nil } label: { Label("If no reply, " + MailTimes.label(r, now: Date()), systemImage: "bell.fill") }
@@ -975,6 +986,12 @@ struct MailComposer: View {
             .tint(Theme.accent)
         }
         .padding(.top, 10)
+    }
+
+    /// a template's words at the top ({name}: the first name in To), its subject when there is none yet
+    private func use(_ t: MailBox.Template) {
+        draft.body = MailBox.useTemplate(t, body: draft.body, to: draft.to)
+        if draft.subject.trimmingCharacters(in: .whitespaces).isEmpty && !t.subject.isEmpty { draft.subject = t.subject }
     }
 
     /// what is typed after the last comma, asked of the G14's people from your mail

@@ -256,7 +256,7 @@ class MailTests: XCTestCase {
         if away.waitForExistence(timeout: 3) { away.tap() }
     }
 
-    /// Rounds 6-8 through the G14: the To line suggests people from your mail, Remind me if no reply (listed in Snoozed), the Attach row.
+    /// Rounds 6-8 and 13 through the G14: the To line suggests people from your mail, a template, Remind me if no reply (listed in Snoozed), the Attach row.
     func testMailPeopleAndRemind() {
         launch()
         openMail()
@@ -274,6 +274,12 @@ class MailTests: XCTestCase {
         let body = app.textViews["mail-body"].firstMatch
         body.tap(); body.typeText("Is Friday still on?")
         XCTAssertTrue(element("mail-attach").exists, "no Attach")
+        // a template from the laptop goes in at the top, with the first name
+        element("mail-templates").tap()
+        let tpl = button(startingWith: "Absent today")
+        XCTAssertTrue(tpl.waitForExistence(timeout: 5), "no template in the menu")
+        tpl.tap()
+        XCTAssertTrue((body.value as? String ?? "").hasPrefix("Dear Syanne,"), "the template isn't at the top: \(body.value as? String ?? "")")
         element("mail-remind").tap()
         let two = button(startingWith: "In 2 days")
         XCTAssertTrue(two.waitForExistence(timeout: 5), "no In 2 days in Remind me")
