@@ -99,6 +99,19 @@ final class RoundsPadTests: XCTestCase {
         let item = app.descendants(matching: .any)["drop-item-inbox.yaml"].firstMatch
         XCTAssertTrue(item.waitForExistence(timeout: 10), "the copy isn't in Drop")
         shot("rounds-files-sent-drop")
+        // and keep it in a class's folder, out of Drop
+        item.press(forDuration: 1.0)
+        // a submenu in a context menu may not carry its id: its title then
+        var keep = app.buttons["drop-keep"].firstMatch
+        if !keep.waitForExistence(timeout: 3) { keep = app.buttons["Keep it in…"].firstMatch }
+        XCTAssertTrue(keep.waitForExistence(timeout: 5), "the item's menu has no Keep it in")
+        keep.tap()
+        let chem = app.buttons["Chemistry HL"].firstMatch
+        XCTAssertTrue(chem.waitForExistence(timeout: 5), "Keep it in doesn't list the classes")
+        shot("rounds-drop-keep-menu")
+        chem.tap()
+        XCTAssertTrue(item.waitForNonExistence(timeout: 10), "the file is still in Drop")
+        shot("rounds-drop-kept")
     }
 
     func testApplicationsRunway() {

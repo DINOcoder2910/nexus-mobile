@@ -115,7 +115,44 @@ struct DropView: View {
     private func menu(_ i: DropRow) -> some View {
         if !i.isFolder || i.isBoard { Button { open(i) } label: { Label("Open", systemImage: "arrow.up.forward.square") } }
         if !i.isFolder { ShareLink(item: i.url) { Label("Share…", systemImage: "square.and.arrow.up") } }
+        Menu {
+            ForEach(store.snapshot.groups) { g in
+                let list = store.snapshot.workstreams(in: g).filter { !$0.finished && !$0.parked && $0.kind != "school" }
+                if !list.isEmpty {
+                    Section(g.label) {
+                        ForEach(list, id: \.id) { w in
+                            Button(w.name) { keep(i, in: w.folder, called: w.name) }
+                        }
+                    }
+                }
+            }
+            Button { keep(i, in: "", called: "the data folder") } label: { Label("The data folder", systemImage: "folder") }
+        } label: { Label("Keep it in…", systemImage: "folder.badge.plus") }
+            .accessibilityIdentifier("drop-keep")
+            .disabled(store.snapshot.readOnlyReason != nil)
         Button(role: .destructive) { deleting = i } label: { Label("Delete…", systemImage: "trash") }
+    }
+
+    /// Out of Drop into where it belongs (a class's, project's or person's folder, or the data folder's top), as the laptop's Drop
+    /// "Keep it in": a name taken there gets " 2".
+    private func keep(_ i: DropRow, in folder: String, called place: String) {
+        let fm = FileManager.default
+        let dir = folder.isEmpty ? store.folder : store.folder.appendingPathComponent(folder, isDirectory: true)
+        let ext = (i.name as NSString).pathExtension
+        let stem = (i.name as NSString).deletingPathExtension
+        var name = i.name
+        var n = 2
+        while fm.fileExists(atPath: dir.appendingPathComponent(name).path) { name = ext.isEmpty ? "\(stem) \(n)" : "\(stem) \(n).\(ext)"; n += 1 }
+        let rel = folder.isEmpty ? name : folder + "/" + name
+        do {
+            try fm.createDirectory(at: dir, withIntermediateDirectories: true)
+            try fm.moveItem(at: i.url, to: dir.appendingPathComponent(name))
+        } catch { store.problem = "Couldn't move “\(i.name)”: \(error.localizedDescription)"; return }
+        let touched = [i.rel, rel]
+        store.didWrite(listChanged: true, touched: touched)
+        sync.wake(touched: touched)
+        store.toast = .init(message: "Moved “\(name)” to \(place)")
+        reload()
     }
 
     // MARK: doing things
