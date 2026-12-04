@@ -113,6 +113,14 @@ final class LiveHelp {
         }
     }
 
+    /// The line that said your name as it is now (its English comes a moment after it's heard); English only shows just that.
+    func namedText(_ l: Line) -> String {
+        var cur: Line = l
+        for x in lines where x.id == l.id { cur = x }
+        if englishOnly, let en = cur.en { return en }
+        return cur.text
+    }
+
     /// A line heard.
     func heard(_ at: Double, _ text: String) {
         guard running else { return }
@@ -380,7 +388,7 @@ struct LiveHelpView: View {
                     Image(systemName: "bell.fill").foregroundStyle(.orange)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Your name, at " + Recordings.clock(n.at)).font(.caption.weight(.semibold))
-                        Text(n.text).font(.callout)
+                        Text(help.namedText(n)).font(.callout)
                     }
                     Spacer()
                     Button { help.named = nil } label: { Image(systemName: "xmark") }.buttonStyle(.borderless)
