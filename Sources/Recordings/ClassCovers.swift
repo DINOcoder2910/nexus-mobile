@@ -36,10 +36,28 @@ struct ClassCoversSection: View {
                         }
                         .accessibilityIdentifier("rec-covers-q")
                     }
+                    Button { practise(f) } label: { Label("Make a practice task", systemImage: "checklist") }
+                        .accessibilityIdentifier("rec-covers-task")
                 } header: { Text("What the class covered") } footer: { Text("From its words and your question bank: practise these.") }
             }
         }
         .task(id: path) { await load() }
+    }
+
+    /// one task in the subject to practise what the class covered, its questions in the note (the laptop's "make a practice task")
+    private func practise(_ f: Found) {
+        let what = f.units.isEmpty ? "today's class" : f.units.map { $0.title.isEmpty ? $0.code : $0.code + " " + $0.title }.joined(separator: ", ")
+        do {
+            let made = try SharedBackend.shared.call("capture", [("text", .string("Practise " + what)), ("pick", .string(f.subject))], folder: store.folder)
+            let qs = f.questions.prefix(5).map { "- \($0.title) question \($0.q)" }.joined(separator: "\n")
+            if let id = made["id"]?.string, !qs.isEmpty {
+                _ = try? SharedBackend.shared.call("taskEdit", [("id", .string(id)), ("set", .object([("note", .string("From the class recording. Questions on it:\n" + qs))]))], folder: store.folder)
+            }
+            store.didWrite(listChanged: true)
+            store.toast = .init(message: "Added to \(made["label"]?.string ?? "the subject"): Practise \(what)")
+        } catch {
+            store.toast = .init(message: (error as? SharedBackend.Failure)?.description ?? error.localizedDescription)
+        }
     }
 
     private func load() async {
