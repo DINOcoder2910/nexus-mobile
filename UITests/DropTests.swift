@@ -61,6 +61,7 @@ class DropTests: XCTestCase {
         if let shotName { shot(shotName) }
         row.tap()
         XCTAssertTrue(app.buttons["drop-photos"].firstMatch.waitForExistence(timeout: 15), "the Drop screen didn't open")
+        XCTAssertTrue(app.buttons["drop-paste"].firstMatch.exists || app.buttons["Paste"].firstMatch.exists, "a Paste button sends what was copied")
     }
 
     func item(_ name: String) -> XCUIElement { app.buttons["drop-item-\(name)"].firstMatch }
