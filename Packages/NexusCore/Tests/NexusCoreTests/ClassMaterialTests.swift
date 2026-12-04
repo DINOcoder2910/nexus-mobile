@@ -34,12 +34,32 @@ final class ClassMaterialTests: XCTestCase {
         s.failed = ["x.pdf: 404"]
         XCTAssertTrue(ClassMaterial.words(s).hasSuffix(" One file didn't come."))
         s.running = true
-        XCTAssertEqual(ClassMaterial.words(s), "Getting class material from Schoology…")
+        XCTAssertEqual(ClassMaterial.words(s), "Checking Schoology…")
         s = ClassMaterial.Status()
         s.signedOut = true
         XCTAssertTrue(ClassMaterial.words(s).hasPrefix("Schoology signed you out."))
         s = ClassMaterial.Status()
         s.error = "the hub is down"
-        XCTAssertEqual(ClassMaterial.words(s), "Couldn't get class material: the hub is down")
+        XCTAssertEqual(ClassMaterial.words(s), "Couldn't check Schoology: the hub is down")
+    }
+
+    /// A look reads the grades page too (nexus grades.rs schoologyGrades): what it changed is said after the boards.
+    func testGradesFromTheStatusAndTheirWords() {
+        let s = ClassMaterial.status("""
+        {"made":[],"running":false,"grades":[{"file":"classes/chemistry/grades/grades.yaml","course":"Chem 12 HL-B","new":2,"changed":1},{"file":"classes/maths/grades/grades.yaml","course":"Math AA HL-12-A","new":0,"changed":0}]}
+        """)
+        XCTAssertEqual(s?.grades, [ClassMaterial.GradeRead(course: "Chem 12 HL-B", new: 2, changed: 1), ClassMaterial.GradeRead(course: "Math AA HL-12-A")])
+        XCTAssertEqual(s.map(ClassMaterial.words), "Grades: 2 new and 1 updated in Chem 12 HL-B.")
+        var t = ClassMaterial.Status()
+        t.made = ["a/R3.2.8.board"]
+        t.grades = [ClassMaterial.GradeRead(course: "Chem 12 HL-B", changed: 1), ClassMaterial.GradeRead(course: "Physics HL", new: 1)]
+        XCTAssertEqual(ClassMaterial.words(t), "New board: R3.2.8. Grades: 1 updated in Chem 12 HL-B; 1 new in Physics HL.")
+        // nothing moved: the plain line; a page that couldn't be read is said at the end
+        t = ClassMaterial.Status()
+        t.grades = [ClassMaterial.GradeRead(course: "Chem 12 HL-B")]
+        XCTAssertEqual(ClassMaterial.words(t), "Nothing new on Schoology.")
+        t.grades = [ClassMaterial.GradeRead(course: "", error: "https://x/grades/grades answered 500")]
+        XCTAssertEqual(ClassMaterial.words(t), "Nothing new on Schoology. Grades couldn't be read.")
+        XCTAssertNil(ClassMaterial.gradesWords([]))
     }
 }

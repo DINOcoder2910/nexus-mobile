@@ -71,7 +71,25 @@ public enum SpanishCards {
 
     /// The deck file with one more card at the end of `cards:`; the file's comments, settings and other cards stay as they were.
     /// Throws when the deck does not parse (nothing is written then).
-    public static func addCardText(_ text: String, front: String, back: String, tags: [String] = [], example: String = "", day: String? = nil) throws -> (text: String, id: String) {
+    /// A picture card (made from a board, as the laptop's boardPictureCards writes it) adds `from`, `picture`, `masks` (fractions of
+    /// the picture, on one line) and `ask`.
+    public struct Picture: Sendable {
+        public var from: String
+        public var picture: String
+        public var masks: [[Double]]
+        public var ask: Int
+        public init(from: String, picture: String, masks: [[Double]], ask: Int) { self.from = from; self.picture = picture; self.masks = masks; self.ask = ask }
+    }
+    /// A number as the laptop writes it: at most 4 decimals, no trailing zeros ("0.25", "1", "0.3333").
+    static func num(_ x: Double) -> String {
+        var s = String(format: "%.4f", (x * 10000).rounded() / 10000)
+        while s.contains("."), s.hasSuffix("0") { s.removeLast() }
+        if s.hasSuffix(".") { s.removeLast() }
+        return s
+    }
+
+    public static func addCardText(_ text: String, front: String, back: String, tags: [String] = [], example: String = "", day: String? = nil,
+                                   picture: Picture? = nil) throws -> (text: String, id: String) {
         let src = text.isEmpty ? "cards: []\n" : text
         let parsed = try YValue.parse(src)
         let taken = (parsed["cards"]?.list ?? []).map { $0["id"]?.str ?? "" }
@@ -81,6 +99,17 @@ public enum SpanishCards {
         var fields: [String] = ["id: \(SpanishYAML.scalar(id))", "front: \(SpanishYAML.scalar(front.trimmed))", "back: \(SpanishYAML.scalar(back.trimmed))"]
         if !clean.isEmpty { fields.append("tags: [ \(clean.map(SpanishYAML.scalar).joined(separator: ", ")) ]") }
         if !example.trimmed.isEmpty { fields.append("example: \(SpanishYAML.scalar(example.trimmed))") }
+        if let p = picture {
+            if !p.from.isEmpty { fields.append("from: \(SpanishYAML.scalar(p.from))") }
+            fields.append("picture: \(SpanishYAML.scalar(p.picture))")
+            var boxes: [String] = []
+            for m in p.masks {
+                let nums: [String] = m.map(num)
+                boxes.append("[\(nums.joined(separator: ", "))]")
+            }
+            fields.append("masks: [\(boxes.joined(separator: ", "))]")
+            fields.append("ask: \(p.ask)")
+        }
         if let day, !day.isEmpty { fields.append("added: \(SpanishYAML.scalar(day))") }
 
         var lines = src.components(separatedBy: "\n")

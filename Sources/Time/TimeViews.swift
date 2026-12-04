@@ -71,7 +71,7 @@ struct SidebarTimerRow: View {
                 .buttonStyle(.plain)
                 Spacer(minLength: 4)
                 TimerClock(entry: c).font(.nx(.callout)).foregroundStyle(.secondary)
-                Button { tracker.stop(store: store) } label: { Image(systemName: "stop.circle.fill").font(.nx(.title3)) }
+                Button { tracker.stop(store: store) } label: { Image(systemName: "stop.circle.fill").font(.nx(.title3)) }.accessibilityLabel("Stop")
                     .buttonStyle(.plain)
                     .foregroundStyle(Theme.accent)
                     .accessibilityLabel("Stop the timer")
