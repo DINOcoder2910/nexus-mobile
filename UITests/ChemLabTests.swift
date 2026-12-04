@@ -45,6 +45,25 @@ final class ChemLabTests: XCTestCase {
         if tap { e.tap() }
     }
 
+    /// Drags the lab's list by its right margin, clear of the lenses' sliders (a swipe in the middle moved the temperature slider
+    /// instead of the list: PR #109's second run). `towardEnd` moves the content up, to what is further down.
+    func drag(_ l: XCUIElement, towardEnd: Bool) {
+        let from = l.coordinate(withNormalizedOffset: CGVector(dx: 0.985, dy: towardEnd ? 0.75 : 0.3))
+        let to = l.coordinate(withNormalizedOffset: CGVector(dx: 0.985, dy: towardEnd ? 0.3 : 0.75))
+        from.press(forDuration: 0.05, thenDragTo: to)
+    }
+
+    /// Scrolls the lab's list until what has this identifier is on screen; `below`: where it is when the list hasn't made it yet.
+    func scrollTo(_ id: String, _ why: String, in l: XCUIElement, below: Bool = true) {
+        let e = el(id)
+        for _ in 0..<16 {
+            if e.exists && e.isHittable { break }
+            if e.exists { drag(l, towardEnd: e.frame.midY > l.frame.midY) } else { drag(l, towardEnd: below) }
+            sleep(1)
+        }
+        XCTAssertTrue(e.exists && e.isHittable, why)
+    }
+
     func launch() {
         app.launchArguments = ["-NexusTestPaper1"]
         app.launch()
@@ -93,17 +112,18 @@ final class ChemLabTests: XCTestCase {
         XCTAssertTrue(dh.label.contains("91.8"), "ΔH° of the Haber process: \(dh.label)")
         sleep(1)
         shot("pad-chemlab-haber")
-        reach("lab-dg", "no ΔG in the Gibbs lens", in: list, tap: false)
+        scrollTo("lab-dg", "no ΔG in the Gibbs lens", in: list)
         XCTAssertTrue(el("lab-dg").label.contains(": spontaneous at 298 K"), "ΔG at 298 K: \(el("lab-dg").label)")
         sleep(1)
         shot("pad-chemlab-gibbs")
-        reach("lab-kc", "no Kc in the equilibrium lens", in: list, tap: false)
-        reach("lab-ea", "no Eₐ slider in the kinetics lens", in: list, tap: false)
+        scrollTo("lab-kc", "no Kc in the equilibrium lens", in: list)
+        scrollTo("lab-ea", "no Eₐ slider in the kinetics lens", in: list)
         sleep(1)
         shot("pad-chemlab-kinetics")
 
         // a lens off, then on again: the strip keeps it
-        reach("lab-lens-kinetics", "no kinetics lens in the strip", in: list)
+        scrollTo("lab-lens-kinetics", "no kinetics lens in the strip", in: list, below: false)
+        el("lab-lens-kinetics").tap()
         let lens = el("lab-lens-kinetics")
         var off = false
         for _ in 0..<10 where !off { off = (lens.value as? String) == "off"; if !off { sleep(1) } }
