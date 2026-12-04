@@ -188,6 +188,11 @@ final class AppsTests: XCTestCase {
         (s, m) = model()
         XCTAssertEqual(m.school(id)?.essays.map(\.id), ["rice1"])
         XCTAssertEqual(m.school(id)?.essays.first?.fam, "why")
+        // a prompt marked written on the laptop keeps its mark when the iPad writes the list again
+        var w = try XCTUnwrap(m.school(id)?.essays.first); XCTAssertFalse(w.done)
+        w.done = true
+        XCTAssertEqual(Essay.from(w.written, index: 0, school: id).done, true)
+        XCTAssertEqual(AppsEditor.essayList([w]).array?.first?["done"]?.bool, true)
         try TaskEditor(root: dir).undo(e)
         try TaskEditor(root: dir).undo(c)
         (s, m) = model()
