@@ -148,12 +148,19 @@ struct ProjectPart: View {
         log = Projects.log(folder: workstream.folder, files: files) { DataFolder.text(store.folder, $0) }
     }
 
-    /// The answer into the question's note, then ticked (two steps, as the laptop's projAnswer).
+    /// The answer into the question's note, then ticked, in one step: the laptop's own projAnswer through the shared core, as
+    /// Home's ProjectQuestionsCard does (a note edit then a tick as two writes could leave it answered but not ticked).
     private func answer(_ q: NexusTask) {
         let a = (answers[q.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !a.isEmpty else { return }
-        store.setNote(q, Projects.answered(note: q.note, answer: a, on: store.today))
-        if let fresh = store.task(q.id), !fresh.done { store.toggleDone(fresh) }
-        answers[q.id] = nil
+        do {
+            try SharedBackend.shared.call("projAnswer", [("task", .string(q.id)), ("answer", .string(a))], folder: store.folder)
+            answers[q.id] = nil
+            store.reload()
+            store.didWrite(listChanged: true)
+            store.toast = .init(message: "Answered. \(workstream.name)'s Claude sees it next time")
+        } catch {
+            store.toast = .init(message: (error as? SharedBackend.Failure)?.description ?? error.localizedDescription)
+        }
     }
 }
