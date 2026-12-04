@@ -305,6 +305,7 @@ struct Sidebar: View {
             out.append(.init(id: "recordings", screen: .recordings, title: "Recordings", icon: "waveform", count: RecordingsCount.review(store), ax: "sidebar-recordings"))
             out.append(.init(id: "drop", screen: .drop, title: "Drop", icon: "paperplane", count: DropCount.new(store, version: sync.dropVersion), ax: "sidebar-drop"))
             out.append(.init(id: "mail", screen: .mail, title: "Mail", icon: "envelope", count: MailService.shared.status.unread > 0 ? MailService.shared.status.unread : nil, ax: "sidebar-mail"))
+            out.append(.init(id: "messages", screen: .messages, title: "Messages", icon: "bubble.left.and.bubble.right", count: MessagesService.shared.unread > 0 ? MessagesService.shared.unread : nil, ax: "sidebar-messages"))
             out.append(.init(id: "inbox", screen: .inbox, title: "Inbox", icon: "tray", count: p.openCount(nil)))
             out.append(.init(id: "someday", screen: .someday, title: "Someday", icon: "moon.zzz", count: nil))
         }

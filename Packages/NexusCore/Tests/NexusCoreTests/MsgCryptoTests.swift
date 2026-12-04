@@ -1,0 +1,93 @@
+import XCTest
+@testable import NexusCore
+
+/// Nexus Messages' encryption against the laptop's (nexus core/src/msgcrypto.rs `golden::fixed_vectors_open` pins the same vectors),
+/// and the chat's fold.
+final class MsgCryptoTests: XCTestCase {
+    let a = Data(repeating: 7, count: 32)
+    let b = Data(repeating: 9, count: 32)
+
+    func testOpensWhatTheLaptopSealed() throws {
+        XCTAssertEqual(try MsgCrypto.publicOf(a), "E75P6uryBMf9M1j8nAByGIHRdCeBKCJ+xnTzf3/pe20=")
+        XCTAssertEqual(try MsgCrypto.publicOf(b), "V9tLNZ8jrl4Ubk4lEgVnBHIlBjSMFQwUdT0Mkz0E1CE=")
+        let body = "6bfpIRtFcnBwbQY2QCYKJcJkPG0lWjbgmcob7Da3Pb62dG9AuFOeI0x++zkYpRy+8plWlsG8"
+        let key = "9+Fw//j1Gt3T+W7JoO9YLGU3jP6NxBRBDAkqP/24xUWaLUpP/oWUAzvjW6V99lI0G2hXCdJd9UMd3Q49"
+        let plain = try MsgCrypto.open(secret: b, myDev: "b1", fromDev: "a1", fromPub: MsgCrypto.publicOf(a), conv: "conv1", msgId: "m1", body: body, wrapped: key)
+        XCTAssertEqual(String(decoding: plain, as: UTF8.self), #"{"t":"text","text":"hola"}"#)
+        // moved to another conversation: refused
+        XCTAssertThrowsError(try MsgCrypto.open(secret: b, myDev: "b1", fromDev: "a1", fromPub: MsgCrypto.publicOf(a), conv: "conv2", msgId: "m1", body: body, wrapped: key))
+        let blob = Data(base64Encoded: "wOVcZVWg1VVMeLTxbxJFNHjyR6L30yeivipa+Uj4OBkLAqM=")!
+        XCTAssertEqual(try MsgCrypto.openBlob(keyB64: Data(repeating: 5, count: 32).base64EncodedString(), sealed: blob), Data("OIL RIG".utf8))
+        XCTAssertEqual(MsgCrypto.safetyNumber([try MsgCrypto.publicOf(a)], [try MsgCrypto.publicOf(b)]),
+                       "64262 05640 67923 66178 61271 69150 03239 42157 86169 42824 20990 63087")
+        XCTAssertEqual(MsgCrypto.safetyNumber([try MsgCrypto.publicOf(b)], [try MsgCrypto.publicOf(a)]),
+                       "64262 05640 67923 66178 61271 69150 03239 42157 86169 42824 20990 63087")
+    }
+
+    func testSealsForEachReader() throws {
+        let c = MsgCrypto.newSecret()
+        let readers = [("b1", try MsgCrypto.publicOf(b))]
+        let s = try MsgCrypto.seal(secret: a, fromDev: "a1", conv: "k", msgId: "m9", readers: readers, plain: Data("hi".utf8))
+        XCTAssertEqual(s.keys.count, 1)
+        let wrapped = s.keys[0].1
+        XCTAssertEqual(try MsgCrypto.open(secret: b, myDev: "b1", fromDev: "a1", fromPub: MsgCrypto.publicOf(a), conv: "k", msgId: "m9", body: s.body, wrapped: wrapped), Data("hi".utf8))
+        XCTAssertThrowsError(try MsgCrypto.open(secret: c, myDev: "b1", fromDev: "a1", fromPub: MsgCrypto.publicOf(a), conv: "k", msgId: "m9", body: s.body, wrapped: wrapped))
+        let key = MsgCrypto.randomB64(32)
+        XCTAssertEqual(try MsgCrypto.openBlob(keyB64: key, sealed: MsgCrypto.sealBlob(keyB64: key, plain: Data("x".utf8))), Data("x".utf8))
+    }
+
+    func testFold() throws {
+        let lines = try [
+            #"{"at":1,"id":"m1","from":"me","m":{"t":"text","text":"hola"}}"#,
+            #"{"at":2,"id":"m2","from":"k","m":{"t":"text","text":"unit 8?","reply":"m1"}}"#,
+            #"{"at":3,"id":"m3","from":"k","m":{"t":"react","to":"m1","emoji":"👍"}}"#,
+            #"{"at":4,"id":"m4","from":"me","m":{"t":"edit","to":"m1","text":"hola!"}}"#,
+            #"{"at":5,"id":"m5","from":"k","m":{"t":"edit","to":"m1","text":"not hers"}}"#,
+            #"{"at":6,"id":"m6","from":"me","m":{"t":"file","name":"Voice note.m4a","mime":"audio/mp4","size":10,"kind":"audio","voice":true,"dur":7.2}}"#,
+            #"{"at":7,"id":"m7","from":"me","m":{"t":"calllog","video":true,"secs":75,"missed":false}}"#,
+        ].map { try JSONValue.parse($0) }
+        let f = MsgModel.fold(lines: lines, me: "me", members: ["me", "k"], nameOf: { $0 == "k" ? "Kyra" : "Murtaza" })
+        XCTAssertEqual(f.count, 4)
+        XCTAssertEqual(f[0].text, "hola!")
+        XCTAssertTrue(f[0].edited)
+        XCTAssertTrue(f[0].read)
+        XCTAssertFalse(f[2].read)
+        XCTAssertEqual(f[0].reactions, [MsgReaction(emoji: "👍", who: ["k"])])
+        XCTAssertEqual(f[1].replyText, "hola")
+        XCTAssertEqual(f[2].gist, "🎤 Voice note (0:07)")
+        XCTAssertEqual(f[3].text, "You called: Video call · 1:15")
+        XCTAssertEqual(MsgModel.splitInvite(" https://g14.example.ts.net:8443/#nx-abc ").server, "https://g14.example.ts.net:8443")
+        XCTAssertEqual(MsgModel.splitInvite("nx-abc").code, "nx-abc")
+    }
+
+    /// pins (shared, latest first, an unpin takes it off) and @mentions, as the laptop's msg.rs
+    func testPinsAndMentions() throws {
+        let lines = try [
+            #"{"at":1,"id":"m1","from":"k","m":{"t":"text","text":"Exam Tuesday 9:00"}}"#,
+            #"{"at":2,"id":"m2","from":"k","m":{"t":"text","text":"@murtaza notes?"}}"#,
+            #"{"at":3,"id":"p1","from":"me","m":{"t":"pin","to":"m1"}}"#,
+            #"{"at":4,"id":"p2","from":"k","m":{"t":"pin","to":"m2"}}"#,
+            #"{"at":5,"id":"p3","from":"k","m":{"t":"pin","to":"m2","on":false}}"#,
+        ].map { try JSONValue.parse($0) }
+        let f = MsgModel.fold(lines: lines, me: "me", members: ["me", "k"], nameOf: { $0 == "k" ? "Kyra" : "Murtaza Khan" })
+        XCTAssertEqual(f[2].text, "You pinned \"Exam Tuesday 9:00\"")
+        XCTAssertTrue(f[1].mention)
+        XCTAssertFalse(f[0].mention)
+        XCTAssertEqual(MsgModel.pinned(lines: lines, items: f).map(\.id), ["m1"])
+        XCTAssertTrue(MsgModel.mentions("hey @Everyone", "Zara"))
+        XCTAssertFalse(MsgModel.mentions("email me@zara.com", "Zara Ali"))
+        XCTAssertTrue(MsgModel.mentions("(@zara!)", "Zara Ali"))
+        // a poll: one vote each, a new vote replaces hers
+        let pl = try [
+            #"{"at":1,"id":"q1","from":"me","m":{"t":"poll","q":"Study when?","opts":["6 pm","8 pm"]}}"#,
+            #"{"at":2,"id":"v1","from":"k","m":{"t":"vote","to":"q1","picks":[0]}}"#,
+            #"{"at":3,"id":"v2","from":"k","m":{"t":"vote","to":"q1","picks":[1]}}"#,
+            #"{"at":4,"id":"v3","from":"me","m":{"t":"vote","to":"q1","picks":[1, 0]}}"#,
+            #"{"at":5,"id":"f1","from":"k","m":{"t":"text","text":"from #general","fwd":true}}"#,
+        ].map { try JSONValue.parse($0) }
+        let pf = MsgModel.fold(lines: pl, me: "me", members: ["me", "k"], nameOf: { $0 })
+        XCTAssertEqual(pf[0].poll?.opts.map(\.who.count), [0, 2])
+        XCTAssertEqual(pf[0].gist, "📊 Study when?")
+        XCTAssertTrue(pf[1].fwd)
+    }
+}
