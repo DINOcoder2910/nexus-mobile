@@ -23,6 +23,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestEcon") { economics(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPaper1") { paper1(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDrop") { dropFiles(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestProject") { sideProject(store); return }
         guard ProcessInfo.processInfo.arguments.contains("-NexusTestPdfBoard") else { return }
         if !store.snapshot.isDataFolder { store.makeSample() }
         sharedPens(store)
@@ -277,6 +278,30 @@ enum TestHooks {
     /// `-NexusTestDrop` (UITests/DropTests): sample data, then Drop/ as a sync would leave it: a photo and a PDF from the laptop,
     /// notes from the iPhone (or the iPad on an iPhone), a sheet put in the G14's Drop by hand, and a photo sent from here, with
     /// this device's record of who sent what; Drop never looked at, so the sidebar counts the arrivals. Made again at every launch.
+    /// `-NexusTestProject`: sample data, then the sample's Nexus project as its own Claude keeps it through the connector (nexus
+    /// desktop/backend/src/projects.rs): a stage, goal and next milestone, two log entries and a question for you
+    /// (UITests/ProjectPageTests).
+    static func sideProject(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let p = "projects/nexus", root = store.folder
+        let next = Days.add(store.today, 9)
+        try? FolderAccess.write(root.appendingPathComponent(p + "/workstream.yaml"),
+            "id: nexus\nname: Nexus\ncolor: violet\nstatus: active\nstage: building\ngoal: One calm place for plans, notes and study\nnext: Project pages on the iPad\nnext_due: \(next)\n")
+        try? FolderAccess.write(root.appendingPathComponent(p + "/\(Days.add(store.today, -1)) Sync test.md"),
+            "*progress · Nexus Claude*\n\nThe iPad and the laptop stayed in step through **20 edits** without a conflict.\n")
+        try? FolderAccess.write(root.appendingPathComponent(p + "/\(store.today) Widget slow.md"),
+            "*blocker · Nexus Claude*\n\nThe widget takes 4 s to refresh after a sync; needs a lighter read.\n")
+        store.reload()
+        let title = "Show the log on the iPhone too?"
+        if !store.snapshot.tasks.values.contains(where: { $0.title == title && !$0.done }), let id = store.add(title: title, workstream: "nexus"), let t = store.task(id) {
+            store.setTags(t, [Projects.questionTag])
+            if let t2 = store.task(id) {
+                store.setNote(t2, "It fits, but the phone's page gets long. I'd show the last three entries.\n\nAsked by Nexus Claude. Answer in this note, or tell Nexus Claude; tick it when it's settled.")
+            }
+        }
+        store.toast = nil
+    }
+
     static func dropFiles(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
         let fm = FileManager.default

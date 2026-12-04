@@ -1,0 +1,159 @@
+import SwiftUI
+import NexusCore
+
+/// A side project's part of its subject page's overview (a workstream of kind `project`), as on the laptop (nexus
+/// desktop/src/screens/Project.tsx): where it stands (stage, goal, the next milestone), the questions its own Claude left for
+/// you, answered here (the answer goes in the question's note and it is ticked, as the laptop does it), and its log, the dated
+/// notes its Claude writes through the Nexus connector (NexusCore Projects).
+struct ProjectPart: View {
+    @Environment(NexusStore.self) private var store
+    let workstream: Workstream
+
+    @State private var standing = Projects.Standing()
+    @State private var log: [Projects.LogEntry] = []
+    @State private var answers: [String: String] = [:]
+    @State private var allLog = false
+
+    private var questions: [NexusTask] {
+        let s = store.snapshot
+        return s.order.compactMap { s.tasks[$0] }.filter { $0.workstream == workstream.id && Projects.isQuestion($0) && !$0.done }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 24) {
+            standingCard
+            let qs = questions
+            if !qs.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    head("Questions for you", count: qs.count)
+                    VStack(spacing: 0) {
+                        ForEach(Array(qs.enumerated()), id: \.element.id) { i, q in
+                            if i > 0 { Kit.line.frame(height: 1) }
+                            questionRow(q).padding(14)
+                        }
+                    }
+                    .kitSurface()
+                }
+            }
+            logCard
+        }
+        .task(id: "\(workstream.id)|\(store.snapshot.loadedAt.timeIntervalSince1970)") { load() }
+    }
+
+    private func head(_ title: String, count: Int?) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(title).font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink)
+            if let count { Text("\(count)").font(.nx(.subheadline)).foregroundStyle(Kit.muted) }
+            Spacer()
+        }
+    }
+
+    private var standingCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Chip(text: (standing.stage ?? "idea").capitalized, icon: "hammer", strong: true)
+                Spacer(minLength: 0)
+            }
+            if let goal = standing.goal {
+                Text(goal).font(.nx(.body, .medium)).foregroundStyle(Kit.ink)
+            }
+            if let next = standing.next {
+                let due = standing.nextDue.flatMap { Days.isIso($0) ? $0 : nil }
+                let late = due.map { Days.between(store.today, $0) < 0 } ?? false
+                (Text("Next: ").foregroundStyle(Kit.muted) + Text(next).bold().foregroundStyle(Kit.ink)
+                    + Text(due.map { ", due " + Days.label($0) } ?? "").foregroundStyle(late ? Theme.soon : Kit.muted))
+                    .font(.nx(.callout))
+            } else {
+                Text("No next milestone yet.").font(.nx(.callout)).foregroundStyle(Kit.muted)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .kitSurface()
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("project-standing")
+    }
+
+    private func questionRow(_ q: NexusTask) -> some View {
+        let a = Projects.asked(q.note)
+        let editable = store.snapshot.readOnlyReason == nil && store.canEdit(q)
+        let typed = Binding(get: { answers[q.id] ?? "" }, set: { answers[q.id] = $0 })
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(q.title).font(.nx(.body, .medium)).foregroundStyle(Kit.ink)
+            if !a.context.isEmpty || a.by != nil {
+                Text([a.context, a.by.map { "from \($0)" } ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
+                    .font(.nx(.callout)).foregroundStyle(Kit.muted)
+            }
+            if editable {
+                HStack(alignment: .bottom, spacing: 8) {
+                    TextField("Your answer", text: typed, axis: .vertical)
+                        .lineLimit(1...5)
+                        .textFieldStyle(.roundedBorder)
+                        .accessibilityIdentifier("project-answer-box")
+                    Button("Answer") { answer(q) }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(typed.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .accessibilityIdentifier("project-answer")
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .contain)
+    }
+
+    private var logCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            head("Log", count: log.isEmpty ? nil : log.count)
+            VStack(spacing: 0) {
+                if log.isEmpty {
+                    Text("Nothing logged yet. The project's own Claude logs each step here as you work on it.")
+                        .font(.nx(.callout)).foregroundStyle(Kit.muted).frame(maxWidth: .infinity, alignment: .leading).padding(16)
+                }
+                let shown = allLog ? log : Array(log.prefix(6))
+                ForEach(Array(shown.enumerated()), id: \.element.id) { i, l in
+                    if i > 0 { Kit.line.frame(height: 1) }
+                    logRow(l).padding(.horizontal, 14).padding(.vertical, 10)
+                }
+                if log.count > 6 {
+                    Button(allLog ? "Show fewer" : "Show all \(log.count) entries") { withAnimation(Kit.spring) { allLog.toggle() } }
+                        .font(.nx(.subheadline, .medium)).padding(12)
+                }
+            }
+            .kitSurface()
+        }
+    }
+
+    private func logRow(_ l: Projects.LogEntry) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Text(Days.relative(l.date, today: store.today)).font(.nx(.caption)).foregroundStyle(Kit.muted)
+                Text(l.title.isEmpty ? "Entry" : l.title).font(.nx(.body, .medium)).foregroundStyle(Kit.ink).lineLimit(1)
+                if let k = l.kind { Chip(text: k.capitalized, color: k == "blocker" ? Theme.soon : .secondary) }
+                Spacer(minLength: 0)
+            }
+            let gist = l.text.replacingOccurrences(of: #"[#*_`>]"#, with: "", options: .regularExpression)
+            if !gist.isEmpty || l.by != nil {
+                Text([gist, l.by.map { "· \($0)" } ?? ""].filter { !$0.isEmpty }.joined(separator: " "))
+                    .font(.nx(.callout)).foregroundStyle(Kit.muted).lineLimit(3)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("project-log-entry")
+    }
+
+    private func load() {
+        standing = Projects.standing(DataFolder.text(store.folder, workstream.folder + "/workstream.yaml") ?? "")
+        let files = DataFolder.files(store.folder, in: workstream.folder).map { $0.path }
+        log = Projects.log(folder: workstream.folder, files: files) { DataFolder.text(store.folder, $0) }
+    }
+
+    /// The answer into the question's note, then ticked (two steps, as the laptop's projAnswer).
+    private func answer(_ q: NexusTask) {
+        let a = (answers[q.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !a.isEmpty else { return }
+        store.setNote(q, Projects.answered(note: q.note, answer: a, on: store.today))
+        if let fresh = store.task(q.id), !fresh.done { store.toggleDone(fresh) }
+        answers[q.id] = nil
+    }
+}
