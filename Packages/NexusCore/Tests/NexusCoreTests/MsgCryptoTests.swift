@@ -106,6 +106,11 @@ final class MsgCryptoTests: XCTestCase {
         XCTAssertEqual(MsgRich.spans("2*3*4 and snake_case_name"), [MsgRich.Span("2*3*4 and snake_case_name")])
         XCTAssertEqual(MsgRich.spans("```\nlet x = 1\n```"), [MsgRich.Span("let x = 1", code: true)])
         XCTAssertEqual(MsgRich.links("see https://a.org and http://b.net/x."), ["https://a.org", "http://b.net/x"])
+        // ||spoilers|| hide in previews and until tapped; $maths$ shows as its TeX; money stays words
+        XCTAssertEqual(MsgRich.plain("Q3: ||42|| ok"), "Q3: ▒▒▒ ok")
+        XCTAssertTrue(MsgRich.spans("x ||$a^2$|| y").contains(MsgRich.Span("a^2", code: true, spoiler: true)))
+        XCTAssertEqual(MsgRich.spans("the book was $5 and $10"), [MsgRich.Span("the book was $5 and $10")])
+        XCTAssertFalse(String(MsgRich.attributed("a ||secret|| b", hide: true).characters).contains("secret"))
     }
 
     /// pins (shared, latest first, an unpin takes it off) and @mentions, as the laptop's msg.rs

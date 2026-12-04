@@ -252,6 +252,8 @@ struct MsgChat: View {
     @FocusState private var focused: Bool
     @State private var forwarding: MsgItem?
     @State private var polling = false
+    /// messages whose ||spoilers|| were tapped open
+    @State private var unspoiled: Set<String> = []
     @Environment(NexusStore.self) private var store
     private let quick = ["👍", "❤️", "😂", "😮", "😢", "🙏"]
 
@@ -388,7 +390,7 @@ struct MsgChat: View {
                     if m.deleted {
                         Text(m.mine ? "You deleted this message" : "This message was deleted").font(.nx(.subheadline)).italic().foregroundStyle(Kit.muted)
                     } else if !m.text.isEmpty && m.text != m.card?.title {
-                        Text(MsgRich.attributed(m.text)).font(.nx(.body)).foregroundStyle(Kit.ink).tint(Theme.accent).textSelection(.enabled)
+                        Text(MsgRich.attributed(m.text, hide: !unspoiled.contains(m.id))).font(.nx(.body)).foregroundStyle(Kit.ink).tint(Theme.accent).textSelection(.enabled)
                     }
                     HStack(spacing: 4) {
                         Spacer(minLength: 0)
@@ -406,7 +408,8 @@ struct MsgChat: View {
                 .overlay(RoundedRectangle(cornerRadius: 14).stroke(m.mention ? Theme.accent : Kit.line, lineWidth: m.mention ? 1.5 : m.mine ? 0 : 1))
                 .frame(maxWidth: 460, alignment: m.mine ? .trailing : .leading)
                 .contextMenu { if !m.deleted { menu(m) } }
-                // a double tap gives it 👍 (again takes it back), as on the laptop
+                // a tap shows its ||spoilers||; a double tap gives it 👍 (again takes it back), as on the laptop
+                .simultaneousGesture(TapGesture().onEnded { if m.text.contains("||") { unspoiled.insert(m.id) } })
                 .simultaneousGesture(TapGesture(count: 2).onEnded {
                     guard !m.deleted, m.poll == nil else { return }
                     let had = m.reactions.first(where: { $0.emoji == "👍" })?.who.contains(msg.me) == true
