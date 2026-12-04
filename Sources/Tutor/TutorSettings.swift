@@ -45,9 +45,13 @@ struct VoicePicker: View {
     let lang: String
     let sample: String
     @Binding var choice: String
+    /// the voices and the automatic pick, listed off the main thread: the speech service can stall for minutes (the simulator in CI,
+    /// docs/ci-lessons.md Dec 3), and listing them in `body` froze all of Settings
+    @State var all: [Voices.Option] = []
+    @State var auto = ""
+    @State var listed = false
 
     var body: some View {
-        let all = Voices.options(lang)
         let accents = Array(Set(all.map(\.accent))).sorted()
         NavigationLink {
             List {
@@ -77,15 +81,20 @@ struct VoicePicker: View {
                         }
                     }
                 }
-                if all.isEmpty { Text("This iPad has no \(lang == "es" ? "Spanish" : "English") voices yet. Add one in iPad Settings › Accessibility › Read & Speak › Voices.") }
+                if listed && all.isEmpty { Text("This iPad has no \(lang == "es" ? "Spanish" : "English") voices yet. Add one in iPad Settings › Accessibility › Read & Speak › Voices.") }
             }
             .navigationTitle(title)
         } label: {
-            LabeledContent(title, value: label(all))
+            LabeledContent(title, value: listed ? label(all) : "…")
+        }
+        .task(id: lang) {
+            let l = lang
+            let found = await Task.detached(priority: .utility) { (Voices.options(l), Voices.voice(l)?.identifier ?? "") }.value
+            all = found.0; auto = found.1; listed = true
         }
     }
 
-    var current: String { choice.isEmpty ? (Voices.voice(lang)?.identifier ?? "") : choice }
+    var current: String { choice.isEmpty ? auto : choice }
 
     func label(_ all: [Voices.Option]) -> String {
         guard let v = all.first(where: { $0.id == current }) else { return "Automatic" }
