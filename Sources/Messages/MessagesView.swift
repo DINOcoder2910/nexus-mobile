@@ -23,12 +23,12 @@ struct MessagesView: View {
             if !msg.setUp {
                 MsgSetup()
             } else if sizeClass == .compact {
-                list.navigationDestination(item: $open) { id in MsgChat(conv: id).id(id) }
+                list.navigationDestination(item: $open) { id in MsgChat(conv: id, onOpen: { open = $0 }).id(id) }
             } else {
                 HStack(spacing: 0) {
                     list.frame(width: 340)
                     Group {
-                        if let id = open { MsgChat(conv: id).id(id) } else {
+                        if let id = open { MsgChat(conv: id, onOpen: { open = $0 }).id(id) } else {
                             Text("Pick a chat, or start one with New chat.").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
                         }
                     }
@@ -259,6 +259,8 @@ struct MsgSetup: View {
 /// One chat: its messages and the composer.
 struct MsgChat: View {
     var conv: String
+    /// opens another chat (Reply privately)
+    var onOpen: ((String) -> Void)? = nil
     @State private var msg = MessagesService.shared
     @State private var text = ""
     @State private var reply: MsgItem?
@@ -457,6 +459,18 @@ struct MsgChat: View {
             }
         }
         Button { reply = m; editing = nil; focused = true } label: { Label("Reply", systemImage: "arrowshape.turn.up.left") }
+        if !m.mine, !m.system, let row = msg.rows.first(where: { $0.id == conv }), row.kind != "dm", let go = onOpen {
+            // in a group: answer in your own chat with them, their words quoted in its box (as the laptop)
+            Button {
+                Task {
+                    guard let id = try? await msg.newChat([m.from], title: "") else { return }
+                    let q = String(m.text.split(whereSeparator: \.isWhitespace).joined(separator: " ").prefix(120))
+                    let key = "msg-draft-" + id
+                    UserDefaults.standard.set((q.isEmpty ? "" : "“\(q)” (\(row.title)) ") + (UserDefaults.standard.string(forKey: key) ?? ""), forKey: key)
+                    go(id)
+                }
+            } label: { Label("Reply privately", systemImage: "arrowshape.turn.up.left.circle") }
+        }
         Button { UIPasteboard.general.string = m.text } label: { Label("Copy", systemImage: "doc.on.doc") }
         if m.poll == nil {
             Button { forwarding = m } label: { Label("Forward", systemImage: "arrowshape.turn.up.right") }
