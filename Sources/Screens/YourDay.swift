@@ -213,18 +213,23 @@ struct FinalsStrip: View {
     /// A paper that is over: how did it go? Well, okay or badly ticks it (`examSat`), and its subject stops pushing that paper.
     private func ask(_ a: JSONValue) -> some View {
         let id = a["id"]?.string ?? ""
-        return HStack(spacing: 8) {
-            Image(systemName: "checkmark.seal").foregroundStyle(store.color(workstream: a["ws"]?["id"]?.string))
-            VStack(alignment: .leading, spacing: 1) {
-                Text("How did \(a["ws"]?["name"]?.str ?? "") \(a["paper"]?.string ?? "the paper") go?").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
-                Text(DayWords.day(a["date"]?.string ?? "")).font(.nx(.caption)).foregroundStyle(.secondary)
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: "checkmark.seal").foregroundStyle(store.color(workstream: a["ws"]?["id"]?.string))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("How did \(a["ws"]?["name"]?.str ?? "") \(a["paper"]?.string ?? "the paper") go?").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
+                    Text(DayWords.day(a["date"]?.string ?? "")).font(.nx(.caption)).foregroundStyle(.secondary)
+                }
+                Spacer()
             }
-            Spacer()
-            ForEach(["well", "okay", "badly"], id: \.self) { f in
-                Button(f.capitalized) { Task { await DayLibrary.shared.write("examSat", [("id", .string(id)), ("felt", .string(f))], store: store) } }
-                    .buttonStyle(.bordered).font(.nx(.subheadline))
-                    .accessibilityIdentifier("exam-felt-\(f)")
+            HStack(spacing: 8) {
+                ForEach(["well", "okay", "badly"], id: \.self) { f in
+                    Button(f.capitalized) { Task { await DayLibrary.shared.write("examSat", [("id", .string(id)), ("felt", .string(f))], store: store) } }
+                        .buttonStyle(.bordered).font(.nx(.subheadline))
+                        .accessibilityIdentifier("exam-felt-\(f)")
+                }
             }
+            .padding(.leading, 26)
         }
         .padding(12)
         .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
@@ -455,7 +460,7 @@ struct MorningPlanCard: View {
                 Button { keep() } label: { Text(busy ? "Keeping…" : "Keep").frame(minWidth: 70) }
                     .buttonStyle(.borderedProminent).disabled(busy || store.snapshot.readOnlyReason != nil)
                     .accessibilityIdentifier("morning-keep")
-                Button("Not today") { Task { await DayLibrary.shared.write("morningSkip", store: store) } }
+                Button { Task { await DayLibrary.shared.write("morningSkip", store: store) } } label: { Text("Not today").lineLimit(1).fixedSize() }
                     .buttonStyle(.bordered).disabled(busy)
                 Spacer()
                 let keeping: Int = place.count + asks.count - off.count

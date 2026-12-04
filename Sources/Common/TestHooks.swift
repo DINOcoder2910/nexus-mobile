@@ -283,6 +283,10 @@ enum TestHooks {
         let root = store.folder, b = SharedBackend.shared
         b.changed(nil)
         _ = try? b.call("setNow", [("now", .string("21:30"))], folder: root)
+        // the simulator keeps the folder between the light and dark runs: the last run's exams go first, so none is doubled
+        for t in store.snapshot.tasks.values where t.tags.contains("exam") && !t.done {
+            _ = try? b.call("examClear", [("id", .string(t.id))], folder: root)
+        }
         // a paper already sat (yesterday): the finals ask how it went
         _ = try? b.call("examSet", [("subject", .string("physics-hl")), ("date", .string(Days.add(store.today, -1))), ("time", .string("09:00")), ("paper", .string("Paper 1"))], folder: root)
         _ = try? b.call("examSet", [("subject", .string("chemistry-hl")), ("date", .string(Days.add(store.today, 3))), ("time", .string("09:00")), ("paper", .string("Paper 1"))], folder: root)
@@ -290,7 +294,7 @@ enum TestHooks {
         try? FileManager.default.removeItem(at: root.appendingPathComponent("claude/morning"))
         store.reload()
         var open: [NexusTask] = []
-        for t in store.snapshot.tasks.values where !t.done && !t.someday && t.workstream != nil { open.append(t) }
+        for t in store.snapshot.tasks.values where !t.done && !t.someday && t.workstream != nil && !t.tags.contains("exam") { open.append(t) }
         open.sort { $0.id < $1.id }
         var place: [JSONValue] = []
         for (i, t) in open.prefix(2).enumerated() {
