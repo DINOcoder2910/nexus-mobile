@@ -379,7 +379,7 @@ enum TestHooks {
     /// Acids paper, so that paper would already have a board) is taken away first (UITests/WriteOnItPadTests).
     static func noBankCheck(_ store: NexusStore) {
         let nb = store.folder.appendingPathComponent("notebooks/Bank check", isDirectory: true)
-        if FileManager.default.fileExists(atPath: nb.path) { try? FileManager.default.removeItem(at: nb); store.didWrite(listChanged: true) }
+        if FileManager.default.fileExists(atPath: nb.path) { try? FileManager.default.removeItem(at: nb); store.reload() }
     }
 
     /// `-NexusTestPhysics`: sample data, then Physics HL's Paper 1 as the laptop's physics.mjs test has it (UITests/PhysicsTests,
