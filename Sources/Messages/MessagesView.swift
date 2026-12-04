@@ -95,6 +95,7 @@ struct MessagesView: View {
                         Button { flipUnread(r) } label: { Label(r.unread > 0 ? "Read" : "Unread", systemImage: r.unread > 0 ? "envelope.open" : "envelope.badge") }.tint(Theme.accent)
                     }
                     .contextMenu {
+                        if !r.archived { Button { msg.setFlag(r.id, top: !r.top) } label: { Label(r.top ? "Off the top" : "Keep on top", systemImage: r.top ? "pin.slash" : "pin") } }
                         Button { msg.setFlag(r.id, archived: !r.archived) } label: { Label(r.archived ? "Take out of Archived" : "Archive", systemImage: "archivebox") }
                         Button { flipUnread(r) } label: { Label(r.unread > 0 ? "Mark as read" : "Mark as unread", systemImage: "envelope.badge") }
                         Button { msg.setMuted(r.id, !r.muted) } label: { Label(r.muted ? "Unmute" : "Mute", systemImage: r.muted ? "bell" : "bell.slash") }
@@ -140,6 +141,7 @@ struct MessagesView: View {
                         }
                     }
                     Spacer(minLength: 4)
+                    if r.top { Image(systemName: "pin.fill").font(.nx(.caption)).foregroundStyle(Kit.faint).accessibilityIdentifier("msg-conv-top") }
                     if r.muted { Image(systemName: "bell.slash").font(.nx(.caption)).foregroundStyle(Kit.faint).accessibilityIdentifier("msg-conv-muted") }
                     if r.unread > 0 {
                         Text("\(r.unread)").font(.nx(.caption, .semibold)).foregroundStyle(r.muted ? Kit.muted : .white)

@@ -18,7 +18,7 @@ final class MessagesService {
     struct Person: Identifiable, Equatable { var id: String; var name: String; var admin: Bool; var devices: [Device] }
     struct Conv: Identifiable, Equatable { var id: String; var kind: String; var members: [String]; var admins: [String]; var at: Double }
     struct Account: Codable { var server: String; var account: String; var device: String; var token: String; var secret: String; var admin: Bool }
-    struct Row: Identifiable, Equatable { var id: String; var title: String; var kind: String; var last: String; var at: Double; var unread: Int; var muted = false; var status: String?; var archived = false; var marked = false }
+    struct Row: Identifiable, Equatable { var id: String; var title: String; var kind: String; var last: String; var at: Double; var unread: Int; var muted = false; var status: String?; var archived = false; var marked = false; var top = false }
     struct Failure: Error { var words: String }
 
     private(set) var account: Account?
@@ -37,6 +37,7 @@ final class MessagesService {
     /// a chat marked unread counts as 1 until it's opened
     private(set) var archived: Set<String> = []
     private(set) var marked: Set<String> = []
+    private(set) var top: Set<String> = []
     /// messages sent with no connection (outbox.json, as the laptop's queued later.json): they go, in order, at the next pull that
     /// reaches the server
     struct Queued: Identifiable, Equatable { var id: String; var conv: String; var text: String; var body: JSONValue }
@@ -89,6 +90,7 @@ final class MessagesService {
         for (k, v) in read("flags.json")?.object ?? [] {
             if v["archived"]?.bool == true { archived.insert(k) }
             if v["unread"]?.bool == true { marked.insert(k) }
+            if v["top"]?.bool == true { top.insert(k) }
         }
         for (k, v) in read("pins.json")?.object ?? [] { pins[k] = v.string ?? "" }
         if let p = read("people.json") { people = Self.people(p) }
@@ -320,9 +322,10 @@ final class MessagesService {
             if let l = last { text = (l["from"]?.string == me ? "You: " : "") + MsgModel.gist(l["m"]) }
             if marked.contains(c.id) { unread = max(unread, 1) }
             out.append(Row(id: c.id, title: title(c), kind: c.kind, last: text, at: last?["at"]?.number ?? c.at, unread: unread, muted: muted.contains(c.id), status: statusOf(c),
-                           archived: archived.contains(c.id), marked: marked.contains(c.id)))
+                           archived: archived.contains(c.id), marked: marked.contains(c.id), top: top.contains(c.id)))
         }
-        return out.sorted { $0.at > $1.at }
+        // chats kept on top first, then the newest
+        return out.sorted { $0.top != $1.top ? $0.top : $0.at > $1.at }
     }
     var unread: Int {
         var n = 0
@@ -434,12 +437,14 @@ final class MessagesService {
     }
     func pin(_ conv: String, _ to: String, on: Bool) async throws { try await post(conv, .object([("t", .string("pin")), ("to", .string(to)), ("on", .bool(on))])) }
     func pinned(_ conv: String) -> [MsgItem] { MsgModel.pinned(lines: history[conv] ?? [], items: messages(conv)) }
-    func setFlag(_ conv: String, archived on: Bool? = nil, unread: Bool? = nil) {
-        if let on { if on { archived.insert(conv) } else { archived.remove(conv) } }
+    func setFlag(_ conv: String, archived on: Bool? = nil, unread: Bool? = nil, top keep: Bool? = nil) {
+        if let on { if on { archived.insert(conv); top.remove(conv) } else { archived.remove(conv) } }
+        if let keep { if keep && top.count < 3 { top.insert(conv) } else if !keep { top.remove(conv) } }
         if let unread { if unread { marked.insert(conv) } else { marked.remove(conv) } }
         var list: [(String, JSONValue)] = []
-        for c in archived.union(marked).sorted() {
+        for c in archived.union(marked).union(top).sorted() {
             var f: [(String, JSONValue)] = []
+            if top.contains(c) { f.append(("top", .bool(true))) }
             if archived.contains(c) { f.append(("archived", .bool(true))) }
             if marked.contains(c) { f.append(("unread", .bool(true))) }
             list.append((c, .object(f)))
