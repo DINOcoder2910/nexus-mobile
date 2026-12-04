@@ -363,6 +363,25 @@ final class MessagesService {
         out.append(("fwd", .bool(true)))
         try await post(to, .object(out))
     }
+    struct Hit { var id: String; var conv: String; var title: String; var line: String; var at: Double }
+    /// words in any chat, newest first (the chats as shown: edited words, no deleted ones), as the laptop's msgSearch
+    func search(_ q: String) -> [Hit] {
+        let needle = q.trimmingCharacters(in: .whitespaces).lowercased()
+        if needle.count < 2 { return [] }
+        var out: [Hit] = []
+        for c in convs {
+            let t = title(c)
+            for m in messages(c.id) where !m.system && !m.deleted {
+                let words = m.text + " " + (m.file?.name ?? "") + " " + (m.poll?.q ?? "")
+                if words.lowercased().contains(needle) {
+                    let who = m.mine ? "You" : m.name
+                    out.append(Hit(id: m.id, conv: c.id, title: t, line: who + ": " + (m.text.isEmpty ? m.gist : m.text), at: m.at))
+                }
+            }
+        }
+        out.sort { $0.at > $1.at }
+        return Array(out.prefix(30))
+    }
     func pin(_ conv: String, _ to: String, on: Bool) async throws { try await post(conv, .object([("t", .string("pin")), ("to", .string(to)), ("on", .bool(on))])) }
     func pinned(_ conv: String) -> [MsgItem] { MsgModel.pinned(lines: history[conv] ?? [], items: messages(conv)) }
     func setMuted(_ conv: String, _ on: Bool) {
