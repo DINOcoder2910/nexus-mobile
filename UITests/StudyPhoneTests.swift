@@ -31,7 +31,8 @@ final class StudyPhoneTests: XCTestCase {
         // slow swipes, back the other way once the row is seen: a fast swipe flew past the units card once the Study page had more
         // tools above it (Dec 2)
         var tries = 0
-        while !e.exists && tries < 4 { list.swipeDown(); tries += 1 }
+        // (10: back from the sheets the page is at its foot, and the Study page has grown: R1 is far above)
+        while !e.exists && tries < 10 { list.swipeDown(); tries += 1 }
         tries = 0
         while !(e.exists && e.isHittable) && tries < 12 {
             if e.exists && e.frame.midY < list.frame.midY { list.swipeDown(velocity: .slow) } else { list.swipeUp(velocity: .slow) }

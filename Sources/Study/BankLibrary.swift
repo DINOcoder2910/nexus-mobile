@@ -28,12 +28,30 @@ final class BankLibrary {
         var lastWritten: String?
         /// pinned, or written on in the last two weeks and not all done (the laptop's bank.rs `working_on`)
         var working: Bool
+        /// where it's from (bank.rs `origin_of`: its folder and name, or the source tags set on it), what it is (bank.rs KINDS),
+        /// its syllabus ("2025", "pre-2025"), its level, and the units it covers
+        var origin: [String] = []
+        var kind: String?
+        var era: String?
+        var level: String?
+        var covers: [String] = []
+        /// a printout's notebook and folders ("Chemistry HL › Notes"), a copy's first path, hidden or no question numbers
+        var whereOn: String?
+        var duplicate: Bool = false
+        var hidden: Bool { facts["hidden"]?.bool == true || facts["noQuestions"]?.bool == true || duplicate }
         var id: String { path }
         var isPdf: Bool { path.lowercased().hasSuffix(".pdf") }
 
         init(_ v: JSONValue) {
             path = v["path"]?.string ?? ""
             title = v["title"]?.string ?? ""
+            origin = v["origin"]?.array?.compactMap(\.string) ?? []
+            kind = v["kind"]?.string
+            era = v["era"]?.string
+            level = v["level"]?.string
+            covers = v["covers"]?.array?.compactMap(\.string) ?? []
+            whereOn = v["where"]?.string
+            if let d = v["duplicateOf"], d != .null { duplicate = true }
             let u = v["unit"]
             unit = u?["label"]?.string ?? u?.string
             markscheme = v["markscheme"]?.string
@@ -104,12 +122,29 @@ final class BankLibrary {
         var label: String? { row.label }
     }
 
+    /// One choice of the bank's "Where it's from" or "What it is": its key, its name, what it holds, and how many papers.
+    struct Choice: Equatable {
+        var key: String
+        var label: String
+        var hint: String
+        var n: Int
+        init(_ v: JSONValue) {
+            key = v["key"]?.string ?? ""
+            label = v["label"]?.string ?? ""
+            hint = v["hint"]?.string ?? ""
+            n = Int(v["n"]?.number ?? 0)
+        }
+    }
+
     struct Bank {
         var id: String
         var papers: [Paper] = []
         var units: [(code: String, title: String)] = []
         var types: [String] = []
         var commands: [String] = []
+        /// where the papers are from and what they are (bank.rs ORIGINS, KINDS), with how many papers each
+        var origins: [Choice] = []
+        var kinds: [Choice] = []
         /// the problem reading it, when the backend gave one
         var problem: String?
     }
@@ -173,6 +208,8 @@ final class BankLibrary {
                     b.units = v["units"]?.array?.map { (code: $0["code"]?.string ?? "", title: $0["title"]?.string ?? "") } ?? []
                     b.types = v["types"]?.array?.compactMap(\.string) ?? BankRow.types
                     b.commands = v["commands"]?.array?.compactMap(\.string) ?? []
+                    b.origins = v["origins"]?.array?.map(Choice.init) ?? []
+                    b.kinds = v["kinds"]?.array?.map(Choice.init) ?? []
                     b.problem = nil
                 case .failure(let e):
                     b.problem = "\(e)"
@@ -279,11 +316,34 @@ final class BankLibrary {
 
 /// The bank's filters (each empty = any), as the laptop's Bank screen sends them (bank.rs `keep`).
 struct BankFilter: Equatable, Hashable {
-    var find = "", unit = "", type = "", command = "", mark = "", written = "", difficulty = "", source = "", level = "", paper = ""
-    var any: Bool { !(find + unit + type + command + mark + written + difficulty + source + level).isEmpty }
+    /// `origin`: where its paper is from (bank.rs ORIGINS' keys, "class" for the class boards')
+    var find = "", unit = "", type = "", command = "", mark = "", written = "", difficulty = "", origin = "", level = "", paper = ""
+    var any: Bool { !(find + unit + type + command + mark + written + difficulty + origin + level).isEmpty }
     var json: [(String, JSONValue)] {
         [("find", find), ("unit", unit), ("type", type), ("command", command), ("mark", mark), ("written", written), ("difficulty", difficulty),
-         ("source", source), ("level", level), ("paper", paper)].filter { !$0.1.isEmpty }.map { ($0.0, .string($0.1)) }
+         ("origin", origin), ("level", level), ("paper", paper)].filter { !$0.1.isEmpty }.map { ($0.0, .string($0.1)) }
+    }
+}
+
+/// Finding papers, as the laptop's bank has it (Bank.tsx `keepPaper`): where each is from, what it is, a unit it covers, its level,
+/// whether it has a markscheme, its syllabus; and the words of its name.
+struct PaperFilter: Equatable, Hashable {
+    var find = "", origin = "", kind = "", unit = "", level = "", ms = "", era = ""
+    var any: Bool { !(find + origin + kind + unit + level + ms + era).isEmpty }
+
+    /// a unit code and a code a paper covers are the same unit, or one is inside the other ("R3.2" and "R3.2.1")
+    static func sameUnit(_ u: String, _ c: String) -> Bool { c == u || c.hasPrefix(u + ".") || u.hasPrefix(c + ".") }
+
+    func keeps(_ p: BankLibrary.Paper) -> Bool {
+        let f = find.trimmingCharacters(in: .whitespaces).lowercased()
+        if !f.isEmpty && !"\(p.title) \(p.whereOn ?? "") \(p.unit ?? "")".lowercased().contains(f) { return false }
+        // each list's choices joined by "|": a paper passes a list when it matches any of them
+        func any(_ v: String, _ ok: (String) -> Bool) -> Bool { v.isEmpty || v.split(separator: "|").contains { ok(String($0)) } }
+        return any(origin) { p.origin.contains($0) } && any(kind) { p.kind == $0 }
+            && any(unit) { u in p.covers.contains { Self.sameUnit(u, $0) } }
+            && any(level) { (p.level ?? "").contains($0) }
+            && any(ms) { $0 == "with" ? p.markscheme != nil : p.markscheme == nil }
+            && any(era) { $0 == "unknown" ? p.era == nil : p.era == $0 }
     }
 }
 
