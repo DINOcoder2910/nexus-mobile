@@ -1,4 +1,4 @@
-// covers: Sources/Study/{EconPaper1,StudyPage,StudyLibrary}.swift, Sources/Shell/{GradesView,SubjectPage}.swift, Sources/Claude/ClaudeDemo.swift, Sources/Common/TestHooks.swift, Resources/Tools/econ, NC/SharedBackend.swift, @rustcore
+// covers: Sources/Study/{EconPaper1,StudyPage,StudyLibrary}.swift, Sources/Shell/{GradesView,SubjectPage}.swift, Sources/Claude/ClaudeDemo.swift, Sources/Common/TestHooks.swift, Resources/Tools/econ/**, NC/SharedBackend.swift, @rustcore
 import XCTest
 
 /// Economics' Paper 1 prep and a class's Schoology grades on the iPad (Dec 3 2026), as the laptop's Study › Economics and its

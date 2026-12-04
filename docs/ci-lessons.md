@@ -23,6 +23,7 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 - A `.plain` Button with a Spacer in its label needs `.contentShape(Rectangle())`. A view that takes sideways finger drags (a canvas) on a pushed page makes the navigation's pop gestures `require(toFail:)` its own (iOS 26 swipes back from anywhere).
 - No chained or nested closures (`map`/`filter`/`flatMap`) holding arithmetic, `min`/`max` or literals: a loop with annotated types (the type checker times out on the Mac).
 - Push in batches; a new UITests file starts with a `// covers:` line (README, "Building").
+- Need dark-look screenshots from a branch (for a ship it)? Put `[ui-dark]` in the push message: a branch push runs only the Light half of each Light/Dark pair (since Dec 4 2026). A push that changes only `Packages/NexusCore/Rust/`: run `sh tools/rust-core/test.sh ../nexus` first, since the Mac no longer runs the NexusCore tests for it.
 - After "Try with sample data", wait for the screen it lands on (Today's `today-list`) before tapping a tab.
 - A branch push builds no preview IPA: put `[preview]` in the message only when the user will install that branch.
 - Never `[skip ci]` in a commit on a PR branch: the squash merge copies it into main's message and main isn't built or published.
