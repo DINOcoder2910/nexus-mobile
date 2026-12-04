@@ -319,6 +319,23 @@ struct TimeView: View {
                     if let c = tracker.current { runningCard(c) }
                     weekBars(days: days, per: per, shown: shown, today: today)
                 }
+                // no timer running: today's open tasks, each with Start, so the Time screen starts one itself (Dec 4 2026 rounds, as the laptop)
+                if tracker.current == nil {
+                    let open = Array(store.planning.todayPlan.filter { !$0.done }.prefix(4))
+                    if !open.isEmpty {
+                        Section {
+                            ForEach(open) { t in
+                                HStack {
+                                    Text(t.title).lineLimit(1)
+                                    Spacer()
+                                    Button { tracker.start(t, store: store) } label: { Label("Start", systemImage: "play.fill") }
+                                        .buttonStyle(.bordered).controlSize(.small)
+                                        .accessibilityIdentifier("time-start")
+                                }
+                            }
+                        } header: { Text("Start a timer on") }
+                    }
+                }
                 if !tracker.problems.isEmpty {
                     Section { ForEach(tracker.problems, id: \.self) { Text($0).font(.nx(.caption)).foregroundStyle(Theme.soon) } }
                 }
