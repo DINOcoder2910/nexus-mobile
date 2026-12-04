@@ -168,6 +168,9 @@ final class BankTests: XCTestCase {
         shot("pad-bank-marked")
         // Hard asks why it lost marks; Done again puts the mark back for what follows
         tap("bq-hard", "no Hard button")
+        // let the mark's write and the reads after it (the bank, Practise now's stand) settle before asking for the picker: on a
+        // slow runner the first look right after Hard timed out evaluating the page (ui-check on f874fc5, Dec 4)
+        sleep(3)
         XCTAssertTrue(el("why-command-term").waitForExistence(timeout: 10), "Hard doesn't ask why it lost marks")
         tap("why-command-term", "no Misread the command term")
         sleep(1)
