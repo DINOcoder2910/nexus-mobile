@@ -266,8 +266,8 @@ struct NextUpCard: View {
     private func when(_ start: Int?) -> String {
         guard let s = start else { return "NEXT UP" }
         let d = s - v.now
-        if d <= 0 { return "NOW · SINCE \(TimeWords.clock(s))" }
-        return "NEXT UP · \(TimeWords.clock(s)), IN " + (d < 60 ? "\(d) MIN" : TimeWords.dur(d).uppercased())
+        if d <= 0 { return "NOW · SINCE \(TimeWords.clockAp(s).uppercased())" }
+        return "NEXT UP · \(TimeWords.clockAp(s).uppercased()), IN " + (d < 60 ? "\(d) MIN" : TimeWords.dur(d).uppercased())
     }
 }
 
@@ -297,7 +297,7 @@ struct TodayRow: View {
                     .font(.nx(.caption)).foregroundStyle(Kit.faint)
                 }
                 Spacer(minLength: 6)
-                time.frame(minWidth: 44, alignment: .trailing)
+                time.lineLimit(1).minimumScaleFactor(0.8).frame(minWidth: 44, alignment: .trailing)
             } else {
                 title
                 if let n = note {
@@ -307,7 +307,7 @@ struct TodayRow: View {
                 HStack(spacing: 5) { SubjectDot(color: color); Text(store.workstreamName(task)).lineLimit(1) }
                     .font(.nx(.footnote)).foregroundStyle(Kit.faint)
                 Text(TimeWords.dur(m)).font(.nx(.footnote)).foregroundStyle(Kit.faint).frame(width: 52, alignment: .trailing)
-                time.frame(width: 60, alignment: .trailing)
+                time.lineLimit(1).minimumScaleFactor(0.8).frame(width: 78, alignment: .trailing)
             }
         }
         .padding(.horizontal, 12)
@@ -341,9 +341,9 @@ private extension TodayRow {
     var time: some View {
         Group {
             if let t = TodayPlan.clock(v.time(task)) {
-                Text(TimeWords.clock(t)).font(.nx(.subheadline, .medium)).foregroundStyle(Kit.ink)
+                Text(TimeWords.clockAp(t)).font(.nx(.subheadline, .medium)).foregroundStyle(Kit.ink)
             } else if let s = suggestion {
-                Label(TimeWords.clock(s.span.start), systemImage: "sparkles").labelStyle(.titleAndIcon)
+                Label(TimeWords.clockAp(s.span.start), systemImage: "sparkles").labelStyle(.titleAndIcon)
                     .font(.nx(.subheadline, .medium)).foregroundStyle(Theme.claude)
             } else {
                 Text("–").font(.nx(.subheadline)).foregroundStyle(.clear)
@@ -743,7 +743,7 @@ struct TomorrowCard: View {
                     VStack(alignment: .leading, spacing: 4) {
                         (Text(mood).fontWeight(.semibold) + Text(" " + line)).font(.nx(size: 15)).foregroundStyle(Kit.ink)
                         if let l = t.longest {
-                            Text("Your longest free stretch is \(TimeWords.clock(l.start)) to \(TimeWords.clock(l.end))." + (pick.map { " A good time for \($0.text)." } ?? ""))
+                            Text("Your longest free stretch is \(TimeWords.clockAp(l.start)) to \(TimeWords.clockAp(l.end))." + (pick.map { " A good time for \($0.text)." } ?? ""))
                                 .font(.nx(.footnote)).foregroundStyle(Kit.muted)
                         }
                     }

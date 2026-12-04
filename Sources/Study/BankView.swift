@@ -433,9 +433,9 @@ struct PaperCard: View {
             Text(p.title).font(.nx(.body, .medium))
             let facts = [BankRow.paperFacts(p.facts), p.lastWritten.map { "last written \(BankView.when($0))" } ?? ""].filter { !$0.isEmpty }
             if !facts.isEmpty { Text(facts.joined(separator: " · ")).font(.nx(.caption)).foregroundStyle(.secondary) }
-            ProgressView(value: p.questions > 0 ? Double(p.written) / Double(p.questions) : 0).tint(Theme.accent)
+            if p.questions > 0 { ProgressView(value: Double(p.written) / Double(p.questions)).tint(Theme.accent) }
             HStack {
-                Text("\(p.written) of \(p.questions) written on").font(.nx(.caption)).foregroundStyle(Kit.muted)
+                Text(p.questions > 0 ? "\(p.written) of \(p.questions) written on" : "Questions not sorted yet").font(.nx(.caption)).foregroundStyle(Kit.muted)
                 Spacer()
                 if let q = p.bookmark {
                     Button { open(BankTarget(paper: p.path, q: q)) } label: { Chip(text: "Go on at \(BankRow.qName(q))", icon: "bookmark.fill", color: Theme.accent) }

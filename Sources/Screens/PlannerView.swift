@@ -692,7 +692,7 @@ private struct DeadlineChip: View {
 /// The meta line of a planner card: its time, estimate and deadline (late in red, near in amber).
 private func planMeta(_ t: NexusTask, day: String?, today: String) -> Text {
     var parts: [Text] = []
-    if let day, let m = TodayPlan.clock(t.time(on: day)) { parts.append(Text(TimeWords.clock(m))) }
+    if let day, let m = TodayPlan.clock(t.time(on: day)) { parts.append(Text(TimeWords.clockAp(m))) }
     let est = TodayPlan.minutes(t)
     if est > 0 { parts.append(Text(TimeWords.dur(est))) }
     if let d = t.due {
