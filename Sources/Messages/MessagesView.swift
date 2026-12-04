@@ -406,6 +406,12 @@ struct MsgChat: View {
                 .overlay(RoundedRectangle(cornerRadius: 14).stroke(m.mention ? Theme.accent : Kit.line, lineWidth: m.mention ? 1.5 : m.mine ? 0 : 1))
                 .frame(maxWidth: 460, alignment: m.mine ? .trailing : .leading)
                 .contextMenu { if !m.deleted { menu(m) } }
+                // a double tap gives it 👍 (again takes it back), as on the laptop
+                .simultaneousGesture(TapGesture(count: 2).onEnded {
+                    guard !m.deleted, m.poll == nil else { return }
+                    let had = m.reactions.first(where: { $0.emoji == "👍" })?.who.contains(msg.me) == true
+                    Task { try? await msg.react(conv, m.id, had ? "" : "👍") }
+                })
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("msg-bubble")
                 if !m.reactions.isEmpty {
