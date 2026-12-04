@@ -7,6 +7,7 @@ enum TestHooks {
     /// `-NexusTestPdfBoard`: sample data, then a notebook "PDF zoom" with a board made from a 3-page PDF of fine print, opened
     /// (UITests/PdfZoomTests: zoomed-in pages must stay drawn).
     static func run(_ store: NexusStore) {
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestNoBankCheck") { noBankCheck(store) }
         nestedNotebooks(store)
         manyNotebooks(store)
         if extras || extrasTask { runExtras(store); return }
@@ -410,6 +411,13 @@ enum TestHooks {
         for (title, day, time, est) in adds where !store.snapshot.tasks.values.contains(where: { $0.text == title }) {
             _ = store.add(title: title, workstream: "physics-hl", plan: [PlanEntry(day: day, time: time)], est: est)
         }
+    }
+
+    /// `-NexusTestNoBankCheck`: the "Bank check" notebook BankTests leaves in the simulator's sample data (its board holds the
+    /// Acids paper, so that paper would already have a board) is taken away first (UITests/WriteOnItPadTests).
+    static func noBankCheck(_ store: NexusStore) {
+        let nb = store.folder.appendingPathComponent("notebooks/Bank check", isDirectory: true)
+        if FileManager.default.fileExists(atPath: nb.path) { try? FileManager.default.removeItem(at: nb); store.reload() }
     }
 
     /// `-NexusTestEcon`: sample data, then Economics HL set up as the laptop's "Set up Economics study" does (its questions, terms,

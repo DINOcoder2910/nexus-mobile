@@ -107,7 +107,7 @@ struct WorkstreamView: View {
                 }
                 Text(facts.joined(separator: " · ")).font(.nx(.subheadline)).foregroundStyle(.secondary)
                 if workstreamId == nil {
-                    Text("Tasks that capture could not place in a workstream. Open one to move it, or tick it off.")
+                    Text("Tasks that capture could not place in a subject. File each where its words point, move it to any subject, or tick it off.")
                         .font(.nx(.callout)).foregroundStyle(.secondary)
                 }
             }
@@ -128,9 +128,14 @@ struct WorkstreamView: View {
                     .foregroundStyle(.secondary)
             }
             ForEach(rows) { r in
-                TaskTreeRow(row: r, folded: $folded)
-                    .taskSwipes(r.task, store: store)
+                HStack(alignment: .top, spacing: 6) {
+                    TaskTreeRow(row: r, folded: $folded)
+                    // the Inbox: File in <its subject> and Move to…, as on the laptop
+                    if workstreamId == nil && r.level == 0 { InboxFileControls(task: r.task).padding(.top, 2) }
+                }
+                .taskSwipes(r.task, store: store)
             }
+            if workstreamId == nil { InboxFileAllButton(rows: tops) }
             Button(action: add) { Label("Add a task", systemImage: "plus") }
                 .disabled(store.snapshot.readOnlyReason != nil)
         } header: {

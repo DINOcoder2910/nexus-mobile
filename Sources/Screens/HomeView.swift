@@ -220,6 +220,7 @@ struct HomeView: View {
                         .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
                     }
                     .buttonStyle(.plain)
+                    .overlay(alignment: .topTrailing) { TickRing(task: t, size: 18).padding(10) }
                 }
             }
         }
@@ -235,7 +236,10 @@ struct HomeView: View {
         return Card(title: "Inbox", count: rows.count, icon: "tray") {
             ForEach(shown) { t in
                 VStack(spacing: 0) {
-                    TaskRow(task: t, showWorkstream: false)
+                    HStack(alignment: .top, spacing: 6) {
+                        TaskRow(task: t, showWorkstream: false)
+                        InboxFileControls(task: t, compact: true).padding(.top, 2)
+                    }
                     Divider().padding(.leading, 32)
                 }
             }

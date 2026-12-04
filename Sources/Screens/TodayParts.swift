@@ -94,7 +94,7 @@ struct KeyDateCard: View {
         Button { store.open(k.task) } label: {
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 6) {
-                    SubjectDot(color: color)
+                    Color.clear.frame(width: 16, height: 16) // the tick sits here (the overlay below)
                     Text(store.workstreamName(k.task)).lineLimit(1)
                     Spacer(minLength: 4)
                     Text("★").foregroundStyle(Theme.key)
@@ -121,6 +121,8 @@ struct KeyDateCard: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("key-date")
+        // a tick on the card, as on the laptop: the ring in its subject's colour where the dot was
+        .overlay(alignment: .topLeading) { TickRing(task: k.task, size: 16).padding(.leading, 16).padding(.top, 14) }
     }
 }
 
@@ -843,7 +845,8 @@ struct TomorrowCard: View {
             ForEach(t.list.prefix(4), id: \.id) { r in
                 let tm = TodayPlan.clock(r.time(on: t.date))
                 HStack(spacing: 7) {
-                    SubjectDot(color: store.color(r))
+                    // the ring in its subject's colour is the dot, and ticks it (for tomorrow, so a repeat comes back)
+                    TickRing(task: r, day: t.date, size: 15)
                     Text(r.text).lineLimit(1)
                     Text(tm.map(TimeWords.clockAp) ?? TimeWords.dur(TodayPlan.minutes(r))).font(.nx(size: 12)).foregroundStyle(Kit.faint)
                 }
