@@ -120,7 +120,10 @@ struct WorkstreamView: View {
 
     private var tasksSection: some View {
         let s = store.snapshot
-        let tops = store.planning.top(of: workstreamId).filter { !$0.done && !$0.someday }
+        let open = store.planning.top(of: workstreamId).filter { !$0.done && !$0.someday }
+        // the Inbox: a task set for later (Not now) waits out of the list until its day, as on the laptop
+        let later = workstreamId == nil ? open.filter { InboxLater.isLater($0, today: store.today) } : []
+        let tops = later.isEmpty ? open : open.filter { !InboxLater.isLater($0, today: store.today) }
         let rows = TaskTree.rows(tops, in: s, folded: folded, keep: { !$0.done && !$0.someday })
         return Section {
             if tops.isEmpty {
@@ -137,6 +140,14 @@ struct WorkstreamView: View {
                     }
                 }
                 .taskSwipes(r.task, store: store)
+                .contextMenu {
+                    if workstreamId == nil && r.level == 0 && store.canEdit(r.task) { InboxLater.menu(r.task, store: store) }
+                }
+            }
+            if !later.isEmpty {
+                Text("\(later.count) set for later: back on \(Days.label(InboxLater.back(later, today: store.today)))")
+                    .font(.nx(.footnote)).foregroundStyle(Kit.faint)
+                    .accessibilityIdentifier("inbox-later-count")
             }
             if workstreamId == nil { InboxFileAllButton(rows: tops) }
             Button(action: add) { Label("Add a task", systemImage: "plus") }

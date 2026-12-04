@@ -133,3 +133,42 @@ struct InboxFrom: View {
         }
     }
 }
+
+/// Not now (the laptop's Inbox, round 7): plan an Inbox task for a later day; until then it waits out of the list.
+enum InboxLater {
+    /// planned only for days after today
+    static func isLater(_ t: NexusTask, today: String) -> Bool {
+        let days = t.plannedDays.filter { Days.isIso($0) }
+        guard !days.isEmpty else { return false }
+        return days.allSatisfy { $0 > today }
+    }
+
+    /// the soonest day one of them comes back
+    static func back(_ tasks: [NexusTask], today: String) -> String {
+        var soonest = Days.add(today, 1)
+        var first = true
+        for t in tasks {
+            for d in t.plannedDays where Days.isIso(d) && d > today {
+                if first || d < soonest { soonest = d; first = false }
+            }
+        }
+        return soonest
+    }
+
+    /// Tomorrow, next Monday, in a week
+    static func days(_ today: String) -> [(label: String, day: String)] {
+        let monday = Days.add(Days.weekStart(today), 7)
+        return [(label: "Tomorrow", day: Days.add(today, 1)), (label: "Next Monday", day: monday), (label: "In a week", day: Days.add(today, 7))]
+    }
+
+    @ViewBuilder
+    static func menu(_ t: NexusTask, store: NexusStore) -> some View {
+        let options = days(store.today)
+        Section("Not now: back on") {
+            ForEach(options.indices, id: \.self) { i in
+                let o = options[i]
+                Button { store.plan(t, on: o.day) } label: { Label("\(o.label) (\(Days.label(o.day)))", systemImage: "clock.arrow.circlepath") }
+            }
+        }
+    }
+}

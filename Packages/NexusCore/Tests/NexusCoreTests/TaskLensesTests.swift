@@ -43,4 +43,14 @@ final class TaskLensesTests: XCTestCase {
         XCTAssertFalse(TaskLenses.alike("Read chapter 9", "Read chapter 10"))
         XCTAssertFalse(TaskLenses.alike("Physics HW sheet", "Physics lab sheet"))
     }
+
+    func testShortestFirst() {
+        let p = Planning(DataFolder.load(dir), today: "2026-11-20")
+        let rows = TaskLenses.rows(p, .all)
+        let short = TaskLenses.shortestFirst(rows, estimate: { p.estimate($0) })
+        XCTAssertEqual(short.count, rows.count)
+        var hours: [Double] = []
+        for t in short { hours.append(p.estimate(t) ?? 1_000_000) }
+        for i in hours.indices.dropFirst() { XCTAssertLessThanOrEqual(hours[i - 1], hours[i]) }
+    }
 }

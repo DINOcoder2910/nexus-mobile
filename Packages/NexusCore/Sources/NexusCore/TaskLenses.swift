@@ -91,6 +91,20 @@ public enum TaskLenses {
 
     /// Open tasks whose titles say the same thing (desktop `improve.rs` `alike`): the same words, or three or more shared with
     /// at most one different, the little words left out. Each pair once, the first in file order first.
+    /// Shortest first (the laptop's Tasks toggle): by estimate in hours, the unestimated last, ties kept in their order.
+    public static func shortestFirst(_ rows: [NexusTask], estimate: (NexusTask) -> Double?) -> [NexusTask] {
+        var keyed: [(order: Int, hours: Double, task: NexusTask)] = []
+        for (i, t) in rows.enumerated() {
+            let h: Double = estimate(t) ?? 1_000_000
+            keyed.append((order: i, hours: h, task: t))
+        }
+        keyed.sort { a, b in
+            if a.hours != b.hours { return a.hours < b.hours }
+            return a.order < b.order
+        }
+        return keyed.map { $0.task }
+    }
+
     public static func lookAlikes(_ p: Planning) -> [(NexusTask, NexusTask)] {
         let open = rows(p, .all).filter { $0.every == nil && $0.everyRaw == nil }
         var out: [(NexusTask, NexusTask)] = []

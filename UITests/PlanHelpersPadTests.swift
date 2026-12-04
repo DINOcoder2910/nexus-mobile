@@ -3,7 +3,7 @@ import XCTest
 
 /// Round 6 of the planning improvements on the iPad (Dec 4 2026), on sample data: the Tasks' Untouched lens, Look-alikes above
 /// the All lens (Keep this deletes the other, Undo on the bar brings it back), and the Inbox rows' From chip and "N days here".
-/// Screenshots ("plan6-…") are printed in the UI check log. Skips itself on the iPhone.
+/// Round 7: Shortest first. Screenshots ("plan6-…", "plan7-…") are printed in the UI check log. Skips itself on the iPhone.
 final class PlanHelpersPadTests: XCTestCase {
     var app = XCUIApplication()
 
@@ -58,6 +58,14 @@ final class PlanHelpersPadTests: XCTestCase {
         quiet.tap()
         sleep(1)
         shot("plan6-untouched")
+        // round 7: Shortest first sorts by estimate
+        let short = el("tasks-short")
+        XCTAssertTrue(short.waitForExistence(timeout: 5), "Shortest first is in the toolbar")
+        el("lens-All").tap()
+        short.tap()
+        sleep(1)
+        shot("plan7-shortest-first")
+        short.tap()
     }
 
     func testInboxFromAndAge() {

@@ -10,6 +10,7 @@ struct TasksView: View {
     @State private var lens: Planning.Lens
     @AppStorage("tasksView") private var view = "cards"
     @AppStorage("tasksGroup") private var group = "none"
+    @AppStorage("tasksShort") private var shortFirst = false
     @State private var find = ""
     @State private var subjects: Set<String> = []
     @State private var tags: Set<String> = []
@@ -55,13 +56,14 @@ struct TasksView: View {
         let p = store.planning
         let pool = TaskLenses.rows(p, lens)
         let words = find.lowercased().split(separator: " ").map(String.init)
-        let rows = pool.filter { t in
+        let kept = pool.filter { t in
             (subjects.isEmpty || subjects.contains(wsKey(t))) && (tags.isEmpty || t.tags.contains { tags.contains($0) })
                 && words.allSatisfy { w in
                     [t.text, store.workstreamName(t), t.tags.joined(separator: " "), store.task(t.parent)?.text ?? "", t.waitingOn ?? ""]
                         .joined(separator: " ").lowercased().contains(w)
                 }
         }
+        let rows = shortFirst ? TaskLenses.shortestFirst(kept, estimate: { p.estimate($0) }) : kept
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 header(p)
@@ -186,6 +188,10 @@ struct TasksView: View {
             HStack(spacing: 0) {
                 seg(group == "none", lens == .someday ? "In order" : "Lens order") { group = "none" }
                 seg(group == "subject", "By subject") { group = "subject" }.accessibilityIdentifier("group-subject")
+            }
+            .padding(3).background(Kit.rests, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            HStack(spacing: 0) {
+                seg(shortFirst, "Shortest first") { shortFirst = !shortFirst }.accessibilityIdentifier("tasks-short")
             }
             .padding(3).background(Kit.rests, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
