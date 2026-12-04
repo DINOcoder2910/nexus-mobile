@@ -39,6 +39,9 @@ final class BankTests: XCTestCase {
         // that is gone may be above, so look up first (4 swipes), then down. Nov 23, PR #55: swiping only up lost the sidebar's
         // Study row, which the alert had made untappable while it was on screen.
         let l = list ?? app.collectionViews.firstMatch
+        // Dec 4, PR #104: on a slow runner the Study page's list (collection view 1) wasn't there yet 2 s after the sidebar tap,
+        // and the first swipe failed "No matches found for Element at index 1"
+        _ = l.waitForExistence(timeout: 15)
         var downs = 0
         for _ in 0..<14 {
             if e.exists && e.isHittable { break }

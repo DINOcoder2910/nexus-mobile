@@ -98,6 +98,11 @@ final class EnglishPaper1Tests: XCTestCase {
         XCTAssertFalse(ts[1].literary)
         XCTAssertEqual(ts[0].images.count, 1)
         XCTAssertThrowsError(try EnglishP1.parseTexts("tasks: [unclosed"))
+        let old = EnglishP1.Question(id: "t-20261201-1", text: "How do two works show power?", added: "")
+        XCTAssertEqual(EnglishP1.parseQuestions(yaml), [old], "the file's one Paper 2 question")
+        let p2 = EnglishP1.parseQuestions(yaml + "\n  - id: q1\n    paper: 2\n    text: How do two works present power?\n    added: 2026-12-03\n  - id: q2\n    paper: 2\n    text: \"\"\n")
+        XCTAssertEqual(p2, [EnglishP1.Question(id: "q1", text: "How do two works present power?", added: "2026-12-03"), old], "Paper 2 with words only, newest first")
+        XCTAssertEqual(EnglishP1.parseQuestions("tasks: [unclosed"), [])
 
         XCTAssertEqual(EnglishP1.boardName(ts[0]), "t-20261202-1 An appeal  clean water.board".replacingOccurrences(of: "  ", with: " "))
         XCTAssertEqual(EnglishP1.boardFor(ts[1], names: ["t-20261201-2 a-mayor-s-speech.board", "t-20261201-20 other.board"]), "t-20261201-2 a-mayor-s-speech.board")
