@@ -120,23 +120,26 @@ final class InkLedger {
     /// The drawing for these strokes (in drawing order), remembering which canvas stroke is which.
     func drawing(_ strokes: [BoardStroke], offset: CGPoint) -> PKDrawing {
         known = [:]; stored = [:]; partPrints = [:]
-        var out: [PKStroke] = []
-        for s in strokes {
-            stored[s.id] = s
+        // each stroke's PencilKit strokes and fingerprints made at once over the cores (a big board's thousands, as it opens),
+        // then taken in order
+        let made: [(pks: [PKStroke], prints: [String], whole: String?)] = Parallel.map(strokes) { (s: BoardStroke) -> (pks: [PKStroke], prints: [String], whole: String?) in
             let pks = InkConvert.pkStrokes(s, offset: offset)
+            if s.ranges?.isEmpty == false { return (pks, pks.map { InkConvert.fingerprint($0, offset: offset) }, nil) }
+            guard let k = pks.first else { return (pks, [String](), nil) }
+            return (pks, [InkConvert.fingerprint(k, offset: offset)], InkConvert.fingerprint(s))
+        }
+        var out: [PKStroke] = []
+        out.reserveCapacity(strokes.count)
+        for (s, m) in zip(strokes, made) {
+            stored[s.id] = s
             if s.ranges?.isEmpty == false {
-                var prints: [String] = []
-                for (i, k) in pks.enumerated() {
-                    let fp = InkConvert.fingerprint(k, offset: offset)
-                    known[fp] = Seen(id: s.id, part: i)
-                    prints.append(fp)
-                }
-                partPrints[s.id] = prints
-            } else if let k = pks.first {
-                known[InkConvert.fingerprint(k, offset: offset)] = Seen(id: s.id, part: nil)
-                known[InkConvert.fingerprint(s)] = Seen(id: s.id, part: nil)
+                for (i, fp) in m.prints.enumerated() { known[fp] = Seen(id: s.id, part: i) }
+                partPrints[s.id] = m.prints
+            } else if let fp = m.prints.first {
+                known[fp] = Seen(id: s.id, part: nil)
+                if let w = m.whole { known[w] = Seen(id: s.id, part: nil) }
             }
-            out.append(contentsOf: pks)
+            out.append(contentsOf: m.pks)
         }
         return PKDrawing(strokes: out)
     }

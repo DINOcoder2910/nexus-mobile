@@ -332,6 +332,20 @@ public final class TileMemo {
     }
 }
 
+/// Work over the device's cores, the results in order (a board's tiles as it opens).
+public enum Parallel {
+    /// `body` for each item at once over the cores, the results in the items' order. `body` must touch nothing shared.
+    public static func map<T, R>(_ items: [T], _ body: (T) -> R) -> [R] {
+        guard items.count > 1 else { return items.map(body) }
+        var out = [R?](repeating: nil, count: items.count)
+        out.withUnsafeMutableBufferPointer { buf in
+            guard let base = buf.baseAddress else { return }
+            DispatchQueue.concurrentPerform(iterations: items.count) { i in base[i] = body(items[i]) }
+        }
+        return out.map { $0! }
+    }
+}
+
 public enum BoardFiles {
     public enum Failure: Error, CustomStringConvertible {
         case notABoard(String)
@@ -382,13 +396,20 @@ public enum BoardFiles {
         }
         let tiles = board.appendingPathComponent("tiles")
         let names = ((try? fm.contentsOfDirectory(atPath: tiles.path)) ?? []).sorted()
-        var seen = Set<String>()
-        for name in names {
+        // every tile read and parsed at once over the cores (a long lesson's board has dozens, and parsing them one after another
+        // was most of the seconds a big board took to open, Dec 4 2026); taken in below in name order, as before
+        let read: [(key: String, text: String, tile: (strokes: [BoardStroke], items: [BoardItem])?)?] = Parallel.map(names) {
+            (name: String) -> (key: String, text: String, tile: (strokes: [BoardStroke], items: [BoardItem])?)? in
             guard let key = BoardFormat.keyOfFile(name),
-                  let d = try? Data(contentsOf: tiles.appendingPathComponent(name)) else { continue }
+                  let d = try? Data(contentsOf: tiles.appendingPathComponent(name)) else { return nil }
             let text = String(decoding: d, as: UTF8.self)
-            c.tilesOnDisk[key] = text
-            guard let t = try? parseTile(text) else { continue }
+            return (key: key, text: text, tile: try? parseTile(text))
+        }
+        var seen = Set<String>()
+        for r in read {
+            guard let r else { continue }
+            c.tilesOnDisk[r.key] = r.text
+            guard let t = r.tile else { continue }
             for s in t.strokes where s.id.isEmpty || !seen.contains(s.id) { seen.insert(s.id); c.strokes.append(s) }
             for it in t.items where !seen.contains(it.id) { seen.insert(it.id); c.items.append(it) }
         }
