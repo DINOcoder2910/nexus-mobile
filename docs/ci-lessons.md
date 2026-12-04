@@ -55,6 +55,8 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 
 ## Time limits
 
+- **Dec 4: `BankTests.testQuestionBankOnTheIPad` "Failed to swipe down CollectionView (Element at index 1): No matches found"** (PR #104, f572b26; every other picked class passed, the same file's other test with the same line too). Two seconds after tapping Study the Study page's list (the second collection view) wasn't there yet on a slow runner, and the tap helper swiped it before the row showed. Fix: the helper waits for the list it is handed before swiping. Wait for a container before acting on it, not only for the row.
+
 - **Dec 4: `SharedCasesTests.testTheRules` "… capture-kind … is not equal to …"** (PR #104, a095c5b). `tools/rust-core/copy.sh` copies nexus's `dev/shared` too, and nexus main had a new rule folder (`capture-kind`) the iPad doesn't implement yet; the test lists the folders it knows. Fix: keep main's `Fixtures/shared` when a branch only needs the library (`git checkout origin/main -- …/Fixtures/shared`). Bring a new shared rule over only with its Swift side.
 
 - **Dec 3: PR #104 (680283a, main merged in) failed only `BankTests.testQuestionBankOnTheIPad` with "Timed out while evaluating UI query" after 562 s**; the first run of that push was cancelled waiting for a Mac, and the re-run took 2.5 h, with 1-minute tests taking 3-7. The same picks (the rebuilt Rust library selects the bank classes) passed on b22c320 before the merge, and the bank's other three tests passed in this run. Fix: none in code; `BankTests` re-run alone as `[ui-only: …]`. A lone query timeout on a slow runner is the runner: re-run the class, don't edit the test.
