@@ -54,6 +54,13 @@ public enum MailTimes {
                 Choice(id: "monday", label: "Monday morning", at: next(2, after: now, hour: 8, calendar: calendar))]
     }
 
+    /// Remind me if no reply: in 2 days, 4 days, a week, in the morning
+    public static func remind(now: Date, calendar: Calendar = .current) -> [Choice] {
+        [Choice(id: "2d", label: "In 2 days", at: day(now, plus: 2, hour: 8, calendar: calendar)),
+         Choice(id: "4d", label: "In 4 days", at: day(now, plus: 4, hour: 8, calendar: calendar)),
+         Choice(id: "week", label: "In a week", at: day(now, plus: 7, hour: 8, calendar: calendar))]
+    }
+
     /// "Today 6pm", "Tomorrow 8am", "Sat 9am", "Tue 9 Dec 8am"
     public static func label(_ ms: Double, now: Date, calendar: Calendar = .current) -> String {
         let d = Date(timeIntervalSince1970: ms / 1000)

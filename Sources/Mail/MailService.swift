@@ -111,6 +111,8 @@ final class MailFake {
     private(set) var sent: [JSONValue] = []
     /// Snooze and the outbox (Undo send, Send later), as the G14's Nexus keeps them
     private var snoozed: [String: Double] = [:]
+    /// Remind me if no reply: thread -> when (ms)
+    private var nudges: [String: Double] = [:]
     struct Out { var id: String; var at: Double; var later: Bool; var args: JSONValue }
     private var outbox: [Out] = []
 
@@ -240,6 +242,10 @@ final class MailFake {
         let due = outbox.filter { $0.at <= now }
         outbox.removeAll { $0.at <= now }
         for o in due { _ = deliver(o.args) }
+        for (id, at) in nudges where at <= now {
+            nudges[id] = nil
+            if let i = threads.firstIndex(where: { $0.id == id }), threads[i].msgs.last?.mine == true { threads[i].labels.insert("INBOX"); threads[i].labels.insert("UNREAD") }
+        }
         for (id, until) in snoozed where until <= now {
             snoozed[id] = nil
             if let i = threads.firstIndex(where: { $0.id == id }) { threads[i].labels.insert("INBOX"); threads[i].labels.insert("UNREAD") }
@@ -256,9 +262,11 @@ final class MailFake {
         let body = arg("body")
         let msg = Msg(id: "s\(sent.count)", from: "Me", addr: "me@example.com", mine: true, to: arg("to"), cc: arg("cc"), text: body,
                       at: Date().timeIntervalSince1970 * 1000, draft: false, att: false)
+        var into = tid
         if let i = threads.firstIndex(where: { $0.id == tid }) { threads[i].msgs.append(msg); threads[i].labels.insert("SENT") }
-        else { threads.append(Thread(id: "t\(100 + sent.count)", subject: arg("subject"), labels: ["SENT"], msgs: [msg])) }
-        return .object([("id", .string(msg.id)), ("threadId", .string(tid))])
+        else { into = "t\(100 + sent.count)"; threads.append(Thread(id: into, subject: arg("subject"), labels: ["SENT"], msgs: [msg])) }
+        if let r = a["remind"]?.number { nudges[into] = r }
+        return .object([("id", .string(msg.id)), ("threadId", .string(into))])
     }
 
     func answer(_ cmd: String, _ a: JSONValue) throws -> JSONValue {
@@ -350,7 +358,24 @@ final class MailFake {
             threads[i].labels.remove("INBOX")
             snoozed[threads[i].id] = until
             return .object([("ok", .bool(true)), ("until", .number(until))])
+        case "mailTemplates":
+            let one: JSONValue = .object([("name", .string("Absent today")), ("subject", .string("Absent today")), ("body", .string("Dear {name},\n\nI am ill today and will catch up on the notes."))])
+            return .object([("items", .array([one]))])
+        case "mailContacts":
+            let q = arg("q").lowercased()
+            let known: [(String, String)] = [("Ms Rao", "ms.rao@school.example"), ("Syanne (Viral Doshi's office)", "office@doshi.example"), ("Ana Lopez", "ana@example.com")]
+            var hits: [JSONValue] = []
+            for (n, addr) in known where !q.isEmpty {
+                let words: [String] = n.lowercased().components(separatedBy: CharacterSet.letters.inverted)
+                if addr.hasPrefix(q) || words.contains(where: { $0.hasPrefix(q) }) { hits.append(.object([("name", .string(n)), ("addr", .string(addr))])) }
+            }
+            return .object([("items", .array(hits))])
+        case "mailNudge":
+            let at = a["at"]?.number ?? 0
+            nudges[arg("id")] = at > 0 ? at : nil
+            return .object([("ok", .bool(true)), ("at", .number(at))])
         case "mailUnsnooze":
+            if nudges[arg("id")] != nil && snoozed[arg("id")] == nil { nudges[arg("id")] = nil; return .object([("ok", .bool(true)), ("nudge", .bool(true))]) }
             guard snoozed[arg("id")] != nil, let i = threads.firstIndex(where: { $0.id == arg("id") }) else { throw MailError(words: "It isn't snoozed.") }
             snoozed[arg("id")] = nil
             threads[i].labels.insert("INBOX")
@@ -360,6 +385,11 @@ final class MailFake {
             for t in threads.sorted(by: { (snoozed[$0.id] ?? 0) < (snoozed[$1.id] ?? 0) }) {
                 guard let until = snoozed[t.id], var o = row(t).object else { continue }
                 o.append(("until", .number(until)))
+                items.append(.object(o))
+            }
+            for t in threads {
+                guard let at = nudges[t.id], var o = row(t).object else { continue }
+                o.append(("until", .number(at))); o.append(("nudge", .bool(true)))
                 items.append(.object(o))
             }
             return .object([("items", .array(items)), ("view", .string("snoozed"))])

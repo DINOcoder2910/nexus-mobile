@@ -129,7 +129,7 @@ class MailTests: XCTestCase {
         let line = box.value as? String ?? ""
         XCTAssertTrue(line.hasPrefix("Reply to "), "the task line: \(line)")
         shot("mail-4b-make-task")
-        app.alerts.firstMatch.buttons["Add the task"].tap()
+        app.alerts.firstMatch.buttons["Add the task"].firstMatch.tap()
         XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 5), "the box stays up after Add")
     }
 
@@ -186,7 +186,12 @@ class MailTests: XCTestCase {
         let chip = element(id)
         XCTAssertTrue(chip.waitForExistence(timeout: 10), "no \(id)")
         var swipes = 0
-        while !chip.isHittable && swipes < 6 { element("mail-view-inbox").swipeLeft(velocity: .slow); swipes += 1 }
+        // swipe the strip from a chip that is on screen (the Inbox one may have scrolled away), toward the wanted one
+        while !chip.isHittable && swipes < 8 {
+            guard let on = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'mail-view-'")).allElementsBoundByIndex.first(where: { $0.isHittable }) else { break }
+            if chip.frame.minX > on.frame.minX { on.swipeLeft(velocity: .slow) } else { on.swipeRight(velocity: .slow) }
+            swipes += 1
+        }
         chip.tap()
     }
 
@@ -270,6 +275,45 @@ class MailTests: XCTestCase {
         app.buttons["mail-cancel"].firstMatch.tap()
         let away = button(startingWith: "Throw away")
         if away.waitForExistence(timeout: 3) { away.tap() }
+    }
+
+    /// Rounds 6-8 and 13 through the G14: the To line suggests people from your mail, a template, Remind me if no reply (listed in Snoozed), the Attach row.
+    func testMailPeopleAndRemind() {
+        launch()
+        openMail()
+        element("mail-new").tap()
+        let to = app.textFields["mail-to"].firstMatch
+        XCTAssertTrue(to.waitForExistence(timeout: 10), "the composer didn't open")
+        to.tap(); to.typeText("dos")
+        let hit = element("mail-addr-hit")
+        XCTAssertTrue(hit.waitForExistence(timeout: 10), "no suggestion for dos")
+        shot("mail-12-to-suggest")
+        hit.tap()
+        XCTAssertTrue((to.value as? String ?? "").contains("office@doshi.example"), "the pick isn't on the To line: \(to.value as? String ?? "")")
+        let subject = app.textFields["mail-subject-field"].firstMatch
+        subject.tap(); subject.typeText("Shortlist question")
+        let body = app.textViews["mail-body"].firstMatch
+        body.tap(); body.typeText("Is Friday still on?")
+        XCTAssertTrue(element("mail-attach").exists, "no Attach")
+        // a template from the laptop goes in at the top, with the first name
+        element("mail-templates").tap()
+        let tpl = button(startingWith: "Absent today")
+        XCTAssertTrue(tpl.waitForExistence(timeout: 5), "no template in the menu")
+        tpl.tap()
+        XCTAssertTrue((body.value as? String ?? "").hasPrefix("Dear Syanne,"), "the template isn't at the top: \(body.value as? String ?? "")")
+        element("mail-remind").tap()
+        let two = button(startingWith: "In 2 days")
+        XCTAssertTrue(two.waitForExistence(timeout: 5), "no In 2 days in Remind me")
+        two.tap()
+        XCTAssertTrue(element("mail-remind-chip").waitForExistence(timeout: 5), "the reminder doesn't show")
+        shot("mail-13-remind")
+        app.buttons["mail-send"].firstMatch.tap()
+        // Undo send's few seconds, then it goes and the reminder is kept with it
+        sleep(6)
+        tapView("mail-view-snoozed")
+        let kept = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'If no reply'")).firstMatch
+        XCTAssertTrue(kept.waitForExistence(timeout: 15), "Snoozed doesn't list the reminder")
+        shot("mail-14-remind-snoozed")
     }
 
     /// Round 2: Claude's line in the row and the reader, the sender's class, the suggestions ticked and added, Dismiss, Suggest; Duet's lists.

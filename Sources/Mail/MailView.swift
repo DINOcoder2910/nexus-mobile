@@ -1,5 +1,7 @@
 import SwiftUI
 import QuickLook
+import PhotosUI
+import UniformTypeIdentifiers
 import NexusCore
 
 /// Mail (the laptop's Mail place, docs/areas.md "Mail" in nexus): your Gmail through the hub. The lists on the left (Inbox, what Claude
@@ -162,7 +164,7 @@ struct MailView: View {
                             Button { Task { await outbox("mailSendNow", r.id) } } label: { Label("Send now", systemImage: "paperplane") }.tint(Theme.accent)
                             Button(role: .destructive) { Task { await outbox("mailUnsend", r.id) } } label: { Label("Don't send", systemImage: "trash") }
                         } else if r.until != nil {
-                            Button { Task { await unsnooze(r.id) } } label: { Label("Unsnooze", systemImage: "tray") }.tint(Theme.accent)
+                            Button { Task { await unsnooze(r.id) } } label: { Label(r.nudge ? "Stop reminding" : "Unsnooze", systemImage: r.nudge ? "bell.slash" : "tray") }.tint(Theme.accent)
                         } else if r.draft == nil {
                             Button { Task { await act(r.id, add: [], remove: ["INBOX"]) } } label: { Label("Archive", systemImage: "archivebox") }.tint(Theme.accent)
                             Button { snoozing = r } label: { Label("Snooze", systemImage: "clock") }.tint(Theme.key)
@@ -273,9 +275,9 @@ struct MailView: View {
 
     private func unsnooze(_ id: String) async {
         do {
-            _ = try await mail.call("mailUnsnooze", [("id", .string(id))])
+            let v = try await mail.call("mailUnsnooze", [("id", .string(id))])
             withAnimation(Kit.spring) { rows.removeAll { $0.id == id } }
-            store.toast = .init(message: "Back in the Inbox")
+            store.toast = .init(message: v["nudge"]?.bool == true ? "No reminder now" : "Back in the Inbox")
             await mail.refresh()
         } catch { listError = (error as? MailError)?.words ?? error.localizedDescription }
     }
@@ -400,7 +402,7 @@ private struct MailRowView: View {
                     Spacer(minLength: 4)
                     if row.starred { Image(systemName: "star.fill").font(.system(size: 11)).foregroundStyle(Theme.key) }
                     if let until = row.until {
-                        Label(MailTimes.label(until, now: Date()), systemImage: "clock").font(.nx(.caption, .medium)).foregroundStyle(Theme.accent)
+                        Label((row.nudge ? "If no reply · " : "") + MailTimes.label(until, now: Date()), systemImage: row.nudge ? "bell" : "clock").font(.nx(.caption, .medium)).foregroundStyle(Theme.accent)
                             .labelStyle(.titleAndIcon).lineLimit(1).accessibilityIdentifier("mail-row-until")
                     } else {
                         Text(MailBox.when(row.at, now: Date())).font(.nx(.caption, row.unread ? .semibold : .regular))
@@ -865,6 +867,11 @@ struct MailComposer: View {
     @State private var showCc = false
     @State private var discarding = false
     @State private var choosingLater = false
+    /// the To line's suggestions (people from your mail, through the G14)
+    @State private var hits: [MailBox.Person] = []
+    @State private var photo: PhotosPickerItem?
+    /// the templates the laptop handed the G14
+    @State private var templates: [MailBox.Template] = []
     @Environment(\.dismiss) private var dismiss
     @Environment(NexusStore.self) private var store
 
@@ -883,6 +890,28 @@ struct MailComposer: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     field("To", $draft.to, id: "mail-to")
+                    if !hits.isEmpty {
+                        VStack(alignment: .leading, spacing: 0) {
+                            ForEach(hits) { p in
+                                Button {
+                                    draft.to = MailBox.pick(draft.to, p)
+                                    hits = []
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(p.name.isEmpty ? p.addr : p.name).font(.nx(.subheadline, .medium)).foregroundStyle(Kit.ink)
+                                        if !p.name.isEmpty { Text(p.addr).font(.nx(.caption)).foregroundStyle(Kit.faint) }
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.vertical, 6)
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("mail-addr-hit")
+                            }
+                        }
+                        .padding(.leading, 76)
+                        .accessibilityIdentifier("mail-to-suggest")
+                    }
                     if showCc || !draft.cc.isEmpty { field("Cc", $draft.cc, id: "mail-cc") }
                     field("Subject", $draft.subject, id: "mail-subject-field")
                     TextEditor(text: $draft.body)
@@ -891,6 +920,7 @@ struct MailComposer: View {
                         .frame(minHeight: 260)
                         .padding(.top, 8)
                         .accessibilityIdentifier("mail-body")
+                    extras
                     if let e = error {
                         Text(e).font(.nx(.subheadline)).foregroundStyle(Theme.late).padding(.top, 8).accessibilityIdentifier("mail-send-error")
                     }
@@ -899,6 +929,11 @@ struct MailComposer: View {
                 .padding(.top, 8)
             }
             .background(Kit.page)
+            .onChange(of: draft.to) { _, line in Task { await look(line) } }
+            .onChange(of: photo) { _, item in Task { await addPhoto(item) } }
+            .task { if let v = try? await mail.call("mailTemplates", []) { templates = MailBox.templates(v) } }
+            // files dragged in from the Files app (the picker sometimes opens empty on iPadOS 26)
+            .onDrop(of: [.item], isTargeted: nil) { FilePicker.dropped($0) { add($0) } }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -933,6 +968,102 @@ struct MailComposer: View {
                 Text(draft.draftId.isEmpty ? "What you wrote is not kept." : "The draft stays in Drafts as it was last saved.")
             }
         }
+    }
+
+    /// under the words: the files, Attach (Files, Photos) and Remind me if no reply
+    private var extras: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if !draft.files.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(draft.files) { f in
+                            HStack(spacing: 6) {
+                                Image(systemName: "doc").font(.system(size: 11))
+                                Text(f.name).font(.nx(.caption, .medium)).lineLimit(1)
+                                Text(ByteCountFormatter.string(fromByteCount: Int64(f.size), countStyle: .file)).font(.nx(.caption)).foregroundStyle(Kit.faint)
+                                Button { draft.files.removeAll { $0.id == f.id } } label: { Image(systemName: "xmark").font(.system(size: 10, weight: .semibold)) }
+                                    .buttonStyle(.plain).accessibilityIdentifier("mail-file-remove")
+                            }
+                            .padding(.horizontal, 9).padding(.vertical, 5)
+                            .background(Kit.hover, in: RoundedRectangle(cornerRadius: 8))
+                            .accessibilityIdentifier("mail-file-chip")
+                        }
+                    }
+                }
+            }
+            HStack(spacing: 14) {
+                Button { FilePicker.pick([.item]) { add($0) } } label: { Label("Attach", systemImage: "paperclip") }
+                    .accessibilityIdentifier("mail-attach")
+                PhotosPicker(selection: $photo, matching: .images) { Label("Photo", systemImage: "photo") }
+                    .accessibilityIdentifier("mail-attach-photo")
+                if !templates.isEmpty {
+                    Menu {
+                        ForEach(templates) { t in
+                            Button(t.name) { use(t) }.accessibilityIdentifier("mail-tpl-\(t.name)")
+                        }
+                    } label: { Label("Templates", systemImage: "rectangle.on.rectangle") }
+                    .accessibilityIdentifier("mail-templates")
+                }
+                Spacer()
+                if let r = draft.remind {
+                    Button { draft.remind = nil } label: { Label("If no reply, " + MailTimes.label(r, now: Date()), systemImage: "bell.fill") }
+                        .accessibilityIdentifier("mail-remind-chip")
+                } else {
+                    Menu {
+                        ForEach(MailTimes.remind(now: Date())) { c in
+                            Button(c.label + " · " + MailTimes.label(c.ms, now: Date())) { draft.remind = c.ms }
+                                .accessibilityIdentifier("mail-remind-\(c.id)")
+                        }
+                    } label: { Label("Remind me if no reply", systemImage: "bell") }
+                    .accessibilityIdentifier("mail-remind")
+                }
+            }
+            .font(.nx(.subheadline))
+            .tint(Theme.accent)
+        }
+        .padding(.top, 10)
+    }
+
+    /// a template's words at the top ({name}: the first name in To), its subject when there is none yet
+    private func use(_ t: MailBox.Template) {
+        draft.body = MailBox.useTemplate(t, body: draft.body, to: draft.to)
+        if draft.subject.trimmingCharacters(in: .whitespaces).isEmpty && !t.subject.isEmpty { draft.subject = t.subject }
+    }
+
+    /// what is typed after the last comma, asked of the G14's people from your mail
+    private func look(_ line: String) async {
+        let q = MailBox.typed(line)
+        guard !q.isEmpty, !line.hasSuffix(", ") else { hits = []; return }
+        let have = Set(MailBox.addresses(line).map { MailBox.address($0).lowercased() })
+        let v = try? await mail.call("mailContacts", [("q", .string(q)), ("limit", .number(5))])
+        guard MailBox.typed(draft.to) == q else { return }
+        hits = MailBox.people(v ?? .null).filter { !have.contains($0.addr.lowercased()) }
+    }
+
+    /// picked or dropped files, read into the message (25 MB in all, as Gmail takes)
+    private func filesSize() -> Int {
+        var total: Int = 0
+        for f in draft.files { total += f.size }
+        return total
+    }
+    private func add(_ urls: [URL]) {
+        var total: Int = filesSize()
+        for u in urls {
+            guard let data = try? Data(contentsOf: u) else { continue }
+            if total + data.count > MailBox.filesMax { error = "\(u.lastPathComponent) would take this over 25 MB, more than Gmail takes."; continue }
+            total += data.count
+            let type = UTType(filenameExtension: u.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
+            draft.files.append(MailBox.File(name: u.lastPathComponent, type: type, data: data))
+        }
+    }
+    private func addPhoto(_ item: PhotosPickerItem?) async {
+        guard let item, let data = try? await item.loadTransferable(type: Data.self) else { return }
+        let ext = item.supportedContentTypes.first?.preferredFilenameExtension ?? "jpg"
+        let type = item.supportedContentTypes.first?.preferredMIMEType ?? "image/jpeg"
+        let total: Int = filesSize() + data.count
+        if total > MailBox.filesMax { error = "That photo would take this over 25 MB."; photo = nil; return }
+        draft.files.append(MailBox.File(name: "Photo \(draft.files.count + 1).\(ext)", type: type, data: data))
+        photo = nil
     }
 
     private func field(_ label: String, _ text: Binding<String>, id: String) -> some View {
