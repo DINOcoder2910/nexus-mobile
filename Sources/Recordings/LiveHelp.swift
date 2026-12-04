@@ -15,9 +15,10 @@ enum LiveHelpSettings {
     static var machine: String { UserDefaults.standard.string(forKey: machineKey) ?? "auto" }
     /// your first name: a line that says it pings you
     static let nameKey = "live.name"
-    static var name: String {
+    @MainActor static var name: String {
         let n = (UserDefaults.standard.string(forKey: nameKey) ?? "").trimmingCharacters(in: .whitespaces)
-        return n.isEmpty && RecordingDemo.on ? "Ayaan" : n
+        if !n.isEmpty { return n }
+        return RecordingDemo.on ? "Ayaan" : ""
     }
 }
 

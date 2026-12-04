@@ -6,7 +6,7 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 
 ## Before you push (the rules the lessons below gave)
 
-- Code that isn't a View and calls into a `@MainActor` class (`EnglishLibrary`, `SpanishLibrary`, …) is `@MainActor` itself.
+- Code that isn't a View and calls into a `@MainActor` class (`EnglishLibrary`, `SpanishLibrary`, …) is `@MainActor` itself. That includes reading `RecordingDemo.on` (main actor) from a plain enum's static var.
 - Every NexusCore type the app constructs (`Type(`, `.init(`) has a public init; an implicit memberwise one is internal.
 - No `x?.a = x?.…` on a `var` struct in one statement (overlapping access): read into a local first.
 - Every new name in a test function: `grep -n "let <name>\b\|var <name>\b"` on the file, since the functions are long and redeclare easily.
@@ -30,6 +30,7 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 
 ## Compiling
 
+- **Dec 4: "main actor-isolated static property 'on' can not be referenced from a nonisolated autoclosure"** (ui build on 087c587, PR #124). A plain `enum` (not `@MainActor`) had `static var name { … n.isEmpty && RecordingDemo.on ? … }`: `RecordingDemo` is `@MainActor`, and the right side of `&&` is an autoclosure. Fix: mark the property `@MainActor` and use plain `if`s instead of `&&`/`||` with a main-actor value on the right.
 - **Dec 3: "the compiler is unable to type-check this expression in reasonable time"** (ui-check on a9bf7b7, PR #109). In a view's builder closure, `let k = exp(-(gdh - temp * gds / 1000) * 1000 / (8.314 * temp))` mixed literals, a `@Binding` Double and optionals' unwrapped values in one expression. Fix: the maths moved into small static functions with typed `let`s (`ChemLab.dg`, `ChemLab.k`, `ChemLab.plotY`). Before pushing, arithmetic with more than two operators inside a SwiftUI builder goes into a function with explicit types.
 - **Dec 3: "accessor macro 'ObservationTracked()' can only apply to a single variable"** (ui-check build on 5e4c607, PR #104). An `@Observable` class declared `var theme = "", other = ""`: the macro needs one property per `var`. Fix: one stored property per line. Before pushing, an `@Observable` class has no `var a = …, b = …`.
 
