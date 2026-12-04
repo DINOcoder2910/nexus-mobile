@@ -135,6 +135,7 @@ struct InboxFrom: View {
 }
 
 /// Not now (the laptop's Inbox, round 7): plan an Inbox task for a later day; until then it waits out of the list.
+@MainActor
 enum InboxLater {
     /// planned only for days after today
     static func isLater(_ t: NexusTask, today: String) -> Bool {
