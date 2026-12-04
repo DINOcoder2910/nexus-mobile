@@ -110,6 +110,15 @@ class MessagesTests: XCTestCase {
         XCTAssertTrue(decline.waitForExistence(timeout: 5), "Decline on the card")
         decline.tap()
         XCTAssertTrue(bubble("call me later").waitForExistence(timeout: 12), "she heard you said not now")
+        // pin her plan for both of us (long press › Pin for everyone); mute the chat on this device
+        bubble("Unit 8 tonight").press(forDuration: 1.0)
+        let pin = app.buttons["Pin for everyone"]
+        XCTAssertTrue(pin.waitForExistence(timeout: 5), "Pin in the menu")
+        pin.tap()
+        XCTAssertTrue(element("msg-pinned").waitForExistence(timeout: 8), "the pin on top")
+        element("msg-mute").tap()
+        shot("messages-pinned")
+        element("msg-mute").tap()
         // People: her safety number
         element("msg-people-btn").tap()
         let safety = element("msg-safety")

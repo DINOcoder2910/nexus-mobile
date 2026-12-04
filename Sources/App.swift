@@ -723,8 +723,8 @@ struct RootView: View {
         }
         .overlay(alignment: .bottomTrailing) {
             // the Calendar has its own + (a new event) in its bottom bar; Claude has its box and send button there; Settings has no
-            // tasks to add, and the + would cover its last row's value (About › Day starts at)
-            if which != .calendar && path.wrappedValue.last != .claude && path.wrappedValue.last != .settings && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil {
+            // tasks to add, and the + would cover its last row's value (About › Day starts at); Messages has its own send button there
+            if which != .calendar && path.wrappedValue.last != .claude && path.wrappedValue.last != .settings && path.wrappedValue.last != .messages && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil {
                 Button { addFrom(which, path.wrappedValue.last) } label: {
                     Image(systemName: "plus")
                         .font(.nx(.title2, .semibold))

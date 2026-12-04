@@ -59,4 +59,23 @@ final class MsgCryptoTests: XCTestCase {
         XCTAssertEqual(MsgModel.splitInvite(" https://g14.example.ts.net:8443/#nx-abc ").server, "https://g14.example.ts.net:8443")
         XCTAssertEqual(MsgModel.splitInvite("nx-abc").code, "nx-abc")
     }
+
+    /// pins (shared, latest first, an unpin takes it off) and @mentions, as the laptop's msg.rs
+    func testPinsAndMentions() throws {
+        let lines = try [
+            #"{"at":1,"id":"m1","from":"k","m":{"t":"text","text":"Exam Tuesday 9:00"}}"#,
+            #"{"at":2,"id":"m2","from":"k","m":{"t":"text","text":"@murtaza notes?"}}"#,
+            #"{"at":3,"id":"p1","from":"me","m":{"t":"pin","to":"m1"}}"#,
+            #"{"at":4,"id":"p2","from":"k","m":{"t":"pin","to":"m2"}}"#,
+            #"{"at":5,"id":"p3","from":"k","m":{"t":"pin","to":"m2","on":false}}"#,
+        ].map { try JSONValue.parse($0) }
+        let f = MsgModel.fold(lines: lines, me: "me", members: ["me", "k"], nameOf: { $0 == "k" ? "Kyra" : "Murtaza Khan" })
+        XCTAssertEqual(f[2].text, "You pinned \"Exam Tuesday 9:00\"")
+        XCTAssertTrue(f[1].mention)
+        XCTAssertFalse(f[0].mention)
+        XCTAssertEqual(MsgModel.pinned(lines: lines, items: f).map(\.id), ["m1"])
+        XCTAssertTrue(MsgModel.mentions("hey @Everyone", "Zara"))
+        XCTAssertFalse(MsgModel.mentions("email me@zara.com", "Zara Ali"))
+        XCTAssertTrue(MsgModel.mentions("(@zara!)", "Zara Ali"))
+    }
 }

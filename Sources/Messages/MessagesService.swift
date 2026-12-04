@@ -18,7 +18,7 @@ final class MessagesService {
     struct Person: Identifiable, Equatable { var id: String; var name: String; var admin: Bool; var devices: [Device] }
     struct Conv: Identifiable, Equatable { var id: String; var kind: String; var members: [String]; var admins: [String]; var at: Double }
     struct Account: Codable { var server: String; var account: String; var device: String; var token: String; var secret: String; var admin: Bool }
-    struct Row: Identifiable, Equatable { var id: String; var title: String; var kind: String; var last: String; var at: Double; var unread: Int }
+    struct Row: Identifiable, Equatable { var id: String; var title: String; var kind: String; var last: String; var at: Double; var unread: Int; var muted = false }
     struct Failure: Error { var words: String }
 
     private(set) var account: Account?
@@ -31,6 +31,8 @@ final class MessagesService {
     private(set) var typing: [String: [String: Date]] = [:]
     private var history: [String: [JSONValue]] = [:]
     private var reads: [String: Double] = [:]
+    /// chats muted on this device (muted.json, as the laptop's msg.rs): not in the count
+    private(set) var muted: Set<String> = []
     private var pins: [String: String] = [:]
     private var cursor = 0
     private var pulling = false
@@ -70,6 +72,7 @@ final class MessagesService {
         if Self.test { try? FileManager.default.removeItem(at: dir) }
         cursor = Int(read("state.json")?["cursor"]?.number ?? 0)
         for (k, v) in read("reads.json")?.object ?? [] { reads[k] = v.number ?? 0 }
+        for (k, _) in read("muted.json")?.object ?? [] { muted.insert(k) }
         for (k, v) in read("pins.json")?.object ?? [] { pins[k] = v.string ?? "" }
         if let p = read("people.json") { people = Self.people(p) }
         if let c = read("convs.json") { convs = Self.convs(c) }
@@ -293,13 +296,13 @@ final class MessagesService {
             for l in ls where MsgModel.shown(l["m"]) && l["from"]?.string != me && (l["at"]?.number ?? 0) > readAt { unread += 1 }
             var text = "No messages yet"
             if let l = last { text = (l["from"]?.string == me ? "You: " : "") + MsgModel.gist(l["m"]) }
-            out.append(Row(id: c.id, title: title(c), kind: c.kind, last: text, at: last?["at"]?.number ?? c.at, unread: unread))
+            out.append(Row(id: c.id, title: title(c), kind: c.kind, last: text, at: last?["at"]?.number ?? c.at, unread: unread, muted: muted.contains(c.id)))
         }
         return out.sorted { $0.at > $1.at }
     }
     var unread: Int {
         var n = 0
-        for r in rows { n += r.unread }
+        for r in rows where !r.muted { n += r.unread }
         return n
     }
 
@@ -324,6 +327,16 @@ final class MessagesService {
     }
     func react(_ conv: String, _ to: String, _ emoji: String) async throws { try await post(conv, .object([("t", .string("react")), ("to", .string(to)), ("emoji", .string(emoji))])) }
     func edit(_ conv: String, _ to: String, _ text: String) async throws { try await post(conv, .object([("t", .string("edit")), ("to", .string(to)), ("text", .string(text))])) }
+    func pin(_ conv: String, _ to: String, on: Bool) async throws { try await post(conv, .object([("t", .string("pin")), ("to", .string(to)), ("on", .bool(on))])) }
+    func pinned(_ conv: String) -> [MsgItem] { MsgModel.pinned(lines: history[conv] ?? [], items: messages(conv)) }
+    func setMuted(_ conv: String, _ on: Bool) {
+        if on { muted.insert(conv) } else { muted.remove(conv) }
+        let now: Double = Date().timeIntervalSince1970 * 1000
+        var list: [(String, JSONValue)] = []
+        for c in muted.sorted() { list.append((c, .number(now))) }
+        write("muted.json", .object(list))
+        version += 1
+    }
     func delete(_ conv: String, _ to: String) async throws { try await post(conv, .object([("t", .string("del")), ("to", .string(to))])) }
     func typed(_ conv: String) { Task { _ = try? await post(conv, .object([("t", .string("typing"))]), eph: true) } }
 

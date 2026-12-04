@@ -64,9 +64,10 @@ struct MessagesView: View {
                         Text(r.last).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(1)
                     }
                     Spacer(minLength: 4)
+                    if r.muted { Image(systemName: "bell.slash").font(.nx(.caption)).foregroundStyle(Kit.faint).accessibilityIdentifier("msg-conv-muted") }
                     if r.unread > 0 {
-                        Text("\(r.unread)").font(.nx(.caption, .semibold)).foregroundStyle(.white)
-                            .padding(.horizontal, 7).padding(.vertical, 2).background(Capsule().fill(Theme.accent))
+                        Text("\(r.unread)").font(.nx(.caption, .semibold)).foregroundStyle(r.muted ? Kit.muted : .white)
+                            .padding(.horizontal, 7).padding(.vertical, 2).background(Capsule().fill(r.muted ? Kit.rests : Theme.accent))
                     }
                 }
                 .contentShape(Rectangle())
@@ -195,21 +196,38 @@ struct MsgChat: View {
     var body: some View {
         VStack(spacing: 0) {
             ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(spacing: 6) {
-                        ForEach(items) { m in bubble(m).id(m.id) }
-                        let who = msg.typingNames(conv)
-                        if !who.isEmpty {
-                            Text("\(who.joined(separator: ", ")) \(who.count > 1 ? "are" : "is") typing…").font(.nx(.footnote)).italic()
-                                .foregroundStyle(Kit.muted).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("msg-typing")
+                VStack(spacing: 0) {
+                    if let p = msg.pinned(conv).first {
+                        // the latest pin, for everyone in the chat: a tap shows it
+                        HStack(spacing: 8) {
+                            Image(systemName: "pin.fill").foregroundStyle(Theme.accent)
+                            Button { withAnimation { proxy.scrollTo(p.id, anchor: .center) } } label: {
+                                (Text(p.name + "  ").font(.nx(.footnote, .semibold)) + Text(p.file != nil && p.text.isEmpty ? p.gist : p.text).font(.nx(.footnote)))
+                                    .foregroundStyle(Kit.ink).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .buttonStyle(.plain)
+                            Button { act { try await msg.pin(conv, p.id, on: false) } } label: { Image(systemName: "xmark").font(.nx(.caption)) }
+                                .accessibilityLabel("Unpin")
                         }
-                        Color.clear.frame(height: 1).id("end")
+                        .padding(.horizontal, 14).padding(.vertical, 8).background(Theme.accent.opacity(0.07))
+                        .accessibilityElement(children: .contain).accessibilityIdentifier("msg-pinned")
                     }
-                    .padding(.horizontal, 14).padding(.vertical, 10)
+                    ScrollView {
+                        LazyVStack(spacing: 6) {
+                            ForEach(items) { m in bubble(m).id(m.id) }
+                            let who = msg.typingNames(conv)
+                            if !who.isEmpty {
+                                Text("\(who.joined(separator: ", ")) \(who.count > 1 ? "are" : "is") typing…").font(.nx(.footnote)).italic()
+                                    .foregroundStyle(Kit.muted).frame(maxWidth: .infinity, alignment: .leading).accessibilityIdentifier("msg-typing")
+                            }
+                            Color.clear.frame(height: 1).id("end")
+                        }
+                        .padding(.horizontal, 14).padding(.vertical, 10)
+                    }
+                    .accessibilityIdentifier("msg-log")
+                    .onAppear { proxy.scrollTo("end", anchor: .bottom) }
+                    .onChange(of: items.count) { _, _ in withAnimation { proxy.scrollTo("end", anchor: .bottom) } }
                 }
-                .accessibilityIdentifier("msg-log")
-                .onAppear { proxy.scrollTo("end", anchor: .bottom) }
-                .onChange(of: items.count) { _, _ in withAnimation { proxy.scrollTo("end", anchor: .bottom) } }
             }
             if let error { Text(error).font(.nx(.footnote)).foregroundStyle(Theme.late).padding(.horizontal, 14).padding(.top, 4) }
             if let p = editing ?? reply {
@@ -227,6 +245,13 @@ struct MsgChat: View {
         }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                let on = msg.muted.contains(conv)
+                Button { msg.setMuted(conv, !on) } label: { Image(systemName: on ? "bell.slash" : "bell") }
+                    .accessibilityLabel(on ? "Unmute" : "Mute this chat on this device").accessibilityIdentifier("msg-mute")
+            }
+        }
         .task { await msg.markRead(conv) }
         .onChange(of: items.count) { _, _ in Task { await msg.markRead(conv) } }
         .onChange(of: photo) { _, p in if let p { sendPhoto(p) } }
@@ -264,7 +289,7 @@ struct MsgChat: View {
                 }
                 .padding(.horizontal, 11).padding(.vertical, 7)
                 .background(RoundedRectangle(cornerRadius: 14).fill(m.mine ? Kit.accentWash : Kit.paper))
-                .overlay(RoundedRectangle(cornerRadius: 14).stroke(Kit.line, lineWidth: m.mine ? 0 : 1))
+                .overlay(RoundedRectangle(cornerRadius: 14).stroke(m.mention ? Theme.accent : Kit.line, lineWidth: m.mention ? 1.5 : m.mine ? 0 : 1))
                 .frame(maxWidth: 460, alignment: m.mine ? .trailing : .leading)
                 .contextMenu { if !m.deleted { menu(m) } }
                 .accessibilityElement(children: .combine)
@@ -291,6 +316,8 @@ struct MsgChat: View {
         }
         Button { reply = m; editing = nil; focused = true } label: { Label("Reply", systemImage: "arrowshape.turn.up.left") }
         Button { UIPasteboard.general.string = m.text } label: { Label("Copy", systemImage: "doc.on.doc") }
+        let isPinned = msg.pinned(conv).contains { $0.id == m.id }
+        Button { act { try await msg.pin(conv, m.id, on: !isPinned) } } label: { Label(isPinned ? "Unpin" : "Pin for everyone", systemImage: isPinned ? "pin.slash" : "pin") }
         if m.mine && m.file == nil {
             Button { editing = m; reply = nil; text = m.text; focused = true } label: { Label("Edit", systemImage: "pencil") }
         }

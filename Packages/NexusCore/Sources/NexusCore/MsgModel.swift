@@ -40,6 +40,8 @@ public struct MsgItem: Identifiable, Equatable {
     public var read: Bool
     public var call: Bool
     public var missed: Bool
+    /// the words @mention me (msg.rs `mentions`): it reaches me even in a muted chat
+    public var mention: Bool = false
 }
 
 public enum MsgModel {
@@ -79,9 +81,32 @@ public enum MsgModel {
         return "file"
     }
 
+    /// `@first name` (so `@full name` too) or `@everyone` as a word, any case, not an email address (msg.rs `mentions`)
+    public static func mentions(_ text: String, _ name: String) -> Bool {
+        guard let first = name.lowercased().split(separator: " ").first.map(String.init), !first.isEmpty else { return false }
+        return text.lowercased().split(whereSeparator: { $0.isWhitespace }).contains { raw in
+            let w = raw.drop { !$0.isLetter && !$0.isNumber && $0 != "@" }
+            guard w.first == "@" else { return false }
+            let word = String(w.dropFirst().prefix { $0.isLetter || $0.isNumber })
+            return word == first || word == "everyone"
+        }
+    }
+
+    /// the pinned messages' ids, the latest pin first (msg.rs: a sealed {t:"pin", to, on}); `fold` drops deleted ones
+    public static func pinned(lines: [JSONValue], items: [MsgItem]) -> [MsgItem] {
+        var ids: [String] = []
+        for l in lines where str(l["m"], "t") == "pin" {
+            let to = str(l["m"], "to")
+            ids.removeAll { $0 == to }
+            if l["m"]?["on"]?.bool != false { ids.insert(to, at: 0) }
+        }
+        return ids.compactMap { id in items.first { $0.id == id && !$0.deleted } }
+    }
+
     /// The chat as shown: its messages, oldest first. `members`: the conversation's members (for read ticks).
     public static func fold(lines: [JSONValue], me: String, members: [String], nameOf: (String) -> String) -> [MsgItem] {
         var msgs: [MsgItem] = []
+        let myName = nameOf(me)
         var at: [String: Int] = [:]
         var reads: [String: Double] = [:]
         for l in lines {
@@ -107,7 +132,8 @@ public enum MsgModel {
                 at[id] = msgs.count
                 msgs.append(MsgItem(id: id, from: from, name: nameOf(from), mine: from == me, system: false, at: when,
                                     text: broken ? "This message couldn't be opened on this device." : str(b, "text"), gist: gist(b), file: file, broken: broken,
-                                    replyName: replyName, replyText: replyText, edited: false, deleted: false, reactions: [], read: false, call: false, missed: false))
+                                    replyName: replyName, replyText: replyText, edited: false, deleted: false, reactions: [], read: false, call: false, missed: false,
+                                    mention: from != me && mentions(str(b, "text"), myName)))
             case "calllog":
                 at[id] = msgs.count
                 let who = from == me ? "You" : nameOf(from)
@@ -120,6 +146,15 @@ public enum MsgModel {
                 at[id] = msgs.count
                 let who = from == me ? "You" : nameOf(from)
                 msgs.append(MsgItem(id: id, from: from, name: nameOf(from), mine: from == me, system: true, at: when, text: "\(who) named the group \"\(str(b, "title"))\"",
+                                    gist: "", file: nil, broken: false, replyName: nil, replyText: nil, edited: false, deleted: false, reactions: [], read: false,
+                                    call: false, missed: false))
+            case "pin":
+                guard let i = at[str(b, "to")] else { continue }
+                let who = from == me ? "You" : nameOf(from)
+                let on = b?["on"]?.bool != false
+                let what = String((msgs[i].file != nil && msgs[i].text.isEmpty ? msgs[i].gist : msgs[i].text).prefix(60))
+                at[id] = msgs.count
+                msgs.append(MsgItem(id: id, from: from, name: nameOf(from), mine: from == me, system: true, at: when, text: "\(who) \(on ? "pinned" : "unpinned") \"\(what)\"",
                                     gist: "", file: nil, broken: false, replyName: nil, replyText: nil, edited: false, deleted: false, reactions: [], read: false,
                                     call: false, missed: false))
             case "react":
