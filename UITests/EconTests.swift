@@ -154,6 +154,7 @@ final class EconTests: XCTestCase {
         shot("pad-econ-marked-\(mode)")
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Economics"].firstMatch.waitForExistence(timeout: 10), "not back on Economics")
+        sleep(2) // the list reloads on coming back; a query during that can time out
         let essay = el("econ-essay")
         var downs = 0
         while !essay.exists && downs < 10 { econList().swipeUp(); sleep(1); downs += 1 }

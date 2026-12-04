@@ -168,8 +168,7 @@ struct EconHome: View {
         }
         .navigationTitle("Economics")
         .accessibilityIdentifier("econ-home")
-        .task { await load() }
-        .onAppear { Task { await load() } }
+        .onAppear { Task { await load() } } // on first showing and on coming back (a new marked piece, a diagram's tries)
     }
 
     private func load() async {
