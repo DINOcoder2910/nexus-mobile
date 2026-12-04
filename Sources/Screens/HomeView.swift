@@ -19,6 +19,10 @@ struct HomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: wide ? 22 : 16) {
                     header(p, wide: wide)
+                    // your day (Sources/Screens/YourDay.swift): the morning plan, the evening shutdown, the finals' countdown
+                    MorningPlanCard()
+                    ShutdownStrip()
+                    FinalsStrip(go: go)
                     if wide {
                         // as the laptop's Home (Dec 1 2026): the brief, lit, beside Where things stand; the key dates across; the Inbox
                         HStack(alignment: .top, spacing: 18) {
@@ -30,6 +34,7 @@ struct HomeView: View {
                             standGrid(p).frame(width: min(400, geo.size.width * 0.4))
                         }
                         if !p.keyDates.isEmpty { keyStrip(p) }
+                        NeedsYouCard(go: go)
                         if !MailService.shared.needsReply.isEmpty { MailNeedsReplyCard(go: go) }
                         if inbox(p).isEmpty { quietInbox } else { inboxCard(p) }
                     } else {
@@ -37,6 +42,7 @@ struct HomeView: View {
                         DayBriefCard()
                         PlanWithClaudeButton(prominent: true)
                         figureRow(p)
+                        NeedsYouCard(go: go)
                         if !p.keyDates.isEmpty { keyStrip(p) }
                         // mail Claude Duet flagged and WhatsApp chats waiting (Sources/Mail/MailClaude.swift; hidden without Mail)
                         if !MailService.shared.needsReply.isEmpty { MailNeedsReplyCard(go: go) }
@@ -50,6 +56,7 @@ struct HomeView: View {
             }
             .refreshable { store.reload() }
             .task { await MailService.shared.lookNeedsReply() }
+            .task(id: store.today) { await DayLibrary.shared.load(store) }
         }
         .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle("Home")

@@ -24,6 +24,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPaper1") { paper1(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDrop") { dropFiles(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestProject") { sideProject(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestYourDay") { yourDay(store); return }
         guard ProcessInfo.processInfo.arguments.contains("-NexusTestPdfBoard") else { return }
         if !store.snapshot.isDataFolder { store.makeSample() }
         sharedPens(store)
@@ -300,6 +301,37 @@ enum TestHooks {
             }
         }
         store.toast = nil
+    }
+
+    /// `-NexusTestYourDay`: sample data, then three exams (Physics' Paper 1 yesterday, Chemistry in 3 days at 09:00, Physics' Paper 2 in 6), a morning plan drafted by
+    /// Claude for two open tasks, and the backend's clock at 21:30 so the evening shutdown shows (UITests/YourDayTests).
+    static func yourDay(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        UserDefaults.standard.removeObject(forKey: DayLibrary.closedKey)
+        let root = store.folder, b = SharedBackend.shared
+        b.changed(nil)
+        _ = try? b.call("setNow", [("now", .string("21:30"))], folder: root)
+        // the simulator keeps the folder between the light and dark runs: the last run's exams go first, so none is doubled
+        for t in store.snapshot.tasks.values where t.tags.contains("exam") && !t.done {
+            _ = try? b.call("examClear", [("id", .string(t.id))], folder: root)
+        }
+        // a paper already sat (yesterday): the finals ask how it went
+        _ = try? b.call("examSet", [("subject", .string("physics-hl")), ("date", .string(Days.add(store.today, -1))), ("time", .string("09:00")), ("paper", .string("Paper 1"))], folder: root)
+        _ = try? b.call("examSet", [("subject", .string("chemistry-hl")), ("date", .string(Days.add(store.today, 3))), ("time", .string("09:00")), ("paper", .string("Paper 1"))], folder: root)
+        _ = try? b.call("examSet", [("subject", .string("physics-hl")), ("date", .string(Days.add(store.today, 6))), ("paper", .string("Paper 2"))], folder: root)
+        try? FileManager.default.removeItem(at: root.appendingPathComponent("claude/morning"))
+        store.reload()
+        var open: [NexusTask] = []
+        for t in store.snapshot.tasks.values where !t.done && !t.someday && t.workstream != nil && !t.tags.contains("exam") { open.append(t) }
+        open.sort { $0.id < $1.id }
+        var place: [JSONValue] = []
+        for (i, t) in open.prefix(2).enumerated() {
+            let time = i == 0 ? "10:00" : "14:30"
+            place.append(.object([("id", .string(t.id)), ("time", .string(time))]))
+        }
+        b.changed(nil)
+        _ = try? b.call("morningSet", [("by", .string("claude")), ("say", .string("A light day before the Chemistry paper: two blocks, then cards.")), ("place", .array(place))], folder: root)
+        store.reload()
     }
 
     static func dropFiles(_ store: NexusStore) {
