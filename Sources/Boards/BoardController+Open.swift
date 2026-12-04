@@ -63,15 +63,16 @@ extension BoardController {
         var r = files
         var strokes = files.content.strokes
         if let near {
-            strokes = strokes.filter { (s: BoardStroke) -> Bool in
-                var i = 0
+            var close: [BoardStroke] = []
+            for s in files.content.strokes {
+                var i: Int = 0
                 while i < s.points.count {
-                    let p = s.points[i]
-                    if p.count >= 2, near.contains(CGPoint(x: p[0], y: p[1])) { return true }
+                    let p: [Double] = s.points[i]
+                    if p.count >= 2, near.contains(CGPoint(x: p[0], y: p[1])) { close.append(s); break }
                     i += 4 // every fourth point is plenty to tell where a stroke is
                 }
-                return false
             }
+            strokes = close
             let most = Double(files.content.strokes.count) * firstLookShare
             guard Double(strokes.count) < most else { return nil }
         }
