@@ -676,6 +676,7 @@ struct UnitDetailView: View {
                         .font(.nx(.callout))
                 }
             }
+            CourseLearnSection(workstreamId: workstreamId, code: code)
         }
         .listStyle(.insetGrouped)
         .task(id: code) { await loadClasses() }
