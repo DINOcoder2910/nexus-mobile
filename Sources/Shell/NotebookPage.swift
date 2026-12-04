@@ -6,7 +6,7 @@ import NexusCore
 /// A notebook's page: the path at the top, the notebooks inside it, then its boards as cards (the board's picture, thumb.png, its name
 /// and when it was last edited). New: Blank board · From a PDF · From a photo · From a scan · New notebook. Press and hold a card for
 /// Open · Rename · Move to… · Duplicate · Background · Share as PDF · Delete; drag a card onto a notebook (here or in the sidebar) to
-/// move it there. On a notebook Schoology fills, Get class material asks the G14 for new class boards (ClassMaterialButton.swift).
+/// move it there. On a notebook Schoology fills, Check Schoology asks the G14 for new class boards and grades (ClassMaterialButton.swift).
 struct NotebookPage: View {
     let path: String
     let go: (Screen) -> Void

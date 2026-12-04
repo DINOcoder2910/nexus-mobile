@@ -268,7 +268,7 @@ struct ClaudeChatView: View {
                         .accessibilityLabel("Stop")
                         .accessibilityIdentifier("claude-stop")
                 } else {
-                    Button { send(c) } label: { Image(systemName: "arrow.up.circle.fill").font(.nx(.title)) }
+                    Button { send(c) } label: { Image(systemName: "arrow.up.circle.fill").font(.nx(.title)) }.accessibilityLabel("Send")
                         .tint(Theme.claude)
                         .disabled(c.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !store.snapshot.isDataFolder)
                         .accessibilityLabel("Send")

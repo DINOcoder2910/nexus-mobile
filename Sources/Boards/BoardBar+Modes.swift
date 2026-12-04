@@ -334,6 +334,7 @@ extension BoardBar {
             guard let x = rowButton(e) else { continue }
             // the question bank (BoardController+Question.swift): Mark as question comes in the menu, as on the iPhone's
             if (e as? UIAction)?.title == "Mark as question" { x.accessibilityIdentifier = "insert-question" }
+            if (e as? UIAction)?.title == "Picture cards" { x.accessibilityIdentifier = "insert-picture-cards" }
             rowStack.addArrangedSubview(x)
         }
         rowStack.addArrangedSubview(divider())

@@ -296,7 +296,7 @@ struct EssayLine: View {
                         Button { change("\(essay.title): \(f.name)") { $0.fam = f.id } } label: { if f.id == essay.fam { Label(f.name, systemImage: "checkmark") } else { Text(f.name) } }
                     }
                 }
-            } label: { Image(systemName: "ellipsis").frame(width: 28, height: 24) }
+            } label: { Image(systemName: "ellipsis").frame(width: 28, height: 24) }.accessibilityLabel("More")
             .disabled(store.snapshot.readOnlyReason != nil)
         }
         .alert("Google Doc link", isPresented: $linking) {

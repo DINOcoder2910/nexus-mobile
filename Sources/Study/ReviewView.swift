@@ -68,15 +68,22 @@ struct ReviewView: View {
                 Text("\(session.done) done · \(session.queue.count + 1) to go")
                     .font(.nx(.caption)).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                Text(side?.prompt ?? "")
-                    .font(.system(.largeTitle, design: .rounded).weight(.semibold))
-                    .multilineTextAlignment(.center)
-                    .minimumScaleFactor(0.5)
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, minHeight: 120)
-                    .padding(.vertical, 12)
+                if let card = session.card, card.isPicture {
+                    // a picture card: the picture, every part covered, the asked one marked until the answer shows
+                    Text(session.phase == .shown ? card.front : "What is under the marked part?")
+                        .font(.nx(.title3, .semibold)).foregroundStyle(.secondary)
+                    PictureCardImage(card: card, shown: session.phase == .shown)
+                } else {
+                    Text(side?.prompt ?? "")
+                        .font(.system(.largeTitle, design: .rounded).weight(.semibold))
+                        .multilineTextAlignment(.center)
+                        .minimumScaleFactor(0.5)
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, minHeight: 120)
+                        .padding(.vertical, 12)
+                }
 
-                switch session.mode {
+                switch session.cardMode {
                 case .type: typeArea(side)
                 case .mcq: choiceArea
                 case .flip: EmptyView()
@@ -157,7 +164,7 @@ struct ReviewView: View {
 
     @ViewBuilder private func answerArea(_ side: StudyDeck.Side?) -> some View {
         VStack(spacing: 10) {
-            if session.mode != .mcq {
+            if session.cardMode != .mcq, !(session.card.map { $0.isPicture && $0.bareBack } ?? false) {
                 Divider()
                 Text(side?.answer ?? "")
                     .font(.system(.title, design: .rounded).weight(.medium))
@@ -179,12 +186,12 @@ struct ReviewView: View {
     @ViewBuilder private var bottomBar: some View {
         VStack(spacing: 8) {
             if session.phase == .ask {
-                if session.mode == .flip {
+                if session.cardMode == .flip {
                     Button { session.reveal() } label: { Text("Show answer").font(.nx(.headline)).frame(maxWidth: .infinity, minHeight: 34) }
                         .buttonStyle(.borderedProminent)
                         .controlSize(.large)
                         .keyboardShortcut(.space, modifiers: [])
-                } else if session.mode == .type {
+                } else if session.cardMode == .type {
                     Button("I don't know: show the answer") { submit() }.font(.nx(.callout))
                 } else {
                     Text("Pick one").font(.nx(.callout)).foregroundStyle(.secondary)
@@ -204,7 +211,7 @@ struct ReviewView: View {
                         }
                         .buttonStyle(.bordered)
                         .tint(color(p.grade.g))
-                        .overlay { if on && session.mode != .flip { RoundedRectangle(cornerRadius: 9).stroke(color(p.grade.g), lineWidth: 2) } }
+                        .overlay { if on && session.cardMode != .flip { RoundedRectangle(cornerRadius: 9).stroke(color(p.grade.g), lineWidth: 2) } }
                         .keyboardShortcut(KeyEquivalent(Character(String(p.grade.g))), modifiers: [])
                     }
                 }
@@ -226,7 +233,7 @@ struct ReviewView: View {
     private var endView: some View {
         let s = session
         let states = s.states
-        let ids = StudySession.cardIds(s.deck, tag: s.tag)
+        let ids = StudySession.cardIds(s.deck, tag: s.tag, dir: s.dir)
         let next = s.practise ? "" : StudySession.nextDueText(states, ids: ids, now: StudyLibrary.now)
         let left = s.practise ? FSRS.Counts() : FSRS.counts(ids, states, StudyLibrary.now)
         return VStack(spacing: 14) {
@@ -252,7 +259,7 @@ struct ReviewView: View {
     // MARK: actions
 
     private func submit() {
-        guard session.phase == .ask, session.mode == .type else { return }
+        guard session.phase == .ask, session.cardMode == .type else { return }
         session.submit(typed)
         typing = false
     }
@@ -264,7 +271,7 @@ struct ReviewView: View {
             lib.keep(store, workstream: workstreamId, deck: deckId, dir: dir, card: kept.card, state: kept.state)
         }
         typed = ""
-        if session.mode == .type && session.phase == .ask { typing = true }
+        if session.cardMode == .type && session.phase == .ask { typing = true }
     }
 
     private func undo() {
