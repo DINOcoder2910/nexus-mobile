@@ -49,22 +49,24 @@ public struct StudySession: Sendable {
 
     struct Step: Sendable { var card: String; var prev: SRSCard?; var queue: [String]; var done: Int; var right: Int; var reviewed: Set<String> }
 
-    /// nil when there is nothing to review.
+    /// nil when there is nothing to review. `only`: these cards in this order (a cram's weakest first, from the laptop's
+    /// `studyStart {cram}`), practised without touching the schedule.
     public init?(deck: StudyDeck, dir: StudyDeck.Direction, mode: Mode, show: StudyDeck.Show = .es, tag: String = "", newLimit: Int,
-                 practise: Bool = false, states: [String: SRSCard], now: Int64) {
+                 practise: Bool = false, states: [String: SRSCard], now: Int64, only: [String]? = nil) {
         self.deck = deck
         self.dir = deck.flip || !deck.reversible ? .forward : dir
         self.mode = deck.flip ? .flip : mode
         self.show = deck.flip ? show : nil
         self.tag = deck.flip ? tag : ""
-        self.practise = practise
+        self.practise = practise || only != nil
         ids = Self.cardIds(deck, tag: self.tag, dir: self.dir)
-        let q = FSRS.sessionQueue(ids, states, now, newLimit: newLimit, all: practise)
+        let known = Set(ids)
+        let q = only.map { list in list.filter { known.contains($0) } } ?? FSRS.sessionQueue(ids, states, now, newLimit: newLimit, all: practise)
         if q.isEmpty { return nil }
         queue = q
         total = q.count
         seed = String(now)
-        self.states = practise ? [:] : states
+        self.states = self.practise ? [:] : states
         nextCard(now)
     }
 
