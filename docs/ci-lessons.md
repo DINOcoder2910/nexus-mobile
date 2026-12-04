@@ -7,6 +7,7 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 ## Before you push (the rules the lessons below gave)
 
 - Code that isn't a View and calls into a `@MainActor` class (`EnglishLibrary`, `SpanishLibrary`, …) is `@MainActor` itself.
+- A file that names a NexusCore type (`JSONValue`, `TutorStep`, …) has `import NexusCore` itself.
 - Every NexusCore type the app constructs (`Type(`, `.init(`) has a public init; an implicit memberwise one is internal.
 - No `x?.a = x?.…` on a `var` struct in one statement (overlapping access): read into a local first.
 - Every new name in a test function: `grep -n "let <name>\b\|var <name>\b"` on the file, since the functions are long and redeclare easily.
@@ -30,6 +31,7 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 
 ## Compiling
 
+- **Dec 5: "cannot find type 'JSONValue' in scope" in Sources/Render/WebRender.swift** (iPad merge train 1, PR #122 code). A function took a NexusCore type in a file that imported only UIKit and WebKit; other app files had the import, so it looked fine. Fix: `import NexusCore`. Rule: a file that names a NexusCore type imports NexusCore itself.
 - **Dec 4: TutorTests.testPromptsCarryEveryType: a widget with "at":"A1" came back nil** (PR #122, 883bf03). The iPad has no grid cells, so `place` refused the string and dropped the step. Fix: a string `at` is ignored (placed as without one). Before pushing, a new test step uses an `at` the iPad understands ([x, y] or {"below": id}).
 - **Dec 4: "value of type 'JSONValue' has no member 'model'"** (ui-check build on e64cfe9, PR #122). A tutor turn is a `JSONValue`, read with a subscript (`t["model"]?.string`), not a property. Before pushing, a new field read from a `JSONValue` uses `["key"]` and `.string`/`.number`.
 - **Dec 3: "the compiler is unable to type-check this expression in reasonable time"** (ui-check on a9bf7b7, PR #109). In a view's builder closure, `let k = exp(-(gdh - temp * gds / 1000) * 1000 / (8.314 * temp))` mixed literals, a `@Binding` Double and optionals' unwrapped values in one expression. Fix: the maths moved into small static functions with typed `let`s (`ChemLab.dg`, `ChemLab.k`, `ChemLab.plotY`). Before pushing, arithmetic with more than two operators inside a SwiftUI builder goes into a function with explicit types.
