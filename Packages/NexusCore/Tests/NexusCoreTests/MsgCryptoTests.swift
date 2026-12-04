@@ -81,6 +81,19 @@ final class MsgCryptoTests: XCTestCase {
         XCTAssertEqual(MsgModel.timerWord(7_776_000), "90 days")
     }
 
+    /// a quiz, as msg.rs: the answer and why come with it, and each person's first answer stands
+    func testQuiz() throws {
+        let lines = try [
+            #"{"at":1,"id":"q","from":"me","m":{"t":"poll","q":"pH of 0.01 M HCl?","opts":["1","2","12"],"multi":false,"answer":1,"why":"-log(0.01) = 2"}}"#,
+            #"{"at":2,"id":"v1","from":"k","m":{"t":"vote","to":"q","picks":[0]}}"#,
+            #"{"at":3,"id":"v2","from":"k","m":{"t":"vote","to":"q","picks":[1]}}"#,
+        ].map { try JSONValue.parse($0) }
+        let p = try XCTUnwrap(MsgModel.fold(lines: lines, me: "me", members: ["me", "k"], nameOf: { $0 }).first?.poll)
+        XCTAssertEqual(p.answer, 1)
+        XCTAssertEqual(p.why, "-log(0.01) = 2")
+        XCTAssertEqual(p.opts.map(\.who), [["k"], [], []])
+    }
+
     /// links and marks, as the laptop's messages/format.tsx: a link's own _ is not a mark
     func testRichText() {
         let s = MsgRich.spans("*Bold* plan: _redo_ ~unit 7~ then `pH = -log[H+]` at https://example.com/a_b_c")

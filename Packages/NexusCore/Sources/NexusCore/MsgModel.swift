@@ -26,7 +26,10 @@ public struct MsgPoll: Equatable {
     public var q: String
     public var multi: Bool
     public var opts: [MsgReaction]
-    public init(q: String, multi: Bool, opts: [MsgReaction]) { self.q = q; self.multi = multi; self.opts = opts }
+    /// a quiz: the right answer's place, and why (shown once you've answered; each person's first answer counts)
+    public var answer: Int? = nil
+    public var why: String? = nil
+    public init(q: String, multi: Bool, opts: [MsgReaction], answer: Int? = nil, why: String? = nil) { self.q = q; self.multi = multi; self.opts = opts; self.answer = answer; self.why = why }
 }
 
 /// a Nexus task shared into a chat (msg.rs `card`): a friend can add it to their own Nexus
@@ -200,11 +203,13 @@ public enum MsgModel {
                 at[id] = msgs.count
                 msgs.append(MsgItem(id: id, from: from, name: nameOf(from), mine: from == me, system: false, at: when, text: "", gist: gist(b), file: nil, broken: false,
                                     replyName: nil, replyText: nil, edited: false, deleted: false, reactions: [], read: false, call: false, missed: false,
-                                    poll: MsgPoll(q: str(b, "q"), multi: b?["multi"]?.bool == true, opts: opts)))
+                                    poll: MsgPoll(q: str(b, "q"), multi: b?["multi"]?.bool == true, opts: opts, answer: b?["answer"]?.number.map { Int($0) },
+                                                  why: b?["why"]?.string.flatMap { $0.isEmpty ? nil : $0 })))
                 if timer > 0 { msgs[msgs.count - 1].expires = when + timer * 1000 }
             case "vote":
                 // one vote per person: the latest replaces theirs
                 guard let i = at[str(b, "to")], var p = msgs[i].poll else { continue }
+                if p.answer != nil && p.opts.contains(where: { $0.who.contains(from) }) { continue }
                 for k in p.opts.indices { p.opts[k].who.removeAll { $0 == from } }
                 var n = 0
                 for v in b?["picks"]?.array ?? [] {

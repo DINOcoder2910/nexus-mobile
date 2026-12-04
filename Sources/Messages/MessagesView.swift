@@ -347,7 +347,7 @@ struct MsgChat: View {
             VStack(alignment: m.mine ? .trailing : .leading, spacing: 3) {
                 VStack(alignment: .leading, spacing: 4) {
                     if m.fwd { Label("Forwarded", systemImage: "arrowshape.turn.up.right").font(.nx(.caption2)).italic().foregroundStyle(Kit.faint) }
-                    if let p = m.poll { MsgPollBody(conv: conv, id: m.id, poll: p, me: msg.me) }
+                    if let p = m.poll { MsgPollBody(conv: conv, id: m.id, poll: p, me: msg.me, asker: m.mine) }
                     if let card = m.card, !m.deleted {
                         HStack(spacing: 8) {
                             Image(systemName: "checklist").foregroundStyle(Theme.accent)
@@ -704,8 +704,12 @@ struct MsgPollBody: View {
     var id: String
     var poll: MsgPoll
     var me: String
+    var asker = false
     @State private var msg = MessagesService.shared
 
+    /// a quiz shows its answer once you've answered (or always, to whoever asked)
+    private var quiz: Bool { poll.answer != nil }
+    private var shown: Bool { quiz && (asker || !mine.isEmpty) }
     private var total: Int {
         var n = 0
         for o in poll.opts { n += o.who.count }
@@ -716,12 +720,15 @@ struct MsgPollBody: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(poll.q).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
-            Text("\(poll.multi ? "Pick any" : "Pick one") · \(total) \(total == 1 ? "vote" : "votes")").font(.nx(.caption)).foregroundStyle(Kit.faint)
+            Text(quiz ? (shown ? "Quiz · \(poll.opts[poll.answer!].who.count) of \(total) got it right" : "Quiz · \(total) answered · pick one")
+                 : "\(poll.multi ? "Pick any" : "Pick one") · \(total) \(total == 1 ? "vote" : "votes")").font(.nx(.caption)).foregroundStyle(Kit.faint)
             ForEach(Array(poll.opts.enumerated()), id: \.offset) { i, o in
-                Button { vote(i) } label: { row(o, picked: mine.contains(i)) }
+                Button { vote(i) } label: { row(o, picked: mine.contains(i), i: i) }
                     .buttonStyle(.plain)
+                    .disabled(quiz && (asker || !mine.isEmpty))
                     .accessibilityIdentifier("msg-poll-opt")
             }
+            if shown, let w = poll.why { Text(w).font(.nx(.footnote)).foregroundStyle(Kit.muted).padding(.leading, 8).overlay(alignment: .leading) { Rectangle().fill(Theme.accent).frame(width: 2) } }
         }
         .frame(minWidth: 220)
         .accessibilityElement(children: .contain)
@@ -735,19 +742,23 @@ struct MsgPollBody: View {
         return f
     }
 
-    @ViewBuilder private func row(_ o: MsgReaction, picked: Bool) -> some View {
+    @ViewBuilder private func row(_ o: MsgReaction, picked: Bool, i: Int) -> some View {
+        let ok = shown && i == poll.answer, bad = shown && picked && i != poll.answer
         HStack(spacing: 6) {
-            if picked { Image(systemName: "checkmark").font(.nx(.caption, .semibold)) }
+            if ok { Image(systemName: "checkmark").font(.nx(.caption, .semibold)) }
+            else if bad { Image(systemName: "xmark").font(.nx(.caption, .semibold)) }
+            else if picked && !quiz { Image(systemName: "checkmark").font(.nx(.caption, .semibold)) }
             Text(o.emoji).font(.nx(.subheadline))
             Spacer(minLength: 8)
-            Text("\(o.who.count)").font(.nx(.caption)).foregroundStyle(Kit.muted)
+            if !quiz || shown { Text("\(o.who.count)").font(.nx(.caption)).foregroundStyle(Kit.muted) }
         }
+        .foregroundStyle(ok ? Theme.accent : bad ? Theme.late : Kit.ink)
         .padding(.horizontal, 10).padding(.vertical, 7)
         .background(alignment: .leading) {
-            GeometryReader { g in Rectangle().fill(Theme.accent.opacity(0.14)).frame(width: g.size.width * share(o.who.count)) }
+            GeometryReader { g in Rectangle().fill(Theme.accent.opacity(0.14)).frame(width: (!quiz || shown) ? g.size.width * share(o.who.count) : 0) }
         }
         .clipShape(RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(picked ? Theme.accent : Kit.line, lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(ok ? Theme.accent : bad ? Theme.late : (picked && !quiz) ? Theme.accent : Kit.line, lineWidth: ok || bad ? 1.5 : 1))
         .contentShape(Rectangle())
     }
 
