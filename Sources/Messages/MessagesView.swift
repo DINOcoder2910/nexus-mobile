@@ -441,8 +441,14 @@ struct MsgChat: View {
                 if !m.reactions.isEmpty {
                     HStack(spacing: 4) {
                         ForEach(m.reactions, id: \.emoji) { r in
-                            Text(r.who.count > 1 ? "\(r.emoji) \(r.who.count)" : r.emoji).font(.nx(.caption))
-                                .padding(.horizontal, 6).padding(.vertical, 2).background(Capsule().fill(Kit.rests))
+                            // a tap adds yours or takes it back (as the laptop's reaction buttons)
+                            let mine = r.who.contains(msg.me)
+                            Button { Task { try? await msg.react(conv, m.id, mine ? "" : r.emoji) } } label: {
+                                Text(r.who.count > 1 ? "\(r.emoji) \(r.who.count)" : r.emoji).font(.nx(.caption))
+                                    .padding(.horizontal, 6).padding(.vertical, 2).background(Capsule().fill(Kit.rests))
+                                    .overlay(Capsule().stroke(mine ? Theme.accent : .clear, lineWidth: 1.5))
+                            }
+                            .buttonStyle(.plain).accessibilityIdentifier("msg-react-chip")
                         }
                     }
                     .accessibilityIdentifier("msg-react")
