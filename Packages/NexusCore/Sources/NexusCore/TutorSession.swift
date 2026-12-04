@@ -190,7 +190,7 @@ public struct TutorSession: Equatable {
                 case .step(let st): if st.type == "yourturn", let a = st.ask, !a.isEmpty { ask = a }
                 }
             }
-            return ChatTurn(q: you(t), lines: lines, yourTurn: ask, stopped: stopped, model: t.model)
+            return ChatTurn(q: you(t), lines: lines, yourTurn: ask, stopped: stopped, model: t["model"]?.string)
         }
     }
 
