@@ -34,7 +34,10 @@ enum BackendClaude {
             try? await Task.sleep(for: .milliseconds(600))
             return (demoReply(prompt), "demo")
         }
-        let r = try await ClaudeClient.shared.stream(ClaudeRequest(model: model, system: system, messages: [ClaudeMessage(role: "user", content: content)], maxTokens: maxTokens), onText: { _ in })
+        // "sonnet+web": the backend's job may search and read the web (Econ's Find examples): the API's web tools, or the relay's
+        let web = model.hasSuffix("+web")
+        let name = web ? String(model.dropLast(4)) : model
+        let r = try await ClaudeClient.shared.stream(ClaudeRequest(model: name, system: system, messages: [ClaudeMessage(role: "user", content: content)], maxTokens: maxTokens, web: web), onText: { _ in })
         if r.stopped { throw ClaudeError("Claude stopped before it finished.") }
         return (r.text, r.model)
     }

@@ -261,6 +261,22 @@ final class EnglishPadTests: XCTestCase {
         shot("pad-english-p1-plan")
         goBack()
 
+        // Add a text: a Paper 1 text pasted in here, then listed with the others
+        let add = el("english-p1-add")
+        reveal(add)
+        XCTAssertTrue(add.waitForExistence(timeout: 10), "no Add a text")
+        add.tap()
+        let title = el("english-p1-add-title")
+        XCTAssertTrue(title.waitForExistence(timeout: 10), "the Add a text sheet didn't open")
+        title.tap()
+        title.typeText("Pasted op-ed")
+        let passage = el("english-p1-add-passage")
+        passage.tap()
+        passage.typeText(String(repeating: "Cities should plant more trees because shade cools streets and saves lives. ", count: 4))
+        shot("pad-english-p1-add")
+        el("english-p1-add-save").tap()
+        XCTAssertTrue(any("Pasted op-ed").waitForExistence(timeout: 10), "the pasted text isn't listed")
+
         tab("Types")
         let speech = el("english-type-speech")
         XCTAssertTrue(speech.waitForExistence(timeout: 10), "no speech guide")
