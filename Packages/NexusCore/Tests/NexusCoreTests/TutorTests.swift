@@ -66,6 +66,13 @@ final class TutorTests: XCTestCase {
         // a laptop grid cell is no reason to drop the step: it is placed like one without "at"
         XCTAssertNil(step(#"{"type":"widget","kind":"projectile","id":"p1","at":"A1","v":20}"#)?.at)
         XCTAssertNotNil(step(#"{"type":"widget","kind":"projectile","id":"p1","at":"A1","v":20}"#))
+        // rounds 4 and 6's pictures (nexus d2aefed1, ba1703b9): each with the key it needs
+        for raw in [#"{"type":"widget","kind":"bornhaber","id":"b1","steps":[{"label":"atomise Na","dH":107}],"formation":-411}"#,
+                    #"{"type":"widget","kind":"lens","id":"l1","f":10,"u":25}"#, #"{"type":"widget","kind":"pv","id":"v1","cycle":"otto","r":8}"#,
+                    #"{"type":"widget","kind":"unitcircle","id":"u1","angle":150}"#, #"{"type":"widget","kind":"fourier","id":"f1","wave":"square","terms":5}"#,
+                    #"{"type":"widget","kind":"truss","id":"t1","nodes":{"A":[0,0],"B":[3,0],"C":[1.5,2]},"members":[["A","B"],["A","C"],["B","C"]],"supports":{"A":"pin","B":"roller"},"loads":[{"at":"C","fy":-12}]}"#] {
+            XCTAssertNotNil(step(raw), raw)
+        }
         XCTAssertNil(step(#"{"type":"widget","kind":"space","lines":["A = (1, 2, 3)"]}"#))
         XCTAssertNotNil(step(#"{"type":"graph","id":"g1","x":[0,10],"y":[0,5]}"#))
         XCTAssertNil(step(#"{"type":"graph","x":[0,10],"y":[0,5]}"#))
