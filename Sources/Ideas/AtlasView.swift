@@ -1,0 +1,140 @@
+import SwiftUI
+import NexusCore
+
+/// Ideas › Atlas on the iPad and iPhone (the laptop's Ideas › Atlas, claude/Atlas.tsx): how Nexus stands, as the daily cloud run left
+/// it each morning. The laptop copies it into the data folder's atlas/atlas.json (NexusCore AtlasDoc), so it arrives with sync. Read
+/// only, no Claude: the one write is Add to Ideas, which adds a finding, an improvement or a proposed feature as a new idea.
+struct AtlasView: View {
+    @Environment(NexusStore.self) private var store
+    let model: IdeasModel
+    @State private var doc: AtlasDoc.Doc?
+    @State private var loaded = false
+    @State private var kind = ""
+
+    var body: some View {
+        List {
+            if let d = doc { content(d) } else if loaded {
+                Section {
+                    Text("The Atlas comes from the laptop: Nexus there fetches it from the morning run and it arrives here with the next sync.")
+                        .foregroundStyle(.secondary).accessibilityIdentifier("atlas.none")
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .textCase(nil)
+        .task {
+            if IdeasModel.testSeed, !Self.seeded { Self.seeded = true; try? FolderAccess.write(store.folder.appendingPathComponent(AtlasDoc.file), Self.seed) }
+            while !Task.isCancelled {
+                load()
+                try? await Task.sleep(for: .seconds(5))
+            }
+        }
+    }
+
+    private func load() {
+        let text = try? FolderAccess.read(store.folder.appendingPathComponent(AtlasDoc.file))
+        doc = text.flatMap(AtlasDoc.parse)
+        loaded = true
+    }
+
+    @ViewBuilder private func content(_ d: AtlasDoc.Doc) -> some View {
+        Section {
+            if let s = d.summary { Text(s).font(.nx(.callout)).foregroundStyle(.secondary) }
+        } header: {
+            Text(updatedLine(d)).accessibilityIdentifier("atlas.updated")
+        }
+        let open = AtlasDoc.open(d)
+        Section {
+            if open.isEmpty { Text("Nothing open: every finding is fixed.").foregroundStyle(.secondary) }
+            ForEach(open) { f in
+                row(title: f.title, why: [f.why, f.place].compactMap { $0 }.joined(separator: " · "), badge: f.sev.uppercased(),
+                    badgeColor: f.sev == "high" ? Theme.late : f.sev == "medium" ? .orange : .secondary, chip: f.status.replacingOccurrences(of: "routed:", with: "with "),
+                    idea: AtlasDoc.ideaText(f.title, f.why))
+            }
+        } header: {
+            Text("Needs attention · \(open.count) open, \(AtlasDoc.fixedCount(d)) fixed").accessibilityIdentifier("atlas.findings")
+        }
+        let all = AtlasDoc.better(d)
+        if !all.isEmpty {
+            Section {
+                Picker("Kind", selection: $kind) {
+                    ForEach(AtlasDoc.kinds.filter { k in k.id.isEmpty || all.contains { $0.kind == k.id } }, id: \.id) { Text($0.label).tag($0.id) }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("atlas.kinds")
+                ForEach(AtlasDoc.better(d, kind: kind)) { x in
+                    row(title: x.title, why: x.why + ((x.areas ?? []).isEmpty ? "" : " · " + (x.areas ?? []).joined(separator: ", ")),
+                        badge: AtlasDoc.kindLabel(x.kind), badgeColor: x.kind == "merge" ? Theme.accent : x.kind == "integration" ? .orange : x.kind == "rework" ? .purple : .secondary,
+                        chip: x.size, idea: AtlasDoc.ideaText(x.title, x.why))
+                }
+            } header: {
+                Text("Ways to make it better").accessibilityIdentifier("atlas.better")
+            }
+        }
+        let now = AtlasDoc.inProgress(d)
+        if !now.isEmpty {
+            Section("In progress · \(now.count)") {
+                ForEach(now) { x in
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack { Text(x.what).font(.nx(.body)); Spacer(); Text(x.state).font(.nx(.caption)).foregroundStyle(.secondary) }
+                        if let w = x.who { Text(w).font(.nx(.caption)).foregroundStyle(.secondary) }
+                    }
+                }
+            }
+        }
+        let next = AtlasDoc.next(d)
+        if !next.isEmpty {
+            Section("What could come next") {
+                ForEach(next) { x in row(title: x.title, why: x.why ?? "", badge: nil, badgeColor: .secondary, chip: x.tag, idea: AtlasDoc.ideaText(x.title, x.why)) }
+            }
+        }
+    }
+
+    private func updatedLine(_ d: AtlasDoc.Doc) -> String {
+        guard let u = d.updated, let at = ISO8601DateFormatter.withFraction.date(from: u) ?? ISO8601DateFormatter().date(from: u) else { return "From the daily run" }
+        return "Updated " + at.formatted(.relative(presentation: .named)) + ", from the daily run"
+    }
+
+    private func row(title: String, why: String, badge: String?, badgeColor: Color, chip: String?, idea: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                if let b = badge {
+                    Text(b).font(.nx(.caption2)).fontWeight(.semibold).foregroundStyle(badgeColor)
+                        .padding(.horizontal, 6).padding(.vertical, 2).background(badgeColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 5))
+                }
+                Text(title).font(.nx(.body)).fontWeight(.medium)
+                Spacer(minLength: 6)
+                if let c = chip, !c.isEmpty { Text(c).font(.nx(.caption)).foregroundStyle(.secondary) }
+                if AtlasDoc.inIdeas(title, model.items) {
+                    Label("In Ideas", systemImage: "checkmark").font(.nx(.caption)).foregroundStyle(Theme.accent).accessibilityIdentifier("atlas.inIdeas")
+                } else {
+                    Button { _ = model.add(idea) } label: { Label("Add to Ideas", systemImage: "lightbulb") }
+                        .buttonStyle(.bordered).controlSize(.small).font(.nx(.caption))
+                        .accessibilityIdentifier("atlas.add")
+                }
+            }
+            if !why.isEmpty { Text(why).font(.nx(.callout)).foregroundStyle(.secondary) }
+        }
+        .padding(.vertical, 2)
+    }
+
+    static var seeded = false
+    /// The UI check's Atlas (-NexusTestIdeas): a fixed finding, two open ones, three improvements (one shipped), a feature in progress.
+    static let seed = """
+    {"updated": "2026-12-03T03:16:54.976Z", "summary": "Nexus is one data folder of plain files shared by the laptop app, the iPad and iPhone app, the always-on hub and Claude Duet.",
+     "findings": [
+      {"id": "P1", "sev": "high", "area": "Platform", "title": "A full disk can empty a task file", "why": "Overwrites.", "status": "shipped"},
+      {"id": "S2", "sev": "medium", "area": "Sync", "title": "Sync conflicts are listed but can't be resolved", "why": "Ticks from two devices can land in a conflict copy.", "where": "SyncSettings.tsx:84", "status": "proposed"},
+      {"id": "U3", "sev": "low", "area": "iPad", "title": "Capture is a Swift copy", "why": "Deadlines can differ per device.", "status": "proposed"}],
+     "improvements": [
+      {"title": "One chemistry model: a reaction opens in every tool", "kind": "merge", "why": "Molecules, VSEPR, acids and enthalpies are separate; one reaction should open in all of them.", "areas": ["chemistry"], "size": "L", "status": "proposed"},
+      {"title": "One mistakes deck across subjects", "kind": "integration", "why": "Each subject keeps its own redo list.", "areas": ["bank", "review"], "size": "M", "status": "proposed"},
+      {"title": "Planner drag", "kind": "polish", "why": "Slow.", "status": "shipped"}],
+     "gaps": [{"gap": "A weekly review", "why": "Sunday: what got done, what slipped.", "status": "proposed"}],
+     "roadmap": {"now": [{"what": "Navigation rework", "who": "both apps", "state": "waits ship it"}, {"what": "Audit batch", "state": "shipped"}], "big": []}}
+    """
+}
+
+private extension ISO8601DateFormatter {
+    static let withFraction: ISO8601DateFormatter = { let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f }()
+}
