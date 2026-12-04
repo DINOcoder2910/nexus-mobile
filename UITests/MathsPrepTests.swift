@@ -1,4 +1,4 @@
-// covers: Sources/Study/Maths/**, Sources/Study/StudyPage.swift, Sources/Study/BookletPane.swift, NC/SharedBackend.swift
+// covers: Sources/Study/Maths/**, Sources/Study/StudyPage.swift, Sources/Study/BookletPane.swift, Sources/Study/BankQuestionView.swift, NC/SharedBackend.swift
 import XCTest
 
 /// Maths' practice papers and the no-calculator drill on the iPad (Dec 2 2026), as on the laptop: Study › Practice papers for Math AA
@@ -139,6 +139,14 @@ final class MathsPrepTests: XCTestCase {
         for k in 0..<n {
             tap(k == 0 ? "mp-m-4" : "mp-m-3", "no mark buttons on question \(k + 1)")
             sleep(1)
+            if k == 1 {
+                // a question below full marks asks why, kept on the bank's mark
+                if el("why-careless").waitForExistence(timeout: 5) {
+                    el("why-careless").tap()
+                    sleep(1)
+                    shot("pad-maths-why")
+                }
+            }
             if k < n - 1 { tap("mp-next", "no next question") }
         }
         XCTAssertTrue(el("mp-results-paper").waitForExistence(timeout: 10), "no score once every question is marked")

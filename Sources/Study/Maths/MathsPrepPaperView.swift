@@ -295,6 +295,10 @@ struct MathsPrepPaperView: View {
                         lib.change(store, workstreamId, "mathsPrepMark", args)
                     }
                     .id("mark\(q.n)")
+                    // below full marks: why, kept on the bank's mark (Cram counts it)
+                    if let g = q.mark?.got, g < (q.mark?.of ?? q.marks) {
+                        WhyPick(workstreamId: workstreamId, paper: q.paper, q: q.parts.first ?? q.key, why: nil).id("why\(q.n)")
+                    }
                     if size != .regular { msParts(q) }
                 } else {
                     FlowRow(spacing: 8) {

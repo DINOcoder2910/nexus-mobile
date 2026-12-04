@@ -111,8 +111,16 @@ struct CramView: View {
             NavigationLink { ChemPaper1View(workstreamId: workstreamId) } label: { label() }
         } else if x.at.hasPrefix("physics") {
             NavigationLink { PhysicsPaper1View(workstreamId: workstreamId) } label: { label() }
+        } else if x.at == "maths:drill" {
+            NavigationLink { MathsDrillView(workstreamId: workstreamId) } label: { label() }
         } else if x.at.hasPrefix("maths") {
             NavigationLink { MathsPrepHome(workstreamId: workstreamId) } label: { label() }
+        } else if x.at.hasPrefix("english") {
+            NavigationLink { EnglishHome(workstreamId: workstreamId) } label: { label() }
+        } else if x.at.hasPrefix("econ") {
+            NavigationLink { EconHome(workstreamId: workstreamId) } label: { label() }
+        } else if x.at.hasPrefix("spanish") {
+            NavigationLink { SpanishHome(workstreamId: workstreamId) } label: { label() }
         } else {
             label()
         }
