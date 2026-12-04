@@ -191,7 +191,8 @@ struct TimeGridView: View {
         let isTask = th.task != nil
         let base = VStack(alignment: .leading, spacing: 1) {
             HStack(alignment: .firstTextBaseline, spacing: 3) {
-                if isTask && !narrow { Image(systemName: "circle").font(.system(size: 8, weight: .bold)) }
+                // a task's ring ticks it (for the day it is drawn on), as on the laptop
+                if let t = th.task, !narrow { TickRing(task: t, day: th.day, size: 13) }
                 Text(th.title)
                     .font(narrow ? .system(size: 10, weight: .semibold) : .caption.weight(.semibold))
                     .lineLimit(tall ? (narrow ? 4 : 3) : 1)
