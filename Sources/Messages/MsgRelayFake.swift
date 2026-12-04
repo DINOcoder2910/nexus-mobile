@@ -62,6 +62,8 @@ final class MsgRelayFake {
         }
         guard let token, let who = tokens[token] else { throw no("This device isn't signed in to Nexus Messages.") }
         switch route {
+        case "ice":
+            return json(.object([("iceServers", .array([.object([("urls", .array([.string("stun:stun.cloudflare.com:3478")]))])]))]))
         case "people":
             return json(.object([("people", .array(people))]))
         case "convs":
@@ -135,8 +137,20 @@ final class MsgRelayFake {
             kyraSend(conv, .object([("t", .string("text")), ("text", .string("Got \(m["voice"]?.bool == true ? "your voice note" : (m["name"]?.string ?? "it"))")), ("reply", id)]))
             return
         }
+        if t == "call" {
+            // she rang and you said not now: she answers in words
+            if m["kind"]?.string == "decline" { kyraGot.append("declined"); kyraSend(conv, .object([("t", .string("text")), ("text", .string("Okay, call me later"))])) }
+            return
+        }
         guard t == "text", e["kind"]?.string == "msg" else { return }
         let text = m["text"]?.string ?? ""
+        if text.lowercased().contains("call me") {
+            // she rings (a voice call; the call page shows it over the app)
+            kyraGot.append(text)
+            try? await Task.sleep(for: .milliseconds(400))
+            kyraSend(conv, .object([("t", .string("call")), ("call", .string("kcall1")), ("kind", .string("ring")), ("video", .bool(false))]), eph: true)
+            return
+        }
         kyraGot.append(text)
         try? await Task.sleep(for: .milliseconds(300))
         kyraSend(conv, .object([("t", .string("typing"))]), eph: true)

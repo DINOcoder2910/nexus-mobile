@@ -35,6 +35,13 @@ final class MessagesService {
     private var cursor = 0
     private var pulling = false
     private var loop: Task<Void, Never>?
+    /// call signals that came in (offer, answer, ring …), numbered by `sig`; the calls page reads them (MessagesCalls.swift)
+    var signals: [JSONValue] = []
+    var sig = 0
+    /// a call ringing here: {call, conv, from, name, video, at, group, title}
+    var ring: JSONValue?
+    /// group calls going on: conversation -> who's in
+    var live: [String: LiveCall] = [:]
     let fake: MsgRelayFake? = MessagesService.test ? MsgRelayFake() : nil
 
     var setUp: Bool { account != nil }
@@ -233,6 +240,7 @@ final class MessagesService {
             guard let body = try? JSONValue.parse(String(decoding: plain, as: UTF8.self)) else { continue }
             if kind == "eph" {
                 if body["t"]?.string == "typing" { typing[conv, default: [:]][from] = Date() }
+                if body["t"]?.string == "call" { signal(conv: conv, from: from, dev: dev, body: body) }
                 continue
             }
             if MsgModel.shown(body) { typing[conv]?[from] = nil }
@@ -264,6 +272,7 @@ final class MessagesService {
 
     // MARK: what the screens ask
 
+    func bump() { version += 1 }
     func name(_ id: String) -> String { people.first { $0.id == id }?.name ?? "Someone" }
     var me: String { account?.account ?? "" }
     var others: [Person] { people.filter { $0.id != me } }

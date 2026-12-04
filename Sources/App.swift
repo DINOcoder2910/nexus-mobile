@@ -158,6 +158,12 @@ struct WindowRoot: View {
     var body: some View {
         RootView(start: start)
             .environment(store)
+            // calls (Messages): the ring card and the call panels over every screen, touchable only where they are
+            .overlay {
+                if MessagesService.shared.setUp {
+                    CallOverlay().ignoresSafeArea().allowsHitTesting(CallState.shared.active)
+                }
+            }
     }
 }
 

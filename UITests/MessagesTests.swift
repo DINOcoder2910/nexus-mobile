@@ -99,6 +99,17 @@ class MessagesTests: XCTestCase {
         let tick = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS '✓✓'")).firstMatch
         XCTAssertTrue(tick.waitForExistence(timeout: 5), "read ticks")
         shot("messages-chat")
+        // she rings: the call page shows her ring card over the app; Not now, and she answers in words
+        box.tap()
+        box.typeText("Can you call me?")
+        element("msg-send").tap()
+        let ring = app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Kyra is calling'")).firstMatch
+        XCTAssertTrue(ring.waitForExistence(timeout: 15), "her ring card")
+        shot("messages-ring")
+        let decline = app.webViews.buttons["Decline"]
+        XCTAssertTrue(decline.waitForExistence(timeout: 5), "Decline on the card")
+        decline.tap()
+        XCTAssertTrue(bubble("call me later").waitForExistence(timeout: 12), "she heard you said not now")
         // People: her safety number
         element("msg-people-btn").tap()
         let safety = element("msg-safety")
