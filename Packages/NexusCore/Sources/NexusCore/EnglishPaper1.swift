@@ -163,6 +163,23 @@ public enum EnglishP1 {
         return ts.enumerated().sorted { $0.element.added != $1.element.added ? $0.element.added > $1.element.added : $0.offset > $1.offset }.map(\.element)
     }
 
+    /// A Paper 2 question in practice.yaml (`paper: 2`, its words in `text`).
+    public struct Question: Equatable, Sendable, Identifiable, Hashable {
+        public var id, text, added: String
+    }
+
+    /// practice.yaml's Paper 2 questions, newest first (none when the file doesn't parse).
+    public static func parseQuestions(_ yaml: String) -> [Question] {
+        guard let v = try? YValue.parse(yaml) else { return [] }
+        let qs: [Question] = (v["tasks"]?.list ?? []).compactMap { t in
+            guard Int(t["paper"]?.number ?? 0) == 2 else { return nil }
+            let text = (t["text"]?.str ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty, let id = t["id"]?.str, !id.isEmpty else { return nil }
+            return Question(id: id, text: text, added: t["added"]?.str ?? "")
+        }
+        return qs.enumerated().sorted { $0.element.added != $1.element.added ? $0.element.added > $1.element.added : $0.offset > $1.offset }.map(\.element)
+    }
+
     /// The board a text is annotated on: `<text id> <title>.board` under annotations/ (the laptop's name; the title made safe).
     public static func boardName(_ t: Text) -> String {
         let safe = t.title.map { "/\\:*?\"<>|".contains($0) ? " " : $0 }

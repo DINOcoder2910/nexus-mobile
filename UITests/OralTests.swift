@@ -1,4 +1,4 @@
-// covers: Sources/Spanish/{OralViews,OralLibrary,SpanishHome,SpanishTextBox,SpanishChatView,SpanishChecker,SpanishDemo}.swift, Sources/Writing/{BoardSpanish,SpanishTools,MarkViews}.swift, NC/{SpanishOral,SpanishBlock,SpanishCheck,SpanishCore,SpanishYAML,Recording}.swift, Sources/Tutor/TutorPanel.swift
+// covers: Sources/Spanish/{OralViews,OralPracticeView,OralLibrary,SpanishHome,SpanishTextBox,SpanishChatView,SpanishChecker,SpanishDemo}.swift, Sources/Writing/{BoardSpanish,SpanishTools,MarkViews}.swift, NC/{SpanishOral,SpanishOralRun,SpanishBlock,SpanishCheck,SpanishCore,SpanishYAML,Recording}.swift, Sources/Tutor/TutorPanel.swift, Sources/Claude/BackendClaude.swift
 import XCTest
 
 /// Spanish › Oral and the board's Spanish underlines on the iPad, with the demo (-NexusSpanishDemo: three past orals in the sample's
@@ -138,6 +138,46 @@ final class OralTests: XCTestCase {
         let take = el("oral-t-take")
         reveal(take, "the sent take")
         shot("pad-oral-test-sent")
+    }
+
+    /// A practice oral with the examiner on the iPad (the demo's two pictures, no microphone, canned questions and marks): a picture
+    /// picked, the prep's notes, Part 1, a question in Part 2, Part 3, then marked here and opened.
+    func testAPracticeOral() {
+        openOral()
+        let row = el("oral-practice-row")
+        reveal(row, "Practice an oral")
+        row.tap()
+        let pic = el("oral-practice-pic")
+        XCTAssertTrue(pic.waitForExistence(timeout: 15), "no pictures offered")
+        shot("pad-oral-practice-setup")
+        el("oral-practice-start").tap()
+        let notes = el("oral-practice-notes")
+        XCTAssertTrue(notes.waitForExistence(timeout: 10), "the prep didn't open")
+        notes.tap()
+        notes.typeText("- playa, verano\n- familia contenta\n- en mi país")
+        shot("pad-oral-practice-prep")
+        el("oral-practice-part1").tap()
+        let done = el("oral-practice-done")
+        XCTAssertTrue(done.waitForExistence(timeout: 15), "Part 1 isn't recording")
+        shot("pad-oral-practice-part1")
+        done.tap()
+        let q = el("oral-practice-question")
+        XCTAssertTrue(q.waitForExistence(timeout: 30), "the examiner asked nothing in Part 2")
+        XCTAssertTrue(done.waitForExistence(timeout: 15), "Part 2's answer isn't recording")
+        shot("pad-oral-practice-part2")
+        el("oral-practice-next").tap()
+        XCTAssertTrue(text("Part 3").waitForExistence(timeout: 30), "Part 3 didn't start")
+        XCTAssertTrue(done.waitForExistence(timeout: 15), "Part 3's answer isn't recording")
+        el("oral-practice-next").tap()
+        let marked = el("oral-practice-marked")
+        XCTAssertTrue(marked.waitForExistence(timeout: 90), "the oral wasn't marked")
+        // the demo presses on at once, so the presentation is under 30 s: Nexus caps B1 at 2 (8 + 2 + 4 + 4)
+        XCTAssertTrue(text("Marked: 18/30").exists, "the marks' total isn't shown")
+        shot("pad-oral-practice-marked")
+        el("oral-practice-open").tap()
+        XCTAssertTrue(el("oral-claude").waitForExistence(timeout: 10), "the marked oral didn't open with Claude's marks")
+        XCTAssertTrue(el("oral-feedback").exists, "no link to Claude's feedback")
+        shot("pad-oral-practice-detail")
     }
 
     /// A Spanish paragraph in a board block: underlined a moment after the typing stops, and the closed block keeps them.
@@ -295,7 +335,8 @@ final class OralPhoneTests: XCTestCase {
 
     func testTheOralPage() {
         openOral()
-        XCTAssertGreaterThanOrEqual(app.descendants(matching: .any).matching(identifier: "oral-row").count, 3, "the demo's three orals aren't listed")
+        // (the iPhone shows two under Practice an oral and the other rows; Formative IO, the third, is found below)
+        XCTAssertGreaterThanOrEqual(app.descendants(matching: .any).matching(identifier: "oral-row").count, 2, "the demo's orals aren't listed")
         XCTAssertTrue(el("oral-trend").exists, "no marks over time")
         reveal(text("Formative IO"), "the teacher's oral, listed by its title")
         XCTAssertTrue(text("23/30").exists, "the teacher's mark isn't shown")
@@ -358,6 +399,32 @@ final class OralPhoneTests: XCTestCase {
         let take = el("oral-t-take")
         reveal(take, "the sent take")
         shot("phone-oral-test-sent")
+    }
+
+    /// A practice oral on the iPhone: a conversation (Parts 2 and 3), marked here.
+    func testAPracticeOral() {
+        openOral()
+        let row = el("oral-practice-row")
+        reveal(row, "Practice an oral")
+        row.tap()
+        let kind = el("oral-practice-kind")
+        XCTAssertTrue(kind.waitForExistence(timeout: 15), "the practice oral didn't open")
+        app.segmentedControls.buttons["Conversation"].firstMatch.tap()
+        shot("phone-oral-practice-setup")
+        el("oral-practice-start").tap()
+        let done = el("oral-practice-done")
+        XCTAssertTrue(el("oral-practice-question").waitForExistence(timeout: 30), "the examiner asked nothing")
+        XCTAssertTrue(done.waitForExistence(timeout: 15), "the answer isn't recording")
+        shot("phone-oral-practice-part2")
+        done.tap()
+        XCTAssertTrue(done.waitForExistence(timeout: 30), "no next question")
+        el("oral-practice-next").tap()
+        XCTAssertTrue(text("Part 3").waitForExistence(timeout: 30), "Part 3 didn't start")
+        XCTAssertTrue(done.waitForExistence(timeout: 15), "Part 3's answer isn't recording")
+        el("oral-practice-next").tap()
+        XCTAssertTrue(el("oral-practice-marked").waitForExistence(timeout: 90), "the conversation wasn't marked")
+        XCTAssertTrue(text("Marked: 16/24").exists, "the conversation's total isn't shown")
+        shot("phone-oral-practice-marked")
     }
 
     /// The tutor's message box: a Spanish sentence typed there is underlined after a pause, as on a board (not sent).

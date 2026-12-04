@@ -1,5 +1,6 @@
 import Foundation
 import NexusCore
+import UIKit
 
 /// The UI check's Spanish (UITests/SpanishTests and SpanishPhoneTests, launched with -NexusSpanishDemo): a Spanish workstream set up in the
 /// sample data with a few checks, a chat, a prompt and a note already there, and canned answers in place of Claude and LanguageTool, so
@@ -123,6 +124,7 @@ enum SpanishDemo {
         // an oral three days ago (the laptop runs them), so Today's From Study shows Oral practice; written even when an earlier
         // test already set Spanish up
         let orals = root.appendingPathComponent(folder + "/study/spanish/oral/orals", isDirectory: true)
+        writePictures(root)
         if (try? FileManager.default.contentsOfDirectory(atPath: orals.path))?.isEmpty ?? true {
             try? FileManager.default.createDirectory(at: orals, withIntermediateDirectories: true)
             for (id, text) in demoOrals(today) { try? FolderAccess.write(orals.appendingPathComponent(id + "/oral.yaml"), text) }
@@ -263,6 +265,25 @@ enum SpanishDemo {
     /// One text type guide, as the laptop writes it (nexus desktop/backend/texttypes/correo-informal.md), for Writing's guide and Text
     /// types: with the rest of the demo, or on its own when an earlier test already set Spanish up (never before workstream.yaml is
     /// there, so the folder is a workstream from its first file on).
+    /// Two tagged pictures for a practice oral (drawn here: a beach day and a family meal), when the oral folder has none.
+    @MainActor
+    static func writePictures(_ root: URL) {
+        let dir = root.appendingPathComponent(folder + "/study/spanish/oral/images", isDirectory: true)
+        guard !FileManager.default.fileExists(atPath: dir.appendingPathComponent("playa.png").path) else { return }
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        func picture(_ sky: UIColor, _ ground: UIColor, _ words: String) -> Foundation.Data? {
+            UIGraphicsImageRenderer(size: CGSize(width: 640, height: 420)).image { c in
+                sky.setFill(); c.fill(CGRect(x: 0, y: 0, width: 640, height: 260))
+                ground.setFill(); c.fill(CGRect(x: 0, y: 260, width: 640, height: 160))
+                (words as NSString).draw(at: CGPoint(x: 24, y: 24), withAttributes: [.font: UIFont.boldSystemFont(ofSize: 34), .foregroundColor: UIColor.white])
+            }.pngData()
+        }
+        try? picture(.systemTeal, .systemYellow, "Un día en la playa")?.write(to: dir.appendingPathComponent("playa.png"))
+        try? picture(.systemOrange, .brown, "Una comida en familia")?.write(to: dir.appendingPathComponent("familia.png"))
+        let yaml = "# The oral's pictures (Spanish › Oral).\nimages:\n  - file: playa.png\n    theme: experiencias\n    topic: Vacaciones\n    about: A family on a beach in summer, with umbrellas and the sea behind.\n  - file: familia.png\n    theme: identidades\n    topic: Comer y beber\n    about: Three generations of a family eating paella at a long table outside.\n"
+        try? FolderAccess.write(root.appendingPathComponent(folder + "/study/spanish/oral/images.yaml"), yaml)
+    }
+
     static func writeGuide(_ root: URL) {
         let u = root.appendingPathComponent(folder + "/" + SpanishTextTypes.dir + "/correo-informal.md")
         guard !FileManager.default.fileExists(atPath: u.path) else { return }
