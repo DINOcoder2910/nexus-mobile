@@ -59,6 +59,7 @@ One app for the iPad and the iPhone. On the iPhone the sidebar is the first scre
   - Fingers pick, move and resize items; hold the Pencil still at the end of a stroke to snap it to a line, circle, ellipse or polygon.
   - Saved in the laptop's board format, byte for byte, 600 ms after an edit: only the tiles that changed are written, and every stroke keeps its id, so a sync merge sees only what changed. Another device's write is read in when nothing here is unsaved.
   - **Search boards**: handwriting read on the iPad with Vision, plus typed text; tap a hit to open the board there. The index lives in the app, never in the data folder.
+  - **A notebook's page**: In order | Recent above its boards (Recent: the last edited first, remembered) and **Find in this notebook**, the same search on that notebook's boards only (`Shell/NotebookPage.swift`, UITests/NotebookPageTests).
   - The ink test's own boards were copied once into **Notebooks › Ink test**; the originals stay under Ink test boards.
 
 - **Shortcuts**, editable in **Settings › Shortcuts**, with a **Laptop | iPad** switch: search, collapsible sections, conflicts in red (a board key that takes over an app-wide one is a grey note), Conflicts only, a reset beside each changed key and Reset all.

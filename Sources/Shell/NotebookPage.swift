@@ -7,6 +7,8 @@ import NexusCore
 /// and when it was last edited). New: Blank board · From a PDF · From a photo · From a scan · New notebook. Press and hold a card for
 /// Open · Rename · Move to… · Duplicate · Background · Share as PDF · Delete; drag a card onto a notebook (here or in the sidebar) to
 /// move it there. On a notebook Schoology fills, Check Schoology asks the G14 for new class boards and grades (ClassMaterialButton.swift).
+/// Boards come In order (the notebook's own) or Recent (the last edited first, kept as the laptop's `nexus.notebook.sort`), and the
+/// search field finds words on this notebook's boards only (handwriting and typed text, HandwritingIndex), opening a board there.
 struct NotebookPage: View {
     let path: String
     let go: (Screen) -> Void
@@ -16,6 +18,11 @@ struct NotebookPage: View {
     @State private var pickingPhoto = false
     @State private var photo: PhotosPickerItem?
     @State private var sharing: SharedFile?
+    @AppStorage("nexus.notebook.sort") private var sort = "order"
+    /// When each board here was last edited (board.json, tiles, text), for Recent.
+    @State private var edits: [String: Date] = [:]
+    @State private var query = ""
+    @State private var indexAsked = false
 
     var body: some View {
         let _ = store.notebooksVersion
@@ -24,8 +31,11 @@ struct NotebookPage: View {
         let rootColor = tree.first { path == $0.path || path.hasPrefix($0.path + "/") }?.color
         Group {
             if let nb {
-                ScrollView { content(nb, color: rootColor) }
-                    .background(Color(uiColor: .systemGroupedBackground))
+                ScrollView {
+                    let q = query.trimmingCharacters(in: .whitespaces)
+                    if q.isEmpty { content(nb, color: rootColor) } else { found(q) }
+                }
+                .background(Color(uiColor: .systemGroupedBackground))
             } else {
                 ContentUnavailableView("This notebook isn't there any more", systemImage: "book.closed")
             }
@@ -35,7 +45,22 @@ struct NotebookPage: View {
             ToolbarItem(placement: .primaryAction) { newMenu.disabled(nb == nil) }
             ToolbarItem(placement: .primaryAction) { ClassMaterialToolbarButton(path: path) }
         }
+        .searchable(text: $query, prompt: "Find in this notebook")
+        .autocorrectionDisabled()
+        .onChange(of: query) { _, q in
+            // the handwriting is read the first time something is looked for here (as Search boards does when it opens)
+            if !q.isEmpty && !indexAsked { indexAsked = true; HandwritingIndex.shared.refresh(root: store.folder) }
+        }
         .task(id: path) { await ClassMaterialModel.shared.refresh() }
+        .task(id: "\(path)|\(store.notebooksVersion)|\(store.openBoard == nil)") {
+            let boards = (Notebook.find(store.notebooks(), path)?.boards ?? []).map(\.path)
+            let root = store.folder
+            edits = await Task.detached(priority: .utility) { () -> [String: Date] in
+                var out: [String: Date] = [:]
+                for b in boards { if let d = boardLastEdited(root.appendingPathComponent(b, isDirectory: true)) { out[b] = d } }
+                return out
+            }.value
+        }
         .notebookPrompts(actions, store: store)
         .fileImporter(isPresented: $pickingPDF, allowedContentTypes: [.pdf]) { r in
             HangWatch.note("notebook: PDF picker answered")
@@ -88,12 +113,88 @@ struct NotebookPage: View {
                     ForEach(nb.notebooks) { sub in NotebookCard(nb: sub, color: color, actions: actions, open: { go(.notebook(sub.path)) }) }
                 }
             }
-            Text("Boards").font(.nx(.headline))
+            HStack {
+                Text("Boards").font(.nx(.headline))
+                Spacer()
+                if nb.boards.count > 1 {
+                    Picker("Order", selection: $sort) {
+                        Text("In order").tag("order")
+                        Text("Recent").tag("recent")
+                    }
+                    .pickerStyle(.segmented)
+                    .fixedSize()
+                    .accessibilityIdentifier("nb-sort")
+                }
+            }
             if nb.boards.isEmpty {
                 Text("No boards here yet. New › Blank board starts one.").foregroundStyle(.secondary)
             } else {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 18)], spacing: 22) {
-                    ForEach(nb.boards) { b in BoardCard(b: b, actions: actions, share: { share(b) }) }
+                    ForEach(shown(nb.boards)) { b in BoardCard(b: b, actions: actions, share: { share(b) }) }
+                }
+            }
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// The boards as the picker asks: the notebook's own order, or the last edited first.
+    private func shown(_ boards: [Notebook.BoardRef]) -> [Notebook.BoardRef] {
+        guard sort == "recent" else { return boards }
+        var keyed: [Keyed] = []
+        for (i, b) in boards.enumerated() {
+            let when: Date = edits[b.path] ?? Date.distantPast
+            keyed.append(Keyed(at: i, when: when, board: b))
+        }
+        keyed.sort(by: NotebookPage.newerFirst)
+        return keyed.map { $0.board }
+    }
+
+    private struct Keyed {
+        var at: Int
+        var when: Date
+        var board: Notebook.BoardRef
+    }
+
+    private static func newerFirst(_ x: Keyed, _ y: Keyed) -> Bool {
+        if x.when != y.when { return x.when > y.when }
+        return x.at < y.at
+    }
+
+    /// Find in this notebook: the lines on its boards (and the boards in notebooks inside it) that hold every word, each board's
+    /// together; a line opens its board there.
+    @ViewBuilder
+    private func found(_ q: String) -> some View {
+        let index = HandwritingIndex.shared
+        let words = q.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        let inside: String = path + "/"
+        let groups = BoardSearchView.grouped(index.search(q).filter { $0.boardPath.hasPrefix(inside) })
+        VStack(alignment: .leading, spacing: 18) {
+            if groups.isEmpty {
+                Text(index.isIndexing ? "Still reading the handwriting: “\(q)” may turn up." : "Nothing in this notebook has “\(q)” on it.")
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("nb-find-none")
+            }
+            ForEach(groups) { g in
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(g.name).font(.nx(.headline))
+                    ForEach(g.hits) { hit in
+                        Button { store.openBoard = .init(path: hit.boardPath, focus: hit.box) } label: {
+                            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                Image(systemName: hit.typed ? "textformat" : "scribble").foregroundStyle(.secondary).frame(width: 20)
+                                BoardSearchView.highlighted(hit.text, words: words)
+                                    .foregroundStyle(.primary)
+                                    .lineLimit(3)
+                                    .multilineTextAlignment(.leading)
+                                Spacer(minLength: 0)
+                            }
+                            .padding(12)
+                            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+                            .contentShape(RoundedRectangle(cornerRadius: 10))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("nb-find-hit")
+                    }
                 }
             }
         }
