@@ -82,10 +82,36 @@ struct AtlasView: View {
                 }
             }
         }
+        if let runs = d.runs, !runs.isEmpty { runsSections(runs) }
         let next = AtlasDoc.next(d)
         if !next.isEmpty {
             Section("What could come next") {
                 ForEach(next) { x in row(title: x.title, why: x.why ?? "", badge: nil, badgeColor: .secondary, chip: x.tag, idea: AtlasDoc.ideaText(x.title, x.why)) }
+            }
+        }
+    }
+
+    /// Where it runs (the laptop's Atlas › Map): each feature under where it works with the Duo shut, the Duo's with what moves off it
+    @ViewBuilder private func runsSections(_ runs: [AtlasDoc.Run]) -> some View {
+        ForEach(AtlasDoc.places, id: \.id) { place in
+            let xs = runs.filter { $0.place == place.id }
+            if !xs.isEmpty {
+                Section {
+                    ForEach(xs) { r in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(r.feature).font(.nx(.body))
+                            if place.id == "duo", let c = r.closed, !c.isEmpty { Text(c).font(.nx(.caption)).foregroundStyle(.secondary) }
+                            if let p = AtlasDoc.runPlan(r.plan) {
+                                Text((p.kind == "move" ? "Moving: " : p.kind == "later" ? "Later: " : "Stays: ") + p.text)
+                                    .font(.nx(.caption)).foregroundStyle(p.kind == "move" ? Theme.accent : .secondary)
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("atlas.run")
+                    }
+                } header: {
+                    Text("Where it runs · \(place.label) · \(xs.count)").accessibilityIdentifier("atlas.runs.\(place.id)")
+                } footer: { Text(place.sub) }
             }
         }
     }
@@ -131,7 +157,9 @@ struct AtlasView: View {
       {"title": "One mistakes deck across subjects", "kind": "integration", "why": "Each subject keeps its own redo list.", "areas": ["bank", "review"], "size": "M", "status": "proposed"},
       {"title": "Planner drag", "kind": "polish", "why": "Slow.", "status": "shipped"}],
      "gaps": [{"gap": "A weekly review", "why": "Sunday: what got done, what slipped.", "status": "proposed"}],
-     "roadmap": {"now": [{"what": "Navigation rework", "who": "both apps", "state": "waits ship it"}, {"what": "Audit batch", "state": "shipped"}], "big": []}}
+     "roadmap": {"now": [{"what": "Navigation rework", "who": "both apps", "state": "waits ship it"}, {"what": "Audit batch", "state": "shipped"}], "big": []},
+     "runs": [{"feature": "Today, tasks and the Planner", "where": "ipad"}, {"feature": "Schoology homework into tasks", "where": "g14"},
+              {"feature": "Change Nexus (the in-app door)", "where": "duo", "closed": "no changes to the app", "plan": "later: through the G14"}]}
     """
 }
 
