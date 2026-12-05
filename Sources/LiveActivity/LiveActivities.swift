@@ -174,7 +174,7 @@ final class LiveActivities {
 
         // what comes next: the calendar's timed events that haven't ended, and today's timed tasks still to start
         var next: [NexusLiveLine] = []
-        if cal.eventsOnPlan && cal.canRead {
+        if cal.eventsOnPlan {
             var seen = Set<String>()
             for e in cal.events(on: v.today) where !e.allDay && e.end > now && seen.insert("\(e.title)|\(e.start)").inserted {
                 let h = hex(e.color)

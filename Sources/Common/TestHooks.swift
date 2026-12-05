@@ -26,6 +26,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestProject") { sideProject(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestYourDay") { yourDay(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSchoolDay") { schoolDay(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestTimetable") { timetable(store); return }
         guard ProcessInfo.processInfo.arguments.contains("-NexusTestPdfBoard") else { return }
         if !store.snapshot.isDataFolder { store.makeSample() }
         sharedPens(store)
@@ -280,6 +281,15 @@ enum TestHooks {
     /// `-NexusTestDrop` (UITests/DropTests): sample data, then Drop/ as a sync would leave it: a photo and a PDF from the laptop,
     /// notes from the iPhone (or the iPad on an iPhone), a sheet put in the G14's Drop by hand, and a photo sent from here, with
     /// this device's record of who sent what; Drop never looked at, so the sidebar counts the arrivals. Made again at every launch.
+    /// `-NexusTestTimetable`: sample data, then a timetable in the data folder as the laptop's Settings › Timetable saves it (nexus
+    /// cal/timetable.rs): one period every day, so it shows today (UITests/PlannerLookTests).
+    static func timetable(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        try? FolderAccess.write(store.folder.appendingPathComponent(Timetable.file),
+            "{\n  \"slots\": [{\"days\": [1, 2, 3, 4, 5, 6, 7], \"start\": \"07:30\", \"end\": \"08:20\", \"title\": \"Form time\", \"place\": \"Room 12\"}]\n}\n")
+        store.reload()
+    }
+
     /// `-NexusTestProject`: sample data, then the sample's Nexus project as its own Claude keeps it through the connector (nexus
     /// desktop/backend/src/projects.rs): a stage, goal and next milestone, two log entries, a question for you and a message from
     /// another project's Claude (UITests/ProjectPageTests).

@@ -1,5 +1,6 @@
 import EventKit
 import SwiftUI
+import NexusCore
 
 /// Settings › Calendars: whether Nexus may read the device's calendars, which ones show, and how to add the Google and school ones.
 struct CalendarSettings: View {
@@ -35,6 +36,13 @@ struct CalendarSettings: View {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 }
             }
+            // the school timetable: the data folder's, every device's (TimetableEditor)
+            NavigationLink {
+                TimetableEditor()
+            } label: {
+                LabeledContent("Timetable", value: cal.timetable.map { "\($0.slots.count) period\($0.slots.count == 1 ? "" : "s")" } ?? "none yet")
+            }
+            .accessibilityIdentifier("settings-timetable")
         } header: {
             Text("Calendars")
         } footer: {

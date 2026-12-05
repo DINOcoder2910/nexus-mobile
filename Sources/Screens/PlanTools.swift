@@ -9,7 +9,7 @@ enum PlanTools {
     @MainActor
     static func spans(_ cal: CalendarStore, from first: String, through last: String) -> (String) -> [TodayPlan.Span] {
         var byDay: [String: [TodayPlan.Span]] = [:]
-        if cal.eventsOnPlan && cal.canRead {
+        if cal.eventsOnPlan {
             for e in cal.events(from: first, through: last) where !e.allDay {
                 for d in e.days where d >= first && d <= last {
                     if let c = DayLayout.clip(start: e.start, end: e.end, day: d) { byDay[d, default: []].append(TodayPlan.Span(c.start, max(c.end, c.start + 15))) }

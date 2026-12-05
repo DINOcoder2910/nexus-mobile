@@ -341,6 +341,8 @@ struct RootView: View {
         .task(id: store.snapshot.loadedAt) { SpanishDemo.prepare(store) }
         // and its English demo (an English workstream with quotes, feedback and a marked essay)
         .task(id: store.snapshot.loadedAt) { EnglishDemo.prepare(store) }
+        // the school timetable (the data folder's timetable.json, every device's): its periods show with the calendars' events
+        .task(id: store.snapshot.loadedAt) { AppServices.calendar.timetable = Timetable.parse(DataFolder.text(store.folder, Timetable.file)) }
         .task {
             AppServices.start()
             if router.front == nil { router.front = windowId }
