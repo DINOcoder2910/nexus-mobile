@@ -13,6 +13,9 @@ final class RecordingsTests: XCTestCase {
         XCTAssertEqual(Recordings.pictureFile(at: 75.9, taken: ["pictures/0075.jpg"]), "pictures/0075-2.jpg")
         XCTAssertEqual(Recordings.clock(75), "1:15")
         XCTAssertEqual(Recordings.clock(3725), "1:02:05")
+        XCTAssertEqual(Recordings.length(36), "36 s")
+        XCTAssertEqual(Recordings.length(2940), "49 min")
+        XCTAssertEqual(Recordings.length(3900), "1 h 5 min")
         XCTAssertEqual(Recordings.Kind.lesson.rawValue, "class")
     }
 

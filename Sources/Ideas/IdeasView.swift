@@ -10,6 +10,8 @@ struct IdeasView: View {
     @State private var draft = ""
     @State private var renaming: Idea?
     @State private var newTitle = ""
+    /// Find: only the ideas whose words hold every word typed (an idea's repeats come with it)
+    @State private var find = ""
     @FocusState private var adding: Bool
     /// Ideas or its Atlas tab (AtlasView): the toolbar's switch
     @State private var tab = "ideas"
@@ -29,8 +31,27 @@ struct IdeasView: View {
         }
     }
 
+    /// The ideas whose title, what was written, note or Claude's reply hold every word of `q` (case and accents aside), with the
+    /// ideas they repeat and that repeat them, so a group stays whole. An empty `q` is every idea.
+    static func found(_ items: [Idea], _ q: String) -> [Idea] {
+        let words = q.split(whereSeparator: { $0.isWhitespace }).map { $0.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil) }
+        if words.isEmpty { return items }
+        var hit = Set<String>()
+        for x in items {
+            let hay = [x.title ?? "", x.text, x.note ?? "", x.reply ?? ""].joined(separator: " ").folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            if words.allSatisfy({ hay.contains($0) }) { hit.insert(x.id) }
+        }
+        var keep = hit
+        for x in items {
+            guard let s = x.sameAs else { continue }
+            if hit.contains(x.id) { keep.insert(s) }
+            if hit.contains(s) { keep.insert(x.id) }
+        }
+        return items.filter { keep.contains($0.id) }
+    }
+
     @ViewBuilder private var list: some View {
-        let g = Ideas.group(model.items)
+        let g = Ideas.group(Self.found(model.items, find))
         ScrollViewReader { proxy in
         List {
             Section {
@@ -71,13 +92,16 @@ struct IdeasView: View {
             if !g.done.isEmpty {
                 Section("Done · \(g.done.count)") { ForEach(g.done) { r in row(r.idea, repeats: r.repeats) } }
             }
-            if model.loaded && g.waiting.isEmpty && g.topics.isEmpty {
-                Text(model.items.isEmpty ? "Nothing yet. Write down the first idea above." : "Nothing open.").foregroundStyle(.secondary)
+            if model.loaded && g.waiting.isEmpty && g.topics.isEmpty && (g.done.isEmpty || find.isEmpty) {
+                Text(!find.isEmpty ? "No idea holds “\(find)”." : model.items.isEmpty ? "Nothing yet. Write down the first idea above." : "Nothing open.")
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("ideas.none")
             }
         }
         .listStyle(.insetGrouped)
         .textCase(nil)
         .navigationTitle("Ideas")
+        .searchable(text: $find, prompt: "Find an idea")
         .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
         .task {
             if WindowRouter.shared.focusIdeas { WindowRouter.shared.focusIdeas = false; adding = true }
@@ -106,6 +130,7 @@ struct IdeasView: View {
     private func takeFocus(_ proxy: ScrollViewProxy) {
         guard let id = store.ideaFocus, model.loaded else { return }
         store.ideaFocus = nil
+        find = ""
         var shown = id
         if let x = model.items.first(where: { $0.id == id }), let same = x.sameAs { shown = same }
         lit = shown
