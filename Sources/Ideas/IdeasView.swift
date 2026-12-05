@@ -153,6 +153,7 @@ struct IdeasView: View {
             else { f.append(Ideas.goesToDoor(x) ? "For Claude: send it from the laptop" : "For Claude") }
         } else if x.who == "me" { f.append("Yours") }
         if let k = x.kind, let l = Ideas.kindLabel[k] { f.append(l) }
+        if let sc = x.screen { f.append("on \(sc)") } // app feedback: the screen it was sent from
         if let from = x.from, from != Device.name { f.append("from \(from)") }
         return f.joined(separator: " · ")
     }

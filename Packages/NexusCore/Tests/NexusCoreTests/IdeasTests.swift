@@ -175,6 +175,25 @@ final class IdeasTests: XCTestCase {
                        "(Nexus ideas work)\n\nThe idea: Run a 10k\nIts note: Train.\nWhat the user wrote: run a ten k maybe\nAlso written as: do a 10k race\nTopic: Life")
         XCTAssertTrue(Ideas.goesToDoor({ var y = x; y.kind = "nexus"; return y }()))
     }
+
+    /// App feedback (the dock's feedback button): its own topic, kind nexus and the screen; the sort keeps topic and kind (the laptop's unit-ideas)
+    func testAppFeedback() {
+        var fbItems = Ideas.add([], " ink   lags on big boards ", today: "2026-12-05", now: "T", from: "iPad", screen: " Board ")
+        let fb = fbItems[0]
+        XCTAssertEqual([fb.text, fb.topic, fb.kind, fb.screen, fb.from], ["ink lags on big boards", "App feedback", "nexus", "Board", "iPad"])
+        XCTAssertTrue(fb.isFeedback)
+        fbItems = Ideas.add(fbItems, "learn piano", today: "2026-12-05", now: "T", from: "iPad")
+        XCTAssertFalse(fbItems[1].isFeedback)
+        let fbReply = fbItems.map { Ideas.Sorted(id: $0.id, title: "T " + $0.text, topic: "Boards", kind: "app") }
+        let fbOut = Ideas.applyOrganise(fbItems, fbReply, batch: fbItems.map(\.id), today: "2026-12-05", now: "T").items
+        XCTAssertEqual([fbOut[0].title, fbOut[0].topic, fbOut[0].kind, fbOut[0].screen], ["T ink lags on big boards", "App feedback", "nexus", "Board"])
+        XCTAssertEqual([fbOut[1].topic, fbOut[1].kind], ["Boards", "app"])
+        let fbText = Ideas.serialize(fbOut)
+        XCTAssertTrue(fbText.contains("kind: nexus\n    screen: Board\n"), fbText)
+        let fbBack = Ideas.parse(fbText).items
+        XCTAssertEqual(fbBack[0].screen, "Board")
+        XCTAssertEqual(Ideas.openFeedback(fbBack).map(\.id), [fbBack[0].id])
+    }
 }
 
 private extension String {

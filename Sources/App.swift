@@ -241,6 +241,7 @@ struct RootView: View {
             if let id = store.openTaskId { TaskDetailView(taskId: id).id(id) }
         }
         .sheet(item: $store.capture) { start in CaptureSheet(start: start) }
+        .sheet(item: $store.feedback) { start in FeedbackSheet(start: start) }
         .onChange(of: store.openBoard?.id) { old, now in
             NavTrace.note((now == nil ? "board closed" : "board open") + ", path \(detailPath.count), kept \(pathUnderBoard.count)")
             // the sidebar goes at once as a board opens, so the board is laid out once, at its own width, and opens straight at its
@@ -379,6 +380,16 @@ struct RootView: View {
             } else {
                 detailStack
                     .onAppear { restoreUnderBoard() }
+            }
+        }
+        // App feedback (FeedbackSheet): a small round button at the bottom right of every screen but a board and Claude
+        .overlay(alignment: .bottomTrailing) {
+            let top = detailPath.last ?? screen
+            if !(store.openBoard != nil && boardShown) && top != .claude && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil {
+                FeedbackButton(size: 44) { store.feedback = .init(screen: (top ?? .today).feedbackName(store)) }
+                    .padding(.trailing, 20)
+                    .padding(.bottom, store.toast == nil ? 20 : 84)
+                    .animation(.snappy, value: store.toast == nil)
             }
         }
         .overlay(alignment: .bottom) { UndoBar().animation(.snappy, value: store.toast) }
@@ -719,6 +730,9 @@ struct RootView: View {
             // the Calendar has its own + (a new event) in its bottom bar; Claude has its box and send button there; Settings has no
             // tasks to add, and the + would cover its last row's value (About › Day starts at)
             if which != .calendar && path.wrappedValue.last != .claude && path.wrappedValue.last != .settings && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil {
+                VStack(spacing: 12) {
+                // App feedback: a small button above the + (FeedbackSheet)
+                FeedbackButton(size: 40) { store.feedback = .init(screen: path.wrappedValue.last?.feedbackName(store) ?? phoneRootName(which)) }
                 Button { addFrom(which, path.wrappedValue.last) } label: {
                     Image(systemName: "plus")
                         .font(.nx(.title2, .semibold))
@@ -728,6 +742,7 @@ struct RootView: View {
                         .shadow(color: .black.opacity(0.2), radius: 8, y: 3)
                 }
                 .accessibilityLabel("Add a task")
+                }
                 .padding(.trailing, 18)
                 .padding(.bottom, store.toast == nil ? 18 : 84)
                 .animation(.snappy, value: store.toast == nil)
@@ -750,6 +765,17 @@ struct RootView: View {
             }
         }
         .overlay(alignment: .bottom) { UndoBar().animation(.snappy, value: store.toast) }
+    }
+
+    /// A tab's first screen (for app feedback's screen name).
+    private func phoneRootName(_ which: PhoneTab) -> String {
+        switch which {
+        case .today: return "Today"
+        case .calendar: return "Calendar"
+        case .inbox: return "Inbox"
+        case .subjects: return "Subjects"
+        case .more: return "More"
+        }
     }
 
     /// The floating +: into the workstream on screen, planned today on Today, else the Inbox.
