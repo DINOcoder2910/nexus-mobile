@@ -59,7 +59,13 @@ final class CoursesPadTests: XCTestCase {
         reach("course-start-calculus", "no Start on Calculus", in: app.collectionViews.element(boundBy: 1))
         // the subject's Study page is titled "Calculus · Study" (StudyPage's navigationTitle), not "Calculus"
         let page = app.navigationBars.matching(NSPredicate(format: "identifier BEGINSWITH 'Calculus'")).firstMatch
-        XCTAssertTrue(page.waitForExistence(timeout: 15), "Start didn't open Calculus's Study page")
+        let opened = page.waitForExistence(timeout: 15)
+        if !opened {
+            // what the screen shows instead, for the log
+            for b in app.navigationBars.allElementsBoundByIndex { print("UISTEP navbar \(b.identifier)") }
+            shot("pad-courses-after-start")
+        }
+        XCTAssertTrue(opened, "Start didn't open Calculus's Study page")
         sleep(1)
         shot("pad-courses-started")
 
