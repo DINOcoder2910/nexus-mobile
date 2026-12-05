@@ -48,6 +48,9 @@ struct PdfPage: View {
     @State private var boards: [String] = []
     @State private var ms: String?
     @State private var showMs = false
+    /// smart reading's pane beside the paper (ReadingPane), and the page in view it follows (from 0)
+    @State private var showReading = false
+    @State private var shownPage = 0
     @State private var related = Related()
 
     struct Related {
@@ -79,6 +82,13 @@ struct PdfPage: View {
                     }
                 }
                 ToolbarItemGroup(placement: .primaryAction) {
+                    Button { withAnimation(.easeOut(duration: 0.2)) { showReading.toggle() } } label: {
+                        Label("Syllabus", systemImage: "list.bullet.rectangle")
+                    }
+                    .labelStyle(.titleAndIcon)
+                    .tint(showReading ? Theme.accent : .primary)
+                    .accessibilityIdentifier("pdf-reading")
+                    .accessibilityValue(showReading ? "shown" : "hidden")
                     if ms != nil {
                         Button { withAnimation(.easeOut(duration: 0.2)) { showMs.toggle() } } label: {
                             Label("Markscheme", systemImage: "rectangle.split.2x1")
@@ -101,14 +111,30 @@ struct PdfPage: View {
                 }
             }
         }
-        .task(id: path) { load() }
+        .task(id: path) { shownPage = page ?? 0; load() }
     }
 
     // MARK: pieces
 
-    @ViewBuilder
+    /// The paper (and its markscheme), with smart reading's pane beside it on an iPad and under it on an iPhone. One layout either
+    /// way, so showing the pane doesn't open the PDF again at its first page.
     private var panes: some View {
-        let paper = PdfKitView(url: store.folder.appendingPathComponent(path), page: page, find: find).accessibilityIdentifier("pdf-view")
+        let wide = size == .regular
+        let layout = wide ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 0))
+        return layout {
+            papers
+            if showReading {
+                Divider()
+                ReadingPane(path: path, page: shownPage) { withAnimation(.easeOut(duration: 0.2)) { showReading = false } }
+                    .frame(width: wide ? 340 : nil, height: wide ? nil : 300)
+                    .transition(.move(edge: wide ? .trailing : .bottom).combined(with: .opacity))
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var papers: some View {
+        let paper = PdfKitView(url: store.folder.appendingPathComponent(path), page: page, find: find, onPage: { shownPage = $0 }).accessibilityIdentifier("pdf-view")
         if showMs, let ms {
             let other = VStack(spacing: 0) {
                 Text("Markscheme · " + ((ms as NSString).lastPathComponent as NSString).deletingPathExtension)
@@ -220,9 +246,26 @@ struct PdfKitView: UIViewRepresentable {
     /// opened at this page (from 0), with these words lit there (Search boards' Inside PDFs)
     var page: Int?
     var find: String?
+    /// told the page in view (from 0) as it changes: smart reading follows it
+    var onPage: ((Int) -> Void)? = nil
+
+    final class Coordinator: NSObject {
+        var onPage: ((Int) -> Void)?
+        weak var view: PDFView?
+
+        @objc func changed(_ note: Notification) {
+            guard let v = view, let p = v.currentPage, let d = v.document else { return }
+            onPage?(d.index(for: p))
+        }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
 
     func makeUIView(context: Context) -> PDFView {
         let v = PDFView()
+        context.coordinator.view = v
+        context.coordinator.onPage = onPage
+        NotificationCenter.default.addObserver(context.coordinator, selector: #selector(Coordinator.changed(_:)), name: .PDFViewPageChanged, object: v)
         v.autoScales = true
         v.displayMode = .singlePageContinuous
         v.displayDirection = .vertical
@@ -252,6 +295,7 @@ struct PdfKitView: UIViewRepresentable {
     }
 
     func updateUIView(_ v: PDFView, context: Context) {
+        context.coordinator.onPage = onPage
         if v.document?.documentURL?.standardizedFileURL != url.standardizedFileURL { v.document = PDFDocument(url: url) }
     }
 }
