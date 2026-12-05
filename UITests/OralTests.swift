@@ -1,4 +1,4 @@
-// covers: Sources/Spanish/{OralViews,OralPracticeView,OralLibrary,SpanishHome,SpanishTextBox,SpanishChatView,SpanishChecker,SpanishDemo}.swift, Sources/Writing/{BoardSpanish,SpanishTools,MarkViews}.swift, NC/{SpanishOral,SpanishOralRun,SpanishBlock,SpanishCheck,SpanishCore,SpanishYAML,Recording}.swift, Sources/Tutor/TutorPanel.swift, Sources/Claude/BackendClaude.swift
+// covers: Sources/Spanish/{OralViews,OralLiveView,OralPracticeView,OralLibrary,SpanishHome,SpanishTextBox,SpanishChatView,SpanishChecker,SpanishDemo}.swift, Sources/Writing/{BoardSpanish,SpanishTools,MarkViews}.swift, NC/{SpanishOral,SpanishOralRun,SpanishBlock,SpanishCheck,SpanishCore,SpanishYAML,Recording}.swift, Sources/Tutor/TutorPanel.swift, Sources/Claude/BackendClaude.swift
 import XCTest
 
 /// Spanish › Oral and the board's Spanish underlines on the iPad, with the demo (-NexusSpanishDemo: three past orals in the sample's
@@ -178,6 +178,28 @@ final class OralTests: XCTestCase {
         XCTAssertTrue(el("oral-claude").waitForExistence(timeout: 10), "the marked oral didn't open with Claude's marks")
         XCTAssertTrue(el("oral-feedback").exists, "no link to Claude's feedback")
         shot("pad-oral-practice-detail")
+    }
+
+    /// Speak live: a typed piece checked by the backend here (the demo's Haiku), its mistake shown; the next piece puts it right.
+    func testSpeakLive() {
+        openOral()
+        el("oral-live").tap()
+        let input = el("oral-live-in")
+        XCTAssertTrue(input.waitForExistence(timeout: 10), "Speak live didn't open")
+        XCTAssertTrue(el("oral-live-speak").exists, "no Speak button")
+        input.tap()
+        input.typeText("Yo es de India")
+        el("oral-live-check").tap()
+        XCTAssertTrue(el("oral-live-mark").waitForExistence(timeout: 20), "the piece's mistake isn't shown")
+        sleep(1)
+        shot("pad-oral-live-mark")
+        input.tap()
+        input.typeText("Perdón, yo soy de India")
+        el("oral-live-check").tap()
+        XCTAssertTrue(el("oral-live-fixed").waitForExistence(timeout: 20), "the mistake put right isn't marked fixed")
+        XCTAssertTrue(el("oral-live-row").waitForExistence(timeout: 10), "the session isn't listed")
+        sleep(1)
+        shot("pad-oral-live-fixed")
     }
 
     /// A Spanish paragraph in a board block: underlined a moment after the typing stops, and the closed block keeps them.

@@ -270,6 +270,8 @@ final class Listener {
     private var done: CheckedContinuation<String, Never>?
     private var demo: Task<Void, Never>?
     var onPartial: ((String) -> Void)?
+    /// The language to listen in; nil: the tutor's (Settings › Tutor). Speak live listens in Spanish.
+    var locale: Locale?
 
     static func ask() async -> String? {
         if TutorDemo.active { return nil }
@@ -284,7 +286,7 @@ final class Listener {
         join = SpeechJoin()
         restarts = 0
         if TutorDemo.active { startDemo(); return nil }
-        guard let r = SFSpeechRecognizer(locale: Voices.listenLocale) ?? SFSpeechRecognizer(), r.isAvailable else {
+        guard let r = SFSpeechRecognizer(locale: locale ?? Voices.listenLocale) ?? SFSpeechRecognizer(), r.isAvailable else {
             return "Speech recognition isn't available right now."
         }
         recognizer = r
