@@ -27,7 +27,13 @@ struct CramView: View {
         var pages: [Item] = []
     }
 
+    /// a deck with cards held least well: its weakest, weakest first (the backend's studyStart with cram)
+    struct WeakDeck: Hashable { var path: String; var fileId: String; var title: String; var queue: [String] }
+    struct CramSession: Identifiable { let id = UUID(); var session: StudySession }
+
     @State private var cram: Cram?
+    @State private var weakDecks: [WeakDeck] = []
+    @State private var session: CramSession?
     @State private var problem: String?
     @State private var pdf: PdfOpen?
     @State private var preview: URL?
@@ -49,9 +55,16 @@ struct CramView: View {
                 items("Your weakest topics", "from your own marked practice", c.weak, icon: "gauge.with.dots.needle.33percent", key: "weak")
                 if c.cards > 0 {
                     Section {
-                        Label("\(c.cards) \(c.cards == 1 ? "card" : "cards") you hold least well: review them under Memorize", systemImage: "rectangle.on.rectangle")
+                        Label("\(c.cards) \(c.cards == 1 ? "card" : "cards") you hold least well", systemImage: "rectangle.on.rectangle")
                             .accessibilityIdentifier("cram-cards")
-                    } header: { SectionTitle(title: "Cards") }
+                        // each deck's weakest cards, weakest first, unscheduled (the laptop's "Go through the cards, weakest first")
+                        ForEach(weakDecks, id: \.path) { w in
+                            Button { startCram(w) } label: {
+                                Label("Go through \(w.title): \(w.queue.count) weakest first", systemImage: "play.circle")
+                            }
+                            .accessibilityIdentifier("cram-review-" + w.fileId)
+                        }
+                    } header: { SectionTitle(title: "Cards") } footer: { Text("Your schedule stays as it is.") }
                 }
                 if let b = c.booklet {
                     Section {
@@ -75,7 +88,10 @@ struct CramView: View {
         .listStyle(.insetGrouped)
         .navigationTitle(cram.map { $0.paper.isEmpty ? "Cram" : "Cram for \($0.paper)" } ?? "Cram")
         .navigationBarTitleDisplayMode(.inline)
-        .task(id: BankLibrary.shared.version) { await load() }
+        .task(id: BankLibrary.shared.version) { await load(); await loadWeak() }
+        .fullScreenCover(item: $session) { box in
+            ReviewView(session: box.session, workstreamId: workstreamId) { _ in session = nil }
+        }
         .quickLookPreview($preview)
         .pdfPage($pdf)
         .accessibilityIdentifier("cram")
@@ -152,6 +168,32 @@ struct CramView: View {
             problem = nil
         case .failure(let e):
             if cram == nil { problem = "Cram couldn't be read: \(e)" }
+        }
+    }
+
+    private func loadWeak() async {
+        guard let study = StudyLibrary.shared.study(workstreamId) else { weakDecks = []; return }
+        let folder = store.folder, id = workstreamId
+        var out: [WeakDeck] = []
+        for f in study.decks {
+            guard let d = f.deck else { continue }
+            let deckId = d.id
+            let got = await Task.detached(priority: .userInitiated) {
+                try? SharedBackend.shared.call("studyStart", [("id", .string(id)), ("deck", .string(deckId)), ("dir", .string("forward")), ("cram", .bool(true))], folder: folder)
+            }.value
+            var q: [String] = []
+            for x in got?["queue"]?.array ?? [] { if let s = x.string { q.append(s) } }
+            if !q.isEmpty { out.append(WeakDeck(path: f.path, fileId: f.fileId, title: d.title, queue: Array(q.prefix(40)))) }
+        }
+        weakDecks = out
+    }
+
+    private func startCram(_ w: WeakDeck) {
+        guard let study = StudyLibrary.shared.study(workstreamId), let d = study.decks.first(where: { $0.path == w.path })?.deck else { return }
+        if let s = StudySession(deck: d, cram: w.queue, states: study.book.states(d.id, .forward), now: StudyLibrary.now) {
+            session = CramSession(session: s)
+        } else {
+            store.toast = .init(message: "Those cards are no longer in \(w.title).")
         }
     }
 

@@ -96,6 +96,15 @@ final class BankTests: XCTestCase {
         XCTAssertTrue(el("cram-lede").waitForExistence(timeout: 15), "Cram didn't open")
         sleep(1)
         shot("pad-cram")
+        // a deck's weakest cards, weakest first and unscheduled, when the sample has any slipping
+        let weakest = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'cram-review-'")).firstMatch
+        if weakest.exists && weakest.isHittable {
+            weakest.tap()
+            XCTAssertTrue(app.buttons["Show answer"].waitForExistence(timeout: 10), "the weakest cards didn't open as a review")
+            shot("pad-cram-review")
+            app.buttons["Close"].firstMatch.tap()
+            XCTAssertTrue(el("cram-lede").waitForExistence(timeout: 10), "Close didn't return to Cram")
+        }
         let cramBack = app.navigationBars.buttons.matching(identifier: "BackButton").firstMatch
         (cramBack.waitForExistence(timeout: 3) ? cramBack : app.navigationBars.buttons.firstMatch).tap()
         XCTAssertTrue(el("study-theme-R1").waitForExistence(timeout: 10), "Back didn't return to the Study page from Cram")
