@@ -50,7 +50,14 @@ final class OralTests: XCTestCase {
     func openSpanish(_ more: [String] = []) {
         launch(more)
         let study = el("sidebar-Study")
-        XCTAssertTrue(study.waitForExistence(timeout: 20), "no Study row in the sidebar")
+        let found = study.waitForExistence(timeout: 20)
+        if !found {
+            // what the screen shows instead (train 2 run 1: no Study row, no shot)
+            shot("pad-oral-no-study-row")
+            for b in app.navigationBars.allElementsBoundByIndex { print("UISTEP navbar \(b.identifier)") }
+            for c in app.cells.allElementsBoundByIndex.prefix(16) { print("UISTEP cell \(c.identifier) \(c.label)") }
+        }
+        XCTAssertTrue(found, "no Study row in the sidebar")
         study.tap()
         let page = el("study-page-spanish-ab")
         var down = 0
