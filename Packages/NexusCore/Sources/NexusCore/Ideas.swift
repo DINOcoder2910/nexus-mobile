@@ -15,6 +15,8 @@ public struct Idea: Equatable, Sendable, Identifiable {
     public var kind: String?
     /// a photo captured with it (the Capture sheet, the laptop's quick capture), a data-folder path in Capture/
     public var file: String?
+    /// App feedback (the dock's feedback button): the screen it was sent from; with topic "App feedback" and kind nexus.
+    public var screen: String?
     public var added: String?
     public var from: String?
     public var organised: String?
@@ -34,12 +36,16 @@ public struct Idea: Equatable, Sendable, Identifiable {
     /// What was written, shown under a tidied title when it says more than the title.
     public var originalShown: Bool { guard let t = title else { return false }; return Ideas.line(text).lowercased() != Ideas.line(t).lowercased() }
     public var isWaiting: Bool { done == nil && organised == nil }
+    /// App feedback: sent from the feedback button (a screen), or filed under its topic.
+    public var isFeedback: Bool { screen != nil || topic == Ideas.feedbackTopic }
 }
 
 public enum Ideas {
     public static let file = "nexus-ideas.yaml"
     public static let todoFile = "nexus-todo.yaml"
     public static let kinds = ["nexus", "app", "project", "life", "other"]
+    /// App feedback's topic (the laptop's ideas.js FEEDBACK_TOPIC)
+    public static let feedbackTopic = "App feedback"
     public static let kindLabel = ["nexus": "Change to Nexus", "app": "App idea", "project": "Project", "life": "Life", "other": "Other"]
     public static let batchMax = 20
     public static let batchAt = 5
@@ -99,7 +105,7 @@ public enum Ideas {
         guard let m = n.mapping else { return nil }
         var vals: [String: String] = [:]
         var extra: [Idea.Extra] = []
-        let known: Set<String> = ["id", "text", "title", "note", "topic", "kind", "file", "added", "from", "organised", "same_as", "who", "sent", "reply", "done", "edited"]
+        let known: Set<String> = ["id", "text", "title", "note", "topic", "kind", "file", "screen", "added", "from", "organised", "same_as", "who", "sent", "reply", "done", "edited"]
         for (k, v) in m {
             guard let key = k.scalar?.string else { continue }
             if known.contains(key) { if let s = v.scalar { vals[key] = s.string } }
@@ -111,7 +117,7 @@ public enum Ideas {
         var x = Idea(id: id.isEmpty ? wordsId(text) : id, text: text)
         func one(_ k: String, block: Bool = false) -> String? { let v = block ? trim(vals[k]) : line(vals[k]); return v.isEmpty ? nil : v }
         func day(_ k: String) -> String? { let v = trim(vals[k]); return v.isEmpty || v == "false" ? nil : v }
-        x.title = one("title"); x.note = one("note", block: true); x.topic = one("topic"); x.from = one("from"); x.sameAs = one("same_as"); x.file = one("file")
+        x.title = one("title"); x.note = one("note", block: true); x.topic = one("topic"); x.from = one("from"); x.sameAs = one("same_as"); x.file = one("file"); x.screen = one("screen")
         x.reply = one("reply", block: true); x.edited = one("edited")
         x.added = day("added"); x.organised = day("organised"); x.sent = day("sent"); x.done = day("done")
         let kind = trim(vals["kind"]).lowercased(); x.kind = kinds.contains(kind) ? kind : nil
@@ -163,7 +169,7 @@ public enum Ideas {
         out += "\n"
         for x in items {
             var rows: [(String, String)] = [("id", x.id), ("text", x.text)]
-            let opt: [(String, String?)] = [("title", x.title), ("note", x.note), ("topic", x.topic), ("kind", x.kind), ("file", x.file), ("added", x.added), ("from", x.from), ("organised", x.organised),
+            let opt: [(String, String?)] = [("title", x.title), ("note", x.note), ("topic", x.topic), ("kind", x.kind), ("file", x.file), ("screen", x.screen), ("added", x.added), ("from", x.from), ("organised", x.organised),
                                              ("same_as", x.sameAs), ("who", x.who), ("sent", x.sent), ("reply", x.reply), ("done", x.done), ("edited", x.edited)]
             for (k, v) in opt { if let v, !v.isEmpty { rows.append((k, v)) } }
             for (i, r) in rows.enumerated() { out += (i == 0 ? "  - " : "    ") + r.0 + ":" + value(r.1, indent: 6) + "\n" }
@@ -237,7 +243,8 @@ public enum Ideas {
         if let now { y.edited = now }
         var out = items; out[i] = y; return out
     }
-    public static func add(_ items: [Idea], _ text: String, today: String?, now: String?, from: String?, file: String? = nil) -> [Idea] {
+    /// `screen`: app feedback (the dock's feedback button): filed under "App feedback", kind nexus, with the screen it was sent from.
+    public static func add(_ items: [Idea], _ text: String, today: String?, now: String?, from: String?, file: String? = nil, screen: String? = nil) -> [Idea] {
         var t = trim(text).replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
         t = t.replacingOccurrences(of: #"[ \t]+"#, with: " ", options: .regularExpression).replacingOccurrences(of: #"\n{3,}"#, with: "\n\n", options: .regularExpression)
         let photo = file.map { line($0) }.flatMap { $0.isEmpty ? nil : $0 }
@@ -246,6 +253,10 @@ public enum Ideas {
         var x = Idea(id: newId(taken: Set(items.map(\.id))), text: t)
         x.file = photo
         x.added = today; x.from = from.map { line($0) }; x.edited = now
+        if let screen {
+            let sc = line(screen)
+            x.topic = feedbackTopic; x.kind = "nexus"; x.screen = sc.isEmpty ? "Nexus" : sc
+        }
         return items + [x]
     }
 
@@ -306,6 +317,8 @@ public enum Ideas {
         let next = l.dropFirst(4).first
         return next == nil || !(next!.isLetter || next!.isNumber || next! == "_")
     }
+    /// The open app feedback, oldest first.
+    public static func openFeedback(_ items: [Idea]) -> [Idea] { items.filter { $0.isFeedback && $0.done == nil && $0.sameAs == nil } }
     public static func rename(_ items: [Idea], _ id: String, _ title: String, now: String?) -> [Idea] {
         let t = line(title)
         return change(items, id, now: now) { y in guard !t.isEmpty, t != y.shownTitle else { return false }; y.title = t; return true }
@@ -435,8 +448,13 @@ public enum Ideas {
             var y = x
             let title = clip(line(e.title), 120); if !title.isEmpty { y.title = title }
             let note = trim(e.note); if !note.isEmpty && note.lowercased() != (y.title ?? "").lowercased() { y.note = clip(note, 600) } else { y.note = nil }
-            let topic = topicName(e.topic); y.topic = topic.isEmpty ? (y.topic ?? "Other") : topic
-            let kind = trim(e.kind).lowercased(); if kinds.contains(kind) { y.kind = kind }
+            let topic = topicName(e.topic)
+            let kind = trim(e.kind).lowercased()
+            if x.isFeedback { y.topic = x.topic ?? feedbackTopic; y.kind = "nexus" } // app feedback keeps its own topic and kind
+            else {
+                y.topic = topic.isEmpty ? (y.topic ?? "Other") : topic
+                if kinds.contains(kind) { y.kind = kind }
+            }
             let s = trim(e.sameAs); y.sameAs = !s.isEmpty && s != x.id && ids.contains(s) ? s : nil
             y.organised = today
             if let now { y.edited = now }

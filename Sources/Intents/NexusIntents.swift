@@ -176,17 +176,26 @@ struct RingLaptopIntent: AppIntent {
 /// One idea added to nexus-ideas.yaml from outside the Ideas screen (the shortcut): read, add as written, write whole (Ideas.swift).
 @MainActor
 enum IdeasFile {
+    /// `screen`: app feedback (FeedbackSheet), filed under "App feedback" with the screen; `undo`: the bar's message, with Undo.
     /// photo: a data-folder path (Capture/…) the idea points at (the Capture sheet)
-    static func add(_ text: String, store: NexusStore, file photo: String? = nil) -> Bool {
+    static func add(_ text: String, store: NexusStore, file photo: String? = nil, screen: String? = nil, undo: String? = nil) -> Bool {
         guard store.snapshot.isDataFolder, store.snapshot.readOnlyReason == nil else { return false }
         let file = store.folder.appendingPathComponent(Ideas.file)
+        // (the UI check: its ideas are written first, as the Ideas screen would, so the one added here stays)
+        if IdeasModel.testSeed && !IdeasModel.seededThisLaunch { IdeasModel.seededThisLaunch = true; try? FolderAccess.write(file, IdeasModel.seed(Days.today())) }
         let parsed: Ideas.Parsed
         if let cur = try? FolderAccess.read(file) { parsed = Ideas.parse(cur) }
         else { parsed = Ideas.parse(nil, todo: try? FolderAccess.read(store.folder.appendingPathComponent(Ideas.todoFile))) }
         if let e = parsed.error { store.problem = Ideas.file + " " + e + ", so the idea wasn't saved."; return false }
-        let next = Ideas.add(parsed.items, text, today: Days.today(), now: Ideas.stamp(), from: Device.name, file: photo)
+        let next = Ideas.add(parsed.items, text, today: Days.today(), now: Ideas.stamp(), from: Device.name, file: photo, screen: screen)
         guard next != parsed.items else { return false }
-        do { try FolderAccess.write(file, Ideas.serialize(next)); store.didWrite(); return true } catch { store.problem = "Couldn't save \(Ideas.file): \(error.localizedDescription)"; return false }
+        let before = (try? FolderAccess.read(file)) ?? Ideas.serialize(parsed.items)
+        let after = Ideas.serialize(next)
+        do {
+            try FolderAccess.write(file, after); store.didWrite()
+            if let undo { store.toast = NexusStore.Toast(message: undo, change: Change(file: Ideas.file, before: before, after: after, message: undo)) }
+            return true
+        } catch { store.problem = "Couldn't save \(Ideas.file): \(error.localizedDescription)"; return false }
     }
 }
 
