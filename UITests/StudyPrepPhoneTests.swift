@@ -126,7 +126,7 @@ final class StudyPrepPhoneTests: XCTestCase {
         sleep(2)
         let picker = el("settings-day-start")
         n = 0
-        while !(picker.exists && picker.isHittable) && n < 16 { app.swipeUp(velocity: .slow); n += 1 }
+        while !(picker.exists && picker.isHittable) && n < 30 { app.swipeUp(velocity: .slow); n += 1 }
         XCTAssertTrue(picker.isHittable, "no Day starts at in Settings › About")
         shot("phone-day-start-settings")
         // no floating + on Settings: it covered the picker's value
