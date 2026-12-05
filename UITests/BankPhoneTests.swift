@@ -30,6 +30,40 @@ final class BankPhoneTests: XCTestCase {
 
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
 
+    /// Study's units, below the subject's tools (StudyShelf.swift)
+    func reachUnits(timeout: TimeInterval = 10) -> Bool { reachRow("study-theme-R1", timeout: timeout) }
+
+    /// A row of the Study page, which opens with the subject's tools: wait for the page, then swipe its list (down the page
+    /// first, then back up) until the row is on screen (a list only builds the rows near the screen)
+    func reachRow(_ id: String, timeout: TimeInterval = 10) -> Bool {
+        let row = el(id)
+        let shelf = el("shelf-learn")
+        let start = Date()
+        while !row.exists && !shelf.exists && Date().timeIntervalSince(start) < timeout { sleep(1) }
+        var index: Int?
+        var n = 0
+        while !(row.exists && row.isHittable) && n < 14 {
+            if index == nil {
+                let probe = shelf.exists ? shelf : row
+                if probe.exists {
+                    let p = CGPoint(x: probe.frame.midX, y: probe.frame.midY)
+                    index = app.collectionViews.allElementsBoundByIndex.lastIndex { $0.frame.contains(p) }
+                }
+            }
+            let list = index.map { app.collectionViews.element(boundBy: $0) } ?? app.collectionViews.firstMatch
+            if row.exists {
+                if row.frame.midY < list.frame.midY { list.swipeDown() } else { list.swipeUp() }
+            } else if n < 6 {
+                list.swipeUp()
+            } else {
+                list.swipeDown()
+            }
+            sleep(1)
+            n += 1
+        }
+        return row.waitForExistence(timeout: 2)
+    }
+
     func tap(_ id: String, _ why: String) {
         var e = el(id)
         if !e.waitForExistence(timeout: 8) { e = app.buttons[id].firstMatch }
@@ -70,7 +104,7 @@ final class BankPhoneTests: XCTestCase {
         tap("sidebar-Study", "no Study row")
         sleep(2)
         tap("study-page-chemistry-hl", "no Study page row for Chemistry HL")
-        XCTAssertTrue(el("study-theme-R1").waitForExistence(timeout: 10), "no units on the Study page")
+        XCTAssertTrue(reachUnits(timeout: 10), "no units on the Study page")
 
         tap("study-bank", "no Question bank on the Study page")
         XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 10), "the question bank didn't open")
@@ -221,7 +255,7 @@ final class BankPhoneTests: XCTestCase {
         tap("sidebar-Study", "no Study row")
         sleep(2)
         tap("study-page-chemistry-hl", "no Study page row for Chemistry HL")
-        XCTAssertTrue(el("study-theme-R1").waitForExistence(timeout: 10), "no units on the Study page")
+        XCTAssertTrue(reachUnits(timeout: 10), "no units on the Study page")
         tap("study-bank", "no Question bank on the Study page")
         XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 10), "the question bank didn't open")
         sleep(2)
