@@ -198,6 +198,10 @@ struct Sidebar: View {
             if s.isDataFolder && TimeTracker.shared.current != nil {
                 Section { SidebarTimerRow() }
             }
+            // what you started and is still going: a practice oral, a drill round (Common/RunningNow.swift)
+            if !RunningNow.shared.runs.isEmpty {
+                Section { RunningNowRows(selection: $selection) }
+            }
             // the places in his order (nexus.yaml's sidebar:, Edit sidebar), each shown, shown while it has something new, or
             // under More (the improvements plan's navigation, Dec 2026)
             Section {
