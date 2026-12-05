@@ -6,8 +6,9 @@ import NexusCore
 /// no Claude). Nothing when the subject has no bank or nothing is alike. A question opens on its page in the bank.
 struct ClassCoversSection: View {
     let path: String
+    /// loaded by the page (`load`): a .task here would never run while there is nothing to show
+    @Binding var found: Found?
     @Environment(NexusStore.self) private var store
-    @State private var found: Found?
 
     struct Unit: Equatable, Identifiable { var code: String; var title: String; var status: String; var id: String { code } }
     struct Q: Equatable, Identifiable { var paper: String; var q: String; var title: String; var topics: String; var id: String { paper + "#" + q } }
@@ -46,7 +47,6 @@ struct ClassCoversSection: View {
                 } header: { Text("What the class covered") } footer: { Text("From its words and your question bank: practise these.") }
             }
         }
-        .task(id: path) { await load() }
     }
 
     /// one task in the subject to practise what the class covered, its questions in the note (the laptop's "make a practice task")
@@ -86,16 +86,15 @@ struct ClassCoversSection: View {
         }
     }
 
-    private func load() async {
-        let folder = store.folder, p = path
+    static func load(path p: String, folder: URL) async -> Found? {
         for _ in 0..<30 {
-            guard let v = try? await Task.detached(priority: .utility) { try SharedBackend.shared.call("readingRecording", [("path", .string(p))], folder: folder) }.value else { return }
+            guard let v = try? await Task.detached(priority: .utility) { try SharedBackend.shared.call("readingRecording", [("path", .string(p))], folder: folder) }.value else { return nil }
             // the bank's words are read the first time: ask again
             if let b = v["building"], b != .null, b["error"] == nil {
                 try? await Task.sleep(for: .seconds(1))
                 continue
             }
-            guard let subject = v["subject"]?.string else { return }
+            guard let subject = v["subject"]?.string else { return nil }
             let units = (v["units"]?.array ?? []).compactMap { u -> Unit? in
                 guard let c = u["code"]?.string else { return nil }
                 return Unit(code: c, title: u["title"]?.string ?? "", status: u["status"]?.string ?? "")
@@ -104,8 +103,8 @@ struct ClassCoversSection: View {
                 guard let paper = q["paper"]?.string, let n = q["q"]?.string else { return nil }
                 return Q(paper: paper, q: n, title: q["title"]?.string ?? "", topics: (q["topics"]?.array ?? []).compactMap(\.string).joined(separator: " · "))
             }
-            found = Found(subject: subject, units: units, questions: qs)
-            return
+            return Found(subject: subject, units: units, questions: qs)
         }
+        return nil
     }
 }

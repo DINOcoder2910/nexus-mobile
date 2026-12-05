@@ -12,7 +12,8 @@ struct ProjectQuestionsCard: View {
     struct Ask: Identifiable, Equatable { var id: String; var project: String; var question: String; var note: String? }
 
     var body: some View {
-        Group {
+        // a VStack, not a Group: a .task on an empty Group never runs, so the card would never load
+        VStack(spacing: 0) {
             if !asks.isEmpty {
                 Card(title: "Questions from your projects", count: asks.count, icon: "questionmark.bubble") {
                     ForEach(asks.prefix(5)) { a in row(a) }

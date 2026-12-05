@@ -6,6 +6,8 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 
 ## Before you push (the rules the lessons below gave)
 
+- A `.task` / `.onAppear` that loads what decides whether a view shows goes on a view that is always there, never on a `Group { if !x.isEmpty { … } }` (an empty Group has nothing to attach it to, so it never runs and the card never appears).
+- A UI test that looks for text the backend copies out of a file (a quote checked against a book) looks for the words as the file has them ("they do not rebel" mid-sentence, not "They").
 - Code that isn't a View and calls into a `@MainActor` class (`EnglishLibrary`, `SpanishLibrary`, …) is `@MainActor` itself. That includes reading `RecordingDemo.on` (main actor) from a plain enum's static var.
 - Every NexusCore type the app constructs (`Type(`, `.init(`) has a public init; an implicit memberwise one is internal.
 - No `x?.a = x?.…` on a `var` struct in one statement (overlapping access): read into a local first.
