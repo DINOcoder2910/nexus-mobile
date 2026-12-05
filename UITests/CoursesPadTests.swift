@@ -77,7 +77,9 @@ final class CoursesPadTests: XCTestCase {
             let unit = el("study-unit-1.1")
             if unit.waitForExistence(timeout: 5) {
                 unit.tap()
-                XCTAssertTrue(el("unit-learn").waitForExistence(timeout: 10), "a course unit has no Learn it")
+                let learn = el("unit-learn").waitForExistence(timeout: 10)
+                if !learn { shot("pad-courses-unit") }
+                XCTAssertTrue(learn, "a course unit has no Learn it")
                 shot("pad-courses-learn")
             }
         }

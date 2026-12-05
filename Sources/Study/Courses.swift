@@ -144,34 +144,25 @@ struct CoursesView: View {
     }
 }
 
-/// A course subject's unit: what to learn it from (its lectures in `study/course.yaml`, the laptop's Learn it row).
+/// A course subject's unit: what to learn it from (its lectures in `study/course.yaml`, the laptop's Learn it row). The unit
+/// page loads the links (UnitPage.loadLearn): a `.task` on an empty Group never runs (docs/ci-lessons.md).
 struct CourseLearnSection: View {
-    @Environment(NexusStore.self) private var store
     @Environment(\.openURL) private var openURL
-    let workstreamId: String
-    let code: String
-    @State private var links: [JSONValue] = []
+    let links: [JSONValue]
 
     var body: some View {
-        Group {
-            if !links.isEmpty {
-                Section {
-                    ForEach(Array(links.enumerated()), id: \.offset) { _, l in
-                        if let u = l["url"]?.string.flatMap(URL.init(string:)) {
-                            Button { openURL(u) } label: {
-                                Label(l["title"]?.string ?? "Lectures", systemImage: CourseLinks.icon(l["kind"]?.string))
-                            }
+        if !links.isEmpty {
+            Section {
+                ForEach(Array(links.enumerated()), id: \.offset) { _, l in
+                    if let u = l["url"]?.string.flatMap(URL.init(string:)) {
+                        Button { openURL(u) } label: {
+                            Label(l["title"]?.string ?? "Lectures", systemImage: CourseLinks.icon(l["kind"]?.string))
                         }
+                        .accessibilityIdentifier("unit-learn")
                     }
-                } header: {
-                    SectionTitle(title: "Learn it")
                 }
-                .accessibilityIdentifier("unit-learn")
-            }
-        }
-        .task(id: code) {
-            if case .success(let v) = await ChemP1.call("studyUnit", [("id", .string(workstreamId)), ("code", .string(code))], folder: store.folder) {
-                links = v["learn"]?.array ?? []
+            } header: {
+                SectionTitle(title: "Learn it")
             }
         }
     }
