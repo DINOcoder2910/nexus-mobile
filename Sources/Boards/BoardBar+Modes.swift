@@ -123,7 +123,12 @@ extension BoardBar {
         lead.spacing = 0
         lead.addArrangedSubview(icon(b.isSidePane ? "xmark" : "chevron.backward", b.isSidePane ? "Close this pane" : "Close the board") { [weak b] in b?.close() })
         if b.onSidebar != nil { lead.addArrangedSubview(icon("sidebar.left", "Sidebar") { [weak b] in b?.onSidebar?() }) }
-        if !folded && !tight, let nav = pageArrows(b) { lead.addArrangedSubview(nav) }
+        // (not on a printout's board: its page and zoom pills and paper buttons fill the row, and the arrows pushed the zoom pill
+        // off it, Dec 5 train 2 PdfZoomTests; its pages are still in the title menu and on ⌃⇟ / ⌃⇞)
+        if !folded && !tight && b.pdfs.isEmpty, let nav = pageArrows(b) {
+            nav.setContentCompressionResistancePriority(.defaultLow - 1, for: .horizontal)
+            lead.addArrangedSubview(nav)
+        }
         topRow.addArrangedSubview(lead)
 
         let trail = UIStackView()
