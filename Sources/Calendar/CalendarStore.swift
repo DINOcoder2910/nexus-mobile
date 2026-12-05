@@ -129,12 +129,17 @@ final class CalendarStore {
         let predicate = ek.predicateForEvents(withStart: s, end: lastDay, calendars: shown)
         let found: [EKEvent] = ek.events(matching: predicate)
         var list: [CalEvent] = []
-        for e in found { list.append(Self.make(e, fallback: s)) }
+        for e in found where !Self.isStudyBlock(e) { list.append(Self.make(e, fallback: s)) }
         list.sort(by: Self.before)
         if cache.count > 40 { cache = [:] }
         cache[key] = list
         return list
     }
+
+    /// What the laptop writes under a study block (nexus calblocks.rs): a task planned at a time, copied to his calendar so other
+    /// calendars show the plan. The task shows here already, so its block is left out, as the laptop leaves it out of its own lists.
+    static let studyBlockMark = "Move or change it in Nexus: this event follows your plan."
+    static func isStudyBlock(_ e: EKEvent) -> Bool { e.notes?.contains(studyBlockMark) == true }
 
     private static func make(_ e: EKEvent, fallback: Date) -> CalEvent {
         let start: Date = e.startDate ?? fallback
