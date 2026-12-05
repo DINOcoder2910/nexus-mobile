@@ -57,7 +57,9 @@ final class CoursesPadTests: XCTestCase {
         shot("pad-courses-list")
 
         reach("course-start-calculus", "no Start on Calculus", in: app.collectionViews.element(boundBy: 1))
-        XCTAssertTrue(app.navigationBars["Calculus"].waitForExistence(timeout: 15), "Start didn't open Calculus's Study page")
+        // the subject's Study page is titled "Calculus · Study" (StudyPage's navigationTitle), not "Calculus"
+        let page = app.navigationBars.matching(NSPredicate(format: "identifier BEGINSWITH 'Calculus'")).firstMatch
+        XCTAssertTrue(page.waitForExistence(timeout: 15), "Start didn't open Calculus's Study page")
         sleep(1)
         shot("pad-courses-started")
 
