@@ -130,6 +130,8 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 
 ## Writing UI tests
 
+- **Dec 5: `ClaudeChatPhoneTests.testClaudeInMore` "no Claude row in More"** (iPad train 1, bb1133b, PR #130). #107 made the places one ordered list and the train added Messages (after Mail) and YouTube (after Ideas), so Claude, the last place, started below the fold on the iPhone's More, where the list makes no row. Fix: the test swipes More up until the row can be tapped. Adding a sidebar row: run the "A new sidebar row" check above on the iPhone's More too.
+
 - **Dec 4: `EnglishPadTests.testWriteAndMarkOnTheIPad` "English didn't open"** (ui on 92c300f, PR #113 with main's #104 merged in). It reached the Study page's English link only by swiping down, but Practise now and the unit bars above it can push the link below the screen. Fix: `openEnglish()` swipes toward the link's frame (up when it is below the middle). A test that scrolls to a row swipes toward it, never one way only. The same run also timed out evaluating UI queries in `BankTests` and `MathsPrepTests` at steps that passed on 49d8ee4: the iPad step took 2 hours for 25 tests, and the app's hang watch logged 2-10 s main-thread stalls in plain SwiftUI layout.
 
 - **Dec 4: `BankPhoneTests` "the paper's board didn't open (no + in the tool pill)"** (ui on 0205adc and f874fc5, PR #113). Hard now shows the why picker, so the question page is longer; after the booklet closed, Write on it sat at y 14-66, under the navigation bar (62-116). XCTest still called it hittable, so `tap` tapped the bar and nothing opened (the hierarchy attachment shows the frames). Fix: the phone's `tap` also scrolls until the element's top is below the navigation bar.
