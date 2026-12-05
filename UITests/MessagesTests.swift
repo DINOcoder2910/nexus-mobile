@@ -111,7 +111,14 @@ class MessagesTests: XCTestCase {
         decline.tap()
         XCTAssertTrue(bubble("call me later").waitForExistence(timeout: 12), "she heard you said not now")
         // pin her plan for both of us (long press › Pin for everyone); mute the chat on this device
-        bubble("Unit 8 tonight").press(forDuration: 1.0)
+        // her reply can sit under the top bar once the keyboard is up (CI: "Not hittable"): put the keyboard away,
+        // bring it down into view, and press its lower half (her words, not the quote above them)
+        let hers = bubble("Unit 8 tonight")
+        let hide = app.keyboards.buttons["Hide keyboard"].firstMatch
+        if hide.exists && hide.isHittable { hide.tap() }
+        let log = app.scrollViews["msg-log"]
+        if !hers.isHittable && log.exists { log.swipeDown(velocity: .slow) }
+        hers.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)).press(forDuration: 1.0)
         let pin = app.buttons["Pin for everyone"]
         XCTAssertTrue(pin.waitForExistence(timeout: 5), "Pin in the menu")
         pin.tap()

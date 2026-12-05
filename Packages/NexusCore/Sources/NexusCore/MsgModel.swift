@@ -26,7 +26,10 @@ public struct MsgPoll: Equatable {
     public var q: String
     public var multi: Bool
     public var opts: [MsgReaction]
-    public init(q: String, multi: Bool, opts: [MsgReaction]) { self.q = q; self.multi = multi; self.opts = opts }
+    /// a quiz: the right answer's place, and why (shown once you've answered; each person's first answer counts)
+    public var answer: Int? = nil
+    public var why: String? = nil
+    public init(q: String, multi: Bool, opts: [MsgReaction], answer: Int? = nil, why: String? = nil) { self.q = q; self.multi = multi; self.opts = opts; self.answer = answer; self.why = why }
 }
 
 /// a Nexus task shared into a chat (msg.rs `card`): a friend can add it to their own Nexus
@@ -63,6 +66,8 @@ public struct MsgItem: Identifiable, Equatable {
     public var poll: MsgPoll? = nil
     /// a shared task
     public var card: MsgCard? = nil
+    /// disappearing messages: when it goes (ms), from the chat's timer when it was sent
+    public var expires: Double? = nil
 }
 
 public enum MsgModel {
@@ -127,8 +132,33 @@ public enum MsgModel {
     }
 
     /// The chat as shown: its messages, oldest first. `members`: the conversation's members (for read ticks).
-    public static func fold(lines: [JSONValue], me: String, members: [String], nameOf: (String) -> String) -> [MsgItem] {
+    /// the chat's disappearing-messages timer now (seconds, 0 off), as msg.rs
+    public static func timer(_ lines: [JSONValue]) -> Double {
+        lines.last(where: { str($0["m"], "t") == "timer" }).map { max(0, $0["m"]?["secs"]?.number ?? 0) } ?? 0
+    }
+    /// the ids of lines to drop from this device's history: messages whose time is up and what pointed at them (msg.rs `prune`)
+    public static func expired(_ lines: [JSONValue], now: Double) -> Set<String> {
+        var timer = 0.0, gone = Set<String>()
+        for l in lines {
+            let t = str(l["m"], "t")
+            if t == "timer" { timer = l["m"]?["secs"]?.number ?? 0 }
+            else if ["text", "file", "broken", "poll"].contains(t), timer > 0, (l["at"]?.number ?? 0) + timer * 1000 <= now { gone.insert(str(l, "id")) }
+        }
+        if gone.isEmpty { return gone }
+        for l in lines where gone.contains(str(l["m"], "to")) { gone.insert(str(l, "id")) }
+        return gone
+    }
+    public static func timerWord(_ secs: Double) -> String {
+        let s = Int(secs)
+        if s % (7 * 86400) == 0 && s >= 7 * 86400 { let w = s / (7 * 86400); return w == 1 ? "1 week" : "\(w) weeks" }
+        if s % 86400 == 0 { let d = s / 86400; return d == 1 ? "1 day" : "\(d) days" }
+        if s % 3600 == 0 { let h = s / 3600; return h == 1 ? "1 hour" : "\(h) hours" }
+        let m = max(1, s / 60); return m == 1 ? "1 minute" : "\(m) minutes"
+    }
+
+    public static func fold(lines: [JSONValue], me: String, members: [String], nameOf: (String) -> String, now: Double = Date().timeIntervalSince1970 * 1000) -> [MsgItem] {
         var msgs: [MsgItem] = []
+        var timer = 0.0
         let myName = nameOf(me)
         var at: [String: Int] = [:]
         var reads: [String: Double] = [:]
@@ -158,16 +188,28 @@ public enum MsgModel {
                                     replyName: replyName, replyText: replyText, edited: false, deleted: false, reactions: [], read: false, call: false, missed: false,
                                     mention: from != me && mentions(str(b, "text"), myName), fwd: b?["fwd"]?.bool == true,
                                     card: str(b?["card"], "kind") == "task" ? MsgCard(title: str(b?["card"], "title"), due: b?["card"]?["due"]?.string) : nil))
+                if timer > 0 { msgs[msgs.count - 1].expires = when + timer * 1000 }
+            case "timer":
+                timer = max(0, b?["secs"]?.number ?? 0)
+                let who = from == me ? "You" : nameOf(from)
+                at[id] = msgs.count
+                msgs.append(MsgItem(id: id, from: from, name: nameOf(from), mine: from == me, system: true, at: when,
+                                    text: timer > 0 ? "\(who) turned on disappearing messages: \(timerWord(timer))" : "\(who) turned off disappearing messages",
+                                    gist: "", file: nil, broken: false, replyName: nil, replyText: nil, edited: false, deleted: false, reactions: [], read: false,
+                                    call: false, missed: false))
             case "poll":
                 var opts: [MsgReaction] = []
                 for o in b?["opts"]?.array ?? [] { if let t = o.string { opts.append(MsgReaction(emoji: t, who: [])) } }
                 at[id] = msgs.count
                 msgs.append(MsgItem(id: id, from: from, name: nameOf(from), mine: from == me, system: false, at: when, text: "", gist: gist(b), file: nil, broken: false,
                                     replyName: nil, replyText: nil, edited: false, deleted: false, reactions: [], read: false, call: false, missed: false,
-                                    poll: MsgPoll(q: str(b, "q"), multi: b?["multi"]?.bool == true, opts: opts)))
+                                    poll: MsgPoll(q: str(b, "q"), multi: b?["multi"]?.bool == true, opts: opts, answer: b?["answer"]?.number.map { Int($0) },
+                                                  why: b?["why"]?.string.flatMap { $0.isEmpty ? nil : $0 })))
+                if timer > 0 { msgs[msgs.count - 1].expires = when + timer * 1000 }
             case "vote":
                 // one vote per person: the latest replaces theirs
                 guard let i = at[str(b, "to")], var p = msgs[i].poll else { continue }
+                if p.answer != nil && p.opts.contains(where: { $0.who.contains(from) }) { continue }
                 for k in p.opts.indices { p.opts[k].who.removeAll { $0 == from } }
                 var n = 0
                 for v in b?["picks"]?.array ?? [] {
@@ -231,7 +273,7 @@ public enum MsgModel {
             let t = msgs[i].at
             msgs[i].read = !others.isEmpty && others.allSatisfy { (reads[$0] ?? 0) >= t }
         }
-        return msgs
+        return msgs.filter { ($0.expires ?? .infinity) > now }
     }
 
     /// "https://host:8443#nx-…" (an invite as the laptop makes it) split into the server and the code
