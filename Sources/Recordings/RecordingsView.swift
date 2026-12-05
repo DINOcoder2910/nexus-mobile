@@ -104,7 +104,7 @@ struct RecordingsView: View {
     private func subtitle(_ e: Recordings.Entry) -> String {
         var parts: [String] = []
         if let d = e.meta.startedDate { parts.append(RecordingWhen.nice(d)) }
-        parts.append(Recordings.clock(e.meta.duration))
+        parts.append(Recordings.length(e.meta.duration))
         if let s = e.meta.subject, let w = store.workstream(s) { parts.append(w.name) }
         parts.append(rec.working[e.path] ?? e.status.label)
         return parts.joined(separator: " · ")
@@ -257,7 +257,7 @@ struct RecordingPage: View {
                 Label(m.kind.word + (m.video != nil ? " (filmed)" : ""), systemImage: m.video != nil ? "video" : m.kind.icon)
                     .font(.subheadline).foregroundStyle(.secondary)
                 Text(m.title).font(.title2.weight(.semibold))
-                Text([m.startedDate.map { RecordingWhen.nice($0) }, Recordings.clock(m.duration), m.device].compactMap { $0 }.joined(separator: " · "))
+                Text([m.startedDate.map { RecordingWhen.nice($0) }, Recordings.length(m.duration), m.device].compactMap { $0 }.joined(separator: " · "))
                     .font(.footnote).foregroundStyle(.secondary)
             }
             if let v = m.video, FileManager.default.fileExists(atPath: folder.appendingPathComponent(v).path), let player {
