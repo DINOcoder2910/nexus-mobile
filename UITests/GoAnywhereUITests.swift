@@ -150,6 +150,13 @@ extension GoAnywherePadTests {
         XCTAssertTrue(filed.waitForExistence(timeout: 10), "nothing was filed")
         XCTAssertGreaterThanOrEqual(app.descendants(matching: .any).matching(identifier: "sayit-added").count, 3, "two tasks and an idea")
         shot("sayit-filed")
+        // one tap takes it all back
+        let undo = app.buttons["sayit-undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 3), "no Undo after filing")
+        undo.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["sayit-undone"].firstMatch.waitForExistence(timeout: 5), "Undo said nothing")
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "sayit-added").count, 0, "the filed list stayed after Undo")
+        shot("sayit-undone")
     }
 
     /// Exams, from the box: each class subject with its exam or Set the day.
