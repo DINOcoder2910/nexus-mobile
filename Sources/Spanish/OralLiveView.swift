@@ -25,7 +25,7 @@ struct OralLivePage: View {
                         .font(.nx(.callout)).foregroundStyle(.secondary)
                 }
                 ForEach(Array(pieces.enumerated()), id: \.offset) { i, p in
-                    piece(i, p).accessibilityIdentifier("oral-live-piece")
+                    piece(i, p)
                 }
                 if busy { HStack { ProgressView(); Text("Checking…").foregroundStyle(.secondary) } }
                 if !problem.isEmpty { Label(problem, systemImage: "exclamationmark.triangle").font(.nx(.callout)).foregroundStyle(Theme.late) }
@@ -104,6 +104,7 @@ struct OralLivePage: View {
             if fixed { Text("fixed").foregroundStyle(Theme.accent) }
         }
         .font(.nx(.callout))
+        .accessibilityElement(children: .combine)
         .accessibilityIdentifier(fixed ? "oral-live-fixed" : "oral-live-mark")
     }
 
