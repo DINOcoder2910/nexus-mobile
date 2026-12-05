@@ -114,4 +114,18 @@ final class LearnPadTests: XCTestCase {
         crumb.tap()
         XCTAssertTrue(el("study-learn").waitForExistence(timeout: 10), "the crumb didn't go back to Study")
     }
+
+    /// Study › Learn › Workbench opens the laptop's Economics workbench in the same page; a case works there
+    func testEconomicsWorkbenchOnTheIPad() {
+        launch(["-NexusTestEcon"])
+        openStudy("study-page-economics-hl")
+        let row = el("study-bench")
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "no Workbench row")
+        row.tap()
+        XCTAssertTrue(el("learn-web").waitForExistence(timeout: 15), "the workbench page didn't open")
+        XCTAssertTrue(webText("Economics workbench").waitForExistence(timeout: 25), "the workbench didn't show")
+        let rateCut = webButton("An interest rate cut")
+        if rateCut.waitForExistence(timeout: 5) { rateCut.tap(); sleep(1) }
+        shot("pad-learn-workbench")
+    }
 }

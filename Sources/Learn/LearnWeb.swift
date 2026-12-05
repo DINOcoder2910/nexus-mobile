@@ -11,14 +11,16 @@ import WebKit
 /// from a `nexus-learn:` address, which also serves a lesson's clips from the folder (`/file/<path>`).
 struct LearnView: View {
     let workstream: Workstream
+    /// where the page starts: "" the course map, or a subject's workbench (`econ:bench`, `physics:bench`, `maths:bench`)
+    var at = ""
     @Environment(NexusStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        LearnWebView(workstream: workstream, folder: store.folder, dark: scheme == .dark) { msg in handle(msg) }
+        LearnWebView(workstream: workstream, at: at, folder: store.folder, dark: scheme == .dark) { msg in handle(msg) }
             .ignoresSafeArea(.container, edges: .bottom)
-            .navigationTitle("Learn")
+            .navigationTitle(at.isEmpty ? "Learn" : "Workbench")
             .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -37,6 +39,7 @@ struct LearnView: View {
 
 struct LearnWebView: UIViewRepresentable {
     let workstream: Workstream
+    var at = ""
     let folder: URL
     let dark: Bool
     let onHost: ([String: Any]) -> Void
@@ -65,6 +68,7 @@ struct LearnWebView: UIViewRepresentable {
             URLQueryItem(name: "ws", value: workstream.id), URLQueryItem(name: "name", value: workstream.name),
             URLQueryItem(name: "theme", value: dark ? "dark" : "light"), URLQueryItem(name: "color", value: dark ? hex.dark : hex.light),
         ]
+        if !at.isEmpty { q.queryItems?.append(URLQueryItem(name: "at", value: at)) }
         if let url = URL(string: "\(LearnBridge.scheme)://app/learn.html?\(q.percentEncodedQuery ?? "")") { web.load(URLRequest(url: url)) }
         return web
     }

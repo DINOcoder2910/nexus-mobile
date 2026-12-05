@@ -57,6 +57,13 @@ struct StudyShelfSections: View {
             // the laptop's Learn, whole: every unit's lessons, live figures, checks, the tutor and notes (Sources/Learn/LearnWeb.swift)
             NavigationLink { LearnView(workstream: study.workstream) } label: { row("Learn the course", "every unit: lessons, live figures, checks", "graduationcap") }
                 .accessibilityIdentifier("study-learn")
+            // the laptop's workbench for the subject, inside the same page (nexus desktop/src/learn/pad/benches.tsx)
+            if let bench: String = econ ? "econ:bench" : study.isPhysics ? "physics:bench" : maths ? "maths:bench" : nil {
+                NavigationLink { LearnView(workstream: study.workstream, at: bench) } label: {
+                    row("Workbench", econ ? "a market or a policy, every lens on it" : maths ? "a function or equation, every tool on it" : "a setup, every quantity worked out", "slider.horizontal.3")
+                }
+                .accessibilityIdentifier("study-bench")
+            }
         }
         if spanish {
             NavigationLink { SpanishHost(workstreamId: workstreamId) { SpanishTextTypesList(workstreamId: workstreamId) } } label: {
