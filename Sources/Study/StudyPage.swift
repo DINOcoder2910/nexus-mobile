@@ -596,8 +596,16 @@ struct UnitDetailView: View {
     @State private var browsing = false
     @State private var bankOpen = false
     @State private var classes: [UnitClass] = []
+    @State private var learn: [JSONValue] = []
 
     struct UnitClass: Equatable { var path: String; var title: String; var when: String }
+
+    /// a course unit's Learn it links (studyUnit's `learn`), loaded by the page itself: a .task on the section's empty Group never ran (run 6)
+    private func loadLearn() async {
+        if case .success(let v) = await ChemP1.call("studyUnit", [("id", .string(workstreamId)), ("code", .string(code))], folder: store.folder) {
+            learn = v["learn"]?.array ?? []
+        }
+    }
 
     /// the class recordings that covered this unit (nexus reading.rs readingUnitClasses through SharedBackend; no Claude)
     private func loadClasses() async {
@@ -660,6 +668,8 @@ struct UnitDetailView: View {
                     }
                 } header: { Text("From class") } footer: { Text("The class recordings whose words match this unit, from your question bank.") }
             }
+            // a course unit's lectures, high on the page (a List builds a row only once it is near the screen: run 6, Dec 5)
+            CourseLearnSection(links: learn)
             UnitBankSection(workstreamId: workstreamId, code: code) { bankOpen = true }
             Section {
                 if list.isEmpty {
@@ -676,10 +686,10 @@ struct UnitDetailView: View {
                         .font(.nx(.callout))
                 }
             }
-            CourseLearnSection(workstreamId: workstreamId, code: code)
         }
         .listStyle(.insetGrouped)
         .task(id: code) { await loadClasses() }
+        .task(id: "learn " + code) { await loadLearn() }
         .navigationTitle(code)
         .navigationBarTitleDisplayMode(.inline)
         .quickLookPreview($preview)

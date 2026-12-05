@@ -5,6 +5,9 @@ import NexusCore
 /// asks (how to start the first time, files that would be deleted). The sections sit inside SettingsView's Form.
 struct SyncSettings: View {
     @Environment(SyncService.self) private var sync
+    @Environment(NexusStore.self) private var store
+    /// With the Duo shut's rows, loaded here on a row that is always there (a .task on its own empty section would never run)
+    @State private var duoJobs: [DuoShutSection.Job] = []
 
     var body: some View {
         Section {
@@ -16,6 +19,7 @@ struct SyncSettings: View {
                     .autocorrectionDisabled()
                     .multilineTextAlignment(.trailing)
             }
+            .task { duoJobs = await DuoShutSection.load(folder: store.folder) }
             LabeledContent("Hub token") {
                 SecureField("Hub token", text: Binding(get: { sync.token }, set: { sync.setToken($0) }), prompt: Text("Paste it here"))
                     .textInputAutocapitalization(.never)
@@ -88,7 +92,7 @@ struct SyncSettings: View {
                 SectionTitle(title: "Not synced", count: sync.problems.count)
             }
         }
-        DuoShutSection()
+        DuoShutSection(jobs: duoJobs)
     }
 
     private func firstSync(_ s: FirstSyncSummary) -> some View {
@@ -159,32 +163,27 @@ struct SyncSettings: View {
 /// With the Duo shut (the laptop's Settings › Sync): what the G14 last did for this iPad (the plan usage, the Atlas copy, Schoology
 /// homework into tasks) and when, from the files those jobs keep (nexus `desktop/backend` elsewhere.rs through SharedBackend).
 struct DuoShutSection: View {
-    @Environment(NexusStore.self) private var store
-    @State private var jobs: [Job] = []
+    let jobs: [Job]
 
     struct Job: Identifiable, Equatable { var id: String; var label: String; var line: String }
 
     var body: some View {
-        Group {
-            if !jobs.isEmpty {
-                Section {
-                    ForEach(jobs) { j in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(j.label).font(.nx(.body))
-                            Text(j.line).font(.nx(.caption)).foregroundStyle(.secondary)
-                        }
-                        .accessibilityElement(children: .combine)
-                        .accessibilityIdentifier("sync-job-\(j.id)")
+        if !jobs.isEmpty {
+            Section {
+                ForEach(jobs) { j in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(j.label).font(.nx(.body))
+                        Text(j.line).font(.nx(.caption)).foregroundStyle(.secondary)
                     }
-                } header: { Text("With the Duo shut") } footer: { Text("What keeps this iPad going while the laptop is closed, and who did it last.") }
-            }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("sync-job-\(j.id)")
+                }
+            } header: { Text("With the Duo shut") } footer: { Text("What keeps this iPad going while the laptop is closed, and who did it last.") }
         }
-        .task { await load() }
     }
 
-    private func load() async {
-        let folder = store.folder
-        guard let v = try? await Task.detached(priority: .utility) { try SharedBackend.shared.call("elsewhere", [], folder: folder) }.value else { return }
+    static func load(folder: URL) async -> [Job] {
+        guard let v = try? await Task.detached(priority: .utility) { try SharedBackend.shared.call("elsewhere", [], folder: folder) }.value else { return [] }
         var out: [Job] = []
         for j in v["jobs"]?.array ?? [] {
             guard let id = j["id"]?.string, let at = j["at"]?.string else { continue }
@@ -192,7 +191,7 @@ struct DuoShutSection: View {
             let line: String = "\(j["note"]?.string ?? ""), by \(j["by"]?.string ?? "?"), \(when)"
             out.append(Job(id: id, label: j["label"]?.string ?? id, line: line))
         }
-        jobs = out
+        return out
     }
 
     static func ago(_ iso: String) -> String {

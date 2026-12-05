@@ -23,11 +23,14 @@ struct LookAlikesCard: View {
                         HStack(spacing: 8) { side(pair.0, drop: pair.1); side(pair.1, drop: pair.0) }
                         VStack(spacing: 8) { side(pair.0, drop: pair.1); side(pair.1, drop: pair.0) }
                     }
+                    // a container's id is taken by everything inside it unless it contains them (docs/ci-lessons.md): Keep this keeps its own
+                    .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("look-alike")
                 }
             }
             .padding(12)
             .background(Kit.rests, in: RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous))
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("look-alikes")
         }
     }

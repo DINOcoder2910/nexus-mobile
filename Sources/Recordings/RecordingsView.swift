@@ -186,6 +186,7 @@ struct RecordingPage: View {
     @State private var transcript: Recordings.Transcript?
     @State private var proposal: Recordings.Proposal?
     @State private var filed: Recordings.Filed?
+    @State private var covers: ClassCoversSection.Found?
     @State private var player: AVPlayer?
     @State private var playing = false
     @State private var dateSheet: Recordings.ProposedDate?
@@ -207,7 +208,7 @@ struct RecordingPage: View {
                 }
                 if filed == nil, proposal != nil { review }
                 if let f = filed, let p = proposal { filedSection(p, f) }
-                if m.kind == .lesson, transcript != nil { ClassCoversSection(path: path) }
+                if m.kind == .lesson, transcript != nil { ClassCoversSection(path: path, found: $covers) }
                 if !m.pins.isEmpty || !(proposal?.moments.isEmpty ?? true) { momentsSection(m) }
                 if !m.pictures.isEmpty { picturesSection(m) }
                 if let t = transcript { transcriptSection(t) }
@@ -218,6 +219,10 @@ struct RecordingPage: View {
         .navigationTitle(meta?.title ?? "Recording")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { load(); if let at = startAt { seek(at) } }
+        .task(id: "\(path)|\(meta?.kind == .lesson)") {
+            guard meta?.kind == .lesson else { return }
+            covers = await ClassCoversSection.load(path: path, folder: store.folder)
+        }
         .onChange(of: rec.version) { _, _ in load() }
         .onDisappear { player?.pause() }
         .sheet(item: Binding(get: { dateSheet.map { DateItem(d: $0) } }, set: { dateSheet = $0?.d })) { item in

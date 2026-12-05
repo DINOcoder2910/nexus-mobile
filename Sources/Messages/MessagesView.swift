@@ -14,6 +14,7 @@ struct MessagesView: View {
     @State private var open: String?
     @State private var sheet: MsgSheet?
     @State private var query = ""
+    @State private var showArchived = false
 
     var body: some View {
         Group {
@@ -74,7 +75,31 @@ struct MessagesView: View {
                     }
                 }
             }
-            ForEach(msg.rows) { r in rowButton(r) }
+            let rows = msg.rows
+            if showArchived {
+                Button { showArchived = false } label: { Label("Archived chats", systemImage: "chevron.left").font(.nx(.subheadline, .semibold)) }
+                    .accessibilityIdentifier("msg-archived-back")
+            } else if rows.contains(where: \.archived) {
+                Button { showArchived = true } label: {
+                    HStack { Label("Archived", systemImage: "archivebox"); Spacer(); Text("\(rows.filter(\.archived).count)").foregroundStyle(Kit.faint) }
+                        .font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.muted)
+                }
+                .accessibilityIdentifier("msg-archived")
+            }
+            ForEach(rows.filter { $0.archived == showArchived }) { r in
+                rowButton(r)
+                    .swipeActions(edge: .trailing) {
+                        Button { msg.setFlag(r.id, archived: !r.archived) } label: { Label(r.archived ? "Unarchive" : "Archive", systemImage: r.archived ? "tray.and.arrow.up" : "archivebox") }.tint(Kit.muted)
+                    }
+                    .swipeActions(edge: .leading) {
+                        Button { flipUnread(r) } label: { Label(r.unread > 0 ? "Read" : "Unread", systemImage: r.unread > 0 ? "envelope.open" : "envelope.badge") }.tint(Theme.accent)
+                    }
+                    .contextMenu {
+                        Button { msg.setFlag(r.id, archived: !r.archived) } label: { Label(r.archived ? "Take out of Archived" : "Archive", systemImage: "archivebox") }
+                        Button { flipUnread(r) } label: { Label(r.unread > 0 ? "Mark as read" : "Mark as unread", systemImage: "envelope.badge") }
+                        Button { msg.setMuted(r.id, !r.muted) } label: { Label(r.muted ? "Unmute" : "Mute", systemImage: r.muted ? "bell" : "bell.slash") }
+                    }
+            }
         }
         .searchable(text: $query, prompt: "Find words in any chat")
         .listStyle(.plain)
@@ -96,13 +121,19 @@ struct MessagesView: View {
         .foregroundStyle(Theme.accent).padding(.horizontal, 16).padding(.vertical, 6)
     }
 
+    private func flipUnread(_ r: MessagesService.Row) {
+        if r.unread > 0 { Task { await msg.markRead(r.id) } } else { if open == r.id { open = nil }; msg.setFlag(r.id, unread: true) }
+    }
+
     private func rowButton(_ r: MessagesService.Row) -> some View {
             Button { open = r.id } label: {
                 HStack(spacing: 10) {
                     MsgAvatar(name: r.title, group: r.kind != "dm")
                     VStack(alignment: .leading, spacing: 2) {
                         Text(r.title).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink).lineLimit(1)
-                        if let st = r.status {
+                        if open != r.id, let d = UserDefaults.standard.string(forKey: "msg-draft-" + r.id)?.trimmingCharacters(in: .whitespacesAndNewlines), !d.isEmpty {
+                            (Text("Draft: ").font(.nx(.footnote, .semibold)) + Text(d).font(.nx(.footnote))).foregroundStyle(Theme.accent).lineLimit(1).accessibilityIdentifier("msg-conv-draft")
+                        } else if let st = r.status {
                             Text("◉ " + st).font(.nx(.footnote)).foregroundStyle(Theme.accent).lineLimit(1).accessibilityIdentifier("msg-conv-status")
                         } else {
                             Text(MsgRich.plain(r.last)).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(1)
@@ -287,8 +318,19 @@ struct MsgChat: View {
                 Button { msg.setMuted(conv, !on) } label: { Image(systemName: on ? "bell.slash" : "bell") }
                     .accessibilityLabel(on ? "Unmute" : "Mute this chat on this device").accessibilityIdentifier("msg-mute")
             }
+            ToolbarItem(placement: .primaryAction) {
+                let t = msg.timer(conv)
+                Menu {
+                    Section("Disappearing messages, for everyone here") {
+                        ForEach([(0.0, "Off"), (3600.0, "1 hour"), (86400.0, "1 day"), (604800.0, "1 week"), (7776000.0, "90 days")], id: \.0) { secs, label in
+                            Button { Task { try? await msg.setTimer(conv, secs) } } label: { if t == secs { Label(label, systemImage: "checkmark") } else { Text(label) } }
+                        }
+                    }
+                } label: { Image(systemName: t > 0 ? "timer.circle.fill" : "timer") }
+                    .accessibilityLabel(t > 0 ? "Disappearing messages: \(MsgModel.timerWord(t))" : "Disappearing messages: off").accessibilityIdentifier("msg-timer")
+            }
         }
-        .task { await msg.markRead(conv) }
+        .task { msg.prune(conv); await msg.markRead(conv) }
         // what's typed stays with the chat on this device until it's sent
         .onAppear { if text.isEmpty { text = UserDefaults.standard.string(forKey: "msg-draft-" + conv) ?? "" } }
         .onChange(of: text) { _, v in UserDefaults.standard.set(v, forKey: "msg-draft-" + conv) }
@@ -305,7 +347,7 @@ struct MsgChat: View {
             VStack(alignment: m.mine ? .trailing : .leading, spacing: 3) {
                 VStack(alignment: .leading, spacing: 4) {
                     if m.fwd { Label("Forwarded", systemImage: "arrowshape.turn.up.right").font(.nx(.caption2)).italic().foregroundStyle(Kit.faint) }
-                    if let p = m.poll { MsgPollBody(conv: conv, id: m.id, poll: p, me: msg.me) }
+                    if let p = m.poll { MsgPollBody(conv: conv, id: m.id, poll: p, me: msg.me, asker: m.mine) }
                     if let card = m.card, !m.deleted {
                         HStack(spacing: 8) {
                             Image(systemName: "checklist").foregroundStyle(Theme.accent)
@@ -340,6 +382,7 @@ struct MsgChat: View {
                         Spacer(minLength: 0)
                         if m.edited && !m.deleted { Text("edited").font(.nx(.caption2)) }
                         Text(Date(timeIntervalSince1970: m.at / 1000), style: .time).font(.nx(.caption2))
+                        if m.expires != nil { Image(systemName: "timer").font(.nx(.caption2)).foregroundStyle(Kit.faint).accessibilityIdentifier("msg-expires") }
                         if m.mine && !m.deleted {
                             Text(m.read ? "✓✓" : "✓").font(.nx(.caption2, .semibold)).foregroundStyle(m.read ? Theme.accent : Kit.faint).accessibilityIdentifier("msg-tick")
                         }
@@ -661,8 +704,12 @@ struct MsgPollBody: View {
     var id: String
     var poll: MsgPoll
     var me: String
+    var asker = false
     @State private var msg = MessagesService.shared
 
+    /// a quiz shows its answer once you've answered (or always, to whoever asked)
+    private var quiz: Bool { poll.answer != nil }
+    private var shown: Bool { quiz && (asker || !mine.isEmpty) }
     private var total: Int {
         var n = 0
         for o in poll.opts { n += o.who.count }
@@ -673,12 +720,15 @@ struct MsgPollBody: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(poll.q).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
-            Text("\(poll.multi ? "Pick any" : "Pick one") · \(total) \(total == 1 ? "vote" : "votes")").font(.nx(.caption)).foregroundStyle(Kit.faint)
+            Text(quiz ? (shown ? "Quiz · \(poll.opts[poll.answer!].who.count) of \(total) got it right" : "Quiz · \(total) answered · pick one")
+                 : "\(poll.multi ? "Pick any" : "Pick one") · \(total) \(total == 1 ? "vote" : "votes")").font(.nx(.caption)).foregroundStyle(Kit.faint)
             ForEach(Array(poll.opts.enumerated()), id: \.offset) { i, o in
-                Button { vote(i) } label: { row(o, picked: mine.contains(i)) }
+                Button { vote(i) } label: { row(o, picked: mine.contains(i), i: i) }
                     .buttonStyle(.plain)
+                    .disabled(quiz && (asker || !mine.isEmpty))
                     .accessibilityIdentifier("msg-poll-opt")
             }
+            if shown, let w = poll.why { Text(w).font(.nx(.footnote)).foregroundStyle(Kit.muted).padding(.leading, 8).overlay(alignment: .leading) { Rectangle().fill(Theme.accent).frame(width: 2) } }
         }
         .frame(minWidth: 220)
         .accessibilityElement(children: .contain)
@@ -692,19 +742,23 @@ struct MsgPollBody: View {
         return f
     }
 
-    @ViewBuilder private func row(_ o: MsgReaction, picked: Bool) -> some View {
+    @ViewBuilder private func row(_ o: MsgReaction, picked: Bool, i: Int) -> some View {
+        let ok = shown && i == poll.answer, bad = shown && picked && i != poll.answer
         HStack(spacing: 6) {
-            if picked { Image(systemName: "checkmark").font(.nx(.caption, .semibold)) }
+            if ok { Image(systemName: "checkmark").font(.nx(.caption, .semibold)) }
+            else if bad { Image(systemName: "xmark").font(.nx(.caption, .semibold)) }
+            else if picked && !quiz { Image(systemName: "checkmark").font(.nx(.caption, .semibold)) }
             Text(o.emoji).font(.nx(.subheadline))
             Spacer(minLength: 8)
-            Text("\(o.who.count)").font(.nx(.caption)).foregroundStyle(Kit.muted)
+            if !quiz || shown { Text("\(o.who.count)").font(.nx(.caption)).foregroundStyle(Kit.muted) }
         }
+        .foregroundStyle(ok ? Theme.accent : bad ? Theme.late : Kit.ink)
         .padding(.horizontal, 10).padding(.vertical, 7)
         .background(alignment: .leading) {
-            GeometryReader { g in Rectangle().fill(Theme.accent.opacity(0.14)).frame(width: g.size.width * share(o.who.count)) }
+            GeometryReader { g in Rectangle().fill(Theme.accent.opacity(0.14)).frame(width: (!quiz || shown) ? g.size.width * share(o.who.count) : 0) }
         }
         .clipShape(RoundedRectangle(cornerRadius: 10))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(picked ? Theme.accent : Kit.line, lineWidth: 1))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(ok ? Theme.accent : bad ? Theme.late : (picked && !quiz) ? Theme.accent : Kit.line, lineWidth: ok || bad ? 1.5 : 1))
         .contentShape(Rectangle())
     }
 

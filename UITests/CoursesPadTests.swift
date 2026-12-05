@@ -57,7 +57,17 @@ final class CoursesPadTests: XCTestCase {
         shot("pad-courses-list")
 
         reach("course-start-calculus", "no Start on Calculus", in: app.collectionViews.element(boundBy: 1))
-        XCTAssertTrue(app.navigationBars["Calculus"].waitForExistence(timeout: 15), "Start didn't open Calculus's Study page")
+        // the new subject's Study page: its course units (themes 1 to 5) and the course's own empty-sheets line ("files/Problem sets").
+        // Not the bar's title: in the split view's detail column the pushed page's bar can be untitled (run 5, Dec 5).
+        let problemSets = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Problem sets'")).firstMatch
+        let opened = el("study-theme-5").waitForExistence(timeout: 15) && problemSets.waitForExistence(timeout: 10)
+        if !opened {
+            // what the screen shows instead, for the log
+            for b in app.navigationBars.allElementsBoundByIndex { print("UISTEP navbar \(b.identifier)") }
+            for t in app.staticTexts.allElementsBoundByIndex.prefix(12) { print("UISTEP text \(t.label)") }
+            shot("pad-courses-after-start")
+        }
+        XCTAssertTrue(opened, "Start didn't open Calculus's Study page")
         sleep(1)
         shot("pad-courses-started")
 
@@ -67,7 +77,9 @@ final class CoursesPadTests: XCTestCase {
             let unit = el("study-unit-1.1")
             if unit.waitForExistence(timeout: 5) {
                 unit.tap()
-                XCTAssertTrue(el("unit-learn").waitForExistence(timeout: 10), "a course unit has no Learn it")
+                let learn = el("unit-learn").waitForExistence(timeout: 10)
+                if !learn { shot("pad-courses-unit") }
+                XCTAssertTrue(learn, "a course unit has no Learn it")
                 shot("pad-courses-learn")
             }
         }

@@ -144,7 +144,7 @@ class ExtrasTests: XCTestCase {
         openSettings()
         let copy = el("widget-copy-key")
         var n = 0
-        while !shown(copy) && n < 16 { app.swipeUp(velocity: .slow); n += 1 }
+        while !shown(copy) && n < 30 { app.swipeUp(velocity: .slow); n += 1 }
         XCTAssertTrue(copy.exists, "Settings has no Home Screen widgets section (is the extension in the app?)")
         guard copy.exists else { shot("widgets-missing-\(mode)"); return }
         copy.tap()

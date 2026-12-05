@@ -11,6 +11,7 @@ struct CoursesView: View {
     @State private var failed: String?
     @State private var ib = true
     @State private var starting: String?
+    @Environment(\.pushPage) private var pushPage
     @State private var open: String?
 
     var body: some View {
@@ -77,9 +78,10 @@ struct CoursesView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Text(c.name).font(.nx(.headline))
+                    .accessibilityIdentifier("course-\(c.id)")
                 Spacer()
                 if let w = c.started {
-                    Button("Open") { open = w }
+                    Button("Open") { go(w) }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("course-open-\(c.id)")
                 } else if StudyLibrary.shared.canWrite(store) {
@@ -106,7 +108,14 @@ struct CoursesView: View {
             }
         }
         .padding(.vertical, 4)
-        .accessibilityIdentifier("course-\(c.id)")
+        // the id is on the name: an id on this container would be taken by its Start button too (docs/ci-lessons.md, Dec 5)
+        .accessibilityElement(children: .contain)
+    }
+
+    /// the subject's Study page: on the iPad a page of the stack's path (an item destination of a page pushed by a link was dropped
+    /// by the path stack, so Start never got there: CoursesPadTests, Dec 5); on the iPhone pushed here
+    private func go(_ w: String) {
+        if let pushPage, !Device.isPhone { pushPage(.studyPage(w)) } else { open = w }
     }
 
     private func load() async {
@@ -121,45 +130,39 @@ struct CoursesView: View {
         defer { starting = nil }
         switch await ChemP1.call("courseStart", [("course", .string(c.id)), ("ib", .bool(ib))], folder: store.folder) {
         case .success(let v):
-            store.didWrite()
+            // the new subject is a new workstream: the folder is read again before Study looks for it (didWrite alone left the
+            // snapshot without it, so its Study page had no subject: CoursesPadTests, Dec 5)
+            store.didWrite(listChanged: true)
+            store.reload()
             StudyLibrary.shared.load(store)
             store.toast = .init(message: "Started \(c.name)")
             await load()
-            if let w = v["id"]?.string { open = w }
+            if let w = v["id"]?.string { go(w) }
         case .failure(let e):
             store.toast = .init(message: (e as? SharedBackend.Failure)?.description ?? e.localizedDescription)
         }
     }
 }
 
-/// A course subject's unit: what to learn it from (its lectures in `study/course.yaml`, the laptop's Learn it row).
+/// A course subject's unit: what to learn it from (its lectures in `study/course.yaml`, the laptop's Learn it row). The unit
+/// page loads the links (UnitPage.loadLearn): a `.task` on an empty Group never runs (docs/ci-lessons.md).
 struct CourseLearnSection: View {
-    @Environment(NexusStore.self) private var store
     @Environment(\.openURL) private var openURL
-    let workstreamId: String
-    let code: String
-    @State private var links: [JSONValue] = []
+    let links: [JSONValue]
 
     var body: some View {
-        Group {
-            if !links.isEmpty {
-                Section {
-                    ForEach(Array(links.enumerated()), id: \.offset) { _, l in
-                        if let u = l["url"]?.string.flatMap(URL.init(string:)) {
-                            Button { openURL(u) } label: {
-                                Label(l["title"]?.string ?? "Lectures", systemImage: CourseLinks.icon(l["kind"]?.string))
-                            }
+        if !links.isEmpty {
+            Section {
+                ForEach(Array(links.enumerated()), id: \.offset) { _, l in
+                    if let u = l["url"]?.string.flatMap(URL.init(string:)) {
+                        Button { openURL(u) } label: {
+                            Label(l["title"]?.string ?? "Lectures", systemImage: CourseLinks.icon(l["kind"]?.string))
                         }
+                        .accessibilityIdentifier("unit-learn")
                     }
-                } header: {
-                    SectionTitle(title: "Learn it")
                 }
-                .accessibilityIdentifier("unit-learn")
-            }
-        }
-        .task(id: code) {
-            if case .success(let v) = await ChemP1.call("studyUnit", [("id", .string(workstreamId)), ("code", .string(code))], folder: store.folder) {
-                links = v["learn"]?.array ?? []
+            } header: {
+                SectionTitle(title: "Learn it")
             }
         }
     }
@@ -178,8 +181,9 @@ enum CourseLinks {
 
 /// The way into Courses from Study.
 struct CoursesRow: View {
+    @Environment(\.pushPage) private var pushPage
     var body: some View {
-        NavigationLink { CoursesView() } label: {
+        link {
             Label {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Courses beyond IB").font(.nx(.body))
@@ -188,5 +192,15 @@ struct CoursesRow: View {
             } icon: { Image(systemName: "graduationcap") }
         }
         .accessibilityIdentifier("study-courses")
+    }
+
+    /// on the iPad Courses is a page of the stack's path (Screen.courses), as the Study page is (StudyPageRow)
+    @ViewBuilder
+    private func link<L: View>(@ViewBuilder _ label: () -> L) -> some View {
+        if pushPage != nil, !Device.isPhone {
+            NavigationLink(value: Screen.courses, label: label)
+        } else {
+            NavigationLink(destination: { CoursesView() }, label: label)
+        }
     }
 }

@@ -116,13 +116,22 @@ final class EnglishPadTests: XCTestCase {
         ask.tap()
         ask.typeText("the rooster coop")
         el("english-finder-claude").tap()
-        XCTAssertTrue(text("They do not rebel").waitForExistence(timeout: 20), "Claude's quote from the copy isn't shown")
+        XCTAssertTrue(text("do not rebel. They do not try").waitForExistence(timeout: 20), "Claude's quote from the copy isn't shown")
         XCTAssertTrue(any("weren't word for word").exists, "the quote not in the copy wasn't left out")
         shot("pad-english-add-quotes")
         app.buttons.matching(identifier: "english-finder-keep").element(boundBy: app.buttons.matching(identifier: "english-finder-keep").count - 1).tap()
         sleep(1)
         app.buttons["Done"].firstMatch.tap()
-        XCTAssertTrue(text("They do not rebel").waitForExistence(timeout: 10), "the kept quote isn't in the bank")
+        // the list draws only the rows near the screen: scroll until the kept one shows; say what the bank holds when it doesn't
+        let kept = any("do not try to get out of the coop")
+        var keptSwipes = 0
+        while !kept.waitForExistence(timeout: 2) && keptSwipes < 8 { app.swipeUp(); keptSwipes += 1 }
+        var bank: [String] = []
+        for q in app.descendants(matching: .any).matching(identifier: "english-quote").allElementsBoundByIndex {
+            let line: String = String(q.label.prefix(60))
+            bank.append(line)
+        }
+        XCTAssertTrue(kept.exists, "the kept quote isn't in the bank; it shows: \(bank)")
         shot("pad-english-quote-kept")
 
         // the map: a square opens its quotes

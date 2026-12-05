@@ -113,7 +113,7 @@ final class GapsPadTests: XCTestCase {
         settings.tap()
         let undo = el("duet-undo-dsmp1")
         _ = undo.waitForExistence(timeout: 10)
-        for _ in 0..<14 where !(undo.exists && undo.isHittable) { app.swipeUp() }
+        for _ in 0..<24 where !(undo.exists && undo.isHittable) { app.swipeUp() }
         // bring the section up from the screen's foot
         if undo.isHittable {
             undo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))

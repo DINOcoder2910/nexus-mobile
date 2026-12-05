@@ -148,7 +148,11 @@ class TimeTrackingTests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         field.typeText("Q1-4 balanced")
         app.alerts.buttons["Keep it"].tap()
-        XCTAssertTrue(app.staticTexts["Q1-4 balanced"].firstMatch.waitForExistence(timeout: 5), "the note isn't on the session")
+        // the day's sessions sit under Focus setup and Against the plan: a List only builds the rows on screen, so scroll to them
+        let note = app.staticTexts["Q1-4 balanced"].firstMatch
+        var down = 0
+        while !note.waitForExistence(timeout: 2) && down < 5 { app.swipeUp(); down += 1 }
+        XCTAssertTrue(note.exists, "the note isn't on the session")
         shot("time-10-focus-noted")
     }
 }
