@@ -192,6 +192,7 @@ struct StudyPage: View {
                     Text("Put a deck in study/decks/ (a YAML file of cards) on the laptop and it shows here, with spaced-repetition review.")
                         .font(.nx(.callout)).foregroundStyle(.secondary)
                 } else {
+                    WeekAheadRow(workstreamId: workstreamId)
                     DeckRows(study: s)
                     PracticeRows(study: s)
                 }

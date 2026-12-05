@@ -204,3 +204,68 @@ struct CoursesRow: View {
         }
     }
 }
+
+/// Memorize's week ahead, as the laptop shows it: the cards coming due on each of the next seven days (today with what is overdue),
+/// from the laptop's backend (`study`'s `week`). Nothing shows when the core is older than that or nothing comes due after today.
+struct WeekAheadRow: View {
+    @Environment(NexusStore.self) private var store
+    let workstreamId: String
+    @State private var week: [(day: String, n: Int)] = []
+
+    var body: some View {
+        Group {
+            if week.count == 7 && week.dropFirst().contains(where: { $0.n > 0 }) {
+                HStack(alignment: .bottom, spacing: 6) {
+                    ForEach(Array(week.enumerated()), id: \.offset) { i, w in
+                        VStack(spacing: 3) {
+                            Text(w.n > 0 ? "\(w.n)" : "·").font(.nx(.caption, .semibold).monospacedDigit())
+                                .foregroundStyle(w.n > 0 ? .primary : .tertiary)
+                            RoundedRectangle(cornerRadius: 3)
+                                .fill(store.color(workstream: workstreamId).opacity(i == 0 ? 1 : 0.45))
+                                .frame(width: 16, height: WeekAheadRow.bar(w.n, of: max))
+                            Text(i == 0 ? "Today" : WeekAheadRow.weekday(w.day)).font(.nx(.caption2)).foregroundStyle(i == 0 ? .primary : .secondary)
+                        }
+                        .frame(maxWidth: .infinity)
+                    }
+                }
+                .padding(.vertical, 4)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("Cards due this week")
+                .accessibilityIdentifier("memo-week")
+            }
+        }
+        .onAppear { Task { await load() } }
+    }
+
+    private var max: Int {
+        var m: Int = 1
+        for w in week where w.n > m { m = w.n }
+        return m
+    }
+
+    static func bar(_ n: Int, of most: Int) -> CGFloat {
+        let share: Double = Double(n) / Double(most)
+        return CGFloat(3.0 + 22.0 * share)
+    }
+
+    /// "Mon" for a YYYY-MM-DD day (read as a calendar day, no time zone shift)
+    static func weekday(_ iso: String) -> String {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.timeZone = TimeZone(identifier: "UTC")
+        f.dateFormat = "yyyy-MM-dd"
+        guard let d = f.date(from: iso) else { return "" }
+        f.dateFormat = "EEE"
+        return f.string(from: d)
+    }
+
+    private func load() async {
+        guard case .success(let v) = await ChemP1.call("study", [("id", .string(workstreamId))], folder: store.folder) else { return }
+        var out: [(day: String, n: Int)] = []
+        for x in v["week"]?.array ?? [] {
+            let n: Int = Int(x["n"]?.number ?? 0)
+            out.append((day: x["day"]?.string ?? "", n: n))
+        }
+        week = out
+    }
+}
