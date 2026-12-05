@@ -63,9 +63,23 @@ final class TutorTests: XCTestCase {
         // a widget keeps its description for the picture; empty axes are fine when they are named for curves to come
         let w = step(#"{"type":"widget","kind":"econ","id":"e1","at":{"below":"t1"},"curves":[{"name":"D","from":[1,9],"to":[9,2]}]}"#)
         XCTAssertEqual(w?.kind, "econ"); XCTAssertEqual(w?.widget?["curves"]?.array?.count, 1); XCTAssertNotNil(w?.at)
-        // a laptop grid cell is no reason to drop the step: it is placed like one without "at"
-        XCTAssertNil(step(#"{"type":"widget","kind":"projectile","id":"p1","at":"A1","v":20}"#)?.at)
-        XCTAssertNotNil(step(#"{"type":"widget","kind":"projectile","id":"p1","at":"A1","v":20}"#))
+        // a cell is the laptop's: "B3" a block's top-left (x 100, y 120), {"cell"} a point at its centre; a word that isn't one is left to the flow
+        XCTAssertEqual(step(#"{"type":"widget","kind":"projectile","id":"p1","at":"B3","v":20}"#)?.at, .point(100, 120))
+        XCTAssertEqual(step(#"{"type":"math","tex":"x","at":"AB2"}"#)?.at, .point(2700, 60))
+        XCTAssertEqual(step(#"{"type":"arrow","from":{"cell":"A1"},"to":[0,0]}"#)?.from, .point(50, 30))
+        XCTAssertNil(step(#"{"type":"widget","kind":"projectile","id":"p1","at":"somewhere","v":20}"#)?.at)
+        XCTAssertNotNil(step(#"{"type":"widget","kind":"projectile","id":"p1","at":"somewhere","v":20}"#))
+        // the equations that change, as the laptop has them
+        XCTAssertTrue(TutorSteps.iPadPrompt.contains("\"type\":\"transform\"") && TutorSteps.iPadPrompt.contains("Cells:"))
+        XCTAssertTrue(TutorSteps.iPadPrompt.contains("\"type\":\"recipe\",\"use\""), "recipes from the turn's list")
+        let tf = step(#"{"type":"transform","from":"eq1","tex":"$2x = 8$","id":"eq2"}"#)
+        XCTAssertEqual(tf?.base, "eq1"); XCTAssertEqual(tf?.tex, "2x = 8"); XCTAssertEqual(tf?.id, "eq2")
+        XCTAssertNil(step(#"{"type":"transform","tex":"2x = 8"}"#), "a transform needs the line it comes from")
+        XCTAssertEqual(step(#"{"type":"morph","target":"eq2","tex":"x = 4"}"#)?.target, .id("eq2"))
+        let mv = step(#"{"type":"move","target":"eq3","to":{"right":"g1"}}"#)
+        XCTAssertEqual(mv?.target, .id("eq3")); XCTAssertEqual(mv?.dest, .beside("right", "g1", gap: nil))
+        XCTAssertEqual(step(#"{"type":"move","target":"eq3","to":"C2"}"#)?.dest, .point(200, 60))
+        XCTAssertNil(step(#"{"type":"act","target":"m1","do":[]}"#), "no live cards to act on")
         // rounds 4, 6-8 and 11-18's pictures (nexus d2aefed1 … f2052303): each with the key it needs
         for raw in [#"{"type":"widget","kind":"bornhaber","id":"b1","steps":[{"label":"atomise Na","dH":107}],"formation":-411}"#,
                     #"{"type":"widget","kind":"lens","id":"l1","f":10,"u":25}"#, #"{"type":"widget","kind":"pv","id":"v1","cycle":"otto","r":8}"#,
@@ -425,6 +439,25 @@ final class TutorTests: XCTestCase {
         }
         XCTAssertEqual(TutorSteps.beats(whole.events).map { [$0.say ?? "", String($0.steps.count)] },
                        [["First, look here.", "0"], ["Mn is reduced, e.g. it gains 5 electrons.", "1"], ["That is reduction!", "1"], ["Done", "0"]])
+    }
+
+    /// The laptop's recipe banks (nexus core tutor/recipes.rs): a recipe step in a reply is written out as its sentences and steps,
+    /// even when it comes in pieces; Demos lists what the iPad draws, the board's subject first.
+    func testRecipesAreWrittenOut() {
+        let r = TutorReader()
+        let ev = r.push("Here is one. <step>{\"type\":\"recipe\",\"use\":\"incline") + r.push("-forces\",\"id\":\"r1\"}</st") + r.push("ep> Done.") + r.end()
+        let steps = ev.compactMap { e -> TutorStep? in if case .step(let s) = e { return s }; return nil }
+        XCTAssertGreaterThanOrEqual(steps.count, 3)
+        XCTAssertTrue(steps.contains { $0.type == "transform" })
+        XCTAssertEqual(steps.first?.kind, "forces")
+        XCTAssertTrue(r.problems.isEmpty, "\(r.problems)")
+        XCTAssertEqual(TutorReader.read("<step>{\"type\":\"recipe\",\"use\":\"incline-forces\"}</step>").steps.count, steps.count, "a replay writes it out the same")
+        XCTAssertEqual(RustCore.recipeSubject(path: "notebooks/Physics demos/Algebra.board"), "physics")
+        XCTAssertNil(RustCore.recipeSubject(path: "notebooks/Tutor test/Algebra.board"))
+        XCTAssertEqual(RustCore.recipeDemos(subject: "economics").first?.subject, "economics")
+        XCTAssertFalse(RustCore.recipeDemos(subject: nil).contains { $0.name == "eigenvectors" }, "a recipe that drives a live card is laptop only")
+        XCTAssertTrue(RustCore.playRecipe("multiplier", id: "d1").contains("<step>"))
+        XCTAssertEqual(RustCore.playRecipe("no-such-demo", id: "d1"), "")
     }
 
     func testEventsComeAsSoonAsTheyCan() {

@@ -2070,6 +2070,31 @@ fileprivate struct FfiConverterOptionTypeMathsLine: FfiConverterRustBuffer {
 #if swift(>=5.8)
 @_documentation(visibility: private)
 #endif
+fileprivate struct FfiConverterSequenceUInt32: FfiConverterRustBuffer {
+    typealias SwiftType = [UInt32]
+
+    public static func write(_ value: [UInt32], into buf: inout [UInt8]) {
+        let len = Int32(value.count)
+        writeInt(&buf, len)
+        for item in value {
+            FfiConverterUInt32.write(item, into: &buf)
+        }
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> [UInt32] {
+        let len: Int32 = try readInt(&buf)
+        var seq = [UInt32]()
+        seq.reserveCapacity(Int(len))
+        for _ in 0 ..< len {
+            seq.append(try FfiConverterUInt32.read(from: &buf))
+        }
+        return seq
+    }
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
 fileprivate struct FfiConverterSequenceString: FfiConverterRustBuffer {
     typealias SwiftType = [String]
 
@@ -2191,6 +2216,68 @@ public func coreVersion() -> String  {
 })
 }
 /**
+ * A time ("HH:MM") as minutes for a day's order; a time before the day's start hour counts after midnight.
+ */
+public func dayOrderMinutes(hm: String?, dayStart: UInt32) -> UInt32?  {
+    return try!  FfiConverterOptionUInt32.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_day_order_minutes(
+        FfiConverterOptionString.lower(hm),
+        FfiConverterUInt32.lower(dayStart),uniffiCallStatus
+    )
+})
+}
+/**
+ * nexus-day-order.yaml read: JSON `{day: [ids]}`.
+ */
+public func dayOrderParse(text: String?) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_day_order_parse(
+        FfiConverterOptionString.lower(text),uniffiCallStatus
+    )
+})
+}
+/**
+ * A day's rows in order (the laptop's dayorder.rs `compare`): `facts` JSON `[{key, time, due, path, pos}]`, `keys` the day's
+ * dragged order. The answer: the rows' positions, in their new order.
+ */
+public func dayOrderSort(facts: String, keys: [String], dayStart: UInt32) -> [UInt32]  {
+    return try!  FfiConverterSequenceUInt32.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_day_order_sort(
+        FfiConverterString.lower(facts),
+        FfiConverterSequenceString.lower(keys),
+        FfiConverterUInt32.lower(dayStart),uniffiCallStatus
+    )
+})
+}
+/**
+ * nexus-day-order.yaml written from JSON `{day: [ids]}`, the days before `today` - 14 dropped.
+ */
+public func dayOrderText(days: String, today: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_day_order_text(
+        FfiConverterString.lower(days),
+        FfiConverterString.lower(today),uniffiCallStatus
+    )
+})
+}
+/**
+ * JSON `{day: [ids]}` with `day` set to `keys` (an empty list removes it).
+ */
+public func dayOrderWith(days: String, day: String, keys: [String]) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_day_order_with(
+        FfiConverterString.lower(days),
+        FfiConverterString.lower(day),
+        FfiConverterSequenceString.lower(keys),uniffiCallStatus
+    )
+})
+}
+/**
  * The start of the Nexus day `ms` falls in.
  */
 public func fsrsDayStartOf(ms: Int64, dayStart: UInt32) -> Int64  {
@@ -2273,6 +2360,79 @@ public func mathsCheck(lines: [String]) -> MathsCheck  {
         uniffiCallStatus in
     uniffi_nexus_core_ffi_fn_func_maths_check(
         FfiConverterSequenceString.lower(lines),uniffiCallStatus
+    )
+})
+}
+/**
+ * The recording format's rules (the core's recordings.rs, what the laptop runs), by name, with JSON arguments and a JSON answer:
+ * clock {seconds}, status {meta, transcript, proposal, filed}, parseReply {text, subjects?}, summary {meta, proposal, subjectName?,
+ * offset}, taskNote {task, title, path}, addTeaching {existing?, subjectName, date, title, path, class, moments}, localStamp and
+ * localDay {unix, offset}, pinLabel {kind}, pinSaid {text}. `offset`: the device's minutes from UTC at that moment. Unknown: null.
+ */
+public func recordingsCall(name: String, args: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_recordings_call(
+        FfiConverterString.lower(name),
+        FfiConverterString.lower(args),uniffiCallStatus
+    )
+})
+}
+/**
+ * An `every:`'s weekdays (0 = Sunday): JSON `null` when it isn't a repeat, `{"days": null}` for every day, else `{"days": [..]}`.
+ */
+public func repeatDays(freq: String, on: [String], until: String?, anchor: String?) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_repeat_days(
+        FfiConverterString.lower(freq),
+        FfiConverterSequenceString.lower(on),
+        FfiConverterOptionString.lower(until),
+        FfiConverterOptionString.lower(anchor),uniffiCallStatus
+    )
+})
+}
+/**
+ * Whether it falls on `day`.
+ */
+public func repeatFalls(freq: String, on: [String], until: String?, anchor: String?, day: String) -> Bool  {
+    return try!  FfiConverterBool.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_repeat_falls(
+        FfiConverterString.lower(freq),
+        FfiConverterSequenceString.lower(on),
+        FfiConverterOptionString.lower(until),
+        FfiConverterOptionString.lower(anchor),
+        FfiConverterString.lower(day),uniffiCallStatus
+    )
+})
+}
+/**
+ * The first day it falls on from `from`, and whether that day is still live (not after `until`): JSON `{day, live}` or `null`.
+ */
+public func repeatNext(freq: String, on: [String], until: String?, anchor: String?, from: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_repeat_next(
+        FfiConverterString.lower(freq),
+        FfiConverterSequenceString.lower(on),
+        FfiConverterOptionString.lower(until),
+        FfiConverterOptionString.lower(anchor),
+        FfiConverterString.lower(from),uniffiCallStatus
+    )
+})
+}
+/**
+ * The `ticked:` list after a tick (`done`) or untick of `day`.
+ */
+public func repeatTicked(list: [String], day: String, done: Bool, today: String) -> [String]  {
+    return try!  FfiConverterSequenceString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_repeat_ticked(
+        FfiConverterSequenceString.lower(list),
+        FfiConverterString.lower(day),
+        FfiConverterBool.lower(done),
+        FfiConverterString.lower(today),uniffiCallStatus
     )
 })
 }
@@ -2360,6 +2520,63 @@ public func tutorReadReply(text: String) -> String  {
 })
 }
 /**
+ * Demos: `{subject, recipes: [{name, about, subject, params}]}`, the recipes the iPad can play, the subject's banks first.
+ */
+public func tutorRecipeDemos(subject: String?) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_tutor_recipe_demos(
+        FfiConverterOptionString.lower(subject),uniffiCallStatus
+    )
+})
+}
+/**
+ * A reply (or the part of it that has come) with its whole recipe steps written out as the sentences and steps they stand for.
+ */
+public func tutorRecipeExpand(text: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_tutor_recipe_expand(
+        FfiConverterString.lower(text),uniffiCallStatus
+    )
+})
+}
+/**
+ * A turn's `<recipes>` block: the recipes of the board's subject (all of them for none) that the iPad draws.
+ */
+public func tutorRecipeListing(subject: String?) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_tutor_recipe_listing(
+        FfiConverterOptionString.lower(subject),uniffiCallStatus
+    )
+})
+}
+/**
+ * A recipe played as a reply would have written it, `args` a JSON object or empty; "" when there is none of that name.
+ */
+public func tutorRecipePlay(name: String, id: String, args: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_tutor_recipe_play(
+        FfiConverterString.lower(name),
+        FfiConverterString.lower(id),
+        FfiConverterString.lower(args),uniffiCallStatus
+    )
+})
+}
+/**
+ * The recipe bank a board belongs to by its path ("Chemistry HL/…" chemistry), None for a board of no subject.
+ */
+public func tutorRecipeSubject(path: String) -> String?  {
+    return try!  FfiConverterOptionString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_tutor_recipe_subject(
+        FfiConverterString.lower(path),uniffiCallStatus
+    )
+})
+}
+/**
  * What the voice says for one piece of prose (markdown taken out).
  */
 public func tutorSpeakable(text: String) -> String  {
@@ -2438,6 +2655,21 @@ private let initializationResult: InitializationResult = {
     if (uniffi_nexus_core_ffi_checksum_func_core_version() != 62792) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_nexus_core_ffi_checksum_func_day_order_minutes() != 13075) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_day_order_parse() != 20810) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_day_order_sort() != 11014) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_day_order_text() != 42196) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_day_order_with() != 52501) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_nexus_core_ffi_checksum_func_fsrs_day_start_of() != 2776) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -2457,6 +2689,21 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_func_maths_check() != 1330) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_recordings_call() != 51235) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_repeat_days() != 23728) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_repeat_falls() != 55562) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_repeat_next() != 44979) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_repeat_ticked() != 4491) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_func_set_claude() != 31878) {
@@ -2481,6 +2728,21 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_func_tutor_read_reply() != 58435) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_tutor_recipe_demos() != 33285) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_tutor_recipe_expand() != 52563) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_tutor_recipe_listing() != 6665) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_tutor_recipe_play() != 44712) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_tutor_recipe_subject() != 13196) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_func_tutor_speakable() != 53521) {

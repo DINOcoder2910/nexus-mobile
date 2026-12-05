@@ -12,7 +12,10 @@ public enum TutorSteps {
     public static let format = "nexus-tutor-steps/1"
     public static let blockTypes = ["text", "math", "graph", "chem"]
     /// Blocks placed on the board like the four above: those plus the picture widgets (told only in the iPad's prompt).
-    public static let placedTypes = blockTypes + ["widget"]
+    public static let placedTypes = blockTypes + ["widget", "transform"]
+    /// The laptop's equations that change (its EXT_TYPES less the live cards'): the next line of working written from the last, a line
+    /// rewritten in place, a block slid somewhere else.
+    public static let changeTypes = ["transform", "morph", "move"]
     public static let lineTypes = ["arrow", "line", "path"]
     public static let markTypes = ["circle", "box", "underline", "highlight", "point"]
     /// (angle: a right-angle square or an arc at a corner; yourturn: the tutor stops and the student writes the next step)
@@ -36,6 +39,17 @@ public enum TutorSteps {
     /// A diagram's width and its height as a fraction of the width.
     public static let chemSize: [String: (Double, Double)] = ["lewis": (320, 340.0 / 460), "vsepr": (220, 1), "cycle": (520, 430.0 / 760)]
     static let maxCoord: Double = 100000
+    /// The laptop's cells: the turn's area as a grid 100 wide and 60 high, columns A to H…, rows 1, 2… down.
+    public static let cellW: Double = 100, cellH: Double = 60
+
+    /// A cell's top-left in the turn's frame ("B3": x 100, y 120), or its centre; nil for anything else.
+    public static func cellAt(_ c: String, centre: Bool = false) -> [Double]? {
+        guard c.range(of: #"^[A-Z]{1,2}[0-9]{1,2}$"#, options: .regularExpression) != nil else { return nil }
+        let letters = Array(c.unicodeScalars.prefix { $0.properties.isAlphabetic }).map { Double($0.value) - 65 }
+        let col = letters.count == 2 ? (letters[0] + 1) * 26 + letters[1] : letters[0]
+        let row = max(0, (Double(String(c.drop { $0.isLetter })) ?? 1) - 1)
+        return [col * cellW + (centre ? cellW / 2 : 0), row * cellH + (centre ? cellH / 2 : 0)]
+    }
 
     // MARK: small readers, as steps.js has them
 
@@ -116,6 +130,7 @@ public enum TutorSteps {
         case .array?: return pt(v).map { .point($0[0], $0[1]) }
         case .object?:
             if let i = v?["in"], i != .null { return inside(v).map { .inside($0) } }
+            if let c = v?["cell"]?.string { return cellAt(c, centre: true).map { .point($0[0], $0[1]) } } // (a cell's centre)
             return ofPos(v)
         default: return nil
         }
@@ -137,6 +152,7 @@ public enum TutorSteps {
     }
     static func place(_ v: JSONValue?) -> TutorPlace? {
         if case .array? = v { return pt(v).map { .point($0[0], $0[1]) } }
+        if let c = v?.string { return cellAt(c).map { .point($0[0], $0[1]) } } // (a cell: its top-left)
         guard case .object? = v else { return nil }
         guard let rel = ["below", "above", "right", "left"].first(where: { k in v?[k]?.string.map(isId) == true }) else { return nil }
         return .beside(rel, v![rel]!.string!, gap: num(v?["gap"]).map { r2(max(0, $0)) })
@@ -156,7 +172,7 @@ public enum TutorSteps {
         func bad(_ why: String) -> (step: TutorStep?, problem: String?) { (nil, why) }
         guard case .object = raw else { return bad("not an object") }
         let type = raw["type"]?.string?.lowercased() ?? ""
-        guard stepTypes.contains(type) || type == "widget" else { return bad("unknown type " + (raw["type"].map { $0.text } ?? "undefined")) }
+        guard stepTypes.contains(type) || type == "widget" || changeTypes.contains(type) else { return bad("unknown type " + (raw["type"].map { $0.text } ?? "undefined")) }
         var s = TutorStep(type: type)
         if let idv = raw["id"], idv != .null {
             guard let id = idv.string, isId(id) else { return bad("bad id " + idv.text) }
@@ -178,10 +194,9 @@ public enum TutorSteps {
         }
 
         if placedTypes.contains(type) {
-            // (a laptop grid cell such as "A1" means nothing here: the step goes where the board puts the next one)
-            if let at = raw["at"], at != .null, at.string == nil {
-                guard let p = place(at) else { return bad(type + ": bad at") }
-                s.at = p
+            // (a cell such as "B3" is its top-left in the turn's frame; anything else that isn't a place is left to the flow)
+            if let at = raw["at"], at != .null {
+                if let p = place(at) { s.at = p } else if at.string == nil { return bad(type + ": bad at") }
             }
             if let w = num(raw["w"]), w >= 40 { s.w = r2(min(w, 2000)) }
         }
@@ -190,13 +205,24 @@ public enum TutorSteps {
             guard let text = str(raw["text"], 2000) else { return bad("text needs text") }
             s.text = textColors(text)
             if let size = sizeOf(raw["size"]), size != sizes["normal"]! { s.size = size }
-        case "math":
-            guard let tex = str(raw["tex"], 600) else { return bad("math needs tex") }
+        case "math", "transform", "morph":
+            guard let tex = str(raw["tex"], 600) else { return bad(type + " needs tex") }
             let t = tex.trimmingCharacters(in: .whitespacesAndNewlines)
                 .replacingOccurrences(of: #"^\$+|\$+$"#, with: "", options: .regularExpression).trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !t.isEmpty else { return bad("math needs tex") }
+            guard !t.isEmpty else { return bad(type + " needs tex") }
             s.tex = texColors(t)
             if let size = sizeOf(raw["size"]), size != mathSize { s.size = size }
+            if type == "transform" {
+                guard let from = idOf(raw["from"]) else { return bad("transform needs from: the id of the equation it comes from") }
+                s.base = from
+            } else if type == "morph" {
+                guard let t = idOf(raw["target"]) else { return bad("morph needs target: the id of an equation") }
+                s.target = .id(t)
+            }
+        case "move":
+            guard let t = idOf(raw["target"]) else { return bad("move needs target: the id of a block on the board") }
+            guard let to = place(raw["to"]) else { return bad("move needs to: [x, y], a cell like \"B3\", or {\"below\": id}") }
+            s.target = .id(t); s.dest = to
         case "graph":
             let list: [JSONValue] = raw["fn"]?.string != nil ? [.object([("fn", raw["fn"]!)])] : (raw["fns"]?.array ?? [])
             s.fns = list.prefix(6).compactMap { f -> TutorFn? in
@@ -435,7 +461,7 @@ public enum TutorSteps {
             let per = max(1, floor(w / (px * 0.55)))
             let rows = lines.reduce(0.0) { $0 + max(1, ceil(Double($1.utf16.count) / per)) }
             return [jsRound(w), jsRound(rows * px * 1.5)]
-        case "math":
+        case "math", "transform":
             let px = s.size ?? mathSize
             return [jsRound(s.w ?? min(640, max(40, Double((s.tex ?? "").utf16.count) * px * 0.45))), jsRound(px * 2.2)]
         case "graph": return [s.w ?? graphW, s.h ?? graphH]
@@ -504,7 +530,7 @@ public enum TutorSteps {
             var what: String
             switch s.type {
             case "text": what = s.text ?? ""
-            case "math": what = s.tex ?? ""
+            case "math", "transform": what = s.tex ?? ""
             case "graph": what = s.fns.isEmpty ? "points" : s.fns.map(\.fn).joined(separator: ", ")
             case "widget": what = s.kind ?? ""
             case "chem": what = (s.kind ?? "") + " " + (s.molecule ?? s.compound ?? "\(s.bp.map(String.init) ?? "undefined")/\(s.lp.map(String.init) ?? "undefined")")
@@ -651,6 +677,10 @@ public struct TutorStep: Equatable {
     public var brief = false
     /// A yourturn step's: what the student is asked to write next.
     public var ask: String?
+    /// A transform's: the equation it is the next line of (its `from`).
+    public var base: String?
+    /// A move's: where the block goes (its `to`).
+    public var dest: TutorPlace?
 
     public init(type: String) { self.type = type }
 }
