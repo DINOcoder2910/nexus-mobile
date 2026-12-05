@@ -321,6 +321,10 @@ final class BoardTutor {
             }
         } catch {
             if turnN == me { problem = (error as? ClaudeError)?.message ?? error.localizedDescription }
+            // the answer broke off part way (the hub or the network dropped): what came is kept as the turn, so the chat and Replay
+            // have what was said and drawn (it was lost before; a Stop already kept its part)
+            let got = reader.text
+            if !got.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { reply = ClaudeReply(text: got, model: model, stopReason: "cut", stopped: true) }
         }
         for e in reader.end() { sink.yield(e) }
         sink.finish()
@@ -461,7 +465,10 @@ final class BoardTutor {
 final class LockedReader: @unchecked Sendable {
     private let lock = NSLock()
     private let reader = TutorReader()
-    func push(_ s: String) -> [TutorEvent] { lock.lock(); defer { lock.unlock() }; return reader.push(s) }
+    private var all = ""
+    func push(_ s: String) -> [TutorEvent] { lock.lock(); defer { lock.unlock() }; all += s; return reader.push(s) }
+    /// everything that came, so far (an answer cut off part way is kept from it)
+    var text: String { lock.lock(); defer { lock.unlock() }; return all }
     func end() -> [TutorEvent] { lock.lock(); defer { lock.unlock() }; return reader.end() }
 }
 
