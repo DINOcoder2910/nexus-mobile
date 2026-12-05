@@ -19,6 +19,8 @@ final class DayLibrary {
     private(set) var finals: [JSONValue] = []
     /// papers that are over and not yet told how they went (`finals`' asks)
     private(set) var asks: [JSONValue] = []
+    /// the backend's clock ("HH:MM") when `finals` was read, for the paper day's countdown (nil from an older core)
+    private(set) var now: String?
     private(set) var morning: JSONValue?
     private(set) var shutdown: JSONValue?
     private(set) var home: JSONValue?
@@ -88,6 +90,7 @@ final class DayLibrary {
             }.value
             finals = got["finals"]?["rows"]?.array ?? []
             asks = got["finals"]?["asks"]?.array ?? []
+            now = got["finals"]?["now"]?.string
             morning = got["morningGet"]
             shutdown = got["shutdown"]
             home = got["home"]
@@ -201,6 +204,9 @@ struct FinalsStrip: View {
     @Environment(NexusStore.self) private var store
     var go: (Screen) -> Void = { _ in }
     @State private var editing = false
+    /// "How did it go?": the line typed and the topics tapped, per exam id, until Well, Okay or Badly saves them
+    @State private var notes: [String: String] = [:]
+    @State private var hard: [String: [String]] = [:]
 
     var body: some View {
         let rows = DayLibrary.shared.finals
@@ -211,6 +217,9 @@ struct FinalsStrip: View {
                 Button(rows.isEmpty ? "Add exam dates" : "Exam dates") { editing = true }
                     .font(.nx(.subheadline, .semibold))
                     .accessibilityIdentifier("finals-dates")
+            }
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, r in
+                if r["days"]?.int == 0 { PaperDayCard(r: r, now: DayLibrary.shared.now) }
             }
             ForEach(Array(DayLibrary.shared.asks.enumerated()), id: \.offset) { _, a in ask(a) }
             if !rows.isEmpty {
@@ -238,9 +247,24 @@ struct FinalsStrip: View {
                 }
                 Spacer()
             }
+            // a line on it and the topics that felt hard (optional), saved with how it went into the subject's Finals notes
+            TextField("One line on it, if you like", text: Binding(get: { notes[id] ?? "" }, set: { notes[id] = $0 }))
+                .textFieldStyle(.roundedBorder).font(.nx(.subheadline))
+                .padding(.leading, 26)
+                .accessibilityIdentifier("exam-note")
+            let units: [String] = (a["units"]?.array ?? []).compactMap { $0.string }
+            if !units.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        Text("Felt hard").font(.nx(.caption)).foregroundStyle(.secondary)
+                        ForEach(units, id: \.self) { u in hardChip(id, u) }
+                    }
+                }
+                .padding(.leading, 26)
+            }
             HStack(spacing: 8) {
                 ForEach(["well", "okay", "badly"], id: \.self) { f in
-                    Button(f.capitalized) { Task { await DayLibrary.shared.write("examSat", [("id", .string(id)), ("felt", .string(f))], store: store) } }
+                    Button(f.capitalized) { Task { await sat(id, f) } }
                         .buttonStyle(.bordered).font(.nx(.subheadline))
                         .accessibilityIdentifier("exam-felt-\(f)")
                 }
@@ -251,6 +275,32 @@ struct FinalsStrip: View {
         .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("finals-ask")
+    }
+
+    private func hardChip(_ id: String, _ u: String) -> some View {
+        let on: Bool = (hard[id] ?? []).contains(u)
+        return Button {
+            var list: [String] = hard[id] ?? []
+            if on { list.removeAll { $0 == u } } else { list.append(u) }
+            hard[id] = list
+        } label: {
+            Text(u).font(.nx(.caption)).padding(.horizontal, 8).padding(.vertical, 4)
+                .background(on ? Theme.accent.opacity(0.22) : Color(uiColor: .tertiarySystemFill), in: Capsule())
+                .foregroundStyle(Kit.ink)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("exam-hard-chip")
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
+    /// saves how it went with the line and hard topics; the backend keeps them in the subject's Finals notes.md and reshapes
+    /// the next paper's revision onto the days left (an older core takes only how it went)
+    private func sat(_ id: String, _ felt: String) async {
+        let line: String = (notes[id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let topics: [JSONValue] = (hard[id] ?? []).map { .string($0) }
+        _ = await DayLibrary.shared.write("examSat", [("id", .string(id)), ("felt", .string(felt)), ("note", .string(line)), ("hard", .array(topics))], store: store)
+        notes[id] = nil
+        hard[id] = nil
     }
 
     private func card(_ r: JSONValue) -> some View {
@@ -280,6 +330,89 @@ struct FinalsStrip: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("finals-exam")
+    }
+}
+
+/// On a paper's day, at the top of the finals: the paper, its room, a countdown, a quiet leave by and what to bring (the
+/// laptop's PaperDay card, from the same `finals` row: room, leaveBy, bringBy). The countdown counts from the backend's clock
+/// when it gives one, else the iPad's, every 30 seconds.
+struct PaperDayCard: View {
+    @Environment(NexusStore.self) private var store
+    let r: JSONValue
+    let now: String?
+    @State private var shown = Date()
+
+    var body: some View {
+        let wsId = r["ws"]?["id"]?.string
+        let time = r["time"]?.string
+        TimelineView(.periodic(from: .now, by: 30)) { tl in
+            let left: Int? = Self.minutesLeft(time: time, now: now, since: shown, at: tl.date)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 6) {
+                    Circle().fill(store.color(workstream: wsId)).frame(width: 8, height: 8)
+                    Text("PAPER DAY").font(.nx(.caption, .semibold)).foregroundStyle(store.color(workstream: wsId))
+                    if let room = r["room"]?.string, !room.isEmpty {
+                        Text("· \(room)").font(.nx(.caption, .semibold)).foregroundStyle(store.color(workstream: wsId))
+                            .accessibilityIdentifier("paper-day-room")
+                    }
+                }
+                HStack(alignment: .firstTextBaseline) {
+                    Text("\(r["ws"]?["name"]?.str ?? "") \(r["paper"]?.str ?? "") today\(pre(" at ", time))")
+                        .font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink)
+                    Spacer()
+                    if let left {
+                        Text(left > 0 ? "in \(Self.words(left))" : "under way")
+                            .font(.nx(.title3, .bold)).foregroundStyle(store.color(workstream: wsId))
+                            .accessibilityIdentifier("paper-day-count")
+                    }
+                }
+                if let leave = r["leaveBy"]?.string, let left, left > 0 {
+                    Text("Leave by \(leave)\(r["leave"]?.string == nil ? ", 45 minutes before" : "").")
+                        .font(.nx(.subheadline)).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("paper-day-leave")
+                }
+                if let bring = r["bringBy"]?.string {
+                    Text("Bring: \(bring)").font(.nx(.subheadline)).foregroundStyle(Kit.ink)
+                        .accessibilityIdentifier("paper-day-bring")
+                }
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(store.color(workstream: wsId).opacity(0.10), in: RoundedRectangle(cornerRadius: 14))
+        .overlay(alignment: .leading) { RoundedRectangle(cornerRadius: 2).fill(store.color(workstream: wsId)).frame(width: 3).padding(.vertical, 12) }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("paper-day")
+        .onChange(of: now) { shown = Date() }
+    }
+
+    static func minutes(_ hm: String?) -> Int? {
+        guard let hm else { return nil }
+        let parts: [Substring] = hm.split(separator: ":")
+        guard parts.count == 2, let h = Int(parts[0]), let m = Int(parts[1]) else { return nil }
+        return h * 60 + m
+    }
+
+    /// minutes until the paper starts: its time less the clock (the backend's, counted on since it was read, or the iPad's)
+    static func minutesLeft(time: String?, now: String?, since: Date, at: Date) -> Int? {
+        guard let start = minutes(time) else { return nil }
+        let clock: Int
+        if let base = minutes(now) {
+            let gone: Int = Int(at.timeIntervalSince(since) / 60)
+            clock = base + gone
+        } else {
+            let c: DateComponents = Calendar.current.dateComponents([.hour, .minute], from: at)
+            clock = (c.hour ?? 0) * 60 + (c.minute ?? 0)
+        }
+        return start - clock
+    }
+
+    /// "1 h 15 min", "5 min"
+    static func words(_ m: Int) -> String {
+        let h: Int = m / 60
+        let r: Int = m % 60
+        if h == 0 { return "\(r) min" }
+        return r == 0 ? "\(h) h" : "\(h) h \(r) min"
     }
 }
 
