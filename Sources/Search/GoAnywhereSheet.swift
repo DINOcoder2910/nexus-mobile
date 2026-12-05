@@ -1,0 +1,404 @@
+import SwiftUI
+import NexusCore
+
+/// The one box: the laptop's Ctrl K on the iPad (⌘K, or the sidebar's magnifier) and the iPhone (Go anywhere on the Subjects tab).
+/// One field goes anywhere: every place, subject (and its tabs), school, notebook and board, open tasks, a typed day (opens the
+/// Calendar on it), the guide's paragraphs, and two verbs at the foot: Capture "…" (a task or an idea, filed by its words) and Ask
+/// Claude "…". A leading + only captures, a leading ? only asks. Ranking and verbs are the laptop's (NexusCore GoAnywhere).
+/// With a keyboard: ↑ ↓ move, ↩ opens, esc closes.
+struct GoAnywhereSheet: View {
+    @Environment(NexusStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    /// Where a place opens: the window's screen (the iPhone pushes it on its tab).
+    let go: (Screen) -> Void
+
+    @State private var query = ""
+    @State private var hi = 0
+    /// Every notebook and board, read once as the box opens (off the main thread).
+    @State private var boards: [NotebookFind.Entry] = []
+    @FocusState private var focused: Bool
+    /// What was opened from here lately, newest first ("id|id"): shown before anything is typed.
+    @AppStorage("goAnywhereRecent") private var recentRaw = ""
+
+    enum Act {
+        case screen(Screen)
+        case subjectTab(String, SubjectPage.Tab)
+        case board(String)
+        case task(String)
+        case capture(String)
+        case ask(String)
+        case day(String)
+        case boardSearch(String)
+        case newTask
+    }
+
+    struct Item: Identifiable {
+        let id: String
+        let title: String
+        var sub: String? = nil
+        var icon: String? = nil
+        var dot: Color? = nil
+        var key: String? = nil
+        var head: String? = nil
+        let act: Act
+    }
+
+    var body: some View {
+        let shown: [Item] = items
+        VStack(spacing: 0) {
+            field(shown)
+            Divider()
+            ScrollViewReader { proxy in
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 2) {
+                        ForEach(Array(shown.enumerated()), id: \.element.id) { k, it in
+                            if let head = it.head {
+                                Text(head)
+                                    .font(.nx(.caption)).fontWeight(.semibold)
+                                    .foregroundStyle(Kit.muted)
+                                    .padding(.horizontal, 14)
+                                    .padding(.top, k == 0 ? 4 : 12)
+                                    .padding(.bottom, 2)
+                            }
+                            row(it, lit: k == hi).id(it.id)
+                        }
+                    }
+                    .padding(8)
+                }
+                .scrollDismissesKeyboard(.never)
+                .accessibilityIdentifier("go-list")
+                .onChange(of: hi) { _, now in
+                    if now < shown.count { proxy.scrollTo(shown[now].id) }
+                }
+            }
+            if !Device.isPhone { footer }
+        }
+        .background(Kit.paper)
+        .presentationDetents([.large])
+        .presentationDragIndicator(Device.isPhone ? .visible : .hidden)
+        .onAppear { focused = true }
+        .task {
+            let root = store.folder
+            let entries: [NotebookFind.Entry] = await Task.detached(priority: .userInitiated) { NotebookScan.read(root).findEntries }.value
+            boards = entries
+        }
+        .onChange(of: query) { _, _ in hi = 0 }
+    }
+
+    // MARK: the field
+
+    private func field(_ shown: [Item]) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: "magnifyingglass").font(.nx(.title3)).foregroundStyle(Kit.muted)
+            TextField("Go anywhere, capture, or ask Claude", text: $query)
+                .font(.nx(.title3))
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.go)
+                .focused($focused)
+                .onSubmit { if hi < shown.count { run(shown[hi]) } }
+                .onKeyPress(keys: [.upArrow, .downArrow], phases: .down) { press in
+                    if press.key == .downArrow { hi = min(hi + 1, max(0, shown.count - 1)) } else { hi = max(0, hi - 1) }
+                    return .handled
+                }
+                .onKeyPress(.escape) {
+                    dismiss()
+                    return .handled
+                }
+                .accessibilityIdentifier("go-field")
+            if !query.isEmpty {
+                Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Kit.muted) }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Clear")
+            }
+            if Device.isPhone {
+                Button("Cancel") { dismiss() }.font(.nx(.body))
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
+    }
+
+    private var footer: some View {
+        HStack(spacing: 14) {
+            hint("↑↓", "move")
+            hint("↩", "open")
+            hint("+", "capture")
+            hint("?", "ask Claude")
+            Spacer()
+            hint("esc", "close")
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .background(Kit.hover)
+    }
+
+    private func hint(_ key: String, _ what: String) -> some View {
+        HStack(spacing: 4) {
+            Text(key).font(.nx(.caption)).monospaced()
+                .padding(.horizontal, 5).padding(.vertical, 1)
+                .background(Kit.paper, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+            Text(what).font(.nx(.caption)).foregroundStyle(Kit.muted)
+        }
+    }
+
+    // MARK: a row
+
+    private func row(_ it: Item, lit: Bool) -> some View {
+        Button { run(it) } label: {
+            HStack(spacing: 12) {
+                Group {
+                    if let dot = it.dot {
+                        Circle().fill(dot).frame(width: 10, height: 10)
+                    } else {
+                        Image(systemName: it.icon ?? "circle").font(.nx(.body)).foregroundStyle(lit ? Kit.ink : Kit.muted)
+                    }
+                }
+                .frame(width: 24)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(it.title).font(.nx(.body)).foregroundStyle(Kit.ink).lineLimit(2)
+                    if let sub = it.sub, !sub.isEmpty {
+                        Text(sub).font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 8)
+                if let key = it.key, !Device.isPhone {
+                    Text(key).font(.nx(.caption)).foregroundStyle(Kit.muted).monospaced()
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .background(lit ? Kit.accentWash : Color.clear, in: RoundedRectangle(cornerRadius: Kit.chipRadius, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(testId(it))
+    }
+
+    private func testId(_ it: Item) -> String {
+        switch it.act {
+        case .day: return "go-day"
+        case .capture: return "go-capture"
+        case .ask: return "go-ask"
+        case .board: return "go-board"
+        case .task: return "go-task"
+        case .boardSearch: return "go-search-boards"
+        case .newTask: return "go-new-task"
+        case .screen(let s):
+            if case .guide = s, it.id.hasPrefix("g:") { return "go-guide" }
+            return "go-" + it.id.replacingOccurrences(of: ":", with: "-")
+        case .subjectTab: return "go-" + it.id.replacingOccurrences(of: ":", with: "-")
+        }
+    }
+
+    // MARK: what it lists
+
+    /// The places, subjects and schools, their tabs and the commands, before ranking.
+    private var everything: [Item] {
+        var out: [Item] = places
+        out.append(contentsOf: subjects)
+        let newTask = Item(id: "c:new-task", title: "New task", sub: "or an idea, typed the laptop's way", icon: "square.and.pencil",
+                           key: keyText("app.newTask"), act: .newTask)
+        out.append(newTask)
+        return out
+    }
+
+    private var places: [Item] {
+        let s = store.snapshot
+        var out: [Item] = []
+        func place(_ id: String, _ title: String, _ icon: String, _ screen: Screen, key: String? = nil, sub: String? = nil) {
+            out.append(Item(id: "p:" + id, title: title, sub: sub, icon: icon, key: key.flatMap { keyText($0) }, act: .screen(screen)))
+        }
+        place("home", "Home", "house", .home)
+        place("today", "Today", "sun.max", .today, key: "app.today")
+        place("planner", "Planner", "rectangle.split.3x1", .planner, key: "app.planner")
+        place("tasks", "Tasks", "checklist", .tasks, key: "app.tasks")
+        place("calendar", "Calendar", "calendar", .calendar)
+        if s.isDataFolder && s.workstreams.values.contains(where: { $0.kind == "school" }) {
+            place("applications", "Applications", "graduationcap", .applications, sub: "schools, essays, deadlines")
+        }
+        if StudyLibrary.shared.hasStudy { place("study", "Study", "rectangle.on.rectangle.angled", .study) }
+        place("courses", "Courses", "graduationcap", .courses, sub: "beyond IB: university and engineering courses")
+        if s.isDataFolder {
+            place("inbox", "Inbox", "tray", .inbox, key: "app.inbox")
+            place("someday", "Someday", "moon.zzz", .someday, key: "app.someday")
+            place("recordings", "Recordings", "waveform", .recordings)
+            place("drop", "Drop", "paperplane", .drop, sub: "files between your devices")
+            place("mail", "Mail", "envelope", .mail)
+            place("messages", "Messages", "bubble.left.and.bubble.right", .messages)
+            place("claude", "Claude", "sparkles", .claude)
+        }
+        place("ideas", "Ideas", "lightbulb", .ideas)
+        place("time", "Time", "timer", .time, sub: "tracked time")
+        place("youtube", "YouTube", "play.rectangle", .youtube)
+        place("search-boards", "Search boards", "magnifyingglass", .boardSearch, key: "app.notebooks", sub: "handwriting, typed words, PDFs")
+        place("files", "Files", "folder", .files(""), sub: "the data folder")
+        place("settings", "Settings", "gearshape", .settings, key: "app.settings")
+        place("guide", "How Nexus works", "questionmark.circle", .guide)
+        return out
+    }
+
+    /// Each subject (with its tabs, shown once a word is typed) and each school, which opens its own page.
+    private var subjects: [Item] {
+        let s = store.snapshot
+        guard s.isDataFolder else { return [] }
+        var out: [Item] = []
+        for g in s.groups {
+            for w in s.workstreams(in: g) where !w.finished {
+                if w.kind == "school" {
+                    out.append(Item(id: "s:" + w.id, title: w.name, sub: g.label, icon: "graduationcap", act: .screen(.school(w.id))))
+                    continue
+                }
+                let dot = store.color(workstream: w.id)
+                out.append(Item(id: "s:" + w.id, title: w.name, sub: g.label, dot: dot, act: .screen(.subject(w.id))))
+                out.append(tab(w, .tasks, "Tasks", "checklist", dot))
+                out.append(tab(w, .notebooks, "Notebooks", "book.closed", dot))
+                if StudyLibrary.shared.study(w.id) != nil {
+                    out.append(tab(w, .study, "Study", "rectangle.on.rectangle.angled", dot))
+                }
+                if BankLibrary.shared.bank(w.id) != nil {
+                    out.append(Item(id: "t:\(w.id):bank", title: "\(w.name) › Question bank", icon: "list.number", dot: dot,
+                                    act: .screen(.bank(w.id, nil))))
+                }
+                if Grades.has(store, w) { out.append(tab(w, .grades, "Grades", "chart.bar", dot)) }
+                out.append(tab(w, .files, "Files", "folder", dot))
+            }
+        }
+        return out
+    }
+
+    private func tab(_ w: Workstream, _ t: SubjectPage.Tab, _ name: String, _ icon: String, _ dot: Color) -> Item {
+        Item(id: "t:\(w.id):\(t.rawValue)", title: "\(w.name) › \(name)", icon: icon, dot: dot, act: .subjectTab(w.id, t))
+    }
+
+    /// "⌘1": the key a place has now (Settings › Shortcuts), on the iPad.
+    private func keyText(_ id: String) -> String? {
+        guard !Device.isPhone, let k = ShortcutCenter.shared.keys(id).first else { return nil }
+        return ShortcutKeys.display(k, device: "ipad")
+    }
+
+    /// What shows: with nothing typed, what was opened lately and then every place and subject; with words, the laptop's order:
+    /// the day, the best places and subjects, notebooks and boards, tasks, the guide, then Capture, Ask and Search boards.
+    private var items: [Item] {
+        let all = everything
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if q.isEmpty {
+            var recent: [Item] = recents(all)
+            if !recent.isEmpty { recent[0].head = "Recent" }
+            let seen = Set(recent.map(\.id))
+            var rest: [Item] = Array(all.filter { !$0.id.hasPrefix("t:") && !seen.contains($0.id) }.prefix(40))
+            if !recent.isEmpty && !rest.isEmpty { rest[0].head = "Everything" }
+            return recent + rest
+        }
+        let (verb, words) = GoAnywhere.verb(q)
+        var capture = Item(id: "do:capture", title: "Capture “\(words)”", sub: "a task or an idea, filed by its words", icon: "plus.circle",
+                           act: .capture(words))
+        capture.head = "Do"
+        var ask = Item(id: "do:ask", title: "Ask Claude “\(words)”", sub: "in Claude, ready to send", icon: "sparkles", act: .ask(words))
+        switch verb {
+        case .capture: return words.isEmpty ? [] : [capture, ask]
+        case .ask:
+            ask.head = "Do"
+            return words.isEmpty ? [] : [ask]
+        case .none: break
+        }
+        var out: [Item] = []
+        if let iso = GoAnywhere.day(q, today: store.today) {
+            out.append(Item(id: "d:" + iso, title: "\(GoAnywhere.dayTitle(iso, today: store.today)) in the Calendar", sub: "opens the Calendar on that day",
+                            icon: "calendar", head: "Day", act: .day(iso)))
+        }
+        out.append(contentsOf: GoAnywhere.best(all, q, limit: 24) { $0.title })
+        let found = NotebookFind.search(q, in: boards, recent: RecentBoards.list(store.folder), limit: 8)
+        for (k, e) in found.enumerated() {
+            let board = e.kind == .board
+            let sub = e.place.isEmpty ? (board ? "Board" : "Notebook") : e.place
+            out.append(Item(id: (board ? "b:" : "n:") + e.path, title: e.name, sub: sub, icon: board ? "scribble.variable" : "book.closed",
+                            head: k == 0 ? "Notebooks and boards" : nil, act: board ? .board(e.path) : .screen(.notebook(e.path))))
+        }
+        for (k, t) in openTasks(q).enumerated() {
+            let ws = store.snapshot.workstream(of: t)?.name ?? "Inbox"
+            out.append(Item(id: "x:" + t.id, title: t.title, sub: ws, icon: "circle", head: k == 0 ? "Tasks" : nil, act: .task(t.id)))
+        }
+        if q.count >= 3 {
+            let paragraphs: [(section: String, text: String)] = GuideView.parts.map { (section: $0.title, text: $0.text) }
+            for (k, h) in GoAnywhere.guideHits(q, in: paragraphs).enumerated() {
+                out.append(Item(id: "g:\(k)", title: h.text, sub: h.section, icon: "questionmark.circle", head: k == 0 ? "In the guide" : nil,
+                                act: .screen(.guide)))
+            }
+        }
+        out.append(capture)
+        out.append(ask)
+        out.append(Item(id: "do:search", title: "Search boards for “\(q)”", sub: "handwriting, typed words and PDFs", icon: "magnifyingglass",
+                        act: .boardSearch(q)))
+        return out
+    }
+
+    /// The open tasks whose title holds the words, best first (six at most).
+    private func openTasks(_ q: String) -> [NexusTask] {
+        let s = store.snapshot
+        guard s.isDataFolder else { return [] }
+        let open: [NexusTask] = s.tasks.values.filter { !$0.done }.sorted { $0.title < $1.title }
+        return GoAnywhere.best(open, q, limit: 6) { $0.title }
+    }
+
+    // MARK: recent
+
+    private func recents(_ all: [Item]) -> [Item] {
+        let ids: [String] = recentRaw.split(separator: "|").map(String.init)
+        var out: [Item] = []
+        for id in ids {
+            if let it = all.first(where: { $0.id == id }) { out.append(it); continue }
+            if id.hasPrefix("b:") || id.hasPrefix("n:") {
+                let path = String(id.dropFirst(2))
+                guard FileManager.default.fileExists(atPath: store.folder.appendingPathComponent(path).path) else { continue }
+                let board = id.hasPrefix("b:")
+                let e = NotebookFind.Entry(kind: board ? .board : .notebook, path: path)
+                out.append(Item(id: id, title: e.name, sub: e.place.isEmpty ? nil : e.place, icon: board ? "scribble.variable" : "book.closed",
+                                act: board ? .board(path) : .screen(.notebook(path))))
+            } else if id.hasPrefix("x:"), let t = store.task(String(id.dropFirst(2))), !t.done {
+                out.append(Item(id: id, title: t.title, sub: store.snapshot.workstream(of: t)?.name ?? "Inbox", icon: "circle", act: .task(t.id)))
+            }
+        }
+        return out
+    }
+
+    private func remember(_ it: Item) {
+        guard !it.id.hasPrefix("do:"), !it.id.hasPrefix("d:"), !it.id.hasPrefix("g:") else { return }
+        var ids: [String] = recentRaw.split(separator: "|").map(String.init).filter { $0 != it.id }
+        ids.insert(it.id, at: 0)
+        recentRaw = ids.prefix(8).joined(separator: "|")
+    }
+
+    // MARK: opening
+
+    private func run(_ it: Item) {
+        remember(it)
+        let act = it.act
+        dismiss()
+        switch act {
+        case .screen(let s): go(s)
+        case .subjectTab(let id, let t):
+            SubjectNav.shared.tabs[id] = t
+            go(.subject(id))
+        case .board(let path): store.openBoard = .init(path: path)
+        case .task(let id): afterClose { store.openTaskId = id }
+        case .capture(let text): afterClose { store.capture = .init(workstream: nil, parent: nil, plan: nil, text: text) }
+        case .newTask: afterClose { store.capture = .init(workstream: nil, parent: nil, plan: nil) }
+        case .ask(let text): afterClose { ClaudeChatSession.open(looking: nil, draft: text) }
+        case .day(let iso):
+            store.calendarDay = iso
+            go(.calendar)
+        case .boardSearch(let q):
+            store.boardQuery = q
+            go(.boardSearch)
+        }
+    }
+
+    /// A sheet that comes after this one waits for it to close (two sheets at once: the second never shows).
+    private func afterClose(_ f: @escaping @MainActor () -> Void) {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(450))
+            f()
+        }
+    }
+}

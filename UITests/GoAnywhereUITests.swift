@@ -1,0 +1,138 @@
+// covers: Sources/Search/GoAnywhereSheet.swift, Sources/Search/BoardSearchView.swift, Sources/Shell/Sidebar.swift, Sources/Calendar/CalendarView.swift, Sources/Common/CaptureSheet.swift, Sources/Shortcuts/ShortcutRegistry.swift, NC/GoAnywhere.swift
+import XCTest
+import UIKit
+
+/// The one box (Dec 5 2026, the laptop's Ctrl K brought over): on the iPad ⌘K or the sidebar's magnifier, on the iPhone the
+/// Subjects tab's Go anywhere row. It walks his daily flows through it on sample data: a subject's tab, a school's page, a typed
+/// day in the Calendar, Capture "…" with the words already in, Ask Claude "…" ready to send (never sent: -NexusClaudeDemo),
+/// a guide paragraph. Screenshots are "go-…" (iPad) and "phone-go-…" (iPhone) in the ui-check log.
+class GoAnywherePadTests: XCTestCase {
+    let app = XCUIApplication()
+    var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+    class var forPhone: Bool { false }
+
+    override func setUpWithError() throws {
+        try XCTSkipIf(phone != Self.forPhone, Self.forPhone ? "iPhone only" : "iPad only")
+        continueAfterFailure = true
+        XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
+        app.launchArguments = ["-NexusClaudeDemo"]
+        app.launch()
+        let sample = app.buttons["Try with sample data"]
+        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        XCTAssertTrue(app.descendants(matching: .any)["today-list"].firstMatch.waitForExistence(timeout: 20), "Today isn't up after the sample data")
+        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        if ask.waitForExistence(timeout: 3) { ask.buttons.element(boundBy: 0).tap() }
+    }
+
+    func shot(_ name: String) {
+        let full = (phone ? "phone-go-" : "go-") + name
+        print("UISTEP \(Date().timeIntervalSince1970) \(full)")
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.name = full
+        a.lifetime = .keepAlways
+        add(a)
+    }
+
+    var field: XCUIElement { app.textFields["go-field"].firstMatch }
+
+    /// Opens the box (the iPad's magnifier or ⌘K; the iPhone's row on Subjects) and types the words.
+    func open(_ words: String, key: Bool = false) {
+        if phone {
+            let tab = app.tabBars.buttons["Subjects"].firstMatch
+            if tab.waitForExistence(timeout: 5) { tab.tap() }
+            let row = app.buttons["go-anywhere-row"].firstMatch
+            // a page the last pick pushed covers the tab's list: back to it
+            var backs = 0
+            while !row.waitForExistence(timeout: 2) && backs < 3 {
+                let back = app.navigationBars.firstMatch.buttons.element(boundBy: 0)
+                if back.exists { back.tap() }
+                backs += 1
+            }
+            XCTAssertTrue(row.waitForExistence(timeout: 8), "no Go anywhere row on Subjects")
+            row.tap()
+        } else if key {
+            app.typeKey("k", modifierFlags: .command)
+        } else {
+            let button = app.buttons["go-anywhere"].firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: 8), "no Go anywhere button over the sidebar")
+            button.tap()
+        }
+        XCTAssertTrue(field.waitForExistence(timeout: 8), "the box didn't open")
+        if !words.isEmpty {
+            field.tap()
+            field.typeText(words)
+            sleep(1)
+        }
+    }
+
+    func pick(_ id: String, _ what: String) {
+        let b = app.buttons[id].firstMatch
+        XCTAssertTrue(b.waitForExistence(timeout: 8), "the box doesn't list " + what)
+        if b.exists { b.tap() }
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5), "the box stayed open after " + what)
+        sleep(2)
+    }
+
+    func testGoAnywhereWalksTheDay() {
+        // nothing typed: every place, with its key on the iPad
+        open("")
+        XCTAssertTrue(app.buttons["go-p-today"].waitForExistence(timeout: 5), "no Today in the empty box")
+        shot("empty")
+
+        // a subject's tab, by a few letters of its name
+        if field.exists { field.tap(); field.typeText("chem study") }
+        sleep(1)
+        shot("chem-study")
+        pick("go-t-chemistry-hl-study", "Chemistry HL › Study")
+        shot("chem-study-opened")
+
+        // a school opens its own page
+        open("northwestern", key: true)
+        shot("school")
+        pick("go-s-northwestern", "Northwestern")
+        shot("school-opened")
+
+        // a typed day opens the Calendar on it
+        open("fri")
+        XCTAssertTrue(app.buttons["go-day"].waitForExistence(timeout: 5), "“fri” isn't read as a day")
+        shot("day")
+        pick("go-day", "Fri in the Calendar")
+        shot("day-opened")
+
+        // + captures: the capture sheet opens with the words in it
+        open("+ read chapter 5 by fri")
+        XCTAssertFalse(app.buttons["go-p-today"].exists, "a + line should list only Capture and Ask")
+        shot("capture")
+        pick("go-capture", "Capture")
+        let line = app.descendants(matching: .any)["capture-field"].firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 5), "no capture sheet after Capture")
+        XCTAssertTrue(((line.value as? String) ?? "").contains("read chapter 5"), "the capture line doesn't hold the words")
+        shot("capture-opened")
+        let cancel = app.buttons["Cancel"].firstMatch
+        if cancel.exists { cancel.tap() }
+        sleep(1)
+
+        // ? asks Claude: Claude opens with the question ready to send
+        open("? what is enthalpy")
+        shot("ask")
+        pick("go-ask", "Ask Claude")
+        let input = app.descendants(matching: .any)["claude-input"].firstMatch
+        XCTAssertTrue(input.waitForExistence(timeout: 8), "Claude didn't open after Ask")
+        XCTAssertTrue(((input.value as? String) ?? "").contains("enthalpy"), "Claude's box doesn't hold the question")
+        shot("ask-opened")
+        // the iPhone's Claude is a sheet: closed before the next step
+        let close = app.buttons["Close"].firstMatch
+        if phone && close.exists { close.tap() }
+        sleep(1)
+
+        // how Nexus works: the guide's paragraphs answer
+        open("search boards")
+        XCTAssertTrue(app.buttons["go-guide"].firstMatch.waitForExistence(timeout: 5), "no guide paragraph for “search boards”")
+        XCTAssertTrue(app.buttons["go-search-boards"].firstMatch.exists, "no Search boards for … at the foot")
+        shot("guide")
+    }
+}
+
+final class GoAnywherePhoneTests: GoAnywherePadTests {
+    override class var forPhone: Bool { true }
+}
