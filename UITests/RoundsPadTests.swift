@@ -111,6 +111,9 @@ final class RoundsPadTests: XCTestCase {
         XCTAssertTrue(row.exists, "no Files row")
         row.tap()
         let file = app.descendants(matching: .any)["file-inbox.yaml"].firstMatch
+        // folders come first and the sample data has more of them now: swipe down the list to the file
+        var down = 0
+        while !(file.waitForExistence(timeout: 3) && file.isHittable) && down < 8 { app.swipeUp(); down += 1 }
         XCTAssertTrue(file.waitForExistence(timeout: 10), "Files doesn't list inbox.yaml")
         file.press(forDuration: 1.0)
         let send = app.buttons["files-send-drop"].firstMatch
