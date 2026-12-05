@@ -80,6 +80,8 @@ struct UnitsUpdateSheet: View {
                 }
             }
         }
+        // the three buttons keep their own ids (a List row otherwise makes one element of them)
+        .accessibilityElement(children: .contain)
         .listRowBackground(draft[u.code] != nil ? Kit.rests : nil)
     }
 
