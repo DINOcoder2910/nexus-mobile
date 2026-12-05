@@ -12,6 +12,8 @@ struct StudyPage: View {
 
     @State private var filter = StudySheets.Filter()
     @State private var uploading = false
+    /// Update what's covered (UnitsUpdate.swift): its sheet sits on the page, not on the list's header (a lazy row's sheet can vanish)
+    @State private var updatingUnits = false
     @State private var preview: URL?
     @State private var openTheme: String?
     @State private var openUnit: String?
@@ -102,6 +104,9 @@ struct StudyPage: View {
         .sheet(isPresented: $uploading) {
             UploadSheetView(workstreamId: workstreamId)
         }
+        .sheet(isPresented: $updatingUnits) {
+            if let s = StudyLibrary.shared.study(workstreamId) { UnitsUpdateSheet(study: s) }
+        }
     }
 
     /// the question bank with a filter set (Practise now): the bank keeps its filters per list, so it opens on them
@@ -117,7 +122,7 @@ struct StudyPage: View {
             StudyShelfSections(study: s)
             PractiseNowSection(workstreamId: workstreamId, openBank: openBank)
             ExamReadinessSection(workstreamId: workstreamId)
-            UnitsSection(study: s, openTheme: themeLink, openUnit: unitLink)
+            UnitsSection(study: s, openTheme: themeLink, openUnit: unitLink, updating: $updatingUnits)
             Section {
                 if s.decks.isEmpty {
                     Text("Put a deck in study/decks/ (a YAML file of cards) on the laptop and it shows here, with spaced-repetition review.")
@@ -174,7 +179,7 @@ struct UnitsSection: View {
     /// What a tap opens (StudyPage's list pushes it: a navigation destination can't sit inside the lazy list).
     @Binding var openTheme: String?
     @Binding var openUnit: String?
-    @State private var updating = false
+    @Binding var updating: Bool
 
     var body: some View {
         let units = study.units ?? []
@@ -205,7 +210,6 @@ struct UnitsSection: View {
                     Button { updating = true } label: { Label("Update what's covered", systemImage: "pencil") }
                         .font(.nx(.subheadline)).textCase(nil)
                         .accessibilityIdentifier("units-update-open")
-                        .sheet(isPresented: $updating) { UnitsUpdateSheet(study: study) }
                 }
             }
         }

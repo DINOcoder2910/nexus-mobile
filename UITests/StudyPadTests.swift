@@ -88,8 +88,14 @@ final class StudyPadTests: XCTestCase {
         sleep(2)
         tap("study-page-chemistry-hl", "no Study page row for Chemistry HL", in: app.collectionViews.element(boundBy: 1))
         XCTAssertTrue(reachUnits(timeout: 10), "no units on the Study page")
-        tap("units-update-open", "no Update what's covered", in: app.collectionViews.firstMatch)
-        XCTAssertTrue(el("units-update-R1.2-done").waitForExistence(timeout: 8), "the sheet has no R1.2 row")
+        tap("units-update-open", "no Update what's covered", in: app.collectionViews.element(boundBy: 1))
+        let sheetRow = el("units-update-R1.2-done")
+        if !sheetRow.waitForExistence(timeout: 8) {
+            // what shows instead (train 2 run 2: no sheet, no shot)
+            shot("pad-units-update-missing")
+            print("UISTEP save exists: \(el("units-update-save").exists) cancel: \(el("units-update-cancel").exists)")
+        }
+        XCTAssertTrue(sheetRow.exists, "the sheet has no R1.2 row")
         // whatever R1.2 is, set it to another status
         let to = el("units-update-R1.2-done").isSelected ? "partial" : "done"
         el("units-update-R1.2-\(to)").tap()
@@ -97,7 +103,7 @@ final class StudyPadTests: XCTestCase {
         shot("pad-units-update")
         el("units-update-save").tap()
         sleep(2)
-        tap("units-update-open", "no Update what's covered after Save", in: app.collectionViews.firstMatch)
+        tap("units-update-open", "no Update what's covered after Save", in: app.collectionViews.element(boundBy: 1))
         XCTAssertTrue(el("units-update-R1.2-\(to)").waitForExistence(timeout: 8), "the sheet didn't open again")
         XCTAssertTrue(el("units-update-R1.2-\(to)").isSelected, "R1.2 wasn't saved as \(to)")
         el("units-update-cancel").tap()
