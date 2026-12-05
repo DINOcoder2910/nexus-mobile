@@ -116,13 +116,13 @@ final class EnglishPadTests: XCTestCase {
         ask.tap()
         ask.typeText("the rooster coop")
         el("english-finder-claude").tap()
-        XCTAssertTrue(text("They do not rebel").waitForExistence(timeout: 20), "Claude's quote from the copy isn't shown")
+        XCTAssertTrue(text("do not rebel. They do not try").waitForExistence(timeout: 20), "Claude's quote from the copy isn't shown")
         XCTAssertTrue(any("weren't word for word").exists, "the quote not in the copy wasn't left out")
         shot("pad-english-add-quotes")
         app.buttons.matching(identifier: "english-finder-keep").element(boundBy: app.buttons.matching(identifier: "english-finder-keep").count - 1).tap()
         sleep(1)
         app.buttons["Done"].firstMatch.tap()
-        XCTAssertTrue(text("They do not rebel").waitForExistence(timeout: 10), "the kept quote isn't in the bank")
+        XCTAssertTrue(text("do not rebel. They do not try").waitForExistence(timeout: 10), "the kept quote isn't in the bank")
         shot("pad-english-quote-kept")
 
         // the map: a square opens its quotes
