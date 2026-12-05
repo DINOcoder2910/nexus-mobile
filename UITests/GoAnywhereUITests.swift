@@ -167,7 +167,7 @@ extension GoAnywherePadTests {
         shot("found-inside")
     }
 
-    /// A weekly goal set on the iPad: Time › Weekly goals › a subject › 5 h shows that subject as 0m / 5h this week.
+    /// A weekly goal set on the iPad: Time › Weekly goals › Chemistry HL › 5 h shows that subject as 0m / 5h this week.
     func testWeeklyGoalFromTime() {
         open("time")
         pick("go-p-time", "Time")
@@ -175,12 +175,16 @@ extension GoAnywherePadTests {
         for _ in 0..<4 where !(menu.exists && menu.isHittable) { app.swipeUp() }
         XCTAssertTrue(menu.waitForExistence(timeout: 5), "Time has no Weekly goals")
         menu.tap()
-        let chem = app.buttons["Chemistry HL"].firstMatch
+        let chem = app.buttons["goal-chemistry-hl"].firstMatch
         XCTAssertTrue(chem.waitForExistence(timeout: 5), "Weekly goals doesn't list Chemistry HL")
+        shot("time-goals")
         chem.tap()
         let five = app.buttons["5 h"].firstMatch
         XCTAssertTrue(five.waitForExistence(timeout: 5), "no 5 h goal")
         five.tap()
+        let picked = expectation(for: NSPredicate(format: "label CONTAINS '5h'"), evaluatedWith: chem)
+        wait(for: [picked], timeout: 5)
+        app.buttons["Done"].firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any)["time-ws-goal"].firstMatch.waitForExistence(timeout: 5), "the goal didn't show")
         shot("time-goal")
     }

@@ -494,15 +494,19 @@ struct GoAnywhereSheet: View {
 
         /// The backend's answer: each item with the words around the hit as its second line.
         static func read(_ v: JSONValue) -> [Inside] {
-            (v["items"]?.array ?? []).compactMap { x in
-                guard let kind = x["kind"]?.string, let key = x["key"]?.string else { return nil }
-                let words: String = (x["pieces"]?.array ?? []).compactMap { $0["t"]?.string }.joined()
-                let subject: String = x["subject"]?["name"]?.string ?? ""
+            var out: [Inside] = []
+            for x in v["items"]?.array ?? [] {
+                guard let kind = x["kind"]?.string, let key = x["key"]?.string else { continue }
+                var words = ""
+                for p in x["pieces"]?.array ?? [] { words += p["t"]?.string ?? "" }
                 let said: String = words.trimmingCharacters(in: .whitespacesAndNewlines)
-                let sub: String = [subject, said.isEmpty ? "" : "…" + said + "…"].filter { !$0.isEmpty }.joined(separator: " · ")
-                let at: String? = x["at"]?.string ?? x["at"]?.number.map { String($0) }
-                return Inside(kind: kind, key: key, title: x["title"]?.string ?? key, sub: sub, at: at)
+                var parts: [String] = []
+                if let subject = x["subject"]?["name"]?.string, !subject.isEmpty { parts.append(subject) }
+                if !said.isEmpty { parts.append("…" + said + "…") }
+                let at: String? = x["at"]?.string
+                out.append(Inside(kind: kind, key: key, title: x["title"]?.string ?? key, sub: parts.joined(separator: " · "), at: at))
             }
+            return out
         }
     }
 

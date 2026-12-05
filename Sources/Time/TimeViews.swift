@@ -136,6 +136,7 @@ struct TaskTimeSection: View {
             if all.count > 8 { Text("\(all.count - 8) more on the Time screen").font(.nx(.caption)).foregroundStyle(.secondary) }
             Button { sheet = .add(task.id, day: store.today) } label: { Label("Add time…", systemImage: "plus.circle") }
                 .sheet(item: $sheet) { m in SessionSheet(mode: m) }
+        .sheet(isPresented: $goalsOpen) { WeeklyGoalsSheet() }
         } header: { Text("Time") }
     }
 }
@@ -335,6 +336,7 @@ struct TimeView: View {
     @State private var note = ""
     @State private var skipped: String?
     @State private var noting: TimeLog.Entry?
+    @State private var goalsOpen = false
     private var tracker: TimeTracker { .shared }
 
     var body: some View {
@@ -595,10 +597,7 @@ struct TimeView: View {
         let top = groups.first?.seconds ?? 1
         let thisWeek = days.contains(store.today)
         // this week, a subject with a goal shows before any time is spent on it (as on the laptop)
-        let spentKeys = Set(groups.map(\.key))
-        let idle: [WsRow] = thisWeek ? s.workstreams.values.filter { $0.weekGoal != nil && !$0.parked && !$0.finished && !spentKeys.contains($0.id) }
-            .sorted { $0.name < $1.name }.map { WsRow(key: $0.id, seconds: 0) } : []
-        let rows: [WsRow] = groups.map { WsRow(key: $0.key, seconds: $0.seconds) } + idle
+        let rows: [WsRow] = Self.rows(groups.map { ($0.key, $0.seconds) }, s, thisWeek: thisWeek)
         ForEach(rows) { g in
             // a weekly goal: the bar fills toward it and the time reads spent / goal (this week only)
             let w: Workstream? = g.key.isEmpty || g.key == "__gone" ? nil : store.workstream(g.key)
@@ -625,20 +624,14 @@ struct TimeView: View {
                 }
             }
             .padding(.vertical, 2)
-            .contextMenu { if let w { goalMenu(w) } }
+            .contextMenu { if let w { GoalChoices(w: w) } }
         }
         // a weekly goal for any class or project, set here as on the laptop's Time › By subject
         if thisWeek {
-            let open = s.workstreams.values.filter { !$0.parked && !$0.finished && $0.kind != "school" }.sorted { $0.name < $1.name }
-            Menu {
-                ForEach(open) { w in
-                    Menu(w.weekGoal.map { "\(w.name) (\(TimeLog.spent(TimeInterval($0 * 60))))" } ?? w.name) { goalMenu(w) }
-                }
-            } label: {
-                Label("Weekly goals", systemImage: "target").font(.nx(.callout))
-            }
-            .accessibilityIdentifier("time-goal-set")
-            .padding(.top, 4)
+            Button { goalsOpen = true } label: { Label("Weekly goals", systemImage: "target").font(.nx(.callout)) }
+                .buttonStyle(.borderless)
+                .accessibilityIdentifier("time-goal-set")
+                .padding(.top, 4)
         }
     }
 
@@ -648,20 +641,83 @@ struct TimeView: View {
         var id: String { key }
     }
 
-    /// The goals offered for a week, in minutes (the laptop's field takes any; these cover a class to a big project).
-    private static let goalChoices: [Int] = [60, 120, 180, 300, 480, 600]
+    /// The week's rows: what time went to, then (this week) each subject with a goal that has no time yet, as on the laptop.
+    static func rows(_ spent: [(String, TimeInterval)], _ s: Snapshot, thisWeek: Bool) -> [WsRow] {
+        var out: [WsRow] = []
+        var seen = Set<String>()
+        for (k, sec) in spent {
+            out.append(WsRow(key: k, seconds: sec))
+            seen.insert(k)
+        }
+        guard thisWeek else { return out }
+        var idle: [Workstream] = []
+        for w in s.workstreams.values where w.weekGoal != nil && !w.parked && !w.finished && !seen.contains(w.id) { idle.append(w) }
+        idle.sort { $0.name < $1.name }
+        let none: TimeInterval = 0
+        for w in idle { out.append(WsRow(key: w.id, seconds: none)) }
+        return out
+    }
+}
 
-    @ViewBuilder
-    private func goalMenu(_ w: Workstream) -> some View {
-        Section("\(w.name): a week") {
-            ForEach(Self.goalChoices, id: \.self) { m in
-                Button { store.weekGoal(w, m) } label: {
-                    if w.weekGoal == m { Label("\(m / 60) h", systemImage: "checkmark") } else { Text("\(m / 60) h") }
-                }
-            }
-            if w.weekGoal != nil {
-                Button(role: .destructive) { store.weekGoal(w, nil) } label: { Label("No goal", systemImage: "xmark") }
+/// A subject's weekly goal: 1 to 10 hours, or none (workstream.yaml `week_goal`, as the laptop's Time › By subject writes it).
+struct GoalChoices: View {
+    @Environment(NexusStore.self) private var store
+    let w: Workstream
+
+    /// The goals offered, in minutes (the laptop's field takes any; these cover a class to a big project).
+    static let minutes: [Int] = [60, 120, 180, 300, 480, 600]
+
+    var body: some View {
+        ForEach(Self.minutes, id: \.self) { m in
+            let h: Int = m / 60
+            Button { store.weekGoal(w, m) } label: {
+                if w.weekGoal == m { Label("\(h) h", systemImage: "checkmark") } else { Text("\(h) h") }
             }
         }
+        if w.weekGoal != nil {
+            Button(role: .destructive) { store.weekGoal(w, nil) } label: { Label("No goal", systemImage: "xmark") }
+        }
+    }
+}
+
+/// Weekly goals for every class and project (Time › Weekly goals).
+struct WeeklyGoalsSheet: View {
+    @Environment(NexusStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    ForEach(open) { w in
+                        HStack(spacing: 10) {
+                            Circle().fill(store.color(workstream: w.id)).frame(width: 8, height: 8)
+                            Text(w.name).lineLimit(1)
+                            Spacer(minLength: 8)
+                            Menu { GoalChoices(w: w) } label: { Text(said(w)).monospacedDigit() }
+                                .accessibilityIdentifier("goal-" + w.id)
+                        }
+                    }
+                } footer: {
+                    Text("Time › This week shows each bar filling toward its goal. The laptop shows the same goals.")
+                }
+            }
+            .navigationTitle("Weekly goals")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+    }
+
+    private var open: [Workstream] {
+        var out: [Workstream] = []
+        for w in store.snapshot.workstreams.values where !w.parked && !w.finished && w.kind != "school" { out.append(w) }
+        out.sort { $0.name < $1.name }
+        return out
+    }
+
+    private func said(_ w: Workstream) -> String {
+        guard let m = w.weekGoal else { return "No goal" }
+        let sec: TimeInterval = TimeInterval(m) * 60
+        return TimeLog.spent(sec) + " a week"
     }
 }

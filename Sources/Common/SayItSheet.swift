@@ -16,10 +16,10 @@ struct SayItSheet: View {
     @State private var added: [String] = []
     @State private var problem: String?
     /// What filing changed, file by file (nil before: the file was made), so one Undo takes it all back.
-    @State private var undo: [Kept] = []
+    @State private var undo: [FileBefore] = []
     @State private var undone: String?
 
-    struct Kept {
+    struct FileBefore {
         let file: String
         let before: String?
         let after: String
@@ -161,7 +161,7 @@ struct SayItSheet: View {
         undone = nil
         undo = zip(files, before).compactMap { f, b in
             guard let a = try? FolderAccess.read(store.folder.appendingPathComponent(f)), a != b else { return nil }
-            return Kept(file: f, before: b, after: a)
+            return FileBefore(file: f, before: b, after: a)
         }
     }
 
