@@ -120,6 +120,17 @@ extension BoardController {
         content.texts[key] = text
         changed()
         pushBelow(id)
+        followWordLinks(id, key: key, text)
+    }
+
+    /// A link on words of the block being typed in follows those words as they move (the laptop redraws its links as you type):
+    /// the block under the editor is laid out again with the new words, and the links are drawn from it.
+    func followWordLinks(_ id: String, key: String, _ text: String) {
+        guard key == id else { return }
+        let onWords = linkItems.contains { l in ["a", "b"].contains { end in l.json[end]?["on"]?.string == id && l.json[end]?["at"] != nil } }
+        guard onWords, let v = itemViews[id] as? TextBlockView, let it = content.items.first(where: { $0.id == id }) else { return }
+        v.update(md: text, item: it)
+        paintLinks()
     }
 
     /// The draft shown here is locked (its Lock button): typing in it is blocked until it is unlocked.
