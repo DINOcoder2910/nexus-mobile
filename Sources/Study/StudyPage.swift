@@ -165,7 +165,7 @@ struct StudyPage: View {
                     NavigationLink {
                         MathsDrillView(workstreamId: workstreamId)
                     } label: {
-                        Label("No-calculator drill: three-minute rounds", systemImage: "gauge.with.dots.needle.67percent")
+                        Label(MathsDrillRound.going(workstreamId) ? "Back to your drill round: still going" : "No-calculator drill: three-minute rounds", systemImage: "gauge.with.dots.needle.67percent")
                     }
                     .accessibilityIdentifier("tool-maths-drill")
                     StudyToolRows(chemistry: false)

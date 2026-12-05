@@ -180,6 +180,10 @@ struct Sidebar: View {
             if s.isDataFolder && TimeTracker.shared.current != nil {
                 Section { SidebarTimerRow() }
             }
+            // what you started and is still going: a practice oral, a drill round (Common/RunningNow.swift)
+            if !RunningNow.shared.runs.isEmpty {
+                Section { RunningNowRows(selection: $selection) }
+            }
             Section {
                 row(.home, "Home", "house", count: nil)
                 row(.today, "Today", "sun.max", count: p.todayPlan.count)
