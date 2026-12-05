@@ -106,7 +106,7 @@ struct StudyShelfSections: View {
                     NavigationLink { BankView(workstreamId: workstreamId) } label: { label }
                 }
             }
-            .accessibilityIdentifier("study-bank")
+            .accessibilityIdentifier("study-shelf-bank")
         }
         if maths {
             NavigationLink { MathsDrillView(workstreamId: workstreamId) } label: { row(MathsDrillRound.going(workstreamId) ? "Back to your drill round" : "No-calculator drill", MathsDrillRound.going(workstreamId) ? "still going" : "three-minute rounds", "gauge.with.dots.needle.67percent") }

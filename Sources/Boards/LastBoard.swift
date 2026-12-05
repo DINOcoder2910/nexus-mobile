@@ -2,15 +2,20 @@ import Foundation
 
 /// The board open in the main window, remembered so it comes back when iPadOS closed Nexus in the background (a trip to another
 /// app in class used to land on Today with the board gone; Nov 12 video, review item A4, built Dec 5 2026). Closing the board
-/// yourself forgets it. Kept 12 hours; the UI tests leave it alone unless they ask (`-NexusTestReopenBoard`), so one test's
-/// board never opens over the next test's screen.
+/// yourself forgets it. Kept 12 hours; in the simulator only with `-NexusTestReopenBoard` (`enabled`).
 enum LastBoard {
     static let key = "nexus.board.lastOpen"
     static let keepFor: TimeInterval = 12 * 3600
 
+    /// On a device always; in the simulator (where the UI tests run, several launching with no flag or with other ones such as
+    /// `-NexusSpanishDemo`) only with `-NexusTestReopenBoard`: a board left open by one test opened over every later test's
+    /// screen (Dec 5, iPad train 2: OralTests "no Study row in the sidebar").
     static var enabled: Bool {
-        let a = ProcessInfo.processInfo.arguments
-        return a.contains("-NexusTestReopenBoard") || !a.contains { $0.hasPrefix("-NexusTest") }
+        #if targetEnvironment(simulator)
+        return ProcessInfo.processInfo.arguments.contains("-NexusTestReopenBoard")
+        #else
+        return true
+        #endif
     }
 
     /// The board now open (nil: none, closed on purpose).

@@ -138,7 +138,9 @@ final class NotebookFindTests: XCTestCase {
         XCTAssertTrue(app.buttons["move-to-R3 Energetics"].firstMatch.waitForExistence(timeout: 10), "Chemistry didn't open in Move to…")
         sleep(1)
         shot("sidebar-move-\(mode)")
-        let search = app.searchFields.firstMatch
+        // Move to…'s own field: the notebook page under the sheet has a "Find in this notebook" one too
+        let own = app.searchFields.matching(NSPredicate(format: "placeholderValue == %@", "Find a notebook")).firstMatch
+        let search = own.waitForExistence(timeout: 5) ? own : app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 5), "no search in Move to…")
         enter("week 2", into: search)
         let week2 = app.buttons["move-place-Week 2"].firstMatch

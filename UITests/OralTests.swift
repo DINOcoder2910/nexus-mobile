@@ -37,6 +37,22 @@ final class OralTests: XCTestCase {
         XCTAssertTrue(e.waitForExistence(timeout: 5), "no \(what)")
     }
 
+    /// A row low on the screen can sit under the running timer's pill (the sample data's timer) or the tab bar, and a tap there
+    /// opens the timer's task instead (train 2, Dec 5 2026): swipe it up until it is clear of both.
+    func clearOfFoot(_ e: XCUIElement) {
+        var n = 0
+        while n < 4 && e.exists && underFoot(e) { app.swipeUp(velocity: .slow); n += 1 }
+    }
+
+    func underFoot(_ e: XCUIElement) -> Bool {
+        var top = app.frame.maxY
+        let pill = el("timer-pill")
+        if pill.exists { top = min(top, pill.frame.minY) }
+        let bar = app.tabBars.firstMatch
+        if bar.exists { top = min(top, bar.frame.minY) }
+        return e.frame.maxY > top - 8
+    }
+
     func launch(_ more: [String] = []) {
         app = XCUIApplication()
         app.launchArguments = ["-NexusSpanishDemo"] + more
@@ -50,7 +66,14 @@ final class OralTests: XCTestCase {
     func openSpanish(_ more: [String] = []) {
         launch(more)
         let study = el("sidebar-Study")
-        XCTAssertTrue(study.waitForExistence(timeout: 20), "no Study row in the sidebar")
+        let found = study.waitForExistence(timeout: 20)
+        if !found {
+            // what the screen shows instead (train 2 run 1: no Study row, no shot)
+            shot("pad-oral-no-study-row")
+            for b in app.navigationBars.allElementsBoundByIndex { print("UISTEP navbar \(b.identifier)") }
+            for c in app.cells.allElementsBoundByIndex.prefix(16) { print("UISTEP cell \(c.identifier) \(c.label)") }
+        }
+        XCTAssertTrue(found, "no Study row in the sidebar")
         study.tap()
         let page = el("study-page-spanish-ab")
         var down = 0
@@ -127,12 +150,14 @@ final class OralTests: XCTestCase {
         for id in ["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "control"] {
             let rec = el("oral-t-rec-\(id)")
             reveal(rec, "Record for \(id)")
+            clearOfFoot(rec)
             rec.tap()
             let s = el("oral-t-stop")
             // a row near the foot can sit under the tab bar: a missed tap is swiped up and tried once more
             if !s.waitForExistence(timeout: 5) && rec.exists {
                 app.swipeUp(velocity: .slow)
                 reveal(rec, "Record for \(id)")
+                clearOfFoot(rec)
                 rec.tap()
             }
             XCTAssertTrue(s.waitForExistence(timeout: 10), "line \(id) didn't start recording")
@@ -300,6 +325,22 @@ final class OralPhoneTests: XCTestCase {
         XCTAssertTrue(e.waitForExistence(timeout: 5), "no \(what)")
     }
 
+    /// A row low on the screen can sit under the running timer's pill (the sample data's timer) or the tab bar, and a tap there
+    /// opens the timer's task instead (train 2, Dec 5 2026): swipe it up until it is clear of both.
+    func clearOfFoot(_ e: XCUIElement) {
+        var n = 0
+        while n < 4 && e.exists && underFoot(e) { app.swipeUp(velocity: .slow); n += 1 }
+    }
+
+    func underFoot(_ e: XCUIElement) -> Bool {
+        var top = app.frame.maxY
+        let pill = el("timer-pill")
+        if pill.exists { top = min(top, pill.frame.minY) }
+        let bar = app.tabBars.firstMatch
+        if bar.exists { top = min(top, bar.frame.minY) }
+        return e.frame.maxY > top - 8
+    }
+
     func launch(_ more: [String] = []) {
         app = XCUIApplication()
         app.launchArguments = ["-NexusSpanishDemo"] + more
@@ -398,12 +439,14 @@ final class OralPhoneTests: XCTestCase {
         for id in ["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "control"] {
             let rec = el("oral-t-rec-\(id)")
             reveal(rec, "Record for \(id)")
+            clearOfFoot(rec)
             rec.tap()
             let s = el("oral-t-stop")
             // a row near the foot can sit under the tab bar: a missed tap is swiped up and tried once more
             if !s.waitForExistence(timeout: 5) && rec.exists {
                 app.swipeUp(velocity: .slow)
                 reveal(rec, "Record for \(id)")
+                clearOfFoot(rec)
                 rec.tap()
             }
             XCTAssertTrue(s.waitForExistence(timeout: 10), "line \(id) didn't start recording")
