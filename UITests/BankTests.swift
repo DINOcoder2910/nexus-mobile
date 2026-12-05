@@ -1,4 +1,4 @@
-// covers: Sources/Study/{BankLibrary,BankQuestionView,BankView,BankQuestionCard,BookletPane,StudyPage,PractiseNow,CramView}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap,Sheets,Sitting}.swift, Sources/Boards/SideBySide.swift, NC/MarkschemeAt.swift, NC/PaperSitting.swift, NC/{SharedBackend,Booklets,Paper}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
+// covers: Sources/Study/{BankLibrary,BankQuestionView,BankView,PracticePaperSheet,BankQuestionCard,BookletPane,StudyPage,PractiseNow,CramView}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap,Sheets,Sitting}.swift, Sources/Boards/SideBySide.swift, NC/MarkschemeAt.swift, NC/PaperSitting.swift, NC/{SharedBackend,Booklets,Paper}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
 import XCTest
 
 /// The question bank on the iPad (Nov 23 2026), as on the laptop: Study's Question bank (the papers, Working on, the questions with their
@@ -145,6 +145,13 @@ final class BankTests: XCTestCase {
         XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 10), "the question bank didn't open")
         sleep(2)
         shot("pad-bank")
+        // a practice paper from Claude (the laptop's Practice paper): its units and marks; not written here (it asks Claude)
+        tap("bank-practice-paper", "no practice paper from Claude in the bank")
+        XCTAssertTrue(el("practice-write").waitForExistence(timeout: 5), "the Practice paper sheet didn't open")
+        XCTAssertTrue(el("practice-marks").exists, "the Practice paper sheet has no marks")
+        shot("pad-bank-practice-paper")
+        tap("practice-cancel", "no Cancel on the Practice paper sheet")
+        XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 5), "Cancel didn't close the Practice paper sheet")
         // the card's own id doesn't come through a List row on the iPad (a9e4986), so look for its section's title and its Go on chip
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Working on'")).firstMatch.exists,
                       "no Working on (the pinned Acids paper)")
