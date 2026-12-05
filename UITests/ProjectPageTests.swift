@@ -91,10 +91,15 @@ class ProjectPageTests: XCTestCase {
         XCTAssertTrue(box.isHittable, "no answer box")
         box.tap()
         box.typeText("Yes, the last three")
-        el("project-answer").tap()
-        let gone = NSPredicate(format: "exists == false")
-        expectation(for: gone, evaluatedWith: app.staticTexts["Show the log on the iPhone too?"].firstMatch)
-        waitForExpectations(timeout: 10)
+        XCTAssertTrue(((box.value as? String) ?? "").contains("last three"), "the typed answer isn't in the box: \(box.value ?? "nil")")
+        let send = el("project-answer")
+        if !send.isHittable { reveal(send) } // the keyboard can cover it
+        send.tap()
+        let question = app.staticTexts["Show the log on the iPhone too?"].firstMatch
+        var waited = 0
+        while question.exists && waited < 15 { sleep(1); waited += 1 }
+        let note = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", "Answered", "question")).allElementsBoundByIndex.map(\.label)
+        XCTAssertFalse(question.exists, "the answered question is still there; box: \(box.exists ? "\(box.value ?? "nil")" : "gone"), notes: \(note)")
         shot("project-answered")
     }
 }
