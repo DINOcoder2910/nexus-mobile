@@ -98,7 +98,9 @@ final class JoinUpPadTests: XCTestCase {
         XCTAssertTrue(el("panel-replied-open").exists, "no Open it on the reply")
         XCTAssertTrue(el("panel-replied-stop").exists, "no Stop waiting on the reply")
         shot("join-replied-panel")
-        app.buttons["Close"].firstMatch.tap()
+        // the panel's own button is Done (Close is only on a task that is gone)
+        let done = app.navigationBars.buttons["Done"].firstMatch
+        if done.waitForExistence(timeout: 3) { done.tap() } else { app.swipeDown(velocity: .fast) }
         sleep(1)
 
         // Northwestern's essays task came from the school's essays: From opens the school's page
