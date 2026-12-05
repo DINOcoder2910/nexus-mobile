@@ -157,7 +157,8 @@ final class PenExtrasTests: XCTestCase {
         XCTAssertTrue(page.waitForExistence(timeout: 5), "no New page in Insert")
         if !dark { shot("extras-insert-row") }
         page.tap()
-        let title = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Untitled'")).firstMatch
+        // (named by the day, as the laptop names one: "Sat 5 Dec", "Sat 5 Dec 2" …)
+        let title = app.buttons.matching(NSPredicate(format: "label MATCHES %@", "^(Sun|Mon|Tue|Wed|Thu|Fri|Sat) [0-9]{1,2} [A-Z][a-z]{2}.*")).firstMatch
         XCTAssertTrue(title.waitForExistence(timeout: 15), "the new page didn't open")
         sleep(2)
         if !dark { shot("extras-new-page") }

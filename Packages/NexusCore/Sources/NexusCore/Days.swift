@@ -36,6 +36,14 @@ public enum Days {
         return formatter().date(from: iso)
     }
 
+    /// A new page's name on a day, as the laptop names one (nexus board.rs page_day_name): "Thu 5 Dec".
+    public static func pageName(_ iso: String) -> String {
+        guard let d = date(iso) else { return "Untitled" }
+        let f = formatter()
+        f.dateFormat = "EEE d MMM"
+        return f.string(from: d)
+    }
+
     /// Today as the app sees it (before `dayStartHour` it is still yesterday).
     public static func today(now: Date = Date()) -> String {
         iso(now.addingTimeInterval(-Double(dayStartHour) * 3600))

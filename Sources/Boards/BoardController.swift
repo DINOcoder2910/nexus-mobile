@@ -20,6 +20,14 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     /// Start recording once the board is on screen (the class card's Record; ClassCard.swift).
     var recordOnOpen = false
     var onClose: (() -> Void)?
+    /// When the Pencil last lifted (CACurrentMediaTime): a finger tap this soon after is a resting palm (palmQuiet)
+    var pencilUpAt: CFTimeInterval = 0
+    /// The Pencil is writing, or lifted under half a second ago: finger taps (Undo, Redo, ticking a box, picking a block) are a
+    /// palm landing, not meant (Dec 5 2026 review: a palm could undo the stroke just written without him seeing it)
+    var palmQuiet: Bool {
+        let g = canvas.drawingGestureRecognizer.state // (not penDown: a finger on the scroll view is "tracking" too)
+        return g == .began || g == .changed || CACurrentMediaTime() - pencilUpAt < 0.45
+    }
     /// After a save: the board's path (sync and the handwriting index pick it up).
     var onSaved: ((String) -> Void)?
 
