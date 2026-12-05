@@ -121,7 +121,7 @@ struct ChemPaper1View: View {
             switch r {
             case .success(let v):
                 let s = P1Set(v)
-                if s.questions.isEmpty { problem = "No questions for that yet: sort more papers in the Question bank on the laptop, or switch more units on." }
+                if s.questions.isEmpty { problem = "No questions for that yet: sort more papers in the Question bank, or switch more units on." }
                 else { runTimed = t; running = s }
             case .failure(let e): problem = "\(e)"
             }
@@ -382,6 +382,7 @@ struct P1RunView: View {
                     verdict("Right: \(p).", ok: true).accessibilityIdentifier("p1-verdict")
                 } else if a.right == false {
                     verdict("Not \(p): it's \(a.answer ?? "?").", ok: false).accessibilityIdentifier("p1-verdict")
+                    WhyPick(workstreamId: workstreamId, paper: q.row.paper, q: q.row.q, why: nil).id(q.row.id)
                     msPart
                 } else if a.answer == nil {
                     VStack(alignment: .leading, spacing: 8) {
@@ -442,7 +443,7 @@ struct P1RunView: View {
     private var partB: some View {
         if shown {
             msPart
-            P1MarkBar(of: q.of, got: a?.got) { markB(q, $0) }
+            P1MarkBar(workstreamId: workstreamId, row: q.row, of: q.of, got: a?.got) { markB(q, $0) }
         } else {
             Text("Answer it on the paper; you mark it against the markscheme at the end.").font(.nx(.callout)).foregroundStyle(Kit.muted)
         }
@@ -590,18 +591,26 @@ struct P1RunView: View {
 
 /// A 1B part's marks: 0 up to its marks, one tap.
 struct P1MarkBar: View {
+    let workstreamId: String
+    let row: BankRow
     let of: Int
     let got: Int?
     let mark: (Int) -> Void
     var body: some View {
-        HStack(spacing: 6) {
-            Text("Marks you got").font(.nx(.callout)).foregroundStyle(Kit.muted)
-            ForEach(0...max(0, of), id: \.self) { g in
-                Button("\(g)") { mark(g) }
-                    .buttonStyle(.bordered).tint(got == g ? Theme.accent : Color.secondary)
-                    .accessibilityIdentifier("p1-mark-\(g)")
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Text("Marks you got").font(.nx(.callout)).foregroundStyle(Kit.muted)
+                ForEach(0...max(0, of), id: \.self) { g in
+                    Button("\(g)") { mark(g) }
+                        .buttonStyle(.bordered).tint(got == g ? Theme.accent : Color.secondary)
+                        .accessibilityIdentifier("p1-mark-\(g)")
+                }
+                Text("of \(of)").font(.nx(.caption)).foregroundStyle(Kit.faint)
             }
-            Text("of \(of)").font(.nx(.caption)).foregroundStyle(Kit.faint)
+            // below full marks: why, kept on the bank's mark (Cram counts it)
+            if let got, got < of {
+                WhyPick(workstreamId: workstreamId, paper: row.paper, q: row.q, why: nil).id(row.id)
+            }
         }
     }
 }
@@ -670,7 +679,7 @@ struct P1ResultsView: View {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("\(BankRow.qName(x.row.q)) · \(x.row.title)").font(.nx(.callout, .semibold))
                             msImage(x)
-                            P1MarkBar(of: x.of, got: answers[x.id]?.got) { markB(x, $0) }
+                            P1MarkBar(workstreamId: workstreamId, row: x.row, of: x.of, got: answers[x.id]?.got) { markB(x, $0) }
                         }
                         .accessibilityElement(children: .contain)
                     }

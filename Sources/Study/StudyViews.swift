@@ -39,6 +39,7 @@ struct StudyHome: View {
                     }
                 }
             }
+            Section { CoursesRow() }
         }
         .listStyle(.insetGrouped)
         .navigationTitle("Study")

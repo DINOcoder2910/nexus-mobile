@@ -52,8 +52,9 @@ final class TimeTracker {
         }
         entries = all
         problems = bad
-        // the running timer on the iPhone's Lock Screen (LiveActivities.swift)
+        // the running timer on the iPhone's Lock Screen (LiveActivities.swift), and the focus Shortcuts can ask about (FocusMode.swift)
         LiveActivities.refresh()
+        FocusMode.update(after: self)
     }
 
     // MARK: what is there
@@ -112,7 +113,7 @@ final class TimeTracker {
     private func put(_ e: TimeLog.Entry, _ next: TimeLog.Entry?, store: NexusStore, message: String? = nil) -> Bool {
         edit(e.path, store: store, message: message) { text in
             guard let text else { return nil }
-            return TimeLog.replace(text, was: e, with: next.map { TimeLog.Entry(task: e.task, title: e.title, start: $0.start, end: $0.end) })
+            return TimeLog.replace(text, was: e, with: next.map { TimeLog.Entry(task: e.task, title: e.title, start: $0.start, end: $0.end, goal: $0.goal, note: $0.note) })
         }
     }
 
@@ -124,23 +125,26 @@ final class TimeTracker {
         }
     }
 
-    /// A timer on `task`; every timer that runs stops first.
-    func start(_ task: NexusTask, store: NexusStore) {
+    /// A timer on `task` (a focus of `goal` minutes when given); every timer that runs stops first.
+    func start(_ task: NexusTask, goal: Int? = nil, store: NexusStore) {
         let now = Date()
         let was = running
         if !was.isEmpty { stopAll(was, at: now, store: store) }
         var at = now
         while entries.contains(where: { $0.task == task.id && $0.start == TimeLog.stamp(at) }) { at = at.addingTimeInterval(1) }
-        let e = TimeLog.Entry(task: task.id, title: task.title, start: TimeLog.stamp(at))
+        let e = TimeLog.Entry(task: task.id, title: task.title, start: TimeLog.stamp(at), goal: goal)
         let rel = TimeLog.file(device: Self.device, start: at)
         edit(rel, store: store) { TimeLog.append($0, device: Self.device, e) }
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        if goal != nil { FocusMode.runShortcut(on: true) }
     }
 
     /// Stops every timer that runs (Undo on the bar: it runs on).
     func stop(store: NexusStore) {
         let list = running
         guard let first = list.first else { return }
+        let wasFocus = focus != nil
+        defer { if wasFocus { FocusMode.runShortcut(on: false) } }
         let words = TimeLog.spent(first.seconds())
         stopAll(list, at: Date(), store: store, message: "Stopped: \(words.isEmpty ? "under a minute" : words) on \(title(first, in: store.snapshot))")
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
@@ -170,8 +174,37 @@ final class TimeTracker {
     /// A session's times changed (`to` nil: it keeps running).
     func change(_ e: TimeLog.Entry, from: Date, to: Date?, store: NexusStore) {
         if let to, to <= from { store.problem = "The end has to be after the start."; return }
-        let next = TimeLog.Entry(task: e.task, title: e.title, start: TimeLog.stamp(from), end: to.map { TimeLog.stamp($0) })
+        let next = TimeLog.Entry(task: e.task, title: e.title, start: TimeLog.stamp(from), end: to.map { TimeLog.stamp($0) }, goal: e.goal, note: e.note)
         _ = put(e, next, store: store, message: "Changed a session of \(title(e, in: store.snapshot))")
+    }
+
+    // MARK: focus
+
+    /// The running timer when it is a focus.
+    var focus: TimeLog.Entry? { current.flatMap { $0.goal != nil ? $0 : nil } }
+
+    /// The running timer made a focus of `minutes` (0: a plain timer again).
+    func setFocus(_ minutes: Int, store: NexusStore) {
+        guard let e = current else { return }
+        var x = e
+        x.goal = minutes > 0 ? minutes : nil
+        guard put(e, x, store: store) else { return }
+        if (e.goal == nil) != (x.goal == nil) { FocusMode.runShortcut(on: x.goal != nil) }
+    }
+
+    /// What was done in a session, kept on its line.
+    func setNote(_ e: TimeLog.Entry, _ note: String, store: NexusStore) {
+        var x = e
+        let n = note.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        x.note = n.isEmpty ? nil : n
+        _ = put(e, x, store: store)
+    }
+
+    /// The newest focus that ended today with no note: the Time screen asks what was done.
+    func focusToNote(now: Date = Date()) -> TimeLog.Entry? {
+        let cal = Calendar.current
+        return entries.filter { $0.goal != nil && $0.note == nil && $0.endDate.map { cal.isDate($0, inSameDayAs: now) } == true }
+            .max { ($0.endDate ?? .distantPast) < ($1.endDate ?? .distantPast) }
     }
 
     func remove(_ e: TimeLog.Entry, store: NexusStore) {

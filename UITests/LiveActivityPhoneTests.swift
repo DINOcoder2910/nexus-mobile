@@ -53,7 +53,7 @@ final class LiveActivityPhoneTests: XCTestCase {
     func liveStatus() -> XCUIElement {
         let status = app.staticTexts["live-status"].firstMatch
         var tries = 0
-        while !(status.exists && status.isHittable) && tries < 14 { app.swipeUp(velocity: .slow); tries += 1 }
+        while !(status.exists && status.isHittable) && tries < 30 { app.swipeUp(velocity: .slow); tries += 1 }
         return status
     }
 

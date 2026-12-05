@@ -249,6 +249,8 @@ extension BoardController: UIPencilInteractionDelegate, UIColorPickerViewControl
 
     func titleMenu() -> UIMenu {
         var top: [UIMenuElement] = [UIAction(title: "Board info", image: UIImage(systemName: "info.circle")) { [weak self] _ in self?.showInfo() }]
+        // the notebook's other boards (BoardController+Pages.swift)
+        if pagesFolder != nil { top.insert(pagesMenu(), at: 0) }
         // on an iPhone the two panes stack, the board on top (BoardSplitController.stacked)
         top.append(UIMenu(title: Device.isPhone ? "Split screen" : "Side by side", image: UIImage(systemName: Device.isPhone ? "rectangle.split.1x2" : "rectangle.split.2x1"), children: [
             UIDeferredMenuElement.uncached { [weak self] done in done(self?.sideBySideMenu() ?? []) },

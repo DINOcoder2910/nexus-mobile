@@ -1,5 +1,5 @@
 // Builds Resources/Render/ (render.html with the script and styles inline, KaTeX's fonts beside it) from a nexus checkout, so the iPad
-// draws maths and the tutor's chemistry diagrams with the laptop's own code. Run it again when the laptop's KaTeX or chemistry tools change:
+// draws maths, the tutor's chemistry diagrams and its picture widgets (circuits, economics, titration, vectors, forces) with the laptop's own code. Run it again when the laptop's KaTeX or chemistry tools change:
 //   cd tools/render && npm install --no-save katex@<the laptop's version> esbuild && node build.mjs <path to nexus>
 // The stubs stand in for the laptop app modules the Molecules tool imports but the tutor's diagrams never use.
 import { build } from 'esbuild';
@@ -23,6 +23,8 @@ const nexusPlugin = {
   name: 'nexus',
   setup(b) {
     b.onResolve({ filter: /^nexus\// }, (a) => ({ path: path.join(src, a.path.slice(6)) }));
+    // the new app's tutor pictures (TypeScript, no imports but types)
+    b.onResolve({ filter: /^desktop\// }, (a) => ({ path: path.join(nexus, 'desktop', 'src', a.path.slice(8)) }));
     b.onResolve({ filter: /^\.\/(state|store|studyvsepr)\.js$/ }, (a) => {
       if (path.resolve(a.resolveDir) !== path.join(src, 'app')) return null;
       const n = a.path.slice(2, -3);

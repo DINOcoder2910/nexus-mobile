@@ -10,6 +10,7 @@ struct TasksView: View {
     @State private var lens: Planning.Lens
     @AppStorage("tasksView") private var view = "cards"
     @AppStorage("tasksGroup") private var group = "none"
+    @AppStorage("tasksShort") private var shortFirst = false
     @State private var find = ""
     @State private var subjects: Set<String> = []
     @State private var tags: Set<String> = []
@@ -30,6 +31,7 @@ struct TasksView: View {
         case .waiting: return "Waiting on someone, the longest wait first"
         case .noDate: return "No deadline, not waiting, not repeating"
         case .slipped: return "Past their deadline with no day planned"
+        case .quiet: return "Added 3 weeks ago or more, nothing planned and no deadline close: do it, plan it, or let it go"
         case .done: return "Ticked in the last 14 days, newest first"
         case .someday: return "Parked for someday"
         }
@@ -42,6 +44,7 @@ struct TasksView: View {
         case .waiting: return "Not waiting on anyone. Set Waiting on in a task's panel when the next move is someone else's."
         case .noDate: return "Every open task has a date or a reason."
         case .slipped: return "Nothing slipped."
+        case .quiet: return "Nothing has gone quiet."
         case .done: return "Nothing ticked in the last 14 days."
         case .someday: return "Nothing parked. Switch on Someday in a task's panel to park it here."
         }
@@ -53,19 +56,21 @@ struct TasksView: View {
         let p = store.planning
         let pool = TaskLenses.rows(p, lens)
         let words = find.lowercased().split(separator: " ").map(String.init)
-        let rows = pool.filter { t in
+        let kept = pool.filter { t in
             (subjects.isEmpty || subjects.contains(wsKey(t))) && (tags.isEmpty || t.tags.contains { tags.contains($0) })
                 && words.allSatisfy { w in
                     [t.text, store.workstreamName(t), t.tags.joined(separator: " "), store.task(t.parent)?.text ?? "", t.waitingOn ?? ""]
                         .joined(separator: " ").lowercased().contains(w)
                 }
         }
+        let rows = shortFirst ? TaskLenses.shortestFirst(kept, estimate: { p.estimate($0) }) : kept
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 header(p)
                 lensTabs(p)
                 toolbar(pool.count, rows.count)
                 chips(pool)
+                if lens == .all && subjects.isEmpty { LookAlikesCard(planning: p) }
                 if rows.isEmpty {
                     Text(pool.isEmpty ? Self.empty(lens) : "Nothing matches. Clear the filters to see every task here.")
                         .font(.nx(.callout)).foregroundStyle(Kit.faint).padding(.vertical, 24)
@@ -102,6 +107,8 @@ struct TasksView: View {
         }
         .background(Kit.page)
         .scrollDismissesKeyboard(.interactively)
+        // who answered a waiting task (WaitReplies): its card says "… replied"
+        .task { await WaitReplies.shared.look() }
         .task(id: ShortcutCenter.shared.searchPending) {
             // Search tasks (a key, Settings › Shortcuts): into Find once the screen is up
             guard ShortcutCenter.shared.searchPending else { return }
@@ -181,6 +188,10 @@ struct TasksView: View {
             HStack(spacing: 0) {
                 seg(group == "none", "In order") { group = "none" }
                 seg(group == "subject", "By subject") { group = "subject" }.accessibilityIdentifier("group-subject")
+            }
+            .padding(3).background(Kit.rests, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            HStack(spacing: 0) {
+                seg(shortFirst, "Shortest first") { shortFirst = !shortFirst }.accessibilityIdentifier("tasks-short")
             }
             .padding(3).background(Kit.rests, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         }
@@ -340,6 +351,7 @@ struct TaskFacts: View {
         if let w = task.waitingOn {
             let since = task.waitingSince.map { " · \(max(0, Days.between($0, today)))d" } ?? ""
             out.append(("waiting on \(w)\(since)", Theme.planned, nil))
+            if let r = WaitReplies.shared.byTask[task.id] { out.append(("\(r.from) replied", Theme.accent, r.kind == "mail" ? "envelope" : "bubble.left")) }
         }
         if let r = task.every { out.append((r.text.lowercased(), Kit.muted, "arrow.clockwise")) }
         for t in task.tags { out.append(("#" + t, Kit.faint, nil)) }

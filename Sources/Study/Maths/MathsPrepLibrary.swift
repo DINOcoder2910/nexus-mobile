@@ -45,19 +45,32 @@ final class MathsPrepLibrary {
 
     func canWrite(_ store: NexusStore) -> Bool { store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil }
 
-    /// One change through the backend, then sync is told (the file it wrote) and the screens read again.
-    @discardableResult
-    func change(_ store: NexusStore, _ id: String, _ cmd: String, _ args: [(String, JSONValue)], file: String = papersFile) -> JSONValue? {
-        guard canWrite(store) else { problem = "This folder is read-only here."; return nil }
-        do {
-            let v = try SharedBackend.shared.call(cmd, [("id", .string(id))] + args, folder: store.folder)
-            if let w = store.snapshot.workstreams[id] { store.didWrite(touched: [w.folder + "/" + file]) } else { store.didWrite() }
-            problem = nil
-            version += 1
-            return v
-        } catch {
-            problem = "\(error)"
-            return nil
+    /// The last change sent, so the next waits for it: changes reach the backend in the order they were made.
+    @ObservationIgnored private var lastChange: Task<Void, Never>?
+
+    /// One change through the backend, off the main thread (a long read on another thread holds the backend, and the app must not
+    /// stop answering while it waits: Dec 4), then sync is told (the file it wrote), the screens read again and `done` gets the
+    /// answer (nil when it couldn't be made, with `problem` saying why).
+    func change(_ store: NexusStore, _ id: String, _ cmd: String, _ args: [(String, JSONValue)], file: String = papersFile,
+                done: ((JSONValue?) -> Void)? = nil) {
+        guard canWrite(store) else { problem = "This folder is read-only here."; done?(nil); return }
+        let folder = store.folder, before = lastChange
+        let all: [(String, JSONValue)] = [("id", .string(id))] + args
+        lastChange = Task { @MainActor in
+            await before?.value
+            let got = await Task.detached(priority: .userInitiated) {
+                Result { try SharedBackend.shared.call(cmd, all, folder: folder) }
+            }.value
+            switch got {
+            case .success(let v):
+                if let w = store.snapshot.workstreams[id] { store.didWrite(touched: [w.folder + "/" + file]) } else { store.didWrite() }
+                self.problem = nil
+                self.version += 1
+                done?(v)
+            case .failure(let e):
+                self.problem = "\(e)"
+                done?(nil)
+            }
         }
     }
 

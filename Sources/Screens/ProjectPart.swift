@@ -11,12 +11,13 @@ struct ProjectPart: View {
 
     @State private var standing = Projects.Standing()
     @State private var log: [Projects.LogEntry] = []
-    @State private var answers: [String: String] = [:]
+    /// typed answers and the questions answered here, kept outside the view so a redraw of the page keeps them
+    private var drafts: ProjectAnswerDrafts { ProjectAnswerDrafts.shared }
     @State private var allLog = false
 
     private var questions: [NexusTask] {
         let s = store.snapshot
-        return s.order.compactMap { s.tasks[$0] }.filter { $0.workstream == workstream.id && Projects.isQuestion($0) && !$0.done }
+        return s.order.compactMap { s.tasks[$0] }.filter { $0.workstream == workstream.id && Projects.isQuestion($0) && !$0.done && !drafts.answered.contains($0.id) }
     }
 
     var body: some View {
@@ -77,7 +78,7 @@ struct ProjectPart: View {
     private func questionRow(_ q: NexusTask) -> some View {
         let a = Projects.asked(q.note)
         let editable = store.snapshot.readOnlyReason == nil && store.canEdit(q)
-        let typed = Binding(get: { answers[q.id] ?? "" }, set: { answers[q.id] = $0 })
+        let typed = Binding(get: { drafts.text[q.id] ?? "" }, set: { drafts.text[q.id] = $0 })
         return VStack(alignment: .leading, spacing: 8) {
             Text(q.title).font(.nx(.body, .medium)).foregroundStyle(Kit.ink)
             if !a.context.isEmpty || a.by != nil {
@@ -148,12 +149,28 @@ struct ProjectPart: View {
         log = Projects.log(folder: workstream.folder, files: files) { DataFolder.text(store.folder, $0) }
     }
 
-    /// The answer into the question's note, then ticked (two steps, as the laptop's projAnswer).
+    /// The answer into the question's note, then ticked, in one step: the laptop's own projAnswer through the shared core, as
+    /// Home's ProjectQuestionsCard does (a note edit then a tick as two writes could leave it answered but not ticked).
     private func answer(_ q: NexusTask) {
-        let a = (answers[q.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let a = (drafts.text[q.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !a.isEmpty else { return }
-        store.setNote(q, Projects.answered(note: q.note, answer: a, on: store.today))
-        if let fresh = store.task(q.id), !fresh.done { store.toggleDone(fresh) }
-        answers[q.id] = nil
+        do {
+            try SharedBackend.shared.call("projAnswer", [("task", .string(q.id)), ("answer", .string(a))], folder: store.folder)
+            drafts.text[q.id] = nil
+            drafts.answered.insert(q.id) // gone at once, whenever the folder is read again
+            store.reload()
+            store.didWrite(listChanged: true)
+            store.toast = .init(message: "Answered. \(workstream.name)'s Claude sees it next time")
+        } catch {
+            store.toast = .init(message: (error as? SharedBackend.Failure)?.description ?? error.localizedDescription)
+        }
     }
+}
+
+/// The project page's typed answers and the questions answered on this device (ProjectPart), kept for the app's life.
+@MainActor @Observable
+final class ProjectAnswerDrafts {
+    static let shared = ProjectAnswerDrafts()
+    var text: [String: String] = [:]
+    var answered: Set<String> = []
 }

@@ -115,6 +115,46 @@ class TimeTrackingTests: XCTestCase {
             shot("time-6-session")
         }
     }
+
+    /// A focus: the running timer made a 25-minute focus (a countdown), the Focus setup page, then Stop and what was done.
+    func testFocus() {
+        openTimeScreen()
+        sleep(1)
+        let f25 = app.buttons["focus-25"].firstMatch
+        XCTAssertTrue(f25.waitForExistence(timeout: 5), "no focus lengths on the running timer")
+        f25.tap()
+        XCTAssertTrue(app.buttons["focus-off"].firstMatch.waitForExistence(timeout: 5), "the timer didn't become a focus")
+        XCTAssertTrue(app.staticTexts["Focus · 25 min"].firstMatch.exists, "no focus length shown")
+        shot("time-7-focus")
+        let link = app.buttons["focus-setup-link"].firstMatch
+        var swipes = 0
+        while !(link.exists && link.isHittable) && swipes < 4 { app.swipeUp(); swipes += 1 }
+        if link.exists && link.isHittable {
+            link.tap()
+            XCTAssertTrue(app.switches["focus-shortcuts"].firstMatch.waitForExistence(timeout: 5), "the Focus setup page didn't open")
+            shot("time-8-focus-setup")
+            app.navigationBars.buttons.firstMatch.tap()
+            sleep(1)
+        }
+        while !app.buttons["focus-off"].firstMatch.isHittable && swipes > 0 { app.swipeDown(); swipes -= 1 }
+        let stop = app.buttons["time-stop"].firstMatch
+        XCTAssertTrue(stop.waitForExistence(timeout: 5))
+        stop.tap()
+        let ask = app.buttons["focus-ask"].firstMatch
+        XCTAssertTrue(ask.waitForExistence(timeout: 5), "no question once the focus ended")
+        shot("time-9-focus-done")
+        ask.tap()
+        let field = app.alerts.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.typeText("Q1-4 balanced")
+        app.alerts.buttons["Keep it"].tap()
+        // the day's sessions sit under Focus setup and Against the plan: a List only builds the rows on screen, so scroll to them
+        let note = app.staticTexts["Q1-4 balanced"].firstMatch
+        var down = 0
+        while !note.waitForExistence(timeout: 2) && down < 5 { app.swipeUp(); down += 1 }
+        XCTAssertTrue(note.exists, "the note isn't on the session")
+        shot("time-10-focus-noted")
+    }
 }
 
 /// The same steps on the iPhone (`ui-check.yml` runs every "…PhoneTests" class on its iPhone simulator).

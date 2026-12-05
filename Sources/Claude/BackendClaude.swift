@@ -11,15 +11,7 @@ enum BackendClaude {
 
     /// One question, blocking the backend job's thread until Claude has answered: `{"text", "model"}` or `{"error"}`.
     static func answer(_ system: String, _ blocks: String, _ model: String) -> String {
-        let content: [ClaudeBlock] = ((try? JSONValue.parse(blocks))?.array ?? []).compactMap { b in
-            switch b["type"]?.string {
-            case "text": return b["text"]?.string.map { .text($0) }
-            case "image":
-                guard let mt = b["source"]?["media_type"]?.string, let d = b["source"]?["data"]?.string else { return nil }
-                return .image(mediaType: mt, base64: d)
-            default: return nil
-            }
-        }
+        let content: [ClaudeBlock] = ((try? JSONValue.parse(blocks))?.array ?? []).compactMap(ClaudeBlock.from)
         let box = Box()
         let done = DispatchSemaphore(value: 0)
         Task.detached {
@@ -42,7 +34,10 @@ enum BackendClaude {
             try? await Task.sleep(for: .milliseconds(600))
             return (demoReply(prompt), "demo")
         }
-        let r = try await ClaudeClient.shared.stream(ClaudeRequest(model: model, system: system, messages: [ClaudeMessage(role: "user", content: content)], maxTokens: maxTokens), onText: { _ in })
+        // "sonnet+web": the backend's job may search and read the web (Econ's Find examples): the API's web tools, or the relay's
+        let web = model.hasSuffix("+web")
+        let name = web ? String(model.dropLast(4)) : model
+        let r = try await ClaudeClient.shared.stream(ClaudeRequest(model: name, system: system, messages: [ClaudeMessage(role: "user", content: content)], maxTokens: maxTokens, web: web), onText: { _ in })
         if r.stopped { throw ClaudeError("Claude stopped before it finished.") }
         return (r.text, r.model)
     }
@@ -56,6 +51,10 @@ enum BackendClaude {
         func crit(_ m: Int, _ next: String) -> String { "{\"mark\": \(m), \"met\": [\"Clear and relevant\"], \"missed\": [\"Needs more on effects\"], \"evidence\": [], \"next\": [\"\(next)\"]}" }
         if prompt.contains("(Nexus English grade)") {
             return "{\"A\": \(crit(4, "Say what the text means for its reader, not only what it says.")), \"B\": \(crit(3, "Name the effect of each choice you quote.")), \"C\": \(crit(4, "Group points by idea, building to the strongest.")), \"D\": \(crit(4, "Vary sentence openings.")), \"overall\": \"A focused answer with a clear line; the analysis names techniques more than it explains their effects.\", \"notes\": [], \"skills\": []}"
+        }
+        if prompt.contains("(Nexus English quotes)") {
+            // one quote that is in the demo copy, one that isn't (the backend drops it)
+            return "{\"quotes\": [{\"text\": \"They do not rebel. They do not try to get out of the coop.\", \"why\": \"The servants see what happens and still stay.\", \"themes\": [\"the Rooster Coop\"], \"characters\": [\"Balram\"], \"techniques\": [\"extended metaphor\"], \"speaker\": \"Balram\"}, {\"text\": \"Words that are not in the book at all.\", \"why\": \"x\"}]}"
         }
         if prompt.contains("(Nexus English plan check)") {
             return "{\"line\": {\"verdict\": \"workable\", \"comment\": \"The plan has a line, but say how and why the text moves the reader.\"}, \"caught\": [\"The direct address to the reader\", \"The contrast between the image and the words\"], \"missed\": [], \"shape\": \"Group by idea rather than by feature, and end on the strongest point.\", \"next\": \"Write the line as one sentence before the sections.\", \"overall\": \"A workable plan to build on.\"}"

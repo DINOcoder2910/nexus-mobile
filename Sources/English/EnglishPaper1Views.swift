@@ -7,17 +7,22 @@ import NexusCore
 ///   opens with its pictures, words and guiding question beside the guide for its kind: tick what you find, the questions to ask,
 ///   the terms; a 15-minute plan clock; **Annotate** opens the text on a board to write on (the laptop's board, or a new one).
 /// - Text types: every guide by group, one guide whole, and every term with what it does.
-/// Texts are added on the laptop; a plan is checked and an answer written and marked here too (EnglishWriteViews).
+/// A text is pasted in here too (Add a text, backend `englishTask`); photos, PDFs and finding one on the web stay on the laptop.
+/// A plan is checked and an answer written and marked here too (EnglishWriteViews). The text type guides are put in the folder
+/// from here as well (`englishTypesRestore`).
 struct EnglishPaper1List: View {
     let workstreamId: String
     let d: EnglishLibrary.Data
+    @State private var adding = false
 
     var body: some View {
         List {
             Section {
                 if d.texts.isEmpty {
-                    EmptyNote(title: "No Paper 1 texts yet", detail: "Add one on the laptop (Study › English › Paper 1): paste it, add a photo or PDF, or let Claude find a real one. It shows here to read beside its guide and annotate.", icon: "doc.richtext")
+                    EmptyNote(title: "No Paper 1 texts yet", detail: "Paste one in with Add a text (or, on the laptop, add a photo or PDF, or let Claude find a real one). It shows here to read beside its guide and annotate.", icon: "doc.richtext")
                 }
+                Button { adding = true } label: { Label("Add a text", systemImage: "plus") }
+                    .accessibilityIdentifier("english-p1-add")
                 if let e = d.textsError { Text(e).foregroundStyle(Theme.late).font(.nx(.callout)) }
                 ForEach(d.texts) { t in
                     NavigationLink {
@@ -65,6 +70,7 @@ struct EnglishPaper1List: View {
                 }
             }
         }
+        .sheet(isPresented: $adding) { EnglishP1AddText(workstreamId: workstreamId) }
     }
 }
 
@@ -307,12 +313,18 @@ struct EnglishGuideAside: View {
 // MARK: Text types
 
 struct EnglishTypesList: View {
+    let workstreamId: String
     let d: EnglishLibrary.Data
+    @Environment(NexusStore.self) private var store
+    @State private var problem: String?
 
     var body: some View {
         List {
             if d.guides.isEmpty {
-                EmptyNote(title: "No text type guides yet", detail: "Open Study › English › Text types on the laptop once: it puts the guides in your folder (study/english/text-types/), and they show here.", icon: "lightbulb")
+                EmptyNote(title: "No text type guides yet", detail: "Add them to your folder (study/english/text-types/): a guide for each kind of text, yours to change.", icon: "lightbulb")
+                Button { addGuides() } label: { Label("Add the guides", systemImage: "plus") }
+                    .accessibilityIdentifier("english-types-add")
+                if let problem { Text(problem).font(.nx(.caption)).foregroundStyle(Theme.late) }
             } else {
                 Section {
                     Text("Each guide says what a kind of text is for, what to look for in its words and its visuals, the questions to ask, and the terms with what each one does. The right one sits beside a Paper 1 text.")
@@ -345,6 +357,16 @@ struct EnglishTypesList: View {
                     }
                 }
             }
+        }
+    }
+
+    private func addGuides() {
+        do {
+            try SharedBackend.shared.call("englishTypesRestore", [("id", .string(workstreamId))], folder: store.folder)
+            problem = nil
+            EnglishLibrary.shared.refreshIfChanged(store)
+        } catch {
+            problem = (error as? SharedBackend.Failure)?.description ?? error.localizedDescription
         }
     }
 }
@@ -480,5 +502,61 @@ struct EnglishMdPage: View {
         }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+/// Add a text: a Paper 1 text pasted in whole, with its title, kind and where it is from (backend `englishTask`, paper 1).
+struct EnglishP1AddText: View {
+    let workstreamId: String
+    @Environment(NexusStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var title = ""
+    @State private var kind = ""
+    @State private var source = ""
+    @State private var passage = ""
+    @State private var literary = false
+    @State private var problem: String?
+
+    private var words: Int { passage.split(whereSeparator: { $0.isWhitespace }).count }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Title", text: $title).accessibilityIdentifier("english-p1-add-title")
+                    TextField("Kind (an advert, a speech, a blog post…)", text: $kind)
+                    TextField("Where it is from (optional)", text: $source).textInputAutocapitalization(.never)
+                    Toggle("A literary text", isOn: $literary)
+                }
+                Section {
+                    TextEditor(text: $passage)
+                        .frame(minHeight: 220)
+                        .accessibilityIdentifier("english-p1-add-passage")
+                } header: { Text("The text") } footer: { Text("\(words) words. Paste the whole passage.") }
+                if let problem { Text(problem).foregroundStyle(Theme.late) }
+            }
+            .navigationTitle("Add a text")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Add") { add() }.disabled(words < 30).accessibilityIdentifier("english-p1-add-save")
+                }
+            }
+        }
+    }
+
+    private func add() {
+        do {
+            try SharedBackend.shared.call("englishTask", [
+                ("id", .string(workstreamId)), ("paper", .number(1)), ("passage", .string(passage)),
+                ("title", .string(title.trimmingCharacters(in: .whitespaces))), ("kind", .string(kind.trimmingCharacters(in: .whitespaces))),
+                ("source", .string(source.trimmingCharacters(in: .whitespaces))), ("literary", .bool(literary)),
+            ], folder: store.folder)
+            EnglishLibrary.shared.refreshIfChanged(store)
+            dismiss()
+        } catch {
+            problem = (error as? SharedBackend.Failure)?.description ?? error.localizedDescription
+        }
     }
 }

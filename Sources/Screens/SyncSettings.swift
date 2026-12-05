@@ -5,6 +5,9 @@ import NexusCore
 /// asks (how to start the first time, files that would be deleted). The sections sit inside SettingsView's Form.
 struct SyncSettings: View {
     @Environment(SyncService.self) private var sync
+    @Environment(NexusStore.self) private var store
+    /// With the Duo shut's rows, loaded here on a row that is always there (a .task on its own empty section would never run)
+    @State private var duoJobs: [DuoShutSection.Job] = []
 
     var body: some View {
         Section {
@@ -16,6 +19,7 @@ struct SyncSettings: View {
                     .autocorrectionDisabled()
                     .multilineTextAlignment(.trailing)
             }
+            .task { duoJobs = await DuoShutSection.load(folder: store.folder) }
             LabeledContent("Hub token") {
                 SecureField("Hub token", text: Binding(get: { sync.token }, set: { sync.setToken($0) }), prompt: Text("Paste it here"))
                     .textInputAutocapitalization(.never)
@@ -88,6 +92,7 @@ struct SyncSettings: View {
                 SectionTitle(title: "Not synced", count: sync.problems.count)
             }
         }
+        DuoShutSection(jobs: duoJobs)
     }
 
     private func firstSync(_ s: FirstSyncSummary) -> some View {
@@ -152,5 +157,47 @@ struct SyncSettings: View {
         if s.onlyHere > 0 { parts.append(s.onlyHere == 1 ? "1 file is only on this \(Device.name)." : "\(s.onlyHere) files are only on this \(Device.name).") }
         if !s.localIsDataFolder { parts.append("This folder has no nexus.yaml, so it isn't a Nexus data folder.") }
         return parts.joined(separator: " ")
+    }
+}
+
+/// With the Duo shut (the laptop's Settings › Sync): what the G14 last did for this iPad (the plan usage, the Atlas copy, Schoology
+/// homework into tasks) and when, from the files those jobs keep (nexus `desktop/backend` elsewhere.rs through SharedBackend).
+struct DuoShutSection: View {
+    let jobs: [Job]
+
+    struct Job: Identifiable, Equatable { var id: String; var label: String; var line: String }
+
+    var body: some View {
+        if !jobs.isEmpty {
+            Section {
+                ForEach(jobs) { j in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(j.label).font(.nx(.body))
+                        Text(j.line).font(.nx(.caption)).foregroundStyle(.secondary)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("sync-job-\(j.id)")
+                }
+            } header: { Text("With the Duo shut") } footer: { Text("What keeps this iPad going while the laptop is closed, and who did it last.") }
+        }
+    }
+
+    static func load(folder: URL) async -> [Job] {
+        guard let v = try? await Task.detached(priority: .utility) { try SharedBackend.shared.call("elsewhere", [], folder: folder) }.value else { return [] }
+        var out: [Job] = []
+        for j in v["jobs"]?.array ?? [] {
+            guard let id = j["id"]?.string, let at = j["at"]?.string else { continue }
+            let when: String = Self.ago(at)
+            let line: String = "\(j["note"]?.string ?? ""), by \(j["by"]?.string ?? "?"), \(when)"
+            out.append(Job(id: id, label: j["label"]?.string ?? id, line: line))
+        }
+        return out
+    }
+
+    static func ago(_ iso: String) -> String {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        guard let d = f.date(from: iso) ?? ISO8601DateFormatter().date(from: iso) else { return iso }
+        return d.formatted(.relative(presentation: .named))
     }
 }

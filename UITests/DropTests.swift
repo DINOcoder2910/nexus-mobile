@@ -1,4 +1,4 @@
-// covers: Sources/Screens/DropView.swift, NC/{DropLog,SyncPaths}.swift, Sources/Sync/**
+// covers: Sources/Shell/FilePicker.swift, Sources/Screens/DropView.swift, NC/{DropLog,SyncPaths}.swift, Sources/Sync/**
 import XCTest
 import UIKit
 

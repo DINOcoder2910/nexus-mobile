@@ -13,7 +13,8 @@ import subprocess
 import sys
 import unittest
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
 import pick  # noqa: E402
 
 ROOT = pick.ROOT
@@ -84,7 +85,7 @@ class TheRules(unittest.TestCase):
         self.assertIn('SpanishPadTests', got)
         self.assertIn('SpanishPhoneTests', got)
         self.assertNotIn('TutorPanelTests', got)
-        self.assertLess(len(got), 8)
+        self.assertLess(len(got), 20)  # 13 classes use the Rust core by Dec 4 2026: still far from every test
 
     def test_a_changed_test_file_runs_its_classes(self):
         got = self.pick('UITests/DropTests.swift')
@@ -96,7 +97,7 @@ class TheRules(unittest.TestCase):
     def test_the_rust_library_runs_the_tests_that_use_it(self):
         got = self.pick('Packages/NexusCore/Rust/NexusCoreFFI.xcframework/Info.plist', 'Packages/NexusCore/Rust/COMMIT')
         self.assertIn('TutorPanelTests', got)
-        self.assertLess(len(got), 8)
+        self.assertLess(len(got), 20)  # 13 classes use the Rust core by Dec 4 2026: still far from every test
 
     def test_the_workflow_runs_the_smoke_tests(self):
         got = self.pick('.github/workflows/ui-check.yml')
@@ -126,6 +127,45 @@ class TheRules(unittest.TestCase):
         self.assertTrue(pick.glob_re('**/*.md').match('README.md'))
         self.assertTrue(pick.glob_re('**/*.md').match('docs/a/b.md'))
         self.assertFalse(pick.glob_re('Sources/*.swift').match('Sources/Shell/Sidebar.swift'))
+
+
+class ThePlan(unittest.TestCase):
+    """plan.py: every class for ALL, the Dark twins left out, a big run split over Macs, a passed class not run again."""
+
+    def plan(self, pad, phone, *extra, passed=None):
+        import json
+        import tempfile
+        d = tempfile.mkdtemp()
+        for name, items in (('pad', pad), ('phone', phone), ('passed', passed or [])):
+            with open(os.path.join(d, name), 'w') as fh:
+                fh.write(''.join(x + '\n' for x in items))
+        args = ['--pad', os.path.join(d, 'pad'), '--phone', os.path.join(d, 'phone'), '--out', os.path.join(d, 'plan.json')]
+        if passed is not None:
+            args += ['--passed', os.path.join(d, 'passed')]
+        subprocess.run([sys.executable, os.path.join(HERE, 'plan.py'), *args, *extra], check=True, capture_output=True)
+        return json.load(open(os.path.join(d, 'plan.json')))
+
+    def test_all_names_the_classes_and_splits_them(self):
+        p = self.plan(['ALL'], ['ALL'], '--max-shards', '3')
+        self.assertGreater(len(p['shards']), 1)
+        pad = ' '.join(s['pad'] for s in p['shards']).split()
+        phone = ' '.join(s['phone'] for s in p['shards']).split()
+        self.assertIn('EconTests', pad)
+        self.assertFalse([c for c in pad if c.endswith('PhoneTests')])
+        self.assertIn('EconPhoneTests', phone)
+        self.assertEqual(len(pad), len(set(pad)))
+
+    def test_light_leaves_out_the_dark_twins(self):
+        p = self.plan(['EconTests'], [], '--light')
+        self.assertIn('EconTests/testEconAndGradesDark', p['light'])
+        self.assertNotIn('EconTests/testEconAndGradesLight', p['light'])
+        self.assertIn('-skip-testing:NexusMobileUITests/EconTests/testEconAndGradesDark', p['shards'][0]['skip'])
+
+    def test_a_class_passed_at_this_commit_is_not_run_again(self):
+        head = pick.git('rev-parse', 'HEAD').strip()
+        p = self.plan(['EconTests', 'BankTests'], [], passed=[f'pad:EconTests {head}', 'pad:BankTests ' + '0' * 40])
+        self.assertEqual(p['skipped'], ['pad:EconTests'])
+        self.assertEqual(p['shards'][0]['pad'], 'BankTests')
 
 
 if __name__ == '__main__':

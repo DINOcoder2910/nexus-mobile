@@ -18,10 +18,14 @@ public enum MailBox {
         public var labels: [(id: String, name: String)] = []
         /// Claude Duet's other lists (Waiting on them, Deadline, …), "Duet/" already off their names, with how many each holds
         public var duetLabels: [(id: String, name: String, count: Int)] = []
+        /// conversations snoozed and messages waiting to send on the G14 (Snooze, Send later, Undo send)
+        public var snoozed = 0
+        public var outbox = 0
         public init() {}
         public static func == (a: Status, b: Status) -> Bool {
             a.connected == b.connected && a.email == b.email && a.flagLabel == b.flagLabel && a.unread == b.unread && a.flagged == b.flagged
                 && a.error == b.error && a.reconnect == b.reconnect && a.labels.map(\.id) == b.labels.map(\.id)
+                && a.snoozed == b.snoozed && a.outbox == b.outbox
                 && a.duetLabels.map { "\($0.id)=\($0.name)=\($0.count)" } == b.duetLabels.map { "\($0.id)=\($0.name)=\($0.count)" }
         }
         /// the label id of Duet's label, when Gmail has it (as "Needs reply" or "Duet/Needs reply")
@@ -66,6 +70,8 @@ public enum MailBox {
             v.append(ViewItem(id: "label:" + d.id, label: n, icon: duetIcons[n.lowercased()] ?? "tag", count: d.count, duet: true))
         }
         v.append(ViewItem(id: "starred", label: "Starred", icon: "star", count: 0, duet: false))
+        v.append(ViewItem(id: "snoozed", label: "Snoozed", icon: "clock", count: s.snoozed, duet: false))
+        if s.outbox > 0 { v.append(ViewItem(id: "outbox", label: "Scheduled", icon: "calendar.badge.clock", count: s.outbox, duet: false)) }
         v.append(ViewItem(id: "drafts", label: "Drafts", icon: "pencil", count: 0, duet: false))
         v.append(ViewItem(id: "sent", label: "Sent", icon: "paperplane", count: 0, duet: false))
         let duetIds = Set(s.duetLabels.map(\.id))
@@ -189,6 +195,12 @@ public enum MailBox {
         public var draft: String?
         /// who wrote it, as an address
         public var addr: String
+        /// in Snoozed: when it comes back; in Scheduled: when it sends (ms)
+        public var until: Double? = nil
+        /// in Scheduled: Send later (not Undo send's few seconds)
+        public var later = false
+        /// in Snoozed: Remind me if no reply (it comes back only if nobody answered)
+        public var nudge = false
         public init(id: String, subject: String, from: String, snippet: String, at: Double, unread: Bool, starred: Bool, labels: [String], count: Int, draft: String?, addr: String = "") {
             self.id = id; self.subject = subject; self.from = from; self.snippet = snippet; self.at = at
             self.unread = unread; self.starred = starred; self.labels = labels; self.count = count; self.draft = draft; self.addr = addr
@@ -250,6 +262,10 @@ public enum MailBox {
         public var inReplyTo = ""
         public var references = ""
         public var draftId = ""
+        /// Remind me if no reply: when (ms), kept with the conversation once it is sent
+        public var remind: Double? = nil
+        /// files going with it (round 7 on the laptop)
+        public var files: [File] = []
         public init(kind: Kind) { self.kind = kind }
         public var args: JSONValue {
             var o: [(String, JSONValue)] = [("to", .string(to)), ("cc", .string(cc)), ("subject", .string(subject)), ("body", .string(body))]
@@ -257,8 +273,87 @@ public enum MailBox {
             if !inReplyTo.isEmpty { o.append(("inReplyTo", .string(inReplyTo))) }
             if !references.isEmpty { o.append(("references", .string(references))) }
             if !draftId.isEmpty { o.append(("draftId", .string(draftId))) }
+            if let r = remind { o.append(("remind", .number(r))) }
+            if !files.isEmpty {
+                o.append(("files", .array(files.map { .object([("name", .string($0.name)), ("type", .string($0.type)), ("data", .string($0.data))]) })))
+            }
             return .object(o)
         }
+    }
+
+    /// a file on a message: its name, type and bytes as base64
+    public struct File: Equatable, Identifiable {
+        public var id: String { name + String(size) }
+        public var name: String
+        public var type: String
+        public var size: Int
+        public var data: String
+        public init(name: String, type: String, data: Data) {
+            self.name = name; self.type = type; self.size = data.count; self.data = data.base64EncodedString()
+        }
+    }
+    /// what Gmail takes on one message
+    public static let filesMax = 25 * 1_048_576
+
+    /// someone from your mail, for the To line (`mailContacts`)
+    public struct Person: Equatable, Identifiable {
+        public var id: String { addr }
+        public var name: String
+        public var addr: String
+        public init(name: String, addr: String) { self.name = name; self.addr = addr }
+    }
+    public static func people(_ v: JSONValue) -> [Person] {
+        (v["items"]?.array ?? []).compactMap { p in
+            guard let a = p["addr"]?.string, !a.isEmpty else { return nil }
+            return Person(name: p["name"]?.string ?? "", addr: a)
+        }
+    }
+    /// what is being typed on a To line: after its last comma
+    public static func typed(_ line: String) -> String {
+        let tail = line.split(separator: ",", omittingEmptySubsequences: false).last.map(String.init) ?? line
+        return tail.trimmingCharacters(in: .whitespaces)
+    }
+    /// the line with what was being typed replaced by a picked person, ready for the next
+    public static func pick(_ line: String, _ p: Person) -> String {
+        let head: String
+        if let i = line.lastIndex(of: ",") { head = String(line[...i]) + " " } else { head = "" }
+        return head + person(p.name, p.addr) + ", "
+    }
+
+    /// Templates (the laptop keeps them and hands them to the G14): words sent again and again
+    public struct Template: Equatable, Identifiable {
+        public var id: String { name }
+        public var name: String
+        public var subject: String
+        public var body: String
+        public init(name: String, subject: String = "", body: String) { self.name = name; self.subject = subject; self.body = body }
+    }
+    public static func templates(_ v: JSONValue) -> [Template] {
+        (v["items"]?.array ?? []).compactMap { t in
+            guard let n = t["name"]?.string, let b = t["body"]?.string, !n.isEmpty else { return nil }
+            return Template(name: n, subject: t["subject"]?.string ?? "", body: b)
+        }
+    }
+    /// the first name of the first person on a To line ("Ana Lopez <ana@…>" → Ana); "" when it has only an address
+    public static func firstName(_ to: String) -> String {
+        let one = (to.split(separator: ",").first.map(String.init) ?? "").trimmingCharacters(in: .whitespaces)
+        guard let lt = one.firstIndex(of: "<") else { return "" }
+        let name = one[..<lt].trimmingCharacters(in: CharacterSet(charactersIn: "\" ").union(.whitespaces))
+        let words: [String] = name.split(separator: " ").map(String.init)
+        guard let head = words.first else { return "" }
+        // a teacher's title keeps the name after it ("Ms Rao", not "Ms")
+        let titles: Set<String> = ["mr", "mrs", "ms", "miss", "dr", "prof", "mr.", "mrs.", "ms.", "dr.", "prof."]
+        let first: String = titles.contains(head.lowercased()) && words.count > 1 ? head + " " + words[1] : head
+        return first.replacingOccurrences(of: "(", with: "").replacingOccurrences(of: ")", with: "")
+    }
+    /// a template put in a body: its words at the top ({name}: the first name in To, else "there"), above a reply's quote
+    public static func useTemplate(_ t: Template, body: String, to: String) -> String {
+        let first: String = firstName(to)
+        let name: String = first.isEmpty ? "there" : first
+        let words: String = t.body.replacingOccurrences(of: "{name}", with: name).replacingOccurrences(of: "{Name}", with: name)
+        if body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return words }
+        if body.hasPrefix("\n") { return words + body }
+        return words + "\n\n" + body
     }
 
     // MARK: reading the answers
@@ -272,6 +367,8 @@ public enum MailBox {
         s.flagged = Int(v["flagged"]?.number ?? 0)
         s.error = v["error"]?.string ?? ""
         s.reconnect = v["reconnect"]?.bool ?? false
+        s.snoozed = Int(v["snoozed"]?.number ?? 0)
+        s.outbox = Int(v["outbox"]?.number ?? 0)
         s.labels = (v["labels"]?.array ?? []).compactMap { l in
             guard let id = l["id"]?.string, let name = l["name"]?.string else { return nil }
             return (id: id, name: name)
@@ -286,11 +383,41 @@ public enum MailBox {
     public static func rows(_ v: JSONValue) -> [Row] {
         (v["items"]?.array ?? []).compactMap { r in
             guard let id = r["id"]?.string else { return nil }
-            return Row(id: id, subject: r["subject"]?.string ?? "", from: r["from"]?.string ?? "", snippet: r["snippet"]?.string ?? "",
-                       at: r["at"]?.number ?? 0, unread: r["unread"]?.bool ?? false, starred: r["starred"]?.bool ?? false,
-                       labels: (r["labels"]?.array ?? []).compactMap(\.string), count: Int(r["count"]?.number ?? 1), draft: r["draft"]?.string,
-                       addr: r["addr"]?.string ?? "")
+            var row = Row(id: id, subject: r["subject"]?.string ?? "", from: r["from"]?.string ?? "", snippet: r["snippet"]?.string ?? "",
+                          at: r["at"]?.number ?? 0, unread: r["unread"]?.bool ?? false, starred: r["starred"]?.bool ?? false,
+                          labels: (r["labels"]?.array ?? []).compactMap(\.string), count: Int(r["count"]?.number ?? 1), draft: r["draft"]?.string,
+                          addr: r["addr"]?.string ?? "")
+            row.until = r["until"]?.number
+            row.nudge = r["nudge"]?.bool ?? false
+            return row
         }
+    }
+
+    /// Scheduled (`mailOutbox`): each waiting message as a row, "To …", its time as `until`, a failure in place of its words
+    public static func outboxRows(_ v: JSONValue) -> [Row] {
+        var out: [Row] = []
+        for o in v["items"]?.array ?? [] {
+            guard let id = o["id"]?.string else { continue }
+            let error = o["error"]?.string ?? ""
+            let words = error.isEmpty ? (o["snippet"]?.string ?? "") : "Not sent yet: " + error
+            let subject = o["subject"]?.string ?? ""
+            var row = Row(id: id, subject: subject.isEmpty ? "(no subject)" : subject, from: "To " + (o["to"]?.string ?? ""), snippet: words,
+                          at: o["at"]?.number ?? 0, unread: false, starred: false, labels: [], count: 1, draft: nil)
+            row.until = o["at"]?.number
+            row.later = o["later"]?.bool ?? false
+            out.append(row)
+        }
+        return out
+    }
+
+    /// what Undo send or Edit took back (`mailUnsend`'s args), for the composer again
+    public static func unsent(_ v: JSONValue) -> Draft {
+        let a = v["args"] ?? .null
+        var d = draft(a)
+        let mode = a["mode"]?.string ?? ""
+        d.kind = d.draftId.isEmpty ? (Draft.Kind(rawValue: mode) ?? (d.threadId.isEmpty ? .new : .reply)) : .draft
+        if d.kind == .draft && d.draftId.isEmpty { d.kind = .new }
+        return d
     }
 
     public static func conversation(_ v: JSONValue) -> Conversation? {
@@ -321,6 +448,12 @@ public enum MailBox {
         d.inReplyTo = v["inReplyTo"]?.string ?? ""
         d.references = v["references"]?.string ?? ""
         d.draftId = v["draftId"]?.string ?? ""
+        // Undo or Edit on a message with files or a reminder: they come back with it
+        d.remind = v["remind"]?.number
+        d.files = (v["files"]?.array ?? []).compactMap { f in
+            guard let name = f["name"]?.string, let data = Data(base64Encoded: f["data"]?.string ?? "") else { return nil }
+            return File(name: name, type: f["type"]?.string ?? "application/octet-stream", data: data)
+        }
         return d
     }
 
@@ -352,6 +485,23 @@ public enum MailBox {
         var a = s
         if let l = s.firstIndex(of: "<"), let r = s[l...].firstIndex(of: ">") { a = String(s[s.index(after: l)..<r]) }
         return a.trimmingCharacters(in: CharacterSet(charactersIn: "\" ").union(.whitespaces)).lowercased()
+    }
+
+    /// A deadline a message names ("by Friday", "due 12 Dec", "before Monday"), as words the capture box reads after "by", or nil:
+    /// the laptop's `deadlineHint` (desktop/src/dates.ts), word for word.
+    public static func deadlineHint(_ text: String) -> String? {
+        let day = "(?:mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:day)?"
+        let mon = "(?:jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*"
+        let pattern = "\\b(?:by|due(?: on| by)?|before|deadline(?: is)?:?|until|no later than)\\s+((?:next |this )?" + day + "\\b|tomorrow|tonight|today|\\d{1,2}(?:st|nd|rd|th)?(?: of)? " + mon + "\\b|" + mon + " \\d{1,2}(?:st|nd|rd|th)?\\b)"
+        guard let re = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else { return nil }
+        let flat = text.components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.joined(separator: " ")
+        let ns = flat as NSString
+        guard let m = re.firstMatch(in: flat, range: NSRange(location: 0, length: ns.length)), m.range(at: 1).location != NSNotFound else { return nil }
+        var w = ns.substring(with: m.range(at: 1)).lowercased()
+        if w.hasPrefix("this ") { w.removeFirst(5) }
+        w = w.replacingOccurrences(of: "(\\d)(?:st|nd|rd|th)", with: "$1", options: .regularExpression)
+        if let r = w.range(of: " of ") { w.replaceSubrange(r, with: " ") }
+        return w == "tonight" ? "today" : w
     }
 
     /// "Ana <ana@x.com>" -> "Ana"; a bare address stays itself

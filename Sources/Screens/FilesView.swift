@@ -10,6 +10,7 @@ import NexusCore
 /// screens do that, so links and the laptop stay right. The iPad shows a size and date column; the iPhone keeps rows to one line.
 struct FilesView: View {
     @Environment(NexusStore.self) private var store
+    @Environment(SyncService.self) private var sync
     @Environment(\.horizontalSizeClass) private var sizeClass
     /// The folder shown, relative to the data folder ("" is the data folder itself).
     var path = ""
@@ -119,6 +120,11 @@ struct FilesView: View {
                 .disabled(store.snapshot.readOnlyReason != nil)
         }
         if !e.isFolder { ShareLink(item: e.url) { Label("Share…", systemImage: "square.and.arrow.up") } }
+        if !e.isFolder && !DropFolder.isDropPath(e.rel) {
+            Button { DropView.copyIn([e.url], scoped: false, store: store, sync: sync) } label: { Label("Send to your other devices", systemImage: "paperplane") }
+                .accessibilityIdentifier("files-send-drop")
+                .disabled(store.snapshot.readOnlyReason != nil)
+        }
         if e.canChange {
             Button { newName = e.name; renaming = e } label: { Label("Rename…", systemImage: "pencil") }
             Button(role: .destructive) { deleting = e } label: { Label("Delete…", systemImage: "trash") }

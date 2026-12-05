@@ -1,0 +1,87 @@
+// covers: Sources/Study/{Courses,StudyViews,StudyPage}.swift, NC/SharedBackend.swift, @rustcore
+import XCTest
+
+/// Courses beyond IB on the iPad (Dec 5 2026), as on the laptop: Study › Courses beyond IB lists the MIT courses by track; Start
+/// makes Calculus a subject (its Study page opens), the course then says Open, and a unit of it has Learn it (its lectures). The
+/// screenshots ("pad-courses-…") are printed in the ui-check log. Skips itself on the iPhone.
+final class CoursesPadTests: XCTestCase {
+    let app = XCUIApplication()
+
+    override func setUpWithError() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom != .pad, "iPad only")
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .landscapeLeft
+    }
+
+    func shot(_ name: String) {
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.name = name
+        a.lifetime = .keepAlways
+        add(a)
+        print("UISTEP \(Date().timeIntervalSince1970) \(name)")
+    }
+
+    func el(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
+
+    /// Brings what has this identifier on screen by scrolling its list up (it is further down), and taps it if asked.
+    func reach(_ id: String, _ why: String, in list: XCUIElement? = nil, tap: Bool = true) {
+        let e = el(id)
+        _ = e.waitForExistence(timeout: 8)
+        let l = list ?? app.collectionViews.firstMatch
+        for _ in 0..<14 {
+            if e.exists && e.isHittable { break }
+            if e.exists && e.frame.midY < l.frame.midY { l.swipeDown() } else { l.swipeUp() }
+            sleep(1)
+        }
+        XCTAssertTrue(e.waitForExistence(timeout: 5) && e.isHittable, why)
+        if tap { e.tap() }
+    }
+
+    func launch() {
+        app.launchArguments = ["-NexusTestPaper1"]
+        app.launch()
+        // a cold simulator can drop the first tap (docs/ci-lessons.md, Nov 22)
+        let sample = app.buttons["Try with sample data"]
+        if sample.waitForExistence(timeout: 20) {
+            sample.tap()
+            if sample.waitForExistence(timeout: 3) { sample.tap() }
+        }
+    }
+
+    func testStartACourseAndLearnAUnit() {
+        launch()
+        reach("sidebar-Study", "no Study row")
+        sleep(2)
+        reach("study-courses", "no Courses beyond IB row at the foot of Study", in: app.collectionViews.element(boundBy: 1))
+        XCTAssertTrue(el("course-calculus").waitForExistence(timeout: 15), "the courses didn't load")
+        shot("pad-courses-list")
+
+        reach("course-start-calculus", "no Start on Calculus", in: app.collectionViews.element(boundBy: 1))
+        // the new subject's Study page: its course units (themes 1 to 5) and the course's own empty-sheets line ("files/Problem sets").
+        // Not the bar's title: in the split view's detail column the pushed page's bar can be untitled (run 5, Dec 5).
+        let problemSets = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Problem sets'")).firstMatch
+        let opened = el("study-theme-5").waitForExistence(timeout: 15) && problemSets.waitForExistence(timeout: 10)
+        if !opened {
+            // what the screen shows instead, for the log
+            for b in app.navigationBars.allElementsBoundByIndex { print("UISTEP navbar \(b.identifier)") }
+            for t in app.staticTexts.allElementsBoundByIndex.prefix(12) { print("UISTEP text \(t.label)") }
+            shot("pad-courses-after-start")
+        }
+        XCTAssertTrue(opened, "Start didn't open Calculus's Study page")
+        sleep(1)
+        shot("pad-courses-started")
+
+        let theme = el("study-theme-1")
+        if theme.waitForExistence(timeout: 5) {
+            theme.tap()
+            let unit = el("study-unit-1.1")
+            if unit.waitForExistence(timeout: 5) {
+                unit.tap()
+                let learn = el("unit-learn").waitForExistence(timeout: 10)
+                if !learn { shot("pad-courses-unit") }
+                XCTAssertTrue(learn, "a course unit has no Learn it")
+                shot("pad-courses-learn")
+            }
+        }
+    }
+}

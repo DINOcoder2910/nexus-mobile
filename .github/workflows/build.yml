@@ -62,7 +62,13 @@ jobs:
 
       - name: Generate the Xcode project
         run: |
-          command -v xcodegen >/dev/null || brew install xcodegen
+          # brew can fail on some runner images ("Homebrew's files could not be checked inside the macOS sandbox"):
+          # then take XcodeGen's own release zip
+          command -v xcodegen >/dev/null || brew install xcodegen || {
+            curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
+            unzip -q -o "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP/xg"
+            export PATH="$RUNNER_TEMP/xg/xcodegen/bin:$PATH"
+          }
           xcodegen generate
 
       - name: Build (unsigned; Sideloadly signs it on install)

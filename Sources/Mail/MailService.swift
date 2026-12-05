@@ -19,6 +19,8 @@ final class MailService {
     private(set) var version = 0
     /// a conversation to open when Mail next shows (Home's Needs reply)
     var openNext: String?
+    /// a message just sent that waits on the G14 (Undo send, Send later): Mail's bar offers Undo
+    var pending: MailPending?
     private let fake = MailFake()
 
     func refresh() async {
@@ -33,6 +35,30 @@ final class MailService {
     }
 
     func changed() { version += 1 }
+
+    /// Send left a message waiting on the G14: the bar shows Undo; once its wait is over (and it wasn't taken back) a reply's
+    /// Duet label comes off, as on the laptop, and the lists look again
+    func queued(_ p: MailPending) {
+        pending = p
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(Self.barSeconds(p)))
+            guard pending?.id == p.id else { return }
+            pending = nil
+            if !p.later && !p.thread.isEmpty, let flag = status.flagId {
+                _ = try? await call("mailModify", [("id", .string(p.thread)), ("remove", .array([.string(flag)]))])
+            }
+            await refresh()
+            changed()
+        }
+    }
+
+    /// how long the bar stays: Undo send's wait and a moment more, or 8 s for Send later's note
+    static func barSeconds(_ p: MailPending) -> Double {
+        if p.later { return 8 }
+        let nowMs: Double = Date().timeIntervalSince1970 * 1000
+        let left: Double = (p.at - nowMs) / 1000
+        return max(1, left + 1.5)
+    }
 
     /// Home's Needs reply: mail Claude Duet flagged and the followed WhatsApp chats waiting (empty while Mail isn't set up)
     private(set) var needsReply: [MailBox.ReplyItem] = []
@@ -72,6 +98,8 @@ final class MailService {
 }
 
 struct MailError: Error { let words: String }
+/// what Send left waiting in the G14's outbox: its id there, when it goes (ms), and whether it was Send later
+struct MailPending: Equatable { let id: String; let at: Double; let later: Bool; let thread: String }
 
 /// The pretend mailbox for `-NexusTestMail`: Claude Duet's "Needs reply" mail from Viral Doshi's office with Duet's draft in it, a class
 /// mail with a PDF, a newsletter, and what was sent. It answers the commands the screens use, the laptop's way.
@@ -81,6 +109,12 @@ final class MailFake {
     struct Thread { var id: String; var subject: String; var labels: Set<String>; var msgs: [Msg] }
     private var threads: [Thread]
     private(set) var sent: [JSONValue] = []
+    /// Snooze and the outbox (Undo send, Send later), as the G14's Nexus keeps them
+    private var snoozed: [String: Double] = [:]
+    /// Remind me if no reply: thread -> when (ms)
+    private var nudges: [String: Double] = [:]
+    struct Out { var id: String; var at: Double; var later: Bool; var args: JSONValue }
+    private var outbox: [Out] = []
 
     init() {
         let now = Date().timeIntervalSince1970 * 1000
@@ -155,6 +189,8 @@ final class MailFake {
         o.append(("reconnect", .bool(false)))
         o.append(("labels", .array([.object(l1), .object(l2), .object(l3), .object(l4)])))
         o.append(("duetLabels", .array([.object(d3)])))
+        o.append(("snoozed", .number(Double(snoozed.count))))
+        o.append(("outbox", .number(Double(outbox.count))))
         return .object(o)
     }
 
@@ -200,8 +236,42 @@ final class MailFake {
         return .object(o)
     }
 
+    /// the laptop's mail::tick: what's due goes, snoozes whose time came are back in the Inbox, unread
+    private func tick() {
+        let now = Date().timeIntervalSince1970 * 1000
+        let due = outbox.filter { $0.at <= now }
+        outbox.removeAll { $0.at <= now }
+        for o in due { _ = deliver(o.args) }
+        for (id, at) in nudges where at <= now {
+            nudges[id] = nil
+            if let i = threads.firstIndex(where: { $0.id == id }), threads[i].msgs.last?.mine == true { threads[i].labels.insert("INBOX"); threads[i].labels.insert("UNREAD") }
+        }
+        for (id, until) in snoozed where until <= now {
+            snoozed[id] = nil
+            if let i = threads.firstIndex(where: { $0.id == id }) { threads[i].labels.insert("INBOX"); threads[i].labels.insert("UNREAD") }
+        }
+    }
+
+    private func deliver(_ a: JSONValue) -> JSONValue {
+        let arg = { (k: String) in a[k]?.string ?? "" }
+        sent.append(a)
+        if !arg("draftId").isEmpty, let i = threads.firstIndex(where: { $0.msgs.contains { $0.draft } }) {
+            threads[i].msgs.removeAll { $0.draft }
+        }
+        let tid = arg("threadId")
+        let body = arg("body")
+        let msg = Msg(id: "s\(sent.count)", from: "Me", addr: "me@example.com", mine: true, to: arg("to"), cc: arg("cc"), text: body,
+                      at: Date().timeIntervalSince1970 * 1000, draft: false, att: false)
+        var into = tid
+        if let i = threads.firstIndex(where: { $0.id == tid }) { threads[i].msgs.append(msg); threads[i].labels.insert("SENT") }
+        else { into = "t\(100 + sent.count)"; threads.append(Thread(id: into, subject: arg("subject"), labels: ["SENT"], msgs: [msg])) }
+        if let r = a["remind"]?.number { nudges[into] = r }
+        return .object([("id", .string(msg.id)), ("threadId", .string(into))])
+    }
+
     func answer(_ cmd: String, _ a: JSONValue) throws -> JSONValue {
         let arg = { (k: String) in a[k]?.string ?? "" }
+        tick()
         switch cmd {
         case "mailStatus", "mailSync": return status()
         case "mailList":
@@ -255,17 +325,75 @@ final class MailFake {
                              ("subject", .string("Re: " + t.subject)), ("body", .string(m.text)), ("inReplyTo", .string("<m1@example>")), ("references", .string(""))]
             return .object(o)
         case "mailSend":
-            sent.append(a)
-            if !arg("draftId").isEmpty, let i = threads.firstIndex(where: { $0.msgs.contains { $0.draft } }) {
-                threads[i].msgs.removeAll { $0.draft }
+            // Undo send waits 8 s here (the G14's Settings › Mail wait), Send later until its time
+            let now = Date().timeIntervalSince1970 * 1000
+            let later = a["at"]?.number
+            if a["undo"]?.bool == true || later != nil {
+                var fields = a.object ?? []
+                fields.removeAll { $0.0 == "undo" || $0.0 == "at" }
+                // (8 s: a slow CI Mac takes a few seconds between seeing Undo and tapping it)
+                let out = Out(id: "out\(outbox.count + sent.count + 1)", at: later ?? now + 8000, later: later != nil, args: .object(fields))
+                outbox.append(out)
+                return .object([("ok", .bool(true)), ("queued", .string(out.id)), ("at", .number(out.at)), ("later", .bool(out.later))])
             }
-            let tid = arg("threadId")
-            let body = arg("body")
-            let msg = Msg(id: "s\(sent.count)", from: "Me", addr: "me@example.com", mine: true, to: arg("to"), cc: arg("cc"), text: body,
-                          at: Date().timeIntervalSince1970 * 1000, draft: false, att: false)
-            if let i = threads.firstIndex(where: { $0.id == tid }) { threads[i].msgs.append(msg); threads[i].labels.insert("SENT") }
-            else { threads.append(Thread(id: "t\(100 + sent.count)", subject: arg("subject"), labels: ["SENT"], msgs: [msg])) }
-            return .object([("id", .string(msg.id)), ("threadId", .string(tid))])
+            return deliver(a)
+        case "mailOutbox":
+            let items: [JSONValue] = outbox.map { o in
+                let f: Fields = [("id", .string(o.id)), ("at", .number(o.at)), ("later", .bool(o.later)), ("error", .string("")), ("tries", .number(0)),
+                                 ("to", .string(o.args["to"]?.string ?? "")), ("subject", .string(o.args["subject"]?.string ?? "")),
+                                 ("snippet", .string(o.args["body"]?.string ?? "")), ("threadId", .string(o.args["threadId"]?.string ?? ""))]
+                return .object(f)
+            }
+            return .object([("items", .array(items))])
+        case "mailUnsend":
+            guard let i = outbox.firstIndex(where: { $0.id == arg("id") }) else { throw MailError(words: "It was already sent.") }
+            let o = outbox.remove(at: i)
+            return .object([("ok", .bool(true)), ("args", o.args)])
+        case "mailSendNow":
+            guard let i = outbox.firstIndex(where: { $0.id == arg("id") }) else { throw MailError(words: "It was already sent.") }
+            let o = outbox.remove(at: i)
+            _ = deliver(o.args)
+            return .object([("ok", .bool(true))])
+        case "mailSnooze":
+            guard let i = threads.firstIndex(where: { $0.id == arg("id") }), let until = a["until"]?.number else { throw MailError(words: "That conversation is gone.") }
+            threads[i].labels.remove("INBOX")
+            snoozed[threads[i].id] = until
+            return .object([("ok", .bool(true)), ("until", .number(until))])
+        case "mailTemplates":
+            let one: JSONValue = .object([("name", .string("Absent today")), ("subject", .string("Absent today")), ("body", .string("Dear {name},\n\nI am ill today and will catch up on the notes."))])
+            return .object([("items", .array([one]))])
+        case "mailContacts":
+            let q = arg("q").lowercased()
+            let known: [(String, String)] = [("Ms Rao", "ms.rao@school.example"), ("Syanne (Viral Doshi's office)", "office@doshi.example"), ("Ana Lopez", "ana@example.com")]
+            var hits: [JSONValue] = []
+            for (n, addr) in known where !q.isEmpty {
+                let words: [String] = n.lowercased().components(separatedBy: CharacterSet.letters.inverted)
+                if addr.hasPrefix(q) || words.contains(where: { $0.hasPrefix(q) }) { hits.append(.object([("name", .string(n)), ("addr", .string(addr))])) }
+            }
+            return .object([("items", .array(hits))])
+        case "mailNudge":
+            let at = a["at"]?.number ?? 0
+            nudges[arg("id")] = at > 0 ? at : nil
+            return .object([("ok", .bool(true)), ("at", .number(at))])
+        case "mailUnsnooze":
+            if nudges[arg("id")] != nil && snoozed[arg("id")] == nil { nudges[arg("id")] = nil; return .object([("ok", .bool(true)), ("nudge", .bool(true))]) }
+            guard snoozed[arg("id")] != nil, let i = threads.firstIndex(where: { $0.id == arg("id") }) else { throw MailError(words: "It isn't snoozed.") }
+            snoozed[arg("id")] = nil
+            threads[i].labels.insert("INBOX")
+            return .object([("ok", .bool(true))])
+        case "mailSnoozed":
+            var items: [JSONValue] = []
+            for t in threads.sorted(by: { (snoozed[$0.id] ?? 0) < (snoozed[$1.id] ?? 0) }) {
+                guard let until = snoozed[t.id], var o = row(t).object else { continue }
+                o.append(("until", .number(until)))
+                items.append(.object(o))
+            }
+            for t in threads {
+                guard let at = nudges[t.id], var o = row(t).object else { continue }
+                o.append(("until", .number(at))); o.append(("nudge", .bool(true)))
+                items.append(.object(o))
+            }
+            return .object([("items", .array(items)), ("view", .string("snoozed"))])
         case "mailSaveDraft": return .object([("draftId", .string("r9"))])
         case "mailSuggested":
             let asking = a["ids"]?.array != nil
@@ -289,6 +417,13 @@ final class MailFake {
             accepted += ids
             let changes: [JSONValue] = ids.map { JSONValue.object([("change", .string("c-" + $0))]) }
             return .object([("added", .number(Double(before - r.suggestions.count))), ("changes", .array(changes))])
+        // the sample folder's Lab report waits on Ms Settle: her answer came by mail (the laptop's waitReplies)
+        case "waitReplies":
+            let open: Fields = [("place", .string("mail")), ("at", .string("t3"))]
+            let o: Fields = [("id", .string("smp7")), ("title", .string("Lab report")), ("on", .string("Ms Settle")), ("kind", .string("mail")),
+                             ("from", .string("Ms Settle")), ("line", .string("Marked: see my comments on the method")),
+                             ("at", .number(Date().timeIntervalSince1970 * 1000 - 3_600_000)), ("open", .object(open))]
+            return .object([("items", .array([.object(o)]))])
         case "needsReply":
             var items: [JSONValue] = threads.filter { $0.labels.contains("Label_1") }.map { (t: Thread) -> JSONValue in
                 let first = t.msgs.first { !$0.draft && !$0.mine } ?? t.msgs[0]
