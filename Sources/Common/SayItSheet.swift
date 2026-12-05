@@ -15,6 +15,7 @@ struct SayItSheet: View {
     @State private var plan: SayIt.Plan?
     @State private var added: [String] = []
     @State private var problem: String?
+    @FocusState private var typing: Bool
 
     var body: some View {
         NavigationStack {
@@ -22,6 +23,7 @@ struct SayItSheet: View {
                 Section {
                     TextField("Say or type a few things: “physics sheet by friday, call the dentist, maybe a CAD app for FTC”", text: $said, axis: .vertical)
                         .lineLimit(3...10)
+                        .focused($typing)
                         .font(.nx(.body))
                         .accessibilityIdentifier("sayit-field")
                     HStack(spacing: 12) {
@@ -106,6 +108,8 @@ struct SayItSheet: View {
     private func file() async {
         let words = said.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !words.isEmpty else { return }
+        // the keyboard goes, so what was filed shows under it
+        typing = false
         working = true
         defer { working = false }
         let s = store.snapshot
