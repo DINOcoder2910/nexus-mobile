@@ -94,6 +94,19 @@ final class MsgCryptoTests: XCTestCase {
         XCTAssertEqual(p.opts.map(\.who), [["k"], [], []])
     }
 
+    func testEndedPoll() throws {
+        let lines = try [
+            #"{"at":1,"id":"p","from":"me","m":{"t":"poll","q":"When?","opts":["4 pm","6 pm"],"multi":false}}"#,
+            #"{"at":2,"id":"e1","from":"k","m":{"t":"pollend","to":"p"}}"#,
+            #"{"at":3,"id":"v1","from":"k","m":{"t":"vote","to":"p","picks":[0]}}"#,
+            #"{"at":4,"id":"e2","from":"me","m":{"t":"pollend","to":"p"}}"#,
+            #"{"at":5,"id":"v2","from":"k","m":{"t":"vote","to":"p","picks":[1]}}"#,
+        ].map { try JSONValue.parse($0) }
+        let p = try XCTUnwrap(MsgModel.fold(lines: lines, me: "me", members: ["me", "k"], nameOf: { $0 }).first?.poll)
+        XCTAssertTrue(p.closed)
+        XCTAssertEqual(p.opts.map(\.who), [["k"], []], "only the asker ends it; no votes after")
+    }
+
     func testSharedList() throws {
         let lines = try [
             #"{"at":1,"id":"l","from":"me","m":{"t":"list","title":"Lab prep","items":["Goggles","Burette"]}}"#,

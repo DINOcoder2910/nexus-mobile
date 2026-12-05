@@ -29,6 +29,8 @@ public struct MsgPoll: Equatable {
     /// a quiz: the right answer's place, and why (shown once you've answered; each person's first answer counts)
     public var answer: Int? = nil
     public var why: String? = nil
+    /// ended by whoever asked (the laptop's round 52): no more votes count
+    public var closed = false
     public init(q: String, multi: Bool, opts: [MsgReaction], answer: Int? = nil, why: String? = nil) { self.q = q; self.multi = multi; self.opts = opts; self.answer = answer; self.why = why }
 }
 
@@ -263,9 +265,14 @@ public enum MsgModel {
                 p.going.removeAll { $0 == from }
                 if b?["on"]?.bool == true { p.going.append(from) }
                 msgs[i].plan = p
+            case "pollend":
+                guard let i = at[str(b, "to")], var p = msgs[i].poll, msgs[i].from == from else { continue }
+                p.closed = true
+                msgs[i].poll = p
             case "vote":
                 // one vote per person: the latest replaces theirs
                 guard let i = at[str(b, "to")], var p = msgs[i].poll else { continue }
+                if p.closed { continue }
                 if p.answer != nil && p.opts.contains(where: { $0.who.contains(from) }) { continue }
                 for k in p.opts.indices { p.opts[k].who.removeAll { $0 == from } }
                 var n = 0

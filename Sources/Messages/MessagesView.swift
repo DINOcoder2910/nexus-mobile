@@ -809,11 +809,11 @@ struct MsgPollBody: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(poll.q).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
             Text(quiz ? (shown ? "Quiz · \(poll.opts[poll.answer!].who.count) of \(total) got it right" : "Quiz · \(total) answered · pick one")
-                 : "\(poll.multi ? "Pick any" : "Pick one") · \(total) \(total == 1 ? "vote" : "votes")").font(.nx(.caption)).foregroundStyle(Kit.faint)
+                 : "\(poll.closed ? "Ended" : poll.multi ? "Pick any" : "Pick one") · \(total) \(total == 1 ? "vote" : "votes")").font(.nx(.caption)).foregroundStyle(Kit.faint)
             ForEach(Array(poll.opts.enumerated()), id: \.offset) { i, o in
                 Button { vote(i) } label: { row(o, picked: mine.contains(i), i: i) }
                     .buttonStyle(.plain)
-                    .disabled(quiz && (asker || !mine.isEmpty))
+                    .disabled(poll.closed || (quiz && (asker || !mine.isEmpty)))
                     .accessibilityIdentifier("msg-poll-opt")
             }
             if shown, let w = poll.why { Text(w).font(.nx(.footnote)).foregroundStyle(Kit.muted).padding(.leading, 8).overlay(alignment: .leading) { Rectangle().fill(Theme.accent).frame(width: 2) } }
