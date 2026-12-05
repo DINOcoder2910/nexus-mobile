@@ -386,14 +386,11 @@ struct SpanishHomeContent: View {
     private var notSetUp: some View {
         if let w = store.workstream(workstreamId) {
             VStack(spacing: 16) {
-                EmptyNote(title: "\(w.name) has no Spanish study yet", detail: "Set up writes the checker's log, the tutor's memory, the course and the Spanish decks into its study folder.", icon: "character.bubble")
-                Button("Set up Spanish study") {
-                    let n = lib.setUp(store, w)
-                    store.toast = .init(message: n > 0 ? "Spanish study is set up in \(w.name)." : "\(w.name) already has Spanish study.")
-                }
-                .buttonStyle(.borderedProminent)
-                .disabled(!lib.canWrite(store))
+                // it sets itself up (the checker's log, the tutor's memory, the course, the decks), only where no file is
+                EmptyNote(title: lib.canWrite(store) ? "Setting up Spanish study in \(w.name)…" : "\(w.name) has no Spanish study yet",
+                          detail: lib.canWrite(store) ? nil : "It sets itself up once the data folder can be written to.", icon: "character.bubble")
             }
+            .task(id: w.id) { if lib.canWrite(store) { lib.setUp(store, w) } }
         } else {
             EmptyNote(title: "This workstream is gone", icon: "questionmark.folder")
         }
@@ -434,24 +431,21 @@ struct SpanishWorkstreamSection: View {
     }
 }
 
-/// The workstream page's … menu: Set up Spanish study, in a workstream whose name or folder says Spanish (as the laptop's).
-struct SpanishSetupMenu: ViewModifier {
+/// A workstream whose name or folder says Spanish (as the laptop's) sets up its own Spanish study the first time its page opens:
+/// only the files that aren't there are written (SpanishLibrary.setUp), so nothing he changed is replaced. (Was a "Set up Spanish
+/// study" item in the … menu, 2026-12-05: he asked why he had to press it for each subject; the laptop's autoSetup.ts does the same.)
+struct SpanishAutoSetup: ViewModifier {
     let workstreamId: String?
     @Environment(NexusStore.self) private var store
     func body(content: Content) -> some View {
-        content.toolbar {
-            if let id = workstreamId, SpanishLibrary.shared.workstream(id) == nil, let w = store.workstream(id), Spanish.offersSetup(name: w.name, folder: w.folder), store.snapshot.readOnlyReason == nil {
-                ToolbarItem(placement: .secondaryAction) {
-                    Button {
-                        let n = SpanishLibrary.shared.setUp(store, w)
-                        store.toast = .init(message: n > 0 ? "Spanish study is set up in \(w.name)." : "\(w.name) already has Spanish study.")
-                    } label: { Label("Set up Spanish study", systemImage: "character.bubble") }
-                }
-            }
+        content.task(id: workstreamId) {
+            guard let id = workstreamId, SpanishLibrary.shared.workstream(id) == nil, let w = store.workstream(id),
+                  Spanish.offersSetup(name: w.name, folder: w.folder), SpanishLibrary.shared.canWrite(store) else { return }
+            if SpanishLibrary.shared.setUp(store, w) > 0 { store.toast = .init(message: "Spanish study is ready in \(w.name).") }
         }
     }
 }
 
 extension View {
-    func spanishSetupMenu(_ workstreamId: String?) -> some View { modifier(SpanishSetupMenu(workstreamId: workstreamId)) }
+    func spanishAutoSetup(_ workstreamId: String?) -> some View { modifier(SpanishAutoSetup(workstreamId: workstreamId)) }
 }

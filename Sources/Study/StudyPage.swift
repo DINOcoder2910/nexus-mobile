@@ -113,85 +113,17 @@ struct StudyPage: View {
     @ViewBuilder
     private func overview(_ s: StudyLibrary.Study, wide: Bool) -> some View {
         List {
+            // the subject's own tools first, by Learn, Practise, Write and Exam (StudyShelf.swift), as on the laptop
+            StudyShelfSections(study: s)
             PractiseNowSection(workstreamId: workstreamId, openBank: openBank)
-            Section {
-                NavigationLink { CramView(workstreamId: workstreamId) } label: {
-                    Label("Cram: the last hours before the paper", systemImage: "lightbulb")
-                }
-                .accessibilityIdentifier("study-cram")
-            }
             ExamReadinessSection(workstreamId: workstreamId)
-            if SpanishLibrary.shared.workstream(workstreamId) != nil {
-                Section {
-                    NavigationLink {
-                        SpanishHome(workstreamId: workstreamId)
-                    } label: {
-                        Label("Spanish: checker, tutor, writing, skills", systemImage: "character.bubble")
-                    }
-                    .accessibilityIdentifier("study-spanish")
-                    NavigationLink {
-                        OralPage(workstreamId: workstreamId)
-                    } label: {
-                        Label("Oral practice: past orals, add a recording, the listening test", systemImage: "mic")
-                    }
-                    .accessibilityIdentifier("study-oral-page")
-                }
-            }
-            if EnglishLibrary.shared.workstream(workstreamId) != nil {
-                Section {
-                    NavigationLink {
-                        EnglishHome(workstreamId: workstreamId)
-                    } label: {
-                        Label("English: quotes, map, skills, your marked essays", systemImage: "text.book.closed")
-                    }
-                    .accessibilityIdentifier("study-english")
-                }
-            }
-            if s.isPhysics {
-                Section {
-                    NavigationLink {
-                        PhysicsPaper1View(workstreamId: workstreamId)
-                    } label: {
-                        Label("Paper 1: drill, timed paper, mistakes, 1B", systemImage: "checklist")
-                    }
-                    .accessibilityIdentifier("study-physics")
-                    StudyToolRows(chemistry: false) // the grapher, as on the laptop's Study tools
-                }
-            }
-            if Econ.has(store, s.workstream) {
-                Section {
-                    NavigationLink {
-                        EconHome(workstreamId: workstreamId)
-                    } label: {
-                        Label("Paper 1: write and get marked, diagrams, terms, examples, evaluation", systemImage: "chart.line.uptrend.xyaxis")
-                    }
-                    .accessibilityIdentifier("study-econ")
-                }
-            }
-            if MathsPrepLibrary.isMaths(s.workstream.name) {
-                Section {
-                    NavigationLink {
-                        MathsPrepHome(workstreamId: workstreamId)
-                    } label: {
-                        Label("Practice papers: made from your question bank, timed, marked", systemImage: "doc.text")
-                    }
-                    .accessibilityIdentifier("tool-maths-papers")
-                    NavigationLink {
-                        MathsDrillView(workstreamId: workstreamId)
-                    } label: {
-                        Label("No-calculator drill: three-minute rounds", systemImage: "gauge.with.dots.needle.67percent")
-                    }
-                    .accessibilityIdentifier("tool-maths-drill")
-                    StudyToolRows(chemistry: false)
-                }
-            }
-
-                        UnitsSection(study: s, openTheme: themeLink, openUnit: unitLink)
+            UnitsSection(study: s, openTheme: themeLink, openUnit: unitLink)
             Section {
                 if s.decks.isEmpty {
                     Text("Put a deck in study/decks/ (a YAML file of cards) on the laptop and it shows here, with spaced-repetition review.")
                         .font(.nx(.callout)).foregroundStyle(.secondary)
                 } else {
+                    WeekAheadRow(workstreamId: workstreamId)
                     DeckRows(study: s)
                     PracticeRows(study: s)
                 }
@@ -201,25 +133,6 @@ struct StudyPage: View {
             // the question bank (the laptop's Study home shows it too): Open, the papers being worked on, Review later; right
             // under Memorize so every subject's bank is near the top, not under the tools and the sheets
             BankGlance(workstreamId: workstreamId, open: questionLink)
-            if s.isChemistry {
-                Section {
-                    NavigationLink {
-                        ChemLabView(workstreamId: workstreamId)
-                    } label: {
-                        Label("Chemistry lab: substances and reactions, through lenses", systemImage: "flask")
-                    }
-                    .accessibilityIdentifier("study-chemlab")
-                    NavigationLink {
-                        ChemPaper1View(workstreamId: workstreamId)
-                    } label: {
-                        Label("Paper 1: 1A multiple choice, 1B, timed", systemImage: "clock")
-                    }
-                    .accessibilityIdentifier("study-paper1")
-                    StudyToolRows()
-                } header: {
-                    SectionTitle(title: "Tools")
-                }
-            }
             if !wide {
                 Section {
                     NavigationLink {
@@ -261,6 +174,7 @@ struct UnitsSection: View {
     /// What a tap opens (StudyPage's list pushes it: a navigation destination can't sit inside the lazy list).
     @Binding var openTheme: String?
     @Binding var openUnit: String?
+    @State private var updating = false
 
     var body: some View {
         let units = study.units ?? []
@@ -286,6 +200,13 @@ struct UnitsSection: View {
                     Text("\(done) done\(part > 0 ? ", \(part) partly" : ""), of \(units.count)").font(.nx(.subheadline)).foregroundStyle(Kit.muted).textCase(nil)
                 }
                 Spacer()
+                // every unit at once, with what your classes covered (UnitsUpdate.swift)
+                if !units.isEmpty && StudyLibrary.shared.canWrite(store) {
+                    Button { updating = true } label: { Label("Update what's covered", systemImage: "pencil") }
+                        .font(.nx(.subheadline)).textCase(nil)
+                        .accessibilityIdentifier("units-update-open")
+                        .sheet(isPresented: $updating) { UnitsUpdateSheet(study: study) }
+                }
             }
         }
     }

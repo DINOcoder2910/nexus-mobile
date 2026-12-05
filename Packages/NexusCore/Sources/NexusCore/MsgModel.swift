@@ -29,10 +29,38 @@ public struct MsgPoll: Equatable {
     /// a quiz: the right answer's place, and why (shown once you've answered; each person's first answer counts)
     public var answer: Int? = nil
     public var why: String? = nil
+    /// ended by whoever asked (the laptop's round 52): no more votes count
+    public var closed = false
     public init(q: String, multi: Bool, opts: [MsgReaction], answer: Int? = nil, why: String? = nil) { self.q = q; self.multi = multi; self.opts = opts; self.answer = answer; self.why = why }
 }
 
 /// a Nexus task shared into a chat (msg.rs `card`): a friend can add it to their own Nexus
+/// a link's card as the sender's laptop made it (round 28): only an http(s) url, short words and a small data: picture
+public struct MsgLink: Equatable {
+    public var url: String, title: String, desc: String, site: String
+    public var img: String?
+    public init?(_ v: JSONValue?) {
+        let url = v?["url"]?.string ?? "", title = v?["title"]?.string ?? ""
+        guard url.hasPrefix("https://") || url.hasPrefix("http://"), !title.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        self.url = url; self.title = String(title.prefix(200))
+        desc = String((v?["desc"]?.string ?? "").prefix(300)); site = String((v?["site"]?.string ?? "").prefix(80))
+        let i = v?["img"]?.string ?? ""
+        img = i.count < 400_000 && ["data:image/jpeg;base64,", "data:image/png;base64,", "data:image/webp;base64,", "data:image/gif;base64,"].contains(where: { i.hasPrefix($0) }) ? i : nil
+    }
+}
+
+/// a study call planned in a chat (the laptop's round 39): what for, when (ms), voice or video, who's in
+public struct MsgPlan: Equatable {
+    public var title: String, at: Double, video: Bool, going: [String]
+    public init(title: String, at: Double, video: Bool, going: [String]) { self.title = title; self.at = at; self.video = video; self.going = going }
+}
+
+/// a shared to-do list (the laptop's round 46): anyone ticks (done = who) or adds
+public struct MsgList: Equatable {
+    public struct Item: Equatable { public var text: String; public var done: String? }
+    public var title: String, items: [Item]
+}
+
 public struct MsgCard: Equatable {
     public var title: String
     public var due: String?
@@ -51,6 +79,8 @@ public struct MsgItem: Identifiable, Equatable {
     public var file: MsgFile?
     public var broken: Bool
     public var replyName: String?
+    /// the id of the message this one answers (a tap on the quote goes there)
+    public var replyId: String? = nil
     public var replyText: String?
     public var edited: Bool
     public var deleted: Bool
@@ -66,6 +96,9 @@ public struct MsgItem: Identifiable, Equatable {
     public var poll: MsgPoll? = nil
     /// a shared task
     public var card: MsgCard? = nil
+    public var link: MsgLink? = nil
+    public var plan: MsgPlan? = nil
+    public var list: MsgList? = nil
     /// disappearing messages: when it goes (ms), from the chat's timer when it was sent
     public var expires: Double? = nil
 }
@@ -76,7 +109,7 @@ public enum MsgModel {
     /// a message the list and notifications show (not a reaction, an edit, a read)
     public static func shown(_ m: JSONValue?) -> Bool {
         let t = str(m, "t")
-        return t == "text" || t == "file" || t == "calllog" || t == "poll"
+        return t == "text" || t == "file" || t == "calllog" || t == "poll" || t == "plan" || t == "list"
     }
     public static func mmss(_ s: Double) -> String {
         let n = Int(s.rounded())
@@ -86,6 +119,8 @@ public enum MsgModel {
     public static func gist(_ m: JSONValue?) -> String {
         let t = str(m, "t")
         if t == "poll" { return "📊 \(str(m, "q"))" }
+        if t == "plan" { return "📅 \(str(m, "title"))" }
+        if t == "list" { return "☑ \(str(m, "title"))" }
         if str(m?["card"], "kind") == "task" { return "✅ \(str(m?["card"], "title"))" }
         if t == "calllog" {
             let what = m?["video"]?.bool == true ? "🎥 Video call" : "📞 Voice call"
@@ -189,6 +224,8 @@ public enum MsgModel {
                                     mention: from != me && mentions(str(b, "text"), myName), fwd: b?["fwd"]?.bool == true,
                                     card: str(b?["card"], "kind") == "task" ? MsgCard(title: str(b?["card"], "title"), due: b?["card"]?["due"]?.string) : nil))
                 if timer > 0 { msgs[msgs.count - 1].expires = when + timer * 1000 }
+                msgs[msgs.count - 1].link = MsgLink(b?["link"])
+                if replyName != nil { msgs[msgs.count - 1].replyId = b?["reply"]?.string }
             case "timer":
                 timer = max(0, b?["secs"]?.number ?? 0)
                 let who = from == me ? "You" : nameOf(from)
@@ -206,9 +243,36 @@ public enum MsgModel {
                                     poll: MsgPoll(q: str(b, "q"), multi: b?["multi"]?.bool == true, opts: opts, answer: b?["answer"]?.number.map { Int($0) },
                                                   why: b?["why"]?.string.flatMap { $0.isEmpty ? nil : $0 })))
                 if timer > 0 { msgs[msgs.count - 1].expires = when + timer * 1000 }
+            case "plan":
+                at[id] = msgs.count
+                msgs.append(MsgItem(id: id, from: from, name: nameOf(from), mine: from == me, system: false, at: when, text: "", gist: gist(b), file: nil, broken: false,
+                                    replyName: nil, replyText: nil, edited: false, deleted: false, reactions: [], read: false, call: false, missed: false))
+                msgs[msgs.count - 1].plan = MsgPlan(title: str(b, "title"), at: b?["at"]?.number ?? 0, video: b?["video"]?.bool == true, going: [from])
+                if timer > 0 { msgs[msgs.count - 1].expires = when + timer * 1000 }
+            case "list":
+                at[id] = msgs.count
+                msgs.append(MsgItem(id: id, from: from, name: nameOf(from), mine: from == me, system: false, at: when, text: "", gist: gist(b), file: nil, broken: false,
+                                    replyName: nil, replyText: nil, edited: false, deleted: false, reactions: [], read: false, call: false, missed: false))
+                msgs[msgs.count - 1].list = MsgList(title: str(b, "title"), items: (b?["items"]?.array ?? []).compactMap { $0.string.map { MsgList.Item(text: $0, done: nil) } })
+            case "tick":
+                guard let i = at[str(b, "to")], var l = msgs[i].list else { continue }
+                let add = str(b, "add").trimmingCharacters(in: .whitespaces)
+                if !add.isEmpty { if l.items.count < 60 { l.items.append(.init(text: String(add.prefix(200)), done: nil)) } }
+                else if let n = b?["i"]?.number.map({ Int($0) }), l.items.indices.contains(n) { l.items[n].done = b?["done"]?.bool == true ? (from == me ? "You" : nameOf(from)) : nil }
+                msgs[i].list = l
+            case "rsvp":
+                guard let i = at[str(b, "to")], var p = msgs[i].plan else { continue }
+                p.going.removeAll { $0 == from }
+                if b?["on"]?.bool == true { p.going.append(from) }
+                msgs[i].plan = p
+            case "pollend":
+                guard let i = at[str(b, "to")], var p = msgs[i].poll, msgs[i].from == from else { continue }
+                p.closed = true
+                msgs[i].poll = p
             case "vote":
                 // one vote per person: the latest replaces theirs
                 guard let i = at[str(b, "to")], var p = msgs[i].poll else { continue }
+                if p.closed { continue }
                 if p.answer != nil && p.opts.contains(where: { $0.who.contains(from) }) { continue }
                 for k in p.opts.indices { p.opts[k].who.removeAll { $0 == from } }
                 var n = 0
@@ -230,7 +294,7 @@ public enum MsgModel {
             case "meta":
                 at[id] = msgs.count
                 let who = from == me ? "You" : nameOf(from)
-                msgs.append(MsgItem(id: id, from: from, name: nameOf(from), mine: from == me, system: true, at: when, text: "\(who) named the group \"\(str(b, "title"))\"",
+                msgs.append(MsgItem(id: id, from: from, name: nameOf(from), mine: from == me, system: true, at: when, text: b?["self"]?.bool == true ? "Just you: notes, photos and files you send here reach your other devices, encrypted" : "\(who) named the group \"\(str(b, "title"))\"",
                                     gist: "", file: nil, broken: false, replyName: nil, replyText: nil, edited: false, deleted: false, reactions: [], read: false,
                                     call: false, missed: false))
             case "pin":

@@ -70,6 +70,27 @@ extension BoardController {
         return [UIMenu(options: .displayInline, children: nav), UIMenu(options: .displayInline, children: rows)]
     }
 
+    /// "3 of 12": where this board is among its notebook folder's pages (the bar's page arrows); nil outside notebooks.
+    var pagePlace: (at: Int, of: Int)? {
+        let s = siblingBoards
+        guard let i = s.firstIndex(where: { $0.path == path }) else { return nil }
+        return (i + 1, s.count)
+    }
+
+    /// The title menu's Recent: the boards opened last anywhere (RecentBoards, as the sidebar's), this one left out, so a Physics
+    /// paper is one tap from Chemistry notes without closing the board (Dec 5 2026 review).
+    func recentMenu() -> UIMenu? {
+        var rows: [UIMenuElement] = []
+        for rel in RecentBoards.list(root) where rel != path && rows.count < 5 {
+            let name: String = ((rel as NSString).lastPathComponent as NSString).deletingPathExtension
+            let place: String = ((rel as NSString).deletingLastPathComponent as NSString).lastPathComponent
+            let pic: UIImage? = pagePicture(root.appendingPathComponent(rel, isDirectory: true))
+            rows.append(UIAction(title: name, subtitle: place, image: pic) { [weak self] _ in self?.goToBoard(rel) })
+        }
+        guard !rows.isEmpty else { return nil }
+        return UIMenu(title: "Recent", image: UIImage(systemName: "clock.arrow.circlepath"), children: rows)
+    }
+
     /// A board's picture (thumb.png), small enough for a menu row; nil when it has none.
     func pagePicture(_ board: URL) -> UIImage? {
         guard let img = UIImage(contentsOfFile: board.appendingPathComponent(BoardThumb.file).path) else { return nil }

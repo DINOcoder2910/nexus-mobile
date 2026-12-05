@@ -27,6 +27,23 @@ final class NexusStore {
     var openTaskId: String?
     /// The capture sheet, with what it starts from.
     var capture: CaptureStart?
+    /// The one box (⌘K on the iPad, Go anywhere on the iPhone's Subjects tab; GoAnywhereSheet) is open.
+    var goAnywhere = false
+    /// A day the Calendar opens on next (the one box's "Fri 12 Dec in the Calendar"); the Calendar takes it and clears it.
+    var calendarDay: String?
+    /// Words Search boards starts with next (the one box's last row); Search boards takes them and clears them.
+    var boardQuery: String?
+    /// A recording Recordings opens next (its folder; the one box, a nexus://recording link), and where in it to start.
+    var recordingOpen: String?
+    var recordingAt: Double?
+    /// An idea Ideas scrolls to and lights next (the one box, a nexus://idea link).
+    var ideaFocus: String?
+    /// A file Files opens next (data-folder path; the one box's Files): a PDF on its page, anything else in Quick Look.
+    var fileOpen: String?
+    /// Say it (SayItSheet) is open: a few things said at once, filed as tasks and ideas by Claude.
+    var sayIt = false
+    /// App feedback's sheet (FeedbackSheet), from the screen it names.
+    var feedback: FeedbackStart?
     /// Called after the app wrote to the data folder (sync sends it soon after), with the paths written (relative to the folder)
     /// when the writer named them, nil when anything may have changed.
     @ObservationIgnored var onWrite: (([String]?) -> Void)?
@@ -48,6 +65,8 @@ final class NexusStore {
         var focusEnd: JSONValue? = nil
         /// Solve full screen from a question: `focus` across the width, the status bar hidden, Esc back (BoardController.solving).
         var solve = false
+        /// Record as it opens (the class card's Record, ClassCard.swift): the board's recorder starts once it has arrived.
+        var record = false
     }
 
     struct Toast: Identifiable, Equatable {
@@ -59,11 +78,17 @@ final class NexusStore {
         static func == (a: Toast, b: Toast) -> Bool { a.id == b.id }
     }
 
+    struct FeedbackStart: Identifiable {
+        let id = UUID()
+        var screen: String
+    }
     struct CaptureStart: Identifiable {
         let id = UUID()
         var workstream: String?
         var parent: String?
         var plan: String?
+        /// The words the line starts with (the one box's Capture "…").
+        var text: String? = nil
     }
 
     init() {

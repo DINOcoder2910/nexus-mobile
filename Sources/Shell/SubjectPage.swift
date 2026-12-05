@@ -88,7 +88,7 @@ struct SubjectPage: View {
             // a workstream made from here opens in the sidebar (which steps inside it) on the iPad; pushed on the iPhone's tab
             wsActions.made = { id in if let selectScreen { selectScreen(.subject(id)) } else { go(.subject(id)) } }
         }
-        .spanishSetupMenu(w.id)
+        .spanishAutoSetup(w.id)
         .notebookPrompts(actions, store: store)
         .task(id: "\(w.id)|\(store.notebooksVersion)|\(store.snapshot.loadedAt)") { readNotebooks(w) }
     }
@@ -260,7 +260,7 @@ struct SubjectPage: View {
         }
     }
 
-    /// Spanish study, when the subject has it (Set up Spanish study, in the … menu, adds it).
+    /// Spanish study, when the subject has it (a Spanish class sets it up itself: SpanishAutoSetup).
     @ViewBuilder
     private func spanishCard(_ w: Workstream) -> some View {
         if SpanishLibrary.shared.workstream(w.id) != nil {

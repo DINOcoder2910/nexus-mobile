@@ -10,9 +10,10 @@ import { MOL_CSS } from 'nexus/app/studymolpage.js';
 import { h } from 'nexus/ui.js';
 import { vectorsSvg, forcesSvg } from 'desktop/tutor/widgets.ts';
 import { circuitSvg, econSvg, titrationSvg } from 'desktop/tutor/diagrams.ts';
-import { beamSvg, shaftSvg, stressStrainSvg, mohrSvg } from 'desktop/tutor/engineering.ts';
-import { energySvg, boltzmannSvg, orbitalsSvg, galvanicSvg, spectrumSvg, phaseSvg, equilibriumSvg } from 'desktop/tutor/chemistry.ts';
-import { fieldSvg, waveSvg, projectileSvg } from 'desktop/tutor/physics.ts';
+import { beamSvg, shaftSvg, stressStrainSvg, mohrSvg, trussSvg, bodeSvg, bucklingSvg, wallSvg, vibrationSvg, pipeSvg, sectionSvg } from 'desktop/tutor/engineering.ts';
+import { taylorSvg, riemannSvg, slopeFieldSvg, distributionSvg, vectorFieldSvg } from 'desktop/tutor/maths.ts';
+import { kineticsSvg, moSvg, energySvg, boltzmannSvg, orbitalsSvg, galvanicSvg, spectrumSvg, phaseSvg, equilibriumSvg, bornHaberSvg } from 'desktop/tutor/chemistry.ts';
+import { fieldSvg, waveSvg, projectileSvg, lensSvg, pvSvg, unitCircleSvg, fourierSvg, argandSvg, rcSvg, phasorSvg } from 'desktop/tutor/physics.ts';
 
 // ---- maths: KaTeX into #out, its box measured for the app's snapshot
 // maxW, maxH: the part of the page the app can photograph (on screen). A formula bigger than that is laid out smaller to fit, and `k` says
@@ -127,7 +128,8 @@ window.nexusChem = async (s) => {
 // diagram, a titration curve, the engineering and chemistry pictures (engineering.ts, chemistry.ts), drawn from the step's numbers. { png (base64), w, h (board units, card included), plot? (where the
 // diagram's own coordinates are, card included, so a step can point at {"in": id, "at": [x, y]}) } or { error }
 const WIDGETS = { vectors: vectorsSvg, forces: forcesSvg, circuit: circuitSvg, econ: econSvg, titration: titrationSvg,
-  beam: beamSvg, shaft: shaftSvg, stress: stressStrainSvg, mohr: mohrSvg, energy: energySvg, boltzmann: boltzmannSvg, orbitals: orbitalsSvg, galvanic: galvanicSvg, spectrum: spectrumSvg, phase: phaseSvg, equilibrium: equilibriumSvg, field: fieldSvg, wave: waveSvg, projectile: projectileSvg };
+  taylor: taylorSvg, riemann: riemannSvg, buckling: bucklingSvg, wall: wallSvg, vibration: vibrationSvg, kinetics: kineticsSvg, slopefield: slopeFieldSvg, distribution: distributionSvg, rc: rcSvg, phasor: phasorSvg, vectorfield: vectorFieldSvg, pipe: pipeSvg, section: sectionSvg, mo: moSvg,
+  beam: beamSvg, shaft: shaftSvg, stress: stressStrainSvg, mohr: mohrSvg, energy: energySvg, boltzmann: boltzmannSvg, orbitals: orbitalsSvg, galvanic: galvanicSvg, spectrum: spectrumSvg, phase: phaseSvg, equilibrium: equilibriumSvg, field: fieldSvg, wave: waveSvg, projectile: projectileSvg, bornhaber: bornHaberSvg, lens: lensSvg, pv: pvSvg, unitcircle: unitCircleSvg, truss: trussSvg, fourier: fourierSvg, argand: argandSvg, bode: bodeSvg };
 window.nexusWidget = async (s) => {
   const make = WIDGETS[s && s.kind];
   if (!make) return { error: 'no ' + (s && s.kind) + ' widget here' };

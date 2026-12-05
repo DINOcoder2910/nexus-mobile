@@ -15,18 +15,20 @@ struct MessagesView: View {
     @State private var sheet: MsgSheet?
     @State private var query = ""
     @State private var showArchived = false
+    /// All · Unread · Groups over the list, as the laptop's chips
+    @State private var only = "all"
 
     var body: some View {
         Group {
             if !msg.setUp {
                 MsgSetup()
             } else if sizeClass == .compact {
-                list.navigationDestination(item: $open) { id in MsgChat(conv: id).id(id) }
+                list.navigationDestination(item: $open) { id in MsgChat(conv: id, onOpen: { open = $0 }).id(id) }
             } else {
                 HStack(spacing: 0) {
                     list.frame(width: 340)
                     Group {
-                        if let id = open { MsgChat(conv: id).id(id) } else {
+                        if let id = open { MsgChat(conv: id, onOpen: { open = $0 }).id(id) } else {
                             Text("Pick a chat, or start one with New chat.").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
                         }
                     }
@@ -86,7 +88,24 @@ struct MessagesView: View {
                 }
                 .accessibilityIdentifier("msg-archived")
             }
-            ForEach(rows.filter { $0.archived == showArchived }) { r in
+            if !showArchived && query.isEmpty {
+                let unread = rows.filter { !$0.archived && ($0.unread > 0 || $0.marked) }
+                HStack {
+                    Picker("Show", selection: $only) {
+                        Text("All").tag("all")
+                        Text(unread.isEmpty ? "Unread" : "Unread \(unread.count)").tag("unread")
+                        Text("Groups").tag("groups")
+                        Text("@").tag("mentions")
+                    }
+                    .pickerStyle(.segmented).frame(maxWidth: 300).accessibilityIdentifier("msg-chips")
+                    Spacer()
+                    if only == "unread" && !unread.isEmpty {
+                        Button("Mark all read") { Task { for r in unread { await msg.markRead(r.id) } } }
+                            .font(.nx(.footnote, .semibold)).buttonStyle(.borderless).accessibilityIdentifier("msg-read-all")
+                    }
+                }
+            }
+            ForEach(rows.filter { $0.archived == showArchived && (showArchived || only == "all" || (only == "unread" ? $0.unread > 0 || $0.marked || $0.id == open : only == "mentions" ? $0.mentioned || $0.id == open : $0.kind != "dm")) }) { r in
                 rowButton(r)
                     .swipeActions(edge: .trailing) {
                         Button { msg.setFlag(r.id, archived: !r.archived) } label: { Label(r.archived ? "Unarchive" : "Archive", systemImage: r.archived ? "tray.and.arrow.up" : "archivebox") }.tint(Kit.muted)
@@ -95,6 +114,7 @@ struct MessagesView: View {
                         Button { flipUnread(r) } label: { Label(r.unread > 0 ? "Read" : "Unread", systemImage: r.unread > 0 ? "envelope.open" : "envelope.badge") }.tint(Theme.accent)
                     }
                     .contextMenu {
+                        if !r.archived { Button { msg.setFlag(r.id, top: !r.top) } label: { Label(r.top ? "Off the top" : "Keep on top", systemImage: r.top ? "pin.slash" : "pin") } }
                         Button { msg.setFlag(r.id, archived: !r.archived) } label: { Label(r.archived ? "Take out of Archived" : "Archive", systemImage: "archivebox") }
                         Button { flipUnread(r) } label: { Label(r.unread > 0 ? "Mark as read" : "Mark as unread", systemImage: "envelope.badge") }
                         Button { msg.setMuted(r.id, !r.muted) } label: { Label(r.muted ? "Unmute" : "Mute", systemImage: r.muted ? "bell" : "bell.slash") }
@@ -140,7 +160,12 @@ struct MessagesView: View {
                         }
                     }
                     Spacer(minLength: 4)
+                    if r.top { Image(systemName: "pin.fill").font(.nx(.caption)).foregroundStyle(Kit.faint).accessibilityIdentifier("msg-conv-top") }
                     if r.muted { Image(systemName: "bell.slash").font(.nx(.caption)).foregroundStyle(Kit.faint).accessibilityIdentifier("msg-conv-muted") }
+                    if r.mentioned {
+                        Text("@").font(.nx(.caption, .semibold)).foregroundStyle(Theme.accent)
+                            .padding(.horizontal, 6).padding(.vertical, 2).background(Capsule().fill(Theme.accent.opacity(0.16))).accessibilityIdentifier("msg-mention-badge")
+                    }
                     if r.unread > 0 {
                         Text("\(r.unread)").font(.nx(.caption, .semibold)).foregroundStyle(r.muted ? Kit.muted : .white)
                             .padding(.horizontal, 7).padding(.vertical, 2).background(Capsule().fill(r.muted ? Kit.rests : Theme.accent))
@@ -239,6 +264,8 @@ struct MsgSetup: View {
 /// One chat: its messages and the composer.
 struct MsgChat: View {
     var conv: String
+    /// opens another chat (Reply privately)
+    var onOpen: ((String) -> Void)? = nil
     @State private var msg = MessagesService.shared
     @State private var text = ""
     @State private var reply: MsgItem?
@@ -250,6 +277,10 @@ struct MsgChat: View {
     @FocusState private var focused: Bool
     @State private var forwarding: MsgItem?
     @State private var polling = false
+    /// messages whose ||spoilers|| were tapped open
+    @State private var unspoiled: Set<String> = []
+    /// a message to scroll to (a reply's quote was tapped)
+    @State private var jumpTo: String?
     @Environment(NexusStore.self) private var store
     private let quick = ["👍", "❤️", "😂", "😮", "😢", "🙏"]
 
@@ -294,6 +325,7 @@ struct MsgChat: View {
                     .accessibilityIdentifier("msg-log")
                     .onAppear { proxy.scrollTo("end", anchor: .bottom) }
                     .onChange(of: items.count) { _, _ in withAnimation { proxy.scrollTo("end", anchor: .bottom) } }
+                    .onChange(of: jumpTo) { _, to in if let to { withAnimation { proxy.scrollTo(to, anchor: .center) }; jumpTo = nil } }
                 }
             }
             if let error { Text(error).font(.nx(.footnote)).foregroundStyle(Theme.late).padding(.horizontal, 14).padding(.top, 4) }
@@ -307,6 +339,16 @@ struct MsgChat: View {
                     Button { reply = nil; if editing != nil { text = "" }; editing = nil } label: { Image(systemName: "xmark") }
                 }
                 .padding(.horizontal, 14).padding(.vertical, 6).background(Kit.rests).accessibilityIdentifier("msg-pre")
+            }
+            ForEach(msg.outbox.filter { $0.conv == conv }) { q in
+                HStack(spacing: 8) {
+                    Image(systemName: "clock").font(.nx(.caption))
+                    Text("Waiting for a connection: ").font(.nx(.footnote)).foregroundStyle(Kit.muted) + Text(q.text).font(.nx(.footnote))
+                    Spacer(minLength: 4)
+                    Button { msg.cancelQueued(q.id) } label: { Image(systemName: "xmark") }.accessibilityLabel("Don't send it")
+                }
+                .lineLimit(1).padding(.horizontal, 14).padding(.vertical, 6)
+                .accessibilityIdentifier("msg-queued")
             }
             composer
         }
@@ -348,6 +390,23 @@ struct MsgChat: View {
                 VStack(alignment: .leading, spacing: 4) {
                     if m.fwd { Label("Forwarded", systemImage: "arrowshape.turn.up.right").font(.nx(.caption2)).italic().foregroundStyle(Kit.faint) }
                     if let p = m.poll { MsgPollBody(conv: conv, id: m.id, poll: p, me: msg.me, asker: m.mine) }
+                    if let p = m.plan, !m.deleted {
+                        // a study call planned on a laptop: when, who's in, I'm in (calls start from the laptop for now)
+                        let inIt = p.going.contains(msg.me)
+                        HStack(spacing: 10) {
+                            Image(systemName: "calendar").foregroundStyle(Theme.accent).frame(width: 30, height: 30).background(RoundedRectangle(cornerRadius: 8).fill(Theme.accent.opacity(0.14)))
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(p.title).font(.nx(.subheadline, .semibold))
+                                Text("\(p.video ? "Video" : "Voice") call · \(Date(timeIntervalSince1970: p.at / 1000).formatted(date: .abbreviated, time: .shortened))").font(.nx(.caption)).foregroundStyle(Kit.muted)
+                                Text("Going: " + p.going.map { $0 == msg.me ? "You" : msg.name($0) }.joined(separator: ", ")).font(.nx(.caption)).foregroundStyle(Kit.faint)
+                            }
+                            Spacer(minLength: 6)
+                            Button(inIt ? "Can't make it" : "I'm in") { Task { try? await msg.rsvp(conv, m.id, !inIt) } }
+                                .font(.nx(.caption, .semibold)).buttonStyle(.bordered).accessibilityIdentifier("msg-plan-in")
+                        }
+                        .accessibilityElement(children: .contain).accessibilityIdentifier("msg-plan")
+                    }
+                    if let l = m.list, !m.deleted { MsgListBody(conv: conv, id: m.id, list: l) }
                     if let card = m.card, !m.deleted {
                         HStack(spacing: 8) {
                             Image(systemName: "checklist").foregroundStyle(Theme.accent)
@@ -364,6 +423,7 @@ struct MsgChat: View {
                         .padding(8).background(RoundedRectangle(cornerRadius: 10).fill(Kit.paper))
                         .accessibilityElement(children: .contain).accessibilityIdentifier("msg-card")
                     }
+                    if let l = m.link, !m.deleted { MsgLinkBox(link: l) }
                     if let n = m.replyName {
                         VStack(alignment: .leading, spacing: 1) {
                             Text(n).font(.nx(.caption, .semibold))
@@ -371,12 +431,15 @@ struct MsgChat: View {
                         }
                         .padding(6).frame(maxWidth: .infinity, alignment: .leading)
                         .background(RoundedRectangle(cornerRadius: 8).fill(Kit.ink.opacity(0.06)))
+                        // a tap goes to the message it answers (as the laptop)
+                        .onTapGesture { if let r = m.replyId { jumpTo = r } }
+                        .accessibilityIdentifier("msg-quote")
                     }
                     if let f = m.file, !m.deleted { MsgFileBody(conv: conv, id: m.id, file: f) }
                     if m.deleted {
                         Text(m.mine ? "You deleted this message" : "This message was deleted").font(.nx(.subheadline)).italic().foregroundStyle(Kit.muted)
                     } else if !m.text.isEmpty && m.text != m.card?.title {
-                        Text(MsgRich.attributed(m.text)).font(.nx(.body)).foregroundStyle(Kit.ink).tint(Theme.accent).textSelection(.enabled)
+                        Text(MsgRich.attributed(m.text, hide: !unspoiled.contains(m.id))).font(.nx(.body)).foregroundStyle(Kit.ink).tint(Theme.accent).textSelection(.enabled)
                     }
                     HStack(spacing: 4) {
                         Spacer(minLength: 0)
@@ -394,13 +457,26 @@ struct MsgChat: View {
                 .overlay(RoundedRectangle(cornerRadius: 14).stroke(m.mention ? Theme.accent : Kit.line, lineWidth: m.mention ? 1.5 : m.mine ? 0 : 1))
                 .frame(maxWidth: 460, alignment: m.mine ? .trailing : .leading)
                 .contextMenu { if !m.deleted { menu(m) } }
+                // a tap shows its ||spoilers||; a double tap gives it 👍 (again takes it back), as on the laptop
+                .simultaneousGesture(TapGesture().onEnded { if m.text.contains("||") { unspoiled.insert(m.id) } })
+                .simultaneousGesture(TapGesture(count: 2).onEnded {
+                    guard !m.deleted, m.poll == nil else { return }
+                    let had = m.reactions.first(where: { $0.emoji == "👍" })?.who.contains(msg.me) == true
+                    Task { try? await msg.react(conv, m.id, had ? "" : "👍") }
+                })
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("msg-bubble")
                 if !m.reactions.isEmpty {
                     HStack(spacing: 4) {
                         ForEach(m.reactions, id: \.emoji) { r in
-                            Text(r.who.count > 1 ? "\(r.emoji) \(r.who.count)" : r.emoji).font(.nx(.caption))
-                                .padding(.horizontal, 6).padding(.vertical, 2).background(Capsule().fill(Kit.rests))
+                            // a tap adds yours or takes it back (as the laptop's reaction buttons)
+                            let mine = r.who.contains(msg.me)
+                            Button { Task { try? await msg.react(conv, m.id, mine ? "" : r.emoji) } } label: {
+                                Text(r.who.count > 1 ? "\(r.emoji) \(r.who.count)" : r.emoji).font(.nx(.caption))
+                                    .padding(.horizontal, 6).padding(.vertical, 2).background(Capsule().fill(Kit.rests))
+                                    .overlay(Capsule().stroke(mine ? Theme.accent : .clear, lineWidth: 1.5))
+                            }
+                            .buttonStyle(.plain).accessibilityIdentifier("msg-react-chip")
                         }
                     }
                     .accessibilityIdentifier("msg-react")
@@ -417,6 +493,18 @@ struct MsgChat: View {
             }
         }
         Button { reply = m; editing = nil; focused = true } label: { Label("Reply", systemImage: "arrowshape.turn.up.left") }
+        if !m.mine, !m.system, let row = msg.rows.first(where: { $0.id == conv }), row.kind != "dm", let go = onOpen {
+            // in a group: answer in your own chat with them, their words quoted in its box (as the laptop)
+            Button {
+                Task {
+                    guard let id = try? await msg.newChat([m.from], title: "") else { return }
+                    let q = String(m.text.split(whereSeparator: \.isWhitespace).joined(separator: " ").prefix(120))
+                    let key = "msg-draft-" + id
+                    UserDefaults.standard.set((q.isEmpty ? "" : "“\(q)” (\(row.title)) ") + (UserDefaults.standard.string(forKey: key) ?? ""), forKey: key)
+                    go(id)
+                }
+            } label: { Label("Reply privately", systemImage: "arrowshape.turn.up.left.circle") }
+        }
         Button { UIPasteboard.general.string = m.text } label: { Label("Copy", systemImage: "doc.on.doc") }
         if m.poll == nil {
             Button { forwarding = m } label: { Label("Forward", systemImage: "arrowshape.turn.up.right") }
@@ -721,11 +809,11 @@ struct MsgPollBody: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(poll.q).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
             Text(quiz ? (shown ? "Quiz · \(poll.opts[poll.answer!].who.count) of \(total) got it right" : "Quiz · \(total) answered · pick one")
-                 : "\(poll.multi ? "Pick any" : "Pick one") · \(total) \(total == 1 ? "vote" : "votes")").font(.nx(.caption)).foregroundStyle(Kit.faint)
+                 : "\(poll.closed ? "Ended" : poll.multi ? "Pick any" : "Pick one") · \(total) \(total == 1 ? "vote" : "votes")").font(.nx(.caption)).foregroundStyle(Kit.faint)
             ForEach(Array(poll.opts.enumerated()), id: \.offset) { i, o in
                 Button { vote(i) } label: { row(o, picked: mine.contains(i), i: i) }
                     .buttonStyle(.plain)
-                    .disabled(quiz && (asker || !mine.isEmpty))
+                    .disabled(poll.closed || (quiz && (asker || !mine.isEmpty)))
                     .accessibilityIdentifier("msg-poll-opt")
             }
             if shown, let w = poll.why { Text(w).font(.nx(.footnote)).foregroundStyle(Kit.muted).padding(.leading, 8).overlay(alignment: .leading) { Rectangle().fill(Theme.accent).frame(width: 2) } }
@@ -836,5 +924,68 @@ struct MsgForwardSheet: View {
             .navigationTitle("Forward to…").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
+    }
+}
+
+
+/// a link's card in a bubble: its picture, site, title and a line of description; tapping opens the link
+struct MsgLinkBox: View {
+    let link: MsgLink
+    @Environment(\.openURL) private var openURL
+    var body: some View {
+        Button { if let u = URL(string: link.url) { openURL(u) } } label: {
+            HStack(alignment: .top, spacing: 8) {
+                if let i = link.img, let d = Data(base64Encoded: String(i.split(separator: ",").last ?? "")), let ui = UIImage(data: d) {
+                    Image(uiImage: ui).resizable().scaledToFill().frame(width: 56, height: 56).clipShape(RoundedRectangle(cornerRadius: 7))
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    if !link.site.isEmpty { Text(link.site).font(.nx(.caption2)).foregroundStyle(Kit.faint) }
+                    Text(link.title).font(.nx(.footnote, .semibold)).foregroundStyle(Kit.ink).lineLimit(2)
+                    if !link.desc.isEmpty { Text(link.desc).font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(2) }
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(8)
+            .background(RoundedRectangle(cornerRadius: 10).fill(Kit.ink.opacity(0.05)))
+            .overlay(alignment: .leading) { Rectangle().fill(Theme.accent).frame(width: 3) }
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("msg-linkcard")
+    }
+}
+
+/// a shared to-do list from the laptop's round 46: tick (it says who did) or add one
+struct MsgListBody: View {
+    var conv: String
+    var id: String
+    var list: MsgList
+    @State private var msg = MessagesService.shared
+    @State private var add = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 4) {
+                Text(list.title).font(.nx(.subheadline, .semibold))
+                Text("\(list.items.filter { $0.done != nil }.count)/\(list.items.count)").font(.nx(.caption)).foregroundStyle(Kit.faint)
+            }
+            ForEach(Array(list.items.enumerated()), id: \.offset) { i, x in
+                Button { Task { try? await msg.tick(conv, id, i, x.done == nil) } } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: x.done != nil ? "checkmark.square.fill" : "square").foregroundStyle(x.done != nil ? Theme.accent : Kit.muted)
+                        Text(x.text).strikethrough(x.done != nil).foregroundStyle(x.done != nil ? Kit.faint : Kit.ink)
+                        Spacer(minLength: 6)
+                        if let who = x.done { Text(who).font(.nx(.caption)).foregroundStyle(Kit.faint) }
+                    }
+                    .font(.nx(.subheadline)).frame(minHeight: 30).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).accessibilityIdentifier("msg-list-item")
+            }
+            TextField("+ Add one", text: $add).font(.nx(.subheadline)).textFieldStyle(.roundedBorder)
+                .onSubmit { let t = add.trimmingCharacters(in: .whitespaces); guard !t.isEmpty else { return }; add = ""; Task { try? await msg.listAdd(conv, id, t) } }
+                .accessibilityIdentifier("msg-list-add")
+        }
+        .frame(minWidth: 220, maxWidth: 360, alignment: .leading)
+        .accessibilityElement(children: .contain).accessibilityIdentifier("msg-list")
     }
 }

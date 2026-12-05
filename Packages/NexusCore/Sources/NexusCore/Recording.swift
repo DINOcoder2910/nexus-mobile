@@ -27,6 +27,10 @@ public struct BoardRecording: Equatable, Identifiable {
     public var started: String
     public var duration: Double
     public var marks: [Mark]
+    /// A board written on while a recording of Recordings ran (a class, a meeting; the board's Record starts one): that
+    /// recording's folder from the data folder ("recordings/2026-12-05 0930 Class"). Its sound is the recording's own, so `file`
+    /// reaches it from the board ("../../recordings/…/audio.m4a"), and its words, summary and notes are the recording's.
+    public var recording: String?
     /// The file as read (fields this app doesn't know are kept).
     public var raw: JSONValue?
     /// The typing going on now (not saved): which block, its words when the burst began, when it began and was last typed in.
@@ -39,6 +43,17 @@ public struct BoardRecording: Equatable, Identifiable {
 
     public static func audioPath(_ id: String) -> String { "files/recording-\(id).m4a" }
     public static func jsonPath(_ id: String) -> String { "\(dir)/\(id).json" }
+
+    /// The timing of a board written on during the recording at `recording` (its folder), the board being `board` (both from the
+    /// data folder): `file` is the recording's sound, reached from the board.
+    public static func linked(id: String, board: String, recording: String, audio: String = "audio.m4a", started: Date = Date()) -> BoardRecording {
+        var r = BoardRecording(id: id, started: started)
+        r.recording = recording
+        var up = ""
+        for part in board.split(separator: "/") where part != "." { up += "../" }
+        r.file = up + recording + "/" + audio
+        return r
+    }
 
     // MARK: marking while recording
 
@@ -161,8 +176,9 @@ public struct BoardRecording: Equatable, Identifiable {
                                             e.append(("at", .number(m.at)))
                                             return .object(e)
                                         }))]
+        if let rec = recording { o.append(("recording", .string(rec))) }
         if case .object(let extra)? = raw {
-            for (k, v) in extra where !["format", "id", "file", "started", "duration", "marks"].contains(k) { o.append((k, v)) }
+            for (k, v) in extra where !["format", "id", "file", "started", "duration", "marks", "recording"].contains(k) { o.append((k, v)) }
         }
         return .object(o)
     }
@@ -176,6 +192,7 @@ public struct BoardRecording: Equatable, Identifiable {
         r.file = v["file"]?.string ?? audioPath(id)
         r.started = v["started"]?.string ?? ""
         r.duration = v["duration"]?.number ?? 0
+        r.recording = v["recording"]?.string.flatMap { $0.isEmpty ? nil : $0 }
         r.marks = (v["marks"]?.array ?? []).compactMap { m in
             guard let at = m["at"]?.number, at.isFinite else { return nil }
             let s = m["stroke"]?.string, i = m["item"]?.string

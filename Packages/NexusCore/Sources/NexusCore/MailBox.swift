@@ -346,6 +346,18 @@ public enum MailBox {
         let first: String = titles.contains(head.lowercased()) && words.count > 1 ? head + " " + words[1] : head
         return first.replacingOccurrences(of: "(", with: "").replacingOccurrences(of: ")", with: "")
     }
+    /// before Send: a file the words mention but nothing attached, or a new mail with no subject (the question, or nil). As the laptop's sendWorry.
+    public static func sendWorry(kind: Draft.Kind, subject: String, body: String, files: Int) -> String? {
+        var mine: String = body
+        if let r = mine.range(of: "\\n*On [^\\n]+ wrote:\\n>", options: .regularExpression) { mine = String(mine[..<r.lowerBound]) }
+        if let r = mine.range(of: "---------- Forwarded message") { mine = String(mine[..<r.lowerBound]) }
+        if let r = mine.range(of: "\n-- \n") { mine = String(mine[..<r.lowerBound]) }
+        let pattern: String = "\\b(attach(ed|ing|ment|ments)?|enclosed|pfa)\\b|\\bhere('s| is| are) the (file|pdf|doc)"
+        let mentions: Bool = mine.lowercased().range(of: pattern, options: .regularExpression) != nil
+        if files == 0 && mentions { return "You mention a file, but nothing is attached" }
+        if kind == .new && subject.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "This mail has no subject" }
+        return nil
+    }
     /// a template put in a body: its words at the top ({name}: the first name in To, else "there"), above a reply's quote
     public static func useTemplate(_ t: Template, body: String, to: String) -> String {
         let first: String = firstName(to)

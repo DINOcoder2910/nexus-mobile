@@ -30,6 +30,8 @@ final class SpanishLibrary {
         var prompts: [SpanishGrade.Prompt] = []
         var promptsError: String?
         var pieces: [SpanishGrade.PieceInfo] = []
+        /// study/spanish/sessions/*.yaml (With my tutor), newest first
+        var sessions: [SpanishSession.Session] = []
         var samples: [SpanishGrade.Sample] = []
         /// study/spanish/text-types/*.md, in the laptop's order (the laptop writes them; here they are read)
         var guides: [SpanishTextTypes.Guide] = []
@@ -150,6 +152,8 @@ final class SpanishLibrary {
         d.prompts = pr.prompts
         d.promptsError = pr.error
         d.pieces = pieces.prefix(80).compactMap { p in read(root, p).flatMap { SpanishGrade.pieceInfo($0, path: p) } }
+        let sessions = all.filter { $0.hasPrefix(base + SpanishSession.dir + "/") && $0.hasSuffix(".yaml") && !SyncPaths.isConflictCopy($0) }.sorted(by: >)
+        d.sessions = sessions.prefix(60).compactMap { p in read(root, p).flatMap { SpanishSession.parse($0, stem: String((p as NSString).lastPathComponent.dropLast(5))) } }
         d.samples = samples.compactMap { read(root, $0).flatMap(SpanishGrade.parseSample) }
         d.noteFiles = Set(all.filter { $0.hasPrefix(base + Spanish.P.notes + "/") })
         d.guides = SpanishTextTypes.sorted(all.filter { $0.hasPrefix(base + SpanishTextTypes.dir + "/") && $0.lowercased().hasSuffix(".md") && !SyncPaths.isConflictCopy($0) }.compactMap { p -> SpanishTextTypes.Guide? in
@@ -283,6 +287,39 @@ final class SpanishLibrary {
             store.didWrite(touched: [path])
             return path
         } catch { problem = "Could not save the piece: \(error.localizedDescription)"; return nil }
+    }
+
+    /// A tutor session's file (With my tutor), written at each step; kept in this workstream's list.
+    @discardableResult
+    func saveSession(_ store: NexusStore, _ wsId: String, _ s: SpanishSession.Session) -> Bool {
+        guard let w = workstream(wsId) else { return false }
+        let path = w.folder + "/" + s.path
+        do {
+            try write(store, path, SpanishSession.serialize(s))
+            var list = data[wsId]?.sessions ?? []
+            if let i = list.firstIndex(where: { $0.stem == s.stem }) { list[i] = s } else { list.insert(s, at: 0) }
+            data[wsId]?.sessions = list
+            store.didWrite(touched: [path])
+            return true
+        } catch { problem = "Could not save the session: \(error.localizedDescription)"; return false }
+    }
+
+    /// A new session's name, not taken yet in this workstream.
+    func freeSessionStem(_ store: NexusStore, _ wsId: String, started: String, title: String) -> String {
+        let base = SpanishSession.stem(started: started, title: title)
+        guard let w = workstream(wsId) else { return base }
+        var stem = base, n = 2
+        while FileManager.default.fileExists(atPath: store.folder.appendingPathComponent(w.folder + "/" + SpanishSession.dir + "/" + stem + ".yaml").path) { stem = "\(base) \(n)"; n += 1 }
+        return stem
+    }
+
+    /// The marked piece's file gets her notes at its end (after savePiece).
+    func addNotesToPiece(_ store: NexusStore, _ path: String, _ s: SpanishSession.Session) {
+        guard let t = read(store.folder, path) else { return }
+        var body = t
+        while body.hasSuffix("\n") { body.removeLast() }
+        try? write(store, path, body + "\n" + SpanishSession.notesForPiece(s))
+        store.didWrite(touched: [path])
     }
 
     /// A chat's file, written after every turn.

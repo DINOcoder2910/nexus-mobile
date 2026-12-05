@@ -1,4 +1,4 @@
-// covers: Sources/Screens/SettingsView.swift, Sources/Time/TimeViews.swift, Sources/Recordings/RecordingsView.swift, Sources/Applications/ApplicationsView.swift, Sources/Screens/FilesView.swift, Sources/Screens/DropView.swift
+// covers: Sources/Screens/SettingsView.swift, Sources/Time/TimeViews.swift, Sources/Time/TimeTracker.swift, Sources/Recordings/RecordingsView.swift, Sources/Applications/ApplicationsView.swift, Sources/Screens/FilesView.swift, Sources/Screens/DropView.swift
 import XCTest
 
 /// The Dec 4 2026 improvement rounds on the iPad: Settings has a find field that narrows its sections, the Time screen starts a
@@ -65,6 +65,28 @@ final class RoundsPadTests: XCTestCase {
         while !plan.exists && tries < 5 { app.collectionViews.firstMatch.swipeUp(); tries += 1 }
         XCTAssertTrue(plan.exists, "no Against the plan rows for today's estimated tasks")
         shot("rounds-time-plan")
+    }
+
+    func testTimeAddToAClass() {
+        let row = sidebarRow("Time")
+        XCTAssertTrue(row.exists, "no Time row")
+        row.tap()
+        let more = app.navigationBars.buttons["More"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 10), "the Time screen has no More menu")
+        more.tap()
+        let add = app.buttons["Add time…"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 5), "More has no Add time…")
+        add.tap()
+        let chem = app.buttons["time-pick-ws-chemistry-hl"].firstMatch
+        XCTAssertTrue(chem.waitForExistence(timeout: 10), "Add time doesn't offer the classes")
+        shot("rounds-time-add-pick")
+        chem.tap()
+        let save = app.navigationBars["Add time"].buttons["Add"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 10), "no session sheet after picking a class")
+        save.tap()
+        let ses = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Chemistry HL: study")).firstMatch
+        XCTAssertTrue(ses.waitForExistence(timeout: 10), "the class's time isn't a session of the day")
+        shot("rounds-time-add-class")
     }
 
     func testRecordingsFindWhatWasSaid() {

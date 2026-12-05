@@ -36,6 +36,83 @@ public enum Recordings {
     public static let gitignore = "# Nexus: class videos sync to every device but are too big for the GitHub backup.\n*.mov\n*.mp4\n*.m4v\n"
     /// A class's teaching notes in its subject's folder, which every accepted class adds to (the tutor reads it).
     public static let teachingFile = "teaching.md"
+    /// What was found and typed while recording (the laptop's `meetingSave`): `{"format": "nexus-live/1", "lines", "notes": [{at,
+    /// text, task?}], "cards", "todos", ...}`, and the notes again as markdown (notes.md), each with its moment.
+    public static let liveFile = "live.json"
+    public static let notesFile = "notes.md"
+
+    /// A note typed while recording, at its moment; `task` when it is something to do (Claude makes it a task).
+    public struct Note: Equatable, Identifiable, Sendable {
+        public var id: String { "\(at)-\(text)" }
+        public var at: Double
+        public var text: String
+        public var task: Bool
+        public init(at: Double, text: String, task: Bool = false) { self.at = at; self.text = text; self.task = task }
+        public var json: JSONValue {
+            var o: [(String, JSONValue)] = [("at", .number(Recordings.r1(at))), ("text", .string(text))]
+            if task { o.append(("task", .bool(true))) }
+            return .object(o)
+        }
+    }
+
+    /// The typed notes of a `live.json`.
+    public static func notes(live v: JSONValue?) -> [Note] {
+        (v?["notes"]?.array ?? []).compactMap { n in
+            guard let t = n["text"]?.string, !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+            return Note(at: n["at"]?.number ?? 0, text: t, task: n["task"]?.bool == true)
+        }
+    }
+
+    /// notes.md: "# Notes typed during the class", a line each with its moment, `[task]` before the ones to do.
+    public static func notesMarkdown(_ notes: [Note], kind: Kind) -> String {
+        var s = "# Notes typed during the \(kind == .lesson ? "class" : "meeting")\n\n"
+        for n in notes where !n.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            s += "- [\(clock(n.at))] " + (n.task ? "[task] " : "") + n.text.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\n", with: " ") + "\n"
+        }
+        return s
+    }
+
+    /// What Claude reads beside the transcript (as the laptop's meeting.rs `for_claude`): the notes typed, the lines put into English
+    /// live, the tasks ticked as they were said, and the words typed on a board while it recorded.
+    public static func forClaude(live v: JSONValue?, boardWords: [(board: String, at: Double, text: String)] = []) -> String? {
+        var s = ""
+        let notes = Recordings.notes(live: v)
+        let plain = notes.filter { !$0.task }, tasks = notes.filter(\.task)
+        if !plain.isEmpty {
+            s += "Notes the user typed during the recording (their own words: what they wanted to remember, ask or do; use them for the summary and tasks):\n"
+            for n in plain.prefix(80) { s += "- [\(clock(n.at))] \(n.text.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\n", with: " "))\n" }
+        }
+        let todos = (v?["todos"]?.array ?? []).filter { $0["kept"]?.bool == true }
+        if !tasks.isEmpty || !todos.isEmpty {
+            if !s.isEmpty { s += "\n" }
+            s += "Tasks the user wrote down or ticked as they were said (include each as a task, unless it is clearly someone else's):\n"
+            for n in tasks.prefix(30) { s += "- \(n.text.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "\n", with: " "))\n" }
+            for t in todos.prefix(30) {
+                let text: String = t["text"]?.string ?? ""
+                let who: String = t["who"]?.string ?? ""
+                let due: String = t["due"]?.string ?? ""
+                s += "- \(text)\(who.isEmpty ? "" : " (who: \(who))")\(due.isEmpty ? "" : " (when: \(due))")\n"
+            }
+        }
+        let en = (v?["lines"]?.array ?? []).filter { ($0["en"]?.string ?? "").trimmingCharacters(in: .whitespaces).isEmpty == false }
+        if !en.isEmpty {
+            if !s.isEmpty { s += "\n" }
+            s += "Lines said in another language (Hindi, Hinglish…), put into English live (times are close, not exact):\n"
+            for l in en.prefix(120) {
+                let at: Double = l["at"]?.number ?? 0
+                let who: String = l["who"]?.string ?? "?"
+                let text: String = l["text"]?.string ?? ""
+                let english: String = l["en"]?.string ?? ""
+                s += "- [\(clock(at))] \(who): \(text) = \(english)\n"
+            }
+        }
+        if !boardWords.isEmpty {
+            if !s.isEmpty { s += "\n" }
+            s += "Words the user typed on their board while it recorded (their own class notes):\n"
+            for w in boardWords.prefix(120) { s += "- [\(clock(w.at))] \(w.board): \(w.text.replacingOccurrences(of: "\n", with: " "))\n" }
+        }
+        return s.isEmpty ? nil : s
+    }
 
     public enum Kind: String, CaseIterable, Sendable {
         case meeting, call, screen
@@ -212,6 +289,8 @@ public enum Recordings {
         public var pictures: [Picture]
         /// Moments marked while recording (live buttons, and found by what was said), in time order.
         public var pins: [Pin] = []
+        /// The boards written on while it recorded (from the data folder); the first is the one whose Record started it, if any.
+        public var boards: [String] = []
         /// The file as read: fields this app doesn't know are kept when it is written again.
         public var raw: JSONValue?
 
@@ -239,6 +318,7 @@ public enum Recordings {
                 return Picture(file: f, at: p["at"]?.number ?? 0, note: p["note"]?.string)
             }
             pins = (v["pins"]?.array ?? []).compactMap(Pin.init(json:)).sorted { $0.at < $1.at }
+            boards = (v["boards"]?.array ?? []).compactMap { $0.string }
             raw = v
         }
 
@@ -255,6 +335,7 @@ public enum Recordings {
                 return .object(e)
             }
             return o.setting("pictures", .array(pics)).setting("pins", pins.isEmpty ? nil : .array(pins.map(\.json)))
+                .setting("boards", boards.isEmpty ? nil : .array(boards.map { .string($0) }))
         }
 
         public var startedDate: Date? { Recordings.date(started) }
@@ -595,7 +676,7 @@ public enum Recordings {
     """
 
     /// The user's message: what kind it is, when, the subjects, the calendar event at that time, then the transcript.
-    public static func prompt(meta: Meta, transcript: Transcript, subjects: [Subject], event: String?, today: String, pictures: [Picture] = []) -> String {
+    public static func prompt(meta: Meta, transcript: Transcript, subjects: [Subject], event: String?, today: String, pictures: [Picture] = [], extra: String? = nil) -> String {
         var lines: [String] = []
         let when = meta.startedDate.map { localStamp($0) } ?? meta.started
         lines.append("Recording: a \(meta.kind == .screen ? "screen recording" : meta.kind == .call ? "video call" : meta.kind == .lesson ? "class" : "in-person meeting"), started \(when), \(clock(meta.duration)) long.")
@@ -616,6 +697,10 @@ public enum Recordings {
             for p in meta.pins {
                 lines.append("- [\(clock(p.at))] \(p.kind) (\(p.by == "auto" ? "found" : "pinned by the user"))" + (p.said.map { ": \"\($0)\"" } ?? ""))
             }
+        }
+        if let x = extra, !x.isEmpty {
+            lines.append("")
+            lines.append(x.trimmingCharacters(in: .newlines))
         }
         lines.append("")
         lines.append("Transcript:")
@@ -749,6 +834,15 @@ public enum Recordings {
         let s = Int(max(0, seconds.rounded(.down)))
         let h = s / 3600, m = (s % 3600) / 60, sec = s % 60
         return h > 0 ? String(format: "%d:%02d:%02d", h, m, sec) : String(format: "%d:%02d", m, sec)
+    }
+
+    /// a recording's length as said (the laptop's `lengthOf`): 36 -> "36 s", 2940 -> "49 min", 3900 -> "1 h 5 min".
+    public static func length(_ seconds: Double) -> String {
+        let s = Int(max(0, seconds.rounded(.down)))
+        let h = s / 3600, m = (s % 3600) / 60, sec = s % 60
+        if h > 0 { return m > 0 ? "\(h) h \(m) min" : "\(h) h" }
+        if m > 0 { return "\(m + (sec >= 30 ? 1 : 0)) min" }
+        return "\(sec) s"
     }
 
     /// "12:04", "1:02:05", or a number -> seconds.
