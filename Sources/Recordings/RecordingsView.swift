@@ -8,6 +8,7 @@ struct RecordingsView: View {
     @Environment(NexusStore.self) private var store
     @State private var rec = RecordingService.shared
     @State private var find = ""
+    @State private var allFiled = false
 
     var body: some View {
         let _ = rec.version
@@ -35,7 +36,14 @@ struct RecordingsView: View {
             }
             let filed = all.filter { $0.status == .filed }
             if !filed.isEmpty {
-                Section("Filed") { ForEach(filed) { row($0) } }
+                // a term of classes files a lot: the newest twelve, the rest a tap away (Find what was said reaches every one)
+                Section("Filed") {
+                    ForEach(allFiled ? filed : Array(filed.prefix(12))) { row($0) }
+                    if !allFiled && filed.count > 12 {
+                        Button("Show \(filed.count - 12) older") { allFiled = true }
+                            .accessibilityIdentifier("rec-filed-more")
+                    }
+                }
             }
             if all.isEmpty {
                 Section { Text("No recordings yet.").foregroundStyle(.secondary) }
@@ -96,7 +104,7 @@ struct RecordingsView: View {
     private func subtitle(_ e: Recordings.Entry) -> String {
         var parts: [String] = []
         if let d = e.meta.startedDate { parts.append(RecordingWhen.nice(d)) }
-        parts.append(Recordings.clock(e.meta.duration))
+        parts.append(Recordings.length(e.meta.duration))
         if let s = e.meta.subject, let w = store.workstream(s) { parts.append(w.name) }
         parts.append(rec.working[e.path] ?? e.status.label)
         return parts.joined(separator: " · ")
@@ -254,7 +262,7 @@ struct RecordingPage: View {
                 Label(m.kind.word + (m.video != nil ? " (filmed)" : ""), systemImage: m.video != nil ? "video" : m.kind.icon)
                     .font(.subheadline).foregroundStyle(.secondary)
                 Text(m.title).font(.title2.weight(.semibold))
-                Text([m.startedDate.map { RecordingWhen.nice($0) }, Recordings.clock(m.duration), m.device].compactMap { $0 }.joined(separator: " · "))
+                Text([m.startedDate.map { RecordingWhen.nice($0) }, Recordings.length(m.duration), m.device].compactMap { $0 }.joined(separator: " · "))
                     .font(.footnote).foregroundStyle(.secondary)
             }
             if let v = m.video, FileManager.default.fileExists(atPath: folder.appendingPathComponent(v).path), let player {

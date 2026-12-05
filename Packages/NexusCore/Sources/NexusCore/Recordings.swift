@@ -751,6 +751,15 @@ public enum Recordings {
         return h > 0 ? String(format: "%d:%02d:%02d", h, m, sec) : String(format: "%d:%02d", m, sec)
     }
 
+    /// a recording's length as said (the laptop's `lengthOf`): 36 -> "36 s", 2940 -> "49 min", 3900 -> "1 h 5 min".
+    public static func length(_ seconds: Double) -> String {
+        let s = Int(max(0, seconds.rounded(.down)))
+        let h = s / 3600, m = (s % 3600) / 60, sec = s % 60
+        if h > 0 { return m > 0 ? "\(h) h \(m) min" : "\(h) h" }
+        if m > 0 { return "\(m + (sec >= 30 ? 1 : 0)) min" }
+        return "\(sec) s"
+    }
+
     /// "12:04", "1:02:05", or a number -> seconds.
     static func seconds(_ v: JSONValue) -> Double? {
         if let n = v.number { return n >= 0 ? n : nil }

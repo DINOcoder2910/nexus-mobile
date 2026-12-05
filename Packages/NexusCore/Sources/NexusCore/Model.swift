@@ -158,6 +158,8 @@ public struct Workstream: Identifiable, Hashable {
     /// "classes/physics-hl"
     public var folder: String
     public var group: String
+    /// minutes a week the user means to give it (workstream.yaml `week_goal`, set on the laptop's Time screen); nil when none
+    public var weekGoal: Int? = nil
     public var tasksFile: String { folder + "/tasks.yaml" }
     public var parked: Bool { status == "parked" }
     public var finished: Bool { status == "done" }

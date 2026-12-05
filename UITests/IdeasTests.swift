@@ -72,6 +72,21 @@ final class IdeasTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Current session (5 hours)"].exists)
     }
 
+    func testIdeasFindIPad() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad only") }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        launch()
+        openIdeasFromSidebar()
+        let find = app.searchFields["Find an idea"].firstMatch
+        XCTAssertTrue(find.waitForExistence(timeout: 10), "Ideas has no Find an idea field")
+        find.tap()
+        find.typeText("stretch desk")
+        XCTAssertTrue(app.staticTexts["You wrote: “an app that reminds me to stretch every hour when im at the desk”"].firstMatch.waitForExistence(timeout: 5), "the idea with those words isn't found")
+        shot("ideas-ipad-find")
+        find.typeText(" zebra")
+        XCTAssertTrue(app.staticTexts["ideas.none"].firstMatch.waitForExistence(timeout: 5), "no word for none found")
+    }
+
     func testIdeasIPadDark() throws {
         guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad only") }
         XCUIDevice.shared.orientation = .landscapeLeft

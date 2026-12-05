@@ -93,11 +93,12 @@ public enum DataFolder {
                     s.problems.append(Problem(file: folder + "/workstream.yaml", message: "does not parse")); continue
                 }
                 let id = TaskFile.string(cfg["id"]) ?? w
-                let ws = Workstream(id: id, name: TaskFile.string(cfg["name"]) ?? w,
+                var ws = Workstream(id: id, name: TaskFile.string(cfg["name"]) ?? w,
                                     kind: TaskFile.string(cfg["kind"]) ?? groupYaml.flatMap { TaskFile.string($0["kind"]) },
                                     color: TaskFile.string(cfg["color"]) ?? groupYaml.flatMap { TaskFile.string($0["color"]) },
                                     status: TaskFile.string(cfg["status"]) ?? "active",
                                     aliases: TaskFile.list(cfg["aliases"]), folder: folder, group: g)
+                ws.weekGoal = TaskFile.string(cfg["week_goal"]).flatMap { Int($0) }.flatMap { $0 > 0 ? $0 : nil }
                 if s.workstreams[id] != nil { s.problems.append(Problem(file: folder + "/workstream.yaml", message: "id \(id) is used twice")); continue }
                 s.workstreams[id] = ws
                 wsIds.append(id)
