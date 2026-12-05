@@ -95,6 +95,7 @@ struct MessagesView: View {
                         Text("All").tag("all")
                         Text(unread.isEmpty ? "Unread" : "Unread \(unread.count)").tag("unread")
                         Text("Groups").tag("groups")
+                        Text("@").tag("mentions")
                     }
                     .pickerStyle(.segmented).frame(maxWidth: 300).accessibilityIdentifier("msg-chips")
                     Spacer()
@@ -104,7 +105,7 @@ struct MessagesView: View {
                     }
                 }
             }
-            ForEach(rows.filter { $0.archived == showArchived && (showArchived || only == "all" || (only == "unread" ? $0.unread > 0 || $0.marked || $0.id == open : $0.kind != "dm")) }) { r in
+            ForEach(rows.filter { $0.archived == showArchived && (showArchived || only == "all" || (only == "unread" ? $0.unread > 0 || $0.marked || $0.id == open : only == "mentions" ? $0.mentioned || $0.id == open : $0.kind != "dm")) }) { r in
                 rowButton(r)
                     .swipeActions(edge: .trailing) {
                         Button { msg.setFlag(r.id, archived: !r.archived) } label: { Label(r.archived ? "Unarchive" : "Archive", systemImage: r.archived ? "tray.and.arrow.up" : "archivebox") }.tint(Kit.muted)
@@ -161,6 +162,10 @@ struct MessagesView: View {
                     Spacer(minLength: 4)
                     if r.top { Image(systemName: "pin.fill").font(.nx(.caption)).foregroundStyle(Kit.faint).accessibilityIdentifier("msg-conv-top") }
                     if r.muted { Image(systemName: "bell.slash").font(.nx(.caption)).foregroundStyle(Kit.faint).accessibilityIdentifier("msg-conv-muted") }
+                    if r.mentioned {
+                        Text("@").font(.nx(.caption, .semibold)).foregroundStyle(Theme.accent)
+                            .padding(.horizontal, 6).padding(.vertical, 2).background(Capsule().fill(Theme.accent.opacity(0.16))).accessibilityIdentifier("msg-mention-badge")
+                    }
                     if r.unread > 0 {
                         Text("\(r.unread)").font(.nx(.caption, .semibold)).foregroundStyle(r.muted ? Kit.muted : .white)
                             .padding(.horizontal, 7).padding(.vertical, 2).background(Capsule().fill(r.muted ? Kit.rests : Theme.accent))

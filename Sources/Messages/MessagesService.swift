@@ -18,7 +18,9 @@ final class MessagesService {
     struct Person: Identifiable, Equatable { var id: String; var name: String; var admin: Bool; var devices: [Device] }
     struct Conv: Identifiable, Equatable { var id: String; var kind: String; var members: [String]; var admins: [String]; var at: Double }
     struct Account: Codable { var server: String; var account: String; var device: String; var token: String; var secret: String; var admin: Bool }
-    struct Row: Identifiable, Equatable { var id: String; var title: String; var kind: String; var last: String; var at: Double; var unread: Int; var muted = false; var status: String?; var archived = false; var marked = false; var top = false }
+    struct Row: Identifiable, Equatable { var id: String; var title: String; var kind: String; var last: String; var at: Double; var unread: Int; var muted = false; var status: String?; var archived = false; var marked = false; var top = false
+        var mentioned = false
+    }
     struct Failure: Error { var words: String }
 
     private(set) var account: Account?
@@ -317,12 +319,18 @@ final class MessagesService {
             let last = ls.last { MsgModel.shown($0["m"]) }
             let readAt = reads[c.id] ?? 0
             var unread = 0
-            for l in ls where MsgModel.shown(l["m"]) && l["from"]?.string != me && (l["at"]?.number ?? 0) > readAt { unread += 1 }
+            var mentioned = false
+            let myName = name(me)
+            for l in ls where MsgModel.shown(l["m"]) && l["from"]?.string != me && (l["at"]?.number ?? 0) > readAt {
+                unread += 1
+                // an unread message that @mentions me: the list's @ (the laptop's round 49)
+                if l["m"]?["t"]?.string == "text" && MsgModel.mentions(l["m"]?["text"]?.string ?? "", myName) { mentioned = true }
+            }
             var text = "No messages yet"
             if let l = last { text = (l["from"]?.string == me ? "You: " : "") + MsgModel.gist(l["m"]) }
             if marked.contains(c.id) { unread = max(unread, 1) }
             out.append(Row(id: c.id, title: title(c), kind: c.kind, last: text, at: last?["at"]?.number ?? c.at, unread: unread, muted: muted.contains(c.id), status: statusOf(c),
-                           archived: archived.contains(c.id), marked: marked.contains(c.id), top: top.contains(c.id)))
+                           archived: archived.contains(c.id), marked: marked.contains(c.id), top: top.contains(c.id), mentioned: mentioned))
         }
         // chats kept on top first, then the newest
         return out.sorted { $0.top != $1.top ? $0.top : $0.at > $1.at }
