@@ -590,6 +590,8 @@ struct TimeView: View {
         }
         let top = groups.first?.seconds ?? 1
         ForEach(groups, id: \.key) { g in
+            // a weekly goal set on the laptop: the bar fills toward it and the time reads spent / goal (this week only)
+            let goal: TimeInterval? = days.contains(store.today) ? store.workstream(g.key.isEmpty ? nil : g.key)?.weekGoal.map { TimeInterval($0 * 60) } : nil
             HStack(spacing: 10) {
                 Circle().fill(g.key == "__gone" ? Color.secondary : store.color(workstream: g.key.isEmpty ? nil : g.key)).frame(width: 8, height: 8)
                 Text(g.key == "__gone" ? "Tasks no longer there" : g.key.isEmpty ? "Inbox" : (store.workstream(g.key)?.name ?? g.key)).lineLimit(1)
@@ -598,11 +600,13 @@ struct TimeView: View {
                     Capsule().fill(Color.secondary.opacity(0.12))
                         .overlay(alignment: .leading) {
                             Capsule().fill(g.key == "__gone" ? Color.secondary : store.color(workstream: g.key.isEmpty ? nil : g.key))
-                                .frame(width: max(4, geo.size.width * CGFloat(g.seconds / top)))
+                                .frame(width: max(4, geo.size.width * CGFloat(min(1, g.seconds / (goal ?? top)))))
                         }
                 }
                 .frame(width: size == .regular ? 120 : 70, height: 6)
-                Text(TimeLog.spent(g.seconds)).font(.nx(.callout)).monospacedDigit().foregroundStyle(.secondary).frame(minWidth: 56, alignment: .trailing)
+                Text(goal.map { "\(TimeLog.spent(g.seconds)) / \(TimeLog.spent($0))" } ?? TimeLog.spent(g.seconds)).font(.nx(.callout)).monospacedDigit()
+                    .foregroundStyle(goal.map { g.seconds >= $0 } == true ? Color.primary : Color.secondary).frame(minWidth: 56, alignment: .trailing)
+                    .accessibilityIdentifier(goal == nil ? "time-ws-spent" : "time-ws-goal")
                 if let b = before[g.key], b > 0 {
                     Text("\(g.seconds > b ? "↑" : g.seconds < b ? "↓" : "=") \(TimeLog.spent(b))").font(.nx(.caption2)).monospacedDigit().foregroundStyle(.tertiary)
                         .frame(minWidth: 52, alignment: .trailing)
