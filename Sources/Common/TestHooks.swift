@@ -281,8 +281,8 @@ enum TestHooks {
     /// notes from the iPhone (or the iPad on an iPhone), a sheet put in the G14's Drop by hand, and a photo sent from here, with
     /// this device's record of who sent what; Drop never looked at, so the sidebar counts the arrivals. Made again at every launch.
     /// `-NexusTestProject`: sample data, then the sample's Nexus project as its own Claude keeps it through the connector (nexus
-    /// desktop/backend/src/projects.rs): a stage, goal and next milestone, two log entries and a question for you
-    /// (UITests/ProjectPageTests).
+    /// desktop/backend/src/projects.rs): a stage, goal and next milestone, two log entries, a question for you and a message from
+    /// another project's Claude (UITests/ProjectPageTests).
     static func sideProject(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
         let p = "projects/nexus", root = store.folder
@@ -293,6 +293,9 @@ enum TestHooks {
             "*progress · Nexus Claude*\n\nThe iPad and the laptop stayed in step through **20 edits** without a conflict.\n")
         try? FolderAccess.write(root.appendingPathComponent(p + "/\(store.today) Widget slow.md"),
             "*blocker · Nexus Claude*\n\nThe widget takes 4 s to refresh after a sync; needs a lighter read.\n")
+        // a project's Claude asking the Nexus Claude (nexus projmsg.rs: one file a message in claude/messages)
+        try? FolderAccess.write(root.appendingPathComponent("claude/messages/\(store.today) m1.md"),
+            "---\nid: m1\nfrom: Paper sorter\nto: Nexus\nby: Paper sorter Claude\nat: \(store.today)T09:00:00Z\n---\n\nCan Nexus show each sorted paper's unit on the bank card? The sorter already writes it.\n")
         store.reload()
         let title = "Show the log on the iPhone too?"
         if !store.snapshot.tasks.values.contains(where: { $0.title == title && !$0.done }), let id = store.add(title: title, workstream: "nexus"), let t = store.task(id) {

@@ -14,6 +14,9 @@ struct ProjectPart: View {
     /// typed answers and the questions answered here, kept outside the view so a redraw of the page keeps them
     private var drafts: ProjectAnswerDrafts { ProjectAnswerDrafts.shared }
     @State private var allLog = false
+    /// Project messages (nexus projmsg.rs `projMessages`): what the Claudes of his projects and the Nexus Claude ask each other about
+    /// this one; empty while the backend has none (or is older than the command)
+    @State private var messages: [JSONValue] = []
 
     private var questions: [NexusTask] {
         let s = store.snapshot
@@ -36,6 +39,7 @@ struct ProjectPart: View {
                     .kitSurface()
                 }
             }
+            if !messages.isEmpty { messagesCard }
             logCard
         }
         .task(id: "\(workstream.id)|\(store.snapshot.loadedAt.timeIntervalSince1970)") { load() }
@@ -124,6 +128,50 @@ struct ProjectPart: View {
         }
     }
 
+    private var messagesCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text("Messages").font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink)
+                Text("between Claudes").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+                Spacer()
+            }
+            VStack(spacing: 0) {
+                ForEach(Array(messages.enumerated()), id: \.offset) { i, m in
+                    if i > 0 { Kit.line.frame(height: 1) }
+                    messageRow(m).padding(14)
+                }
+            }
+            .kitSurface()
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("project-messages")
+    }
+
+    /// One message: its day where he is (its `at` is UTC), who to whom, waiting / answered / closed, who wrote it and its words.
+    private func messageRow(_ m: JSONValue) -> some View {
+        let at = m["at"]?.string ?? ""
+        let day = ISO8601DateFormatter().date(from: at).map { Days.iso($0) } ?? String(at.prefix(10))
+        let to = m["to"]?.string ?? "", status = m["status"]?.string ?? ""
+        let reply = m["re"]?.string != nil
+        let chip = status == "waiting" ? (reply ? "New for \(to)" : "Waiting on \(to)") : status == "answered" ? "Answered" : "Closed"
+        let gist = (m["text"]?.string ?? "").replacingOccurrences(of: #"[#*_`>]"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Text(day.isEmpty ? "" : Days.relative(day, today: store.today)).font(.nx(.caption)).foregroundStyle(Kit.muted)
+                Text("\(m["from"]?.string ?? "") → \(to)").font(.nx(.body, .medium)).foregroundStyle(Kit.ink).lineLimit(1)
+                Chip(text: chip, color: status == "waiting" ? Theme.claude : .secondary)
+                Spacer(minLength: 0)
+            }
+            Text([gist, (m["by"]?.string).map { "· \($0)" } ?? ""].filter { !$0.isEmpty }.joined(separator: " "))
+                .font(.nx(.callout)).foregroundStyle(Kit.muted).lineLimit(3)
+        }
+        .padding(.leading, reply ? 14 : 0)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("project-message")
+    }
+
     private func logRow(_ l: Projects.LogEntry) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
@@ -147,6 +195,8 @@ struct ProjectPart: View {
         standing = Projects.standing(DataFolder.text(store.folder, workstream.folder + "/workstream.yaml") ?? "")
         let files = DataFolder.files(store.folder, in: workstream.folder).map { $0.path }
         log = Projects.log(folder: workstream.folder, files: files) { DataFolder.text(store.folder, $0) }
+        let got = try? SharedBackend.shared.call("projMessages", [("for", .string(workstream.id)), ("limit", .number(12))], folder: store.folder)
+        messages = got?["messages"]?.array ?? []
     }
 
     /// The answer into the question's note, then ticked, in one step: the laptop's own projAnswer through the shared core, as
