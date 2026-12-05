@@ -59,8 +59,16 @@ final class BoardRoundsTests: XCTestCase {
         XCTAssertEqual(place.label, "Page 1 of 2")
         XCTAssertFalse(app.buttons["board-page-prev"].firstMatch.isEnabled, "‹ on the first page should be off")
         shot("board-rounds-arrows-\(mode)")
+        // (train 2, Dec 5: the first › tapped a second after the board opened did nothing once, the bar still settling;
+        // a second tap tells a lost tap from a broken arrow, and the toast says why when there is one)
         app.buttons["board-page-next"].firstMatch.tap()
-        waitTitle("Enthalpy of combustion", "› didn't open the next page")
+        let moved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS %@", "Enthalpy of combustion"), object: title)
+        if XCTWaiter().wait(for: [moved], timeout: 8) != .completed {
+            shot("board-rounds-next-lost-\(mode)")
+            app.buttons["board-page-next"].firstMatch.tap()
+        }
+        let toast = app.descendants(matching: .any)["board-toast"].firstMatch
+        waitTitle("Enthalpy of combustion", "› didn't open the next page (toast: \(toast.exists ? toast.label : "none"))")
         XCTAssertTrue(app.buttons["board-page-new"].firstMatch.waitForExistence(timeout: 10), "no + on the last page")
         XCTAssertEqual(app.buttons["board-page-place"].firstMatch.label, "Page 2 of 2")
         sleep(1)

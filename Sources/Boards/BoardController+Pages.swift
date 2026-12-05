@@ -34,6 +34,10 @@ extension BoardController {
             openBoard(rel, end: nil)
         } else if let store {
             store.openBoard = .init(path: rel, focus: nil)
+        } else if navigationController != nil {
+            openBoard(rel, end: nil) // (no store to change the main board through: over this one, with a way back)
+        } else {
+            toast("Couldn't open \(((rel as NSString).lastPathComponent as NSString).deletingPathExtension)")
         }
     }
 
