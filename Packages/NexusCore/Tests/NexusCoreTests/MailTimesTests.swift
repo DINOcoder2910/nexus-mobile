@@ -122,4 +122,12 @@ final class MailTimesTests: XCTestCase {
         XCTAssertEqual(MailBox.useTemplate(t[0], body: "", to: "Ms Rao <rao@school.example>"), "Dear Ms Rao,\n\nI am ill today.")
         XCTAssertEqual(MailBox.useTemplate(t[0], body: "\n\nOn Fri, Ana wrote:\n> hi", to: "ana@example.com"), "Dear there,\n\nI am ill today.\n\nOn Fri, Ana wrote:\n> hi")
     }
+
+    func testSendWorryAsksAboutAMissingFileOrSubject() {
+        XCTAssertEqual(MailBox.sendWorry(kind: .new, subject: "Lab", body: "The notes are attached.", files: 0), "You mention a file, but nothing is attached")
+        XCTAssertNil(MailBox.sendWorry(kind: .new, subject: "Lab", body: "The notes are attached.", files: 1))
+        XCTAssertNil(MailBox.sendWorry(kind: .reply, subject: "Re: Lab", body: "Thanks!\n\nOn Fri, Ana wrote:\n> the file is attached", files: 0))
+        XCTAssertEqual(MailBox.sendWorry(kind: .new, subject: " ", body: "See you at five.", files: 0), "This mail has no subject")
+        XCTAssertNil(MailBox.sendWorry(kind: .reply, subject: "", body: "See you at five.", files: 0))
+    }
 }
