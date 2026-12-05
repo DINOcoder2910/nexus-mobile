@@ -404,6 +404,7 @@ final class NexusStore {
     func moveWorkstream(_ w: Workstream, to group: String) { performWs(list: true) { try $0.move(w, to: group, in: $1) } }
     func parkWorkstream(_ w: Workstream, _ on: Bool) { performWs { try $0.park(w, on, in: $1) } }
     func colorWorkstream(_ w: Workstream, _ color: String?) { performWs { try $0.color(w, color, in: $1) } }
+    func weekGoal(_ w: Workstream, _ minutes: Int?) { performWs { try $0.weekGoal(w, minutes, in: $1) } }
     func addDecision(_ w: Workstream, _ text: String) { performWs { try $0.decision(w, text, date: today, in: $1) } }
     /// A person's new session note (and its task when asked); returns the note's path.
     func newSession(_ w: Workstream, title: String, task: Bool) -> String? {

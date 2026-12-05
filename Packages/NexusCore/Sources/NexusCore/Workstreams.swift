@@ -347,6 +347,16 @@ public struct WorkstreamEditor {
         return try detail(w, "color", color.map(JSONValue.string), message: "\(w.name) in \(color ?? "its group's colour")", in: s)
     }
 
+    /// A weekly time goal in minutes (workstream.yaml `week_goal`, as the laptop's Time › By subject writes it); nil or 0 takes it off.
+    public func weekGoal(_ w: Workstream, _ minutes: Int?, in s: Snapshot) throws -> Change {
+        let m = minutes ?? 0
+        guard (0...100 * 60).contains(m) else { throw Failure.cannot("A week's goal is up to 100 hours") }
+        let h = Double(m) / 60
+        let said = h == h.rounded() ? "\(Int(h)) h" : String(format: "%.1f h", h)
+        return try detail(w, "week_goal", m > 0 ? .number(Double(m)) : nil,
+                          message: m > 0 ? "\(w.name): \(said) a week" : "\(w.name) has no weekly goal", in: s)
+    }
+
     /// Add a decision: one dated line under `## Decisions` in its notes.md (made when missing).
     public func decision(_ w: Workstream, _ text: String, date: String, in s: Snapshot) throws -> Change {
         try writable(s)

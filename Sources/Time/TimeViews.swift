@@ -593,12 +593,19 @@ struct TimeView: View {
             Text("Nothing tracked yet. Start a timer from a task: hold it for its menu, or open it.").font(.nx(.callout)).foregroundStyle(.secondary)
         }
         let top = groups.first?.seconds ?? 1
-        ForEach(groups, id: \.key) { g in
-            // a weekly goal set on the laptop: the bar fills toward it and the time reads spent / goal (this week only)
-            let goal: TimeInterval? = days.contains(store.today) ? store.workstream(g.key.isEmpty ? nil : g.key)?.weekGoal.map { TimeInterval($0 * 60) } : nil
+        let thisWeek = days.contains(store.today)
+        // this week, a subject with a goal shows before any time is spent on it (as on the laptop)
+        let spentKeys = Set(groups.map(\.key))
+        let idle: [WsRow] = thisWeek ? s.workstreams.values.filter { $0.weekGoal != nil && !$0.parked && !$0.finished && !spentKeys.contains($0.id) }
+            .sorted { $0.name < $1.name }.map { WsRow(key: $0.id, seconds: 0) } : []
+        let rows: [WsRow] = groups.map { WsRow(key: $0.key, seconds: $0.seconds) } + idle
+        ForEach(rows) { g in
+            // a weekly goal: the bar fills toward it and the time reads spent / goal (this week only)
+            let w: Workstream? = g.key.isEmpty || g.key == "__gone" ? nil : store.workstream(g.key)
+            let goal: TimeInterval? = thisWeek ? w?.weekGoal.map { TimeInterval($0 * 60) } : nil
             HStack(spacing: 10) {
                 Circle().fill(g.key == "__gone" ? Color.secondary : store.color(workstream: g.key.isEmpty ? nil : g.key)).frame(width: 8, height: 8)
-                Text(g.key == "__gone" ? "Tasks no longer there" : g.key.isEmpty ? "Inbox" : (store.workstream(g.key)?.name ?? g.key)).lineLimit(1)
+                Text(g.key == "__gone" ? "Tasks no longer there" : g.key.isEmpty ? "Inbox" : (w?.name ?? g.key)).lineLimit(1)
                 Spacer(minLength: 8)
                 GeometryReader { geo in
                     Capsule().fill(Color.secondary.opacity(0.12))
@@ -608,7 +615,7 @@ struct TimeView: View {
                         }
                 }
                 .frame(width: size == .regular ? 120 : 70, height: 6)
-                Text(goal.map { "\(TimeLog.spent(g.seconds)) / \(TimeLog.spent($0))" } ?? TimeLog.spent(g.seconds)).font(.nx(.callout)).monospacedDigit()
+                Text(goal.map { "\(g.seconds > 0 ? TimeLog.spent(g.seconds) : "0m") / \(TimeLog.spent($0))" } ?? TimeLog.spent(g.seconds)).font(.nx(.callout)).monospacedDigit()
                     .foregroundStyle(goal.map { g.seconds >= $0 } == true ? Color.primary : Color.secondary).frame(minWidth: 56, alignment: .trailing)
                     .accessibilityIdentifier(goal == nil ? "time-ws-spent" : "time-ws-goal")
                 if let b = before[g.key], b > 0 {
@@ -618,6 +625,43 @@ struct TimeView: View {
                 }
             }
             .padding(.vertical, 2)
+            .contextMenu { if let w { goalMenu(w) } }
+        }
+        // a weekly goal for any class or project, set here as on the laptop's Time › By subject
+        if thisWeek {
+            let open = s.workstreams.values.filter { !$0.parked && !$0.finished && $0.kind != "school" }.sorted { $0.name < $1.name }
+            Menu {
+                ForEach(open) { w in
+                    Menu(w.weekGoal.map { "\(w.name) (\(TimeLog.spent(TimeInterval($0 * 60))))" } ?? w.name) { goalMenu(w) }
+                }
+            } label: {
+                Label("Weekly goals", systemImage: "target").font(.nx(.callout))
+            }
+            .accessibilityIdentifier("time-goal-set")
+            .padding(.top, 4)
+        }
+    }
+
+    struct WsRow: Identifiable {
+        let key: String
+        let seconds: TimeInterval
+        var id: String { key }
+    }
+
+    /// The goals offered for a week, in minutes (the laptop's field takes any; these cover a class to a big project).
+    private static let goalChoices: [Int] = [60, 120, 180, 300, 480, 600]
+
+    @ViewBuilder
+    private func goalMenu(_ w: Workstream) -> some View {
+        Section("\(w.name): a week") {
+            ForEach(Self.goalChoices, id: \.self) { m in
+                Button { store.weekGoal(w, m) } label: {
+                    if w.weekGoal == m { Label("\(m / 60) h", systemImage: "checkmark") } else { Text("\(m / 60) h") }
+                }
+            }
+            if w.weekGoal != nil {
+                Button(role: .destructive) { store.weekGoal(w, nil) } label: { Label("No goal", systemImage: "xmark") }
+            }
         }
     }
 }
