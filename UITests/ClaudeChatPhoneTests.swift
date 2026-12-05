@@ -82,6 +82,14 @@ final class ClaudeChatPhoneTests: XCTestCase {
         XCTAssertTrue(more.waitForExistence(timeout: 15))
         more.tap()
         let row = el("sidebar-claude")
+        // More's places grew (Messages, YouTube): Claude, the last of them, can start below the fold, where the list makes no row
+        _ = row.waitForExistence(timeout: 5)
+        var swipes = 0
+        while !(row.exists && row.isHittable) && swipes < 6 {
+            let list = app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.tables.firstMatch
+            (list.exists ? list : app.windows.firstMatch).swipeUp(velocity: .slow)
+            swipes += 1
+        }
         XCTAssertTrue(row.waitForExistence(timeout: 10), "no Claude row in More")
         shot("phone-claude-more")
         row.tap()
