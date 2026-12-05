@@ -71,15 +71,22 @@ final class NotebookFindTests: XCTestCase {
         }
     }
 
-    /// A row's hold menu, then one of its rows.
-    func hold(_ row: XCUIElement, _ item: String) {
-        row.press(forDuration: 1.3)
+    /// A row's hold menu, then one of its rows; `opens` is what that row brings up. A slow runner can drop the tap on a menu row
+    /// and leave the menu up over the row (Nov 23 ApplicationsPad, Dec 5 train 2: the next press then found the row "Not
+    /// hittable" under the menu's preview), so the row is tapped again while the menu is still there, and a menu still up from
+    /// an earlier hold is used rather than pressed through.
+    func hold(_ row: XCUIElement, _ item: String, opens: XCUIElement? = nil) {
         let b = app.buttons[item].firstMatch
-        if !b.waitForExistence(timeout: 5) {
-            row.press(forDuration: 1.6)
+        if !(b.exists && b.isHittable) {
+            row.press(forDuration: 1.3)
+            if !b.waitForExistence(timeout: 5) {
+                row.press(forDuration: 1.6)
+            }
         }
         XCTAssertTrue(b.waitForExistence(timeout: 5), "no " + item + " in the menu")
         b.tap()
+        guard let opens else { return }
+        if !opens.waitForExistence(timeout: 10), b.exists, b.isHittable { b.tap() }
     }
 
     func run(dark: Bool) {
@@ -122,10 +129,10 @@ final class NotebookFindTests: XCTestCase {
         // 3. Move to…: where it is now, the tree opened there, the search
         let vocab = sidebar.staticTexts["Vocab"].firstMatch
         reach(vocab, "Vocab")
-        hold(vocab, "Move to…")
         let now = app.staticTexts["move-now-in"].firstMatch
+        hold(vocab, "Move to…", opens: now)
         // a menu row tapped while the menu is still opening can be dropped on a slow runner (Nov 25): hold again once
-        if !now.waitForExistence(timeout: 10) { hold(vocab, "Move to…") }
+        if !now.waitForExistence(timeout: 10) { hold(vocab, "Move to…", opens: now) }
         XCTAssertTrue(now.waitForExistence(timeout: 15), "Move to… didn't open")
         XCTAssertTrue(now.label.contains("Spanish"), "Move to… doesn't say where it is now: " + now.label)
         let schoolArrow = app.buttons["move-arrow-School"].firstMatch
@@ -171,7 +178,7 @@ final class NotebookFindTests: XCTestCase {
 
         // 5. The next Move to… (from the pinned row) offers Week 2 in Recent
         reach(pinned, "the pinned Verbs")
-        hold(pinned, "Move to…")
+        hold(pinned, "Move to…", opens: app.staticTexts["move-now-in"].firstMatch)
         XCTAssertTrue(app.staticTexts["move-now-in"].firstMatch.waitForExistence(timeout: 10), "Move to… didn't open again")
         XCTAssertTrue(app.buttons["move-place-Week 2"].firstMatch.waitForExistence(timeout: 5), "Week 2 isn't in Move to…'s Recent")
         sleep(1)
