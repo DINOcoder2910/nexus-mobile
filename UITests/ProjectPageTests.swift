@@ -85,28 +85,37 @@ class ProjectPageTests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "project-log-entry", "Widget slow")).firstMatch.exists, "the blocker in the log")
         shot("project-log")
 
-        // answering: the note gets it, the question is ticked and leaves
-        let box = el("project-answer-box")
-        reveal(box)
-        XCTAssertTrue(box.isHittable, "no answer box")
-        box.tap()
-        box.typeText("Yes, the last three")
-        XCTAssertTrue(((box.value as? String) ?? "").contains("last three"), "the typed answer isn't in the box: \(box.value ?? "nil")")
-        let send = el("project-answer")
-        if !send.isHittable { reveal(send) } // the keyboard can cover it
-        send.tap()
+        // answering: the note gets it, the question is ticked and leaves. The sample data can hold other questions above
+        // ours (train 1 added "Should the iPad keep the laptop's order for Home?"), and the first box answers the first
+        // question: answer from the top, one at a time, until ours has gone; each answer must take one question away.
         let question = app.staticTexts["Show the log on the iPhone too?"].firstMatch
-        var waited = 0
-        while question.exists && waited < 15 {
-            sleep(1); waited += 1
-            // the first tap can land while the keyboard is still moving: tap Answer again if it is still there and on
-            if waited % 5 == 0 && question.exists && send.exists && send.isEnabled {
-                if !send.isHittable { reveal(send) }
-                if send.isHittable { send.tap() }
+        let boxes = app.descendants(matching: .any).matching(identifier: "project-answer-box")
+        var answered = 0
+        while question.exists && answered < 4 {
+            let before = boxes.count
+            let box = boxes.firstMatch
+            reveal(box)
+            XCTAssertTrue(box.isHittable, "no answer box")
+            box.tap()
+            box.typeText("Yes, the last three")
+            XCTAssertTrue(((box.value as? String) ?? "").contains("last three"), "the typed answer isn't in the box: \(box.value ?? "nil")")
+            let send = app.descendants(matching: .any).matching(identifier: "project-answer").firstMatch
+            if !send.isHittable { reveal(send) } // the keyboard can cover it
+            send.tap()
+            var waited = 0
+            while boxes.count >= before && waited < 15 {
+                sleep(1); waited += 1
+                // the first tap can land while the keyboard is still moving: tap Answer again if it is still on
+                if waited % 5 == 0 && boxes.count >= before && send.exists && send.isEnabled {
+                    if !send.isHittable { reveal(send) }
+                    if send.isHittable { send.tap() }
+                }
             }
+            XCTAssertLessThan(boxes.count, before, "the answered question is still there (\(before) questions before)")
+            if boxes.count >= before { break }
+            answered += 1
         }
-        let note = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", "Answered", "question")).allElementsBoundByIndex.map(\.label)
-        XCTAssertFalse(question.exists, "the answered question is still there; box: \(box.exists ? "\(box.value ?? "nil")" : "gone"), notes: \(note)")
+        XCTAssertFalse(question.exists, "the answered question is still there after \(answered) answers")
         shot("project-answered")
     }
 }
