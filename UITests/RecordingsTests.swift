@@ -1,4 +1,4 @@
-// covers: Sources/Recordings/**, NC/{Recording,Recordings,SpeechJoin,WavRepair}.swift, Sources/Tutor/BoardRecorder.swift
+// covers: Sources/Recordings/**, NC/{Recording,Recordings,SpeechJoin,WavRepair,ClassPage}.swift, Sources/Tutor/BoardRecorder.swift
 import XCTest
 import UIKit
 
@@ -179,6 +179,38 @@ class RecordingsTests: XCTestCase {
         shot("rec-12-live-buttons")
         app.buttons["rec-stop"].firstMatch.tap()
         XCTAssertTrue(app.buttons["rec-start-class"].firstMatch.waitForExistence(timeout: 10), "recording didn't stop")
+    }
+
+    /// A recorded class on Accept (as the laptop's, Dec 2): its flashcards ticked on the review, then a page in the subject's
+    /// notebook under Classes and the cards in its "From classes" deck, listed on the filed page.
+    func testClassPage() {
+        launch()
+        openRecordings()
+        let lesson = app.buttons["rec-row-Redox: writing half-equations"].firstMatch
+        XCTAssertTrue(lesson.waitForExistence(timeout: 15), "the seeded class isn't listed")
+        lesson.tap()
+        let card = app.descendants(matching: .any)["rec-card"].firstMatch
+        _ = app.staticTexts["Summary"].firstMatch.waitForExistence(timeout: 15)
+        reveal(card, 12)
+        XCTAssertTrue(card.exists, "no flashcards on the class's review")
+        sleep(1)
+        shot("rec-class-1-cards")
+        let accept = app.buttons["rec-accept"].firstMatch
+        reveal(accept, 12)
+        XCTAssertTrue(accept.exists, "no Accept on the class")
+        accept.tap()
+        _ = app.staticTexts["Summary"].firstMatch.waitForExistence(timeout: 15)
+        let page = app.buttons["rec-class-page"].firstMatch
+        reveal(page, 14)
+        XCTAssertTrue(page.exists, "accepting didn't make the class's page")
+        XCTAssertTrue(app.descendants(matching: .any)["rec-class-cards"].firstMatch.exists, "the flashcards didn't go into the deck")
+        sleep(1)
+        shot("rec-class-2-filed")
+        guard !phone else { return }
+        page.tap()
+        XCTAssertTrue(app.buttons["Close the board"].firstMatch.waitForExistence(timeout: 15), "the class's page didn't open")
+        sleep(2)
+        shot("rec-class-3-page")
     }
 
     /// A board's Record (Dec 5 2026): a class recording that keeps going when the board closes. The board's bar shows it with Notes

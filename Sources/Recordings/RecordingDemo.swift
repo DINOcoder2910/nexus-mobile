@@ -61,7 +61,10 @@ enum RecordingDemo {
               dates: [.init(what: "Redox quiz", date: Days.add(Days.today(), 6), time: "09:10", at: 2860)],
               classNotes: .init(unit: "R3.2", taught: "1. Oxidation states as bookkeeping\n2. Half-equations: atoms, then O with water, then H with H⁺, then charge with electrons\n3. Combining two half-equations",
                                 examples: ["MnO₄⁻ → Mn²⁺ in acid", "Fe²⁺ → Fe³⁺, then combined with the permanganate"],
-                                teaching: "Mr Hale uses the order **atoms, O, H, charge** every time and makes the class say it out loud. He checks each half-equation by adding up the charges on both sides, and warns that the electrons go on the left for a reduction."),
+                                teaching: "Mr Hale uses the order **atoms, O, H, charge** every time and makes the class say it out loud. He checks each half-equation by adding up the charges on both sides, and warns that the electrons go on the left for a reduction.",
+                                cards: [.init(front: "The order for balancing a half-equation in acid", back: "Atoms, then O with H₂O, then H with H⁺, then charge with e⁻"),
+                                        .init(front: "Which side do the electrons go on in a reduction?", back: "The left: the species gains electrons"),
+                                        .init(front: "MnO₄⁻ → Mn²⁺ in acid, balanced", back: "MnO₄⁻ + 8H⁺ + 5e⁻ → Mn²⁺ + 4H₂O")]),
               model: "claude-sonnet-5-5", made: Recordings.iso(Date()))
     }
 
