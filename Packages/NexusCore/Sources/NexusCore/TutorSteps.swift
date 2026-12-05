@@ -21,7 +21,7 @@ public enum TutorSteps {
     /// (angle: a right-angle square or an arc at a corner; yourturn: the tutor stops and the student writes the next step)
     public static let stepTypes = blockTypes + lineTypes + markTypes + ["angle", "erase", "yourturn"]
     /// The widgets drawn as pictures by the laptop's own code (Sources/Render, nexus desktop/src/tutor/widgets.ts and diagrams.ts).
-    public static let pictureWidgets = ["vectors", "forces", "circuit", "econ", "titration", "beam", "shaft", "stress", "mohr", "energy", "boltzmann", "orbitals", "galvanic", "spectrum", "phase", "equilibrium", "field", "wave", "projectile", "bornhaber", "lens", "pv", "unitcircle", "truss", "fourier", "argand", "bode", "taylor", "riemann", "buckling", "wall", "vibration", "kinetics", "slopefield", "distribution", "rc", "phasor", "vectorfield", "pipe", "section", "mo"]
+    public static let pictureWidgets = ["vectors", "forces", "circuit", "econ", "titration", "beam", "shaft", "stress", "mohr", "energy", "boltzmann", "orbitals", "galvanic", "spectrum", "phase", "equilibrium", "field", "wave", "projectile", "bornhaber", "lens", "pv", "unitcircle", "truss", "fourier", "argand", "bode", "taylor", "riemann", "buckling", "wall", "vibration", "kinetics", "slopefield", "distribution", "rc", "phasor", "vectorfield", "pipe", "section", "mo", "phaseportrait", "contour", "crystalfield", "blackbody"]
     /// The ones that may be `brief`: shown while their sentence is said, then gone.
     public static let briefTypes = ["arrow", "line"] + markTypes + ["angle"]
     public static let screenTypes = ["point", "circle", "underline", "highlight"]
@@ -512,6 +512,10 @@ public enum TutorSteps {
             case "pipe": w = 680; h = 450
             case "section": w = 640; h = 420
             case "mo": w = 600; h = 470
+            case "phaseportrait": w = 660; h = 496
+            case "contour": w = 690; h = 532
+            case "crystalfield": w = 640; h = 420
+            case "blackbody": w = 720; h = 386
             default: break
             }
             let ww: Double = s.w ?? w

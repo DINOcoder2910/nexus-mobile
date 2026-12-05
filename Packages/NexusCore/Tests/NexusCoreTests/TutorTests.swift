@@ -89,6 +89,7 @@ final class TutorTests: XCTestCase {
                     #"{"type":"widget","kind":"kinetics","id":"k1","order":1}"#, #"{"type":"widget","kind":"slopefield","id":"s1","dy":"x - y"}"#, #"{"type":"widget","kind":"distribution","id":"d1","dist":"normal"}"#,
                     #"{"type":"widget","kind":"rc","id":"rc1","R":1000,"C":0.001}"#, #"{"type":"widget","kind":"phasor","id":"ph1","R":10,"f":50}"#,
                     #"{"type":"widget","kind":"vectorfield","id":"vf1","F":["-y","x"]}"#, #"{"type":"widget","kind":"pipe","id":"pi1","d1":0.1}"#, #"{"type":"widget","kind":"section","id":"se1","shape":"I"}"#, #"{"type":"widget","kind":"mo","id":"mo1","molecule":"O2"}"#,
+                    #"{"type":"widget","kind":"phaseportrait","id":"pp1","A":[[1,1],[4,1]]}"#, #"{"type":"widget","kind":"contour","id":"ct1","f":"x^2 + y^2"}"#, #"{"type":"widget","kind":"crystalfield","id":"cf1","d":6}"#, #"{"type":"widget","kind":"blackbody","id":"bb1","T":[5800]}"#,
                     #"{"type":"widget","kind":"truss","id":"t1","nodes":{"A":[0,0],"B":[3,0],"C":[1.5,2]},"members":[["A","B"],["A","C"],["B","C"]],"supports":{"A":"pin","B":"roller"},"loads":[{"at":"C","fy":-12}]}"#] {
             XCTAssertNotNil(step(raw), raw)
         }
