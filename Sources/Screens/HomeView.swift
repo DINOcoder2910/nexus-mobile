@@ -59,6 +59,7 @@ struct HomeView: View {
             .refreshable { store.reload() }
             .task { await MailService.shared.lookNeedsReply() }
             .task(id: store.today) { await DayLibrary.shared.load(store) }
+            .task(id: store.snapshot.loadedAt) { await ProjectQuestionsModel.shared.load(store) }
         }
         .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle("Home")
