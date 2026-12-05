@@ -45,7 +45,11 @@ struct OralPage: View {
         return List {
             Section {
                 NavigationLink { OralPracticePage(workstreamId: w.id) } label: {
-                    OralGo(icon: "person.wave.2", title: "Practice an oral", detail: "With the examiner's voice: a picture, the prep, three parts, then Claude marks it")
+                    if OralPracticeRun.kept[w.id]?.live == true {
+                        OralGo(icon: "record.circle", title: "Back to your oral", detail: "It is still going: pick up where you were")
+                    } else {
+                        OralGo(icon: "person.wave.2", title: "Practice an oral", detail: "With the examiner's voice: a picture, the prep, three parts, then Claude marks it")
+                    }
                 }
                 .disabled(!lib.canWrite(store))
                 .accessibilityIdentifier("oral-practice-row")

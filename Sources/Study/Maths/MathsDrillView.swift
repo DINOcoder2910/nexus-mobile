@@ -19,13 +19,20 @@ struct MathsDrillView: View {
     @State private var rounds = 0
     @State private var loaded = false
     @State private var pick: [String] = []
-    @State private var items: [Item]?
-    @State private var at = 0
-    @State private var answers: [Answer] = []
-    @State private var shown: Int?
-    @State private var over = false
-    @State private var endAt = Date()
-    @State private var shownAt = Date()
+    /// the round lives outside the page (MathsDrillRound.kept), so another place and back finds it going (Dec 5 2026)
+    @State private var round: MathsDrillRound
+    private var items: [Item]? { get { round.items } nonmutating set { round.items = newValue } }
+    private var at: Int { get { round.at } nonmutating set { round.at = newValue } }
+    private var answers: [Answer] { get { round.answers } nonmutating set { round.answers = newValue } }
+    private var shown: Int? { get { round.shown } nonmutating set { round.shown = newValue } }
+    private var over: Bool { get { round.over } nonmutating set { round.over = newValue } }
+    private var endAt: Date { get { round.endAt } nonmutating set { round.endAt = newValue } }
+    private var shownAt: Date { get { round.shownAt } nonmutating set { round.shownAt = newValue } }
+
+    init(workstreamId: String) {
+        self.workstreamId = workstreamId
+        _round = State(initialValue: MathsDrillRound.take(workstreamId))
+    }
     @State private var problem: String?
 
     private var lib: MathsPrepLibrary { MathsPrepLibrary.shared }
@@ -46,6 +53,8 @@ struct MathsDrillView: View {
         .navigationTitle("No-calculator drill")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: lib.version) { await load() }
+        // a round seen to its end starts fresh next time
+        .onDisappear { if over || items == nil { MathsDrillRound.kept[workstreamId] = nil } }
     }
 
     private func load() async {
@@ -74,6 +83,7 @@ struct MathsDrillView: View {
             at = 0; answers = []; shown = nil; over = false
             endAt = Date().addingTimeInterval(Self.roundSeconds)
             shownAt = Date()
+            RunningNow.shared.put(.init(id: "drill:" + workstreamId, label: "Maths drill", detail: "No-calculator round", until: endAt, since: nil, screen: .studyPage(workstreamId)))
             problem = nil
         case .failure(let e):
             problem = "\(e)"
@@ -83,6 +93,7 @@ struct MathsDrillView: View {
     private func finish() {
         guard !over else { return }
         over = true
+        RunningNow.shared.clear("drill:" + workstreamId)
         guard !answers.isEmpty else { return }
         let list: [JSONValue] = answers.map { a in .object([("skill", .string(a.skill)), ("right", .bool(a.right)), ("ms", .number(Double(a.ms)))]) }
         lib.change(store, workstreamId, "mathsPrepDrillDone", [("at", .number(MathsPrepLibrary.nowMs)), ("answers", .array(list))], file: MathsPrepLibrary.drillFile)
@@ -134,7 +145,7 @@ struct MathsDrillView: View {
                         }
                         .frame(height: 4)
                     }
-                    .onChange(of: left <= 0) { _, out in if out { finish() } }
+                    .onChange(of: left <= 0, initial: true) { _, out in if out { finish() } }
                 }
                 VStack(spacing: 22) {
                     Text(name(item.skill).uppercased()).font(.nx(.caption, .medium)).kerning(0.6).foregroundStyle(.secondary)
@@ -426,4 +437,30 @@ struct MxRow: View {
             return AnyView(MxRow(nodes: a, size: size * 0.66).offset(y: size * 0.28).padding(.bottom, size * 0.14))
         }
     }
+}
+
+/// A drill round under way in a subject, kept while you look at another place (MathsDrillView reads and writes it).
+@MainActor
+@Observable
+final class MathsDrillRound {
+    static var kept: [String: MathsDrillRound] = [:]
+    /// the subject's round, or a new one
+    static func take(_ workstreamId: String) -> MathsDrillRound {
+        if let r = kept[workstreamId] { return r }
+        let r = MathsDrillRound()
+        kept[workstreamId] = r
+        return r
+    }
+    /// a round under way in the subject (its tool says "Back to your round")
+    static func going(_ workstreamId: String) -> Bool {
+        guard let r = kept[workstreamId] else { return false }
+        return r.items != nil && !r.over
+    }
+    var items: [MathsDrillView.Item]?
+    var at = 0
+    var answers: [MathsDrillView.Answer] = []
+    var shown: Int?
+    var over = false
+    var endAt = Date()
+    var shownAt = Date()
 }

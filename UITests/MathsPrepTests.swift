@@ -169,6 +169,14 @@ final class MathsPrepTests: XCTestCase {
             if a.waitForExistence(timeout: 5) { a.tap() }
             sleep(2)
         }
+        // the round lives on while you look elsewhere: the sidebar's Running now row (when the sidebar shows), and the drill
+        // takes the same round back instead of a new one (Dec 5 2026)
+        if el("running-now").waitForExistence(timeout: 5) { shot("pad-running-now") }
+        back()
+        XCTAssertTrue(el("mp-drill").waitForExistence(timeout: 10), "not back on Practice papers from the round")
+        el("mp-drill").tap()
+        XCTAssertTrue(el("dr-ask").waitForExistence(timeout: 10), "the round going didn't come back")
+        XCTAssertFalse(el("dr-start").exists, "a new round instead of the one going")
         tap("dr-stop", "no Stop")
         // the round's section carries "dr-done", which its texts take over (the score's own "dr-score" doesn't show; PR #88's run)
         XCTAssertTrue(el("dr-done").waitForExistence(timeout: 10), "no score after the round")
