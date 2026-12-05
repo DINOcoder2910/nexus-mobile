@@ -18,6 +18,20 @@ class RecordingsTests: XCTestCase {
         XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
     }
 
+    /// Nothing carries over to the next test on this simulator: a recording left running (a failed step) is stopped, and a system
+    /// alert left up is answered, since both outlive the app.
+    override func tearDownWithError() throws {
+        if app.state == .runningForeground {
+            for id in ["rec-pill-stop", "rec-stop", "board-rec-stop"] {
+                let b = app.buttons[id].firstMatch
+                if b.exists && b.isHittable { b.tap(); sleep(1); break }
+            }
+            app.terminate()
+        }
+        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        if ask.exists { ask.buttons.element(boundBy: 0).tap() }
+    }
+
     func launch(_ extra: [String] = []) {
         app.launchArguments = ["-NexusTestRecordings"] + extra
         app.launch()
