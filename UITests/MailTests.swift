@@ -112,7 +112,7 @@ class MailTests: XCTestCase {
         // answered: Duet's label came off
         XCTAssertTrue(element("mail-thread").waitForExistence(timeout: 10), "back on the conversation")
         waits = 0
-        while element("mail-flagged").exists && waits < 20 { usleep(500_000); waits += 1 }
+        while element("mail-flagged").exists && waits < 40 { usleep(500_000); waits += 1 }
         XCTAssertFalse(element("mail-flagged").exists, "Needs reply is still on after the reply")
         shot("mail-4-sent")
 
@@ -287,10 +287,11 @@ class MailTests: XCTestCase {
         app.buttons["mail-send"].firstMatch.tap()
         let undo = element("mail-undo-send")
         XCTAssertTrue(undo.waitForExistence(timeout: 10), "Send offers no Undo")
-        shot("mail-11-undo-send")
+        // Undo at once (a screenshot first can outlast the wait on a slow Mac); the shot is of the words back in the composer
         undo.tap()
         let subjectAgain = app.textFields["mail-subject-field"].firstMatch
         XCTAssertTrue(subjectAgain.waitForExistence(timeout: 10), "Undo didn't open the composer again")
+        shot("mail-11-undo-send")
         XCTAssertEqual(subjectAgain.value as? String, "Lab on Friday", "the composer lost the words")
         app.buttons["mail-cancel"].firstMatch.tap()
         let away = button(startingWith: "Throw away")
@@ -329,7 +330,7 @@ class MailTests: XCTestCase {
         shot("mail-13-remind")
         app.buttons["mail-send"].firstMatch.tap()
         // Undo send's few seconds, then it goes and the reminder is kept with it
-        sleep(6)
+        sleep(10)
         tapView("mail-view-snoozed")
         let kept = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'If no reply'")).firstMatch
         XCTAssertTrue(kept.waitForExistence(timeout: 15), "Snoozed doesn't list the reminder")

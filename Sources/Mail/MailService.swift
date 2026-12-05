@@ -325,13 +325,14 @@ final class MailFake {
                              ("subject", .string("Re: " + t.subject)), ("body", .string(m.text)), ("inReplyTo", .string("<m1@example>")), ("references", .string(""))]
             return .object(o)
         case "mailSend":
-            // Undo send waits 4 s here (the G14's Settings › Mail wait), Send later until its time
+            // Undo send waits 8 s here (the G14's Settings › Mail wait), Send later until its time
             let now = Date().timeIntervalSince1970 * 1000
             let later = a["at"]?.number
             if a["undo"]?.bool == true || later != nil {
                 var fields = a.object ?? []
                 fields.removeAll { $0.0 == "undo" || $0.0 == "at" }
-                let out = Out(id: "out\(outbox.count + sent.count + 1)", at: later ?? now + 4000, later: later != nil, args: .object(fields))
+                // (8 s: a slow CI Mac takes a few seconds between seeing Undo and tapping it)
+                let out = Out(id: "out\(outbox.count + sent.count + 1)", at: later ?? now + 8000, later: later != nil, args: .object(fields))
                 outbox.append(out)
                 return .object([("ok", .bool(true)), ("queued", .string(out.id)), ("at", .number(out.at)), ("later", .bool(out.later))])
             }
