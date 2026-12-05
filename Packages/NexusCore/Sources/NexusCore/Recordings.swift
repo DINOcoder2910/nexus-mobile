@@ -1,4 +1,5 @@
 import Foundation
+import NexusRust
 
 /// Recordings: an in-person meeting, a class, a call or a screen, recorded on one device, turned into words on that device, then read
 /// by Claude, who prepares a title, a subject, a summary, tasks and dates. Nothing is filed until the user accepts it (review first,
@@ -193,6 +194,7 @@ public enum Recordings {
 
     /// A pin's kind as the buttons and the summary say it.
     public static func pinLabel(_ kind: String) -> String {
+        if let v = core("pinLabel", [("kind", .string(kind))])?.string { return v }
         switch kind {
         case "lost": return "Lost me"
         case "exam": return "Exam tip"
@@ -230,6 +232,7 @@ public enum Recordings {
 
     /// At most 140 characters, cut at a word with "…".
     public static func pinSaid(_ text: String) -> String {
+        if let v = core("pinSaid", [("text", .string(text))])?.string { return v }
         let t = text.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
         if t.count <= 140 { return t }
         var cut = String(t.prefix(139))
@@ -710,6 +713,13 @@ public enum Recordings {
 
     /// The JSON object in Claude's answer (bare, or in a ``` fence, with words around it).
     public static func parseReply(_ text: String, subjects: Set<String>?) -> Proposal? {
+        // the laptop's reading of the answer (recordings.rs parse_reply), when this build's library has it
+        var args: [(String, JSONValue)] = [("text", .string(text))]
+        if let subjects { args.append(("subjects", .array(subjects.sorted().map { .string($0) }))) }
+        if hasCore {
+            guard let v = core("parseReply", args) else { return nil }
+            return Proposal(json: v, subjects: subjects)
+        }
         var t = text
         if let f = t.range(of: "```") {
             var rest = t[f.upperBound...]
@@ -756,6 +766,10 @@ public enum Recordings {
 
     /// The task's note: where it came from.
     public static func taskNote(_ t: ProposedTask, title: String, path: String) -> String {
+        var task: [(String, JSONValue)] = [("title", .string(t.title))]
+        if let at = t.at { task.append(("at", .number(at))) }
+        if let note = t.note { task.append(("note", .string(note))) }
+        if let v = core("taskNote", [("task", .object(task)), ("title", .string(title)), ("path", .string(path))])?.string { return v }
         var n = "From the recording “\(title)”" + (t.at.map { " at \(clock($0))" } ?? "") + " (\(path))."
         if let x = t.note, !x.isEmpty { n = x + "\n" + n }
         return n
@@ -765,6 +779,14 @@ public enum Recordings {
     /// `moments`: the proposal's; the "lost" ones are listed, so the tutor knows where the user got lost.
     public static func addTeaching(_ existing: String?, subjectName: String, date: String, title: String, path: String, notes c: ClassNotes,
                                    moments: [Moment] = []) -> String {
+        var notes: [(String, JSONValue)] = [("taught", .string(c.taught)), ("teaching", .string(c.teaching)), ("examples", .array(c.examples.map { .string($0) }))]
+        if let unit = c.unit { notes.append(("unit", .string(unit))) }
+        var said: [JSONValue] = []
+        for m in moments { said.append(.object([("at", .number(m.at)), ("kind", .string(m.kind)), ("what", .string(m.what))])) }
+        var args: [(String, JSONValue)] = [("subjectName", .string(subjectName)), ("date", .string(date)), ("title", .string(title)), ("path", .string(path)),
+                                           ("class", .object(notes)), ("moments", .array(said))]
+        if let existing { args.append(("existing", .string(existing))) }
+        if let v = core("addTeaching", args)?.string { return v }
         let head = "# How \(subjectName) is taught\n\nWhat each recorded class showed about how it is taught, newest first. The tutor reads this to explain things the way your class does.\n"
         var body = (existing ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if body.isEmpty { body = head.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -825,12 +847,33 @@ public enum Recordings {
         }
     }
 
+    // MARK: the shared core
+
+    /// One of the recording format's rules as the laptop runs it (the Rust core's recordings.rs, by name through `recordingsCall`):
+    /// nil when the answer is null, as from a library without that rule (the Swift below is then used).
+    static func core(_ name: String, _ args: [(String, JSONValue)]) -> JSONValue? {
+        guard let v = RustCore.json(recordingsCall(name: name, args: JSONValue.object(args).text)) else { return nil }
+        if case .null = v { return nil }
+        return v
+    }
+
+    /// Whether this build's library answers the recording rules (it knows the clock).
+    static let hasCore: Bool = core("clock", [("seconds", .number(75))])?.string == "1:15"
+
+    /// A moment for the core's day and stamp rules: seconds since 1970 and the zone's minutes from UTC then.
+    static func moment(_ d: Date, _ zone: TimeZone) -> [(String, JSONValue)] {
+        let unix = d.timeIntervalSince1970.rounded(.down)
+        let offset = Double(zone.secondsFromGMT(for: d) / 60)
+        return [("unix", .number(unix)), ("offset", .number(offset))]
+    }
+
     // MARK: helpers
 
     static func r1(_ x: Double) -> Double { (x * 10).rounded() / 10 }
 
     /// 75 -> "1:15", 3725 -> "1:02:05".
     public static func clock(_ seconds: Double) -> String {
+        if seconds.isFinite, let v = core("clock", [("seconds", .number(seconds))])?.string { return v }
         let s = Int(max(0, seconds.rounded(.down)))
         let h = s / 3600, m = (s % 3600) / 60, sec = s % 60
         return h > 0 ? String(format: "%d:%02d:%02d", h, m, sec) : String(format: "%d:%02d", m, sec)
@@ -878,6 +921,7 @@ public enum Recordings {
 
     /// "Sat 21 Nov 2026, 14:30" in the device's time zone (fixed English names: the Rust core writes the same).
     public static func localStamp(_ d: Date, zone: TimeZone = .current) -> String {
+        if let v = core("localStamp", moment(d, zone))?.string { return v }
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = zone; f.dateFormat = "EEE d MMM yyyy, HH:mm"
         return f.string(from: d)
@@ -885,6 +929,7 @@ public enum Recordings {
 
     /// YYYY-MM-DD in the device's time zone.
     public static func localDay(_ d: Date, zone: TimeZone = .current) -> String {
+        if let v = core("localDay", moment(d, zone))?.string { return v }
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = zone; f.dateFormat = "yyyy-MM-dd"
         return f.string(from: d)
