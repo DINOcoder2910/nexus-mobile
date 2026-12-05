@@ -37,6 +37,7 @@ final class YourDayTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Today"].firstMatch.waitForExistence(timeout: 30), "the sidebar isn't up")
         sidebar("Today")
         XCTAssertTrue(el("morning-plan").waitForExistence(timeout: 20), "Today has no morning plan")
+        XCTAssertTrue(el("morning-again").exists, "the morning plan has no Draft again")
         XCTAssertTrue(el("finals-exam").waitForExistence(timeout: 5), "Today has no finals")
         XCTAssertTrue(el("shutdown-strip").exists, "Today has no shutdown strip at 21:30")
         sleep(1)
