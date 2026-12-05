@@ -317,7 +317,12 @@ enum TestHooks {
         }
         // a paper already sat (yesterday): the finals ask how it went
         _ = try? b.call("examSet", [("subject", .string("physics-hl")), ("date", .string(Days.add(store.today, -1))), ("time", .string("09:00")), ("paper", .string("Paper 1"))], folder: root)
-        _ = try? b.call("examSet", [("subject", .string("chemistry-hl")), ("date", .string(Days.add(store.today, 3))), ("time", .string("09:00")), ("paper", .string("Paper 1"))], folder: root)
+        // `-NexusTestPaperDay` too: Chemistry's paper is today at 23:00 in Hall B (the paper day card), not in 3 days
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestPaperDay") {
+            _ = try? b.call("examSet", [("subject", .string("chemistry-hl")), ("date", .string(store.today)), ("time", .string("23:00")), ("paper", .string("Paper 1")), ("room", .string("Hall B"))], folder: root)
+        } else {
+            _ = try? b.call("examSet", [("subject", .string("chemistry-hl")), ("date", .string(Days.add(store.today, 3))), ("time", .string("09:00")), ("paper", .string("Paper 1"))], folder: root)
+        }
         _ = try? b.call("examSet", [("subject", .string("physics-hl")), ("date", .string(Days.add(store.today, 6))), ("paper", .string("Paper 2"))], folder: root)
         try? FileManager.default.removeItem(at: root.appendingPathComponent("claude/morning"))
         store.reload()
