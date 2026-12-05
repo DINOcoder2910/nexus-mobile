@@ -274,6 +274,8 @@ struct MsgChat: View {
     @State private var polling = false
     /// messages whose ||spoilers|| were tapped open
     @State private var unspoiled: Set<String> = []
+    /// a message to scroll to (a reply's quote was tapped)
+    @State private var jumpTo: String?
     @Environment(NexusStore.self) private var store
     private let quick = ["👍", "❤️", "😂", "😮", "😢", "🙏"]
 
@@ -318,6 +320,7 @@ struct MsgChat: View {
                     .accessibilityIdentifier("msg-log")
                     .onAppear { proxy.scrollTo("end", anchor: .bottom) }
                     .onChange(of: items.count) { _, _ in withAnimation { proxy.scrollTo("end", anchor: .bottom) } }
+                    .onChange(of: jumpTo) { _, to in if let to { withAnimation { proxy.scrollTo(to, anchor: .center) }; jumpTo = nil } }
                 }
             }
             if let error { Text(error).font(.nx(.footnote)).foregroundStyle(Theme.late).padding(.horizontal, 14).padding(.top, 4) }
@@ -422,6 +425,9 @@ struct MsgChat: View {
                         }
                         .padding(6).frame(maxWidth: .infinity, alignment: .leading)
                         .background(RoundedRectangle(cornerRadius: 8).fill(Kit.ink.opacity(0.06)))
+                        // a tap goes to the message it answers (as the laptop)
+                        .onTapGesture { if let r = m.replyId { jumpTo = r } }
+                        .accessibilityIdentifier("msg-quote")
                     }
                     if let f = m.file, !m.deleted { MsgFileBody(conv: conv, id: m.id, file: f) }
                     if m.deleted {

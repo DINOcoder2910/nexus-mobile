@@ -71,6 +71,8 @@ public struct MsgItem: Identifiable, Equatable {
     public var file: MsgFile?
     public var broken: Bool
     public var replyName: String?
+    /// the id of the message this one answers (a tap on the quote goes there)
+    public var replyId: String? = nil
     public var replyText: String?
     public var edited: Bool
     public var deleted: Bool
@@ -213,6 +215,7 @@ public enum MsgModel {
                                     card: str(b?["card"], "kind") == "task" ? MsgCard(title: str(b?["card"], "title"), due: b?["card"]?["due"]?.string) : nil))
                 if timer > 0 { msgs[msgs.count - 1].expires = when + timer * 1000 }
                 msgs[msgs.count - 1].link = MsgLink(b?["link"])
+                if replyName != nil { msgs[msgs.count - 1].replyId = b?["reply"]?.string }
             case "timer":
                 timer = max(0, b?["secs"]?.number ?? 0)
                 let who = from == me ? "You" : nameOf(from)
