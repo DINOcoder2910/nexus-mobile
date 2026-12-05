@@ -60,6 +60,14 @@ struct GuideView: View {
 
     var body: some View {
         List {
+            Section {
+                NavigationLink { FeaturesView() } label: {
+                    Label("Everything Nexus can do", systemImage: "sparkles.rectangle.stack").font(.nx(.body, .semibold))
+                }
+                .accessibilityIdentifier("guide-features")
+            } footer: {
+                Text("Every feature on the laptop, iPad and iPhone: what it does, where it is, one thing to try, and what's new this week.")
+            }
             ForEach(Self.parts) { p in
                 Section {
                     Text(.init(p.text)).font(.nx(.callout)).fixedSize(horizontal: false, vertical: true)
