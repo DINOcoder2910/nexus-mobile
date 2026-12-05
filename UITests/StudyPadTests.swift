@@ -90,6 +90,7 @@ final class StudyPadTests: XCTestCase {
         XCTAssertTrue(reachUnits(timeout: 10), "no units on the Study page")
         tap("units-update-open", "no Update what's covered", in: app.collectionViews.firstMatch)
         XCTAssertTrue(el("units-update-R1.2-done").waitForExistence(timeout: 8), "the sheet has no R1.2 row")
+        XCTAssertTrue(el("units-update-claude").exists, "the sheet has no Ask Claude from my notes")
         // whatever R1.2 is, set it to another status
         let to = el("units-update-R1.2-done").isSelected ? "partial" : "done"
         el("units-update-R1.2-\(to)").tap()
