@@ -25,6 +25,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDrop") { dropFiles(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestProject") { sideProject(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestYourDay") { yourDay(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestSchoolDay") { schoolDay(store); return }
         guard ProcessInfo.processInfo.arguments.contains("-NexusTestPdfBoard") else { return }
         if !store.snapshot.isDataFolder { store.makeSample() }
         sharedPens(store)
@@ -332,6 +333,23 @@ enum TestHooks {
         b.changed(nil)
         _ = try? b.call("morningSet", [("by", .string("claude")), ("say", .string("A light day before the Chemistry paper: two blocks, then cards.")), ("place", .array(place))], folder: root)
         store.reload()
+    }
+
+    /// `-NexusTestSchoolDay`: sample data, then Chemistry HL today 09:00-10:00 in Room 204 and Physics HL at 11:00 (events.yaml),
+    /// one Chemistry task due today, and the backend's clock at 09:20, in the Chemistry lesson (UITests/SchoolDayTests).
+    static func schoolDay(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let root = store.folder, b = SharedBackend.shared, d = store.today
+        let events = "events:\n  - title: Chemistry HL\n    date: \(d)\n    start: \"09:00\"\n    end: \"10:00\"\n    where: Room 204\n"
+            + "  - title: Physics HL\n    date: \(d)\n    start: \"11:00\"\n    end: \"12:00\"\n"
+            + "  - title: Chemistry HL\n    date: \(Days.add(d, 1))\n    start: \"09:00\"\n    end: \"10:00\"\n"
+        try? events.write(to: root.appendingPathComponent("events.yaml"), atomically: true, encoding: .utf8)
+        if !store.snapshot.tasks.values.contains(where: { $0.text == "Hand in the titration sheet" && !$0.done }) {
+            _ = store.add(title: "Hand in the titration sheet", workstream: "chemistry-hl", due: d)
+        }
+        store.reload()
+        b.changed(nil)
+        _ = try? b.call("setNow", [("now", .string("09:20"))], folder: root)
     }
 
     static func dropFiles(_ store: NexusStore) {
