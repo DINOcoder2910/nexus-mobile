@@ -245,6 +245,10 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     var inkTrail: [(drawing: PKDrawing, offset: CGPoint)] = []
     /// the ink as it is now (the next change pushes it onto the trail)
     var inkNow: (drawing: PKDrawing, offset: CGPoint)?
+    /// The paper's questions and answers (`sheetMap`), read once per PDF; the question the markscheme beside the board is at
+    /// (it follows the board's scrolling to the next question: BoardController+Sheets markschemeFollow).
+    var sheetMaps: [String: JSONValue] = [:]
+    var markschemeQ: String?
 
     /// The ink was set by the board itself (opened, restored, shifted): what the trail compares the next change with.
     func noteInk() { inkNow = (canvas.drawing, offset) }
@@ -559,6 +563,8 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) { syncWorld() }
+    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) { if !decelerate { markschemeFollow() } }
+    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { markschemeFollow() }
     func scrollViewDidZoom(_ scrollView: UIScrollView) { syncWorld(); showSelection() }
     func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) {
         updateContentSize()
