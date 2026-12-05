@@ -245,6 +245,7 @@ extension BoardController {
         canvas.drawing = ledger.drawing(content.strokes, offset: offset)
         strokeCount = canvas.drawing.strokes.count
         shifting = false
+        noteInk()
     }
 
     /// Undo for a change to ink and items together.
