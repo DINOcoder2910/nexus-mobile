@@ -1,4 +1,4 @@
-// covers: Sources/Study/{BankLibrary,BankQuestionView,BankView,BankQuestionCard,BookletPane,StudyPage,PractiseNow,CramView}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap,Sheets}.swift, Sources/Boards/SideBySide.swift, NC/MarkschemeAt.swift, NC/{SharedBackend,Booklets,Paper}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
+// covers: Sources/Study/{BankLibrary,BankQuestionView,BankView,BankQuestionCard,BookletPane,StudyPage,PractiseNow,CramView}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap,Sheets,Sitting}.swift, Sources/Boards/SideBySide.swift, NC/MarkschemeAt.swift, NC/PaperSitting.swift, NC/{SharedBackend,Booklets,Paper}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
 import XCTest
 
 /// The question bank on the iPad (Nov 23 2026), as on the laptop: Study's Question bank (the papers, Working on, the questions with their
@@ -23,6 +23,40 @@ final class BankTests: XCTestCase {
     }
 
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
+
+    /// Study's units, below the subject's tools (StudyShelf.swift)
+    func reachUnits(timeout: TimeInterval = 10) -> Bool { reachRow("study-theme-R1", timeout: timeout) }
+
+    /// A row of the Study page, which opens with the subject's tools: wait for the page, then swipe its list (down the page
+    /// first, then back up) until the row is on screen (a list only builds the rows near the screen)
+    func reachRow(_ id: String, timeout: TimeInterval = 10) -> Bool {
+        let row = el(id)
+        let shelf = el("shelf-learn")
+        let start = Date()
+        while !row.exists && !shelf.exists && Date().timeIntervalSince(start) < timeout { sleep(1) }
+        var index: Int?
+        var n = 0
+        while !(row.exists && row.isHittable) && n < 14 {
+            if index == nil {
+                let probe = shelf.exists ? shelf : row
+                if probe.exists {
+                    let p = CGPoint(x: probe.frame.midX, y: probe.frame.midY)
+                    index = app.collectionViews.allElementsBoundByIndex.lastIndex { $0.frame.contains(p) }
+                }
+            }
+            let list = index.map { app.collectionViews.element(boundBy: $0) } ?? app.collectionViews.firstMatch
+            if row.exists {
+                if row.frame.midY < list.frame.midY { list.swipeDown() } else { list.swipeUp() }
+            } else if n < 6 {
+                list.swipeUp()
+            } else {
+                list.swipeDown()
+            }
+            sleep(1)
+            n += 1
+        }
+        return row.waitForExistence(timeout: 2)
+    }
 
     /// What moved the iPad's pages and boards (the app's NavTrace), printed with the steps.
     func trace(_ at: String) {
@@ -74,10 +108,10 @@ final class BankTests: XCTestCase {
         tap("sidebar-Study", "no Study row")
         sleep(2)
         tap("study-page-chemistry-hl", "no Study page row for Chemistry HL", in: app.collectionViews.element(boundBy: 1))
-        XCTAssertTrue(el("study-theme-R1").waitForExistence(timeout: 10), "no units on the Study page")
+        XCTAssertTrue(reachUnits(timeout: 10), "no units on the Study page")
 
         // Practise now at the top: the sample's question marked Review later is one of its rows (the laptop's studyStand)
-        XCTAssertTrue(el("practise-review").waitForExistence(timeout: 30), "no Review later row in Practise now")
+        XCTAssertTrue(reachRow("practise-review", timeout: 30), "no Review later row in Practise now")
         shot("pad-practise-now")
         // each unit's bank: a bar on its chip, and on its page how much is done with the questions not done (R3.1: the Acids paper's two)
         let chip = el("study-chip-R3.1")
@@ -90,7 +124,7 @@ final class BankTests: XCTestCase {
         shot("pad-unit-bank")
         let unitBack = app.navigationBars.buttons.matching(identifier: "BackButton").firstMatch
         (unitBack.waitForExistence(timeout: 3) ? unitBack : app.navigationBars.buttons.firstMatch).tap()
-        XCTAssertTrue(el("practise-review").waitForExistence(timeout: 10), "Back didn't return to the Study page")
+        XCTAssertTrue(reachRow("practise-review", timeout: 10), "Back didn't return to the Study page")
         // Cram: the last hours before the paper, as the laptop's
         tap("study-cram", "no Cram on the Study page")
         XCTAssertTrue(el("cram-lede").waitForExistence(timeout: 15), "Cram didn't open")
@@ -98,7 +132,7 @@ final class BankTests: XCTestCase {
         shot("pad-cram")
         let cramBack = app.navigationBars.buttons.matching(identifier: "BackButton").firstMatch
         (cramBack.waitForExistence(timeout: 3) ? cramBack : app.navigationBars.buttons.firstMatch).tap()
-        XCTAssertTrue(el("study-theme-R1").waitForExistence(timeout: 10), "Back didn't return to the Study page from Cram")
+        XCTAssertTrue(reachUnits(timeout: 10), "Back didn't return to the Study page from Cram")
         // Study's page: the bank right under Memorize, above the chemistry tools (it was the page's last section)
         let bankRow = el("study-bank")
         for _ in 0..<8 where !(bankRow.exists && bankRow.isHittable) { app.collectionViews.firstMatch.swipeUp() }
@@ -259,6 +293,32 @@ final class BankTests: XCTestCase {
             shot("pad-bank-board-markscheme")
             if el("board-ms").exists { el("board-ms").tap(); sleep(1) }
         }
+        // Sit it (the laptop's sitting.tsx): a clock at the top, the markscheme shut until Finish, then Mark it and the score
+        if el("sit-it").waitForExistence(timeout: 5) {
+            el("sit-it").tap()
+            XCTAssertTrue(el("sit-left").waitForExistence(timeout: 10), "Sit it shows no clock")
+            if el("board-ms").exists { XCTAssertFalse(el("board-ms").isEnabled, "the markscheme stays shut while the clock runs") }
+            XCTAssertFalse(el("sit-it").exists, "Sit it stays in the bar while sitting")
+            shot("pad-sit-clock")
+            el("sit-pause").tap()
+            XCTAssertTrue(el("sit-resume").waitForExistence(timeout: 5), "Pause doesn't stop the clock")
+            el("sit-resume").tap()
+            tap("sit-finish", "no Finish")
+            if el("sit-q").waitForExistence(timeout: 10) {
+                let got = el("sit-got")
+                got.tap()
+                got.typeText("1")
+                sleep(2)
+                shot("pad-sit-mark")
+                tap("sit-mark-later", "Mark it has no Later")
+            }
+            XCTAssertTrue(el("sit-close").waitForExistence(timeout: 10), "no score after marking")
+            shot("pad-sit-score")
+            tap("sit-close", "the score can't be put away")
+            XCTAssertTrue(el("sit-it").waitForExistence(timeout: 5), "no Sit it again after the score is put away")
+        } else {
+            shot("pad-sit-none")
+        }
         if el("board-mode-menu").exists { el("board-mode-menu").tap(); app.buttons["Insert"].firstMatch.tap(); sleep(1) } // a folded bar
         else { el("board-mode-insert").tap(); sleep(1) }
         tap("insert-question", "Insert has no Mark as question", in: app)
@@ -304,7 +364,7 @@ final class BankTests: XCTestCase {
         tap("sidebar-Study", "no Study row")
         sleep(2)
         tap("study-page-chemistry-hl", "no Study page row for Chemistry HL", in: app.collectionViews.element(boundBy: 1))
-        XCTAssertTrue(el("study-theme-R1").waitForExistence(timeout: 10), "no units on the Study page")
+        XCTAssertTrue(reachUnits(timeout: 10), "no units on the Study page")
         tap("study-bank", "no Question bank on the Study page", in: app.collectionViews.firstMatch)
         XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 10), "the question bank didn't open")
         sleep(2)

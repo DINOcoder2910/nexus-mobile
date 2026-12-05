@@ -171,6 +171,18 @@ final class TimeTracker {
         }
     }
 
+    /// Time put in by hand on a class or project, not a task (a class, an hour at the library): a `study:<id>` session, as the
+    /// laptop's Time screen "Add time" writes it.
+    func addStudy(_ w: Workstream, from: Date, to: Date, store: NexusStore) {
+        guard to > from else { store.problem = "The end has to be after the start."; return }
+        let e = TimeLog.Entry(task: Self.study + w.id, title: "\(w.name): study", start: TimeLog.stamp(from), end: TimeLog.stamp(to))
+        edit(TimeLog.file(device: Self.device, start: from), store: store, message: "Added \(TimeLog.spent(to.timeIntervalSince(from))) to \(w.name)") {
+            TimeLog.append($0, device: Self.device, e)
+        }
+    }
+    /// The laptop's prefix for time on a subject rather than a task (backend time.rs STUDY).
+    static let study = "study:"
+
     /// A session's times changed (`to` nil: it keeps running).
     func change(_ e: TimeLog.Entry, from: Date, to: Date?, store: NexusStore) {
         if let to, to <= from { store.problem = "The end has to be after the start."; return }

@@ -14,7 +14,7 @@ import NexusCore
 @Observable
 final class OralPracticeRun {
     enum Phase: Equatable { case loading, setup, prep, part(Int), marking, marked, failed(String) }
-    var phase: Phase = .loading
+    var phase: Phase = .loading { didSet { report() } }
     var kind = "full"
     var offered: [OralRun.Pic] = []
     var pic: OralRun.Pic?
@@ -38,7 +38,7 @@ final class OralPracticeRun {
     var q: OralRun.Q?
     var gloss = false
     var t0 = Date()
-    var partStart = Date()
+    var partStart = Date() { didSet { report() } }
     var answering = false
     var thinking: String?
     var warn: String?
@@ -48,6 +48,43 @@ final class OralPracticeRun {
 
     let workstreamId: String
     init(workstreamId: String) { self.workstreamId = workstreamId }
+
+    /// the run going on in each subject: the page takes it back when you come back to it (another place in between, Dec 5 2026)
+    static var kept: [String: OralPracticeRun] = [:]
+    /// the subject's run under way, or a new one
+    static func take(_ workstreamId: String) -> OralPracticeRun {
+        if let r = kept[workstreamId], r.live { return r }
+        let r = OralPracticeRun(workstreamId: workstreamId)
+        kept[workstreamId] = r
+        return r
+    }
+    /// started and not yet marked
+    var live: Bool {
+        switch phase {
+        case .prep, .part, .marking: return true
+        default: return false
+        }
+    }
+    /// the sidebar's Running now row (Common/RunningNow.swift)
+    private func report() {
+        let key = "oral:" + workstreamId
+        guard live else { RunningNow.shared.clear(key); return }
+        let label = kind == "full" ? "Spanish oral" : "Spanish conversation"
+        var detail = "Conversation"
+        var until: Date?
+        var since: Date?
+        switch phase {
+        case .prep:
+            detail = "Preparing"
+            until = t0.addingTimeInterval(Double(preset.prep))
+        case .part(let n):
+            detail = n == 1 ? "Presentation" : "Conversation"
+            since = partStart
+        default:
+            detail = "Being marked"
+        }
+        RunningNow.shared.put(.init(id: key, label: label, detail: detail, until: until, since: since, screen: .oralPage(workstreamId)))
+    }
 
     var part: Int? { if case .part(let n) = phase { return n }; return nil }
 
@@ -248,7 +285,7 @@ struct OralPracticePage: View {
 
     init(workstreamId: String) {
         self.workstreamId = workstreamId
-        _run = State(initialValue: OralPracticeRun(workstreamId: workstreamId))
+        _run = State(initialValue: OralPracticeRun.take(workstreamId))
     }
 
     var body: some View {
@@ -263,7 +300,8 @@ struct OralPracticePage: View {
         .navigationTitle("Practice oral")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { BackendClaude.install(); if run.phase == .loading { run.load(store) } }
-        .onDisappear { if run.answering { run.mic.cancel() } }
+        // a run under way keeps going while you look elsewhere (the sidebar's Running now row brings you back)
+        .onDisappear { if run.answering && !run.live { run.mic.cancel() } }
     }
 
     @ViewBuilder

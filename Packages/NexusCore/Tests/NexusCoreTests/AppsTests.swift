@@ -39,6 +39,16 @@ final class AppsTests: XCTestCase {
         return (s, AppsModel(s, read: { self.text($0).isEmpty ? nil : self.text($0) }, today: T, db: db))
     }
     var editor: AppsEditor { AppsEditor(root: dir) }
+
+    /// a weekly goal set on the laptop's Time screen (workstream.yaml `week_goal`, minutes) is read, for the iPad's Time screen
+    func testWeekGoalIsRead() throws {
+        try put("classes/group.yaml", "label: Classes\n")
+        try put("classes/chem/workstream.yaml", "id: chem\nname: Chemistry\nweek_goal: 300\n")
+        try put("classes/chem/tasks.yaml", "tasks: []\n")
+        let s = DataFolder.load(dir)
+        XCTAssertEqual(s.workstreams["chem"]?.weekGoal, 300)
+        XCTAssertNil(s.workstreams["common-app"]?.weekGoal)
+    }
     func smallDB() throws -> UniDB {
         let u = try XCTUnwrap(Bundle.module.url(forResource: "Fixtures", withExtension: nil)).appendingPathComponent("unis-small.json")
         return try UniDB(json: Data(contentsOf: u))

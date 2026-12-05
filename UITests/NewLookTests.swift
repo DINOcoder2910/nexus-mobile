@@ -24,6 +24,40 @@ final class NewLookTests: XCTestCase {
 
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
+    /// Study's units, below the subject's tools (StudyShelf.swift)
+    func reachUnits(timeout: TimeInterval = 10) -> Bool { reachRow("study-theme-R1", timeout: timeout) }
+
+    /// A row of the Study page, which opens with the subject's tools: wait for the page, then swipe its list (down the page
+    /// first, then back up) until the row is on screen (a list only builds the rows near the screen)
+    func reachRow(_ id: String, timeout: TimeInterval = 10) -> Bool {
+        let row = el(id)
+        let shelf = el("shelf-learn")
+        let start = Date()
+        while !row.exists && !shelf.exists && Date().timeIntervalSince(start) < timeout { sleep(1) }
+        var index: Int?
+        var n = 0
+        while !(row.exists && row.isHittable) && n < 14 {
+            if index == nil {
+                let probe = shelf.exists ? shelf : row
+                if probe.exists {
+                    let p = CGPoint(x: probe.frame.midX, y: probe.frame.midY)
+                    index = app.collectionViews.allElementsBoundByIndex.lastIndex { $0.frame.contains(p) }
+                }
+            }
+            let list = index.map { app.collectionViews.element(boundBy: $0) } ?? app.collectionViews.firstMatch
+            if row.exists {
+                if row.frame.midY < list.frame.midY { list.swipeDown() } else { list.swipeUp() }
+            } else if n < 6 {
+                list.swipeUp()
+            } else {
+                list.swipeDown()
+            }
+            sleep(1)
+            n += 1
+        }
+        return row.waitForExistence(timeout: 2)
+    }
+
     /// Swipes the sidebar up until `e` can be tapped.
     func reach(_ e: XCUIElement, _ what: String) {
         var tries = 0
@@ -76,7 +110,7 @@ final class NewLookTests: XCTestCase {
         let page = el("study-page-chemistry-hl")
         XCTAssertTrue(page.waitForExistence(timeout: 15), "no Chemistry HL on Study")
         page.tap()
-        XCTAssertTrue(el("study-theme-R1").waitForExistence(timeout: 15), "no Units covered")
+        XCTAssertTrue(reachUnits(timeout: 15), "no Units covered")
         sleep(2)
         shot("look-study-units-\(mode)")
     }

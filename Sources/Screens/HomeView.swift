@@ -23,6 +23,8 @@ struct HomeView: View {
                     MorningPlanCard()
                     ShutdownStrip()
                     FinalsStrip(go: go)
+                    // the class now, next or just ended (ClassCard.swift); on a paper's day the finals lead instead
+                    if !DayLibrary.shared.finals.contains(where: { $0["days"]?.int == 0 }) { ClassCard(whereShown: "home") }
                     if wide {
                         // as the laptop's Home (Dec 1 2026): the brief, lit, beside Where things stand; the key dates across; the Inbox
                         HStack(alignment: .top, spacing: 18) {
@@ -59,6 +61,13 @@ struct HomeView: View {
             .refreshable { store.reload() }
             .task { await MailService.shared.lookNeedsReply() }
             .task(id: store.today) { await DayLibrary.shared.load(store) }
+            // the class card's minute (ClassCard.swift): Next class turns into In class now by itself
+            .task {
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(60))
+                    await DayLibrary.shared.refreshSchool(store)
+                }
+            }
             .task(id: store.snapshot.loadedAt) { await ProjectQuestionsModel.shared.load(store) }
         }
         .background(Color(uiColor: .systemGroupedBackground))

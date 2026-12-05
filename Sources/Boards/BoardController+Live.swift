@@ -65,6 +65,7 @@ extension BoardController {
 
     /// Pencil up: the quick ring comes back a moment later.
     func canvasViewDidEndUsingTool(_ canvasView: PKCanvasView) {
+        pencilUpAt = CACurrentMediaTime()
         quickRing.writing(false)
     }
 

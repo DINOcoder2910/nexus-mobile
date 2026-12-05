@@ -61,7 +61,7 @@ struct WorkstreamView: View {
                 }
             }
         }
-        .spanishSetupMenu(workstreamId)
+        .spanishAutoSetup(workstreamId)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button(action: add) { Label("Add a task", systemImage: "plus") }

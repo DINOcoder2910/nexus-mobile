@@ -100,8 +100,11 @@ class YouTubeTests: XCTestCase {
         let pick0 = el("yt-pick-0"), pick1 = el("yt-pick-1")
         XCTAssertTrue(pick0.waitForExistence(timeout: 10), "no + on the first line")
         pick0.tap()
+        // the list redraws after the first pick: let it settle, and tap the second again if the count stays at one
+        _ = waitLabel(el("yt-picked"), "1 picked", 10)
         XCTAssertTrue(pick1.waitForExistence(timeout: 10), "no + on the second line")
         pick1.tap()
+        if !waitLabel(el("yt-picked"), "2 picked", 8) && pick1.exists { pick1.tap() }
         XCTAssertTrue(waitLabel(el("yt-picked"), "2 picked", 30), "the picks aren't counted")
         el("yt-add-lines").tap()
         XCTAssertTrue(waitLabel(said, "2 lines added to Vectors in 3D", 40), "the lines weren't added (\(said.label))")

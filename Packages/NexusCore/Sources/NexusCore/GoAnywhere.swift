@@ -1,0 +1,150 @@
+import Foundation
+
+/// The one box: ⌘K (or the sidebar's magnifier) on the iPad, the Subjects tab's Go anywhere row on the iPhone. The rules are the
+/// laptop's Ctrl K (nexus `desktop/src/shell/Palette.tsx`): the same score, the same verbs (`+` captures, `?` asks Claude), a typed
+/// day opens the Calendar on it, the guide's paragraphs answer "how do I…", so the same words find the same things everywhere.
+public enum GoAnywhere {
+    /// How well the typed words match a label, or -1 when a word isn't in it. Each word counts 30 at the label's start, 20 at the
+    /// start of a word in it, 5 inside a word, a little less the further in it sits; a shorter label wins a tie (the laptop's `score`).
+    public static func score(_ query: String, _ label: String) -> Double {
+        let l: [Character] = Array(label.lowercased())
+        let words: [String] = query.lowercased().split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        var s: Double = 0
+        for w in words {
+            guard let i = find(Array(w), in: l) else { return -1 }
+            var base: Double = 5
+            if i == 0 {
+                base = 30
+            } else {
+                let before: Character = l[i - 1]
+                if before.isWhitespace || before == "·" || before == "/" || before == "-" { base = 20 }
+            }
+            let at: Double = Double(i) * 0.1
+            s += base - at
+        }
+        let length: Double = Double(l.count) * 0.01
+        return s - length
+    }
+
+    static func find(_ w: [Character], in l: [Character]) -> Int? {
+        if w.isEmpty { return 0 }
+        if w.count > l.count { return nil }
+        var i = 0
+        while i + w.count <= l.count {
+            if l[i..<(i + w.count)].elementsEqual(w) { return i }
+            i += 1
+        }
+        return nil
+    }
+
+    /// The best `limit` of `xs` for the words, best first (ties keep their order), leaving out what doesn't match.
+    public static func best<T>(_ xs: [T], _ query: String, limit: Int, words: (T) -> String) -> [T] {
+        var scored: [(x: T, s: Double, n: Int)] = []
+        for (n, x) in xs.enumerated() {
+            let s = score(query, words(x))
+            if s >= 0 { scored.append((x: x, s: s, n: n)) }
+        }
+        scored.sort { a, b in a.s != b.s ? a.s > b.s : a.n < b.n }
+        return scored.prefix(limit).map { $0.x }
+    }
+
+    // MARK: verbs
+
+    public enum Verb: Equatable, Sendable { case none, capture, ask }
+
+    /// "+ buy milk" only captures, "? what is enthalpy" only asks Claude; anything else lists places with Capture and Ask at the foot.
+    public static func verb(_ query: String) -> (verb: Verb, words: String) {
+        let w = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let first = w.first, first == "+" || first == "?" else { return (verb: .none, words: w) }
+        let rest = String(w.dropFirst()).trimmingCharacters(in: .whitespacesAndNewlines)
+        return (verb: first == "+" ? .capture : .ask, words: rest)
+    }
+
+    // MARK: a day
+
+    /// What reads as a day ("fri", "next tuesday", "15 dec", "dec 15", "in 3 days", "12/1", "2026-12-15"); the laptop's `DAYISH`.
+    static let dayPattern = #"^(?:(?:next |this )?(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*|tomorrow|in \d+ (?:days?|weeks?)|next week|\d{1,2}(?:st|nd|rd|th)? (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \d{1,2}|\d{4}-\d{2}-\d{2}|\d{1,2}[/.]\d{1,2}(?:[/.]\d{2,4})?)$"#
+
+    public static func looksLikeDay(_ query: String) -> Bool {
+        let w = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if w.isEmpty || w.count > 24 { return false }
+        return w.range(of: dayPattern, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
+    /// The day typed words mean, or nil: a date at once, day/month(/year) (the next one from today when no year), anything else
+    /// through the capture parser's dates (the laptop's `readDay`).
+    public static func day(_ query: String, today: String) -> String? {
+        let s = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard looksLikeDay(s) else { return nil }
+        if Days.isIso(s) { return s }
+        if s.range(of: #"^\d{1,2}[/.]\d{1,2}(?:[/.]\d{2,4})?$"#, options: .regularExpression) != nil {
+            let parts: [String] = s.split(whereSeparator: { $0 == "/" || $0 == "." }).map(String.init)
+            guard parts.count >= 2, let d = Int(parts[0]), let m = Int(parts[1]), (1...12).contains(m), (1...31).contains(d) else { return nil }
+            var y: Int = Int(today.prefix(4)) ?? 2026
+            if parts.count == 3, let given = Int(parts[2]) { y = parts[2].count == 2 ? 2000 + given : given }
+            let mm = m < 10 ? "0\(m)" : "\(m)"
+            let dd = d < 10 ? "0\(d)" : "\(d)"
+            var iso = "\(y)-\(mm)-\(dd)"
+            if parts.count == 2 && iso < today { iso = "\(y + 1)-\(mm)-\(dd)" }
+            return iso
+        }
+        return CaptureParse.parseNaturalDate(s, today: today)
+    }
+
+    /// "Fri 12 Dec", with the year when it isn't this one (the laptop's `dayLabel`).
+    public static func dayTitle(_ iso: String, today: String) -> String {
+        let label = Days.label(iso)
+        return iso.prefix(4) == today.prefix(4) ? label : "\(label) \(iso.prefix(4))"
+    }
+
+    // MARK: the guide
+
+    public struct GuideHit: Equatable, Sendable {
+        public var section: String
+        public var text: String
+    }
+
+    /// The guide's paragraphs holding every typed word (of two letters or more), the ones saying them together first, each cut to
+    /// about 100 letters around the words (the laptop's `guideHits`). `paragraphs` are (section, markdown text) in the guide's order.
+    public static func guideHits(_ query: String, in paragraphs: [(section: String, text: String)], max: Int = 3) -> [GuideHit] {
+        let words: [String] = query.lowercased().split(whereSeparator: { $0.isWhitespace }).map(String.init).filter { $0.count > 1 }
+        if words.isEmpty { return [] }
+        let phrase = words.joined(separator: " ")
+        var exact: [GuideHit] = []
+        var rest: [GuideHit] = []
+        for p in paragraphs {
+            let t = plain(p.text)
+            let low = t.lowercased()
+            if !words.allSatisfy({ low.contains($0) }) { continue }
+            let together = low.contains(phrase)
+            let hit = GuideHit(section: p.section, text: cut(t, at: together ? phrase : words[0]))
+            if together { exact.append(hit) } else { rest.append(hit) }
+        }
+        return Array((exact + rest).prefix(max))
+    }
+
+    /// Markdown's marks taken out: **bold**, `code`, [links](…).
+    static func plain(_ s: String) -> String {
+        var t = s.replacingOccurrences(of: #"\[([^\]]*)\]\([^)]*\)"#, with: "$1", options: .regularExpression)
+        t = t.replacingOccurrences(of: "**", with: "").replacingOccurrences(of: "`", with: "")
+        t = t.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+        return t.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// About 100 letters from a little before `word`, starting at a word, with … where it was cut.
+    static func cut(_ t: String, at word: String) -> String {
+        let chars: [Character] = Array(t)
+        let low: [Character] = Array(t.lowercased())
+        let hit: Int = find(Array(word), in: low) ?? 0
+        var from: Int = 0
+        if hit > 30 {
+            from = hit - 30
+            while from < chars.count && chars[from] != " " { from += 1 }
+            from = min(chars.count, from + 1)
+        }
+        let end: Int = min(chars.count, from + 100)
+        let head = from > 0 ? "…" : ""
+        let tail = end < chars.count ? "…" : ""
+        return head + String(chars[from..<end]) + tail
+    }
+}

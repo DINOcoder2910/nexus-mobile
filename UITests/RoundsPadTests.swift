@@ -1,4 +1,4 @@
-// covers: Sources/Screens/SettingsView.swift, Sources/Time/TimeViews.swift, Sources/Recordings/RecordingsView.swift, Sources/Applications/ApplicationsView.swift, Sources/Screens/FilesView.swift, Sources/Screens/DropView.swift
+// covers: Sources/Screens/SettingsView.swift, Sources/Time/TimeViews.swift, Sources/Time/TimeTracker.swift, Sources/Recordings/RecordingsView.swift, Sources/Applications/ApplicationsView.swift, Sources/Screens/FilesView.swift, Sources/Screens/DropView.swift
 import XCTest
 
 /// The Dec 4 2026 improvement rounds on the iPad: Settings has a find field that narrows its sections, the Time screen starts a
@@ -67,6 +67,31 @@ final class RoundsPadTests: XCTestCase {
         shot("rounds-time-plan")
     }
 
+    func testTimeAddToAClass() {
+        let row = sidebarRow("Time")
+        XCTAssertTrue(row.exists, "no Time row")
+        row.tap()
+        let more = app.navigationBars.buttons["More"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 10), "the Time screen has no More menu")
+        more.tap()
+        let add = app.buttons["Add time…"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 5), "More has no Add time…")
+        add.tap()
+        let chem = app.buttons["time-pick-ws-chemistry-hl"].firstMatch
+        XCTAssertTrue(chem.waitForExistence(timeout: 10), "Add time doesn't offer the classes")
+        shot("rounds-time-add-pick")
+        chem.tap()
+        let save = app.navigationBars["Add time"].buttons["Add"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 10), "no session sheet after picking a class")
+        save.tap()
+        let ses = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Chemistry HL: study")).firstMatch
+        // the day's sessions sit below the Start rows (each with Focus 25m since train 2): swipe down to them
+        var down = 0
+        while !ses.waitForExistence(timeout: 3) && down < 6 { app.swipeUp(); down += 1 }
+        XCTAssertTrue(ses.waitForExistence(timeout: 10), "the class's time isn't a session of the day")
+        shot("rounds-time-add-class")
+    }
+
     func testRecordingsFindWhatWasSaid() {
         let row = sidebarRow("Recordings")
         XCTAssertTrue(row.exists, "no Recordings row")
@@ -86,6 +111,9 @@ final class RoundsPadTests: XCTestCase {
         XCTAssertTrue(row.exists, "no Files row")
         row.tap()
         let file = app.descendants(matching: .any)["file-inbox.yaml"].firstMatch
+        // folders come first and the sample data has more of them now: swipe down the list to the file
+        var down = 0
+        while !(file.waitForExistence(timeout: 3) && file.isHittable) && down < 8 { app.swipeUp(); down += 1 }
         XCTAssertTrue(file.waitForExistence(timeout: 10), "Files doesn't list inbox.yaml")
         file.press(forDuration: 1.0)
         let send = app.buttons["files-send-drop"].firstMatch

@@ -236,7 +236,9 @@ struct SessionSheet: View {
     private var isAdd: Bool { if case .add = mode { return true }; return false }
     private var taskTitle: String {
         switch mode {
-        case .add(let id, _): return store.task(id)?.text ?? "A task"
+        case .add(let id, _):
+            if id.hasPrefix(TimeTracker.study) { return store.workstream(String(id.dropFirst(TimeTracker.study.count)))?.name ?? "A class" }
+            return store.task(id)?.text ?? "A task"
         case .change(let e): return tracker.title(e, in: store.snapshot)
         }
     }
@@ -260,7 +262,9 @@ struct SessionSheet: View {
     private func save() {
         switch mode {
         case .add(let id, _):
-            if let t = store.task(id) { tracker.add(t, from: start, to: end, store: store) }
+            if id.hasPrefix(TimeTracker.study), let w = store.workstream(String(id.dropFirst(TimeTracker.study.count))) {
+                tracker.addStudy(w, from: start, to: end, store: store)
+            } else if let t = store.task(id) { tracker.add(t, from: start, to: end, store: store) }
         case .change(let e):
             tracker.change(e, from: start, to: running ? nil : end, store: store)
         }
@@ -281,18 +285,38 @@ struct TaskPickSheet: View {
             let q = query.lowercased()
             let open = store.snapshot.tasks.values.filter { !$0.done && $0.hasId && (q.isEmpty || $0.text.lowercased().contains(q)) }
                 .sorted { $0.order < $1.order }.prefix(60)
-            List(Array(open)) { t in
-                Button { picked(t.id); dismiss() } label: {
-                    HStack(spacing: 10) {
-                        Circle().fill(store.color(t)).frame(width: 8, height: 8)
-                        Text(t.text).lineLimit(1).foregroundStyle(.primary)
-                        Spacer()
-                        Text(store.workstreamName(t)).font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(1)
+            // time on a class or project itself (a class, revision with no task), as the laptop's Add time
+            let subs = store.snapshot.workstreams.values.filter { !$0.parked && !$0.finished && $0.kind != "school" && (q.isEmpty || $0.name.lowercased().contains(q)) }
+                .sorted { $0.name < $1.name }
+            List {
+                if !subs.isEmpty {
+                    Section("A class or project") {
+                        ForEach(subs, id: \.id) { w in
+                            Button { picked(TimeTracker.study + w.id); dismiss() } label: {
+                                HStack(spacing: 10) {
+                                    Circle().fill(store.color(workstream: w.id)).frame(width: 8, height: 8)
+                                    Text(w.name).lineLimit(1).foregroundStyle(.primary)
+                                }
+                            }
+                            .accessibilityIdentifier("time-pick-ws-\(w.id)")
+                        }
+                    }
+                }
+                Section("A task") {
+                    ForEach(Array(open)) { t in
+                        Button { picked(t.id); dismiss() } label: {
+                            HStack(spacing: 10) {
+                                Circle().fill(store.color(t)).frame(width: 8, height: 8)
+                                Text(t.text).lineLimit(1).foregroundStyle(.primary)
+                                Spacer()
+                                Text(store.workstreamName(t)).font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                        }
                     }
                 }
             }
-            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Which task?")
-            .navigationTitle("Add time to a task")
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Which class or task?")
+            .navigationTitle("Add time")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
         }
@@ -341,6 +365,10 @@ struct TimeView: View {
                                     Button { tracker.start(t, store: store) } label: { Label("Start", systemImage: "play.fill") }
                                         .buttonStyle(.bordered).controlSize(.small)
                                         .accessibilityIdentifier("time-start")
+                                    // the laptop's Focus 25m: a countdown, notices held (your Focus shortcut, when set up)
+                                    Button { tracker.start(t, goal: 25, store: store) } label: { Text("Focus 25m") }
+                                        .buttonStyle(.bordered).controlSize(.small).tint(Theme.accent)
+                                        .accessibilityIdentifier("time-focus25")
                                 }
                             }
                         } header: { Text("Start a timer on") }
@@ -566,6 +594,8 @@ struct TimeView: View {
         }
         let top = groups.first?.seconds ?? 1
         ForEach(groups, id: \.key) { g in
+            // a weekly goal set on the laptop: the bar fills toward it and the time reads spent / goal (this week only)
+            let goal: TimeInterval? = days.contains(store.today) ? store.workstream(g.key.isEmpty ? nil : g.key)?.weekGoal.map { TimeInterval($0 * 60) } : nil
             HStack(spacing: 10) {
                 Circle().fill(g.key == "__gone" ? Color.secondary : store.color(workstream: g.key.isEmpty ? nil : g.key)).frame(width: 8, height: 8)
                 Text(g.key == "__gone" ? "Tasks no longer there" : g.key.isEmpty ? "Inbox" : (store.workstream(g.key)?.name ?? g.key)).lineLimit(1)
@@ -574,11 +604,13 @@ struct TimeView: View {
                     Capsule().fill(Color.secondary.opacity(0.12))
                         .overlay(alignment: .leading) {
                             Capsule().fill(g.key == "__gone" ? Color.secondary : store.color(workstream: g.key.isEmpty ? nil : g.key))
-                                .frame(width: max(4, geo.size.width * CGFloat(g.seconds / top)))
+                                .frame(width: max(4, geo.size.width * CGFloat(min(1, g.seconds / (goal ?? top)))))
                         }
                 }
                 .frame(width: size == .regular ? 120 : 70, height: 6)
-                Text(TimeLog.spent(g.seconds)).font(.nx(.callout)).monospacedDigit().foregroundStyle(.secondary).frame(minWidth: 56, alignment: .trailing)
+                Text(goal.map { "\(TimeLog.spent(g.seconds)) / \(TimeLog.spent($0))" } ?? TimeLog.spent(g.seconds)).font(.nx(.callout)).monospacedDigit()
+                    .foregroundStyle(goal.map { g.seconds >= $0 } == true ? Color.primary : Color.secondary).frame(minWidth: 56, alignment: .trailing)
+                    .accessibilityIdentifier(goal == nil ? "time-ws-spent" : "time-ws-goal")
                 if let b = before[g.key], b > 0 {
                     Text("\(g.seconds > b ? "↑" : g.seconds < b ? "↓" : "=") \(TimeLog.spent(b))").font(.nx(.caption2)).monospacedDigit().foregroundStyle(.tertiary)
                         .frame(minWidth: 52, alignment: .trailing)

@@ -18,6 +18,20 @@ class RecordingsTests: XCTestCase {
         XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
     }
 
+    /// Nothing carries over to the next test on this simulator: a recording left running (a failed step) is stopped, and a system
+    /// alert left up is answered, since both outlive the app.
+    override func tearDownWithError() throws {
+        if app.state == .runningForeground {
+            for id in ["rec-pill-stop", "rec-stop", "board-rec-stop"] {
+                let b = app.buttons[id].firstMatch
+                if b.exists && b.isHittable { b.tap(); sleep(1); break }
+            }
+            app.terminate()
+        }
+        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        if ask.exists { ask.buttons.element(boundBy: 0).tap() }
+    }
+
     func launch(_ extra: [String] = []) {
         app.launchArguments = ["-NexusTestRecordings"] + extra
         app.launch()
@@ -41,6 +55,10 @@ class RecordingsTests: XCTestCase {
         if phone { app.tabBars.buttons["More"].tap() }
         let list = app.collectionViews.firstMatch
         let row = app.buttons["Recordings"].firstMatch
+        // the sidebar steps inside a notebook opened before (a board's Record): step back out to the top list first
+        let out = app.buttons["notebook-back"].firstMatch
+        var outs = 0
+        while !(row.exists && row.isHittable) && out.exists && outs < 4 { out.tap(); sleep(1); outs += 1 }
         var tries = 0
         while !(row.exists && row.isHittable) && tries < 8 { list.swipeUp(); tries += 1 }
         XCTAssertTrue(row.exists, "no Recordings row")
@@ -179,6 +197,83 @@ class RecordingsTests: XCTestCase {
         shot("rec-12-live-buttons")
         app.buttons["rec-stop"].firstMatch.tap()
         XCTAssertTrue(app.buttons["rec-start-class"].firstMatch.waitForExistence(timeout: 10), "recording didn't stop")
+    }
+
+    /// A board's Record (Dec 5 2026): a class recording that keeps going when the board closes. The board's bar shows it with Notes
+    /// and Stop; a note and a task typed there; Close: the pill shows it on the notebook; Stop: its page lists the notes and the board.
+    func testBoardRecording() throws {
+        try XCTSkipIf(phone, "the iPad's board in the window (the iPhone's is a full-screen cover)")
+        launch()
+        openNewBoard("Chem class")
+        let record = app.buttons["Record"].firstMatch
+        XCTAssertTrue(record.waitForExistence(timeout: 10), "no Record on the board's bar")
+        record.tap()
+        let start = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Record the class'")).firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 5), "no Record the class in the menu")
+        start.tap()
+        XCTAssertTrue(app.staticTexts["board-rec-time"].firstMatch.waitForExistence(timeout: 10), "the board's bar doesn't show the recording")
+        sleep(1)
+        shot("board-rec-1-recording")
+        app.buttons["board-rec-notes"].firstMatch.tap()
+        let field = app.textFields["rec-note-field"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "no notes sheet")
+        field.tap()
+        field.typeText("Ask about the sign of ΔH in Hess cycles")
+        app.buttons["rec-note-add"].firstMatch.tap()
+        app.buttons["rec-note-kind"].firstMatch.tap()
+        field.tap()
+        field.typeText("Redo Q4 of the enthalpy sheet")
+        app.buttons["rec-note-add"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "rec-note").element(boundBy: 1).waitForExistence(timeout: 5), "the notes aren't listed")
+        sleep(1)
+        shot("board-rec-2-notes")
+        app.buttons["Done"].firstMatch.tap()
+        // closing the board: the recording goes on, and the pill shows it
+        let close = app.buttons["Close the board"].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 5), "no Close the board")
+        close.tap()
+        let stop = app.buttons["rec-pill-stop"].firstMatch
+        XCTAssertTrue(stop.waitForExistence(timeout: 10), "the recording stopped with the board")
+        sleep(1)
+        shot("board-rec-3-pill-after-close")
+        stop.tap()
+        openRecordings()
+        let row = app.buttons["rec-row-Hess's law on the board"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 20), "the board's recording isn't listed")
+        row.tap()
+        let note = app.buttons["recording-note"].firstMatch
+        XCTAssertTrue(note.waitForExistence(timeout: 10) || app.staticTexts["Written while recording"].firstMatch.waitForExistence(timeout: 3), "the page has no notes")
+        reveal(note)
+        XCTAssertTrue(app.buttons["recording-board"].firstMatch.exists, "the page doesn't list the board")
+        sleep(1)
+        shot("board-rec-4-page")
+    }
+
+    /// A new notebook with a blank board, open (as TutorPanelTests does).
+    func openNewBoard(_ notebook: String) {
+        let make = app.buttons["New notebook…"]
+        var tries = 0
+        while !make.isHittable && tries < 6 { app.collectionViews.firstMatch.swipeUp(); tries += 1 }
+        XCTAssertTrue(make.waitForExistence(timeout: 10), "no New notebook… row")
+        make.tap()
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        alert.textFields.firstMatch.typeText(notebook)
+        alert.buttons["Make"].tap()
+        let made = app.staticTexts[notebook].firstMatch
+        var ups = 0
+        while !made.waitForExistence(timeout: ups == 0 ? 6 : 2) && ups < 5 { app.collectionViews.firstMatch.swipeDown(); ups += 1 }
+        XCTAssertTrue(made.exists, "the new notebook isn't in the sidebar")
+        made.tap()
+        let new = app.buttons["New"].firstMatch
+        XCTAssertTrue(new.waitForExistence(timeout: 10))
+        new.tap()
+        app.buttons["Blank board"].firstMatch.tap()
+        let name = app.alerts.firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.textFields.firstMatch.typeText("Hess")
+        name.buttons["Make"].tap()
+        XCTAssertTrue(app.buttons["Insert"].firstMatch.waitForExistence(timeout: 15), "the board didn't open")
     }
 
     func testQuickPage() {

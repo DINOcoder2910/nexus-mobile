@@ -29,6 +29,7 @@ struct TodayView: View {
                         ShutdownStrip()
                         if !DayLibrary.shared.finals.isEmpty || !DayLibrary.shared.asks.isEmpty { FinalsStrip(go: go) }
                         top(v, wide: wide)
+                        ClassCard()
                         if let n = v.next { NextUpCard(task: n, v: v) }
                         middle(v, wide: wide)
                         bottom(v, wide: wide)
@@ -42,6 +43,8 @@ struct TodayView: View {
                 }
                 .refreshable { store.reload() }
                 .task(id: store.today) { await DayLibrary.shared.load(store) }
+                // the class card's minute (ClassCard.swift): Next class turns into In class now by itself
+                .task(id: Int(tl.date.timeIntervalSince1970 / 60)) { await DayLibrary.shared.refreshSchool(store) }
             }
         }
         .background(Kit.page)

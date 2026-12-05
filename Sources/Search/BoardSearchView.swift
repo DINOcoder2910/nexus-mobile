@@ -91,9 +91,20 @@ struct BoardSearchView: View {
                     .disabled(index.isIndexing)
             }
         }
-        .onAppear { index.refresh(root: store.folder) }
+        .onAppear {
+            index.refresh(root: store.folder)
+            takeQuery()
+        }
+        // the one box's "Search boards for “…”": the words it was opened with
+        .onChange(of: store.boardQuery) { _, _ in takeQuery() }
         .onChange(of: store.notebooksVersion) { _, _ in index.refresh(root: store.folder) }
         .onChange(of: store.folder) { _, _ in index.refresh(root: store.folder) }
+    }
+
+    private func takeQuery() {
+        guard let q = store.boardQuery else { return }
+        store.boardQuery = nil
+        query = q
     }
 
     // MARK: pieces
