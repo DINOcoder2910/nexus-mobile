@@ -287,7 +287,7 @@ public enum MsgModel {
             case "meta":
                 at[id] = msgs.count
                 let who = from == me ? "You" : nameOf(from)
-                msgs.append(MsgItem(id: id, from: from, name: nameOf(from), mine: from == me, system: true, at: when, text: "\(who) named the group \"\(str(b, "title"))\"",
+                msgs.append(MsgItem(id: id, from: from, name: nameOf(from), mine: from == me, system: true, at: when, text: b?["self"]?.bool == true ? "Just you: notes, photos and files you send here reach your other devices, encrypted" : "\(who) named the group \"\(str(b, "title"))\"",
                                     gist: "", file: nil, broken: false, replyName: nil, replyText: nil, edited: false, deleted: false, reactions: [], read: false,
                                     call: false, missed: false))
             case "pin":
