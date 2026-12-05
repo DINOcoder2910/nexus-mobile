@@ -127,6 +127,12 @@ final class OralTests: XCTestCase {
             reveal(rec, "Record for \(id)")
             rec.tap()
             let s = el("oral-t-stop")
+            // a row near the foot can sit under the tab bar: a missed tap is swiped up and tried once more
+            if !s.waitForExistence(timeout: 5) && rec.exists {
+                app.swipeUp(velocity: .slow)
+                reveal(rec, "Record for \(id)")
+                rec.tap()
+            }
             XCTAssertTrue(s.waitForExistence(timeout: 10), "line \(id) didn't start recording")
             if id == "t5" { shot("pad-oral-test-recording") }
             s.tap()
@@ -390,6 +396,12 @@ final class OralPhoneTests: XCTestCase {
             reveal(rec, "Record for \(id)")
             rec.tap()
             let s = el("oral-t-stop")
+            // a row near the foot can sit under the tab bar: a missed tap is swiped up and tried once more
+            if !s.waitForExistence(timeout: 5) && rec.exists {
+                app.swipeUp(velocity: .slow)
+                reveal(rec, "Record for \(id)")
+                rec.tap()
+            }
             XCTAssertTrue(s.waitForExistence(timeout: 10), "line \(id) didn't start recording")
             if id == "t5" { shot("phone-oral-test-recording") }
             s.tap()
