@@ -38,7 +38,7 @@ final class NexusLinksTests: XCTestCase {
         XCTAssertEqual(t.sourceLabel, "Northwestern's essays")
         let e = TaskEditor(root: dir)
         let c = try e.setSource(try XCTUnwrap(s.tasks["smp1"]), url: "https://example.com/trip?form=1", label: "The trip: form", in: s)
-        XCTAssertTrue(c.after.contains("source: {url: 'https://example.com/trip?form=1', label: 'The trip: form'}"), c.after)
+        XCTAssertTrue(c.after.contains("source: {url: https://example.com/trip?form=1, label: \"The trip: form\"}"), c.after)
         s = DataFolder.load(dir)
         XCTAssertEqual(s.tasks["smp1"]?.sourceURL, "https://example.com/trip?form=1")
         XCTAssertEqual(s.tasks["smp1"]?.sourceLabel, "The trip: form")

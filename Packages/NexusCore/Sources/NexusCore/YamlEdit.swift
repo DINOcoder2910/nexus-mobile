@@ -1,4 +1,5 @@
 import Foundation
+import NexusRust
 
 /// Line-level edits on a task file, the same contract as the laptop's `container.js` + `yamlpatch.js`: an edit changes only the lines
 /// it must, so comments, order and formatting survive, and the laptop sees a one-line diff. Every edit is checked by parsing the result
@@ -191,8 +192,27 @@ public enum YamlEdit {
 
     // MARK: edits
 
+    /// One edit made by the laptop's core (nexus `core/src/ops.rs` through `tasksEdit`), so the iPad changes a file's lines exactly as
+    /// the laptop would. nil when the core can't make it (the Swift edit below then does); a task that isn't there throws.
+    static func core(_ text: String, _ op: JSONValue) throws -> String? {
+        guard let r = RustCore.json(tasksEdit(text: text, ops: JSONValue.array([op]).text, fp: nil, today: nil, used: nil)) else { return nil }
+        if r["ok"]?.bool == true { return r["text"]?.string }
+        if r["code"]?.string == "missing" { throw Failure.notFound(op["id"]?.string ?? op["parentId"]?.string ?? "") }
+        return nil
+    }
+
+    /// A value already written as YAML (a scalar, a flow list or map), read the way the core reads it. nil for a multi-line value.
+    static func coreValue(_ yaml: String) -> JSONValue? {
+        guard !yaml.contains("\n"), !yaml.isEmpty else { return nil }
+        return RustCore.json(tasksRead(text: "tasks:\n  - v: \(yaml)\n", path: "v.yaml"))?["all"]?.array?.first?["raw"]?["v"]
+    }
+
     /// Sets a task's own field to a value already written as YAML (a scalar, a flow list or map), or removes it (`nil`).
     public static func setField(_ text: String, id: String, key: String, yaml value: String?) throws -> String {
+        let v: JSONValue? = value == nil ? .null : coreValue(value!)
+        if let v, let out = try core(text, .object([("op", .string("setField")), ("id", .string(id)), ("key", .string(key)), ("value", v)])) {
+            return out
+        }
         var (lines, trailing) = split(text)
         guard let b = findOpening(&lines, id: id) else { throw Failure.notFound(id) }
         let pad = String(repeating: " ", count: b.fieldIndent)
@@ -240,6 +260,13 @@ public enum YamlEdit {
 
     /// Adds a task at the end of the file's `tasks:` list, or of `parent`'s subtasks. `fields` are (key, YAML value) after id and title.
     public static func addTask(_ text: String, id: String, title: String, fields: [(String, String)] = [], parent: String? = nil) throws -> String {
+        let values = fields.compactMap { f in coreValue(f.1).map { (f.0, $0) } }
+        if values.count == fields.count {
+            let spec: [(String, JSONValue)] = [("id", .string(id)), ("title", .string(title))] + values
+            var op: [(String, JSONValue)] = [("op", .string("addTask")), ("spec", .object(spec))]
+            if let parent { op.append(("parentId", .string(parent))) }
+            if let out = try core(text, .object(op)) { return out }
+        }
         var (lines, trailing) = split(text)
         let body = ["id: \(id)", "title: \(scalar(title))"] + fields.sorted { rank($0.0) < rank($1.0) }.map { "\($0.0): \($0.1)" }
         func item(_ dashIndent: Int) -> [String] {
