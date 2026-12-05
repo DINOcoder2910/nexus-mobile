@@ -62,6 +62,14 @@ enum BackendClaude {
         if prompt.contains("(Nexus Spanish oral grade)") {
             return "{\"A\": \(crit(8, "Use the past tense in at least two answers.")), \"B1\": \(crit(4, "Link the picture to the culture of a Spanish-speaking country.")), \"B2\": \(crit(4, "Give a reason and an example in each answer.")), \"C\": \(crit(4, "Keep going after a short answer: add a second sentence.")), \"overall\": \"A clear presentation and short but relevant answers; develop each answer with a reason.\", \"mistakes\": [], \"sounds\": [], \"wentWell\": [\"Clear description of the picture\"], \"wentWrong\": [\"Very short answers in Part 3\"], \"drills\": [], \"skills\": [], \"parts\": []}"
         }
+        if prompt.contains("(Nexus Spanish live)") {
+            // a piece with "yo es" has one mistake; saying "soy" again later puts it right
+            let piece = (prompt.components(separatedBy: "The new piece").last ?? "").components(separatedBy: "\n").first ?? ""
+            let bad = piece.range(of: "yo es", options: .caseInsensitive) != nil
+            let fixes = !bad && piece.contains("soy") && prompt.contains("should be \"soy\"")
+            let marks = bad ? "[{\"said\": \"es\", \"right\": \"soy\", \"fix\": \"yo soy de\", \"skill\": \"agree.verb\", \"why\": \"yo takes soy.\"}]" : "[]"
+            return "{\"english\": false, \"corrected\": \"\", \"marks\": \(marks), \"fixed\": \(fixes ? "[1]" : "[]")}"
+        }
         if prompt.contains("(Nexus Spanish oral question)") {
             let qs = ["¿Por qué elegiste esta foto?", "¿Qué hiciste el fin de semana pasado?", "¿Te gustaría visitar este lugar?", "¿Qué vas a hacer este verano?"]
             let n = prompt.components(separatedBy: "Examiner:").count - 1

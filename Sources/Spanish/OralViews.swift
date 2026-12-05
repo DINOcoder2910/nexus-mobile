@@ -26,6 +26,11 @@ struct OralPage: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
+                NavigationLink { OralLivePage(workstreamId: workstreamId) } label: { Label("Speak live", systemImage: "waveform") }
+                    .disabled(!lib.canWrite(store))
+                    .accessibilityIdentifier("oral-live")
+            }
+            ToolbarItem(placement: .primaryAction) {
                 Button { adding = true } label: { Label("Add a recording", systemImage: "plus") }
                     .disabled(!lib.canWrite(store))
                     .accessibilityIdentifier("oral-add")

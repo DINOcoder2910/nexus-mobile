@@ -53,7 +53,12 @@ final class LiveActivityPhoneTests: XCTestCase {
     func liveStatus() -> XCUIElement {
         let status = app.staticTexts["live-status"].firstMatch
         var tries = 0
-        while !(status.exists && status.isHittable) && tries < 40 { if status.exists { app.swipeUp(velocity: .slow) } else { app.swipeUp() }; tries += 1 }
+        while !(status.exists && status.isHittable) && tries < 40 {
+            // drag down the list near its left edge: a swipe from the middle can start on a stepper or picker and scroll nothing
+            let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: status.exists ? 0.6 : 0.75))
+            from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.25)))
+            tries += 1
+        }
         return status
     }
 
