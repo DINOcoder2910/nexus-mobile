@@ -9,6 +9,14 @@ struct RecordingsView: View {
     @State private var rec = RecordingService.shared
     @State private var find = ""
     @State private var allFiled = false
+    /// A recording asked for from elsewhere (the one box, a nexus://recording link): its page, pushed over the list.
+    @State private var opened: Opened?
+
+    struct Opened: Hashable, Identifiable {
+        let path: String
+        var at: Double? = nil
+        var id: String { path }
+    }
 
     var body: some View {
         let _ = rec.version
@@ -52,7 +60,17 @@ struct RecordingsView: View {
         }
         .navigationTitle("Recordings")
         .searchable(text: $find, prompt: "Find what was said")
-        .task { RecordingDemo.seed(store); rec.resume(); rec.changed() }
+        .task { RecordingDemo.seed(store); rec.resume(); rec.changed(); takeOpen() }
+        .onChange(of: store.recordingOpen) { _, _ in takeOpen() }
+        .navigationDestination(item: $opened) { o in RecordingPage(path: o.path, startAt: o.at) }
+    }
+
+    private func takeOpen() {
+        guard let path = store.recordingOpen else { return }
+        let at = store.recordingAt
+        store.recordingOpen = nil
+        store.recordingAt = nil
+        opened = Opened(path: path, at: at)
     }
 
     /// a recording found by its words: its title, then the line where they were said, opening there

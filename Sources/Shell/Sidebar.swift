@@ -122,6 +122,13 @@ struct Sidebar: View {
         .onChange(of: phase) { _, now in if now == .active { notebookTree.check() } }
         .navigationTitle(title)
         .toolbar {
+            // the iPad's one box for touch (⌘K with a keyboard): places, boards, tasks, a day, Capture and Ask Claude
+            if !pushes {
+                ToolbarItem(placement: .primaryAction) {
+                    Button { store.goAnywhere = true } label: { Label("Go anywhere (⌘K)", systemImage: "magnifyingglass") }
+                        .accessibilityIdentifier("go-anywhere")
+                }
+            }
             if !subjectsTab {
                 ToolbarItem(placement: .primaryAction) {
                     Button { store.capture = .init(workstream: nil, parent: nil, plan: nil) } label: { Label("New task", systemImage: "square.and.pencil") }
@@ -166,7 +173,11 @@ struct Sidebar: View {
     @ViewBuilder
     private var sections: some View {
         if showsFind {
-            Section { findField }
+            Section {
+                // the iPhone's one box (the iPad has ⌘K and the magnifier over the list): anywhere, not only notebooks
+                if subjectsTab { goAnywhereRow }
+                findField
+            }
         }
         if showsFind && !NotebookFind.fold(find).isEmpty {
             findResults
@@ -391,6 +402,26 @@ struct Sidebar: View {
     }
 
     /// "Find a notebook or board": every notebook and board by its name (and where it sits), as you type.
+    /// The iPhone's Go anywhere: looks like a search field, opens the one box (GoAnywhereSheet).
+    private var goAnywhereRow: some View {
+        Button { store.goAnywhere = true } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").font(.nx(.subheadline)).foregroundStyle(Kit.ink)
+                Text("Go anywhere, capture, ask Claude").font(.nx(.body)).foregroundStyle(Kit.ink)
+                Spacer(minLength: 4)
+                Image(systemName: "sparkles").font(.nx(.caption)).foregroundStyle(Kit.muted)
+            }
+            .padding(.horizontal, 10)
+            .frame(minHeight: 40)
+            .background(Kit.accentWash, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("go-anywhere-row")
+        .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
+        .listRowBackground(Color.clear)
+    }
+
     private var findField: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
