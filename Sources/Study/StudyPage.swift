@@ -261,6 +261,7 @@ struct UnitsSection: View {
     /// What a tap opens (StudyPage's list pushes it: a navigation destination can't sit inside the lazy list).
     @Binding var openTheme: String?
     @Binding var openUnit: String?
+    @State private var updating = false
 
     var body: some View {
         let units = study.units ?? []
@@ -286,6 +287,13 @@ struct UnitsSection: View {
                     Text("\(done) done\(part > 0 ? ", \(part) partly" : ""), of \(units.count)").font(.nx(.subheadline)).foregroundStyle(Kit.muted).textCase(nil)
                 }
                 Spacer()
+                // every unit at once, with what your classes covered (UnitsUpdate.swift)
+                if !units.isEmpty && StudyLibrary.shared.canWrite(store) {
+                    Button { updating = true } label: { Label("Update what's covered", systemImage: "pencil") }
+                        .font(.nx(.subheadline)).textCase(nil)
+                        .accessibilityIdentifier("units-update-open")
+                        .sheet(isPresented: $updating) { UnitsUpdateSheet(study: study) }
+                }
             }
         }
     }

@@ -1,4 +1,4 @@
-// covers: Sources/Study/{StudyTools,StudyLibrary,ReviewView,UploadSheet,SheetsBrowser,StudyPage,PracticeView,StudyViews}.swift, NC/{StudyDeck,StudyFSRS,StudyReviewFile,StudySession,StudySheets,StudyUnits,StudyUpload,Review,Cards,Chem,Tools}.swift, Sources/Tutor/TutorDrawer.swift, Resources/Tools/**, @rustcore
+// covers: Sources/Study/{StudyTools,StudyLibrary,ReviewView,UploadSheet,SheetsBrowser,StudyPage,PracticeView,StudyViews,UnitsUpdate}.swift, NC/{StudyDeck,StudyFSRS,StudyReviewFile,StudySession,StudySheets,StudyUnits,StudyUpload,Review,Cards,Chem,Tools}.swift, Sources/Tutor/TutorDrawer.swift, Resources/Tools/**, @rustcore
 import XCTest
 
 /// Study on the iPad (Nov 16 2026): a chemistry workstream's Study page (units, Memorize, tools, the practice sheets beside them), a
@@ -42,6 +42,31 @@ final class StudyPadTests: XCTestCase {
         let b = app.navigationBars.buttons.element(boundBy: 0)
         if b.exists { b.tap() }
         sleep(1)
+    }
+
+    /// Update what's covered: every unit at once from Units covered; Save writes the one changed, and it shows when opened again
+    func testUpdateWhatsCovered() {
+        app.launchArguments = ["-NexusStudyUploadDemo"]
+        app.launch()
+        let sample = app.buttons["Try with sample data"]
+        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        tap("sidebar-Study", "no Study row")
+        sleep(2)
+        tap("study-page-chemistry-hl", "no Study page row for Chemistry HL", in: app.collectionViews.element(boundBy: 1))
+        XCTAssertTrue(el("study-theme-R1").waitForExistence(timeout: 10), "no units on the Study page")
+        tap("units-update-open", "no Update what's covered", in: app.collectionViews.firstMatch)
+        XCTAssertTrue(el("units-update-R1.2-done").waitForExistence(timeout: 8), "the sheet has no R1.2 row")
+        // whatever R1.2 is, set it to another status
+        let to = el("units-update-R1.2-done").isSelected ? "partial" : "done"
+        el("units-update-R1.2-\(to)").tap()
+        sleep(1)
+        shot("pad-units-update")
+        el("units-update-save").tap()
+        sleep(2)
+        tap("units-update-open", "no Update what's covered after Save", in: app.collectionViews.firstMatch)
+        XCTAssertTrue(el("units-update-R1.2-\(to)").waitForExistence(timeout: 8), "the sheet didn't open again")
+        XCTAssertTrue(el("units-update-R1.2-\(to)").isSelected, "R1.2 wasn't saved as \(to)")
+        el("units-update-cancel").tap()
     }
 
     func testStudyOnTheIPad() {
