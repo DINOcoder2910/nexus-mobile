@@ -306,7 +306,9 @@ final class OralPhoneTests: XCTestCase {
         launch(more)
         let more = app.tabBars.buttons["More"]
         XCTAssertTrue(more.waitForExistence(timeout: 15), "no More tab")
-        more.tap()
+        // a tap while the sample data is still landing can be dropped (the app stayed on Today, train 1): tap until it's selected
+        var taps = 0
+        repeat { more.tap(); sleep(1); taps += 1 } while !more.isSelected && taps < 4
         let study = el("sidebar-Study")
         var tries = 0
         while !study.waitForExistence(timeout: 2) && tries < 8 { app.swipeUp(); tries += 1 }
