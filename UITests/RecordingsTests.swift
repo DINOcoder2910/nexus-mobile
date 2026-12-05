@@ -41,6 +41,10 @@ class RecordingsTests: XCTestCase {
         if phone { app.tabBars.buttons["More"].tap() }
         let list = app.collectionViews.firstMatch
         let row = app.buttons["Recordings"].firstMatch
+        // the sidebar steps inside a notebook opened before (a board's Record): step back out to the top list first
+        let out = app.buttons["notebook-back"].firstMatch
+        var outs = 0
+        while !(row.exists && row.isHittable) && out.exists && outs < 4 { out.tap(); sleep(1); outs += 1 }
         var tries = 0
         while !(row.exists && row.isHittable) && tries < 8 { list.swipeUp(); tries += 1 }
         XCTAssertTrue(row.exists, "no Recordings row")
