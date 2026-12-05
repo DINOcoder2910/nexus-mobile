@@ -80,7 +80,8 @@ final class ClaudeChatPhoneTests: XCTestCase {
         launch()
         let more = app.tabBars.buttons["More"]
         XCTAssertTrue(more.waitForExistence(timeout: 15))
-        more.tap()
+        var taps = 0
+        repeat { more.tap(); sleep(1); taps += 1 } while !more.isSelected && taps < 4
         let row = el("sidebar-claude")
         // More's places grew (Messages, YouTube): Claude, the last of them, can start below the fold, where the list makes no row
         _ = row.waitForExistence(timeout: 5)
