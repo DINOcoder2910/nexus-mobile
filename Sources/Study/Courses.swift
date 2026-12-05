@@ -130,7 +130,10 @@ struct CoursesView: View {
         defer { starting = nil }
         switch await ChemP1.call("courseStart", [("course", .string(c.id)), ("ib", .bool(ib))], folder: store.folder) {
         case .success(let v):
-            store.didWrite()
+            // the new subject is a new workstream: the folder is read again before Study looks for it (didWrite alone left the
+            // snapshot without it, so its Study page had no subject: CoursesPadTests, Dec 5)
+            store.didWrite(listChanged: true)
+            store.reload()
             StudyLibrary.shared.load(store)
             store.toast = .init(message: "Started \(c.name)")
             await load()

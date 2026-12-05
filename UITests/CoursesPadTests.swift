@@ -63,6 +63,7 @@ final class CoursesPadTests: XCTestCase {
         if !opened {
             // what the screen shows instead, for the log
             for b in app.navigationBars.allElementsBoundByIndex { print("UISTEP navbar \(b.identifier)") }
+            for t in app.staticTexts.allElementsBoundByIndex.prefix(12) { print("UISTEP text \(t.label)") }
             shot("pad-courses-after-start")
         }
         XCTAssertTrue(opened, "Start didn't open Calculus's Study page")
