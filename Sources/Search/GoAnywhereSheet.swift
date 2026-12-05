@@ -11,6 +11,8 @@ struct GoAnywhereSheet: View {
     @Environment(\.dismiss) private var dismiss
     /// Where a place opens: the window's screen (the iPhone pushes it on its tab).
     let go: (Screen) -> Void
+    /// A command of the app's (App.runShortcut: the keyboard's commands and the box's own, such as Shut down the day).
+    var run: (String) -> Void = { _ in }
 
     @State private var query = ""
     @State private var hi = 0
@@ -49,6 +51,7 @@ struct GoAnywhereSheet: View {
         case mail(String)
         case mailSearch(String)
         case sayIt
+        case command(String)
     }
 
     struct Item: Identifiable {
@@ -225,6 +228,7 @@ struct GoAnywhereSheet: View {
         case .mail: return "go-mail"
         case .mailSearch: return "go-mail-search"
         case .sayIt: return "go-say-it"
+        case .command(let id): return "go-cmd-" + id.replacingOccurrences(of: "app.", with: "")
         case .screen(let s):
             if case .guide = s, it.id.hasPrefix("g:") { return "go-guide" }
             return "go-" + it.id.replacingOccurrences(of: ":", with: "-")
@@ -244,6 +248,29 @@ struct GoAnywhereSheet: View {
         if store.snapshot.isDataFolder {
             out.append(Item(id: "c:say-it", title: "Say it", sub: "talk a few things at once; Claude files the tasks and ideas", icon: "mic", act: .sayIt))
         }
+        out.append(contentsOf: commands)
+        return out
+    }
+
+    /// The laptop's commands that mean something here (its commands.ts names), and the keyboard's, with their keys.
+    private var commands: [Item] {
+        func cmd(_ id: String, _ title: String, _ icon: String, sub: String? = nil) -> Item {
+            Item(id: "c:" + id, title: title, sub: sub, icon: icon, key: keyText(id), act: .command(id))
+        }
+        let writable = store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil
+        var out: [Item] = []
+        if writable {
+            out.append(cmd("app.shutdown", "Shut down the day", "moon.stars", sub: "what got done, what's left, tomorrow"))
+            out.append(cmd("app.newNotebook", "New notebook", "book.closed"))
+        }
+        out.append(cmd("app.search", "Search tasks", "magnifyingglass"))
+        if store.toast?.change != nil { out.append(cmd("app.undo", "Undo the last change", "arrow.uturn.backward", sub: store.toast?.message)) }
+        if !TimeTracker.shared.running.isEmpty { out.append(cmd("app.stopTimer", "Stop the timer", "stop.circle")) }
+        out.append(Item(id: "c:goals", title: "Weekly goals", sub: "time a week for each class, in Time", icon: "target", act: .screen(.time)))
+        out.append(cmd("app.editSidebar", "Edit sidebar", "slider.horizontal.3", sub: "what shows, in what order, pins"))
+        if !Device.isPhone { out.append(cmd("app.sidebar", "Show or hide the sidebar", "sidebar.left")) }
+        out.append(cmd("app.reload", "Read the data folder again", "arrow.clockwise"))
+        out.append(Item(id: "c:keys", title: "Keyboard shortcuts", sub: "Settings › Shortcuts", icon: "keyboard", act: .screen(.settings)))
         return out
     }
 
@@ -617,6 +644,7 @@ struct GoAnywhereSheet: View {
             MailService.shared.searchNext = q
             go(.mail)
         case .sayIt: afterClose { store.sayIt = true }
+        case .command(let id): afterClose { run(id) }
         }
     }
 

@@ -1,4 +1,4 @@
-// covers: Sources/Search/GoAnywhereSheet.swift, Sources/Search/BoardSearchView.swift, Sources/Shell/Sidebar.swift, Sources/Calendar/CalendarView.swift, Sources/Common/CaptureSheet.swift, Sources/Shortcuts/ShortcutRegistry.swift, Sources/Common/SayItSheet.swift, Sources/Study/ExamsView.swift, Sources/Time/TimeViews.swift, NC/{GoAnywhere,SayIt}.swift
+// covers: Sources/Search/GoAnywhereSheet.swift, Sources/Search/BoardSearchView.swift, Sources/Shell/Sidebar.swift, Sources/Calendar/CalendarView.swift, Sources/Common/CaptureSheet.swift, Sources/Shortcuts/ShortcutRegistry.swift, Sources/Common/SayItSheet.swift, Sources/Study/ExamsView.swift, Sources/Time/TimeViews.swift, Sources/Screens/YourDay.swift, NC/{GoAnywhere,SayIt}.swift
 import XCTest
 import UIKit
 
@@ -183,6 +183,15 @@ extension GoAnywherePadTests {
         five.tap()
         XCTAssertTrue(app.descendants(matching: .any)["time-ws-goal"].firstMatch.waitForExistence(timeout: 5), "the goal didn't show")
         shot("time-goal")
+    }
+
+    /// The laptop's commands in the box: Shut down the day opens the evening shutdown.
+    func testCommandsInTheBox() {
+        open("shut down")
+        shot("commands")
+        pick("go-cmd-shutdown", "Shut down the day")
+        XCTAssertTrue(app.navigationBars["Shut down the day"].firstMatch.waitForExistence(timeout: 8), "Shut down the day didn't open")
+        shot("command-shutdown")
     }
 
     /// Exams, from the box: each class subject with its exam or Set the day.
