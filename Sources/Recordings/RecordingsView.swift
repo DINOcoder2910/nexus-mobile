@@ -219,7 +219,10 @@ struct RecordingPage: View {
         .navigationTitle(meta?.title ?? "Recording")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { load(); if let at = startAt { seek(at) } }
-        .task(id: path) { covers = await ClassCoversSection.load(path: path, folder: store.folder) }
+        .task(id: "\(path)|\(meta?.kind == .lesson)") {
+            guard meta?.kind == .lesson else { return }
+            covers = await ClassCoversSection.load(path: path, folder: store.folder)
+        }
         .onChange(of: rec.version) { _, _ in load() }
         .onDisappear { player?.pause() }
         .sheet(item: Binding(get: { dateSheet.map { DateItem(d: $0) } }, set: { dateSheet = $0?.d })) { item in
