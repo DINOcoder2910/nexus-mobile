@@ -24,6 +24,40 @@ final class StudyPadTests: XCTestCase {
 
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
 
+    /// Study's units, below the subject's tools (StudyShelf.swift)
+    func reachUnits(timeout: TimeInterval = 10) -> Bool { reachRow("study-theme-R1", timeout: timeout) }
+
+    /// A row of the Study page, which opens with the subject's tools: wait for the page, then swipe its list (down the page
+    /// first, then back up) until the row is on screen (a list only builds the rows near the screen)
+    func reachRow(_ id: String, timeout: TimeInterval = 10) -> Bool {
+        let row = el(id)
+        let shelf = el("shelf-learn")
+        let start = Date()
+        while !row.exists && !shelf.exists && Date().timeIntervalSince(start) < timeout { sleep(1) }
+        var index: Int?
+        var n = 0
+        while !(row.exists && row.isHittable) && n < 14 {
+            if index == nil {
+                let probe = shelf.exists ? shelf : row
+                if probe.exists {
+                    let p = CGPoint(x: probe.frame.midX, y: probe.frame.midY)
+                    index = app.collectionViews.allElementsBoundByIndex.lastIndex { $0.frame.contains(p) }
+                }
+            }
+            let list = index.map { app.collectionViews.element(boundBy: $0) } ?? app.collectionViews.firstMatch
+            if row.exists {
+                if row.frame.midY < list.frame.midY { list.swipeDown() } else { list.swipeUp() }
+            } else if n < 6 {
+                list.swipeUp()
+            } else {
+                list.swipeDown()
+            }
+            sleep(1)
+            n += 1
+        }
+        return row.waitForExistence(timeout: 2)
+    }
+
     /// Taps what has this identifier (or label), scrolling the list it is in until it can be tapped.
     func tap(_ id: String, _ why: String, in list: XCUIElement? = nil) {
         var e = el(id)
@@ -53,7 +87,7 @@ final class StudyPadTests: XCTestCase {
         tap("sidebar-Study", "no Study row")
         sleep(2)
         tap("study-page-chemistry-hl", "no Study page row for Chemistry HL", in: app.collectionViews.element(boundBy: 1))
-        XCTAssertTrue(el("study-theme-R1").waitForExistence(timeout: 10), "no units on the Study page")
+        XCTAssertTrue(reachUnits(timeout: 10), "no units on the Study page")
         tap("units-update-open", "no Update what's covered", in: app.collectionViews.firstMatch)
         XCTAssertTrue(el("units-update-R1.2-done").waitForExistence(timeout: 8), "the sheet has no R1.2 row")
         // whatever R1.2 is, set it to another status
@@ -79,7 +113,7 @@ final class StudyPadTests: XCTestCase {
         shot("pad-study-home")
 
         tap("study-page-chemistry-hl", "no Study page row for Chemistry HL", in: app.collectionViews.element(boundBy: 1))
-        XCTAssertTrue(el("study-theme-R1").waitForExistence(timeout: 10), "no units on the Study page")
+        XCTAssertTrue(reachUnits(timeout: 10), "no units on the Study page")
         sleep(2)
         shot("pad-study-page")
 
