@@ -255,6 +255,8 @@ struct RootView: View {
         }
         .sheet(item: $store.capture) { start in CaptureSheet(start: start) }
         .onChange(of: store.openBoard?.id) { old, now in
+            // the main window's board, remembered for a launch after iPadOS closed Nexus (LastBoard)
+            if start == nil { LastBoard.remember(store.openBoard?.path) }
             NavTrace.note((now == nil ? "board closed" : "board open") + ", path \(detailPath.count), kept \(pathUnderBoard.count)")
             // the sidebar goes at once as a board opens, so the board is laid out once, at its own width, and opens straight at its
             // question (sliding it away made the board start at one width and fit the question to another while it was read, Dec 2
@@ -337,6 +339,7 @@ struct RootView: View {
             AppServices.start()
             if router.front == nil { router.front = windowId }
             if case .board(let path)? = start { store.openBoard = .init(path: path) }
+            else if start == nil, store.openBoard == nil, let path = LastBoard.toReopen(store.folder) { store.openBoard = .init(path: path) }
             answerRouter()
             InkBoardMove.runIfNeeded(store)
             TestHooks.run(store)

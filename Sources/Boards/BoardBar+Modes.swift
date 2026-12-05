@@ -61,6 +61,51 @@ extension BoardBar {
 
     // MARK: building
 
+    /// ‹ 3 of 12 › beside Close: the previous and next page of this board's notebook folder one tap away (they were only in the
+    /// title menu and on a keyboard), the middle opens Pages; on the last page › is + (New page). Nil outside a notebook.
+    func pageArrows(_ b: BoardController) -> UIView? {
+        // (the bar is built again on each tool and mode change: the folder is listed at most every few seconds)
+        let now = Date()
+        let place: (at: Int, of: Int)?
+        if let c = Self.placeCache, c.path == b.path, now.timeIntervalSince(c.at) < 5 {
+            place = c.place
+        } else {
+            place = b.pagePlace
+            Self.placeCache = (b.path, now, place)
+        }
+        guard let place else { return nil }
+        let s = UIStackView()
+        s.axis = .horizontal
+        s.spacing = 0
+        s.alignment = .center
+        let prev = icon("chevron.left", "Previous page", size: 14) { [weak b] in b?.goToSibling(-1) }
+        prev.isEnabled = place.at > 1
+        prev.accessibilityIdentifier = "board-page-prev"
+        let mid = UIButton(type: .system)
+        var c = UIButton.Configuration.plain()
+        c.title = "\(place.at) of \(place.of)"
+        c.baseForegroundColor = Kit.ui.muted
+        c.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 2, bottom: 4, trailing: 2)
+        c.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer { incoming in
+            var outgoing = incoming
+            outgoing.font = UIFont.monospacedDigitSystemFont(ofSize: 13, weight: .medium)
+            return outgoing
+        }
+        mid.configuration = c
+        mid.showsMenuAsPrimaryAction = true
+        mid.menu = b.pagesMenu()
+        mid.accessibilityIdentifier = "board-page-place"
+        mid.accessibilityLabel = "Page \(place.at) of \(place.of)"
+        let last = place.at == place.of
+        let next = last && !b.readOnly
+            ? icon("plus", "New page", size: 14) { [weak b] in b?.newPage() }
+            : icon("chevron.right", "Next page", size: 14) { [weak b] in b?.goToSibling(1) }
+        next.isEnabled = !last || !b.readOnly
+        next.accessibilityIdentifier = last ? "board-page-new" : "board-page-next"
+        [prev, mid, next].forEach { s.addArrangedSubview($0) }
+        return s
+    }
+
     func refreshWide(_ b: BoardController) {
         middleRow.isHidden = true
         let readOnly = b.readOnly
@@ -78,6 +123,7 @@ extension BoardBar {
         lead.spacing = 0
         lead.addArrangedSubview(icon(b.isSidePane ? "xmark" : "chevron.backward", b.isSidePane ? "Close this pane" : "Close the board") { [weak b] in b?.close() })
         if b.onSidebar != nil { lead.addArrangedSubview(icon("sidebar.left", "Sidebar") { [weak b] in b?.onSidebar?() }) }
+        if !folded && !tight, let nav = pageArrows(b) { lead.addArrangedSubview(nav) }
         topRow.addArrangedSubview(lead)
 
         let trail = UIStackView()
