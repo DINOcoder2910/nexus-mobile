@@ -148,6 +148,9 @@ final class WindowRouter {
     var focusIdeas = false
     /// The quick page is asked for (the Action button's "Open the Nexus quick page").
     var quick = false
+    /// A `nexus://` link tapped inside the app (a task's From, an event's subject, "Open it" on a reply): opened as the system's
+    /// links are (RootView.openLink), without a trip through the system.
+    var link: URL?
 }
 
 /// One window: its own store (its task panel, add sheet, Undo and open board), on the shared data folder.
@@ -158,6 +161,12 @@ struct WindowRoot: View {
     var body: some View {
         RootView(start: start)
             .environment(store)
+            // calls (Messages): the ring card and the call panels over every screen, touchable only where they are
+            .overlay {
+                if MessagesService.shared.setUp {
+                    CallOverlay().ignoresSafeArea().allowsHitTesting(CallState.shared.active)
+                }
+            }
     }
 }
 
@@ -182,6 +191,8 @@ enum Screen: Hashable {
     case mail
     /// YouTube: youtube.com with the video's transcript and description beside it, Snap onto a subject's Videos board (Sources/YouTube).
     case youtube
+    /// Messages: end-to-end encrypted chats with friends on Nexus (Sources/Messages).
+    case messages
     /// A subject's page (a workstream in the new look: its next tasks, notebooks, study and files), and its Study page.
     case subject(String), studyPage(String)
     /// A Spanish subject's Oral practice page (Today's From Study oral card).
@@ -192,6 +203,8 @@ enum Screen: Hashable {
     case studyTheme(String, String), studyUnit(String, String), bankQuestion(String, String, String)
     /// A subject's question bank (one paper's questions, or every paper's), opened on top as those pages are (Dec 2 2026).
     case bank(String, String?)
+    /// Study › Courses beyond IB, a page of the stack's path too, so Start can open the new subject's Study page on top of it (Dec 5 2026)
+    case courses
 }
 
 /// The shell: the sidebar on the left (where you go), the screen on the right, and the task panel, add sheet and undo bar over both.
@@ -292,28 +305,9 @@ struct RootView: View {
                 answerRouter()
             }
         }
-        // the Live Activity's links (nexus://task/<id>, nexus://recordings, nexus://snap; NexusLive)
-        .onOpenURL { url in
-            guard url.scheme == "nexus" else { return }
-            switch url.host {
-            case "task":
-                let id = url.pathComponents.dropFirst().joined(separator: "/")
-                if store.task(id) != nil { store.openTaskId = id }
-            case "recordings": screen = .recordings
-            case "today": screen = .today
-            // Snap on a recording's Live Activity: the camera (filming: this moment marked for a picture from the film)
-            case "snap": RecordingService.shared.snap()
-            // the laptop's alerts through ntfy (files in Drop), and your laptop's buttons (DeviceLinkService)
-            case "drop": screen = .drop
-            case "mail": screen = .mail
-            case "youtube": screen = .youtube
-            case "devices":
-                Task { @MainActor in
-                    if let words = await DeviceLinkService.shared.open(url) { store.toast = .init(message: words) }
-                }
-            default: break
-            }
-        }
+        // the Live Activity's links (nexus://task/<id>, nexus://recordings, nexus://snap; NexusLive), and the laptop's links to
+        // places in Nexus (a board, a recording, an idea, a school, a subject; NexusCore NexusLinkTarget)
+        .onOpenURL { url in openLink(url) }
         // a Spotlight result: a task, a workstream or a board
         .onContinueUserActivity(CSSearchableItemActionType) { activity in
             guard let hit = SpotlightIndex.target(activity) else { return }
@@ -331,6 +325,7 @@ struct RootView: View {
         .onChange(of: router.addSheet) { _, _ in answerRouter() }
         .onChange(of: router.ideas) { _, _ in answerRouter() }
         .onChange(of: router.quick) { _, _ in answerRouter() }
+        .onChange(of: router.link) { _, _ in answerRouter() }
         // the quick page (the Action button), over everything; recording shows its bar on every screen
         .fullScreenCover(isPresented: $quickOpen) { QuickPage(close: { quickOpen = false }).environment(store).recordingCovers(pill: false) }
         .recordingCovers(pill: !Device.isPhone && screen != .recordings)
@@ -356,6 +351,68 @@ struct RootView: View {
                     sync.wake()
                 }
             }
+        }
+    }
+
+    /// A `nexus://` link, from the system (the Live Activity, an alert, a link tapped in another app) or from inside the app
+    /// (WindowRouter.link): a place in Nexus opens over whatever is showing, the task panel closing first.
+    private func openLink(_ url: URL) {
+        guard url.scheme == "nexus" else { return }
+        let target = NexusLinkTarget.read(url.absoluteString)
+        switch target {
+        case .place?, nil: break
+        default: store.openTaskId = nil
+        }
+        switch target {
+        case .task(let id)?:
+            if store.task(id) != nil { store.openTaskId = id }
+            return
+        case .board(let path, let x, let y)?:
+            var focus: CGRect? = nil
+            if let x, let y { focus = CGRect(x: x - 400, y: y - 300, width: 800, height: 600) }
+            store.openBoard = .init(path: path, focus: focus)
+            return
+        case .recording?:
+            screen = .recordings
+            return
+        case .idea?:
+            screen = .ideas
+            return
+        case .school(let id, _)?:
+            if store.workstream(id) != nil { screen = .school(id) } else { screen = .applications }
+            return
+        case .subject(let id)?:
+            guard let w = store.workstream(id) else { return }
+            let kind: String? = store.snapshot.groups.first(where: { $0.id == w.group })?.kind
+            if kind == "school" { screen = .school(id) } else { screen = .workstream(id) }
+            return
+        case .whatsapp?:
+            store.toast = .init(message: "WhatsApp chats open in Nexus on the laptop.")
+            return
+        default:
+            break
+        }
+        switch url.host {
+        case "task":
+            let id = url.pathComponents.dropFirst().joined(separator: "/")
+            if store.task(id) != nil { store.openTaskId = id }
+        case "recordings": screen = .recordings
+        case "today": screen = .today
+        // the Planner's and the Calendar's Lanes | Time | Agenda switch (PlanSwitch)
+        case "planner": screen = .planner
+        case "calendar": screen = .calendar
+        // Snap on a recording's Live Activity: the camera (filming: this moment marked for a picture from the film)
+        case "snap": RecordingService.shared.snap()
+        // the laptop's alerts through ntfy (files in Drop), and your laptop's buttons (DeviceLinkService)
+        case "drop": screen = .drop
+        case "mail": screen = .mail
+        case "youtube": screen = .youtube
+        case "messages": screen = .messages
+        case "devices":
+            Task { @MainActor in
+                if let words = await DeviceLinkService.shared.open(url) { store.toast = .init(message: words) }
+            }
+        default: break
         }
     }
 
@@ -510,7 +567,7 @@ struct RootView: View {
     /// The screens that are places of the sidebar (a row or an icon of their own): a link to one picks it.
     static func isPlace(_ s: Screen) -> Bool {
         switch s {
-        case .workstream, .notebook, .school, .subject, .studyPage, .oralPage, .studyTheme, .studyUnit, .bankQuestion, .bank: return false
+        case .workstream, .notebook, .school, .subject, .studyPage, .oralPage, .studyTheme, .studyUnit, .bankQuestion, .bank, .courses: return false
         case .files(let path): return path.isEmpty
         default: return true
         }
@@ -544,6 +601,7 @@ struct RootView: View {
         case .drop: return "Drop (files sent between your devices, Drop/)"
         case .mail: return "Mail (your Gmail, through the hub)"
         case .youtube: return "YouTube (a video, its transcript and description)"
+        case .messages: return "Messages (encrypted chats with friends)"
         case .subject(let id): return store.workstream(id).map { "\($0.name)'s page (\($0.folder))" } ?? id
         case .studyPage(let id): return store.workstream(id).map { "\($0.name)'s Study (\($0.folder)/study)" } ?? id
         case .oralPage(let id): return store.workstream(id).map { "\($0.name)'s Oral practice (\($0.folder)/study/spanish/oral)" } ?? id
@@ -551,6 +609,7 @@ struct RootView: View {
         case .studyUnit(let id, let code): return (store.workstream(id).map { "\($0.name)'s Study" } ?? id) + ", the unit \(code)"
         case .bankQuestion(let id, let paper, let q): return (store.workstream(id).map { "\($0.name)'s question bank" } ?? id) + ", \(paper) question \(q)"
         case .bank(let id, let paper): return (store.workstream(id).map { "\($0.name)'s question bank" } ?? id) + (paper.map { ", \($0)" } ?? "")
+        case .courses: return "Courses beyond IB (university courses)"
         }
     }
 
@@ -574,6 +633,11 @@ struct RootView: View {
         if router.quick {
             router.quick = false
             quickOpen = true
+        }
+        if let url = router.link {
+            router.link = nil
+            quickOpen = false
+            openLink(url)
         }
     }
 
@@ -638,7 +702,11 @@ struct RootView: View {
             case .calendar: CalendarView()
             case .tasks: TasksView(lens: .all)
             case .someday: TasksView(lens: .someday)
-            case .inbox: WorkstreamView(workstreamId: nil)
+            case .inbox:
+                VStack(spacing: 0) {
+                    InboxSourcesStrip(go: go)
+                    WorkstreamView(workstreamId: nil)
+                }
             case .workstream(let id): WorkstreamView(workstreamId: id)
             case .boards: BoardsView()
             case .boardSearch: BoardSearchView()
@@ -654,6 +722,7 @@ struct RootView: View {
             case .drop: DropView()
             case .mail: MailView()
             case .youtube: YouTubeView()
+            case .messages: MessagesView()
             case .subject(let id): SubjectPage(workstreamId: id, go: go)
             case .studyPage(let id): StudyPage(workstreamId: id)
             case .oralPage(let id): OralPage(workstreamId: id)
@@ -661,6 +730,7 @@ struct RootView: View {
             case .studyUnit(let id, let code): UnitDetailView(workstreamId: id, code: code)
             case .bankQuestion(let id, let paper, let q): BankQuestionView(workstreamId: id, paper: paper, q: q)
             case .bank(let id, let paper): BankView(workstreamId: id, paper: paper)
+            case .courses: CoursesView()
             }
         }
     }
@@ -717,8 +787,8 @@ struct RootView: View {
         }
         .overlay(alignment: .bottomTrailing) {
             // the Calendar has its own + (a new event) in its bottom bar; Claude has its box and send button there; Settings has no
-            // tasks to add, and the + would cover its last row's value (About › Day starts at)
-            if which != .calendar && path.wrappedValue.last != .claude && path.wrappedValue.last != .settings && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil {
+            // tasks to add, and the + would cover its last row's value (About › Day starts at); Messages has its own send button there
+            if which != .calendar && path.wrappedValue.last != .claude && path.wrappedValue.last != .settings && path.wrappedValue.last != .messages && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil {
                 Button { addFrom(which, path.wrappedValue.last) } label: {
                     Image(systemName: "plus")
                         .font(.nx(.title2, .semibold))

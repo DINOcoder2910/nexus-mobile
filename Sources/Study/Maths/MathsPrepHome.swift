@@ -193,11 +193,13 @@ struct MathsPrepHome: View {
 
     private func makePaper() {
         let args: [(String, JSONValue)] = [("length", .string(length)), ("calc", .string(calc)), ("topics", .array(topics.map { .string($0) }))]
-        if let v = lib.change(store, workstreamId, "mathsPrepMake", args), let key = v["paper"]?.string {
-            makeProblem = nil
-            openPaper = key
-        } else {
-            makeProblem = lib.problem
+        lib.change(store, workstreamId, "mathsPrepMake", args) { v in
+            if let key = v?["paper"]?.string {
+                makeProblem = nil
+                openPaper = key
+            } else {
+                makeProblem = lib.problem
+            }
         }
     }
 

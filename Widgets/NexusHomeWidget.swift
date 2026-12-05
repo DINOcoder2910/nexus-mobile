@@ -185,3 +185,106 @@ struct NexusDayWidgetView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
+
+// MARK: the glance (Dec 4 2026): the next class, what's due today and the exam countdown
+
+/// A second widget on the same card and key: the next class today and when, what's due today, and how many days to the next exam.
+/// The app works the facts out (WidgetShare.glance); a card from before them says to open Nexus once.
+struct NexusGlanceWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "NexusGlance", intent: NexusWidgetSetup.self, provider: NexusDayProvider()) { entry in
+            NexusGlanceView(entry: entry)
+                .containerBackground(.fill.tertiary, for: .widget)
+                .widgetURL(NexusLive.todayURL)
+        }
+        .configurationDisplayName("Nexus at a glance")
+        .description("Your next class, what's due today and the days to your next exam.")
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular])
+    }
+}
+
+struct NexusGlanceView: View {
+    let entry: NexusDayEntry
+    @Environment(\.widgetFamily) private var family
+
+    var body: some View {
+        if let s = entry.state, let g = s.glance {
+            switch family {
+            case .systemMedium: medium(g)
+            case .accessoryRectangular: rectangular(g)
+            default: small(g)
+            }
+        } else {
+            VStack(alignment: .leading, spacing: 6) {
+                Image(systemName: "graduationcap").font(.system(size: 18, weight: .semibold)).foregroundStyle(.green)
+                Text(entry.problem ?? "Open Nexus once to fill this in.").font(.system(size: 13, weight: .medium)).foregroundStyle(.secondary)
+                    .minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }
+    }
+
+    /// "Chemistry · 1:00 pm", or no class left today.
+    private func classLine(_ g: NexusActivityAttributes.Glance) -> String {
+        guard let c = g.nextClass else { return "No more classes today" }
+        guard let at = g.classAt else { return c }
+        return c + " · " + at.formatted(date: .omitted, time: .shortened)
+    }
+
+    /// "Unit test in 5 days", "Unit test is tomorrow", "Unit test is today", or nothing.
+    private func examLine(_ g: NexusActivityAttributes.Glance) -> String? {
+        guard let e = g.exam, let n = g.daysToExam(from: Date()) else { return nil }
+        if n <= 0 { return e + " is today" }
+        if n == 1 { return e + " is tomorrow" }
+        return e + " in \(n) days"
+    }
+
+    private func dueLine(_ g: NexusActivityAttributes.Glance) -> String {
+        g.due.isEmpty ? "Nothing due today" : "\(g.due.count) due today"
+    }
+
+    private func small(_ g: NexusActivityAttributes.Glance) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Label("Next class", systemImage: "graduationcap").font(.system(size: 11, weight: .semibold)).foregroundStyle(.green)
+            Text(classLine(g)).font(.system(size: 14, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.85)
+            Spacer(minLength: 0)
+            Text(dueLine(g)).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
+            if let x = examLine(g) {
+                Label(x, systemImage: "star.fill").font(.system(size: 12, weight: .semibold)).foregroundStyle(.orange).lineLimit(2).minimumScaleFactor(0.8)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func medium(_ g: NexusActivityAttributes.Glance) -> some View {
+        HStack(alignment: .top, spacing: 14) {
+            VStack(alignment: .leading, spacing: 5) {
+                Label("Next class", systemImage: "graduationcap").font(.system(size: 11, weight: .semibold)).foregroundStyle(.green)
+                Text(classLine(g)).font(.system(size: 15, weight: .semibold)).lineLimit(2).minimumScaleFactor(0.85)
+                Spacer(minLength: 0)
+                if let x = examLine(g) {
+                    Label(x, systemImage: "star.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(.orange).lineLimit(2)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(dueLine(g)).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+                ForEach(Array(g.due.prefix(3).enumerated()), id: \.offset) { _, t in
+                    Text("• " + t).font(.system(size: 12)).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private func rectangular(_ g: NexusActivityAttributes.Glance) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(classLine(g)).font(.headline).lineLimit(1)
+            Text(dueLine(g)).font(.caption).lineLimit(1)
+            if let x = examLine(g) { Text(x).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}

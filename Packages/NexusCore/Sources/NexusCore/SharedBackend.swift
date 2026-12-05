@@ -53,18 +53,22 @@ public final class SharedBackend: @unchecked Sendable {
     }
 
     private func open(_ url: URL) throws -> Backend {
-        lock.lock(); defer { lock.unlock() }
+        lock.lock()
         if let b = backend, folder == url.standardizedFileURL {
-            if stale {
-                stale = false; pending = []
+            // what changed is taken under this lock, and told to the backend after it: the backend's own lock can be held by a long
+            // command on another thread, and `changed(_:)` runs on the main thread, which must never wait for that (BankPhoneTests,
+            // Dec 4: the app stopped answering for 20 s and more while Practise now's studyStand ran)
+            let reload = stale, paths = pending
+            stale = false; pending = []
+            lock.unlock()
+            if reload {
                 _ = b.call(cmd: "reload", args: "{}")
-            } else if !pending.isEmpty {
-                let paths = JSONValue.array(pending.map { .string($0) })
-                pending = []
-                _ = b.call(cmd: "changed", args: JSONValue.object([("paths", paths)]).text)
+            } else if !paths.isEmpty {
+                _ = b.call(cmd: "changed", args: JSONValue.object([("paths", JSONValue.array(paths.map { .string($0) }))]).text)
             }
             return b
         }
+        defer { lock.unlock() }
         _ = Self.readerOnce
         do {
             let b = try Backend.open(dir: url.standardizedFileURL.path)

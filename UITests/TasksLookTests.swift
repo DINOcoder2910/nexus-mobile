@@ -111,6 +111,18 @@ class TasksLookTests: XCTestCase {
         XCTAssertTrue(el("capture-chips").exists, "the preview read no fields")
         shot("look-capture-\(mode)")
         app.buttons["Cancel"].firstMatch.tap()
+        sleep(1)
+
+        // a thought is read as an idea (it would go to Ideas), with the Task | Idea switch over it
+        el("new-task").tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 8), "capture didn't open again")
+        field.tap()
+        field.typeText("what if Nexus read my grades")
+        sleep(1)
+        XCTAssertTrue(el("capture-idea").exists, "a thought wasn't read as an idea")
+        XCTAssertTrue(el("capture-kind").exists, "no Task | Idea switch")
+        shot("look-capture-idea-\(mode)")
+        app.buttons["Cancel"].firstMatch.tap()
     }
 
     func testTasksLight() { run(dark: false) }

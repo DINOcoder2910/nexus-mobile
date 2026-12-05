@@ -51,6 +51,8 @@ struct Sidebar: View {
 
     var body: some View {
         let s = store.snapshot
+        // read here so the body follows it (a Binding's get alone isn't observed, and the sheet never showed: ci-lessons, Dec 4)
+        let editing = !subjectsTab && SidebarLayoutModel.shared.editing
         ScrollViewReader { proxy in
             Group {
                 if pushes {
@@ -148,6 +150,12 @@ struct Sidebar: View {
         .task(id: store.snapshot.loadedAt) { SpanishLibrary.shared.refreshIfChanged(store) }
         // the English workstreams (Study's English link), read with the folder too
         .task(id: store.snapshot.loadedAt) { EnglishLibrary.shared.refreshIfChanged(store) }
+        // the sidebar's layout in nexus.yaml (the laptop's Edit sidebar and pins, the iPad's own over them), read with the folder
+        .task(id: store.snapshot.loadedAt) { SidebarLayoutModel.shared.refresh(store) }
+        .sheet(isPresented: Binding(get: { editing }, set: { SidebarLayoutModel.shared.editing = $0 })) {
+            let s = store.snapshot
+            SidebarEditSheet(rows: placeRows, subjects: s.groups.flatMap { s.workstreams(in: $0) }.filter { !$0.finished && $0.kind != "school" })
+        }
     }
 
     // MARK: the full list
@@ -169,7 +177,6 @@ struct Sidebar: View {
 
     @ViewBuilder
     private var listSections: some View {
-        let p = store.planning
         let s = store.snapshot
         // the iPhone's More: where this phone stands with the hub, on top (the iPad has it at the sidebar's foot)
         if pushes && !subjectsTab && sync.chip.tone != .hidden {
@@ -184,44 +191,18 @@ struct Sidebar: View {
             if !RunningNow.shared.runs.isEmpty {
                 Section { RunningNowRows(selection: $selection) }
             }
+            // the places in his order (nexus.yaml's sidebar:, Edit sidebar), each shown, shown while it has something new, or
+            // under More (the improvements plan's navigation, Dec 2026)
             Section {
-                row(.home, "Home", "house", count: nil)
-                row(.today, "Today", "sun.max", count: p.todayPlan.count)
-                row(.planner, "Planner", "rectangle.split.3x1", count: nil)
-                row(.tasks, "Tasks", "checklist", count: nil)
-                row(.calendar, "Calendar", "calendar", count: nil)
-                if s.isDataFolder && s.workstreams.values.contains(where: { $0.kind == "school" }) {
-                    row(.applications, "Applications", "graduationcap", count: nil)
-                }
-                if s.isDataFolder && StudyLibrary.shared.hasStudy {
-                    row(.study, "Study", "rectangle.on.rectangle.angled", count: StudyLibrary.shared.dueTotal)
-                }
-                if s.isDataFolder {
-                    row(.recordings, "Recordings", "waveform", count: RecordingsCount.review(store))
-                        .accessibilityIdentifier("sidebar-recordings")
-                    row(.drop, "Drop", "paperplane", count: DropCount.new(store, version: sync.dropVersion))
-                        .accessibilityIdentifier("sidebar-drop")
-                    row(.mail, "Mail", "envelope", count: MailService.shared.status.unread > 0 ? MailService.shared.status.unread : nil)
-                        .accessibilityIdentifier("sidebar-mail")
-                    row(.inbox, "Inbox", "tray", count: p.openCount(nil))
-                    row(.someday, "Someday", "moon.zzz", count: nil)
-                }
-                // the iPad has these as icons at the foot; the iPhone's More lists them
-                if pushes {
-                    row(.ideas, "Ideas", "lightbulb", count: nil)
-                    row(.youtube, "YouTube", "play.rectangle", count: nil)
-                        .accessibilityIdentifier("sidebar-youtube")
-                    if s.isDataFolder {
-                        row(.claude, "Claude", "sparkles", count: ClaudeChatSession.shared.conversation("main").pendingCount)
-                            .accessibilityIdentifier("sidebar-claude")
-                    }
+                ForEach(placeRows.filter(isShown), id: \.id) { r in
+                    placeRow(r).contextMenu { showMenu(r.id) }
                 }
             }
         }
 
         if s.isDataFolder {
             ForEach(s.groups) { g in
-                let list = s.workstreams(in: g).filter { !$0.finished }
+                let list = s.workstreams(in: g).filter { !$0.finished && layoutModel.layout.show("s:" + $0.id) != .hidden }
                 if !list.isEmpty {
                     Section(isExpanded: open(g.id, closedAtFirst: !pushes && list.allSatisfy { $0.kind == "school" })) {
                         ForEach(list) { w in subject(w) }
@@ -238,8 +219,13 @@ struct Sidebar: View {
 
         if s.isDataFolder {
             let pins = pinnedPaths
-            if !pins.isEmpty {
+            // the pins in nexus.yaml (pinned on the laptop or here: a subject's bank, a place), then this iPad's pinned notebooks and boards
+            let shared = layoutModel.layout.pins.compactMap { p in PinTarget(p.to).map { SharedPin(pin: p, target: $0) } }
+            if !pins.isEmpty || !shared.isEmpty {
                 Section("Pinned") {
+                    ForEach(shared) { x in
+                        pinRow(x.pin, x.target)
+                    }
                     ForEach(pins, id: \.self) { p in
                         entryRow(NotebookFind.Entry(kind: p.lowercased().hasSuffix(".board") ? .board : .notebook, path: p))
                     }
@@ -269,6 +255,20 @@ struct Sidebar: View {
             Text("Notebooks")
         }
 
+        // More: the rows he moved out of the way (places, subjects), one tap away, and Edit sidebar
+        if !subjectsTab, s.isDataFolder {
+            let rows = placeRows.filter { !isShown($0) }
+            let subs = s.groups.flatMap { s.workstreams(in: $0) }.filter { !$0.finished && layoutModel.layout.show("s:" + $0.id) == .hidden }
+            Section(isExpanded: open(Self.moreSection, closedAtFirst: true)) {
+                ForEach(rows, id: \.id) { r in placeRow(r).contextMenu { showMenu(r.id) } }
+                ForEach(subs) { w in subject(w) }
+                Button { layoutModel.editing = true } label: { Label("Edit sidebar…", systemImage: "slider.horizontal.3").foregroundStyle(.primary) }
+                    .accessibilityIdentifier("sidebar-edit")
+            } header: {
+                Text(rows.count + subs.count > 0 ? "More \(rows.count + subs.count)" : "More")
+            }
+        }
+
         if pushes && !subjectsTab {
             Section {
                 if s.isDataFolder { row(.time, "Time", "timer", count: nil) }
@@ -281,10 +281,113 @@ struct Sidebar: View {
         }
     }
 
+    // MARK: the places, as he arranged them (nexus.yaml's sidebar:)
+
+    private var layoutModel: SidebarLayoutModel { SidebarLayoutModel.shared }
+
+    /// A place's row, by the laptop's id for it (Edit sidebar's order, More, "when new" use these ids).
+    struct PlaceRow { let id: String; let screen: Screen; let title: String; let icon: String; let count: Int?; var ax: String? = nil }
+
+    /// Every place the sidebar can show, in the iPad's own order; his order (SidebarLayout.ordered) goes over it.
+    var placeRows: [PlaceRow] {
+        let p = store.planning
+        let s = store.snapshot
+        var out: [PlaceRow] = [
+            .init(id: "home", screen: .home, title: "Home", icon: "house", count: nil),
+            .init(id: "today", screen: .today, title: "Today", icon: "sun.max", count: p.todayPlan.count),
+            .init(id: "planner", screen: .planner, title: "Planner", icon: "rectangle.split.3x1", count: nil),
+            .init(id: "tasks", screen: .tasks, title: "Tasks", icon: "checklist", count: nil),
+            .init(id: "calendar", screen: .calendar, title: "Calendar", icon: "calendar", count: nil),
+        ]
+        if s.isDataFolder && s.workstreams.values.contains(where: { $0.kind == "school" }) {
+            out.append(.init(id: "applications", screen: .applications, title: "Applications", icon: "graduationcap", count: nil))
+        }
+        if s.isDataFolder && StudyLibrary.shared.hasStudy {
+            out.append(.init(id: "study", screen: .study, title: "Study", icon: "rectangle.on.rectangle.angled", count: StudyLibrary.shared.dueTotal))
+        }
+        if s.isDataFolder {
+            out.append(.init(id: "recordings", screen: .recordings, title: "Recordings", icon: "waveform", count: RecordingsCount.review(store), ax: "sidebar-recordings"))
+            out.append(.init(id: "drop", screen: .drop, title: "Drop", icon: "paperplane", count: DropCount.new(store, version: sync.dropVersion), ax: "sidebar-drop"))
+            out.append(.init(id: "mail", screen: .mail, title: "Mail", icon: "envelope", count: MailService.shared.status.unread > 0 ? MailService.shared.status.unread : nil, ax: "sidebar-mail"))
+            out.append(.init(id: "messages", screen: .messages, title: "Messages", icon: "bubble.left.and.bubble.right", count: MessagesService.shared.unread > 0 ? MessagesService.shared.unread : nil, ax: "sidebar-messages"))
+            out.append(.init(id: "inbox", screen: .inbox, title: "Inbox", icon: "tray", count: p.openCount(nil)))
+            out.append(.init(id: "someday", screen: .someday, title: "Someday", icon: "moon.zzz", count: nil))
+        }
+        // the iPad has these as icons at the foot; the iPhone's More lists them
+        if pushes {
+            out.append(.init(id: "ideas", screen: .ideas, title: "Ideas", icon: "lightbulb", count: nil))
+            out.append(.init(id: "youtube", screen: .youtube, title: "YouTube", icon: "play.rectangle", count: nil, ax: "sidebar-youtube"))
+            if s.isDataFolder {
+                out.append(.init(id: "claude", screen: .claude, title: "Claude", icon: "sparkles", count: ClaudeChatSession.shared.conversation("main").pendingCount, ax: "sidebar-claude"))
+            }
+        }
+        let order = layoutModel.layout.ordered(out.map(\.id))
+        return order.compactMap { id in out.first { $0.id == id } }
+    }
+
+    /// Shown in the list: not under More; a "when new" row while it has something new or is the screen showing.
+    func isShown(_ r: PlaceRow) -> Bool {
+        switch layoutModel.layout.show(r.id) {
+        case .shown: return true
+        case .quiet: return (r.count ?? 0) > 0 || selection == r.screen
+        case .hidden: return false
+        }
+    }
+
+    private func placeRow(_ r: PlaceRow) -> some View {
+        link(r.screen) { Label(r.title, systemImage: r.icon).badge(r.count ?? 0) }
+            .accessibilityIdentifier(r.ax ?? "sidebar-" + r.title)
+    }
+
+    /// A row's hold menu: how it shows (for the iPad; the laptop keeps its own), and Edit sidebar.
+    @ViewBuilder
+    private func showMenu(_ id: String) -> some View {
+        let now = layoutModel.layout.show(id)
+        Button { layoutModel.setShow(store, id, .shown) } label: { Label("Always show", systemImage: now == .shown ? "checkmark" : "eye") }
+        Button { layoutModel.setShow(store, id, .quiet) } label: { Label("Show only when it has something new", systemImage: now == .quiet ? "checkmark" : "bell") }
+        Button { layoutModel.setShow(store, id, .hidden) } label: { Label("Move under More", systemImage: now == .hidden ? "checkmark" : "eye.slash") }
+        Divider()
+        // after the hold menu has gone: a sheet asked for while the menu is still closing isn't shown
+        Button { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { layoutModel.editing = true } } label: { Label("Edit sidebar…", systemImage: "slider.horizontal.3") }
+    }
+
+    /// A pin from nexus.yaml: opens its place (a subject on its tab, the question bank on top of the page, a board).
+    @ViewBuilder
+    private func pinRow(_ pin: SidebarLayout.Pin, _ t: PinTarget) -> some View {
+        Group {
+            if pushes, case .screen(let s, let tab) = t {
+                NavigationLink(value: s) { Label(pin.title, systemImage: "pin") }
+                    .simultaneousGesture(TapGesture().onEnded { if let tab, case .subject(let id) = s { SubjectNav.shared.tabs[id] = tab } })
+            } else if pushes, case .onTop(let s) = t {
+                NavigationLink(value: s) { Label(pin.title, systemImage: "pin") }
+            } else {
+                Button { openPin(t) } label: { Label(pin.title, systemImage: "pin").foregroundStyle(.primary) }
+            }
+        }
+        .accessibilityIdentifier("pin-" + pin.to)
+        .contextMenu {
+            Button(role: .destructive) { layoutModel.unpin(store, pin.to) } label: { Label("Unpin", systemImage: "pin.slash") }
+        }
+    }
+
+    private func openPin(_ t: PinTarget) {
+        switch t {
+        case .screen(let s, let tab):
+            if let tab, case .subject(let id) = s { SubjectNav.shared.tabs[id] = tab }
+            go(s)
+        case .onTop(let s):
+            PagePushes.ask(s)
+        case .board(let p):
+            store.openBoard = .init(path: p, focus: nil)
+        }
+    }
+
     // MARK: find, pinned
 
     /// The closed-groups key the Notebooks section folds with (no group id starts with "_").
     static let notebooksSection = "_notebooks"
+    /// More's key (it starts folded).
+    static let moreSection = "_more"
 
     /// The pinned paths that are still there.
     private var pinnedPaths: [String] {
@@ -466,9 +569,12 @@ struct Sidebar: View {
     private func subjectParts(_ w: Workstream, indent: Int) -> some View {
         let pad = CGFloat(indent) * 18
         let lib = StudyLibrary.shared
-        part(w.id, .tasks, "Tasks", "checklist", count: store.planning.openCount(w.id).nonZero, pad: pad)
+        if !SubjectPage.isOff(w.id, .tasks) {
+            part(w.id, .tasks, "Tasks", "checklist", count: store.planning.openCount(w.id).nonZero, pad: pad)
+        }
         let nbs = subjectNotebooks(w)
         let nbOpen = isOpen("nb:" + w.id)
+        if !SubjectPage.isOff(w.id, .notebooks) {
         HStack(spacing: 2) {
             Color.clear.frame(width: pad, height: 1)
             arrow(nbOpen, name: "Notebooks of " + w.name) { setOpen("nb:" + w.id, !nbOpen) }
@@ -500,7 +606,8 @@ struct Sidebar: View {
                 }
             }
         }
-        if lib.study(w.id) != nil {
+        }
+        if lib.study(w.id) != nil, !SubjectPage.isOff(w.id, .study) {
             let due = lib.due(w.id)
             HStack(spacing: 2) {
                 Color.clear.frame(width: pad + Self.arrowWidth, height: 1)
@@ -515,7 +622,9 @@ struct Sidebar: View {
             .tag(SidebarItem.part(w.id, .study))
             .accessibilityIdentifier("subject-study-" + w.id)
         }
-        part(w.id, .files, "Files", "folder", count: nil, pad: pad)
+        if !SubjectPage.isOff(w.id, .files) {
+            part(w.id, .files, "Files", "folder", count: nil, pad: pad)
+        }
     }
 
     /// One of a subject's parts: it shows that part on the subject's own page (the page's switch says the same), so the sidebar and

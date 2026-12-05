@@ -1,0 +1,121 @@
+// covers: Sources/Common/TaskDetailView.swift, Sources/Screens/{ShutdownSheet,TodayParts,TasksView}.swift, Sources/Mail/{WaitReplies,MailService}.swift, Sources/Calendar/EventSheets.swift, Sources/LiveActivity/WidgetShare.swift, Sources/Intents/ShareIntent.swift
+import XCTest
+
+/// Round 5 of joining up Nexus's places on the iPad (Dec 4 2026), on sample data with the pretend mailbox: Slipped's Tomorrow,
+/// Close the day from Today, "Ms Settle replied" on a waiting task (Open it, Stop waiting) and on its card, and a task's From
+/// that opens the place it came from (Northwestern's essays → the school's page). Nothing here changes the shared sample folder:
+/// the sheet is left with Not yet, and neither Tomorrow nor Stop waiting is tapped. The screenshots ("join-…") are printed in the
+/// UI check log. Skips itself on the iPhone.
+final class JoinUpPadTests: XCTestCase {
+    var app = XCUIApplication()
+
+    override func setUpWithError() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom != .pad, "iPad only")
+        continueAfterFailure = true
+        XCUIDevice.shared.orientation = .landscapeLeft
+    }
+
+    func shot(_ name: String) {
+        print("UISTEP \(Date().timeIntervalSince1970) \(name)")
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.name = name
+        a.lifetime = .keepAlways
+        add(a)
+    }
+
+    func el(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
+
+    func launch() {
+        app = XCUIApplication()
+        app.launchArguments = ["-NexusTestMail"]
+        app.launch()
+        // a cold simulator can drop the first tap (docs/ci-lessons.md, Nov 22)
+        let sample = app.buttons["Try with sample data"]
+        if sample.waitForExistence(timeout: 20) {
+            sample.tap()
+            if sample.waitForExistence(timeout: 3) { sample.tap() }
+        }
+        XCTAssertTrue(el("today-list").waitForExistence(timeout: 20), "Today isn't up")
+        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+    }
+
+    /// Scrolls Today (as TodayLookTests does) until the element can be tapped.
+    func reach(_ e: XCUIElement, _ why: String) {
+        var swipes = 0
+        while !(e.waitForExistence(timeout: 2) && e.isHittable) && swipes < 10 {
+            app.scrollViews.firstMatch.swipeUp(velocity: .slow)
+            swipes += 1
+        }
+        XCTAssertTrue(e.exists && e.isHittable, why)
+    }
+
+    func openTasks() {
+        let row = app.staticTexts["Tasks"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 20), "the sidebar isn't up")
+        row.tap()
+        XCTAssertTrue(el("tasks").waitForExistence(timeout: 15), "the Tasks screen isn't up")
+        sleep(2)
+    }
+
+    func testSlippedTomorrowAndCloseTheDay() {
+        launch()
+        // Slipped: Today and now Tomorrow on each row
+        let tomorrow = el("to-tomorrow")
+        reach(tomorrow, "Slipped has no Tomorrow button")
+        XCTAssertTrue(el("to-today").exists, "Slipped lost its Today button")
+        shot("join-slipped-tomorrow")
+
+        // Close the day, from the Tomorrow card
+        let open = el("shutdown-open")
+        reach(open, "the Tomorrow card has no Close the day")
+        open.tap()
+        XCTAssertTrue(el("shutdown-intro").waitForExistence(timeout: 8), "Close the day didn't open")
+        XCTAssertTrue(el("shutdown-done").exists, "no Done today")
+        XCTAssertTrue(el("shutdown-open-list").exists, "no Still open from today")
+        XCTAssertTrue(el("shutdown-tomorrow").exists, "no Tomorrow at a glance")
+        XCTAssertTrue(el("shutdown-mind").exists, "no On your mind")
+        XCTAssertTrue(el("shutdown-close").exists, "no Shut down")
+        shot("join-close-the-day")
+        app.buttons["Not yet"].firstMatch.tap()
+        sleep(1)
+    }
+
+    func testRepliedAndFromOpenTheirPlaces() {
+        launch()
+        openTasks()
+
+        // the waiting Lab report: its card says Ms Settle replied, its panel too, with Open it and Stop waiting
+        let lab = app.staticTexts["Lab report"].firstMatch
+        var swipes = 0
+        while !(lab.waitForExistence(timeout: 2) && lab.isHittable) && swipes < 8 { app.swipeUp(velocity: .slow); swipes += 1 }
+        XCTAssertTrue(lab.exists, "no Lab report card")
+        XCTAssertTrue(app.staticTexts["Ms Settle replied"].waitForExistence(timeout: 10), "the card doesn't say Ms Settle replied")
+        shot("join-replied-card")
+        lab.tap()
+        XCTAssertTrue(el("panel-title").waitForExistence(timeout: 8), "the task panel didn't open")
+        XCTAssertTrue(el("panel-replied").waitForExistence(timeout: 10), "the panel doesn't say Ms Settle replied")
+        XCTAssertTrue(el("panel-replied-open").exists, "no Open it on the reply")
+        XCTAssertTrue(el("panel-replied-stop").exists, "no Stop waiting on the reply")
+        shot("join-replied-panel")
+        // the panel's own button is Done (Close is only on a task that is gone)
+        let done = app.navigationBars.buttons["Done"].firstMatch
+        if done.waitForExistence(timeout: 3) { done.tap() } else { app.swipeDown(velocity: .fast) }
+        sleep(1)
+
+        // Northwestern's essays task came from the school's essays: From opens the school's page
+        let nw = app.staticTexts["Northwestern supplemental essays"].firstMatch
+        swipes = 0
+        while !(nw.waitForExistence(timeout: 2) && nw.isHittable) && swipes < 8 { app.swipeUp(velocity: .slow); swipes += 1 }
+        XCTAssertTrue(nw.exists, "no Northwestern essays card")
+        nw.tap()
+        let from = el("panel-source")
+        XCTAssertTrue(from.waitForExistence(timeout: 8), "the panel has no From")
+        XCTAssertTrue(app.buttons["Northwestern's essays"].exists, "From doesn't say Northwestern's essays")
+        shot("join-from")
+        from.tap()
+        XCTAssertTrue(el("school-more").waitForExistence(timeout: 10), "From didn't open Northwestern's page")
+        XCTAssertFalse(el("panel-title").exists, "the panel stayed open over the school")
+        shot("join-from-opened")
+    }
+}

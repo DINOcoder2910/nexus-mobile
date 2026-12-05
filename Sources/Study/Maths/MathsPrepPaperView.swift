@@ -59,7 +59,9 @@ struct MathsPrepPaperView: View {
         .alert("Throw this paper away?", isPresented: $throwAway) {
             Button("Keep it", role: .cancel) {}
             Button("Throw it away", role: .destructive) {
-                if lib.change(store, workstreamId, "mathsPrepRemove", [("paper", .string(paper))]) != nil { dismiss() }
+                lib.change(store, workstreamId, "mathsPrepRemove", [("paper", .string(paper))]) { v in
+                    if v != nil { dismiss() }
+                }
             }
             .accessibilityIdentifier("mp-remove-yes")
         } message: {
@@ -293,6 +295,10 @@ struct MathsPrepPaperView: View {
                         lib.change(store, workstreamId, "mathsPrepMark", args)
                     }
                     .id("mark\(q.n)")
+                    // below full marks: why, kept on the bank's mark (Cram counts it)
+                    if let g = q.mark?.got, g < (q.mark?.of ?? q.marks) {
+                        WhyPick(workstreamId: workstreamId, paper: q.paper, q: q.parts.first ?? q.key, why: nil).id("why\(q.n)")
+                    }
                     if size != .regular { msParts(q) }
                 } else {
                     FlowRow(spacing: 8) {

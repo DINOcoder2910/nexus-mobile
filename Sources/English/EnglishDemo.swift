@@ -25,6 +25,7 @@ enum EnglishDemo {
             (English.essays + "/\(d2) Paper 2 How do two works show servitude.md", essay(d2)),
             (EnglishP1.practice, practice(today, d2)),
             (EnglishP1.plans + "/\(today) A mayor's speech.md", plan(today)),
+            (English.dir + "/texts/white-tiger.txt", copy),
         ] + guides.map { (EnglishP1.typesDir + "/\($0.slug).md", $0.text) }
         do {
             for (rel, text) in files {
@@ -141,6 +142,13 @@ enum EnglishDemo {
         characters: [Changez, Erica, Jim]
 
     """
+
+    /// a made-up copy of the book (the laptop's study/english/texts/<work>.txt), long enough for the backend to take it: Find in your
+    /// copy and Find with Claude read it
+    static let copy = "The First Night\nFor the Desk of:\nHis Excellency\n(demo) The roosters in the coop smell the blood from above. They see the organs of their brothers lying around them. They know they're next. Yet they do not rebel. They do not try to get out of the coop.\n\n"
+        + String(repeating: "(demo) Balram drives the car through the city at night and thinks about the village he left behind. ", count: 30)
+        + "\n\nThe Second Night\n(demo) A servant who steals nothing is a servant who stays a servant forever.\n"
+        + String(repeating: "(demo) The Stork's sons argue about money while the driver waits outside in the heat. ", count: 30)
 
     static let quotes = """
     quotes:

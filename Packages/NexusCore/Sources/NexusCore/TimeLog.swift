@@ -21,14 +21,20 @@ public enum TimeLog {
         public var title: String
         public var start: String
         public var end: String?
+        /// A focus session's planned minutes (`goal: 50`) and what was done in it (`note: "Q1–5"`), as the laptop writes them.
+        public var goal: Int?
+        public var note: String?
         /// The file it is in (relative to the data folder) and that file's device; set by the reader.
         public var path = ""
         public var device = ""
         public var id: String { "\(path)|\(task)|\(start)" }
         public var running: Bool { end == nil }
-        public init(task: String, title: String = "", start: String, end: String? = nil, path: String = "", device: String = "") {
+        public init(task: String, title: String = "", start: String, end: String? = nil, path: String = "", device: String = "", goal: Int? = nil, note: String? = nil) {
             self.task = task; self.title = title; self.start = start; self.end = end; self.path = path; self.device = device
+            self.goal = goal; self.note = note
         }
+        /// When a focus's minutes are up (nil: a plain timer).
+        public var goalEnd: Date? { guard let g = goal, g > 0, let a = startDate else { return nil }; return a.addingTimeInterval(TimeInterval(g * 60)) }
         public var startDate: Date? { TimeLog.date(start) }
         public var endDate: Date? { end.flatMap { TimeLog.date($0) } }
         /// Seconds it lasted (a running one: until `now`), never below 0.
@@ -129,6 +135,8 @@ public enum TimeLog {
         if !e.title.isEmpty { parts.append("title: \(q(e.title))") }
         parts.append("start: \(q(e.start))")
         if let end = e.end { parts.append("end: \(q(end))") }
+        if let g = e.goal, g > 0 { parts.append("goal: \(g)") }
+        if let n = e.note?.trimmingCharacters(in: .whitespacesAndNewlines), !n.isEmpty { parts.append("note: \(q(n))") }
         return "  - {\(parts.joined(separator: ", "))}"
     }
 
@@ -147,7 +155,9 @@ public enum TimeLog {
                   date(start) != nil else { continue }
             let end = TaskFile.string(TaskFile.value(m, "end")).flatMap { $0.isEmpty ? nil : $0 }
             if let end, date(end) == nil { continue }
-            out.append(Entry(task: task, title: TaskFile.string(TaskFile.value(m, "title")) ?? "", start: start, end: end))
+            let goal = TaskFile.string(TaskFile.value(m, "goal")).flatMap { Int($0) }.flatMap { $0 > 0 ? $0 : nil }
+            let note = TaskFile.string(TaskFile.value(m, "note")).flatMap { $0.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0 }
+            out.append(Entry(task: task, title: TaskFile.string(TaskFile.value(m, "title")) ?? "", start: start, end: end, goal: goal, note: note))
         }
         return File(device: TaskFile.string(TaskFile.value(map, "device")), entries: out)
     }

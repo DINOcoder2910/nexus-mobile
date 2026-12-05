@@ -115,6 +115,12 @@ public enum Shared {
         }
     }
 
+    /// What a shared link's From says: its site without "www." ("nytimes.com"), else the link itself.
+    public static func linkLabel(_ url: String) -> String {
+        guard let host = URLComponents(string: url)?.host, !host.isEmpty else { return url }
+        return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+    }
+
     static func oneLine(_ s: String) -> String {
         s.split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespaces)
     }

@@ -212,6 +212,8 @@ public struct Essay: Identifiable, Equatable {
     public var req = false, opt = false, pick = false, picked = false, approx = false
     public var note = ""
     public var sys: String?
+    /// Written (the laptop's school page ticks it): `done: true` on its entry.
+    public var done = false
     public var idx = 0
     /// A Common App or overview essay (not a school's).
     public var general = false
@@ -234,6 +236,7 @@ public struct Essay: Identifiable, Equatable {
         e.picked = o["picked"]?.bool == true; e.approx = o["approx"]?.bool == true
         e.note = o["note"]?.text1 ?? ""
         e.sys = o["sys"]?.text1
+        e.done = o["done"]?.bool == true
         e.idx = i
         return e
     }
@@ -254,6 +257,7 @@ public struct Essay: Identifiable, Equatable {
         if approx { o.append(("approx", .bool(true))) }
         if !note.isEmpty { o.append(("note", .string(note))) }
         if let sys { o.append(("sys", .string(sys))) }
+        if done { o.append(("done", .bool(true))) }
         return .object(o)
     }
 

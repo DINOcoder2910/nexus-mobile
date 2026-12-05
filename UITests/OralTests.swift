@@ -37,6 +37,22 @@ final class OralTests: XCTestCase {
         XCTAssertTrue(e.waitForExistence(timeout: 5), "no \(what)")
     }
 
+    /// A row low on the screen can sit under the running timer's pill (the sample data's timer) or the tab bar, and a tap there
+    /// opens the timer's task instead (train 2, Dec 5 2026): swipe it up until it is clear of both.
+    func clearOfFoot(_ e: XCUIElement) {
+        var n = 0
+        while n < 4 && e.exists && underFoot(e) { app.swipeUp(velocity: .slow); n += 1 }
+    }
+
+    func underFoot(_ e: XCUIElement) -> Bool {
+        var top = app.frame.maxY
+        let pill = el("timer-pill")
+        if pill.exists { top = min(top, pill.frame.minY) }
+        let bar = app.tabBars.firstMatch
+        if bar.exists { top = min(top, bar.frame.minY) }
+        return e.frame.maxY > top - 8
+    }
+
     func launch(_ more: [String] = []) {
         app = XCUIApplication()
         app.launchArguments = ["-NexusSpanishDemo"] + more
@@ -58,6 +74,8 @@ final class OralTests: XCTestCase {
         XCTAssertTrue(page.waitForExistence(timeout: 10), "Study has no Spanish ab initio")
         page.tap()
         let link = el("study-spanish")
+        // the first tap on the subject can be lost while the list still scrolls: tap it again once
+        if !link.waitForExistence(timeout: 10) && page.exists && page.isHittable { page.tap() }
         XCTAssertTrue(link.waitForExistence(timeout: 10), "the Study page has no Spanish link")
         link.tap()
         XCTAssertTrue(el("spanish-sentence").waitForExistence(timeout: 10), "the Spanish screen didn't open")
@@ -125,8 +143,16 @@ final class OralTests: XCTestCase {
         for id in ["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "control"] {
             let rec = el("oral-t-rec-\(id)")
             reveal(rec, "Record for \(id)")
+            clearOfFoot(rec)
             rec.tap()
             let s = el("oral-t-stop")
+            // a row near the foot can sit under the tab bar: a missed tap is swiped up and tried once more
+            if !s.waitForExistence(timeout: 5) && rec.exists {
+                app.swipeUp(velocity: .slow)
+                reveal(rec, "Record for \(id)")
+                clearOfFoot(rec)
+                rec.tap()
+            }
             XCTAssertTrue(s.waitForExistence(timeout: 10), "line \(id) didn't start recording")
             if id == "t5" { shot("pad-oral-test-recording") }
             s.tap()
@@ -292,6 +318,22 @@ final class OralPhoneTests: XCTestCase {
         XCTAssertTrue(e.waitForExistence(timeout: 5), "no \(what)")
     }
 
+    /// A row low on the screen can sit under the running timer's pill (the sample data's timer) or the tab bar, and a tap there
+    /// opens the timer's task instead (train 2, Dec 5 2026): swipe it up until it is clear of both.
+    func clearOfFoot(_ e: XCUIElement) {
+        var n = 0
+        while n < 4 && e.exists && underFoot(e) { app.swipeUp(velocity: .slow); n += 1 }
+    }
+
+    func underFoot(_ e: XCUIElement) -> Bool {
+        var top = app.frame.maxY
+        let pill = el("timer-pill")
+        if pill.exists { top = min(top, pill.frame.minY) }
+        let bar = app.tabBars.firstMatch
+        if bar.exists { top = min(top, bar.frame.minY) }
+        return e.frame.maxY > top - 8
+    }
+
     func launch(_ more: [String] = []) {
         app = XCUIApplication()
         app.launchArguments = ["-NexusSpanishDemo"] + more
@@ -306,7 +348,9 @@ final class OralPhoneTests: XCTestCase {
         launch(more)
         let more = app.tabBars.buttons["More"]
         XCTAssertTrue(more.waitForExistence(timeout: 15), "no More tab")
-        more.tap()
+        // a tap while the sample data is still landing can be dropped (the app stayed on Today, train 1): tap until it's selected
+        var taps = 0
+        repeat { more.tap(); sleep(1); taps += 1 } while !more.isSelected && taps < 4
         let study = el("sidebar-Study")
         var tries = 0
         while !study.waitForExistence(timeout: 2) && tries < 8 { app.swipeUp(); tries += 1 }
@@ -318,6 +362,8 @@ final class OralPhoneTests: XCTestCase {
         XCTAssertTrue(page.waitForExistence(timeout: 10), "Study has no Spanish ab initio")
         page.tap()
         let link = el("study-spanish")
+        // the first tap on the subject can be lost while the list still scrolls: tap it again once
+        if !link.waitForExistence(timeout: 10) && page.exists && page.isHittable { page.tap() }
         XCTAssertTrue(link.waitForExistence(timeout: 10), "the Study page has no Spanish link")
         link.tap()
         XCTAssertTrue(el("spanish-sentence").waitForExistence(timeout: 10), "the Spanish screen didn't open")
@@ -386,8 +432,16 @@ final class OralPhoneTests: XCTestCase {
         for id in ["t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "control"] {
             let rec = el("oral-t-rec-\(id)")
             reveal(rec, "Record for \(id)")
+            clearOfFoot(rec)
             rec.tap()
             let s = el("oral-t-stop")
+            // a row near the foot can sit under the tab bar: a missed tap is swiped up and tried once more
+            if !s.waitForExistence(timeout: 5) && rec.exists {
+                app.swipeUp(velocity: .slow)
+                reveal(rec, "Record for \(id)")
+                clearOfFoot(rec)
+                rec.tap()
+            }
             XCTAssertTrue(s.waitForExistence(timeout: 10), "line \(id) didn't start recording")
             if id == "t5" { shot("phone-oral-test-recording") }
             s.tap()

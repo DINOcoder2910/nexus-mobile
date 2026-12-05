@@ -22,6 +22,7 @@ enum ClaudeDemo {
 
     /// Economics' Paper 1 marking and drill (EconPaper1.swift, UITests/EconTests), as the marking prompt asks for them.
     static let econGrade = #"{"a": {"mark": 7, "band": "7-8", "met": ["Defines aggregate demand and inflation accurately", "An AD/AS diagram, labelled"], "missed": ["The diagram's shift isn't explained in the text"], "next": ["Name the new equilibrium (P2, Y2) and walk through it"]}, "b": {"mark": 10, "band": "10-12", "met": ["Two sides weighed", "A real example (India's 2022 rate rises)"], "missed": ["The judgement doesn't say what it depends on"], "next": ["End with what the answer depends on: time lags, the size of the output gap"]}, "elements": [{"part": "a", "key": "terms", "verdict": "strong", "comment": "Both terms defined"}, {"part": "a", "key": "diagram", "verdict": "partial", "comment": "Drawn, not explained"}, {"part": "b", "key": "evaluation", "verdict": "partial", "comment": "One-sided in places"}, {"part": "b", "key": "judgement", "verdict": "missing", "comment": "No final judgement"}], "notes": [], "habits": [], "overall": "A clear part (a); part (b) needs a judgement that says what it depends on."}"#
+    static let econExamples = #"{"examples": [{"title": "RBI holds the repo rate at 6.5%", "country": "India", "year": "2024", "what": "The Reserve Bank of India kept its policy rate at 6.5% through 2024 to bring inflation back towards its 4% target while growth stayed strong.", "numbers": "repo 6.5%; CPI inflation 5.1% (2024)", "use": ["monetary policy", "inflation targeting"], "source": "Reserve Bank of India", "url": "https://www.rbi.org.in"}]}"#
     static let econDrill = #"{"score": 3, "used": ["short run vs long run", "stakeholders"], "missed": ["priorities"], "comment": "Balanced, with an example; the judgement could say what it depends on.", "next": "Finish with 'it depends on…' and name the condition."}"#
 
     static func reply(_ req: ClaudeRequest) -> String {
@@ -30,6 +31,7 @@ enum ClaudeDemo {
         if last.contains(ClaudeChat.planHead) { return plan(last) }
         if last.contains("(Nexus Econ grade)") { return econGrade }
         if last.contains("(Nexus Econ drill)") { return econDrill }
+        if last.contains("(Nexus Econ examples)") { return econExamples }
         if let inbox = result("read inbox.yaml", in: last) { return fileInbox(inbox) }
         return "I'll look at your Inbox first.\n<read path=\"inbox.yaml\"/>"
     }

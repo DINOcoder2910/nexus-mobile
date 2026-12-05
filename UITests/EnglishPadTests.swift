@@ -65,6 +65,19 @@ final class EnglishPadTests: XCTestCase {
         sleep(1)
     }
 
+    /// Taps the Study page's English link, swiping toward it: Practise now and the unit bars above it can push it below the screen
+    /// as well as above (ui on 92c300f, Dec 4: only swiping down, Write and mark never reached it and "English didn't open").
+    func openEnglish() {
+        let link = el("study-english")
+        var tries = 0
+        while !(link.exists && link.isHittable) && tries < 8 {
+            if link.exists && link.frame.midY > app.frame.midY { app.swipeUp(velocity: .slow) } else { app.swipeDown() }
+            sleep(1)
+            tries += 1
+        }
+        link.tap()
+    }
+
     func testEnglishOnTheIPad() {
         openStudyPage()
         // the Quotes deck sits in Memorize, made from the quote bank as the laptop makes it
@@ -89,6 +102,37 @@ final class EnglishPadTests: XCTestCase {
         shot("pad-english-found")
         app.buttons["Clear"].firstMatch.tap()
         sleep(1)
+
+        // quotes added here from the copy of the book (Dec 4: no laptop needed): its words looked up, then Claude (the demo's) finding
+        // some, each checked word for word against the copy, and one kept
+        el("english-add-quotes").tap()
+        XCTAssertTrue(el("english-finder-copy").waitForExistence(timeout: 15), "Add quotes doesn't show the copy of The White Tiger")
+        let words = el("english-finder-words")
+        words.tap()
+        words.typeText("coop")
+        app.buttons["Find"].firstMatch.tap()
+        XCTAssertTrue(text("The roosters in the coop smell the blood").waitForExistence(timeout: 10), "the copy's sentence with the word isn't found")
+        let ask = el("english-finder-ask")
+        ask.tap()
+        ask.typeText("the rooster coop")
+        el("english-finder-claude").tap()
+        XCTAssertTrue(text("do not rebel. They do not try").waitForExistence(timeout: 20), "Claude's quote from the copy isn't shown")
+        XCTAssertTrue(any("weren't word for word").exists, "the quote not in the copy wasn't left out")
+        shot("pad-english-add-quotes")
+        app.buttons.matching(identifier: "english-finder-keep").element(boundBy: app.buttons.matching(identifier: "english-finder-keep").count - 1).tap()
+        sleep(1)
+        app.buttons["Done"].firstMatch.tap()
+        // the list draws only the rows near the screen: scroll until the kept one shows; say what the bank holds when it doesn't
+        let kept = any("do not try to get out of the coop")
+        var keptSwipes = 0
+        while !kept.waitForExistence(timeout: 2) && keptSwipes < 8 { app.swipeUp(); keptSwipes += 1 }
+        var bank: [String] = []
+        for q in app.descendants(matching: .any).matching(identifier: "english-quote").allElementsBoundByIndex {
+            let line: String = String(q.label.prefix(60))
+            bank.append(line)
+        }
+        XCTAssertTrue(kept.exists, "the kept quote isn't in the bank; it shows: \(bank)")
+        shot("pad-english-quote-kept")
 
         // the map: a square opens its quotes
         tab("Map")
@@ -136,10 +180,7 @@ final class EnglishPadTests: XCTestCase {
     /// Paper 2 essay written on a question and marked, opening as a marked essay.
     func testWriteAndMarkOnTheIPad() {
         openStudyPage()
-        let link = el("study-english")
-        var ups = 0
-        while !link.isHittable && ups < 8 { app.swipeDown(); ups += 1 }
-        link.tap()
+        openEnglish()
         XCTAssertTrue(el("english-quote").waitForExistence(timeout: 10), "English didn't open")
 
         // Paper 1: a text's Write, its plan checked
@@ -180,10 +221,7 @@ final class EnglishPadTests: XCTestCase {
 
     func testPaper1OnTheIPad() {
         openStudyPage()
-        let link = el("study-english")
-        var ups = 0
-        while !link.isHittable && ups < 8 { app.swipeDown(); ups += 1 }
-        link.tap()
+        openEnglish()
         XCTAssertTrue(el("english-quote").waitForExistence(timeout: 10), "English didn't open")
         tab("Paper 1")
         let row = el("english-p1-text")
@@ -223,10 +261,7 @@ final class EnglishPadTests: XCTestCase {
 
     func testTextTypesOnTheIPad() {
         openStudyPage()
-        let link = el("study-english")
-        var ups = 0
-        while !link.isHittable && ups < 8 { app.swipeDown(); ups += 1 }
-        link.tap()
+        openEnglish()
         XCTAssertTrue(el("english-quote").waitForExistence(timeout: 10), "English didn't open")
 
         // the plan Claude checked, to read
@@ -238,6 +273,22 @@ final class EnglishPadTests: XCTestCase {
         XCTAssertTrue(text("Not money. Not time.").waitForExistence(timeout: 10), "the plan didn't open")
         shot("pad-english-p1-plan")
         goBack()
+
+        // Add a text: a Paper 1 text pasted in here, then listed with the others
+        let add = el("english-p1-add")
+        reveal(add)
+        XCTAssertTrue(add.waitForExistence(timeout: 10), "no Add a text")
+        add.tap()
+        let title = el("english-p1-add-title")
+        XCTAssertTrue(title.waitForExistence(timeout: 10), "the Add a text sheet didn't open")
+        title.tap()
+        title.typeText("Pasted op-ed")
+        let passage = el("english-p1-add-passage")
+        passage.tap()
+        passage.typeText(String(repeating: "Cities should plant more trees because shade cools streets and saves lives. ", count: 4))
+        shot("pad-english-p1-add")
+        el("english-p1-add-save").tap()
+        XCTAssertTrue(any("Pasted op-ed").waitForExistence(timeout: 10), "the pasted text isn't listed")
 
         tab("Types")
         let speech = el("english-type-speech")

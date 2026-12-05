@@ -196,6 +196,9 @@ struct BankQuestionView: View {
                     }
                 }
                 .listRowInsets(EdgeInsets(top: 8, leading: 10, bottom: 8, trailing: 10))
+                if mark == "hard" {
+                    WhyPick(workstreamId: workstreamId, paper: paper, q: q, why: d.why)
+                }
                 if let ms {
                     Button { showMs.toggle(); if showMs { showBook = false } } label: {
                         Label(showMs ? "Hide the markscheme" : "Markscheme" + (ms.q.map { " at \(BankRow.qName($0))" } ?? ""), systemImage: "checkmark.seal")
@@ -421,5 +424,48 @@ struct PdfSpotView: UIViewRepresentable {
         let box = p.bounds(for: .mediaBox)
         let at = CGPoint(x: box.minX, y: min(box.maxY, box.maxY - CGFloat(y) * box.height + 24))
         DispatchQueue.main.async { v.go(to: PDFDestination(page: p, at: at)) }
+    }
+}
+
+/// Why a Hard question lost marks: a tap for the reason, kept on its mark (the laptop's `Why.tsx`); Cram names the commonest.
+struct WhyPick: View {
+    @Environment(NexusStore.self) private var store
+    let workstreamId: String
+    let paper: String
+    let q: String
+    let why: String?
+    @State private var picked: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Why did it lose marks?").font(.nx(.callout)).foregroundStyle(.secondary)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) { buttons }
+                VStack(alignment: .leading, spacing: 6) { buttons }
+            }
+        }
+        .padding(.vertical, 4)
+        .onAppear { picked = why }
+        .onChange(of: why) { _, w in picked = w }
+    }
+
+    private var buttons: some View {
+        ForEach(BankLibrary.whys, id: \.id) { w in
+            let on = picked == w.id
+            Button {
+                let to: String? = on ? nil : w.id
+                picked = to
+                BankLibrary.shared.why(store, workstreamId, paper: paper, q: q, to)
+            } label: {
+                Text(w.word).font(.nx(.callout, .medium)).lineLimit(1)
+                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .foregroundStyle(on ? Color.white : Color.primary)
+                    .background(on ? BankMarks.color("hard") : Color(uiColor: .tertiarySystemFill), in: Capsule())
+            }
+            .buttonStyle(.borderless)
+            .disabled(!BankLibrary.shared.canWrite(store))
+            .accessibilityAddTraits(on ? .isSelected : [])
+            .accessibilityIdentifier("why-" + w.id)
+        }
     }
 }

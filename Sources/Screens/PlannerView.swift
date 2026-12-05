@@ -65,6 +65,7 @@ struct PlannerView: View {
         .background(Kit.page)
         .navigationTitle("Planner")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { PlanSwitch(on: .lanes) } }
         .eventSheet($eventSheet, store: cal)
     }
 

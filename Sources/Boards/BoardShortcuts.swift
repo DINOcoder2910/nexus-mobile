@@ -35,9 +35,16 @@ final class BoardNavigationController: UINavigationController {
         if b.solving && b.writing == nil {
             out.append(UIKeyCommand(title: "Data booklet", action: #selector(toggleBooklet), input: "d"))
         }
+        // the notebook's next and previous board, as the laptop's Ctrl+PageDown / Ctrl+PageUp (BoardController+Pages.swift)
+        if !b.solving && b.writing == nil && b.pagesFolder != nil {
+            out.append(UIKeyCommand(title: "Next page", action: #selector(nextPage), input: UIKeyCommand.inputPageDown, modifierFlags: .control))
+            out.append(UIKeyCommand(title: "Previous page", action: #selector(previousPage), input: UIKeyCommand.inputPageUp, modifierFlags: .control))
+        }
         return out
     }
 
+    @objc func nextPage() { board?.goToSibling(1) }
+    @objc func previousPage() { board?.goToSibling(-1) }
     @objc func backToQuestion() { board?.close() }
     @objc func toggleBooklet() { board?.toggleBooklet() }
 

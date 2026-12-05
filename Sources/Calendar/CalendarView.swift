@@ -156,6 +156,7 @@ struct CalendarView: View {
 
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) { PlanSwitch(on: mode == .list ? .agenda : .time) }
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
                 Picker("View", selection: $modeRaw) {

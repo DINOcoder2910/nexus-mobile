@@ -32,6 +32,17 @@ final class ApplicationsPadTests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["apps-tab"].waitForExistence(timeout: 10), "Applications didn't open")
         sleep(2)
         shot("pad-apps-tracker")
+        // an essay's written tick on the board (Dec 4): marks it, then back
+        let tick = app.buttons.matching(identifier: "essay-written").firstMatch
+        XCTAssertTrue(tick.waitForExistence(timeout: 10), "the essay board has no written tick")
+        if tick.isHittable {
+            tick.tap()
+            XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'essay-written' AND label == 'Written'")).firstMatch.waitForExistence(timeout: 8), "the tick didn't mark it written")
+            sleep(1)
+            shot("pad-apps-essay-written")
+            app.buttons.matching(NSPredicate(format: "identifier == 'essay-written' AND label == 'Written'")).firstMatch.tap()
+            sleep(1)
+        }
 
         let nw = app.descendants(matching: .any)["apps-school-northwestern"].firstMatch
         XCTAssertTrue(nw.waitForExistence(timeout: 10), "the tracker has no Northwestern")

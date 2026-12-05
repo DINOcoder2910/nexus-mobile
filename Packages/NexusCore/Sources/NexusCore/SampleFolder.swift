@@ -7,7 +7,7 @@ public enum SampleFolder {
         func d(_ n: Int) -> String { Days.add(today, n) }
         let files: [String: String] = [
             "nexus.yaml": "nexus: 2\nfields: {}\nviewers: {}\n",
-            "inbox.yaml": "tasks:\n  - id: smp1\n    title: Ask about the field trip form\n    added: \(today)\n  - id: smpib1\n    title: Return the phys lab goggles\n    added: \(today)\n  - id: smpib2\n    title: Chemistry HL mole worksheet copies\n    added: \(today)\n  - id: smp2\n    title: Learn to juggle\n    someday: true\n",
+            "inbox.yaml": "tasks:\n  - id: smp1\n    title: Ask about the field trip form\n    added: \(today)\n  - id: smpib1\n    title: Return the phys lab goggles\n    added: \(today)\n  - id: smpib2\n    title: Chemistry HL mole worksheet copies\n    added: \(today)\n  - id: smp2\n    title: Learn to juggle\n    someday: true\n  - id: smpib3\n    title: Sign the trip permission slip\n    added: \(d(-24))\n    email: gmail/sample-slip\n  - id: smpib4\n    title: Email Ms Rivera about the letter\n    added: \(d(-2))\n  - id: smpib5\n    title: Email Ms Rivera about letter\n    added: \(today)\n",
             // what Claude Duet changed (Settings › Changed by Claude Duet; backend duet.rs's log)
             "claude/duet/claude-duet.jsonl": "{\"id\":\"dsmp1\",\"t\":\"\(today)T04:10:00Z\",\"by\":\"claude-duet\",\"action\":\"edit\",\"task\":\"smp3\",\"title\":\"Physics HW sheet\",\"words\":\"Changed the estimate of “Physics HW sheet”\",\"undo\":[{\"act\":\"set\",\"id\":\"smp3\",\"field\":\"est\",\"expect\":\"2h\",\"to\":null}]}\n{\"id\":\"dsmp2\",\"t\":\"\(today)T03:40:00Z\",\"by\":\"claude-duet\",\"action\":\"plan\",\"task\":\"smp4\",\"title\":\"Q1–5\",\"words\":\"Planned “Q1–5” for today at 16:00\",\"undo\":[{\"act\":\"set\",\"id\":\"smp4\",\"field\":\"plan\",\"expect\":null,\"to\":null}]}\n",
             "classes/group.yaml": "label: Classes\norder: 1\nkind: class\n",
@@ -55,6 +55,7 @@ public enum SampleFolder {
                     title: Unit test
                     due: \(d(5))
                     key: true
+                    tags: [exam]
                     plan: [\(d(3)), \(d(4))]
 
                 """,
@@ -103,14 +104,14 @@ public enum SampleFolder {
                   - {t: Test scores sent, na: true}
 
                 """,
-            "applications/northwestern/tasks.yaml": "tasks:\n  - id: smap3\n    title: Northwestern supplemental essays\n    due: \(d(20))\n    est: 3h\n    subtasks:\n      - {id: smap4, title: Why Northwestern draft, est: 90m}\n      - {id: smap5, title: Community essay draft}\n",
+            "applications/northwestern/tasks.yaml": "tasks:\n  - id: smap3\n    title: Northwestern supplemental essays\n    due: \(d(20))\n    source: {url: 'nexus://school/northwestern/essays?name=Northwestern', label: Northwestern's essays}\n    est: 3h\n    subtasks:\n      - {id: smap4, title: Why Northwestern draft, est: 90m}\n      - {id: smap5, title: Community essay draft}\n",
             "applications/columbia/workstream.yaml": "id: columbia\nname: Columbia\nunitid: 190150\ntier: dream\nstatus: active\napplying: true\nround: rd\nresearch:\n  rounds:\n    ed: {dl: \(d(20))}\n    rd: {dl: \(d(62))}\nessays:\n  - {id: colu1, title: Why Columbia, lim: 150, fam: why}\n  - {id: colu2, title: A time you faced adversity, lim: 200, fam: story}\nrequirements:\n  - {t: Common App (shared)}\n  - {t: Supplemental essays}\n",
             "applications/columbia/tasks.yaml": "tasks:\n  - id: smap6\n    title: Columbia short answers\n    est: 2h\n",
             "applications/ucla/workstream.yaml": "id: ucla\nname: UCLA\nunitid: 110662\ntier: target\nstatus: active\napplying: true\nround: rd\nresearch:\n  rounds:\n    rd: {dl: \(d(28))}\nessays:\n  - {id: uc-piq1, title: Leadership, lim: 350, fam: comm, sys: uc}\n  - {id: uc-piq6, title: Academic subject, lim: 350, fam: curio, sys: uc}\n",
             "applications/ucla/tasks.yaml": "tasks:\n  - id: smap7\n    title: UC Personal Insight Questions\n    est: 4h\n",
             "applications/tufts/workstream.yaml": "id: tufts\nname: Tufts\nunitid: 168148\ntier: target\nstatus: active\napplying: false\nresearch:\n  rounds:\n    ed: {dl: \(d(21))}\n    rd: {dl: \(d(66))}\n  prompts:\n    - {t: Why Tufts, lim: 150, unit: words, why: true}\n",
             "applications/tufts/tasks.yaml": "tasks: []\n",
-            "projects/nexus/tasks.yaml": "tasks:\n  - id: smpb\n    title: Try the iPad planner\n    plan: [\(today)]\n    est: 15m\n  - id: smpc\n    title: Copy my real data folder over\n",
+            "projects/nexus/tasks.yaml": "tasks:\n  - id: smpb\n    title: Try the iPad planner\n    plan: [\(today)]\n    est: 15m\n  - id: smpc\n    title: Copy my real data folder over\n  - id: smpq\n    title: Should the iPad keep the laptop's order for Home?\n    tags: [question]\n    note: Asked by Nexus Claude while tidying Home.\n    added: \(today)\n",
         ]
         var all = files.mapValues { Data($0.utf8) }
         for (rel, data) in study(today: today) { all[rel] = data }

@@ -15,10 +15,24 @@ public enum ClaudeMode: String, Codable, CaseIterable, Sendable {
     public var name: String { self == .api ? "your API key" : "your Claude plan" }
 }
 
-/// One piece of a message: text, or a picture (a JPEG or PNG, base64).
+/// One piece of a message: text, a picture (a JPEG or PNG, base64), or a PDF (base64; the shared backend's jobs: sort a paper,
+/// write a markscheme).
 public enum ClaudeBlock: Equatable, Sendable {
     case text(String)
     case image(mediaType: String, base64: String)
+    case document(mediaType: String, base64: String)
+
+    /// a block as the shared backend hands it over (`{"type": "text" | "image" | "document", …}`); nil for any other kind
+    public static func from(_ b: JSONValue) -> ClaudeBlock? {
+        switch b["type"]?.string {
+        case "text": return b["text"]?.string.map { .text($0) }
+        case "image": return b["source"]?["data"]?.string.map { .image(mediaType: b["source"]?["media_type"]?.string ?? "image/png", base64: $0) }
+        case "document":
+            guard b["source"]?["media_type"]?.string == "application/pdf", let d = b["source"]?["data"]?.string else { return nil }
+            return .document(mediaType: "application/pdf", base64: d)
+        default: return nil
+        }
+    }
 }
 
 public struct ClaudeMessage: Equatable, Sendable {
@@ -187,6 +201,8 @@ public enum ClaudeWire {
         case .text(let t): return .object([("type", .string("text")), ("text", .string(t))])
         case .image(let mt, let data):
             return .object([("type", .string("image")), ("source", .object([("type", .string("base64")), ("media_type", .string(mt)), ("data", .string(data))]))])
+        case .document(let mt, let data):
+            return .object([("type", .string("document")), ("source", .object([("type", .string("base64")), ("media_type", .string(mt)), ("data", .string(data))]))])
         }
     }
     static func messagesJSON(_ ms: [ClaudeMessage]) -> JSONValue {

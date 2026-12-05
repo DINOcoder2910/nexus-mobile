@@ -43,6 +43,25 @@ struct PasteFromLaptopIntent: AppIntent {
     }
 }
 
+/// Capture, from Control Center, the Lock Screen or the Action button: Nexus opens on the Capture sheet (a task or an idea, a photo).
+/// Here with the laptop's buttons because the extension builds this file too (its ControlWidget needs the type).
+struct OpenCaptureFromControlIntent: AppIntent {
+    static let title: LocalizedStringResource = "Capture in Nexus"
+    static let description = IntentDescription("Opens Nexus on the Capture sheet: type a task or an idea, or add a photo.")
+    static let openAppWhenRun = true
+    static let isDiscoverable = false
+
+    init() {}
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        #if !NEXUS_WIDGET
+        WindowRouter.shared.addSheet = true
+        #endif
+        return .result()
+    }
+}
+
 /// Ring my laptop, from Control Center: Nexus opens for a moment to send it (the Shortcuts and Siri one rings in the background).
 struct RingLaptopFromControlIntent: AppIntent {
     static let title: LocalizedStringResource = "Ring my laptop (open Nexus)"

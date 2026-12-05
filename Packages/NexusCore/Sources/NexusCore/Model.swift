@@ -1,4 +1,5 @@
 import Foundation
+import NexusRust
 
 /// One planned day, with an optional start time ("2026-10-29 14:00").
 public struct PlanEntry: Hashable, Codable {
@@ -26,45 +27,25 @@ public struct Repeat: Hashable {
         self.freq = freq; self.on = on; self.until = until
     }
 
+    // The rule itself is the laptop's core repeat.rs (the shared cases in `Fixtures/shared/repeat` check it); these read its answers.
+
     /// The weekdays it falls on (0 = Sunday), nil for every day; `nil` result when the shape is unknown.
     public func days(anchor: String?) -> [Int]?? {
-        switch freq.lowercased() {
-        case "day": return .some(nil)
-        case "weekdays": return .some([1, 2, 3, 4, 5])
-        case "week":
-            let names = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
-            var out: [Int] = []
-            // "mon fri" in one entry is two days, as on the laptop
-            let words = on.flatMap { entry in entry.lowercased().split(whereSeparator: { c in c == "," || c == " " }).map(String.init) }
-            for w in words where !w.isEmpty {
-                guard w.count >= 3, let i = names.firstIndex(where: { $0.hasPrefix(w) }) else { return nil }
-                out.append(i)
-            }
-            if out.isEmpty, let a = anchor, Days.isIso(a) { out = [Days.weekday(a)] }
-            return .some(out.isEmpty ? nil : out)
-        default: return nil
-        }
+        guard let v = RustCore.json(repeatDays(freq: freq, on: on, until: until, anchor: anchor)), v != .null else { return nil }
+        guard let ds = v["days"]?.array else { return .some(nil) }
+        return .some(ds.compactMap { $0.number.map { Int($0) } })
     }
 
     /// The next day from `today` it falls on, or nil when the shape is unknown. `live` is false once that is after `until`.
     public func next(today: String, anchor: String?) -> (day: String, live: Bool)? {
-        guard let ds = days(anchor: anchor) else { return nil }
-        if let u = until, !Days.isIso(u) { return nil }
-        for i in 0..<7 {
-            let d = Days.add(today, i)
-            if ds == nil || ds!.contains(Days.weekday(d)) {
-                return (d, until.map { Days.between(d, $0) >= 0 } ?? true)
-            }
-        }
-        return nil
+        guard let v = RustCore.json(repeatNext(freq: freq, on: on, until: until, anchor: anchor, from: today)),
+              let d = v["day"]?.string else { return nil }
+        return (d, v["live"]?.bool ?? true)
     }
 
-    /// Whether it falls on `day`: one of its weekdays and not after `until` (false for an unknown shape). The laptop's core
-    /// `repeat.rs` and the shared cases in `Fixtures/shared/repeat` have the same rule.
+    /// Whether it falls on `day`: one of its weekdays and not after `until` (false for an unknown shape).
     public func falls(on day: String, anchor: String?) -> Bool {
-        guard let ds = days(anchor: anchor) else { return false }
-        if let u = until { guard Days.isIso(u), day <= u else { return false } }
-        return ds.map { $0.contains(Days.weekday(day)) } ?? true
+        repeatFalls(freq: freq, on: on, until: until, anchor: anchor, day: day)
     }
 
     /// Days more than this before today drop off a repeat's `ticked:` list when it is written.
@@ -72,10 +53,7 @@ public struct Repeat: Hashable {
 
     /// The `ticked:` list after a tick (`done`) or untick of `day`: sorted, each day once, days before `today` - 14 dropped.
     public static func ticked(_ list: [String], day: String, done: Bool, today: String) -> [String] {
-        let from = Days.isIso(today) ? Days.add(today, -keepTickedDays) : ""
-        var out = list.filter { Days.isIso($0) && $0 >= from && $0 != day }
-        if done && Days.isIso(day) { out.append(day) }
-        return Array(Set(out)).sorted()
+        repeatTicked(list: list, day: day, done: done, today: today)
     }
 
     public var text: String {
@@ -110,6 +88,9 @@ public struct NexusTask: Identifiable, Hashable {
     public var tags: [String] = []
     public var note: String?
     public var email: String?
+    /// Where it came from (`source: {url, label}`): a web page, a mail, or a place in Nexus (`nexus://board/…`, NexusLinkTarget).
+    public var sourceURL: String?
+    public var sourceLabel: String?
     public var added: String?
     public var children: [String] = []
     public var parent: String?

@@ -87,6 +87,17 @@ extension TaskEditor {
                          message: clean.isEmpty ? "No tags: \(t.text)" : "Tags: \(t.text)")
     }
 
+    /// Where the task came from, as the laptop writes it: `source: {url: '<link>', label: <words>}` (the link always quoted, so its
+    /// `:` and `?` stay inside it); an empty link removes it.
+    public func setSource(_ t: NexusTask, url: String?, label: String?, in s: Snapshot) throws -> Change {
+        let u = url?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if u.isEmpty { return try field(t, "source", nil, in: s, message: "No link: \(t.text)") }
+        var pairs = [("url", "'" + u.replacingOccurrences(of: "'", with: "''") + "'")]
+        let l = label?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !l.isEmpty { pairs.append(("label", YamlEdit.flowScalar(l))) }
+        return try field(t, "source", YamlEdit.flowMap(pairs), in: s, message: "Link: \(t.text)")
+    }
+
     /// The task's note, a block of text under `note: |`; empty removes it.
     public func setNote(_ t: NexusTask, _ note: String?, in s: Snapshot) throws -> Change {
         let text = note?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""

@@ -270,6 +270,8 @@ final class NexusStore {
     func setRepeat(_ t: NexusTask, _ r: NexusCore.Repeat?) { perform { try $0.setRepeat(t, r, in: $1) } }
     func setTags(_ t: NexusTask, _ tags: [String]) { perform { try $0.setTags(t, tags, in: $1) } }
     func setNote(_ t: NexusTask, _ note: String?) { perform { try $0.setNote(t, note, in: $1) } }
+    /// Where it came from (`source: {url, label}`): the page shared into Nexus, as the laptop links a task to its mail or board.
+    func setSource(_ t: NexusTask, url: String?, label: String?) { perform { try $0.setSource(t, url: url, label: label, in: $1) } }
     /// Deletes a task and everything under it (Undo on the bar puts it back): the task panel's Delete.
     func delete(_ t: NexusTask) { perform { try $0.delete(t, in: $1) } }
     /// Moves a task with its subtasks to another subject's list (nil: the Inbox): the task panel's subject menu.
