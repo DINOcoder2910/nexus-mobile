@@ -82,6 +82,15 @@ struct SpanishPromptRows: View {
             }
             .accessibilityIdentifier("spanish-prompt-\(p.id)")
         }
+        // With my tutor: the sessions so far (an empty one, never written in, left out)
+        ForEach(d.sessions.filter { $0.phase > 1 || !$0.text.isEmpty }.prefix(8), id: \.stem) { x in
+            NavigationLink {
+                SpanishSessionView(workstreamId: workstreamId, stem: x.stem)
+            } label: {
+                SpanishSessionRow(session: x, prompt: d.prompts.first { $0.id == x.prompt }?.text ?? x.prompt)
+            }
+            .accessibilityIdentifier("spanish-s-row")
+        }
         NavigationLink {
             SpanishTextTypesList(workstreamId: workstreamId)
         } label: {
@@ -175,6 +184,8 @@ struct SpanishWriteView: View {
     /// the iPad's side column: the text type's guide, or the marks
     @State private var side = "guide"
     @State private var guideOpen = false
+    /// the tutor session just started from this page, opened over it
+    @State private var tutorSession: String?
     var lib: SpanishLibrary { .shared }
 
     var body: some View {
@@ -213,6 +224,7 @@ struct SpanishWriteView: View {
                 .toolbar { ToolbarItem(placement: .primaryAction) { SpanishModelMenu() } }
                 .spanishKeyboardDone()
                 .onChange(of: lib.grades[SpanishGradeRun.key(workstreamId, p.id)]?.busy) { _, busy in if busy == true { side = "marks" } }
+                .navigationDestination(item: $tutorSession) { stem in SpanishSessionView(workstreamId: workstreamId, stem: stem) }
                 .sheet(isPresented: $guideOpen) {
                     NavigationStack {
                         ScrollView { SpanishGuidePanel(workstreamId: workstreamId, prompt: p, put: { put(p, $0) }).padding() }
@@ -284,6 +296,15 @@ struct SpanishWriteView: View {
                 .disabled(g?.busy == true || text.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .accessibilityIdentifier("spanish-mark")
                 ClaudeModeChip(small: true)
+                Spacer(minLength: 0)
+                // a session with his own tutor: write unchecked, her notes, then Claude (SpanishSessionView); the draft goes with it
+                Button {
+                    SpanishKeyboard.hide()
+                    if let stem = SpanishSessionStart.make(store, workstreamId, p, text: text.wrappedValue) { lib.drafts[k] = ""; tutorSession = stem }
+                } label: { Label("With my tutor", systemImage: "person.2") }
+                .buttonStyle(.bordered)
+                .disabled(g?.busy == true)
+                .accessibilityIdentifier("spanish-session-start")
             }
             Text("Marked by \(SpanishModel.label(SpanishModel.current)) with the official criteria and the examiners' rules\(lib.data(workstreamId).samples.isEmpty ? "" : " and your teacher's marked pieces").")
                 .font(.nx(.caption)).foregroundStyle(.secondary)

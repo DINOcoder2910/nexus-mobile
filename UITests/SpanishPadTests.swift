@@ -287,4 +287,40 @@ final class SpanishPadTests: XCTestCase {
         XCTAssertFalse(app.buttons["Set up Spanish study"].firstMatch.exists, "Physics HL offers Set up Spanish study")
         XCTAssertFalse(app.staticTexts["Spanish study is ready in Physics HL."].exists, "Physics HL got Spanish study")
     }
+
+    /// With my tutor: a session from a prompt's page (the draft carried over), Done, her note on words of the piece, Claude's turn,
+    /// Mark it with her notes, and the session in Writing's list.
+    func testATutorSessionOnTheIPad() {
+        openSpanish()
+        let prompt = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'spanish-prompt-2'")).firstMatch
+        XCTAssertTrue(prompt.waitForExistence(timeout: 10), "no prompt")
+        var down = 0
+        while !prompt.isHittable && down < 6 { app.swipeUp(); down += 1 }
+        prompt.tap()
+        type("spanish-piece", "¡Hola Marta!")
+        hideKeyboard()
+        el("spanish-session-start").tap()
+        XCTAssertTrue(el("spanish-s-step-1").waitForExistence(timeout: 10), "the tutor session didn't open")
+        XCTAssertTrue((el("spanish-s-in").value as? String ?? "").contains("Hola Marta"), "the draft didn't come into the session")
+        type("spanish-s-in", "\n\nEl sábado iba a la playa con mi familia y comimos paella. Fue muy divertido.\n\nUn abrazo,\nAli")
+        hideKeyboard()
+        shot("pad-spanish-session-write")
+        el("spanish-s-done").tap()
+        XCTAssertTrue(el("spanish-s-text").waitForExistence(timeout: 10), "Done didn't lead to the tutor's step")
+        type("spanish-s-on-in", "iba a la playa")
+        type("spanish-s-note-in", "Una vez, ya terminado: fui, no iba")
+        hideKeyboard()
+        el("spanish-s-add").tap()
+        XCTAssertTrue(el("spanish-s-note").waitForExistence(timeout: 5), "her note wasn't added")
+        shot("pad-spanish-session-tutor")
+        el("spanish-s-tutordone").tap()
+        XCTAssertTrue(el("spanish-s-check").waitForExistence(timeout: 10), "Claude's step didn't open")
+        sleep(2)
+        shot("pad-spanish-session-claude")
+        el("spanish-s-mark").tap()
+        XCTAssertTrue(el("spanish-grade-total").waitForExistence(timeout: 20), "the session's piece wasn't marked")
+        XCTAssertTrue(el("spanish-s-marked").waitForExistence(timeout: 5), "the marking wasn't written back to the session")
+        sleep(1)
+        shot("pad-spanish-session-marked")
+    }
 }
