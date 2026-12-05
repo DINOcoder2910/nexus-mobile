@@ -143,6 +143,14 @@ struct EconHome: View {
     @State private var found: [JSONValue] = []
     @State private var kept: Set<String> = []
     @State private var findProblem: String?
+    /// the part it opens on (Study's shelf goes straight to one), once
+    var start: String?
+    @State private var started = false
+
+    init(workstreamId: String, start: String? = nil) {
+        self.workstreamId = workstreamId
+        self.start = start
+    }
 
     var body: some View {
         List {
@@ -171,6 +179,7 @@ struct EconHome: View {
         }
         .navigationTitle("Economics")
         .accessibilityIdentifier("econ-home")
+        .onAppear { if !started { started = true; if let start { tab = start } } }
         .onAppear { Task { await load() } } // on first showing and on coming back (a new marked piece, a diagram's tries)
     }
 
