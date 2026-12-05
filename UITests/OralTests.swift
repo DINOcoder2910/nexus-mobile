@@ -58,6 +58,8 @@ final class OralTests: XCTestCase {
         XCTAssertTrue(page.waitForExistence(timeout: 10), "Study has no Spanish ab initio")
         page.tap()
         let link = el("study-spanish")
+        // the first tap on the subject can be lost while the list still scrolls: tap it again once
+        if !link.waitForExistence(timeout: 10) && page.exists && page.isHittable { page.tap() }
         XCTAssertTrue(link.waitForExistence(timeout: 10), "the Study page has no Spanish link")
         link.tap()
         XCTAssertTrue(el("spanish-sentence").waitForExistence(timeout: 10), "the Spanish screen didn't open")
@@ -326,6 +328,8 @@ final class OralPhoneTests: XCTestCase {
         XCTAssertTrue(page.waitForExistence(timeout: 10), "Study has no Spanish ab initio")
         page.tap()
         let link = el("study-spanish")
+        // the first tap on the subject can be lost while the list still scrolls: tap it again once
+        if !link.waitForExistence(timeout: 10) && page.exists && page.isHittable { page.tap() }
         XCTAssertTrue(link.waitForExistence(timeout: 10), "the Study page has no Spanish link")
         link.tap()
         XCTAssertTrue(el("spanish-sentence").waitForExistence(timeout: 10), "the Spanish screen didn't open")
