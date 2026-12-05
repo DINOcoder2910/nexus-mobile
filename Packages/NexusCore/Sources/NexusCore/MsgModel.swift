@@ -53,6 +53,12 @@ public struct MsgPlan: Equatable {
     public init(title: String, at: Double, video: Bool, going: [String]) { self.title = title; self.at = at; self.video = video; self.going = going }
 }
 
+/// a shared to-do list (the laptop's round 46): anyone ticks (done = who) or adds
+public struct MsgList: Equatable {
+    public struct Item: Equatable { public var text: String; public var done: String? }
+    public var title: String, items: [Item]
+}
+
 public struct MsgCard: Equatable {
     public var title: String
     public var due: String?
@@ -90,6 +96,7 @@ public struct MsgItem: Identifiable, Equatable {
     public var card: MsgCard? = nil
     public var link: MsgLink? = nil
     public var plan: MsgPlan? = nil
+    public var list: MsgList? = nil
     /// disappearing messages: when it goes (ms), from the chat's timer when it was sent
     public var expires: Double? = nil
 }
@@ -100,7 +107,7 @@ public enum MsgModel {
     /// a message the list and notifications show (not a reaction, an edit, a read)
     public static func shown(_ m: JSONValue?) -> Bool {
         let t = str(m, "t")
-        return t == "text" || t == "file" || t == "calllog" || t == "poll" || t == "plan"
+        return t == "text" || t == "file" || t == "calllog" || t == "poll" || t == "plan" || t == "list"
     }
     public static func mmss(_ s: Double) -> String {
         let n = Int(s.rounded())
@@ -111,6 +118,7 @@ public enum MsgModel {
         let t = str(m, "t")
         if t == "poll" { return "📊 \(str(m, "q"))" }
         if t == "plan" { return "📅 \(str(m, "title"))" }
+        if t == "list" { return "☑ \(str(m, "title"))" }
         if str(m?["card"], "kind") == "task" { return "✅ \(str(m?["card"], "title"))" }
         if t == "calllog" {
             let what = m?["video"]?.bool == true ? "🎥 Video call" : "📞 Voice call"
@@ -239,6 +247,17 @@ public enum MsgModel {
                                     replyName: nil, replyText: nil, edited: false, deleted: false, reactions: [], read: false, call: false, missed: false))
                 msgs[msgs.count - 1].plan = MsgPlan(title: str(b, "title"), at: b?["at"]?.number ?? 0, video: b?["video"]?.bool == true, going: [from])
                 if timer > 0 { msgs[msgs.count - 1].expires = when + timer * 1000 }
+            case "list":
+                at[id] = msgs.count
+                msgs.append(MsgItem(id: id, from: from, name: nameOf(from), mine: from == me, system: false, at: when, text: "", gist: gist(b), file: nil, broken: false,
+                                    replyName: nil, replyText: nil, edited: false, deleted: false, reactions: [], read: false, call: false, missed: false))
+                msgs[msgs.count - 1].list = MsgList(title: str(b, "title"), items: (b?["items"]?.array ?? []).compactMap { $0.string.map { MsgList.Item(text: $0, done: nil) } })
+            case "tick":
+                guard let i = at[str(b, "to")], var l = msgs[i].list else { continue }
+                let add = str(b, "add").trimmingCharacters(in: .whitespaces)
+                if !add.isEmpty { if l.items.count < 60 { l.items.append(.init(text: String(add.prefix(200)), done: nil)) } }
+                else if let n = b?["i"]?.number.map({ Int($0) }), l.items.indices.contains(n) { l.items[n].done = b?["done"]?.bool == true ? (from == me ? "You" : nameOf(from)) : nil }
+                msgs[i].list = l
             case "rsvp":
                 guard let i = at[str(b, "to")], var p = msgs[i].plan else { continue }
                 p.going.removeAll { $0 == from }

@@ -401,6 +401,7 @@ struct MsgChat: View {
                         }
                         .accessibilityElement(children: .contain).accessibilityIdentifier("msg-plan")
                     }
+                    if let l = m.list, !m.deleted { MsgListBody(conv: conv, id: m.id, list: l) }
                     if let card = m.card, !m.deleted {
                         HStack(spacing: 8) {
                             Image(systemName: "checklist").foregroundStyle(Theme.accent)
@@ -946,5 +947,40 @@ struct MsgLinkBox: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("msg-linkcard")
+    }
+}
+
+/// a shared to-do list from the laptop's round 46: tick (it says who did) or add one
+struct MsgListBody: View {
+    var conv: String
+    var id: String
+    var list: MsgList
+    @State private var msg = MessagesService.shared
+    @State private var add = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 4) {
+                Text(list.title).font(.nx(.subheadline, .semibold))
+                Text("\(list.items.filter { $0.done != nil }.count)/\(list.items.count)").font(.nx(.caption)).foregroundStyle(Kit.faint)
+            }
+            ForEach(Array(list.items.enumerated()), id: \.offset) { i, x in
+                Button { Task { try? await msg.tick(conv, id, i, x.done == nil) } } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: x.done != nil ? "checkmark.square.fill" : "square").foregroundStyle(x.done != nil ? Theme.accent : Kit.muted)
+                        Text(x.text).strikethrough(x.done != nil).foregroundStyle(x.done != nil ? Kit.faint : Kit.ink)
+                        Spacer(minLength: 6)
+                        if let who = x.done { Text(who).font(.nx(.caption)).foregroundStyle(Kit.faint) }
+                    }
+                    .font(.nx(.subheadline)).frame(minHeight: 30).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).accessibilityIdentifier("msg-list-item")
+            }
+            TextField("+ Add one", text: $add).font(.nx(.subheadline)).textFieldStyle(.roundedBorder)
+                .onSubmit { let t = add.trimmingCharacters(in: .whitespaces); guard !t.isEmpty else { return }; add = ""; Task { try? await msg.listAdd(conv, id, t) } }
+                .accessibilityIdentifier("msg-list-add")
+        }
+        .frame(minWidth: 220, maxWidth: 360, alignment: .leading)
+        .accessibilityElement(children: .contain).accessibilityIdentifier("msg-list")
     }
 }

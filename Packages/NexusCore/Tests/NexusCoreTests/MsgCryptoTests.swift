@@ -94,6 +94,21 @@ final class MsgCryptoTests: XCTestCase {
         XCTAssertEqual(p.opts.map(\.who), [["k"], [], []])
     }
 
+    func testSharedList() throws {
+        let lines = try [
+            #"{"at":1,"id":"l","from":"me","m":{"t":"list","title":"Lab prep","items":["Goggles","Burette"]}}"#,
+            #"{"at":2,"id":"t1","from":"k","m":{"t":"tick","to":"l","i":1,"done":true}}"#,
+            #"{"at":3,"id":"t2","from":"k","m":{"t":"tick","to":"l","add":"Indicator"}}"#,
+            #"{"at":4,"id":"t3","from":"me","m":{"t":"tick","to":"l","i":0,"done":true}}"#,
+        ].map { try JSONValue.parse($0) }
+        let f = MsgModel.fold(lines: lines, me: "me", members: ["me", "k"], nameOf: { $0 == "k" ? "Kyra" : "Murtaza" })
+        let l = try XCTUnwrap(f.first?.list)
+        XCTAssertEqual(f.count, 1)
+        XCTAssertEqual(l.items.map(\.text), ["Goggles", "Burette", "Indicator"])
+        XCTAssertEqual(l.items.map(\.done), ["You", "Kyra", nil])
+        XCTAssertEqual(f.first?.gist, "☑ Lab prep")
+    }
+
     /// links and marks, as the laptop's messages/format.tsx: a link's own _ is not a mark
     func testRichText() {
         let s = MsgRich.spans("*Bold* plan: _redo_ ~unit 7~ then `pH = -log[H+]` at https://example.com/a_b_c")

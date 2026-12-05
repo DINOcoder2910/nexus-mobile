@@ -404,6 +404,14 @@ final class MessagesService {
         try await post(conv, .object([("t", .string("poll")), ("q", .string(q.trimmingCharacters(in: .whitespaces))), ("opts", .array(list)), ("multi", .bool(multi))]))
     }
     /// I'm in / Can't make it on a planned study call
+    /// tick one item of a shared to-do list, or add one
+    func tick(_ conv: String, _ to: String, _ i: Int, _ done: Bool) async throws {
+        try await post(conv, .object([("t", .string("tick")), ("to", .string(to)), ("i", .number(Double(i))), ("done", .bool(done))]))
+    }
+    func listAdd(_ conv: String, _ to: String, _ text: String) async throws {
+        try await post(conv, .object([("t", .string("tick")), ("to", .string(to)), ("add", .string(text))]))
+    }
+
     func rsvp(_ conv: String, _ to: String, _ on: Bool) async throws {
         try await post(conv, .object([("t", .string("rsvp")), ("to", .string(to)), ("on", .bool(on))]))
     }
