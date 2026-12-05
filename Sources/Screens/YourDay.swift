@@ -23,6 +23,10 @@ final class DayLibrary {
     private(set) var shutdown: JSONValue?
     private(set) var home: JSONValue?
     private(set) var side: JSONValue?
+    /// the school day (backend schoolday.rs `schoolDay`): the lesson on now, the next and the one just ended; and tomorrow's
+    /// lessons with what is due by each, for the shutdown (ClassCard.swift)
+    private(set) var school: JSONValue?
+    private(set) var schoolTomorrow: JSONValue?
     private(set) var loaded = false
     var problem: String?
 
@@ -73,11 +77,13 @@ final class DayLibrary {
         repeat {
             again = false
             let folder = store.folder
+            let tomorrow = Days.add(store.today, 1)
             let got: [String: JSONValue] = await Task.detached(priority: .userInitiated) {
                 var out: [String: JSONValue] = [:]
-                for cmd in ["finals", "morningGet", "shutdown", "home", "sidebar"] {
+                for cmd in ["finals", "morningGet", "shutdown", "home", "sidebar", "schoolDay"] {
                     if let v = try? SharedBackend.shared.call(cmd, folder: folder) { out[cmd] = v }
                 }
+                if let v = try? SharedBackend.shared.call("schoolDay", [("day", .string(tomorrow))], folder: folder) { out["schoolTomorrow"] = v }
                 return out
             }.value
             finals = got["finals"]?["rows"]?.array ?? []
@@ -86,6 +92,8 @@ final class DayLibrary {
             shutdown = got["shutdown"]
             home = got["home"]
             side = got["sidebar"]
+            school = got["schoolDay"]
+            schoolTomorrow = got["schoolTomorrow"]
             loaded = true
         } while again
     }
@@ -105,6 +113,14 @@ final class DayLibrary {
             problem = "\(error)"
             return nil
         }
+    }
+
+    /// The school day again, alone (the class card asks each minute: Next class turns into In class now by itself).
+    func refreshSchool(_ store: NexusStore) async {
+        guard store.snapshot.isDataFolder else { return }
+        let folder = store.folder
+        let got = try? await Task.detached(priority: .utility, operation: { try SharedBackend.shared.call("schoolDay", folder: folder) }).value
+        if let got { school = got }
     }
 
     /// A read that isn't kept here (the Exams sheet's subjects).
@@ -561,6 +577,8 @@ struct ShutdownStrip: View {
 struct EveningShutdownSheet: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    /// Close the day moves what's still open to tomorrow in the same press (on by default), as the laptop's
+    @State private var carry = true
 
     var body: some View {
         let s = DayLibrary.shared.shutdown
@@ -578,11 +596,21 @@ struct EveningShutdownSheet: View {
                     if left.isEmpty { Text("Nothing left open. A clean finish.").foregroundStyle(.secondary) }
                     ForEach(Array(left.enumerated()), id: \.offset) { _, t in leftRow(t, tomorrow: s?["tomorrow"]?["date"]?.string) }
                 } header: { Text("Still open") } footer: { Text("Move each one to tomorrow, tick it, or let it go from today.") }
-                Section("Tomorrow") { tomorrow(s?["tomorrow"]) }
+                Section("Tomorrow") { tomorrow(s?["tomorrow"]); TomorrowClasses() }
                 Section("The week so far") { Text(Self.week(s?["week"])).foregroundStyle(.secondary) }
                 Section {
+                    let movable: [NexusTask] = (s?["left"]?.array ?? []).compactMap { store.task($0["id"]?.string) }.filter { !$0.done && $0.every == nil }
+                    if !movable.isEmpty {
+                        Toggle(movable.count == 1 ? "Move the one still open to tomorrow" : "Move the \(movable.count) still open to tomorrow", isOn: $carry)
+                            .tint(Theme.accent)
+                            .accessibilityIdentifier("shutdown-carry")
+                    }
                     Button {
+                        let to = s?["tomorrow"]?["date"]?.string ?? Days.add(store.today, 1)
+                        let moving = carry && store.snapshot.readOnlyReason == nil ? movable : []
+                        for task in moving { store.move(task, from: store.today, to: to) }
                         DayLibrary.shared.closeDay(store)
+                        if !moving.isEmpty { store.toast = .init(message: "Day closed. \(DayWords.plural(moving.count, "task")) moved to tomorrow.") }
                         dismiss()
                     } label: { Label("Close the day", systemImage: "moon.zzz").frame(maxWidth: .infinity) }
                         .accessibilityIdentifier("shutdown-close")
@@ -640,6 +668,33 @@ struct EveningShutdownSheet: View {
         if mins > 0 { s += ", " + HomeView.hours(Double(mins) / 60) + " tracked" }
         s += due > 0 ? ", " + DayWords.plural(due, "deadline") + " in the next 7 days." : ", no deadlines in the next 7 days."
         return s
+    }
+}
+
+// MARK: tomorrow's classes
+
+/// Tomorrow's classes in the shutdown, each with what is due by then (backend `schoolDay` for tomorrow, DayLibrary.schoolTomorrow).
+struct TomorrowClasses: View {
+    @Environment(NexusStore.self) private var store
+
+    var body: some View {
+        let lessons = (DayLibrary.shared.schoolTomorrow?["lessons"]?.array ?? []).filter { $0["ws"]?["id"]?.string != nil }
+        if !lessons.isEmpty {
+            VStack(alignment: .leading, spacing: 5) {
+                ForEach(Array(lessons.enumerated()), id: \.offset) { _, l in
+                    let hw = (l["homework"]?.array ?? []).compactMap { $0["title"]?.string }
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        SubjectDot(color: store.color(workstream: l["ws"]?["id"]?.string))
+                        Text(String((l["start"]?.string ?? "").prefix(5))).foregroundStyle(.secondary).monospacedDigit()
+                        Text(l["ws"]?["name"]?.string ?? "").foregroundStyle(Kit.ink)
+                        if !hw.isEmpty { Text("· due: " + DayWords.names(hw, max: 2)).foregroundStyle(Theme.soon).lineLimit(1) }
+                    }
+                    .font(.nx(.subheadline))
+                }
+            }
+            .padding(.top, 4)
+            .accessibilityIdentifier("shutdown-classes")
+        }
     }
 }
 

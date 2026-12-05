@@ -11,6 +11,8 @@ struct ShutdownSheet: View {
     let v: TodayPlan.Day
     @State private var mind = ""
     @State private var kept: [String] = []
+    /// Shut down moves what's still open to tomorrow in the same press (on by default), as the laptop's
+    @State private var carry = true
 
     static let closedKey = "shutdown.day"
 
@@ -44,6 +46,11 @@ struct ShutdownSheet: View {
                             Text("Everything planned today is done.").font(.nx(.callout)).foregroundStyle(Kit.faint)
                         }
                         ForEach(open, id: \.id) { task in openRow(task) }
+                        if !open.isEmpty {
+                            Toggle(open.count == 1 ? "Move the one still open to tomorrow when I shut down" : "Move the \(open.count) still open to tomorrow when I shut down", isOn: $carry)
+                                .font(.nx(.subheadline)).tint(Theme.accent)
+                                .accessibilityIdentifier("shutdown-carry")
+                        }
                     }
                     .accessibilityIdentifier("shutdown-open-list")
                     section("Tomorrow", note: TodayView.weekday(t.date)) {
@@ -51,6 +58,7 @@ struct ShutdownSheet: View {
                         Text(t.list.isEmpty ? "Nothing planned yet." : "\(t.list.count) planned, about \(TimeWords.about(t.planned)) of \(TimeWords.about(t.free)) free.")
                             .font(.nx(.callout)).foregroundStyle(Kit.ink)
                         if let first { Text("First up: \(first.text)").font(.nx(.footnote)).foregroundStyle(Kit.muted) }
+                        TomorrowClasses()
                     }
                     .accessibilityIdentifier("shutdown-tomorrow")
                     section("On your mind", note: "into the Inbox") {
@@ -80,8 +88,10 @@ struct ShutdownSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Shut down") {
                         if !mind.trimmingCharacters(in: .whitespaces).isEmpty { keep() }
+                        let moving = carry && store.snapshot.readOnlyReason == nil ? open : []
+                        for task in moving { store.move(task, from: v.today, to: t.date) }
                         UserDefaults.standard.set(v.today, forKey: Self.closedKey)
-                        store.toast = .init(message: "Day closed. See you tomorrow.")
+                        store.toast = .init(message: moving.isEmpty ? "Day closed. See you tomorrow." : "Day closed. \(DayWords.plural(moving.count, "task")) moved to tomorrow.")
                         dismiss()
                     }
                     .fontWeight(.semibold)

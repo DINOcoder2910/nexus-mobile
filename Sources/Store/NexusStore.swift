@@ -63,6 +63,8 @@ final class NexusStore {
         var focusEnd: JSONValue? = nil
         /// Solve full screen from a question: `focus` across the width, the status bar hidden, Esc back (BoardController.solving).
         var solve = false
+        /// Record as it opens (the class card's Record, ClassCard.swift): the board's recorder starts once it has arrived.
+        var record = false
     }
 
     struct Toast: Identifiable, Equatable {
