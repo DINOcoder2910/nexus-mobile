@@ -349,6 +349,8 @@ struct EconHome: View {
                     if kept.contains(title) { Image(systemName: "checkmark").foregroundStyle(Theme.accent) }
                     else { Button("Keep") { Task { await keep(x) } }.buttonStyle(.bordered).accessibilityIdentifier("econ-find-keep") }
                 }
+                // .contain: the row's id would otherwise be taken by the Keep button inside it too
+                .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("econ-found")
             }
         } header: { SectionTitle(title: "Find more") }

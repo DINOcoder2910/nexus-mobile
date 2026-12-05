@@ -29,6 +29,7 @@ struct ClassCoversSection: View {
                                     .accessibilityIdentifier("rec-covers-taught")
                             }
                         }
+                        .accessibilityElement(children: .contain)
                         .accessibilityIdentifier("rec-covers-unit")
                     }
                     ForEach(f.questions.prefix(5)) { q in

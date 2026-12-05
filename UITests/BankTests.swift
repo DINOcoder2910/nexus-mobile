@@ -134,11 +134,12 @@ final class BankTests: XCTestCase {
 
         // a paper not sorted yet sorts here, and one with no markscheme gets one written here: no laptop needed (Dec 4). Not tapped:
         // both ask Claude.
-        let sortHere = el("bank-paper-sort")
+        // (the list draws only the rows near the screen, and another paper not sorted yet may come first: scroll until both show)
+        let sortHere = el("bank-paper-sort"), writeMs = el("bank-paper-markscheme")
         var sortSwipes = 0
-        while !sortHere.exists && sortSwipes < 6 { app.collectionViews.firstMatch.swipeUp(velocity: .slow); sortSwipes += 1 }
+        while !(sortHere.exists && writeMs.exists) && sortSwipes < 10 { app.collectionViews.firstMatch.swipeUp(velocity: .slow); sortSwipes += 1; sleep(1) }
         XCTAssertTrue(sortHere.waitForExistence(timeout: 5), "the Kinetics paper, not sorted yet, has no Sort it")
-        XCTAssertTrue(el("bank-paper-markscheme").exists, "a paper with no markscheme has no Write a markscheme")
+        XCTAssertTrue(writeMs.waitForExistence(timeout: 5), "a paper with no markscheme has no Write a markscheme")
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'on the laptop (Study'")).firstMatch.exists,
                        "a paper still says to sort it on the laptop")
         shot("pad-bank-sort-here")
