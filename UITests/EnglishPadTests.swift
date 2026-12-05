@@ -122,7 +122,7 @@ final class EnglishPadTests: XCTestCase {
         app.buttons.matching(identifier: "english-finder-keep").element(boundBy: app.buttons.matching(identifier: "english-finder-keep").count - 1).tap()
         sleep(1)
         app.buttons["Done"].firstMatch.tap()
-        XCTAssertTrue(text("do not rebel. They do not try").waitForExistence(timeout: 10), "the kept quote isn't in the bank")
+        XCTAssertTrue(text("do not try to get out of the coop").waitForExistence(timeout: 10), "the kept quote isn't in the bank")
         shot("pad-english-quote-kept")
 
         // the map: a square opens its quotes
