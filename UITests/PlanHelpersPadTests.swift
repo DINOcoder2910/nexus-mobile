@@ -49,9 +49,11 @@ final class PlanHelpersPadTests: XCTestCase {
         let keep = el("look-alike-keep")
         XCTAssertTrue(keep.isHittable, "Keep this can be tapped")
         keep.tap()
-        XCTAssertFalse(card.waitForExistence(timeout: 3) && card.isHittable, "the pair is gone once one is kept")
+        // the Undo bar goes after 5 seconds: tap it first, then look (waiting 3 s for the card to go used most of that time on CI)
         let undo = app.buttons["Undo"].firstMatch
-        if undo.waitForExistence(timeout: 5) { undo.tap() }
+        XCTAssertTrue(undo.waitForExistence(timeout: 4), "the Undo bar after Keep this")
+        XCTAssertFalse(card.exists && card.isHittable, "the pair is gone once one is kept")
+        undo.tap()
         XCTAssertTrue(card.waitForExistence(timeout: 10), "Undo brings the other back")
         let quiet = el("lens-Untouched")
         XCTAssertTrue(quiet.waitForExistence(timeout: 5), "the Untouched lens is there")
