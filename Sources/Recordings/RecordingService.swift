@@ -558,6 +558,8 @@ final class RecordingService: NSObject {
     // MARK: sound plumbing
 
     static func askMicrophone() async -> Bool {
+        // a UI check never brings up the system's microphone alert: it outlives the app and covers the next test's screen
+        if ProcessInfo.processInfo.arguments.contains(where: { $0.hasPrefix("-NexusTest") }) { return false }
         switch AVAudioApplication.shared.recordPermission {
         case .granted: return true
         case .denied: return false
