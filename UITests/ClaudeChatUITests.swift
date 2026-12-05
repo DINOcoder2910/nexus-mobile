@@ -54,6 +54,7 @@ final class ClaudeChatUITests: XCTestCase {
         column.tap()
         let input = el("claude-input")
         XCTAssertTrue(input.waitForExistence(timeout: 10), "the Claude column didn't open")
+        XCTAssertTrue(el("claude-picture").exists, "no picture button beside the box")
         sleep(2)
         shot("claude-ipad-column-empty")
 
