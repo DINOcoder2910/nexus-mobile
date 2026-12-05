@@ -85,6 +85,9 @@ final class RoundsPadTests: XCTestCase {
         XCTAssertTrue(save.waitForExistence(timeout: 10), "no session sheet after picking a class")
         save.tap()
         let ses = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Chemistry HL: study")).firstMatch
+        // the day's sessions sit below the Start rows (each with Focus 25m since train 2): swipe down to them
+        var down = 0
+        while !ses.waitForExistence(timeout: 3) && down < 6 { app.swipeUp(); down += 1 }
         XCTAssertTrue(ses.waitForExistence(timeout: 10), "the class's time isn't a session of the day")
         shot("rounds-time-add-class")
     }
