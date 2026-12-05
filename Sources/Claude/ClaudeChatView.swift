@@ -31,6 +31,7 @@ struct ClaudeChatView: View {
             if inColumn { columnHeader(c); Divider() }
             messages(c)
             Divider()
+            if conversation == "main" && TalkSession.shared.on { TalkStrip(); Divider() }
             inputBar(c)
         }
         .background(Color(uiColor: .systemBackground))
@@ -253,6 +254,20 @@ struct ClaudeChatView: View {
                     .disabled(c.busy)
                     .accessibilityLabel("Commands")
                     .accessibilityIdentifier("claude-commands")
+                    // Talk to Claude: talk freely, say "go" to send (TalkSession)
+                    Button {
+                        Task {
+                            if TalkSession.shared.on { TalkSession.shared.stop() } else {
+                                await TalkSession.shared.start()
+                                if let why = TalkSession.shared.problem { store.toast = .init(message: why) }
+                            }
+                        }
+                    } label: {
+                        Image(systemName: TalkSession.shared.on ? "mic.fill" : "mic").font(.nx(.title2)).foregroundStyle(Theme.claude)
+                    }
+                    .disabled(!store.snapshot.isDataFolder)
+                    .accessibilityLabel(TalkSession.shared.on ? "Stop talking" : "Talk to Claude")
+                    .accessibilityIdentifier("claude-talk")
                 }
                 TextField(placeholder(c), text: $c.draft, axis: .vertical)
                     .lineLimit(1...6)
