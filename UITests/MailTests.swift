@@ -181,16 +181,36 @@ class MailTests: XCTestCase {
         XCTAssertFalse(saved.exists, "the saved search is still there after removing it")
     }
 
-    /// A list chip along the top (they scroll sideways): swiped into view, then tapped.
+    /// A list chip along the top (they scroll sideways): dragged into view, then tapped. The drag is by screen points across
+    /// the chips that are on screen now, toward the wanted one by the chips' order (a chip mid-scroll can be "hittable" with an
+    /// empty frame, so no element is swiped).
     func tapView(_ id: String) {
         let chip = element(id)
         XCTAssertTrue(chip.waitForExistence(timeout: 10), "no \(id)")
-        var swipes = 0
-        // swipe the strip from a chip that is on screen (the Inbox one may have scrolled away), toward the wanted one
-        while !chip.isHittable && swipes < 8 {
-            guard let on = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'mail-view-'")).allElementsBoundByIndex.first(where: { $0.isHittable }) else { break }
-            if chip.frame.minX > on.frame.minX { on.swipeLeft(velocity: .slow) } else { on.swipeRight(velocity: .slow) }
-            swipes += 1
+        var drags = 0
+        while !chip.isHittable && drags < 10 {
+            let chips: [XCUIElement] = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'mail-view-'")).allElementsBoundByIndex
+            var ids: [String] = []
+            var lo: CGFloat = .greatestFiniteMagnitude
+            var hi: CGFloat = 0
+            var y: CGFloat = 0
+            var seen = -1
+            for (i, c) in chips.enumerated() {
+                ids.append(c.identifier)
+                let f: CGRect = c.frame
+                if f.isEmpty || !c.isHittable { continue }
+                if seen < 0 { seen = i }
+                lo = min(lo, f.minX)
+                hi = max(hi, f.maxX)
+                y = f.midY
+            }
+            guard seen >= 0, let want = ids.firstIndex(of: id) else { break }
+            let origin: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
+            let right: XCUICoordinate = origin.withOffset(CGVector(dx: hi - 10, dy: y))
+            let left: XCUICoordinate = origin.withOffset(CGVector(dx: lo + 10, dy: y))
+            if want > seen { right.press(forDuration: 0.05, thenDragTo: left) } else { left.press(forDuration: 0.05, thenDragTo: right) }
+            usleep(400_000)
+            drags += 1
         }
         chip.tap()
     }

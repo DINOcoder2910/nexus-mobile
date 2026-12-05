@@ -910,7 +910,6 @@ struct MailComposer: View {
                             }
                         }
                         .padding(.leading, 76)
-                        .accessibilityIdentifier("mail-to-suggest")
                     }
                     if showCc || !draft.cc.isEmpty { field("Cc", $draft.cc, id: "mail-cc") }
                     field("Subject", $draft.subject, id: "mail-subject-field")
