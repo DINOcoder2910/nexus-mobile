@@ -4,7 +4,10 @@ import Foundation
 // Windows notices (renderer/src/notifyrules.js): one digest a day for what is due today and tomorrow (not before 08:30), an
 // earlier heads-up for key dates (★) a few days off in that digest, and a notice shortly before a task planned at a time.
 // Done, repeating, Someday and parked tasks are never mentioned. Calendar events get a notice only when they have no alarm of
-// their own (the Calendar app already tells about those).
+// their own (the Calendar app already tells about those). A task's own reminders (`remind:`) come at their time.
+// Never the same thing twice on this device (Dec 2026, his rule): a deadline is told once, in the first digest that has it (the
+// keys `dl:<id>:<due>` and `dk:<id>:<due>`, as the laptop's), and `told` holds the keys of digests already shown here. A planned
+// time before the day-start hour is the night after (00:30 is late that night), as on the laptop.
 
 public struct ReminderSettings: Equatable, Codable {
     public var on = true
@@ -33,7 +36,7 @@ public struct ReminderEvent: Equatable {
 }
 
 public struct Reminder: Equatable {
-    public enum Kind: String { case deadline, plan, event }
+    public enum Kind: String { case deadline, plan, event, remind }
     /// Stable for the same notice, so scheduling again replaces it instead of adding one.
     public var id: String
     public var kind: Kind
@@ -44,6 +47,8 @@ public struct Reminder: Equatable {
     public var body: String
     /// The tasks it is about (tapping it opens the first).
     public var taskIds: [String]
+    /// What it tells, by the laptop's keys (a digest's `dl:`/`dk:` keys): once shown, pass them back as `told`.
+    public var keys: [String] = []
 }
 
 public enum Reminders {
@@ -52,7 +57,7 @@ public enum Reminders {
 
     /// Everything to schedule from now (`today` at `nowMinute`) for `days` days, soonest first.
     public static func plan(_ s: Snapshot, today: String, nowMinute: Int, days: Int = 7, events: [ReminderEvent] = [],
-                            settings: ReminderSettings) -> [Reminder] {
+                            settings: ReminderSettings, told: Set<String> = [], dayStartHour: Int = Days.dayStartHour) -> [Reminder] {
         guard settings.on, Days.isIso(today) else { return [] }
         let tasks = Planning(s, today: today).open.filter { $0.every == nil && $0.everyRaw == nil && $0.hasId }
         let lastDay = Days.add(today, days - 1)
@@ -60,19 +65,23 @@ public enum Reminders {
         let isFuture = { (day: String, minute: Int) in day > today || (day == today && minute > nowMinute) }
 
         if settings.deadlines, let at = DayLayout.minutes(settings.deadlineAt) {
+            var said = told
             for i in 0..<days {
                 let d = Days.add(today, i)
                 guard isFuture(d, at) else { continue }
-                if let r = digest(tasks, day: d, at: at, keyLead: settings.keyLead) { out.append(r) }
+                if let r = digest(tasks, day: d, at: at, keyLead: settings.keyLead, told: said) { out.append(r); said.formUnion(r.keys) }
             }
         }
 
         if settings.plans {
             var starts: [String: [(NexusTask, String)]] = [:]
             for t in tasks {
-                for e in t.plan where e.day >= today && e.day <= lastDay {
+                for e in t.plan where e.day >= Days.add(today, -1) && e.day <= lastDay {
                     guard let time = e.time, let m = DayLayout.minutes(time) else { continue }
-                    starts["\(e.day) \(DayLayout.hhmm(m))", default: []].append((t, time))
+                    // before the day-start hour: the night after the planned day, on the clock's next day
+                    let day = m < dayStartHour * 60 ? Days.add(e.day, 1) : e.day
+                    guard day >= today else { continue }
+                    starts["\(day) \(DayLayout.hhmm(m))", default: []].append((t, time))
                 }
             }
             for (key, group) in starts {
@@ -86,6 +95,21 @@ public enum Reminders {
                                     body: one ? "Starts at \(DayLayout.hhmm(m)) (in \(settings.lead) min)"
                                               : Self.list(sorted.map { Self.short($0.0.text, 50) }),
                                     taskIds: sorted.map(\.0.id)))
+            }
+        }
+
+        // the task's own reminders: each at its time (he asked for each one), with Done and Snooze
+        for t in s.tasks.values where !t.done && t.hasId {
+            for e in t.remind {
+                let day = String(e.prefix(10))
+                guard let m = DayLayout.minutes(String(e.suffix(5))), day <= lastDay, isFuture(day, m) else { continue }
+                var bits = ["Reminder"]
+                if let due = t.due {
+                    let n = Days.between(day, due)
+                    bits.append(n == 0 ? "due today" : n == 1 ? "due tomorrow" : n < 0 ? "\(-n) days late" : "due in \(n) days")
+                }
+                out.append(Reminder(id: "rm:\(t.id):\(e)", kind: .remind, day: day, minute: m, title: short(t.text),
+                                    body: bits.joined(separator: " · "), taskIds: [t.id], keys: ["rm:\(t.id):\(e)"]))
             }
         }
 
@@ -103,16 +127,17 @@ public enum Reminders {
     }
 
     /// One day's deadline notice: due that day, due the next, and key dates a few days off.
-    static func digest(_ tasks: [NexusTask], day: String, at: Int, keyLead: Int) -> Reminder? {
+    static func digest(_ tasks: [NexusTask], day: String, at: Int, keyLead: Int, told: Set<String> = []) -> Reminder? {
         let tomorrow = Days.add(day, 1)
         var today: [NexusTask] = [], next: [NexusTask] = [], early: [(NexusTask, Int)] = []
         for t in tasks {
             guard let due = t.due, Days.isIso(due) else { continue }
-            if due == day { today.append(t) }
-            else if due == tomorrow { next.append(t) }
-            else if t.key && keyLead >= 2 {
+            if due == day || due == tomorrow {
+                if told.contains("dl:\(t.id):\(due)") { continue }
+                if due == day { today.append(t) } else { next.append(t) }
+            } else if t.key && keyLead >= 2 {
                 let n = Days.between(day, due)
-                if n >= 2 && n <= keyLead { early.append((t, n)) }
+                if n >= 2 && n <= keyLead && !told.contains("dk:\(t.id):\(due)") { early.append((t, n)) }
             }
         }
         early.sort { $0.1 < $1.1 }
@@ -133,7 +158,10 @@ public enum Reminders {
                     early.isEmpty ? "" : "Key dates: " + list(early.map { "\(short($0.0.text, 50)) in \($0.1) days" })]
                 .filter { !$0.isEmpty }.joined(separator: "\n")
         }
-        return Reminder(id: "dl:\(day)", kind: .deadline, day: day, minute: at, title: title, body: body, taskIds: all.map(\.id))
+        var keys: [String] = []
+        for t in today + next { keys.append("dl:\(t.id):\(t.due ?? "")") }
+        for e in early { keys.append("dk:\(e.0.id):\(e.0.due ?? "")") }
+        return Reminder(id: "dl:\(day)", kind: .deadline, day: day, minute: at, title: title, body: body, taskIds: all.map(\.id), keys: keys)
     }
 
     static func short(_ s: String, _ n: Int = 70) -> String {
