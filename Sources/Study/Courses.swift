@@ -11,6 +11,7 @@ struct CoursesView: View {
     @State private var failed: String?
     @State private var ib = true
     @State private var starting: String?
+    @Environment(\.pushPage) private var pushPage
     @State private var open: String?
 
     var body: some View {
@@ -80,7 +81,7 @@ struct CoursesView: View {
                     .accessibilityIdentifier("course-\(c.id)")
                 Spacer()
                 if let w = c.started {
-                    Button("Open") { open = w }
+                    Button("Open") { go(w) }
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("course-open-\(c.id)")
                 } else if StudyLibrary.shared.canWrite(store) {
@@ -111,6 +112,12 @@ struct CoursesView: View {
         .accessibilityElement(children: .contain)
     }
 
+    /// the subject's Study page: on the iPad a page of the stack's path (an item destination of a page pushed by a link was dropped
+    /// by the path stack, so Start never got there: CoursesPadTests, Dec 5); on the iPhone pushed here
+    private func go(_ w: String) {
+        if let pushPage, !Device.isPhone { pushPage(.studyPage(w)) } else { open = w }
+    }
+
     private func load() async {
         switch await ChemP1.call("courses", [], folder: store.folder) {
         case .success(let v): data = v; failed = nil
@@ -127,7 +134,7 @@ struct CoursesView: View {
             StudyLibrary.shared.load(store)
             store.toast = .init(message: "Started \(c.name)")
             await load()
-            if let w = v["id"]?.string { open = w }
+            if let w = v["id"]?.string { go(w) }
         case .failure(let e):
             store.toast = .init(message: (e as? SharedBackend.Failure)?.description ?? e.localizedDescription)
         }
@@ -180,8 +187,9 @@ enum CourseLinks {
 
 /// The way into Courses from Study.
 struct CoursesRow: View {
+    @Environment(\.pushPage) private var pushPage
     var body: some View {
-        NavigationLink { CoursesView() } label: {
+        link {
             Label {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Courses beyond IB").font(.nx(.body))
@@ -190,5 +198,15 @@ struct CoursesRow: View {
             } icon: { Image(systemName: "graduationcap") }
         }
         .accessibilityIdentifier("study-courses")
+    }
+
+    /// on the iPad Courses is a page of the stack's path (Screen.courses), as the Study page is (StudyPageRow)
+    @ViewBuilder
+    private func link<L: View>(@ViewBuilder _ label: () -> L) -> some View {
+        if pushPage != nil, !Device.isPhone {
+            NavigationLink(value: Screen.courses, label: label)
+        } else {
+            NavigationLink(destination: { CoursesView() }, label: label)
+        }
     }
 }
