@@ -388,6 +388,10 @@ final class NexusStore {
     func parkWorkstream(_ w: Workstream, _ on: Bool) { performWs { try $0.park(w, on, in: $1) } }
     func colorWorkstream(_ w: Workstream, _ color: String?) { performWs { try $0.color(w, color, in: $1) } }
     func addDecision(_ w: Workstream, _ text: String) { performWs { try $0.decision(w, text, date: today, in: $1) } }
+    /// Change a decision where it stands, or take it out (`to` empty); Undo on the bar.
+    func changeDecision(_ w: Workstream, date: String?, _ what: String, to: String) {
+        performWs { try $0.changeDecision(w, date: date, what, to: to, in: $1) }
+    }
     /// A person's new session note (and its task when asked); returns the note's path.
     func newSession(_ w: Workstream, title: String, task: Bool) -> String? {
         var path: String?

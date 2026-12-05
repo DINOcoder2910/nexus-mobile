@@ -221,5 +221,26 @@ final class EconTests: XCTestCase {
         XCTAssertTrue(el("grades-teacher").waitForExistence(timeout: 5), "the item didn't open to the teacher's comment")
         sleep(1)
         shot("pad-grades-open-\(mode)")
+
+        // if Schoology has it wrong: fix the score (shown in its place, "your fix"), Undo on the bar; then hide it and show it again
+        let list = app.collectionViews["grades"].exists ? app.collectionViews["grades"].firstMatch : app.collectionViews.firstMatch
+        tap("gr-fix", "no box for the real score", in: list)
+        el("gr-fix").typeText("7")
+        tap("gr-fix-save", "no Save for the real score", in: list)
+        XCTAssertTrue(el("gr-fixed").waitForExistence(timeout: 10), "the fixed score isn't marked as his")
+        XCTAssertTrue(app.staticTexts["7 / 7"].firstMatch.exists, "the fixed score isn't shown in Schoology's place")
+        sleep(1)
+        shot("pad-grades-fixed-\(mode)")
+        let undo = app.buttons["Undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo after fixing a score")
+        undo.tap()
+        XCTAssertTrue(el("gr-fixed").waitForNonExistence(timeout: 10), "Undo left the fix on")
+        tap("gr-hide", "no Hide it", in: list)
+        XCTAssertTrue(el("gr-hidden").waitForExistence(timeout: 10), "no word of a hidden item")
+        XCTAssertFalse(app.staticTexts["Unit 3 test (macro)"].firstMatch.exists, "the hidden item is still listed")
+        shot("pad-grades-hidden-\(mode)")
+        tap("gr-hidden", "no Show for the hidden ones", in: list)
+        tap("gr-show", "no Show it again", in: list)
+        XCTAssertTrue(el("gr-hidden").waitForNonExistence(timeout: 10), "Show it again left it hidden")
     }
 }

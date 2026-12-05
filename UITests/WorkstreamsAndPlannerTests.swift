@@ -230,6 +230,27 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         answer("Meet on Fridays, not Mondays: the room is free", "Add")
         XCTAssertTrue(row("decision", "Meet on Fridays, not Mondays").waitForExistence(timeout: 8), "the decision isn't on the page")
         shot("ws-decision")
+        // changed where it stands (its ⋯), then removed, and Undo on the bar puts it back
+        func decisionMenu(_ item: String, _ id: String) {
+            let more = el("decision-more")
+            XCTAssertTrue(more.waitForExistence(timeout: 5), "no ⋯ on the decision")
+            more.tap()
+            let byId = el(id)
+            let b = byId.waitForExistence(timeout: 3) ? byId : app.buttons[item].firstMatch
+            XCTAssertTrue(b.waitForExistence(timeout: 5), "no \(item) on the decision's ⋯")
+            b.tap()
+        }
+        decisionMenu("Change…", "decision-change")
+        answer("Meet on Thursdays: the room is free", "Change")
+        XCTAssertTrue(row("decision", "Meet on Thursdays").waitForExistence(timeout: 8), "the changed decision isn't on the page")
+        XCTAssertFalse(row("decision", "Meet on Fridays").exists, "the old words are still there")
+        shot("ws-decision-changed")
+        decisionMenu("Remove", "decision-remove")
+        XCTAssertTrue(row("decision", "Meet on Thursdays").waitForNonExistence(timeout: 8), "Remove left the decision")
+        let undo = app.buttons["Undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo after removing a decision")
+        undo.tap()
+        XCTAssertTrue(row("decision", "Meet on Thursdays").waitForExistence(timeout: 8), "Undo didn't bring the decision back")
         app.scrollViews.firstMatch.swipeDown(velocity: .fast)
 
         menu("Colour", "Teal")

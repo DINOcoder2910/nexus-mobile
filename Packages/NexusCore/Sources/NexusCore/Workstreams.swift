@@ -190,6 +190,35 @@ public enum WorkstreamText {
         return out.reversed()
     }
 
+    /// A decision changed where it stands in `## Decisions` (its date and list sign kept), or taken out when `to` is empty; nil when no
+    /// line there is that decision. The laptop's `edit_decision` (workstreams.rs); CRLF stays CRLF.
+    public static func editDecision(_ text: String, date: String?, _ what: String, to: String) -> String? {
+        let nl = text.contains("\r\n") ? "\r\n" : "\n"
+        var lines = text.components(separatedBy: nl)
+        let want = date.flatMap { $0.isEmpty ? nil : $0 }
+        let was = what.trimmingCharacters(in: .whitespaces)
+        var on = false
+        var hit: (Int, String, String?)?
+        for (i, raw) in lines.enumerated() {
+            var l = raw
+            while let c = l.last, c.isWhitespace { l.removeLast() }
+            if l.hasPrefix("# ") || (l.hasPrefix("## ") && !l.hasPrefix("###")) {
+                on = l.dropFirst(2).trimmingCharacters(in: .whitespaces).lowercased() == "decisions"; continue
+            }
+            guard on, l.hasPrefix("- ") || l.hasPrefix("* ") else { continue }
+            let rest = String(l.dropFirst(2))
+            var d: String?
+            var w = rest
+            if let sp = rest.firstIndex(of: " "), Days.isIso(String(rest[..<sp])) { d = String(rest[..<sp]); w = String(rest[rest.index(after: sp)...]) }
+            if d == want && w.trimmingCharacters(in: .whitespaces) == was { hit = (i, String(l.prefix(2)), d) }
+        }
+        guard let (i, sign, d) = hit else { return nil }
+        let words = to.components(separatedBy: CharacterSet(charactersIn: "\r\n")).map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }.joined(separator: " ")
+        if words.isEmpty { lines.remove(at: i) } else { lines[i] = sign + (d.map { $0 + " " } ?? "") + words }
+        return lines.joined(separator: nl)
+    }
+
     /// A dated note's file name: "2026-10-30 Essays.md" (the title loses what a file name or a [[link]] can't hold); nil when the date
     /// isn't YYYY-MM-DD.
     public static func datedNoteName(date: String, title: String) -> String? {
@@ -360,6 +389,20 @@ public struct WorkstreamEditor {
         var c = Change(file: rel, before: before, after: after, message: "Decision added to \(w.name) notes")
         c.created = !had
         return c
+    }
+
+    /// Change a decision in its notes.md (empty `to` takes it out): Undo on the bar puts the line back.
+    public func changeDecision(_ w: Workstream, date: String?, _ what: String, to: String, in s: Snapshot) throws -> Change {
+        try writable(s)
+        let rel = w.folder + "/notes.md"
+        guard exists(rel) else { throw Failure.cannot("That decision isn't in \(w.name)'s notes any more.") }
+        let before = try read(url(rel))
+        guard let after = WorkstreamText.editDecision(before, date: date, what, to: to) else {
+            throw Failure.cannot("That decision isn't in \(w.name)'s notes any more.")
+        }
+        try write(url(rel), after)
+        let gone = to.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return Change(file: rel, before: before, after: after, message: gone ? "Decision removed from \(w.name)" : "Decision changed in \(w.name)")
     }
 
     /// New session with a person: a dated note in their folder, and, when asked, "<title> session" as a task due that day.
