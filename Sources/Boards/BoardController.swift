@@ -1,6 +1,7 @@
 import UIKit
 import PencilKit
 import PDFKit
+import SwiftUI
 import NexusCore
 
 /// One board of the data folder, in the laptop's format (NexusCore Board.swift): a PencilKit canvas on top for the ink, and under it
@@ -147,6 +148,10 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     let undoToast = UndoToast()
     /// Each printout PDF's markscheme, looked up once (BoardController+Sheets.swift).
     var msLookup: [String: String?] = [:]
+    /// Sit it on this paper's board, and its strip at the top (BoardController+Sitting.swift).
+    var sit: SitModel?
+    var sitHost: UIHostingController<SitStripView>?
+    var sitNone: String?
     /// The size each stroke drawn this session was drawn with, by its path's creation date (BoardController+PenExtras.swift).
     var drawnWith: [Date: (step: Int, width: Double)] = [:]
 
@@ -239,6 +244,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         guard view.bounds.width > 0 else { return }
         layOutBar()
         layOutTutorPanel()
+        layOutSitStrip()
         // the Tools panel follows resizes that aren't turns (the Side by side divider, the sidebar), but not while it slides in or out
         if let p = toolPanel, p.view.transform == .identity, p.view.frame != toolPanelFrame { placeToolPanel() }
         if !didFirstLayout && !opening {
