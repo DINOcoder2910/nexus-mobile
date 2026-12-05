@@ -46,7 +46,6 @@ struct PracticePaperSheet: View {
                 } header: {
                     Text(picked.isEmpty ? "Units: every unit covered so far" : "Units: \(picked.count) picked")
                 }
-                .accessibilityIdentifier("practice-units")
                 if let problem {
                     Section { Label(problem, systemImage: "exclamationmark.triangle").font(.nx(.callout)).foregroundStyle(Theme.late) }
                 }

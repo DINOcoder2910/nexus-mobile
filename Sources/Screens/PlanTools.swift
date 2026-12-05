@@ -24,6 +24,13 @@ enum PlanTools {
         return (c.hour ?? 0) * 60 + (c.minute ?? 0)
     }
 
+    /// to the quarter hour, "0m" for none (the laptop's about)
+    static func about(_ min: Int) -> String {
+        let q: Int = (min + 7) / 15 * 15
+        let d = dur(q)
+        return d.isEmpty ? "0m" : d
+    }
+
     static func clock(_ m: Int) -> String { String(format: "%d:%02d", m / 60, m % 60) }
 
     /// "1h 30m", as the laptop's dur
@@ -119,22 +126,54 @@ struct WeeklyReviewSheet: View {
     private func n(_ k: Int, _ w: String) -> String { "\(k) \(w)\(k == 1 ? "" : "s")" }
     private func spent(_ ms: Double) -> String { PlanTools.dur(Int(ms / 60_000)) }
 
+    /// the review's first lines, as the laptop's: done, time against last week, slipped, deadlines, next week's busiest day
+    private func summary(_ v: JSONValue, slipped: Int, coming: Int, busiest: WeekPlan.Day?) -> String {
+        let trackedMs: Double = v["trackedMs"]?.number ?? 0
+        let lastMs: Double = v["lastWeekMs"]?.number ?? 0
+        let more: Double = trackedMs - lastMs
+        var out = "\(n(Int(v["doneCount"]?.number ?? 0), "task")) done"
+        if trackedMs > 0 {
+            out += ", \(spent(trackedMs)) tracked"
+            if lastMs > 0 {
+                let diff = more >= 0 ? (spent(more).isEmpty ? "0m" : spent(more)) + " more" : spent(-more) + " less"
+                out += " (\(diff) than last week)"
+            }
+        }
+        out += ". "
+        out += slipped == 0 ? "Nothing slipped. " : "\(n(slipped, "task")) slipped. "
+        out += coming == 0 ? "No deadlines in the coming week" : "\(n(coming, "deadline")) in the coming week"
+        if let b = busiest, b.load > 0 { out += "; next week's busiest day is \(DayWords.day(b.date))" }
+        return out + "."
+    }
+
+    /// the longest bar of the Time section (this week's or last week's), at least 1
+    static func top(_ tracked: [JSONValue]) -> Double {
+        var top: Double = 1
+        for t in tracked {
+            let ms: Double = t["ms"]?.number ?? 0
+            let last: Double = t["lastMs"]?.number ?? 0
+            top = max(top, ms, last)
+        }
+        return top
+    }
+
+    static func deadline(_ c: JSONValue) -> String {
+        let exam = c["exam"]?.bool == true ? "Exam: " : ""
+        let star = c["key"]?.bool == true ? " ★" : ""
+        return "\(exam)\(c["title"]?.string ?? "")\(star)"
+    }
+
     @ViewBuilder private func content(_ v: JSONValue) -> some View {
         let today = store.today
-        let next = Days.add(today, 1)
+        let next = v["next"]?["from"]?.string ?? Days.add(today, 1)
         let week = WeekPlan.week(store.planning, start: next, now: PlanTools.nowMinutes, days: 7,
                                  events: PlanTools.spans(cal, from: next, through: Days.add(next, 6)))
         let busiest = week.days.max { $0.load < $1.load }
         let done = v["done"]?.array ?? [], tracked = v["tracked"]?.array ?? [], slipped = v["slipped"]?.array ?? []
         let waiting = v["waiting"]?.array ?? [], coming = v["coming"]?.array ?? [], goals = v["goals"]?.array ?? []
-        let trackedMs = v["trackedMs"]?.number ?? 0, lastMs = v["lastWeekMs"]?.number ?? 0
         Text("Weekly review · \(DayWords.day(v["from"]?.string ?? "")) to \(DayWords.day(v["to"]?.string ?? ""))")
             .font(.nx(.caption, .semibold)).foregroundStyle(Kit.muted)
-        let more = trackedMs - lastMs
-        let time = trackedMs > 0 ? ", \(spent(trackedMs)) tracked" + (lastMs > 0 ? " (\(more >= 0 ? "\(spent(more).isEmpty ? "0m" : spent(more)) more" : "\(spent(-more)) less") than last week)" : "") : ""
-        let busy = busiest.map { $0.load > 0 ? "; next week's busiest day is \(DayWords.day($0.date))" : "" } ?? ""
-        Text("\(n(Int(v["doneCount"]?.number ?? 0), "task")) done\(time). " + (slipped.isEmpty ? "Nothing slipped. " : "\(n(slipped.count, "task")) slipped. ")
-             + (coming.isEmpty ? "No deadlines in the coming week" : "\(n(coming.count, "deadline")) in the coming week") + busy + ".")
+        Text(summary(v, slipped: slipped.count, coming: coming.count, busiest: busiest))
             .font(.nx(.body)).foregroundStyle(Kit.ink)
             .accessibilityIdentifier("review-sum")
 
@@ -162,7 +201,7 @@ struct WeeklyReviewSheet: View {
         .accessibilityIdentifier("review-done")
         if !tracked.isEmpty {
             section("Time", "this week against last") {
-                let top = max(1, tracked.map { max($0["ms"]?.number ?? 0, $0["lastMs"]?.number ?? 0) }.max() ?? 1)
+                let top = Self.top(tracked)
                 ForEach(Array(tracked.enumerated()), id: \.offset) { _, t in
                     let ms = t["ms"]?.number ?? 0, last = t["lastMs"]?.number ?? 0
                     HStack(spacing: 8) {
@@ -213,7 +252,7 @@ struct WeeklyReviewSheet: View {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(DayWords.day(d.date)).font(.nx(.caption, .semibold))
                             Text(d.load > 0 ? PlanTools.dur(d.load) : "–").font(.nx(.callout, .medium)).foregroundStyle(d.over ? Theme.late : Kit.ink)
-                            Text("\(PlanTools.dur(d.free / 15 * 15).isEmpty ? "0m" : PlanTools.dur(d.free / 15 * 15)) free").font(.nx(.caption2)).foregroundStyle(Kit.muted)
+                            Text("\(PlanTools.about(d.free)) free").font(.nx(.caption2)).foregroundStyle(Kit.muted)
                         }
                         .padding(8)
                         .frame(minWidth: 84, alignment: .leading)
@@ -226,7 +265,7 @@ struct WeeklyReviewSheet: View {
             ForEach(Array(coming.enumerated()), id: \.offset) { _, c in
                 HStack(spacing: 6) {
                     Circle().fill(store.color(workstream: c["ws"]?["id"]?.string)).frame(width: 8, height: 8)
-                    Text((c["exam"]?.bool == true ? "Exam: " : "") + (c["title"]?.string ?? "") + (c["key"]?.bool == true ? " ★" : "")).font(.nx(.callout))
+                    Text(Self.deadline(c)).font(.nx(.callout))
                     Spacer()
                     Text(DayWords.day(c["due"]?.string ?? "")).font(.nx(.caption)).foregroundStyle(Kit.muted)
                 }
