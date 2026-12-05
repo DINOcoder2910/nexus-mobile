@@ -97,7 +97,14 @@ class ProjectPageTests: XCTestCase {
         send.tap()
         let question = app.staticTexts["Show the log on the iPhone too?"].firstMatch
         var waited = 0
-        while question.exists && waited < 15 { sleep(1); waited += 1 }
+        while question.exists && waited < 15 {
+            sleep(1); waited += 1
+            // the first tap can land while the keyboard is still moving: tap Answer again if it is still there and on
+            if waited % 5 == 0 && question.exists && send.exists && send.isEnabled {
+                if !send.isHittable { reveal(send) }
+                if send.isHittable { send.tap() }
+            }
+        }
         let note = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", "Answered", "question")).allElementsBoundByIndex.map(\.label)
         XCTAssertFalse(question.exists, "the answered question is still there; box: \(box.exists ? "\(box.value ?? "nil")" : "gone"), notes: \(note)")
         shot("project-answered")
