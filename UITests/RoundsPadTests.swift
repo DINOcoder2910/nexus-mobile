@@ -92,7 +92,7 @@ final class RoundsPadTests: XCTestCase {
         XCTAssertTrue(send.waitForExistence(timeout: 5), "the file's menu has no Send to your other devices")
         shot("rounds-files-send-menu")
         send.tap()
-        let drop = app.buttons["sidebar-Drop"].firstMatch // its badge can change the label, so by id; it sits above Files
+        let drop = app.buttons["sidebar-drop"].firstMatch // its badge can change the label, so by id; it sits above Files
         var tries = 0
         while !(drop.exists && drop.isHittable) && tries < 8 { app.collectionViews.firstMatch.swipeDown(); tries += 1 }
         drop.tap()
