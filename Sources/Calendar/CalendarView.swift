@@ -123,6 +123,15 @@ struct CalendarView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
         .eventSheet($sheet, store: cal)
+        // a day picked in the one box ("Fri 12 Dec in the Calendar"): the view goes to it, in the mode it was in
+        .onAppear { takeDay() }
+        .onChange(of: store.calendarDay) { _, _ in takeDay() }
+    }
+
+    private func takeDay() {
+        guard let day = store.calendarDay else { return }
+        store.calendarDay = nil
+        anchor = day == store.today ? nil : day
     }
 
     @ViewBuilder

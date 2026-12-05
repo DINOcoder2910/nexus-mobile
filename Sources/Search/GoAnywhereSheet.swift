@@ -16,6 +16,8 @@ struct GoAnywhereSheet: View {
     @State private var hi = 0
     /// Every notebook and board, read once as the box opens (off the main thread).
     @State private var boards: [NotebookFind.Entry] = []
+    /// The ideas (nexus-ideas.yaml), read once as the box opens.
+    @State private var ideas: [Idea] = []
     @FocusState private var focused: Bool
     /// What was opened from here lately, newest first ("id|id"): shown before anything is typed.
     @AppStorage("goAnywhereRecent") private var recentRaw = ""
@@ -81,6 +83,9 @@ struct GoAnywhereSheet: View {
             let root = store.folder
             let entries: [NotebookFind.Entry] = await Task.detached(priority: .userInitiated) { NotebookScan.read(root).findEntries }.value
             boards = entries
+            let file = root.appendingPathComponent(Ideas.file)
+            let parsed: Ideas.Parsed = await Task.detached(priority: .userInitiated) { Ideas.parse(try? FolderAccess.read(file)) }.value
+            ideas = parsed.items.filter { $0.sameAs == nil }
         }
         .onChange(of: query) { _, _ in hi = 0 }
     }
@@ -318,6 +323,12 @@ struct GoAnywhereSheet: View {
         for (k, t) in openTasks(q).enumerated() {
             let ws = store.snapshot.workstream(of: t)?.name ?? "Inbox"
             out.append(Item(id: "x:" + t.id, title: t.title, sub: ws, icon: "circle", head: k == 0 ? "Tasks" : nil, act: .task(t.id)))
+        }
+        let foundIdeas: [Idea] = GoAnywhere.best(ideas, q, limit: 4) { "\($0.title ?? "") \($0.text)" }
+        for (k, x) in foundIdeas.enumerated() {
+            let title: String = x.title ?? x.text
+            let sub: String = x.done != nil ? "Idea · done" : (x.topic.map { "Idea · \($0)" } ?? "Idea")
+            out.append(Item(id: "i:" + x.id, title: title, sub: sub, icon: "lightbulb", head: k == 0 ? "Ideas" : nil, act: .screen(.ideas)))
         }
         if q.count >= 3 {
             let paragraphs: [(section: String, text: String)] = GuideView.parts.map { (section: $0.title, text: $0.text) }

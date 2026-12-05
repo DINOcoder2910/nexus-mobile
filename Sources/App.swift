@@ -247,13 +247,15 @@ struct RootView: View {
         // solving a question full screen: no status bar on the iPad either (its board is in the split view's detail column)
         .statusBarHidden(store.openBoard?.solve == true)
         .background {
-            AppShortcutKeys(enabled: store.openTaskId == nil && store.capture == nil && store.openBoard == nil,
+            AppShortcutKeys(enabled: store.openTaskId == nil && store.capture == nil && store.openBoard == nil && !store.goAnywhere,
                             canRun: canRunShortcut, perform: runShortcut)
         }
         .sheet(isPresented: Binding(get: { store.openTaskId != nil }, set: { if !$0 { store.openTaskId = nil } })) {
             if let id = store.openTaskId { TaskDetailView(taskId: id).id(id) }
         }
         .sheet(item: $store.capture) { start in CaptureSheet(start: start) }
+        // the one box (⌘K, the sidebar's magnifier, the iPhone's Go anywhere row): a place opens as if picked in the sidebar
+        .sheet(isPresented: $store.goAnywhere) { GoAnywhereSheet(go: { screen = $0 }) }
         .onChange(of: store.openBoard?.id) { old, now in
             NavTrace.note((now == nil ? "board closed" : "board open") + ", path \(detailPath.count), kept \(pathUnderBoard.count)")
             // the sidebar goes at once as a board opens, so the board is laid out once, at its own width, and opens straight at its
@@ -673,6 +675,7 @@ struct RootView: View {
             columns = .all
             ShortcutCenter.shared.notebookRequest += 1
         case "app.undo": store.undo()
+        case "app.goAnywhere": store.goAnywhere = true
         default: break
         }
     }
