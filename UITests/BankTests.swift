@@ -1,4 +1,4 @@
-// covers: Sources/Study/{BankLibrary,BankQuestionView,BankView,BankQuestionCard,BookletPane,StudyPage,PractiseNow,CramView}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap,Sheets}.swift, Sources/Boards/SideBySide.swift, NC/MarkschemeAt.swift, NC/{SharedBackend,Booklets,Paper}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
+// covers: Sources/Study/{BankLibrary,BankQuestionView,BankView,BankQuestionCard,BookletPane,StudyPage,PractiseNow,CramView}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap,Sheets,Sitting}.swift, Sources/Boards/SideBySide.swift, NC/MarkschemeAt.swift, NC/PaperSitting.swift, NC/{SharedBackend,Booklets,Paper}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
 import XCTest
 
 /// The question bank on the iPad (Nov 23 2026), as on the laptop: Study's Question bank (the papers, Working on, the questions with their
@@ -258,6 +258,33 @@ final class BankTests: XCTestCase {
             sleep(3)
             shot("pad-bank-board-markscheme")
             if el("board-ms").exists { el("board-ms").tap(); sleep(1) }
+        }
+        // Sit it (the laptop's sitting.tsx): a clock at the top, the markscheme shut until Finish, then Mark it and the score
+        if el("sit-it").waitForExistence(timeout: 5) {
+            el("sit-it").tap()
+            XCTAssertTrue(el("sit-strip").waitForExistence(timeout: 10), "Sit it shows no clock")
+            XCTAssertTrue(el("sit-left").exists, "the clock shows no time left")
+            if el("board-ms").exists { XCTAssertFalse(el("board-ms").isEnabled, "the markscheme stays shut while the clock runs") }
+            XCTAssertFalse(el("sit-it").exists, "Sit it stays in the bar while sitting")
+            shot("pad-sit-clock")
+            el("sit-pause").tap()
+            XCTAssertTrue(el("sit-resume").waitForExistence(timeout: 5), "Pause doesn't stop the clock")
+            el("sit-resume").tap()
+            tap("sit-finish", "no Finish")
+            if el("sit-mark").waitForExistence(timeout: 10) {
+                let got = el("sit-got")
+                got.tap()
+                got.typeText("1")
+                sleep(2)
+                shot("pad-sit-mark")
+                tap("sit-mark-later", "Mark it has no Later")
+            }
+            XCTAssertTrue(el("sit-score").waitForExistence(timeout: 10), "no score after marking")
+            shot("pad-sit-score")
+            tap("sit-close", "the score can't be put away")
+            XCTAssertTrue(el("sit-it").waitForExistence(timeout: 5), "no Sit it again after the score is put away")
+        } else {
+            shot("pad-sit-none")
         }
         if el("board-mode-menu").exists { el("board-mode-menu").tap(); app.buttons["Insert"].firstMatch.tap(); sleep(1) } // a folded bar
         else { el("board-mode-insert").tap(); sleep(1) }
