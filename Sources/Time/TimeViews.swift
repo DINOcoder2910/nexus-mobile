@@ -341,6 +341,10 @@ struct TimeView: View {
                                     Button { tracker.start(t, store: store) } label: { Label("Start", systemImage: "play.fill") }
                                         .buttonStyle(.bordered).controlSize(.small)
                                         .accessibilityIdentifier("time-start")
+                                    // the laptop's Focus 25m: a countdown, notices held (your Focus shortcut, when set up)
+                                    Button { tracker.start(t, goal: 25, store: store) } label: { Text("Focus 25m") }
+                                        .buttonStyle(.bordered).controlSize(.small).tint(Theme.accent)
+                                        .accessibilityIdentifier("time-focus25")
                                 }
                             }
                         } header: { Text("Start a timer on") }

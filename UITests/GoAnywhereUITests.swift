@@ -1,4 +1,4 @@
-// covers: Sources/Search/GoAnywhereSheet.swift, Sources/Search/BoardSearchView.swift, Sources/Shell/Sidebar.swift, Sources/Calendar/CalendarView.swift, Sources/Common/CaptureSheet.swift, Sources/Shortcuts/ShortcutRegistry.swift, NC/GoAnywhere.swift
+// covers: Sources/Search/GoAnywhereSheet.swift, Sources/Search/BoardSearchView.swift, Sources/Shell/Sidebar.swift, Sources/Calendar/CalendarView.swift, Sources/Common/CaptureSheet.swift, Sources/Shortcuts/ShortcutRegistry.swift, Sources/Common/SayItSheet.swift, Sources/Study/ExamsView.swift, NC/{GoAnywhere,SayIt}.swift
 import XCTest
 import UIKit
 
@@ -130,6 +130,37 @@ class GoAnywherePadTests: XCTestCase {
         XCTAssertTrue(app.buttons["go-guide"].firstMatch.waitForExistence(timeout: 5), "no guide paragraph for “search boards”")
         XCTAssertTrue(app.buttons["go-search-boards"].firstMatch.exists, "no Search boards for … at the foot")
         shot("guide")
+    }
+}
+
+extension GoAnywherePadTests {
+    /// Say it from the box's mic: the words are filed by Claude (the demo's two tasks and an idea), what wasn't filed shown back.
+    func testSayItFilesTasksAndIdeas() {
+        open("")
+        let mic = app.buttons["go-mic"].firstMatch
+        XCTAssertTrue(mic.waitForExistence(timeout: 5), "no mic in the box")
+        mic.tap()
+        let words = app.descendants(matching: .any)["sayit-field"].firstMatch
+        XCTAssertTrue(words.waitForExistence(timeout: 8), "Say it didn't open from the box's mic")
+        words.tap()
+        words.typeText("physics sheet by friday, call the dentist, maybe a CAD app")
+        shot("sayit")
+        app.buttons["sayit-file"].firstMatch.tap()
+        let filed = app.descendants(matching: .any)["sayit-added"].firstMatch
+        XCTAssertTrue(filed.waitForExistence(timeout: 10), "nothing was filed")
+        XCTAssertGreaterThanOrEqual(app.descendants(matching: .any).matching(identifier: "sayit-added").count, 3, "two tasks and an idea")
+        shot("sayit-filed")
+    }
+
+    /// Exams, from the box: each class subject with its exam or Set the day.
+    func testExamsFromTheBox() {
+        open("exams")
+        shot("exams-find")
+        pick("go-p-exams", "Exams")
+        let row = app.descendants(matching: .any)["exam-set"].firstMatch
+        let set = app.descendants(matching: .any)["exam-row"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 8) || set.exists, "Exams shows no subject")
+        shot("exams")
     }
 }
 

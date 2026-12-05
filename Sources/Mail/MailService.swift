@@ -19,6 +19,8 @@ final class MailService {
     private(set) var version = 0
     /// a conversation to open when Mail next shows (Home's Needs reply)
     var openNext: String?
+    /// words to search Mail for when it next shows (the one box's "Search mail for …")
+    var searchNext: String?
     /// a message just sent that waits on the G14 (Undo send, Send later): Mail's bar offers Undo
     var pending: MailPending?
     private let fake = MailFake()

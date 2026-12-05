@@ -205,6 +205,8 @@ enum Screen: Hashable {
     case bank(String, String?)
     /// Study › Courses beyond IB, a page of the stack's path too, so Start can open the new subject's Study page on top of it (Dec 5 2026)
     case courses
+    /// Exams: each subject's paper, day and time, the papers sat (the laptop's Exams panel; Study and Go anywhere open it)
+    case exams
 }
 
 /// The shell: the sidebar on the left (where you go), the screen on the right, and the task panel, add sheet and undo bar over both.
@@ -247,7 +249,7 @@ struct RootView: View {
         // solving a question full screen: no status bar on the iPad either (its board is in the split view's detail column)
         .statusBarHidden(store.openBoard?.solve == true)
         .background {
-            AppShortcutKeys(enabled: store.openTaskId == nil && store.capture == nil && store.openBoard == nil && !store.goAnywhere,
+            AppShortcutKeys(enabled: store.openTaskId == nil && store.capture == nil && store.openBoard == nil && !store.goAnywhere && !store.sayIt,
                             canRun: canRunShortcut, perform: runShortcut)
         }
         .sheet(isPresented: Binding(get: { store.openTaskId != nil }, set: { if !$0 { store.openTaskId = nil } })) {
@@ -256,6 +258,7 @@ struct RootView: View {
         .sheet(item: $store.capture) { start in CaptureSheet(start: start) }
         // the one box (⌘K, the sidebar's magnifier, the iPhone's Go anywhere row): a place opens as if picked in the sidebar
         .sheet(isPresented: $store.goAnywhere) { GoAnywhereSheet(go: { screen = $0 }) }
+        .sheet(isPresented: $store.sayIt) { SayItSheet() }
         .onChange(of: store.openBoard?.id) { old, now in
             NavTrace.note((now == nil ? "board closed" : "board open") + ", path \(detailPath.count), kept \(pathUnderBoard.count)")
             // the sidebar goes at once as a board opens, so the board is laid out once, at its own width, and opens straight at its
@@ -374,10 +377,14 @@ struct RootView: View {
             if let x, let y { focus = CGRect(x: x - 400, y: y - 300, width: 800, height: 600) }
             store.openBoard = .init(path: path, focus: focus)
             return
-        case .recording?:
+        case .recording(let path, let at)?:
+            // the recording itself, at the moment the link names (Recordings takes it)
+            store.recordingOpen = path
+            store.recordingAt = at
             screen = .recordings
             return
-        case .idea?:
+        case .idea(let id)?:
+            store.ideaFocus = id
             screen = .ideas
             return
         case .school(let id, _)?:
@@ -612,6 +619,7 @@ struct RootView: View {
         case .bankQuestion(let id, let paper, let q): return (store.workstream(id).map { "\($0.name)'s question bank" } ?? id) + ", \(paper) question \(q)"
         case .bank(let id, let paper): return (store.workstream(id).map { "\($0.name)'s question bank" } ?? id) + (paper.map { ", \($0)" } ?? "")
         case .courses: return "Courses beyond IB (university courses)"
+        case .exams: return "Exams (each subject's finals paper, day and time)"
         }
     }
 
@@ -734,6 +742,7 @@ struct RootView: View {
             case .bankQuestion(let id, let paper, let q): BankQuestionView(workstreamId: id, paper: paper, q: q)
             case .bank(let id, let paper): BankView(workstreamId: id, paper: paper)
             case .courses: CoursesView()
+            case .exams: ExamsView()
             }
         }
     }

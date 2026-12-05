@@ -18,6 +18,13 @@ struct GoAnywhereSheet: View {
     @State private var boards: [NotebookFind.Entry] = []
     /// The ideas (nexus-ideas.yaml), read once as the box opens.
     @State private var ideas: [Idea] = []
+    /// Every other file by name (PDFs, documents, pictures…), read once as the box opens.
+    @State private var files: [String] = []
+    /// The recordings, read as the box opens.
+    @State private var recs: [Recordings.Entry] = []
+    /// Gmail's own search for the words (through the hub, a moment after typing stops), while Mail is connected.
+    @State private var mailFound: [MailBox.Row] = []
+    @State private var mailFor = ""
     @FocusState private var focused: Bool
     /// What was opened from here lately, newest first ("id|id"): shown before anything is typed.
     @AppStorage("goAnywhereRecent") private var recentRaw = ""
@@ -32,6 +39,12 @@ struct GoAnywhereSheet: View {
         case day(String)
         case boardSearch(String)
         case newTask
+        case file(String)
+        case recording(String)
+        case idea(String)
+        case mail(String)
+        case mailSearch(String)
+        case sayIt
     }
 
     struct Item: Identifiable {
@@ -86,7 +99,11 @@ struct GoAnywhereSheet: View {
             let file = root.appendingPathComponent(Ideas.file)
             let parsed: Ideas.Parsed = await Task.detached(priority: .userInitiated) { Ideas.parse(try? FolderAccess.read(file)) }.value
             ideas = parsed.items.filter { $0.sameAs == nil }
+            recs = Recordings.list(root)
+            let names: [String] = await Task.detached(priority: .utility) { GoAnywhereSheet.files(root) }.value
+            files = names
         }
+        .task(id: query) { await searchMail() }
         .onChange(of: query) { _, _ in hi = 0 }
     }
 
@@ -116,6 +133,14 @@ struct GoAnywhereSheet: View {
                     .buttonStyle(.borderless)
                     .accessibilityLabel("Clear")
             }
+            // Say it, straight from the box
+            Button {
+                dismiss()
+                afterClose { store.sayIt = true }
+            } label: { Image(systemName: "mic").font(.nx(.title3)).foregroundStyle(Kit.muted) }
+            .buttonStyle(.borderless)
+            .accessibilityLabel("Say it")
+            .accessibilityIdentifier("go-mic")
             if Device.isPhone {
                 Button("Cancel") { dismiss() }.font(.nx(.body))
             }
@@ -189,6 +214,12 @@ struct GoAnywhereSheet: View {
         case .task: return "go-task"
         case .boardSearch: return "go-search-boards"
         case .newTask: return "go-new-task"
+        case .file: return "go-file"
+        case .recording: return "go-recording"
+        case .idea: return "go-idea"
+        case .mail: return "go-mail"
+        case .mailSearch: return "go-mail-search"
+        case .sayIt: return "go-say-it"
         case .screen(let s):
             if case .guide = s, it.id.hasPrefix("g:") { return "go-guide" }
             return "go-" + it.id.replacingOccurrences(of: ":", with: "-")
@@ -205,6 +236,9 @@ struct GoAnywhereSheet: View {
         let newTask = Item(id: "c:new-task", title: "New task", sub: "or an idea, typed the laptop's way", icon: "square.and.pencil",
                            key: keyText("app.newTask"), act: .newTask)
         out.append(newTask)
+        if store.snapshot.isDataFolder {
+            out.append(Item(id: "c:say-it", title: "Say it", sub: "talk a few things at once; Claude files the tasks and ideas", icon: "mic", act: .sayIt))
+        }
         return out
     }
 
@@ -223,6 +257,7 @@ struct GoAnywhereSheet: View {
             place("applications", "Applications", "graduationcap", .applications, sub: "schools, essays, deadlines")
         }
         if StudyLibrary.shared.hasStudy { place("study", "Study", "rectangle.on.rectangle.angled", .study) }
+        if s.isDataFolder { place("exams", "Exams", "calendar.badge.clock", .exams, sub: "each subject's paper, day and time") }
         place("courses", "Courses", "graduationcap", .courses, sub: "beyond IB: university and engineering courses")
         if s.isDataFolder {
             place("inbox", "Inbox", "tray", .inbox, key: "app.inbox")
@@ -320,6 +355,12 @@ struct GoAnywhereSheet: View {
             out.append(Item(id: (board ? "b:" : "n:") + e.path, title: e.name, sub: sub, icon: board ? "scribble.variable" : "book.closed",
                             head: k == 0 ? "Notebooks and boards" : nil, act: board ? .board(e.path) : .screen(.notebook(e.path))))
         }
+        let fileNames: [String] = GoAnywhere.best(files, q, limit: 8) { GoAnywhereSheet.fileTitle($0) }
+        for (k, f) in fileNames.enumerated() {
+            let parent = (f as NSString).deletingLastPathComponent
+            out.append(Item(id: "f:" + f, title: GoAnywhereSheet.fileTitle(f), sub: parent.isEmpty ? "Data folder" : parent,
+                            icon: GoAnywhereSheet.fileIcon(f), head: k == 0 ? "Files" : nil, act: .file(f)))
+        }
         for (k, t) in openTasks(q).enumerated() {
             let ws = store.snapshot.workstream(of: t)?.name ?? "Inbox"
             out.append(Item(id: "x:" + t.id, title: t.title, sub: ws, icon: "circle", head: k == 0 ? "Tasks" : nil, act: .task(t.id)))
@@ -328,7 +369,13 @@ struct GoAnywhereSheet: View {
         for (k, x) in foundIdeas.enumerated() {
             let title: String = x.title ?? x.text
             let sub: String = x.done != nil ? "Idea · done" : (x.topic.map { "Idea · \($0)" } ?? "Idea")
-            out.append(Item(id: "i:" + x.id, title: title, sub: sub, icon: "lightbulb", head: k == 0 ? "Ideas" : nil, act: .screen(.ideas)))
+            out.append(Item(id: "i:" + x.id, title: title, sub: sub, icon: "lightbulb", head: k == 0 ? "Ideas" : nil, act: .idea(x.id)))
+        }
+        let foundRecs: [Recordings.Entry] = GoAnywhere.best(recs, q, limit: 4) { "\($0.meta.title) \(recSubject($0))" }
+        for (k, r) in foundRecs.enumerated() {
+            let parts: [String] = [recSubject(r), String(r.meta.started.prefix(10))].filter { !$0.isEmpty }
+            out.append(Item(id: "r:" + r.path, title: r.meta.title, sub: parts.isEmpty ? "Recording" : parts.joined(separator: " · "),
+                            icon: "waveform", head: k == 0 ? "Recordings" : nil, act: .recording(r.path)))
         }
         if q.count >= 3 {
             let paragraphs: [(section: String, text: String)] = GuideView.parts.map { (section: $0.title, text: $0.text) }
@@ -337,11 +384,77 @@ struct GoAnywhereSheet: View {
                                 act: .screen(.guide)))
             }
         }
+        if MailService.shared.status.connected && q.count >= 3 {
+            let rows: [MailBox.Row] = mailFor == q ? mailFound : []
+            for (k, m) in rows.enumerated() {
+                out.append(Item(id: "m:" + m.id, title: m.subject.isEmpty ? "(no subject)" : m.subject, sub: m.from, icon: "envelope",
+                                head: k == 0 ? "Mail" : nil, act: .mail(m.id)))
+            }
+            out.append(Item(id: "do:mail", title: "Search mail for “\(q)”", icon: "envelope.badge", head: rows.isEmpty ? "Mail" : nil,
+                            act: .mailSearch(q)))
+        }
         out.append(capture)
         out.append(ask)
         out.append(Item(id: "do:search", title: "Search boards for “\(q)”", sub: "handwriting, typed words and PDFs", icon: "magnifyingglass",
                         act: .boardSearch(q)))
         return out
+    }
+
+    private func recSubject(_ r: Recordings.Entry) -> String {
+        guard let s = r.meta.subject else { return "" }
+        return store.workstream(s)?.name ?? ""
+    }
+
+    /// Gmail's search for the words, a moment after typing stops (the laptop's Ctrl K does the same).
+    private func searchMail() async {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard MailService.shared.status.connected, q.count >= 3, GoAnywhere.verb(q).verb == .none else { return }
+        try? await Task.sleep(for: .milliseconds(350))
+        if Task.isCancelled { return }
+        guard let v = try? await MailService.shared.call("mailList", [("q", .string(q))]) else { return }
+        if Task.isCancelled { return }
+        mailFound = Array(MailBox.rows(v).prefix(4))
+        mailFor = q
+    }
+
+    // MARK: files
+
+    nonisolated static let fileKinds: Set<String> = ["pdf", "md", "txt", "docx", "doc", "pptx", "ppt", "xlsx", "xls", "csv", "png", "jpg", "jpeg",
+                                         "heic", "gif", "mp4", "mov", "m4a", "mp3", "html"]
+
+    /// Every file of those kinds under the data folder (not inside boards, not hidden), as data-folder paths.
+    nonisolated static func files(_ root: URL) -> [String] {
+        let base = root.resolvingSymlinksInPath().standardizedFileURL
+        guard let e = FileManager.default.enumerator(at: base, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles, .skipsPackageDescendants]) else { return [] }
+        var out: [String] = []
+        var seen = 0
+        for case let u as URL in e {
+            seen += 1
+            if seen > 60_000 { break }
+            let ext = u.pathExtension.lowercased()
+            if ext == "board" { e.skipDescendants(); continue }
+            guard fileKinds.contains(ext) else { continue }
+            let full = u.resolvingSymlinksInPath().standardizedFileURL.path
+            if full.hasPrefix(base.path + "/") { out.append(String(full.dropFirst(base.path.count + 1))) }
+        }
+        return out
+    }
+
+    /// "Test 2.pdf"; a note without its ".md".
+    static func fileTitle(_ path: String) -> String {
+        let name = (path as NSString).lastPathComponent
+        return name.lowercased().hasSuffix(".md") ? String(name.dropLast(3)) : name
+    }
+
+    static func fileIcon(_ path: String) -> String {
+        switch (path as NSString).pathExtension.lowercased() {
+        case "pdf": return "doc.richtext"
+        case "md", "txt": return "doc.text"
+        case "png", "jpg", "jpeg", "heic", "gif": return "photo"
+        case "mp4", "mov": return "film"
+        case "m4a", "mp3": return "waveform"
+        default: return "doc"
+        }
     }
 
     /// The open tasks whose title holds the words, best first (six at most).
@@ -366,6 +479,12 @@ struct GoAnywhereSheet: View {
                 let e = NotebookFind.Entry(kind: board ? .board : .notebook, path: path)
                 out.append(Item(id: id, title: e.name, sub: e.place.isEmpty ? nil : e.place, icon: board ? "scribble.variable" : "book.closed",
                                 act: board ? .board(path) : .screen(.notebook(path))))
+            } else if id.hasPrefix("f:") {
+                let path = String(id.dropFirst(2))
+                guard FileManager.default.fileExists(atPath: store.folder.appendingPathComponent(path).path) else { continue }
+                let parent = (path as NSString).deletingLastPathComponent
+                out.append(Item(id: id, title: GoAnywhereSheet.fileTitle(path), sub: parent.isEmpty ? "Data folder" : parent,
+                                icon: GoAnywhereSheet.fileIcon(path), act: .file(path)))
             } else if id.hasPrefix("x:"), let t = store.task(String(id.dropFirst(2))), !t.done {
                 out.append(Item(id: id, title: t.title, sub: store.snapshot.workstream(of: t)?.name ?? "Inbox", icon: "circle", act: .task(t.id)))
             }
@@ -374,7 +493,7 @@ struct GoAnywhereSheet: View {
     }
 
     private func remember(_ it: Item) {
-        guard !it.id.hasPrefix("do:"), !it.id.hasPrefix("d:"), !it.id.hasPrefix("g:") else { return }
+        guard !it.id.hasPrefix("do:"), !it.id.hasPrefix("d:"), !it.id.hasPrefix("g:"), !it.id.hasPrefix("m:") else { return }
         var ids: [String] = recentRaw.split(separator: "|").map(String.init).filter { $0 != it.id }
         ids.insert(it.id, at: 0)
         recentRaw = ids.prefix(8).joined(separator: "|")
@@ -402,6 +521,22 @@ struct GoAnywhereSheet: View {
         case .boardSearch(let q):
             store.boardQuery = q
             go(.boardSearch)
+        case .file(let path):
+            store.fileOpen = path
+            go(.files((path as NSString).deletingLastPathComponent))
+        case .recording(let path):
+            store.recordingOpen = path
+            go(.recordings)
+        case .idea(let id):
+            store.ideaFocus = id
+            go(.ideas)
+        case .mail(let id):
+            MailService.shared.openNext = id
+            go(.mail)
+        case .mailSearch(let q):
+            MailService.shared.searchNext = q
+            go(.mail)
+        case .sayIt: afterClose { store.sayIt = true }
         }
     }
 

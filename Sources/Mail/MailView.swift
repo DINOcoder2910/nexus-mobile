@@ -79,6 +79,7 @@ struct MailView: View {
         } message: { Text("It shows under your mail lists here, on the laptop and on your other devices.") }
         .task { readSaved(); await mail.refresh(); await load(); openPending() }
         .onChange(of: mail.openNext) { _, _ in openPending() }
+        .onChange(of: mail.searchNext) { _, _ in openPending() }
         .onChange(of: mail.version) { _, _ in readSaved(); Task { await load(quiet: true) } }
         .onChange(of: view) { _, _ in open = nil; Task { await load() } }
     }
@@ -88,6 +89,11 @@ struct MailView: View {
 
     /// Home's Needs reply asked for one conversation
     private func openPending() {
+        // the one box's "Search mail for …": the search runs as if typed here
+        if let q = mail.searchNext {
+            mail.searchNext = nil
+            run(q)
+        }
         guard let t = mail.openNext else { return }
         mail.openNext = nil
         open = t
