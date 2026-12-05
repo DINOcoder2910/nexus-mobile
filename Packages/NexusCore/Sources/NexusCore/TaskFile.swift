@@ -1,5 +1,6 @@
 import Foundation
 import Yams
+import NexusRust
 
 /// Reads a `tasks.yaml` / `inbox.yaml` (and the small `*.yaml` settings files) into plain values. Reading never writes.
 public enum TaskFile {
@@ -20,65 +21,116 @@ public enum TaskFile {
         }
     }
 
+    /// Reads a task list as the laptop reads it: the shared Rust core's `parse_container` (nexus core/src/container.rs, through
+    /// `tasksRead`), the same reader the laptop's Today, Planner and Tasks use, so both devices see the same tasks in the same
+    /// file (stage 4 of moving the iPad's logic onto the core, Dec 5 2026). The task's fields are the core's; `ticked`, `source` and
+    /// the repeat's words come from the task as written (`raw`).
     public static func parse(_ text: String, file: String, workstream: String?) throws -> Parsed {
-        let node: Node?
-        do { node = try Yams.compose(yaml: text) } catch { throw Failure.yaml(yamlMessage(error)) }
-        guard let root = node else { return Parsed(tasks: [], top: []) }
-        guard let map = root.mapping else { throw Failure.shape("not a task list (expected tasks:)") }
-        guard let tasksNode = value(map, "tasks") else { return Parsed(tasks: [], top: []) }
-        if tasksNode.scalar != nil && (tasksNode.scalar?.string ?? "").isEmpty { return Parsed(tasks: [], top: []) }
-        guard let seq = tasksNode.sequence else { throw Failure.shape("tasks: is not a list") }
+        guard let v = try? JSONValue.parse(tasksRead(text: text, path: file)) else { throw Failure.yaml("does not parse") }
+        if v["ok"]?.bool != true {
+            let message = v["error"]?["message"]?.string ?? "does not parse"
+            if message.contains("must be a mapping") { throw Failure.shape("not a task list (expected tasks:)") }
+            throw Failure.yaml(message)
+        }
+        for w in v["warnings"]?.array ?? [] where (w["message"]?.string ?? "").contains("must be a list") {
+            throw Failure.shape("tasks: is not a list")
+        }
         var out: [NexusTask] = []
-        var top: [String] = []
         var missing = 0
-        func walk(_ seq: Node.Sequence, parent: NexusTask?, depth: Int) -> [String] {
+        func walk(_ list: [JSONValue], parent: NexusTask?, depth: Int) -> [String] {
             var ids: [String] = []
-            for item in seq {
-                guard let m = item.mapping else { continue }
-                let rawId = string(value(m, "id"))
+            for c in list {
+                let raw = c["raw"] ?? .object([])
+                let rawId = word(c["id"])
                 let hasId = !(rawId ?? "").isEmpty
                 missing += hasId ? 0 : 1
                 let id = hasId ? rawId! : "?\(file)#\(missing)"
-                var t = NexusTask(id: id, hasId: hasId, title: string(value(m, "title")) ?? "", file: file, workstream: workstream)
+                var t = NexusTask(id: id, hasId: hasId, title: word(c["title"]) ?? "", file: file, workstream: workstream)
                 t.depth = depth
                 t.parent = parent?.id
-                if let d = value(m, "done") {
-                    let s = string(d) ?? ""
-                    t.done = !(s.isEmpty || s == "false" || s == "no")
-                    t.doneOn = Days.isIso(s) ? s : nil
+                t.done = c["done"]?.bool == true
+                t.doneOn = word(c["doneOn"]).flatMap { Days.isIso($0) ? $0 : nil }
+                if let d = word(c["due"]), Days.isIso(String(d.prefix(10))) { t.due = String(d.prefix(10)) }
+                t.key = c["key"]?.bool == true
+                t.plan = strings(c["plan"]).compactMap(PlanEntry.init)
+                t.est = word(c["est"])
+                if let w = c["waiting"], w.object != nil {
+                    // a waiting with no one named keeps the words written (the laptop shows it as waiting either way)
+                    let said = raw["waiting"].flatMap { word($0) }.flatMap { Days.isIso($0) ? nil : $0 }
+                    t.waitingOn = word(w["on"]) ?? said ?? ""
+                    t.waitingSince = word(w["since"])
                 }
-                if let d = string(value(m, "due")), Days.isIso(String(d.prefix(10))) { t.due = String(d.prefix(10)) }
-                t.key = truthy(value(m, "key"))
-                t.plan = list(value(m, "plan")).compactMap(PlanEntry.init)
-                t.est = string(value(m, "est"))
-                if let w = value(m, "waiting") {
-                    if let wm = w.mapping { t.waitingOn = string(value(wm, "on")) ?? ""; t.waitingSince = string(value(wm, "since")) }
-                    else { t.waitingOn = string(w) ?? "" }
+                if let e = raw["every"], c["every"]?.object != nil { (t.every, t.everyRaw) = repeatOf(e) }
+                t.tickedDays = list(raw["ticked"]).filter(Days.isIso)
+                t.ownSomeday = c["ownSomeday"]?.bool == true
+                t.someday = c["someday"]?.bool == true || (parent?.someday ?? false)
+                t.tags = strings(c["tags"])
+                t.note = word(c["note"])
+                t.email = word(c["email"])
+                if let s = raw["source"], s.object != nil {
+                    t.sourceURL = word(s["url"])
+                    t.sourceLabel = word(s["label"])
                 }
-                if let e = value(m, "every") { (t.every, t.everyRaw) = repeatOf(e) }
-                t.tickedDays = list(value(m, "ticked")).filter(Days.isIso)
-                t.ownSomeday = truthy(value(m, "someday"))
-                t.someday = t.ownSomeday || (parent?.someday ?? false)
-                t.tags = list(value(m, "tags"))
-                t.note = string(value(m, "note"))
-                t.email = string(value(m, "email"))
-                if let sm = value(m, "source")?.mapping {
-                    t.sourceURL = string(value(sm, "url"))
-                    t.sourceLabel = string(value(sm, "label"))
-                }
-                t.added = string(value(m, "added"))
+                t.added = word(c["added"])
                 t.order = out.count
                 let index = out.count
                 out.append(t)
-                if let subs = value(m, "subtasks")?.sequence {
+                if let subs = c["subtasks"]?.array, !subs.isEmpty {
                     out[index].children = walk(subs, parent: out[index], depth: depth + 1)
                 }
                 ids.append(id)
             }
             return ids
         }
-        top = walk(seq, parent: nil, depth: 0)
+        let top = walk(v["tasks"]?.array ?? [], parent: nil, depth: 0)
         return Parsed(tasks: out, top: top)
+    }
+
+    /// A value the core read, as the words written: a string as it is, a number or yes/no as YAML writes it, null as nil.
+    static func word(_ v: JSONValue?) -> String? {
+        guard let v else { return nil }
+        switch v {
+        case .string(let s): return s
+        case .number(let n): return JSONValue.format(n)
+        case .bool(let b): return b ? "true" : "false"
+        default: return nil
+        }
+    }
+
+    /// A list the core read (each item's words).
+    static func strings(_ v: JSONValue?) -> [String] { (v?.array ?? []).compactMap { word($0) } }
+
+    /// A list as written: a YAML list, or one line of words split at commas.
+    static func list(_ v: JSONValue?) -> [String] {
+        guard let v else { return [] }
+        if let a = v.array { return a.compactMap { word($0) } }
+        if let s = word(v), !s.isEmpty {
+            return s.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        }
+        return []
+    }
+
+    /// The repeat as written (`every:`): its rule and its words.
+    static func repeatOf(_ v: JSONValue) -> (Repeat?, String?) {
+        if v.object != nil {
+            let freq = word(v["freq"]) ?? ""
+            let on = list(v["on"])
+            let until = word(v["until"])
+            var parts: [String] = []
+            if !freq.isEmpty { parts.append(freq) }
+            if !on.isEmpty { parts.append("on " + on.joined(separator: ", ")) }
+            if let until { parts.append("until " + until) }
+            return (Repeat(freq: freq.lowercased(), on: on, until: until), parts.joined(separator: " "))
+        }
+        guard let s = word(v) else { return (nil, nil) }
+        // "week on fri until 2026-11-30", "day", "weekdays"
+        var freq = s, on: [String] = [], until: String?
+        if let r = freq.range(of: " until ") { until = String(freq[r.upperBound...]).trimmingCharacters(in: .whitespaces); freq = String(freq[..<r.lowerBound]) }
+        if let r = freq.range(of: " on ") {
+            on = freq[r.upperBound...].split(whereSeparator: { $0 == "," || $0 == " " }).map(String.init)
+            freq = String(freq[..<r.lowerBound])
+        }
+        return (Repeat(freq: freq.trimmingCharacters(in: .whitespaces).lowercased(), on: on, until: until), s)
     }
 
     /// A small settings file (`nexus.yaml`, `group.yaml`, `workstream.yaml`) as key -> node.
@@ -116,24 +168,6 @@ public enum TaskFile {
             return s.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         }
         return []
-    }
-
-    static func repeatOf(_ n: Node) -> (Repeat?, String?) {
-        if let m = n.mapping {
-            let freq = string(value(m, "freq")) ?? ""
-            let raw = [freq, list(value(m, "on")).isEmpty ? "" : "on " + list(value(m, "on")).joined(separator: ", "),
-                       string(value(m, "until")).map { "until " + $0 } ?? ""].filter { !$0.isEmpty }.joined(separator: " ")
-            return (Repeat(freq: freq.lowercased(), on: list(value(m, "on")), until: string(value(m, "until"))), raw)
-        }
-        guard let s = string(n) else { return (nil, nil) }
-        // "week on fri until 2026-11-30", "day", "weekdays"
-        var freq = s, on: [String] = [], until: String?
-        if let r = freq.range(of: " until ") { until = String(freq[r.upperBound...]).trimmingCharacters(in: .whitespaces); freq = String(freq[..<r.lowerBound]) }
-        if let r = freq.range(of: " on ") {
-            on = freq[r.upperBound...].split(whereSeparator: { $0 == "," || $0 == " " }).map(String.init)
-            freq = String(freq[..<r.lowerBound])
-        }
-        return (Repeat(freq: freq.trimmingCharacters(in: .whitespaces).lowercased(), on: on, until: until), s)
     }
 
     static func yamlMessage(_ error: Error) -> String {
