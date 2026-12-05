@@ -24,7 +24,7 @@ struct SpanishAddCardSheet: View {
         NavigationStack {
             Form {
                 if decks.isEmpty {
-                    Text("There is no Spanish deck in study/decks/ yet. Set up Spanish study writes them.").foregroundStyle(.secondary)
+                    Text("There is no Spanish deck in study/decks/ yet. A Spanish class writes them when its page first opens.").foregroundStyle(.secondary)
                 } else {
                     Section {
                         TextField("Spanish", text: $front).focused($field, equals: "front").autocorrectionDisabled().textInputAutocapitalization(.never)

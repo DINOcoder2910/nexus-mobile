@@ -266,8 +266,8 @@ final class SpanishPadTests: XCTestCase {
         shot("pad-spanish-paper-marked")
     }
 
-    /// Set up Spanish study is offered only in a workstream whose name says Spanish: Physics HL's … menu doesn't have it (it used to
-    /// be offered in every workstream, Chemistry's too). The gate itself is NexusCore's Spanish.offersSetup (SpanishTests).
+    /// Spanish study sets itself up only in a workstream whose name says Spanish (SpanishAutoSetup), and no … menu offers a
+    /// "Set up Spanish study" any more: Physics HL's has none. The gate itself is NexusCore's Spanish.offersSetup (SpanishTests).
     func testSetUpNotOfferedOutsideSpanish() {
         openSpanish()
         // the sidebar's find field and Drop row put Classes at its foot (main, Nov 25): scroll the sidebar to the row, and lift it clear
@@ -285,5 +285,6 @@ final class SpanishPadTests: XCTestCase {
             shot("pad-spanish-setup-menu")
         }
         XCTAssertFalse(app.buttons["Set up Spanish study"].firstMatch.exists, "Physics HL offers Set up Spanish study")
+        XCTAssertFalse(app.staticTexts["Spanish study is ready in Physics HL."].exists, "Physics HL got Spanish study")
     }
 }
