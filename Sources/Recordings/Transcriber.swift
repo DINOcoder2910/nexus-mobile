@@ -106,7 +106,8 @@ enum RecordingPrep {
                 blocks.append(.image(mediaType: "image/jpeg", base64: data.base64EncodedString()))
             }
         }
-        let prompt = Recordings.prompt(meta: meta, transcript: transcript, subjects: subjects, event: event, today: store.today, pictures: pics)
+        let prompt = Recordings.prompt(meta: meta, transcript: transcript, subjects: subjects, event: event, today: store.today, pictures: pics,
+                                       extra: forClaude(path: path, meta: meta, root: store.folder))
         let req = ClaudeRequest(model: model, system: Recordings.system, messages: [ClaudeMessage(role: "user", content: blocks + [.text(prompt)])],
                                 maxTokens: 8000, cacheSystem: false)
         let reply = try await ClaudeClient.shared.stream(req) { _ in }
@@ -116,6 +117,20 @@ enum RecordingPrep {
         p.model = reply.model
         p.made = Recordings.iso(Date())
         return p
+    }
+
+    /// What Claude reads beside the words: the notes typed while recording (live.json, with a meeting's live help) and what was
+    /// typed on the boards written on meanwhile (each board's timing of this recording).
+    static func forClaude(path: String, meta: Recordings.Meta, root: URL) -> String? {
+        let live = (try? FolderAccess.read(root.appendingPathComponent(path + "/" + Recordings.liveFile))).flatMap { try? JSONValue.parse($0) }
+        var words: [(board: String, at: Double, text: String)] = []
+        for b in meta.boards {
+            let name = (b as NSString).lastPathComponent.replacingOccurrences(of: ".board", with: "")
+            for r in BoardRecording.list(root.appendingPathComponent(b)) where r.recording == path {
+                for m in r.marks { if let t = m.text, !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { words.append((name, m.at, t)) } }
+            }
+        }
+        return Recordings.forClaude(live: live, boardWords: words.sorted { $0.at < $1.at })
     }
 
     /// The calendar event that was on when the recording started ("Econ IA check-in, 14:00–14:30").

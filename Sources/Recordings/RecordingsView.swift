@@ -183,6 +183,12 @@ struct RecordButtons: View {
             Text("\(a.meta.kind.word) · \(Recordings.clock(rec.elapsed))").monospacedDigit().lineLimit(1).fixedSize()
                 .font(big ? .title3.weight(.semibold) : .body.weight(.semibold))
             Spacer(minLength: 8)
+            Button { rec.notesOpen = true } label: {
+                let n = rec.notes.isEmpty ? "Notes" : "Notes \(rec.notes.count)"
+                if words { Label(n, systemImage: "square.and.pencil").fixedSize() } else { Image(systemName: "square.and.pencil") }
+            }
+            .buttonStyle(.bordered)
+            .accessibilityLabel("Notes").accessibilityIdentifier("rec-notes")
             Button { rec.snap() } label: {
                 if words { Label("Snap", systemImage: "camera").fixedSize() } else { Image(systemName: "camera") }
             }
@@ -217,6 +223,7 @@ struct RecordingPage: View {
     @State private var playing = false
     @State private var dateSheet: Recordings.ProposedDate?
     @State private var bigPicture: Recordings.Picture?
+    @State private var notes: [Recordings.Note] = []
 
     private var folder: URL { store.folder.appendingPathComponent(path) }
 
@@ -234,6 +241,7 @@ struct RecordingPage: View {
                 }
                 if filed == nil, proposal != nil { review }
                 if let f = filed, let p = proposal { filedSection(p, f) }
+                if !notes.isEmpty || !m.boards.isEmpty { writtenSection(m) }
                 if m.kind == .lesson, transcript != nil { ClassCoversSection(path: path, found: $covers) }
                 if !m.pins.isEmpty || !(proposal?.moments.isEmpty ?? true) { momentsSection(m) }
                 if !m.pictures.isEmpty { picturesSection(m) }
@@ -408,6 +416,33 @@ struct RecordingPage: View {
     }
 
     /// The pinned moments: what Claude said about each (once it has prepared it), else what was heard; its picture; tap to play.
+    /// What was written while it recorded: the notes typed (tap one to play from there) and the boards written on (open one; its
+    /// ink plays in step with this recording there).
+    private func writtenSection(_ m: Recordings.Meta) -> some View {
+        Section {
+            ForEach(notes) { n in
+                Button { seek(n.at) } label: {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text(Recordings.clock(n.at)).font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 52, alignment: .leading)
+                        if n.task { Image(systemName: "checkmark.circle").foregroundStyle(Theme.accent).accessibilityLabel("A task") }
+                        Text(n.text).foregroundStyle(.primary).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .accessibilityIdentifier("recording-note")
+            }
+            ForEach(m.boards, id: \.self) { b in
+                Button { store.openBoard = .init(path: b) } label: {
+                    Label((b as NSString).lastPathComponent.replacingOccurrences(of: ".board", with: ""), systemImage: "pencil.and.scribble")
+                }
+                .accessibilityIdentifier("recording-board")
+            }
+        } header: {
+            Text("Written while recording")
+        } footer: {
+            if !m.boards.isEmpty { Text("On the board, Record › this recording plays it back with the ink appearing in step; tap any stroke to hear that moment.") }
+        }
+    }
+
     private func momentsSection(_ m: Recordings.Meta) -> some View {
         let said = proposal?.moments ?? []
         let rows = Self.momentRows(m.pins, said)
@@ -495,6 +530,7 @@ struct RecordingPage: View {
         meta = rec.readMeta(path)
         func json(_ f: String) -> JSONValue? { (try? FolderAccess.read(folder.appendingPathComponent(f))).flatMap { try? JSONValue.parse($0) } }
         transcript = json(Recordings.transcriptFile).flatMap { Recordings.Transcript(json: $0) }
+        notes = Recordings.notes(live: json(Recordings.liveFile))
         filed = json(Recordings.filedFile).flatMap { Recordings.Filed(json: $0) }
         // a proposal being edited stays as edited until it is accepted
         if proposal == nil || filed != nil { proposal = json(Recordings.proposalFile).flatMap { Recordings.Proposal(json: $0) } }
@@ -539,6 +575,11 @@ struct RecordingPill: View {
                     Text("Recording \(a.meta.kind.word.lowercased())").font(.subheadline.weight(.semibold)).lineLimit(1)
                     Text(Recordings.clock(rec.elapsed) + (a.meta.pins.isEmpty ? "" : " · \(a.meta.pins.count) pinned")).font(.caption).monospacedDigit().foregroundStyle(.secondary)
                 }
+                Button { rec.notesOpen = true } label: {
+                    Image(systemName: "square.and.pencil").font(.subheadline).frame(width: 34, height: 34).background(.thinMaterial, in: Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Notes").accessibilityIdentifier("rec-pill-notes")
                 Button { rec.snap() } label: {
                     Image(systemName: "camera.fill").font(.subheadline).frame(width: 34, height: 34).background(.thinMaterial, in: Circle())
                 }
@@ -569,9 +610,11 @@ struct RecordingCovers: ViewModifier {
     func body(content: Content) -> some View {
         content
             .overlay(alignment: .bottom) {
-                if pill { RecordingPill().padding(.bottom, 20).animation(.snappy, value: rec.active == nil) }
+                // an open board shows the recording on its own bar (with Notes and Stop), so the pill stays off it
+                if pill && AppServices.store.openBoard == nil { RecordingPill().padding(.bottom, 20).animation(.snappy, value: rec.active == nil) }
             }
             .overlay(alignment: .top) { MomentPopupView() }
+            .sheet(isPresented: Binding(get: { rec.notesOpen }, set: { rec.notesOpen = $0 })) { RecordingNotesSheet() }
             .sheet(isPresented: Binding(get: { rec.snapping }, set: { rec.snapping = $0 })) {
                 SnapCamera { img in
                     rec.snapping = false
