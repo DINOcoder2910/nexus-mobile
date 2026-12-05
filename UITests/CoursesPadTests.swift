@@ -57,9 +57,10 @@ final class CoursesPadTests: XCTestCase {
         shot("pad-courses-list")
 
         reach("course-start-calculus", "no Start on Calculus", in: app.collectionViews.element(boundBy: 1))
-        // the subject's Study page is titled "Calculus · Study" (StudyPage's navigationTitle), not "Calculus"
-        let page = app.navigationBars.matching(NSPredicate(format: "identifier BEGINSWITH 'Calculus'")).firstMatch
-        let opened = page.waitForExistence(timeout: 15)
+        // the new subject's Study page: its course units (themes 1 to 5) and the course's own empty-sheets line ("files/Problem sets").
+        // Not the bar's title: in the split view's detail column the pushed page's bar can be untitled (run 5, Dec 5).
+        let problemSets = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Problem sets'")).firstMatch
+        let opened = el("study-theme-5").waitForExistence(timeout: 15) && problemSets.waitForExistence(timeout: 10)
         if !opened {
             // what the screen shows instead, for the log
             for b in app.navigationBars.allElementsBoundByIndex { print("UISTEP navbar \(b.identifier)") }
