@@ -11,10 +11,14 @@ import Foundation
 public enum TutorSteps {
     public static let format = "nexus-tutor-steps/1"
     public static let blockTypes = ["text", "math", "graph", "chem"]
+    /// Blocks placed on the board like the four above: those plus the picture widgets (told only in the iPad's prompt).
+    public static let placedTypes = blockTypes + ["widget"]
     public static let lineTypes = ["arrow", "line", "path"]
     public static let markTypes = ["circle", "box", "underline", "highlight", "point"]
     /// (angle: a right-angle square or an arc at a corner; yourturn: the tutor stops and the student writes the next step)
     public static let stepTypes = blockTypes + lineTypes + markTypes + ["angle", "erase", "yourturn"]
+    /// The widgets drawn as pictures by the laptop's own code (Sources/Render, nexus desktop/src/tutor/widgets.ts and diagrams.ts).
+    public static let pictureWidgets = ["vectors", "forces", "circuit", "econ", "titration", "beam", "shaft", "stress", "mohr", "energy", "boltzmann", "orbitals", "galvanic", "spectrum", "phase", "equilibrium", "field", "wave", "projectile", "bornhaber", "lens", "pv", "unitcircle", "truss", "fourier", "argand", "bode", "taylor", "riemann", "buckling", "wall", "vibration", "kinetics", "slopefield", "distribution", "rc", "phasor", "vectorfield", "pipe", "section", "mo"]
     /// The ones that may be `brief`: shown while their sentence is said, then gone.
     public static let briefTypes = ["arrow", "line"] + markTypes + ["angle"]
     public static let screenTypes = ["point", "circle", "underline", "highlight"]
@@ -152,7 +156,7 @@ public enum TutorSteps {
         func bad(_ why: String) -> (step: TutorStep?, problem: String?) { (nil, why) }
         guard case .object = raw else { return bad("not an object") }
         let type = raw["type"]?.string?.lowercased() ?? ""
-        guard stepTypes.contains(type) else { return bad("unknown type " + (raw["type"].map { $0.text } ?? "undefined")) }
+        guard stepTypes.contains(type) || type == "widget" else { return bad("unknown type " + (raw["type"].map { $0.text } ?? "undefined")) }
         var s = TutorStep(type: type)
         if let idv = raw["id"], idv != .null {
             guard let id = idv.string, isId(id) else { return bad("bad id " + idv.text) }
@@ -173,8 +177,9 @@ public enum TutorSteps {
             return (s, nil)
         }
 
-        if blockTypes.contains(type) {
-            if let at = raw["at"], at != .null {
+        if placedTypes.contains(type) {
+            // (a laptop grid cell such as "A1" means nothing here: the step goes where the board puts the next one)
+            if let at = raw["at"], at != .null, at.string == nil {
                 guard let p = place(at) else { return bad(type + ": bad at") }
                 s.at = p
             }
@@ -203,7 +208,6 @@ public enum TutorSteps {
                 guard let a = p.array, a.count >= 2, let x = num(a[0]), let y = num(a[1]) else { return nil }
                 return TutorGraphPoint(x: r2(x), y: r2(y), label: a.count > 2 ? str(a[2], 40) : nil)
             }
-            if s.fns.isEmpty && s.graphPoints.isEmpty { return bad("graph needs fn, fns or points") }
             for k in ["x", "y"] {
                 if let a = raw[k]?.array, a.count == 2, let lo = num(a[0]), let hi = num(a[1]), lo < hi {
                     if k == "x" { s.xRange = [r2(lo), r2(hi)] } else { s.yRange = [r2(lo), r2(hi)] }
@@ -213,6 +217,13 @@ public enum TutorSteps {
             s.yLabel = str(raw["yLabel"], 40)
             if let h = num(raw["h"]), h >= 40 { s.h = r2(min(h, 2000)) }
             if let g = idOf(raw["in"]) { s.into = g; s.at = nil; s.w = nil; s.h = nil } // (more curves or points on graph `in`, in its axes)
+            // (no curves yet: the axes drawn first, named, for curves added with "in" as the explanation goes)
+            if s.fns.isEmpty && s.graphPoints.isEmpty && !(s.xRange != nil && s.yRange != nil && s.id != nil && s.into == nil) { return bad("graph needs fn, fns or points") }
+        case "widget":
+            let kind = raw["kind"]?.string?.lowercased() ?? ""
+            guard pictureWidgets.contains(kind) else { return bad("widget kind " + kind + " is not drawn here") }
+            s.kind = kind
+            s.widget = raw
         case "chem":
             let kind = raw["kind"]?.string?.lowercased() ?? ""
             guard chemKinds.contains(kind) else { return bad("chem needs kind: " + chemKinds.joined(separator: ", ")) }
@@ -431,6 +442,54 @@ public enum TutorSteps {
         case "chem":
             let (w, r) = chemSize[s.kind ?? ""] ?? (220, 1)
             return [s.w ?? w, jsRound((s.w ?? w) * r)]
+        case "widget":
+            // (the laptop's sizes, with the picture's white card: about right until the picture is made and measured)
+            var w: Double = 340, h: Double = 300
+            switch s.kind ?? "" {
+            case "vectors": w = 364; h = 364
+            case "forces": w = 344; h = 344
+            case "circuit": w = 400; h = 280
+            case "econ": w = 454; h = 364
+            case "titration": w = 474; h = 364
+            case "beam": w = 584; h = 600
+            case "shaft": w = 624; h = 304
+            case "stress", "energy": w = 504; h = 354
+            case "mohr": w = 644; h = 374
+            case "boltzmann": w = 504; h = 344
+            case "orbitals": w = 544; h = 194
+            case "galvanic": w = 584; h = 370
+            case "spectrum": w = 584; h = 350
+            case "wave": w = 584; h = 330
+            case "phase": w = 504; h = 370
+            case "equilibrium": w = 544; h = 360
+            case "field": w = 564; h = 410
+            case "projectile": w = 584; h = 366
+            case "bornhaber": w = 664; h = 350
+            case "lens": w = 624; h = 350
+            case "pv": w = 624; h = 390
+            case "unitcircle": w = 524; h = 450
+            case "truss": w = 640; h = 450
+            case "fourier": w = 600; h = 430
+            case "argand": w = 540; h = 440
+            case "bode": w = 600; h = 400
+            case "taylor": w = 650; h = 430
+            case "riemann": w = 600; h = 400
+            case "buckling": w = 560; h = 470
+            case "wall": w = 640; h = 410
+            case "vibration": w = 640; h = 400
+            case "kinetics": w = 640; h = 390
+            case "slopefield": w = 560; h = 584
+            case "distribution": w = 600; h = 380
+            case "rc": w = 620; h = 390
+            case "phasor": w = 660; h = 430
+            case "vectorfield": w = 560; h = 586
+            case "pipe": w = 680; h = 450
+            case "section": w = 640; h = 420
+            case "mo": w = 600; h = 470
+            default: break
+            }
+            let ww: Double = s.w ?? w
+            return [ww, jsRound(ww * h / w)]
         default: return [0, 0]
         }
     }
@@ -447,6 +506,7 @@ public enum TutorSteps {
             case "text": what = s.text ?? ""
             case "math": what = s.tex ?? ""
             case "graph": what = s.fns.isEmpty ? "points" : s.fns.map(\.fn).joined(separator: ", ")
+            case "widget": what = s.kind ?? ""
             case "chem": what = (s.kind ?? "") + " " + (s.molecule ?? s.compound ?? "\(s.bp.map(String.init) ?? "undefined")/\(s.lp.map(String.init) ?? "undefined")")
             default: what = s.label ?? ""
             }
@@ -464,9 +524,10 @@ public enum TutorSteps {
     public static let prompt = RustCore.stepsPrompt
 
     /// The format as the iPad tells it: no screen overlay. Chemistry diagrams stay: the iPad draws them with the laptop's own study tools
-    /// (the app's Sources/Render).
+    /// (the app's Sources/Render), and so do the picture widgets (circuits, economics, titration, vectors, forces) and the quality rules.
     public static var iPadPrompt: String {
         prompt.components(separatedBy: "\n").filter { !$0.hasPrefix("On the screen") }.joined(separator: "\n")
+            + "\n" + RustCore.pictureWidgetsPrompt.trimmingCharacters(in: .newlines)
     }
 }
 
@@ -562,6 +623,8 @@ public struct TutorStep: Equatable {
     public var xLabel: String?
     public var yLabel: String?
     public var kind: String?
+    /// A widget's description as the core cleaned it (drawn by Sources/Render).
+    public var widget: JSONValue?
     public var compound: String?
     public var molecule: String?
     public var bp: Int?

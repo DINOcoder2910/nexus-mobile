@@ -1,4 +1,4 @@
-// covers: Sources/Tutor/**, NC/{TutorDraw,TutorReply,TutorSession,TutorSteps,HandwritingShare,SpeechJoin}.swift, Sources/Boards/{HistoryViewController,BoardController+History}.swift, Sources/Search/HandwritingIndex.swift, @rustcore, @boardbar
+// covers: Sources/Tutor/**, NC/{TutorDraw,TutorReply,TutorSession,TutorSteps,HandwritingShare,SpeechJoin}.swift, Sources/Boards/{HistoryViewController,BoardController+History}.swift, Sources/Search/HandwritingIndex.swift, Sources/Render/**, Resources/Render/**, @rustcore, @boardbar
 import XCTest
 
 /// The tutor's chat panel on a board (Nov 13 redesign), going through real turns with the demo tutor (-NexusTutorDemo: canned replies
@@ -98,6 +98,36 @@ final class TutorPanelTests: XCTestCase {
         shot("tutor-4-pill")
         app.buttons["Open the tutor"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Minimise the tutor"].firstMatch.waitForExistence(timeout: 10), "the pill doesn't open the panel again")
+    }
+
+    /// The model switch in the panel (Dec 4: Auto, Haiku, Sonnet, Opus, kept) and the picture widgets drawn by the laptop's own code: a
+    /// circuit with a parallel pair and an economics diagram pointed at by its own numbers. Who answered shows under each answer.
+    func testModelSwitchAndDiagrams() {
+        launch()
+        openBoard("Tutor diagrams")
+        openTutor()
+        let chip = app.descendants(matching: .any)["tutor-model"].firstMatch
+        XCTAssertTrue(chip.waitForExistence(timeout: 10), "no model switch in the panel")
+        chip.tap()
+        let opus = app.buttons["Opus: Best for worked solutions"].firstMatch
+        XCTAssertTrue(opus.waitForExistence(timeout: 5), "the model menu has no Opus")
+        sleep(1)
+        shot("tutor-model-menu")
+        opus.tap()
+        let box = app.descendants(matching: .any)["tutor-ask"].firstMatch
+        XCTAssertTrue(box.waitForExistence(timeout: 10), "no ask box")
+        box.tap()
+        box.typeText("Draw the circuit for me")
+        app.buttons["Ask"].firstMatch.tap()
+        waitForAnswer("circuit")
+        XCTAssertTrue(app.descendants(matching: .any)["tutor-by"].firstMatch.waitForExistence(timeout: 10), "no answered-by tag")
+        XCTAssertEqual(app.descendants(matching: .any)["tutor-by"].firstMatch.label, "Answered by Opus")
+        shot("tutor-widget-circuit")
+        box.tap()
+        box.typeText("What does a tax do to the market")
+        app.buttons["Ask"].firstMatch.tap()
+        waitForAnswer("tax")
+        shot("tutor-widget-econ")
     }
 
     /// The ask box keeps what you typed across a pause (Nov 16: typing, stopping a few seconds and typing on lost the first part),

@@ -8,6 +8,12 @@ import { cycle, cycleSvg, COMPOUNDS } from 'nexus/studyenthalpy.js';
 import { createMolTool } from 'nexus/app/studymol.js';
 import { MOL_CSS } from 'nexus/app/studymolpage.js';
 import { h } from 'nexus/ui.js';
+import { vectorsSvg, forcesSvg } from 'desktop/tutor/widgets.ts';
+import { circuitSvg, econSvg, titrationSvg } from 'desktop/tutor/diagrams.ts';
+import { beamSvg, shaftSvg, stressStrainSvg, mohrSvg, trussSvg, bodeSvg, bucklingSvg, wallSvg, vibrationSvg, pipeSvg, sectionSvg } from 'desktop/tutor/engineering.ts';
+import { taylorSvg, riemannSvg, slopeFieldSvg, distributionSvg, vectorFieldSvg } from 'desktop/tutor/maths.ts';
+import { kineticsSvg, moSvg, energySvg, boltzmannSvg, orbitalsSvg, galvanicSvg, spectrumSvg, phaseSvg, equilibriumSvg, bornHaberSvg } from 'desktop/tutor/chemistry.ts';
+import { fieldSvg, waveSvg, projectileSvg, lensSvg, pvSvg, unitCircleSvg, fourierSvg, argandSvg, rcSvg, phasorSvg } from 'desktop/tutor/physics.ts';
 
 // ---- maths: KaTeX into #out, its box measured for the app's snapshot
 // maxW, maxH: the part of the page the app can photograph (on screen). A formula bigger than that is laid out smaller to fit, and `k` says
@@ -117,5 +123,20 @@ window.nexusChem = async (s) => {
   if (!c || !c.svg) return { error: 'Nexus has no ' + (s && s.kind) + ' diagram for ' + ((s && (s.molecule || s.compound)) || (s && s.bp + '/' + s.lp)) };
   const f = freezeSvg(c.svg, c.vars || [], 6); if (!f) return { error: 'no picture' };
   try { return { png: await svgToPng(f.svg, f.w, f.h, 3, CHEM_PAD), w: f.w + 2 * CHEM_PAD, h: f.h + 2 * CHEM_PAD, full: f.full + 2 * CHEM_PAD }; } catch (e) { return { error: String(e && e.message || e) }; }
+};
+// ---- the tutor's picture widgets (the laptop's desktop/src/tutor widgets.ts and diagrams.ts): vectors, forces, a circuit, an economics
+// diagram, a titration curve, the engineering and chemistry pictures (engineering.ts, chemistry.ts), drawn from the step's numbers. { png (base64), w, h (board units, card included), plot? (where the
+// diagram's own coordinates are, card included, so a step can point at {"in": id, "at": [x, y]}) } or { error }
+const WIDGETS = { vectors: vectorsSvg, forces: forcesSvg, circuit: circuitSvg, econ: econSvg, titration: titrationSvg,
+  taylor: taylorSvg, riemann: riemannSvg, buckling: bucklingSvg, wall: wallSvg, vibration: vibrationSvg, kinetics: kineticsSvg, slopefield: slopeFieldSvg, distribution: distributionSvg, rc: rcSvg, phasor: phasorSvg, vectorfield: vectorFieldSvg, pipe: pipeSvg, section: sectionSvg, mo: moSvg,
+  beam: beamSvg, shaft: shaftSvg, stress: stressStrainSvg, mohr: mohrSvg, energy: energySvg, boltzmann: boltzmannSvg, orbitals: orbitalsSvg, galvanic: galvanicSvg, spectrum: spectrumSvg, phase: phaseSvg, equilibrium: equilibriumSvg, field: fieldSvg, wave: waveSvg, projectile: projectileSvg, bornhaber: bornHaberSvg, lens: lensSvg, pv: pvSvg, unitcircle: unitCircleSvg, truss: trussSvg, fourier: fourierSvg, argand: argandSvg, bode: bodeSvg };
+window.nexusWidget = async (s) => {
+  const make = WIDGETS[s && s.kind];
+  if (!make) return { error: 'no ' + (s && s.kind) + ' widget here' };
+  try {
+    const m = make(s), P = CHEM_PAD;
+    const plot = m.plot ? { X0: m.plot.X0 + P, X1: m.plot.X1 + P, Y0: m.plot.Y0 + P, Y1: m.plot.Y1 + P, x: m.plot.x, y: m.plot.y } : null;
+    return { png: await svgToPng(m.svg, m.w, m.h, 3, P), w: m.w + 2 * P, h: m.h + 2 * P, plot };
+  } catch (e) { return { error: String(e && e.message || e) }; }
 };
 window.nexusRenderReady = true;

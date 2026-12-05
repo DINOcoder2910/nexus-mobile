@@ -148,13 +148,14 @@ final class TutorDrawer {
         case "text", "math": res = await textBlock(s)
         case "graph": res = await graph(s)
         case "chem": res = await chem(s)
+        case "widget": res = await widget(s)
         case "erase": erase(s); return
         default:
             if s.brief { res = await gesture(s) } else { res = await inkStep(s) }
         }
         guard let res, let box = res.box else { return }
         if let id = s.id, !s.brief { boxes[id] = box; drawn[id] = (res.strokes, res.items) }
-        if TutorSteps.blockTypes.contains(s.type) && res.into == nil {
+        if TutorSteps.placedTypes.contains(s.type) && res.into == nil {
             flow = TutorSteps.nextFlow(flow, at: s.at, box: box)
             // (what "last" and a place inside a block find; a side note is not "last": the column's line before it is)
             let key = s.id ?? "#\(steps.count)"
@@ -408,6 +409,35 @@ final class TutorDrawer {
         case .failure(let e):
             problems.append("chem: " + e.message)
             return await chemAsText(s)
+        }
+    }
+
+    /// A picture widget (circuit, economics diagram, titration curve, vectors, forces) drawn by the laptop's own code, at the size it is
+    /// drawn (or "w"). A diagram with axes keeps where its own numbers are, so a later step can point at {"in": id, "at": [x, y]}.
+    private func widget(_ s: TutorStep) async -> Drawn? {
+        guard let raw = s.widget else { return nil }
+        switch await WidgetRender.picture(raw) {
+        case .success(let pic):
+            let w = s.w ?? pic.w, hh = TutorSteps.jsRound(w * pic.h / pic.w)
+            let p = place(s.at, size: [w, hh])
+            let id = BoardFormat.newId(taken: board.allIds), rel = "files/tutor-" + id + ".png"
+            do { try FolderAccess.writeData(board.boardURL.appendingPathComponent(rel), pic.png) } catch {
+                problems.append("widget: " + error.localizedDescription); return nil
+            }
+            let it = BoardItem(id: id, type: "image", x: TutorSteps.jsRound(p[0]), y: TutorSteps.jsRound(p[1]), fields: [("src", .string(rel)), ("w", .number(w)), ("h", .number(hh))])
+            board.changeItems("Tutor") { c in c.items.append(it) }
+            let b = TutorBox(it.x, it.y, w, hh)
+            show(b)
+            await reveal(id, seconds: 1.1 / pace)
+            var geom: TutorDraw.GraphGeom?
+            if let q = pic.plot, let x0 = q["X0"], let x1 = q["X1"], let y0 = q["Y0"], let y1 = q["Y1"] {
+                let k = w / pic.w
+                geom = TutorDraw.GraphGeom(X0: b.x + x0 * k, X1: b.x + x1 * k, Y0: b.y + y0 * k, Y1: b.y + y1 * k, x: pic.xr, y: pic.yr)
+            }
+            return Drawn(box: b, items: [id], geom: geom)
+        case .failure(let e):
+            problems.append("widget: " + e.message)
+            return nil
         }
     }
 

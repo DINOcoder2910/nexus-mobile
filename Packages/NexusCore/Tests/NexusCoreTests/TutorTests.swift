@@ -58,6 +58,29 @@ final class TutorTests: XCTestCase {
         for t in TutorSteps.stepTypes { XCTAssertTrue(TutorSteps.prompt.contains("\"" + t + "\""), t) }
         XCTAssertFalse(TutorSteps.iPadPrompt.contains("\"on\":\"screen\""), "the iPad has no screen overlay")
         XCTAssertTrue(TutorSteps.iPadPrompt.contains("\"kind\":\"lewis\""), "the iPad draws the laptop's chemistry diagrams too (Sources/Render)")
+        XCTAssertTrue(TutorSteps.iPadPrompt.contains("\"kind\":\"circuit\""), "the picture widgets too")
+        XCTAssertFalse(TutorSteps.iPadPrompt.contains("\"kind\":\"space\""), "no live widgets on the iPad")
+        // a widget keeps its description for the picture; empty axes are fine when they are named for curves to come
+        let w = step(#"{"type":"widget","kind":"econ","id":"e1","at":{"below":"t1"},"curves":[{"name":"D","from":[1,9],"to":[9,2]}]}"#)
+        XCTAssertEqual(w?.kind, "econ"); XCTAssertEqual(w?.widget?["curves"]?.array?.count, 1); XCTAssertNotNil(w?.at)
+        // a laptop grid cell is no reason to drop the step: it is placed like one without "at"
+        XCTAssertNil(step(#"{"type":"widget","kind":"projectile","id":"p1","at":"A1","v":20}"#)?.at)
+        XCTAssertNotNil(step(#"{"type":"widget","kind":"projectile","id":"p1","at":"A1","v":20}"#))
+        // rounds 4, 6-8 and 11-18's pictures (nexus d2aefed1 … f2052303): each with the key it needs
+        for raw in [#"{"type":"widget","kind":"bornhaber","id":"b1","steps":[{"label":"atomise Na","dH":107}],"formation":-411}"#,
+                    #"{"type":"widget","kind":"lens","id":"l1","f":10,"u":25}"#, #"{"type":"widget","kind":"pv","id":"v1","cycle":"otto","r":8}"#,
+                    #"{"type":"widget","kind":"unitcircle","id":"u1","angle":150}"#, #"{"type":"widget","kind":"fourier","id":"f1","wave":"square","terms":5}"#, #"{"type":"widget","kind":"argand","id":"a1","points":["1+i"]}"#, #"{"type":"widget","kind":"bode","id":"o1","poles":[-10]}"#,
+                    #"{"type":"widget","kind":"taylor","id":"ty1","f":"sin x","orders":[1,3,5]}"#, #"{"type":"widget","kind":"riemann","id":"r1","f":"x^2","from":0,"to":2,"n":6}"#,
+                    #"{"type":"widget","kind":"buckling","id":"bk1","ends":"all"}"#, #"{"type":"widget","kind":"wall","id":"w1","layers":[{"t":0.1,"k":0.7}],"Tin":20,"Tout":0}"#, #"{"type":"widget","kind":"vibration","id":"v2","zeta":0.1,"wn":6.28}"#,
+                    #"{"type":"widget","kind":"kinetics","id":"k1","order":1}"#, #"{"type":"widget","kind":"slopefield","id":"s1","dy":"x - y"}"#, #"{"type":"widget","kind":"distribution","id":"d1","dist":"normal"}"#,
+                    #"{"type":"widget","kind":"rc","id":"rc1","R":1000,"C":0.001}"#, #"{"type":"widget","kind":"phasor","id":"ph1","R":10,"f":50}"#,
+                    #"{"type":"widget","kind":"vectorfield","id":"vf1","F":["-y","x"]}"#, #"{"type":"widget","kind":"pipe","id":"pi1","d1":0.1}"#, #"{"type":"widget","kind":"section","id":"se1","shape":"I"}"#, #"{"type":"widget","kind":"mo","id":"mo1","molecule":"O2"}"#,
+                    #"{"type":"widget","kind":"truss","id":"t1","nodes":{"A":[0,0],"B":[3,0],"C":[1.5,2]},"members":[["A","B"],["A","C"],["B","C"]],"supports":{"A":"pin","B":"roller"},"loads":[{"at":"C","fy":-12}]}"#] {
+            XCTAssertNotNil(step(raw), raw)
+        }
+        XCTAssertNil(step(#"{"type":"widget","kind":"space","lines":["A = (1, 2, 3)"]}"#))
+        XCTAssertNotNil(step(#"{"type":"graph","id":"g1","x":[0,10],"y":[0,5]}"#))
+        XCTAssertNil(step(#"{"type":"graph","x":[0,10],"y":[0,5]}"#))
         let sys = TutorPrompt.iPadSystem(name: "Sam")
         XCTAssertTrue(sys.contains("Sam's study app") && sys.contains("tutor button") && sys.contains("<handwriting>"))
         XCTAssertEqual(TutorPrompt.iPadSystem(name: "Sam"), sys, "the same every turn, so it caches")
