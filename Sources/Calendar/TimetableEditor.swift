@@ -28,21 +28,7 @@ struct TimetableEditor: View {
                 Section {
                     TextField("Class", text: $row.slot.title).accessibilityIdentifier("timetable-title")
                     TextField("Room", text: Binding(get: { row.slot.place ?? "" }, set: { row.slot.place = $0.isEmpty ? nil : $0 }))
-                    HStack(spacing: 6) {
-                        ForEach(1...7, id: \.self) { d in
-                            let on = row.slot.days.contains(d)
-                            Button(Self.dayLetters[d - 1]) {
-                                if on { row.slot.days.removeAll { $0 == d } } else { row.slot.days = (row.slot.days + [d]).sorted() }
-                            }
-                            .font(.nx(.callout, .semibold))
-                            .frame(width: 34, height: 34)
-                            .background(on ? Theme.accent.opacity(0.2) : Color(uiColor: .tertiarySystemFill), in: Circle())
-                            .foregroundStyle(on ? Theme.accent : .secondary)
-                            .buttonStyle(.borderless)
-                            .accessibilityLabel(Self.dayNames[d - 1] + (on ? ", on" : ""))
-                            .accessibilityIdentifier("timetable-day-\(d)")
-                        }
-                    }
+                    TimetableDays(days: $row.slot.days)
                     DatePicker("Starts", selection: time($row.slot.start), displayedComponents: .hourAndMinute)
                     DatePicker("Ends", selection: time($row.slot.end), displayedComponents: .hourAndMinute)
                     Button("Take this period away", role: .destructive) { let id = row.id; rows.removeAll { $0.id == id } }
@@ -122,5 +108,35 @@ struct TimetableEditor: View {
         } catch {
             problem = (error as? SharedBackend.Failure)?.description ?? error.localizedDescription
         }
+    }
+}
+
+/// A period's seven day circles (their own view: written inline, the editor's builder took too long to type-check).
+private struct TimetableDays: View {
+    @Binding var days: [Int]
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(1...7, id: \.self) { d in day(d) }
+        }
+    }
+
+    private func day(_ d: Int) -> some View {
+        let on: Bool = days.contains(d)
+        let fill: Color = on ? Theme.accent.opacity(0.2) : Color(uiColor: .tertiarySystemFill)
+        let ink: Color = on ? Theme.accent : Color.secondary
+        let said: String = TimetableEditor.dayNames[d - 1] + (on ? ", on" : "")
+        return Button(TimetableEditor.dayLetters[d - 1]) { toggle(d) }
+            .font(.nx(.callout, .semibold))
+            .frame(width: 34, height: 34)
+            .background(fill, in: Circle())
+            .foregroundStyle(ink)
+            .buttonStyle(.borderless)
+            .accessibilityLabel(said)
+            .accessibilityIdentifier("timetable-day-\(d)")
+    }
+
+    private func toggle(_ d: Int) {
+        if days.contains(d) { days.removeAll { $0 == d } } else { days = (days + [d]).sorted() }
     }
 }

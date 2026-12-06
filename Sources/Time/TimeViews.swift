@@ -136,7 +136,6 @@ struct TaskTimeSection: View {
             if all.count > 8 { Text("\(all.count - 8) more on the Time screen").font(.nx(.caption)).foregroundStyle(.secondary) }
             Button { sheet = .add(task.id, day: store.today) } label: { Label("Add time…", systemImage: "plus.circle") }
                 .sheet(item: $sheet) { m in SessionSheet(mode: m) }
-        .sheet(isPresented: $goalsOpen) { WeeklyGoalsSheet() }
         } header: { Text("Time") }
     }
 }
@@ -420,6 +419,7 @@ struct TimeView: View {
         }
         .sheet(isPresented: $pickTask) { TaskPickSheet(day: shown) { id in DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { sheet = .add(id, day: shown) } } }
         .sheet(item: $sheet) { m in SessionSheet(mode: m) }
+        .sheet(isPresented: $goalsOpen) { WeeklyGoalsSheet() }
         .alert("What did you get done?", isPresented: Binding(get: { noting != nil }, set: { if !$0 { noting = nil } })) {
             TextField("Q1–5, notes on R3.2…", text: $note)
             Button("Keep it") { if let e = noting { tracker.setNote(e, note, store: store) }; noting = nil }
