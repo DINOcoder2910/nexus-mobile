@@ -492,7 +492,10 @@ struct RootView: View {
 
     /// The screen and the pages opened from it, with Back between them.
     private var detailStack: some View {
-        NavigationStack(path: $detailPath) {
+        // read here, in the body, so a Claude opened from outside SwiftUI (the Learn page's web view) redraws the column; the binding's
+        // getter alone is read by the inspector later, where nothing watches it
+        let claudeBeside = claude.presented != nil && screen != .claude && store.openBoard == nil
+        return NavigationStack(path: $detailPath) {
             detail
                 .claudeColumnButton(screen ?? .today, store: store, looking: lookingName)
                 .onAppear { DetailTop.shown = nil }
@@ -506,7 +509,7 @@ struct RootView: View {
         .onChange(of: detailPath) { old, new in NavTrace.note("path \(old.count) -> \(new.count)") }
 
         .id(DetailKey(screen: screen, round: detailRound))
-        .inspector(isPresented: Binding(get: { claude.presented != nil && screen != .claude && store.openBoard == nil }, set: { if !$0 { claude.presented = nil } })) {
+        .inspector(isPresented: Binding(get: { claudeBeside }, set: { if !$0 { claude.presented = nil } })) {
             // its own header row in view (an inspector's toolbar items would join the screen's toolbar, even while it is closed)
             Group {
                 if let key = claude.presented {

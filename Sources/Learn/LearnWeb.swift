@@ -26,7 +26,9 @@ struct LearnView: View {
 
     private func handle(_ m: [String: Any]) {
         if let words = m["claude"] as? String {
-            ClaudeChatSession.open(conversation: "learn", looking: "Learn · \(workstream.name)", draft: words)
+            // after the web view's tap has finished, as a SwiftUI button's open would be
+            let looking = "Learn · \(workstream.name)"
+            Task { @MainActor in ClaudeChatSession.open(conversation: "learn", looking: looking, draft: words) }
         } else if let board = m["board"] as? String, !board.isEmpty {
             var t = NexusStore.BoardTarget(path: board)
             t.tutor = m["tutor"] as? Bool ?? false
