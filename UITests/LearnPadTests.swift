@@ -25,11 +25,11 @@ final class LearnPadTests: XCTestCase {
 
     /// a button in the web page whose name holds the words
     func webButton(_ words: String) -> XCUIElement {
-        app.webViews.buttons.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+        app.webViews.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", words)).firstMatch
     }
 
     func webText(_ words: String) -> XCUIElement {
-        app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+        app.webViews.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", words)).firstMatch
     }
 
     func launch(_ args: [String]) {
