@@ -367,6 +367,13 @@ final class BoardBar: UIView {
                 k.showsMenuAsPrimaryAction = true
                 rowStack.addArrangedSubview(k)
             }
+            if t == .highlighter {
+                // a highlight that runs roughly straight is laid straight (BoardController+Tidy.swift)
+                rowStack.addArrangedSubview(divider())
+                let straight = choice("Highlights", [("Straight lines", true), ("As drawn", false)], BoardTidy.straightOn) { BoardTidy.straightOn = $0 }
+                straight.accessibilityIdentifier = "mark-straight"
+                rowStack.addArrangedSubview(straight)
+            }
             if t == .shapes {
                 rowStack.addArrangedSubview(divider())
                 rowStack.addArrangedSubview(label("Shapes snap as you draw. Or add one:"))
@@ -388,6 +395,13 @@ final class BoardBar: UIView {
                     })
                 }
             }
+            // a quick back-and-forth with the pen over ink takes it away (BoardController+Tidy.swift)
+            rowStack.addArrangedSubview(divider())
+            let scratch = choice("Scratch out with the pen", [("Scratch out: on", true), ("Scratch out: off", false)], BoardTidy.scratchOn) {
+                BoardTidy.scratchOn = $0
+            }
+            scratch.accessibilityIdentifier = "scratch-out"
+            rowStack.addArrangedSubview(scratch)
         } else if t == .space {
             rowStack.addArrangedSubview(label(tools.spaceDirection == .follow ? "Drag down or right for room, back to close it." : "Drag down for room, up to close it."))
             // each option a pill showing its choice; its menu names the option and offers the others (defaults as approved)

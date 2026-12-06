@@ -145,7 +145,10 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     // the pen panel's extras (BoardController+PenExtras.swift): the lasso's path being drawn, the strokes it holds, copying a pen
     var lassoTrace: [CGPoint] = []
     var lassoMoved = false
-    var lassoPick: LassoPick?
+    var lassoPick: LassoPick? { didSet { placeLassoGrips() } }
+    // turning and sizing the lassoed ink (BoardController+Tidy.swift)
+    let turnGrip = LassoGrip(.turn), sizeGrip = LassoGrip(.size)
+    var gripDrag: GripDrag?
     var copyBanner: UIView?
     let pickRing = CAShapeLayer()
     let undoToast = UndoToast()
@@ -565,6 +568,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         writing?.place()
         paintLinks()
         if spaceLive != nil { placeSpaceInk() }
+        placeLassoGrips()
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) { syncWorld() }
