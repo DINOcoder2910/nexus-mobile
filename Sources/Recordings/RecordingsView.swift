@@ -357,7 +357,7 @@ struct RecordingPage: View {
                     Task { await rec.process(path); load() }
                 }
             } footer: {
-                Text("Accepting writes the summary beside the recording, adds the ticked tasks" + (p.classNotes != nil ? " and the teaching notes" : "") + ". Undo on the bar takes it back.")
+                Text("Accepting writes the summary beside the recording, adds the ticked tasks" + (p.classNotes != nil ? ", the teaching notes, the class's page and its ticked flashcards" : "") + ". Undo on the bar takes it back.")
             }
         }
     }
@@ -380,6 +380,7 @@ struct RecordingPage: View {
         }
         if !p.dates.isEmpty { datesSection(p.dates) }
         if let c = p.classNotes { classSection(c, teachingToggle: false) }
+        classFiledSection(f)
     }
 
     private func datesSection(_ dates: [Recordings.ProposedDate]) -> some View {
@@ -412,6 +413,51 @@ struct RecordingPage: View {
                     Toggle("Add to \(w.name)'s teaching notes", isOn: Binding(get: { proposal?.takeTeaching ?? true }, set: { proposal?.takeTeaching = $0 }))
                 }
             } header: { Text("How it was taught") } footer: { Text("The tutor reads these to explain things the way your class does.") }
+        }
+        if teachingToggle, let w = store.workstream(proposal?.subject), w.kind != "inbox" {
+            classPageSection(c, w)
+        }
+    }
+
+    /// A class's page in its subject's notebook and its flashcards (as the laptop's, Dec 2): tick the cards to keep.
+    @ViewBuilder
+    private func classPageSection(_ c: Recordings.ClassNotes, _ w: Workstream) -> some View {
+        if !c.cards.isEmpty {
+            Section {
+                ForEach(c.cards.indices, id: \.self) { i in
+                    Toggle(isOn: Binding(get: { proposal?.classNotes?.cards[i].take ?? false }, set: { proposal?.classNotes?.cards[i].take = $0 })) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(c.cards[i].front)
+                            Text(c.cards[i].back).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    .accessibilityIdentifier("rec-card")
+                }
+            } header: { Text("Flashcards") } footer: { Text("The ticked ones go into \(w.name)'s “From classes” deck, tagged with the unit.") }
+        }
+        Section {
+            Toggle("Put it on a page in \(w.name)", isOn: Binding(get: { proposal?.takeBoard ?? true }, set: { proposal?.takeBoard = $0 }))
+                .accessibilityIdentifier("rec-take-board")
+        } footer: { Text("A page in the subject's notebook, under Classes: the notes, the pictures and the transcript.") }
+    }
+
+    /// Where a filed class went: its page (open it) and how many flashcards went into the deck.
+    @ViewBuilder
+    private func classFiledSection(_ f: Recordings.Filed) -> some View {
+        if f.board != nil || f.cards > 0 {
+            Section("Filed in the subject") {
+                if let b = f.board {
+                    Button { store.openBoard = .init(path: b) } label: {
+                        Label((b as NSString).lastPathComponent.replacingOccurrences(of: ".board", with: ""), systemImage: "book.pages")
+                    }
+                    .accessibilityIdentifier("rec-class-page")
+                }
+                if f.cards > 0 {
+                    let s: String = f.cards == 1 ? "" : "s"
+                    Label("\(f.cards) flashcard\(s) in “From classes”", systemImage: "rectangle.on.rectangle.angled")
+                        .accessibilityIdentifier("rec-class-cards")
+                }
+            }
         }
     }
 
