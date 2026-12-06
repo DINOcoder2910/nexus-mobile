@@ -39,6 +39,8 @@ struct ClaudeChatView: View {
         .toolbar { if !inColumn { toolbar(c) } }
         .sheet(isPresented: $showEarlier) { EarlierConversations(conversation: conversation) }
         .onAppear { if let context { c.context = context } }
+        // the conversation closed: talking stops with it (the microphone never stays on unseen)
+        .onDisappear { if TalkSession.shared.phase != .off && TalkSession.shared.key == conversation { TalkSession.shared.stop() } }
     }
 
     // MARK: header
@@ -234,6 +236,7 @@ struct ClaudeChatView: View {
     private func inputBar(_ c: ClaudeConversation) -> some View {
         @Bindable var c = c
         return VStack(spacing: 6) {
+            TalkStrip(conversation: conversation)
             if c.pendingCount > 1 && wide {
                 HStack {
                     Text("\(c.pendingCount) changes wait for you").font(.nx(.caption)).foregroundStyle(.secondary)
@@ -262,6 +265,14 @@ struct ClaudeChatView: View {
                     .submitLabel(.send)
                     .onSubmit { send(c) }
                     .accessibilityIdentifier("claude-input")
+                // Talk to Claude (TalkSession): talk freely, say "go" to send
+                Button { TalkSession.shared.toggle(conversation) } label: {
+                    Image(systemName: TalkSession.shared.phase == .off ? "mic.circle" : "mic.circle.fill").font(.nx(.title))
+                }
+                .tint(TalkSession.shared.phase == .off ? Theme.claude : Color.red)
+                .disabled(!store.snapshot.isDataFolder)
+                .accessibilityLabel(TalkSession.shared.phase == .off ? "Talk to Claude" : "Stop talking")
+                .accessibilityIdentifier("claude-talk")
                 if c.busy {
                     Button { c.stop() } label: { Image(systemName: "stop.circle.fill").font(.nx(.title)) }
                         .tint(Theme.late)

@@ -27,7 +27,39 @@ final class SharedCasesTests: XCTestCase {
 
     /// Every rule folder is one this file runs (a new rule needs a runner here and in the laptop's dev/unit-shared.mjs).
     func testTheRules() {
-        XCTAssertEqual(dirs(shared), ["capture", "capture-kind", "day-order-file", "fsrs", "order", "recordings", "repeat", "tutor"])
+        XCTAssertEqual(dirs(shared), ["capture", "capture-kind", "day-order-file", "fsrs", "order", "recordings", "repeat", "talk", "tutor"])
+    }
+
+    /// talk/cases.json: Talk to Claude's words (the backend's talkRead and talkSpeakable, through the core; no Swift copy).
+    func testTalk() throws {
+        let c = try cases("talk")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("talk-\(UUID().uuidString)", isDirectory: true)
+        try SampleFolder.make(at: root, today: "2026-12-06")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let backend = SharedBackend()
+        for x in c["read"]?.array ?? [] {
+            let text = x["text"]?.string ?? ""
+            var args: [(String, JSONValue)] = [("text", .string(text)), ("waiting", .bool(x["waiting"]?.bool ?? false)), ("reading", .bool(x["reading"]?.bool ?? false))]
+            if let w = x["words"] { args.append(("words", w)) }
+            let got = try backend.call("talkRead", args, folder: root)
+            for (k, v) in x["expect"]?.object ?? [] {
+                XCTAssertEqual(canon(got[k] ?? .null), canon(v), "read \(text): \(k)")
+            }
+        }
+        for x in c["wake"]?.array ?? [] {
+            let text = x["text"]?.string ?? ""
+            let got = try backend.call("talkRead", [("text", .string(text))], folder: root)
+            XCTAssertEqual(canon(got["wake"] ?? .null), canon(x["expect"] ?? .null), "wake \(text)")
+        }
+        for x in c["echo"]?.array ?? [] {
+            let heard = x["heard"]?.string ?? ""
+            let got = try backend.call("talkRead", [("text", .string(heard)), ("spoken", .string(x["reading"]?.string ?? ""))], folder: root)
+            XCTAssertEqual(got["echo"]?.bool, x["expect"]?.bool, "echo \(heard)")
+        }
+        for x in c["speakable"]?.array ?? [] {
+            let got = try backend.call("talkSpeakable", [("text", .string(x["text"]?.string ?? ""))], folder: root)
+            XCTAssertEqual(canon(got["lines"] ?? .null), canon(x["expect"] ?? .null), "speakable")
+        }
     }
 
     /// capture-kind/cases.json: a captured line as a task or an idea (Ideas.captureKind; the laptop's ideas.js captureKind).
