@@ -161,6 +161,30 @@ final class WorkstreamEditTests: XCTestCase {
         XCTAssertFalse(has("projects/nexus/notes.md"))
     }
 
+    /// The laptop's `a_decision_is_changed_or_taken_out_where_it_is` (workstreams.rs), then the write with Undo.
+    func testADecisionIsChangedOrTakenOutWhereItIs() throws {
+        typealias T = WorkstreamText
+        let t = "# Chem\n\n## Decisions\n\n- 2026-11-01 First\n* Undated one\n\n## Later\n\n- 2026-11-01 First\n"
+        XCTAssertEqual(T.editDecision(t, date: "2026-11-01", "First", to: "First, and why"),
+                       "# Chem\n\n## Decisions\n\n- 2026-11-01 First, and why\n* Undated one\n\n## Later\n\n- 2026-11-01 First\n")
+        XCTAssertEqual(T.editDecision(t, date: nil, "Undated one", to: "Renamed\nline"),
+                       "# Chem\n\n## Decisions\n\n- 2026-11-01 First\n* Renamed line\n\n## Later\n\n- 2026-11-01 First\n")
+        XCTAssertEqual(T.editDecision(t, date: "2026-11-01", "First", to: ""), "# Chem\n\n## Decisions\n\n* Undated one\n\n## Later\n\n- 2026-11-01 First\n")
+        XCTAssertNil(T.editDecision(t, date: "2026-11-02", "First", to: "x"), "a different day is a different decision")
+        XCTAssertNil(T.editDecision(t, date: nil, "Gone", to: ""))
+        XCTAssertEqual(T.editDecision("## Decisions\r\n- 2026-11-01 A\r\n", date: "2026-11-01", "A", to: "B"), "## Decisions\r\n- 2026-11-01 B\r\n")
+
+        let w = snap().workstreams["nexus"]!
+        _ = try ed.decision(w, "Ship on Sundays", date: "2026-11-23", in: snap())
+        let c = try ed.changeDecision(w, date: "2026-11-23", "Ship on Sundays", to: "Ship on Saturdays", in: snap())
+        XCTAssertEqual(text("projects/nexus/notes.md"), "## Decisions\n\n- 2026-11-23 Ship on Saturdays\n")
+        try TaskEditor(root: dir).undo(c)
+        XCTAssertEqual(text("projects/nexus/notes.md"), "## Decisions\n\n- 2026-11-23 Ship on Sundays\n")
+        _ = try ed.changeDecision(w, date: "2026-11-23", "Ship on Sundays", to: " ", in: snap())
+        XCTAssertEqual(T.decisions(text("projects/nexus/notes.md")), [])
+        XCTAssertThrowsError(try ed.changeDecision(w, date: "2026-11-23", "Ship on Sundays", to: "x", in: snap()), "it isn't there any more")
+    }
+
     func testSessionNames() {
         XCTAssertEqual(WorkstreamText.datedNoteName(date: "2026-10-30", title: "Essays: round 2?"), "2026-10-30 Essays round 2.md")
         XCTAssertEqual(WorkstreamText.datedNoteName(date: "2026-10-30", title: "  "), "2026-10-30.md")
