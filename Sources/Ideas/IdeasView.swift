@@ -4,6 +4,7 @@ import NexusCore
 /// The Ideas screen (the sidebar's Ideas row; on the iPhone in More): add an idea (type or dictate), Claude sorts the new ones into
 /// topics, and on each idea Claude or Me. The laptop shows the same file on its Customize screen (nexus docs/guide.md "Ideas").
 /// Its Atlas tab (AtlasView) is the daily run's map of Nexus, findings and ideas for improving it, each one an Add to Ideas away.
+/// At the top, Roadmap (RoadmapSections): the user's asks by where they stand, as on the laptop.
 struct IdeasView: View {
     @Environment(NexusStore.self) private var store
     @State private var model = IdeasModel()
@@ -38,7 +39,7 @@ struct IdeasView: View {
         if words.isEmpty { return items }
         var hit = Set<String>()
         for x in items {
-            let hay = [x.title ?? "", x.text, x.note ?? "", x.reply ?? ""].joined(separator: " ").folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            let hay = [x.title ?? "", x.text, x.note ?? "", x.reply ?? "", Roadmap.get(x, "waits") ?? "", Roadmap.get(x, "next") ?? "", Roadmap.get(x, "owner") ?? ""].joined(separator: " ").folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
             if words.allSatisfy({ hay.contains($0) }) { hit.insert(x.id) }
         }
         var keep = hit
@@ -51,7 +52,9 @@ struct IdeasView: View {
     }
 
     @ViewBuilder private var list: some View {
-        let g = Ideas.group(Self.found(model.items, find))
+        // Roadmap's open asks stand at the top by where they stand (RoadmapSections), shown once: not again in a topic
+        let shown = Self.found(model.items, find)
+        let g = Ideas.group(shown.filter { !Roadmap.isAsk($0) })
         ScrollViewReader { proxy in
         List {
             Section {
@@ -83,6 +86,7 @@ struct IdeasView: View {
                 }
                 if let e = model.error { Text(e).font(.nx(.callout)).foregroundStyle(Theme.late) }
             }
+            RoadmapSections(model: model, asks: shown)
             if !g.waiting.isEmpty {
                 Section { ForEach(g.waiting) { x in row(x, repeats: []) } } header: { Text("New · \(g.waiting.count)").foregroundStyle(Theme.accent) }
             }
@@ -92,7 +96,7 @@ struct IdeasView: View {
             if !g.done.isEmpty {
                 Section("Done · \(g.done.count)") { ForEach(g.done) { r in row(r.idea, repeats: r.repeats) } }
             }
-            if model.loaded && g.waiting.isEmpty && g.topics.isEmpty && (g.done.isEmpty || find.isEmpty) {
+            if model.loaded && g.waiting.isEmpty && g.topics.isEmpty && (g.done.isEmpty || find.isEmpty) && !shown.contains(where: Roadmap.isAsk) {
                 Text(!find.isEmpty ? "No idea holds “\(find)”." : model.items.isEmpty ? "Nothing yet. Write down the first idea above." : "Nothing open.")
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("ideas.none")

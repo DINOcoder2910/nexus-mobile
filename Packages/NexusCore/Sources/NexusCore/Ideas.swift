@@ -29,7 +29,11 @@ public struct Idea: Equatable, Sendable, Identifiable {
     /// Keys of the user's own, kept as written (key, YAML for its value).
     public var extra: [Extra] = []
 
-    public struct Extra: Equatable, Sendable { public var key: String; public var yaml: String }
+    public struct Extra: Equatable, Sendable {
+        public var key: String
+        public var yaml: String
+        public init(key: String, yaml: String) { self.key = key; self.yaml = yaml }
+    }
 
     public init(id: String, text: String) { self.id = id; self.text = text }
     public var shownTitle: String { (title?.isEmpty == false ? title : nil) ?? text }
