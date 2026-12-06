@@ -257,9 +257,10 @@ struct RootView: View {
         }
         .sheet(item: $store.capture) { start in CaptureSheet(start: start) }
         // the one box (⌘K, the sidebar's magnifier, the iPhone's Go anywhere row): a place opens as if picked in the sidebar
-        .sheet(isPresented: $store.goAnywhere) { GoAnywhereSheet(go: { screen = $0 }) }
+        .sheet(isPresented: $store.goAnywhere) { GoAnywhereSheet(go: { screen = $0 }, run: { runShortcut($0) }) }
         .sheet(isPresented: $store.sayIt) { SayItSheet() }
         .sheet(item: $store.feedback) { start in FeedbackSheet(start: start) }
+        .sheet(isPresented: $store.shutDown) { EveningShutdownSheet() }
         .onChange(of: store.openBoard?.id) { old, now in
             // the main window's board, remembered for a launch after iPadOS closed Nexus (LastBoard)
             if start == nil { LastBoard.remember(store.openBoard?.path) }
@@ -698,6 +699,15 @@ struct RootView: View {
             ShortcutCenter.shared.notebookRequest += 1
         case "app.undo": store.undo()
         case "app.goAnywhere": store.goAnywhere = true
+        // the box's own commands (no key of their own)
+        case "app.shutdown": store.shutDown = true
+        case "app.editSidebar":
+            columns = .all
+            SidebarLayoutModel.shared.editing = true
+        case "app.reload":
+            store.reload()
+            store.toast = NexusStore.Toast(message: "Read the data folder again")
+        case "app.stopTimer": TimeTracker.shared.stop(store: store)
         default: break
         }
     }

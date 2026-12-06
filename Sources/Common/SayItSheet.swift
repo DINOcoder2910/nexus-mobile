@@ -15,6 +15,15 @@ struct SayItSheet: View {
     @State private var plan: SayIt.Plan?
     @State private var added: [String] = []
     @State private var problem: String?
+    /// What filing changed, file by file (nil before: the file was made), so one Undo takes it all back.
+    @State private var undo: [FileBefore] = []
+    @State private var undone: String?
+
+    struct FileBefore {
+        let file: String
+        let before: String?
+        let after: String
+    }
     @FocusState private var typing: Bool
 
     var body: some View {
@@ -53,6 +62,13 @@ struct SayItSheet: View {
                         ForEach(added, id: \.self) { a in
                             Label(a, systemImage: a.hasPrefix("Idea: ") ? "lightbulb" : "checkmark.circle")
                                 .accessibilityIdentifier("sayit-added")
+                        }
+                        if !undo.isEmpty {
+                            Button { takeBack() } label: { Label("Undo all of it", systemImage: "arrow.uturn.backward") }
+                                .accessibilityIdentifier("sayit-undo")
+                        }
+                        if let undone {
+                            Text(undone).font(.nx(.callout)).foregroundStyle(Kit.muted).accessibilityIdentifier("sayit-undone")
                         }
                         if !plan.rest.isEmpty {
                             VStack(alignment: .leading, spacing: 4) {
@@ -132,6 +148,8 @@ struct SayItSheet: View {
         }
         guard let p = SayIt.read(reply) else { problem = "Claude's answer couldn't be read. Try again."; return }
         problem = nil
+        let files = Self.touchable(store.snapshot)
+        let before = files.map { (f: String) -> String? in try? FolderAccess.read(store.folder.appendingPathComponent(f)) }
         var out: [String] = []
         for t in p.tasks {
             if let a = addTask(t) { out.append(a) }
@@ -140,6 +158,32 @@ struct SayItSheet: View {
         added = out
         plan = p
         said = ""
+        undone = nil
+        undo = zip(files, before).compactMap { f, b in
+            guard let a = try? FolderAccess.read(store.folder.appendingPathComponent(f)), a != b else { return nil }
+            return FileBefore(file: f, before: b, after: a)
+        }
+    }
+
+    /// The files filing can change: the Inbox, every list of tasks, Ideas.
+    static func touchable(_ s: Snapshot) -> [String] {
+        ["inbox.yaml", Ideas.file] + s.workstreams.values.map(\.tasksFile).sorted()
+    }
+
+    /// Take back everything Say it filed: each file as it was, unless it changed again since (then it is left, and said so).
+    private func takeBack() {
+        var left: [String] = []
+        let files = undo.map(\.file)
+        for k in undo {
+            let url = store.folder.appendingPathComponent(k.file)
+            guard (try? FolderAccess.read(url)) == k.after else { left.append(k.file); continue }
+            if let b = k.before { try? FolderAccess.write(url, b) } else { try? FileManager.default.removeItem(at: url) }
+        }
+        undo = []
+        added = []
+        undone = left.isEmpty ? "Undone. Nothing Say it filed is left." : "Undone, except \(left.joined(separator: ", ")), which changed since."
+        store.reload()
+        store.didWrite(listChanged: true, touched: files)
     }
 
     /// One task as the capture sheet adds it, under the subject Claude named (else where its words land).

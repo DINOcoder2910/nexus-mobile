@@ -1,4 +1,4 @@
-// covers: Sources/Search/GoAnywhereSheet.swift, Sources/Search/BoardSearchView.swift, Sources/Shell/Sidebar.swift, Sources/Calendar/CalendarView.swift, Sources/Common/CaptureSheet.swift, Sources/Shortcuts/ShortcutRegistry.swift, Sources/Common/SayItSheet.swift, Sources/Study/ExamsView.swift, NC/{GoAnywhere,SayIt}.swift
+// covers: Sources/Search/GoAnywhereSheet.swift, Sources/Search/BoardSearchView.swift, Sources/Shell/Sidebar.swift, Sources/Calendar/CalendarView.swift, Sources/Common/CaptureSheet.swift, Sources/Shortcuts/ShortcutRegistry.swift, Sources/Common/SayItSheet.swift, Sources/Study/ExamsView.swift, Sources/Time/TimeViews.swift, Sources/Screens/YourDay.swift, NC/{GoAnywhere,SayIt}.swift
 import XCTest
 import UIKit
 
@@ -150,6 +150,52 @@ extension GoAnywherePadTests {
         XCTAssertTrue(filed.waitForExistence(timeout: 10), "nothing was filed")
         XCTAssertGreaterThanOrEqual(app.descendants(matching: .any).matching(identifier: "sayit-added").count, 3, "two tasks and an idea")
         shot("sayit-filed")
+        // one tap takes it all back
+        let undo = app.buttons["sayit-undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 3), "no Undo after filing")
+        undo.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["sayit-undone"].firstMatch.waitForExistence(timeout: 5), "Undo said nothing")
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "sayit-added").count, 0, "the filed list stayed after Undo")
+        shot("sayit-undone")
+    }
+
+    /// Words inside a note (Physics HL's notes.md: "Do past papers on Sundays") are found, as the laptop's Ctrl K finds them.
+    func testFoundInsideNotes() {
+        open("papers on sundays")
+        let hit = app.buttons["go-file"].firstMatch
+        XCTAssertTrue(hit.waitForExistence(timeout: 10), "the box didn't find the words inside Physics HL's notes")
+        shot("found-inside")
+    }
+
+    /// A weekly goal set on the iPad: Time › Weekly goals › Chemistry HL › 5 h shows that subject as 0m / 5h this week.
+    func testWeeklyGoalFromTime() {
+        open("time")
+        pick("go-p-time", "Time")
+        let menu = app.buttons["time-goal-set"].firstMatch
+        for _ in 0..<4 where !(menu.exists && menu.isHittable) { app.swipeUp() }
+        XCTAssertTrue(menu.waitForExistence(timeout: 5), "Time has no Weekly goals")
+        menu.tap()
+        let chem = app.buttons["goal-chemistry-hl"].firstMatch
+        XCTAssertTrue(chem.waitForExistence(timeout: 5), "Weekly goals doesn't list Chemistry HL")
+        shot("time-goals")
+        chem.tap()
+        let five = app.buttons["5 h"].firstMatch
+        XCTAssertTrue(five.waitForExistence(timeout: 5), "no 5 h goal")
+        five.tap()
+        let picked = expectation(for: NSPredicate(format: "label CONTAINS '5h'"), evaluatedWith: chem)
+        wait(for: [picked], timeout: 5)
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["time-ws-goal"].firstMatch.waitForExistence(timeout: 5), "the goal didn't show")
+        shot("time-goal")
+    }
+
+    /// The laptop's commands in the box: Shut down the day opens the evening shutdown.
+    func testCommandsInTheBox() {
+        open("shut down")
+        shot("commands")
+        pick("go-cmd-shutdown", "Shut down the day")
+        XCTAssertTrue(app.navigationBars["Shut down the day"].firstMatch.waitForExistence(timeout: 8), "Shut down the day didn't open")
+        shot("command-shutdown")
     }
 
     /// Exams, from the box: each class subject with its exam or Set the day.

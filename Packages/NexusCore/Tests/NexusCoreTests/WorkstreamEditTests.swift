@@ -128,6 +128,20 @@ final class WorkstreamEditTests: XCTestCase {
         XCTAssertEqual(text("projects/nexus/workstream.yaml"), "id: nexus\nname: Nexus\nstatus: active\ncolor: rose\n")
     }
 
+    /// a weekly goal set on the iPad is the line the laptop's wsWeekGoal writes, read back as minutes; none takes the line off
+    func testWeekGoal() throws {
+        let c = try ed.weekGoal(snap().workstreams["chem"]!, 300, in: snap())
+        XCTAssertEqual(text("classes/chem/workstream.yaml"), "# chemistry\nid: chem\nname: Chemistry HL\ncolor: green\nstatus: active\nweek_goal: 300\n")
+        XCTAssertEqual(snap().workstreams["chem"]?.weekGoal, 300)
+        XCTAssertEqual(c.message, "Chemistry HL: 5 h a week")
+        _ = try ed.weekGoal(snap().workstreams["chem"]!, 90, in: snap())
+        XCTAssertEqual(snap().workstreams["chem"]?.weekGoal, 90)
+        _ = try ed.weekGoal(snap().workstreams["chem"]!, nil, in: snap())
+        XCTAssertNil(snap().workstreams["chem"]?.weekGoal)
+        XCTAssertFalse(text("classes/chem/workstream.yaml").contains("week_goal"))
+        XCTAssertThrowsError(try ed.weekGoal(snap().workstreams["chem"]!, 7000, in: snap()))
+    }
+
     func testDecisionsGoUnderTheirHeading() throws {
         typealias T = WorkstreamText
         XCTAssertEqual(T.addDecision("", date: "2026-11-23", "Drop it"), "## Decisions\n\n- 2026-11-23 Drop it\n")
