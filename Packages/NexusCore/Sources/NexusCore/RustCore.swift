@@ -49,6 +49,32 @@ public enum RustCore {
     /// Check my work or a picture of a question; else Sonnet.
     public static func autoModel(words: String, check: Bool, image: Bool) -> String { tutorAutoModel(words: words, check: check, image: image) }
 
+    // MARK: the recipe banks (nexus core tutor/recipes.rs: the 75 of the laptop's 100 built-in recipes the iPad draws)
+
+    /// One recipe as Demos lists it.
+    public struct Recipe: Equatable, Identifiable {
+        public var name: String
+        public var about: String
+        /// chemistry, maths, physics, engineering or economics
+        public var subject: String?
+        public var id: String { name }
+    }
+    /// The bank a board belongs to by its path (a folder named for a subject: "Chemistry HL/…" chemistry), nil for none.
+    public static func recipeSubject(path: String) -> String? { tutorRecipeSubject(path: path) }
+    /// What Demos lists: the recipes the iPad plays, the subject's banks first.
+    public static func recipeDemos(subject: String?) -> [Recipe] {
+        (json(tutorRecipeDemos(subject: subject))?["recipes"]?.array ?? []).compactMap { r in
+            guard let n = r["name"]?.string else { return nil }
+            return Recipe(name: n, about: r["about"]?.string ?? "", subject: r["subject"]?.string)
+        }
+    }
+    /// A turn's `<recipes>` block: the board's subject's recipes (all of them for none).
+    public static func recipeListing(subject: String?) -> String { tutorRecipeListing(subject: subject) }
+    /// Text of a reply with its whole recipe steps written out as their sentences and steps.
+    public static func expandRecipes(_ text: String) -> String { text.contains("\"recipe\"") ? tutorRecipeExpand(text: text) : text }
+    /// A recipe played as a reply would have written it ("" when there is none of that name).
+    public static func playRecipe(_ name: String, id: String) -> String { tutorRecipePlay(name: name, id: id, args: "") }
+
     // MARK: Check my maths
 
     /// Lines of working checked by the computer (the core's tutor/maths.rs), never guessed by a model: each written line against the
@@ -133,10 +159,31 @@ public final class TutorReader {
     public var sentences: Int { Int(core.sentences()) }
 
     /// More of the reply -> the events it completes.
-    public func push(_ piece: String) -> [TutorEvent] { RustCore.events(core.push(piece: piece), refused: &refused) }
+    public func push(_ piece: String) -> [TutorEvent] {
+        held += piece
+        let cut = Self.safeEnd(held)
+        let ready = String(held[..<cut])
+        held = String(held[cut...])
+        return ready.isEmpty ? [] : RustCore.events(core.push(piece: RustCore.expandRecipes(ready)), refused: &refused)
+    }
 
     /// The reply is complete: the rest of it. A step cut off by the end is dropped.
-    public func end() -> [TutorEvent] { RustCore.events(core.end(), refused: &refused) }
+    public func end() -> [TutorEvent] {
+        let rest = held
+        held = ""
+        let more = rest.isEmpty ? [] : RustCore.events(core.push(piece: RustCore.expandRecipes(rest)), refused: &refused)
+        return more + RustCore.events(core.end(), refused: &refused)
+    }
+
+    /// Text not yet handed to the core: a step still being written (it may be a recipe, written out only once it is whole) or a tag
+    /// cut off part way.
+    var held = ""
+    /// Where the text that can go to the core now ends: before an open `<step>`, else before a `<` with no `>` after it.
+    static func safeEnd(_ s: String) -> String.Index {
+        if let open = s.range(of: "<step>", options: .backwards), s.range(of: "</step>", range: open.upperBound..<s.endIndex) == nil { return open.lowerBound }
+        if let lt = s.lastIndex(of: "<"), s[lt...].firstIndex(of: ">") == nil { return lt }
+        return s.endIndex
+    }
 
     /// What the voice should say for one piece of prose.
     public static func speakable(_ s: String) -> String { RustCore.speakable(s) }

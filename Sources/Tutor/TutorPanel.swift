@@ -115,6 +115,7 @@ struct TutorPanel: View {
     @AppStorage(BoardTutor.pickKey) private var modelPick = "auto"
     /// Check my maths' sheet (MathsCheck.swift)
     @State private var maths = false
+    @State private var demos = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -387,6 +388,13 @@ struct TutorPanel: View {
                     TutorChip(title: "Hint", symbol: "questionmark.bubble", label: "Give me a hint") { tutor.hint() }
                 }
                 TutorChip(title: "Try one", symbol: "square.and.pencil", label: "Try one") { tutor.practice() }
+                // the recipe bank: a demonstration played on the board at once, without asking Claude
+                TutorChip(title: "Demos", symbol: "square.on.circle", label: "Demos: play one without asking Claude") { demos = true }
+                    .accessibilityIdentifier("tutor-demos")
+                    .popover(isPresented: $demos) {
+                        DemoList(subject: tutor.recipeSubject) { r in demos = false; tutor.playDemo(r) }
+                            .frame(minWidth: 360, idealWidth: 400, minHeight: 420, idealHeight: 560)
+                    }
                 if tutor.canReplay {
                     TutorChip(title: "Replay", symbol: "play.rectangle", label: "Replay the explanations", action: onReplay)
                 }
@@ -930,5 +938,50 @@ struct TutorPill: View {
             if let y = tutor.yourTurn { return BoardTutor.cleanTurn(y) }
             return tutor.problem ?? "Tap to open the chat"
         }
+    }
+}
+
+/// Demos: the recipe bank (nexus core tutor/recipes.rs, the ones the iPad draws), the board's subject first, found by its words; one
+/// pressed is played on the board at once without asking Claude (the laptop's tutor panel Demos).
+struct DemoList: View {
+    var subject: String?
+    var onPlay: (RustCore.Recipe) -> Void
+    @State private var find = ""
+    @State private var all: [RustCore.Recipe] = []
+
+    private var shown: [RustCore.Recipe] {
+        let words = find.lowercased().split(separator: " ").map(String.init)
+        guard !words.isEmpty else { return all }
+        return all.filter { r in let t = (r.name + " " + r.about + " " + (r.subject ?? "")).lowercased(); return words.allSatisfy { t.contains($0) } }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Demos").font(.nx(.headline))
+                Text("Played on the board at once, without asking Claude.").font(.nx(.caption)).foregroundStyle(.secondary)
+            }
+            .padding([.horizontal, .top], 16).padding(.bottom, 8)
+            TextField("Find a demo", text: $find)
+                .textFieldStyle(.roundedBorder)
+                .accessibilityIdentifier("tutor-demos-find")
+                .padding(.horizontal, 16).padding(.bottom, 8)
+            List(shown) { r in
+                Button { onPlay(r) } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        HStack(spacing: 6) {
+                            Text(r.name.replacingOccurrences(of: "-", with: " ").capitalized(with: nil)).font(.nx(.subheadline, .semibold))
+                            if let sub = r.subject, sub != subject { Text(sub.capitalized).font(.nx(.caption2)).foregroundStyle(.secondary) }
+                        }
+                        Text(r.about).font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(2)
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("tutor-demo-" + r.name)
+            }
+            .listStyle(.plain)
+            .overlay { if shown.isEmpty { Text("No demo has those words.").font(.nx(.subheadline)).foregroundStyle(.secondary) } }
+        }
+        .onAppear { if all.isEmpty { all = RustCore.recipeDemos(subject: subject) } }
     }
 }

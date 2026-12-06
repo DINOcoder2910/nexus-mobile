@@ -2520,6 +2520,63 @@ public func tutorReadReply(text: String) -> String  {
 })
 }
 /**
+ * Demos: `{subject, recipes: [{name, about, subject, params}]}`, the recipes the iPad can play, the subject's banks first.
+ */
+public func tutorRecipeDemos(subject: String?) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_tutor_recipe_demos(
+        FfiConverterOptionString.lower(subject),uniffiCallStatus
+    )
+})
+}
+/**
+ * A reply (or the part of it that has come) with its whole recipe steps written out as the sentences and steps they stand for.
+ */
+public func tutorRecipeExpand(text: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_tutor_recipe_expand(
+        FfiConverterString.lower(text),uniffiCallStatus
+    )
+})
+}
+/**
+ * A turn's `<recipes>` block: the recipes of the board's subject (all of them for none) that the iPad draws.
+ */
+public func tutorRecipeListing(subject: String?) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_tutor_recipe_listing(
+        FfiConverterOptionString.lower(subject),uniffiCallStatus
+    )
+})
+}
+/**
+ * A recipe played as a reply would have written it, `args` a JSON object or empty; "" when there is none of that name.
+ */
+public func tutorRecipePlay(name: String, id: String, args: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_tutor_recipe_play(
+        FfiConverterString.lower(name),
+        FfiConverterString.lower(id),
+        FfiConverterString.lower(args),uniffiCallStatus
+    )
+})
+}
+/**
+ * The recipe bank a board belongs to by its path ("Chemistry HL/…" chemistry), None for a board of no subject.
+ */
+public func tutorRecipeSubject(path: String) -> String?  {
+    return try!  FfiConverterOptionString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_tutor_recipe_subject(
+        FfiConverterString.lower(path),uniffiCallStatus
+    )
+})
+}
+/**
  * What the voice says for one piece of prose (markdown taken out).
  */
 public func tutorSpeakable(text: String) -> String  {
@@ -2671,6 +2728,21 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_func_tutor_read_reply() != 58435) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_tutor_recipe_demos() != 33285) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_tutor_recipe_expand() != 52563) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_tutor_recipe_listing() != 6665) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_tutor_recipe_play() != 44712) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_tutor_recipe_subject() != 13196) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_func_tutor_speakable() != 53521) {

@@ -590,6 +590,31 @@ RustBuffer uniffi_nexus_core_ffi_fn_func_tutor_picture_widgets_prompt(RustCallSt
 RustBuffer uniffi_nexus_core_ffi_fn_func_tutor_read_reply(RustBuffer text, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_RECIPE_DEMOS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_RECIPE_DEMOS
+RustBuffer uniffi_nexus_core_ffi_fn_func_tutor_recipe_demos(RustBuffer subject, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_RECIPE_EXPAND
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_RECIPE_EXPAND
+RustBuffer uniffi_nexus_core_ffi_fn_func_tutor_recipe_expand(RustBuffer text, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_RECIPE_LISTING
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_RECIPE_LISTING
+RustBuffer uniffi_nexus_core_ffi_fn_func_tutor_recipe_listing(RustBuffer subject, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_RECIPE_PLAY
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_RECIPE_PLAY
+RustBuffer uniffi_nexus_core_ffi_fn_func_tutor_recipe_play(RustBuffer name, RustBuffer id, RustBuffer args, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_RECIPE_SUBJECT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_RECIPE_SUBJECT
+RustBuffer uniffi_nexus_core_ffi_fn_func_tutor_recipe_subject(RustBuffer path, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_SPEAKABLE
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_SPEAKABLE
 RustBuffer uniffi_nexus_core_ffi_fn_func_tutor_speakable(RustBuffer text, RustCallStatus *_Nonnull out_status
@@ -1054,6 +1079,36 @@ uint16_t uniffi_nexus_core_ffi_checksum_func_tutor_picture_widgets_prompt(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_READ_REPLY
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_READ_REPLY
 uint16_t uniffi_nexus_core_ffi_checksum_func_tutor_read_reply(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_RECIPE_DEMOS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_RECIPE_DEMOS
+uint16_t uniffi_nexus_core_ffi_checksum_func_tutor_recipe_demos(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_RECIPE_EXPAND
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_RECIPE_EXPAND
+uint16_t uniffi_nexus_core_ffi_checksum_func_tutor_recipe_expand(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_RECIPE_LISTING
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_RECIPE_LISTING
+uint16_t uniffi_nexus_core_ffi_checksum_func_tutor_recipe_listing(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_RECIPE_PLAY
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_RECIPE_PLAY
+uint16_t uniffi_nexus_core_ffi_checksum_func_tutor_recipe_play(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_RECIPE_SUBJECT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_RECIPE_SUBJECT
+uint16_t uniffi_nexus_core_ffi_checksum_func_tutor_recipe_subject(void
     
 );
 #endif
