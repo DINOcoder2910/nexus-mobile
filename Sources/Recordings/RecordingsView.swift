@@ -187,6 +187,7 @@ struct RecordingPage: View {
     var startAt: Double? = nil
     @Environment(NexusStore.self) private var store
     @Environment(CalendarStore.self) private var calendar
+    @Environment(\.dismiss) private var dismiss
     @State private var rec = RecordingService.shared
     @State private var meta: Recordings.Meta?
     @State private var transcript: Recordings.Transcript?
@@ -415,13 +416,20 @@ struct RecordingPage: View {
         } footer: { Text("A page in the subject's notebook, under Classes: the notes, the pictures and the transcript.") }
     }
 
+    /// A board from this page: the page goes first, then the board (a page pushed by a link covers a board put in its place on
+    /// the iPad, as PdfPage's Open does; train 3, Dec 6 2026: the class's page didn't open).
+    private func open(board b: String) {
+        dismiss()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [store] in store.openBoard = .init(path: b, focus: nil) }
+    }
+
     /// Where a filed class went: its page (open it) and how many flashcards went into the deck.
     @ViewBuilder
     private func classFiledSection(_ f: Recordings.Filed) -> some View {
         if f.board != nil || f.cards > 0 {
             Section("Filed in the subject") {
                 if let b = f.board {
-                    Button { store.openBoard = .init(path: b) } label: {
+                    Button { open(board: b) } label: {
                         Label((b as NSString).lastPathComponent.replacingOccurrences(of: ".board", with: ""), systemImage: "book.pages")
                     }
                     .accessibilityIdentifier("rec-class-page")
@@ -451,7 +459,7 @@ struct RecordingPage: View {
                 .accessibilityIdentifier("recording-note")
             }
             ForEach(m.boards, id: \.self) { b in
-                Button { store.openBoard = .init(path: b) } label: {
+                Button { open(board: b) } label: {
                     Label((b as NSString).lastPathComponent.replacingOccurrences(of: ".board", with: ""), systemImage: "pencil.and.scribble")
                 }
                 .accessibilityIdentifier("recording-board")
