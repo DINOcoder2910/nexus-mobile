@@ -77,8 +77,14 @@ final class StudyPadTests: XCTestCase {
     func reachUpdate() -> Bool {
         let b = el("units-update-open")
         var n = 0
+        // the Study page's own list: the one holding the units card (train 3 run 1: index 1 became Practice sheets' list)
+        var page = app.collectionViews.element(boundBy: 1)
+        let probe = el("study-theme-R1")
+        if probe.exists {
+            let p = CGPoint(x: probe.frame.midX, y: probe.frame.midY)
+            if let i = app.collectionViews.allElementsBoundByIndex.lastIndex(where: { $0.frame.contains(p) }) { page = app.collectionViews.element(boundBy: i) }
+        }
         while !(b.exists && b.isHittable) && n < 12 {
-            let page = app.collectionViews.element(boundBy: 1)
             let down = !b.exists || b.frame.midY < page.frame.midY
             let from = page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: down ? 0.35 : 0.65))
             from.press(forDuration: 0.05, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: down ? 0.65 : 0.35)))

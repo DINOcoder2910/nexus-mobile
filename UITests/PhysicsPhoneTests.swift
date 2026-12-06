@@ -31,8 +31,14 @@ final class PhysicsPhoneTests: XCTestCase {
         var tries = 0
         while !e.exists && tries < 4 { list.swipeDown(); sleep(1); tries += 1 }
         tries = 0
+        // swipe the list the row is in (train 3 run 1: firstMatch was the More list behind, so Paper 1 stayed at the foot)
+        var page = list
+        if e.exists {
+            let p = CGPoint(x: e.frame.midX, y: e.frame.midY)
+            if let i = app.collectionViews.allElementsBoundByIndex.lastIndex(where: { $0.frame.contains(p) }) { page = app.collectionViews.element(boundBy: i) }
+        }
         while !(e.exists && e.isHittable && e.frame.maxY < app.frame.height * 0.7) && tries < 8 {
-            if e.exists && e.frame.maxY < list.frame.minY + 100 { list.swipeDown(velocity: .slow) } else { list.swipeUp(velocity: .slow) }
+            if e.exists && e.frame.maxY < page.frame.minY + 100 { page.swipeDown(velocity: .slow) } else { page.swipeUp(velocity: .slow) }
             sleep(1)
             tries += 1
         }
@@ -66,6 +72,7 @@ final class PhysicsPhoneTests: XCTestCase {
         tap("study-page-physics-hl", "no Study page row for Physics HL")
         tap("study-physics", "no Paper 1 on Physics' Study page")
 
+        if !el("physics-lede").waitForExistence(timeout: 8), el("study-physics").exists, el("study-physics").isHittable { el("study-physics").tap() }
         XCTAssertTrue(el("physics-lede").waitForExistence(timeout: 15), "Paper 1 didn't open")
         sleep(2)
         shot("phone-physics-home")
