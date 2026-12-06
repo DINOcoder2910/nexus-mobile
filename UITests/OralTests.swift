@@ -76,6 +76,9 @@ final class OralTests: XCTestCase {
         XCTAssertTrue(found, "no Study row in the sidebar")
         study.tap()
         let page = el("study-page-spanish-ab")
+        // the tap on Study can be dropped while the sample data lands (train 2 run 4 stayed on Today): tap until it is selected
+        var again = 0
+        while !page.waitForExistence(timeout: 3) && !study.isSelected && again < 3 { study.tap(); again += 1 }
         var down = 0
         while !page.waitForExistence(timeout: 3) && down < 6 { app.swipeUp(); down += 1 }
         XCTAssertTrue(page.waitForExistence(timeout: 10), "Study has no Spanish ab initio")

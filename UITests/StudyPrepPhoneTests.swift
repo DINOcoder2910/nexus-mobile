@@ -95,6 +95,9 @@ final class StudyPrepPhoneTests: XCTestCase {
     func testMathsPracticePapersOnTheIPhone() {
         openStudy(["-NexusTestMaths"], page: "study-page-math-aa-hl", why: "no Study page row for Math AA HL")
         answerAlert()
+        // the notifications alert can take the tap on the page's row (train 2 run 4 stayed on the Study list): tap it again
+        let row = el("study-page-math-aa-hl")
+        if !el("tool-maths-papers").waitForExistence(timeout: 5) && row.exists && row.isHittable { row.tap() }
         tap("tool-maths-papers", "no Practice papers on Math AA HL's Study page")
         XCTAssertTrue(el("mp-lede").waitForExistence(timeout: 15), "Practice papers didn't open")
         sleep(1)
