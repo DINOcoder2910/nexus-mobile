@@ -299,6 +299,22 @@ class MailTests: XCTestCase {
     }
 
     /// Rounds 6-8 and 13 through the G14: the To line suggests people from your mail, a template, Remind me if no reply (listed in Snoozed), the Attach row.
+    /// Catch me up: Claude's few lines on where a conversation stands, and what it asks of you (the pretend mailbox answers a fixed reading)
+    func testMailCatchUp() {
+        launch()
+        openMail()
+        let meeting = element("mail-row-t1")
+        XCTAssertTrue(meeting.waitForExistence(timeout: 20), "the meeting mail isn't in the Inbox")
+        meeting.tap()
+        let ask = element("mail-catchup-btn")
+        XCTAssertTrue(ask.waitForExistence(timeout: 15), "no Catch me up on the conversation")
+        ask.tap()
+        XCTAssertTrue(element("mail-catchup-you").waitForExistence(timeout: 10), "Catch me up didn't say what it asks of you")
+        shot("mail-15-catch-up")
+        element("mail-catchup-close").tap()
+        XCTAssertTrue(element("mail-catchup-btn").waitForExistence(timeout: 5), "closing the reading didn't bring Catch me up back")
+    }
+
     func testMailPeopleAndRemind() {
         launch()
         openMail()

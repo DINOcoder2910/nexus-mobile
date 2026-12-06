@@ -84,6 +84,14 @@ class ProjectPageTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(app.descendants(matching: .any).matching(identifier: "project-log-entry").count, 2, "both log entries")
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "project-log-entry", "Widget slow")).firstMatch.exists, "the blocker in the log")
         shot("project-log")
+        // messages between Claudes (the laptop's projMessages): shown once the iPad's core has the command (nexus projmsg.rs)
+        let msg = el("project-message")
+        if msg.waitForExistence(timeout: 3) {
+            XCTAssertTrue(msg.label.contains("Paper sorter"), "the message doesn't say who it is from: \(msg.label)")
+            shot("project-messages")
+        } else {
+            print("UINOTE no project messages: this core has no projMessages yet")
+        }
 
         // answering: the note gets it, the question is ticked and leaves. The sample data can hold other questions above
         // ours (train 1 added "Should the iPad keep the laptop's order for Home?"), and the first box answers the first

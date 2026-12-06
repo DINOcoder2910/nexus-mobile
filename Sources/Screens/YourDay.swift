@@ -282,6 +282,8 @@ struct FinalsStrip: View {
     /// "How did it go?": the line typed and the topics tapped, per exam id, until Well, Okay or Badly saves them
     @State private var notes: [String: String] = [:]
     @State private var hard: [String: [String]] = [:]
+    /// Plan revision's revision days just added, per exam id, for its Undo (examsUnplan)
+    @State private var added: [String: [String]] = [:]
 
     var body: some View {
         let rows = DayLibrary.shared.finals
@@ -381,30 +383,81 @@ struct FinalsStrip: View {
     private func card(_ r: JSONValue) -> some View {
         let n = r["days"]?.int ?? 0
         let wsId = r["ws"]?["id"]?.string
+        let examId = r["id"]?.string ?? ""
         let practice = (r["practice"]?.array ?? []).map { p in "\(p["count"]?.int ?? 0) \(p["label"]?.string ?? "")" }
         let tone: Color = n <= 2 ? Theme.late : n <= 7 ? Theme.soon : Theme.accent
-        return Button { if let wsId { go(.subject(wsId)) } } label: {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(n == 0 ? "Today" : "\(n)").font(.nx(size: 30, .bold, display: true, relativeTo: .title)).foregroundStyle(tone)
-                    if n > 0 { Text(n == 1 ? "day" : "days").font(.nx(.subheadline, .semibold)).foregroundStyle(tone) }
+        let planned = r["planned"]?.int ?? 0
+        return VStack(alignment: .leading, spacing: 8) {
+            Button { if let wsId { go(.subject(wsId)) } } label: {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text(n == 0 ? "Today" : "\(n)").font(.nx(size: 30, .bold, display: true, relativeTo: .title)).foregroundStyle(tone)
+                        if n > 0 { Text(n == 1 ? "day" : "days").font(.nx(.subheadline, .semibold)).foregroundStyle(tone) }
+                    }
+                    Text("\(r["ws"]?["name"]?.str ?? "") · \(r["paper"]?.str ?? "")")
+                        .font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink).lineLimit(2).multilineTextAlignment(.leading)
+                    Text("\(DayWords.day(r["date"]?.str ?? ""))\(pre(" at ", r["time"]?.string))")
+                        .font(.nx(.caption)).foregroundStyle(.secondary)
+                    if !practice.isEmpty {
+                        Text("Due now: " + practice.joined(separator: ", ")).font(.nx(.caption)).foregroundStyle(store.color(workstream: wsId)).lineLimit(2)
+                    }
                 }
-                Text("\(r["ws"]?["name"]?.str ?? "") · \(r["paper"]?.str ?? "")")
-                    .font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink).lineLimit(2).multilineTextAlignment(.leading)
-                Text("\(DayWords.day(r["date"]?.str ?? ""))\(pre(" at ", r["time"]?.string))")
-                    .font(.nx(.caption)).foregroundStyle(.secondary)
-                if !practice.isEmpty {
-                    Text("Due now: " + practice.joined(separator: ", ")).font(.nx(.caption)).foregroundStyle(store.color(workstream: wsId)).lineLimit(2)
-                }
+                .frame(width: 190, alignment: .leading)
+                .contentShape(Rectangle())
             }
-            .frame(width: 190, alignment: .leading)
-            .padding(12)
-            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
-            .overlay(alignment: .leading) { RoundedRectangle(cornerRadius: 2).fill(store.color(workstream: wsId)).frame(width: 3).padding(.vertical, 12) }
-            .contentShape(Rectangle())
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("finals-exam")
+            // Plan revision (the laptop's FinalCard): one revision block a day on the free days before it, with Undo
+            HStack(spacing: 8) {
+                if let ids = added[examId] {
+                    Button("Undo") { Task { await unplan(examId, ids) } }
+                        .font(.nx(.caption, .semibold)).accessibilityIdentifier("final-unplan")
+                } else if planned > 0 {
+                    Text("\(planned) revision day\(planned == 1 ? "" : "s") planned").font(.nx(.caption)).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("final-planned")
+                }
+                Spacer(minLength: 0)
+                Button { Task { await planRevision(examId, name: r["ws"]?["name"]?.str ?? "") } } label: {
+                    Label("Plan revision", systemImage: "calendar.badge.plus").font(.nx(.caption, .semibold))
+                }
+                .disabled((r["free"]?.int ?? 0) == 0 || !store.snapshot.isDataFolder)
+                .accessibilityIdentifier("final-plan")
+            }
+            .buttonStyle(.borderless)
+            .frame(width: 190)
         }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("finals-exam")
+        .padding(12)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+        .overlay(alignment: .leading) { RoundedRectangle(cornerRadius: 2).fill(store.color(workstream: wsId)).frame(width: 3).padding(.vertical, 12) }
+    }
+
+    private func planRevision(_ id: String, name: String) async {
+        do {
+            let folder = store.folder
+            let p = try await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call("examsPlan", [("id", .string(id))], folder: folder) }.value
+            let ids = (p["added"]?.array ?? []).compactMap(\.string)
+            store.didWrite(listChanged: true)
+            store.reload()
+            await DayLibrary.shared.load(store)
+            if ids.isEmpty { store.toast = .init(message: "No free day left before it"); return }
+            added[id] = ids
+            store.toast = .init(message: "Planned \(ids.count) revision day\(ids.count == 1 ? "" : "s") for \(name)")
+        } catch {
+            store.toast = .init(message: "Could not plan it: \((error as? SharedBackend.Failure)?.description ?? error.localizedDescription)")
+        }
+    }
+
+    private func unplan(_ id: String, _ ids: [String]) async {
+        do {
+            try SharedBackend.shared.call("examsUnplan", [("ids", .array(ids.map { .string($0) }))], folder: store.folder)
+            added[id] = nil
+            store.didWrite(listChanged: true)
+            store.reload()
+            await DayLibrary.shared.load(store)
+            store.toast = .init(message: "Took the revision days away")
+        } catch {
+            store.toast = .init(message: "Could not undo it: \((error as? SharedBackend.Failure)?.description ?? error.localizedDescription)")
+        }
     }
 }
 

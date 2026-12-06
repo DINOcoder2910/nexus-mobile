@@ -27,6 +27,9 @@ struct PlannerView: View {
     @State private var hot: String?
     /// The Month on the iPhone: the day whose cards show under the grid.
     @State private var picked: String?
+    /// the Planner's tools (PlanTools.swift): Find time and the Weekly review
+    @State private var finding = false
+    @State private var reviewing = false
 
     enum Filter: String, CaseIterable { case all = "All", soon = "Due soon", key = "Key dates", slipped = "Slipped", noDate = "No date" }
     enum BankGroup: String, CaseIterable { case soonest = "Soonest", workstream = "Workstream", deadline = "Deadline" }
@@ -65,7 +68,20 @@ struct PlannerView: View {
         .background(Kit.page)
         .navigationTitle("Planner")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { PlanSwitch(on: .lanes) } }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button { finding = true } label: { Label("Find time", systemImage: "magnifyingglass") }
+                        .accessibilityIdentifier("find-time")
+                    Button { reviewing = true } label: { Label("Weekly review", systemImage: "calendar.badge.checkmark") }
+                        .accessibilityIdentifier("weekly-review")
+                } label: { Label("Plan tools", systemImage: "wand.and.stars") }
+                .accessibilityIdentifier("plan-tools")
+            }
+            ToolbarItem(placement: .topBarTrailing) { PlanSwitch(on: .lanes) }
+        }
+        .sheet(isPresented: $finding) { FindTimeSheet { day in start = day } }
+        .sheet(isPresented: $reviewing) { WeeklyReviewSheet() }
         .eventSheet($eventSheet, store: cal)
     }
 

@@ -40,6 +40,8 @@ struct BankView: View {
     @State private var opening: String?
     @State private var pOrder: String
     @State private var allPapers = false
+    /// the Practice paper sheet (Claude writes a paper on the units picked)
+    @State private var practice = false
 
     private var lib: BankLibrary { BankLibrary.shared }
     /// Each subject's order of the questions, kept while the app runs (opening a question or a paper and coming back keeps it).
@@ -165,6 +167,14 @@ struct BankView: View {
             if let problem = b.problem {
                 Label(problem, systemImage: "exclamationmark.triangle")
                     .font(.nx(.callout)).foregroundStyle(Theme.late)
+            }
+            if paper == nil && !b.units.isEmpty {
+                Button { practice = true } label: {
+                    Label("A practice paper from Claude", systemImage: "doc.badge.plus").font(.nx(.callout, .medium))
+                }
+                .tint(Theme.accent)
+                .accessibilityIdentifier("bank-practice-paper")
+                .sheet(isPresented: $practice) { PracticePaperSheet(workstreamId: workstreamId, units: b.units) }
             }
         }
         if paper == nil {
