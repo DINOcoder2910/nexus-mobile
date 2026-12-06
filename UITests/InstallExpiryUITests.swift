@@ -25,6 +25,15 @@ final class InstallExpiryPadTests: XCTestCase {
 
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
 
+    /// iOS's "Would Like to Send You Notifications" over the screen takes the taps (ci-lessons, Dec 3): answer it from springboard.
+    func answerAlert() {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for name in ["Allow", "Don\u{2019}t Allow", "Don't Allow"] {
+            let b = springboard.buttons[name].firstMatch
+            if b.waitForExistence(timeout: 2) { b.tap(); print("UISTEP answered the notifications alert"); return }
+        }
+    }
+
     func sidebar(_ name: String) {
         let b = app.buttons[name].firstMatch.exists ? app.buttons[name].firstMatch : app.staticTexts[name].firstMatch
         XCTAssertTrue(b.waitForExistence(timeout: 10), "the sidebar has no \(name)")
@@ -46,6 +55,7 @@ final class InstallExpiryPadTests: XCTestCase {
         app = XCUIApplication()
         app.launchArguments = ["-NexusTestExpiryDays", "2"] + (dark ? ["-NexusTestDark"] : [])
         app.launch()
+        answerAlert()
         XCTAssertTrue(app.staticTexts["Today"].firstMatch.waitForExistence(timeout: 30), "the sidebar isn't up")
         sidebar("Today")
         let words = el("install-expiry-text")
@@ -64,6 +74,7 @@ final class InstallExpiryPadTests: XCTestCase {
         // Not now: away for the rest of the day, on Home and Today both
         let notNow = el("install-expiry-dismiss")
         XCTAssertTrue(notNow.waitForExistence(timeout: 5), "the reinstall card has no Not now")
+        answerAlert()
         notNow.tap()
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: el("install-expiry"))
         waitForExpectations(timeout: 10)
@@ -110,6 +121,15 @@ final class InstallExpiryPhoneTests: XCTestCase {
 
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
 
+    /// iOS's "Would Like to Send You Notifications" over the screen takes the taps (ci-lessons, Dec 3): answer it from springboard.
+    func answerAlert() {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for name in ["Allow", "Don\u{2019}t Allow", "Don't Allow"] {
+            let b = springboard.buttons[name].firstMatch
+            if b.waitForExistence(timeout: 2) { b.tap(); print("UISTEP answered the notifications alert"); return }
+        }
+    }
+
     func weekdayInTwo() -> String {
         let c = Calendar.current
         let day: Date = c.date(byAdding: .day, value: 2, to: Date()) ?? Date()
@@ -124,6 +144,7 @@ final class InstallExpiryPhoneTests: XCTestCase {
         app = XCUIApplication()
         app.launchArguments = ["-NexusTestExpiryDays", "2"] + (dark ? ["-NexusTestDark"] : [])
         app.launch()
+        answerAlert()
         let today = app.tabBars.buttons["Today"].firstMatch
         if today.waitForExistence(timeout: 30) { today.tap() }
         let words = el("install-expiry-text")
@@ -136,6 +157,7 @@ final class InstallExpiryPhoneTests: XCTestCase {
 
         let notNow = el("install-expiry-dismiss")
         XCTAssertTrue(notNow.waitForExistence(timeout: 5), "the reinstall card has no Not now")
+        answerAlert()
         notNow.tap()
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: el("install-expiry"))
         waitForExpectations(timeout: 10)
