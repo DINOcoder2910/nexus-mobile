@@ -99,7 +99,7 @@ class PlannerLookTests: XCTestCase {
     /// The school timetable (the data folder's timetable.json, typed on any device): its periods show with the events, read only
     func testTheTimetableShowsInThePlanner() {
         openPlanner(dark: false, with: ["-NexusTestTimetable"])
-        let period = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Form time'")).firstMatch
+        let period = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Form time'")).firstMatch // each event is a Button (its texts merge into the label)
         XCTAssertTrue(period.waitForExistence(timeout: 10), "the timetable's period isn't in the Planner")
         shot("planner-timetable")
     }
