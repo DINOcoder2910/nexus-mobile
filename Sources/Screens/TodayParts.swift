@@ -785,7 +785,7 @@ struct TomorrowCard: View {
         let events = TodayEvents.spans(cal, t.date, past: Days.dayStartHour * 60)
         let ratio = t.free > 0 ? Double(t.planned) / Double(t.free) : t.planned > 0 ? 1 : 0
         let mood = t.planned == 0 && events.isEmpty ? "A clear day." : ratio < 0.5 ? "A lighter day." : ratio < 0.9 ? "A steady day." : "A full day."
-        let said = events.prefix(2).map { "\($0.title) at \(TimeWords.clockAp($0.start))" }
+        let said = events.prefix(2).map { "\($0.event.title) at \(TimeWords.clockAp($0.start))" }
         let line = (said.isEmpty ? "No events" : said.joined(separator: " and ")) + (t.planned > 0 ? ", with \(TimeWords.about(t.planned)) planned." : ", nothing planned yet.")
         let untimed = t.list.filter { $0.time(on: t.date) == nil && $0.hasId }
         let pick = untimed.first
@@ -868,7 +868,7 @@ struct TomorrowCard: View {
         // 8 am to the end of the app's day (4 am), as the day's hours
         let span = Double(DayCard.h1 * 60 - TodayPlan.dayFrom)
         let x = { (m: Int) -> CGFloat in CGFloat(max(0, min(1, Double(m - TodayPlan.dayFrom) / span))) }
-        var blocks: [Mini] = events.enumerated().map { Mini(id: "e\($0.offset)", a: $0.element.start, b: $0.element.end, event: true, color: Kit.selected, label: String($0.element.title.split(separator: " ").first ?? "")) }
+        var blocks: [Mini] = events.enumerated().map { Mini(id: "e\($0.offset)", a: $0.element.start, b: $0.element.end, event: true, color: Kit.selected, label: String($0.element.event.title.split(separator: " ").first ?? "")) }
         for r in t.list {
             if let s = TodayPlan.clock(r.time(on: t.date)) {
                 let m = TodayPlan.minutes(r)
