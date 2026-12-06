@@ -67,6 +67,8 @@ final class NexusStore {
         var solve = false
         /// Record as it opens (the class card's Record, ClassCard.swift): the board's recorder starts once it has arrived.
         var record = false
+        /// Open the board's tutor panel once it has arrived (Learn's "Work it out with the tutor on a board", LearnWeb.swift).
+        var tutor = false
     }
 
     struct Toast: Identifiable, Equatable {

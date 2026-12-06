@@ -20,6 +20,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     var solving = false
     /// Start recording once the board is on screen (the class card's Record; ClassCard.swift).
     var recordOnOpen = false
+    var tutorOnOpen = false
     var onClose: (() -> Void)?
     /// When the Pencil last lifted (CACurrentMediaTime): a finger tap this soon after is a resting palm (palmQuiet)
     var pencilUpAt: CFTimeInterval = 0
@@ -276,6 +277,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     func arrived() {
         if !readOnly { canvas.becomeFirstResponder() }
         if recordOnOpen, !readOnly { recordOnOpen = false; recorder.start() }
+        if tutorOnOpen { tutorOnOpen = false; showTutorPanel() }
         if let p = loadProblem ?? content.readOnly { tell(p) } else { showHintOnce() }
         saveBenchIfAsked()
     }
