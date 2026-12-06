@@ -134,6 +134,7 @@ final class StudyPadTests: XCTestCase {
             print("UISTEP save exists: \(el("units-update-save").exists) cancel: \(el("units-update-cancel").exists)")
         }
         XCTAssertTrue(sheetRow.exists, "the sheet has no R1.2 row")
+        XCTAssertTrue(el("units-update-claude").exists, "the sheet has no Ask Claude from my notes")
         // whatever R1.2 is, set it to another status
         let to = el("units-update-R1.2-done").isSelected ? "partial" : "done"
         el("units-update-R1.2-\(to)").tap()

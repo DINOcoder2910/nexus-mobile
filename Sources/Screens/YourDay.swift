@@ -99,6 +99,81 @@ final class DayLibrary {
             schoolTomorrow = got["schoolTomorrow"]
             loaded = true
         } while again
+        draftIfDue(store)
+    }
+
+    // MARK: drafting the morning plan here
+
+    /// Claude is drafting today's morning plan on this iPad or iPhone (one at a time, whichever screen asked first)
+    private(set) var drafting = false
+    /// why Draft again couldn't draft, under the card
+    var draftProblem: String?
+    private static let triedKey = "nexus-morning-tried"
+
+    /// The morning's own draft, as the laptop's (nexus desktop/src/claude/MorningPlan.tsx): once a day, on the first look at Today
+    /// or Home while nothing is drafted yet. Not when the laptop or Claude Duet drafted it already, it is off (the laptop's Settings ›
+    /// Claude, `claudeMorning`), Claude isn't set up here (API with no key), there is nothing to plan, or in the UI check.
+    func draftIfDue(_ store: NexusStore) {
+        guard loaded, !drafting, let m = morning, m["off"]?.bool != true, m["draft"]?["day"]?.string == nil else { return }
+        let today = m["today"]?.string ?? store.today
+        if UserDefaults.standard.string(forKey: Self.triedKey) == today { return }
+        if ProcessInfo.processInfo.arguments.contains(where: { $0.hasPrefix("-Nexus") }) { return }
+        let account = ClaudeAccount.shared
+        if account.mode == .api, !account.hasKey { return }
+        let tasks = side?["counts"]?["tasks"]?.number ?? 1
+        let planned = side?["counts"]?["today"]?.number ?? 0
+        if tasks + planned <= 0 { return }
+        Task { await draftMorning(store, again: false) }
+    }
+
+    /// Claude drafts today's plan (the backend's `claudePlanDay` with the exams and the asks waiting from Mail and WhatsApp, as on
+    /// the laptop), and it is saved as the day's draft (`morningSet`, by "claude") for Keep on any device. Draft again (`again`) says
+    /// why when it can't; the morning's own draft fails quietly (Plan with Claude is still there).
+    func draftMorning(_ store: NexusStore, again: Bool) async {
+        if drafting { return }
+        drafting = true
+        draftProblem = nil
+        defer { drafting = false }
+        BackendClaude.install()
+        let folder = store.folder
+        let today = morning?["today"]?.string ?? store.today
+        let v: JSONValue
+        do {
+            v = try await Self.job("claudePlanDay", [("morning", .bool(true))], folder: folder)
+        } catch {
+            UserDefaults.standard.set(today, forKey: Self.triedKey)
+            if again { draftProblem = "Claude couldn't draft the plan: \(error.localizedDescription)" }
+            return
+        }
+        UserDefaults.standard.set(today, forKey: Self.triedKey)
+        let place = v["place"]?.array ?? []
+        let asks = v["asks"]?.array ?? []
+        if place.isEmpty && asks.isEmpty {
+            if again { draftProblem = "Claude found nothing to plan: no free time, or nothing left." }
+            return
+        }
+        var placed: [JSONValue] = []
+        for p in place {
+            placed.append(.object([("id", p["id"] ?? .null), ("time", p["time"] ?? .null)]))
+        }
+        var asked: [JSONValue] = []
+        for a in asks {
+            asked.append(.object([("kind", a["kind"] ?? .null), ("key", a["key"] ?? .null), ("id", a["id"] ?? .null), ("time", a["time"] ?? .null)]))
+        }
+        let say = v["say"]?.string ?? ""
+        let r = await write("morningSet", [("by", .string("claude")), ("say", .string(say)), ("place", .array(placed)), ("asks", .array(asked))], store: store)
+        if r == nil, again { draftProblem = problem }
+    }
+
+    /// A backend job (Claude) started and asked after every second until it is done; its error is thrown.
+    private static func job(_ cmd: String, _ args: [(String, JSONValue)], folder: URL) async throws -> JSONValue {
+        let started = try await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call(cmd, args, folder: folder) }.value
+        guard let id = started["job"] else { return started }
+        while true {
+            try await Task.sleep(for: .seconds(1))
+            let v = try await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call("claudeJob", [("job", id)], folder: folder) }.value
+            if v["done"]?.bool == true { return v["value"] ?? .null }
+        }
     }
 
     /// One command that writes (the morning plan's Keep, an exam date): the folder is read again after it, and sync told.
@@ -580,7 +655,22 @@ struct MorningPlanCard: View {
         if let d = lib.morning?["draft"], d["day"]?.string != nil, lib.morning?["off"]?.bool != true {
             let state = d["state"]?.string ?? "draft"
             if state == "draft" { draft(d) } else if state == "kept" { kept(d) }
+        } else if lib.drafting {
+            drafting
         }
+    }
+
+    /// While Claude drafts the morning's plan here and there is none yet.
+    private var drafting: some View {
+        HStack(spacing: 10) {
+            ProgressView()
+            Text("Claude is drafting your morning plan…").font(.nx(.subheadline)).foregroundStyle(.secondary)
+            Spacer()
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .background(Kit.accentWash, in: RoundedRectangle(cornerRadius: 12))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("morning-drafting")
     }
 
     private func draft(_ d: JSONValue) -> some View {
@@ -605,12 +695,17 @@ struct MorningPlanCard: View {
                 }
             }
             if let said { Text(said).font(.nx(.footnote)).foregroundStyle(Theme.late) }
+            if let p = DayLibrary.shared.draftProblem { Text(p).font(.nx(.footnote)).foregroundStyle(Theme.late) }
+            let redrafting = DayLibrary.shared.drafting
             HStack(spacing: 10) {
                 Button { keep() } label: { Text(busy ? "Keeping…" : "Keep").frame(minWidth: 70) }
-                    .buttonStyle(.borderedProminent).disabled(busy || store.snapshot.readOnlyReason != nil)
+                    .buttonStyle(.borderedProminent).disabled(busy || redrafting || store.snapshot.readOnlyReason != nil)
                     .accessibilityIdentifier("morning-keep")
+                Button { again() } label: { Text(redrafting ? "Drafting…" : "Draft again").lineLimit(1).fixedSize() }
+                    .buttonStyle(.bordered).disabled(busy || redrafting || store.snapshot.readOnlyReason != nil)
+                    .accessibilityIdentifier("morning-again")
                 Button { Task { await DayLibrary.shared.write("morningSkip", store: store) } } label: { Text("Not today").lineLimit(1).fixedSize() }
-                    .buttonStyle(.bordered).disabled(busy)
+                    .buttonStyle(.bordered).disabled(busy || redrafting)
                 Spacer()
                 let keeping: Int = place.count + asks.count - off.count
                 Text("\(DayWords.plural(keeping, "thing")) to keep").font(.nx(.caption)).foregroundStyle(.secondary)
@@ -655,6 +750,13 @@ struct MorningPlanCard: View {
         .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("morning-kept")
+    }
+
+    /// Draft again: Claude drafts the day afresh over the one shown (Claude Duet's or the laptop's too)
+    private func again() {
+        off = []
+        said = nil
+        Task { await DayLibrary.shared.draftMorning(store, again: true) }
     }
 
     private func keep() {
