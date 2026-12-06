@@ -1,4 +1,4 @@
-// covers: Sources/Boards/BoardBar+Modes.swift Sources/Boards/BoardController+Pages.swift Sources/Boards/LastBoard.swift Sources/Boards/BoardShortcuts.swift
+// covers: Sources/Boards/BoardBar+Modes.swift, Sources/Boards/BoardController+Pages.swift, Sources/Boards/LastBoard.swift, Sources/Boards/BoardShortcuts.swift
 import XCTest
 
 /// The Dec 5 2026 canvas review rounds on the iPad's board: ‹ 1 of 2 › beside Close (the notebook folder's previous and next page
