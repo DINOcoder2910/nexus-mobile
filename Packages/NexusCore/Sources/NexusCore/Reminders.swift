@@ -3,7 +3,8 @@ import Foundation
 // The notices the iPhone and iPad schedule ahead, so iOS shows them while the app is closed. The same calm rules as the laptop's
 // Windows notices (renderer/src/notifyrules.js): one digest a day for what is due today and tomorrow (not before 08:30), an
 // earlier heads-up for key dates (★) a few days off in that digest, and a notice shortly before a task planned at a time.
-// Done, repeating, Someday and parked tasks are never mentioned. Calendar events get a notice only when they have no alarm of
+// Done, repeating, Someday and parked tasks are never mentioned in those. A task's own Remind me times (`remind:`) come at their
+// time, as the laptop's notify.rs tells them. Calendar events get a notice only when they have no alarm of
 // their own (the Calendar app already tells about those).
 
 public struct ReminderSettings: Equatable, Codable {
@@ -33,7 +34,7 @@ public struct ReminderEvent: Equatable {
 }
 
 public struct Reminder: Equatable {
-    public enum Kind: String { case deadline, plan, event, install }
+    public enum Kind: String { case deadline, plan, event, install, remind }
     /// Stable for the same notice, so scheduling again replaces it instead of adding one.
     public var id: String
     public var kind: Kind
@@ -98,8 +99,50 @@ public enum Reminders {
             }
         }
 
+        // a task's own reminders (`remind:`, Remind me in the laptop's task panel): at their time, however far off, with only the
+        // main switch over them (the laptop's own switches are about deadlines and plans too). Someday tasks keep theirs, as on the
+        // laptop; a done task's or a parked workstream's are never told. The laptop tells its own when it runs: each device its own.
+        var seen = Set<String>()
+        for id in s.order {
+            guard let t = s.tasks[id], t.hasId, !t.done, !t.remind.isEmpty else { continue }
+            if let w = s.workstream(of: t), w.parked { continue }
+            for raw in t.remind {
+                guard let at = remindAt(raw), isFuture(at.day, at.minute) else { continue }
+                let rid = "rm:\(t.id):\(at.day) \(DayLayout.hhmm(at.minute))"
+                guard seen.insert(rid).inserted else { continue }
+                out.append(Reminder(id: rid, kind: .remind, day: at.day, minute: at.minute, title: short(t.text),
+                                    body: remindBody(t, day: at.day), taskIds: [t.id]))
+            }
+        }
+
         out.sort { ($0.day, $0.minute, $0.id) < ($1.day, $1.minute, $1.id) }
         return Array(out.prefix(most))
+    }
+
+    /// One `remind:` entry as the laptop writes it ("2026-12-04 18:00"; a "T" between is read too) as its day and minute of the
+    /// day, or nil when it isn't one.
+    public static func remindAt(_ raw: String) -> (day: String, minute: Int)? {
+        let s: String = raw.trimmingCharacters(in: .whitespaces)
+        let c: [Character] = Array(s)
+        guard c.count == 16, c[10] == " " || c[10] == "T", c[13] == ":" else { return nil }
+        let day = String(c[0..<10])
+        guard Days.isIso(day), let m = DayLayout.minutes(String(c[11..<16])) else { return nil }
+        return (day, m)
+    }
+
+    /// A task reminder's words under its title, as the laptop's: "Reminder · due tomorrow · planned 14:00".
+    static func remindBody(_ t: NexusTask, day: String) -> String {
+        var bits: [String] = ["Reminder"]
+        if let due = t.due {
+            let n: Int = Days.between(day, due)
+            if n == 0 { bits.append("due today") }
+            else if n == 1 { bits.append("due tomorrow") }
+            else if n == -1 { bits.append("1 day late") }
+            else if n < 0 { bits.append("\(-n) days late") }
+            else { bits.append("due in \(n) days") }
+        }
+        if let time = t.time(on: day) { bits.append("planned \(time)") }
+        return bits.joined(separator: " · ")
     }
 
     /// One day's deadline notice: due that day, due the next, and key dates a few days off.

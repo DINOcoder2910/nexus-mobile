@@ -92,6 +92,9 @@ public struct NexusTask: Identifiable, Hashable {
     public var sourceURL: String?
     public var sourceLabel: String?
     public var added: String?
+    /// The task's own reminders (`remind:`, set in the laptop's task panel), as written: each "YYYY-MM-DD HH:MM"
+    /// (`Reminders.remindAt` reads one).
+    public var remind: [String] = []
     public var children: [String] = []
     public var parent: String?
     public var depth = 0
