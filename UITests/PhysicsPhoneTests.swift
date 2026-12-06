@@ -56,6 +56,16 @@ final class PhysicsPhoneTests: XCTestCase {
         e.tap()
     }
 
+    /// The app's first launch asks to send notifications; that alert dims the screen and eats taps (train 3 run 3: Paper 1
+    /// read not hittable under it, so the helper scrolled it away). StudyPrepPhoneTests' way.
+    func answerAlert() {
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        for name in ["Allow", "Don\u{2019}t Allow", "Don't Allow"] {
+            let b = springboard.buttons[name].firstMatch
+            if b.waitForExistence(timeout: 2) { b.tap(); print("UISTEP answered the notifications alert"); return }
+        }
+    }
+
     func testPaper1OnTheIPhone() {
         app.launchArguments = ["-NexusTestPhysics"]
         app.launch()
@@ -64,12 +74,14 @@ final class PhysicsPhoneTests: XCTestCase {
             sample.tap()
             if sample.waitForExistence(timeout: 3) { sample.tap() }
         }
+        answerAlert()
         let more = app.tabBars.buttons["More"]
         XCTAssertTrue(more.waitForExistence(timeout: 15), "no More tab")
         more.tap()
         tap("sidebar-Study", "no Study row")
         sleep(2)
         tap("study-page-physics-hl", "no Study page row for Physics HL")
+        answerAlert()
         tap("study-physics", "no Paper 1 on Physics' Study page")
 
         if !el("physics-lede").waitForExistence(timeout: 8), el("study-physics").exists, el("study-physics").isHittable { el("study-physics").tap() }
