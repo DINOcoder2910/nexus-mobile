@@ -41,8 +41,10 @@ final class StudyPrepPhoneTests: XCTestCase {
         while !e.exists && tries < 4 { list.swipeDown(); sleep(1); tries += 1 }
         tries = 0
         // 16: the Study list holds every deck above the subjects' pages, and a Spanish class now writes its decks itself
-        while !(e.exists && e.isHittable && e.frame.maxY < app.frame.height * 0.7) && tries < 16 {
-            if e.exists && e.frame.maxY < list.frame.minY + 100 { list.swipeDown(velocity: .slow) } else { list.swipeUp(velocity: .slow) }
+        // between 20% and 70% of the screen: a row under the navigation bar is "hittable" but the tap lands on the bar (train 2 run 5)
+        let top = app.frame.height * 0.2
+        while !(e.exists && e.isHittable && e.frame.minY > top && e.frame.maxY < app.frame.height * 0.7) && tries < 16 {
+            if e.exists && e.frame.minY <= top { list.swipeDown(velocity: .slow) } else { list.swipeUp(velocity: .slow) }
             sleep(1)
             tries += 1
         }
