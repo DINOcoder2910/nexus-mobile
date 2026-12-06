@@ -137,7 +137,6 @@ enum RecordingPrep {
     static func eventAt(_ meta: Recordings.Meta) -> String? {
         guard let d = meta.startedDate else { return nil }
         let cal = AppServices.calendar
-        guard cal.canRead else { return nil }
         let day = Recordings.localDay(d)
         let near = cal.events(on: day).filter { !$0.allDay && $0.start.addingTimeInterval(-15 * 60) <= d && $0.end > d }
         return near.first.map { "\($0.title), \($0.timeText)" + ($0.location.map { ", \($0)" } ?? "") }

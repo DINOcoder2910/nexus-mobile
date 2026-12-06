@@ -87,7 +87,7 @@ struct PlannerView: View {
 
     /// The calendar's events on the days shown, by day (one read for the whole span), without the hidden calendars' when `shown`.
     private func events(_ first: String, _ last: String) -> [String: [CalEvent]] {
-        guard cal.eventsOnPlan && cal.canRead else { return [:] }
+        guard cal.eventsOnPlan else { return [:] }
         var out: [String: [CalEvent]] = [:]
         for e in cal.events(from: first, through: last) { for d in e.days where d >= first && d <= last { out[d, default: []].append(e) } }
         return out
@@ -351,7 +351,7 @@ struct PlannerView: View {
         VStack(alignment: .leading, spacing: 4) {
             if evs.isEmpty { Text("–").font(.nx(size: 12)).foregroundStyle(Kit.selected) }
             ForEach(evs.prefix(4)) { e in
-                Button { eventSheet = .show(e.event) } label: {
+                Button { eventSheet = e.sheet } label: {
                     (Text(e.allDay ? "all day " : Self.eventClock(e, day)) + Text(e.title).foregroundColor(Kit.ink).fontWeight(.medium))
                         .font(.nx(size: 11.5)).foregroundStyle(Kit.muted).lineLimit(1)
                         .padding(.leading, 7).padding(.vertical, 2)
