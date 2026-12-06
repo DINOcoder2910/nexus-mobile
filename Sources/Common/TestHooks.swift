@@ -8,6 +8,7 @@ enum TestHooks {
     /// (UITests/PdfZoomTests: zoomed-in pages must stay drawn).
     static func run(_ store: NexusStore) {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoBankCheck") { noBankCheck(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestExpiryDays") { installExpiry(store) }
         nestedNotebooks(store)
         manyNotebooks(store)
         if extras || extrasTask { runExtras(store); return }
@@ -461,6 +462,13 @@ enum TestHooks {
         for (title, day, time, est) in adds where !store.snapshot.tasks.values.contains(where: { $0.text == title }) {
             _ = store.add(title: title, workstream: "physics-hl", plan: [PlanEntry(day: day, time: time)], est: est)
         }
+    }
+
+    /// `-NexusTestExpiryDays N`: this install stops N days from now (ThisInstall.faked); sample data, and the card's Not now from an
+    /// earlier run forgotten, so it shows again (UITests/InstallExpiryUITests).
+    static func installExpiry(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        UserDefaults.standard.removeObject(forKey: ThisInstall.dismissedKey)
     }
 
     /// `-NexusTestNoBankCheck`: the "Bank check" notebook BankTests leaves in the simulator's sample data (its board holds the

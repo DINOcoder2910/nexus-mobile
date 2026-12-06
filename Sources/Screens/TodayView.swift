@@ -23,7 +23,12 @@ struct TodayView: View {
                 let v = day(at: tl.date)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 26) {
-                        header(v, wide: wide)
+                        // (a Group: the stack is at ten parts)
+                        Group {
+                            header(v, wide: wide)
+                            // this install stops in 2 days or less: reinstall it from the G14 (Sources/Common/ThisInstall.swift)
+                            InstallExpiryCard()
+                        }
                         // your day (Sources/Screens/YourDay.swift): the morning plan, the evening shutdown, the finals' countdown
                         MorningPlanCard()
                         ShutdownStrip()

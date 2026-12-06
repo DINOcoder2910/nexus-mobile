@@ -71,7 +71,11 @@ final class ReminderCenter {
         let today = Days.iso(now)
         let c = Calendar.current
         let nowMinute = c.component(.hour, from: now) * 60 + c.component(.minute, from: now)
-        let list = Reminders.plan(store.snapshot, today: today, nowMinute: nowMinute, events: events(from: today), settings: settings)
+        var list: [Reminder] = Reminders.plan(store.snapshot, today: today, nowMinute: nowMinute, events: events(from: today), settings: settings)
+        // this sideloaded install stops in a few days: 9:00 two days before and on the last morning (Sources/Common/ThisInstall.swift)
+        if let expiry = ThisInstall.expiry {
+            list += InstallExpiry.notices(expiry: expiry, now: now, device: Device.name, calendar: c)
+        }
         let key = list.map { "\($0.id)|\($0.day)|\($0.minute)|\($0.title)|\($0.body)" }.joined(separator: "\n")
         guard key != lastKey else { return }
         lastKey = key

@@ -19,6 +19,8 @@ struct HomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: wide ? 22 : 16) {
                     header(p, wide: wide)
+                    // this install stops in 2 days or less: reinstall it from the G14 (Sources/Common/ThisInstall.swift)
+                    InstallExpiryCard()
                     // your day (Sources/Screens/YourDay.swift): the morning plan, the evening shutdown, the finals' countdown
                     MorningPlanCard()
                     ShutdownStrip()
