@@ -68,6 +68,26 @@ public struct StudySession: Sendable {
         nextCard(now)
     }
 
+    /// A cram (the night before a paper, the laptop's Review `cram`): these cards in this order (the weakest first, from the
+    /// backend's `studyStart {cram: true}`), unscheduled, so nothing is written. nil when none of them is in the deck.
+    public init?(deck: StudyDeck, cram: [String], states: [String: SRSCard], now: Int64) {
+        self.deck = deck
+        self.dir = .forward
+        self.mode = .flip
+        self.show = deck.flip ? .es : nil
+        self.tag = ""
+        self.practise = true
+        ids = Self.cardIds(deck, tag: "", dir: .forward)
+        let have = Set(ids)
+        let q = cram.filter { have.contains($0) }
+        if q.isEmpty { return nil }
+        queue = q
+        total = q.count
+        seed = String(now)
+        self.states = [:]
+        nextCard(now)
+    }
+
     /// The cards a session asks: every card, or a flip deck's cards with the tag.
     /// (a picture card is asked one way only: its picture)
     public static func cardIds(_ deck: StudyDeck, tag: String, dir: StudyDeck.Direction = .forward) -> [String] {
