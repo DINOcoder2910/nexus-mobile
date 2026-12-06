@@ -72,6 +72,7 @@ public enum TaskFile {
                     t.sourceLabel = word(s["label"])
                 }
                 t.added = word(c["added"])
+                t.remind = remindEntries(raw["remind"])
                 t.order = out.count
                 let index = out.count
                 out.append(t)
@@ -159,6 +160,29 @@ public enum TaskFile {
     public static func truthy(_ n: Node?) -> Bool {
         guard let s = string(n)?.lowercased() else { return false }
         return ["true", "yes", "on", "y"].contains(s)
+    }
+
+    /// `remind:` as a list or one value, only the well-formed "YYYY-MM-DD HH:MM" entries (as the laptop's notify.rs reads it)
+    static func remindEntries(_ n: Node?) -> [String] {
+        var raw: [String] = []
+        if let seq = n?.sequence { raw = seq.compactMap { string($0) } } else if let one = string(n) { raw = [one] }
+        return remindEntries(raw)
+    }
+
+    /// `remind:` as the core read it (a list or one value)
+    static func remindEntries(_ v: JSONValue?) -> [String] {
+        if let a = v?.array { return remindEntries(a.compactMap { word($0) }) }
+        return remindEntries(word(v).map { [$0] } ?? [])
+    }
+
+    static func remindEntries(_ raw: [String]) -> [String] {
+        var out: [String] = []
+        for r in raw {
+            let e: String = r.trimmingCharacters(in: .whitespaces)
+            let ok: Bool = e.count == 16 && Days.isIso(String(e.prefix(10))) && DayLayout.minutes(String(e.suffix(5))) != nil
+            if ok { out.append(e) }
+        }
+        return out
     }
 
     public static func list(_ n: Node?) -> [String] {

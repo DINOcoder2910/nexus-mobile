@@ -91,6 +91,8 @@ public struct NexusTask: Identifiable, Hashable {
     /// Where it came from (`source: {url, label}`): a web page, a mail, or a place in Nexus (`nexus://board/…`, NexusLinkTarget).
     public var sourceURL: String?
     public var sourceLabel: String?
+    /// The task's own reminders (`remind: ['2026-12-04 18:00']`, the laptop's task panel "Remind me"): told at their time on every device.
+    public var remind: [String] = []
     public var added: String?
     public var children: [String] = []
     public var parent: String?
