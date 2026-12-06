@@ -564,6 +564,16 @@ void uniffi_nexus_core_ffi_fn_func_set_pdf_reader(uint64_t reader, RustCallStatu
 void uniffi_nexus_core_ffi_fn_func_set_zone(RustBuffer zone, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TASKS_EDIT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TASKS_EDIT
+RustBuffer uniffi_nexus_core_ffi_fn_func_tasks_edit(RustBuffer text, RustBuffer ops, RustBuffer fp, RustBuffer today, RustBuffer used, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TASKS_READ
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TASKS_READ
+RustBuffer uniffi_nexus_core_ffi_fn_func_tasks_read(RustBuffer text, RustBuffer path, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_AUTO_MODEL
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_AUTO_MODEL
 RustBuffer uniffi_nexus_core_ffi_fn_func_tutor_auto_model(RustBuffer words, int8_t check, int8_t image, RustCallStatus *_Nonnull out_status
@@ -1049,6 +1059,18 @@ uint16_t uniffi_nexus_core_ffi_checksum_func_set_pdf_reader(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_SET_ZONE
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_SET_ZONE
 uint16_t uniffi_nexus_core_ffi_checksum_func_set_zone(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TASKS_EDIT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TASKS_EDIT
+uint16_t uniffi_nexus_core_ffi_checksum_func_tasks_edit(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TASKS_READ
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TASKS_READ
+uint16_t uniffi_nexus_core_ffi_checksum_func_tasks_read(void
     
 );
 #endif

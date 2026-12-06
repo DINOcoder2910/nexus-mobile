@@ -2467,6 +2467,39 @@ public func setZone(zone: HostZone?)  {try! rustCall() {
 }
 }
 /**
+ * Edits to one task list, made as the laptop makes them (ops.rs `run_op_values`, line-level, the rest of the file untouched):
+ * `ops` a JSON array of `{op: "tick" | "untick" | "setField" | "addTask" | "deleteTask" | "placeTask" | ..., ...}`, `fp` the
+ * fingerprint the text was read with (or none), `today` the stamp for ticks and `added`, `used` the ids taken anywhere in the
+ * data folder (a JSON array; a new id is never one of them). `{ok: true, text, fp, changed, id?, assigned?, removed?, removedFrom?}`
+ * or `{ok: false, error, code?, line?}`.
+ */
+public func tasksEdit(text: String, ops: String, fp: String?, today: String?, used: String?) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_tasks_edit(
+        FfiConverterString.lower(text),
+        FfiConverterString.lower(ops),
+        FfiConverterOptionString.lower(fp),
+        FfiConverterOptionString.lower(today),
+        FfiConverterOptionString.lower(used),uniffiCallStatus
+    )
+})
+}
+/**
+ * A task list read as the laptop reads it (container.rs `parse_container`): `{ok, path, kind, fp, extra, tasks, all, warnings,
+ * needsIds}`, each task with `raw` (its mapping as written) and its subtasks, or `{ok: false, error: {message, line, col}}` when it
+ * does not read. The iPad's Today, Planner and Tasks read every tasks.yaml and inbox.yaml through this.
+ */
+public func tasksRead(text: String, path: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_tasks_read(
+        FfiConverterString.lower(text),
+        FfiConverterString.lower(path),uniffiCallStatus
+    )
+})
+}
+/**
  * Which model answers on Auto: Opus for a worked solution, an exam-style question, Check my work or a picture of a question; else Sonnet.
  */
 public func tutorAutoModel(words: String, check: Bool, image: Bool) -> String  {
@@ -2713,6 +2746,12 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_func_set_zone() != 7412) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_tasks_edit() != 18058) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_tasks_read() != 2107) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_func_tutor_auto_model() != 5467) {
