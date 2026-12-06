@@ -57,6 +57,8 @@ struct TaskDetailView: View {
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Close") { dismiss() } } }
             }
         }
+        // its own Undo bar: the window's sits under this sheet, and a tap there closes the sheet instead (train 3, Dec 6 2026)
+        .overlay(alignment: .bottom) { UndoBar().animation(.snappy, value: store.toast) }
     }
 
     /// the laptop's backend gives every task in that list with no id one (`taskIds`), here
