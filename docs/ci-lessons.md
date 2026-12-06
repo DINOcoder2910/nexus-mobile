@@ -9,6 +9,7 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 - A row (an HStack or VStack) with its own `.accessibilityIdentifier` that holds a button or a field with theirs gets `.accessibilityElement(children: .contain)` first, or its id is taken by everything inside it (Home's project questions, Econ's Keep: no `…-answer-…` or `…-keep` to find).
 - A `.task` / `.onAppear` that loads what decides whether a view shows goes on a view that is always there, never on a `Group { if !x.isEmpty { … } }` (an empty Group has nothing to attach it to, so it never runs and the card never appears).
 - A UI test that looks for text the backend copies out of a file (a quote checked against a book) looks for the words as the file has them ("they do not rebel" mid-sentence, not "They").
+- Text inside a `Button` (plain style too) is the button's label, not a static text: a test finds it with `app.buttons` (PlannerLookTests timetable period "7:30 Form time", train 3).
 - Code that isn't a View and calls into a `@MainActor` class (`EnglishLibrary`, `SpanishLibrary`, …) is `@MainActor` itself. That includes reading `RecordingDemo.on` (main actor) from a plain enum's static var.
 - Code that isn't a View and calls into a `@MainActor` class (`EnglishLibrary`, `SpanishLibrary`, …) is `@MainActor` itself.
 - A file that names a NexusCore type (`JSONValue`, `TutorStep`, …) has `import NexusCore` itself.
