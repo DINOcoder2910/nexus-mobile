@@ -309,6 +309,16 @@ enum TestHooks {
     /// Claude for two open tasks, and the backend's clock at 21:30 so the evening shutdown shows (UITests/YourDayTests).
     static func yourDay(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
+        // deadlines on two of today's planned tasks, so the shutdown says "due today" (first, kept on today by the carry) and
+        // "due tomorrow" (round 1 of Dec 7)
+        let dues: [(String, Int)] = [("smpb", 0), ("smp8", 1)]
+        for (id, n) in dues {
+            let day: String = Days.add(store.today, n)
+            if let t = store.task(id), t.due != day {
+                _ = try? TaskEditor(root: store.folder).setDue(t, day, in: store.snapshot)
+                store.reload()
+            }
+        }
         UserDefaults.standard.removeObject(forKey: DayLibrary.closedKey)
         let root = store.folder, b = SharedBackend.shared
         b.changed(nil)

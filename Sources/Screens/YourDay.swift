@@ -725,25 +725,34 @@ struct EveningShutdownSheet: View {
                     }
                 }
                 Section {
-                    let left = s?["left"]?.array ?? []
+                    let left: [JSONValue] = leftRows(s)
                     if left.isEmpty { Text("Nothing left open. A clean finish.").foregroundStyle(.secondary) }
                     ForEach(Array(left.enumerated()), id: \.offset) { _, t in leftRow(t, tomorrow: s?["tomorrow"]?["date"]?.string) }
                 } header: { Text("Still open") } footer: { Text("Move each one to tomorrow, tick it, or let it go from today.") }
                 Section("Tomorrow") { tomorrow(s?["tomorrow"]); TomorrowClasses() }
                 Section("The week so far") { Text(Self.week(s?["week"])).foregroundStyle(.secondary) }
                 Section {
-                    let movable: [NexusTask] = (s?["left"]?.array ?? []).compactMap { store.task($0["id"]?.string) }.filter { !$0.done && $0.every == nil }
+                    let open: [NexusTask] = (s?["left"]?.array ?? []).compactMap { store.task($0["id"]?.string) }.filter { !$0.done && $0.every == nil }
+                    // the ones due today stay on today (NexusCore ShutdownCarry, as the laptop's)
+                    let movable: [NexusTask] = ShutdownCarry.carried(open, today: day(s))
+                    let staying: Int = open.count - movable.count
                     if !movable.isEmpty {
-                        Toggle(movable.count == 1 ? "Move the one still open to tomorrow" : "Move the \(movable.count) still open to tomorrow", isOn: $carry)
+                        Toggle(ShutdownCarry.toggleWords(movable.count, whenShuttingDown: false), isOn: $carry)
                             .tint(Theme.accent)
                             .accessibilityIdentifier("shutdown-carry")
                     }
+                    if let note = ShutdownCarry.stayNote(staying) {
+                        Text(note).font(.nx(.footnote)).foregroundStyle(.secondary)
+                            .accessibilityIdentifier("shutdown-stays")
+                    }
                     Button {
                         let to = s?["tomorrow"]?["date"]?.string ?? Days.add(store.today, 1)
-                        let moving = carry && store.snapshot.readOnlyReason == nil ? movable : []
+                        let carrying: Bool = carry && store.snapshot.readOnlyReason == nil
+                        let moving: [NexusTask] = carrying ? movable : []
                         for task in moving { store.move(task, from: store.today, to: to) }
                         DayLibrary.shared.closeDay(store)
-                        if !moving.isEmpty { store.toast = .init(message: "Day closed. \(DayWords.plural(moving.count, "task")) moved to tomorrow.") }
+                        let kept: Int = carrying ? staying : 0
+                        if !moving.isEmpty || kept > 0 { store.toast = .init(message: ShutdownCarry.closedMessage(moved: moving.count, kept: kept)) }
                         dismiss()
                     } label: { Label("Close the day", systemImage: "moon.zzz").frame(maxWidth: .infinity) }
                         .accessibilityIdentifier("shutdown-close")
@@ -756,11 +765,29 @@ struct EveningShutdownSheet: View {
         }
     }
 
+    /// The shutdown's day (the backend's, else this device's).
+    private func day(_ s: JSONValue?) -> String { s?["today"]?.string ?? store.today }
+
+    /// The still-open rows, the ones due today first.
+    private func leftRows(_ s: JSONValue?) -> [JSONValue] {
+        let rows: [JSONValue] = s?["left"]?.array ?? []
+        let today: String = day(s)
+        return ShutdownCarry.dueFirst(rows, today: today) { (r: JSONValue) -> String? in store.task(r["id"]?.string)?.due }
+    }
+
     @ViewBuilder
     private func leftRow(_ r: JSONValue, tomorrow: String?) -> some View {
         let task = store.task(r["id"]?.string)
+        let dueWords: String? = ShutdownCarry.dueWords(task?.due, today: day(DayLibrary.shared.shutdown))
         VStack(alignment: .leading, spacing: 6) {
-            Text(r["title"]?.string ?? task?.text ?? "").foregroundStyle(Kit.ink)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(r["title"]?.string ?? task?.text ?? "").foregroundStyle(Kit.ink)
+                if let dueWords {
+                    Text(dueWords).font(.nx(.caption, .semibold)).foregroundStyle(dueWords == "due today" ? Theme.late : Theme.soon)
+                        .fixedSize()
+                        .accessibilityIdentifier("shutdown-due-\(task?.id ?? "")")
+                }
+            }
             if let task {
                 HStack(spacing: 8) {
                     if let tomorrow {

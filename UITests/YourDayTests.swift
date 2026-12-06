@@ -1,4 +1,4 @@
-// covers: Sources/Screens/YourDay.swift, @today, NC/SharedBackend.swift, @rustcore
+// covers: Sources/Screens/YourDay.swift, @today, NC/{SharedBackend,ShutdownCarry}.swift, @rustcore
 import XCTest
 
 /// Your day on the iPad (Dec 4 2026): the morning plan, the evening shutdown and the finals' countdown on Today and Home, Needs
@@ -51,6 +51,14 @@ final class YourDayTests: XCTestCase {
         el("shutdown-strip").tap()
         XCTAssertTrue(app.staticTexts["Shut down the day"].firstMatch.waitForExistence(timeout: 10), "the shutdown didn't open")
         XCTAssertTrue(app.staticTexts["Done today"].firstMatch.exists || app.staticTexts["DONE TODAY"].firstMatch.exists, "the shutdown has no Done today")
+        // Dec 7: a still-open row says when it is due today or tomorrow, and the one due today comes first (the hook's deadlines)
+        let dueToday = el("shutdown-due-smpb")
+        let dueTomorrow = el("shutdown-due-smp8")
+        XCTAssertTrue(dueToday.waitForExistence(timeout: 5), "the shutdown's row due today doesn't say so")
+        XCTAssertTrue(dueTomorrow.exists, "the shutdown's row due tomorrow doesn't say so")
+        if dueToday.exists && dueTomorrow.exists {
+            XCTAssertLessThan(dueToday.frame.minY, dueTomorrow.frame.minY, "the row due today isn't first")
+        }
         sleep(1)
         shot("your-day-shutdown-\(mode)")
         app.buttons["Later"].firstMatch.tap()
