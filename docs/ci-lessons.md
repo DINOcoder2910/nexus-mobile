@@ -39,6 +39,7 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 - After "Try with sample data", wait for the screen it lands on (Today's `today-list`) before tapping a tab.
 - A branch push builds no preview IPA: put `[preview]` in the message only when the user will install that branch.
 - Never `[skip ci]` in a commit on a PR branch: the squash merge copies it into main's message and main isn't built or published.
+- A sheet (the task panel, …) that edits: Undo must be inside the sheet. The window's Undo bar sits under it and a tap there closes the sheet.
 
 ## Compiling
 
@@ -132,6 +133,8 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 - **Nov 22: ui-check's iPad step hit its 100-minute limit** (PR #51, 1050fea). All 85 iPad tests had run (102 min); the step was cut off while xcodebuild wrapped up, so the job failed with every result in. Fix: step 115, job 195. Grow the limit with the suite.
 
 ## Writing UI tests
+
+- **Dec 6: `ChangeLaterPadTests` "no repeat-on-thu" after Undo, and `WorkstreamsAndPlannerTests` "no Teal in the menu"** (iPad merge train 3, PR #135, 69559db). The task panel is a sheet and the window's Undo bar sits under it: tapping Undo hit the dimmed window and closed the sheet. Fix: `TaskDetailView` has its own `UndoBar` overlay. The workstream test tapped Colour while the ⋯ menu was still opening, so its submenu never came: `menu()` waits a second after opening and taps the parent again when a submenu item is missing. Also: an alert's text field with a long value keeps whatever is right of the caret after a tap; `answer()` deletes from the box's right end until it is empty.
 
 - **Dec 5: `OralPhoneTests.testTheOralPage` "line t6 didn't start recording"** (train 1, bb1133b; t1 to t5 recorded fine in the same run, and nothing in the train changed the oral page's recording). The t6 row sat at the iPhone's foot, so the tap on its Record landed on the tab bar. Fix: when Stop doesn't appear in 5 s, swipe up, reveal and tap once more.
 - **Dec 5: `ExtrasPhoneTests.testActivityAndWidgetsDark` "Settings has no Home Screen widgets section" again** (train 1, bb1133b; the Light twin passed). The iPhone's Settings keeps growing with each feature (Sync, Mail, Messages, Live help…), and 16 slow swipes no longer always reached the widgets section at its foot (see the Nov 24 entry). Fix: up to 30 swipes (the loop stops as soon as it is shown). A test that scrolls Settings to its foot needs room for new sections (same for `StudyPrepPhoneTests` Day starts at, raised to 30).

@@ -177,10 +177,14 @@ class WorkstreamsAndPlannerTests: XCTestCase {
     /// The ⋯ menu's item (and its submenu's).
     func menu(_ items: String...) {
         el("ws-menu").tap()
+        sleep(1) // a tap while the menu still opens is dropped (train 3: Colour tapped, its submenu never came)
+        var last: XCUIElement?
         for i in items {
             let b = app.buttons[i].firstMatch
+            if !b.waitForExistence(timeout: 5), let last, last.exists { last.tap(); sleep(1) }
             XCTAssertTrue(b.waitForExistence(timeout: 5), "no \(i) in the menu")
             b.tap()
+            last = b
         }
         sleep(1)
     }
@@ -191,8 +195,13 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         XCTAssertTrue(alert.waitForExistence(timeout: 5), "no prompt")
         let field = alert.textFields.firstMatch
         field.tap()
-        let old = (field.value as? String) ?? ""
-        if !old.isEmpty && old != field.placeholderValue { field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count + 2)) }
+        // a long text runs past the box, and a tap puts the caret where it lands: delete from the box's right end until it is empty
+        for _ in 0..<3 {
+            let old = (field.value as? String) ?? ""
+            if old.isEmpty || old == field.placeholderValue { break }
+            field.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)).tap()
+            field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count + 2))
+        }
         field.typeText(text)
         alert.buttons[button].firstMatch.tap()
         sleep(2)
