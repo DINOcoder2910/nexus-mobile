@@ -179,7 +179,7 @@ final class FolderTests: XCTestCase {
         XCTAssertTrue(t.key)
         XCTAssertEqual(t.added, "2026-11-11")
         XCTAssertEqual(s2.top["classes/beta/tasks.yaml"]?.last, id)
-        XCTAssertTrue(try text("classes/beta/tasks.yaml").hasSuffix("  - id: \(id)\n    title: 'Revise: chapter 3'\n    due: 2026-11-20\n    key: true\n    added: 2026-11-11\n"))
+        XCTAssertTrue(try text("classes/beta/tasks.yaml").hasSuffix("  - id: \(id)\n    title: \"Revise: chapter 3\"\n    due: 2026-11-20\n    key: true\n    added: 2026-11-11\n"))
 
         // under a task with no subtasks yet
         let (_, sub) = try e.add(title: "First step", to: "classes/beta/tasks.yaml", parent: s2.tasks["tjn4"], in: s2, today: "2026-11-11")
