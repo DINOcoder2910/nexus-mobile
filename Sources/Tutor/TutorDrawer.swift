@@ -543,7 +543,8 @@ final class TutorDrawer {
         if pace < 50 {
             let seconds = 0.65 / pace
             UIView.animate(withDuration: seconds, delay: 0, options: [.curveEaseInOut]) {
-                for v in views { v.transform = CGAffineTransform(translationX: dx, y: dy) // (the views are in the zoomed world: board units) }
+                // (the views are in the zoomed world: board units)
+                for v in views { v.transform = CGAffineTransform(translationX: dx, y: dy) }
             }
             try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
         }
