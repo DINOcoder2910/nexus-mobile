@@ -52,6 +52,7 @@ struct MessagesView: View {
             switch s {
             case .new: MsgNewChat { id in sheet = nil; open = id }
             case .people: MsgPeople()
+            case .study: StudyFriendsView()
             }
         }
         .task { msg.start() }
@@ -60,6 +61,19 @@ struct MessagesView: View {
 
     private var list: some View {
         List {
+            if query.isEmpty && !showArchived {
+                // study groups: who studies now, leaderboards, sessions (StudyFriends.swift)
+                Button { sheet = .study } label: {
+                    HStack {
+                        Label("Study with friends", systemImage: "timer").font(.nx(.subheadline, .semibold)).foregroundStyle(Theme.accent)
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.nx(.footnote)).foregroundStyle(Kit.faint)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("msg-study-btn")
+            }
             // words in any chat (as the laptop's search): a tap opens that chat
             let hits = msg.search(query)
             if !hits.isEmpty {
@@ -180,7 +194,7 @@ struct MessagesView: View {
 }
 
 enum MsgSheet: String, Identifiable {
-    case new, people
+    case new, people, study
     var id: String { rawValue }
 }
 
