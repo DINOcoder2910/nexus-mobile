@@ -72,6 +72,22 @@ final class StudyPadTests: XCTestCase {
         e.tap()
     }
 
+    /// Update what's covered sits in the units' header, above the units card, which a list doesn't build once the page is scrolled
+    /// down to R1 (train 2 run 3): drag the page a little at a time until it can be tapped
+    func reachUpdate() -> Bool {
+        let b = el("units-update-open")
+        var n = 0
+        while !(b.exists && b.isHittable) && n < 12 {
+            let page = app.collectionViews.element(boundBy: 1)
+            let down = !b.exists || b.frame.midY < page.frame.midY
+            let from = page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: down ? 0.35 : 0.65))
+            from.press(forDuration: 0.05, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: down ? 0.65 : 0.35)))
+            sleep(1)
+            n += 1
+        }
+        return b.exists && b.isHittable
+    }
+
     func back() {
         let b = app.navigationBars.buttons.element(boundBy: 0)
         if b.exists { b.tap() }
@@ -88,7 +104,8 @@ final class StudyPadTests: XCTestCase {
         sleep(2)
         tap("study-page-chemistry-hl", "no Study page row for Chemistry HL", in: app.collectionViews.element(boundBy: 1))
         XCTAssertTrue(reachUnits(timeout: 10), "no units on the Study page")
-        tap("units-update-open", "no Update what's covered", in: app.collectionViews.element(boundBy: 1))
+        XCTAssertTrue(reachUpdate(), "no Update what's covered")
+        el("units-update-open").tap()
         let sheetRow = el("units-update-R1.2-done")
         if !sheetRow.waitForExistence(timeout: 8) {
             // what shows instead (train 2 run 2: no sheet, no shot)
@@ -103,7 +120,8 @@ final class StudyPadTests: XCTestCase {
         shot("pad-units-update")
         el("units-update-save").tap()
         sleep(2)
-        tap("units-update-open", "no Update what's covered after Save", in: app.collectionViews.element(boundBy: 1))
+        XCTAssertTrue(reachUpdate(), "no Update what's covered after Save")
+        el("units-update-open").tap()
         XCTAssertTrue(el("units-update-R1.2-\(to)").waitForExistence(timeout: 8), "the sheet didn't open again")
         XCTAssertTrue(el("units-update-R1.2-\(to)").isSelected, "R1.2 wasn't saved as \(to)")
         el("units-update-cancel").tap()

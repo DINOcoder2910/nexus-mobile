@@ -240,9 +240,17 @@ class RecordingsTests: XCTestCase {
         openRecordings()
         let row = app.buttons["rec-row-Hess's law on the board"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 20), "the board's recording isn't listed")
+        sleep(2)
         row.tap()
         let note = app.buttons["recording-note"].firstMatch
-        XCTAssertTrue(note.waitForExistence(timeout: 10) || app.staticTexts["Written while recording"].firstMatch.waitForExistence(timeout: 3), "the page has no notes")
+        let board = app.buttons["recording-board"].firstMatch
+        // the list can move under the tap while the new recording files in (train 2 run 3 opened the sample class): no board on the page, go back and tap again
+        if !board.waitForExistence(timeout: 8) { reveal(board) }
+        let back = app.buttons["BackButton"].firstMatch
+        if !board.exists && back.exists { back.tap(); sleep(2); if row.waitForExistence(timeout: 10) { row.tap() }; _ = board.waitForExistence(timeout: 10) }
+        // the notes sit further down the page: a list only builds the rows near the screen
+        if !note.waitForExistence(timeout: 3) { reveal(note) }
+        XCTAssertTrue(note.exists || app.staticTexts["Written while recording"].firstMatch.exists, "the page has no notes")
         reveal(note)
         XCTAssertTrue(app.buttons["recording-board"].firstMatch.exists, "the page doesn't list the board")
         sleep(1)

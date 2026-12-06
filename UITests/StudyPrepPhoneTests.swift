@@ -40,7 +40,8 @@ final class StudyPrepPhoneTests: XCTestCase {
         var tries = 0
         while !e.exists && tries < 4 { list.swipeDown(); sleep(1); tries += 1 }
         tries = 0
-        while !(e.exists && e.isHittable && e.frame.maxY < app.frame.height * 0.7) && tries < 8 {
+        // 16: the Study list holds every deck above the subjects' pages, and a Spanish class now writes its decks itself
+        while !(e.exists && e.isHittable && e.frame.maxY < app.frame.height * 0.7) && tries < 16 {
             if e.exists && e.frame.maxY < list.frame.minY + 100 { list.swipeDown(velocity: .slow) } else { list.swipeUp(velocity: .slow) }
             sleep(1)
             tries += 1
