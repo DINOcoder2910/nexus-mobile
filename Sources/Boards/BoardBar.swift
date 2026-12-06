@@ -57,6 +57,8 @@ final class BoardBar: UIView {
     let titleButton = UIButton(type: .system)
     let pagePill = UIButton(type: .system)
     let zoomPill = UIButton(type: .system)
+    /// The last page place worked out for the page arrows (BoardBar+Modes pageArrows): board, when, "3 of 12"
+    static var placeCache: (path: String, at: Date, place: (at: Int, of: Int)?)?
     private let line = UIView()
 
     override init(frame: CGRect) {

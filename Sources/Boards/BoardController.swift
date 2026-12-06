@@ -1,6 +1,7 @@
 import UIKit
 import PencilKit
 import PDFKit
+import SwiftUI
 import NexusCore
 
 /// One board of the data folder, in the laptop's format (NexusCore Board.swift): a PencilKit canvas on top for the ink, and under it
@@ -17,7 +18,17 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     /// Solve full screen from a question (BankQuestionView): `focus` is the question, shown across the screen's width at the top
     /// with room under it to write; Esc goes back to the question (BoardShortcuts).
     var solving = false
+    /// Start recording once the board is on screen (the class card's Record; ClassCard.swift).
+    var recordOnOpen = false
     var onClose: (() -> Void)?
+    /// When the Pencil last lifted (CACurrentMediaTime): a finger tap this soon after is a resting palm (palmQuiet)
+    var pencilUpAt: CFTimeInterval = 0
+    /// The Pencil is writing, or lifted under half a second ago: finger taps (Undo, Redo, ticking a box, picking a block) are a
+    /// palm landing, not meant (Dec 5 2026 review: a palm could undo the stroke just written without him seeing it)
+    var palmQuiet: Bool {
+        let g = canvas.drawingGestureRecognizer.state // (not penDown: a finger on the scroll view is "tracking" too)
+        return g == .began || g == .changed || CACurrentMediaTime() - pencilUpAt < 0.45
+    }
     /// After a save: the board's path (sync and the handwriting index pick it up).
     var onSaved: ((String) -> Void)?
 
@@ -139,6 +150,10 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     let undoToast = UndoToast()
     /// Each printout PDF's markscheme, looked up once (BoardController+Sheets.swift).
     var msLookup: [String: String?] = [:]
+    /// Sit it on this paper's board, and its strip at the top (BoardController+Sitting.swift).
+    var sit: SitModel?
+    var sitHost: UIHostingController<SitStripView>?
+    var sitNone: String?
     /// The size each stroke drawn this session was drawn with, by its path's creation date (BoardController+PenExtras.swift).
     var drawnWith: [Date: (step: Int, width: Double)] = [:]
 
@@ -231,6 +246,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         guard view.bounds.width > 0 else { return }
         layOutBar()
         layOutTutorPanel()
+        layOutSitStrip()
         // the Tools panel follows resizes that aren't turns (the Side by side divider, the sidebar), but not while it slides in or out
         if let p = toolPanel, p.view.transform == .identity, p.view.frame != toolPanelFrame { placeToolPanel() }
         if !didFirstLayout && !opening {
@@ -259,6 +275,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     /// The board is on screen and read: the Pencil's keys, what is wrong with it or the first-time hint, the UI check's bench.
     func arrived() {
         if !readOnly { canvas.becomeFirstResponder() }
+        if recordOnOpen, !readOnly { recordOnOpen = false; recorder.start() }
         if let p = loadProblem ?? content.readOnly { tell(p) } else { showHintOnce() }
         saveBenchIfAsked()
     }

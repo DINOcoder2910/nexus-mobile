@@ -79,6 +79,7 @@ struct MailView: View {
         } message: { Text("It shows under your mail lists here, on the laptop and on your other devices.") }
         .task { readSaved(); await mail.refresh(); await load(); openPending() }
         .onChange(of: mail.openNext) { _, _ in openPending() }
+        .onChange(of: mail.searchNext) { _, _ in openPending() }
         .onChange(of: mail.version) { _, _ in readSaved(); Task { await load(quiet: true) } }
         .onChange(of: view) { _, _ in open = nil; Task { await load() } }
     }
@@ -88,6 +89,11 @@ struct MailView: View {
 
     /// Home's Needs reply asked for one conversation
     private func openPending() {
+        // the one box's "Search mail for …": the search runs as if typed here
+        if let q = mail.searchNext {
+            mail.searchNext = nil
+            run(q)
+        }
         guard let t = mail.openNext else { return }
         mail.openNext = nil
         open = t
@@ -867,6 +873,9 @@ struct MailComposer: View {
     @State private var showCc = false
     @State private var discarding = false
     @State private var choosingLater = false
+    /// before Send: a file mentioned but none attached, or no subject (MailBox.sendWorry); Send anyway goes on with `worryAt`
+    @State private var worry: String? = nil
+    @State private var worryAt: Double? = nil
     /// the To line's suggestions (people from your mail, through the G14)
     @State private var hits: [MailBox.Person] = []
     @State private var photo: PhotosPickerItem?
@@ -952,6 +961,11 @@ struct MailComposer: View {
                     .disabled(busy)
                     .accessibilityIdentifier("mail-send")
                 }
+            }
+            .confirmationDialog(worry ?? "", isPresented: Binding(get: { worry != nil }, set: { if !$0 { worry = nil } }), titleVisibility: .visible) {
+                Button("Send anyway") { let a: Double? = worryAt; worry = nil; Task { await send(at: a, sure: true) } }
+                    .accessibilityIdentifier("mail-send-anyway")
+                Button("Go back", role: .cancel) { worry = nil }
             }
             .confirmationDialog("Send later…", isPresented: $choosingLater, titleVisibility: .visible) {
                 ForEach(MailTimes.sendLater(now: Date())) { c in
@@ -1077,8 +1091,9 @@ struct MailComposer: View {
     }
 
     /// Send: it waits a few seconds on the G14 for Undo (or until `at`, Send later), then goes
-    private func send(at: Double? = nil) async {
+    private func send(at: Double? = nil, sure: Bool = false) async {
         if MailBox.addresses(draft.to).isEmpty && MailBox.addresses(draft.cc).isEmpty { error = "Add who it goes to first."; return }
+        if !sure, let w = MailBox.sendWorry(kind: draft.kind, subject: draft.subject, body: draft.body, files: draft.files.count) { worryAt = at; worry = w; return }
         busy = true
         defer { busy = false }
         do {

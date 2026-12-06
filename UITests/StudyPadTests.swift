@@ -1,4 +1,4 @@
-// covers: Sources/Study/{StudyTools,StudyLibrary,ReviewView,UploadSheet,SheetsBrowser,StudyPage,PracticeView,StudyViews}.swift, NC/{StudyDeck,StudyFSRS,StudyReviewFile,StudySession,StudySheets,StudyUnits,StudyUpload,Review,Cards,Chem,Tools}.swift, Sources/Tutor/TutorDrawer.swift, Resources/Tools/**, @rustcore
+// covers: Sources/Study/{StudyTools,StudyLibrary,ReviewView,UploadSheet,SheetsBrowser,StudyPage,PracticeView,StudyViews,UnitsUpdate}.swift, NC/{StudyDeck,StudyFSRS,StudyReviewFile,StudySession,StudySheets,StudyUnits,StudyUpload,Review,Cards,Chem,Tools}.swift, Sources/Tutor/TutorDrawer.swift, Resources/Tools/**, @rustcore
 import XCTest
 
 /// Study on the iPad (Nov 16 2026): a chemistry workstream's Study page (units, Memorize, tools, the practice sheets beside them), a
@@ -24,6 +24,40 @@ final class StudyPadTests: XCTestCase {
 
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
 
+    /// Study's units, below the subject's tools (StudyShelf.swift)
+    func reachUnits(timeout: TimeInterval = 10) -> Bool { reachRow("study-theme-R1", timeout: timeout) }
+
+    /// A row of the Study page, which opens with the subject's tools: wait for the page, then swipe its list (down the page
+    /// first, then back up) until the row is on screen (a list only builds the rows near the screen)
+    func reachRow(_ id: String, timeout: TimeInterval = 10) -> Bool {
+        let row = el(id)
+        let shelf = el("shelf-learn")
+        let start = Date()
+        while !row.exists && !shelf.exists && Date().timeIntervalSince(start) < timeout { sleep(1) }
+        var index: Int?
+        var n = 0
+        while !(row.exists && row.isHittable) && n < 14 {
+            if index == nil {
+                let probe = shelf.exists ? shelf : row
+                if probe.exists {
+                    let p = CGPoint(x: probe.frame.midX, y: probe.frame.midY)
+                    index = app.collectionViews.allElementsBoundByIndex.lastIndex { $0.frame.contains(p) }
+                }
+            }
+            let list = index.map { app.collectionViews.element(boundBy: $0) } ?? app.collectionViews.firstMatch
+            if row.exists {
+                if row.frame.midY < list.frame.midY { list.swipeDown() } else { list.swipeUp() }
+            } else if n < 6 {
+                list.swipeUp()
+            } else {
+                list.swipeDown()
+            }
+            sleep(1)
+            n += 1
+        }
+        return row.waitForExistence(timeout: 2)
+    }
+
     /// Taps what has this identifier (or label), scrolling the list it is in until it can be tapped.
     func tap(_ id: String, _ why: String, in list: XCUIElement? = nil) {
         var e = el(id)
@@ -38,10 +72,80 @@ final class StudyPadTests: XCTestCase {
         e.tap()
     }
 
+    /// Update what's covered sits in the units' header, above the units card, which a list doesn't build once the page is scrolled
+    /// down to R1 (train 2 run 3): drag the page a little at a time until it can be tapped
+    func reachUpdate() -> Bool {
+        let b = el("units-update-open")
+        var n = 0
+        while !(b.exists && b.isHittable) && n < 12 {
+            let page = app.collectionViews.element(boundBy: 1)
+            let down = !b.exists || b.frame.midY < page.frame.midY
+            let from = page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: down ? 0.35 : 0.65))
+            from.press(forDuration: 0.05, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: down ? 0.65 : 0.35)))
+            sleep(1)
+            n += 1
+        }
+        return b.exists && b.isHittable
+    }
+
+    /// A row of the Update what's covered sheet: its list only builds the rows near the screen, and R1 is below the S themes
+    /// (train 2 run 4): swipe the sheet's own list until the row can be tapped
+    func reachSheetRow(_ id: String) -> Bool {
+        let row = el(id)
+        let theme = el("units-update-theme-S1")
+        _ = el("units-update-save").waitForExistence(timeout: 8)
+        var n = 0
+        while !(row.exists && row.isHittable) && n < 10 {
+            let probe = row.exists ? row : theme
+            var list = app.collectionViews.allElementsBoundByIndex.last ?? app.collectionViews.firstMatch
+            if probe.exists {
+                let p = CGPoint(x: probe.frame.midX, y: probe.frame.midY)
+                if let i = app.collectionViews.allElementsBoundByIndex.lastIndex(where: { $0.frame.contains(p) }) { list = app.collectionViews.element(boundBy: i) }
+            }
+            if row.exists && row.frame.midY < list.frame.midY { list.swipeDown(velocity: .slow) } else { list.swipeUp(velocity: .slow) }
+            sleep(1)
+            n += 1
+        }
+        return row.exists && row.isHittable
+    }
+
     func back() {
         let b = app.navigationBars.buttons.element(boundBy: 0)
         if b.exists { b.tap() }
         sleep(1)
+    }
+
+    /// Update what's covered: every unit at once from Units covered; Save writes the one changed, and it shows when opened again
+    func testUpdateWhatsCovered() {
+        app.launchArguments = ["-NexusStudyUploadDemo"]
+        app.launch()
+        let sample = app.buttons["Try with sample data"]
+        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        tap("sidebar-Study", "no Study row")
+        sleep(2)
+        tap("study-page-chemistry-hl", "no Study page row for Chemistry HL", in: app.collectionViews.element(boundBy: 1))
+        XCTAssertTrue(reachUnits(timeout: 10), "no units on the Study page")
+        XCTAssertTrue(reachUpdate(), "no Update what's covered")
+        el("units-update-open").tap()
+        let sheetRow = el("units-update-R1.2-done")
+        if !reachSheetRow("units-update-R1.2-done") {
+            // what shows instead (train 2 run 2: no sheet, no shot)
+            shot("pad-units-update-missing")
+            print("UISTEP save exists: \(el("units-update-save").exists) cancel: \(el("units-update-cancel").exists)")
+        }
+        XCTAssertTrue(sheetRow.exists, "the sheet has no R1.2 row")
+        // whatever R1.2 is, set it to another status
+        let to = el("units-update-R1.2-done").isSelected ? "partial" : "done"
+        el("units-update-R1.2-\(to)").tap()
+        sleep(1)
+        shot("pad-units-update")
+        el("units-update-save").tap()
+        sleep(2)
+        XCTAssertTrue(reachUpdate(), "no Update what's covered after Save")
+        el("units-update-open").tap()
+        XCTAssertTrue(reachSheetRow("units-update-R1.2-\(to)"), "the sheet didn't open again")
+        XCTAssertTrue(el("units-update-R1.2-\(to)").isSelected, "R1.2 wasn't saved as \(to)")
+        el("units-update-cancel").tap()
     }
 
     func testStudyOnTheIPad() {
@@ -54,7 +158,7 @@ final class StudyPadTests: XCTestCase {
         shot("pad-study-home")
 
         tap("study-page-chemistry-hl", "no Study page row for Chemistry HL", in: app.collectionViews.element(boundBy: 1))
-        XCTAssertTrue(el("study-theme-R1").waitForExistence(timeout: 10), "no units on the Study page")
+        XCTAssertTrue(reachUnits(timeout: 10), "no units on the Study page")
         sleep(2)
         shot("pad-study-page")
 

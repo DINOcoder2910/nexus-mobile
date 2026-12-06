@@ -40,8 +40,11 @@ final class StudyPrepPhoneTests: XCTestCase {
         var tries = 0
         while !e.exists && tries < 4 { list.swipeDown(); sleep(1); tries += 1 }
         tries = 0
-        while !(e.exists && e.isHittable && e.frame.maxY < app.frame.height * 0.7) && tries < 8 {
-            if e.exists && e.frame.maxY < list.frame.minY + 100 { list.swipeDown(velocity: .slow) } else { list.swipeUp(velocity: .slow) }
+        // 16: the Study list holds every deck above the subjects' pages, and a Spanish class now writes its decks itself
+        // between 20% and 70% of the screen: a row under the navigation bar is "hittable" but the tap lands on the bar (train 2 run 5)
+        let top = app.frame.height * 0.2
+        while !(e.exists && e.isHittable && e.frame.minY > top && e.frame.maxY < app.frame.height * 0.7) && tries < 16 {
+            if e.exists && e.frame.minY <= top { list.swipeDown(velocity: .slow) } else { list.swipeUp(velocity: .slow) }
             sleep(1)
             tries += 1
         }
@@ -94,6 +97,9 @@ final class StudyPrepPhoneTests: XCTestCase {
     func testMathsPracticePapersOnTheIPhone() {
         openStudy(["-NexusTestMaths"], page: "study-page-math-aa-hl", why: "no Study page row for Math AA HL")
         answerAlert()
+        // the notifications alert can take the tap on the page's row (train 2 run 4 stayed on the Study list): tap it again
+        let row = el("study-page-math-aa-hl")
+        if !el("tool-maths-papers").waitForExistence(timeout: 5) && row.exists && row.isHittable { row.tap() }
         tap("tool-maths-papers", "no Practice papers on Math AA HL's Study page")
         XCTAssertTrue(el("mp-lede").waitForExistence(timeout: 15), "Practice papers didn't open")
         sleep(1)

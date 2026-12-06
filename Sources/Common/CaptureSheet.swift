@@ -138,6 +138,7 @@ struct CaptureSheet: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Add", action: addIt).disabled(!canAdd) }
             }
             .onAppear {
+                if title.isEmpty, let text = start.text { title = text }
                 reparse()
                 focused = true
             }

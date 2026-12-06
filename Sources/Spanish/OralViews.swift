@@ -26,6 +26,11 @@ struct OralPage: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
+                NavigationLink { OralLivePage(workstreamId: workstreamId) } label: { Label("Speak live", systemImage: "waveform") }
+                    .disabled(!lib.canWrite(store))
+                    .accessibilityIdentifier("oral-live")
+            }
+            ToolbarItem(placement: .primaryAction) {
                 Button { adding = true } label: { Label("Add a recording", systemImage: "plus") }
                     .disabled(!lib.canWrite(store))
                     .accessibilityIdentifier("oral-add")
@@ -45,7 +50,11 @@ struct OralPage: View {
         return List {
             Section {
                 NavigationLink { OralPracticePage(workstreamId: w.id) } label: {
-                    OralGo(icon: "person.wave.2", title: "Practice an oral", detail: "With the examiner's voice: a picture, the prep, three parts, then Claude marks it")
+                    if OralPracticeRun.kept[w.id]?.live == true {
+                        OralGo(icon: "record.circle", title: "Back to your oral", detail: "It is still going: pick up where you were")
+                    } else {
+                        OralGo(icon: "person.wave.2", title: "Practice an oral", detail: "With the examiner's voice: a picture, the prep, three parts, then Claude marks it")
+                    }
                 }
                 .disabled(!lib.canWrite(store))
                 .accessibilityIdentifier("oral-practice-row")

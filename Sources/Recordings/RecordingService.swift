@@ -38,6 +38,12 @@ final class RecordingService: NSObject {
     var popup: MomentPopup?
     /// Listening along while a class records (iOS 26), or why it isn't (shown on the recording card).
     private(set) var listening = false
+    /// The notes typed while this recording runs (RecordingNotes.swift), at their moments.
+    private(set) var notes: [Recordings.Note] = []
+    /// The notes sheet, from the pill, the recording card or a board's bar.
+    var notesOpen = false
+    /// The boards written on while this recording runs, each one's timing so far, by board path.
+    @ObservationIgnored private var boardTimings: [String: BoardRecording] = [:]
 
     /// LiveEars while listening (typed loosely: it is iOS 26 only).
     @ObservationIgnored private var ears: AnyObject?
@@ -60,7 +66,7 @@ final class RecordingService: NSObject {
     // MARK: starting and stopping
 
     /// Starts recording. `film` records video too (a class), with the camera's preview on the recording sheet.
-    func start(_ kind: Recordings.Kind, film: Bool = false) async {
+    func start(_ kind: Recordings.Kind, film: Bool = false, board: String? = nil) async {
         guard active == nil else { return }
         guard store.snapshot.isDataFolder, store.snapshot.readOnlyReason == nil else {
             problem = store.snapshot.readOnlyReason ?? "Set up the Nexus folder first (Settings › Data folder)."
@@ -73,13 +79,14 @@ final class RecordingService: NSObject {
             problem = "Nexus needs the microphone to record. Allow it in Settings › Nexus."
             return
         }
-        if RecordingDemo.on { startDemo(kind, film: film); return }
+        if RecordingDemo.on { startDemo(kind, film: film, board: board); return }
         let now = Date()
         let id = Recordings.newId()
         let name = Recordings.folderName(started: now, kind: kind, taken: { FileManager.default.fileExists(atPath: self.root.appendingPathComponent(Recordings.dir + "/" + $0).path) })
         let path = Recordings.dir + "/" + name
         var meta = Recordings.Meta(id: id, kind: kind, started: now, device: Device.name)
         if film { meta.video = Recordings.videoFile }
+        if let board { meta.boards = [board] }
         do {
             try ensureGitignore()
             try writeMeta(path, meta)
@@ -117,6 +124,8 @@ final class RecordingService: NSObject {
             }
         }
         active = Active(path: path, meta: meta, began: now, filming: film)
+        notes = []
+        boardTimings = [:]
         elapsed = 0
         startTicking()
         store.didWrite(touched: [path])
@@ -129,11 +138,15 @@ final class RecordingService: NSObject {
     /// Activity's Stop, run in the background): returns once the files are saved, and the words come after.
     func stop(waitForWords: Bool = true) async {
         guard var a = active else { return }
+        // an open board saves first, so the strokes written last are timed too (BoardRecorder.swift)
+        NotificationCenter.default.post(name: .nexusRecordingWillStop, object: nil)
         tick?.invalidate(); tick = nil
         await stopListening()
         popup = nil
         // the pins made while recording (written as they came, but `a` is what is written last)
-        if let now = active { a.meta.pins = now.meta.pins; a.meta.pictures = now.meta.pictures }
+        if let now = active { a.meta.pins = now.meta.pins; a.meta.pictures = now.meta.pictures; a.meta.boards = now.meta.boards }
+        saveNotes(a.path, kind: a.meta.kind)
+        writeBoardTimings(duration: elapsed)
         if RecordingDemo.on { await stopDemo(a); return }
         a.meta.duration = elapsed
         a.meta.state = "transcribing"
@@ -421,6 +434,93 @@ final class RecordingService: NSObject {
     /// Something wrote a recording's files (accepting, a subject changed): the lists read the folder again.
     func changed() { version += 1 }
 
+    // MARK: notes typed while recording
+
+    /// Adds a note at this moment (`task`: something to do, which Claude makes a task). Kept in notes.md as it goes, and in
+    /// live.json at Stop, where Claude reads it.
+    func addNote(_ text: String, task: Bool = false) {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let a = active, !t.isEmpty else { return }
+        notes.append(.init(at: (elapsed * 10).rounded() / 10, text: t, task: task))
+        try? FolderAccess.write(root.appendingPathComponent(a.path + "/" + Recordings.notesFile), Recordings.notesMarkdown(notes, kind: a.meta.kind))
+        store.didWrite(touched: [a.path])
+    }
+
+    func toggleTask(_ n: Recordings.Note) {
+        guard let a = active, let i = notes.firstIndex(of: n) else { return }
+        notes[i].task.toggle()
+        try? FolderAccess.write(root.appendingPathComponent(a.path + "/" + Recordings.notesFile), Recordings.notesMarkdown(notes, kind: a.meta.kind))
+    }
+
+    func removeNote(_ n: Recordings.Note) {
+        guard let a = active, let i = notes.firstIndex(of: n) else { return }
+        notes.remove(at: i)
+        let url = root.appendingPathComponent(a.path + "/" + Recordings.notesFile)
+        if notes.isEmpty { try? FileManager.default.removeItem(at: url) } else { try? FolderAccess.write(url, Recordings.notesMarkdown(notes, kind: a.meta.kind)) }
+    }
+
+    /// At Stop: the typed notes go into live.json beside what the live help kept (a meeting's lines and cards), as the laptop keeps them.
+    private func saveNotes(_ path: String, kind: Recordings.Kind) {
+        guard !notes.isEmpty else { return }
+        let url = root.appendingPathComponent(path + "/" + Recordings.liveFile)
+        var live: JSONValue = (try? FolderAccess.read(url)).flatMap { try? JSONValue.parse($0) }
+            ?? .object([("format", .string("nexus-live/1")), ("lines", .array([])), ("cards", .array([]))])
+        let kept = live["notes"]?.array ?? []
+        let all = (kept + notes.map(\.json)).sorted { (a: JSONValue, b: JSONValue) -> Bool in
+            let x: Double = a["at"]?.number ?? 0
+            let y: Double = b["at"]?.number ?? 0
+            return x < y
+        }
+        live = live.setting("notes", .array(all))
+        try? FolderAccess.write(url, live.pretty + "\n")
+        try? FolderAccess.write(root.appendingPathComponent(path + "/" + Recordings.notesFile), Recordings.notesMarkdown(notes, kind: kind))
+    }
+
+    // MARK: boards written on while recording (BoardRecorder.swift)
+
+    /// The recording's moment now, finer than `elapsed` (which ticks twice a second).
+    var currentTime: Double { recorder?.currentTime ?? elapsed }
+
+    /// This board's timing in the recording running now, joining it the first time (the board goes in the recording's `boards`).
+    func boardTiming(_ board: String, taken: Set<String>) -> BoardRecording? {
+        guard var a = active else { return nil }
+        if let r = boardTimings[board] { return r }
+        let id = BoardFormat.newId(taken: taken)
+        let r = BoardRecording.linked(id: id, board: board, recording: a.path, started: a.began)
+        boardTimings[board] = r
+        if !a.meta.boards.contains(board) {
+            a.meta.boards.append(board)
+            active = a
+            try? writeMeta(a.path, a.meta)
+        }
+        return r
+    }
+
+    func setBoardTiming(_ board: String, _ r: BoardRecording) {
+        guard active != nil, boardTimings[board] != nil else { return }
+        boardTimings[board] = r
+    }
+
+    /// True when this board is being timed in the recording running now.
+    func timing(_ board: String) -> Bool { active != nil && boardTimings[board] != nil }
+
+    /// Each board's timing goes into the board (`recordings/<id>.json`, its sound the recording's). Also when a board closes.
+    func writeBoardTimings(duration: Double? = nil, only: String? = nil) {
+        let all = boardTimings
+        // at Stop the boards are no longer timed before they hear of it (their Record button and bar go back)
+        if duration != nil { boardTimings = [:] }
+        for (board, var r) in all where only == nil || only == board {
+            r.duration = duration ?? elapsed
+            if duration == nil { boardTimings[board] = r }
+            let url = root.appendingPathComponent(board + "/" + BoardRecording.jsonPath(r.id))
+            do {
+                try FolderAccess.write(url, r.text)
+                store.didWrite(touched: [board])
+                NotificationCenter.default.post(name: .nexusBoardTimingWritten, object: board)
+            } catch { problem = "The board's timing couldn't be saved: \(error.localizedDescription)" }
+        }
+    }
+
     // MARK: files
 
     func readMeta(_ path: String) -> Recordings.Meta? {
@@ -458,6 +558,8 @@ final class RecordingService: NSObject {
     // MARK: sound plumbing
 
     static func askMicrophone() async -> Bool {
+        // a UI check never brings up the system's microphone alert: it outlives the app and covers the next test's screen
+        if ProcessInfo.processInfo.arguments.contains(where: { $0.hasPrefix("-NexusTest") }) { return false }
         switch AVAudioApplication.shared.recordPermission {
         case .granted: return true
         case .denied: return false
@@ -587,11 +689,14 @@ final class RecordingService: NSObject {
 
     // MARK: the demo (UI tests and screenshots: no microphone, no Claude)
 
-    private func startDemo(_ kind: Recordings.Kind, film: Bool) {
+    private func startDemo(_ kind: Recordings.Kind, film: Bool, board: String? = nil) {
         let now = Date()
         let name = Recordings.folderName(started: now, kind: kind, taken: { FileManager.default.fileExists(atPath: self.root.appendingPathComponent(Recordings.dir + "/" + $0).path) })
         var meta = Recordings.Meta(id: Recordings.newId(), kind: kind, started: now, device: Device.name)
         if film { meta.video = Recordings.videoFile }
+        if let board { meta.boards = [board] }
+        notes = []
+        boardTimings = [:]
         let path = Recordings.dir + "/" + name
         try? ensureGitignore()
         try? writeMeta(path, meta)
@@ -622,6 +727,8 @@ final class RecordingService: NSObject {
         try? await Task.sleep(for: .seconds(2))
         var p = lesson ? RecordingDemo.classProposal : RecordingDemo.meetingProposal
         p.moments = RecordingDemo.moments(m.pins)
+        // the UI check's board recording finds its own row beside the seeded class
+        if !m.boards.isEmpty { p.title = "Hess's law on the board" }
         try? FolderAccess.write(folder.appendingPathComponent(Recordings.proposalFile), p.json.pretty + "\n")
         working[a.path] = nil
         store.didWrite(touched: [a.path])
@@ -684,4 +791,11 @@ final class FilmCamera: NSObject, AVCaptureFileOutputRecordingDelegate, @uncheck
         finished?.resume()
         finished = nil
     }
+}
+
+extension Notification.Name {
+    /// A recording is about to stop: open boards save, so their last strokes are timed.
+    static let nexusRecordingWillStop = Notification.Name("nexusRecordingWillStop")
+    /// A board's timing was written (object: the board's path): it reads its recordings again.
+    static let nexusBoardTimingWritten = Notification.Name("nexusBoardTimingWritten")
 }

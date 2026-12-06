@@ -1,19 +1,24 @@
 import Foundation
 
 /// A message's text as the chat shows it, the same as the laptop's `messages/format.tsx`: links, and the marks people
-/// type in chats: *bold*, _italic_, ~struck~, `code` and ```a block```. Marks only between links, so a link's own _ stays.
+/// type in chats: *bold*, _italic_, ~struck~, `code` and ```a block```, ||a spoiler|| (hidden until tapped) and $maths$
+/// (shown as its TeX, like code: no KaTeX here). Marks only between links, so a link's own _ stays.
 public enum MsgRich {
     public struct Span: Equatable {
         public var text: String
         public var bold = false, italic = false, strike = false, code = false
         public var link: String? = nil
-        public init(_ text: String, bold: Bool = false, italic: Bool = false, strike: Bool = false, code: Bool = false, link: String? = nil) {
-            self.text = text; self.bold = bold; self.italic = italic; self.strike = strike; self.code = code; self.link = link
+        public var spoiler = false
+        public init(_ text: String, bold: Bool = false, italic: Bool = false, strike: Bool = false, code: Bool = false, link: String? = nil, spoiler: Bool = false) {
+            self.text = text; self.bold = bold; self.italic = italic; self.strike = strike; self.code = code; self.link = link; self.spoiler = spoiler
         }
     }
 
     static let block = #"```\n?([\s\S]*?)```"#
     static let inline = #"`([^`\n]+)`"#
+    static let spoilRe = #"\|\|(?=\S)([^\n]*?\S)\|\|"#
+    // $$a block$$ or $inline$ hugging its text, so "$5 and $10" stays money (the laptop's MATH)
+    static let mathRe = #"\$\$([^$]+?)\$\$|(?<![\\\w$])\$(?=[^\s$])([^$\n]*?[^\s$\\])\$(?![\w$])"#
     static let linkRe = #"(https?://[^\s<>"')\]]*[^\s<>"')\].,!?;:])"#
     static let markRe = try! NSRegularExpression(pattern: #"(^|[\s(\["'])([*_~])(?=\S)([^\n]*?\S)\2(?=$|[\s.,!?;:)\]"'])"#)
 
@@ -54,24 +59,50 @@ public enum MsgRich {
             if i % 2 == 1 { out.append(Span(part.hasSuffix("\n") ? String(part.dropLast()) : part, code: true)); continue }
             for (j, bit) in split(part, inline).enumerated() {
                 if j % 2 == 1 { out.append(Span(bit, code: true)); continue }
-                for (k, seg) in split(bit, linkRe).enumerated() {
-                    if k % 2 == 1 { out.append(Span(seg, link: seg)) } else { marks(seg, Span(""), into: &out) }
+                for (h, piece) in split(bit, spoilRe).enumerated() {
+                    maths(piece, Span("", spoiler: h % 2 == 1), into: &out)
                 }
             }
         }
         return out.filter { !$0.text.isEmpty }
     }
 
+    /// maths as its TeX (code-like), links and marks in the rest
+    static func maths(_ s: String, _ base: Span, into out: inout [Span]) {
+        guard let re = try? NSRegularExpression(pattern: mathRe) else { return }
+        let ns = s as NSString
+        var at = 0
+        func words(_ w: String) {
+            for (k, seg) in split(w, linkRe).enumerated() {
+                if k % 2 == 1 { var t = base; t.text = seg; t.link = seg; out.append(t) } else { marks(seg, base, into: &out) }
+            }
+        }
+        for m in re.matches(in: s, range: NSRange(location: 0, length: ns.length)) {
+            words(ns.substring(with: NSRange(location: at, length: m.range.location - at)))
+            let g = m.range(at: 1).location != NSNotFound ? m.range(at: 1) : m.range(at: 2)
+            var t = base; t.text = ns.substring(with: g); t.code = true; out.append(t)
+            at = m.range.location + m.range.length
+        }
+        words(ns.substring(from: at))
+    }
+
     /// the text without its marks, for one-line previews
-    public static func plain(_ text: String) -> String { spans(text).map(\.text).joined() }
+    public static func plain(_ text: String) -> String {
+        var out = "", inSpoiler = false
+        for s in spans(text) {
+            if s.spoiler { if !inSpoiler { out += "▒▒▒" }; inSpoiler = true } else { out += s.text; inSpoiler = false }
+        }
+        return out
+    }
 
     /// the web links in a text, in order
     public static func links(_ text: String) -> [String] { spans(text).compactMap(\.link) }
 
-    /// the spans as an AttributedString: links tap open, marks show as such
-    public static func attributed(_ text: String) -> AttributedString {
+    /// the spans as an AttributedString: links tap open, marks show as such; with `hide`, a spoiler is a bar of ▒
+    public static func attributed(_ text: String, hide: Bool = false) -> AttributedString {
         var out = AttributedString()
         for s in spans(text) {
+            if hide && s.spoiler { out += AttributedString(String(repeating: "▒", count: min(max(s.text.count, 3), 16))); continue }
             var a = AttributedString(s.text)
             var intent: InlinePresentationIntent = []
             if s.bold { intent.insert(.stronglyEmphasized) }

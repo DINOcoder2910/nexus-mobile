@@ -94,6 +94,34 @@ final class MsgCryptoTests: XCTestCase {
         XCTAssertEqual(p.opts.map(\.who), [["k"], [], []])
     }
 
+    func testEndedPoll() throws {
+        let lines = try [
+            #"{"at":1,"id":"p","from":"me","m":{"t":"poll","q":"When?","opts":["4 pm","6 pm"],"multi":false}}"#,
+            #"{"at":2,"id":"e1","from":"k","m":{"t":"pollend","to":"p"}}"#,
+            #"{"at":3,"id":"v1","from":"k","m":{"t":"vote","to":"p","picks":[0]}}"#,
+            #"{"at":4,"id":"e2","from":"me","m":{"t":"pollend","to":"p"}}"#,
+            #"{"at":5,"id":"v2","from":"k","m":{"t":"vote","to":"p","picks":[1]}}"#,
+        ].map { try JSONValue.parse($0) }
+        let p = try XCTUnwrap(MsgModel.fold(lines: lines, me: "me", members: ["me", "k"], nameOf: { $0 }).first?.poll)
+        XCTAssertTrue(p.closed)
+        XCTAssertEqual(p.opts.map(\.who), [["k"], []], "only the asker ends it; no votes after")
+    }
+
+    func testSharedList() throws {
+        let lines = try [
+            #"{"at":1,"id":"l","from":"me","m":{"t":"list","title":"Lab prep","items":["Goggles","Burette"]}}"#,
+            #"{"at":2,"id":"t1","from":"k","m":{"t":"tick","to":"l","i":1,"done":true}}"#,
+            #"{"at":3,"id":"t2","from":"k","m":{"t":"tick","to":"l","add":"Indicator"}}"#,
+            #"{"at":4,"id":"t3","from":"me","m":{"t":"tick","to":"l","i":0,"done":true}}"#,
+        ].map { try JSONValue.parse($0) }
+        let f = MsgModel.fold(lines: lines, me: "me", members: ["me", "k"], nameOf: { $0 == "k" ? "Kyra" : "Murtaza" })
+        let l = try XCTUnwrap(f.first?.list)
+        XCTAssertEqual(f.count, 1)
+        XCTAssertEqual(l.items.map(\.text), ["Goggles", "Burette", "Indicator"])
+        XCTAssertEqual(l.items.map(\.done), ["You", "Kyra", nil])
+        XCTAssertEqual(f.first?.gist, "☑ Lab prep")
+    }
+
     /// links and marks, as the laptop's messages/format.tsx: a link's own _ is not a mark
     func testRichText() {
         let s = MsgRich.spans("*Bold* plan: _redo_ ~unit 7~ then `pH = -log[H+]` at https://example.com/a_b_c")
@@ -106,6 +134,19 @@ final class MsgCryptoTests: XCTestCase {
         XCTAssertEqual(MsgRich.spans("2*3*4 and snake_case_name"), [MsgRich.Span("2*3*4 and snake_case_name")])
         XCTAssertEqual(MsgRich.spans("```\nlet x = 1\n```"), [MsgRich.Span("let x = 1", code: true)])
         XCTAssertEqual(MsgRich.links("see https://a.org and http://b.net/x."), ["https://a.org", "http://b.net/x"])
+        // ||spoilers|| hide in previews and until tapped; $maths$ shows as its TeX; money stays words
+        XCTAssertEqual(MsgRich.plain("Q3: ||42|| ok"), "Q3: ▒▒▒ ok")
+        XCTAssertTrue(MsgRich.spans("x ||$a^2$|| y").contains(MsgRich.Span("a^2", code: true, spoiler: true)))
+        XCTAssertEqual(MsgRich.spans("the book was $5 and $10"), [MsgRich.Span("the book was $5 and $10")])
+        XCTAssertFalse(String(MsgRich.attributed("a ||secret|| b", hide: true).characters).contains("secret"))
+    }
+
+    /// a link card from a friend keeps only an http(s) url, its words and a data: picture (the laptop's msg.rs link_card)
+    func testLinkCard() throws {
+        let ok = MsgLink(try JSONValue.parse(#"{"url":"https://chem.org/t","title":"Titration","desc":"pH","site":"Chem","img":"data:image/png;base64,AAAA"}"#))
+        XCTAssertEqual(ok?.title, "Titration"); XCTAssertEqual(ok?.img, "data:image/png;base64,AAAA")
+        XCTAssertNil(MsgLink(try JSONValue.parse(#"{"url":"javascript:alert(1)","title":"x"}"#)))
+        XCTAssertNil(MsgLink(try JSONValue.parse(#"{"url":"https://a.org","title":"x","img":"data:text/html;base64,AA"}"#))?.img)
     }
 
     /// pins (shared, latest first, an unpin takes it off) and @mentions, as the laptop's msg.rs

@@ -35,6 +35,12 @@ struct DropView: View {
                 Button { FilePicker.pick([.item]) { add($0, scoped: false) } } label: { Label("From the Files app", systemImage: "folder") }
                     .accessibilityIdentifier("drop-files")
                 Button { snapping = true } label: { Label("Take a photo", systemImage: "camera") }
+                // what was copied (a screenshot, a photo, a link, some words): pasted as a file, like Ctrl+V on the laptop's Drop
+                PasteButton(supportedContentTypes: [.image, .url, .plainText]) { providers in
+                    Task { await addPasted(providers) }
+                }
+                .labelStyle(.titleAndIcon)
+                .accessibilityIdentifier("drop-paste")
                 if busy { HStack { ProgressView(); Text("Adding…").foregroundStyle(.secondary) } }
             } header: {
                 Text("Send")
@@ -221,6 +227,54 @@ struct DropView: View {
         }
         add(urls, scoped: false, rename: names)
         for u in urls { try? FileManager.default.removeItem(at: u) }
+    }
+
+    /// What PasteButton handed over: a picture goes as "Screenshot <date time>.<its type>", a link or words as a small text file.
+    private func addPasted(_ providers: [NSItemProvider]) async {
+        busy = true
+        defer { busy = false }
+        var urls: [URL] = []
+        var names: [URL: String] = [:]
+        for (k, p) in providers.enumerated() {
+            let stamp = DropRow.stampName() + (k > 0 ? " \(k + 1)" : "")
+            var got: (Data, String)?
+            if let t = p.registeredContentTypes.first(where: { $0.conforms(to: .image) }), let d = await Self.load(p, t) {
+                got = (d, "Screenshot \(stamp).\(t.preferredFilenameExtension ?? "png")")
+            } else if let w = await Self.words(p), let d = w.data(using: .utf8) {
+                // a link or some words: a .txt (UTF-8) every device opens
+                got = (d, "Pasted \(stamp).txt")
+            }
+            guard let g = got else { continue }
+            let (data, name) = g
+            let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            guard (try? data.write(to: tmp)) != nil else { continue }
+            urls.append(tmp)
+            names[tmp] = name
+        }
+        if urls.isEmpty { store.problem = "Nothing to paste: copy a picture, a link or some words first."; return }
+        add(urls, scoped: false, rename: names)
+        for u in urls { try? FileManager.default.removeItem(at: u) }
+    }
+
+    /// the words of a pasted link or text (a URL as its address)
+    private static func words(_ p: NSItemProvider) async -> String? {
+        if p.canLoadObject(ofClass: NSString.self) {
+            return await withCheckedContinuation { (c: CheckedContinuation<String?, Never>) in
+                _ = p.loadObject(ofClass: NSString.self) { obj, _ in c.resume(returning: (obj as? NSString).map { $0 as String }) }
+            }
+        }
+        if p.canLoadObject(ofClass: NSURL.self) {
+            return await withCheckedContinuation { (c: CheckedContinuation<String?, Never>) in
+                _ = p.loadObject(ofClass: NSURL.self) { obj, _ in c.resume(returning: (obj as? NSURL)?.absoluteString) }
+            }
+        }
+        return nil
+    }
+
+    private static func load(_ p: NSItemProvider, _ t: UTType) async -> Data? {
+        await withCheckedContinuation { (c: CheckedContinuation<Data?, Never>) in
+            _ = p.loadDataRepresentation(forTypeIdentifier: t.identifier) { data, _ in c.resume(returning: data) }
+        }
     }
 
     private func addSnap(_ img: UIImage) async {

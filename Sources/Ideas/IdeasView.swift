@@ -10,9 +10,13 @@ struct IdeasView: View {
     @State private var draft = ""
     @State private var renaming: Idea?
     @State private var newTitle = ""
+    /// Find: only the ideas whose words hold every word typed (an idea's repeats come with it)
+    @State private var find = ""
     @FocusState private var adding: Bool
     /// Ideas or its Atlas tab (AtlasView): the toolbar's switch
     @State private var tab = "ideas"
+    /// The idea asked for from elsewhere (the one box, a nexus://idea link): scrolled to and lit for a moment.
+    @State private var lit: String?
 
     var body: some View {
         Group {
@@ -27,8 +31,28 @@ struct IdeasView: View {
         }
     }
 
+    /// The ideas whose title, what was written, note or Claude's reply hold every word of `q` (case and accents aside), with the
+    /// ideas they repeat and that repeat them, so a group stays whole. An empty `q` is every idea.
+    static func found(_ items: [Idea], _ q: String) -> [Idea] {
+        let words = q.split(whereSeparator: { $0.isWhitespace }).map { $0.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil) }
+        if words.isEmpty { return items }
+        var hit = Set<String>()
+        for x in items {
+            let hay = [x.title ?? "", x.text, x.note ?? "", x.reply ?? ""].joined(separator: " ").folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            if words.allSatisfy({ hay.contains($0) }) { hit.insert(x.id) }
+        }
+        var keep = hit
+        for x in items {
+            guard let s = x.sameAs else { continue }
+            if hit.contains(x.id) { keep.insert(s) }
+            if hit.contains(s) { keep.insert(x.id) }
+        }
+        return items.filter { keep.contains($0.id) }
+    }
+
     @ViewBuilder private var list: some View {
-        let g = Ideas.group(model.items)
+        let g = Ideas.group(Self.found(model.items, find))
+        ScrollViewReader { proxy in
         List {
             Section {
                 HStack(alignment: .bottom, spacing: 10) {
@@ -68,13 +92,16 @@ struct IdeasView: View {
             if !g.done.isEmpty {
                 Section("Done · \(g.done.count)") { ForEach(g.done) { r in row(r.idea, repeats: r.repeats) } }
             }
-            if model.loaded && g.waiting.isEmpty && g.topics.isEmpty {
-                Text(model.items.isEmpty ? "Nothing yet. Write down the first idea above." : "Nothing open.").foregroundStyle(.secondary)
+            if model.loaded && g.waiting.isEmpty && g.topics.isEmpty && (g.done.isEmpty || find.isEmpty) {
+                Text(!find.isEmpty ? "No idea holds “\(find)”." : model.items.isEmpty ? "Nothing yet. Write down the first idea above." : "Nothing open.")
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("ideas.none")
             }
         }
         .listStyle(.insetGrouped)
         .textCase(nil)
         .navigationTitle("Ideas")
+        .searchable(text: $find, prompt: "Find an idea")
         .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
         .task {
             if WindowRouter.shared.focusIdeas { WindowRouter.shared.focusIdeas = false; adding = true }
@@ -88,10 +115,29 @@ struct IdeasView: View {
             }
         }
         .onChange(of: store.toast?.id) { _, _ in model.reloadIfChanged() }
+        .onChange(of: model.loaded) { _, _ in takeFocus(proxy) }
+        .onChange(of: store.ideaFocus) { _, _ in takeFocus(proxy) }
+        .onAppear { takeFocus(proxy) }
         .alert("Rename", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Title", text: $newTitle)
             Button("Cancel", role: .cancel) { renaming = nil }
             Button("Rename") { if let r = renaming { model.rename(r, newTitle) }; renaming = nil }
+        }
+        }
+    }
+
+    /// Goes to the idea asked for once the list has it (an idea merged into another shows as that one).
+    private func takeFocus(_ proxy: ScrollViewProxy) {
+        guard let id = store.ideaFocus, model.loaded else { return }
+        store.ideaFocus = nil
+        var shown = id
+        if let x = model.items.first(where: { $0.id == id }), let same = x.sameAs { shown = same }
+        lit = shown
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(150))
+            withAnimation(Kit.snap) { proxy.scrollTo(shown, anchor: .center) }
+            try? await Task.sleep(for: .seconds(2.5))
+            withAnimation { if lit == shown { lit = nil } }
         }
     }
 
@@ -142,6 +188,8 @@ struct IdeasView: View {
             Button { model.tick(x) } label: { Label(done ? "Not done" : "Done", systemImage: "checkmark.circle") }
             Button(role: .destructive) { model.remove(x) } label: { Label("Remove", systemImage: "trash") }
         }
+        .listRowBackground(lit == x.id ? Kit.accentWash : nil)
+        .id(x.id)
         .accessibilityIdentifier("idea." + x.id)
     }
 
@@ -153,6 +201,7 @@ struct IdeasView: View {
             else { f.append(Ideas.goesToDoor(x) ? "For Claude: send it from the laptop" : "For Claude") }
         } else if x.who == "me" { f.append("Yours") }
         if let k = x.kind, let l = Ideas.kindLabel[k] { f.append(l) }
+        if let sc = x.screen { f.append("on \(sc)") } // app feedback: the screen it was sent from
         if let from = x.from, from != Device.name { f.append("from \(from)") }
         return f.joined(separator: " · ")
     }

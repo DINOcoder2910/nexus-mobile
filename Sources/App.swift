@@ -205,6 +205,8 @@ enum Screen: Hashable {
     case bank(String, String?)
     /// Study › Courses beyond IB, a page of the stack's path too, so Start can open the new subject's Study page on top of it (Dec 5 2026)
     case courses
+    /// Exams: each subject's paper, day and time, the papers sat (the laptop's Exams panel; Study and Go anywhere open it)
+    case exams
 }
 
 /// The shell: the sidebar on the left (where you go), the screen on the right, and the task panel, add sheet and undo bar over both.
@@ -247,14 +249,20 @@ struct RootView: View {
         // solving a question full screen: no status bar on the iPad either (its board is in the split view's detail column)
         .statusBarHidden(store.openBoard?.solve == true)
         .background {
-            AppShortcutKeys(enabled: store.openTaskId == nil && store.capture == nil && store.openBoard == nil,
+            AppShortcutKeys(enabled: store.openTaskId == nil && store.capture == nil && store.openBoard == nil && !store.goAnywhere && !store.sayIt,
                             canRun: canRunShortcut, perform: runShortcut)
         }
         .sheet(isPresented: Binding(get: { store.openTaskId != nil }, set: { if !$0 { store.openTaskId = nil } })) {
             if let id = store.openTaskId { TaskDetailView(taskId: id).id(id) }
         }
         .sheet(item: $store.capture) { start in CaptureSheet(start: start) }
+        // the one box (⌘K, the sidebar's magnifier, the iPhone's Go anywhere row): a place opens as if picked in the sidebar
+        .sheet(isPresented: $store.goAnywhere) { GoAnywhereSheet(go: { screen = $0 }) }
+        .sheet(isPresented: $store.sayIt) { SayItSheet() }
+        .sheet(item: $store.feedback) { start in FeedbackSheet(start: start) }
         .onChange(of: store.openBoard?.id) { old, now in
+            // the main window's board, remembered for a launch after iPadOS closed Nexus (LastBoard)
+            if start == nil { LastBoard.remember(store.openBoard?.path) }
             NavTrace.note((now == nil ? "board closed" : "board open") + ", path \(detailPath.count), kept \(pathUnderBoard.count)")
             // the sidebar goes at once as a board opens, so the board is laid out once, at its own width, and opens straight at its
             // question (sliding it away made the board start at one width and fit the question to another while it was read, Dec 2
@@ -337,6 +345,7 @@ struct RootView: View {
             AppServices.start()
             if router.front == nil { router.front = windowId }
             if case .board(let path)? = start { store.openBoard = .init(path: path) }
+            else if start == nil, store.openBoard == nil, let path = LastBoard.toReopen(store.folder) { store.openBoard = .init(path: path) }
             answerRouter()
             InkBoardMove.runIfNeeded(store)
             TestHooks.run(store)
@@ -372,10 +381,14 @@ struct RootView: View {
             if let x, let y { focus = CGRect(x: x - 400, y: y - 300, width: 800, height: 600) }
             store.openBoard = .init(path: path, focus: focus)
             return
-        case .recording?:
+        case .recording(let path, let at)?:
+            // the recording itself, at the moment the link names (Recordings takes it)
+            store.recordingOpen = path
+            store.recordingAt = at
             screen = .recordings
             return
-        case .idea?:
+        case .idea(let id)?:
+            store.ideaFocus = id
             screen = .ideas
             return
         case .school(let id, _)?:
@@ -436,6 +449,16 @@ struct RootView: View {
             } else {
                 detailStack
                     .onAppear { restoreUnderBoard() }
+            }
+        }
+        // App feedback (FeedbackSheet): a small round button at the bottom right of every screen but a board and Claude
+        .overlay(alignment: .bottomTrailing) {
+            let top = detailPath.last ?? screen
+            if !(store.openBoard != nil && boardShown) && top != .claude && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil {
+                FeedbackButton(size: 44) { store.feedback = .init(screen: (top ?? .today).feedbackName(store)) }
+                    .padding(.trailing, 20)
+                    .padding(.bottom, store.toast == nil ? 20 : 84)
+                    .animation(.snappy, value: store.toast == nil)
             }
         }
         .overlay(alignment: .bottom) { UndoBar().animation(.snappy, value: store.toast) }
@@ -610,6 +633,7 @@ struct RootView: View {
         case .bankQuestion(let id, let paper, let q): return (store.workstream(id).map { "\($0.name)'s question bank" } ?? id) + ", \(paper) question \(q)"
         case .bank(let id, let paper): return (store.workstream(id).map { "\($0.name)'s question bank" } ?? id) + (paper.map { ", \($0)" } ?? "")
         case .courses: return "Courses beyond IB (university courses)"
+        case .exams: return "Exams (each subject's finals paper, day and time)"
         }
     }
 
@@ -673,6 +697,7 @@ struct RootView: View {
             columns = .all
             ShortcutCenter.shared.notebookRequest += 1
         case "app.undo": store.undo()
+        case "app.goAnywhere": store.goAnywhere = true
         default: break
         }
     }
@@ -731,6 +756,7 @@ struct RootView: View {
             case .bankQuestion(let id, let paper, let q): BankQuestionView(workstreamId: id, paper: paper, q: q)
             case .bank(let id, let paper): BankView(workstreamId: id, paper: paper)
             case .courses: CoursesView()
+            case .exams: ExamsView()
             }
         }
     }
@@ -789,6 +815,9 @@ struct RootView: View {
             // the Calendar has its own + (a new event) in its bottom bar; Claude has its box and send button there; Settings has no
             // tasks to add, and the + would cover its last row's value (About › Day starts at); Messages has its own send button there
             if which != .calendar && path.wrappedValue.last != .claude && path.wrappedValue.last != .settings && path.wrappedValue.last != .messages && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil {
+                VStack(spacing: 12) {
+                // App feedback: a small button above the + (FeedbackSheet)
+                FeedbackButton(size: 40) { store.feedback = .init(screen: path.wrappedValue.last?.feedbackName(store) ?? phoneRootName(which)) }
                 Button { addFrom(which, path.wrappedValue.last) } label: {
                     Image(systemName: "plus")
                         .font(.nx(.title2, .semibold))
@@ -798,6 +827,7 @@ struct RootView: View {
                         .shadow(color: .black.opacity(0.2), radius: 8, y: 3)
                 }
                 .accessibilityLabel("Add a task")
+                }
                 .padding(.trailing, 18)
                 .padding(.bottom, store.toast == nil ? 18 : 84)
                 .animation(.snappy, value: store.toast == nil)
@@ -820,6 +850,17 @@ struct RootView: View {
             }
         }
         .overlay(alignment: .bottom) { UndoBar().animation(.snappy, value: store.toast) }
+    }
+
+    /// A tab's first screen (for app feedback's screen name).
+    private func phoneRootName(_ which: PhoneTab) -> String {
+        switch which {
+        case .today: return "Today"
+        case .calendar: return "Calendar"
+        case .inbox: return "Inbox"
+        case .subjects: return "Subjects"
+        case .more: return "More"
+        }
     }
 
     /// The floating +: into the workstream on screen, planned today on Today, else the Inbox.

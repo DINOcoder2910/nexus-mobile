@@ -65,6 +65,9 @@ struct FilesView: View {
             }
         }
         .task(id: "\(path)|\(store.snapshot.loadedAt)|\(store.notebooksVersion)|\(showHidden)") { reload() }
+        // a file picked in the one box: opened here, in its folder
+        .onAppear { takeFile() }
+        .onChange(of: store.fileOpen) { _, _ in takeFile() }
         .refreshable { reload() }
         .quickLookPreview($preview)
         .pdfPage($pdf)
@@ -134,6 +137,13 @@ struct FilesView: View {
     // MARK: doing things
 
     private func reload() { entries = FileEntry.list(folder, rel: path, showHidden: showHidden) }
+
+    private func takeFile() {
+        guard let rel = store.fileOpen else { return }
+        store.fileOpen = nil
+        let url = store.folder.appendingPathComponent(rel)
+        if PdfOpen.isPDF(url) { pdf = PdfOpen(path: rel) } else { preview = url }
+    }
 
     private func open(_ e: FileEntry) {
         if e.isBoard { store.openBoard = .init(path: e.rel, focus: nil); return }

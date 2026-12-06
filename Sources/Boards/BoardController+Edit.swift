@@ -19,6 +19,8 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
     }
 
     static let direct = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
+    /// A touch wider than this (points, UITouch.majorRadius) is a palm, not a fingertip (about 8 to 20)
+    static let palmRadius: CGFloat = 38
 
     func setUpGestures() {
         let tap = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
@@ -83,6 +85,8 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         // PencilKit adds some of its taps lazily: turn any new one off before it can see a Text-tool tap
         if g.name == "textTap", BoardTools.shared.tool == .text { quietCanvasMenus() }
+        // a resting palm is a big touch: never a tap on the board
+        if g.name == "tap", touch.type == .direct, touch.majorRadius > BoardController.palmRadius { return false }
         return true
     }
 
@@ -109,6 +113,8 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
     }
 
     @objc func tapped(_ g: UITapGestureRecognizer) {
+        // a palm landing while the Pencil writes (or as it lifts) ticks, opens and picks nothing
+        if palmQuiet { return }
         quietCanvasMenus()
         // a tap away from the block being typed in closes it
         if writing != nil { endWriting(); return }
@@ -306,7 +312,8 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
         saveNow()
         let dir = (path as NSString).deletingLastPathComponent
         let folder = dir.isEmpty ? root : root.appendingPathComponent(dir, isDirectory: true)
-        let name = BoardFormat.freeName("Untitled", taken: NotebookActions.names(in: folder), suffix: ".board")
+        // named by the day ("Sat 5 Dec", "Sat 5 Dec 2"), as the laptop names a new page
+        let name = BoardFormat.freeName(Days.pageName(Days.today()), taken: NotebookActions.names(in: folder), suffix: ".board")
         do {
             try FolderAccess.write(folder.appendingPathComponent(name, isDirectory: true).appendingPathComponent("board.json"), BoardFormat.boardJSON())
         } catch {

@@ -84,6 +84,31 @@ final class YourDayTests: XCTestCase {
         }
     }
 
+    /// Paper day (Dec 5 2026): Chemistry's paper today at 23:00 in Hall B leads the finals on Today with its countdown and what to
+    /// bring; yesterday's paper asks how it went with a line to type. Screenshots "paper-day-…".
+    func testPaperDay() {
+        app = XCUIApplication()
+        app.launchArguments = ["-NexusTestYourDay", "-NexusTestPaperDay"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Today"].firstMatch.waitForExistence(timeout: 30), "the sidebar isn't up")
+        sidebar("Today")
+        XCTAssertTrue(el("paper-day").waitForExistence(timeout: 20), "Today has no paper day card")
+        XCTAssertTrue(el("paper-day-count").exists, "the paper day card has no countdown")
+        XCTAssertTrue(el("exam-note").waitForExistence(timeout: 5), "the ask has no line to type")
+        el("exam-note").tap()
+        el("exam-note").typeText("Ran out of time on 1B.")
+        sleep(1)
+        shot("paper-day-today")
+        el("exam-felt-okay").tap()
+        let ask = el("finals-ask")
+        expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: ask)
+        waitForExpectations(timeout: 15)
+        sidebar("Home")
+        XCTAssertTrue(el("paper-day").waitForExistence(timeout: 15), "Home has no paper day card")
+        sleep(1)
+        shot("paper-day-home")
+    }
+
     func testYourDayLight() { run(dark: false) }
     func testYourDayDark() { run(dark: true) }
 }

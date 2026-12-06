@@ -161,8 +161,15 @@ final class BoardGestures: NSObject, UIGestureRecognizerDelegate, UIPencilIntera
 
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 
+    /// a palm (a wide touch) is never two or three fingers tapping
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        !(touch.type == .direct && touch.majorRadius > BoardController.palmRadius)
+    }
+
     @objc private func tapped(_ g: UITapGestureRecognizer) {
         guard g.state == .ended else { return }
+        // the Pencil writing or just lifted: a hand landing on the glass, not an Undo (Redo, Show everything)
+        if board?.palmQuiet == true { return }
         if g === twoFingersTwice {
             if let b = board, b.presentedViewController == nil { b.showEverything() }
             return

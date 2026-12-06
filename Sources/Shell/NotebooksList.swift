@@ -433,6 +433,17 @@ final class NotebookActions {
         } catch { problem = error.localizedDescription }
     }
 
+    /// A notebook's own order (`notebook.json` `order`, other fields kept): its folder names, sections first; a board card dropped
+    /// on another on the notebook page (In order).
+    func setOrder(_ path: String, _ names: [String], _ store: NexusStore) {
+        let url = store.folder.appendingPathComponent(path).appendingPathComponent(NotebookMeta.file)
+        let old = try? String(contentsOf: url, encoding: .utf8)
+        do {
+            try FolderAccess.write(url, NotebookMeta.json(old, order: names))
+            store.boardsChanged(listChanged: true)
+        } catch { problem = error.localizedDescription }
+    }
+
     /// A board's paper (board.json `paper`), from the card's Background menu.
     func setPaper(_ b: Notebook.BoardRef, _ kind: Paper.Kind, _ store: NexusStore) {
         let url = store.folder.appendingPathComponent(b.path).appendingPathComponent("board.json")

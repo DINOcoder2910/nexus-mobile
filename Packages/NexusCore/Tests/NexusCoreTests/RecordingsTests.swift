@@ -13,6 +13,9 @@ final class RecordingsTests: XCTestCase {
         XCTAssertEqual(Recordings.pictureFile(at: 75.9, taken: ["pictures/0075.jpg"]), "pictures/0075-2.jpg")
         XCTAssertEqual(Recordings.clock(75), "1:15")
         XCTAssertEqual(Recordings.clock(3725), "1:02:05")
+        XCTAssertEqual(Recordings.length(36), "36 s")
+        XCTAssertEqual(Recordings.length(2940), "49 min")
+        XCTAssertEqual(Recordings.length(3900), "1 h 5 min")
         XCTAssertEqual(Recordings.Kind.lesson.rawValue, "class")
     }
 
@@ -155,6 +158,34 @@ final class RecordingsTests: XCTestCase {
         XCTAssertTrue(s.contains("- [1:15] lost (pinned by the user)\n- [5:10] exam (found): \"This comes up every year.\""), s)
         XCTAssertEqual(Recordings.pinKind(of: "OK so this WILL come up — it comes up every year"), "exam")
         XCTAssertNil(Recordings.pinKind(of: "Let's start."))
+    }
+
+    /// A board written on during a recording of Recordings: its timing reaches the recording's sound, the recording lists the board,
+    /// and the notes typed (and the words typed on the board) go to Claude.
+    func testBoardsAndNotesOfARecording() throws {
+        let r = BoardRecording.linked(id: "b7", board: "notebooks/Chem/Lesson 3.board", recording: "recordings/2026-12-05 0930 Class")
+        XCTAssertEqual(r.file, "../../../recordings/2026-12-05 0930 Class/audio.m4a")
+        var t = r
+        t.markStroke("s1", at: 12.3)
+        let back = try XCTUnwrap(BoardRecording.parse(t.text))
+        XCTAssertEqual(back.recording, "recordings/2026-12-05 0930 Class")
+        XCTAssertEqual(back.file, r.file)
+        XCTAssertNil(BoardRecording.parse(BoardRecording(id: "old").text)?.recording, "a board's own recording has no folder")
+        var m = Recordings.Meta(id: "x", kind: .lesson, started: Date(timeIntervalSince1970: 1_795_000_000), device: "d")
+        m.boards = ["notebooks/Chem/Lesson 3.board"]
+        XCTAssertEqual(try XCTUnwrap(Recordings.Meta(json: try JSONValue.parse(m.json.text))).boards, m.boards)
+        XCTAssertNil(Recordings.Meta(id: "y", kind: .meeting, started: Date(), device: "d").json["boards"], "no boards, no key")
+        let notes: [Recordings.Note] = [.init(at: 65, text: "Ask about Hess cycles"), .init(at: 130, text: "Redo Q4 of the worksheet", task: true)]
+        let live: JSONValue = .object([("format", .string("nexus-live/1")), ("notes", .array(notes.map(\.json)))])
+        XCTAssertEqual(Recordings.notes(live: try JSONValue.parse(live.text)), notes)
+        XCTAssertEqual(Recordings.notesMarkdown(notes, kind: .lesson), "# Notes typed during the class\n\n- [1:05] Ask about Hess cycles\n- [2:10] [task] Redo Q4 of the worksheet\n")
+        let c = try XCTUnwrap(Recordings.forClaude(live: live, boardWords: [(board: "Lesson 3", at: 70, text: "ΔH = Σ products − Σ reactants")]))
+        XCTAssertTrue(c.contains("- [1:05] Ask about Hess cycles\n"), c)
+        XCTAssertTrue(c.contains("Tasks the user wrote down or ticked as they were said (include each as a task, unless it is clearly someone else's):\n- Redo Q4 of the worksheet\n"), c)
+        XCTAssertTrue(c.contains("- [1:10] Lesson 3: ΔH = Σ products − Σ reactants"), c)
+        XCTAssertNil(Recordings.forClaude(live: nil))
+        let s = Recordings.prompt(meta: m, transcript: .init(language: "en", engine: "e", segments: []), subjects: [], event: nil, today: "2026-12-05", extra: c)
+        XCTAssertTrue(s.contains("Ask about Hess cycles") && s.hasSuffix("Transcript:\n(nothing was heard)"), s)
     }
 
     func testLivePinsFromHaiku() {

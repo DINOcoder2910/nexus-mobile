@@ -19,6 +19,12 @@ struct EnglishHome: View {
 
     enum Tab: String, CaseIterable, Identifiable { case quotes = "Quotes", map = "Map", paper1 = "Paper 1", types = "Types", skills = "Skills", essays = "Essays"; var id: String { rawValue } }
 
+    /// `start`: the tab it opens on (Study's shelf goes straight to one)
+    init(workstreamId: String, start: Tab = .quotes) {
+        self.workstreamId = workstreamId
+        _tab = State(initialValue: start)
+    }
+
     var body: some View {
         let d = lib.data(workstreamId)
         VStack(spacing: 0) {
