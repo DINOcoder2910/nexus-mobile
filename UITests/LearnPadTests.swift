@@ -128,4 +128,21 @@ final class LearnPadTests: XCTestCase {
         if rateCut.waitForExistence(timeout: 5) { rateCut.tap(); sleep(1) }
         shot("pad-learn-workbench")
     }
+
+    /// Roadmap rv6-39: the physics and maths workbenches work inside the Learn web view too, not only economics'
+    func bench(_ flag: String, _ pageId: String, _ title: String, _ name: String) {
+        launch([flag])
+        openStudy(pageId)
+        let row = el("study-bench")
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "no Workbench row on \(pageId)")
+        row.tap()
+        XCTAssertTrue(el("learn-web").waitForExistence(timeout: 15), "the workbench page didn't open")
+        XCTAssertTrue(webText(title).waitForExistence(timeout: 25), "\(title) didn't show")
+        sleep(1)
+        shot(name)
+    }
+
+    func testPhysicsWorkbenchOnTheIPad() { bench("-NexusTestPhysics", "study-page-physics-hl", "Physics workbench", "pad-learn-bench-physics") }
+
+    func testMathsWorkbenchOnTheIPad() { bench("-NexusTestMaths", "study-page-math-aa-hl", "Maths workbench", "pad-learn-bench-maths") }
 }
