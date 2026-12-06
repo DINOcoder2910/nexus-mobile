@@ -9,12 +9,15 @@ import NexusCore
 final class WorkstreamActions {
     enum Ask: Identifiable {
         case create(group: String), rename(String), decision(String), session(String)
+        /// Change a decision already written (its date and the words as they stand).
+        case changeDecision(String, date: String?, text: String)
         var id: String {
             switch self {
             case .create(let g): return "create:" + g
             case .rename(let w): return "rename:" + w
             case .decision(let w): return "decision:" + w
             case .session(let w): return "session:" + w
+            case .changeDecision(let w, let d, let t): return "change-decision:\(w)|\(d ?? "")|\(t)"
             }
         }
     }
@@ -38,6 +41,7 @@ final class WorkstreamActions {
             return "New workstream in \(label)"
         case .rename: return "Rename workstream"
         case .decision: return "Add a decision"
+        case .changeDecision: return "Change the decision"
         case .session(let w): return "New session with \(store.workstream(w)?.name ?? "them")"
         case nil: return ""
         }
@@ -49,6 +53,7 @@ final class WorkstreamActions {
         case .rename: return "Links to it in your notes ([[Old name]]) are renamed too. Its folder and id stay as they are."
         case .decision(let w): return "One line: what was decided, and why. It goes under Decisions in \(store.workstream(w)?.name ?? "its") notes, with today's date."
         case .session: return "One dated note per session in their folder, today's date; their page lists them newest first."
+        case .changeDecision(_, let d, _): return d.map { "It keeps its date, \($0). Leave it empty to take it out." } ?? "Leave it empty to take it out."
         case nil: return ""
         }
     }
@@ -56,7 +61,7 @@ final class WorkstreamActions {
     var hint: String {
         switch asking {
         case .create, .rename: return "Name"
-        case .decision: return "What was decided, and why"
+        case .decision, .changeDecision: return "What was decided, and why"
         case .session: return "Title, for example Essays"
         case nil: return ""
         }
@@ -73,6 +78,8 @@ final class WorkstreamActions {
             if let w = store.workstream(id), t != w.name { store.renameWorkstream(w, to: t) }
         case .decision(let id):
             if let w = store.workstream(id) { store.addDecision(w, t) }
+        case .changeDecision(let id, let d, let was):
+            if let w = store.workstream(id), t != was { store.changeDecision(w, date: d, was, to: t) }
         case .session(let id):
             if let w = store.workstream(id), let p = store.newSession(w, title: t, task: task) {
                 note = (p, (try? FolderAccess.read(store.folder.appendingPathComponent(p))) ?? "")
@@ -159,6 +166,7 @@ private func actionLabel(_ a: WorkstreamActions.Ask?) -> String {
     case .create, .session: return "Create"
     case .rename: return "Rename"
     case .decision: return "Add"
+    case .changeDecision: return "Change"
     case nil: return "OK"
     }
 }
@@ -187,12 +195,17 @@ struct DecisionsCard: View {
                 VStack(alignment: .leading, spacing: 8) {
                     ForEach(Array(decisions.prefix(8).enumerated()), id: \.offset) { _, d in
                         HStack(alignment: .firstTextBaseline, spacing: 10) {
-                            Text(d.date.map { wsDayWords($0, today: store.today) } ?? "").font(.nx(.footnote)).foregroundStyle(Kit.faint)
-                                .frame(width: 64, alignment: .leading)
-                            Text(d.text).font(.nx(.callout)).foregroundStyle(Kit.ink).fixedSize(horizontal: false, vertical: true)
+                            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                Text(d.date.map { wsDayWords($0, today: store.today) } ?? "").font(.nx(.footnote)).foregroundStyle(Kit.faint)
+                                    .frame(width: 64, alignment: .leading)
+                                Text(d.text).font(.nx(.callout)).foregroundStyle(Kit.ink).fixedSize(horizontal: false, vertical: true)
+                            }
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("decision")
+                            Spacer(minLength: 0)
+                            if store.snapshot.readOnlyReason == nil { more(d) }
                         }
-                        .accessibilityElement(children: .combine)
-                        .accessibilityIdentifier("decision")
+                        .contextMenu { if store.snapshot.readOnlyReason == nil { items(d) } }
                     }
                 }
             }
@@ -206,6 +219,30 @@ struct DecisionsCard: View {
             let t = (try? FolderAccess.read(store.folder.appendingPathComponent(workstream.folder + "/notes.md"))) ?? ""
             decisions = WorkstreamText.decisions(t)
         }
+    }
+}
+
+extension DecisionsCard {
+    /// Change… (the words, its date kept) and Remove, as the laptop's decision ⋯; Undo on the bar.
+    @ViewBuilder
+    func items(_ d: WorkstreamText.Decision) -> some View {
+        Button { actions.ask(.changeDecision(workstream.id, date: d.date, text: d.text), text: d.text) } label: {
+            Label("Change…", systemImage: "pencil")
+        }
+        .accessibilityIdentifier("decision-change")
+        Button(role: .destructive) { store.changeDecision(workstream, date: d.date, d.text, to: "") } label: {
+            Label("Remove", systemImage: "trash")
+        }
+        .accessibilityIdentifier("decision-remove")
+    }
+
+    func more(_ d: WorkstreamText.Decision) -> some View {
+        Menu { items(d) } label: {
+            Image(systemName: "ellipsis").font(.system(size: 13, weight: .semibold)).foregroundStyle(Kit.faint)
+                .frame(width: 32, height: 28).contentShape(Rectangle())
+        }
+        .accessibilityLabel("More for this decision")
+        .accessibilityIdentifier("decision-more")
     }
 }
 

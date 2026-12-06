@@ -17,7 +17,7 @@ struct GuideView: View {
             Nexus works on plain files you own: one data folder, the same on the laptop, the iPad and the iPhone. Tasks are YAML, notes are markdown, a board is a folder of ink, text and pictures, and any PDF or document can sit beside them. Sync through the hub on the G14 keeps every device's copy the same; it works offline and catches up when it can reach the hub.
             """),
             Part(id: "around", title: "Getting around", icon: phone ? "rectangle.split.1x2" : "sidebar.left", text: phone ? """
-            The tab bar holds what you use most: **Today**, **Calendar**, the **Inbox**, your **Notebooks**, and **More**, which lists every place in Nexus (Home, the Planner, Tasks, Study, Ideas, Claude, each workstream, Files, Settings, this guide). The round **+** adds a task wherever you are. **Go anywhere**, at the top of Subjects, finds any place, subject, school, board, task or day (\"fri\" opens the Calendar on it), and captures the words or asks Claude with them. Less-used things sit in **⋯** menus and in what you get by holding a row.
+            The tab bar holds what you use most: **Today**, **Calendar**, the **Inbox**, your **Notebooks**, and **More**, which lists every place in Nexus (Home, the Planner, Tasks, Study, Ideas, Claude, each workstream, Files, Settings, this guide). The round **+** adds a task wherever you are. **Go anywhere**, at the top of Subjects, finds any place, subject, school, board, task or day (\"fri\" opens the Calendar on it), the words inside your notes and recordings, and commands such as Shut down the day, and captures the words or asks Claude with them. Less-used things sit in **⋯** menus and in what you get by holding a row.
             """ : """
             The sidebar lists every place: Home, Today, the Planner, the Calendar, Tasks, Study, Ideas, Claude, your workstreams by group, the Inbox and Someday, your notebooks, Files and Settings. **⌘K** (or the magnifier over the sidebar) goes anywhere: type a place, a subject, a school, a board, a task or a day (\"fri\" opens the Calendar on it); its foot captures the words or asks Claude, and a line starting with + only captures, ? only asks. With a keyboard, hold **⌘** to see the keys (⌘1 to ⌘6 for the main places, ⌘N for a new task). New windows come from holding the app's icon; a board's menu has **Open in a new window**.
             """),
@@ -60,6 +60,14 @@ struct GuideView: View {
 
     var body: some View {
         List {
+            Section {
+                NavigationLink { FeaturesView() } label: {
+                    Label("Everything Nexus can do", systemImage: "sparkles.rectangle.stack").font(.nx(.body, .semibold))
+                }
+                .accessibilityIdentifier("guide-features")
+            } footer: {
+                Text("Every feature on the laptop, iPad and iPhone: what it does, where it is, one thing to try, and what's new this week.")
+            }
             ForEach(Self.parts) { p in
                 Section {
                     Text(.init(p.text)).font(.nx(.callout)).fixedSize(horizontal: false, vertical: true)

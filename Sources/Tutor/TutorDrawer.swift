@@ -150,6 +150,9 @@ final class TutorDrawer {
         case "chem": res = await chem(s)
         case "widget": res = await widget(s)
         case "erase": erase(s); return
+        case "transform": res = await transform(s)
+        case "morph": res = await morph(s)
+        case "move": res = await move(s)
         default:
             if s.brief { res = await gesture(s) } else { res = await inkStep(s) }
         }
@@ -161,7 +164,7 @@ final class TutorDrawer {
             let key = s.id ?? "#\(steps.count)"
             if s.id == nil { anon[key] = box }
             if case .beside(let rel, _, _)? = s.at, rel == "right" || rel == "left" {} else { lastBlock = key }
-            if s.type == "text" || s.type == "math", let first = res.items.first { blockItems[key] = first }
+            if s.type == "text" || s.type == "math" || s.type == "transform", let first = res.items.first { blockItems[key] = first }
             if let g = res.geom { graphs[key] = g }
         }
         if let into = res.into, let g = res.geom { graphs[into] = g }
@@ -465,6 +468,117 @@ final class TutorDrawer {
             board.changeItems("Tutor") { c in c.items.removeAll { ids.contains($0.id) }; for id in ids { c.texts[id] = nil } }
         }
         drawn[target] = nil; boxes[target] = nil
+    }
+
+    // MARK: equations that change (the laptop's transform, morph and move)
+
+    /// The text item an id names: an equation or note the tutor wrote, or a text item on the board.
+    private func blockItem(_ key0: String) -> String? {
+        let key = key0 == "last" ? (lastBlock ?? key0) : key0
+        if let i = blockItems[key] { return i }
+        if let d = drawn[key], let i = d.items.first(where: { id in board.content.items.contains { $0.id == id && $0.type == "text" } }) { return i }
+        return board.content.items.contains { $0.id == key && $0.type == "text" } ? key : nil
+    }
+
+    /// The next line of working, written below the line it comes from (unless "at" says): that line lights up as the new one is written
+    /// from it.
+    private func transform(_ s: TutorStep) async -> Drawn? {
+        let from = s.base ?? "last"
+        if lookup(from) == nil { problems.append("transform: " + from + " is not on the board; written on its own") }
+        var m = TutorStep(type: "math")
+        m.tex = s.tex; m.size = s.size; m.color = s.color; m.w = s.w
+        m.at = s.at ?? (lookup(from) != nil ? .beside("below", from, gap: 14) : nil)
+        if let src = blockItem(from), let v = board.itemViews[src], pace < 50 { glow(v, seconds: 0.9 / pace) }
+        return await textBlock(m)
+    }
+
+    /// An equation rewritten in place: the new line, at the same size and colour, is written over the old one as it fades; the id that
+    /// named the old line names the new one.
+    private func morph(_ s: TutorStep) async -> Drawn? {
+        guard case .id(let target)? = s.target, let src = blockItem(target), let old = board.content.items.first(where: { $0.id == src }) else {
+            problems.append("morph: an equation it names is not on the board"); return nil
+        }
+        let id = BoardFormat.newId(taken: board.allIds)
+        let md = "$$" + (s.tex ?? "") + "$$"
+        var fields: [(String, JSONValue)] = []
+        if let size = old.number("size") { fields.append(("size", .number(size))) }
+        if let c = s.color ?? old.string("color") { fields.append(("color", .string(c))) }
+        if let w = old.w { fields.append(("w", .number(w))) }
+        let it = BoardItem(id: id, type: "text", x: old.x, y: old.y, fields: fields)
+        board.changeItems("Tutor") { c in c.items.append(it); c.texts[id] = md }
+        let oldView = board.itemViews[src]
+        if pace < 50, let oldView {
+            let seconds = 0.7 / pace
+            UIView.animate(withDuration: seconds) { oldView.alpha = 0 }
+            await reveal(id, seconds: seconds)
+        }
+        board.changeItems("Tutor") { c in c.items.removeAll { $0.id == src }; c.texts[src] = nil }
+        // (what named the old line names the new one: its id, "last", a later transform's from)
+        for (k, v) in blockItems where v == src { blockItems[k] = id }
+        if var d = drawn[target] { d.items = d.items.map { $0 == src ? id : $0 }; drawn[target] = d } else { drawn[target] = ([], [id]) }
+        blockItems[target] = id
+        let r = board.box(of: board.content.items.first { $0.id == id } ?? it)
+        let box = TutorBox(r.minX, r.minY, r.width, r.height)
+        boxes[target] = box
+        if let i = steps.lastIndex(where: { $0.id == target }) { steps[i].tex = s.tex }
+        return Drawn(box: box, items: [id])
+    }
+
+    /// A block slid somewhere else ([x, y], a cell, or beside a block), its ink with it, clear of everything else.
+    private func move(_ s: TutorStep) async -> Drawn? {
+        guard case .id(let target0)? = s.target else { return nil }
+        let target = target0 == "last" ? (lastBlock ?? target0) : target0
+        var found = drawn[target]
+        if found == nil, board.content.items.contains(where: { $0.id == target }) { found = (strokes: [], items: [target]) }
+        guard let b = lookup(target), let d = found else { problems.append("move: " + target + " is not on the board"); return nil }
+        let mine = Set(d.items)
+        var taken: [TutorBox] = []
+        for it in board.content.items where !mine.contains(it.id) && !BoardLinks.isLink(it) {
+            let r = board.box(of: it); taken.append(TutorBox(r.minX, r.minY, r.width, r.height))
+        }
+        let to = TutorSteps.freeSpot(TutorSteps.placeBlock(s.dest, size: [b.w, b.h], lookup, frame: frame), size: [b.w, b.h], taken: taken)
+        let dx = TutorSteps.jsRound(to[0] - b.x), dy = TutorSteps.jsRound(to[1] - b.y)
+        if dx == 0 && dy == 0 { return Drawn(box: b) }
+        let views = d.items.compactMap { board.itemViews[$0] }
+        if pace < 50 {
+            let seconds = 0.65 / pace
+            UIView.animate(withDuration: seconds, delay: 0, options: [.curveEaseInOut]) {
+                for v in views { v.transform = CGAffineTransform(translationX: dx, y: dy) // (the views are in the zoomed world: board units) }
+            }
+            try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+        }
+        for v in views { v.transform = .identity }
+        board.changeItems("Tutor") { c in
+            c.items = c.items.map { mine.contains($0.id) ? $0.with("x", .number($0.x + dx)).with("y", .number($0.y + dy)) : $0 }
+        }
+        var moved: [String] = []
+        if !d.strokes.isEmpty {
+            let gone = Set(d.strokes)
+            let shift = CGAffineTransform(translationX: dx, y: dy)
+            board.canvas.drawing = PKDrawing(strokes: board.canvas.drawing.strokes.map { k in
+                guard gone.contains(InkConvert.fingerprint(InkConvert.boardStroke(k, offset: board.offset, id: ""))) else { return k }
+                var m = k
+                m.transform = k.transform.concatenating(shift)
+                moved.append(InkConvert.fingerprint(InkConvert.boardStroke(m, offset: board.offset, id: "")))
+                return m
+            })
+        }
+        let nb = TutorBox(b.x + dx, b.y + dy, b.w, b.h)
+        drawn[target] = (moved.isEmpty ? d.strokes : moved, d.items)
+        if boxes[target] != nil { boxes[target] = nb }
+        if anon[target] != nil { anon[target] = nb }
+        if let g = graphs[target] { graphs[target] = TutorDraw.GraphGeom(X0: g.X0 + dx, X1: g.X1 + dx, Y0: g.Y0 + dy, Y1: g.Y1 + dy, x: g.x, y: g.y, curves: g.curves) }
+        return Drawn(box: nb)
+    }
+
+    /// A line of working lit up a moment (the one a transform writes its next line from).
+    private func glow(_ v: UIView, seconds: Double) {
+        let a = CABasicAnimation(keyPath: "shadowOpacity")
+        v.layer.shadowColor = UIColor.systemBlue.cgColor
+        v.layer.shadowRadius = 8
+        v.layer.shadowOffset = .zero
+        a.fromValue = 0.9; a.toValue = 0; a.duration = seconds
+        v.layer.add(a, forKey: "glow")
     }
 
     // MARK: ink, written like a pen

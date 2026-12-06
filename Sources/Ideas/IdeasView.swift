@@ -130,6 +130,7 @@ struct IdeasView: View {
     private func takeFocus(_ proxy: ScrollViewProxy) {
         guard let id = store.ideaFocus, model.loaded else { return }
         store.ideaFocus = nil
+        find = ""
         var shown = id
         if let x = model.items.first(where: { $0.id == id }), let same = x.sameAs { shown = same }
         lit = shown

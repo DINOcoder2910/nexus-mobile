@@ -44,6 +44,8 @@ final class NexusStore {
     var sayIt = false
     /// App feedback's sheet (FeedbackSheet), from the screen it names.
     var feedback: FeedbackStart?
+    /// The evening shutdown, asked for from the one box (Shut down the day).
+    var shutDown = false
     /// Called after the app wrote to the data folder (sync sends it soon after), with the paths written (relative to the folder)
     /// when the writer named them, nil when anything may have changed.
     @ObservationIgnored var onWrite: (([String]?) -> Void)?
@@ -67,6 +69,8 @@ final class NexusStore {
         var solve = false
         /// Record as it opens (the class card's Record, ClassCard.swift): the board's recorder starts once it has arrived.
         var record = false
+        /// Open the board's tutor panel once it has arrived (Learn's "Work it out with the tutor on a board", LearnWeb.swift).
+        var tutor = false
     }
 
     struct Toast: Identifiable, Equatable {
@@ -412,7 +416,12 @@ final class NexusStore {
     func moveWorkstream(_ w: Workstream, to group: String) { performWs(list: true) { try $0.move(w, to: group, in: $1) } }
     func parkWorkstream(_ w: Workstream, _ on: Bool) { performWs { try $0.park(w, on, in: $1) } }
     func colorWorkstream(_ w: Workstream, _ color: String?) { performWs { try $0.color(w, color, in: $1) } }
+    func weekGoal(_ w: Workstream, _ minutes: Int?) { performWs { try $0.weekGoal(w, minutes, in: $1) } }
     func addDecision(_ w: Workstream, _ text: String) { performWs { try $0.decision(w, text, date: today, in: $1) } }
+    /// Change a decision where it stands, or take it out (`to` empty); Undo on the bar.
+    func changeDecision(_ w: Workstream, date: String?, _ what: String, to: String) {
+        performWs { try $0.changeDecision(w, date: date, what, to: to, in: $1) }
+    }
     /// A person's new session note (and its task when asked); returns the note's path.
     func newSession(_ w: Workstream, title: String, task: Bool) -> String? {
         var path: String?

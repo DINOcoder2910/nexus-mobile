@@ -35,7 +35,7 @@ struct ReminderSettingsView: View {
         } header: {
             Text("Reminders")
         } footer: {
-            Text("One notice a day for what is due today and tomorrow, and one shortly before a task planned at a time. Done, repeating and Someday tasks are left out. iOS also wakes Nexus now and then to sync, so a change made on the laptop gets here.")
+            Text("One notice a day for what is due today and tomorrow (each deadline once), one shortly before a task planned at a time, and a task's own Remind me at its time, with Done and Snooze. Done, repeating and Someday tasks are left out. iOS also wakes Nexus now and then to sync, so a change made on the laptop gets here.")
         }
     }
 

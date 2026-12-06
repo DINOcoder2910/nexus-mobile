@@ -5,7 +5,8 @@ import NexusCore
 /// One event as the screens draw it. The EKEvent itself is kept so tapping it opens the system's event sheet.
 struct CalEvent: Identifiable {
     let id: String
-    let event: EKEvent
+    /// the calendar's event; nil for a timetable period (the data folder's timetable.json), which has no event to open
+    let event: EKEvent?
     let title: String
     let start: Date
     let end: Date
@@ -19,6 +20,10 @@ struct CalEvent: Identifiable {
         if allDay { return "All day" }
         return "\(start.formatted(date: .omitted, time: .shortened)) – \(end.formatted(date: .omitted, time: .shortened))"
     }
+
+    /// What tapping it opens: the system's event sheet, or nothing for a timetable period.
+    var sheet: EventSheet? { event.map { .show($0) } }
+    var isPeriod: Bool { event == nil }
 
     /// The days it touches (`YYYY-MM-DD`).
     var days: [String] { DayLayout.days(start: start, end: end) }
@@ -46,6 +51,12 @@ final class CalendarStore {
     /// Whether Today and the Planner show events.
     var eventsOnPlan: Bool {
         didSet { UserDefaults.standard.set(eventsOnPlan, forKey: "calEventsOnPlan") }
+    }
+
+    /// The school timetable (the data folder's timetable.json, set by the store when it reads the folder): its periods show with the
+    /// events, read only, as on the laptop.
+    var timetable: Timetable? {
+        didSet { if timetable != oldValue { cache = [:]; bump() } }
     }
 
     @ObservationIgnored private var cache: [String: [CalEvent]] = [:]
@@ -121,20 +132,48 @@ final class CalendarStore {
     /// The events on the shown calendars from `first` through `last` (days, `YYYY-MM-DD`), all-day first, then by start.
     func events(from first: String, through last: String) -> [CalEvent] {
         _ = version // the screens that ask are redrawn when the calendars change
-        guard canRead else { return [] }
         let key = "\(first)|\(last)"
         if let hit = cache[key] { return hit }
-        let shown = calendars.filter(isShown)
-        guard !shown.isEmpty, let s = Days.date(first), let lastDay = Days.date(Days.add(last, 1)) else { cache[key] = []; return [] }
-        let predicate = ek.predicateForEvents(withStart: s, end: lastDay, calendars: shown)
-        let found: [EKEvent] = ek.events(matching: predicate)
-        var list: [CalEvent] = []
-        for e in found { list.append(Self.make(e, fallback: s)) }
+        var list: [CalEvent] = periods(from: first, through: last)
+        let shown = canRead ? calendars.filter(isShown) : []
+        if !shown.isEmpty, let s = Days.date(first), let lastDay = Days.date(Days.add(last, 1)) {
+            let predicate = ek.predicateForEvents(withStart: s, end: lastDay, calendars: shown)
+            let found: [EKEvent] = ek.events(matching: predicate)
+            for e in found where !Self.isStudyBlock(e) { list.append(Self.make(e, fallback: s)) }
+        }
         list.sort(by: Self.before)
         if cache.count > 40 { cache = [:] }
         cache[key] = list
         return list
     }
+
+    /// The timetable's periods on the days from…through, as read-only events in their class's colour (the Timetable's grey without one).
+    private func periods(from first: String, through last: String) -> [CalEvent] {
+        guard let t = timetable else { return [] }
+        var out: [CalEvent] = []
+        for (n, p) in t.periods(from: first, through: last).enumerated() {
+            guard let day = Days.date(p.day), let a = DayOrder.minutes(p.slot.start), let b = DayOrder.minutes(p.slot.end) else { continue }
+            let start = Calendar.current.date(byAdding: .minute, value: a, to: day) ?? day
+            let end = Calendar.current.date(byAdding: .minute, value: b, to: day) ?? start
+            out.append(CalEvent(id: "timetable|\(p.day)|\(n)", event: nil, title: p.slot.title, start: start, end: end, allDay: false,
+                                color: Self.color(hex: p.slot.color ?? Timetable.color), calendarName: "Timetable", location: p.slot.place))
+        }
+        return out
+    }
+
+    /// "#rrggbb" as a colour (grey when it isn't one)
+    static func color(hex: String) -> Color {
+        guard hex.count == 7, hex.hasPrefix("#"), let v = UInt32(hex.dropFirst(), radix: 16) else { return .secondary }
+        let r = Double((v >> 16) & 0xff) / 255
+        let g = Double((v >> 8) & 0xff) / 255
+        let b = Double(v & 0xff) / 255
+        return Color(red: r, green: g, blue: b)
+    }
+
+    /// What the laptop writes under a study block (nexus calblocks.rs): a task planned at a time, copied to his calendar so other
+    /// calendars show the plan. The task shows here already, so its block is left out, as the laptop leaves it out of its own lists.
+    static let studyBlockMark = "Move or change it in Nexus: this event follows your plan."
+    static func isStudyBlock(_ e: EKEvent) -> Bool { e.notes?.contains(studyBlockMark) == true }
 
     private static func make(_ e: EKEvent, fallback: Date) -> CalEvent {
         let start: Date = e.startDate ?? fallback

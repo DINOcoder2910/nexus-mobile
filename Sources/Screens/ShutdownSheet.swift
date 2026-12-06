@@ -13,6 +13,8 @@ struct ShutdownSheet: View {
     @State private var kept: [String] = []
     /// Shut down moves what's still open to tomorrow in the same press (on by default), as the laptop's
     @State private var carry = true
+    /// the Weekly review (PlanTools.swift), as the laptop's shutdown offers it
+    @State private var reviewing = false
 
     static let closedKey = "shutdown.day"
 
@@ -31,8 +33,14 @@ struct ShutdownSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
-                    Text("One calm look back, then the day is closed.").font(.nx(.callout)).foregroundStyle(Kit.muted)
-                        .accessibilityIdentifier("shutdown-intro")
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("One calm look back, then the day is closed.").font(.nx(.callout)).foregroundStyle(Kit.muted)
+                            .accessibilityIdentifier("shutdown-intro")
+                        Spacer(minLength: 8)
+                        Button { reviewing = true } label: { Label("Weekly review", systemImage: "calendar") }
+                            .font(.nx(.caption, .semibold)).buttonStyle(.borderless)
+                            .accessibilityIdentifier("shutdown-review")
+                    }
                     section("Done today", note: done.isEmpty ? "nothing ticked yet" : "\(done.count)") {
                         if done.isEmpty {
                             Text("Nothing ticked off today. That's all right.").font(.nx(.callout)).foregroundStyle(Kit.faint)
@@ -81,6 +89,7 @@ struct ShutdownSheet: View {
                 .frame(maxWidth: .infinity)
             }
             .background(Kit.page)
+            .sheet(isPresented: $reviewing) { WeeklyReviewSheet() }
             .navigationTitle("Close the day")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -146,7 +155,7 @@ struct ShutdownSheet: View {
 }
 
 /// Short chips that wrap onto more lines (the shutdown's done list).
-private struct DoneChips: View {
+struct DoneChips: View {
     let items: [String]
     var body: some View {
         DoneWrap(spacing: 6) {

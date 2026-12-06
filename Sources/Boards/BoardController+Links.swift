@@ -921,6 +921,7 @@ extension BoardController {
         let picker = LinkTargetPicker(boards: boards.map { .init(id: $0.path, title: $0.name, detail: String($0.path.dropFirst(BoardFormat.notebooks.count + 1))) },
                                       tasks: tasks.map { .init(id: $0.id, title: $0.title, detail: $0.due.map { "Due " + $0 } ?? "") },
                                       notes: noteFiles().map { .init(id: $0, title: ($0 as NSString).lastPathComponent.replacingOccurrences(of: ".md", with: ""), detail: $0) },
+                                      cards: studyCards(),
                                       onPick: { [weak self] kind, id in
                                           guard let self else { return }
                                           self.dismiss(animated: true)
@@ -929,6 +930,9 @@ extension BoardController {
                                           case .board: end = BoardLinks.end(for: .object([]), target: id, from: self.path)
                                           case .task: end = .object([("task", .string(id))])
                                           case .note: end = .object([("note", .string(id))])
+                                          case .card:
+                                              let parts = id.components(separatedBy: "\n")
+                                              end = parts.count == 2 ? .object([("deck", .string(parts[0])), ("card", .string(parts[1]))]) : nil
                                           }
                                           if let end { self.makeLinkHere(from, end) }
                                       },
@@ -936,6 +940,35 @@ extension BoardController {
         let host = UIHostingController(rootView: picker.tint(Theme.accent))
         host.modalPresentationStyle = .formSheet
         present(host, animated: true)
+    }
+
+    /// Every Study card in the data folder's decks (`<subject>/study/decks/*.yaml`), its front as the title and its deck beside it,
+    /// for linking to (the laptop's picker offers the board's subject's cards; here all of them, searchable).
+    func studyCards() -> [LinkTargetPicker.Entry] {
+        let fm = FileManager.default
+        guard let walk = fm.enumerator(at: root, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles]) else { return [] }
+        let base = root.standardizedFileURL.path
+        var out: [LinkTargetPicker.Entry] = []
+        var decks = 0
+        for case let url as URL in walk {
+            let name = url.lastPathComponent
+            if (try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true {
+                if name.lowercased().hasSuffix(".board") || name == "node_modules" || name == "notebooks" { walk.skipDescendants() }
+                continue
+            }
+            let ext = url.pathExtension.lowercased()
+            guard ext == "yaml" || ext == "yml", url.deletingLastPathComponent().path.hasSuffix("/study/decks") else { continue }
+            let p = url.standardizedFileURL.path
+            guard p.hasPrefix(base + "/"), let text = try? String(contentsOf: url, encoding: .utf8),
+                  let deck = StudyDeck.parse(text, fileId: url.deletingPathExtension().lastPathComponent).deck else { continue }
+            let rel = String(p.dropFirst(base.count + 1))
+            for c in deck.cards where !c.front.isEmpty {
+                out.append(.init(id: rel + "\n" + c.id, title: c.front, detail: deck.title.isEmpty ? rel : deck.title))
+            }
+            decks += 1
+            if decks >= 80 || out.count >= 4000 { break }
+        }
+        return out
     }
 
     /// The data folder's markdown notes (not inside boards or hidden folders), as data-folder paths.

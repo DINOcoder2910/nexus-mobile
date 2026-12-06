@@ -1,0 +1,177 @@
+import NexusCore
+import SwiftUI
+import UIKit
+import WebKit
+
+/// Learn on the iPad and iPhone: the laptop's Learn (course map, lessons, live figures, scenes, checks, the tutor-and-notes panel)
+/// for a class, in a web view. The page is nexus `desktop/src/learn/pad/main.tsx`, built into Resources/Tools/learn.html by
+/// tools/learn/copy.sh. Its commands (`nexus` handler: learn, learnLesson, learnCheck, learnDone, learnNotes, …) are answered by
+/// the shared Rust backend on this data folder, so progress, checks and notes are the same files the laptop reads; what it can't
+/// do itself it asks of the app (`nexusLearn`: Claude beside the lesson, the lesson's tutor board, back to Study). The page loads
+/// from a `nexus-learn:` address, which also serves a lesson's clips from the folder (`/file/<path>`).
+struct LearnView: View {
+    let workstream: Workstream
+    /// where the page starts: "" the course map, or a subject's workbench (`econ:bench`, `physics:bench`, `maths:bench`)
+    var at = ""
+    @Environment(NexusStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        LearnWebView(workstream: workstream, at: at, folder: store.folder, dark: scheme == .dark) { msg in handle(msg) }
+            .ignoresSafeArea(.container, edges: .bottom)
+            .navigationTitle(at.isEmpty ? "Learn" : "Workbench")
+            .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func handle(_ m: [String: Any]) {
+        if let words = m["claude"] as? String {
+            ClaudeChatSession.open(conversation: "learn", looking: "Learn · \(workstream.name)", draft: words)
+        } else if let board = m["board"] as? String, !board.isEmpty {
+            var t = NexusStore.BoardTarget(path: board)
+            t.tutor = m["tutor"] as? Bool ?? false
+            store.openBoard = t
+        } else if m["study"] != nil {
+            dismiss()
+        }
+    }
+}
+
+struct LearnWebView: UIViewRepresentable {
+    let workstream: Workstream
+    var at = ""
+    let folder: URL
+    let dark: Bool
+    let onHost: ([String: Any]) -> Void
+
+    func makeCoordinator() -> LearnBridge { LearnBridge(folder: folder) }
+
+    func makeUIView(context: Context) -> WKWebView {
+        let cfg = WKWebViewConfiguration()
+        cfg.allowsInlineMediaPlayback = true
+        cfg.setURLSchemeHandler(context.coordinator, forURLScheme: LearnBridge.scheme)
+        let weak = WeakLearnMessages(context.coordinator)
+        cfg.userContentController.add(weak, name: "nexus")
+        cfg.userContentController.add(weak, name: "nexusLearn")
+        let web = WKWebView(frame: .zero, configuration: cfg)
+        web.isOpaque = false
+        web.backgroundColor = .systemBackground
+        web.scrollView.backgroundColor = .systemBackground
+        web.accessibilityIdentifier = "learn-web"
+        web.isInspectable = true
+        context.coordinator.web = web
+        context.coordinator.onHost = onHost
+        context.coordinator.dark = dark
+        var q = URLComponents()
+        let hex = Theme.workstreamHex(workstream.color, key: workstream.id)
+        q.queryItems = [
+            URLQueryItem(name: "ws", value: workstream.id), URLQueryItem(name: "name", value: workstream.name),
+            URLQueryItem(name: "theme", value: dark ? "dark" : "light"), URLQueryItem(name: "color", value: dark ? hex.dark : hex.light),
+        ]
+        if !at.isEmpty { q.queryItems?.append(URLQueryItem(name: "at", value: at)) }
+        if let url = URL(string: "\(LearnBridge.scheme)://app/learn.html?\(q.percentEncodedQuery ?? "")") { web.load(URLRequest(url: url)) }
+        return web
+    }
+
+    func updateUIView(_ web: WKWebView, context: Context) {
+        context.coordinator.onHost = onHost
+        if context.coordinator.dark != dark {
+            context.coordinator.dark = dark
+            web.evaluateJavaScript("window.__learnTheme && __learnTheme('\(dark ? "dark" : "light")')", completionHandler: nil)
+        }
+    }
+}
+
+@MainActor
+final class LearnBridge: NSObject, WKScriptMessageHandler, WKURLSchemeHandler {
+    static let scheme = "nexus-learn"
+    let folder: URL
+    weak var web: WKWebView?
+    var onHost: (([String: Any]) -> Void)?
+    var dark = false
+
+    init(folder: URL) { self.folder = folder }
+
+    func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {
+        if message.name == "nexusLearn" {
+            if let m = message.body as? [String: Any] { onHost?(m) }
+            return
+        }
+        guard let d = message.body as? [String: Any], let id = d["id"] as? Int, let cmd = d["cmd"] as? String else { return }
+        var args: [(String, JSONValue)] = []
+        if let a = d["args"], let data = try? JSONSerialization.data(withJSONObject: a), let v = try? JSONValue.parse(String(decoding: data, as: UTF8.self)) {
+            args = v.object ?? []
+        }
+        let folder = self.folder
+        // the backend answers one call at a time and may read much: off the main thread
+        Task.detached {
+            let answer: (String, String?)
+            do {
+                let v = try SharedBackend.shared.call(cmd, args, folder: folder)
+                answer = (v.text, nil)
+            } catch {
+                answer = ("null", (error as? SharedBackend.Failure)?.description ?? error.localizedDescription)
+            }
+            await MainActor.run { self.reply(id, answer.0, answer.1) }
+        }
+    }
+
+    private func reply(_ id: Int, _ json: String, _ err: String?) {
+        let e = err.map { JSONValue.string($0).text } ?? "undefined"
+        web?.evaluateJavaScript("window.__nexusReply && __nexusReply(\(id), \(json), \(e))", completionHandler: nil)
+    }
+
+    // MARK: the page and the folder's files
+
+    func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
+        guard let url = task.request.url else { return }
+        let path = url.path
+        var data: Data?
+        var type = "text/html"
+        if path == "/learn.html" || path == "/" {
+            data = Self.page()
+        } else if path.hasPrefix("/file/") {
+            let rel = String(path.dropFirst(6))
+            let file = folder.appendingPathComponent(rel).standardizedFileURL
+            // only what is inside the data folder
+            if file.path.hasPrefix(folder.standardizedFileURL.path + "/") {
+                data = try? Data(contentsOf: file)
+                type = Self.mime(file.pathExtension)
+            }
+        }
+        guard let data else {
+            task.didFailWithError(URLError(.fileDoesNotExist))
+            return
+        }
+        let head = ["Content-Type": type, "Content-Length": String(data.count), "Access-Control-Allow-Origin": "*"]
+        if let r = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: head) { task.didReceive(r) }
+        task.didReceive(data)
+        task.didFinish()
+    }
+
+    func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {}
+
+    /// learn.html as the app carries it
+    static func page() -> Data? {
+        guard let url = Bundle.main.url(forResource: "learn", withExtension: "html", subdirectory: "Tools") else { return nil }
+        return try? Data(contentsOf: url)
+    }
+
+    static func mime(_ ext: String) -> String {
+        switch ext.lowercased() {
+        case "mp4", "m4v": return "video/mp4"
+        case "mov": return "video/quicktime"
+        case "png": return "image/png"
+        case "jpg", "jpeg": return "image/jpeg"
+        case "svg": return "image/svg+xml"
+        case "webm": return "video/webm"
+        default: return "application/octet-stream"
+        }
+    }
+}
+
+private final class WeakLearnMessages: NSObject, WKScriptMessageHandler {
+    weak var target: WKScriptMessageHandler?
+    init(_ t: WKScriptMessageHandler) { target = t }
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) { target?.userContentController(c, didReceive: m) }
+}

@@ -1,4 +1,4 @@
-// covers: Sources/Messages/**, NC/MsgCrypto.swift, NC/MsgModel.swift
+// covers: Sources/Messages/**, NC/MsgCrypto.swift, NC/MsgModel.swift, NC/MsgRich.swift
 import XCTest
 import UIKit
 

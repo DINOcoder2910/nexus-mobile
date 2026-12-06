@@ -1,4 +1,4 @@
-// covers: Sources/Boards/{WriteOnItStore,BoardController+Sheets}.swift, NC/WriteOnIt.swift, Sources/Common/PdfPage.swift, Sources/Study/SheetsBrowser.swift, Sources/Search/**, NC/HandwritingShare.swift, NC/PdfFind.swift, @boardbar
+// covers: Sources/Boards/{WriteOnItStore,BoardController+Sheets}.swift, NC/WriteOnIt.swift, Sources/Common/PdfPage.swift, Sources/Study/ReadingPane.swift, Sources/Study/SheetsBrowser.swift, Sources/Search/**, NC/HandwritingShare.swift, NC/PdfFind.swift, @boardbar
 import XCTest
 
 /// Write on it beyond a task's PDF (Nov 23 2026), as on the laptop: a Study sheet opens on its PDF page (the clean PDF, its subject,
@@ -85,6 +85,20 @@ final class WriteOnItPadTests: XCTestCase {
         XCTAssertTrue(el("pdf-ms-pane").waitForExistence(timeout: 10), "the markscheme didn't open beside the paper")
         sleep(2)
         shot("write-pdf-markscheme")
+
+        // Smart reading: Syllabus opens a pane beside the paper with what the page in view covers (or why it can't say)
+        ms.tap()
+        let reading = el("pdf-reading")
+        XCTAssertTrue(reading.waitForExistence(timeout: 5), "no Syllabus button on the PDF page")
+        reading.tap()
+        XCTAssertTrue(el("reading-pane").waitForExistence(timeout: 10), "the Syllabus pane didn't open beside the paper")
+        let outcome = NSPredicate(format: "identifier IN %@", ["reading-unit", "reading-here", "reading-question", "reading-none", "reading-empty"])
+        XCTAssertTrue(app.descendants(matching: .any).matching(outcome).firstMatch.waitForExistence(timeout: 90), "the Syllabus pane never said what the page covers")
+        sleep(1)
+        shot("write-pdf-syllabus")
+        el("reading-close").tap()
+        sleep(1)
+        XCTAssertFalse(el("reading-pane").exists, "Close didn't take the Syllabus pane away")
 
         // Write on it: the paper's board in the subject's notebook, opened
         el("write-on-it").tap()

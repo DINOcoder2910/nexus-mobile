@@ -2467,6 +2467,39 @@ public func setZone(zone: HostZone?)  {try! rustCall() {
 }
 }
 /**
+ * Edits to one task list, made as the laptop makes them (ops.rs `run_op_values`, line-level, the rest of the file untouched):
+ * `ops` a JSON array of `{op: "tick" | "untick" | "setField" | "addTask" | "deleteTask" | "placeTask" | ..., ...}`, `fp` the
+ * fingerprint the text was read with (or none), `today` the stamp for ticks and `added`, `used` the ids taken anywhere in the
+ * data folder (a JSON array; a new id is never one of them). `{ok: true, text, fp, changed, id?, assigned?, removed?, removedFrom?}`
+ * or `{ok: false, error, code?, line?}`.
+ */
+public func tasksEdit(text: String, ops: String, fp: String?, today: String?, used: String?) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_tasks_edit(
+        FfiConverterString.lower(text),
+        FfiConverterString.lower(ops),
+        FfiConverterOptionString.lower(fp),
+        FfiConverterOptionString.lower(today),
+        FfiConverterOptionString.lower(used),uniffiCallStatus
+    )
+})
+}
+/**
+ * A task list read as the laptop reads it (container.rs `parse_container`): `{ok, path, kind, fp, extra, tasks, all, warnings,
+ * needsIds}`, each task with `raw` (its mapping as written) and its subtasks, or `{ok: false, error: {message, line, col}}` when it
+ * does not read. The iPad's Today, Planner and Tasks read every tasks.yaml and inbox.yaml through this.
+ */
+public func tasksRead(text: String, path: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_tasks_read(
+        FfiConverterString.lower(text),
+        FfiConverterString.lower(path),uniffiCallStatus
+    )
+})
+}
+/**
  * Which model answers on Auto: Opus for a worked solution, an exam-style question, Check my work or a picture of a question; else Sonnet.
  */
 public func tutorAutoModel(words: String, check: Bool, image: Bool) -> String  {
@@ -2516,6 +2549,63 @@ public func tutorReadReply(text: String) -> String  {
         uniffiCallStatus in
     uniffi_nexus_core_ffi_fn_func_tutor_read_reply(
         FfiConverterString.lower(text),uniffiCallStatus
+    )
+})
+}
+/**
+ * Demos: `{subject, recipes: [{name, about, subject, params}]}`, the recipes the iPad can play, the subject's banks first.
+ */
+public func tutorRecipeDemos(subject: String?) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_tutor_recipe_demos(
+        FfiConverterOptionString.lower(subject),uniffiCallStatus
+    )
+})
+}
+/**
+ * A reply (or the part of it that has come) with its whole recipe steps written out as the sentences and steps they stand for.
+ */
+public func tutorRecipeExpand(text: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_tutor_recipe_expand(
+        FfiConverterString.lower(text),uniffiCallStatus
+    )
+})
+}
+/**
+ * A turn's `<recipes>` block: the recipes of the board's subject (all of them for none) that the iPad draws.
+ */
+public func tutorRecipeListing(subject: String?) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_tutor_recipe_listing(
+        FfiConverterOptionString.lower(subject),uniffiCallStatus
+    )
+})
+}
+/**
+ * A recipe played as a reply would have written it, `args` a JSON object or empty; "" when there is none of that name.
+ */
+public func tutorRecipePlay(name: String, id: String, args: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_tutor_recipe_play(
+        FfiConverterString.lower(name),
+        FfiConverterString.lower(id),
+        FfiConverterString.lower(args),uniffiCallStatus
+    )
+})
+}
+/**
+ * The recipe bank a board belongs to by its path ("Chemistry HL/…" chemistry), None for a board of no subject.
+ */
+public func tutorRecipeSubject(path: String) -> String?  {
+    return try!  FfiConverterOptionString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_tutor_recipe_subject(
+        FfiConverterString.lower(path),uniffiCallStatus
     )
 })
 }
@@ -2658,6 +2748,12 @@ private let initializationResult: InitializationResult = {
     if (uniffi_nexus_core_ffi_checksum_func_set_zone() != 7412) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_nexus_core_ffi_checksum_func_tasks_edit() != 18058) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_tasks_read() != 2107) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_nexus_core_ffi_checksum_func_tutor_auto_model() != 5467) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -2671,6 +2767,21 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_func_tutor_read_reply() != 58435) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_tutor_recipe_demos() != 33285) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_tutor_recipe_expand() != 52563) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_tutor_recipe_listing() != 6665) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_tutor_recipe_play() != 44712) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_tutor_recipe_subject() != 13196) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_func_tutor_speakable() != 53521) {

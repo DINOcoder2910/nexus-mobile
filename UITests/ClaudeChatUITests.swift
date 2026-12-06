@@ -1,4 +1,4 @@
-// covers: Sources/Claude/**, NC/{ClaudeChat,ClaudeRules,ClaudeTypes,DayBrief}.swift
+// covers: Sources/Claude/**, NC/{ClaudeChat,ClaudeRules,ClaudeTypes,DayBrief,TalkWords}.swift
 import XCTest
 
 /// Claude on the iPad (Nov 16 2026): Plan with Claude on Today, the conversation as the column beside a screen and as its own screen,
@@ -54,6 +54,7 @@ final class ClaudeChatUITests: XCTestCase {
         column.tap()
         let input = el("claude-input")
         XCTAssertTrue(input.waitForExistence(timeout: 10), "the Claude column didn't open")
+        XCTAssertTrue(el("claude-picture").exists, "no picture button beside the box")
         sleep(2)
         shot("claude-ipad-column-empty")
 
@@ -88,5 +89,26 @@ final class ClaudeChatUITests: XCTestCase {
         app.buttons["change-reject"].firstMatch.tap()
         sleep(1)
         shot("claude-ipad-screen-rejected")
+    }
+
+    /// Talk to Claude: what is said gathers on the strip, "go" sends it all as one message, the answer comes and it listens on
+    /// (the demo feeds the stretches: no microphone, no voice)
+    func testTalkToClaude() {
+        launch()
+        let row = el("sidebar-claude")
+        XCTAssertTrue(row.waitForExistence(timeout: 15), "no Claude row in the sidebar")
+        row.tap()
+        let talk = el("claude-talk")
+        XCTAssertTrue(talk.waitForExistence(timeout: 10), "no Talk to Claude by the box")
+        talk.tap()
+        XCTAssertTrue(el("talk-strip").waitForExistence(timeout: 10), "talking didn't start")
+        XCTAssertTrue(el("talk-part").waitForExistence(timeout: 10), "what was said doesn't show on the strip")
+        shot("claude-ipad-talk")
+        let sent = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'start tonight'")).firstMatch
+        XCTAssertTrue(sent.waitForExistence(timeout: 15), "\"go\" didn't send what was said")
+        sleep(4)
+        shot("claude-ipad-talk-answered")
+        el("talk-stop").tap()
+        XCTAssertTrue(el("talk-strip").waitForNonExistence(timeout: 5), "Stop talking left the strip up")
     }
 }

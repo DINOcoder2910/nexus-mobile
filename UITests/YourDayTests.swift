@@ -37,10 +37,21 @@ final class YourDayTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Today"].firstMatch.waitForExistence(timeout: 30), "the sidebar isn't up")
         sidebar("Today")
         XCTAssertTrue(el("morning-plan").waitForExistence(timeout: 20), "Today has no morning plan")
+        XCTAssertTrue(el("morning-again").exists, "the morning plan has no Draft again")
         XCTAssertTrue(el("finals-exam").waitForExistence(timeout: 5), "Today has no finals")
         XCTAssertTrue(el("shutdown-strip").exists, "Today has no shutdown strip at 21:30")
         sleep(1)
         shot("your-day-today-\(mode)")
+        // Plan revision on an exam (the laptop's): one revision block a day on its free days, then Undo
+        let plan = el("final-plan")
+        XCTAssertTrue(plan.exists, "the exam has no Plan revision")
+        if !dark && plan.isEnabled {
+            plan.tap()
+            XCTAssertTrue(el("final-unplan").waitForExistence(timeout: 10), "Plan revision planned nothing (no Undo)")
+            shot("your-day-plan-revision")
+            el("final-unplan").tap()
+            XCTAssertTrue(el("final-plan").waitForExistence(timeout: 10), "Undo lost the exam card")
+        }
 
         sidebar("Home")
         XCTAssertTrue(el("needs-you").waitForExistence(timeout: 15), "Home has no Needs you")

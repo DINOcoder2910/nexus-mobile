@@ -44,7 +44,7 @@ struct LinkPeek: View {
 /// Pick a board, a task or a note to link something to.
 struct LinkTargetPicker: View {
     enum Kind: String, CaseIterable, Identifiable {
-        case board = "Boards", task = "Tasks", note = "Notes"
+        case board = "Boards", task = "Tasks", note = "Notes", card = "Cards"
         var id: String { rawValue }
     }
     struct Entry: Identifiable { let id: String; let title: String; let detail: String }
@@ -52,13 +52,15 @@ struct LinkTargetPicker: View {
     let boards: [Entry]
     let tasks: [Entry]
     let notes: [Entry]
+    /// Study cards (the laptop's link picker has them too): id "deck path\ncard id", the front as the title
+    var cards: [Entry] = []
     let onPick: (Kind, String) -> Void
     let onCancel: () -> Void
     @State private var kind = Kind.board
     @State private var query = ""
 
     var entries: [Entry] {
-        let all = kind == .board ? boards : kind == .task ? tasks : notes
+        let all = kind == .board ? boards : kind == .task ? tasks : kind == .note ? notes : cards
         let q = query.trimmingCharacters(in: .whitespaces).lowercased()
         return q.isEmpty ? all : all.filter { $0.title.lowercased().contains(q) || $0.detail.lowercased().contains(q) }
     }

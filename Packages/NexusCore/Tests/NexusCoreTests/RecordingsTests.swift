@@ -226,4 +226,80 @@ final class RecordingsTests: XCTestCase {
         XCTAssertNil(WavRepair.repaired(Data(Array("RIFF".utf8) + le32(0) + Array("WAVE".utf8) + Array("data".utf8) + le32(0))), "no sound")
         XCTAssertNil(WavRepair.repaired(Data("not a wav".utf8)))
     }
+
+    /// A recorded class onto a page of its subject's notebook, and its ticked flashcards into the "From classes" deck (as the
+    /// laptop's class_onto_board): the proposal keeps the cards and the page tick, filed.json says where they went.
+    func testClassPageAndFlashcards() throws {
+        let text = """
+        {"format":"nexus-recording-proposal/1","title":"Redox","subject":"chem","summary":"Half-equations.","tasks":[],"dates":[],
+         "class":{"unit":"R3.2","taught":"Half-equations","examples":["MnO4-"],"teaching":"atoms, O, H, charge",
+          "cards":[{"front":"Order?","back":"Atoms, O, H, charge"},{"front":"Skip me","back":"no","take":false},{"front":"","back":"dropped"}]},
+         "takeBoard":false}
+        """
+        var p = try XCTUnwrap(Recordings.Proposal(json: try JSONValue.parse(text)))
+        let c = try XCTUnwrap(p.classNotes)
+        XCTAssertEqual(c.cards.map(\.front), ["Order?", "Skip me"])
+        XCTAssertEqual(c.cards.map(\.take), [true, false])
+        XCTAssertFalse(p.takeBoard)
+        let again = try XCTUnwrap(Recordings.Proposal(json: p.json))
+        XCTAssertEqual(again, p, "cards and the page tick survive a round trip")
+        p.takeBoard = true
+        XCTAssertNil(p.json["takeBoard"], "a ticked page is the default and isn't written")
+
+        let s = WriteOnIt.Subjects(notebooks: ["notebooks/Chem": "chem"], workstreams: ["chem": (folder: "classes/chem", name: "Chemistry")])
+        let at = try XCTUnwrap(ClassPage.board(subject: "chem", title: "Redox: half/equations", day: "2026-12-05", s))
+        XCTAssertEqual(at.board, "notebooks/Chem/Classes/2026-12-05 Redox half equations.board")
+        XCTAssertEqual(at.notebook, "notebooks/Chem")
+        let none = WriteOnIt.Subjects(workstreams: ["chem": (folder: "classes/chem", name: "Chemistry")])
+        XCTAssertEqual(ClassPage.board(subject: "chem", title: "Redox", day: "2026-12-05", none)?.board, "notebooks/Chemistry/Classes/2026-12-05 Redox.board")
+
+        p.moments = [Recordings.Moment(at: 75, kind: "lost", what: "Why the electrons go left")]
+        let notes = ClassPage.notes(p, day: "2026-12-05", subjectName: "Chemistry")
+        XCTAssertTrue(notes.hasPrefix("# Redox\n\n2026-12-05 · Chemistry · R3.2\n"))
+        XCTAssertTrue(notes.contains("## Moments\n\n- 1:15 · Lost me: Why the electrons go left"))
+        XCTAssertTrue(notes.contains("- **Order?**  \n  Atoms, O, H, charge"))
+        XCTAssertFalse(notes.contains("Skip me"), "an unticked card stays off the page")
+        let t = Recordings.Transcript(language: "en", engine: "test", segments: [.init(start: 3, end: 6, text: "Today, redox.", speaker: "S1")])
+        let words = try XCTUnwrap(ClassPage.words(t, speakers: ["S1": "Mr Hale"]))
+        XCTAssertEqual(words, "## Transcript\n\n**0:03 Mr Hale:** Today, redox.\n")
+        XCTAssertNil(ClassPage.words(nil, speakers: [:]))
+
+        let files = ClassPage.files(board: at.board, recording: "recordings/2026-12-05 0900 Redox", notes: notes, words: words,
+                                    pictures: [ClassPage.Picture(file: "recordings/2026-12-05 0900 Redox/pictures/0075.jpg", width: 1000, height: 750)])
+        let byName = Dictionary(uniqueKeysWithValues: files.map { ($0.file, $0.text) })
+        XCTAssertEqual(byName["text/tx1.md"], notes)
+        XCTAssertEqual(byName["text/tx2.md"], words)
+        let meta = try JSONValue.parse(try XCTUnwrap(byName["board.json"]))
+        XCTAssertEqual(meta["format"]?.string, BoardFormat.format)
+        XCTAssertEqual(meta["source"]?["recording"]?.string, "recordings/2026-12-05 0900 Redox")
+        let tile = try BoardFiles.parseTile(try XCTUnwrap(byName[BoardFormat.tileFile(BoardFormat.tileKey(0, 0))]))
+        let items = Dictionary(uniqueKeysWithValues: tile.items.map { ($0.id, $0) })
+        XCTAssertEqual(items["tx1"]?.w, 760)
+        XCTAssertEqual(items["im1"]?.x, 820)
+        XCTAssertEqual(items["im1"]?.h, 360)
+        XCTAssertEqual(items["im1"]?.json["src"]?.string, "../../../../recordings/2026-12-05 0900 Redox/pictures/0075.jpg")
+        var tx2: BoardItem?
+        for f in files where f.file.hasPrefix("tiles/") {
+            for it in try BoardFiles.parseTile(f.text).items where it.id == "tx2" { tx2 = it }
+        }
+        XCTAssertEqual(tx2?.x, 1360, "the transcript beside the pictures")
+
+        let deck = try ClassPage.addCards(c.cards, to: "", unit: "R3.2", subjectName: "Chemistry", from: at.board, day: "2026-12-05")
+        XCTAssertEqual(deck.added, 1)
+        XCTAssertTrue(deck.text.hasPrefix("id: classes\ntitle: From classes\n"))
+        XCTAssertTrue(deck.text.contains("tags: [ R3.2 ]"), deck.text)
+        XCTAssertTrue(deck.text.contains("from: \"\(at.board)\"") || deck.text.contains("from: \(at.board)"), deck.text)
+        let more = try ClassPage.addCards([Recordings.Card(front: "Next", back: "one")], to: deck.text, unit: nil, subjectName: "Chemistry", from: nil, day: "2026-12-06")
+        XCTAssertTrue(more.text.contains("tags: [ class ]"), "no unit: tagged class")
+        XCTAssertEqual(more.text.components(separatedBy: "title: From classes").count, 2, "the heading goes in once")
+        XCTAssertEqual(ClassPage.deck(folder: "classes/chem"), "classes/chem/study/decks/classes.yaml")
+        XCTAssertNil(ClassPage.orderLast(WriteOnIt.notebookJSON(subject: "chem")), "no order kept")
+        let ordered = try XCTUnwrap(ClassPage.orderLast("{\"format\":\"nexus-notebook/1\",\"order\":[\"Papers\"]}"))
+        XCTAssertEqual(try JSONValue.parse(ordered)["order"]?.array?.compactMap(\.string), ["Papers", "Classes"])
+        XCTAssertNil(ClassPage.orderLast(ordered))
+
+        var f = Recordings.Filed(accepted: "2026-12-05T10:00:00Z", device: "iPad", subject: "chem")
+        f.board = at.board; f.cards = 1; f.deck = ClassPage.deck(folder: "classes/chem")
+        XCTAssertEqual(Recordings.Filed(json: f.json), f)
+    }
 }

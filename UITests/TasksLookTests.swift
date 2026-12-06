@@ -122,6 +122,10 @@ class TasksLookTests: XCTestCase {
         XCTAssertTrue(el("capture-idea").exists, "a thought wasn't read as an idea")
         XCTAssertTrue(el("capture-kind").exists, "no Task | Idea switch")
         shot("look-capture-idea-\(mode)")
+        // Keep: the same words to the Brain instead (Claude on the G14 sorts it)
+        app.buttons["Keep"].firstMatch.tap()
+        XCTAssertTrue(el("capture-keep").waitForExistence(timeout: 4), "Keep didn't say it goes to the Brain")
+        shot("look-capture-keep-\(mode)")
         app.buttons["Cancel"].firstMatch.tap()
     }
 

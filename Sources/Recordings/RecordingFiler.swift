@@ -14,6 +14,7 @@ enum RecordingFiler {
         let root = store.folder
         let editor = store.editor
         var changes: [Change] = []
+        var filedCards = 0
         var added: [(id: String, file: String)] = []
         let ws = store.workstream(p.subject)
         let file = ws?.tasksFile ?? "inbox.yaml"
@@ -38,12 +39,51 @@ enum RecordingFiler {
                 changes.append(c)
             }
             var teaching: String?, teachingBefore: String?
+            let day = meta.startedDate.map { Recordings.localDay($0) } ?? store.today
             if let c = p.classNotes, p.takeTeaching, let ws {
                 let rel = ws.folder + "/" + Recordings.teachingFile
                 teachingBefore = (try? FolderAccess.read(root.appendingPathComponent(rel))) ?? ""
-                let day = meta.startedDate.map { Recordings.localDay($0) } ?? store.today
                 try put(rel, Recordings.addTeaching(teachingBefore, subjectName: ws.name, date: day, title: p.title, path: path, notes: c, moments: p.moments), "Teaching notes")
                 teaching = rel
+            }
+            // a class: its page in the subject's notebook and its ticked flashcards in the "From classes" deck (as the laptop's)
+            var page: String?, cardCount = 0, deck: String?
+            if let c = p.classNotes, let ws, ws.kind != "inbox", let id = p.subject {
+                if p.takeBoard, let at = ClassPage.board(subject: id, title: p.title, day: day, store.writeSubjects()) {
+                    let fm = FileManager.default
+                    if fm.fileExists(atPath: root.appendingPathComponent(at.board + "/board.json").path) {
+                        page = at.board
+                    } else {
+                        let pics: [ClassPage.Picture] = meta.pictures.compactMap { pic in
+                            let rel = path + "/" + pic.file
+                            guard let img = UIImage(contentsOfFile: root.appendingPathComponent(rel).path) else { return nil }
+                            return ClassPage.Picture(file: rel, width: img.size.width, height: img.size.height)
+                        }
+                        let tx = (try? FolderAccess.read(root.appendingPathComponent(path + "/" + Recordings.transcriptFile)))
+                            .flatMap { try? JSONValue.parse($0) }.flatMap { Recordings.Transcript(json: $0) }
+                        let notes = ClassPage.notes(p, day: day, subjectName: ws.name)
+                        let words = ClassPage.words(tx, speakers: p.speakers)
+                        for f in ClassPage.files(board: at.board, recording: path, notes: notes, words: words, pictures: pics) {
+                            try put(at.board + "/" + f.file, f.text, "Class page")
+                        }
+                        let nbMeta = at.notebook + "/notebook.json"
+                        if !fm.fileExists(atPath: root.appendingPathComponent(nbMeta).path) {
+                            try put(nbMeta, WriteOnIt.notebookJSON(subject: id), "Notebook")
+                        } else if let text = try? FolderAccess.read(root.appendingPathComponent(nbMeta)), let ordered = ClassPage.orderLast(text) {
+                            try put(nbMeta, ordered, "Notebook")
+                        }
+                        page = at.board
+                        store.boardsChanged(listChanged: true)
+                    }
+                }
+                if c.cards.contains(where: \.take) {
+                    let rel = ClassPage.deck(folder: ws.folder)
+                    let before = (try? FolderAccess.read(root.appendingPathComponent(rel))) ?? ""
+                    let r = try ClassPage.addCards(c.cards, to: before, unit: c.unit, subjectName: ws.name, from: page, day: store.today)
+                    try put(rel, r.text, "Class flashcards")
+                    cardCount = r.added
+                    deck = rel
+                }
             }
             try put(path + "/" + Recordings.summaryFile, Recordings.summaryMarkdown(meta: meta, proposal: p, subjectName: ws?.name), "Summary")
             // the proposal as accepted (what was unticked stays unticked when the page shows it again)
@@ -51,8 +91,12 @@ enum RecordingFiler {
             meta.title = p.title
             meta.subject = p.subject
             try put(path + "/" + Recordings.metaFile, meta.json.pretty + "\n", "Recording")
-            let filed = Recordings.Filed(accepted: Recordings.iso(Date()), device: Device.name, subject: p.subject, tasks: added,
+            var filed = Recordings.Filed(accepted: Recordings.iso(Date()), device: Device.name, subject: p.subject, tasks: added,
                                          teaching: teaching, teachingBefore: teachingBefore)
+            filed.board = page
+            filed.cards = cardCount
+            filedCards = cardCount
+            filed.deck = deck
             try put(path + "/" + Recordings.filedFile, filed.json.pretty + "\n", "Filed")
         } catch {
             store.problem = "Couldn't file all of it: \(error)"
@@ -72,7 +116,17 @@ enum RecordingFiler {
         }
         var head = merged[0]
         head.also = Array(merged.dropFirst())
-        head.message = "Filed “\(p.title)”" + (added.isEmpty ? "" : ": \(added.count) task\(added.count == 1 ? "" : "s") in \(ws?.name ?? "the Inbox")")
+        var message = "Filed “\(p.title)”"
+        if !added.isEmpty {
+            let s: String = added.count == 1 ? "" : "s"
+            let where_: String = ws?.name ?? "the Inbox"
+            message += ": \(added.count) task\(s) in \(where_)"
+        }
+        if filedCards > 0 {
+            let s: String = filedCards == 1 ? "" : "s"
+            message += (added.isEmpty ? ": " : ", ") + "\(filedCards) flashcard\(s)"
+        }
+        head.message = message
         store.reload()
         store.didWrite(touched: order)
         store.toast = NexusStore.Toast(message: head.message, change: head)

@@ -374,6 +374,7 @@ final class QuickRing: UIView {
     /// Which way the fan opens: away from the ring's side, tilted a little toward the roomier half (up or down), so the whole fan
     /// stays on the screen (a fan aimed at the middle reached past the edge it sits on).
     private var facing: CGFloat {
+        if let f = facingOverride { return f }
         let up = centre.y - band.lowerBound, down = band.upperBound - centre.y
         let tilt = max(-0.3, min(0.3, (down - up) / (2 * Self.outerRadius) * 0.3))
         return QuickRingPrefs.right ? .pi - tilt : tilt
@@ -423,8 +424,48 @@ final class QuickRing: UIView {
         if hold { say("Slide onto a choice, let go to pick it") }
     }
 
+    // MARK: at the Pencil (Apple Pencil Pro squeeze)
+
+    /// the fan opened at the Pencil: it goes back to its place once it closes
+    private var visiting = false
+    private var facingOverride: CGFloat?
+
+    /// A squeeze of the Pencil (Settings › Apple Pencil › Squeeze: tool palette): the fan opens where the Pencil is, facing the roomier
+    /// side, even when the ring is off or tucked away; a pick, or a tap anywhere else, closes it and the ring goes back to its place.
+    func openAt(_ p: CGPoint) {
+        guard bounds.width > 0 else { return }
+        if isOpen { close(animated: false) }
+        let m = Self.outerRadius + 24
+        let c = CGPoint(x: min(bounds.width - m, max(m, p.x)), y: min(bounds.height - m, max(m, p.y)))
+        visiting = true
+        facingOverride = c.x > bounds.midX ? .pi : 0
+        isHidden = false
+        state = .idle
+        tab.isHidden = true
+        bubble.isHidden = false
+        bubble.alpha = 1
+        bubble.transform = .identity
+        centre = c
+        bubble.center = c
+        refresh()
+        open(hold: false)
+    }
+
+    private func goHome() {
+        isHidden = !QuickRingPrefs.on
+        place()
+    }
+
     func close(animated: Bool) {
         guard isOpen else { return }
+        if visiting {
+            visiting = false
+            facingOverride = nil
+            DispatchQueue.main.asyncAfter(deadline: .now() + (animated ? 0.35 : 0)) { [weak self] in
+                guard let self, !self.isOpen else { return }
+                self.goHome()
+            }
+        }
         state = .idle
         bubble.accessibilityValue = nil
         setHot(nil)

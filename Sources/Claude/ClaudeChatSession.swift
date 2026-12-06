@@ -47,6 +47,8 @@ final class ClaudeConversation {
     private(set) var version = 0
     /// The text in the box (kept while the conversation is closed).
     var draft = ""
+    /// pictures to go with the next message (the chat's camera and Photos buttons, Dec 2026): JPEG, at most 4
+    var pictures: [Data] = []
     /// What the screen adds to each message (Applications' schools); set by whoever opens the conversation.
     @ObservationIgnored var context: (@MainActor () -> String)?
     /// "Today", "Chemistry (classes/chem)": what the user is looking at, set by the screen that opens the conversation.
@@ -75,7 +77,8 @@ final class ClaudeConversation {
 
     /// Sends what the user typed; a "/" command is expanded to its prompt (the laptop's claudecommands.js).
     func send(_ typed: String) {
-        let t = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        let said = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        let t = said.isEmpty && !pictures.isEmpty ? "What is in this picture?" : said
         guard !t.isEmpty, !busy else { return }
         let store = AppServices.store
         var prompt = t
@@ -88,7 +91,10 @@ final class ClaudeConversation {
         guard !busy else { return }
         let store = AppServices.store
         lastPrompt = (shown, prompt)
-        items.append(ChatItem(kind: .user, text: shown))
+        let pics = pictures
+        pictures = []
+        let withPics = pics.isEmpty ? shown : "\(shown) (\(pics.count == 1 ? "a picture" : "\(pics.count) pictures"))"
+        items.append(ChatItem(kind: .user, text: withPics))
         // proposals still waiting are left as they are; Claude hears they were not decided
         let first = history.isEmpty
         let s = store.snapshot
@@ -100,7 +106,10 @@ final class ClaudeConversation {
                                      freeIds: ClaudeChat.freeIds(4, taken: Set(s.tasks.keys)), extra: context?())
         let decided = ClaudeChat.decisions(accepted: accepted, rejected: rejected, failed: failed)
         accepted = []; rejected = []; failed = []
-        history.append(.user(ctx + decided + prompt))
+        var blocks: [ClaudeBlock] = []
+        for d in pics { blocks.append(.image(mediaType: "image/jpeg", base64: d.base64EncodedString())) }
+        blocks.append(.text(ctx + decided + prompt))
+        history.append(ClaudeMessage(role: "user", content: blocks))
         busy = true
         status = plan == nil ? "Thinking" : "Working on your day"
         bump()

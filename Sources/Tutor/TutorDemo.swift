@@ -40,6 +40,7 @@ enum TutorDemo {
         if asking.hints { return hint }
         if words.lowercased().contains("circuit") { return circuit }
         if words.lowercased().contains("tax") { return tax }
+        if words.lowercased().contains("rearrange") { return changing }
         return explain
     }
 
@@ -75,6 +76,22 @@ A tax shifts supply up by the tax, so the price rises and the quantity falls.
 <step>{"type":"widget","kind":"econ","id":"m1","x":"Quantity","y":"Price","curves":[{"name":"D","from":[1,9],"to":[9,2],"color":"blue"},{"name":"S","from":[1,1],"to":[9,8],"color":"green"},{"name":"S + tax","from":[1,4],"to":[7.5,9.7],"color":"red"}],"points":[{"at":"D/S","label":"E1","xLabel":"Q1","yLabel":"P1"},{"at":"D/S + tax","label":"E2","xLabel":"Q2","yLabel":"Pc"}],"shade":[{"poly":["D/S + tax:y","D/S + tax","S@D/S + tax","S@D/S + tax:y"],"color":"orange","label":"tax revenue"}]}</step>
 The new equilibrium is here.
 <step>{"type":"point","target":{"in":"m1","at":[3.85,6.5]},"label":"new equilibrium"}</step>
+"""#
+
+    /// The equations that change (UITests: each line written from the last, one rewritten in place, the answer moved to its cell).
+    static let changing = #"""
+Let's rearrange it one line at a time.
+<plan>working A6 down; answer E7</plan>
+<step>{"type":"math","id":"q1","tex":"3x + 5 = 20","at":"A6"}</step>
+Take five from both sides.
+<step>{"type":"transform","from":"q1","tex":"3x = 15","id":"q2"}</step>
+Then divide both sides by three.
+<step>{"type":"transform","from":"q2","tex":"x = \\frac{15}{3}","id":"q3"}</step>
+Fifteen over three is five.
+<step>{"type":"morph","target":"q3","tex":"x = 5","color":"green"}</step>
+And that's the answer, so it goes over here in a box.
+<step>{"type":"move","target":"q3","to":"E7"}</step>
+<step>{"type":"box","target":"q3","color":"green"}</step>
 """#
 
     static let practice = #"""

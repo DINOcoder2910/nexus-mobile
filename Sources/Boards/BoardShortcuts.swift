@@ -188,7 +188,9 @@ final class BoardGestures: NSObject, UIGestureRecognizerDelegate, UIPencilIntera
 
     /// Takes the Pencil's gestures only when one of them has a Nexus action (or is off); otherwise PencilKit's own handling stays.
     func refresh() {
+        // (a squeeze set to iPadOS's tool palette is the board's to show: PencilKit's own palette isn't the board's tools)
         let mine = ShortcutRegistry.pencilGestures.contains { ShortcutCenter.shared.action(forGesture: $0) != ShortcutRegistry.systemPencil }
+            || (Self.squeezeShowsPalette && ShortcutCenter.shared.action(forGesture: ShortcutRegistry.pencilSqueeze) == ShortcutRegistry.systemPencil)
         pencil.isEnabled = mine
         if mine {
             guard let canvas = board?.canvas else { return }
@@ -217,7 +219,19 @@ final class BoardGestures: NSObject, UIGestureRecognizerDelegate, UIPencilIntera
 
     @available(iOS 17.5, *)
     func pencilInteraction(_ interaction: UIPencilInteraction, didReceiveSqueeze squeeze: UIPencilInteraction.Squeeze) {
-        if squeeze.phase == .ended { run(ShortcutRegistry.pencilSqueeze) }
+        guard squeeze.phase == .ended else { return }
+        // where the Pencil is (when it hovers), for the tool palette at its tip
+        squeezedAt = squeeze.hoverPose.flatMap { pose in interaction.view.map { v in (v, pose.location) } }
+        run(ShortcutRegistry.pencilSqueeze)
+    }
+
+    /// The view and place of the last squeeze, when the Pencil was hovering (Apple Pencil Pro).
+    private var squeezedAt: (UIView, CGPoint)?
+
+    /// iPadOS's squeeze setting is the tool palette: the board takes the squeeze to show its own (the quick ring's fan at the tip).
+    static var squeezeShowsPalette: Bool {
+        if #available(iOS 17.5, *) { return UIPencilInteraction.preferredSqueezeAction == .showContextualPalette }
+        return false
     }
 
     /// What Settings › Apple Pencil says for this gesture, done here (only while the board has taken the Pencil's gestures).
@@ -225,6 +239,13 @@ final class BoardGestures: NSObject, UIGestureRecognizerDelegate, UIPencilIntera
         var action = UIPencilInteraction.preferredTapAction
         if gesture == ShortcutRegistry.pencilSqueeze {
             if #available(iOS 17.5, *) { action = UIPencilInteraction.preferredSqueezeAction } else { return }
+        }
+        if gesture == ShortcutRegistry.pencilSqueeze, Self.squeezeShowsPalette, let b = board {
+            // the tool palette at the Pencil's tip (the quick ring's fan); without a hover place, by the ring itself
+            let at = squeezedAt.map { $0.0.convert($0.1, to: b.quickRing) } ?? CGPoint(x: b.quickRing.bounds.midX, y: b.quickRing.bounds.midY)
+            squeezedAt = nil
+            b.quickRing.openAt(at)
+            return
         }
         switch action {
         case .ignore: break
