@@ -242,6 +242,49 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     private let boardUndo = UndoManager()
     override var undoManager: UndoManager? { boardUndo }
 
+    /// What the ink was before each of the last changes, with the offset then. growIfNeeded moves the drawing, which leaves
+    /// PencilKit's own Undo steps pointing at the old places, so it drops them and puts these back as Undo steps instead (they
+    /// were lost before: drawing near the board's top or left edge emptied Undo).
+    var inkTrail: [(drawing: PKDrawing, offset: CGPoint)] = []
+    /// the ink as it is now (the next change pushes it onto the trail)
+    var inkNow: (drawing: PKDrawing, offset: CGPoint)?
+    /// The paper's questions and answers (`sheetMap`), read once per PDF; the question the markscheme beside the board is at
+    /// (it follows the board's scrolling to the next question: BoardController+Sheets markschemeFollow).
+    var sheetMaps: [String: JSONValue] = [:]
+    var markschemeQ: String?
+
+    /// The ink was set by the board itself (opened, restored, shifted): what the trail compares the next change with.
+    func noteInk() { inkNow = (canvas.drawing, offset) }
+
+    /// An Undo step that puts `d` (drawn when the offset was `o`) back, and a Redo for what it replaced.
+    func registerInkRestore(_ d: PKDrawing, at o: CGPoint, _ um: UndoManager) {
+        um.registerUndo(withTarget: self) { me in
+            let now = me.canvas.drawing, nowAt = me.offset
+            let dx = me.offset.x - o.x, dy = me.offset.y - o.y
+            me.canvas.drawing = (dx == 0 && dy == 0) ? d : d.transformed(using: CGAffineTransform(translationX: dx, y: dy))
+            me.registerInkRestore(now, at: nowAt, um)
+        }
+        um.setActionName("Ink")
+    }
+
+    /// The trail as Undo steps, one step each (after growIfNeeded dropped PencilKit's), oldest first so the newest is undone first.
+    func restoreInkUndo() {
+        let trail = inkTrail
+        inkTrail = []
+        guard !trail.isEmpty else { return }
+        // (on the next turn of the run loop, outside the event's own undo group, so each is a step of its own)
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let um = self.canvas.undoManager, um.groupingLevel == 0 else { return }
+            um.groupsByEvent = false
+            for t in trail {
+                um.beginUndoGrouping()
+                self.registerInkRestore(t.drawing, at: t.offset, um)
+                um.endUndoGrouping()
+            }
+            um.groupsByEvent = true
+        }
+    }
+
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         guard view.bounds.width > 0 else { return }
@@ -324,6 +367,8 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         strokeCount = canvas.drawing.strokes.count
         shifting = false
         canvas.undoManager?.removeAllActions()
+        inkTrail = []
+        noteInk()
         paperView.paper = paper
         rebuildItems()
         dirty = false
@@ -523,6 +568,8 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) { syncWorld() }
+    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) { if !decelerate { markschemeFollow() } }
+    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { markschemeFollow() }
     func scrollViewDidZoom(_ scrollView: UIScrollView) { syncWorld(); showSelection() }
     func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) {
         updateContentSize()
@@ -548,6 +595,8 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         offset = CGPoint(x: offset.x + dx, y: offset.y + dy)
         canvas.drawing = canvas.drawing.transformed(using: CGAffineTransform(translationX: dx, y: dy))
         canvas.undoManager?.removeAllActions()
+        noteInk()
+        restoreInkUndo()
         rebuildItems()
         updateContentSize()
         canvas.contentOffset = CGPoint(x: o.x + dx * z, y: o.y + dy * z)
@@ -559,6 +608,12 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
 
     func canvasViewDrawingDidChange(_ canvasView: PKCanvasView) {
         if shifting { return }
+        // the trail Undo keeps through growIfNeeded (the last 40 changes)
+        if let was = inkNow {
+            inkTrail.append(was)
+            if inkTrail.count > 40 { inkTrail.removeFirst(inkTrail.count - 40) }
+        }
+        noteInk()
         let n = canvas.drawing.strokes.count
         if n == strokeCount + 1 {
             strokeLanded()

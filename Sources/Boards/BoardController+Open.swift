@@ -83,6 +83,23 @@ extension BoardController {
         return r
     }
 
+    /// Where a board never opened here is first looked at (board units, with room round it): its start, the top left of what is
+    /// on it (a printout's top when it has one), about two screens' worth at actual size.
+    nonisolated static func startBox(_ c: BoardContent, size: CGSize) -> CGRect? {
+        var minX = Double.infinity, minY = Double.infinity
+        if let pdf = c.items.first(where: { $0.type == "pdf" }) {
+            minX = pdf.x; minY = pdf.y
+        } else {
+            for s in c.strokes {
+                guard let p = s.points.first, p.count >= 2 else { continue }
+                minX = min(minX, p[0]); minY = min(minY, p[1])
+            }
+            for it in c.items where !BoardLinks.isLink(it) { minX = min(minX, it.x); minY = min(minY, it.y) }
+        }
+        guard minX.isFinite, minY.isFinite else { return nil }
+        return CGRect(x: CGFloat(minX) - 120, y: CGFloat(minY) - 120, width: size.width * 2 + 240, height: size.height * 2 + 240)
+    }
+
     /// The whole board's ink made in one go, as `read`.
     nonisolated static func withInk(_ files: BoardRead) -> BoardRead { withInk(files, near: nil) ?? files }
 
@@ -112,9 +129,13 @@ extension BoardController {
         guard !replay, Self.tileBytes(boardURL) >= Self.backgroundBytes else { return false }
         opening = true
         HangWatch.note("board: reading \(path) in the background")
-        let url = boardURL, pad = pad, mark = MarkView.size, look = firstLookBox()
+        let url = boardURL, pad = pad, mark = MarkView.size, left = firstLookBox()
+        // never opened here (a board written on the laptop): the first look is its start, where it opens (an iPad, not on a question)
+        let size = view.bounds.width > 0 ? view.bounds.size : CGSize(width: 1000, height: 1300)
+        let startsAtTop = focus == nil && size.width >= BoardBar.compactWidth
         DispatchQueue.global(qos: .userInitiated).async {
             let files = BoardController.readFiles(url, pad: pad, markSize: mark)
+            let look = left ?? (startsAtTop ? BoardController.startBox(files.content, size: size) : nil)
             if let look, files.content.strokes.count >= BoardController.firstLookStrokes,
                let first = BoardController.withInk(files, near: look) {
                 Task { @MainActor [weak self] in self?.finishOpening(first) }
@@ -163,6 +184,8 @@ extension BoardController {
             strokeCount = canvas.drawing.strokes.count
             shifting = false
             canvas.undoManager?.removeAllActions()
+            inkTrail = []
+            noteInk()
         }
         readTook = r.took
         HangWatch.note("board: the rest of \(path)'s ink in, \(Int(r.took * 1000)) ms after opening began")
