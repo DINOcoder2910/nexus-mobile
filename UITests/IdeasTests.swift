@@ -1,4 +1,4 @@
-// covers: Sources/Ideas/**, NC/{Ideas,UsageShare,AtlasDoc,Roadmap}.swift, Sources/Claude/UsageSettings.swift
+// covers: Sources/Ideas/**, NC/{Ideas,UsageShare,AtlasDoc,Roadmap,BrainShelf}.swift, Sources/Claude/UsageSettings.swift
 import XCTest
 
 /// Ideas (Sources/Ideas/): the screen from the sidebar on the iPad and from More on the iPhone, on the UI check's ideas
@@ -128,6 +128,36 @@ final class IdeasTests: XCTestCase {
         built.tap()
         XCTAssertTrue(app.staticTexts["6 open asks: 1 waits on you, 1 with nobody on it, 2 ready to ship"].firstMatch.waitForExistence(timeout: 10), "the line didn't move: \(line.label)")
         shot("roadmap-ipad-moved-light")
+    }
+
+    /// Ideas › Brain (-NexusTestBrain: BrainView.seed): what was kept by day, one opened in full, then People and topics and a
+    /// topic's page with its notes, Log and the things kept about it (an alias counts).
+    func testBrainIPad() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad only") }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        launch(["-NexusTestBrain"])
+        openIdeasFromSidebar()
+        let brain = tab("Brain")
+        XCTAssertTrue(brain.waitForExistence(timeout: 10), "no Brain in Ideas' switch")
+        brain.tap()
+        let kept = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Ms Rao: the mock covers redox")).firstMatch
+        XCTAssertTrue(kept.waitForExistence(timeout: 15), "the kept note didn't show")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "A video on entropy")).firstMatch.exists, "the video")
+        shot("brain-ipad-kept-light")
+        kept.tap()
+        XCTAssertTrue(app.staticTexts["brain.item.title"].firstMatch.waitForExistence(timeout: 10), "the item didn't open")
+        shot("brain-ipad-item-light")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let show = app.segmentedControls["brain.show"].firstMatch
+        XCTAssertTrue(show.waitForExistence(timeout: 10), "no Kept | People and topics switch")
+        show.buttons["People and topics"].tap()
+        let chem = app.descendants(matching: .any)["brain.topic.Chemistry"].firstMatch
+        XCTAssertTrue(chem.waitForExistence(timeout: 10), "no Chemistry topic")
+        shot("brain-ipad-topics-light")
+        chem.tap()
+        XCTAssertTrue(app.staticTexts["Filed the redox class and made 6 cards"].firstMatch.waitForExistence(timeout: 10), "the page's Log didn't show")
+        XCTAssertTrue(app.staticTexts["2 things kept"].firstMatch.exists, "the note and the video (by its alias chem)")
+        shot("brain-ipad-topic-light")
     }
 
     /// a segment of Ideas' Ideas | Atlas switch (the sidebar also has an "Ideas" button)

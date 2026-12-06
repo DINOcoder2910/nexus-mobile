@@ -14,19 +14,21 @@ struct IdeasView: View {
     /// Find: only the ideas whose words hold every word typed (an idea's repeats come with it)
     @State private var find = ""
     @FocusState private var adding: Bool
-    /// Ideas or its Atlas tab (AtlasView): the toolbar's switch
+    /// Ideas, the Brain (BrainView: what you kept, people and topics) or its Atlas tab (AtlasView): the toolbar's switch
     @State private var tab = "ideas"
     /// The idea asked for from elsewhere (the one box, a nexus://idea link): scrolled to and lit for a moment.
     @State private var lit: String?
 
     var body: some View {
         Group {
-            if tab == "atlas" { AtlasView(model: model).navigationTitle("Atlas") } else { list }
+            if tab == "atlas" { AtlasView(model: model).navigationTitle("Atlas") }
+            else if tab == "brain" { BrainView().navigationTitle("Brain") }
+            else { list }
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
-                Picker("Show", selection: $tab) { Text("Ideas").tag("ideas"); Text("Atlas").tag("atlas") }
-                    .pickerStyle(.segmented).frame(width: 170)
+                Picker("Show", selection: $tab) { Text("Ideas").tag("ideas"); Text("Brain").tag("brain"); Text("Atlas").tag("atlas") }
+                    .pickerStyle(.segmented).frame(width: 240)
                     .accessibilityIdentifier("ideas.tabs")
             }
         }

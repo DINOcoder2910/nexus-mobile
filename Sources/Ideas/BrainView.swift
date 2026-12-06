@@ -1,0 +1,265 @@
+import SwiftUI
+import UIKit
+import NexusCore
+
+/// The Brain on the iPad and iPhone (ledger-27; the laptop's Brain place, backend brain.rs): what you kept (Keep in the Capture
+/// sheet, the laptop's Alt+K, Mail, WhatsApp, Web, Recordings), newest first by day, each with its people and topics; and the
+/// people and topics themselves, each page with its notes, its dated Log (what any Claude did about it) and the things linked to
+/// it. Read from `brain/` in the data folder as it syncs (Claude on the G14 sorts and links what you keep); Keep opens Capture.
+/// Ideas' Brain tab (IdeasView's switch).
+struct BrainView: View {
+    @Environment(NexusStore.self) private var store
+    @State private var items: [Brain.Item] = []
+    @State private var pages: [Brain.Page] = []
+    @State private var loaded = false
+    @State private var find = ""
+    @State private var show = "kept"
+    @State private var stamp: Date?
+
+    var body: some View {
+        List {
+            Section {
+                Picker("Show", selection: $show) {
+                    Text("Kept").tag("kept")
+                    Text("People and topics").tag("topics")
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("brain.show")
+                Button { store.capture = .init(workstream: nil, parent: nil, plan: nil) } label: {
+                    Label("Keep something", systemImage: "bookmark")
+                }
+                .accessibilityIdentifier("brain.keep")
+            } footer: {
+                Text("Pick Keep in the Capture sheet: a note, a link or a photo. Claude on the G14 links it to its people and topics; the laptop's Brain shows the same.")
+            }
+            if show == "topics" { topicList } else { keptList }
+        }
+        .listStyle(.insetGrouped)
+        .textCase(nil)
+        .searchable(text: $find, prompt: show == "topics" ? "Find a person or topic" : "Find in your Brain")
+        .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
+        .task {
+            load()
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(3))
+                if Self.modified(store.folder) != stamp { load() }
+            }
+        }
+        .onChange(of: store.toast?.id) { _, _ in load() }
+    }
+
+    @ViewBuilder private var keptList: some View {
+        let shown = Brain.found(items, find)
+        let days: [String] = Self.days(shown)
+        if loaded && shown.isEmpty {
+            Text(find.isEmpty ? "Nothing kept yet. Keep a note, a link or a photo from the Capture sheet." : "Nothing kept holds “\(find)”.")
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("brain.none")
+        }
+        ForEach(days, id: \.self) { d in
+            Section(Days.label(d)) {
+                ForEach(shown.filter { $0.day == d }) { x in
+                    NavigationLink { BrainItemPage(item: x, pages: pages, items: items) } label: { BrainRow(item: x) }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder private var topicList: some View {
+        let rows = Brain.topicRows(items: items, pages: pages).filter { find.isEmpty || $0.name.localizedCaseInsensitiveContains(find) }
+        if loaded && rows.isEmpty {
+            Text(find.isEmpty ? "No people or topics yet: Claude links each thing you keep to the people and topics it is about." : "No person or topic called “\(find)”.")
+                .foregroundStyle(.secondary)
+                .accessibilityIdentifier("brain.none")
+        }
+        let people = rows.filter { $0.kind == "person" }
+        let topics = rows.filter { $0.kind != "person" }
+        if !people.isEmpty { Section("People · \(people.count)") { ForEach(people) { r in topicLink(r) } } }
+        if !topics.isEmpty { Section("Topics · \(topics.count)") { ForEach(topics) { r in topicLink(r) } } }
+    }
+
+    private func topicLink(_ r: Brain.TopicRow) -> some View {
+        NavigationLink { BrainTopicPage(name: r.name, pages: pages, items: items) } label: {
+            HStack(spacing: 10) {
+                Image(systemName: r.kind == "person" ? "person.crop.circle" : "number").foregroundStyle(Theme.claude).frame(width: 24)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(r.name)
+                    Text(Self.topicFacts(r)).font(.nx(.caption)).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .accessibilityIdentifier("brain.topic." + r.name)
+    }
+
+    static func topicFacts(_ r: Brain.TopicRow) -> String {
+        var f: [String] = []
+        f.append(r.items == 1 ? "1 thing kept" : "\(r.items) things kept")
+        if !r.last.isEmpty { f.append("last \(Days.label(r.last))") }
+        if !r.hasPage { f.append("no page yet") }
+        return f.joined(separator: " · ")
+    }
+
+    static func days(_ items: [Brain.Item]) -> [String] {
+        var out: [String] = []
+        for x in items where !out.contains(x.day) { out.append(x.day) }
+        return out
+    }
+
+    static func modified(_ folder: URL) -> Date? {
+        let a = (try? FileManager.default.attributesOfItem(atPath: folder.appendingPathComponent(Brain.dir).path))?[.modificationDate] as? Date
+        let b = (try? FileManager.default.attributesOfItem(atPath: folder.appendingPathComponent(Brain.topicsDir).path))?[.modificationDate] as? Date
+        return max(a ?? .distantPast, b ?? .distantPast)
+    }
+
+    /// Every item in brain/ and every page in brain/topics/ (conflict copies and hidden files left out, as brain.rs does).
+    private func load() {
+        let root = store.folder
+        if Self.testSeed, !Self.seeded { Self.seeded = true; Self.seed(root) }
+        stamp = Self.modified(root)
+        var its: [Brain.Item] = []
+        let fm = FileManager.default
+        for n in (try? fm.contentsOfDirectory(atPath: root.appendingPathComponent(Brain.dir).path)) ?? [] where n.hasSuffix(".md") && !n.hasPrefix(".") && !n.contains("(conflict") {
+            let rel = Brain.dir + "/" + n
+            if let t = try? FolderAccess.read(root.appendingPathComponent(rel)) { its.append(Brain.parseItem(path: rel, text: t)) }
+        }
+        var pgs: [Brain.Page] = []
+        for n in (try? fm.contentsOfDirectory(atPath: root.appendingPathComponent(Brain.topicsDir).path)) ?? [] where n.hasSuffix(".md") && !n.hasPrefix(".") && !n.contains("(conflict") {
+            if let t = try? FolderAccess.read(root.appendingPathComponent(Brain.topicsDir + "/" + n)) { pgs.append(Brain.parsePage(name: String(n.dropLast(3)), text: t)) }
+        }
+        items = Brain.sorted(its)
+        pages = pgs.sorted { $0.name < $1.name }
+        loaded = true
+    }
+
+    // MARK: the UI check's Brain (-NexusTestBrain): three kept things, a page with notes and a Log, a person with no page
+
+    static let testSeed = ProcessInfo.processInfo.arguments.contains("-NexusTestBrain")
+    static var seeded = false
+    static func seed(_ root: URL) {
+        let today = Days.today()
+        let files: [(String, String)] = [
+            ("brain/\(today) Ms Rao mock covers redox.md", "---\nid: b1\ntitle: \"Ms Rao: the mock covers redox and organic\"\nadded: \"\(today)T09:10\"\nfrom: iPad\nkind: note\ntopics: [Ms Rao, Chemistry]\nsorted: true\n---\n\nShe said the mock on the 12th covers **redox** and organic. Bring the data booklet.\n"),
+            ("brain/\(today) A video on entropy.md", "---\nid: b2\ntitle: A video on entropy\nadded: \"\(today)T18:00\"\nfrom: iPhone\nkind: video\nurl: \"https://youtu.be/dQw4w9WgXcQ\"\ntopics: [chem]\n---\n\nWatch before Thursday's class.\n"),
+            ("brain/\(Days.add(today, -2)) Bed alarm wake time idea.md", "---\nid: b3\ntitle: Show the bed alarm's wake time on Today\nadded: \"\(Days.add(today, -2))T21:30\"\nfrom: laptop\nkind: note\ntopics: [Bed alarm]\n---\n\nA small line under the day's first block.\n"),
+            ("brain/topics/Chemistry.md", "---\nkind: topic\naliases: [chem]\n---\n\n# Chemistry\n\nFinals paper 1 on the 9th. Weakest: redox.\n\n## Log\n- \(today): Filed the redox class and made 6 cards\n- \(Days.add(today, -1)): Planned two revision blocks\n"),
+        ]
+        for (rel, text) in files { try? FolderAccess.write(root.appendingPathComponent(rel), text) }
+    }
+}
+
+/// One kept thing in a list: its kind, title, the start of its words, its people and topics.
+struct BrainRow: View {
+    let item: Brain.Item
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: BrainItemPage.icon(item.kind)).foregroundStyle(Theme.claude).frame(width: 24).padding(.top, 2)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(item.title).lineLimit(2)
+                if !item.excerpt.isEmpty { Text(item.excerpt).font(.nx(.footnote)).foregroundStyle(.secondary).lineLimit(2) }
+                if !item.topics.isEmpty { Text(item.topics.joined(separator: " · ")).font(.nx(.caption, .semibold)).foregroundStyle(Theme.claude) }
+            }
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+/// A kept thing in full: when and where from, the photo, the words, the link, and its people and topics (each opens its page).
+struct BrainItemPage: View {
+    @Environment(NexusStore.self) private var store
+    let item: Brain.Item
+    let pages: [Brain.Page]
+    let items: [Brain.Item]
+
+    static func icon(_ kind: String) -> String {
+        switch kind {
+        case "link": return "link"
+        case "photo": return "photo"
+        case "voice": return "waveform"
+        case "video": return "play.rectangle"
+        default: return "note.text"
+        }
+    }
+
+    var body: some View {
+        List {
+            Section {
+                Text(item.title).font(.nx(.title3, .semibold)).accessibilityIdentifier("brain.item.title")
+                Text(facts).font(.nx(.caption)).foregroundStyle(.secondary)
+            }
+            if let f = item.file, let img = UIImage(contentsOfFile: store.folder.appendingPathComponent(f).path) {
+                Section { Image(uiImage: img).resizable().scaledToFit().frame(maxHeight: 360).clipShape(RoundedRectangle(cornerRadius: 10)) }
+            }
+            if !words.isEmpty {
+                Section { Text((try? AttributedString(markdown: words, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(words)).textSelection(.enabled) }
+            }
+            if let u = item.url, let url = URL(string: u) {
+                Section { Link(destination: url) { Label(u, systemImage: "arrow.up.right.square").lineLimit(1) } }
+            }
+            if !item.topics.isEmpty {
+                Section("People and topics") {
+                    ForEach(item.topics, id: \.self) { t in
+                        NavigationLink(Brain.canonical(t, pages: pages)) { BrainTopicPage(name: t, pages: pages, items: items) }
+                    }
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle("Kept")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// the words without the photo line the laptop puts on top (the photo shows above)
+    private var words: String {
+        item.body.split(separator: "\n", omittingEmptySubsequences: false).filter { !$0.hasPrefix("![](") }.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+    private var facts: String {
+        var f: [String] = []
+        if !item.day.isEmpty {
+            var when: String = Days.label(item.day)
+            if item.added.count >= 16 { when += " " + String(item.added.dropFirst(11).prefix(5)) }
+            f.append(when)
+        }
+        if !item.from.isEmpty { f.append("from \(item.from)") }
+        f.append(item.kind)
+        if let p = item.place { f.append("in \(p)") }
+        return f.joined(separator: " · ")
+    }
+}
+
+/// A person or topic: its own notes, its Log (newest first: what any Claude did about it), and what is kept about it.
+struct BrainTopicPage: View {
+    let name: String
+    let pages: [Brain.Page]
+    let items: [Brain.Item]
+
+    var body: some View {
+        let found = Brain.page(name, items: items, pages: pages)
+        let p: Brain.Page = found.page
+        let linked: [Brain.Item] = found.items
+        List {
+            Section {
+                Label(p.kind == "person" ? "Person" : "Topic", systemImage: p.kind == "person" ? "person.crop.circle" : "number").foregroundStyle(Theme.claude)
+                if !p.aliases.isEmpty { Text("Also called " + p.aliases.joined(separator: ", ")).font(.nx(.footnote)).foregroundStyle(.secondary) }
+                if !p.notes.isEmpty { Text((try? AttributedString(markdown: p.notes, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(p.notes)).accessibilityIdentifier("brain.page.notes") }
+                if !p.hasPage { Text("No page yet: Claude makes one the first time it writes about \(p.name).").font(.nx(.footnote)).foregroundStyle(.secondary) }
+            }
+            if !p.log.isEmpty {
+                Section("Log") {
+                    ForEach(p.log) { l in
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            Text(l.day.isEmpty ? "" : Days.label(l.day)).font(.nx(.caption)).foregroundStyle(.secondary).frame(width: 84, alignment: .leading)
+                            Text(l.text)
+                        }
+                    }
+                }
+            }
+            Section(linked.count == 1 ? "1 thing kept" : "\(linked.count) things kept") {
+                ForEach(linked) { x in
+                    NavigationLink { BrainItemPage(item: x, pages: pages, items: items) } label: { BrainRow(item: x) }
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle(p.name)
+    }
+}
