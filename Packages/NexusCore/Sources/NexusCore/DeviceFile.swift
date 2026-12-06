@@ -112,6 +112,40 @@ public enum DeviceLink {
         ["id": newId(), "at": DropFolder.stamp(now), "to": to.map { $0 as Any } ?? NSNull()]
     }
 
+    // MARK: rounds 2 and 3 (the laptop's devices.rs): Continue where you were, a photo for a board, the phone as a remote
+
+    /// what is open here, for Continue on the laptop (it offers it for 15 minutes)
+    public static let hereSeconds: TimeInterval = 15 * 60
+    /// how long the laptop's ask for a photo stands
+    public static let askSeconds: TimeInterval = 10 * 60
+    /// what the laptop does as a remote (devices.rs REMOTE_ACTIONS): anything else is ignored there
+    public static let remoteActions = ["next", "prev", "play", "up", "down", "today", "home", "calendar"]
+    public static func photoPath(_ device: String) -> String { "\(folder)/\(slug(device))-photo.jpg" }
+
+    /// What is open on this device: a board ("board"), a PDF, a note or a file, by its path in the data folder.
+    public static func here(kind: String, path: String, title: String, now: Date = Date()) -> [String: Any] {
+        ["id": newId(), "at": DropFolder.stamp(now), "kind": kind, "path": path, "title": title]
+    }
+    /// The photo taken for the laptop's ask, saved at `photoPath`.
+    public static func photo(ask: String, device: String, now: Date = Date()) -> [String: Any] {
+        ["id": newId(), "at": DropFolder.stamp(now), "ask": ask, "file": photoPath(device)]
+    }
+    /// One press on the remote, for the laptop named `to`.
+    public static func remote(_ action: String, to: String?, now: Date = Date()) -> [String: Any]? {
+        guard remoteActions.contains(action) else { return nil }
+        return ["id": newId(), "at": DropFolder.stamp(now), "to": to.map { $0 as Any } ?? NSNull(), "action": action]
+    }
+    /// Whether `at` is within the last `seconds` (a minute ahead allowed for clocks).
+    public static func isWithin(_ at: String, seconds: TimeInterval, now: Date = Date()) -> Bool {
+        guard let d = DropFolder.date(at) else { return false }
+        let age = now.timeIntervalSince(d)
+        return age <= seconds && age >= -60
+    }
+    /// A path another device's file may point at: inside the data folder, never devices/ itself.
+    public static func safePath(_ p: String) -> Bool {
+        !p.isEmpty && !p.hasPrefix("/") && !p.contains(":") && !p.hasPrefix(folder + "/") && !p.split(separator: "/").contains { $0 == ".." || $0 == "." }
+    }
+
     /// "2 min ago", "just now", "3 h ago", "2 days ago" (as the laptop's Settings › Phone and iPad says it).
     public static func ago(_ iso: String?, now: Date = Date()) -> String {
         guard let iso, let d = DropFolder.date(iso) else { return "" }
@@ -156,6 +190,24 @@ public struct DeviceRing: Equatable, Sendable {
     public var to: String?
 }
 
+/// What another device has open (Continue here).
+public struct DeviceHere: Equatable, Sendable {
+    public var id: String
+    public var at: String
+    public var kind: String
+    public var path: String
+    public var title: String
+}
+
+/// The laptop asking this phone for a photo for one of its boards.
+public struct DeviceAsk: Equatable, Sendable, Identifiable {
+    public var id: String
+    public var at: String
+    public var kind: String
+    public var board: String
+    public var title: String
+}
+
 /// One device's file, read.
 public struct DeviceInfo: Equatable, Sendable {
     public var device: String
@@ -164,6 +216,10 @@ public struct DeviceInfo: Equatable, Sendable {
     public var battery: DeviceBattery?
     public var clip: DeviceClip?
     public var ring: DeviceRing?
+    public var here: DeviceHere?
+    public var ask: DeviceAsk?
+    /// the laptop's ask this device last answered with a photo
+    public var photoAsk: String?
 
     public var isLaptop: Bool { app == DeviceLink.laptopApp }
 
@@ -179,6 +235,13 @@ public struct DeviceInfo: Equatable, Sendable {
         if let r = o["ring"] as? [String: Any], let at = r["at"] as? String {
             v.ring = DeviceRing(id: r["id"] as? String ?? "", at: at, to: r["to"] as? String)
         }
+        if let h = o["here"] as? [String: Any], let at = h["at"] as? String, let path = h["path"] as? String, DeviceLink.safePath(path) {
+            v.here = DeviceHere(id: h["id"] as? String ?? "", at: at, kind: h["kind"] as? String ?? "file", path: path, title: h["title"] as? String ?? path)
+        }
+        if let a = o["ask"] as? [String: Any], let at = a["at"] as? String, let board = a["board"] as? String, DeviceLink.safePath(board) {
+            v.ask = DeviceAsk(id: a["id"] as? String ?? "", at: at, kind: a["kind"] as? String ?? "camera", board: board, title: a["title"] as? String ?? board)
+        }
+        if let p = o["photo"] as? [String: Any] { v.photoAsk = p["ask"] as? String }
         return v
     }
 }

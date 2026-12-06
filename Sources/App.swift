@@ -269,6 +269,11 @@ struct RootView: View {
         .onChange(of: store.openBoard?.id) { old, now in
             // the main window's board, remembered for a launch after iPadOS closed Nexus (LastBoard)
             if start == nil { LastBoard.remember(store.openBoard?.path) }
+            // what is open here, for Continue on the laptop (Phone Link): only a board for now
+            if let path = store.openBoard?.path {
+                let title = ((path as NSString).lastPathComponent as NSString).deletingPathExtension
+                DeviceLinkService.shared.sayHere(kind: "board", path: path, title: title)
+            }
             NavTrace.note((now == nil ? "board closed" : "board open") + ", path \(detailPath.count), kept \(pathUnderBoard.count)")
             // the sidebar goes at once as a board opens, so the board is laid out once, at its own width, and opens straight at its
             // question (sliding it away made the board start at one width and fit the question to another while it was read, Dec 2
