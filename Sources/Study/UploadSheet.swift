@@ -448,8 +448,15 @@ struct UploadSheetView: View {
     @State private var message: String?
     @State private var model = SheetUpload.model
 
-    init(workstreamId: String) {
+    /// files handed over from elsewhere (Mail's File as a sheet: FileAsSheet.swift), taken in when the sheet opens, with what it says
+    /// about them (who sent it) as each one's note
+    private let initial: [(name: String, data: Data)]
+    private let note: String
+
+    init(workstreamId: String, initial: [(name: String, data: Data)] = [], note: String = "") {
         self.workstreamId = workstreamId
+        self.initial = initial
+        self.note = note
         _up = State(initialValue: SheetUpload(workstreamId: workstreamId))
     }
 
@@ -497,6 +504,10 @@ struct UploadSheetView: View {
         .onDrop(of: [.item], isTargeted: nil) { FilePicker.dropped($0) { addFiles($0) } }
         .onAppear {
             if UploadDemo.on && up.items.isEmpty { up.add([UploadDemo.sample]) }
+            if !initial.isEmpty && up.items.isEmpty {
+                up.add(initial)
+                if !note.isEmpty { for it in up.items where it.note.isEmpty { it.note = note } }
+            }
         }
     }
 

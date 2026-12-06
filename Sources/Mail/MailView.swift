@@ -488,6 +488,8 @@ struct MailReader: View {
     @State private var convo: MailBox.Conversation?
     @State private var error: String?
     @State private var preview: URL?
+    /// an attachment on its way to a class's Upload a sheet (File as a sheet)
+    @State private var sheetIn: SheetHandoff?
     /// what Claude read in it: its line, the sender's class, the suggestions (mailSuggested)
     @State private var read: MailBox.Read?
     @State private var busy = false
@@ -524,7 +526,8 @@ struct MailReader: View {
                     ForEach(c.messages) { m in
                         MailMessageCard(message: m, open: m.id == c.messages.last?.id || c.messages.count <= 2,
                                         finish: m.draft ? { Task { await finish(m) } } : nil,
-                                        attachment: { a in Task { await openAttachment(m, a) } })
+                                        attachment: { a in Task { await openAttachment(m, a) } },
+                                        fileSheet: { a in Task { await fileAsSheet(m, a) } })
                     }
                     if let last = c.messages.last(where: { !$0.mine && !$0.draft }) ?? c.messages.last {
                         Button { start(.reply, c) } label: {
@@ -553,6 +556,7 @@ struct MailReader: View {
         .safeAreaInset(edge: .bottom) { if sizeClass == .compact { MailPendingBar(reopen: compose) } }
         .navigationBarTitleDisplayMode(.inline)
         .quickLookPreview($preview)
+        .sheet(item: $sheetIn) { h in FileAsSheetView(handoff: h) }
         .alert("Make a task from this email", isPresented: $makingTask) {
             TextField("The task", text: $taskLine).accessibilityIdentifier("mail-task-line")
             Button("Cancel", role: .cancel) {}
@@ -785,6 +789,23 @@ struct MailReader: View {
         catch { self.error = (error as? MailError)?.words ?? error.localizedDescription }
     }
 
+    /// File as a sheet (FileAsSheet.swift): the attachment to a class's Upload a sheet, the class the sender's sheets go to first
+    private func fileAsSheet(_ m: MailBox.Message, _ a: MailBox.Attachment) async {
+        do {
+            let v = try await mail.call("mailAttachment", [("message", .string(m.id)), ("id", .string(a.id)), ("name", .string(a.name))])
+            if v["program"]?.bool == true { self.error = "Nexus doesn't open programs or scripts that come by email."; return }
+            guard let b64 = v["data"]?.string, let data = Data(base64Encoded: b64) else { self.error = "The attachment didn't come."; return }
+            let who: String = m.fromAddr.isEmpty ? m.from : m.fromAddr
+            let byPeople: String? = await FileAsSheetView.suggested(who, folder: store.folder)
+            // else the class Claude read the mail as being about
+            let named: String = read?.subjectName ?? ""
+            let byRead: String? = named.isEmpty ? nil : StudyLibrary.shared.studies.first { $0.workstream.name == named }?.workstream.id
+            sheetIn = SheetHandoff(name: v["name"]?.string ?? a.name, data: data, who: who, from: "Mail", suggested: byPeople ?? byRead)
+        } catch {
+            self.error = (error as? MailError)?.words ?? error.localizedDescription
+        }
+    }
+
     private func openAttachment(_ m: MailBox.Message, _ a: MailBox.Attachment) async {
         do {
             let v = try await mail.call("mailAttachment", [("message", .string(m.id)), ("id", .string(a.id)), ("name", .string(a.name))])
@@ -802,10 +823,18 @@ struct MailReader: View {
 }
 
 private struct MailMessageCard: View {
+    /// what Upload a sheet takes (the laptop's SHEETY)
+    static func sheety(_ name: String) -> Bool {
+        let ext = (name as NSString).pathExtension.lowercased()
+        return ["pdf", "png", "jpg", "jpeg", "webp", "doc", "docx", "txt", "heic"].contains(ext)
+    }
+
     let message: MailBox.Message
     let open: Bool
     let finish: (() -> Void)?
     let attachment: (MailBox.Attachment) -> Void
+    /// File as a sheet… (the attachment's long-press menu)
+    var fileSheet: (MailBox.Attachment) -> Void = { _ in }
     @State private var expanded: Bool?
 
     var body: some View {
@@ -851,6 +880,12 @@ private struct MailMessageCard: View {
                                     .background(Kit.rests, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
                                 }
                                 .buttonStyle(.plain)
+                                .contextMenu {
+                                    Button { attachment(a) } label: { Label("Open", systemImage: "doc") }
+                                    if MailMessageCard.sheety(a.name) {
+                                        Button { fileSheet(a) } label: { Label("File as a sheet…", systemImage: "tray.and.arrow.down") }
+                                    }
+                                }
                                 .accessibilityIdentifier("mail-attachment")
                             }
                         }

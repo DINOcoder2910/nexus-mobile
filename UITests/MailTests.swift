@@ -451,6 +451,32 @@ class MailTests: XCTestCase {
         XCTAssertTrue(element("mail-flagged").waitForExistence(timeout: 5), "it isn't the meeting mail Duet labelled")
     }
 
+    /// File as a sheet (FileAsSheet.swift): the class mail's PDF, long-pressed, goes to a class's Upload a sheet with the file in it
+    func testFileAsSheet() throws {
+        try XCTSkipIf(phone, "the iPad's reader shows the attachment beside the list")
+        launch()
+        openMail()
+        let row = element("mail-row-t3")
+        XCTAssertTrue(row.waitForExistence(timeout: 20), "the class mail isn't in the Inbox")
+        row.tap()
+        let att = element("mail-attachment")
+        XCTAssertTrue(att.waitForExistence(timeout: 15), "the class mail's PDF isn't shown")
+        att.press(forDuration: 1.2)
+        let file = app.buttons["File as a sheet…"].firstMatch
+        XCTAssertTrue(file.waitForExistence(timeout: 5), "the attachment's menu has no File as a sheet")
+        file.tap()
+        XCTAssertTrue(element("sheetin-file").waitForExistence(timeout: 15), "File as a sheet didn't open with the PDF")
+        let first = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'sheetin-class-'")).firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 15), "no class to file it in")
+        sleep(1)
+        shot("mail-sheet-pick")
+        first.tap()
+        XCTAssertTrue(app.navigationBars["Upload a sheet"].waitForExistence(timeout: 15), "the class's Upload a sheet didn't open")
+        XCTAssertTrue(element("upload-file").waitForExistence(timeout: 10), "Upload a sheet has no file in it")
+        sleep(1)
+        shot("mail-sheet-upload")
+    }
+
     func testMailDark() {
         launch(["-NexusTestDark"])
         openMail()
