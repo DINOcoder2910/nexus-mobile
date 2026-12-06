@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 import NexusCore
 
 /// The Claude conversation, the laptop's Claude panel on the iPhone and iPad: Claude reads your files and proposes each change as a card
@@ -19,6 +20,9 @@ struct ClaudeChatView: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.horizontalSizeClass) private var size
     @State private var showEarlier = false
+    @State private var camera = false
+    @State private var photos = false
+    @State private var photoItem: PhotosPickerItem?
     @FocusState private var focused: Bool
 
     private var convo: ClaudeConversation { ClaudeChatSession.shared.conversation(conversation) }
@@ -242,7 +246,31 @@ struct ClaudeChatView: View {
                     Button("Accept all") { c.acceptAll() }.font(.nx(.caption, .semibold)).buttonStyle(.borderless)
                 }
             }
+            if !c.pictures.isEmpty {
+                HStack(spacing: 8) {
+                    ForEach(Array(c.pictures.enumerated()), id: \.offset) { i, d in
+                        if let img = UIImage(data: d) {
+                            Image(uiImage: img).resizable().scaledToFill().frame(width: 54, height: 54)
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                .onTapGesture { c.pictures.remove(at: i) }
+                                .accessibilityLabel("Picture \(i + 1), tap to take it off")
+                        }
+                    }
+                    Spacer()
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("claude-pictures")
+            }
             HStack(alignment: .bottom, spacing: 8) {
+                Menu {
+                    Button { camera = true } label: { Label("Take a photo", systemImage: "camera") }
+                    Button { photos = true } label: { Label("Choose from Photos", systemImage: "photo.on.rectangle") }
+                } label: {
+                    Image(systemName: "camera.circle").font(.nx(.title2)).foregroundStyle(Theme.claude)
+                }
+                .disabled(c.busy || c.pictures.count >= 4)
+                .accessibilityLabel("Add a picture")
+                .accessibilityIdentifier("claude-picture")
                 if conversation == "main" {
                     Menu {
                         ForEach(ClaudeChat.commands) { cmd in
@@ -285,7 +313,7 @@ struct ClaudeChatView: View {
                 } else {
                     Button { send(c) } label: { Image(systemName: "arrow.up.circle.fill").font(.nx(.title)) }.accessibilityLabel("Send")
                         .tint(Theme.claude)
-                        .disabled(c.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !store.snapshot.isDataFolder)
+                        .disabled((c.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && c.pictures.isEmpty) || !store.snapshot.isDataFolder)
                         .accessibilityLabel("Send")
                         .accessibilityIdentifier("claude-send")
                 }
@@ -296,6 +324,21 @@ struct ClaudeChatView: View {
         .frame(maxWidth: 820)
         .frame(maxWidth: .infinity)
         .background(.bar)
+        .sheet(isPresented: $camera) {
+            SnapCamera { img in
+                camera = false
+                if let img, let d = Self.jpeg(img) { c.pictures.append(d) }
+            }
+            .ignoresSafeArea()
+        }
+        .photosPicker(isPresented: $photos, selection: $photoItem, matching: .images)
+        .onChange(of: photoItem) {
+            guard let item = photoItem else { return }
+            photoItem = nil
+            Task {
+                if let data = try? await item.loadTransferable(type: Data.self), let img = UIImage(data: data), let d = Self.jpeg(img) { c.pictures.append(d) }
+            }
+        }
     }
 
     private func placeholder(_ c: ClaudeConversation) -> String {
@@ -303,9 +346,18 @@ struct ClaudeChatView: View {
         return l.lowercased() == "today" ? "Ask about today…" : "Ask about \(l)…"
     }
 
+    /// a picture for Claude: at most 1568 pixels on its long side, as JPEG
+    static func jpeg(_ img: UIImage) -> Data? {
+        let side: CGFloat = max(img.size.width, img.size.height)
+        let k: CGFloat = side > 1568 ? 1568 / side : 1
+        let size = CGSize(width: (img.size.width * k).rounded(), height: (img.size.height * k).rounded())
+        let small = UIGraphicsImageRenderer(size: size).image { _ in img.draw(in: CGRect(origin: .zero, size: size)) }
+        return small.jpegData(compressionQuality: 0.85)
+    }
+
     private func send(_ c: ClaudeConversation) {
         let t = c.draft
-        guard !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !c.busy else { return }
+        guard !t.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !c.pictures.isEmpty, !c.busy else { return }
         c.draft = ""
         c.send(t)
     }
