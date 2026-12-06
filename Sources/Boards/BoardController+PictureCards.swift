@@ -37,11 +37,26 @@ extension BoardController {
         }
     }
 
+    /// The subject the board's cards go to: Mark as question's (one with a Study folder), else the same search over every active
+    /// subject, so one with no deck yet is offered a new deck named for it.
+    func cardSubject() -> String? {
+        if let id = questionSubject() { return id }
+        guard let store else { return nil }
+        let all: [String: Workstream] = store.snapshot.workstreams
+        if let id = WriteOnIt.subject(of: path, store.writeSubjects()), let w = all[id], !w.parked, !w.finished { return id }
+        guard path.hasPrefix("notebooks/"), let nb = path.split(separator: "/").dropFirst().first.map(String.init) else { return nil }
+        let meta = (try? FolderAccess.read(root.appendingPathComponent("notebooks/\(nb)/notebook.json"))).flatMap { try? JSONValue.parse($0) }
+        if let id = meta?["subject"]?.string, let w = all[id], !w.parked, !w.finished { return id }
+        var byName: [String] = []
+        for (id, w) in all where !w.parked && !w.finished && SubjectNotebooks.belongs(nb, to: w.name) { byName.append(id) }
+        return byName.count == 1 ? byName[0] : nil
+    }
+
     private func showPictureCards(_ r: CGRect) {
         guard let store else { return }
         saveNow()
         let picture = boardPicture(r)
-        let sheet = PictureCardsSheet(full: picture, board: path, subject: questionSubject(), startCropped: true) { [weak self] message in
+        let sheet = PictureCardsSheet(full: picture, board: path, subject: cardSubject(), startCropped: true) { [weak self] message in
             self?.toast(message, hold: 2.5)
         }
         let host = UIHostingController(rootView: sheet.environment(store).tint(Theme.accent))
