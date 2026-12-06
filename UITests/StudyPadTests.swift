@@ -98,14 +98,15 @@ final class StudyPadTests: XCTestCase {
     /// (train 2 run 4): swipe the sheet's own list until the row can be tapped
     func reachSheetRow(_ id: String) -> Bool {
         let row = el(id)
-        let theme = el("units-update-theme-S1")
-        _ = el("units-update-save").waitForExistence(timeout: 8)
+        let save = el("units-update-save")
+        _ = save.waitForExistence(timeout: 8)
         var n = 0
         while !(row.exists && row.isHittable) && n < 10 {
-            let probe = row.exists ? row : theme
+            // the sheet's own list: the one just under its Save button (train 3 run 3: a built row below the sheet's edge
+            // pointed at the Study page's list behind the sheet, so the swipes moved the page and never the sheet)
             var list = app.collectionViews.allElementsBoundByIndex.last ?? app.collectionViews.firstMatch
-            if probe.exists {
-                let p = CGPoint(x: probe.frame.midX, y: probe.frame.midY)
+            if save.exists {
+                let p = CGPoint(x: save.frame.midX - 40, y: save.frame.maxY + 60)
                 if let i = app.collectionViews.allElementsBoundByIndex.lastIndex(where: { $0.frame.contains(p) }) { list = app.collectionViews.element(boundBy: i) }
             }
             if row.exists && row.frame.midY < list.frame.midY { list.swipeDown(velocity: .slow) } else { list.swipeUp(velocity: .slow) }

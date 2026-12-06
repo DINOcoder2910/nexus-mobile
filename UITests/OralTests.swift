@@ -248,7 +248,11 @@ final class OralTests: XCTestCase {
         make.tap()
         var alert = app.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 5))
-        alert.textFields.firstMatch.typeText("Español")
+        // train 3 run 3: the typing came before the field had the keyboard and the notebook was made with no name: tap it first
+        let name = alert.textFields.firstMatch
+        name.tap()
+        name.typeText("Español")
+        if !(((name.value as? String) ?? "").contains("Espa")) { sleep(1); name.tap(); name.typeText("Español") }
         alert.buttons["Make"].tap()
         // above the fold once the sidebar was scrolled to New notebook…: scroll back up to it (as TutorPanelTests.openBoard)
         let nb = app.staticTexts["Español"].firstMatch
