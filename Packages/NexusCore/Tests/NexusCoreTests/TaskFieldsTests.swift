@@ -23,7 +23,7 @@ final class TaskFieldsTests: XCTestCase {
         s = reload()
         XCTAssertEqual(s.tasks["lab4"]?.waitingOn, "Mr Kay, the technician")
         XCTAssertEqual(s.tasks["lab4"]?.waitingSince, "2026-11-12")
-        XCTAssertTrue(c.after.contains("waiting: {on: 'Mr Kay, the technician', since: 2026-11-12}"))
+        XCTAssertTrue(c.after.contains("waiting: {on: \"Mr Kay, the technician\", since: 2026-11-12}"), c.after)
         _ = try e.setWaiting(s.tasks["lab7"]!, on: nil, since: nil, in: s)
         s = reload()
         XCTAssertNil(s.tasks["lab7"]?.waitingOn)
