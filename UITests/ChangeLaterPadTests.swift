@@ -75,8 +75,10 @@ final class ChangeLaterPadTests: XCTestCase {
         XCTAssertTrue(el("repeat-on-thu").isSelected, "Th isn't on")
         XCTAssertTrue(el("repeat-on-tue").isSelected, "Tu isn't on")
         // Undo on the bar takes the last day back off
-        let undo = app.buttons["Undo"].firstMatch
-        XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo after a repeat day")
+        // two Undo bars can show: the task sheet's own and the Tasks screen's behind the sheet (train 3 run 3: firstMatch took
+        // the one behind, which can't be tapped): tap the one that can be
+        XCTAssertTrue(app.buttons["Undo"].firstMatch.waitForExistence(timeout: 5), "no Undo after a repeat day")
+        let undo = app.buttons.matching(NSPredicate(format: "label == 'Undo'")).allElementsBoundByIndex.first(where: { $0.isHittable }) ?? app.buttons["Undo"].firstMatch
         undo.tap()
         sleep(1)
         XCTAssertFalse(el("repeat-on-thu").isSelected, "Undo left Th on")
