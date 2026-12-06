@@ -37,9 +37,9 @@ public enum TaskFile {
         }
         var out: [NexusTask] = []
         var missing = 0
-        func walk(_ list: [JSONValue], parent: NexusTask?, depth: Int) -> [String] {
+        func walk(_ items: [JSONValue], parent: NexusTask?, depth: Int) -> [String] {
             var ids: [String] = []
-            for c in list {
+            for c in items {
                 let raw = c["raw"] ?? .object([])
                 let rawId = word(c["id"])
                 let hasId = !(rawId ?? "").isEmpty
