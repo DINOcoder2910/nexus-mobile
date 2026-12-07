@@ -16,6 +16,9 @@ struct ExamsView: View {
     @State private var pickDay = Date()
     /// The picked day is for another paper of the subject (+ Paper), not its first exam.
     @State private var addingPaper = false
+    /// Where each subject is heading (the laptop's gradeForecast; empty on a core without it)
+    @State private var forecast: [GradeForecast.Row] = []
+    @Environment(\.pushPage) private var pushPage
 
     struct Exam: Equatable, Identifiable {
         var id: String
@@ -54,6 +57,7 @@ struct ExamsView: View {
                     .font(.nx(.callout)).foregroundStyle(Kit.muted)
                 if let problem { Text(problem).font(.nx(.callout)).foregroundStyle(Theme.late) }
             }
+            if forecast.contains(where: { $0.grade != nil }) { forecastSection }
             ForEach(subjects) { s in
                 Section {
                     if s.exams.isEmpty { noExamRow(s) }
@@ -78,6 +82,58 @@ struct ExamsView: View {
         .navigationTitle("Exams")
         .task { await load() }
         .sheet(item: $picking) { s in daySheet(s) }
+    }
+
+    // MARK: the grade forecast
+
+    /// Where each class subject is heading on the 1 to 7 scale and the unit that would move it most (the laptop's Forecast.tsx).
+    private var forecastSection: some View {
+        Section {
+            ForEach(forecast.filter { $0.grade != nil }) { r in forecastRow(r) }
+            if let none = GradeForecast.noneLine(forecast) {
+                Text(none).font(.nx(.caption)).foregroundStyle(Kit.faint).accessibilityIdentifier("forecast-none")
+            }
+        } header: {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                SectionTitle(title: "Grade forecast")
+                Text("from what Nexus keeps · rough boundaries").font(.nx(.footnote)).foregroundStyle(.secondary).textCase(nil)
+            }
+        }
+    }
+
+    private func forecastRow(_ r: GradeForecast.Row) -> some View {
+        let grade: String = r.grade.map { "\($0)" } ?? ""
+        let range: String = GradeForecast.range(r)
+        var line: String = GradeForecast.partsLine(r)
+        if let next = GradeForecast.nextLine(r) { line += line.isEmpty ? next : " · " + next }
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Circle().fill(store.color(workstream: r.id)).frame(width: 9, height: 9)
+                Text(r.name).font(.nx(.body))
+                Spacer()
+                Text(grade).font(.nx(.title3, .semibold)).accessibilityIdentifier("forecast-grade")
+                if range != grade { Text(range).font(.nx(.caption)).foregroundStyle(Kit.faint) }
+            }
+            Text(line).font(.nx(.caption)).foregroundStyle(Kit.muted)
+            if let m = r.move { moveLink(r.id, m) }
+        }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .contain)
+    }
+
+    /// Would move it most: the unit's page (on the iPad's path stack as a page, as the Study shelf's bank)
+    @ViewBuilder
+    private func moveLink(_ subject: String, _ m: GradeForecast.Move) -> some View {
+        let label = Label("Would move it most: \(m.code) \(m.title)", systemImage: "gauge.with.dots.needle.50percent")
+            .font(.nx(.caption, .semibold)).foregroundStyle(Theme.accent)
+        Group {
+            if pushPage != nil, !Device.isPhone {
+                NavigationLink(value: Screen.studyUnit(subject, m.code)) { label }
+            } else {
+                NavigationLink { UnitDetailView(workstreamId: subject, code: m.code) } label: { label }
+            }
+        }
+        .accessibilityIdentifier("forecast-move")
     }
 
     // MARK: rows
@@ -316,6 +372,9 @@ struct ExamsView: View {
         }
         subjects = out
         loaded = true
+        // the forecast, on a core that has it (an older one answers "unknown command" and the section stays away)
+        let fc = try? await Task.detached(priority: .utility) { try SharedBackend.shared.call("gradeForecast", [], folder: folder) }.value
+        forecast = fc.map { GradeForecast.read($0) } ?? []
     }
 
     private func examOf(_ e: JSONValue) -> Exam? {
