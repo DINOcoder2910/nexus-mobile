@@ -61,7 +61,7 @@ final class StandLibrary {
             let filter = p["filter"], unit = p["unit"]
             s.practice.append(PractiseNowSection.Row(count: Int(p["count"]?.number ?? 0), label: p["label"]?.string ?? "", at: p["at"]?.string ?? "",
                                                      unit: unit?["code"]?.string ?? "", unitTitle: unit?["title"]?.string ?? "",
-                                                     mark: filter?["mark"]?.string ?? ""))
+                                                     mark: filter?["mark"]?.string ?? "", sub: p["sub"]?.string ?? ""))
         }
         return s
     }
@@ -79,6 +79,7 @@ extension View {
 /// mistakes or redos, its cards due, the bank questions marked Review later, then the weakest unit covered with its questions not
 /// done). A library without the `studyStand` command shows nothing.
 struct PractiseNowSection: View {
+    @Environment(NexusStore.self) private var store
     let workstreamId: String
     /// opens the question bank with this filter set (StudyPage: on top of the stack, or pushed on the iPhone)
     let openBank: (BankFilter) -> Void
@@ -90,6 +91,8 @@ struct PractiseNowSection: View {
         var unit: String
         var unitTitle: String
         var mark: String
+        /// a line under it (Learn's: the lesson whose checks are due again)
+        var sub = ""
         var id: String { at + "|" + unit + "|" + mark }
     }
 
@@ -116,6 +119,7 @@ struct PractiseNowSection: View {
                 if !r.unit.isEmpty {
                     Text("Weakest unit you've covered: \(r.unit) \(r.unitTitle)").font(.nx(.caption)).foregroundStyle(.secondary)
                 }
+                if r.unit.isEmpty && !r.sub.isEmpty { Text(r.sub).font(.nx(.caption)).foregroundStyle(.secondary) }
             }
         } icon: { Image(systemName: icon(r)) }
         switch r.at {
@@ -131,6 +135,14 @@ struct PractiseNowSection: View {
             NavigationLink { ChemPaper1View(workstreamId: workstreamId) } label: { label }
         case let at where at.hasPrefix("physics"):
             NavigationLink { PhysicsPaper1View(workstreamId: workstreamId) } label: { label }
+        case let at where at.hasPrefix("learn:"):
+            // Learn's checks got wrong two days ago: the lesson, in Learn (learn.rs learn_due)
+            if let w = store.workstream(workstreamId) {
+                NavigationLink { LearnView(workstream: w, at: String(at.dropFirst(6))) } label: { label }
+                    .accessibilityIdentifier("practise-learn")
+            } else {
+                label.foregroundStyle(.secondary)
+            }
         case let at where at.hasPrefix("maths"):
             NavigationLink { MathsPrepHome(workstreamId: workstreamId) } label: { label }
         default:
@@ -141,6 +153,7 @@ struct PractiseNowSection: View {
 
     private func icon(_ r: Row) -> String {
         if r.at == "review" { return "rectangle.on.rectangle" }
+        if r.at.hasPrefix("learn:") { return "graduationcap" }
         if !r.unit.isEmpty { return "gauge.with.dots.needle.33percent" }
         if r.at == "bank" { return "bookmark" }
         return "arrow.counterclockwise"

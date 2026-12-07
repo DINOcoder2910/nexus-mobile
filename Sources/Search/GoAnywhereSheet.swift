@@ -120,6 +120,11 @@ struct GoAnywhereSheet: View {
             earlier = ClaudeArchive.list(key: "main")
             let chats: [LaptopChats.Found] = await Task.detached(priority: .utility) { LaptopChats.withWords(root, kind: "main") }.value
             laptopChats = chats
+            // each class's Learn lessons (the laptop's Ctrl K has them: entry.ts learnPlaces)
+            let version = "\(store.snapshot.loadedAt.timeIntervalSince1970)"
+            for w in store.snapshot.workstreams.values where !w.finished && StudyLibrary.shared.study(w.id) != nil {
+                await LearnMap.shared.load(w, version: version, folder: root)
+            }
         }
         .task(id: query) { await searchMail() }
         .task(id: "in:" + query) { await searchInside() }
@@ -425,6 +430,12 @@ struct GoAnywhereSheet: View {
             out.append(Item(id: "r:" + r.path, title: r.meta.title, sub: parts.isEmpty ? "Recording" : parts.joined(separator: " · "),
                             icon: "waveform", head: k == 0 ? "Recordings" : nil, act: .recording(r.path, nil)))
         }
+        let foundLessons: [(Workstream, LearnMap.Lesson)] = GoAnywhere.best(learnLessons, q, limit: 6) { "\($0.1.title) \($0.0.name)" }
+        for (k, x) in foundLessons.enumerated() {
+            let (w, l) = x
+            out.append(Item(id: "l:\(w.id):\(l.id)", title: l.title, sub: "\(w.name) › Learn › Unit \(l.unit)", icon: "graduationcap",
+                            dot: store.color(workstream: w.id), head: k == 0 ? "Lessons" : nil, act: .screen(.learn(w.id, l.id))))
+        }
         // found inside: what holds the words, past what was found by its name above
         let shownIds = Set(out.map(\.id))
         let more: [Inside] = (insideFor == q ? inside : []).filter { !shownIds.contains($0.shownId) }
@@ -452,6 +463,16 @@ struct GoAnywhereSheet: View {
         out.append(ask)
         out.append(Item(id: "do:search", title: "Search boards for “\(q)”", sub: "handwriting, typed words and PDFs", icon: "magnifyingglass",
                         act: .boardSearch(q)))
+        return out
+    }
+
+    /// Every class's Learn lessons that LearnMap has read (the box reads them as it opens), classes by name.
+    private var learnLessons: [(Workstream, LearnMap.Lesson)] {
+        let classes: [Workstream] = store.snapshot.workstreams.values.sorted { $0.name < $1.name }
+        var out: [(Workstream, LearnMap.Lesson)] = []
+        for w in classes {
+            for l in LearnMap.shared.courses[w.id]?.lessons ?? [] { out.append((w, l)) }
+        }
         return out
     }
 

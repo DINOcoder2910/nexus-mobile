@@ -1,4 +1,4 @@
-// covers: Sources/Study/LessonVideoViews.swift, Sources/Screens/ClassCard.swift, NC/LessonVideos.swift
+// covers: Sources/Study/LessonVideoViews.swift, Sources/Screens/ClassCard.swift, NC/LessonVideos.swift, Sources/Learn/LearnMap.swift, Sources/Learn/LearnWeb.swift
 import XCTest
 import UIKit
 
@@ -114,6 +114,47 @@ class LessonVideosTests: XCTestCase {
         shot("lesson-video-card")
         watch.tap()
         playerOpens("lesson-video-card-player")
+    }
+
+    /// The unit's page has "Learn this unit" (its lessons done and the next one); it opens Learn on R3.2's lessons, the lesson with
+    /// the clip has "Watch the video", which plays it in the same player, and the page behind it can play it again.
+    func testLearnThisUnitAndItsVideo() {
+        launch()
+        if phone {
+            let more = app.tabBars.buttons["More"]
+            XCTAssertTrue(more.waitForExistence(timeout: 30), "no More tab")
+            more.tap()
+        }
+        tap("sidebar-Study", "no Study row")
+        sleep(2)
+        tap("study-page-chemistry-hl", "no Study page row for Chemistry HL")
+        XCTAssertTrue(reachRow("study-theme-R3"), "Chemistry's Study has no R3 theme row")
+        el("study-theme-R3").tap()
+        let unit = el("study-unit-R3.2")
+        XCTAssertTrue(unit.waitForExistence(timeout: 10), "R3's units didn't open")
+        unit.tap()
+        XCTAssertTrue(app.navigationBars["R3.2"].firstMatch.waitForExistence(timeout: 10), "R3.2 didn't open")
+        let learn = el("learn-unit")
+        XCTAssertTrue(learn.waitForExistence(timeout: 20), "R3.2's page has no Learn this unit")
+        XCTAssertTrue(reachOnPage(learn), "Learn this unit is off the screen")
+        XCTAssertTrue(learn.label.contains("lessons done") || app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'lessons done'")).firstMatch.exists,
+                      "Learn this unit doesn't say how many lessons are done: \(learn.label)")
+        sleep(1)
+        shot("learn-unit-row")
+        learn.tap()
+        XCTAssertTrue(el("learn-web").waitForExistence(timeout: 15), "Learn didn't open")
+        let lesson = app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'Electrochemical cells'")).firstMatch
+        XCTAssertTrue(lesson.waitForExistence(timeout: 25), "Learn didn't open on R3.2's lessons")
+        sleep(1)
+        shot("learn-unit-lessons")
+        lesson.tap()
+        let watch = app.webViews.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Watch the video'")).firstMatch
+        XCTAssertTrue(watch.waitForExistence(timeout: 20), "the lesson has no Watch the video")
+        watch.tap()
+        playerOpens("learn-lesson-video-player")
+        let again = app.webViews.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'Play the video'")).firstMatch
+        XCTAssertTrue(again.waitForExistence(timeout: 10), "the page behind the player has no Play the video")
+        shot("learn-lesson-video-page")
     }
 
     func testWatchOnTheUnitsPage() {
