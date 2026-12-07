@@ -55,7 +55,11 @@ final class PersonPageTests: XCTestCase {
         XCTAssertEqual(b.aliases, ["Counsellor", "Mr. L"])
         XCTAssertEqual(b.notes, "College counsellor. Likes a draft a day early.")
         XCTAssertEqual(b.log.count, 3)
-        XCTAssertEqual(b.log[0], PersonPage.LogLine(day: "2026-12-05", text: "Met about the Northwestern letter (recordings/2026-12-05 Lopez.md)"))
+        // a filed meeting's line ends with its recording: shown without it, kept apart
+        XCTAssertEqual(b.log[0], PersonPage.LogLine(day: "2026-12-05", text: "Met about the Northwestern letter", recording: "recordings/2026-12-05 Lopez.md"))
+        XCTAssertEqual(PersonPage.recordingTail("Meeting “Counsellor check-in”: Essays on track. (recordings/2026-12-05 1000 Counsellor)").recording,
+                       "recordings/2026-12-05 1000 Counsellor")
+        XCTAssertEqual(PersonPage.recordingTail("Lunch (with Sam)").text, "Lunch (with Sam)", "other brackets stay")
         XCTAssertEqual(b.log[1].day, "2026-12-01")
         XCTAssertEqual(b.log[2], PersonPage.LogLine(day: "", text: "no day here"))
         XCTAssertEqual(b.path, "brain/topics/Mr Lopez.md")

@@ -72,7 +72,16 @@ public enum PersonPage {
         /// YYYY-MM-DD, or "" for a line without a day
         public var day: String
         public var text: String
-        public init(day: String, text: String) { self.day = day; self.text = text }
+        /// the recording a meeting line came from (recordings.rs ends the line with ` (recordings/…)`), "" for any other line
+        public var recording: String
+        public init(day: String, text: String, recording: String = "") { self.day = day; self.text = text; self.recording = recording }
+    }
+
+    /// A log line's words without the recording path a filed meeting adds at its end, and that path.
+    public static func recordingTail(_ text: String) -> (text: String, recording: String) {
+        guard text.hasSuffix(")"), let r = text.range(of: " (recordings/", options: .backwards) else { return (text, "") }
+        let path = String(text[text.index(r.lowerBound, offsetBy: 2)..<text.index(before: text.endIndex)])
+        return (String(text[..<r.lowerBound]), path)
     }
 
     public struct Brain: Equatable {
@@ -146,11 +155,13 @@ public enum PersonPage {
             if let r = rest.range(of: ": ") {
                 let d = String(rest[..<r.lowerBound])
                 if d.utf8.count == 10, Array(d.utf8)[4] == UInt8(ascii: "-") {
-                    out.append(LogLine(day: d, text: String(rest[r.upperBound...])))
+                    let t = recordingTail(String(rest[r.upperBound...]))
+                    out.append(LogLine(day: d, text: t.text, recording: t.recording))
                     continue
                 }
             }
-            out.append(LogLine(day: "", text: rest))
+            let t = recordingTail(rest)
+            out.append(LogLine(day: "", text: t.text, recording: t.recording))
         }
         return (kept.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines), out)
     }
