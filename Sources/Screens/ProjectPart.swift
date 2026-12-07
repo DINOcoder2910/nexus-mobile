@@ -17,6 +17,11 @@ struct ProjectPart: View {
     /// Project messages (nexus projmsg.rs `projMessages`): what the Claudes of his projects and the Nexus Claude ask each other about
     /// this one; empty while the backend has none (or is older than the command)
     @State private var messages: [JSONValue] = []
+    /// this device's core writes notebook entries (projLog), and the entry being written
+    @State private var canLog = false
+    @State private var writing = false
+    /// a stopped timer's Notebook entry for this project (NotebookAsk): the sheet opens with it filled in
+    @State private var asked: NotebookAsk.Ask?
 
     private var questions: [NexusTask] {
         let s = store.snapshot
@@ -43,6 +48,14 @@ struct ProjectPart: View {
             logCard
         }
         .task(id: "\(workstream.id)|\(store.snapshot.loadedAt.timeIntervalSince1970)") { load() }
+        .task(id: workstream.id) {
+            let folder = store.folder
+            // projLog with no project refuses without writing; a core older than the laptop's doesn't know it
+            canLog = await Task.detached(priority: .utility) { SharedBackend.shared.knows("projLog", folder: folder) }.value
+            takeAsk()
+        }
+        .onChange(of: NotebookAsk.shared.pending) { _, _ in takeAsk() }
+        .sheet(isPresented: $writing) { NotebookEntrySheet(workstream: workstream, ask: asked).environment(store) }
     }
 
     private func head(_ title: String, count: Int?) -> some View {
@@ -109,6 +122,12 @@ struct ProjectPart: View {
     private var logCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             head("Log", count: log.isEmpty ? nil : log.count)
+            if canLog && store.snapshot.readOnlyReason == nil {
+                Button { asked = nil; writing = true } label: { Label("Engineering notebook entry", systemImage: "book.closed") }
+                    .font(.nx(.subheadline, .medium))
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("project-notebook-new")
+            }
             VStack(spacing: 0) {
                 if log.isEmpty {
                     Text("Nothing logged yet. The project's own Claude logs each step here as you work on it.")
@@ -196,6 +215,17 @@ struct ProjectPart: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("project-log-entry")
+    }
+
+    /// A stopped timer asked for a notebook entry on this project: open the sheet with it, once the page has settled.
+    private func takeAsk() {
+        guard canLog, let a = NotebookAsk.shared.pending, a.project == workstream.id else { return }
+        NotebookAsk.shared.pending = nil
+        asked = a
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(500))
+            writing = true
+        }
     }
 
     private func load() {

@@ -81,7 +81,17 @@ final class NexusStore {
         var change: Change?
         /// "All subtasks done. Tick “X” too?"
         var offerParent: String?
+        /// a button beside the words (the laptop's toast action: a stopped project timer's Log it), and a second one
+        var action: ToastAction?
+        var also: ToastAction?
         static func == (a: Toast, b: Toast) -> Bool { a.id == b.id }
+    }
+
+    /// A toast's button: its words, its test id, and what a press does (the bar closes after it).
+    struct ToastAction {
+        var label: String
+        var testId: String
+        var run: @MainActor () -> Void
     }
 
     struct FeedbackStart: Identifiable {

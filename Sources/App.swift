@@ -417,6 +417,9 @@ struct RootView: View {
         case .whatsapp?:
             store.toast = .init(message: "WhatsApp chats open in Nexus on the laptop.")
             return
+        case .schoolMail?:
+            store.toast = .init(message: "School mail opens in Nexus on the laptop.")
+            return
         case .calendar(let day)?:
             // the event a task prepares for: the Calendar on its day (CalendarView takes the day)
             store.calendarDay = day

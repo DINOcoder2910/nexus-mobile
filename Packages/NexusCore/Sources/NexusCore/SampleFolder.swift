@@ -124,6 +124,7 @@ public enum SampleFolder {
         ]
         var all = files.mapValues { Data($0.utf8) }
         for (rel, data) in study(today: today) { all[rel] = data }
+        // no habits here: Habits starts empty with its starters (UITests HabitsTests); `habits(today:)` is HabitBoardTests' fixture
         // the sheet the physics homework points at (Next up's file and Write on it)
         all["classes/physics-hl/files/Physics HW sheet.pdf"] = pdf(["Physics HW sheet: waves", "1. A wave has a frequency of 5 Hz and a wavelength of 2 m. Find its speed.",
                                                                    "2. Sketch a transverse wave and label its amplitude and wavelength."])
@@ -133,6 +134,25 @@ public enum SampleFolder {
             if fm.fileExists(atPath: url.path) { continue } // never overwrite
             try data.write(to: url, options: .atomic)
         }
+    }
+
+    // MARK: habits (the laptop's habits.rs files)
+
+    /// Three habits as the laptop keeps them, and three glasses of water the laptop logged today (a press here makes four):
+    /// the tests' fixture (HabitBoardTests), not in the sample folder itself.
+    static func habits(today: String) -> [String: String] {
+        let month = String(today.prefix(7))
+        let list = """
+            # Your habits (Nexus writes this file): one habit a line, in your order (docs/data-format.md "Habits").
+            format: nexus-habits/1
+            habits:
+              - {"id":"water","name":"Drink water","kind":"count","goal":8,"unit":"glasses","when":"anytime","since":"\(Days.add(today, -20))"}
+              - {"id":"read","name":"Read before bed","kind":"check","when":"evening","since":"\(Days.add(today, -20))"}
+              - {"id":"study-3-hours","name":"Study 3 hours","kind":"study","goal":180,"when":"anytime","since":"\(Days.add(today, -20))"}
+
+            """
+        let log = "# What was logged on this device (Nexus writes this file): one line a day.\nformat: nexus-habit-log/1\n\(today): {\"water\":3}\n"
+        return ["habits/habits.yaml": list, "habits/laptop/\(month).yaml": log]
     }
 
     // MARK: Chemistry HL's study folder

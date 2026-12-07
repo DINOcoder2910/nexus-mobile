@@ -55,6 +55,33 @@ public struct MsgPlan: Equatable {
     public init(title: String, at: Double, video: Bool, going: [String]) { self.title = title; self.at = at; self.video = video; self.going = going }
 }
 
+/// a study session started in a study group (the laptop's msg.rs `session`): a shared countdown to `until` (ms) anyone can join
+/// (`rsvp` events), who's in
+public struct MsgSession: Equatable {
+    public var title: String
+    public var mins: Int
+    public var until: Double
+    public var video: Bool
+    public var going: [String]
+    public init(title: String, mins: Int, until: Double, video: Bool, going: [String]) {
+        self.title = title; self.mins = mins; self.until = until; self.video = video; self.going = going
+    }
+    /// seconds left at `now` (ms), never below nought
+    public func left(now: Double) -> Double { max(0, (until - now) / 1000) }
+    /// the minutes a timer joined at `now` runs for, to the session's end (5 at the least, as the laptop's Join)
+    public func joinMinutes(now: Double) -> Int {
+        let raw: Double = ((until - now) / 60_000).rounded()
+        let m: Double = Swift.min(600, Swift.max(5, raw))
+        return Int(m)
+    }
+    /// "42:10 left · 2 in", or "50 min · over" once it has ended (the laptop's SessionBody)
+    public func line(now: Double) -> String {
+        let s: Double = left(now: now)
+        if s <= 0 { return "\(mins) min · over" }
+        return "\(MsgModel.clock(s)) left · \(going.count) in"
+    }
+}
+
 /// a shared to-do list (the laptop's round 46): anyone ticks (done = who) or adds
 public struct MsgList: Equatable {
     public struct Item: Equatable { public var text: String; public var done: String? }
@@ -99,6 +126,8 @@ public struct MsgItem: Identifiable, Equatable {
     public var link: MsgLink? = nil
     public var plan: MsgPlan? = nil
     public var list: MsgList? = nil
+    /// a study session's countdown (study groups)
+    public var session: MsgSession? = nil
     /// disappearing messages: when it goes (ms), from the chat's timer when it was sent
     public var expires: Double? = nil
 }
@@ -109,7 +138,16 @@ public enum MsgModel {
     /// a message the list and notifications show (not a reaction, an edit, a read)
     public static func shown(_ m: JSONValue?) -> Bool {
         let t = str(m, "t")
-        return t == "text" || t == "file" || t == "calllog" || t == "poll" || t == "plan" || t == "list"
+        return t == "text" || t == "file" || t == "calllog" || t == "poll" || t == "plan" || t == "list" || t == "session"
+    }
+    /// "1:05:00" or "42:10" (the laptop's timer.ts `fmtClock`)
+    public static func clock(_ secs: Double) -> String {
+        let n = Int(secs.rounded(.up))
+        let h = n / 3600
+        let m = (n % 3600) / 60
+        let s = n % 60
+        if h > 0 { return "\(h):" + String(format: "%02d:%02d", m, s) }
+        return "\(m):" + String(format: "%02d", s)
     }
     public static func mmss(_ s: Double) -> String {
         let n = Int(s.rounded())
@@ -121,6 +159,7 @@ public enum MsgModel {
         if t == "poll" { return "📊 \(str(m, "q"))" }
         if t == "plan" { return "📅 \(str(m, "title"))" }
         if t == "list" { return "☑ \(str(m, "title"))" }
+        if t == "session" { return "⏱ \(str(m, "title")) · \(Int(m?["mins"]?.number ?? 0)) min" }
         if str(m?["card"], "kind") == "task" { return "✅ \(str(m?["card"], "title"))" }
         if t == "calllog" {
             let what = m?["video"]?.bool == true ? "🎥 Video call" : "📞 Voice call"
@@ -249,6 +288,12 @@ public enum MsgModel {
                                     replyName: nil, replyText: nil, edited: false, deleted: false, reactions: [], read: false, call: false, missed: false))
                 msgs[msgs.count - 1].plan = MsgPlan(title: str(b, "title"), at: b?["at"]?.number ?? 0, video: b?["video"]?.bool == true, going: [from])
                 if timer > 0 { msgs[msgs.count - 1].expires = when + timer * 1000 }
+            case "session":
+                at[id] = msgs.count
+                msgs.append(MsgItem(id: id, from: from, name: nameOf(from), mine: from == me, system: false, at: when, text: "", gist: gist(b), file: nil, broken: false,
+                                    replyName: nil, replyText: nil, edited: false, deleted: false, reactions: [], read: false, call: false, missed: false))
+                let mins: Int = Int(b?["mins"]?.number ?? 0)
+                msgs[msgs.count - 1].session = MsgSession(title: str(b, "title"), mins: mins, until: b?["until"]?.number ?? 0, video: b?["video"]?.bool == true, going: [from])
             case "list":
                 at[id] = msgs.count
                 msgs.append(MsgItem(id: id, from: from, name: nameOf(from), mine: from == me, system: false, at: when, text: "", gist: gist(b), file: nil, broken: false,
@@ -261,10 +306,19 @@ public enum MsgModel {
                 else if let n = b?["i"]?.number.map({ Int($0) }), l.items.indices.contains(n) { l.items[n].done = b?["done"]?.bool == true ? (from == me ? "You" : nameOf(from)) : nil }
                 msgs[i].list = l
             case "rsvp":
-                guard let i = at[str(b, "to")], var p = msgs[i].plan else { continue }
-                p.going.removeAll { $0 == from }
-                if b?["on"]?.bool == true { p.going.append(from) }
-                msgs[i].plan = p
+                // a planned call's I'm in, or joining (and leaving) a study session
+                guard let i = at[str(b, "to")] else { continue }
+                let on = b?["on"]?.bool == true
+                if var p = msgs[i].plan {
+                    p.going.removeAll { $0 == from }
+                    if on { p.going.append(from) }
+                    msgs[i].plan = p
+                }
+                if var ses = msgs[i].session {
+                    ses.going.removeAll { $0 == from }
+                    if on { ses.going.append(from) }
+                    msgs[i].session = ses
+                }
             case "pollend":
                 guard let i = at[str(b, "to")], var p = msgs[i].poll, msgs[i].from == from else { continue }
                 p.closed = true

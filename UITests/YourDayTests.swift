@@ -65,7 +65,7 @@ final class YourDayTests: XCTestCase {
         shot("your-day-home-\(mode)")
 
         el("shutdown-strip").tap()
-        XCTAssertTrue(app.staticTexts["Shut down the day"].firstMatch.waitForExistence(timeout: 10), "the shutdown didn't open")
+        XCTAssertTrue(app.staticTexts["Evening shutdown"].firstMatch.waitForExistence(timeout: 10), "the shutdown didn't open")
         XCTAssertTrue(app.staticTexts["Done today"].firstMatch.exists || app.staticTexts["DONE TODAY"].firstMatch.exists, "the shutdown has no Done today")
         // Dec 7: a still-open row says when it is due today or tomorrow, and the one due today comes first (the hook's deadlines)
         let dueToday = el("shutdown-due-smpb")
@@ -194,7 +194,7 @@ final class YourDayPhoneTests: XCTestCase {
         let strip = el("shutdown-strip")
         XCTAssertTrue(strip.isHittable, "the shutdown strip is off the screen")
         strip.tap()
-        XCTAssertTrue(app.staticTexts["Shut down the day"].firstMatch.waitForExistence(timeout: 10), "the shutdown didn't open")
+        XCTAssertTrue(app.staticTexts["Evening shutdown"].firstMatch.waitForExistence(timeout: 10), "the shutdown didn't open")
         sleep(1)
         shot("phone-your-day-shutdown-\(mode)")
 

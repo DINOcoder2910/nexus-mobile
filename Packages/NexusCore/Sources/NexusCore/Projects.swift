@@ -16,8 +16,10 @@ public enum Projects {
         public var goal: String?
         public var next: String?
         public var nextDue: String?
-        public init(stage: String? = nil, goal: String? = nil, next: String? = nil, nextDue: String? = nil) {
-            self.stage = stage; self.goal = goal; self.next = next; self.nextDue = nextDue
+        /// who works on it (`team:`, the engineering notebook's team): a project with a team keeps a notebook from its first entry
+        public var team: String?
+        public init(stage: String? = nil, goal: String? = nil, next: String? = nil, nextDue: String? = nil, team: String? = nil) {
+            self.stage = stage; self.goal = goal; self.next = next; self.nextDue = nextDue; self.team = team
         }
     }
 
@@ -42,7 +44,7 @@ public enum Projects {
             let s = (v.string ?? v.number.map(JSONValue.format) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             return s.isEmpty ? nil : s
         }
-        return Standing(stage: get("stage"), goal: get("goal"), next: get("next"), nextDue: get("next_due"))
+        return Standing(stage: get("stage"), goal: get("goal"), next: get("next"), nextDue: get("next_due"), team: get("team"))
     }
 
     /// A dated note's day and title from its file name ("2026-12-04 Feeder test.md"), nil for any other file.
@@ -73,7 +75,54 @@ public enum Projects {
     }
 
     /// What a kind's chip says ("Notebook", "Blocker").
-    public static func kindName(_ kind: String) -> String { "\(kind.prefix(1).uppercased())\(kind.dropFirst())" }
+    public static func kindName(_ kind: String) -> String {
+        if kind == "notebook" { return "Engineering notebook" }
+        return "\(kind.prefix(1).uppercased())\(kind.dropFirst())"
+    }
+
+    /// The project keeps an engineering notebook (the laptop's Project.tsx:306): it has a notebook entry, or a team.
+    public static func keepsNotebook(_ standing: Standing, log: [LogEntry]) -> Bool {
+        if standing.team != nil { return true }
+        for l in log where l.kind == "notebook" { return true }
+        return false
+    }
+
+    // MARK: Log it, after a timer on a side project stops (the laptop's timer.tsx offerLogIt)
+
+    /// The side project a stopped session counts toward (its task's workstream, or `study:<id>`), when it is one and the session
+    /// lasted a minute or more; nil otherwise.
+    public static func logItProject(task: String, seconds: TimeInterval, in s: Snapshot) -> Workstream? {
+        guard seconds >= 60 else { return nil }
+        var wsId: String?
+        if task.hasPrefix("study:") {
+            wsId = String(task.dropFirst(6))
+        } else {
+            wsId = s.tasks[task]?.workstream
+        }
+        guard let id = wsId, !id.isEmpty, let ws = s.workstreams[id], ws.kind == "project" else { return nil }
+        return ws
+    }
+
+    /// Log it's title: the session's words (else the project's name), at most 60 characters.
+    public static func logItTitle(_ words: String, project: String) -> String {
+        let t: String = words.trimmingCharacters(in: .whitespacesAndNewlines)
+        return String((t.isEmpty ? project : t).prefix(60))
+    }
+
+    /// `projLog`'s arguments for Log it: a progress line "<title>: 45m on the timer".
+    public static func logItArgs(project: String, title: String, seconds: TimeInterval) -> [(String, JSONValue)] {
+        let spent: String = TimeLog.spent(seconds)
+        return [("id", .string(project)), ("kind", .string("progress")), ("title", .string(title)),
+                ("text", .string("\(title): \(spent) on the timer"))]
+    }
+
+    /// The notebook template's Hours for a session: tenths of an hour ("0.8", "1.5"), at least 0.1.
+    public static func hours(_ seconds: TimeInterval) -> String {
+        let tenths: Int = Swift.max(1, Int((seconds / 360).rounded()))
+        let whole: Int = tenths / 10
+        let rest: Int = tenths % 10
+        return rest == 0 ? "\(whole)" : "\(whole).\(rest)"
+    }
 
     /// A log entry's words for its row: photos (`![…](files/…)`) left out, markdown marks dropped.
     public static func gist(_ text: String) -> String {

@@ -2,7 +2,7 @@
 import XCTest
 
 /// English on the iPad with the demo (-NexusEnglishDemo: an English workstream in the sample data with quotes, feedback, a focus and a
-/// marked essay): the Study page's English link and the Quotes deck in Memorize, the quote bank found by words, the map and a square
+/// marked essay): the Study page's English link and the Quotes deck in Memorise, the quote bank found by words, the map and a square
 /// opening its quotes, Skills with next steps and a focus picked, and a marked essay read. The screenshots ("pad-english-…") are printed
 /// in the ui-check log. Skips itself on the iPhone.
 final class EnglishPadTests: XCTestCase {
@@ -80,10 +80,10 @@ final class EnglishPadTests: XCTestCase {
 
     func testEnglishOnTheIPad() {
         openStudyPage()
-        // the Quotes deck sits in Memorize, made from the quote bank as the laptop makes it
+        // the Quotes deck sits in Memorise, made from the quote bank as the laptop makes it
         let deck = any("Quotes")
         reveal(deck)
-        XCTAssertTrue(deck.waitForExistence(timeout: 10), "no Quotes deck in Memorize")
+        XCTAssertTrue(deck.waitForExistence(timeout: 10), "no Quotes deck in Memorise")
         shot("pad-english-study-page")
         let link = el("study-english")
         var ups = 0

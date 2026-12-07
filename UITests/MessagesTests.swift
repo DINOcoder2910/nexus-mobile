@@ -126,6 +126,27 @@ class MessagesTests: XCTestCase {
         element("msg-mute").tap()
         shot("messages-pinned")
         element("msg-mute").tap()
+        // she starts a study session: its card counts down; Join starts my timer to its end and puts me in
+        box.tap()
+        box.typeText("Up for a study session?")
+        element("msg-send").tap()
+        XCTAssertTrue(element("msg-session").waitForExistence(timeout: 12), "her session card")
+        XCTAssertTrue(element("msg-session-left").waitForExistence(timeout: 3), "its countdown")
+        if hide.exists && hide.isHittable { hide.tap() }
+        let join = element("msg-session-join")
+        XCTAssertTrue(join.waitForExistence(timeout: 5), "Join on her card")
+        if !join.isHittable && log.exists { log.swipeUp(velocity: .slow) }
+        join.tap()
+        // no timer runs, so Join asks which subject it counts toward first (No subject last)
+        let chem = element("msg-session-subject-chemistry-hl")
+        XCTAssertTrue(chem.waitForExistence(timeout: 5), "Counts toward… offers Chemistry HL")
+        XCTAssertTrue(element("msg-session-subject-none").exists, "and No subject")
+        if !chem.isHittable && log.exists { log.swipeUp(velocity: .slow) }
+        shot("messages-session-subject")
+        chem.tap()
+        XCTAssertTrue(element("msg-session-in").waitForExistence(timeout: 8), "I'm in once I joined")
+        XCTAssertFalse(element("msg-session-subject-none").exists, "the subjects close once one is picked")
+        shot("messages-session")
         // People: her safety number
         element("msg-people-btn").tap()
         let safety = element("msg-safety")

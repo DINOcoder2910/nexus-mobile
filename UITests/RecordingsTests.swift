@@ -1,4 +1,4 @@
-// covers: Sources/Recordings/**, NC/{Recording,Recordings,SpeechJoin,WavRepair,ClassPage}.swift, Sources/Tutor/BoardRecorder.swift
+// covers: Sources/Recordings/**, NC/{Recording,Recordings,RecordingUpdate,SpeechJoin,WavRepair,ClassPage}.swift, Sources/Tutor/BoardRecorder.swift
 import XCTest
 import UIKit
 
@@ -112,6 +112,18 @@ class RecordingsTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Summary"].firstMatch.waitForExistence(timeout: 15) || accept.waitForExistence(timeout: 5), "the meeting's review didn't open")
         sleep(1)
         shot("rec-5-meeting-review")
+        // Waiting on others: what Ms Rivera promised, offered unticked; tick it to wait on her
+        let promise = app.buttons["rec-wait-take-0"].firstMatch
+        reveal(promise, 12)
+        XCTAssertTrue(promise.exists, "no Waiting on others row for what Ms Rivera promised")
+        XCTAssertTrue(app.staticTexts["Waiting on others"].firstMatch.exists || app.staticTexts["WAITING ON OTHERS"].firstMatch.exists, "the section's name")
+        XCTAssertEqual(promise.value as? String, "0", "what they promised is offered unticked")
+        XCTAssertTrue(app.staticTexts["Write the counsellor letter for the Common App"].firstMatch.exists, "the promise's words")
+        // the day she said she'd do it by, which can be changed or taken away ("Pick a day" then)
+        XCTAssertTrue(app.datePickers["rec-wait-due-0"].firstMatch.exists, "no day on the promise")
+        promise.tap()
+        XCTAssertEqual(promise.value as? String, "1", "ticked")
+        shot("rec-5b-waiting-on-others")
         reveal(accept, 12)
         XCTAssertTrue(accept.exists, "no Accept on the meeting")
         accept.tap()
@@ -124,6 +136,10 @@ class RecordingsTests: XCTestCase {
         let added = app.staticTexts["Send Ms Rivera the activities list"].firstMatch
         reveal(added, 6)
         XCTAssertTrue(added.exists, "the added task isn't shown")
+        // the ticked promise is a task waiting on her, in the same list
+        let waitingTask = app.staticTexts["Write the counsellor letter for the Common App"].firstMatch
+        reveal(waitingTask, 6)
+        XCTAssertTrue(waitingTask.exists, "what she promised wasn't filed as a task")
         sleep(1)
         shot("rec-6-meeting-filed")
         back()
@@ -337,6 +353,43 @@ class RecordingsTests: XCTestCase {
             if b.exists { b.tap() }
         }
         sleep(1)
+    }
+
+    /// Claude read a filed meeting again (-NexusTestReadAgain, RecordingDemo.readAgain): the card shows the new task ticked and
+    /// Mr Hale's new promise under New in Waiting on others unticked; Use takes them through the core's recordingUpdate. On a
+    /// core without it the card says the laptop takes them.
+    func testReadAgain() {
+        launch(["-NexusTestReadAgain"])
+        openRecordings()
+        let row = app.buttons["rec-row-Redox catch-up with Mr Hale"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 15), "the filed meeting isn't listed")
+        reveal(row, 10)
+        row.tap()
+        let task = app.descendants(matching: .any)["rec-update-task-1"].firstMatch
+        XCTAssertTrue(task.waitForExistence(timeout: 15), "no read-again card with the new task")
+        XCTAssertEqual(task.value as? String, "ticked", "a new task is offered ticked")
+        XCTAssertFalse(app.descendants(matching: .any)["rec-update-task-0"].firstMatch.exists, "the filed task is offered again")
+        let promise = app.descendants(matching: .any)["rec-update-wait-1"].firstMatch
+        reveal(promise, 6)
+        XCTAssertTrue(promise.exists, "Mr Hale's new promise isn't on the card")
+        XCTAssertEqual(promise.value as? String, "not ticked", "a new promise is offered unticked")
+        XCTAssertFalse(app.descendants(matching: .any)["rec-update-wait-0"].firstMatch.exists, "Ms Ito's filed promise is offered again")
+        let use = app.buttons["rec-update-use"].firstMatch
+        guard use.exists else {
+            XCTAssertTrue(app.descendants(matching: .any)["rec-update-older-core"].firstMatch.exists, "neither Use nor the older-core note")
+            shot("rec-read-again-older-core")
+            return
+        }
+        promise.tap()
+        XCTAssertEqual(promise.value as? String, "ticked")
+        XCTAssertTrue(use.label.contains("add 2 tasks"), "Use's words: \(use.label)")
+        shot("rec-read-again")
+        reveal(use, 6)
+        use.tap()
+        let took = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Took Claude's new notes")).firstMatch
+        XCTAssertTrue(took.waitForExistence(timeout: 10), "Use didn't say it took the notes")
+        XCTAssertFalse(task.waitForExistence(timeout: 3), "the card is still there after Use")
+        shot("rec-read-again-used")
     }
 }
 

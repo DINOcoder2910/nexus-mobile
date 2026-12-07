@@ -122,6 +122,30 @@ final class MsgCryptoTests: XCTestCase {
         XCTAssertEqual(f.first?.gist, "☑ Lab prep")
     }
 
+    /// a study group's session, as msg.rs: a card with its countdown, `rsvp` joins and leaves it
+    func testStudySession() throws {
+        let lines = try [
+            #"{"at":1,"id":"s","from":"k","m":{"t":"session","title":"Chemistry unit 8","mins":50,"until":3000000}}"#,
+            #"{"at":2,"id":"r1","from":"me","m":{"t":"rsvp","to":"s","on":true}}"#,
+            #"{"at":3,"id":"r2","from":"k","m":{"t":"rsvp","to":"s","on":false}}"#,
+        ].map { try JSONValue.parse($0) }
+        XCTAssertTrue(MsgModel.shown(lines[0]["m"]))
+        XCTAssertFalse(MsgModel.shown(lines[1]["m"]))
+        XCTAssertEqual(MsgModel.gist(lines[0]["m"]), "⏱ Chemistry unit 8 · 50 min")
+        let f = MsgModel.fold(lines: lines, me: "me", members: ["me", "k"], nameOf: { $0 == "k" ? "Kyra" : "Murtaza" })
+        XCTAssertEqual(f.count, 1)
+        let ses = try XCTUnwrap(f.first?.session)
+        XCTAssertEqual(ses.title, "Chemistry unit 8")
+        XCTAssertEqual(ses.mins, 50)
+        XCTAssertEqual(ses.going, ["me"], "I joined, she left")
+        // 42 min 10 s left at 470 s in; Join runs a focus to its end (5 min at the least)
+        XCTAssertEqual(ses.line(now: 470_000), "42:10 left · 1 in")
+        XCTAssertEqual(ses.joinMinutes(now: 470_000), 42)
+        XCTAssertEqual(ses.joinMinutes(now: 2_900_000), 5)
+        XCTAssertEqual(ses.line(now: 3_100_000), "50 min · over")
+        XCTAssertEqual(MsgModel.clock(3_725), "1:02:05")
+    }
+
     /// links and marks, as the laptop's messages/format.tsx: a link's own _ is not a mark
     func testRichText() {
         let s = MsgRich.spans("*Bold* plan: _redo_ ~unit 7~ then `pH = -log[H+]` at https://example.com/a_b_c")

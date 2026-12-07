@@ -1,4 +1,5 @@
 import SwiftUI
+import NexusCore
 
 /// What a subject's Study holds, first on its page: the subject's own tools grouped by when you'd use them, always in the order
 /// Learn · Practise · Write · Exam (a group a subject has nothing for is left out), as the laptop's Study shelf (nexus
@@ -9,6 +10,8 @@ struct StudyShelfSections: View {
     let study: StudyLibrary.Study
     @Environment(NexusStore.self) private var store
     @Environment(\.pushPage) private var pushPage
+    /// this subject's mistakes (mistakeStack), nil on a core without it
+    @State private var mistakes: MistakeStack.Stack?
 
     private var workstreamId: String { study.workstream.id }
     private var spanish: Bool { SpanishLibrary.shared.workstream(workstreamId) != nil }
@@ -164,7 +167,16 @@ struct StudyShelfSections: View {
             NavigationLink { ChemPaper1View(workstreamId: workstreamId) } label: { row("Paper 1", "1A multiple choice, 1B, timed", "clock") }
                 .accessibilityIdentifier("study-paper1")
         }
+        // the subject's mistakes, on a core that keeps the stack (an older one has no mistakeStack: no row)
+        if let m = mistakes {
+            NavigationLink { MistakesView(workstreamId: workstreamId) } label: { row("Mistakes", MistakeStack.line(m), "arrow.uturn.backward.circle") }
+                .accessibilityIdentifier("study-mistakes")
+        }
         NavigationLink { CramView(workstreamId: workstreamId) } label: { row("Cram", "the last hours before the paper", "lightbulb") }
             .accessibilityIdentifier("study-cram")
+            // on the row that is always there, so it runs (never on the Mistakes row it decides)
+            .task(id: "\(workstreamId)|\(BankLibrary.shared.version)") {
+                mistakes = await MistakesView.read(workstreamId, folder: store.folder)
+            }
     }
 }

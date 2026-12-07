@@ -42,9 +42,17 @@ struct ClaudeChatView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { if !inColumn { toolbar(c) } }
         .sheet(isPresented: $showEarlier) { EarlierConversations(conversation: conversation) }
+        // a laptop chat found in the one box opens over the Claude screen (not the column or the iPhone's sheet)
+        .sheet(isPresented: laptopShown) { LaptopChatSheet(id: ClaudeChatSession.shared.laptopOpen ?? "") }
         .onAppear { if let context { c.context = context } }
         // the conversation closed: talking stops with it (the microphone never stays on unseen)
         .onDisappear { if TalkSession.shared.phase != .off && TalkSession.shared.key == conversation { TalkSession.shared.stop() } }
+    }
+
+    private var laptopShown: Binding<Bool> {
+        let screen: Bool = onClose == nil && !inColumn
+        return Binding(get: { screen && ClaudeChatSession.shared.laptopOpen != nil },
+                       set: { if !$0 { ClaudeChatSession.shared.laptopOpen = nil } })
     }
 
     // MARK: header
@@ -514,6 +522,27 @@ struct EarlierConversations: View {
     static func laptopLine(_ c: LaptopChats.Chat) -> String {
         let when: Date = Date(timeIntervalSince1970: c.at / 1000)
         return "\(when.formatted(date: .abbreviated, time: .shortened)) · \(c.asked) asked"
+    }
+}
+
+/// A laptop chat found in the one box, by its id: the reader in its own sheet, with Done.
+struct LaptopChatSheet: View {
+    let id: String
+    @Environment(NexusStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if let c = LaptopChats.list(store.folder).first(where: { $0.id == id }) {
+                    LaptopChatReader(chat: c)
+                } else {
+                    Text("This chat isn't in the data folder any more.").foregroundStyle(.secondary).padding()
+                }
+            }
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+        .presentationDetents([.large])
     }
 }
 
