@@ -339,6 +339,7 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 - **Nov 24: then "no Search boards row" again** (ui-check on c882aa0). The Study sheets search field still had the keyboard up, so only the sidebar's top 266 points showed, and the swipes landed on the keyboard (the field read "acidsqqqqqqqq"). Fix: Return after typing, and put the keyboard away before scrolling the sidebar. After typing in a test, put the keyboard away before any swipe.
 
 - **Nov 24: phone-check's iPhone job failed `LiveActivityPhoneTests` "Failed to get matching snapshot … 'Stop the timer'"** (run 45302874374 on PR #62, which touches no timer or Live Activity code; ui-check, which runs the same iPhone class, was green on the same commit). The loop checks `stop.exists`, then taps it, and the Lock Screen's Live Activity can redraw (or end, after the first press worked) between the two, so the second query finds nothing. Not fixed yet: the loop should re-query after each press and stop once the activity is gone, not trust an `exists` from before the tap.
+- **Dec 7: `MistakesTests` "no Cram in the Exam group"** (train 4 run 9, PR #138, Mac 3). On a wide iPad the Study page has two lists (the overview and the practice sheets beside it); the test swiped "the last list", the sheets, so the overview never scrolled and its lazy rows past Paper 1 were never built. Fix: swipe `app.collectionViews.containing(.any, identifier: "shelf-learn")`, the list that holds the row you want.
 
 ## Workflows
 
