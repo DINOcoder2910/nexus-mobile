@@ -405,7 +405,7 @@ struct TaskDetailView: View {
     }
 
     /// Where the task came from (`source:`): a place in Nexus opens here (a board at its spot, a school's essays, a recording, an
-    /// idea; NexusCore NexusLinkTarget), a web page or a mail in the browser.
+    /// idea, the Calendar on an event's day, a file; NexusCore NexusLinkTarget), a web page or a mail in the browser.
     private func source(_ t: NexusTask, url u: String) -> some View {
         let target = NexusLinkTarget.read(u)
         let own = t.sourceLabel?.trimmingCharacters(in: .whitespaces) ?? ""
@@ -413,7 +413,8 @@ struct TaskDetailView: View {
         return Button {
             commitTitle(t); commitFields(t)
             guard let url = URL(string: u) else { return }
-            if target != nil { WindowRouter.shared.link = url; store.openTaskId = nil } else { openURL(url) }
+            // a nexus:// link that names nothing it may open (a file outside the data folder) opens nothing, as on the laptop
+            if target != nil { WindowRouter.shared.link = url; store.openTaskId = nil } else if url.scheme != "nexus" { openURL(url) }
         } label: {
             Label(words, systemImage: TaskDetailView.sourceIcon(target)).lineLimit(1)
         }
@@ -428,6 +429,8 @@ struct TaskDetailView: View {
         case .idea?: return "lightbulb"
         case .school?: return "graduationcap"
         case .whatsapp?: return "bubble.left"
+        case .calendar?: return "calendar"
+        case .file?: return "doc"
         case .task?, .subject?, .place?: return "arrow.up.right.square"
         case nil: return "globe"
         }

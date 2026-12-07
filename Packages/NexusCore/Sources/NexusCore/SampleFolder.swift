@@ -34,6 +34,7 @@ public enum SampleFolder {
                     title: Read 4.2 on waves
                     plan: [\(d(-2))]
                     est: 30m
+                    source: {url: 'nexus://calendar/\(d(1))?event=sample-physics', label: Calendar}
                   - id: smp7
                     title: Lab report
                     due: \(d(9))

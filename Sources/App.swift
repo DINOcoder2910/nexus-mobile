@@ -402,6 +402,16 @@ struct RootView: View {
         case .whatsapp?:
             store.toast = .init(message: "WhatsApp chats open in Nexus on the laptop.")
             return
+        case .calendar(let day)?:
+            // the event a task prepares for: the Calendar on its day (CalendarView takes the day)
+            store.calendarDay = day
+            screen = .calendar
+            return
+        case .file(let path)?:
+            // a file it came from (inside the data folder only: NexusLinkTarget.inDataFolder): Files opens it, in its folder
+            store.fileOpen = path
+            screen = .files((path as NSString).deletingLastPathComponent)
+            return
         default:
             break
         }
