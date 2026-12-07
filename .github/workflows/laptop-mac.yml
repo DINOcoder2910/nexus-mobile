@@ -23,6 +23,23 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # a release goes before iPad UI checks: while `mac` waits for one of the account's 5 Macs, this (on Linux) cancels UI
+  # check runs to free one and re-runs them once `mac` has it (tools/laptop-mac/make_room.py; Dec 7 a release waited ~1 h)
+  make-room:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: tools/laptop-mac }
+      - name: Free a Mac for the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/laptop-mac/make_room.py
+
   mac:
     runs-on: macos-15
     timeout-minutes: 75
