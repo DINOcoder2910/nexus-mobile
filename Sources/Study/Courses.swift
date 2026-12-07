@@ -205,7 +205,7 @@ struct CoursesRow: View {
     }
 }
 
-/// Memorize's week ahead, as the laptop shows it: the cards coming due on each of the next seven days (today with what is overdue),
+/// Memorise's week ahead, as the laptop shows it: the cards coming due on each of the next seven days (today with what is overdue),
 /// from the laptop's backend (`study`'s `week`). Nothing shows when the core is older than that or nothing comes due after today.
 struct WeekAheadRow: View {
     @Environment(NexusStore.self) private var store

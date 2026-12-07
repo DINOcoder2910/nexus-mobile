@@ -98,7 +98,7 @@ struct ShutdownSheet: View {
             }
             .background(Kit.page)
             .sheet(isPresented: $reviewing) { WeeklyReviewSheet() }
-            .navigationTitle("Close the day")
+            .navigationTitle("Evening shutdown")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Not yet") { dismiss() } }

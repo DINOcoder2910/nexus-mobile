@@ -6,3 +6,7 @@ tasks:
     title: Answer Kyra
     due: 2026-11-20
     plan: [2026-11-20]
+  - id: in03
+    title: Send the outline
+    due: 2026-11-20
+    waiting: {on: Ms K, since: 2026-11-18}

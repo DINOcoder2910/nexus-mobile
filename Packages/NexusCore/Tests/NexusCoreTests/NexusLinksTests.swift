@@ -31,6 +31,15 @@ final class NexusLinksTests: XCTestCase {
         XCTAssertEqual(NexusLinkTarget.school(id: "northwestern", name: "Northwestern").words, "Open Northwestern's essays")
     }
 
+    /// Round 6 (R13): a task made from school mail (`nexus://schoolmail/<Outlook's id>`, schoolmail.rs) is that mail, not a place
+    /// called "schoolmail"; one id only, as the laptop's source.ts reads it.
+    func testSchoolMailIsTheMailItCameFrom() {
+        XCTAssertEqual(NexusLinkTarget.read("nexus://schoolmail/AAMkAGI2THVSAAA%3D"), .schoolMail(id: "AAMkAGI2THVSAAA="))
+        XCTAssertNil(NexusLinkTarget.read("nexus://schoolmail/"))
+        XCTAssertNil(NexusLinkTarget.read("nexus://schoolmail/a/b"))
+        XCTAssertEqual(NexusLinkTarget.schoolMail(id: "x").words, "School mail")
+    }
+
     /// Round 4 (Dec 7): Prepare for it's `nexus://calendar/<day>?event=<id>` and Drop's `nexus://file/<path>`, with the laptop's path
     /// checks (nexus desktop/src/nav/source.ts `inNexus`, `inDataFolder`); a Messages chat stays the place it was.
     func testCalendarDaysAndFilesAsTheLaptopReadsThem() {

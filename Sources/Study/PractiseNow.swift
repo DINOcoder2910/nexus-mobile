@@ -134,7 +134,7 @@ struct PractiseNowSection: View {
         case let at where at.hasPrefix("maths"):
             NavigationLink { MathsPrepHome(workstreamId: workstreamId) } label: { label }
         default:
-            // cards due: reviewed deck by deck under Memorize
+            // cards due: reviewed deck by deck under Memorise
             label.foregroundStyle(.secondary)
         }
     }

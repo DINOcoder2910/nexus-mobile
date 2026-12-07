@@ -129,6 +129,17 @@ struct CalendarView: View {
         .onChange(of: store.calendarDay) { _, _ in takeDay() }
     }
 
+    private var calProblem: CalendarWords.Problem? {
+        CalendarWords.problem(canRead: cal.canRead, notAsked: cal.notAsked, calendars: cal.calendars.count, shown: cal.calendars.count - cal.hiddenCount)
+    }
+
+    /// Today's timed events, study blocks aside (the laptop's lede counts the same).
+    private func todaysTimed() -> Int {
+        var n = 0
+        for e in cal.events(on: store.today) where !e.allDay { n += 1 }
+        return n
+    }
+
     private func takeDay() {
         guard let day = store.calendarDay else { return }
         store.calendarDay = nil
@@ -138,7 +149,16 @@ struct CalendarView: View {
     @ViewBuilder
     private func grid(_ shown: [String], events: [CalEvent], p: Planning) -> some View {
         VStack(spacing: 0) {
-            if !cal.canRead { CalendarAccessCard().padding([.horizontal, .top], 16) }
+            // the laptop's head since round 5: one line for today, and what is wrong as a card of its own under it
+            let problem: CalendarWords.Problem? = calProblem
+            if let line = CalendarWords.lede(todayEvents: todaysTimed(), hidden: cal.hiddenCount, problem: problem) {
+                Text(line)
+                    .font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 4)
+                    .accessibilityIdentifier("cal-sum")
+            }
+            if let problem { CalendarAccessCard(problem: problem).padding([.horizontal, .top], 16) }
             switch mode {
             case .day, .three, .week:
                 TimeGridView(days: shown, today: store.today,
@@ -388,31 +408,41 @@ extension CalThing {
     }
 }
 
-/// Shown where the calendars would be when Nexus may not read them: why, and the one button that fixes it.
+/// A calendar problem as a card under the lede (the laptop's since round 5): no access yet, access refused, no calendar on this
+/// device, or every calendar switched off here; its words from NexusCore CalendarWords, and the one button that fixes it.
 struct CalendarAccessCard: View {
     @Environment(CalendarStore.self) private var cal
     @Environment(\.openURL) private var openURL
+    var problem: CalendarWords.Problem = .notAsked
 
     var body: some View {
+        let card: CalendarWords.Card = CalendarWords.card(problem, device: Device.name)
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: "calendar.badge.exclamationmark").font(.nx(.title2)).foregroundStyle(Theme.accent)
             VStack(alignment: .leading, spacing: 6) {
-                Text(cal.notAsked ? "Show your calendars here" : "Nexus can't see your calendars").font(.nx(.headline))
-                Text("Nexus shows the calendars on this \(Device.name). Add your Google and school accounts in the Settings app (Calendar › Accounts) and their events appear here, beside your planned tasks.")
-                    .font(.nx(.callout)).foregroundStyle(.secondary)
-                Button(cal.notAsked ? "Allow access" : "Open Settings") {
-                    if cal.notAsked {
-                        Task { await cal.requestAccess() }
-                    } else if let url = URL(string: UIApplication.openSettingsURLString) {
-                        openURL(url)
-                    }
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
+                Text(card.title).font(.nx(.headline))
+                Text(card.detail).font(.nx(.callout)).foregroundStyle(.secondary)
+                Button(card.button) { fix() }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                    .accessibilityIdentifier("cal-problem-fix")
             }
             Spacer(minLength: 0)
         }
         .padding(14)
         .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("cal-problem-\(problem.rawValue)")
+    }
+
+    private func fix() {
+        switch problem {
+        case .notAsked:
+            Task { await cal.requestAccess() }
+        case .allHidden:
+            cal.hidden = []
+        case .noAccess, .noCalendars:
+            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+        }
     }
 }

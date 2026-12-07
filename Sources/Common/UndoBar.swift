@@ -14,6 +14,12 @@ struct UndoBar: View {
                 if toast.offerParent != nil {
                     Button("Tick it") { store.tickOfferedParent() }.fontWeight(.semibold)
                 }
+                if let a = toast.action {
+                    Button(a.label) { store.toast = nil; a.run() }.fontWeight(.semibold).accessibilityIdentifier(a.testId)
+                }
+                if let a = toast.also {
+                    Button(a.label) { store.toast = nil; a.run() }.fontWeight(.semibold).accessibilityIdentifier(a.testId)
+                }
                 if toast.change != nil {
                     Button("Undo") { store.undo() }.fontWeight(.semibold)
                 }
@@ -30,8 +36,10 @@ struct UndoBar: View {
             .padding(.horizontal, 16)
             .transition(.move(edge: .bottom).combined(with: .opacity))
             .task(id: toast.id) {
-                // UI checks (-NexusTestSlowToast) keep it 12 s: a simulator on CI can take longer than 5 s to reach Undo (train 3)
-                let secs = ProcessInfo.processInfo.arguments.contains("-NexusTestSlowToast") ? 12 : (toast.offerParent == nil ? 5 : 8)
+                // UI checks (-NexusTestSlowToast) keep it 12 s: a simulator on CI can take longer than 5 s to reach Undo (train 3);
+                // a toast with something to press stays longer (the laptop's Log it: 9 s)
+                let waits: Bool = toast.offerParent != nil || toast.action != nil
+                let secs = ProcessInfo.processInfo.arguments.contains("-NexusTestSlowToast") ? 12 : (waits ? 9 : 5)
                 try? await Task.sleep(for: .seconds(secs))
                 if store.toast?.id == toast.id { withAnimation { store.toast = nil } }
             }

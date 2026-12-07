@@ -25,6 +25,8 @@ struct CramView: View {
         var cards = 0
         var booklet: (path: String, title: String)?
         var pages: [Item] = []
+        /// cram's `mistakes` (Dec 7, round 6): nil on a core from before it, counted from the mistake stack then
+        var mistakes: CramRedo.Count?
     }
 
     /// a deck with cards held least well: its weakest, weakest first (the backend's studyStart with cram)
@@ -37,12 +39,17 @@ struct CramView: View {
     @State private var problem: String?
     @State private var pdf: PdfOpen?
     @State private var preview: URL?
+    /// its grade forecast (Exams' gradeForecast), "Forecast: Likely 6 (5 to 6)." under the lede; nil on a core without it
+    @State private var forecast: String?
 
     var body: some View {
         List {
             if let c = cram {
                 Section {
                     Text(lede(c)).font(.nx(.body)).accessibilityIdentifier("cram-lede")
+                    if let forecast {
+                        Text("Forecast: **\(forecast)**.").font(.nx(.callout)).foregroundStyle(.secondary).accessibilityIdentifier("cram-forecast")
+                    }
                 }
                 if let w = c.why {
                     Section {
@@ -51,11 +58,11 @@ struct CramView: View {
                             .accessibilityIdentifier("cram-why")
                     }
                 }
-                items("Redo your mistakes", "first: they are the marks you know you can lose", c.redo, icon: "arrow.counterclockwise", key: "redo")
+                if CramRedo.shows(redo: c.redo.count, count: c.mistakes) { redoSection(c) }
                 items("Your weakest topics", "from your own marked practice", c.weak, icon: "gauge.with.dots.needle.33percent", key: "weak")
                 if c.cards > 0 {
                     Section {
-                        Label("\(c.cards) \(c.cards == 1 ? "card" : "cards") you hold least well", systemImage: "rectangle.on.rectangle")
+                        Label("\(c.cards) \(c.cards == 1 ? "card" : "cards") you hold least well: review them under Memorise", systemImage: "rectangle.on.rectangle")
                             .accessibilityIdentifier("cram-cards")
                         // each deck's weakest cards, weakest first, unscheduled (the laptop's "Go through the cards, weakest first")
                         ForEach(weakDecks, id: \.path) { w in
@@ -75,7 +82,7 @@ struct CramView: View {
                     } header: { SectionTitle(title: "Key formulas") } footer: { Text("What the exam gives you, so you know where each one is.") }
                 }
                 items("Last hours", nil, c.pages, icon: "lightbulb", key: "page")
-                if c.redo.isEmpty && c.weak.isEmpty && c.cards == 0 && c.booklet == nil && c.pages.isEmpty {
+                if c.redo.isEmpty && c.weak.isEmpty && c.cards == 0 && c.booklet == nil && c.pages.isEmpty && (c.mistakes?.total ?? 0) == 0 {
                     Text("Nothing to cram yet: practise a paper or review some cards in this subject and its weak spots show here.")
                         .font(.nx(.callout)).foregroundStyle(.secondary)
                 }
@@ -92,6 +99,7 @@ struct CramView: View {
         .fullScreenCover(item: $session) { box in
             ReviewView(session: box.session, workstreamId: workstreamId) { _ in session = nil }
         }
+        .task(id: "forecast-\(workstreamId)") { await loadForecast() }
         .quickLookPreview($preview)
         .pdfPage($pdf)
         .accessibilityIdentifier("cram")
@@ -117,6 +125,40 @@ struct CramView: View {
             } footer: {
                 if let footer { Text(footer) }
             }
+        }
+    }
+
+    /// Redo your mistakes: Go through them first whenever the subject has any mistake (one marked Hard today too, whose redo
+    /// waits three days), then the redo tiles; as the laptop's Cram.tsx since Dec 7.
+    @ViewBuilder
+    private func redoSection(_ c: Cram) -> some View {
+        Section {
+            if let m = c.mistakes, m.total > 0 {
+                NavigationLink { MistakesGo(workstreamId: workstreamId) } label: {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Go through them").font(.nx(.body, .semibold))
+                            Text(CramRedo.line(m)).font(.nx(.caption)).foregroundStyle(.secondary)
+                        }
+                    } icon: { Image(systemName: "play.fill") }
+                }
+                .accessibilityIdentifier("cram-through")
+            }
+            ForEach(c.redo, id: \.self) { x in
+                link(x) {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(x.label)
+                            if !x.sub.isEmpty { Text(x.sub).font(.nx(.caption)).foregroundStyle(.secondary) }
+                        }
+                    } icon: { Image(systemName: "arrow.counterclockwise") }
+                }
+                .accessibilityIdentifier("cram-redo")
+            }
+        } header: {
+            SectionTitle(title: "Redo your mistakes")
+        } footer: {
+            Text("first: they are the marks you know you can lose")
         }
     }
 
@@ -157,6 +199,20 @@ struct CramView: View {
     static let tip = ["careless": "check units, signs and significant figures before moving on", "didnt-know": "go through your weakest topics below first",
                       "command-term": "underline the command term and answer exactly that", "time": "keep to about a minute a mark, and come back to the ones you skip"]
 
+    /// The subject's forecast line, off the main thread (the laptop's Cram head: a guide, not the real grade).
+    private func loadForecast() async {
+        let folder = store.folder
+        let id: String = workstreamId
+        let v: JSONValue? = try? await Task.detached(priority: .utility) { () throws -> JSONValue in
+            try SharedBackend.shared.call("gradeForecast", [("id", .string(id))], folder: folder)
+        }.value
+        guard let v else { forecast = nil; return }
+        let rows: [GradeForecast.Row] = GradeForecast.read(v)
+        var line: String?
+        for r in rows where r.id == id { line = GradeForecast.likelyLine(r) }
+        forecast = line
+    }
+
     private func load() async {
         let folder = store.folder, id = workstreamId
         let got = await Task.detached(priority: .userInitiated) {
@@ -164,7 +220,10 @@ struct CramView: View {
         }.value
         switch got {
         case .success(let v):
-            cram = Self.parse(v)
+            var c = Self.parse(v)
+            // a core whose cram doesn't count mistakes yet: the subject's mistake stack does (nil on a core without that too)
+            if c.mistakes == nil, let s = await MistakesView.read(id, folder: folder) { c.mistakes = CramRedo.of(s) }
+            cram = c
             problem = nil
         case .failure(let e):
             if cram == nil { problem = "Cram couldn't be read: \(e)" }
@@ -223,6 +282,7 @@ struct CramView: View {
         c.pages = list("pages")
         c.cards = Int(v["cards"]?.number ?? 0)
         if let b = v["booklet"], let path = b["path"]?.string { c.booklet = (path, b["title"]?.string ?? "Data booklet") }
+        c.mistakes = CramRedo.read(v)
         return c
     }
 }

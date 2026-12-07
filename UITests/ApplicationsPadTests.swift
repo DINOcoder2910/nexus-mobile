@@ -1,4 +1,4 @@
-// covers: Sources/Applications/**, NC/{Apps,AppsModel,AppsYaml,AppsResults,Unis,SchoolProfile,SiteFacts}.swift, Resources/Data/**
+// covers: Sources/Applications/**, NC/{Apps,AppsModel,AppsYaml,AppsResults,AppsSince,AppsDraft,Unis,SchoolProfile,SiteFacts}.swift, Resources/Data/**
 import XCTest
 
 /// Applications on the iPad (Nov 16 2026): from the sidebar, the Tracker side by side, a school's page in two columns with its menu and
@@ -89,6 +89,51 @@ final class ApplicationsPadTests: XCTestCase {
         shot("pad-apps-school-results-day")
         let result = app.buttons["school-result"].firstMatch
         if result.waitForExistence(timeout: 3) {
+            // deferred first (Dec 7): Since you applied, where this iPad's core has appsSince; Keep as a note makes the note
+            result.tap()
+            let deferred = app.buttons["Deferred"].firstMatch
+            XCTAssertTrue(deferred.waitForExistence(timeout: 5), "the result menu has no Deferred")
+            deferred.tap()
+            let since = app.descendants(matching: .any)["school-since"].firstMatch
+            if since.waitForExistence(timeout: 10) {
+                let keep = app.buttons["school-since-keep"].firstMatch
+                XCTAssertTrue(keep.waitForExistence(timeout: 5), "Since you applied has no Keep as a note")
+                keep.tap()
+                XCTAssertTrue(app.buttons["school-since-open"].firstMatch.waitForExistence(timeout: 10), "Keep didn't make Since I applied.md")
+                sleep(1)
+                shot("pad-apps-school-since")
+            } else {
+                // this iPad's core is older than the laptop's: no appsSince, so no card (it shows once the core is rebuilt)
+                sleep(1)
+                shot("pad-apps-school-since-older-core")
+            }
+            // round 6: the letter step's The facts brings Since you applied into view, and the midyear step's Draft it opens
+            // Claude with the ask written, for him to send (where this core keeps the steps' keys; an older one writes none)
+            let theFacts = app.buttons["school-task-since"].firstMatch
+            var stepTries = 0
+            while theFacts.exists && !theFacts.isHittable && stepTries < 4 { app.swipeUp(); stepTries += 1 }
+            if theFacts.waitForExistence(timeout: 3) {
+                theFacts.tap()
+                sleep(1)
+                shot("pad-apps-school-the-facts")
+                let draftIt = app.buttons["school-task-voice"].firstMatch
+                stepTries = 0
+                while draftIt.exists && !draftIt.isHittable && stepTries < 4 { app.swipeUp(); stepTries += 1 }
+                XCTAssertTrue(draftIt.exists, "the midyear step has no Draft it")
+                draftIt.tap()
+                let ask = app.descendants(matching: .any)["claude-input"].firstMatch
+                XCTAssertTrue(ask.waitForExistence(timeout: 10), "Draft it didn't open Claude")
+                XCTAssertTrue(((ask.value as? String) ?? "").contains("midyear grades"), "the ask isn't written: \(String(describing: ask.value))")
+                sleep(1)
+                shot("pad-apps-school-draft-it")
+                let closeClaude = app.buttons["claude-close"].firstMatch
+                if closeClaude.exists { closeClaude.tap() }
+                sleep(1)
+            } else {
+                shot("pad-apps-school-steps-older-core")
+            }
+            stepTries = 0
+            while !result.isHittable && stepTries < 6 { app.swipeDown(); stepTries += 1 }
             result.tap()
             let admitted = app.buttons["Admitted"].firstMatch
             XCTAssertTrue(admitted.waitForExistence(timeout: 5), "the result menu has no Admitted")

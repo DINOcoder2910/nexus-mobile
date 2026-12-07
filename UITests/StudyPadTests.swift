@@ -1,7 +1,7 @@
 // covers: Sources/Study/{StudyTools,StudyLibrary,ReviewView,UploadSheet,SheetsBrowser,StudyPage,ExamReadiness,PracticeView,StudyViews,UnitsUpdate}.swift, NC/{StudyDeck,StudyFSRS,StudyReviewFile,StudySession,StudySheets,StudyUnits,StudyUpload,Review,Cards,Chem,Tools}.swift, Sources/Tutor/TutorDrawer.swift, Resources/Tools/**, @rustcore
 import XCTest
 
-/// Study on the iPad (Nov 16 2026): a chemistry workstream's Study page (units, Memorize, tools, the practice sheets beside them), a
+/// Study on the iPad (Nov 16 2026): a chemistry workstream's Study page (units, Memorise, tools, the practice sheets beside them), a
 /// theme's units and a unit, Practice classifying, the VSEPR chart, Enthalpies and Molecules on their own screens, and Upload a sheet
 /// with the demo's canned Claude answer (-NexusStudyUploadDemo). The screenshots ("pad-study-…") are printed in the ui-check log.
 /// Skips itself on the iPhone.

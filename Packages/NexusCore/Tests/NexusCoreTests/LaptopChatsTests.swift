@@ -51,4 +51,19 @@ final class LaptopChatsTests: XCTestCase {
         XCTAssertEqual(LaptopChats.kindOf("i12"), "interview")
         XCTAssertEqual(LaptopChats.kindOf("c12"), "main")
     }
+
+    /// The one box finds an earlier chat by its words, as the laptop's Ctrl K (claudechats.rs `list` with `q`): the title or any
+    /// message, case aside, newest first; what he typed is matched as he typed it (`shown`).
+    func testEarlierChatsAreFoundByTheirWords() {
+        let all = LaptopChats.withWords(dir, kind: "main")
+        XCTAssertEqual(all.map(\.chat.id), ["c1765200000000", "c1765100000000"])
+        XCTAssertEqual(LaptopChats.matching(all, "  FRIDAY ").map(\.id), ["c1765100000000"], "a message's words, case aside")
+        XCTAssertEqual(LaptopChats.matching(all, "chemistry week").map(\.id), ["c1765100000000"], "the title")
+        XCTAssertEqual(LaptopChats.matching(all, "hi").map(\.id), ["c1765200000000"], "a chat with no title, by its message")
+        XCTAssertEqual(LaptopChats.matching(all, "plan", limit: 1).map(\.id), ["c1765100000000"])
+        XCTAssertEqual(LaptopChats.matching(all, "  "), [])
+        XCTAssertEqual(LaptopChats.matching(all, "northwestern"), [], "another kind's chat isn't in main's list")
+        let v = try? JSONValue.parse(#"{"title":"T","msgs":[{"who":"you","text":"long prompt with context","shown":"What I typed"},{"who":"claude","text":"An Answer"}]}"#)
+        XCTAssertEqual(v.map { LaptopChats.words($0) }, "t\nwhat i typed\nan answer")
+    }
 }

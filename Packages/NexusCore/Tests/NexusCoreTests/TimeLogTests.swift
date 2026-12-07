@@ -104,4 +104,73 @@ final class TimeLogTests: XCTestCase {
         XCTAssertEqual(TimeLog.deviceWords("iphone"), "the iPhone")
         XCTAssertEqual(TimeLog.file(device: "ipad", start: TimeLog.date("2026-11-16 10:00")!), "time/ipad/2026-11.yaml")
     }
+
+    /// "<1m" where space is tight, and the streak line: the Study habit's own streak, else days in a row with 30 minutes or more
+    /// (yesterday back, plus today once it has met it), as the laptop's time.rs and TimeExtras.tsx.
+    func testShortWordsAndTheStreak() {
+        XCTAssertEqual([0, 30, 59, 60, 80 * 60].map { TimeLog.spentShort(TimeInterval($0)) }, ["", "<1m", "<1m", "1m", "1h 20m"])
+        // a subject's total against its goal: "0m / 3h" before the first second, then as spentShort
+        XCTAssertEqual(TimeLog.spentOrZero(0), "0m")
+        XCTAssertEqual(TimeLog.spentOrZero(30), "<1m")
+        XCTAssertEqual(TimeLog.spentOrZero(4800), "1h 20m")
+        func at(_ day: Int, _ h: Int, _ m: Int = 0) -> String {
+            TimeLog.stamp(Days.calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: h, minute: m))!)
+        }
+        // Dec 4, 5 and 6 with 40 minutes each, Dec 3 with only 10: three days in a row up to yesterday; today has 5 minutes so far
+        var all: [TimeLog.Entry] = [TimeLog.Entry(task: "a", start: at(3, 10), end: at(3, 10, 10))]
+        for d in 4...6 { all.append(TimeLog.Entry(task: "a", start: at(d, 10), end: at(d, 10, 40))) }
+        all.append(TimeLog.Entry(task: "a", start: at(7, 9), end: at(7, 9, 5)))
+        let now = Days.calendar.date(from: DateComponents(year: 2026, month: 12, day: 7, hour: 12))!
+        XCTAssertEqual(TimeLog.dayStreak(all, today: "2026-12-07", startHour: 4, now: now), 3)
+        // today reaching 30 minutes makes it four
+        all.append(TimeLog.Entry(task: "a", start: at(7, 10), end: at(7, 10, 30)))
+        XCTAssertEqual(TimeLog.dayStreak(all, today: "2026-12-07", startHour: 4, now: now), 4)
+        XCTAssertEqual(TimeLog.dayStreak([], today: "2026-12-07", startHour: 4, now: now), 0)
+        XCTAssertEqual(TimeLog.streakLine(studyHabit: nil, entries: all, today: "2026-12-07", now: now), "4 days in a row with 30 minutes or more")
+        let weekly = HabitBoard.Habit(id: "s", name: "Study", kind: "study", goal: 180, perWeek: true, streak: 3)
+        XCTAssertEqual(TimeLog.streakLine(studyHabit: weekly, entries: [], today: "2026-12-07"), "3 weeks in a row at your goal")
+        let daily = HabitBoard.Habit(id: "s", name: "Study", kind: "study", goal: 180, streak: 1)
+        XCTAssertEqual(TimeLog.streakLine(studyHabit: daily, entries: [], today: "2026-12-07"), "1 day in a row at your goal")
+    }
+
+    /// Join on a study group's session asks "Counts toward…" (the laptop's useStudySubjects): classes and projects in sidebar order,
+    /// none parked, done or of another kind, the one studied last first.
+    func testSessionSubjects() {
+        func ws(_ id: String, _ group: String, kind: String?, status: String = "active") -> Workstream {
+            Workstream(id: id, name: id.uppercased(), kind: kind, color: nil, status: status, aliases: [], folder: group + "/" + id, group: group)
+        }
+        var s = Snapshot(root: URL(fileURLWithPath: "/tmp"))
+        let subjects: [Workstream] = [
+            ws("chem", "classes", kind: "class"), ws("phys", "classes", kind: "class"), ws("art", "classes", kind: "class", status: "parked"),
+            ws("robot", "projects", kind: "project"), ws("old", "projects", kind: "project", status: "done"),
+            ws("mit", "applications", kind: "school"), ws("pat", "people", kind: "person"),
+        ]
+        for w in subjects { s.workstreams[w.id] = w }
+        s.groups = [
+            WorkGroup(id: "classes", label: "Classes", order: 1, color: nil, kind: "class", defaultWorkstream: nil, workstreams: ["chem", "phys", "art"]),
+            WorkGroup(id: "projects", label: "Projects", order: 2, color: nil, kind: "project", defaultWorkstream: nil, workstreams: ["robot", "old"]),
+            WorkGroup(id: "applications", label: "Applications", order: 3, color: nil, kind: "school", defaultWorkstream: nil, workstreams: ["mit"]),
+            WorkGroup(id: "people", label: "People", order: 4, color: nil, kind: "person", defaultWorkstream: nil, workstreams: ["pat"]),
+        ]
+        var task = NexusTask(id: "t1", title: "Lab write-up", file: "classes/phys/tasks.yaml", workstream: "phys")
+        task.order = 1
+        s.tasks["t1"] = task
+        // nothing timed yet: sidebar order
+        XCTAssertEqual(TimeLog.sessionSubjects(s, entries: []).map(\.id), ["chem", "phys", "robot"])
+        // the newest session was on a task of Physics: Physics first
+        let older = TimeLog.Entry(task: "study:robot", title: "Robot", start: "2026-11-16T09:00:00+05:30", end: "2026-11-16T10:00:00+05:30")
+        let newer = TimeLog.Entry(task: "t1", title: "Lab write-up", start: "2026-11-16T11:00:00+05:30", end: "2026-11-16T11:30:00+05:30")
+        XCTAssertEqual(TimeLog.lastSubject([newer, older], tasks: s.tasks), "phys")
+        XCTAssertEqual(TimeLog.sessionSubjects(s, entries: [newer, older]).map(\.id), ["phys", "chem", "robot"])
+        // a `study:<id>` session counts by its subject; a words-only `study:` one and a gone task don't count
+        let words = TimeLog.Entry(task: "study:", title: "Group study", start: "2026-11-16T13:00:00+05:30", end: "2026-11-16T13:30:00+05:30")
+        let gone = TimeLog.Entry(task: "zz", title: "Gone", start: "2026-11-16T14:00:00+05:30")
+        let robot = TimeLog.Entry(task: "study:robot", title: "Robot", start: "2026-11-16T12:00:00+05:30", end: "2026-11-16T12:30:00+05:30")
+        XCTAssertEqual(TimeLog.sessionSubjects(s, entries: [older, newer, robot, words, gone]).map(\.id), ["robot", "chem", "phys"])
+        // a parked subject studied last stays out; at most `limit`
+        let art = TimeLog.Entry(task: "study:art", title: "Art", start: "2026-11-16T15:00:00+05:30", end: "2026-11-16T15:30:00+05:30")
+        XCTAssertEqual(TimeLog.sessionSubjects(s, entries: [art]).map(\.id), ["chem", "phys", "robot"])
+        XCTAssertEqual(TimeLog.sessionSubjects(s, entries: [], limit: 2).map(\.id), ["chem", "phys"])
+        XCTAssertNil(TimeLog.lastSubject([words, gone], tasks: s.tasks))
+    }
 }

@@ -55,6 +55,16 @@ final class PersonPageTests: XCTestCase {
         XCTAssertEqual(PersonPage.theyOwe(tasks, names: ["Ana"]).map(\.id), [])
     }
 
+    /// The card's "Waiting on <name>" calls them as the laptop's Person.tsx does: a title keeps the whole name, else the first name.
+    func testWaitingOnCallsThemByName() {
+        XCTAssertEqual(PersonPage.waitingHeading("Ms Rivera"), "Waiting on Ms Rivera")
+        XCTAssertEqual(PersonPage.waitingHeading("Mr. Lopez"), "Waiting on Mr. Lopez")
+        XCTAssertEqual(PersonPage.waitingHeading("Coach Dale"), "Waiting on Coach Dale")
+        XCTAssertEqual(PersonPage.waitingHeading("Ana Lopez"), "Waiting on Ana")
+        XCTAssertEqual(PersonPage.waitingHeading(" Ana "), "Waiting on Ana")
+        XCTAssertEqual(PersonPage.callThem(""), "")
+    }
+
     func testLastContactWords() {
         XCTAssertEqual(PersonPage.ago("2026-12-07", today: "2026-12-07"), "Today")
         XCTAssertEqual(PersonPage.ago("2026-12-06", today: "2026-12-07"), "Yesterday")

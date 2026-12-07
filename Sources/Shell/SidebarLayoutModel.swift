@@ -131,7 +131,7 @@ enum PinTarget {
         case .place(let id):
             let map: [String: Screen] = ["home": .home, "today": .today, "planner": .planner, "tasks": .tasks, "calendar": .calendar,
                                          "applications": .applications, "inbox": .inbox, "recordings": .recordings, "drop": .drop, "mail": .mail,
-                                         "ideas": .ideas, "time": .time, "settings": .settings]
+                                         "ideas": .ideas, "time": .time, "settings": .settings, "habits": .habits]
             guard let s = map[id] else { return nil }
             self = .screen(s, tab: nil)
         case .subject(let id, let view, let at):

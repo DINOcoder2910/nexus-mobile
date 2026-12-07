@@ -36,6 +36,8 @@ struct SchoolPage: View {
     @State private var editingResultsDay = false
     @State private var resultsDayText = ""
     @State private var resultsAtText = ""
+    /// bumped to bring Since you applied into view (a letter step's The facts, or the task panel's Since you applied)
+    @State private var jumpSince = 0
 
     var body: some View {
         let data = AppsData.shared
@@ -73,21 +75,33 @@ struct SchoolPage: View {
     @ViewBuilder
     private func content(_ s: School, _ m: AppsModel) -> some View {
         let r = row(m, s)
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                header(s, m, r)
-                outcome(s)
-                if size == .regular {
-                    HStack(alignment: .top, spacing: 14) {
-                        VStack(alignment: .leading, spacing: 14) { work(s, m) }.frame(maxWidth: .infinity, alignment: .top)
-                        VStack(alignment: .leading, spacing: 14) { facts(s, m, r) }.frame(maxWidth: .infinity, alignment: .top)
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    header(s, m, r)
+                    outcome(s)
+                    if size == .regular {
+                        HStack(alignment: .top, spacing: 14) {
+                            VStack(alignment: .leading, spacing: 14) { work(s, m) }.frame(maxWidth: .infinity, alignment: .top)
+                            VStack(alignment: .leading, spacing: 14) { facts(s, m, r) }.frame(maxWidth: .infinity, alignment: .top)
+                        }
+                    } else {
+                        work(s, m)
+                        facts(s, m, r)
                     }
-                } else {
-                    work(s, m)
-                    facts(s, m, r)
                 }
+                .padding(size == .regular ? 20 : 14)
             }
-            .padding(size == .regular ? 20 : 14)
+            .onChange(of: jumpSince) { _, _ in
+                withAnimation(Kit.spring) { proxy.scrollTo("school-since", anchor: .top) }
+            }
+            .task(id: "\(s.id)|since") {
+                // opened from a letter step's Since you applied: its facts come a moment after the page, so wait for them once
+                guard AppsData.shared.sinceFor == s.id else { return }
+                AppsData.shared.sinceFor = nil
+                try? await Task.sleep(for: .milliseconds(700))
+                jumpSince += 1
+            }
         }
         .refreshable { store.reload() }
         .navigationTitle(s.short)
@@ -246,6 +260,11 @@ struct SchoolPage: View {
                 }
                 if AppsResults.waitsForResult(d) && (rday != nil || (canResultsDay && store.snapshot.readOnlyReason == nil)) {
                     resultsDayRow(s, rday)
+                }
+                // deferred or waitlisted: what's new since applying, for his letter (shown once this core has appsSince)
+                if AppsSince.shows(result: d?.result) {
+                    SinceAppliedPart(school: s)
+                        .id("school-since")
                 }
                 Divider()
                 HStack(spacing: 10) {
@@ -477,7 +496,11 @@ struct SchoolPage: View {
         let tasks = snap.order.compactMap { snap.tasks[$0] }.filter { $0.workstream == s.id && !$0.done && !$0.someday }
         AppsCard(title: "Tasks", count: tasks.count, action: ("Add", { store.capture = .init(workstream: s.id, parent: nil, plan: nil) })) {
             if tasks.isEmpty { Text("Nothing open.").font(.nx(.subheadline)).foregroundStyle(.secondary) }
-            ForEach(tasks.prefix(12)) { t in TaskRow(task: t, showWorkstream: false, showCrumb: false, compact: true) }
+            let result: String? = AppsResults.decision(s.raw)?.result
+            ForEach(tasks.prefix(12)) { t in
+                TaskRow(task: t, showWorkstream: false, showCrumb: false, compact: true)
+                stepButton(t, s, result: result)
+            }
             if tasks.count > 12 { Button("All \(tasks.count) tasks") { go(.workstream(s.id)) }.font(.nx(.subheadline)) }
         }
 
@@ -530,6 +553,28 @@ struct SchoolPage: View {
                     }
                 }
             }
+        }
+    }
+
+    /// Under a next step, as the laptop's school page has it: a word to the counsellor gets Draft it (Claude opens with the ask
+    /// filled in, for him to send and then edit; Nexus never sends it), the letter of continued interest gets The facts (Since
+    /// you applied, on this page).
+    @ViewBuilder
+    private func stepButton(_ t: NexusTask, _ s: School, result: String?) -> some View {
+        if AppsDraft.drafts(step: t.step) && !t.done {
+            Button { CounsellorDraft.open(t, store: store) } label: {
+                Label("Draft it", systemImage: "square.and.pencil").font(.nx(.caption, .semibold))
+            }
+            .buttonStyle(KitButtonStyle(kind: .tone, small: true))
+            .padding(.leading, 34)
+            .accessibilityIdentifier("school-task-voice")
+        } else if AppsDraft.letter(step: t.step, result: result) && !t.done {
+            Button { jumpSince += 1 } label: {
+                Label("The facts", systemImage: "graduationcap").font(.nx(.caption, .semibold))
+            }
+            .buttonStyle(KitButtonStyle(kind: .tone, small: true))
+            .padding(.leading, 34)
+            .accessibilityIdentifier("school-task-since")
         }
     }
 
@@ -855,6 +900,39 @@ struct AddEssaySheet: View {
 // MARK: - the counsellor's words
 
 /// Lines of the meeting notes (a person's dated notes, "2026-10-01 meeting.md") that name the school, newest first.
+/// A decision step's word to the counsellor (Draft it, on the school page and in the task's panel): the laptop's ask, its "To:"
+/// line from the counsellor's People page (a person whose role says counsellor), opened in Claude ready to send. The draft is his
+/// to edit and send; nothing is sent from here.
+enum CounsellorDraft {
+    @MainActor
+    static func ask(_ t: NexusTask, store: NexusStore) -> String? {
+        guard let step = t.step, let ws = t.workstream, let s = AppsData.shared.model(store).school(ws) else { return nil }
+        let d = AppsResults.decision(s.raw)
+        let round: String = d?.round ?? s.round ?? ""
+        return AppsDraft.ask(step: step, title: t.title, school: s.short, result: d?.result ?? "", round: round, counsellor: counsellor(store))
+    }
+
+    @MainActor
+    static func open(_ t: NexusTask, store: NexusStore) {
+        guard let words = ask(t, store: store) else { return }
+        ClaudeChatSession.open(looking: "Applications", draft: words)
+    }
+
+    /// The People pages (workstreams of kind person) with their role and `people:` (names, addresses), read from their files.
+    @MainActor
+    static func counsellor(_ store: NexusStore) -> AppsDraft.Counsellor? {
+        var pages: [(name: String, role: String, people: [String])] = []
+        for w in store.snapshot.workstreams.values where w.kind == "person" {
+            let text: String = DataFolder.text(store.folder, w.folder + "/workstream.yaml") ?? ""
+            let yaml = (try? TaskFile.settings(text)) ?? [:]
+            let role: String = TaskFile.string(yaml["role"]) ?? ""
+            pages.append((name: w.name, role: role, people: TaskFile.list(yaml["people"])))
+        }
+        pages.sort { $0.name < $1.name }
+        return AppsDraft.counsellor(pages)
+    }
+}
+
 enum CounsellorAdvice {
     struct Line { var line, who, date: String }
 
