@@ -229,6 +229,11 @@ struct RecordingPage: View {
     @State private var waitHint: String?
     /// the promise whose "Pick a day" calendar is open (its place in the list)
     @State private var pickingWait: Int?
+    /// Claude's new notes on a filed recording (proposal-update.json) beside what was filed (proposal.json as it is on disk), and
+    /// whether this device's core takes them (recordingUpdate): the read-again card (ReadAgainCard.swift)
+    @State private var update: JSONValue?
+    @State private var filedReading: JSONValue?
+    @State private var canUpdate = false
 
     private var folder: URL { store.folder.appendingPathComponent(path) }
 
@@ -246,6 +251,10 @@ struct RecordingPage: View {
                 }
                 if filed == nil, proposal != nil { review }
                 if let f = filed, let p = proposal { filedSection(p, f) }
+                if filed != nil, let u = update, let o = filedReading {
+                    ReadAgainSection(path: path, old: o, new: u, can: canUpdate) { load() }
+                        .id(u.pretty)
+                }
                 if !notes.isEmpty || !m.boards.isEmpty { writtenSection(m) }
                 if m.kind == .lesson, transcript != nil { ClassCoversSection(path: path, found: $covers) }
                 if !m.pins.isEmpty || !(proposal?.moments.isEmpty ?? true) { momentsSection(m) }
@@ -263,6 +272,10 @@ struct RecordingPage: View {
             covers = await ClassCoversSection.load(path: path, folder: store.folder)
         }
         .onChange(of: rec.version) { _, _ in load() }
+        .task(id: path) {
+            let folder = store.folder
+            canUpdate = await Task.detached(priority: .utility) { SharedBackend.shared.knows("recordingUpdate", folder: folder) }.value
+        }
         .onDisappear { player?.pause() }
         .sheet(item: Binding(get: { dateSheet.map { DateItem(d: $0) } }, set: { dateSheet = $0?.d })) { item in
             HeardDateSheet(store: calendar.ek, date: item.d) { dateSheet = nil; calendar.reloadCalendars() }.ignoresSafeArea()
@@ -680,6 +693,8 @@ struct RecordingPage: View {
         filed = json(Recordings.filedFile).flatMap { Recordings.Filed(json: $0) }
         // a proposal being edited stays as edited until it is accepted
         if proposal == nil || filed != nil { proposal = json(Recordings.proposalFile).flatMap { Recordings.Proposal(json: $0) } }
+        filedReading = filed == nil ? nil : json(Recordings.proposalFile)
+        update = filed == nil ? nil : json(RecordingUpdate.file)
         if player == nil, let m = meta {
             let media = folder.appendingPathComponent(m.video ?? m.audio)
             let url = FileManager.default.fileExists(atPath: media.path) ? media : folder.appendingPathComponent(m.audio)
