@@ -247,6 +247,10 @@ struct SchoolPage: View {
                 if AppsResults.waitsForResult(d) && (rday != nil || (canResultsDay && store.snapshot.readOnlyReason == nil)) {
                     resultsDayRow(s, rday)
                 }
+                // deferred or waitlisted: what's new since applying, for his letter (shown once this core has appsSince)
+                if AppsSince.shows(result: d?.result) {
+                    SinceAppliedPart(school: s)
+                }
                 Divider()
                 HStack(spacing: 10) {
                     Text("Portal").font(.nx(.subheadline))

@@ -1,4 +1,4 @@
-// covers: Sources/Applications/**, NC/{Apps,AppsModel,AppsYaml,AppsResults,Unis,SchoolProfile,SiteFacts}.swift, Resources/Data/**
+// covers: Sources/Applications/**, NC/{Apps,AppsModel,AppsYaml,AppsResults,AppsSince,Unis,SchoolProfile,SiteFacts}.swift, Resources/Data/**
 import XCTest
 
 /// Applications on the iPhone (Nov 16 2026): from More, the Tracker (runway, essays, write order), a school's page with its menu and
@@ -85,6 +85,26 @@ final class ApplicationsPhoneTests: XCTestCase {
         shot("phone-apps-school-results-day")
         let result = app.buttons["school-result"].firstMatch
         if result.waitForExistence(timeout: 3) {
+            // deferred first (Dec 7): Since you applied, where this iPhone's core has appsSince; Keep as a note makes the note
+            result.tap()
+            let deferred = app.buttons["Deferred"].firstMatch
+            XCTAssertTrue(deferred.waitForExistence(timeout: 5), "the result menu has no Deferred")
+            deferred.tap()
+            let since = app.descendants(matching: .any)["school-since"].firstMatch
+            if since.waitForExistence(timeout: 10) {
+                let keep = app.buttons["school-since-keep"].firstMatch
+                XCTAssertTrue(keep.waitForExistence(timeout: 5), "Since you applied has no Keep as a note")
+                if !keep.isHittable { app.swipeUp() }
+                keep.tap()
+                XCTAssertTrue(app.buttons["school-since-open"].firstMatch.waitForExistence(timeout: 10), "Keep didn't make Since I applied.md")
+                sleep(1)
+                shot("phone-apps-school-since")
+                if !result.isHittable { app.swipeDown() }
+            } else {
+                // this iPhone's core is older than the laptop's: no appsSince, so no card (it shows once the core is rebuilt)
+                sleep(1)
+                shot("phone-apps-school-since-older-core")
+            }
             result.tap()
             let admitted = app.buttons["Admitted"].firstMatch
             XCTAssertTrue(admitted.waitForExistence(timeout: 5), "the result menu has no Admitted")
