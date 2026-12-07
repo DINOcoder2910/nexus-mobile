@@ -175,7 +175,7 @@ final class CalendarStore {
             let start = Calendar.current.date(byAdding: .minute, value: a, to: day) ?? day
             let end = Calendar.current.date(byAdding: .minute, value: b, to: day) ?? start
             out.append(CalEvent(id: "timetable|\(p.day)|\(n)", event: nil, title: p.slot.title, start: start, end: end, allDay: false,
-                                color: Self.color(hex: p.slot.color ?? Timetable.color), calendarName: "Timetable", location: p.slot.place))
+                                color: Self.color(hex: p.slot.color ?? Timetable.color), calendarName: "Timetable", location: p.slot.place, block: false))
         }
         return out
     }
