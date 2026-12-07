@@ -385,6 +385,16 @@ struct MsgChat: View {
     @ViewBuilder private func bubble(_ m: MsgItem) -> some View {
         if m.system {
             Label(m.text, systemImage: m.call ? "phone" : "info.circle").font(.nx(.caption)).foregroundStyle(m.missed ? Theme.late : Kit.muted).padding(.vertical, 4)
+        } else if let ses = m.session, !m.deleted {
+            // a study session's card stands on its own (not one combined bubble), so its Join is a button of its own
+            VStack(alignment: m.mine ? .trailing : .leading, spacing: 3) {
+                if !m.mine { Text(m.name).font(.nx(.caption, .semibold)).foregroundStyle(Kit.muted) }
+                MsgSessionBody(conv: conv, id: m.id, session: ses)
+                    .padding(.horizontal, 11).padding(.vertical, 7)
+                    .background(RoundedRectangle(cornerRadius: 14).fill(m.mine ? Kit.accentWash : Kit.paper))
+                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(Kit.line, lineWidth: m.mine ? 0 : 1))
+            }
+            .frame(maxWidth: .infinity, alignment: m.mine ? .trailing : .leading)
         } else {
             VStack(alignment: m.mine ? .trailing : .leading, spacing: 3) {
                 VStack(alignment: .leading, spacing: 4) {
@@ -987,5 +997,50 @@ struct MsgListBody: View {
         }
         .frame(minWidth: 220, maxWidth: 360, alignment: .leading)
         .accessibilityElement(children: .contain).accessibilityIdentifier("msg-list")
+    }
+}
+
+/// A study group's session (the laptop's friends/session.tsx): the shared countdown and who's in; Join starts this device's timer
+/// as a focus to the session's end and says so in the chat (`rsvp`).
+struct MsgSessionBody: View {
+    var conv: String
+    var id: String
+    var session: MsgSession
+    @Environment(NexusStore.self) private var store
+    @State private var msg = MessagesService.shared
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { ctx in
+            let now: Double = ctx.date.timeIntervalSince1970 * 1000
+            let live: Bool = session.left(now: now) > 0
+            let inIt: Bool = session.going.contains(msg.me)
+            HStack(spacing: 10) {
+                Image(systemName: "timer").foregroundStyle(Theme.accent).frame(width: 30, height: 30).background(RoundedRectangle(cornerRadius: 8).fill(Theme.accent.opacity(0.14)))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(session.title).font(.nx(.subheadline, .semibold))
+                    Text(session.line(now: now)).font(.nx(.caption)).monospacedDigit().foregroundStyle(Kit.muted).accessibilityIdentifier("msg-session-left")
+                }
+                Spacer(minLength: 6)
+                if live && inIt {
+                    Label("In", systemImage: "checkmark").font(.nx(.caption, .semibold)).foregroundStyle(Kit.faint).accessibilityIdentifier("msg-session-in")
+                } else if live {
+                    Button("Join") { join(now: now) }
+                        .font(.nx(.caption, .semibold)).buttonStyle(.bordered).accessibilityIdentifier("msg-session-join")
+                }
+            }
+        }
+        .frame(minWidth: 220, maxWidth: 360, alignment: .leading)
+        .accessibilityElement(children: .contain).accessibilityIdentifier("msg-session")
+    }
+
+    /// my timer runs to the session's end (the running one becomes that focus), and the group sees I'm in
+    private func join(now: Double) {
+        let mins = session.joinMinutes(now: now)
+        if TimeTracker.shared.current != nil {
+            TimeTracker.shared.setFocus(mins, store: store)
+        } else {
+            TimeTracker.shared.start(title: session.title, goal: mins, store: store)
+        }
+        Task { try? await msg.rsvp(conv, id, true) }
     }
 }

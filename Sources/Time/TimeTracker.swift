@@ -139,6 +139,20 @@ final class TimeTracker {
         if goal != nil { FocusMode.runShortcut(on: true) }
     }
 
+    /// A timer on words only (a study group's session joined in Messages), a focus of `goal` minutes: kept on `study:` with no
+    /// subject, as the laptop's `timeStart {title, goal}` writes it; every timer that runs stops first.
+    func start(title: String, goal: Int?, store: NexusStore) {
+        let now = Date()
+        let was = running
+        if !was.isEmpty { stopAll(was, at: now, store: store) }
+        var at = now
+        while entries.contains(where: { $0.task == Self.study && $0.start == TimeLog.stamp(at) }) { at = at.addingTimeInterval(1) }
+        let e = TimeLog.Entry(task: Self.study, title: title, start: TimeLog.stamp(at), goal: goal)
+        edit(TimeLog.file(device: Self.device, start: at), store: store) { TimeLog.append($0, device: Self.device, e) }
+        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        if goal != nil { FocusMode.runShortcut(on: true) }
+    }
+
     /// Stops every timer that runs (Undo on the bar: it runs on).
     func stop(store: NexusStore) {
         let list = running

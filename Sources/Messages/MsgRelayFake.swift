@@ -144,6 +144,14 @@ final class MsgRelayFake {
         }
         guard t == "text", e["kind"]?.string == "msg" else { return }
         let text = m["text"]?.string ?? ""
+        if text.lowercased().contains("study session") {
+            // she starts a 50-minute session in the chat (a study group's countdown anyone can join)
+            kyraGot.append(text)
+            try? await Task.sleep(for: .milliseconds(300))
+            let until: Double = Date().timeIntervalSince1970 * 1000 + 50 * 60_000
+            kyraSend(conv, .object([("t", .string("session")), ("title", .string("Chemistry unit 8")), ("mins", .number(50)), ("until", .number(until))]))
+            return
+        }
         if text.lowercased().contains("call me") {
             // she rings (a voice call; the call page shows it over the app)
             kyraGot.append(text)
