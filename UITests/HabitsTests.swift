@@ -1,4 +1,4 @@
-// covers: Sources/Habits/*.swift, Sources/Store/NexusStore.swift
+// covers: Sources/Habits/*.swift, Sources/Store/NexusStore.swift, NC/HabitBoard.swift
 import XCTest
 import UIKit
 
