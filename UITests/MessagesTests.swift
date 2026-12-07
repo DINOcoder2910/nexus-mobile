@@ -143,7 +143,9 @@ class MessagesTests: XCTestCase {
         XCTAssertTrue(element("msg-session-subject-none").exists, "and No subject")
         if !chem.isHittable && log.exists { log.swipeUp(velocity: .slow) }
         shot("messages-session-subject")
-        chem.tap()
+        // at its middle: the card's controls never read hittable (train 4 run 8: Join's hit point was {-1, -1} and the chip,
+        // in view and uncovered in the screenshot, failed "not hittable")
+        chem.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         XCTAssertTrue(element("msg-session-in").waitForExistence(timeout: 8), "I'm in once I joined")
         XCTAssertFalse(element("msg-session-subject-none").exists, "the subjects close once one is picked")
         shot("messages-session")

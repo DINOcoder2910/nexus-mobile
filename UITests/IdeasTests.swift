@@ -108,7 +108,6 @@ final class IdeasTests: XCTestCase {
         XCTAssertTrue(line.waitForExistence(timeout: 10), "no Roadmap at the top")
         XCTAssertEqual(line.label, "6 open asks: 1 waits on you, 2 with nobody on them, 1 ready to ship")
         XCTAssertTrue(app.staticTexts["Asks you: Should WhatsApp sheets go in the subject's Sheets too?"].firstMatch.exists, "the question waiting on him")
-        XCTAssertTrue(app.staticTexts["University bridge courses"].firstMatch.exists, "a later whose day came is with nobody on it")
         shot("roadmap-ipad-light")
         // his answer stays on the ask
         let ask = app.descendants(matching: .any)["roadmap.ask.rq1"].firstMatch
@@ -128,6 +127,10 @@ final class IdeasTests: XCTestCase {
         built.tap()
         XCTAssertTrue(app.staticTexts["6 open asks: 1 waits on you, 1 with nobody on it, 2 ready to ship"].firstMatch.waitForExistence(timeout: 10), "the line didn't move: \(line.label)")
         shot("roadmap-ipad-moved-light")
+        // last, as it scrolls: a later whose day came is with nobody on it, lower in the list (a List row off screen is never built)
+        let later = app.staticTexts["University bridge courses"].firstMatch
+        for _ in 0..<8 where !(later.exists && later.isHittable) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(later.exists, "a later whose day came is with nobody on it")
     }
 
     /// Ideas › Brain (-NexusTestBrain: BrainView.seed): what was kept by day, one opened in full, then People and topics and a
