@@ -21,6 +21,29 @@ final class ToolTests: XCTestCase {
         XCTAssertEqual(ToolCatalog.title("nexus:tool/other"), "other")
         XCTAssertEqual(ToolCatalog.title("../Lab/Titration curve.html"), "Titration curve")
         XCTAssertEqual(ToolCatalog.title("x.md"), "Tool")
+        XCTAssertEqual(ToolCatalog.title("nexus:tool/python"), "Python")
+    }
+
+    func testPythonIsShownButNeverOffered() {
+        XCTAssertFalse(ToolCatalog.tools.contains { $0.name == "python" })
+        XCTAssertNil(ToolCatalog.tool(named: "python"))
+        XCTAssertEqual(ToolCatalog.known(named: "python")?.title, "Python")
+        XCTAssertTrue(ToolCatalog.runsOnLaptop("nexus:tool/python"))
+        XCTAssertFalse(ToolCatalog.runsOnLaptop("nexus:tool/grapher"))
+        XCTAssertFalse(ToolCatalog.runsOnLaptop("python.html"))
+        let root = URL(fileURLWithPath: "/data")
+        let board = root.appendingPathComponent("notebooks/Maths/Fits.board")
+        XCTAssertEqual(ToolCatalog.pageURL(ToolCatalog.pythonSrc, board: board, root: root)?.path, "/data/.nexus-tools/python.html")
+    }
+
+    func testPythonShowsItsLastResultWhenItHasOne() {
+        let py = ToolCatalog.pythonSrc
+        XCTAssertTrue(ToolCatalog.showsPicture(src: py, show: "live", image: "files/Python 2026-12-07 1010.png"))
+        XCTAssertTrue(ToolCatalog.showsPicture(src: py, show: nil, image: "assets/py-a1.png"))
+        XCTAssertFalse(ToolCatalog.showsPicture(src: py, show: "picture", image: nil))
+        XCTAssertFalse(ToolCatalog.showsPicture(src: py, show: "live", image: ""))
+        XCTAssertFalse(ToolCatalog.showsPicture(src: "nexus:tool/grapher", show: "live", image: "files/g.png"))
+        XCTAssertTrue(ToolCatalog.showsPicture(src: "nexus:tool/grapher", show: "picture", image: "files/g.png"))
     }
 
     func testPageURLStaysInTheDataFolder() {

@@ -70,6 +70,7 @@ extension BoardController {
     /// Opens a card in the panel, bound to it.
     func useToolCard(_ id: String) {
         guard let it = content.items.first(where: { $0.id == id }), it.type == "tool" else { return }
+        if ToolCatalog.runsOnLaptop(it.src) { tell("Python runs on the laptop: press Run there.", brief: false); return }
         if it.string("show") == "picture" { tell("This card is a picture. Show it live first (… on the bar) to use it.", brief: false); return }
         openToolPanel(src: it.src ?? "", state: it.json["state"], card: readOnly ? nil : id)
     }
@@ -130,6 +131,8 @@ extension BoardController {
     /// The bar's buttons for a picked card: use it, and its menu.
     func toolCardButtons(_ it: BoardItem) -> [UIButton] {
         let id = it.id
+        // a Python card is run and shown by the laptop: nothing to use or switch here (its head says "Runs on the laptop")
+        if ToolCatalog.runsOnLaptop(it.src) { return [] }
         let live = it.string("show") != "picture"
         var actions: [UIMenuElement] = []
         if live {
