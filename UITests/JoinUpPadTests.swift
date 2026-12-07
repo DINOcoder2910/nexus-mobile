@@ -142,7 +142,9 @@ final class JoinUpPadTests: XCTestCase {
     /// Round 6 (R13): a task made from school mail (-NexusTestSchoolMail: From `nexus://schoolmail/<id>`) shows its From as that
     /// mail, with the envelope, and a tap says the laptop opens it (Outlook is there), instead of opening a place called schoolmail.
     func testSchoolMailFrom() {
-        launch(["-NexusTestSchoolMail"])
+        // the Undo bar's words stay 12 s (-NexusTestSlowToast): the tap on From itself took 6 to 7 s on CI while the panel closed,
+        // so a 5 s bar was gone before the check began (train 4 run 9)
+        launch(["-NexusTestSchoolMail", "-NexusTestSlowToast"])
         openTasks()
         let trip = app.staticTexts["Bring the signed trip form"].firstMatch
         var moves = 0
