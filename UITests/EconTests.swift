@@ -235,7 +235,8 @@ final class EconTests: XCTestCase {
         shot("pad-grades-fixed-\(mode)")
         // the score's keyboard can still be up, over the bar (train 3 run 4: "Failed to scroll to visible" on Undo)
         let hide = app.keyboards.buttons["Hide keyboard"].firstMatch
-        if hide.exists { hide.tap(); sleep(1) }
+        // a tap at its middle: XCUITest can't "scroll to visible" a keyboard key (train 3 run 6, kAXErrorCannotComplete)
+        if hide.exists { hide.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(1) }
         let undo = app.buttons["Undo"].firstMatch
         XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo after fixing a score")
         undo.tap()
