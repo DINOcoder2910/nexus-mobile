@@ -89,7 +89,17 @@ jobs:
           test -d "$APP/PlugIns/NexusLiveActivity.appex" || { echo "the Live Activity extension isn't in the app"; ls -la "$APP"; exit 1; }
           rm -rf Payload && mkdir -p Payload
           cp -R "$APP" Payload/
+          # the Live download also carries the HealthKit entitlement (Habits reads sleep from Apple Health): signed ad hoc so it is in
+          # the binary, where Sideloadly reads it and asks Apple for it on a free Apple ID. The plain .ipa stays as it was, since zsign
+          # re-signs it with the old profile, which has no Health. A failure here leaves the Live download without Health, not broken.
+          ( set +e
+            for x in Payload/NexusMobile.app/PlugIns/*.appex Payload/NexusMobile.app/Frameworks/*; do [ -e "$x" ] && codesign --force -s - "$x"; done
+            codesign --force -s - --entitlements tools/health/NexusHealth.entitlements Payload/NexusMobile.app
+          ) || echo "::warning::couldn't put the Health entitlement into NexusMobile-Live.ipa"
+          codesign -d --entitlements - Payload/NexusMobile.app 2>/dev/null | grep -q healthkit && echo "NexusMobile-Live.ipa can read Apple Health" || true
           zip -qry NexusMobile-Live.ipa Payload
+          rm -rf Payload && mkdir -p Payload
+          cp -R "$APP" Payload/
           rm -rf Payload/NexusMobile.app/PlugIns
           zip -qry NexusMobile.ipa Payload
           ls -la NexusMobile.ipa NexusMobile-Live.ipa

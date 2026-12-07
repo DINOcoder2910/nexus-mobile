@@ -353,6 +353,7 @@ struct Sidebar: View {
             out.append(.init(id: "youtube", screen: .youtube, title: "YouTube", icon: "play.rectangle", count: nil, ax: "sidebar-youtube"))
             if s.isDataFolder {
                 out.append(.init(id: "claude", screen: .claude, title: "Claude", icon: "sparkles", count: ClaudeChatSession.shared.conversation("main").pendingCount, ax: "sidebar-claude"))
+                out.append(.init(id: "habits", screen: .habits, title: "Habits", icon: "leaf", count: nil, ax: "sidebar-habits"))
             }
         }
         let order = layoutModel.layout.ordered(out.map(\.id))
@@ -972,6 +973,7 @@ struct Sidebar: View {
         items.append(.init(screen: .youtube, title: "YouTube", icon: "play.rectangle", id: "sidebar-youtube"))
         if s.isDataFolder {
             items.append(.init(screen: .time, title: "Time", icon: "timer"))
+            items.append(.init(screen: .habits, title: "Habits", icon: "leaf", id: "sidebar-habits"))
             items.append(.init(screen: .files(""), title: "Files", icon: "folder"))
         }
         items.append(.init(screen: .settings, title: "Settings", icon: "gearshape"))
