@@ -129,6 +129,8 @@ enum RecordingDemo {
                                       decisions: ["Quiz on Friday"], tasks: [.init(title: "Do the sheet", due: due, at: 12)],
                                       model: "claude-sonnet-5-5", made: Recordings.iso(start),
                                       waiting: [.init(title: "Post the quiz", who: "Ms Ito", take: true)])
+        // filed, so it is listed by the title filing gave it (RecordingFiler), not "Meeting" (train 4 run 8: no row of that name)
+        m.title = old.title
         var again = old
         again.summary = "Half-equations; the deadline for the sheet is Friday."
         again.tasks.append(.init(title: "Email Mr Hale about the deadline", at: 30))
