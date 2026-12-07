@@ -29,6 +29,12 @@ class Plan(unittest.TestCase):
         runs = [run(1, "schedule", (MAC, "in_progress", "11:00")), run(2, "push", (MAC, "in_progress", "09:00"))]
         self.assertEqual(plan(runs)[1]["id"], 2)
 
+    def test_a_pull_requests_run_is_kept_while_another_run_holds_a_mac(self):
+        runs = [dict(run(1, "push", (MAC, "in_progress", "11:00")), branch="train"),
+                dict(run(2, "push", (MAC, "in_progress", "09:00")), branch="feature")]
+        self.assertEqual(plan(runs, frozenset({"train"}))[1]["id"], 2)
+        self.assertEqual(plan(runs[:1], frozenset({"train"}))[1]["id"], 1)
+
     def test_runs_still_planning_or_without_a_mac_are_left_alone(self):
         runs = [run(1, "push", (LINUX, "in_progress", "10:00")), run(2, "push")]
         self.assertEqual(plan(runs), ([], None))

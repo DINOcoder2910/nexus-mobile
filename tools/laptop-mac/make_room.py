@@ -4,7 +4,8 @@
 The account runs at most 5 macOS jobs at once and GitHub has no priority between workflows: on Dec 7 2026 a release's
 Mac build waited about an hour behind iPad UI checks holding all 5. This runs on Linux beside the release's `mac` job.
 While that job is still queued it cancels UI check runs that only wait for a Mac (nothing lost), then, if the job still
-waits, the UI check run holding a Mac that started last (the least work lost; a scheduled full run last of all). Once
+waits, the UI check run holding a Mac that started last (the least work lost; a pull request's run, such as an iPad
+merge train, only when nothing else holds one, and a scheduled full run last of all). Once
 the release's job has a Mac, every cancelled run is started again (re-run), so no check is dropped.
 
   python3 tools/laptop-mac/make_room.py            (in the workflow: GH_TOKEN, GITHUB_REPOSITORY, GITHUB_RUN_ID)
@@ -25,9 +26,11 @@ def is_mac(job):
     return any("macos" in (l or "").lower() for l in job.get("labels") or [])
 
 
-def plan(runs):
-    """runs: [{id, event, jobs: [{labels, status, started_at}]}]. Returns (waiting, holder): the runs whose Mac jobs all
-    still wait for a Mac, and the one run holding a Mac to cancel if those aren't enough (None when there is none)."""
+def plan(runs, keep=frozenset()):
+    """runs: [{id, event, branch, jobs: [{labels, status, started_at}]}]. Returns (waiting, holder): the runs whose Mac jobs
+    all still wait for a Mac, and the one run holding a Mac to cancel if those aren't enough (None when there is none).
+    keep: branches with an open pull request (an iPad merge train): their runs holding a Mac are cancelled only when no
+    other run holds one, and a scheduled full run goes last of all."""
     waiting, holders = [], []
     for r in runs:
         macs = [j for j in r.get("jobs") or [] if is_mac(j)]
@@ -38,7 +41,7 @@ def plan(runs):
 
     def newest(r):
         started = [j.get("started_at") or "" for j in r["jobs"] if is_mac(j) and j.get("status") == "in_progress"]
-        return (r.get("event") != "schedule", max(started or [""]))
+        return (r.get("event") != "schedule", r.get("branch") not in keep, max(started or [""]))
 
     holder = max(holders, key=newest) if holders else None
     return waiting, holder
@@ -94,8 +97,9 @@ def main():
     start = time.time()
     time.sleep(FIRST_WAIT)
     cancelled = []
+    keep = frozenset(p["head"]["ref"] for p in gh(f"repos/{repo}/pulls?state=open&base=main&per_page=100"))
     while mac_job_waits(repo, me) and time.time() - start < GIVE_UP:
-        waiting, holder = plan(ui_runs(repo))
+        waiting, holder = plan(ui_runs(repo), keep)
         for r in waiting:
             cancel(repo, r, cancelled)
         if waiting:
