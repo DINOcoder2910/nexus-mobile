@@ -68,8 +68,9 @@ class StudyFriendsTests: XCTestCase {
         invite.typeText("https://g14.example.ts.net:8443#nx-test")
         element("msg-setup-go").tap()
         let study = element("msg-study-btn")
-        XCTAssertTrue(study.waitForExistence(timeout: 10), "joined: Study with friends in the toolbar")
-        study.tap()
+        XCTAssertTrue(study.waitForExistence(timeout: 10), "joined: Study with friends at the top of the chats")
+        // the iPad's sidebar can float over the row's left part (ci-lessons): tap its right end
+        study.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         let new = element("friends-new-btn")
         XCTAssertTrue(new.waitForExistence(timeout: 8), "Study with friends opens")
         shot("friends-1-none")
@@ -109,14 +110,14 @@ class StudyFriendsTests: XCTestCase {
 
     func testStillStudying() {
         launch(["-NexusTestTime", "-NexusTestCheckIn"])
-        let ask = app.alerts["Still studying?"]
+        let ask = app.alerts["Still studying?"].firstMatch
         XCTAssertTrue(ask.waitForExistence(timeout: 30), "the timer asks")
         XCTAssertTrue(ask.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Stop it at'")).firstMatch.exists, "unanswered for 25 minutes: stop it when it asked")
         shot("friends-6-still-studying")
-        ask.buttons["Yes, keep going"].tap()
+        ask.buttons["Yes, keep going"].firstMatch.tap()
         XCTAssertTrue(ask.waitForNonExistence(timeout: 5), "yes closes it")
         XCTAssertTrue(ask.waitForExistence(timeout: 20), "it asks again after the next stretch")
-        ask.buttons["Stop now"].tap()
+        ask.buttons["Stop now"].firstMatch.tap()
         XCTAssertTrue(ask.waitForNonExistence(timeout: 5), "stopped")
         sleep(8)
         XCTAssertFalse(ask.exists, "a stopped timer doesn't ask")
