@@ -30,7 +30,9 @@ struct UndoBar: View {
             .padding(.horizontal, 16)
             .transition(.move(edge: .bottom).combined(with: .opacity))
             .task(id: toast.id) {
-                try? await Task.sleep(for: .seconds(toast.offerParent == nil ? 5 : 8))
+                // UI checks (-NexusTestSlowToast) keep it 12 s: a simulator on CI can take longer than 5 s to reach Undo (train 3)
+                let secs = ProcessInfo.processInfo.arguments.contains("-NexusTestSlowToast") ? 12 : (toast.offerParent == nil ? 5 : 8)
+                try? await Task.sleep(for: .seconds(secs))
                 if store.toast?.id == toast.id { withAnimation { store.toast = nil } }
             }
         }

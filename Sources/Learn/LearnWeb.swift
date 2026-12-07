@@ -16,16 +16,32 @@ struct LearnView: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
+    /// what the page last asked of the app (its keys) and how many times it asked for Claude: unseen markers the UI check reads,
+    /// so a Claude that doesn't open says whether the ask never came, never opened, or opened where nothing shows it
+    @State private var lastAsk = ""
+    @State private var claudeAsks = 0
 
     var body: some View {
         LearnWebView(workstream: workstream, at: at, folder: store.folder, dark: scheme == .dark) { msg in handle(msg) }
             .ignoresSafeArea(.container, edges: .bottom)
             .navigationTitle(at.isEmpty ? "Learn" : "Workbench")
             .navigationBarTitleDisplayMode(.inline)
+            .overlay(alignment: .topLeading) { markers }
+    }
+
+    private var markers: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if !lastAsk.isEmpty { Text("asked \(lastAsk)").accessibilityIdentifier("learn-host") }
+            if claudeAsks > 0 { Text("Claude asked \(claudeAsks)").accessibilityIdentifier("learn-host-claude") }
+            if let key = ClaudeChatSession.shared.presented { Text("Claude open \(key)").accessibilityIdentifier("learn-claude-presented") }
+        }
+        .font(.system(size: 2)).opacity(0.02).allowsHitTesting(false)
     }
 
     private func handle(_ m: [String: Any]) {
+        lastAsk = m.keys.sorted().joined(separator: ",")
         if let words = m["claude"] as? String {
+            claudeAsks += 1
             // after the web view's tap has finished, as a SwiftUI button's open would be
             let looking = "Learn · \(workstream.name)"
             Task { @MainActor in ClaudeChatSession.open(conversation: "learn", looking: looking, draft: words) }
