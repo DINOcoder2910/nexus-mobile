@@ -45,6 +45,7 @@ struct GoAnywhereSheet: View {
         case mail(String)
         case mailSearch(String)
         case sayIt
+        case sortIt
     }
 
     struct Item: Identifiable {
@@ -220,6 +221,7 @@ struct GoAnywhereSheet: View {
         case .mail: return "go-mail"
         case .mailSearch: return "go-mail-search"
         case .sayIt: return "go-say-it"
+        case .sortIt: return "go-sort-it"
         case .screen(let s):
             if case .guide = s, it.id.hasPrefix("g:") { return "go-guide" }
             return "go-" + it.id.replacingOccurrences(of: ":", with: "-")
@@ -238,6 +240,7 @@ struct GoAnywhereSheet: View {
         out.append(newTask)
         if store.snapshot.isDataFolder {
             out.append(Item(id: "c:say-it", title: "Say it", sub: "talk a few things at once; Claude files the tasks and ideas", icon: "mic", act: .sayIt))
+            out.append(Item(id: "c:sort-it", title: "Capture anything", sub: "a photo, or anything said or typed; Nexus sorts it", icon: "camera.viewfinder", act: .sortIt))
         }
         return out
     }
@@ -270,6 +273,7 @@ struct GoAnywhereSheet: View {
         }
         place("ideas", "Ideas", "lightbulb", .ideas)
         place("time", "Time", "timer", .time, sub: "tracked time")
+        if s.isDataFolder { place("habits", "Habits", "leaf", .habits, sub: "streaks and goals, sleep beside study") }
         place("youtube", "YouTube", "play.rectangle", .youtube)
         place("search-boards", "Search boards", "magnifyingglass", .boardSearch, key: "app.notebooks", sub: "handwriting, typed words, PDFs")
         place("files", "Files", "folder", .files(""), sub: "the data folder")
@@ -537,6 +541,7 @@ struct GoAnywhereSheet: View {
             MailService.shared.searchNext = q
             go(.mail)
         case .sayIt: afterClose { store.sayIt = true }
+        case .sortIt: afterClose { store.sortIt = .init(camera: false) }
         }
     }
 
