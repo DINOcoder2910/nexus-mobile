@@ -4,10 +4,13 @@ import Foundation
 /// conversation is `tutor.json` beside a board's `board.json`, and what was drawn is ordinary board content. Either app carries a session
 /// on: plan mode resumes its Claude Code session, API mode sends the earlier turns back (text only).
 ///
-///     {"format": "nexus-tutor/1", "created": ISO, "title": "...", "sessionId": "<plan mode's session>" | null, "turns": [
+///     {"format": "nexus-tutor/1", "created": ISO, "title": "...", "subject"?: "<workstream id>", "sessionId": "<plan mode's session>" | null, "turns": [
 ///       {"at": ISO, "you": "what you asked", "reply": "Claude's reply as written (prose + <step> lines)", "mode": "plan" | "api",
 ///        "model": "...", "cost"?: dollars, "ms"?: until the first words}
 ///     ]}
+///
+/// `subject` (Dec 2026, optional): the class a session in notebooks/Tutor is studied under (the laptop's core/src/tutor/session.rs);
+/// written after the title only when there is one, kept through every save.
 public struct TutorSession: Equatable {
     public static let format = "nexus-tutor/1"
     public static let file = "tutor.json"
@@ -16,12 +19,14 @@ public struct TutorSession: Equatable {
 
     public var created: String
     public var title: String
+    /// The class (a workstream id) the session is studied under, if the laptop or the iPad gave it one.
+    public var subject: String?
     public var sessionId: String?
     /// Each turn as its JSON object, so fields this app doesn't know are kept.
     public var turns: [JSONValue]
 
     public init(at: Date = Date(), title: String = "") {
-        created = TutorSession.iso(at); self.title = title; sessionId = nil; turns = []
+        created = TutorSession.iso(at); self.title = title; subject = nil; sessionId = nil; turns = []
     }
 
     /// "2026-11-11T09:05:00.000Z", as JavaScript's toISOString.
@@ -88,9 +93,13 @@ public struct TutorSession: Equatable {
     }
 
     /// tutor.json's text: JSON.stringify(session, null, 1) and a newline, as the laptop writes it.
+    /// The subject goes after the title only when there is one: a session without one is written as it always was.
     public var serialized: String {
-        JSONValue.object([("format", .string(TutorSession.format)), ("created", .string(created)), ("title", .string(title)),
-                          ("sessionId", sessionId.map { .string($0) } ?? .null), ("turns", .array(turns))]).indented(1) + "\n"
+        var o: [(String, JSONValue)] = [("format", .string(TutorSession.format)), ("created", .string(created)), ("title", .string(title))]
+        if let sub = subject, !sub.isEmpty { o.append(("subject", .string(sub))) }
+        o.append(("sessionId", sessionId.map { .string($0) } ?? .null))
+        o.append(("turns", .array(turns)))
+        return JSONValue.object(o).indented(1) + "\n"
     }
 
     public struct Parsed {
@@ -114,6 +123,8 @@ public struct TutorSession: Equatable {
         var s = TutorSession(at: at)
         s.created = js["created"]?.string ?? iso(at)
         s.title = js["title"]?.string ?? ""
+        let sub: String = (js["subject"]?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        s.subject = sub.isEmpty ? nil : sub
         s.sessionId = js["sessionId"]?.string
         s.turns = (js["turns"]?.array ?? []).filter { t in
             guard case .object = t else { return false }

@@ -475,6 +475,25 @@ final class TutorTests: XCTestCase {
         XCTAssertEqual(JSONValue.object([("a", .array([])), ("b", .object([]))]).indented(), "{\n \"a\": [],\n \"b\": {}\n}")
     }
 
+    /// The laptop's `a_session_keeps_its_subject` (core/tests/tutor.rs): a session's subject is read (trimmed), kept through an iPad
+    /// turn and a save, written right after the title; one without a subject is written as it always was.
+    func testASessionKeepsItsSubject() {
+        let file = "{\"format\":\"nexus-tutor/1\",\"created\":\"2026-12-06T10:00:00.000Z\",\"title\":\"\",\"subject\":\" chem \",\"sessionId\":null,\"turns\":[]}"
+        var kept = TutorSession.parse(file).session
+        XCTAssertEqual(kept.subject, "chem")
+        kept.add(.init(at: Date(timeIntervalSince1970: 1), you: "Why is water bent?", reply: "Two lone pairs.", mode: "plan", model: nil))
+        let text = kept.serialized
+        let expected = "{\n \"format\": \"nexus-tutor/1\",\n \"created\": \"2026-12-06T10:00:00.000Z\",\n \"title\": \"Why is water bent\",\n \"subject\": \"chem\",\n \"sessionId\": null,\n \"turns\": [\n  {\n   \"at\": \"1970-01-01T00:00:01.000Z\",\n   \"you\": \"Why is water bent?\",\n   \"reply\": \"Two lone pairs.\",\n   \"mode\": \"plan\",\n   \"model\": null\n  }\n ]\n}\n"
+        XCTAssertEqual(text, expected)
+        XCTAssertEqual(TutorSession.parse(text).session.subject, "chem")
+        XCTAssertEqual(TutorSession.parse(text).session, kept)
+        let plain = TutorSession(at: Date(timeIntervalSince1970: 0), title: "x")
+        XCTAssertNil(plain.subject)
+        XCTAssertFalse(plain.serialized.contains("subject"))
+        XCTAssertNil(TutorSession.parse("{\"format\":\"nexus-tutor/1\",\"title\":\"x\",\"subject\":\"  \",\"turns\":[]}").session.subject)
+        XCTAssertNil(TutorSession.parse("{\"format\":\"nexus-tutor/1\",\"title\":\"x\",\"subject\":3,\"turns\":[]}").session.subject)
+    }
+
     /// Replay: the laptop's suite 191 case (a turn with a block, a point and a brief underline); a turn that draws nothing is left out.
     func testReplayTurns() {
         let reply = "Here is the equation.\n<step>{\"type\":\"math\",\"id\":\"e\",\"tex\":\"x^2-1=(x-1)(x+1)\"}</step>\nThis factor gives x equals one.\n<step>{\"type\":\"point\",\"target\":{\"in\":\"e\",\"part\":\"(x-1)\"}}</step>\n<step>{\"type\":\"underline\",\"target\":\"e\",\"brief\":true}</step>"

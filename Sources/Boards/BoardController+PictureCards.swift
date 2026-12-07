@@ -47,6 +47,7 @@ extension BoardController {
         guard path.hasPrefix("notebooks/"), let nb = path.split(separator: "/").dropFirst().first.map(String.init) else { return nil }
         let meta = (try? FolderAccess.read(root.appendingPathComponent("notebooks/\(nb)/notebook.json"))).flatMap { try? JSONValue.parse($0) }
         if let id = meta?["subject"]?.string, let w = all[id], !w.parked, !w.finished { return id }
+        if let id = tutorSessionSubject(), let w = all[id], !w.parked, !w.finished { return id }
         var byName: [String] = []
         for (id, w) in all where !w.parked && !w.finished && SubjectNotebooks.belongs(nb, to: w.name) { byName.append(id) }
         return byName.count == 1 ? byName[0] : nil

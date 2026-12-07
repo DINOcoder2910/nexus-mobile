@@ -37,8 +37,18 @@ extension BoardController {
         guard path.hasPrefix("notebooks/"), let nb = path.split(separator: "/").dropFirst().first.map(String.init) else { return nil }
         let meta = (try? FolderAccess.read(root.appendingPathComponent("notebooks/\(nb)/notebook.json"))).flatMap { try? JSONValue.parse($0) }
         if let id = meta?["subject"]?.string, studies.study(id) != nil { return id }
+        if let id = tutorSessionSubject(), studies.study(id) != nil { return id }
         let byName = studies.studies.filter { SubjectNotebooks.belongs(nb, to: $0.workstream.name) }
         return byName.count == 1 ? byName[0].id : nil
+    }
+
+    /// The subject a tutor session on this board was started under (its tutor.json's `subject`): a board in notebooks/Tutor has no
+    /// subject folder or notebook to say it.
+    func tutorSessionSubject() -> String? {
+        let text = try? FolderAccess.read(boardURL.appendingPathComponent(TutorSession.file))
+        guard let text else { return nil }
+        let p = TutorSession.parse(text)
+        return p.ok ? p.session.subject : nil
     }
 
     private func addQuestion(_ r: CGRect, from box: QuestionBoxView?) {
