@@ -117,7 +117,7 @@ class TheRules(unittest.TestCase):
                      and not text.split('\n')[n - 1].strip().startswith(('///', '}')))
         self.assertIsNone(pick.hook_args_for_lines(text, [plain]))
         got = self.areas.pick(['Sources/Common/TestHooks.swift'], hook_args={'Sources/Common/TestHooks.swift': {'-NexusTestBank'}})[0]
-        self.assertEqual(got, ['BankPhoneTests', 'BankTests', 'MistakesPhoneTests', 'MistakesTests'])
+        self.assertEqual(got, ['AllPapersPhoneTests', 'AllPapersTests', 'BankPhoneTests', 'BankTests', 'MistakesPhoneTests', 'MistakesTests'])
         self.assertIsNone(self.areas.pick(['Sources/Common/TestHooks.swift'], hook_args={'Sources/Common/TestHooks.swift': None})[0])
         self.assertIsNone(self.pick('Sources/Common/TestHooks.swift'))  # no diff to read: every test
 

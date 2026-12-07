@@ -1,4 +1,4 @@
-// covers: Sources/Study/AllPapersView.swift, NC/AllPapers.swift
+// covers: Sources/Study/AllPapersView.swift, NC/AllPapers.swift, Sources/Study/ExamsView.swift
 import XCTest
 import UIKit
 
