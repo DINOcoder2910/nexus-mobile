@@ -18,6 +18,8 @@ struct ExamsView: View {
     @State private var addingPaper = false
     /// Where each subject is heading (the laptop's gradeForecast; empty on a core without it)
     @State private var forecast: [GradeForecast.Row] = []
+    /// every bank's papers (the laptop's allPapers; nil on a core without it, and All papers stays away)
+    @State private var papers: AllPapers.Listing?
     @Environment(\.pushPage) private var pushPage
 
     struct Exam: Equatable, Identifiable {
@@ -56,6 +58,7 @@ struct ExamsView: View {
                              : "No exam set yet. Each one you set counts down on Home and Today as a key date, with that subject's practice due.")
                     .font(.nx(.callout)).foregroundStyle(Kit.muted)
                 if let problem { Text(problem).font(.nx(.callout)).foregroundStyle(Theme.late) }
+                if let papers { allPapersRow(papers) }
             }
             if forecast.contains(where: { $0.grade != nil }) { forecastSection }
             ForEach(subjects) { s in
@@ -82,6 +85,21 @@ struct ExamsView: View {
         .navigationTitle("Exams")
         .task { await load() }
         .sheet(item: $picking) { s in daySheet(s) }
+    }
+
+    // MARK: All papers
+
+    /// the way into All papers: every paper of every subject's bank in one list (round 6, as the laptop's Exams has it)
+    private func allPapersRow(_ l: AllPapers.Listing) -> some View {
+        NavigationLink { AllPapersView() } label: {
+            Label {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("All papers").font(.nx(.body))
+                    Text(AllPapers.lede(l)).font(.nx(.caption)).foregroundStyle(.secondary)
+                }
+            } icon: { Image(systemName: "doc.on.doc") }
+        }
+        .accessibilityIdentifier("exams-all-papers")
     }
 
     // MARK: the grade forecast
@@ -375,6 +393,9 @@ struct ExamsView: View {
         // the forecast, on a core that has it (an older one answers "unknown command" and the section stays away)
         let fc = try? await Task.detached(priority: .utility) { try SharedBackend.shared.call("gradeForecast", [], folder: folder) }.value
         forecast = fc.map { GradeForecast.read($0) } ?? []
+        // All papers, on a core that has it
+        let ap = try? await Task.detached(priority: .utility) { try SharedBackend.shared.call("allPapers", [], folder: folder) }.value
+        papers = ap.map { AllPapers.read($0) }
     }
 
     private func examOf(_ e: JSONValue) -> Exam? {
