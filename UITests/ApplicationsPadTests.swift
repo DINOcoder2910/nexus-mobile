@@ -103,6 +103,33 @@ final class ApplicationsPadTests: XCTestCase {
                 sleep(1)
                 shot("pad-apps-school-since-older-core")
             }
+            // round 6: the letter step's The facts brings Since you applied into view, and the midyear step's Draft it opens
+            // Claude with the ask written, for him to send (where this core keeps the steps' keys; an older one writes none)
+            let theFacts = app.buttons["school-task-since"].firstMatch
+            var stepTries = 0
+            while theFacts.exists && !theFacts.isHittable && stepTries < 4 { app.swipeUp(); stepTries += 1 }
+            if theFacts.waitForExistence(timeout: 3) {
+                theFacts.tap()
+                sleep(1)
+                shot("pad-apps-school-the-facts")
+                let draftIt = app.buttons["school-task-voice"].firstMatch
+                stepTries = 0
+                while draftIt.exists && !draftIt.isHittable && stepTries < 4 { app.swipeUp(); stepTries += 1 }
+                XCTAssertTrue(draftIt.exists, "the midyear step has no Draft it")
+                draftIt.tap()
+                let ask = app.descendants(matching: .any)["claude-input"].firstMatch
+                XCTAssertTrue(ask.waitForExistence(timeout: 10), "Draft it didn't open Claude")
+                XCTAssertTrue(((ask.value as? String) ?? "").contains("midyear grades"), "the ask isn't written: \(String(describing: ask.value))")
+                sleep(1)
+                shot("pad-apps-school-draft-it")
+                let closeClaude = app.buttons["claude-close"].firstMatch
+                if closeClaude.exists { closeClaude.tap() }
+                sleep(1)
+            } else {
+                shot("pad-apps-school-steps-older-core")
+            }
+            stepTries = 0
+            while !result.isHittable && stepTries < 6 { app.swipeDown(); stepTries += 1 }
             result.tap()
             let admitted = app.buttons["Admitted"].firstMatch
             XCTAssertTrue(admitted.waitForExistence(timeout: 5), "the result menu has no Admitted")

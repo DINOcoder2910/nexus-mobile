@@ -67,6 +67,7 @@ public enum TaskFile {
                     t.sourceLabel = string(value(sm, "label"))
                 }
                 t.added = string(value(m, "added"))
+                t.step = string(value(m, "step"))
                 // one entry or a list of them (`remind: '2026-12-04 18:00'`, `remind: [2026-12-04 18:00, …]`)
                 t.remind = list(value(m, "remind"))
                 t.order = out.count

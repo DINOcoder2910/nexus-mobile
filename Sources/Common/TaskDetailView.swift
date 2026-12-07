@@ -100,6 +100,7 @@ struct TaskDetailView: View {
                 if let u = t.sourceURL, !u.isEmpty {
                     row("From", icon: "link") { source(t, url: u) }
                 }
+                decisionStep(t)
                 let files = store.files(of: t)
                 if !files.isEmpty {
                     row("Files", icon: "paperclip") {
@@ -420,6 +421,48 @@ struct TaskDetailView: View {
         }
         .buttonStyle(KitButtonStyle(kind: .tone, small: true))
         .accessibilityIdentifier("panel-source")
+    }
+
+    /// A school's decision step, as the laptop's task panel has it: a word to the counsellor gets Draft it (Claude opens with the
+    /// ask filled in, his to send and edit; Nexus sends nothing), the letter of continued interest gets Since you applied (the
+    /// school's page at its facts, while it is deferred or waitlisted).
+    @ViewBuilder
+    private func decisionStep(_ t: NexusTask) -> some View {
+        if !t.done, let ws = t.workstream {
+            if AppsDraft.drafts(step: t.step) {
+                HStack(spacing: 10) {
+                    Button {
+                        commitTitle(t); commitFields(t)
+                        store.openTaskId = nil
+                        // Claude comes once the panel has gone (two sheets at once on the iPhone: the second never shows)
+                        Task { @MainActor in
+                            try? await Task.sleep(for: .milliseconds(450))
+                            CounsellorDraft.open(t, store: store)
+                        }
+                    } label: { Label("Draft it", systemImage: "square.and.pencil") }
+                        .buttonStyle(KitButtonStyle(kind: .tone, small: true))
+                        .accessibilityIdentifier("panel-draft-voice")
+                    Text("an email for you to edit and send").font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                }
+            } else if t.step == "loci", AppsDraft.letter(step: t.step, result: schoolResult(ws)) {
+                HStack(spacing: 10) {
+                    Button {
+                        commitTitle(t); commitFields(t)
+                        AppsData.shared.sinceFor = ws
+                        store.openTaskId = nil
+                        WindowRouter.shared.link = URL(string: "nexus://school/\(ws)")
+                    } label: { Label("Since you applied", systemImage: "graduationcap") }
+                        .buttonStyle(KitButtonStyle(kind: .tone, small: true))
+                        .accessibilityIdentifier("panel-since")
+                    Text("what's new since you applied, for the letter you write").font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                }
+            }
+        }
+    }
+
+    private func schoolResult(_ ws: String) -> String? {
+        guard let s = AppsData.shared.model(store).school(ws) else { return nil }
+        return AppsResults.decision(s.raw)?.result
     }
 
     static func sourceIcon(_ target: NexusLinkTarget?) -> String {

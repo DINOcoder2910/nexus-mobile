@@ -92,6 +92,9 @@ public struct NexusTask: Identifiable, Hashable {
     public var sourceURL: String?
     public var sourceLabel: String?
     public var added: String?
+    /// A decision step's key (`step:` on a school's next steps, the laptop's appdecide.rs): loci, tell, midyear, waitlist,
+    /// deposit, withdraw or result.
+    public var step: String?
     /// The task's own reminders (`remind:`, set in the laptop's task panel), as written: each "YYYY-MM-DD HH:MM"
     /// (`Reminders.remindAt` reads one).
     public var remind: [String] = []

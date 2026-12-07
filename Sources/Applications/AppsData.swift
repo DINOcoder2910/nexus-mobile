@@ -21,6 +21,9 @@ final class AppsData {
     /// Claude researching a school (its id): what it is doing, and the last result or failure, by school.
     private(set) var researching: [String: String] = [:]
     var researchNote: [String: String] = [:]
+    /// A school page to open at its Since you applied (the letter step's button in a task's panel): the school's id, taken by
+    /// its page as it shows.
+    var sinceFor: String?
 
     /// The Ask Claude buttons: open the Claude chat on the "apps" conversation with what the page shows (set at app start).
     static var askHandler: (@MainActor (_ looking: String, _ context: String) -> Void)?
