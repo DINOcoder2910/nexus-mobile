@@ -6,7 +6,7 @@
 
 --pad / --phone: pick.py's pad.txt and phone.txt (classes, or ALL). The plan then:
 - turns ALL into the classes themselves (the iPad's without the …PhoneTests, which only skip themselves there);
-- with --passed (lines "pad:Class <sha>" or "phone:Class <sha>", what earlier runs of this branch passed): leaves out a class
+- with --passed (lines "pad:Class <sha>" or "phone:Class <sha>", what earlier runs passed, on any branch): leaves out a class
   that passed at a commit this one builds on when nothing it covers changed since (pick.py against that commit). A push that
   fixes one test then reruns that test's class, not the branch's whole pick;
 - with --light: leaves out each test named …Dark that has a …Light twin (the same steps in the other look), for a branch push;
@@ -111,32 +111,36 @@ def main():
         want[dev] = [c for c in lst if c in tests]
     why = []
 
-    # what already passed on this branch and hasn't been touched since
+    # what already passed at a commit this one builds on (this branch's earlier runs, or, since Dec 7 2026, any branch's: a merge
+    # train's branches were each tested before it merged them) and hasn't been touched since
     skipped = []
     passed = {}
     for line in read_list(a.passed):
         parts = line.split()
         if len(parts) == 2:
-            passed.setdefault(parts[0], parts[1])  # the newest first (the plan job lists the newest runs first)
+            passed.setdefault(parts[0], [])
+            if parts[1] not in passed[parts[0]]:
+                passed[parts[0]].append(parts[1])  # the newest first (the plan job lists the newest runs first)
     since = {}
+
+    def since_of(sha):
+        if sha not in since:
+            try:
+                since[sha] = picked_since(areas, sha) if is_ancestor(sha) else None
+            except subprocess.CalledProcessError:
+                since[sha] = None
+        return since[sha]
     for dev in ('pad', 'phone'):
         keep = []
         for c in want[dev]:
-            sha = passed.get(f'{dev}:{c}')
-            if sha and sha not in since:
-                try:
-                    since[sha] = picked_since(areas, sha) if is_ancestor(sha) else None
-                except subprocess.CalledProcessError:
-                    since[sha] = None
-                if since[sha] is None:
-                    why.append(f'passed at {sha[:7]}, but this push can\'t be compared with it: its classes run again')
-            if sha and since.get(sha) is not None and c not in since[sha]:
+            # (another branch's commit that this one doesn't build on can't vouch for it: only ancestors count)
+            if any(since_of(sha) is not None and c not in since_of(sha) for sha in passed.get(f'{dev}:{c}', [])[:12]):
                 skipped.append(f'{dev}:{c}')
                 continue
             keep.append(c)
         want[dev] = keep
     if skipped:
-        why.append(f'already passed on this branch, nothing they test changed since: {", ".join(skipped)}')
+        why.append(f'already passed at a commit this one builds on, nothing they test changed since: {", ".join(skipped)}')
 
     # the Dark twins
     skip, light = [], []
@@ -155,7 +159,8 @@ def main():
     secs = durations()
 
     def cost(c):
-        return sum(secs.get(f'{c}/{t}', DEFAULT_SECONDS) for t in tests[c] if f'{c}/{t}' not in skipset) or DEFAULT_SECONDS
+        # (0 = never measured, as the iPhone tests were until Dec 7 2026: counted as unknown, not as free)
+        return sum(secs.get(f'{c}/{t}') or DEFAULT_SECONDS for t in tests[c] if f'{c}/{t}' not in skipset) or DEFAULT_SECONDS
 
     jobs = sorted(((cost(c), dev, c) for dev in ('pad', 'phone') for c in want[dev]), reverse=True)
     total = sum(j[0] for j in jobs)
