@@ -309,6 +309,43 @@ public enum TimeLog {
         return h > 0 && m > 0 ? "\(h)h \(m)m" : h > 0 ? "\(h)h" : "\(m)m"
     }
 
+    /// The same where space is tight (a bar, a session's line, a subject's total; the laptop's `spentShort`): "<1m" for under a
+    /// minute, "" for nothing.
+    public static func spentShort(_ seconds: TimeInterval) -> String {
+        guard seconds > 0 else { return "" }
+        if seconds < 60 { return "<1m" }
+        return spent(seconds)
+    }
+
+    /// Days in a row with at least `bar` seconds tracked (time.rs `time_stats` without a Study habit): back from yesterday, plus
+    /// today once it has met it.
+    public static func dayStreak(_ all: [Entry], today: String, bar: TimeInterval = 1800, startHour: Int = Days.dayStartHour, now: Date = Date()) -> Int {
+        var streak = 0
+        var back = 0
+        while back <= 400 {
+            let d: String = Days.add(today, -back)
+            let s: TimeInterval = daySeconds(all, d, startHour: startHour, now: now)
+            if s >= bar {
+                streak += 1
+            } else if back > 0 {
+                break
+            }
+            back += 1
+        }
+        return streak
+    }
+
+    /// The Time screen's streak line, as the laptop's (TimeExtras.tsx): the Study habit's own streak when there is one ("3 weeks in
+    /// a row at your goal" for a few-days-a-week habit), else days with 30 minutes or more.
+    public static func streakLine(studyHabit h: HabitBoard.Habit?, entries: [Entry], today: String, now: Date = Date()) -> String {
+        if let h {
+            let unit: String = h.perWeek ? "week" : "day"
+            return "\(h.streak) \(unit)\(h.streak == 1 ? "" : "s") in a row at your goal"
+        }
+        let n: Int = dayStreak(entries, today: today, now: now)
+        return "\(n) day\(n == 1 ? "" : "s") in a row with 30 minutes or more"
+    }
+
     /// "14:05" for a stamp, local time.
     public static func hm(_ stamp: String) -> String {
         guard let d = date(stamp) else { return "" }

@@ -177,6 +177,12 @@ public enum HabitBoard {
         return .minutes
     }
 
+    /// The Study habit (kind study, filled by the timers), whose streak the Time screen shows; nil when there is none.
+    public static func studyHabit(_ b: Board) -> Habit? {
+        for h in b.habits where h.kind == "study" { return h }
+        return nil
+    }
+
     /// Today's habits strip (the laptop's TodayHabits.tsx): the habits due today and not rested, in the board's order. The strip
     /// shows nothing when this is empty.
     public static func dueToday(_ b: Board) -> [Habit] {

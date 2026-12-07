@@ -105,6 +105,30 @@ final class TimeLogTests: XCTestCase {
         XCTAssertEqual(TimeLog.file(device: "ipad", start: TimeLog.date("2026-11-16 10:00")!), "time/ipad/2026-11.yaml")
     }
 
+    /// "<1m" where space is tight, and the streak line: the Study habit's own streak, else days in a row with 30 minutes or more
+    /// (yesterday back, plus today once it has met it), as the laptop's time.rs and TimeExtras.tsx.
+    func testShortWordsAndTheStreak() {
+        XCTAssertEqual([0, 30, 59, 60, 80 * 60].map { TimeLog.spentShort(TimeInterval($0)) }, ["", "<1m", "<1m", "1m", "1h 20m"])
+        func at(_ day: Int, _ h: Int, _ m: Int = 0) -> String {
+            TimeLog.stamp(Days.calendar.date(from: DateComponents(year: 2026, month: 12, day: day, hour: h, minute: m))!)
+        }
+        // Dec 4, 5 and 6 with 40 minutes each, Dec 3 with only 10: three days in a row up to yesterday; today has 5 minutes so far
+        var all: [TimeLog.Entry] = [TimeLog.Entry(task: "a", start: at(3, 10), end: at(3, 10, 10))]
+        for d in 4...6 { all.append(TimeLog.Entry(task: "a", start: at(d, 10), end: at(d, 10, 40))) }
+        all.append(TimeLog.Entry(task: "a", start: at(7, 9), end: at(7, 9, 5)))
+        let now = Days.calendar.date(from: DateComponents(year: 2026, month: 12, day: 7, hour: 12))!
+        XCTAssertEqual(TimeLog.dayStreak(all, today: "2026-12-07", startHour: 4, now: now), 3)
+        // today reaching 30 minutes makes it four
+        all.append(TimeLog.Entry(task: "a", start: at(7, 10), end: at(7, 10, 30)))
+        XCTAssertEqual(TimeLog.dayStreak(all, today: "2026-12-07", startHour: 4, now: now), 4)
+        XCTAssertEqual(TimeLog.dayStreak([], today: "2026-12-07", startHour: 4, now: now), 0)
+        XCTAssertEqual(TimeLog.streakLine(studyHabit: nil, entries: all, today: "2026-12-07", now: now), "4 days in a row with 30 minutes or more")
+        let weekly = HabitBoard.Habit(id: "s", name: "Study", kind: "study", goal: 180, perWeek: true, streak: 3)
+        XCTAssertEqual(TimeLog.streakLine(studyHabit: weekly, entries: [], today: "2026-12-07"), "3 weeks in a row at your goal")
+        let daily = HabitBoard.Habit(id: "s", name: "Study", kind: "study", goal: 180, streak: 1)
+        XCTAssertEqual(TimeLog.streakLine(studyHabit: daily, entries: [], today: "2026-12-07"), "1 day in a row at your goal")
+    }
+
     /// Join on a study group's session asks "Counts toward…" (the laptop's useStudySubjects): classes and projects in sidebar order,
     /// none parked, done or of another kind, the one studied last first.
     func testSessionSubjects() {

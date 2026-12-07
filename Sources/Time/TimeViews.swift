@@ -168,7 +168,7 @@ struct SessionLine: View {
             if entry.running {
                 TimerClock(entry: entry).font(.nx(.callout)).foregroundStyle(Theme.accent)
             } else {
-                Text(TimeLog.spent(entry.seconds())).font(.nx(.callout)).monospacedDigit()
+                Text(TimeLog.spentShort(entry.seconds())).font(.nx(.callout)).monospacedDigit()
             }
             if entry.device != TimeTracker.device {
                 Text(TimeLog.deviceName(entry.device)).font(.nx(.caption2)).foregroundStyle(.secondary)
@@ -348,7 +348,7 @@ struct TimeView: View {
             let per = days.map { TimeLog.daySeconds(all, $0, now: now) }
             List {
                 Section {
-                    header(days: days, per: per, today: today, now: now)
+                    header(days: days, per: per, today: today, now: now, all: all)
                     if let c = tracker.current { runningCard(c) }
                     else if let e = tracker.focusToNote(now: now), e.id != skipped { askCard(e) }
                     weekBars(days: days, per: per, shown: shown, today: today)
@@ -406,6 +406,8 @@ struct TimeView: View {
             .listStyle(.insetGrouped)
         }
         .navigationTitle("Time")
+        // the habits (for the Study habit's streak), read again when the folder changes
+        .task(id: "time-habits-\(store.snapshot.loadedAt.timeIntervalSince1970)") { await TodayHabitsLibrary.shared.load(store) }
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 Menu {
@@ -462,7 +464,7 @@ struct TimeView: View {
         .accessibilityIdentifier("time-plan-row")
     }
 
-    private func header(days: [String], per: [TimeInterval], today: String, now: Date) -> some View {
+    private func header(days: [String], per: [TimeInterval], today: String, now: Date, all: [TimeLog.Entry]) -> some View {
         let week = per.reduce(0, +)
         let todayS = days.firstIndex(of: today).map { per[$0] } ?? 0
         let thisWeek = days.contains(today)
@@ -472,8 +474,20 @@ struct TimeView: View {
                           : "\(TimeLog.spent(week).isEmpty ? "0m" : TimeLog.spent(week)) that week")
                 .foregroundStyle(.secondary)
                 .accessibilityIdentifier("time-hero")
+            // the streak, as the laptop's Time screen: the Study habit's own (weeks for a few-days-a-week habit), else days with 30 minutes
+            if thisWeek {
+                Text(streakLine(all, today: today, now: now))
+                    .font(.nx(.caption))
+                    .foregroundStyle(Theme.accent)
+                    .accessibilityIdentifier("time-streak")
+            }
         }
         .padding(.vertical, 4)
+    }
+
+    private func streakLine(_ all: [TimeLog.Entry], today: String, now: Date) -> String {
+        let habit: HabitBoard.Habit? = TodayHabitsLibrary.shared.board.flatMap { HabitBoard.studyHabit($0) }
+        return TimeLog.streakLine(studyHabit: habit, entries: all, today: today, now: now)
     }
 
     @ViewBuilder
@@ -544,7 +558,7 @@ struct TimeView: View {
                         .frame(width: Device.isPhone ? 24 : 30, height: Device.isPhone ? 72 : 96)
                         Text(String(Days.shortDay(d).prefix(Device.isPhone ? 1 : 3))).font(.nx(.caption2, d == today ? .bold : .regular))
                             .foregroundStyle(d == today ? Theme.accent : .secondary)
-                        Text(TimeLog.spent(per[i]).isEmpty ? "–" : TimeLog.spent(per[i])).font(.nx(.caption2)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(TimeLog.spentShort(per[i]).isEmpty ? "–" : TimeLog.spentShort(per[i])).font(.nx(.caption2)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.7)
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -562,7 +576,7 @@ struct TimeView: View {
             HStack {
                 Text(shown == today ? "Today" : Days.label(shown)).font(.nx(.headline))
                 Spacer()
-                Text(TimeLog.spent(TimeLog.daySeconds(all, shown, now: now))).foregroundStyle(.secondary)
+                Text(TimeLog.spentShort(TimeLog.daySeconds(all, shown, now: now))).foregroundStyle(.secondary)
             }
             .padding(.bottom, 4)
         }
@@ -608,7 +622,7 @@ struct TimeView: View {
                         }
                 }
                 .frame(width: size == .regular ? 120 : 70, height: 6)
-                Text(goal.map { "\(TimeLog.spent(g.seconds)) / \(TimeLog.spent($0))" } ?? TimeLog.spent(g.seconds)).font(.nx(.callout)).monospacedDigit()
+                Text(goal.map { "\(TimeLog.spentShort(g.seconds)) / \(TimeLog.spent($0))" } ?? TimeLog.spentShort(g.seconds)).font(.nx(.callout)).monospacedDigit()
                     .foregroundStyle(goal.map { g.seconds >= $0 } == true ? Color.primary : Color.secondary).frame(minWidth: 56, alignment: .trailing)
                     .accessibilityIdentifier(goal == nil ? "time-ws-spent" : "time-ws-goal")
                 if let b = before[g.key], b > 0 {
