@@ -224,9 +224,11 @@ struct RecordingPage: View {
     @State private var dateSheet: Recordings.ProposedDate?
     @State private var bigPicture: Recordings.Picture?
     @State private var notes: [Recordings.Note] = []
-    /// They'll do's add box, and what it says when the words have no "who:"
+    /// Waiting on others' add box, and what it says when the words have no "who:"
     @State private var addingWait = ""
     @State private var waitHint: String?
+    /// the promise whose "Pick a day" calendar is open (its place in the list)
+    @State private var pickingWait: Int?
 
     private var folder: URL { store.folder.appendingPathComponent(path) }
 
@@ -386,8 +388,9 @@ struct RecordingPage: View {
         if let c = p.classNotes { classSection(c, teachingToggle: false) }
     }
 
-    /// They'll do (the laptop's review, Dec 7): what others promised, unticked; tick one to file it on Accept as a task waiting on
-    /// them. Who can be changed, a row swiped away, and one typed as "Ms K: send the outline fri" is added ticked.
+    /// Waiting on others (the laptop's review, Dec 7; named so in round 5): what others promised, unticked; tick one to file it on
+    /// Accept as a task waiting on them. Who can be changed, when they said they'd do it by picked ("Pick a day"), a row swiped
+    /// away, and one typed as "Ms K: send the outline fri" is added ticked.
     private func waitsSection(_ waits: [Recordings.ProposedWaiting]) -> some View {
         Section {
             ForEach(waits.indices, id: \.self) { i in
@@ -409,16 +412,14 @@ struct RecordingPage: View {
                 if let h = waitHint { Text(h).font(.caption).foregroundStyle(Theme.late) }
             }
         } header: {
-            Text("They'll do")
+            Text("Waiting on others")
         } footer: {
-            Text("What others promised you. Tick one to wait on them: Accept files it as a task waiting on them, due when they said.")
+            Text("What others promised you. Tick one to wait on them: Accept files it as a task waiting on them, due when they said, and it shows on their page.")
         }
     }
 
     private func waitRow(_ i: Int, _ w: Recordings.ProposedWaiting) -> some View {
-        let due: String? = w.due.map { "by " + Days.label($0) }
-        let at: String? = w.at.map { "said at " + Recordings.clock($0) }
-        let facts: String = [due, at].compactMap { $0 }.joined(separator: " · ")
+        let facts: String = w.at.map { "said at " + Recordings.clock($0) } ?? ""
         return HStack(alignment: .top, spacing: 10) {
             Button { toggleWait(i) } label: {
                 Image(systemName: w.take ? "checkmark.circle.fill" : "circle")
@@ -433,10 +434,59 @@ struct RecordingPage: View {
                     .font(.subheadline.weight(.semibold))
                     .accessibilityIdentifier("rec-wait-who-\(i)")
                 Text(w.title).foregroundStyle(w.take ? .primary : .secondary)
+                waitDue(i, w)
                 if !facts.isEmpty { Text(facts).font(.caption).foregroundStyle(.secondary) }
             }
         }
         .accessibilityElement(children: .contain)
+    }
+
+    /// When they said they'd do it by: the day (changed in a compact calendar, or taken away), or "Pick a day" when none was said,
+    /// as the laptop's review row has it.
+    @ViewBuilder
+    private func waitDue(_ i: Int, _ w: Recordings.ProposedWaiting) -> some View {
+        if let d = w.due {
+            HStack(spacing: 6) {
+                Text("by").font(.caption).foregroundStyle(.secondary)
+                DatePicker("When they said they'd do it by", selection: waitDay(i, fallback: d), displayedComponents: .date)
+                    .labelsHidden()
+                    .accessibilityIdentifier("rec-wait-due-\(i)")
+                Button { setWaitDue(i, nil) } label: {
+                    Image(systemName: "xmark").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("No day")
+            }
+        } else {
+            Button { pickingWait = pickingWait == i ? nil : i } label: {
+                Label("Pick a day", systemImage: "calendar").font(.caption)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityIdentifier("rec-wait-pick-\(i)")
+            if pickingWait == i {
+                DatePicker("When they said they'd do it by", selection: waitDay(i, fallback: store.today), displayedComponents: .date)
+                    .datePickerStyle(.graphical)
+                    .labelsHidden()
+                    .frame(maxWidth: 340)
+            }
+        }
+    }
+
+    private func waitDay(_ i: Int, fallback: String) -> Binding<Date> {
+        Binding(get: {
+            let list: [Recordings.ProposedWaiting] = proposal?.waiting ?? []
+            let day: String = i < list.count ? (list[i].due ?? fallback) : fallback
+            return Days.date(day) ?? Date()
+        }, set: { (d: Date) in
+            setWaitDue(i, Days.iso(d))
+            pickingWait = nil
+        })
+    }
+
+    private func setWaitDue(_ i: Int, _ day: String?) {
+        guard var p = proposal, i < p.waiting.count else { return }
+        p.waiting[i].due = day
+        proposal = p
     }
 
     private func whoBinding(_ i: Int) -> Binding<String> {

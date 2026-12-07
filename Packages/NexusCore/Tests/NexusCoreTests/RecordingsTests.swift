@@ -136,7 +136,7 @@ final class RecordingsTests: XCTestCase {
 
     /// What others promised (the laptop core's `waiting`, its what_they_promised_is_kept_unticked_unless_he_ticks_it): who is needed
     /// and isn't the user, a day in words is left out, unticked unless ticked; it reads back the same, so a review edited here keeps
-    /// it; summary.md lists every one under They'll do; one typed is ticked; the link back and Accept's words.
+    /// it; summary.md lists every one under Waiting on others; one typed is ticked; the link back and Accept's words.
     func testWhatTheyPromised() throws {
         let reply = #"{"title": "Letter", "summary": "s", "waiting": [{"title": "Send the counselor letter to Northwestern", "who": " Ms  Rivera ", "due": "2026-12-11", "at": "1:05"}, {"title": "Check the transcript", "who": "Mr Hale", "due": "Friday", "take": true}, {"title": "No one said who"}, {"title": "Mine really", "who": "You"}, {"title": " ", "who": "Ms K"}]}"#
         let p = try XCTUnwrap(Recordings.parseReply(reply, subjects: nil))
@@ -152,7 +152,7 @@ final class RecordingsTests: XCTestCase {
         var m = Recordings.Meta(id: "x", kind: .meeting, started: Date(timeIntervalSince1970: 1_795_000_000), device: "d")
         m.duration = 120
         let md = Recordings.summaryMarkdown(meta: m, proposal: p, subjectName: nil)
-        XCTAssertTrue(md.contains("## They'll do\n\n- Ms Rivera: Send the counselor letter to Northwestern (by 2026-12-11) · 1:05\n- Mr Hale: Check the transcript"), md)
+        XCTAssertTrue(md.contains("## Waiting on others\n\n- Ms Rivera: Send the counselor letter to Northwestern (by 2026-12-11) · 1:05\n- Mr Hale: Check the transcript"), md)
         XCTAssertTrue(Recordings.system.contains("\"waiting\": what other people promised"), "Claude is asked for them")
         // one typed on the review: who before the colon, the day as the capture box reads it, ticked
         let typed = Recordings.typedWaiting("Ms K: send the outline fri") { rest in (title: "send the outline", due: rest.hasSuffix("fri") ? "2026-12-11" : nil) }

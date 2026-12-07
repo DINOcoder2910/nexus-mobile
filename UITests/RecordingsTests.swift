@@ -112,15 +112,18 @@ class RecordingsTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Summary"].firstMatch.waitForExistence(timeout: 15) || accept.waitForExistence(timeout: 5), "the meeting's review didn't open")
         sleep(1)
         shot("rec-5-meeting-review")
-        // They'll do: what Ms Rivera promised, offered unticked; tick it to wait on her
+        // Waiting on others: what Ms Rivera promised, offered unticked; tick it to wait on her
         let promise = app.buttons["rec-wait-take-0"].firstMatch
         reveal(promise, 12)
-        XCTAssertTrue(promise.exists, "no They'll do row for what Ms Rivera promised")
+        XCTAssertTrue(promise.exists, "no Waiting on others row for what Ms Rivera promised")
+        XCTAssertTrue(app.staticTexts["Waiting on others"].firstMatch.exists || app.staticTexts["WAITING ON OTHERS"].firstMatch.exists, "the section's name")
         XCTAssertEqual(promise.value as? String, "0", "what they promised is offered unticked")
         XCTAssertTrue(app.staticTexts["Write the counsellor letter for the Common App"].firstMatch.exists, "the promise's words")
+        // the day she said she'd do it by, which can be changed or taken away ("Pick a day" then)
+        XCTAssertTrue(app.datePickers["rec-wait-due-0"].firstMatch.exists, "no day on the promise")
         promise.tap()
         XCTAssertEqual(promise.value as? String, "1", "ticked")
-        shot("rec-5b-theyll-do")
+        shot("rec-5b-waiting-on-others")
         reveal(accept, 12)
         XCTAssertTrue(accept.exists, "no Accept on the meeting")
         accept.tap()

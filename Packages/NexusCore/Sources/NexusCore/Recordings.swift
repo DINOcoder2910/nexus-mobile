@@ -560,7 +560,7 @@ public enum Recordings {
         public var summary: String
         public var decisions: [String]
         public var tasks: [ProposedTask]
-        /// What others promised ("They'll do"), unticked unless ticked.
+        /// What others promised ("Waiting on others"), unticked unless ticked.
         public var waiting: [ProposedWaiting] = []
         public var dates: [ProposedDate]
         public var classNotes: ClassNotes?
@@ -772,8 +772,8 @@ public enum Recordings {
             l += ["", "## To do", ""] + tasks.map { t in "- [ ] \(t.title)" + (t.due.map { " (by \($0))" } ?? "") + (t.at.map { " · \(clock($0))" } ?? "") }
         }
         if !p.waiting.isEmpty {
-            // every promise heard, ticked or not, as the laptop core's summary_markdown
-            l += ["", "## They'll do", ""]
+            // every promise heard, ticked or not, as the laptop core's summary_markdown ("Waiting on others" since round 5)
+            l += ["", "## Waiting on others", ""]
             for w in p.waiting {
                 let due: String = w.due.map { " (by \($0))" } ?? ""
                 let at: String = w.at.map { " · \(clock($0))" } ?? ""
@@ -904,7 +904,7 @@ public enum Recordings {
         return s
     }
 
-    // MARK: what others promised ("They'll do", the laptop core's `waiting`, Dec 7)
+    // MARK: what others promised ("Waiting on others", the laptop core's `waiting`, Dec 7)
 
     /// The proposal's `waiting`, as the laptop core's `proposal` keeps it: a title and who are needed (not "you", "me" or "I"); who's
     /// spaces folded; a due only as a day; `take` only when true (offered unticked).
