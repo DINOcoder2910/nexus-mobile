@@ -28,7 +28,7 @@ struct SettingsView: View {
         static let recordings = "recordings microphone audio transcripts meetings record"
         static let live = "live activity activities lock screen dynamic island timer"
         static let widgets = "widgets home screen"
-        static let about = "about version day starts midnight hour"
+        static let about = "about version day starts midnight hour install expires reinstall sideloadly"
         static let all = [folder, shortcuts, notes, sync, laptop, calendar, reminders, share, claude, duet, usage, chat, tutor, recordings, live, widgets, about]
     }
     private func shows(_ words: String) -> Bool {
@@ -121,6 +121,8 @@ struct SettingsView: View {
 
             if shows(W.about) { Section("About") {
                 LabeledContent("Version", value: (Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String) ?? "?")
+                // the sideloaded install's last day (Sources/Common/ThisInstall.swift)
+                InstallUntilRow()
                 // until this hour it is still the day before (a task ticked at 1 am lands on the evening's day), as on the laptop
                 Picker("Day starts at", selection: Binding(get: { dayStart }, set: { h in
                     dayStart = h

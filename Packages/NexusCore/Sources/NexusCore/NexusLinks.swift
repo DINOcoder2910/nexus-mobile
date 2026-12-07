@@ -6,7 +6,8 @@ import Foundation
 
 /// What a `nexus://` link opens. The laptop writes `nexus://board/<path>?at=x,y` (a task made on a board), `nexus://recording/
 /// <path>?at=<seconds>` (said in a recording), `nexus://idea/<id>`, `nexus://school/<id>/essays?name=<name>` and
-/// `nexus://whatsapp/<chat>`; the iPad's own Live Activity and alerts use `nexus://task/<id>`, `nexus://today` and the like.
+/// `nexus://whatsapp/<chat>`, `nexus://calendar/<day>?event=<id>` (Prepare for it) and `nexus://file/<path>` (Drop's Make a task);
+/// the iPad's own Live Activity and alerts use `nexus://task/<id>`, `nexus://today` and the like.
 public enum NexusLinkTarget: Equatable, Sendable {
     case task(String)
     /// a board folder ("notebooks/Chem/R3/Lesson 1.board"), and the spot it was written at (board units) when the link says
@@ -18,6 +19,10 @@ public enum NexusLinkTarget: Equatable, Sendable {
     /// a class, project or person's page (`nexus://subject/<id>`: an event's subject)
     case subject(String)
     case whatsapp(chat: String)
+    /// the Calendar on a day (`nexus://calendar/<day>?event=<id>`: the event a task was made to prepare for)
+    case calendar(day: String)
+    /// a file in the data folder (`nexus://file/<path>`), only a path inside it (`inDataFolder`)
+    case file(path: String)
     /// a place by name (`nexus://today`, `nexus://mail`, `nexus://recordings`, …): the app's own handler knows them
     case place(String)
 
@@ -50,6 +55,15 @@ public enum NexusLinkTarget: Equatable, Sendable {
             return path.isEmpty ? nil : .subject(path)
         case "whatsapp":
             return .whatsapp(chat: path)
+        case "calendar":
+            // a day opens the Calendar on it; `nexus://calendar` alone (the Planner's switch) is the place, as before
+            let day = path.split(separator: "/").first.map(String.init) ?? ""
+            return Days.isIso(day) ? .calendar(day: day) : .place(host)
+        case "file":
+            // only the first "/" is the path's start: "nexus://file//etc" is a leading slash, refused
+            let enc = String(c.percentEncodedPath.dropFirst())
+            let p: String = enc.removingPercentEncoding ?? ""
+            return inDataFolder(p) ? .file(path: p) : nil
         default:
             return .place(host)
         }
@@ -65,8 +79,25 @@ public enum NexusLinkTarget: Equatable, Sendable {
         case .school(_, let name): return name.isEmpty ? "Open the school" : "Open \(name)'s essays"
         case .subject: return "Open its page"
         case .whatsapp(let chat): return chat.isEmpty ? "A WhatsApp chat" : "WhatsApp: \(chat)"
+        case .calendar: return "Open the Calendar on that day"
+        case .file: return "Open the file it came from"
         case .place(let p): return "Open \(p)"
         }
+    }
+
+    /// A path a link may open: relative to the data folder, never out of it, as the laptop checks (nexus desktop/src/nav/source.ts
+    /// `inDataFolder`): no drive letter ("C:/…"), leading slash, backslash, ".." part or control character.
+    public static func inDataFolder(_ p: String) -> Bool {
+        if p.isEmpty || p.hasPrefix("/") || p.contains("\\") { return false }
+        let b = Array(p.utf8)
+        // a Windows drive ("C:/Users/…")
+        if b.count >= 2, b[1] == UInt8(ascii: ":") {
+            let lower = b[0] | 0x20
+            if lower >= UInt8(ascii: "a"), lower <= UInt8(ascii: "z") { return false }
+        }
+        if b.contains(where: { $0 < 0x20 }) { return false }
+        for part in p.split(separator: "/", omittingEmptySubsequences: false) where part == ".." { return false }
+        return true
     }
 
     /// A link to a class, project or person's page.

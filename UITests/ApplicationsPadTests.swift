@@ -1,4 +1,4 @@
-// covers: Sources/Applications/**, NC/{Apps,AppsModel,AppsYaml,Unis,SchoolProfile,SiteFacts}.swift, Resources/Data/**
+// covers: Sources/Applications/**, NC/{Apps,AppsModel,AppsYaml,AppsResults,Unis,SchoolProfile,SiteFacts}.swift, Resources/Data/**
 import XCTest
 
 /// Applications on the iPad (Nov 16 2026): from the sidebar, the Tracker side by side, a school's page in two columns with its menu and
@@ -55,6 +55,48 @@ final class ApplicationsPadTests: XCTestCase {
         XCTAssertTrue(menu.waitForExistence(timeout: 10), "the school's page didn't open")
         sleep(2)
         shot("pad-apps-school")
+        // the Result card (Dec 7): the portal saved through the laptop's backend; a result where this iPad's core records one
+        let portal = app.buttons["school-portal"].firstMatch
+        XCTAssertTrue(portal.waitForExistence(timeout: 5), "the school's page has no Result card with its portal")
+        portal.tap()
+        let portalField = app.alerts.textFields.firstMatch
+        XCTAssertTrue(portalField.waitForExistence(timeout: 5), "the portal's box didn't open")
+        portalField.tap()
+        portalField.typeText("apply.northwestern.edu")
+        app.alerts.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["school-portal-open"].firstMatch.waitForExistence(timeout: 10), "the portal wasn't saved")
+        // the results day (round 4): the sample's Northwestern says when its result comes out; where this core keeps its key date,
+        // the time is added through appsSet (a reminder then)
+        // (an admit recorded on an earlier run of this test leaves no results day: the result is in)
+        let admitAlready = app.buttons["school-offer"].firstMatch.exists
+        let resultsDay = app.staticTexts["school-results-day"].firstMatch
+        XCTAssertTrue(resultsDay.waitForExistence(timeout: 5) || admitAlready, "the Result card doesn't say when the results come out")
+        if resultsDay.exists {
+            XCTAssertTrue(resultsDay.label.hasPrefix("Results come out"), "the results day reads \(resultsDay.label)")
+        }
+        let setDay = app.buttons["school-results-set"].firstMatch
+        if setDay.waitForExistence(timeout: 2) {
+            setDay.tap()
+            let atField = app.alerts.textFields.element(boundBy: 1)
+            XCTAssertTrue(atField.waitForExistence(timeout: 5), "the results day's box didn't open")
+            atField.tap()
+            atField.typeText("8pm")
+            app.alerts.buttons["Save"].firstMatch.tap()
+            let timed = app.staticTexts.matching(NSPredicate(format: "identifier == 'school-results-day' AND label CONTAINS 'at 8pm'")).firstMatch
+            XCTAssertTrue(timed.waitForExistence(timeout: 10), "the results time wasn't saved")
+        }
+        sleep(1)
+        shot("pad-apps-school-results-day")
+        let result = app.buttons["school-result"].firstMatch
+        if result.waitForExistence(timeout: 3) {
+            result.tap()
+            let admitted = app.buttons["Admitted"].firstMatch
+            XCTAssertTrue(admitted.waitForExistence(timeout: 5), "the result menu has no Admitted")
+            admitted.tap()
+            XCTAssertTrue(app.buttons["school-offer"].firstMatch.waitForExistence(timeout: 10), "an admit has no Add the offer")
+        }
+        sleep(1)
+        shot("pad-apps-school-result")
         menu.tap()
         sleep(1)
         shot("pad-apps-school-menu")

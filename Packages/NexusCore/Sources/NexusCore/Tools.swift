@@ -40,7 +40,26 @@ public enum ToolCatalog {
     /// The board feature a tool item needs (BoardFormat.features).
     public static let feature = "tool"
 
+    /// Built-in tools the laptop has that the iPad shows on a board but never offers to insert: Python runs only on the laptop
+    /// (its card keeps `{code, out, err, figs, ran, ms, py}` and, after a run, an `image` of the last result).
+    public static let laptopOnly: [Tool] = [
+        Tool(name: "python", title: "Python", desc: "Python you run on the laptop: its printout and plots under it", w: 640, h: 420),
+    ]
+    public static let pythonSrc = prefix + "python"
+
     public static func tool(named n: String) -> Tool? { tools.first { $0.name == n } }
+    /// A tool this iPad can show: one it offers, or one only the laptop inserts and runs.
+    public static func known(named n: String) -> Tool? { tool(named: n) ?? laptopOnly.first { $0.name == n } }
+    /// A card that runs only on the laptop (Python).
+    public static func runsOnLaptop(_ src: String?) -> Bool {
+        if case .builtin(let n) = parseSrc(src) { return laptopOnly.contains { $0.name == n } }
+        return false
+    }
+    /// A Python card shows its last result's picture whenever it has one, whatever its `show`; other cards follow `show`.
+    public static func showsPicture(src: String?, show: String?, image: String?) -> Bool {
+        if runsOnLaptop(src) { return !(image ?? "").isEmpty }
+        return show == "picture"
+    }
     public static func builtinSrc(_ name: String) -> String { prefix + name }
     public static func builtinFile(_ name: String) -> String { dir + "/" + name + ".html" }
 
@@ -65,7 +84,7 @@ public enum ToolCatalog {
     /// What a card's head and the panel call a tool.
     public static func title(_ src: String?) -> String {
         switch parseSrc(src) {
-        case .builtin(let n): return tool(named: n)?.title ?? n
+        case .builtin(let n): return known(named: n)?.title ?? n
         case .file(let rel):
             let last = rel.split(separator: "/").last.map(String.init) ?? rel
             return last.replacingOccurrences(of: #"\.html?$"#, with: "", options: [.regularExpression, .caseInsensitive])
@@ -77,7 +96,7 @@ public enum ToolCatalog {
     public static func pageURL(_ src: String?, board: URL, root: URL) -> URL? {
         switch parseSrc(src) {
         case .builtin(let n):
-            guard tool(named: n) != nil else { return nil }
+            guard known(named: n) != nil else { return nil }
             return root.appendingPathComponent(builtinFile(n))
         case .file(let rel):
             return BoardFiles.resolve(rel, board: board, root: root)

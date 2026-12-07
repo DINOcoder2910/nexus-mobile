@@ -2,7 +2,8 @@ import SwiftUI
 import NexusCore
 
 /// Exams on the iPad and iPhone, as the laptop's Exams panel (nexus `desktop/src/screens/Exams.tsx`, backend exams.rs through
-/// SharedBackend): one row per class subject with its exam's paper, day, time and the days left, its readiness line (practice due,
+/// SharedBackend): a section per class subject with a row per paper not sat yet (paper, day, time and the days left) and + Paper
+/// for another (examSet with new, named by the next number), its readiness line (practice due,
 /// the bank's marks, the week's time on it), and the papers already sat with how they went and the score. An exam is a starred
 /// task tagged exam in its subject's tasks, so it also counts down in Key dates on Home and Today. Opened from Study and Go anywhere.
 struct ExamsView: View {
@@ -13,8 +14,10 @@ struct ExamsView: View {
     /// The subject whose day is being picked (no exam yet), and the day shown in the picker.
     @State private var picking: Subject?
     @State private var pickDay = Date()
+    /// The picked day is for another paper of the subject (+ Paper), not its first exam.
+    @State private var addingPaper = false
 
-    struct Exam: Equatable {
+    struct Exam: Equatable, Identifiable {
         var id: String
         var paper: String
         var date: String
@@ -33,8 +36,11 @@ struct ExamsView: View {
     struct Subject: Equatable, Identifiable {
         var id: String
         var name: String
+        /// the next paper (Home, At a glance and Time read this one)
         var exam: Exam?
         var more: Int
+        /// every paper not sat yet, soonest first (the laptop's `exams`; IB subjects sit two or three)
+        var exams: [Exam]
         var sat: [Sat]
         var ready: String?
     }
@@ -50,7 +56,9 @@ struct ExamsView: View {
             }
             ForEach(subjects) { s in
                 Section {
-                    examRow(s)
+                    if s.exams.isEmpty { noExamRow(s) }
+                    ForEach(s.exams) { e in examRow(s, e) }
+                    if !s.exams.isEmpty { addPaperRow(s) }
                     if let r = s.ready, s.exam != nil {
                         Text(r).font(.nx(.caption)).foregroundStyle(Kit.muted).accessibilityIdentifier("exam-ready")
                     }
@@ -74,61 +82,82 @@ struct ExamsView: View {
 
     // MARK: rows
 
-    @ViewBuilder
-    private func examRow(_ s: Subject) -> some View {
-        if let e = s.exam {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack {
-                    TextField("Paper", text: Binding(get: { e.paper }, set: { p in update(s.id) { $0.exam?.paper = p } }))
-                        .font(.nx(.body, .semibold))
-                        .submitLabel(.done)
-                        .onSubmit { save(s.id) }
-                        .accessibilityIdentifier("exam-paper")
-                    Spacer()
-                    Text(Self.left(e.days)).font(.nx(.body, .semibold)).foregroundStyle(e.days <= 3 ? Theme.accent : Kit.ink)
-                        .accessibilityIdentifier("exam-left")
-                    if s.more > 0 { Text("· \(s.more) more").font(.nx(.caption)).foregroundStyle(Kit.muted) }
-                }
-                HStack(spacing: 12) {
-                    DatePicker("Day", selection: dayBinding(s.id, e), displayedComponents: .date)
-                        .labelsHidden()
-                        .accessibilityIdentifier("exam-date")
-                    if e.time != nil {
-                        DatePicker("Time", selection: timeBinding(s.id, e), displayedComponents: .hourAndMinute)
-                            .labelsHidden()
-                            .accessibilityIdentifier("exam-time")
-                    } else {
-                        Button("Add time") {
-                            update(s.id) { $0.exam?.time = "09:00" }
-                            save(s.id)
-                        }
-                        .buttonStyle(.borderless)
-                    }
-                    Spacer()
-                    Menu {
-                        if e.time != nil {
-                            Button { update(s.id) { $0.exam?.time = nil }; save(s.id) } label: { Label("No time", systemImage: "clock.badge.xmark") }
-                        }
-                        Button(role: .destructive) { clear(s) } label: { Label("Take this exam away", systemImage: "xmark") }
-                    } label: { Image(systemName: "ellipsis.circle").foregroundStyle(Kit.muted) }
-                    .accessibilityLabel("More for \(s.name)'s exam")
-                }
-            }
-            .padding(.vertical, 2)
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("exam-row")
-        } else {
+    /// One paper: its name, the days left, its day and time, and its menu.
+    private func examRow(_ s: Subject, _ e: Exam) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("No exam set").foregroundStyle(Kit.muted)
+                TextField("Paper", text: Binding(get: { e.paper }, set: { p in updateExam(e.id) { $0.paper = p } }))
+                    .font(.nx(.body, .semibold))
+                    .submitLabel(.done)
+                    .onSubmit { save(s.id, e.id) }
+                    .accessibilityIdentifier("exam-paper")
                 Spacer()
-                Button("Set the day") {
-                    pickDay = Days.date(Days.add(store.today, 7)) ?? Date()
-                    picking = s
+                Text(Self.left(e.days)).font(.nx(.body, .semibold)).foregroundStyle(e.days <= 3 ? Theme.accent : Kit.ink)
+                    .accessibilityIdentifier("exam-left")
+                // a core from before a row per paper sends only the next one and how many more
+                if s.more > 0, s.exams.count == 1 { Text("· \(s.more) more").font(.nx(.caption)).foregroundStyle(Kit.muted) }
+            }
+            HStack(spacing: 12) {
+                DatePicker("Day", selection: dayBinding(s.id, e), displayedComponents: .date)
+                    .labelsHidden()
+                    .accessibilityIdentifier("exam-date")
+                if e.time != nil {
+                    DatePicker("Time", selection: timeBinding(s.id, e), displayedComponents: .hourAndMinute)
+                        .labelsHidden()
+                        .accessibilityIdentifier("exam-time")
+                } else {
+                    Button("Add time") {
+                        updateExam(e.id) { $0.time = "09:00" }
+                        save(s.id, e.id)
+                    }
+                    .buttonStyle(.borderless)
                 }
-                .buttonStyle(.bordered)
-                .accessibilityIdentifier("exam-set")
+                Spacer()
+                Menu {
+                    if e.time != nil {
+                        Button { updateExam(e.id) { $0.time = nil }; save(s.id, e.id) } label: { Label("No time", systemImage: "clock.badge.xmark") }
+                    }
+                    Button(role: .destructive) { clear(s, e) } label: { Label("Take this paper away", systemImage: "xmark") }
+                } label: { Image(systemName: "ellipsis.circle").foregroundStyle(Kit.muted) }
+                .accessibilityLabel("More for \(s.name)'s \(e.paper)")
             }
         }
+        .padding(.vertical, 2)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("exam-row")
+    }
+
+    private func noExamRow(_ s: Subject) -> some View {
+        HStack {
+            Text("No exam set").foregroundStyle(Kit.muted)
+            Spacer()
+            Button("Set the day") {
+                pickDay = Days.date(Days.add(store.today, 7)) ?? Date()
+                addingPaper = false
+                picking = s
+            }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("exam-set")
+        }
+    }
+
+    /// + Paper: another exam of the subject (the laptop's examSet with new), named by the next number.
+    private func addPaperRow(_ s: Subject) -> some View {
+        Button {
+            let last: String = s.exams.last?.date ?? store.today
+            pickDay = Days.date(Days.add(last, 2)) ?? Date()
+            addingPaper = true
+            picking = s
+        } label: { Label("Paper", systemImage: "plus") }
+        .font(.nx(.subheadline, .medium))
+        .buttonStyle(.borderless)
+        .accessibilityIdentifier("exam-add-paper")
+    }
+
+    /// The name a new paper gets: the next number after the subject's papers ("Paper 2").
+    static func nextPaper(_ s: Subject) -> String {
+        let count: Int = max(s.exams.count, s.more + (s.exam == nil ? 0 : 1))
+        return "Paper \(count + 1)"
     }
 
     private func satRow(_ x: Sat) -> some View {
@@ -159,15 +188,17 @@ struct ExamsView: View {
             DatePicker("Day", selection: $pickDay, in: Date()..., displayedComponents: .date)
                 .datePickerStyle(.graphical)
                 .padding()
-                .navigationTitle("\(s.name)'s exam")
+                .navigationTitle(addingPaper ? "\(s.name): \(Self.nextPaper(s))" : "\(s.name)'s exam")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { picking = nil } }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Set") {
                             let day = Days.iso(pickDay)
+                            let another: Bool = addingPaper
+                            let paper: String = another ? Self.nextPaper(s) : "Paper 1"
                             picking = nil
-                            Task { await set(s.id, id: nil, date: day, time: nil, paper: "Paper 1") }
+                            Task { await set(s.id, id: nil, date: day, time: nil, paper: paper, new: another) }
                         }
                         .accessibilityIdentifier("exam-set-ok")
                     }
@@ -178,11 +209,15 @@ struct ExamsView: View {
 
     // MARK: editing
 
-    private func update(_ id: String, _ f: (inout Subject) -> Void) {
-        guard let i = subjects.firstIndex(where: { $0.id == id }) else { return }
-        var s = subjects[i]
-        f(&s)
-        subjects[i] = s
+    /// Changes one paper as shown (its save follows).
+    private func updateExam(_ id: String, _ f: (inout Exam) -> Void) {
+        for i in subjects.indices {
+            if let k = subjects[i].exams.firstIndex(where: { $0.id == id }) {
+                var x = subjects[i].exams[k]
+                f(&x)
+                subjects[i].exams[k] = x
+            }
+        }
     }
 
     private func updateSat(_ id: String, _ f: (inout Sat) -> Void) {
@@ -195,37 +230,38 @@ struct ExamsView: View {
         }
     }
 
-    private func dayBinding(_ id: String, _ e: Exam) -> Binding<Date> {
+    private func dayBinding(_ subject: String, _ e: Exam) -> Binding<Date> {
         Binding(get: { Days.date(e.date) ?? Date() }, set: { d in
-            update(id) { $0.exam?.date = Days.iso(d) }
-            save(id)
+            updateExam(e.id) { $0.date = Days.iso(d) }
+            save(subject, e.id)
         })
     }
 
-    private func timeBinding(_ id: String, _ e: Exam) -> Binding<Date> {
+    private func timeBinding(_ subject: String, _ e: Exam) -> Binding<Date> {
         Binding(get: { Self.time(e.time ?? "09:00") }, set: { d in
-            update(id) { $0.exam?.time = Self.clock(d) }
-            save(id)
+            updateExam(e.id) { $0.time = Self.clock(d) }
+            save(subject, e.id)
         })
     }
 
-    private func save(_ id: String) {
-        guard let s = subjects.first(where: { $0.id == id }), let e = s.exam else { return }
+    /// Saves one paper by its id, so the subject's other papers stay where they are.
+    private func save(_ subject: String, _ examId: String) {
+        guard let s = subjects.first(where: { $0.id == subject }), let e = s.exams.first(where: { $0.id == examId }) else { return }
         let paper = e.paper.trimmingCharacters(in: .whitespaces)
-        Task { await set(id, id: e.id, date: e.date, time: e.time, paper: paper.isEmpty ? "Paper 1" : paper) }
+        Task { await set(subject, id: e.id, date: e.date, time: e.time, paper: paper.isEmpty ? "Paper 1" : paper) }
     }
 
-    private func set(_ subject: String, id: String?, date: String, time: String?, paper: String) async {
+    private func set(_ subject: String, id: String?, date: String, time: String?, paper: String, new: Bool = false) async {
         var args: [(String, JSONValue)] = [("subject", .string(subject)), ("date", .string(date)), ("paper", .string(paper)), ("time", .string(time ?? ""))]
         if let id { args.append(("id", .string(id))) }
+        if new { args.append(("new", .bool(true))) }
         await run("examSet", args)
     }
 
-    private func clear(_ s: Subject) {
-        guard let e = s.exam else { return }
+    private func clear(_ s: Subject, _ e: Exam) {
         Task {
             await run("examClear", [("id", .string(e.id))])
-            store.toast = .init(message: "Took away \(s.name)'s exam")
+            store.toast = .init(message: "Took away \(s.name)'s \(e.paper)")
         }
     }
 
@@ -258,11 +294,11 @@ struct ExamsView: View {
         var out: [Subject] = []
         for s in v?["subjects"]?.array ?? [] {
             guard let id = s["id"]?.string else { continue }
-            var exam: Exam? = nil
-            if let e = s["exam"], let eid = e["id"]?.string {
-                exam = Exam(id: eid, paper: e["paper"]?.string ?? "Paper 1", date: e["date"]?.string ?? store.today,
-                            time: e["time"]?.string, days: Int(e["days"]?.number ?? 0))
-            }
+            let exam: Exam? = s["exam"].flatMap { examOf($0) }
+            // every paper not sat yet; a core from before a row per paper sends only the next one
+            var exams: [Exam] = []
+            for e in s["exams"]?.array ?? [] { if let x = examOf(e) { exams.append(x) } }
+            if exams.isEmpty, let exam { exams = [exam] }
             var sat: [Sat] = []
             for x in s["sat"]?.array ?? [] {
                 guard let xid = x["id"]?.string else { continue }
@@ -276,10 +312,16 @@ struct ExamsView: View {
                 let minutes = Int(r["minutes"]?.number ?? 0)
                 ready = ExamReadinessSection.line(due: due, done: done, hard: hard, minutes: minutes)
             }
-            out.append(Subject(id: id, name: s["name"]?.string ?? id, exam: exam, more: Int(s["more"]?.number ?? 0), sat: sat, ready: ready))
+            out.append(Subject(id: id, name: s["name"]?.string ?? id, exam: exam, more: Int(s["more"]?.number ?? 0), exams: exams, sat: sat, ready: ready))
         }
         subjects = out
         loaded = true
+    }
+
+    private func examOf(_ e: JSONValue) -> Exam? {
+        guard let eid = e["id"]?.string else { return nil }
+        return Exam(id: eid, paper: e["paper"]?.string ?? "Paper 1", date: e["date"]?.string ?? store.today,
+                    time: e["time"]?.string, days: Int(e["days"]?.number ?? 0))
     }
 
     // MARK: words

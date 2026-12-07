@@ -194,8 +194,11 @@ final class ToolCardView: UIView {
         for v in body.subviews { v.frame = body.bounds }
         missing.frame = body.bounds.insetBy(dx: 16, dy: 16)
 
-        let live = it.string("show") != "picture"
-        let k = (live ? "live:" : "pic:") + (it.src ?? "") + (live ? "" : "|" + (it.string("image") ?? ""))
+        let laptopOnly = ToolCatalog.runsOnLaptop(it.src)
+        let live = !ToolCatalog.showsPicture(src: it.src, show: it.string("show"), image: it.string("image"))
+        // a Python card's picture keeps its name across runs: its run time tells a new result
+        let ran: String = laptopOnly ? (it.json["state"]?["ran"]?.text ?? "") : ""
+        let k = (live ? "live:" : "pic:") + (it.src ?? "") + (live ? "" : "|" + ran + "|" + (it.string("image") ?? ""))
         let state = it.json["state"]
         if k == key {
             // what it shows changed elsewhere (another device, or the panel let go): show that
@@ -207,7 +210,7 @@ final class ToolCardView: UIView {
         }
         key = k
         titleLabel.text = ToolCatalog.title(it.src)
-        hint.text = live ? "Tap twice to use" : "Picture"
+        hint.text = laptopOnly ? "Runs on the laptop" : (live ? "Tap twice to use" : "Picture")
         body.subviews.forEach { $0.removeFromSuperview() }
         page = nil
         if live {

@@ -4,7 +4,8 @@ import Foundation
 // Windows notices (renderer/src/notifyrules.js): one digest a day for what is due today and tomorrow (not before 08:30), an
 // earlier heads-up for key dates (★) a few days off in that digest, and a notice shortly before a task planned at a time.
 // Done, repeating, Someday and parked tasks are never mentioned. Calendar events get a notice only when they have no alarm of
-// their own (the Calendar app already tells about those). A task's own reminders (`remind:`) come at their time.
+// their own (the Calendar app already tells about those) and aren't the laptop's
+// study blocks (the planned task's notice is it). A task's own reminders (`remind:`) come at their time.
 // Never the same thing twice on this device (Dec 2026, his rule): a deadline is told once, in the first digest that has it (the
 // keys `dl:<id>:<due>` and `dk:<id>:<due>`, as the laptop's), and `told` holds the keys of digests already shown here. A planned
 // time before the day-start hour is the night after (00:30 is late that night), as on the laptop.
@@ -30,13 +31,15 @@ public struct ReminderEvent: Equatable {
     public var day: String
     public var minute: Int
     public var hasAlarm: Bool
-    public init(id: String, title: String, day: String, minute: Int, hasAlarm: Bool) {
-        self.id = id; self.title = title; self.day = day; self.minute = minute; self.hasAlarm = hasAlarm
+    /// One of the laptop's study blocks (DayLayout.isStudyBlock): never told, the planned task's own notice already is.
+    public var block: Bool
+    public init(id: String, title: String, day: String, minute: Int, hasAlarm: Bool, block: Bool = false) {
+        self.id = id; self.title = title; self.day = day; self.minute = minute; self.hasAlarm = hasAlarm; self.block = block
     }
 }
 
 public struct Reminder: Equatable {
-    public enum Kind: String { case deadline, plan, event, remind }
+    public enum Kind: String { case deadline, plan, event, install, remind }
     /// Stable for the same notice, so scheduling again replaces it instead of adding one.
     public var id: String
     public var kind: Kind
@@ -98,23 +101,8 @@ public enum Reminders {
             }
         }
 
-        // the task's own reminders: each at its time (he asked for each one), with Done and Snooze
-        for t in s.tasks.values where !t.done && t.hasId {
-            for e in t.remind {
-                let day = String(e.prefix(10))
-                guard let m = DayLayout.minutes(String(e.suffix(5))), day <= lastDay, isFuture(day, m) else { continue }
-                var bits = ["Reminder"]
-                if let due = t.due {
-                    let n = Days.between(day, due)
-                    bits.append(n == 0 ? "due today" : n == 1 ? "due tomorrow" : n < 0 ? "\(-n) days late" : "due in \(n) days")
-                }
-                out.append(Reminder(id: "rm:\(t.id):\(e)", kind: .remind, day: day, minute: m, title: short(t.text),
-                                    body: bits.joined(separator: " · "), taskIds: [t.id], keys: ["rm:\(t.id):\(e)"]))
-            }
-        }
-
         if settings.events {
-            for e in events where !e.hasAlarm && e.day >= today && e.day <= lastDay {
+            for e in events where !e.hasAlarm && !e.block && e.day >= today && e.day <= lastDay {
                 let fire = e.minute - settings.lead
                 guard fire >= 0, isFuture(e.day, fire) else { continue }
                 out.append(Reminder(id: "ev:\(e.id):\(e.day)", kind: .event, day: e.day, minute: fire, title: short(e.title),
@@ -122,8 +110,50 @@ public enum Reminders {
             }
         }
 
+        // a task's own reminders (`remind:`, Remind me in the laptop's task panel): at their time, however far off, with only the
+        // main switch over them (the laptop's own switches are about deadlines and plans too). Someday tasks keep theirs, as on the
+        // laptop; a done task's or a parked workstream's are never told. The laptop tells its own when it runs: each device its own.
+        var seen = Set<String>()
+        for id in s.order {
+            guard let t = s.tasks[id], t.hasId, !t.done, !t.remind.isEmpty else { continue }
+            if let w = s.workstream(of: t), w.parked { continue }
+            for raw in t.remind {
+                guard let at = remindAt(raw), isFuture(at.day, at.minute) else { continue }
+                let rid = "rm:\(t.id):\(at.day) \(DayLayout.hhmm(at.minute))"
+                guard seen.insert(rid).inserted else { continue }
+                out.append(Reminder(id: rid, kind: .remind, day: at.day, minute: at.minute, title: short(t.text),
+                                    body: remindBody(t, day: at.day), taskIds: [t.id], keys: [rid]))
+            }
+        }
+
         out.sort { ($0.day, $0.minute, $0.id) < ($1.day, $1.minute, $1.id) }
         return Array(out.prefix(most))
+    }
+
+    /// One `remind:` entry as the laptop writes it ("2026-12-04 18:00"; a "T" between is read too) as its day and minute of the
+    /// day, or nil when it isn't one.
+    public static func remindAt(_ raw: String) -> (day: String, minute: Int)? {
+        let s: String = raw.trimmingCharacters(in: .whitespaces)
+        let c: [Character] = Array(s)
+        guard c.count == 16, c[10] == " " || c[10] == "T", c[13] == ":" else { return nil }
+        let day = String(c[0..<10])
+        guard Days.isIso(day), let m = DayLayout.minutes(String(c[11..<16])) else { return nil }
+        return (day, m)
+    }
+
+    /// A task reminder's words under its title, as the laptop's: "Reminder · due tomorrow · planned 14:00".
+    static func remindBody(_ t: NexusTask, day: String) -> String {
+        var bits: [String] = ["Reminder"]
+        if let due = t.due {
+            let n: Int = Days.between(day, due)
+            if n == 0 { bits.append("due today") }
+            else if n == 1 { bits.append("due tomorrow") }
+            else if n == -1 { bits.append("1 day late") }
+            else if n < 0 { bits.append("\(-n) days late") }
+            else { bits.append("due in \(n) days") }
+        }
+        if let time = t.time(on: day) { bits.append("planned \(time)") }
+        return bits.joined(separator: " · ")
     }
 
     /// One day's deadline notice: due that day, due the next, and key dates a few days off.

@@ -1,0 +1,28 @@
+0€	*†H†÷
+ €0€1·0	+ made-up signed-data header, not a real profile €0€	*†H†÷
+ €$€‚·<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>AppIDName</key>
+	<string>XC app nexus mobile sample</string>
+	<key>CreationDate</key>
+	<date>2030-01-02T14:20:00Z</date>
+	<key>Entitlements</key>
+	<dict>
+		<key>application-identifier</key>
+		<string>ABCDE12345.app.nexus.mobile.sample</string>
+		<key>get-task-allow</key>
+		<true/>
+	</dict>
+	<key>ExpirationDate</key>
+	<date>2030-01-09T14:20:00Z</date>
+	<key>Name</key>
+	<string>iOS Team Provisioning Profile: sample</string>
+	<key>TimeToLive</key>
+	<integer>7</integer>
+	<key>Version</key>
+	<integer>1</integer>
+</dict>
+</plist>
+  ‚ made-up signature bytes after the plist, as in a real profile 0‚	1‚0

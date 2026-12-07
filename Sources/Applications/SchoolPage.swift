@@ -25,6 +25,17 @@ struct SchoolPage: View {
     @State private var confirmStart: String?
     @State private var settingDate = false
     @State private var dateText = ""
+    /// what this iPad's core can record (a core older than the laptop's has no results or offers: the page shows what the file holds)
+    @State private var canDecide = false
+    @State private var canOffer = false
+    @State private var editingPortal = false
+    @State private var portalText = ""
+    @State private var offering = false
+    /// the results day (`results_on`, `results_at`): set through the backend when this core keeps its key date, else read-only
+    @State private var canResultsDay = false
+    @State private var editingResultsDay = false
+    @State private var resultsDayText = ""
+    @State private var resultsAtText = ""
 
     var body: some View {
         let data = AppsData.shared
@@ -43,6 +54,18 @@ struct SchoolPage: View {
             data.loadDB()
             if let s = m.school(id) { notes = DataFolder.text(store.folder, s.folder + "/notes.md") }
         }
+        .task(id: id) {
+            let folder = store.folder
+            let can = await Task.detached(priority: .utility) { () -> (Bool, Bool, Bool) in
+                let b = SharedBackend.shared
+                // appsSet with no items writes nothing; a core that keeps the results day's key date answers resultsTasks
+                let probe: JSONValue? = try? b.call("appsSet", [("items", .array([]))], folder: folder)
+                return (b.knows("appDecisionSet", folder: folder), b.knows("appsOffer", folder: folder), AppsResults.keepsResultsDay(probe))
+            }.value
+            canDecide = can.0
+            canOffer = can.1
+            canResultsDay = can.2
+        }
     }
 
     private func row(_ m: AppsModel, _ s: School) -> UniRow? { m.rows(AppsData.shared.db).first { $0.s?.id == s.id || $0.dropped?.id == s.id } }
@@ -53,6 +76,7 @@ struct SchoolPage: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 header(s, m, r)
+                outcome(s)
                 if size == .regular {
                     HStack(alignment: .top, spacing: 14) {
                         VStack(alignment: .leading, spacing: 14) { work(s, m) }.frame(maxWidth: .infinity, alignment: .top)
@@ -77,6 +101,18 @@ struct SchoolPage: View {
             }
         }
         .sheet(isPresented: $addingEssay) { AddEssaySheet(school: s) }
+        .sheet(isPresented: $offering) { OfferSheet(school: s, save: { args in saveOffer(s, args) }) }
+        .alert("\(s.short)'s applicant portal", isPresented: $editingPortal) {
+            TextField("https://…", text: $portalText).keyboardType(.URL).textInputAutocapitalization(.never)
+            Button("Save") { savePortal(s) }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("Where the school posts its decision. Empty takes it away.") }
+        .alert("When \(s.short)'s results come out", isPresented: $editingResultsDay) {
+            TextField("15 Dec, or 2026-12-15 (empty: no day)", text: $resultsDayText)
+            TextField("At: 19:00 or 7pm (optional)", text: $resultsAtText)
+            Button("Save") { saveResultsDay(s) }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("The day goes on your key dates, with a reminder at the time.") }
         .sheet(isPresented: $checking) { SiteCheckSheet(school: s, start: r?.u?.admissionsUrl ?? r?.u?.url ?? "") }
         .sheet(item: Binding(get: { editingRound.map { RoundKey(k: $0) } }, set: { editingRound = $0?.k })) { k in RoundSheet(school: s, k: k.k) }
         .alert("Add to the checklist", isPresented: $addingReq) {
@@ -182,6 +218,211 @@ struct SchoolPage: View {
     }
     private func start(_ s: School, _ k: String) {
         AppsData.shared.edit(store) { e, m in try e.startApplying(s, round: k, model: m, snapshot: store.snapshot, today: store.today) }
+    }
+
+    // MARK: the result, the portal and the offer (the laptop's results to move-in, written through its backend)
+
+    @ViewBuilder
+    private func outcome(_ s: School) -> some View {
+        let d = AppsResults.decision(s.raw)
+        let portal = AppsResults.portal(s.raw)
+        let offer = AppsResults.offer(s.raw)
+        let admitted = d?.result == "admitted"
+        let rday = AppsResults.resultsDay(s.raw)
+        if !s.dropped && (s.applying || d != nil || portal != nil || offer != nil || rday != nil) {
+            AppsCard(title: "Result", count: nil) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    if let d {
+                        Text(AppsResults.label(d.result)).font(.nx(.headline)).foregroundStyle(resultColor(d.result))
+                        Text(resultLine(d)).font(.nx(.caption)).foregroundStyle(.secondary)
+                    } else {
+                        Text(s.applied == nil ? "Not applied yet" : "No result yet").font(.nx(.subheadline)).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    if canDecide && store.snapshot.readOnlyReason == nil { resultMenu(s, d) }
+                }
+                if !canDecide && d == nil && s.applied != nil {
+                    Text("Record the result on the laptop: this \(Device.name)'s Nexus is older.").font(.nx(.caption)).foregroundStyle(.secondary)
+                }
+                if AppsResults.waitsForResult(d) && (rday != nil || (canResultsDay && store.snapshot.readOnlyReason == nil)) {
+                    resultsDayRow(s, rday)
+                }
+                Divider()
+                HStack(spacing: 10) {
+                    Text("Portal").font(.nx(.subheadline))
+                    Spacer()
+                    if let p = portal, let u = URL(string: p) {
+                        let host = SiteFacts.hostOf(p)
+                        Button(host.isEmpty ? p : host) { openURL(u) }
+                            .font(.nx(.subheadline)).lineLimit(1)
+                            .accessibilityIdentifier("school-portal-open")
+                    }
+                    Button(portal == nil ? "Add" : "Change") { portalText = portal ?? ""; editingPortal = true }
+                        .font(.nx(.subheadline))
+                        .disabled(store.snapshot.readOnlyReason != nil)
+                        .accessibilityIdentifier("school-portal")
+                }
+                if admitted || offer != nil {
+                    Divider()
+                    HStack {
+                        Text("Offer").font(.nx(.subheadline, .semibold))
+                        Spacer()
+                        if canOffer && store.snapshot.readOnlyReason == nil {
+                            Button(offer == nil ? "Add the offer" : "Change") { offering = true }
+                                .font(.nx(.subheadline))
+                                .accessibilityIdentifier("school-offer")
+                        }
+                    }
+                    if let o = offer {
+                        ForEach(offerLines(o), id: \.0) { line in
+                            HStack {
+                                Text(line.0).font(.nx(.subheadline)).foregroundStyle(.secondary)
+                                Spacer()
+                                Text(line.1).font(.nx(.subheadline).monospacedDigit())
+                            }
+                        }
+                        if !o.note.isEmpty { Text(o.note).font(.nx(.caption)).foregroundStyle(.secondary) }
+                    } else {
+                        Text(canOffer ? "The cost, grants and reply day from the aid letter." : "Add the offer on the laptop: this \(Device.name)'s Nexus is older.")
+                            .font(.nx(.caption)).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+    }
+
+    /// "Results come out Tue 15 Dec at 7pm · 8 days left" until the result is in (and after a deferral or a waitlist), as the
+    /// laptop's school page; Set the day / Change where this core keeps its key date.
+    private func resultsDayRow(_ s: School, _ r: AppsResults.ResultsDay?) -> some View {
+        let editable = canResultsDay && store.snapshot.readOnlyReason == nil
+        return HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: "calendar.badge.clock").foregroundStyle(.secondary)
+            if let r {
+                Text(AppsResults.resultsLine(r, today: store.today)).font(.nx(.subheadline))
+                    .accessibilityIdentifier("school-results-day")
+            } else {
+                Text("Results come out: the day, from the portal or email").font(.nx(.subheadline)).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if editable {
+                Button(r == nil ? "Set the day" : "Change") {
+                    resultsDayText = r?.on ?? ""
+                    resultsAtText = r?.at ?? ""
+                    editingResultsDay = true
+                }
+                .font(.nx(.subheadline))
+                .accessibilityIdentifier("school-results-set")
+            }
+        }
+    }
+
+    /// The results day through the laptop's backend (`appsSet` results_on / results_at): its "<School> results" key date is made,
+    /// moved or, with no day, parked.
+    private func saveResultsDay(_ s: School) {
+        let r = AppsResults.resultsDayValues(day: resultsDayText, time: resultsAtText, today: store.today)
+        if let p = r.problem { store.problem = p; return }
+        let item: JSONValue = .object([("id", .string(s.id)), ("values", .object(r.values))])
+        let on: String? = r.values.first?.1.string
+        var words = "\(s.short): no results day"
+        if let on { words = "\(s.short)'s results: \(Days.label(on)), on your key dates" }
+        let message = words
+        write("appsSet", [("items", .array([item]))], s) { _ in store.toast = .init(message: message) }
+    }
+
+    private func resultMenu(_ s: School, _ d: AppsResults.Decision?) -> some View {
+        Menu {
+            ForEach(AppsResults.results, id: \.id) { r in
+                Button { record(s, r.id) } label: {
+                    if d?.result == r.id { Label(r.label, systemImage: "checkmark") } else { Text(r.label) }
+                }
+            }
+            if d != nil {
+                Divider()
+                Button(role: .destructive) { clearResult(s) } label: { Label("No result", systemImage: "xmark.circle") }
+            }
+        } label: { Label(d == nil ? "Record the result" : "Change", systemImage: "envelope.open") }
+        .font(.nx(.subheadline))
+        .accessibilityIdentifier("school-result")
+    }
+
+    private func resultColor(_ r: String) -> Color {
+        switch r {
+        case "admitted": return Theme.planned
+        case "deferred", "waitlisted": return Theme.soon
+        default: return .secondary
+        }
+    }
+
+    private func resultLine(_ d: AppsResults.Decision) -> String {
+        var bits: [String] = []
+        if let r = d.round { bits.append(Apps.roundNames[r] ?? r.uppercased()) }
+        if let a = d.at { bits.append(SiteFacts.fmtDate(a)) }
+        return bits.joined(separator: " · ")
+    }
+
+    private func offerLines(_ o: AppsResults.Offer) -> [(String, String)] {
+        var out: [(String, String)] = []
+        if let c = o.cost { out.append(("Cost a year", AppsResults.money(c))) }
+        if let g = o.grants { out.append(("Grants a year", AppsResults.money(g))) }
+        if let n = o.net { out.append(("Net a year", AppsResults.money(n))) }
+        if let l = o.loans { out.append(("Loans a year", AppsResults.money(l))) }
+        if let w = o.work { out.append(("Work-study a year", AppsResults.money(w))) }
+        if let r = o.reply { out.append(("Reply by", SiteFacts.fmtDate(r))) }
+        if let p = o.deposit { out.append(("Deposit", AppsResults.money(p))) }
+        if let st = o.start { out.append(("Starts", SiteFacts.fmtDate(st))) }
+        return out
+    }
+
+    /// A result by hand, as the laptop's school page records it: the decision and its next steps as the school's tasks.
+    private func record(_ s: School, _ result: String) {
+        write("appDecisionSet", [("id", .string(s.id)), ("result", .string(result))], s) { v in
+            let n = v["tasks"]?.array?.count ?? 0
+            let steps = n == 0 ? "" : n == 1 ? ", 1 next step added" : ", \(n) next steps added"
+            store.toast = .init(message: "\(s.short): \(AppsResults.label(result).lowercased())\(steps)")
+        }
+    }
+
+    /// The result taken away (its steps stay: they are tasks, his to tick or remove), as the laptop's.
+    private func clearResult(_ s: School) {
+        let item: JSONValue = .object([("id", .string(s.id)), ("values", .object([("decision", .null)]))])
+        write("appsSet", [("items", .array([item]))], s) { _ in store.toast = .init(message: "\(s.short): no result") }
+    }
+
+    private func savePortal(_ s: School) {
+        var u = portalText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !u.isEmpty && !u.lowercased().hasPrefix("http://") && !u.lowercased().hasPrefix("https://") { u = "https://" + u }
+        let value: JSONValue = u.isEmpty ? .null : .string(u)
+        let item: JSONValue = .object([("id", .string(s.id)), ("values", .object([("portal", value)]))])
+        let words = u.isEmpty ? "\(s.short)'s portal removed" : "\(s.short)'s portal saved"
+        write("appsSet", [("items", .array([item]))], s) { _ in store.toast = .init(message: words) }
+    }
+
+    /// The offer sheet's fields that changed (`values` null: no offer), as the laptop's Offers save it (its "add the offer" step
+    /// is ticked then).
+    private func saveOffer(_ s: School, _ args: [(String, JSONValue)]) {
+        let gone = args.contains { $0.0 == "values" && $0.1 == .null }
+        let words = gone ? "\(s.short)'s offer removed" : "\(s.short)'s offer saved"
+        write("appsOffer", args, s) { _ in store.toast = .init(message: words) }
+    }
+
+    /// One write through the laptop's backend, off the main thread; the backend reads the school's files again first (this
+    /// app's own edits write them too).
+    private func write(_ cmd: String, _ args: [(String, JSONValue)], _ s: School, done: @escaping (JSONValue) -> Void) {
+        let folder = store.folder
+        let touched = [s.path, s.tasksPath]
+        Task {
+            do {
+                let v = try await Task.detached(priority: .userInitiated) { () throws -> JSONValue in
+                    SharedBackend.shared.changed(touched)
+                    return try SharedBackend.shared.call(cmd, args, folder: folder)
+                }.value
+                store.reload()
+                store.didWrite(listChanged: true, touched: touched)
+                done(v)
+            } catch {
+                store.problem = (error as? SharedBackend.Failure)?.description ?? error.localizedDescription
+            }
+        }
     }
 
     private func moreMenu(_ s: School, _ m: AppsModel, _ r: UniRow?) -> some View {
@@ -513,6 +754,64 @@ struct RoundSheet: View {
         AppsData.shared.edit(store) { e, _ in
             try e.setRound(school, k, dl: .some(iso), rate: rateChange, label: .some(l.isEmpty ? nil : l))
         }
+        dismiss()
+    }
+}
+
+// MARK: - an admit's offer
+
+/// An admit's offer from the aid letter, as the laptop's Applications › Offers keep it: the fields that changed go to `appsOffer`.
+struct OfferSheet: View {
+    @Environment(NexusStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    let school: School
+    let save: ([(String, JSONValue)]) -> Void
+    @State private var typed: [String: String] = [:]
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    ForEach(AppsResults.offerFields, id: \.key) { f in
+                        TextField(f.label, text: field(f.key))
+                            .keyboardType(OfferSheet.isAmount(f.key) ? .decimalPad : .default)
+                            .accessibilityIdentifier("offer-\(f.key)")
+                    }
+                } footer: { Text("Amounts in US dollars; days as 1 May or 2027-05-01. An empty field takes it away.") }
+                if AppsResults.offer(school.raw) != nil {
+                    Section {
+                        Button("Remove the offer", role: .destructive) {
+                            save([("id", .string(school.id)), ("values", .null)])
+                            dismiss()
+                        }
+                    }
+                }
+            }
+            .navigationTitle("\(school.short)'s offer")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Save") { done() }.accessibilityIdentifier("offer-save") }
+            }
+            .onAppear {
+                let o = AppsResults.offer(school.raw)
+                var t: [String: String] = [:]
+                for f in AppsResults.offerFields { t[f.key] = o?.typed(f.key) ?? "" }
+                typed = t
+            }
+        }
+    }
+
+    static func isAmount(_ k: String) -> Bool { !["reply", "start", "note"].contains(k) }
+
+    private func field(_ k: String) -> Binding<String> { Binding(get: { typed[k] ?? "" }, set: { typed[k] = $0 }) }
+
+    private func done() {
+        var fields: [(key: String, text: String)] = []
+        for f in AppsResults.offerFields { fields.append((key: f.key, text: typed[f.key] ?? "")) }
+        let r = AppsResults.offerValues(fields, was: AppsResults.offer(school.raw), today: store.today)
+        if let p = r.problem { store.problem = p; return }
+        if !r.values.isEmpty { save([("id", .string(school.id)), ("values", .object(r.values))]) }
         dismiss()
     }
 }

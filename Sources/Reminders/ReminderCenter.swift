@@ -97,8 +97,12 @@ final class ReminderCenter {
         let cutoff = Days.add(today, -21)
         shown = shown.filter { $0.value >= cutoff }
         UserDefaults.standard.set(shown, forKey: "reminders.shown")
-        let list = Reminders.plan(store.snapshot, today: today, nowMinute: nowMinute, events: events(from: today), settings: settings,
+        var list: [Reminder] = Reminders.plan(store.snapshot, today: today, nowMinute: nowMinute, events: events(from: today), settings: settings,
                                   told: Set(shown.keys), dayStartHour: Days.dayStartHour)
+        // this sideloaded install stops in a few days: 9:00 two days before and on the last morning (Sources/Common/ThisInstall.swift)
+        if let expiry = ThisInstall.expiry {
+            list += InstallExpiry.notices(expiry: expiry, now: now, device: Device.name, calendar: c)
+        }
         let key = list.map { "\($0.id)|\($0.day)|\($0.minute)|\($0.title)|\($0.body)" }.joined(separator: "\n")
         guard key != lastKey else { return }
         lastKey = key
@@ -147,7 +151,7 @@ final class ReminderCenter {
         return calendar.events(from: today, through: Days.add(today, 6)).filter { !$0.allDay && !$0.isPeriod }.map { e in
             ReminderEvent(id: e.id, title: e.title, day: Days.iso(e.start),
                           minute: c.component(.hour, from: e.start) * 60 + c.component(.minute, from: e.start),
-                          hasAlarm: e.event?.hasAlarms ?? false)
+                          hasAlarm: e.event?.hasAlarms ?? false, block: e.block)
         }
     }
 

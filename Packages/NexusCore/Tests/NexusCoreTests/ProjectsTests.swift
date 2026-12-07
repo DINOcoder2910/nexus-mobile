@@ -34,6 +34,22 @@ final class ProjectsTests: XCTestCase {
         XCTAssertNil(Projects.head("*mood · me*").kind)
     }
 
+    func testNotebookEntriesAreLogEntries() {
+        let note = "*notebook · you*\n\n## Goal\nA drivetrain that turns in place.\n\n## What we did\nMecanum wheels.\n\n"
+            + "Team: Murtaza, Aisha · Hours: 3 · Area: Build, Testing\n\n![Drivetrain on the bench](files/2026-12-07 drivetrain 1.jpg)\n"
+        let h = Projects.head(note)
+        XCTAssertEqual(h.kind, "notebook")
+        XCTAssertEqual(h.by, "you")
+        XCTAssertTrue(h.body.hasPrefix("## Goal\nA drivetrain"))
+        XCTAssertEqual(Projects.kindName("notebook"), "Notebook")
+        XCTAssertEqual(Projects.kindName("blocker"), "Blocker")
+        let gist = Projects.gist(h.body)
+        XCTAssertTrue(gist.hasPrefix("Goal\nA drivetrain that turns in place."))
+        XCTAssertFalse(gist.contains("files/"))
+        XCTAssertFalse(gist.contains("!["))
+        XCTAssertTrue(gist.hasSuffix("Area: Build, Testing"))
+    }
+
     func testQuestionAskerAndAnswer() {
         let note = "A stepper is quieter; DC is cheaper.\n\nAsked by Paper sorter Claude. Answer in this note, or tell Paper sorter Claude; tick it when it's settled."
         let a = Projects.asked(note)

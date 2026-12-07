@@ -83,6 +83,9 @@ class ProjectPageTests: XCTestCase {
         XCTAssertTrue(entry.exists, "no log")
         XCTAssertGreaterThanOrEqual(app.descendants(matching: .any).matching(identifier: "project-log-entry").count, 2, "both log entries")
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "project-log-entry", "Widget slow")).firstMatch.exists, "the blocker in the log")
+        let notebookEntry = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@ AND label CONTAINS %@", "project-log-entry", "Sync bench", "Notebook")).firstMatch
+        reveal(notebookEntry)
+        XCTAssertTrue(notebookEntry.exists, "the notebook entry with its Notebook chip")
         shot("project-log")
         // messages between Claudes (the laptop's projMessages): shown once the iPad's core has the command (nexus projmsg.rs)
         let msg = el("project-message")

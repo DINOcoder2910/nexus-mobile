@@ -206,6 +206,8 @@ extension GoAnywherePadTests {
         let row = app.descendants(matching: .any)["exam-set"].firstMatch
         let set = app.descendants(matching: .any)["exam-row"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 8) || set.exists, "Exams shows no subject")
+        // a subject with an exam has a row per paper and + Paper for another
+        if set.exists { XCTAssertTrue(app.descendants(matching: .any)["exam-add-paper"].firstMatch.exists, "no + Paper under a subject's exam") }
         shot("exams")
     }
 }

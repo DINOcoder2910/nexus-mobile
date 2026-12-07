@@ -27,6 +27,41 @@ final class PictureCardsTests: XCTestCase {
         XCTAssertThrowsError(try PictureCards.add(deck, title: "", picture: "p.png", from: "", parts: [], day: ""))
     }
 
+    func testCardsMadeOnABoardGoToItsSubjectsDeck() {
+        let decks = [PictureCards.DeckChoice(path: "classes/bio/study/decks/cells.yaml", subject: "bio"),
+                     PictureCards.DeckChoice(path: "classes/chem/study/decks/ions.yaml", subject: "chem"),
+                     PictureCards.DeckChoice(path: "classes/chem/study/decks/pictures.yaml", subject: "chem")]
+        // the last deck used is in another subject: the board's subject's deck
+        XCTAssertEqual(PictureCards.pickDeck(decks, subject: "chem", last: "classes/bio/study/decks/cells.yaml"), "classes/chem/study/decks/ions.yaml")
+        // the last deck used is in the board's subject: that one
+        XCTAssertEqual(PictureCards.pickDeck(decks, subject: "chem", last: "classes/chem/study/decks/pictures.yaml"), "classes/chem/study/decks/pictures.yaml")
+        XCTAssertEqual(PictureCards.pickDeck(decks, subject: "chem", last: ""), "classes/chem/study/decks/ions.yaml")
+        // a subject with no deck: none (the sheet offers a new one)
+        XCTAssertNil(PictureCards.pickDeck(decks, subject: "econ", last: "classes/bio/study/decks/cells.yaml"))
+        // a board in no subject: the last deck used, else the first
+        XCTAssertEqual(PictureCards.pickDeck(decks, subject: nil, last: "classes/chem/study/decks/pictures.yaml"), "classes/chem/study/decks/pictures.yaml")
+        XCTAssertEqual(PictureCards.pickDeck(decks, subject: nil, last: "gone.yaml"), "classes/bio/study/decks/cells.yaml")
+        XCTAssertEqual(PictureCards.pickDeck(decks, subject: "", last: ""), "classes/bio/study/decks/cells.yaml")
+        XCTAssertNil(PictureCards.pickDeck([], subject: nil, last: ""))
+    }
+
+    func testANewDeckNamedForTheSubject() throws {
+        let taken: Set<String> = ["classes/econ/study/decks/economics-hl.yaml"]
+        XCTAssertEqual(PictureCards.newDeckPath(folder: "classes/chem", name: "Chemistry HL", exists: { taken.contains($0) }),
+                       "classes/chem/study/decks/chemistry-hl.yaml")
+        XCTAssertEqual(PictureCards.newDeckPath(folder: "classes/econ", name: "Economics HL", exists: { taken.contains($0) }),
+                       "classes/econ/study/decks/economics-hl-2.yaml")
+        XCTAssertEqual(PictureCards.fileName("  Maths: AA (HL) "), "maths-aa-hl")
+        XCTAssertEqual(PictureCards.fileName("Español B"), "espanol-b")
+        XCTAssertEqual(PictureCards.fileName("—"), "cards")
+        let text = PictureCards.newDeckText(title: "Chemistry HL")
+        XCTAssertEqual(text, "title: Chemistry HL\ncards: []\n")
+        let r = try PictureCards.add(text, title: "Ions", picture: "p.png", from: "b.board", parts: [PictureCards.Part(box: [0.1, 0.1, 0.2, 0.2])], day: "2026-12-07")
+        let d = try XCTUnwrap(StudyDeck.parse(r.text, fileId: "chemistry-hl").deck)
+        XCTAssertEqual(d.title, "Chemistry HL")
+        XCTAssertEqual(d.cards.count, 1)
+    }
+
     func testTheLaptopsCardsAndASession() throws {
         let text = "reversible: true\ncards:\n  - {id: a, front: Heart · part 1 of 2, back: aorta, picture: n/H.board/assets/C.png, masks: [[0.1, 0.2, 0.3, 0.1], [0.5, 0.5, 0.2, 0.2], [1.5, 0, 0.1, 0.1]], ask: 1}\n  - {id: b, front: x, back: y}\n"
         let d = try XCTUnwrap(StudyDeck.parse(text, fileId: "p").deck)
