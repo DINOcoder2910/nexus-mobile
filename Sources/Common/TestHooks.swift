@@ -103,6 +103,7 @@ enum TestHooks {
         UserDefaults.standard.removeObject(forKey: NotebookPins.key)
         UserDefaults.standard.removeObject(forKey: MovePlaces.key)
         UserDefaults.standard.removeObject(forKey: "closedGroups") // the Notebooks section unfolded too
+        UserDefaults.standard.removeObject(forKey: "notebookPlaces") // no Where you were yet (NotebookPlaceTests)
         let root = store.folder
         // made again at every launch: NotebookFindTests moves boards between them
         for nb in ["notebooks/School", "notebooks/Spanish", "notebooks/Tutor"] { try? FileManager.default.removeItem(at: root.appendingPathComponent(nb)) }
