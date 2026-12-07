@@ -70,9 +70,9 @@ final class HabitBoardTests: XCTestCase {
 
     /// one press, as the laptop's: a yes/no flips, a count goes up one, minutes ask, sleep and study come from elsewhere
     func testPress() {
-        XCTAssertEqual(HabitBoard.press(.init(id: "a", name: "A", kind: "check")), .set(1))
-        XCTAssertEqual(HabitBoard.press(.init(id: "a", name: "A", kind: "check", value: 1)), .set(0))
-        XCTAssertEqual(HabitBoard.press(.init(id: "a", name: "A", kind: "count", goal: 8, avoid: true, value: 2)), .set(0))
+        XCTAssertEqual(HabitBoard.press(.init(id: "a", name: "A", kind: "check")), .setTo(1))
+        XCTAssertEqual(HabitBoard.press(.init(id: "a", name: "A", kind: "check", value: 1)), .setTo(0))
+        XCTAssertEqual(HabitBoard.press(.init(id: "a", name: "A", kind: "count", goal: 8, avoid: true, value: 2)), .setTo(0))
         XCTAssertEqual(HabitBoard.press(.init(id: "a", name: "A", kind: "count", goal: 8)), .add(1))
         XCTAssertEqual(HabitBoard.press(.init(id: "a", name: "A", kind: "minutes", goal: 30)), .minutes)
         XCTAssertEqual(HabitBoard.press(.init(id: "a", name: "A", kind: "sleep")), .sleep)

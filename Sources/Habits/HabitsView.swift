@@ -182,7 +182,7 @@ struct HabitsView: View {
 
     private func press(_ h: HabitBoard.Habit) {
         switch HabitBoard.press(h) {
-        case .set(let v): log(h, [("set", .number(v))], words: v > 0 ? "\(h.name): done" : "\(h.name): not done")
+        case .setTo(let v): log(h, [("set", .number(v))], words: v > 0 ? "\(h.name): done" : "\(h.name): not done")
         case .add(let v): log(h, [("add", .number(v))], words: "\(h.name): logged")
         case .minutes: minutesFor = h
         case .sleep: openSleep(board?.nights.last)

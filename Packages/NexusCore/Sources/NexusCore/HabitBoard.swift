@@ -163,7 +163,7 @@ public enum HabitBoard {
     /// What a press on the ring does (the laptop's `press`): a yes/no (or a habit to stay off) flips, a count goes up one,
     /// minutes ask how many, sleep opens Log last night, study fills from the timers.
     public enum Press: Equatable {
-        case set(Double)
+        case setTo(Double)
         case add(Double)
         case minutes
         case sleep
@@ -172,7 +172,7 @@ public enum HabitBoard {
     public static func press(_ h: Habit) -> Press {
         if h.kind == "sleep" { return .sleep }
         if h.kind == "study" { return .timers }
-        if h.kind == "check" || h.avoid { return .set(h.value > 0 ? 0 : 1) }
+        if h.kind == "check" || h.avoid { return .setTo(h.value > 0 ? 0 : 1) }
         if h.kind == "count" { return .add(1) }
         return .minutes
     }
