@@ -1000,32 +1000,41 @@ struct MsgListBody: View {
     }
 }
 
-/// A study group's session (the laptop's friends/session.tsx): the shared countdown and who's in; Join starts this device's timer
-/// as a focus to the session's end and says so in the chat (`rsvp`).
+/// A study group's session (the laptop's friends/session.tsx): the shared countdown and who's in. Join asks which subject it counts
+/// toward (the one studied last first, then the rest, then No subject) and starts this device's timer on it as a focus to the
+/// session's end; a timer already running just becomes that focus. Either way the chat hears I'm in (`rsvp`).
 struct MsgSessionBody: View {
     var conv: String
     var id: String
     var session: MsgSession
     @Environment(NexusStore.self) private var store
     @State private var msg = MessagesService.shared
+    /// "Counts toward…" is open, with these subjects (worked out once, when Join was pressed)
+    @State private var picking = false
+    @State private var subjects: [Workstream] = []
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { ctx in
             let now: Double = ctx.date.timeIntervalSince1970 * 1000
             let live: Bool = session.left(now: now) > 0
             let inIt: Bool = session.going.contains(msg.me)
-            HStack(spacing: 10) {
-                Image(systemName: "timer").foregroundStyle(Theme.accent).frame(width: 30, height: 30).background(RoundedRectangle(cornerRadius: 8).fill(Theme.accent.opacity(0.14)))
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(session.title).font(.nx(.subheadline, .semibold))
-                    Text(session.line(now: now)).font(.nx(.caption)).monospacedDigit().foregroundStyle(Kit.muted).accessibilityIdentifier("msg-session-left")
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 10) {
+                    Image(systemName: "timer").foregroundStyle(Theme.accent).frame(width: 30, height: 30).background(RoundedRectangle(cornerRadius: 8).fill(Theme.accent.opacity(0.14)))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(session.title).font(.nx(.subheadline, .semibold))
+                        Text(session.line(now: now)).font(.nx(.caption)).monospacedDigit().foregroundStyle(Kit.muted).accessibilityIdentifier("msg-session-left")
+                    }
+                    Spacer(minLength: 6)
+                    if live && inIt {
+                        Label("In", systemImage: "checkmark").font(.nx(.caption, .semibold)).foregroundStyle(Kit.faint).accessibilityIdentifier("msg-session-in")
+                    } else if live {
+                        Button("Join") { pressJoin(now: now) }
+                            .font(.nx(.caption, .semibold)).buttonStyle(.bordered).accessibilityIdentifier("msg-session-join")
+                    }
                 }
-                Spacer(minLength: 6)
-                if live && inIt {
-                    Label("In", systemImage: "checkmark").font(.nx(.caption, .semibold)).foregroundStyle(Kit.faint).accessibilityIdentifier("msg-session-in")
-                } else if live {
-                    Button("Join") { join(now: now) }
-                        .font(.nx(.caption, .semibold)).buttonStyle(.bordered).accessibilityIdentifier("msg-session-join")
+                if picking && live && !inIt {
+                    countsToward(now: now)
                 }
             }
         }
@@ -1033,13 +1042,55 @@ struct MsgSessionBody: View {
         .accessibilityElement(children: .contain).accessibilityIdentifier("msg-session")
     }
 
-    /// my timer runs to the session's end (the running one becomes that focus), and the group sees I'm in
-    private func join(now: Double) {
+    /// "Counts toward": a chip for each subject, then No subject (the laptop's SubjectChips)
+    private func countsToward(now: Double) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text("Counts toward…").font(.nx(.caption)).foregroundStyle(Kit.muted)
+            FlowRow(spacing: 6) {
+                ForEach(subjects, id: \.id) { w in
+                    Button { join(now: now, subject: w.id) } label: {
+                        HStack(spacing: 5) {
+                            Circle().fill(store.color(workstream: w.id)).frame(width: 7, height: 7)
+                            Text(w.name).font(.nx(.caption, .medium)).lineLimit(1).foregroundStyle(.primary)
+                        }
+                        .padding(.horizontal, 9).padding(.vertical, 5)
+                        .background(Capsule().fill(Kit.paper))
+                        .overlay(Capsule().stroke(Kit.line, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("msg-session-subject-\(w.id)")
+                }
+                Button { join(now: now, subject: nil) } label: {
+                    Text("No subject").font(.nx(.caption, .medium)).foregroundStyle(Kit.muted)
+                        .padding(.horizontal, 9).padding(.vertical, 5)
+                        .overlay(Capsule().stroke(Kit.line, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("msg-session-subject-none")
+            }
+        }
+    }
+
+    /// Join with a timer running: it becomes the session's focus; with none: ask which subject first
+    private func pressJoin(now: Double) {
+        if TimeTracker.shared.current != nil {
+            join(now: now, subject: nil)
+            return
+        }
+        if !picking {
+            subjects = TimeLog.sessionSubjects(store.snapshot, entries: TimeTracker.shared.entries)
+        }
+        picking.toggle()
+    }
+
+    /// my timer runs to the session's end on `subject` (nil: words only), or the running one becomes that focus; the group sees I'm in
+    private func join(now: Double, subject: String?) {
+        picking = false
         let mins = session.joinMinutes(now: now)
         if TimeTracker.shared.current != nil {
             TimeTracker.shared.setFocus(mins, store: store)
         } else {
-            TimeTracker.shared.start(title: session.title, goal: mins, store: store)
+            TimeTracker.shared.start(title: session.title, goal: mins, subject: subject, store: store)
         }
         Task { try? await msg.rsvp(conv, id, true) }
     }

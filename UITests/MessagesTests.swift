@@ -137,7 +137,15 @@ class MessagesTests: XCTestCase {
         XCTAssertTrue(join.waitForExistence(timeout: 5), "Join on her card")
         if !join.isHittable && log.exists { log.swipeUp(velocity: .slow) }
         join.tap()
+        // no timer runs, so Join asks which subject it counts toward first (No subject last)
+        let chem = element("msg-session-subject-chemistry-hl")
+        XCTAssertTrue(chem.waitForExistence(timeout: 5), "Counts toward… offers Chemistry HL")
+        XCTAssertTrue(element("msg-session-subject-none").exists, "and No subject")
+        if !chem.isHittable && log.exists { log.swipeUp(velocity: .slow) }
+        shot("messages-session-subject")
+        chem.tap()
         XCTAssertTrue(element("msg-session-in").waitForExistence(timeout: 8), "I'm in once I joined")
+        XCTAssertFalse(element("msg-session-subject-none").exists, "the subjects close once one is picked")
         shot("messages-session")
         // People: her safety number
         element("msg-people-btn").tap()

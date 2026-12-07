@@ -104,4 +104,45 @@ final class TimeLogTests: XCTestCase {
         XCTAssertEqual(TimeLog.deviceWords("iphone"), "the iPhone")
         XCTAssertEqual(TimeLog.file(device: "ipad", start: TimeLog.date("2026-11-16 10:00")!), "time/ipad/2026-11.yaml")
     }
+
+    /// Join on a study group's session asks "Counts toward…" (the laptop's useStudySubjects): classes and projects in sidebar order,
+    /// none parked, done or of another kind, the one studied last first.
+    func testSessionSubjects() {
+        func ws(_ id: String, _ group: String, kind: String?, status: String = "active") -> Workstream {
+            Workstream(id: id, name: id.uppercased(), kind: kind, color: nil, status: status, aliases: [], folder: group + "/" + id, group: group)
+        }
+        var s = Snapshot(root: URL(fileURLWithPath: "/tmp"))
+        let subjects: [Workstream] = [
+            ws("chem", "classes", kind: "class"), ws("phys", "classes", kind: "class"), ws("art", "classes", kind: "class", status: "parked"),
+            ws("robot", "projects", kind: "project"), ws("old", "projects", kind: "project", status: "done"),
+            ws("mit", "applications", kind: "school"), ws("pat", "people", kind: "person"),
+        ]
+        for w in subjects { s.workstreams[w.id] = w }
+        s.groups = [
+            WorkGroup(id: "classes", label: "Classes", order: 1, color: nil, kind: "class", defaultWorkstream: nil, workstreams: ["chem", "phys", "art"]),
+            WorkGroup(id: "projects", label: "Projects", order: 2, color: nil, kind: "project", defaultWorkstream: nil, workstreams: ["robot", "old"]),
+            WorkGroup(id: "applications", label: "Applications", order: 3, color: nil, kind: "school", defaultWorkstream: nil, workstreams: ["mit"]),
+            WorkGroup(id: "people", label: "People", order: 4, color: nil, kind: "person", defaultWorkstream: nil, workstreams: ["pat"]),
+        ]
+        var task = NexusTask(id: "t1", title: "Lab write-up", file: "classes/phys/tasks.yaml", workstream: "phys")
+        task.order = 1
+        s.tasks["t1"] = task
+        // nothing timed yet: sidebar order
+        XCTAssertEqual(TimeLog.sessionSubjects(s, entries: []).map(\.id), ["chem", "phys", "robot"])
+        // the newest session was on a task of Physics: Physics first
+        let older = TimeLog.Entry(task: "study:robot", title: "Robot", start: "2026-11-16T09:00:00+05:30", end: "2026-11-16T10:00:00+05:30")
+        let newer = TimeLog.Entry(task: "t1", title: "Lab write-up", start: "2026-11-16T11:00:00+05:30", end: "2026-11-16T11:30:00+05:30")
+        XCTAssertEqual(TimeLog.lastSubject([newer, older], tasks: s.tasks), "phys")
+        XCTAssertEqual(TimeLog.sessionSubjects(s, entries: [newer, older]).map(\.id), ["phys", "chem", "robot"])
+        // a `study:<id>` session counts by its subject; a words-only `study:` one and a gone task don't count
+        let words = TimeLog.Entry(task: "study:", title: "Group study", start: "2026-11-16T13:00:00+05:30", end: "2026-11-16T13:30:00+05:30")
+        let gone = TimeLog.Entry(task: "zz", title: "Gone", start: "2026-11-16T14:00:00+05:30")
+        let robot = TimeLog.Entry(task: "study:robot", title: "Robot", start: "2026-11-16T12:00:00+05:30", end: "2026-11-16T12:30:00+05:30")
+        XCTAssertEqual(TimeLog.sessionSubjects(s, entries: [older, newer, robot, words, gone]).map(\.id), ["robot", "chem", "phys"])
+        // a parked subject studied last stays out; at most `limit`
+        let art = TimeLog.Entry(task: "study:art", title: "Art", start: "2026-11-16T15:00:00+05:30", end: "2026-11-16T15:30:00+05:30")
+        XCTAssertEqual(TimeLog.sessionSubjects(s, entries: [art]).map(\.id), ["chem", "phys", "robot"])
+        XCTAssertEqual(TimeLog.sessionSubjects(s, entries: [], limit: 2).map(\.id), ["chem", "phys"])
+        XCTAssertNil(TimeLog.lastSubject([words, gone], tasks: s.tasks))
+    }
 }
