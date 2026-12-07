@@ -45,6 +45,50 @@ final class AppsResultsTests: XCTestCase {
         XCTAssertEqual(AppsResults.results.map { $0.id }, ["admitted", "deferred", "waitlisted", "denied", "withdrawn"])
     }
 
+    /// Round 4 (Dec 7): the results day as the laptop keeps it (logic.ts resultsOn / resultsAt, AppsOffers.tsx ResultsDay) and what
+    /// the iPad's box sends to appsSet.
+    func testTheResultsDayAsTheLaptopKeepsIt() throws {
+        let d = try doc("name: NU\nshort: NU\napplying: true\nresults_on: 2026-12-15\nresults_at: '19:00'\n")
+        XCTAssertEqual(AppsResults.resultsDay(d), AppsResults.ResultsDay(on: "2026-12-15", at: "19:00"))
+        XCTAssertEqual(AppsResults.resultsDay(try doc("name: X\nresults_on: 2026-12-15\nresults_at: 7pm\n")), AppsResults.ResultsDay(on: "2026-12-15"), "a time not HH:MM is left out")
+        XCTAssertNil(AppsResults.resultsDay(try doc("name: X\nresults_on: mid December\n")))
+        XCTAssertNil(AppsResults.resultsDay(try doc("name: X\n")))
+        let day = try XCTUnwrap(AppsResults.resultsDay(d))
+        XCTAssertEqual(AppsResults.resultsLine(day, today: "2026-12-07"), "Results come out Tue 15 Dec at 7pm · 8 days left")
+        XCTAssertEqual(AppsResults.resultsLine(AppsResults.ResultsDay(on: "2026-12-08"), today: "2026-12-07"), "Results come out Tue 8 Dec · 1 day left")
+        XCTAssertEqual(AppsResults.resultsLine(AppsResults.ResultsDay(on: "2026-12-07", at: "09:30"), today: "2026-12-07"), "Results come out Mon 7 Dec at 9:30am · today")
+        XCTAssertEqual(AppsResults.resultsLine(AppsResults.ResultsDay(on: "2026-12-05"), today: "2026-12-07"), "Results come out Sat 5 Dec · 2 days ago")
+        XCTAssertTrue(AppsResults.waitsForResult(nil))
+        XCTAssertTrue(AppsResults.waitsForResult(AppsResults.Decision(result: "deferred")), "a deferral is not the last word")
+        XCTAssertFalse(AppsResults.waitsForResult(AppsResults.Decision(result: "admitted")))
+        XCTAssertEqual(AppsResults.clockAp("12:00"), "12pm")
+        XCTAssertEqual(AppsResults.clockAp("00:15"), "12:15am")
+    }
+
+    func testTheResultsDayBoxSendsAppsSetValues() {
+        XCTAssertEqual(AppsResults.clock("19:00"), "19:00")
+        XCTAssertEqual(AppsResults.clock("7pm"), "19:00")
+        XCTAssertEqual(AppsResults.clock("7:30 PM"), "19:30")
+        XCTAssertEqual(AppsResults.clock("12am"), "00:00")
+        XCTAssertEqual(AppsResults.clock("9"), "09:00")
+        XCTAssertNil(AppsResults.clock("25:00"))
+        XCTAssertNil(AppsResults.clock("13pm"))
+        XCTAssertNil(AppsResults.clock("soon"))
+        let set = AppsResults.resultsDayValues(day: "2026-12-15", time: "7pm", today: "2026-12-07")
+        XCTAssertNil(set.problem)
+        XCTAssertEqual(set.values.map { $0.0 }, ["results_on", "results_at"])
+        XCTAssertEqual(set.values[0].1, JSONValue.string("2026-12-15"))
+        XCTAssertEqual(set.values[1].1, JSONValue.string("19:00"))
+        XCTAssertEqual(AppsResults.resultsDayValues(day: "2026-12-15", time: "", today: "2026-12-07").values[1].1, JSONValue.null, "no time: no reminder")
+        let none = AppsResults.resultsDayValues(day: " ", time: "19:00", today: "2026-12-07")
+        XCTAssertEqual(none.values.map { $0.1 }, [JSONValue.null, JSONValue.null], "no day parks the key date")
+        XCTAssertEqual(AppsResults.resultsDayValues(day: "someday", time: "", today: "2026-12-07").problem, "\"someday\" is not a date Nexus can read.")
+        XCTAssertEqual(AppsResults.resultsDayValues(day: "2026-12-15", time: "evening", today: "2026-12-07").problem, "\"evening\" is not a time Nexus can read (19:00 or 7pm).")
+        XCTAssertTrue(AppsResults.keepsResultsDay(.object([("before", .array([])), ("movedTasks", .number(0)), ("resultsTasks", .array([]))])))
+        XCTAssertFalse(AppsResults.keepsResultsDay(.object([("before", .array([])), ("movedTasks", .number(0))])), "an older core")
+        XCTAssertFalse(AppsResults.keepsResultsDay(nil))
+    }
+
     func testAmountsAndMoney() {
         XCTAssertEqual(AppsResults.amount("$45,000"), 45000)
         XCTAssertEqual(AppsResults.amount("12 500"), 12500)

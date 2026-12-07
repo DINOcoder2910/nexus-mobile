@@ -78,6 +78,7 @@ public enum SampleFolder {
                 applying: true
                 round: ed
                 internal: \(d(13))
+                results_on: \(d(30))
                 research:
                   rounds:
                     ed: {dl: \(d(20)), rate: 23.4}

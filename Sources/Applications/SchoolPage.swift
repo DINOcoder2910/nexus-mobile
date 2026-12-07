@@ -31,6 +31,11 @@ struct SchoolPage: View {
     @State private var editingPortal = false
     @State private var portalText = ""
     @State private var offering = false
+    /// the results day (`results_on`, `results_at`): set through the backend when this core keeps its key date, else read-only
+    @State private var canResultsDay = false
+    @State private var editingResultsDay = false
+    @State private var resultsDayText = ""
+    @State private var resultsAtText = ""
 
     var body: some View {
         let data = AppsData.shared
@@ -51,11 +56,15 @@ struct SchoolPage: View {
         }
         .task(id: id) {
             let folder = store.folder
-            let can = await Task.detached(priority: .utility) { () -> (Bool, Bool) in
-                (SharedBackend.shared.knows("appDecisionSet", folder: folder), SharedBackend.shared.knows("appsOffer", folder: folder))
+            let can = await Task.detached(priority: .utility) { () -> (Bool, Bool, Bool) in
+                let b = SharedBackend.shared
+                // appsSet with no items writes nothing; a core that keeps the results day's key date answers resultsTasks
+                let probe: JSONValue? = try? b.call("appsSet", [("items", .array([]))], folder: folder)
+                return (b.knows("appDecisionSet", folder: folder), b.knows("appsOffer", folder: folder), AppsResults.keepsResultsDay(probe))
             }.value
             canDecide = can.0
             canOffer = can.1
+            canResultsDay = can.2
         }
     }
 
@@ -98,6 +107,12 @@ struct SchoolPage: View {
             Button("Save") { savePortal(s) }
             Button("Cancel", role: .cancel) {}
         } message: { Text("Where the school posts its decision. Empty takes it away.") }
+        .alert("When \(s.short)'s results come out", isPresented: $editingResultsDay) {
+            TextField("15 Dec, or 2026-12-15 (empty: no day)", text: $resultsDayText)
+            TextField("At: 19:00 or 7pm (optional)", text: $resultsAtText)
+            Button("Save") { saveResultsDay(s) }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("The day goes on your key dates, with a reminder at the time.") }
         .sheet(isPresented: $checking) { SiteCheckSheet(school: s, start: r?.u?.admissionsUrl ?? r?.u?.url ?? "") }
         .sheet(item: Binding(get: { editingRound.map { RoundKey(k: $0) } }, set: { editingRound = $0?.k })) { k in RoundSheet(school: s, k: k.k) }
         .alert("Add to the checklist", isPresented: $addingReq) {
@@ -213,7 +228,8 @@ struct SchoolPage: View {
         let portal = AppsResults.portal(s.raw)
         let offer = AppsResults.offer(s.raw)
         let admitted = d?.result == "admitted"
-        if !s.dropped && (s.applying || d != nil || portal != nil || offer != nil) {
+        let rday = AppsResults.resultsDay(s.raw)
+        if !s.dropped && (s.applying || d != nil || portal != nil || offer != nil || rday != nil) {
             AppsCard(title: "Result", count: nil) {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     if let d {
@@ -227,6 +243,9 @@ struct SchoolPage: View {
                 }
                 if !canDecide && d == nil && s.applied != nil {
                     Text("Record the result on the laptop: this \(Device.name)'s Nexus is older.").font(.nx(.caption)).foregroundStyle(.secondary)
+                }
+                if AppsResults.waitsForResult(d) && (rday != nil || (canResultsDay && store.snapshot.readOnlyReason == nil)) {
+                    resultsDayRow(s, rday)
                 }
                 Divider()
                 HStack(spacing: 10) {
@@ -270,6 +289,44 @@ struct SchoolPage: View {
                 }
             }
         }
+    }
+
+    /// "Results come out Tue 15 Dec at 7pm · 8 days left" until the result is in (and after a deferral or a waitlist), as the
+    /// laptop's school page; Set the day / Change where this core keeps its key date.
+    private func resultsDayRow(_ s: School, _ r: AppsResults.ResultsDay?) -> some View {
+        let editable = canResultsDay && store.snapshot.readOnlyReason == nil
+        return HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: "calendar.badge.clock").foregroundStyle(.secondary)
+            if let r {
+                Text(AppsResults.resultsLine(r, today: store.today)).font(.nx(.subheadline))
+                    .accessibilityIdentifier("school-results-day")
+            } else {
+                Text("Results come out: the day, from the portal or email").font(.nx(.subheadline)).foregroundStyle(.secondary)
+            }
+            Spacer()
+            if editable {
+                Button(r == nil ? "Set the day" : "Change") {
+                    resultsDayText = r?.on ?? ""
+                    resultsAtText = r?.at ?? ""
+                    editingResultsDay = true
+                }
+                .font(.nx(.subheadline))
+                .accessibilityIdentifier("school-results-set")
+            }
+        }
+    }
+
+    /// The results day through the laptop's backend (`appsSet` results_on / results_at): its "<School> results" key date is made,
+    /// moved or, with no day, parked.
+    private func saveResultsDay(_ s: School) {
+        let r = AppsResults.resultsDayValues(day: resultsDayText, time: resultsAtText, today: store.today)
+        if let p = r.problem { store.problem = p; return }
+        let item: JSONValue = .object([("id", .string(s.id)), ("values", .object(r.values))])
+        let on: String? = r.values.first?.1.string
+        var words = "\(s.short): no results day"
+        if let on { words = "\(s.short)'s results: \(Days.label(on)), on your key dates" }
+        let message = words
+        write("appsSet", [("items", .array([item]))], s) { _ in store.toast = .init(message: message) }
     }
 
     private func resultMenu(_ s: School, _ d: AppsResults.Decision?) -> some View {

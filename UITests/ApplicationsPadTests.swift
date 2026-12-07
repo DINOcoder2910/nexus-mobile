@@ -61,6 +61,24 @@ final class ApplicationsPadTests: XCTestCase {
         portalField.typeText("apply.northwestern.edu")
         app.alerts.buttons["Save"].firstMatch.tap()
         XCTAssertTrue(app.buttons["school-portal-open"].firstMatch.waitForExistence(timeout: 10), "the portal wasn't saved")
+        // the results day (round 4): the sample's Northwestern says when its result comes out; where this core keeps its key date,
+        // the time is added through appsSet (a reminder then)
+        let resultsDay = app.staticTexts["school-results-day"].firstMatch
+        XCTAssertTrue(resultsDay.waitForExistence(timeout: 5), "the Result card doesn't say when the results come out")
+        XCTAssertTrue(resultsDay.label.hasPrefix("Results come out"), "the results day reads \(resultsDay.label)")
+        let setDay = app.buttons["school-results-set"].firstMatch
+        if setDay.waitForExistence(timeout: 2) {
+            setDay.tap()
+            let atField = app.alerts.textFields.element(boundBy: 1)
+            XCTAssertTrue(atField.waitForExistence(timeout: 5), "the results day's box didn't open")
+            atField.tap()
+            atField.typeText("8pm")
+            app.alerts.buttons["Save"].firstMatch.tap()
+            let timed = app.staticTexts.matching(NSPredicate(format: "identifier == 'school-results-day' AND label CONTAINS 'at 8pm'")).firstMatch
+            XCTAssertTrue(timed.waitForExistence(timeout: 10), "the results time wasn't saved")
+        }
+        sleep(1)
+        shot("pad-apps-school-results-day")
         let result = app.buttons["school-result"].firstMatch
         if result.waitForExistence(timeout: 3) {
             result.tap()
