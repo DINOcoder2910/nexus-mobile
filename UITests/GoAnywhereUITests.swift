@@ -189,12 +189,12 @@ extension GoAnywherePadTests {
         shot("time-goal")
     }
 
-    /// The laptop's commands in the box: Shut down the day opens the evening shutdown.
+    /// The laptop's commands in the box: Shut down the day opens the Evening shutdown (its title since the improvement rounds, as on the laptop).
     func testCommandsInTheBox() {
         open("shut down")
         shot("commands")
         pick("go-cmd-shutdown", "Shut down the day")
-        XCTAssertTrue(app.navigationBars["Shut down the day"].firstMatch.waitForExistence(timeout: 8), "Shut down the day didn't open")
+        XCTAssertTrue(app.navigationBars["Evening shutdown"].firstMatch.waitForExistence(timeout: 8), "Shut down the day didn't open")
         shot("command-shutdown")
     }
 
