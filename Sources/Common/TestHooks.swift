@@ -776,6 +776,8 @@ enum TestHooks {
             ("people/ms-lee/workstream.yaml", "id: ms-lee\nname: Ms Lee\nrole: counsellor\ncadence: every two weeks\nstatus: active\n"),
             ("people/ms-lee/\(Days.add(store.today, -9)) College list.md", WorkstreamText.sessionTemplate + "\nTrimmed to twelve schools.\n"),
             ("people/ms-lee/notes.md", "# Ms Lee\n\n## Decisions\n\n- \(Days.add(store.today, -9)) Apply ED to Columbia, not Northwestern: the programme fits.\n"),
+            // her Brain page (PersonCard: From your Brain)
+            ("brain/topics/Ms Lee.md", "---\nkind: person\naliases: [Counsellor]\n---\n\n# Ms Lee\n\nCollege counsellor. Wants drafts two days early.\n\n## Log\n\n- \(Days.add(store.today, -9)): Went through the college list\n"),
         ]
         for (rel, text) in files {
             let url = store.folder.appendingPathComponent(rel)
@@ -783,6 +785,11 @@ enum TestHooks {
             try? FolderAccess.write(url, text)
         }
         store.reload()
+        // a task in the inbox waiting on her, named another way (PersonCard: They owe you)
+        if let id = store.add(title: "Recommendation letter", workstream: nil), let t = store.task(id) {
+            store.setWaiting(t, on: "Lee", since: Days.add(store.today, -3))
+        }
+        store.toast = nil
     }
 
     static func dayOrder(_ store: NexusStore) {
