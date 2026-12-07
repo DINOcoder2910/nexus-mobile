@@ -8,6 +8,9 @@ struct SchoolPage: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.horizontalSizeClass) private var size
     @Environment(\.openURL) private var openURL
+    /// pushed on a stack (from Applications), not the screen's first page (the sidebar, a task's From): SwiftUI's own flag, so
+    /// App.swift stays as it is (a change there makes the UI check run every test)
+    @Environment(\.isPresented) private var pushed
     let id: String
     var go: (Screen) -> Void
 
@@ -77,15 +80,27 @@ struct SchoolPage: View {
     // in three parts: one chain of all the sheets and alerts was too long for the type checker (train 4 run 3)
     private func content(_ s: School, _ m: AppsModel) -> some View {
         let r = row(m, s)
+        // the title and the menu outside Draft it's column: inside it, as the screen's first page, they never reached the
+        // navigation bar (train 4 run 9: a task's From opened the page with no menu, while the app's ✦, hung outside, showed)
         return besideClaude(lastModals(laterModals(page(s, m, r), s, m, r), s, m))
+            .navigationTitle(s.short)
+            .toolbar { ToolbarItem(placement: .primaryAction) { moreMenu(s, m, r) } }
     }
 
-    /// Draft it's Claude on the iPad, in this page's own column: the app's column (ClaudeBeside, on the detail stack) doesn't show
-    /// over a pushed page (train 4 run 8: Draft it opened nothing; Learn hangs its own the same way, ci-lessons Dec 7).
+    /// Draft it's Claude on the iPad, in this page's own column when the page is pushed: the app's column (ClaudeBeside, on the detail
+    /// stack) doesn't show over a pushed page (train 4 run 8: Draft it opened nothing; Learn hangs its own the same way, ci-lessons
+    /// Dec 7). As the screen's first page it keeps the app's column: an inspector there took the page's title and menu away (run 9).
+    private var ownColumn: Bool { pushed && !Device.isPhone }
+
+    @ViewBuilder
     private func besideClaude(_ v: some View) -> some View {
-        v.inspector(isPresented: $drafting) {
-            ClaudeChatView(conversation: "main", onClose: { drafting = false }, inColumn: true)
-                .inspectorColumnWidth(min: 320, ideal: 400, max: 520)
+        if ownColumn {
+            v.inspector(isPresented: $drafting) {
+                ClaudeChatView(conversation: "main", onClose: { drafting = false }, inColumn: true)
+                    .inspectorColumnWidth(min: 320, ideal: 400, max: 520)
+            }
+        } else {
+            v
         }
     }
 
@@ -119,8 +134,6 @@ struct SchoolPage: View {
             }
         }
         .refreshable { store.reload() }
-        .navigationTitle(s.short)
-        .toolbar { ToolbarItem(placement: .primaryAction) { moreMenu(s, m, r) } }
         .sheet(isPresented: Binding(get: { editingNotes != nil }, set: { if !$0 { editingNotes = nil } })) {
             let base = editingNotes ?? ""
             NotesEditor(title: "\(s.short) notes", text: base) { new in
@@ -586,7 +599,7 @@ struct SchoolPage: View {
     private func stepButton(_ t: NexusTask, _ s: School, result: String?) -> some View {
         if AppsDraft.drafts(step: t.step) && !t.done {
             Button {
-                if Device.isPhone {
+                if !ownColumn {
                     CounsellorDraft.open(t, store: store)
                 } else if let words = CounsellorDraft.ask(t, store: store) {
                     let c = ClaudeChatSession.shared.conversation("main")
