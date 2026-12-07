@@ -131,7 +131,9 @@ final class ApplicationsPhoneTests: XCTestCase {
                 shot("phone-apps-school-steps-older-core")
             }
             stepTries = 0
-            while !result.isHittable && stepTries < 6 { app.swipeDown(); stepTries += 1 }
+            // back up to Change: after the steps' swipes it can sit under the navigation bar and still count as hittable
+            // (train 4 run 8: the tap at y 37 opened no menu)
+            while (!result.isHittable || result.frame.minY < app.frame.height * 0.15) && stepTries < 6 { app.swipeDown(); stepTries += 1 }
             result.tap()
             let admitted = app.buttons["Admitted"].firstMatch
             XCTAssertTrue(admitted.waitForExistence(timeout: 5), "the result menu has no Admitted")

@@ -38,12 +38,23 @@ final class PhysicsPhoneTests: XCTestCase {
             if let i = app.collectionViews.allElementsBoundByIndex.lastIndex(where: { $0.frame.contains(p) }) { page = app.collectionViews.element(boundBy: i) }
         }
         while !(e.exists && e.isHittable && e.frame.maxY < app.frame.height * 0.7) && tries < 8 {
-            if e.exists && e.frame.maxY < page.frame.minY + 100 { page.swipeDown(velocity: .slow) } else { page.swipeUp(velocity: .slow) }
+            // above the middle and not hittable: under the navigation bar, so back down (train 4 run 8: one slow swipe took Paper 1
+            // from the foot to under the bar, its foot at 103, below the old 100 line, and the next swipes took it off the top)
+            let high = e.exists && (e.frame.maxY < page.frame.minY + 100 || (!e.isHittable && e.frame.midY < app.frame.height * 0.5))
+            nudge(page, up: !high)
             sleep(1)
             tries += 1
         }
         XCTAssertTrue(e.waitForExistence(timeout: 5), why)
         e.tap()
+    }
+
+    /// Drags a list by a fifth of its height from its middle: a short step, so a row near the foot stops in view instead of
+    /// flying past the top as a whole swipe can.
+    func nudge(_ page: XCUIElement, up: Bool) {
+        let from = page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.6 : 0.4))
+        let to = page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.4 : 0.6))
+        from.press(forDuration: 0.1, thenDragTo: to)
     }
 
     /// Taps a control on a drill or mock page (a scroll view, not a list), scrolling down until it can be tapped.

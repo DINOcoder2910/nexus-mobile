@@ -240,9 +240,11 @@ struct GradesView: View {
         do {
             _ = try await Task.detached { [folder = store.folder] in try SharedBackend.shared.call("gradeOwn", at + what, folder: folder) }.value
             let after = (try? FolderAccess.read(url)) ?? ""
-            store.toast = NexusStore.Toast(message: message, change: Change(file: rel, before: before, after: after, message: message))
             store.didWrite()
             await load()
+            // the Undo bar once the fix shows: posted before the read it ran out while the grades were still loading (train 4
+            // run 8 on CI: the fixed score came 14 s after Save, the bar's 12 s were gone)
+            store.toast = NexusStore.Toast(message: message, change: Change(file: rel, before: before, after: after, message: message))
         } catch { problem = "That wasn't saved: \(error)" }
     }
 
