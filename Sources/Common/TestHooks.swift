@@ -27,6 +27,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestYourDay") { yourDay(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSchoolDay") { schoolDay(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestTimetable") { timetable(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestBrowser") { browserFiles(store); return }
         guard ProcessInfo.processInfo.arguments.contains("-NexusTestPdfBoard") else { return }
         if !store.snapshot.isDataFolder { store.makeSample() }
         sharedPens(store)
@@ -283,6 +284,29 @@ enum TestHooks {
     /// this device's record of who sent what; Drop never looked at, so the sidebar counts the arrivals. Made again at every launch.
     /// `-NexusTestTimetable`: sample data, then a timetable in the data folder as the laptop's Settings › Timetable saves it (nexus
     /// cal/timetable.rs): one period every day, so it shows today (UITests/PlannerLookTests).
+    /// `-NexusTestBrowser` (UITests/BrowserTests): sample data, then the laptop's Nexus Browser files as it writes them (nexus
+    /// webfiles.rs): a timetable with Physics then Chemistry on all day (Chemistry is on now), bookmarks pinned to each class and
+    /// in a folder, a page kept to read later and a highlight. Pages open as a small local page (BrowserModel.test).
+    static func browserFiles(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let root = store.folder
+        try? FolderAccess.write(root.appendingPathComponent(Timetable.file),
+            "{\n  \"slots\": [{\"days\": [1, 2, 3, 4, 5, 6, 7], \"start\": \"00:00\", \"end\": \"00:01\", \"title\": \"Physics HL\"}, {\"days\": [1, 2, 3, 4, 5, 6, 7], \"start\": \"00:01\", \"end\": \"23:59\", \"title\": \"Chemistry\"}]\n}\n")
+        let marks: [WebLists.Bookmark] = [
+            .init(url: "https://www.rsc.org/periodic-table", title: "Periodic table · RSC", subject: "chemistry-hl", at: 5),
+            .init(url: "https://www.chemguide.co.uk/", title: "Chemguide", subject: "chemistry-hl", at: 4),
+            .init(url: "https://www.physicsclassroom.com/", title: "The Physics Classroom", subject: "physics-hl", at: 3),
+            .init(url: "https://www.wikipedia.org/", title: "Wikipedia", at: 2),
+            .init(url: "https://www.ibo.org/", title: "International Baccalaureate", folder: "School", from: "Chrome", at: 1),
+        ]
+        try? FolderAccess.write(root.appendingPathComponent(WebLists.bookmarksFile), WebLists.bookmarksText(marks))
+        try? FolderAccess.write(root.appendingPathComponent("Read later/Le Chatelier's principle.md"), WebLists.keptText(url: "https://en.wikipedia.org/wiki/Le_Chatelier%27s_principle", title: "Le Chatelier's principle", at: 1_765_000_000_000,
+            text: "In chemistry, Le Chatelier's principle is a principle used to predict the effect of a change in conditions on chemical equilibria.\n\nWhen a system at equilibrium is disturbed, the position of equilibrium shifts to counteract the change."))
+        try? FolderAccess.write(root.appendingPathComponent("Web highlights/Le Chatelier's principle.md"),
+            "---\nurl: https://en.wikipedia.org/wiki/Le_Chatelier%27s_principle\ntitle: Le Chatelier's principle\nsubject: chemistry-hl\n---\n# Le Chatelier's principle\n\n- the position of equilibrium shifts to counteract the change <!-- h-1 1765000000000 -->\n")
+        store.reload()
+    }
+
     static func timetable(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
         try? FolderAccess.write(store.folder.appendingPathComponent(Timetable.file),

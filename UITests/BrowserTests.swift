@@ -1,0 +1,113 @@
+// covers: Sources/Web/**, NC/WebLists.swift, Sources/Common/TestHooks.swift
+import XCTest
+import UIKit
+
+/// The Browser on the iPad (this class) and the iPhone (BrowserPhoneTests), on the laptop's Nexus Browser files as it writes them
+/// (-NexusTestBrowser, TestHooks.browserFiles): the class on now (Chemistry) opens with its pinned sites, another space shows its
+/// own, Read later shows the kept words, a pinned site opens (a small local page in tests), the star bookmarks it and ⋯ keeps it
+/// to read later. "browser-…" / "phone-browser-…" screenshots are in ui-check's log, light and dark.
+class BrowserTests: XCTestCase {
+    let app = XCUIApplication()
+    var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+    class var forPhone: Bool { false }
+
+    override func setUpWithError() throws {
+        try XCTSkipIf(phone != Self.forPhone, Self.forPhone ? "iPhone only" : "iPad only")
+        continueAfterFailure = true
+        XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
+    }
+
+    func launch(dark: Bool) {
+        app.launchArguments = ["-NexusTestBrowser"] + (dark ? ["-NexusTestDark"] : [])
+        app.launch()
+        let sample = app.buttons["Try with sample data"]
+        if sample.waitForExistence(timeout: 5) { sample.tap() }
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let ask = springboard.alerts.firstMatch
+        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        XCTAssertTrue(el("today-list").waitForExistence(timeout: 20), "sample data didn't open on Today")
+    }
+
+    func shot(_ base: String) {
+        let name = phone ? "phone-" + base : base
+        print("UISTEP \(Date().timeIntervalSince1970) \(name)")
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.name = name
+        a.lifetime = .keepAlways
+        add(a)
+    }
+
+    func button(_ words: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch }
+
+    func el(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
+
+    /// The Browser from the sidebar's foot (the iPad) or More (the iPhone).
+    func openBrowser() {
+        if phone {
+            let more = app.tabBars.buttons["More"]
+            XCTAssertTrue(more.waitForExistence(timeout: 20), "no More tab")
+            more.tap()
+        }
+        let row = el("sidebar-browser")
+        XCTAssertTrue(row.waitForExistence(timeout: 15), "no Browser in the sidebar")
+        var swipes = 0
+        while !row.isHittable && swipes < 8 {
+            if app.tables.firstMatch.exists { app.tables.firstMatch.swipeUp() } else { app.collectionViews.firstMatch.swipeUp() }
+            swipes += 1
+        }
+        row.tap()
+    }
+
+    func testBrowser() { flow(dark: false) }
+    func testBrowserDark() { flow(dark: true) }
+
+    func flow(dark: Bool) {
+        let tag = dark ? "dark" : "light"
+        launch(dark: dark)
+        openBrowser()
+        XCTAssertTrue(el("browser-start-page").waitForExistence(timeout: 15), "the Browser's start page didn't show")
+        // the class on now is Chemistry: its pinned sites first
+        XCTAssertTrue(app.staticTexts["Pinned to Chemistry HL"].waitForExistence(timeout: 10), "the class on now isn't the space shown")
+        XCTAssertTrue(button("Chemguide").exists, "Chemistry's pinned site isn't there")
+        XCTAssertTrue(el("browser-later-row").exists, "Read later isn't on the start page")
+        shot("browser-start-\(tag)")
+        if dark { return }
+        // another space has its own sites
+        el("browser-space-physics-hl").tap()
+        XCTAssertTrue(button("The Physics Classroom").waitForExistence(timeout: 5), "Physics' pinned site isn't there")
+        XCTAssertFalse(button("Chemguide").exists, "Chemistry's site shows in Physics")
+        shot("browser-space-physics")
+        // Read later: the words kept, readable here
+        el("browser-space-chemistry-hl").tap()
+        el("browser-later-row").tap()
+        XCTAssertTrue(el("browser-reader").waitForExistence(timeout: 5), "the kept words didn't open")
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'position of equilibrium'")).firstMatch.exists, "the kept words aren't shown")
+        shot("browser-read-later")
+        el("browser-reader-open").tap()
+        // the page, then the star and ⋯ › Read later
+        let star = el("browser-star")
+        XCTAssertTrue(star.waitForExistence(timeout: 10), "the page didn't open")
+        XCTAssertTrue(app.webViews.staticTexts.containing(NSPredicate(format: "label CONTAINS 'A page on'")).firstMatch.waitForExistence(timeout: 10), "the page isn't shown")
+        star.tap()
+        XCTAssertTrue(waitLabel(star, "Remove bookmark"), "the star didn't bookmark the page")
+        shot("browser-page")
+        el("browser-start").tap()
+        XCTAssertTrue(el("browser-start-page").waitForExistence(timeout: 5), "the start page didn't come back")
+        XCTAssertTrue(el("browser-folder-Bookmarks").exists, "the Bookmarks folder isn't listed")
+        shot("browser-bookmarks")
+    }
+
+    /// Waits until `e`'s label holds `text`.
+    func waitLabel(_ e: XCUIElement, _ text: String, _ timeout: TimeInterval = 10) -> Bool {
+        let end = Date().addingTimeInterval(timeout)
+        while Date() < end {
+            if e.exists && e.label.contains(text) { return true }
+            usleep(250_000)
+        }
+        return false
+    }
+}
+
+final class BrowserPhoneTests: BrowserTests {
+    override class var forPhone: Bool { true }
+}

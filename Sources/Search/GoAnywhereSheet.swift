@@ -303,6 +303,7 @@ struct GoAnywhereSheet: View {
         place("ideas", "Ideas", "lightbulb", .ideas)
         place("time", "Time", "timer", .time, sub: "tracked time")
         place("youtube", "YouTube", "play.rectangle", .youtube)
+        place("browser", "Browser", "globe", .browser, sub: "class spaces, bookmarks, Read later")
         place("search-boards", "Search boards", "magnifyingglass", .boardSearch, key: "app.notebooks", sub: "handwriting, typed words, PDFs")
         place("files", "Files", "folder", .files(""), sub: "the data folder")
         place("settings", "Settings", "gearshape", .settings, key: "app.settings")

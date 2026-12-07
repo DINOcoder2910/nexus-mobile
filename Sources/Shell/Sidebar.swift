@@ -329,6 +329,9 @@ struct Sidebar: View {
             out.append(.init(id: "ideas", screen: .ideas, title: "Ideas", icon: "lightbulb", count: nil))
             out.append(.init(id: "youtube", screen: .youtube, title: "YouTube", icon: "play.rectangle", count: nil, ax: "sidebar-youtube"))
             if s.isDataFolder {
+                out.append(.init(id: "browser", screen: .browser, title: "Browser", icon: "globe", count: nil, ax: "sidebar-browser"))
+            }
+            if s.isDataFolder {
                 out.append(.init(id: "claude", screen: .claude, title: "Claude", icon: "sparkles", count: ClaudeChatSession.shared.conversation("main").pendingCount, ax: "sidebar-claude"))
             }
         }
@@ -873,6 +876,7 @@ struct Sidebar: View {
         if s.isDataFolder { items.append(.init(screen: .claude, title: "Claude", icon: "sparkles", id: "sidebar-claude")) }
         items.append(.init(screen: .ideas, title: "Ideas", icon: "lightbulb"))
         items.append(.init(screen: .youtube, title: "YouTube", icon: "play.rectangle", id: "sidebar-youtube"))
+        if s.isDataFolder { items.append(.init(screen: .browser, title: "Browser", icon: "globe", id: "sidebar-browser")) }
         if s.isDataFolder {
             items.append(.init(screen: .time, title: "Time", icon: "timer"))
             items.append(.init(screen: .files(""), title: "Files", icon: "folder"))

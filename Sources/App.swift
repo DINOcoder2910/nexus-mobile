@@ -191,6 +191,8 @@ enum Screen: Hashable {
     case mail
     /// YouTube: youtube.com with the video's transcript and description beside it, Snap onto a subject's Videos board (Sources/YouTube).
     case youtube
+    /// Browser: the laptop's Nexus Browser lists here (class spaces and their pinned sites, bookmarks, Read later, highlights) and pages (Sources/Web).
+    case browser
     /// Messages: end-to-end encrypted chats with friends on Nexus (Sources/Messages).
     case messages
     /// A subject's page (a workstream in the new look: its next tasks, notebooks, study and files), and its Study page.
@@ -423,6 +425,7 @@ struct RootView: View {
         case "drop": screen = .drop
         case "mail": screen = .mail
         case "youtube": screen = .youtube
+        case "browser": screen = .browser
         case "messages": screen = .messages
         case "devices":
             Task { @MainActor in
@@ -640,6 +643,7 @@ struct RootView: View {
         case .drop: return "Drop (files sent between your devices, Drop/)"
         case .mail: return "Mail (your Gmail, through the hub)"
         case .youtube: return "YouTube (a video, its transcript and description)"
+        case .browser: return "Browser (class spaces, bookmarks, Read later: nexus-bookmarks.yaml, Read later/)"
         case .messages: return "Messages (encrypted chats with friends)"
         case .subject(let id): return store.workstream(id).map { "\($0.name)'s page (\($0.folder))" } ?? id
         case .studyPage(let id): return store.workstream(id).map { "\($0.name)'s Study (\($0.folder)/study)" } ?? id
@@ -772,6 +776,7 @@ struct RootView: View {
             case .drop: DropView()
             case .mail: MailView()
             case .youtube: YouTubeView()
+            case .browser: BrowserView()
             case .messages: MessagesView()
             case .subject(let id): SubjectPage(workstreamId: id, go: go)
             case .studyPage(let id): StudyPage(workstreamId: id)
