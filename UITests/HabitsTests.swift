@@ -106,7 +106,9 @@ class HabitsPadTests: XCTestCase {
         app.buttons["sortit-go"].firstMatch.tap()
         let filed = el("sortit-filed")
         XCTAssertTrue(filed.waitForExistence(timeout: 15), "nothing was filed")
-        waitLabel(filed, "Task", "the sheet became a task")
+        // (the id lands on the List row, whose label is its state, "Selected": the row's words are read as a static text)
+        let task = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Task: ")).firstMatch
+        XCTAssertTrue(task.waitForExistence(timeout: 10), "the sheet didn't become a task")
         shot("sortit-filed")
         let undo = app.buttons["sortit-undo"].firstMatch
         XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo")
