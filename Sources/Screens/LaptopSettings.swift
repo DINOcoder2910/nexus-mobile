@@ -12,6 +12,8 @@ struct LaptopSettings: View {
     @State private var busy = false
     /// the laptop's ask being answered with the camera
     @State private var asking: DeviceAsk?
+    /// What the remote's last key did, shown under its keys (the Laptop section's note is a screen up by then)
+    @State private var remoteNote: String?
 
     var body: some View {
         // read again after a write here and after each sync
@@ -75,6 +77,9 @@ struct LaptopSettings: View {
                 }
             }
             .padding(.vertical, 4)
+            if let remoteNote {
+                Text(remoteNote).font(.nx(.caption)).foregroundStyle(.secondary).accessibilityIdentifier("laptop-remote-note")
+            }
         } header: { Text("Laptop remote") } footer: {
             Text("Turn the pages of a PDF or a board on the laptop, play or pause what it plays, scroll, or open Today, Home or the Calendar there. Turn it off on the laptop in Settings › Phone and iPad.")
         }
@@ -95,7 +100,7 @@ struct LaptopSettings: View {
 
     private func remoteKey(_ title: String, _ icon: String, _ action: String) -> some View {
         Button {
-            Task { _ = await link.remote(action) }
+            Task { remoteNote = await link.remote(action) }
         } label: {
             VStack(spacing: 4) {
                 Image(systemName: icon).font(.system(size: 18, weight: .medium))
