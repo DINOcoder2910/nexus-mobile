@@ -390,6 +390,12 @@ enum TestHooks {
         }
         store.reload()
         b.changed(nil)
+        // `-NexusTestClassEnded`: the clock at 10:20, just after Chemistry, with R3.2 (the unit taught) back to partly covered
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestClassEnded") {
+            _ = try? b.call("studyUnitSet", [("id", .string("chemistry-hl")), ("code", .string("R3.2")), ("status", .string("partial"))], folder: root)
+            _ = try? b.call("setNow", [("now", .string("10:20"))], folder: root)
+            return
+        }
         _ = try? b.call("setNow", [("now", .string("09:20"))], folder: root)
     }
 
