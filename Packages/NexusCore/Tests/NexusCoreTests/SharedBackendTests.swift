@@ -140,4 +140,17 @@ final class SharedBackendTests: XCTestCase {
         XCTAssertEqual(AppsResults.portal(after), "https://apply.northwestern.edu")
         XCTAssertEqual(after["applying"]?.bool, true, "the rest of the file is as it was")
     }
+
+    /// Drop's Make a task: capture, then the file's link on it with taskEdit, as the laptop's Drop (Dec 7).
+    func testDropsMakeATaskLinksTheFile() throws {
+        let made = try backend.call("capture", [("text", .string("Read the redox scan"))], folder: root)
+        let id = try XCTUnwrap(made["id"]?.string)
+        let list = try XCTUnwrap(made["path"]?.string)
+        let link = DropFolder.fileLink("files/Redox scan.pdf")
+        XCTAssertEqual(link, "nexus://file/files%2FRedox%20scan.pdf", "as encodeURIComponent spells it")
+        let src: JSONValue = .object([("url", .string(link)), ("label", .string("Redox scan.pdf"))])
+        _ = try backend.call("taskEdit", [("id", .string(id)), ("set", .object([("source", src)]))], folder: root)
+        let text = try String(contentsOf: root.appendingPathComponent(list), encoding: .utf8)
+        XCTAssertTrue(text.contains(link), "the task links the file: \(text)")
+    }
 }

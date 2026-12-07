@@ -24,6 +24,11 @@ struct DropView: View {
     @State private var busy = false
     /// What was new when the screen opened stays marked New while it is open.
     @State private var fresh: Set<String> = []
+    /// Make a task…: the file it is for, and the words typed as in capture
+    @State private var makingTask: DropRow?
+    @State private var taskText = ""
+    /// Keep in your Brain shows when this device's core has the Brain (one older than the laptop's doesn't)
+    @State private var canBrain = false
 
     private var dropURL: URL { store.folder.appendingPathComponent(DropFolder.folder, isDirectory: true) }
 
@@ -77,6 +82,17 @@ struct DropView: View {
             }
         }
         .task(id: "\(sync.dropVersion)|\(store.snapshot.loadedAt.timeIntervalSince1970)") { reload() }
+        .task {
+            let folder = store.folder
+            canBrain = await Task.detached(priority: .utility) { SharedBackend.shared.knows("brainCapture", folder: folder) }.value
+        }
+        .alert("Make a task from this file", isPresented: Binding(get: { makingTask != nil }, set: { if !$0 { makingTask = nil } })) {
+            TextField("What to do", text: $taskText)
+            Button("Make the task") { if let i = makingTask { makeTask(i, taskText) } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Type it as you would in capture: \"by fri\" gives it a deadline. The file moves out of Drop, beside the task, and the task links it.")
+        }
         .onAppear {
             fresh = Set(DropRow.list(store.folder).filter(\.isNew).map(\.rel))
             DropCount.markSeen()
@@ -121,6 +137,15 @@ struct DropView: View {
     private func menu(_ i: DropRow) -> some View {
         if !i.isFolder || i.isBoard { Button { open(i) } label: { Label("Open", systemImage: "arrow.up.forward.square") } }
         if !i.isFolder { ShareLink(item: i.url) { Label("Share…", systemImage: "square.and.arrow.up") } }
+        // the laptop's Drop triage (round 3): a task with the file beside it, or a kept item in the Brain
+        if !i.isFolder && store.snapshot.readOnlyReason == nil {
+            Button { taskText = (i.name as NSString).deletingPathExtension; makingTask = i } label: { Label("Make a task…", systemImage: "checklist") }
+                .accessibilityIdentifier("drop-task")
+            if canBrain {
+                Button { keepInBrain(i) } label: { Label("Keep in your Brain", systemImage: "bookmark") }
+                    .accessibilityIdentifier("drop-brain")
+            }
+        }
         Menu {
             ForEach(store.snapshot.groups) { g in
                 let list = store.snapshot.workstreams(in: g).filter { !$0.finished && !$0.parked && $0.kind != "school" }
@@ -142,6 +167,17 @@ struct DropView: View {
     /// Out of Drop into where it belongs (a class's, project's or person's folder, or the data folder's top), as the laptop's Drop
     /// "Keep it in": a name taken there gets " 2".
     private func keep(_ i: DropRow, in folder: String, called place: String) {
+        guard let rel = moveOut(i, into: folder) else { return }
+        let touched = [i.rel, rel]
+        store.didWrite(listChanged: true, touched: touched)
+        sync.wake(touched: touched)
+        store.toast = .init(message: "Moved “\((rel as NSString).lastPathComponent)” to \(place)")
+        reload()
+    }
+
+    /// The file out of Drop into `folder` (made when it isn't there; "" is the data folder's top), " 2" when its name is taken
+    /// there: its new path, or nil (and the store says why).
+    private func moveOut(_ i: DropRow, into folder: String) -> String? {
         let fm = FileManager.default
         let dir = folder.isEmpty ? store.folder : store.folder.appendingPathComponent(folder, isDirectory: true)
         let ext = (i.name as NSString).pathExtension
@@ -149,16 +185,75 @@ struct DropView: View {
         var name = i.name
         var n = 2
         while fm.fileExists(atPath: dir.appendingPathComponent(name).path) { name = ext.isEmpty ? "\(stem) \(n)" : "\(stem) \(n).\(ext)"; n += 1 }
-        let rel = folder.isEmpty ? name : folder + "/" + name
         do {
             try fm.createDirectory(at: dir, withIntermediateDirectories: true)
             try fm.moveItem(at: i.url, to: dir.appendingPathComponent(name))
-        } catch { store.problem = "Couldn't move “\(i.name)”: \(error.localizedDescription)"; return }
-        let touched = [i.rel, rel]
-        store.didWrite(listChanged: true, touched: touched)
-        sync.wake(touched: touched)
-        store.toast = .init(message: "Moved “\(name)” to \(place)")
-        reload()
+        } catch { store.problem = "Couldn't move “\(i.name)”: \(error.localizedDescription)"; return nil }
+        return folder.isEmpty ? name : folder + "/" + name
+    }
+
+    /// Back into Drop under the name it had there, when what came after the move failed.
+    private func moveBack(_ rel: String, _ i: DropRow) {
+        try? FileManager.default.moveItem(at: store.folder.appendingPathComponent(rel), to: i.url)
+    }
+
+    /// Make a task…, as the laptop's Drop: the words go through capture (its list, its deadline), the file moves out of Drop into
+    /// that list's folder's files/, and the task links it (`nexus://file/…`).
+    private func makeTask(_ i: DropRow, _ line: String) {
+        let text = line.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !text.isEmpty else { return }
+        let folder = store.folder
+        Task {
+            do {
+                let made = try await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call("capture", [("text", .string(text))], folder: folder) }.value
+                let list = made["path"]?.string ?? ""
+                let dir = (list as NSString).deletingLastPathComponent
+                let id = made["id"]?.string
+                guard let to = moveOut(i, into: dir.isEmpty ? "files" : dir + "/files") else {
+                    if let id { _ = try? await Task.detached { try SharedBackend.shared.call("taskEdit", [("id", .string(id)), ("delete", .bool(true))], folder: folder) }.value }
+                    store.reload()
+                    return
+                }
+                let name = (to as NSString).lastPathComponent
+                if let id {
+                    let src: JSONValue = .object([("url", .string(DropFolder.fileLink(to))), ("label", .string(name))])
+                    _ = try await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call("taskEdit", [("id", .string(id)), ("set", .object([("source", src)]))], folder: folder) }.value
+                }
+                let touched = list.isEmpty ? [i.rel, to] : [i.rel, to, list]
+                store.reload()
+                store.didWrite(listChanged: true, touched: touched)
+                sync.wake(touched: touched)
+                let title = made["title"]?.string ?? text
+                let place = made["label"]?.string ?? "the Inbox"
+                store.toast = .init(message: "Made “\(title)” in \(place), with \(name)")
+            } catch {
+                store.problem = (error as? SharedBackend.Failure)?.description ?? error.localizedDescription
+            }
+            reload()
+        }
+    }
+
+    /// Keep in your Brain, as the laptop's Drop: the file goes into brain/files and becomes a kept item there (out of Drop, so it
+    /// isn't shown twice); back into Drop when the Brain can't take it.
+    private func keepInBrain(_ i: DropRow) {
+        guard let to = moveOut(i, into: "brain/files") else { return }
+        let folder = store.folder
+        let from = Device.isPhone ? "iphone" : "ipad"
+        Task {
+            do {
+                let kept = try await Task.detached(priority: .userInitiated) { () throws -> JSONValue in
+                    SharedBackend.shared.changed([to])
+                    return try SharedBackend.shared.call("brainCapture", [("file", .string(to)), ("place", .string("Drop")), ("from", .string(from))], folder: folder)
+                }.value
+                store.didWrite(listChanged: true)
+                sync.wake(touched: nil)
+                store.toast = .init(message: "Kept “\(kept["title"]?.string ?? i.name)” in your Brain")
+            } catch {
+                moveBack(to, i)
+                store.problem = (error as? SharedBackend.Failure)?.description ?? error.localizedDescription
+            }
+            reload()
+        }
     }
 
     // MARK: doing things
