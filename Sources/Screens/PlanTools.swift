@@ -176,6 +176,8 @@ struct WeeklyReviewSheet: View {
         Text(summary(v, slipped: slipped.count, coming: coming.count, busiest: busiest))
             .font(.nx(.body)).foregroundStyle(Kit.ink)
             .accessibilityIdentifier("review-sum")
+        // the report card (the laptop's): mastery gained, grades this week, habits and sleep
+        ReportCardParts()
 
         if !goals.isEmpty {
             section("This week's goals", "\(goals.filter { $0["done"]?.bool == true }.count) of \(goals.count) met") {

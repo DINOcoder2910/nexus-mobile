@@ -1,4 +1,4 @@
-// covers: Sources/Habits/*.swift, Sources/Store/NexusStore.swift, NC/HabitBoard.swift
+// covers: Sources/Habits/*.swift, Sources/Store/NexusStore.swift, NC/HabitBoard.swift, Sources/Screens/ShutdownSheet.swift, Sources/Screens/PlanTools.swift, Sources/Time/TimeViews.swift, Sources/Common/SayItSheet.swift
 import XCTest
 import UIKit
 
@@ -115,6 +115,88 @@ class HabitsPadTests: XCTestCase {
         undo.tap()
         XCTAssertTrue(el("sortit-undone").waitForExistence(timeout: 8), "Undo didn't take it back")
         shot("sortit-undone")
+    }
+}
+
+extension HabitsPadTests {
+    /// Scrolls the scroll view that holds `inside` (a sheet's, or Today's) until `e` can be tapped.
+    func reach(_ e: XCUIElement, inside: String, _ why: String) {
+        let sv = app.scrollViews.containing(.any, identifier: inside).firstMatch
+        var swipes = 0
+        while !(e.waitForExistence(timeout: 2) && e.isHittable) && swipes < 10 {
+            (sv.exists ? sv : app.scrollViews.firstMatch).swipeUp(velocity: .slow)
+            swipes += 1
+        }
+        XCTAssertTrue(e.exists && e.isHittable, why)
+    }
+
+    /// The evening check-in on Close the day (typed here; Talk is the microphone) writes the day up, ticks the habit Claude
+    /// heard and takes it all back with Undo; the week's report card in Close the week shows the habit (-NexusClaudeDemo).
+    func testCheckInAndReportCard() {
+        go("habits", "go-p-habits")
+        let starter = app.buttons.matching(identifier: "habit-starter").matching(NSPredicate(format: "label CONTAINS %@", "Drink water")).firstMatch
+        XCTAssertTrue(starter.waitForExistence(timeout: 10), "no Drink water starter on an empty Habits")
+        starter.tap()
+        XCTAssertTrue(app.buttons["habit-press-drink-water"].firstMatch.waitForExistence(timeout: 10), "Drink water didn't become a habit")
+        go("today", "go-p-today")
+        let open = el("shutdown-open")
+        reach(open, inside: "today-list", "the Tomorrow card has no Close the day")
+        open.tap()
+        XCTAssertTrue(el("shutdown-intro").waitForExistence(timeout: 8), "Close the day didn't open")
+        let start = app.buttons["checkin-start"].firstMatch
+        reach(start, inside: "shutdown-intro", "no Check in on Close the day")
+        shot("checkin-start")
+        start.tap()
+        let answer = el("checkin-a")
+        XCTAssertTrue(answer.waitForExistence(timeout: 5), "Check in didn't ask its first question")
+        answer.tap()
+        answer.typeText("Did the redox questions and drank water")
+        shot("checkin-question")
+        for _ in 0..<3 {
+            let next = app.buttons["checkin-next"].firstMatch
+            XCTAssertTrue(next.waitForExistence(timeout: 5), "no Next or Skip")
+            next.tap()
+        }
+        let finish = app.buttons["checkin-finish"].firstMatch
+        XCTAssertTrue(finish.waitForExistence(timeout: 5), "no Write up my day on the last question")
+        finish.tap()
+        let summary = el("checkin-summary")
+        XCTAssertTrue(summary.waitForExistence(timeout: 15), "the day wasn't written up")
+        let ticked = el("checkin-done").staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Drink water")).firstMatch
+        XCTAssertTrue(ticked.waitForExistence(timeout: 5), "the check-in didn't tick the habit Claude heard")
+        shot("checkin-done")
+
+        // the report card, in Close the week
+        app.buttons["shutdown-review"].firstMatch.tap()
+        XCTAssertTrue(el("review-sum").waitForExistence(timeout: 20), "Close the week didn't open")
+        let card = el("rc-habits")
+        reach(card, inside: "review-sum", "the report card has no Habits and sleep")
+        XCTAssertTrue(card.staticTexts["Drink water"].firstMatch.waitForExistence(timeout: 5), "the report card doesn't list the habit")
+        shot("report-card")
+        el("review-done-button").tap()
+
+        let undo = app.buttons["checkin-undo"].firstMatch
+        reach(undo, inside: "shutdown-intro", "no Undo on the written-up day")
+        undo.tap()
+        XCTAssertTrue(el("checkin-intro").waitForExistence(timeout: 8), "Undo didn't take the check-in back")
+        app.buttons["Not yet"].firstMatch.tap()
+    }
+
+    /// Start studying on the Time screen: a class chip and a few words start a timer on that class
+    func testStartStudyingByWords() {
+        go("time", "go-p-time")
+        let words = el("time-study-words")
+        XCTAssertTrue(words.waitForExistence(timeout: 10), "no Start studying on the Time screen")
+        let chip = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "time-study-chip-")).firstMatch
+        XCTAssertTrue(chip.waitForExistence(timeout: 5), "no class chips under Start studying")
+        chip.tap()
+        words.tap()
+        words.typeText("Redox past paper\n")
+        let stop = app.buttons["time-stop"].firstMatch
+        XCTAssertTrue(stop.waitForExistence(timeout: 8), "Start studying didn't start a timer")
+        XCTAssertTrue(app.staticTexts["Redox past paper"].firstMatch.waitForExistence(timeout: 5), "the running timer isn't the words typed")
+        shot("time-study-running")
+        stop.tap()
     }
 }
 
