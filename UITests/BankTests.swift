@@ -323,7 +323,9 @@ final class BankTests: XCTestCase {
             tap("sit-finish", "no Finish")
             if el("sit-q").waitForExistence(timeout: 10) {
                 let got = el("sit-got")
-                got.tap()
+                // train 3 run 7: the first tap didn't give the box the keyboard ("Neither element nor any descendant has keyboard focus")
+                var tries = 0
+                repeat { got.tap(); sleep(1); tries += 1 } while !((got.value(forKey: "hasKeyboardFocus") as? Bool) ?? false) && tries < 4
                 got.typeText("1")
                 sleep(2)
                 shot("pad-sit-mark")
