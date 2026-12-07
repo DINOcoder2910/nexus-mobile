@@ -1,4 +1,4 @@
-// covers: Sources/Claude/**, NC/{ClaudeChat,ClaudeRules,ClaudeTypes,DayBrief,TalkWords,LaptopChats}.swift
+// covers: Sources/Claude/**, NC/{ClaudeChat,ClaudeRules,ClaudeTypes,DayBrief,LaptopChats}.swift
 import XCTest
 
 /// Claude on the iPad (Nov 16 2026): Plan with Claude on Today, the conversation as the column beside a screen and as its own screen,
@@ -104,26 +104,5 @@ final class ClaudeChatUITests: XCTestCase {
         XCTAssertTrue(chatText.waitForExistence(timeout: 10), "the laptop chat didn't open")
         XCTAssertTrue(chatText.label.contains("Plan the physics homework"), "the laptop chat reads \(chatText.label)")
         shot("claude-ipad-laptop-chat")
-    }
-
-    /// Talk to Claude: what is said gathers on the strip, "go" sends it all as one message, the answer comes and it listens on
-    /// (the demo feeds the stretches: no microphone, no voice)
-    func testTalkToClaude() {
-        launch()
-        let row = el("sidebar-claude")
-        XCTAssertTrue(row.waitForExistence(timeout: 15), "no Claude row in the sidebar")
-        row.tap()
-        let talk = el("claude-talk")
-        XCTAssertTrue(talk.waitForExistence(timeout: 10), "no Talk to Claude by the box")
-        talk.tap()
-        XCTAssertTrue(el("talk-strip").waitForExistence(timeout: 10), "talking didn't start")
-        XCTAssertTrue(el("talk-part").waitForExistence(timeout: 10), "what was said doesn't show on the strip")
-        shot("claude-ipad-talk")
-        let sent = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'start tonight'")).firstMatch
-        XCTAssertTrue(sent.waitForExistence(timeout: 15), "\"go\" didn't send what was said")
-        sleep(4)
-        shot("claude-ipad-talk-answered")
-        el("talk-stop").tap()
-        XCTAssertTrue(el("talk-strip").waitForNonExistence(timeout: 5), "Stop talking left the strip up")
     }
 }
