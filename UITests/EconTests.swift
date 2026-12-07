@@ -115,7 +115,7 @@ final class EconTests: XCTestCase {
     func run(dark: Bool) {
         let mode = dark ? "dark" : "light"
         app = XCUIApplication()
-        app.launchArguments = ["-NexusTestEcon", "-NexusClaudeDemo"] + (dark ? ["-NexusTestDark"] : [])
+        app.launchArguments = ["-NexusTestEcon", "-NexusClaudeDemo", "-NexusTestSlowToast"] + (dark ? ["-NexusTestDark"] : [])
         app.launch()
         // a cold simulator can drop the first tap (docs/ci-lessons.md, Nov 22)
         let sample = app.buttons["Try with sample data"]
@@ -231,6 +231,9 @@ final class EconTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["7 / 7"].firstMatch.exists, "the fixed score isn't shown in Schoology's place")
         sleep(1)
         shot("pad-grades-fixed-\(mode)")
+        // the score's keyboard can still be up, over the bar (train 3 run 4: "Failed to scroll to visible" on Undo)
+        let hide = app.keyboards.buttons["Hide keyboard"].firstMatch
+        if hide.exists { hide.tap(); sleep(1) }
         let undo = app.buttons["Undo"].firstMatch
         XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo after fixing a score")
         undo.tap()

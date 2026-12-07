@@ -26,6 +26,7 @@ final class ChangeLaterPadTests: XCTestCase {
 
     func launch() {
         app = XCUIApplication()
+        app.launchArguments = ["-NexusTestSlowToast"]  // the Undo bar stays 12 s, so the checks before Undo don't outlast it
         app.launch()
         // a cold simulator can drop the first tap (docs/ci-lessons.md, Nov 22)
         let sample = app.buttons["Try with sample data"]
