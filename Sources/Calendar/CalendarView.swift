@@ -93,7 +93,8 @@ struct CalendarView: View {
     var body: some View {
         let shown = days
         let p = store.planning
-        let events = cal.events(from: shown.first ?? focus, through: shown.last ?? focus)
+        // the laptop's study blocks only when the planned tasks aren't drawn themselves (else each would show twice), marked
+        let events = cal.events(from: shown.first ?? focus, through: shown.last ?? focus, blocks: !cal.showTasks)
         HStack(spacing: 0) {
             grid(shown, events: events, p: p)
             if placing && !compact {
@@ -249,7 +250,7 @@ struct CalendarView: View {
     private func timed(on day: String, events: [CalEvent], p: Planning) -> [CalThing] {
         var out: [CalThing] = events.filter { !$0.allDay }.compactMap { e in
             guard let c = DayLayout.clip(start: e.start, end: e.end, day: day) else { return nil }
-            return CalThing(id: "e|\(e.id)|\(day)", kind: .event(e), title: e.title, start: c.start, end: max(c.end, c.start + 15),
+            return CalThing(id: "e|\(e.id)|\(day)", kind: .event(e), title: e.shownTitle, start: c.start, end: max(c.end, c.start + 15),
                             allDay: false, color: e.color)
         }
         if cal.showTasks {
@@ -265,7 +266,7 @@ struct CalendarView: View {
 
     private func allDay(on day: String, events: [CalEvent], p: Planning) -> [CalThing] {
         var out: [CalThing] = events.filter { $0.allDay && $0.days.contains(day) }.map { e in
-            CalThing(id: "e|\(e.id)|\(day)", kind: .event(e), title: e.title, start: 0, end: 0, allDay: true, color: e.color)
+            CalThing(id: "e|\(e.id)|\(day)", kind: .event(e), title: e.shownTitle, start: 0, end: 0, allDay: true, color: e.color)
         }
         if cal.showTasks {
             for t in p.due(on: day) {
@@ -383,7 +384,7 @@ extension CalThing {
     /// An event as a calendar thing, for the lines on Today and the Planner.
     init(event e: CalEvent, day: String) {
         let c = DayLayout.clip(start: e.start, end: e.end, day: day)
-        self.init(id: "e|\(e.id)|\(day)", kind: .event(e), title: e.title, start: c?.start ?? 0, end: c?.end ?? 0, allDay: e.allDay, color: e.color)
+        self.init(id: "e|\(e.id)|\(day)", kind: .event(e), title: e.shownTitle, start: c?.start ?? 0, end: c?.end ?? 0, allDay: e.allDay, color: e.color)
     }
 }
 

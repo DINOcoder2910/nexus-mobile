@@ -13,6 +13,11 @@ struct CalEvent: Identifiable {
     let color: Color
     let calendarName: String
     let location: String?
+    /// One of the laptop's study blocks (its notes say "this event follows your plan"): a planned task copied to the calendar.
+    let block: Bool
+
+    /// The title the Calendar screen draws: a study block is marked as one.
+    var shownTitle: String { block ? "Study block · " + title : title }
 
     /// "09:00 – 10:30", or "All day".
     var timeText: String {
@@ -118,8 +123,15 @@ final class CalendarStore {
         var id: String { source }
     }
 
-    /// The events on the shown calendars from `first` through `last` (days, `YYYY-MM-DD`), all-day first, then by start.
-    func events(from first: String, through last: String) -> [CalEvent] {
+    /// The events on the shown calendars from `first` through `last` (days, `YYYY-MM-DD`), all-day first, then by start. The
+    /// laptop's study blocks are left out unless `blocks` (only the Calendar screen asks): Today, the Planner, free time and the
+    /// notices already show the planned task itself.
+    func events(from first: String, through last: String, blocks: Bool = false) -> [CalEvent] {
+        let all: [CalEvent] = allEvents(from: first, through: last)
+        return blocks ? all : all.filter { !$0.block }
+    }
+
+    private func allEvents(from first: String, through last: String) -> [CalEvent] {
         _ = version // the screens that ask are redrawn when the calendars change
         guard canRead else { return [] }
         let key = "\(first)|\(last)"
@@ -146,7 +158,8 @@ final class CalendarStore {
         let color: Color = calendar.map { Color(cgColor: $0.cgColor) } ?? .secondary
         let place: String? = (e.location?.isEmpty ?? true) ? nil : e.location
         return CalEvent(id: ident + "|" + String(start.timeIntervalSince1970), event: e, title: title, start: start, end: end,
-                        allDay: e.isAllDay, color: color, calendarName: calendar?.title ?? "", location: place)
+                        allDay: e.isAllDay, color: color, calendarName: calendar?.title ?? "", location: place,
+                        block: DayLayout.isStudyBlock(notes: e.notes))
     }
 
     /// All-day first, then by start, then by title.
@@ -156,9 +169,9 @@ final class CalendarStore {
         return a.title < b.title
     }
 
-    /// The events touching one day.
-    func events(on day: String) -> [CalEvent] {
-        events(from: day, through: day).filter { $0.days.contains(day) }
+    /// The events touching one day (study blocks only with `blocks`).
+    func events(on day: String, blocks: Bool = false) -> [CalEvent] {
+        events(from: day, through: day, blocks: blocks).filter { $0.days.contains(day) }
     }
 
     /// The next timed event today that hasn't ended, for Today's header.

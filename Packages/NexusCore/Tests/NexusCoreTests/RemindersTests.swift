@@ -69,6 +69,24 @@ final class RemindersTests: XCTestCase {
         XCTAssertTrue(Reminders.plan(s, today: today, nowMinute: 8 * 60, events: events, settings: settings).isEmpty)
     }
 
+    /// The laptop's study blocks (a planned task copied to the calendar, its notes as calblocks.rs writes them) are known by their
+    /// notes and never get a notice of their own: the planned task's notice already tells it.
+    func testStudyBlocksAreKnownAndNotToldTwice() {
+        let withSubject = "Chemistry · planned in Nexus. Move or change it in Nexus: this event follows your plan."
+        let without = "Planned in Nexus. Move or change it in Nexus: this event follows your plan."
+        XCTAssertTrue(DayLayout.isStudyBlock(notes: withSubject))
+        XCTAssertTrue(DayLayout.isStudyBlock(notes: without))
+        XCTAssertTrue(DayLayout.isStudyBlock(notes: "Notes kept by Google\n\n" + without.uppercased()))
+        XCTAssertFalse(DayLayout.isStudyBlock(notes: nil))
+        XCTAssertFalse(DayLayout.isStudyBlock(notes: ""))
+        XCTAssertFalse(DayLayout.isStudyBlock(notes: "Chemistry revision with Sam"))
+        let blockEvents = [ReminderEvent(id: "c", title: "Revise kinetics", day: today, minute: 16 * 60, hasAlarm: false,
+                                         block: DayLayout.isStudyBlock(notes: withSubject)),
+                           ReminderEvent(id: "d", title: "Chem class", day: today, minute: 11 * 60, hasAlarm: false)]
+        let told = Reminders.plan(DataFolder.load(dir), today: today, nowMinute: 8 * 60, events: blockEvents, settings: ReminderSettings())
+        XCTAssertEqual(told.filter { $0.kind == .event }.map(\.id), ["ev:d:\(today)"])
+    }
+
     /// Tasks written by hand into a snapshot, as the laptop writes them (no TaskEditor: `remind:` is the laptop's to write).
     private func snapshot(_ yaml: String, parked: Bool = false) throws -> Snapshot {
         var snap = Snapshot(root: dir)

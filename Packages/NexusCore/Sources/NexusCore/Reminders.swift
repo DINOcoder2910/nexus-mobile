@@ -5,7 +5,7 @@ import Foundation
 // earlier heads-up for key dates (★) a few days off in that digest, and a notice shortly before a task planned at a time.
 // Done, repeating, Someday and parked tasks are never mentioned in those. A task's own Remind me times (`remind:`) come at their
 // time, as the laptop's notify.rs tells them. Calendar events get a notice only when they have no alarm of
-// their own (the Calendar app already tells about those).
+// their own (the Calendar app already tells about those) and aren't the laptop's study blocks (the planned task's notice is it).
 
 public struct ReminderSettings: Equatable, Codable {
     public var on = true
@@ -28,8 +28,10 @@ public struct ReminderEvent: Equatable {
     public var day: String
     public var minute: Int
     public var hasAlarm: Bool
-    public init(id: String, title: String, day: String, minute: Int, hasAlarm: Bool) {
-        self.id = id; self.title = title; self.day = day; self.minute = minute; self.hasAlarm = hasAlarm
+    /// One of the laptop's study blocks (DayLayout.isStudyBlock): never told, the planned task's own notice already is.
+    public var block: Bool
+    public init(id: String, title: String, day: String, minute: Int, hasAlarm: Bool, block: Bool = false) {
+        self.id = id; self.title = title; self.day = day; self.minute = minute; self.hasAlarm = hasAlarm; self.block = block
     }
 }
 
@@ -91,7 +93,7 @@ public enum Reminders {
         }
 
         if settings.events {
-            for e in events where !e.hasAlarm && e.day >= today && e.day <= lastDay {
+            for e in events where !e.hasAlarm && !e.block && e.day >= today && e.day <= lastDay {
                 let fire = e.minute - settings.lead
                 guard fire >= 0, isFuture(e.day, fire) else { continue }
                 out.append(Reminder(id: "ev:\(e.id):\(e.day)", kind: .event, day: e.day, minute: fire, title: short(e.title),

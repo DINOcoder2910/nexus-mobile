@@ -104,7 +104,7 @@ final class ReminderCenter {
         return calendar.events(from: today, through: Days.add(today, 6)).filter { !$0.allDay }.map { e in
             ReminderEvent(id: e.id, title: e.title, day: Days.iso(e.start),
                           minute: c.component(.hour, from: e.start) * 60 + c.component(.minute, from: e.start),
-                          hasAlarm: e.event.hasAlarms)
+                          hasAlarm: e.event.hasAlarms, block: e.block)
         }
     }
 

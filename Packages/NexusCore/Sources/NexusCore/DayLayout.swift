@@ -79,6 +79,17 @@ public enum DayLayout {
         return out
     }
 
+    /// The words the laptop's study blocks carry in their notes (nexus desktop/backend/src/calblocks.rs: "<subject> · planned in
+    /// Nexus. Move or change it in Nexus: this event follows your plan."). Such an event is a planned task copied to the calendar.
+    public static let studyBlockMarker = "this event follows your plan"
+
+    /// Whether a calendar event is one of the laptop's study blocks (its notes say so): Today, the Planner, free time and the
+    /// notices leave it out, since the task itself already shows there.
+    public static func isStudyBlock(notes: String?) -> Bool {
+        guard let n = notes, !n.isEmpty else { return false }
+        return n.range(of: studyBlockMarker, options: .caseInsensitive) != nil
+    }
+
     /// "09:30" -> 570; nil when it isn't a time.
     public static func minutes(_ hhmm: String?) -> Int? {
         guard let s = hhmm else { return nil }
