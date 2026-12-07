@@ -31,12 +31,17 @@ struct CramView: View {
     @State private var problem: String?
     @State private var pdf: PdfOpen?
     @State private var preview: URL?
+    /// its grade forecast (Exams' gradeForecast), "Forecast: Likely 6 (5 to 6)." under the lede; nil on a core without it
+    @State private var forecast: String?
 
     var body: some View {
         List {
             if let c = cram {
                 Section {
                     Text(lede(c)).font(.nx(.body)).accessibilityIdentifier("cram-lede")
+                    if let forecast {
+                        Text("Forecast: **\(forecast)**.").font(.nx(.callout)).foregroundStyle(.secondary).accessibilityIdentifier("cram-forecast")
+                    }
                 }
                 if let w = c.why {
                     Section {
@@ -76,6 +81,7 @@ struct CramView: View {
         .navigationTitle(cram.map { $0.paper.isEmpty ? "Cram" : "Cram for \($0.paper)" } ?? "Cram")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: BankLibrary.shared.version) { await load() }
+        .task(id: "forecast-\(workstreamId)") { await loadForecast() }
         .quickLookPreview($preview)
         .pdfPage($pdf)
         .accessibilityIdentifier("cram")
@@ -140,6 +146,20 @@ struct CramView: View {
     static let lost = ["careless": "careless slips", "didnt-know": "content you didn't know", "command-term": "misreading the command term", "time": "running out of time"]
     static let tip = ["careless": "check units, signs and significant figures before moving on", "didnt-know": "go through your weakest topics below first",
                       "command-term": "underline the command term and answer exactly that", "time": "keep to about a minute a mark, and come back to the ones you skip"]
+
+    /// The subject's forecast line, off the main thread (the laptop's Cram head: a guide, not the real grade).
+    private func loadForecast() async {
+        let folder = store.folder
+        let id: String = workstreamId
+        let v: JSONValue? = try? await Task.detached(priority: .utility) { () throws -> JSONValue in
+            try SharedBackend.shared.call("gradeForecast", [("id", .string(id))], folder: folder)
+        }.value
+        guard let v else { forecast = nil; return }
+        let rows: [GradeForecast.Row] = GradeForecast.read(v)
+        var line: String?
+        for r in rows where r.id == id { line = GradeForecast.likelyLine(r) }
+        forecast = line
+    }
 
     private func load() async {
         let folder = store.folder, id = workstreamId

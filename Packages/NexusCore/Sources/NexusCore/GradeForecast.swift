@@ -72,6 +72,14 @@ public enum GradeForecast {
         return r.grade.map { "\($0)" } ?? ""
     }
 
+    /// The short line a subject's Cram shows (the laptop's Forecast.tsx `likelyLine`): "Likely 6 (5 to 6)", "Likely 7"; nil with no
+    /// grade.
+    public static func likelyLine(_ r: Row) -> String? {
+        guard let g = r.grade else { return nil }
+        let span: String = range(r)
+        return span == "\(g)" ? "Likely \(g)" : "Likely \(g) (\(span))"
+    }
+
     /// "Schoology 72% · Papers 64% · Mastery 58%"
     public static func partsLine(_ r: Row) -> String {
         var bits: [String] = []

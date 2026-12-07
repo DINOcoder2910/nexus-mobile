@@ -129,6 +129,11 @@ final class BankTests: XCTestCase {
         tap("study-cram", "no Cram on the Study page")
         XCTAssertTrue(el("cram-lede").waitForExistence(timeout: 15), "Cram didn't open")
         sleep(1)
+        // its grade forecast under the lede, when the core forecasts this subject (none on a core without gradeForecast)
+        let cramForecast = el("cram-forecast")
+        if cramForecast.waitForExistence(timeout: 4) {
+            XCTAssertTrue(cramForecast.label.hasPrefix("Forecast: Likely"), "the forecast line: \(cramForecast.label)")
+        }
         shot("pad-cram")
         let cramBack = app.navigationBars.buttons.matching(identifier: "BackButton").firstMatch
         (cramBack.waitForExistence(timeout: 3) ? cramBack : app.navigationBars.buttons.firstMatch).tap()
