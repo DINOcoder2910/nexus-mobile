@@ -1,4 +1,4 @@
-// covers: Sources/Study/{BankLibrary,BankQuestionView,BankView,BankQuestionCard,BookletPane,StudyPage}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap}.swift, NC/{SharedBackend,Booklets,Paper}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
+// covers: Sources/Study/{BankLibrary,BankQuestionView,BankView,BankFilterSheet,BankQuestionCard,BookletPane,StudyPage}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap}.swift, NC/{SharedBackend,Booklets,Paper}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
 import XCTest
 
 /// The question bank on the iPhone (Nov 23 2026): the same as BankTests on the iPad, laid out for the phone (the markscheme in a sheet,
@@ -113,6 +113,16 @@ final class BankPhoneTests: XCTestCase {
         app.collectionViews.firstMatch.swipeUp(velocity: .slow)
         sleep(1)
         shot("phone-bank-questions")
+        // the questions' Filters sheet (Dec 6): every list open, a quick pick, then Done keeps it with a chip to take it off
+        tap("bank-filters", "no Filters for the questions")
+        tap("bank-opt-quick-left", "the questions' Filters sheet has no Not done yet quick pick")
+        sleep(1)
+        shot("phone-bank-filter-sheet")
+        tap("bank-opt-done", "the questions' Filters sheet has no Done")
+        XCTAssertTrue(el("bank-opt-on-mark-none").waitForExistence(timeout: 5), "no Not marked yet chip under Find a question")
+        shot("phone-bank-filtered")
+        tap("bank-opt-on-clear", "no Clear all under the questions' filters")
+        sleep(1)
 
         // the questions of every paper by question number (every question 1 under one heading), then by unit in the syllabus' order
         func order(_ name: String) {

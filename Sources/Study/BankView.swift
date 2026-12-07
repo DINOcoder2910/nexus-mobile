@@ -42,6 +42,9 @@ struct BankView: View {
     @State private var allPapers = false
     /// the Practice paper sheet (Claude writes a paper on the units picked)
     @State private var practice = false
+    /// the filter sheets: the questions' and the papers'
+    @State private var qSheet = false
+    @State private var pSheet = false
 
     private var lib: BankLibrary { BankLibrary.shared }
     /// Each subject's order of the questions, kept while the app runs (opening a question or a paper and coming back keeps it).
@@ -96,6 +99,19 @@ struct BankView: View {
             .onChange(of: rows.map(\.id)) { _, ids in backAt(ids, proxy) }
             // the questions already there (shownRows): straight to it
             .onAppear { backAt(rows.map(\.id), proxy) }
+        }
+        // the filter sheets, on the page (a List row can go while it scrolls)
+        .sheet(isPresented: $qSheet) {
+            if let b {
+                BankFilterSheet(title: "Filter questions", countText: Self.plural(rows.count, "question"), idPrefix: "bank-opt",
+                                presets: questionPresets(), lists: questionLists(b), anyOn: !filter.picked.isEmpty) { filter = BankFilter(find: filter.find) }
+            }
+        }
+        .sheet(isPresented: $pSheet) {
+            if let b {
+                BankFilterSheet(title: "Filter papers", countText: Self.plural(papersKept(b), "paper"), idPrefix: "bank-popt",
+                                presets: paperPresets(b), lists: paperLists(b), anyOn: BankFilterList.count(paperLists(b)) > 0) { pf = PaperFilter(find: pf.find) }
+            }
         }
         .onAppear { if let f = lib.filters[listKey] { filter = f } }
         .onChange(of: store.openBoard?.path) { _, _ in opening = nil }
@@ -315,41 +331,43 @@ struct BankView: View {
 
     // MARK: finding papers
 
-    /// Find a paper, then where it's from, what it is, its unit, level, markscheme and syllabus (as the laptop's paper filters and
-    /// the practice sheet finder have them), the papers' order, and what the picked "where it's from" means.
+    /// Find a paper, the papers' order, and Filters: one sheet with where it's from, what it is, its unit, level, markscheme and
+    /// syllabus (as the laptop's paper filters and the practice sheet finder have them); what's picked shows as chips under it.
     private func paperFilters(_ b: BankLibrary.Bank, matched: Int, of all: Int) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let lists = paperLists(b)
+        let n = BankFilterList.count(lists)
+        let orders: Options = Self.paperOrderNames.map { (id: $0.id, label: $0.label) }
+        let orderName: String = orders.first { $0.id == pOrder }?.label ?? "Folder"
+        return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Find a paper", text: $pf.find)
-                    .textFieldStyle(.plain)
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
-                    .accessibilityIdentifier("bank-find-paper")
-                if pf.any { Button("Clear") { pf = PaperFilter() }.font(.nx(.callout)).buttonStyle(.borderless).accessibilityIdentifier("bank-papers-clear") }
-            }
-            .padding(.horizontal, 10).padding(.vertical, 7)
-            .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 9))
-            let origins: Options = [(id: "", label: "From anywhere")] + b.origins.map { (id: $0.key, label: "\($0.label) (\($0.n))") }
-            let kinds: Options = [(id: "", label: "Any kind")] + b.kinds.map { (id: $0.key, label: "\($0.label) (\($0.n))") }
-            let orders: Options = Self.paperOrderNames.map { (id: $0.id, label: $0.label) }
-            ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    chip("Where it's from", $pf.origin, origins, id: "bank-pfilter-origin")
-                    chip("What it is", $pf.kind, kinds, id: "bank-pfilter-kind")
-                    chip("Unit", $pf.unit, Self.unitOptions(b), id: "bank-pfilter-unit")
-                    chip("Level", $pf.level, Self.levelOptions, id: "bank-pfilter-level")
-                    chip("Markscheme", $pf.ms, Self.msOptions, id: "bank-pfilter-ms")
-                    chip("Syllabus", $pf.era, Self.eraOptions, id: "bank-pfilter-era")
-                    Menu {
-                        Picker("Order", selection: $pOrder) { ForEach(orders, id: \.id) { Text($0.label).tag($0.id) } }
-                    } label: {
-                        Label(orders.first { $0.id == pOrder }?.label ?? "Folder", systemImage: "arrow.up.arrow.down")
-                            .font(.nx(.callout)).foregroundStyle(Theme.accent)
-                            .padding(.horizontal, 10).padding(.vertical, 6)
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    TextField("Find a paper", text: $pf.find)
+                        .textFieldStyle(.plain)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                        .accessibilityIdentifier("bank-find-paper")
+                    if !pf.find.isEmpty {
+                        Button { pf.find = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Clear the words")
                     }
-                    .accessibilityIdentifier("bank-papers-order")
                 }
+                .padding(.horizontal, 10).padding(.vertical, 7)
+                .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 9))
+                filtersButton(n, id: "bank-pfilters") { pSheet = true }
+                Menu {
+                    Picker("Order", selection: $pOrder) { ForEach(orders, id: \.id) { Text($0.label).tag($0.id) } }
+                } label: {
+                    Image(systemName: "arrow.up.arrow.down")
+                        .font(.nx(.callout)).foregroundStyle(Theme.accent)
+                        .padding(.horizontal, 8).padding(.vertical, 7)
+                }
+                .accessibilityLabel("Order: \(orderName)")
+                .accessibilityIdentifier("bank-papers-order")
+            }
+            if n > 0 {
+                BankPickedChips(lists: lists, idPrefix: "bank-popt", clear: { pf = PaperFilter(find: pf.find) })
             }
             let picked = b.origins.first { $0.key == pf.origin }
             Text((picked.map { "\($0.label): \($0.hint). " } ?? "") + (pf.any ? "\(Self.plural(matched, "paper")) of \(all). " : "")
@@ -358,6 +376,61 @@ struct BankView: View {
                 .accessibilityIdentifier("bank-papers-hint")
         }
     }
+
+    /// The papers' pick lists, each choice with how many papers it has where the laptop counts them.
+    private func paperLists(_ b: BankLibrary.Bank) -> [BankFilterList] {
+        var origins: Options = []
+        for o in b.origins { origins.append((id: o.key, label: "\(o.label) (\(o.n))")) }
+        var kinds: Options = []
+        for k in b.kinds { kinds.append((id: k.key, label: "\(k.label) (\(k.n))")) }
+        return [
+            BankFilterList(key: "origin", title: "Where it's from", options: origins, value: $pf.origin),
+            BankFilterList(key: "kind", title: "What it is", options: kinds, value: $pf.kind),
+            BankFilterList(key: "unit", title: "Unit", options: Self.anyless(Self.unitOptions(b)), value: $pf.unit),
+            BankFilterList(key: "level", title: "Level", options: Self.anyless(Self.levelOptions), value: $pf.level),
+            BankFilterList(key: "ms", title: "Markscheme", options: Self.anyless(Self.msOptions), value: $pf.ms),
+            BankFilterList(key: "era", title: "Syllabus", options: Self.anyless(Self.eraOptions), value: $pf.era),
+        ].filter { !$0.options.isEmpty }
+    }
+
+    private func paperPresets(_ b: BankLibrary.Bank) -> [BankFilterPreset] {
+        [
+            preset("ms", "With a markscheme", "checkmark.seal", on: pf.ms == "with") { pf.ms = pf.ms == "with" ? "" : "with" },
+            preset("new", "New syllabus", "sparkles", on: pf.era == "2025") { pf.era = pf.era == "2025" ? "" : "2025" },
+            preset("hl", "HL", "arrow.up.circle", on: pf.level == "HL") { pf.level = pf.level == "HL" ? "" : "HL" },
+        ]
+    }
+
+    private func preset(_ id: String, _ label: String, _ icon: String, on: Bool, _ toggle: @escaping () -> Void) -> BankFilterPreset {
+        BankFilterPreset(id: id, label: label, icon: icon, isOn: on, toggle: toggle)
+    }
+
+    /// The Filters button: how many choices are picked on it.
+    private func filtersButton(_ n: Int, id: String, _ tap: @escaping () -> Void) -> some View {
+        Button(action: tap) {
+            HStack(spacing: 5) {
+                Image(systemName: n == 0 ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+                Text(n == 0 ? "Filters" : "Filters · \(n)").lineLimit(1)
+            }
+            .font(.nx(.callout, n == 0 ? .medium : .semibold))
+            .foregroundStyle(Theme.accent)
+            .padding(.horizontal, 11).padding(.vertical, 7)
+            .background(n == 0 ? Color(uiColor: .tertiarySystemFill) : Theme.accent.opacity(0.15), in: Capsule())
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(id)
+    }
+
+    /// how many papers the papers' filters keep (as `content` lists them)
+    private func papersKept(_ b: BankLibrary.Bank) -> Int {
+        var n: Int = 0
+        for p in b.papers where !p.hidden && pf.keeps(p) { n += 1 }
+        return n
+    }
+
+    /// a choice list without its first "any" line
+    static func anyless(_ o: Options) -> Options { o.filter { !$0.id.isEmpty } }
 
     static let msOptions: Options = [(id: "", label: "Markscheme or not"), (id: "with", label: "With a markscheme"), (id: "none", label: "No markscheme found")]
     static let eraOptions: Options = [(id: "", label: "Any syllabus"), (id: "2025", label: "New syllabus (2025)"), (id: "pre-2025", label: "Old syllabus (before 2025)"), (id: "unknown", label: "Syllabus not said")]
@@ -483,57 +556,84 @@ struct BankView: View {
 
     // MARK: the filters
 
+    /// Find a question, and Filters: one sheet with every filter the laptop's bank has (Unit and Marked up front there, the rest
+    /// behind More filters) and quick picks; what's picked shows as chips under the find field, each one tap to take off.
     private func filters(_ b: BankLibrary.Bank) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let lists = questionLists(b)
+        let n = BankFilterList.count(lists)
+        return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("Find a question", text: $filter.find)
-                    .textFieldStyle(.plain)
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
-                    .accessibilityIdentifier("bank-find")
-                if filter.any { Button("Clear") { filter = .init() }.font(.nx(.callout)).buttonStyle(.borderless) }
-            }
-            .padding(.horizontal, 10).padding(.vertical, 7)
-            .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 9))
-            if size == .regular {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        chip("Unit", $filter.unit, Self.unitOptions(b))
-                        chip("Type", $filter.type, Self.typeOptions(b))
-                        chip("Command", $filter.command, Self.commandOptions(b))
-                        chip("Marked", $filter.mark, Self.markOptions)
-                        chip("Written", $filter.written, Self.writtenOptions)
-                        chip("Difficulty", $filter.difficulty, Self.difficultyOptions)
-                        chip("Where it's from", $filter.origin, Self.originOptions(b), id: "bank-filter-origin")
-                        chip("Level", $filter.level, Self.levelOptions)
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    TextField("Find a question", text: $filter.find)
+                        .textFieldStyle(.plain)
+                        .autocorrectionDisabled()
+                        .textInputAutocapitalization(.never)
+                        .accessibilityIdentifier("bank-find")
+                    if !filter.find.isEmpty {
+                        Button { filter.find = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Clear the words")
                     }
                 }
-            } else {
-                filterMenu(b)
+                .padding(.horizontal, 10).padding(.vertical, 7)
+                .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 9))
+                filtersButton(n, id: "bank-filters") { qSheet = true }
+            }
+            if n > 0 {
+                BankPickedChips(lists: lists, idPrefix: "bank-opt", clear: { filter = BankFilter(find: filter.find) })
             }
         }
     }
 
-    /// The iPhone's filters: one Filter menu with each filter as a submenu (as the practice sheets have it there).
-    private func filterMenu(_ b: BankLibrary.Bank) -> some View {
-        let n = [filter.unit, filter.type, filter.command, filter.mark, filter.written, filter.difficulty, filter.origin, filter.level].filter { !$0.isEmpty }.count
-        return Menu {
-            multiMenu("Unit", $filter.unit, Self.unitOptions(b))
-            multiMenu("Type", $filter.type, Self.typeOptions(b))
-            multiMenu("Command", $filter.command, Self.commandOptions(b))
-            multiMenu("Marked", $filter.mark, Self.markOptions)
-            multiMenu("Written", $filter.written, Self.writtenOptions)
-            multiMenu("Difficulty", $filter.difficulty, Self.difficultyOptions)
-            multiMenu("Where it's from", $filter.origin, Self.originOptions(b))
-            multiMenu("Level", $filter.level, Self.levelOptions)
-        } label: {
-            Label(n == 0 ? "Filter" : "Filter (\(n))", systemImage: n == 0 ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
-                .font(.nx(.callout, n == 0 ? .regular : .semibold))
-                .foregroundStyle(Theme.accent)
+    /// The questions' pick lists, in the order he reaches for them: unit and how it went first, then what kind of question.
+    private func questionLists(_ b: BankLibrary.Bank) -> [BankFilterList] {
+        let today = Days.today()
+        var out: [BankFilterList] = [
+            BankFilterList(key: "unit", title: "Unit", options: Self.anyless(Self.unitOptions(b)), value: $filter.unit),
+            BankFilterList(key: "mark", title: "Marked", options: Self.anyless(Self.markOptions), value: $filter.mark),
+            BankFilterList(key: "markedBefore", title: "Marked a while ago", options: [(id: Days.add(today, -3), label: "3 or more days ago"), (id: Days.add(today, -7), label: "A week or more ago")],
+                           value: $filter.markedBefore, single: true),
+            BankFilterList(key: "written", title: "Written", options: Self.anyless(Self.writtenOptions), value: $filter.written),
+            BankFilterList(key: "pace", title: "Timed", options: Self.paceOptions, value: $filter.pace),
+            BankFilterList(key: "difficulty", title: "Difficulty", options: Self.anyless(Self.difficultyOptions), value: $filter.difficulty),
+            BankFilterList(key: "type", title: "Type", options: Self.anyless(Self.typeOptions(b)), value: $filter.type),
+            BankFilterList(key: "command", title: "Command term", options: Self.anyless(Self.commandOptions(b)), value: $filter.command),
+            BankFilterList(key: "origin", title: "Where it's from", options: Self.anyless(Self.originOptions(b)), value: $filter.origin),
+            BankFilterList(key: "level", title: "Level", options: Self.anyless(Self.levelOptions), value: $filter.level),
+        ]
+        var paperNos: Options = []
+        for p in b.paperNos { paperNos.append((id: p, label: "Paper \(p)")) }
+        out.append(BankFilterList(key: "paperNo", title: "Paper", options: paperNos, value: $filter.paperNo))
+        out.append(BankFilterList(key: "worked", title: "Worked example", options: [(id: "yes", label: "Worked examples"), (id: "no", label: "Not worked examples")], value: $filter.worked))
+        if b.subject == "maths" {
+            out.append(BankFilterList(key: "gdc", title: "Calculator", options: [(id: "C", label: "Calculator"), (id: "N", label: "No calculator")], value: $filter.gdc))
         }
-        .accessibilityIdentifier("bank-filter")
+        return out.filter { !$0.options.isEmpty }
     }
+
+    /// One tap for what he looks for most: what's left, the hard ones (again once a few days have passed), what ran over time.
+    private func questionPresets() -> [BankFilterPreset] {
+        let ago = Days.add(Days.today(), -3)
+        return [
+            preset("left", "Not done yet", "circle", on: filter.mark == "none") { filter.mark = filter.mark == "none" ? "" : "none" },
+            preset("hard", "My hard ones", "flame", on: filter.mark == "hard" && filter.markedBefore.isEmpty) {
+                let on = filter.mark == "hard" && filter.markedBefore.isEmpty
+                filter.mark = on ? "" : "hard"
+                filter.markedBefore = ""
+            },
+            preset("again", "Hard, try again", "arrow.counterclockwise", on: filter.mark == "hard" && filter.markedBefore == ago) {
+                let on = filter.mark == "hard" && filter.markedBefore == ago
+                filter.mark = on ? "" : "hard"
+                filter.markedBefore = on ? "" : ago
+            },
+            preset("review", "Review later", "bookmark", on: filter.mark == "review") { filter.mark = filter.mark == "review" ? "" : "review" },
+            preset("over", "Ran over time", "timer", on: filter.pace == "over") { filter.pace = filter.pace == "over" ? "" : "over" },
+            preset("blank", "Nothing written", "pencil.slash", on: filter.written == "none") { filter.written = filter.written == "none" ? "" : "none" },
+        ]
+    }
+
+    static let paceOptions: Options = [(id: "over", label: "Ran over exam pace"), (id: "within", label: "Within exam pace"), (id: "none", label: "Not timed yet")]
 
     typealias Options = [(id: String, label: String)]
     static func unitOptions(_ b: BankLibrary.Bank) -> Options {
@@ -560,45 +660,6 @@ struct BankView: View {
         return on.joined(separator: "|")
     }
 
-    /// The iPhone's submenu of one filter, with the same choosing as `chip`.
-    private func multiMenu(_ title: String, _ value: Binding<String>, _ options: Options) -> some View {
-        let picked = value.wrappedValue.split(separator: "|").map(String.init)
-        return Menu(picked.isEmpty ? title : "\(title) (\(picked.count))") {
-            ForEach(options, id: \.id) { o in
-                Button {
-                    value.wrappedValue = Self.toggled(value.wrappedValue, o.id)
-                } label: {
-                    if !o.id.isEmpty && picked.contains(o.id) { Label(o.label, systemImage: "checkmark") } else { Text(o.label) }
-                }
-            }
-        }
-    }
-
-    private func chip(_ title: String, _ value: Binding<String>, _ options: Options, id: String? = nil) -> some View {
-        let picked = value.wrappedValue.split(separator: "|").map(String.init)
-        let on = !picked.isEmpty
-        let words = picked.map { p in options.first { $0.id == p }?.label ?? p }
-        let text = on ? (words.count > 1 ? "\(words[0]) + \(words.count - 1)" : words[0]) : (options.first?.label ?? title)
-        return Menu {
-            ForEach(options, id: \.id) { o in
-                Button {
-                    value.wrappedValue = Self.toggled(value.wrappedValue, o.id)
-                } label: {
-                    if !o.id.isEmpty && picked.contains(o.id) { Label(o.label, systemImage: "checkmark") } else { Text(o.label) }
-                }
-            }
-        } label: {
-            HStack(spacing: 4) {
-                Text(text).lineLimit(1)
-                Image(systemName: "chevron.down").imageScale(.small)
-            }
-            .font(.nx(.callout, on ? .semibold : .regular))
-            .foregroundStyle(on ? Theme.accent : .primary)
-            .padding(.horizontal, 10).padding(.vertical, 6)
-            .background(on ? Theme.accent.opacity(0.14) : Color(uiColor: .tertiarySystemFill), in: Capsule())
-        }
-        .accessibilityIdentifier(id ?? "bank-filter-" + title.lowercased())
-    }
 
     static func plural(_ n: Int, _ word: String) -> String { n == 1 ? "1 \(word)" : "\(n) \(word)s" }
 

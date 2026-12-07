@@ -1,4 +1,4 @@
-// covers: Sources/Study/{BankLibrary,BankQuestionView,BankView,PracticePaperSheet,BankQuestionCard,BookletPane,StudyPage,PractiseNow,CramView}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap,Sheets,Sitting}.swift, Sources/Boards/SideBySide.swift, NC/MarkschemeAt.swift, NC/PaperSitting.swift, NC/{SharedBackend,Booklets,Paper}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
+// covers: Sources/Study/{BankLibrary,BankQuestionView,BankView,PracticePaperSheet,BankFilterSheet,BankQuestionCard,BookletPane,StudyPage,PractiseNow,CramView}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap,Sheets,Sitting}.swift, Sources/Boards/SideBySide.swift, NC/MarkschemeAt.swift, NC/PaperSitting.swift, NC/{SharedBackend,Booklets,Paper}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
 import XCTest
 
 /// The question bank on the iPad (Nov 23 2026), as on the laptop: Study's Question bank (the papers, Working on, the questions with their
@@ -168,11 +168,19 @@ final class BankTests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Go on at'")).firstMatch.exists,
                       "the pinned Acids paper has no Go on at its bookmark")
 
-        // finding papers: where each is from (read off its folder and name), here the old-syllabus test from a past year
-        tap("bank-pfilter-origin", "no Where it's from filter over the papers")
+        // finding papers: the papers' Filters sheet (every list open, a choice tapped on and off, Dec 6), where each is from
+        // (read off its folder and name), here the old-syllabus test from a past year
+        tap("bank-pfilters", "no Filters for the papers")
         let past = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Past years'")).firstMatch
-        XCTAssertTrue(past.waitForExistence(timeout: 5), "Where it's from has no Past years' school tests")
+        XCTAssertTrue(past.waitForExistence(timeout: 5), "the papers' Filters sheet has no Past years' school tests")
+        XCTAssertTrue(el("bank-popt-quick-ms").exists, "the papers' Filters sheet has no quick picks")
         past.tap()
+        XCTAssertTrue(app.staticTexts["1 picked"].waitForExistence(timeout: 5), "Where it's from doesn't say 1 picked")
+        shot("pad-bank-papers-filter-sheet")
+        tap("bank-popt-show", "the papers' Filters sheet has no Show")
+        sleep(1)
+        let pastChip = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'bank-popt-on-origin-'")).firstMatch
+        XCTAssertTrue(pastChip.waitForExistence(timeout: 5), "no chip under Find a paper for the picked Where it's from")
         sleep(1)
         // the list draws only the rows on screen, and the papers sit under Working on: scroll to it (Dec 2, PR #89)
         let atomic = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Mole & Atomic Structure'")).firstMatch
@@ -180,7 +188,7 @@ final class BankTests: XCTestCase {
         while !atomic.exists && pastSwipes < 4 { app.collectionViews.firstMatch.swipeUp(velocity: .slow); pastSwipes += 1 }
         XCTAssertTrue(atomic.waitForExistence(timeout: 5), "the past year's test isn't listed")
         shot("pad-bank-papers-past-tests")
-        tap("bank-papers-clear", "no Clear for the papers' filters")
+        tap("bank-popt-on-clear", "no Clear all under the papers' filters")
         sleep(1)
 
         // a paper not sorted yet sorts here, and one with no markscheme gets one written here: no laptop needed (Dec 4). Not tapped:
@@ -198,14 +206,18 @@ final class BankTests: XCTestCase {
         sleep(1)
 
         // a filter: only what is marked Review later
-        tap("bank-filter-marked", "no Marked filter")
-        let review = app.buttons["Review later"].firstMatch
-        XCTAssertTrue(review.waitForExistence(timeout: 5), "the Marked filter has no Review later")
-        review.tap()
+        // (the questions' Filters sheet: its quick pick, then the list behind it shows only those, with a chip to take it off)
+        tap("bank-filters", "no Filters for the questions")
+        tap("bank-opt-quick-review", "the questions' Filters sheet has no Review later quick pick")
+        XCTAssertTrue(el("bank-opt-mark-review").waitForExistence(timeout: 5), "the Filters sheet has no Marked list")
+        XCTAssertTrue(el("bank-opt-pace-over").exists, "the Filters sheet has no Timed list (the laptop's More filters)")
+        shot("pad-bank-filter-sheet")
+        tap("bank-opt-show", "the questions' Filters sheet has no Show")
         sleep(1)
+        XCTAssertTrue(el("bank-opt-on-mark-review").waitForExistence(timeout: 5), "no Review later chip under Find a question")
         shot("pad-bank-filter-review")
-        let clear = app.buttons["Clear"].firstMatch
-        if clear.exists { clear.tap(); sleep(1) }
+        tap("bank-opt-on-clear", "no Clear all under the questions' filters")
+        sleep(1)
 
         // the questions of every paper by question number (every question 1 under one heading), then by unit in the syllabus' order
         func order(_ name: String) {
