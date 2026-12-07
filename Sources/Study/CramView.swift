@@ -25,6 +25,8 @@ struct CramView: View {
         var cards = 0
         var booklet: (path: String, title: String)?
         var pages: [Item] = []
+        /// cram's `mistakes` (Dec 7, round 6): nil on a core from before it, counted from the mistake stack then
+        var mistakes: CramRedo.Count?
     }
 
     @State private var cram: Cram?
@@ -50,7 +52,7 @@ struct CramView: View {
                             .accessibilityIdentifier("cram-why")
                     }
                 }
-                items("Redo your mistakes", "first: they are the marks you know you can lose", c.redo, icon: "arrow.counterclockwise", key: "redo")
+                if CramRedo.shows(redo: c.redo.count, count: c.mistakes) { redoSection(c) }
                 items("Your weakest topics", "from your own marked practice", c.weak, icon: "gauge.with.dots.needle.33percent", key: "weak")
                 if c.cards > 0 {
                     Section {
@@ -67,7 +69,7 @@ struct CramView: View {
                     } header: { SectionTitle(title: "Key formulas") } footer: { Text("What the exam gives you, so you know where each one is.") }
                 }
                 items("Last hours", nil, c.pages, icon: "lightbulb", key: "page")
-                if c.redo.isEmpty && c.weak.isEmpty && c.cards == 0 && c.booklet == nil && c.pages.isEmpty {
+                if c.redo.isEmpty && c.weak.isEmpty && c.cards == 0 && c.booklet == nil && c.pages.isEmpty && (c.mistakes?.total ?? 0) == 0 {
                     Text("Nothing to cram yet: practise a paper or review some cards in this subject and its weak spots show here.")
                         .font(.nx(.callout)).foregroundStyle(.secondary)
                 }
@@ -107,6 +109,40 @@ struct CramView: View {
             } footer: {
                 if let footer { Text(footer) }
             }
+        }
+    }
+
+    /// Redo your mistakes: Go through them first whenever the subject has any mistake (one marked Hard today too, whose redo
+    /// waits three days), then the redo tiles; as the laptop's Cram.tsx since Dec 7.
+    @ViewBuilder
+    private func redoSection(_ c: Cram) -> some View {
+        Section {
+            if let m = c.mistakes, m.total > 0 {
+                NavigationLink { MistakesGo(workstreamId: workstreamId) } label: {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Go through them").font(.nx(.body, .semibold))
+                            Text(CramRedo.line(m)).font(.nx(.caption)).foregroundStyle(.secondary)
+                        }
+                    } icon: { Image(systemName: "play.fill") }
+                }
+                .accessibilityIdentifier("cram-through")
+            }
+            ForEach(c.redo, id: \.self) { x in
+                link(x) {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(x.label)
+                            if !x.sub.isEmpty { Text(x.sub).font(.nx(.caption)).foregroundStyle(.secondary) }
+                        }
+                    } icon: { Image(systemName: "arrow.counterclockwise") }
+                }
+                .accessibilityIdentifier("cram-redo")
+            }
+        } header: {
+            SectionTitle(title: "Redo your mistakes")
+        } footer: {
+            Text("first: they are the marks you know you can lose")
         }
     }
 
@@ -168,7 +204,10 @@ struct CramView: View {
         }.value
         switch got {
         case .success(let v):
-            cram = Self.parse(v)
+            var c = Self.parse(v)
+            // a core whose cram doesn't count mistakes yet: the subject's mistake stack does (nil on a core without that too)
+            if c.mistakes == nil, let s = await MistakesView.read(id, folder: folder) { c.mistakes = CramRedo.of(s) }
+            cram = c
             problem = nil
         case .failure(let e):
             if cram == nil { problem = "Cram couldn't be read: \(e)" }
@@ -201,6 +240,7 @@ struct CramView: View {
         c.pages = list("pages")
         c.cards = Int(v["cards"]?.number ?? 0)
         if let b = v["booklet"], let path = b["path"]?.string { c.booklet = (path, b["title"]?.string ?? "Data booklet") }
+        c.mistakes = CramRedo.read(v)
         return c
     }
 }

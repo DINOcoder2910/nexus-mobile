@@ -1,4 +1,4 @@
-// covers: Sources/Study/MistakesView.swift, NC/{MistakeStack,GradeForecast}.swift, Sources/Shell/SubjectPage.swift
+// covers: Sources/Study/{MistakesView,CramView}.swift, NC/{MistakeStack,GradeForecast,CramRedo}.swift, Sources/Shell/SubjectPage.swift
 import XCTest
 import UIKit
 
@@ -123,6 +123,47 @@ class MistakesTests: XCTestCase {
         shot("mistakes-fact")
         fact.tap()
         XCTAssertTrue(el("mistakes-lede").waitForExistence(timeout: 10), "the fact didn't open the Mistakes page")
+    }
+
+    /// Cram (Dec 7, round 6): Redo your mistakes has Go through them whenever the subject has a mistake (the question marked
+    /// Review later), which walks them with Next, as the laptop's Cram.
+    func testCramGoesThroughThem() {
+        app.launchArguments = ["-NexusTestBank"]
+        app.launch()
+        let sample = app.buttons["Try with sample data"]
+        if sample.waitForExistence(timeout: 20) {
+            sample.tap()
+            if sample.waitForExistence(timeout: 3) { sample.tap() }
+        }
+        if phone {
+            let more = app.tabBars.buttons["More"]
+            XCTAssertTrue(more.waitForExistence(timeout: 15), "no More tab")
+            more.tap()
+        }
+        tap("sidebar-Study", "no Study row")
+        sleep(2)
+        tap("study-page-chemistry-hl", "no Study page row for Chemistry HL")
+        XCTAssertTrue(el("shelf-learn").waitForExistence(timeout: 15), "the Study page has no Learn group")
+        let cramRow = el("study-cram")
+        XCTAssertTrue(reach(cramRow), "no Cram in the Exam group")
+        // a core with no mistakes stack counts none, so Cram has no Go through them there
+        let olderCore = !el("study-mistakes").waitForExistence(timeout: 8)
+        cramRow.tap()
+        XCTAssertTrue(el("cram-lede").waitForExistence(timeout: 15), "Cram didn't open")
+        if olderCore {
+            shot("cram-older-core")
+            return
+        }
+        let through = el("cram-through")
+        XCTAssertTrue(through.waitForExistence(timeout: 10), "Cram has no Go through them with a question marked Review later")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH '1 mistake' OR label CONTAINS ' mistakes'")).firstMatch.exists,
+                      "Go through them doesn't say how many mistakes")
+        shot("cram-through")
+        through.tap()
+        let walk = el("mistakes-walk-count")
+        XCTAssertTrue(walk.waitForExistence(timeout: 10), "Go through them didn't walk the mistakes")
+        XCTAssertTrue(walk.label.hasPrefix("Mistake 1 of"), walk.label)
+        shot("cram-walk")
     }
 }
 
