@@ -14,6 +14,9 @@ struct ProjectPart: View {
     /// typed answers and the questions answered here, kept outside the view so a redraw of the page keeps them
     private var drafts: ProjectAnswerDrafts { ProjectAnswerDrafts.shared }
     @State private var allLog = false
+    /// this device's core writes notebook entries (projLog), and the entry being written
+    @State private var canLog = false
+    @State private var writing = false
 
     private var questions: [NexusTask] {
         let s = store.snapshot
@@ -39,6 +42,12 @@ struct ProjectPart: View {
             logCard
         }
         .task(id: "\(workstream.id)|\(store.snapshot.loadedAt.timeIntervalSince1970)") { load() }
+        .task(id: workstream.id) {
+            let folder = store.folder
+            // projLog with no project refuses without writing; a core older than the laptop's doesn't know it
+            canLog = await Task.detached(priority: .utility) { SharedBackend.shared.knows("projLog", folder: folder) }.value
+        }
+        .sheet(isPresented: $writing) { NotebookEntrySheet(workstream: workstream).environment(store) }
     }
 
     private func head(_ title: String, count: Int?) -> some View {
@@ -105,6 +114,12 @@ struct ProjectPart: View {
     private var logCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             head("Log", count: log.isEmpty ? nil : log.count)
+            if canLog && store.snapshot.readOnlyReason == nil {
+                Button { writing = true } label: { Label("Notebook entry", systemImage: "book.closed") }
+                    .font(.nx(.subheadline, .medium))
+                    .buttonStyle(.bordered)
+                    .accessibilityIdentifier("project-notebook-new")
+            }
             VStack(spacing: 0) {
                 if log.isEmpty {
                     Text("Nothing logged yet. The project's own Claude logs each step here as you work on it.")

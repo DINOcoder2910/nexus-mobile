@@ -1,4 +1,4 @@
-// covers: Sources/Screens/ProjectPart.swift, NC/Projects.swift
+// covers: Sources/Screens/{ProjectPart,NotebookEntrySheet}.swift, NC/{Projects,ProjectNotebook}.swift
 import XCTest
 import UIKit
 
@@ -120,6 +120,25 @@ class ProjectPageTests: XCTestCase {
         }
         XCTAssertFalse(question.exists, "the answered question is still there after \(answered) answers")
         shot("project-answered")
+
+        // a notebook entry from here (a core that has projLog; an older one shows no button): the goal typed, Add, and it is
+        // in the log with its Notebook chip
+        let hide = app.keyboards.buttons["Hide keyboard"].firstMatch
+        if hide.exists && hide.isHittable { hide.tap() }
+        let newEntry = el("project-notebook-new")
+        reveal(newEntry)
+        guard newEntry.exists else { return }
+        newEntry.tap()
+        let goal = el("notebook-goal")
+        XCTAssertTrue(goal.waitForExistence(timeout: 8), "the notebook entry sheet")
+        goal.tap()
+        goal.typeText("Mount the intake on the new plate")
+        shot("project-notebook-entry")
+        el("notebook-save").tap()
+        let added = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "project-log-entry", "Mount the intake")).firstMatch
+        reveal(added)
+        XCTAssertTrue(added.waitForExistence(timeout: 10), "the new notebook entry in the log")
+        shot("project-notebook-added")
     }
 }
 
