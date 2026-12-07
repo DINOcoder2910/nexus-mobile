@@ -4,7 +4,8 @@ import NexusCore
 /// Close the day on the iPad and iPhone (Dec 4 2026, the laptop's evening shutdown, desktop Shutdown.tsx): what got done today,
 /// what is still open from today's plan (each to tomorrow, ticked, or let go), tomorrow at a glance, a line for what's on your mind
 /// (into the Inbox), then Shut down. Opened from Today's Tomorrow card, and from the evening line on Today after 9 pm until the day
-/// is closed on this device (`shutdown.day` in this device's settings; the laptop keeps its own).
+/// is closed on this device (`shutdown.day` in this device's settings; the laptop keeps its own). The evening check-in
+/// (EveningCheckIn.swift) sits under what's still open.
 struct ShutdownSheet: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -69,6 +70,8 @@ struct ShutdownSheet: View {
                         }
                     }
                     .accessibilityIdentifier("shutdown-open-list")
+                    // the evening check-in (the laptop's, on its shutdown page): talk or type about the day, Claude writes it down
+                    EveningCheckIn(day: v.today, left: open.map(\.text))
                     section("Tomorrow", note: TodayView.weekday(t.date)) {
                         let first = t.list.first { $0.hasId }
                         Text(t.list.isEmpty ? "Nothing planned yet." : "\(t.list.count) planned, about \(TimeWords.about(t.planned)) of \(TimeWords.about(t.free)) free.")

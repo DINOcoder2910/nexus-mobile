@@ -336,6 +336,9 @@ struct TimeView: View {
     @State private var skipped: String?
     @State private var noting: TimeLog.Entry?
     @State private var goalsOpen = false
+    /// Start studying: what you're on, in your words, and the class it counts toward (the laptop's Time screen)
+    @State private var studyWords = ""
+    @State private var studySubject: String?
     private var tracker: TimeTracker { .shared }
 
     var body: some View {
@@ -354,6 +357,7 @@ struct TimeView: View {
                     else if let e = tracker.focusToNote(now: now), e.id != skipped { askCard(e) }
                     weekBars(days: days, per: per, shown: shown, today: today)
                 }
+                if tracker.current == nil { startStudying }
                 // no timer running: today's open tasks, each with Start, so the Time screen starts one itself (Dec 4 2026 rounds, as the laptop)
                 if tracker.current == nil {
                     let open = Array(store.planning.todayPlan.filter { !$0.done }.prefix(4))
@@ -490,6 +494,60 @@ struct TimeView: View {
     private func streakLine(_ all: [TimeLog.Entry], today: String, now: Date) -> String {
         let habit: HabitBoard.Habit? = TodayHabitsLibrary.shared.board.flatMap { HabitBoard.studyHabit($0) }
         return TimeLog.streakLine(studyHabit: habit, entries: all, today: today, now: now)
+    }
+
+    /// Start studying without a task (Dec 2026, the laptop's Time screen): a few words for what you're on and a class chip, so the
+    /// time lands on that class (`study:<class>`, as a study group's session does); words alone count as plain study time.
+    private var startStudying: some View {
+        let classes = store.snapshot.workstreams.values.filter { $0.kind == "class" && !$0.parked && !$0.finished }.sorted { $0.name < $1.name }
+        let words = studyWords.trimmingCharacters(in: .whitespacesAndNewlines)
+        let subject = studySubject.flatMap { id in classes.first { $0.id == id } }
+        let title = words.isEmpty ? (subject?.name ?? "") : words
+        return Section {
+            TextField("What are you studying?", text: $studyWords)
+                .submitLabel(.go)
+                .onSubmit { startStudy(title, subject: subject?.id, goal: nil) }
+                .accessibilityIdentifier("time-study-words")
+            if !classes.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(classes, id: \.id) { w in
+                            let on = studySubject == w.id
+                            Button { studySubject = on ? nil : w.id } label: {
+                                HStack(spacing: 5) {
+                                    Circle().fill(store.color(workstream: w.id)).frame(width: 7, height: 7)
+                                    Text(w.name).lineLimit(1)
+                                }
+                                .font(.nx(.footnote, on ? .semibold : .regular))
+                                .padding(.horizontal, 10).padding(.vertical, 6)
+                                .background(on ? Theme.accent.opacity(0.18) : Kit.rests, in: Capsule())
+                                .foregroundStyle(on ? Theme.accent : Kit.ink)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("time-study-chip-\(w.id)")
+                        }
+                    }
+                }
+            }
+            HStack {
+                Button { startStudy(title, subject: subject?.id, goal: nil) } label: { Label("Start studying", systemImage: "play.fill") }
+                    .buttonStyle(.borderedProminent).controlSize(.small)
+                    .disabled(title.isEmpty)
+                    .accessibilityIdentifier("time-study-start")
+                Button { startStudy(title, subject: subject?.id, goal: 25) } label: { Text("Focus 25m") }
+                    .buttonStyle(.bordered).controlSize(.small).tint(Theme.accent)
+                    .disabled(title.isEmpty)
+                    .accessibilityIdentifier("time-study-focus25")
+            }
+            .buttonStyle(.borderless)
+        } header: { Text("Start studying") }
+    }
+
+    private func startStudy(_ title: String, subject: String?, goal: Int?) {
+        guard !title.isEmpty else { return }
+        tracker.start(title: title, goal: goal, subject: subject, store: store)
+        studyWords = ""
+        studySubject = nil
     }
 
     @ViewBuilder
