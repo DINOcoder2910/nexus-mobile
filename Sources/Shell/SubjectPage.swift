@@ -135,14 +135,14 @@ struct SubjectPage: View {
                 HStack(alignment: .top, spacing: 24) {
                     VStack(alignment: .leading, spacing: 24) { project(w); nextUp(w); studyCard(w); spanishCard(w) }
                         .frame(maxWidth: .infinity, alignment: .topLeading)
-                    VStack(alignment: .leading, spacing: 24) { notebooksCard(w); people(w); DecisionsCard(workstream: w, actions: wsActions); filesCard(w) }
+                    VStack(alignment: .leading, spacing: 24) { notebooksCard(w); people(w); DecisionsCard(workstream: w, actions: wsActions); filesCard(w); sitesCard(w) }
                         .frame(maxWidth: .infinity, alignment: .topLeading)
                 }
                 .padding(.horizontal, 28)
                 .padding(.bottom, 28)
             } else {
                 VStack(alignment: .leading, spacing: 22) {
-                    project(w); nextUp(w); people(w); notebooksCard(w); studyCard(w); spanishCard(w); DecisionsCard(workstream: w, actions: wsActions); filesCard(w)
+                    project(w); nextUp(w); people(w); notebooksCard(w); studyCard(w); spanishCard(w); DecisionsCard(workstream: w, actions: wsActions); filesCard(w); sitesCard(w)
                 }
                     .padding(.horizontal, 16)
                     .padding(.bottom, 90)
@@ -301,6 +301,38 @@ struct SubjectPage: View {
                 .kitSurface()
             }
             .buttonStyle(.plain)
+        }
+    }
+
+    /// The sites pinned to this class in the Nexus Browser (nexus-bookmarks.yaml, as on the laptop's subject page): a tap opens
+    /// one in Browser, Browser opens this class's space there.
+    @ViewBuilder
+    private func sitesCard(_ w: Workstream) -> some View {
+        let sites = WebLists.parseBookmarks(DataFolder.text(store.folder, WebLists.bookmarksFile)).filter { $0.subject == w.id }
+        if !sites.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                cardHead("Sites", link: "Browser") { BrowserModel.shared.space = w.id; BrowserModel.shared.showStart = true; go(.browser) }
+                ForEach(sites.prefix(6)) { b in
+                    Button {
+                        if let u = URL(string: b.url) { BrowserModel.shared.open(u); go(.browser) }
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "globe").font(.system(size: 16)).foregroundStyle(Kit.muted)
+                                .frame(width: 34, height: 34).background(Kit.hover, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(b.name).font(.nx(.callout, .medium)).foregroundStyle(Kit.ink).lineLimit(1)
+                                Text(WebLists.site(b.url)).font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(1)
+                            }
+                            Spacer()
+                        }
+                        .padding(10)
+                        .kitSurface()
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("subject-site")
+                }
+            }
         }
     }
 

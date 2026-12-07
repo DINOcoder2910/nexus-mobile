@@ -1,4 +1,4 @@
-// covers: Sources/Web/**, NC/WebLists.swift, Sources/Common/TestHooks.swift
+// covers: Sources/Web/**, NC/WebLists.swift, Sources/Shell/SubjectPage.swift
 import XCTest
 import UIKit
 
@@ -48,13 +48,15 @@ class BrowserTests: XCTestCase {
             XCTAssertTrue(more.waitForExistence(timeout: 20), "no More tab")
             more.tap()
         }
+        // (More's list makes no row below the screen: swipe it up until Browser exists and can be tapped)
         let row = el("sidebar-browser")
-        XCTAssertTrue(row.waitForExistence(timeout: 15), "no Browser in the sidebar")
+        _ = row.waitForExistence(timeout: phone ? 4 : 15)
         var swipes = 0
-        while !row.isHittable && swipes < 8 {
+        while !(row.exists && row.isHittable) && swipes < 8 {
             if app.tables.firstMatch.exists { app.tables.firstMatch.swipeUp() } else { app.collectionViews.firstMatch.swipeUp() }
             swipes += 1
         }
+        XCTAssertTrue(row.exists, "no Browser in the sidebar")
         row.tap()
     }
 
@@ -95,6 +97,14 @@ class BrowserTests: XCTestCase {
         XCTAssertTrue(el("browser-start-page").waitForExistence(timeout: 5), "the start page didn't come back")
         XCTAssertTrue(el("browser-folder-Bookmarks").exists, "the Bookmarks folder isn't listed")
         shot("browser-bookmarks")
+        // the class's page lists the sites pinned to it (the iPad's sidebar has the class)
+        if phone { return }
+        let chem = app.staticTexts["Chemistry HL"].firstMatch
+        XCTAssertTrue(chem.waitForExistence(timeout: 10), "no Chemistry HL in the sidebar")
+        chem.tap()
+        let site = el("subject-site")
+        XCTAssertTrue(site.waitForExistence(timeout: 15), "Chemistry HL's page doesn't list its pinned sites")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Chemguide'")).firstMatch.exists, "Chemguide isn't on Chemistry's page")
     }
 
     /// Waits until `e`'s label holds `text`.
