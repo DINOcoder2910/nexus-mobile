@@ -38,7 +38,7 @@ final class NexusLinksTests: XCTestCase {
         XCTAssertEqual(NexusLinkTarget.read("nexus://calendar/2026-12-10"), .calendar(day: "2026-12-10"))
         XCTAssertEqual(NexusLinkTarget.read("nexus://calendar"), .place("calendar"), "the Planner's switch still opens the Calendar")
         XCTAssertEqual(NexusLinkTarget.read("nexus://calendar/soon"), .place("calendar"))
-        XCTAssertEqual(NexusLinkTarget.read(DropLog.fileLink("classes/physics-hl/files/HW sheet.pdf")), .file(path: "classes/physics-hl/files/HW sheet.pdf"))
+        XCTAssertEqual(NexusLinkTarget.read(DropFolder.fileLink("classes/physics-hl/files/HW sheet.pdf")), .file(path: "classes/physics-hl/files/HW sheet.pdf"))
         XCTAssertEqual(NexusLinkTarget.read("nexus://file/notes/a.md"), .file(path: "notes/a.md"))
         XCTAssertNil(NexusLinkTarget.read("nexus://file/C%3A%2FUsers%2Fx.pdf"), "a drive letter")
         XCTAssertNil(NexusLinkTarget.read("nexus://file/%2Fetc%2Fhosts"), "a leading slash")
