@@ -66,6 +66,33 @@ public enum PersonPage {
         return "\(n / 30) months ago"
     }
 
+    // MARK: the next meeting (the device's own calendars)
+
+    /// An event as the next-meeting finder reads it: its title, its attendees' names and when it starts and ends.
+    public struct Meeting {
+        public var title: String
+        public var people: [String]
+        public var start: Date
+        public var end: Date
+        public init(title: String, people: [String], start: Date, end: Date) {
+            self.title = title; self.people = people; self.start = start; self.end = end
+        }
+    }
+
+    /// Of `events`, the soonest one not over by `now` that is with the person: its title or one of its attendees names them
+    /// (`matches`: whole words, titles dropped, so "Coffee with Ms Lee" is Ms Lee's and "Leeds trip" is not). Its index, or nil.
+    public static func next(_ events: [Meeting], names: [String], now: Date) -> Int? {
+        var best: Int? = nil
+        for (i, e) in events.enumerated() where e.end > now {
+            var with = matches(names, e.title)
+            if !with { for p in e.people where matches(names, p) { with = true; break } }
+            if !with { continue }
+            if let b = best, events[b].start <= e.start { continue }
+            best = i
+        }
+        return best
+    }
+
     // MARK: the Brain page
 
     public struct LogLine: Equatable, Hashable {

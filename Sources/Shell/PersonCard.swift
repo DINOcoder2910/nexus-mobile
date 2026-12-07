@@ -1,4 +1,5 @@
 import SwiftUI
+import EventKit
 import NexusCore
 
 /// A person's card on their People page, above Sessions: the laptop's person panel (nexus desktop/src/brain/Person.tsx, the
@@ -7,6 +8,7 @@ import NexusCore
 /// them (`brain/topics/<Name>.md`: its notes and the last 5 lines of its Log).
 struct PersonCard: View {
     @Environment(NexusStore.self) private var store
+    @Environment(CalendarStore.self) private var cal
     let workstream: Workstream
     @State private var names: [String] = []
     @State private var brain: PersonPage.Brain?
@@ -18,6 +20,10 @@ struct PersonCard: View {
             Text("Where things stand").font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink)
             Text(lastLine).font(.nx(.subheadline)).foregroundStyle(Kit.muted)
                 .accessibilityIdentifier("person-last-contact")
+            if let n = nextMeeting() {
+                Text(nextLine(n)).font(.nx(.subheadline)).foregroundStyle(Kit.ink)
+                    .accessibilityIdentifier("person-next")
+            }
             VStack(alignment: .leading, spacing: 4) {
                 Text("They owe you").font(.nx(.footnote, .semibold)).foregroundStyle(Kit.faint)
                 if owe.isEmpty {
@@ -34,6 +40,28 @@ struct PersonCard: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("ws-person")
         .task(id: "\(workstream.folder)|\(store.snapshot.loadedAt.timeIntervalSince1970)") { load() }
+    }
+
+    /// The next event with them in this device's calendars (the next 60 days): its title or an attendee names them.
+    private func nextMeeting() -> CalEvent? {
+        guard cal.canRead, !names.isEmpty else { return nil }
+        let list: [CalEvent] = cal.events(from: store.today, through: Days.add(store.today, 60))
+        var meetings: [PersonPage.Meeting] = []
+        for e in list {
+            let people: [String] = (e.event.attendees ?? []).compactMap { $0.name }
+            meetings.append(PersonPage.Meeting(title: e.title, people: people, start: e.start, end: e.end))
+        }
+        guard let i = PersonPage.next(meetings, names: names, now: Date()) else { return nil }
+        return list[i]
+    }
+
+    /// "Next: today at 15:00 · Coffee with Ms Lee", "Next: Thu 11 Dec, 15:00 · …".
+    private func nextLine(_ e: CalEvent) -> String {
+        let today: Bool = e.days.first == store.today
+        let time: String = e.start.formatted(date: .omitted, time: .shortened)
+        let day: String = e.start.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+        let when: String = e.allDay ? (today ? "today" : day) : (today ? "today at \(time)" : "\(day), \(time)")
+        return "Next: \(when) · \(e.title)"
     }
 
     private var lastLine: String {

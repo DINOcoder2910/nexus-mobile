@@ -18,6 +18,22 @@ final class PersonPageTests: XCTestCase {
         XCTAssertFalse(PersonPage.matches(["Mr Lopez"], "Ms Chen"))
     }
 
+    func testTheNextMeetingIsTheSoonestStillToComeThatNamesThem() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        func at(_ hours: Double) -> Date { now.addingTimeInterval(hours * 3600) }
+        let events: [PersonPage.Meeting] = [
+            .init(title: "Coffee with Ms Lee", people: [], start: at(-3), end: at(-2)),
+            .init(title: "Leeds trip", people: [], start: at(1), end: at(5)),
+            .init(title: "College list", people: ["Joan Lee", "Murtaza"], start: at(48), end: at(49)),
+            .init(title: "Lee: drafts", people: [], start: at(24), end: at(25)),
+            .init(title: "Chemistry", people: [], start: at(2), end: at(3)),
+        ]
+        XCTAssertEqual(PersonPage.next(events, names: ["Ms Lee"], now: now), 3, "the soonest to come by its title, never an event that's over or Leeds")
+        XCTAssertEqual(PersonPage.next(Array(events.prefix(3)), names: ["Ms Lee"], now: now), 2, "an attendee names her")
+        XCTAssertNil(PersonPage.next(events, names: ["Mr Lopez"], now: now))
+        XCTAssertNil(PersonPage.next(events, names: [], now: now))
+    }
+
     func testTheyOweOpenTasksWaitingOnThem() {
         func task(_ id: String, on: String?, since: String?, done: Bool = false) -> NexusTask {
             var t = NexusTask(id: id, title: id.uppercased(), file: "inbox.yaml", workstream: nil)
