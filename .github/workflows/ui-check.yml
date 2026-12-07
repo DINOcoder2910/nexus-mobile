@@ -79,10 +79,11 @@ jobs:
           if [ "$EVENT" = "push" ] && ! printf '%s' "$HEAD_MSG" | grep -q '\[ui-dark\]\|\[ui-all\]'; then echo "light=yes" >> "$GITHUB_OUTPUT"; fi
           if printf '%s' "$HEAD_MSG" | grep -q '\[ui-dark\]'; then echo "fresh=yes" >> "$GITHUB_OUTPUT"; fi
 
-      # What earlier runs of this branch passed (each Mac uploads ui-passed-<n>), so a class that passed and whose files haven't
-      # changed since isn't run again: a push that fixes one test reruns that test's class only. [ui-all], [ui-only: …] and
-      # [ui-dark] start fresh.
-      - name: What this branch already passed
+      # What earlier runs passed (each Mac uploads ui-passed-<n>), so a class that passed at a commit this one builds on and whose
+      # files haven't changed since isn't run again: a push that fixes one test reruns that test's class only. Since Dec 7 2026 any
+      # branch's runs count (plan.py keeps only commits this one builds on), so a merge train skips what its branches already
+      # passed instead of running every test for 2-4 hours. [ui-all], [ui-only: …] and [ui-dark] start fresh.
+      - name: What already passed
         if: github.event_name == 'push' && steps.pick.outputs.fresh != 'yes'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -90,13 +91,13 @@ jobs:
         run: |
           : > passed.txt
           for name in ui-passed-1 ui-passed-2 ui-passed-3 ui-passed-4; do
-            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$name&per_page=60" \
-              --jq ".artifacts[] | select(.workflow_run.head_branch == \"$BR\" and (.expired | not)) | \"\(.created_at) \(.id)\"" || true
-          done | sort -r | head -n 24 > found.txt
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$name&per_page=100" \
+              --jq ".artifacts[] | select(.expired | not) | \"\(.created_at) \(.id)\"" || true
+          done | sort -r | head -n 80 > found.txt
           while read -r _ ID; do
             gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ID/zip" > a.zip 2>/dev/null && unzip -p a.zip passed.txt >> passed.txt || true
           done < found.txt
-          echo "$(wc -l < passed.txt) classes passed in $(wc -l < found.txt) earlier Mac runs of $BR"
+          echo "$(wc -l < passed.txt) class passes in $(wc -l < found.txt) earlier Mac runs (any branch; only commits $BR builds on count)"
 
       - name: Plan the run
         id: plan

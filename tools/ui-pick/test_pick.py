@@ -155,6 +155,13 @@ class ThePlan(unittest.TestCase):
         self.assertIn('EconPhoneTests', phone)
         self.assertEqual(len(pad), len(set(pad)))
 
+    def test_iphone_tests_count_and_spread_over_the_macs(self):
+        # (Dec 7 2026: the iPhone tests counted 0 s, so a big run ran them all after the iPad tests on one Mac: 4 h runs)
+        p = self.plan(['ALL'], ['ALL'], '--max-shards', '3')
+        with_phone = [s for s in p['shards'] if s['phone'] != 'NONE']
+        self.assertGreater(len(with_phone), 1)
+        self.assertLess(max(s['minutes'] for s in p['shards']) - min(s['minutes'] for s in p['shards']), 30)
+
     def test_light_leaves_out_the_dark_twins(self):
         p = self.plan(['EconTests'], [], '--light')
         self.assertIn('EconTests/testEconAndGradesDark', p['light'])
@@ -166,6 +173,12 @@ class ThePlan(unittest.TestCase):
         p = self.plan(['EconTests', 'BankTests'], [], passed=[f'pad:EconTests {head}', 'pad:BankTests ' + '0' * 40])
         self.assertEqual(p['skipped'], ['pad:EconTests'])
         self.assertEqual(p['shards'][0]['pad'], 'BankTests')
+
+    def test_a_pass_on_another_branch_this_one_builds_on_counts(self):
+        # a merge train: its branches' passes (commits it builds on) count even after a newer pass on a commit it doesn't build on
+        head = pick.git('rev-parse', 'HEAD').strip()
+        p = self.plan(['EconTests'], [], passed=['pad:EconTests ' + '1' * 40, f'pad:EconTests {head}'])
+        self.assertEqual(p['skipped'], ['pad:EconTests'])
 
 
 if __name__ == '__main__':
