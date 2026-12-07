@@ -70,9 +70,13 @@ struct SchoolPage: View {
 
     private func row(_ m: AppsModel, _ s: School) -> UniRow? { m.rows(AppsData.shared.db).first { $0.s?.id == s.id || $0.dropped?.id == s.id } }
 
-    @ViewBuilder
+    // in three parts: one chain of all the sheets and alerts was too long for the type checker (train 4 run 3)
     private func content(_ s: School, _ m: AppsModel) -> some View {
         let r = row(m, s)
+        return lastModals(laterModals(page(s, m, r), s, m, r), s, m)
+    }
+
+    private func page(_ s: School, _ m: AppsModel, _ r: UniRow?) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 header(s, m, r)
@@ -107,6 +111,10 @@ struct SchoolPage: View {
             Button("Save") { savePortal(s) }
             Button("Cancel", role: .cancel) {}
         } message: { Text("Where the school posts its decision. Empty takes it away.") }
+    }
+
+    private func laterModals(_ v: some View, _ s: School, _ m: AppsModel, _ r: UniRow?) -> some View {
+        v
         .alert("When \(s.short)'s results come out", isPresented: $editingResultsDay) {
             TextField("15 Dec, or 2026-12-15 (empty: no day)", text: $resultsDayText)
             TextField("At: 19:00 or 7pm (optional)", text: $resultsAtText)
@@ -129,6 +137,10 @@ struct SchoolPage: View {
             }
             Button("Cancel", role: .cancel) { editingOwn = nil }
         } message: { Text("Your own figure wins over the database's.") }
+    }
+
+    private func lastModals(_ v: some View, _ s: School, _ m: AppsModel) -> some View {
+        v
         .alert("Add a source", isPresented: $addingSource) {
             TextField("https://…", text: $sourceText).keyboardType(.URL).textInputAutocapitalization(.never)
             Button("Add") { let u = sourceText.trimmingCharacters(in: .whitespaces); if !u.isEmpty { AppsData.shared.edit(store) { e, _ in try e.addSource(s, url: u) } }; sourceText = "" }
