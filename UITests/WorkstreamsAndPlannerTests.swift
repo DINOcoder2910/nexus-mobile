@@ -255,7 +255,9 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         let personOwes = row("person-owes", "Recommendation letter")
         tries = 0
         while !(personOwes.exists && personOwes.isHittable) && tries < 4 { app.scrollViews.firstMatch.swipeDown(velocity: .slow); tries += 1 }
-        XCTAssertTrue(personOwes.isHittable, "the task waiting on her isn't under They owe you")
+        XCTAssertTrue(personOwes.isHittable, "the task waiting on her isn't under Waiting on Ms Lee")
+        // the laptop's heading: "Waiting on Ms Lee" (a title keeps her whole name)
+        XCTAssertTrue(row("person-waiting-head", "Waiting on Ms Lee").exists, "the heading isn't Waiting on Ms Lee")
         XCTAssertTrue(row("person-last-contact", "9 days ago").exists, "no last contact from her session")
         XCTAssertTrue(row("person-brain-notes", "Wants drafts two days early").exists, "her Brain notes aren't shown")
         XCTAssertTrue(row("person-brain-log", "Went through the college list").exists, "her Brain log isn't shown")

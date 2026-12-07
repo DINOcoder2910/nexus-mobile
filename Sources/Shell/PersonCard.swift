@@ -25,9 +25,11 @@ struct PersonCard: View {
                     .accessibilityIdentifier("person-next")
             }
             VStack(alignment: .leading, spacing: 4) {
-                Text("They owe you").font(.nx(.footnote, .semibold)).foregroundStyle(Kit.faint)
+                // the laptop's heading since round 5: "Waiting on Ms Rivera" (what they owe you), beside "You owe them" there
+                Text(PersonPage.waitingHeading(workstream.name)).font(.nx(.footnote, .semibold)).foregroundStyle(Kit.faint)
+                    .accessibilityIdentifier("person-waiting-head")
                 if owe.isEmpty {
-                    Text("Nothing waiting on them.").font(.nx(.callout)).foregroundStyle(Kit.faint)
+                    Text("Nothing waiting on \(workstream.name).").font(.nx(.callout)).foregroundStyle(Kit.faint)
                 } else {
                     ForEach(owe, id: \.id) { t in oweRow(t) }
                 }
