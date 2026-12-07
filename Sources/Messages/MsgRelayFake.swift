@@ -142,6 +142,22 @@ final class MsgRelayFake {
             if m["kind"]?.string == "decline" { kyraGot.append("declined"); kyraSend(conv, .object([("t", .string("text")), ("text", .string("Okay, call me later"))])) }
             return
         }
+        if t == "studycfg" {
+            // a study group with her: her time today and what she's on now
+            try? await Task.sleep(for: .milliseconds(300))
+            let now = Date().timeIntervalSince1970 * 1000
+            let today = Days.today()
+            kyraSend(conv, .object([("t", .string("tally")), ("day", .string(today)), ("ms", .number(5_700_000)), ("week", .string(StudyFold.monday(today))),
+                                    ("wms", .number(14_400_000)), ("month", .string(String(today.prefix(7)))), ("mms", .number(40_000_000)), ("quiet", .bool(true))]))
+            kyraSend(conv, StudyFold.liveBody(StudyFold.Live(what: "Chemistry · Redox", since: now - 22 * 60_000, at: now)), eph: true)
+            return
+        }
+        if t == "session" {
+            kyraGot.append("session:\(m["title"]?.string ?? "")")
+            try? await Task.sleep(for: .milliseconds(400))
+            kyraSend(conv, .object([("t", .string("rsvp")), ("to", id), ("on", .bool(true))]))
+            return
+        }
         guard t == "text", e["kind"]?.string == "msg" else { return }
         let text = m["text"]?.string ?? ""
         if text.lowercased().contains("call me") {

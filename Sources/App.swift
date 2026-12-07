@@ -306,6 +306,7 @@ struct RootView: View {
         .alert("Couldn't do that", isPresented: Binding(get: { store.problem != nil }, set: { if !$0 { store.problem = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(store.problem ?? "") }
+        .timerCheckIn()
         .onChange(of: phase) { _, now in
             HangWatch.note("window phase: \(now)")
             if now == .active {
