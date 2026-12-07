@@ -1,4 +1,4 @@
-// covers: Sources/Screens/ProjectPart.swift, NC/Projects.swift
+// covers: Sources/Screens/{ProjectPart,NotebookEntrySheet}.swift, NC/{Projects,ProjectNotebook}.swift, Sources/Time/TimeTracker.swift, Sources/Common/UndoBar.swift
 import XCTest
 import UIKit
 
@@ -135,6 +135,52 @@ class ProjectPageTests: XCTestCase {
         }
         XCTAssertFalse(question.exists, "the answered question is still there after \(answered) answers")
         shot("project-answered")
+
+        // a notebook entry from here (a core that has projLog; an older one shows no button): the goal typed, Add, and it is
+        // in the log with its Notebook chip
+        let hide = app.keyboards.buttons["Hide keyboard"].firstMatch
+        if hide.exists && hide.isHittable { hide.tap() }
+        let newEntry = el("project-notebook-new")
+        reveal(newEntry)
+        guard newEntry.exists else { return }
+        newEntry.tap()
+        let goal = el("notebook-goal")
+        XCTAssertTrue(goal.waitForExistence(timeout: 8), "the notebook entry sheet")
+        goal.tap()
+        goal.typeText("Mount the intake on the new plate")
+        shot("project-notebook-entry")
+        el("notebook-save").tap()
+        let added = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "project-log-entry", "Mount the intake")).firstMatch
+        reveal(added)
+        XCTAssertTrue(added.waitForExistence(timeout: 10), "the new notebook entry in the log")
+        XCTAssertTrue(added.label.contains("Engineering notebook"), "the entry's chip says Engineering notebook: \(added.label)")
+        shot("project-notebook-added")
+    }
+
+    /// Stop on a timer that ran 45 minutes on the project's task (-NexusTestProjectTimer): the bar offers Log it and, since the
+    /// project keeps an engineering notebook, Notebook entry; Log it puts a progress line in the project's log. A core without
+    /// projLog offers neither.
+    func testLogItAfterAProjectTimer() {
+        app.launchArguments = ["-NexusTestProjectTimer"]
+        app.launch()
+        let sample = app.buttons["Try with sample data"]
+        if sample.waitForExistence(timeout: 8) { sample.tap() }
+        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        let stop = app.buttons["Stop the timer"].firstMatch
+        XCTAssertTrue(stop.waitForExistence(timeout: 25), "no running timer on the project's task")
+        stop.tap()
+        let logIt = el("toast-log-it")
+        guard logIt.waitForExistence(timeout: 8) else {
+            shot("project-timer-older-core")
+            return
+        }
+        XCTAssertTrue(el("toast-notebook").exists, "no Notebook entry beside Log it for a project with notebook entries")
+        shot("project-timer-log-it")
+        logIt.tap()
+        let logged = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Logged “Try the iPad planner”")).firstMatch
+        XCTAssertTrue(logged.waitForExistence(timeout: 10), "Log it didn't say it logged the session")
+        shot("project-timer-logged")
     }
 }
 

@@ -13,6 +13,8 @@ enum TestHooks {
         manyNotebooks(store)
         if extras || extrasTask { runExtras(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPerson") { person(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestSchoolMail") { schoolMailTask(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestDueFromOthers") { dueFromOthers(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBigBoard") { bigBoard(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestLinksBoard") { linksBoard(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestTime") { timeSessions(store); return }
@@ -24,6 +26,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestEcon") { economics(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPaper1") { paper1(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDrop") { dropFiles(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestProjectTimer") { projectTimer(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestProject") { sideProject(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestYourDay") { yourDay(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSchoolDay") { schoolDay(store); return }
@@ -321,6 +324,44 @@ enum TestHooks {
         store.toast = nil
     }
 
+    /// `-NexusTestSchoolMail`: sample data, then a Chemistry task made from school mail (its From `nexus://schoolmail/<id>`, as the
+    /// laptop's schoolmail.rs writes it), set through the core's taskEdit (UITests/JoinUpPadTests).
+    static func schoolMailTask(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let title = "Bring the signed trip form"
+        guard !store.snapshot.tasks.values.contains(where: { $0.title == title }), let id = store.add(title: title, workstream: "chemistry-hl") else { return }
+        let source: JSONValue = .object([("url", .string("nexus://schoolmail/AAMkTripForm42")), ("label", .string("School mail · Trip form"))])
+        SharedBackend.shared.changed(nil)
+        _ = try? SharedBackend.shared.call("taskEdit", [("id", .string(id)), ("set", .object([("source", source)]))], folder: store.folder)
+        store.reload()
+        store.toast = nil
+    }
+
+    /// `-NexusTestDueFromOthers`: sample data, then a Chemistry task due today that waits on Ms K (a promise she owes him), so
+    /// Today shows it on its "Due from others" line and not as a row of his own (UITests/TodayLookTests).
+    static func dueFromOthers(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let title = "Send the essay outline"
+        guard !store.snapshot.tasks.values.contains(where: { $0.title == title }) else { return }
+        guard let id = store.add(title: title, workstream: "chemistry-hl", due: store.today), let t = store.task(id) else { return }
+        store.setWaiting(t, on: "Ms K", since: Days.add(store.today, -2))
+        store.toast = nil
+    }
+
+    /// `-NexusTestProjectTimer`: the side project as `-NexusTestProject` keeps it, and a timer on its task "Try the iPad planner"
+    /// running for 45 minutes on this device, so Stop offers Log it and Notebook entry (UITests/ProjectPageTests).
+    static func projectTimer(_ store: NexusStore) {
+        sideProject(store)
+        guard TimeTracker.shared.current == nil else { return }
+        let now = Date()
+        let url = store.folder.appendingPathComponent(TimeLog.file(device: TimeTracker.device, start: now))
+        let e = TimeLog.Entry(task: "smpb", title: "Try the iPad planner", start: TimeLog.stamp(now.addingTimeInterval(-45 * 60)))
+        let before = try? FolderAccess.read(url)
+        try? FolderAccess.write(url, TimeLog.append(before, device: TimeTracker.device, e))
+        store.reload()
+        store.toast = nil
+    }
+
     /// `-NexusTestYourDay`: sample data, then three exams (Physics' Paper 1 yesterday, Chemistry in 3 days at 09:00, Physics' Paper 2 in 6), a morning plan drafted by
     /// Claude for two open tasks, and the backend's clock at 21:30 so the evening shutdown shows (UITests/YourDayTests).
     static func yourDay(_ store: NexusStore) {
@@ -402,10 +443,27 @@ enum TestHooks {
         if !store.snapshot.tasks.values.contains(where: { $0.text == "Hand in the titration sheet" && !$0.done }) {
             _ = store.add(title: "Hand in the titration sheet", workstream: "chemistry-hl", due: d)
         }
+        // R3.2 (the unit taught: the last one partly covered) has a Learn lesson with its explainer video, for Watch
+        let learn = "classes/chemistry-hl/study/learn"
+        let fm = FileManager.default
+        try? fm.createDirectory(at: root.appendingPathComponent(learn + "/R3.2"), withIntermediateDirectories: true)
+        try? fm.createDirectory(at: root.appendingPathComponent(learn + "/clips"), withIntermediateDirectories: true)
+        let lesson = "---\nid: chem-R3.2-cells\nunit: R3.2\ntitle: Electrochemical cells\norder: 2\nminutes: 15\n---\n\nA cell turns a redox reaction into a current.\n"
+        try? lesson.write(to: root.appendingPathComponent(learn + "/R3.2/02-cells.md"), atomically: true, encoding: .utf8)
+        if let clip = Data(base64Encoded: schoolDayClip) { try? clip.write(to: root.appendingPathComponent(learn + "/clips/chem-R3.2-cells.mp4")) }
         store.reload()
         b.changed(nil)
+        _ = try? b.call("studyUnitSet", [("id", .string("chemistry-hl")), ("code", .string("R3.2")), ("status", .string("partial"))], folder: root)
+        // `-NexusTestClassEnded`: the clock at 10:20, just after Chemistry, with R3.2 (the unit taught) partly covered
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestClassEnded") {
+            _ = try? b.call("setNow", [("now", .string("10:20"))], folder: root)
+            return
+        }
         _ = try? b.call("setNow", [("now", .string("09:20"))], folder: root)
     }
+
+    /// With `-NexusTestSchoolDay`: a one-second 160×90 H.264 clip (blue), the R3.2 lesson's explainer video for Watch.
+    static let schoolDayClip = "AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAM5bW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAA+gAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAmN0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAA+gAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAKAAAABaAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAPoAAAAAAABAAAAAAHbbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAAAoAAAAKABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABhm1pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAUZzdGJsAAAAunN0c2QAAAAAAAAAAQAAAKphdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAKAAWgBIAAAASAAAAAAAAAABFUxhdmM2MC4zMS4xMDIgbGlieDI2NAAAAAAAAAAAAAAAGP//AAAAMGF2Y0MBQsAK/+EAGGdCwArZAo35MBEAAAMAAQAAAwAKDxImSAEABWjLg8sgAAAAEHBhc3AAAAABAAAAAQAAABRidHJ0AAAAAAAAFyAAABcgAAAAGHN0dHMAAAAAAAAAAQAAAAUAAAgAAAAAFHN0c3MAAAAAAAAAAQAAAAEAAAAcc3RzYwAAAAAAAAABAAAAAQAAAAUAAAABAAAAKHN0c3oAAAAAAAAAAAAAAAUAAAK6AAAACwAAAAsAAAAKAAAACgAAABRzdGNvAAAAAAAAAAEAAANpAAAAYnVkdGEAAABabWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAbWRpcmFwcGwAAAAAAAAAAAAAAAAtaWxzdAAAACWpdG9vAAAAHWRhdGEAAAABAAAAAExhdmY2MC4xNi4xMDAAAAAIZnJlZQAAAuxtZGF0AAACcAYF//9s3EXpvebZSLeWLNgg2SPu73gyNjQgLSBjb3JlIDE2NCByMzEwOCAzMWUxOWY5IC0gSC4yNjQvTVBFRy00IEFWQyBjb2RlYyAtIENvcHlsZWZ0IDIwMDMtMjAyMyAtIGh0dHA6Ly93d3cudmlkZW9sYW4ub3JnL3gyNjQuaHRtbCAtIG9wdGlvbnM6IGNhYmFjPTAgcmVmPTMgZGVibG9jaz0xOjA6MCBhbmFseXNlPTB4MToweDExMSBtZT1oZXggc3VibWU9NyBwc3k9MSBwc3lfcmQ9MS4wMDowLjAwIG1peGVkX3JlZj0xIG1lX3JhbmdlPTE2IGNocm9tYV9tZT0xIHRyZWxsaXM9MSA4eDhkY3Q9MCBjcW09MCBkZWFkem9uZT0yMSwxMSBmYXN0X3Bza2lwPTEgY2hyb21hX3FwX29mZnNldD0tMiB0aHJlYWRzPTMgbG9va2FoZWFkX3RocmVhZHM9MSBzbGljZWRfdGhyZWFkcz0wIG5yPTAgZGVjaW1hdGU9MSBpbnRlcmxhY2VkPTAgYmx1cmF5X2NvbXBhdD0wIGNvbnN0cmFpbmVkX2ludHJhPTAgYmZyYW1lcz0wIHdlaWdodHA9MCBrZXlpbnQ9MjUwIGtleWludF9taW49NSBzY2VuZWN1dD00MCBpbnRyYV9yZWZyZXNoPTAgcmNfbG9va2FoZWFkPTQwIHJjPWNyZiBtYnRyZWU9MSBjcmY9MjMuMCBxY29tcD0wLjYwIHFwbWluPTAgcXBtYXg9NjkgcXBzdGVwPTQgaXBfcmF0aW89MS40MCBhcT0xOjEuMDAAgAAAAEJliIQEfEYoAAkvxwABHWjgACMTJycnJycnJycnXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXgAAAAHQZo4CPg9gAAAAAdBmlQCPg9gAAAABkGaYBDwewAAAAZBmoA/wew="
 
     static func dropFiles(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }

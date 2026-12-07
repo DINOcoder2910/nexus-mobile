@@ -225,6 +225,16 @@ struct RecordingPage: View {
     @State private var dateSheet: Recordings.ProposedDate?
     @State private var bigPicture: Recordings.Picture?
     @State private var notes: [Recordings.Note] = []
+    /// Waiting on others' add box, and what it says when the words have no "who:"
+    @State private var addingWait = ""
+    @State private var waitHint: String?
+    /// the promise whose "Pick a day" calendar is open (its place in the list)
+    @State private var pickingWait: Int?
+    /// Claude's new notes on a filed recording (proposal-update.json) beside what was filed (proposal.json as it is on disk), and
+    /// whether this device's core takes them (recordingUpdate): the read-again card (ReadAgainCard.swift)
+    @State private var update: JSONValue?
+    @State private var filedReading: JSONValue?
+    @State private var canUpdate = false
 
     private var folder: URL { store.folder.appendingPathComponent(path) }
 
@@ -242,6 +252,10 @@ struct RecordingPage: View {
                 }
                 if filed == nil, proposal != nil { review }
                 if let f = filed, let p = proposal { filedSection(p, f) }
+                if filed != nil, let u = update, let o = filedReading {
+                    ReadAgainSection(path: path, old: o, new: u, can: canUpdate) { load() }
+                        .id(u.pretty)
+                }
                 if !notes.isEmpty || !m.boards.isEmpty { writtenSection(m) }
                 if m.kind == .lesson, transcript != nil { ClassCoversSection(path: path, found: $covers) }
                 if !m.pins.isEmpty || !(proposal?.moments.isEmpty ?? true) { momentsSection(m) }
@@ -259,6 +273,10 @@ struct RecordingPage: View {
             covers = await ClassCoversSection.load(path: path, folder: store.folder)
         }
         .onChange(of: rec.version) { _, _ in load() }
+        .task(id: path) {
+            let folder = store.folder
+            canUpdate = await Task.detached(priority: .utility) { SharedBackend.shared.knows("recordingUpdate", folder: folder) }.value
+        }
         .onDisappear { player?.pause() }
         .sheet(item: Binding(get: { dateSheet.map { DateItem(d: $0) } }, set: { dateSheet = $0?.d })) { item in
             HeardDateSheet(store: calendar.ek, date: item.d) { dateSheet = nil; calendar.reloadCalendars() }.ignoresSafeArea()
@@ -344,6 +362,7 @@ struct RecordingPage: View {
                     }
                 } header: { Text("Tasks to add to \(store.workstream(p.subject)?.name ?? "the Inbox")") }
             }
+            if !p.waiting.isEmpty || p.classNotes == nil { waitsSection(p.waiting) }
             if !p.dates.isEmpty { datesSection(p.dates) }
             if let c = p.classNotes { classSection(c, teachingToggle: true) }
             Section {
@@ -382,6 +401,146 @@ struct RecordingPage: View {
         if !p.dates.isEmpty { datesSection(p.dates) }
         if let c = p.classNotes { classSection(c, teachingToggle: false) }
         classFiledSection(f)
+    }
+
+    /// Waiting on others (the laptop's review, Dec 7; named so in round 5): what others promised, unticked; tick one to file it on
+    /// Accept as a task waiting on them. Who can be changed, when they said they'd do it by picked ("Pick a day"), a row swiped
+    /// away, and one typed as "Ms K: send the outline fri" is added ticked.
+    private func waitsSection(_ waits: [Recordings.ProposedWaiting]) -> some View {
+        Section {
+            ForEach(waits.indices, id: \.self) { i in
+                waitRow(i, waits[i])
+            }
+            .onDelete { offsets in
+                guard var p = proposal else { return }
+                p.waiting.remove(atOffsets: offsets)
+                proposal = p
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 8) {
+                    Image(systemName: "plus").foregroundStyle(.secondary)
+                    TextField("Add one: “Ms K: send the outline fri”", text: $addingWait)
+                        .submitLabel(.done)
+                        .onSubmit { addWait() }
+                        .accessibilityIdentifier("rec-wait-add")
+                }
+                if let h = waitHint { Text(h).font(.caption).foregroundStyle(Theme.late) }
+            }
+        } header: {
+            Text("Waiting on others")
+        } footer: {
+            Text("What others promised you. Tick one to wait on them: Accept files it as a task waiting on them, due when they said, and it shows on their page.")
+        }
+    }
+
+    private func waitRow(_ i: Int, _ w: Recordings.ProposedWaiting) -> some View {
+        let facts: String = w.at.map { "said at " + Recordings.clock($0) } ?? ""
+        return HStack(alignment: .top, spacing: 10) {
+            Button { toggleWait(i) } label: {
+                Image(systemName: w.take ? "checkmark.circle.fill" : "circle")
+                    .font(.title3).foregroundStyle(w.take ? Theme.accent : Color.secondary)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Wait on \(w.who) for this")
+            .accessibilityValue(w.take ? "1" : "0")
+            .accessibilityIdentifier("rec-wait-take-\(i)")
+            VStack(alignment: .leading, spacing: 2) {
+                TextField("Who", text: whoBinding(i))
+                    .font(.subheadline.weight(.semibold))
+                    .accessibilityIdentifier("rec-wait-who-\(i)")
+                Text(w.title).foregroundStyle(w.take ? .primary : .secondary)
+                waitDue(i, w)
+                if !facts.isEmpty { Text(facts).font(.caption).foregroundStyle(.secondary) }
+            }
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    /// When they said they'd do it by: the day (changed in a compact calendar, or taken away), or "Pick a day" when none was said,
+    /// as the laptop's review row has it.
+    @ViewBuilder
+    private func waitDue(_ i: Int, _ w: Recordings.ProposedWaiting) -> some View {
+        if let d = w.due {
+            HStack(spacing: 6) {
+                Text("by").font(.caption).foregroundStyle(.secondary)
+                DatePicker("When they said they'd do it by", selection: waitDay(i, fallback: d), displayedComponents: .date)
+                    .labelsHidden()
+                    .accessibilityIdentifier("rec-wait-due-\(i)")
+                Button { setWaitDue(i, nil) } label: {
+                    Image(systemName: "xmark").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("No day")
+            }
+        } else {
+            Button { pickingWait = pickingWait == i ? nil : i } label: {
+                Label("Pick a day", systemImage: "calendar").font(.caption)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityIdentifier("rec-wait-pick-\(i)")
+            if pickingWait == i {
+                DatePicker("When they said they'd do it by", selection: waitDay(i, fallback: store.today), displayedComponents: .date)
+                    .datePickerStyle(.graphical)
+                    .labelsHidden()
+                    .frame(maxWidth: 340)
+            }
+        }
+    }
+
+    private func waitDay(_ i: Int, fallback: String) -> Binding<Date> {
+        Binding(get: {
+            let list: [Recordings.ProposedWaiting] = proposal?.waiting ?? []
+            let day: String = i < list.count ? (list[i].due ?? fallback) : fallback
+            return Days.date(day) ?? Date()
+        }, set: { (d: Date) in
+            setWaitDue(i, Days.iso(d))
+            pickingWait = nil
+        })
+    }
+
+    private func setWaitDue(_ i: Int, _ day: String?) {
+        guard var p = proposal, i < p.waiting.count else { return }
+        p.waiting[i].due = day
+        proposal = p
+    }
+
+    private func whoBinding(_ i: Int) -> Binding<String> {
+        Binding(get: {
+            let list: [Recordings.ProposedWaiting] = proposal?.waiting ?? []
+            return i < list.count ? list[i].who : ""
+        }, set: { v in
+            guard var p = proposal, i < p.waiting.count else { return }
+            let who = v.trimmingCharacters(in: .whitespaces)
+            if who.isEmpty { return }
+            p.waiting[i].who = who
+            proposal = p
+        })
+    }
+
+    private func toggleWait(_ i: Int) {
+        guard var p = proposal, i < p.waiting.count else { return }
+        p.waiting[i].take.toggle()
+        proposal = p
+    }
+
+    /// "Ms K: send the outline fri": who before the colon, the rest read as the capture box reads it (its day is when they said)
+    private func addWait() {
+        let text = addingWait.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.isEmpty { waitHint = nil; return }
+        let today = store.today
+        let got = Recordings.typedWaiting(text) { rest in
+            let x = CaptureParse.parseLine(rest, in: nil, today: today)
+            let plan: String? = x.facts.plan.first.map { String($0.prefix(10)) }
+            return (title: x.title, due: x.facts.due ?? plan)
+        }
+        guard let w = got, var p = proposal else {
+            waitHint = "Say who first: “Ms K: send the outline fri”"
+            return
+        }
+        p.waiting.append(w)
+        proposal = p
+        addingWait = ""
+        waitHint = nil
     }
 
     private func datesSection(_ dates: [Recordings.ProposedDate]) -> some View {
@@ -588,6 +747,8 @@ struct RecordingPage: View {
         filed = json(Recordings.filedFile).flatMap { Recordings.Filed(json: $0) }
         // a proposal being edited stays as edited until it is accepted
         if proposal == nil || filed != nil { proposal = json(Recordings.proposalFile).flatMap { Recordings.Proposal(json: $0) } }
+        filedReading = filed == nil ? nil : json(Recordings.proposalFile)
+        update = filed == nil ? nil : json(RecordingUpdate.file)
         if player == nil, let m = meta {
             let media = folder.appendingPathComponent(m.video ?? m.audio)
             let url = FileManager.default.fileExists(atPath: media.path) ? media : folder.appendingPathComponent(m.audio)

@@ -20,6 +20,8 @@ struct SubjectPage: View {
     @State private var boards: [Notebook.BoardRef] = []
     @State private var actions = NotebookActions()
     @State private var wsActions = WorkstreamActions()
+    /// a class's mistakes (the Mistakes stack's, mistakeStack), the Study card's Mistakes fact; nil on a core without it
+    @State private var mistakes: MistakeStack.Stack?
 
     enum Tab: String, Hashable { case overview, tasks, notebooks, study, grades, files }
 
@@ -233,6 +235,24 @@ struct SubjectPage: View {
                     if due > 0 {
                         Text("\(due) card\(due == 1 ? "" : "s") to review").font(.nx(.subheadline)).foregroundStyle(Theme.accent)
                     }
+                    // a class's mistakes, opening its own stack (the laptop's At a glance › Mistakes)
+                    if let m = mistakes, m.total > 0 {
+                        NavigationLink { MistakesView(workstreamId: w.id) } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: "flag").foregroundStyle(Theme.accent)
+                                Text(MistakeStack.fact(m)).font(.nx(.subheadline)).foregroundStyle(Kit.ink)
+                                Spacer(minLength: 0)
+                                Image(systemName: "chevron.right").font(.nx(.caption)).foregroundStyle(.tertiary)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("facts-mistakes")
+                    }
+                }
+                // on the card's stack, which is always there with the card (never on the row it decides)
+                .task(id: "\(w.id)|\(w.kind ?? "")|\(BankLibrary.shared.version)") {
+                    mistakes = w.kind == "class" ? await MistakesView.read(w.id, folder: store.folder) : nil
                 }
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)

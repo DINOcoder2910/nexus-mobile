@@ -90,6 +90,26 @@ extension MessagesService {
         return .array(out)
     }
 
+    /// grapherSheets and pictureToBoard through the shared core, off the main thread; with no such command, no boards.
+    private func boardCall(_ cmd: String, _ a: JSONValue) async throws -> JSONValue {
+        let store = AppServices.store
+        let folder = store.folder
+        let args: [(String, JSONValue)] = a.object ?? []
+        let can: Bool = await Task.detached(priority: .utility) { SharedBackend.shared.knows(cmd, folder: folder) }.value
+        guard can else {
+            if cmd == "grapherSheets" { return .object([("boards", .array([]))]) }
+            throw Failure(words: "This \(Device.name)'s Nexus puts pictures on boards once the app is updated.")
+        }
+        let v: JSONValue = try await Task.detached(priority: .userInitiated) { () throws -> JSONValue in
+            try SharedBackend.shared.call(cmd, args, folder: folder)
+        }.value
+        if cmd == "pictureToBoard" {
+            store.reload()
+            store.boardsChanged()
+        }
+        return v
+    }
+
     /// what the calls page asks for, by the laptop's command names
     func command(_ cmd: String, _ a: JSONValue) async throws -> JSONValue {
         let conv = a["conv"]?.string ?? ""
@@ -145,6 +165,19 @@ extension MessagesService {
         case "msgRead":
             await markRead(conv)
             return .object([("ok", .bool(true))])
+        case "msgSendFile":
+            // the call's whiteboard saved as a picture (calls.tsx saveBoard), then its words
+            guard let b64 = a["data"]?.string, let data = Data(base64Encoded: b64) else { throw Failure(words: "No file to send.") }
+            let name: String = a["name"]?.string ?? "Picture.png"
+            let mime: String = a["mime"]?.string ?? "application/octet-stream"
+            try await sendFile(conv, data: data, name: name, mime: mime, voice: a["voice"]?.bool == true, dur: a["dur"]?.number ?? 0)
+            let words: String = (a["text"]?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if !words.isEmpty { try await send(conv, words, reply: nil) }
+            return .object([("ok", .bool(true))])
+        case "grapherSheets", "pictureToBoard":
+            // Put it on a board too: the boards used last, and the picture under what is on one, by the shared core (boardstudy.rs);
+            // a core without them lists no boards, so the page offers none
+            return try await boardCall(cmd, a)
         default:
             throw Failure(words: "Not on this device: \(cmd)")
         }

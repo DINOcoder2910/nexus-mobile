@@ -110,7 +110,7 @@ struct HomeView: View {
         var s = ""
         let planned = p.planned(on: p.today).count
         let hours = p.load(on: p.today)
-        let due = p.due(on: p.today).count
+        let due = p.due(on: p.today).filter { $0.waitingOn == nil }.count  // a promise someone owes him stays theirs
         if planned > 0 {
             s = "\(planned) \(planned == 1 ? "thing" : "things") planned today"
             if hours > 0 { s += ", about " + Self.hours(hours) }

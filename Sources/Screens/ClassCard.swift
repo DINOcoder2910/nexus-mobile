@@ -10,6 +10,9 @@ struct ClassCard: View {
     @Environment(NexusStore.self) private var store
     var whereShown = "today"
     @State private var ticked: Set<String> = []
+    /// the lessons of the unit taught with an explainer video here (Learn's clips, synced from the laptop), for Watch
+    @State private var videos: [LessonVideos.Lesson] = []
+    @State private var playing: LessonVideos.Lesson?
 
     // (the minute's refresh is on Today's and Home's page, which are always there: an empty card would never run a .task)
     var body: some View { content }
@@ -21,6 +24,8 @@ struct ClassCard: View {
         if let s, let l = s[phase == "now" ? "current" : phase], let ws = l["ws"], let wsId = ws["id"]?.string {
             let color = store.color(workstream: wsId)
             let later = l["day"]?.string != s["today"]?.string
+            let unitCode: String? = l["unit"]?["code"]?.string
+            let videoKey: String = "\(wsId)|\(unitCode ?? "")"
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .center, spacing: 16) { words(s, l, phase, later, color); Spacer(minLength: 8); actions(l, phase, later, wsId) }
                 VStack(alignment: .leading, spacing: 12) { words(s, l, phase, later, color); actions(l, phase, later, wsId) }
@@ -31,7 +36,16 @@ struct ClassCard: View {
             .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(color.opacity(phase == "now" ? 0 : 0.35), lineWidth: 1))
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("class-card-\(phase)")
+            .task(id: videoKey) { await loadVideos(wsId, unitCode) }
+            .fullScreenCover(item: $playing) { lesson in LessonPlayerView(lesson: lesson, root: store.folder) }
         }
+    }
+
+    /// the unit's lessons whose clip is in the class's study/learn/clips
+    private func loadVideos(_ wsId: String, _ code: String?) async {
+        guard let code, !code.isEmpty else { videos = []; return }
+        let all: [LessonVideos.Lesson] = await LessonVideoLoad.of(store.folder, classFolder: store.workstream(wsId)?.folder)
+        videos = LessonVideos.of(all, unit: code)
     }
 
     private static func span(_ a: Int, _ b: Int?) -> String {
@@ -98,12 +112,14 @@ struct ClassCard: View {
                 HStack(spacing: 8) {
                     Text("Taught today: \(code), \(st == "partial" ? "partly covered" : "not covered yet").").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
                     if st == "not-yet" {
-                        Button("Partly covered") { setUnit(l, code, "partial", was: st) }.buttonStyle(KitButtonStyle(kind: .tone, small: true))
+                        Button("Partly covered") { setUnit(l, code, "partial") }.buttonStyle(KitButtonStyle(kind: .tone, small: true))
+                            .accessibilityIdentifier("class-unit-partial")
                     }
-                    Button("Covered") { setUnit(l, code, "done", was: st) }.buttonStyle(KitButtonStyle(kind: .tone, small: true))
+                    Button("Mark covered") { setUnit(l, code, "done") }.buttonStyle(KitButtonStyle(kind: .tone, small: true))
                         .accessibilityIdentifier("class-unit-done")
                 }
                 .padding(.top, 4)
+                .accessibilityElement(children: .contain)
             }
         }
     }
@@ -111,16 +127,20 @@ struct ClassCard: View {
     @ViewBuilder
     private func actions(_ l: JSONValue, _ phase: String, _ later: Bool, _ wsId: String) -> some View {
         HStack(spacing: 10) {
-            Button { open(l, wsId, record: false) } label: { Label(phase == "ended" ? "Class page" : "Notes", systemImage: "pencil.and.scribble") }
-                .buttonStyle(.kit)
-                .accessibilityIdentifier("class-card-page")
-            if phase != "ended" && !later {
-                Button { open(l, wsId, record: true) } label: { Label("Record", systemImage: "mic.fill") }
-                    .buttonStyle(KitButtonStyle(kind: phase == "now" ? .primary : .tone))
-                    .accessibilityIdentifier("class-card-record")
+            HStack(spacing: 10) {
+                Button { open(l, wsId, record: false) } label: { Label(phase == "ended" ? "Class page" : "Notes", systemImage: "pencil.and.scribble") }
+                    .buttonStyle(.kit)
+                    .accessibilityIdentifier("class-card-page")
+                if phase != "ended" && !later {
+                    Button { open(l, wsId, record: true) } label: { Label("Record", systemImage: "mic.fill") }
+                        .buttonStyle(KitButtonStyle(kind: phase == "now" ? .primary : .tone))
+                        .accessibilityIdentifier("class-card-record")
+                }
             }
+            .disabled(store.snapshot.readOnlyReason != nil)
+            // the unit's explainer video (only reads, so not held back on a read-only folder)
+            WatchLessonButton(lessons: videos, playing: $playing, testId: "class-card-watch")
         }
-        .disabled(store.snapshot.readOnlyReason != nil)
     }
 
     /// the day's page of the class (made the first time), opened, recording when asked
@@ -143,12 +163,27 @@ struct ClassCard: View {
         Task { await DayLibrary.shared.write("tick", [("id", .string(id)), ("done", .bool(true))], store: store) }
     }
 
-    private func setUnit(_ l: JSONValue, _ code: String, _ status: String, was: String) {
+    /// the unit taught marked covered (or partly) in the class's study/units.yaml, that one line (`studyUnitSet`); Undo on the bar
+    /// puts the file back, as the laptop's toast does
+    private func setUnit(_ l: JSONValue, _ code: String, _ status: String) {
         guard let ws = l["ws"]?["id"]?.string else { return }
+        let rel: String? = store.workstream(ws).map { $0.folder + "/study/units.yaml" }
+        let url: URL? = rel.map { store.folder.appendingPathComponent($0) }
         Task {
-            await DayLibrary.shared.write("studyUnitSet", [("id", .string(ws)), ("code", .string(code)), ("status", .string(status))], store: store)
+            let before: String? = url.flatMap { try? FolderAccess.read($0) }
+            let r = await DayLibrary.shared.write("studyUnitSet", [("id", .string(ws)), ("code", .string(code)), ("status", .string(status))], store: store)
             await DayLibrary.shared.refreshSchool(store)
-            store.toast = .init(message: "\(code) is \(status == "done" ? "covered" : "partly covered")")
+            let words: String = "\(code) is \(status == "done" ? "covered" : "partly covered")"
+            guard r != nil else {
+                store.toast = .init(message: DayLibrary.shared.problem ?? "\(code) couldn't be marked")
+                return
+            }
+            let wrote: String? = r?["changed"]?.array?.first?.string
+            var change: Change? = nil
+            if let rel, let url, let before, wrote == nil || wrote == rel, let after = try? FolderAccess.read(url), after != before {
+                change = Change(file: rel, before: before, after: after, message: words)
+            }
+            store.toast = .init(message: words, change: change)
         }
     }
 }

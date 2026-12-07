@@ -56,6 +56,22 @@ public enum PersonPage {
         return out
     }
 
+    /// How the card's heading calls them (the laptop's Person.tsx `callThem`): "Ms Rivera" stays whole (a title first), a first and
+    /// last name gives the first ("Ana Lopez" -> "Ana"), one word stays as it is.
+    public static func callThem(_ name: String) -> String {
+        let t: String = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let w: [String] = t.split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        guard let first = w.first else { return t }
+        var head: String = first.lowercased()
+        if head.hasSuffix(".") { head = String(head.dropLast()) }
+        let titled: Bool = titles.contains(head) || head == "coach"
+        if titled || w.count < 2 { return t }
+        return first
+    }
+
+    /// The card's heading for what they owe: "Waiting on Ms Rivera", "Waiting on Ana".
+    public static func waitingHeading(_ name: String) -> String { "Waiting on \(callThem(name))" }
+
     /// When you last met, as the page says it: "Today", "Yesterday", "3 days ago", "2 weeks ago", "4 months ago".
     public static func ago(_ day: String, today: String) -> String {
         let n: Int = Days.between(day, today)

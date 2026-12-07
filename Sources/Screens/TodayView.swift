@@ -31,7 +31,11 @@ struct TodayView: View {
                         }
                         // your day (Sources/Screens/YourDay.swift): the morning plan, the evening shutdown, the finals' countdown
                         MorningPlanCard()
-                        ShutdownStrip()
+                        // the evening strip, and today's habits as small rings with their names (Sources/Habits/TodayHabits.swift)
+                        Group {
+                            ShutdownStrip()
+                            TodayHabitsStrip(go: go)
+                        }
                         if !DayLibrary.shared.finals.isEmpty || !DayLibrary.shared.asks.isEmpty { FinalsStrip(go: go) }
                         top(v, wide: wide)
                         ClassCard()
@@ -48,6 +52,8 @@ struct TodayView: View {
                 }
                 .refreshable { store.reload() }
                 .task(id: store.today) { await DayLibrary.shared.load(store) }
+                // today's habits: read again when the folder changes (a tick on the iPhone, a timer, a new day)
+                .task(id: "habits-\(store.today)-\(store.snapshot.loadedAt.timeIntervalSince1970)") { await TodayHabitsLibrary.shared.load(store) }
                 // the class card's minute (ClassCard.swift): Next class turns into In class now by itself
                 .task(id: Int(tl.date.timeIntervalSince1970 / 60)) { await DayLibrary.shared.refreshSchool(store) }
             }
@@ -243,6 +249,7 @@ struct TodayView: View {
             }
             Rectangle().fill(Kit.line).frame(height: 1)
             addRow(v)
+            if !v.dueFromOthers.isEmpty { dueFromOthers(v.dueFromOthers) }
             ForEach(v.done) { t in
                 Rectangle().fill(Kit.line).frame(height: 1)
                 TodayRow(task: t, v: v, suggestion: nil)
@@ -255,6 +262,33 @@ struct TodayView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("today-list")
+    }
+
+    /// Promises due today that someone else owes him (NexusCore Planning.dueFromOthers, the laptop's Today.tsx DueFromOthers):
+    /// theirs, so one quiet line under the list, each opening its task, never a row of his own.
+    private func dueFromOthers(_ xs: [NexusTask]) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Rectangle().fill(Kit.line).frame(height: 1)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Image(systemName: "clock").font(.nx(.caption)).foregroundStyle(Kit.faint)
+                Text("Due from others today:").font(.nx(.footnote)).foregroundStyle(Kit.muted)
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, 6)
+            ForEach(xs) { t in
+                Button {
+                    store.open(t)
+                } label: {
+                    Text(TodayPlan.otherWords(t)).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(1)
+                }
+                .buttonStyle(.plain)
+                .padding(.leading, 34)
+                .accessibilityIdentifier("today-due-other")
+            }
+        }
+        .padding(.bottom, 6)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("today-due-others")
     }
 
     private func addRow(_ v: TodayPlan.Day) -> some View {

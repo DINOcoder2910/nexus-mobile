@@ -247,6 +247,51 @@ public enum TimeLog {
         return m.map { (key: $0.key, seconds: $0.value) }.sorted { $0.seconds != $1.seconds ? $0.seconds > $1.seconds : $0.key < $1.key }
     }
 
+    // MARK: what a joined study session counts toward
+
+    /// The laptop's prefix for time on a subject rather than a task (backend time.rs STUDY): `study:<subject>`, or `study:` alone
+    /// for a timer on words only.
+    public static let studyPrefix = "study:"
+
+    /// The subject of the newest session: a `study:<id>` session's subject, else its task's workstream; nil when none has one.
+    public static func lastSubject(_ all: [Entry], tasks: [String: NexusTask]) -> String? {
+        var best: Date? = nil
+        var out: String? = nil
+        for e in all {
+            guard let d = e.startDate else { continue }
+            var ws: String? = nil
+            if e.task.hasPrefix(studyPrefix) {
+                let id = String(e.task.dropFirst(studyPrefix.count))
+                if !id.isEmpty { ws = id }
+            } else {
+                ws = tasks[e.task]?.workstream
+            }
+            guard let w = ws else { continue }
+            if let b = best, d <= b { continue }
+            best = d
+            out = w
+        }
+        return out
+    }
+
+    /// What Join on a study group's session offers as "Counts toward…" (the laptop's `useStudySubjects`): the classes and projects
+    /// in sidebar order, none parked or done, the one studied last first; at most `limit`. "No subject" comes after them on screen.
+    public static func sessionSubjects(_ s: Snapshot, entries: [Entry], limit: Int = 10) -> [Workstream] {
+        var all: [Workstream] = []
+        for g in s.groups {
+            for w in s.workstreams(in: g) {
+                let kind: String = w.kind ?? ""
+                guard kind == "class" || kind == "project", !w.parked, !w.finished else { continue }
+                all.append(w)
+            }
+        }
+        if let last = lastSubject(entries, tasks: s.tasks), let at = all.firstIndex(where: { $0.id == last }), at > 0 {
+            let hit = all.remove(at: at)
+            all.insert(hit, at: 0)
+        }
+        return Array(all.prefix(limit))
+    }
+
     // MARK: words
 
     /// A running timer's clock: "4:05", "23:10", "1:05:12".
@@ -262,6 +307,48 @@ public enum TimeLog {
         if mins == 0 { return "under a minute" }
         let h = mins / 60, m = mins % 60
         return h > 0 && m > 0 ? "\(h)h \(m)m" : h > 0 ? "\(h)h" : "\(m)m"
+    }
+
+    /// The same where space is tight (a bar, a session's line, a subject's total; the laptop's `spentShort`): "<1m" for under a
+    /// minute, "" for nothing.
+    public static func spentShort(_ seconds: TimeInterval) -> String {
+        guard seconds > 0 else { return "" }
+        if seconds < 60 { return "<1m" }
+        return spent(seconds)
+    }
+
+    /// spentShort, but "0m" for nothing yet (a subject's total against its goal: "0m / 3h").
+    public static func spentOrZero(_ seconds: TimeInterval) -> String {
+        seconds > 0 ? spentShort(seconds) : "0m"
+    }
+
+    /// Days in a row with at least `bar` seconds tracked (time.rs `time_stats` without a Study habit): back from yesterday, plus
+    /// today once it has met it.
+    public static func dayStreak(_ all: [Entry], today: String, bar: TimeInterval = 1800, startHour: Int = Days.dayStartHour, now: Date = Date()) -> Int {
+        var streak = 0
+        var back = 0
+        while back <= 400 {
+            let d: String = Days.add(today, -back)
+            let s: TimeInterval = daySeconds(all, d, startHour: startHour, now: now)
+            if s >= bar {
+                streak += 1
+            } else if back > 0 {
+                break
+            }
+            back += 1
+        }
+        return streak
+    }
+
+    /// The Time screen's streak line, as the laptop's (TimeExtras.tsx): the Study habit's own streak when there is one ("3 weeks in
+    /// a row at your goal" for a few-days-a-week habit), else days with 30 minutes or more.
+    public static func streakLine(studyHabit h: HabitBoard.Habit?, entries: [Entry], today: String, now: Date = Date()) -> String {
+        if let h {
+            let unit: String = h.perWeek ? "week" : "day"
+            return "\(h.streak) \(unit)\(h.streak == 1 ? "" : "s") in a row at your goal"
+        }
+        let n: Int = dayStreak(entries, today: today, now: now)
+        return "\(n) day\(n == 1 ? "" : "s") in a row with 30 minutes or more"
     }
 
     /// "14:05" for a stamp, local time.

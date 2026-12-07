@@ -72,6 +72,8 @@ public enum TaskFile {
                     t.sourceLabel = word(s["label"])
                 }
                 t.added = word(c["added"])
+                // a school's decision step (`step: loci`), read from the task's own keys as the core kept them
+                t.step = word(raw["step"])
                 t.remind = remindEntries(raw["remind"])
                 t.order = out.count
                 let index = out.count

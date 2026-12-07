@@ -444,7 +444,7 @@ struct EnglishTermsPage: View {
                     .textInputAutocapitalization(.never)
                     .accessibilityIdentifier("english-terms-find")
             } footer: {
-                Text("\(shown.count) \(shown.count == 1 ? "term" : "terms"). Learn them in Memorize's Analysis terms deck.")
+                Text("\(shown.count) \(shown.count == 1 ? "term" : "terms"). Learn them in Memorise's Analysis terms deck.")
             }
             ForEach(EnglishP1.groups, id: \.id) { gr in
                 let ts = shown.filter { $0.group == gr.id }

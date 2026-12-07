@@ -100,6 +100,11 @@ class TimeTrackingTests: XCTestCase {
         // the Time screen: the week, the day's sessions, by workstream
         openTimeScreen()
         sleep(2)
+        // the streak under the week's hours: a Study habit's ("… days in a row at your goal"; the sample has none), or days with 30 minutes
+        // on a core without habits
+        let streak = app.staticTexts["time-streak"].firstMatch
+        XCTAssertTrue(streak.waitForExistence(timeout: 5), "no streak line on the Time screen")
+        XCTAssertTrue(streak.label.contains("in a row"), "the streak line: \(streak.label)")
         shot("time-4-screen")
         if phone {
             app.swipeUp()

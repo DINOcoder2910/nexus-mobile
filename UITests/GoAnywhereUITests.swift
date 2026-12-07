@@ -1,4 +1,4 @@
-// covers: Sources/Search/GoAnywhereSheet.swift, Sources/Search/BoardSearchView.swift, Sources/Shell/Sidebar.swift, Sources/Calendar/CalendarView.swift, Sources/Common/CaptureSheet.swift, Sources/Shortcuts/ShortcutRegistry.swift, Sources/Common/SayItSheet.swift, Sources/Study/ExamsView.swift, Sources/Time/TimeViews.swift, Sources/Screens/YourDay.swift, NC/{GoAnywhere,SayIt}.swift
+// covers: Sources/Search/GoAnywhereSheet.swift, Sources/Claude/ClaudeChatView.swift, NC/LaptopChats.swift, Sources/Search/BoardSearchView.swift, Sources/Shell/Sidebar.swift, Sources/Calendar/CalendarView.swift, Sources/Common/CaptureSheet.swift, Sources/Shortcuts/ShortcutRegistry.swift, Sources/Common/SayItSheet.swift, Sources/Study/ExamsView.swift, Sources/Time/TimeViews.swift, Sources/Screens/YourDay.swift, NC/{GoAnywhere,SayIt}.swift
 import XCTest
 import UIKit
 
@@ -196,6 +196,22 @@ extension GoAnywherePadTests {
         pick("go-cmd-shutdown", "Shut down the day")
         XCTAssertTrue(app.navigationBars["Shut down the day"].firstMatch.waitForExistence(timeout: 8), "Shut down the day didn't open")
         shot("command-shutdown")
+    }
+
+    /// An earlier Claude chat by its words (the laptop's Ctrl K since round 5): the sample's laptop chat, found by what Claude
+    /// said in it, opens to read over the Claude screen.
+    func testEarlierClaudeChatsFromTheBox() {
+        open("45 minutes each")
+        let found = app.buttons["go-claude-chat"].firstMatch
+        XCTAssertTrue(found.waitForExistence(timeout: 8), "the box doesn't find the laptop's Claude chat by its words")
+        XCTAssertTrue(app.staticTexts["Plan the physics homework"].firstMatch.exists, "the chat's title")
+        shot("claude-chat-find")
+        pick("go-claude-chat", "the laptop's Claude chat")
+        let read = app.descendants(matching: .any)["laptop-chat-text"].firstMatch
+        XCTAssertTrue(read.waitForExistence(timeout: 8), "the chat didn't open to read")
+        shot("claude-chat-opened")
+        let done = app.buttons["Done"].firstMatch
+        if done.exists { done.tap() }
     }
 
     /// Exams, from the box: each class subject with its exam or Set the day.

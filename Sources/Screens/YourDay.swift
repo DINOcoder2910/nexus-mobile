@@ -927,11 +927,11 @@ struct ShutdownStrip: View {
 }
 
 /// The shutdown: what got done, what is still open from today's plan (each to tomorrow, done, or let go), tomorrow at a glance and
-/// one line on the week, then Close the day.
+/// one line on the week, then Shut down.
 struct EveningShutdownSheet: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.dismiss) private var dismiss
-    /// Close the day moves what's still open to tomorrow in the same press (on by default), as the laptop's
+    /// Shut down moves what's still open to tomorrow in the same press (on by default), as the laptop's
     @State private var carry = true
 
     var body: some View {
@@ -975,11 +975,11 @@ struct EveningShutdownSheet: View {
                         let kept: Int = carrying ? staying : 0
                         if !moving.isEmpty || kept > 0 { store.toast = .init(message: ShutdownCarry.closedMessage(moved: moving.count, kept: kept)) }
                         dismiss()
-                    } label: { Label("Close the day", systemImage: "moon.zzz").frame(maxWidth: .infinity) }
+                    } label: { Label("Shut down", systemImage: "moon.zzz").frame(maxWidth: .infinity) }
                         .accessibilityIdentifier("shutdown-close")
                 }
             }
-            .navigationTitle("Shut down the day")
+            .navigationTitle("Evening shutdown")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Later") { dismiss() } } }
             .accessibilityIdentifier("shutdown")

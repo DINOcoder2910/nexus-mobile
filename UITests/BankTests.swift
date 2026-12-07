@@ -130,6 +130,11 @@ final class BankTests: XCTestCase {
         tap("study-cram", "no Cram on the Study page")
         XCTAssertTrue(el("cram-lede").waitForExistence(timeout: 15), "Cram didn't open")
         sleep(1)
+        // its grade forecast under the lede, when the core forecasts this subject (none on a core without gradeForecast)
+        let cramForecast = el("cram-forecast")
+        if cramForecast.waitForExistence(timeout: 4) {
+            XCTAssertTrue(cramForecast.label.hasPrefix("Forecast: Likely"), "the forecast line: \(cramForecast.label)")
+        }
         shot("pad-cram")
         // a deck's weakest cards, weakest first and unscheduled, when the sample has any slipping
         let weakest = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'cram-review-'")).firstMatch
@@ -143,7 +148,7 @@ final class BankTests: XCTestCase {
         let cramBack = app.navigationBars.buttons.matching(identifier: "BackButton").firstMatch
         (cramBack.waitForExistence(timeout: 3) ? cramBack : app.navigationBars.buttons.firstMatch).tap()
         XCTAssertTrue(reachUnits(timeout: 10), "Back didn't return to the Study page from Cram")
-        // Study's page: the bank right under Memorize, above the chemistry tools (it was the page's last section)
+        // Study's page: the bank right under Memorise, above the chemistry tools (it was the page's last section)
         let bankRow = el("study-bank")
         for _ in 0..<8 where !(bankRow.exists && bankRow.isHittable) { app.collectionViews.firstMatch.swipeUp() }
         XCTAssertTrue(bankRow.waitForExistence(timeout: 10), "no Question bank on the Study page")

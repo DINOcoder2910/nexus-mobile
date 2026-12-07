@@ -27,9 +27,9 @@ class TodayLookTests: XCTestCase {
 
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
-    func launch(dark: Bool) {
+    func launch(dark: Bool, extra: [String] = []) {
         app = XCUIApplication()
-        app.launchArguments = dark ? ["-NexusTestDark"] : []
+        app.launchArguments = (dark ? ["-NexusTestDark"] : []) + extra
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.waitForExistence(timeout: 8) { sample.tap() }
@@ -95,6 +95,21 @@ class TodayLookTests: XCTestCase {
         let after = app.otherElements["today-list"].firstMatch.descendants(matching: .staticText).count
         XCTAssertGreaterThan(after, before, "the slipped task didn't join today's list")
         shot("look-today-slipped-moved")
+    }
+
+    /// A promise due today that someone else owes him (`-NexusTestDueFromOthers`: Ms K owes the essay outline) stays theirs: one
+    /// quiet "Due from others today" line under the list, not a row of his own (round 6, the laptop's Today.tsx DueFromOthers).
+    func testDueFromOthers() {
+        launch(dark: false, extra: ["-NexusTestDueFromOthers"])
+        let line = el("today-due-others")
+        reach(line, "the Due from others line")
+        let it = line.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Ms K: Send the essay outline")).firstMatch
+        XCTAssertTrue(it.exists, "the promise isn't on the Due from others line")
+        // a row of his own would say the bare title (the line says "Ms K: …")
+        let texts = el("today-list").descendants(matching: .staticText)
+        let mine = texts.matching(NSPredicate(format: "label == %@", "Send the essay outline")).count
+        XCTAssertEqual(mine, 0, "the promise shows as a row of his own")
+        shot("look-today-due-from-others")
     }
 }
 
