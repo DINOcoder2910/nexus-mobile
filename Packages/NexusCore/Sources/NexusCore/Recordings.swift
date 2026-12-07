@@ -496,6 +496,23 @@ public enum Recordings {
         }
     }
 
+    /// What someone else promised to do for the user (the laptop core's `waiting`, Dec 7: {title, who, due?, at?, take?}). Offered
+    /// unticked; a ticked one is filed as a task waiting on them.
+    public struct ProposedWaiting: Equatable, Sendable {
+        /// What they will do ("Send the counselor letter").
+        public var title: String
+        /// Who promised it ("Ms Rivera").
+        public var who: String
+        /// YYYY-MM-DD, when they said by when.
+        public var due: String?
+        /// Seconds into the recording where it was said.
+        public var at: Double?
+        public var take: Bool
+        public init(title: String, who: String, due: String? = nil, at: Double? = nil, take: Bool = false) {
+            self.title = title; self.who = who; self.due = due; self.at = at; self.take = take
+        }
+    }
+
     public struct ProposedDate: Equatable, Sendable {
         public var what: String
         /// YYYY-MM-DD
@@ -543,6 +560,8 @@ public enum Recordings {
         public var summary: String
         public var decisions: [String]
         public var tasks: [ProposedTask]
+        /// What others promised ("They'll do"), unticked unless ticked.
+        public var waiting: [ProposedWaiting] = []
         public var dates: [ProposedDate]
         public var classNotes: ClassNotes?
         /// One for each pin, in the order Claude gave them.
@@ -554,10 +573,11 @@ public enum Recordings {
 
         public init(title: String, subject: String? = nil, people: [String] = [], speakers: [String: String] = [:], summary: String,
                     decisions: [String] = [], tasks: [ProposedTask] = [], dates: [ProposedDate] = [], classNotes: ClassNotes? = nil,
-                    model: String? = nil, made: String? = nil, takeTeaching: Bool = true) {
+                    model: String? = nil, made: String? = nil, takeTeaching: Bool = true, waiting: [ProposedWaiting] = []) {
             self.title = title; self.subject = subject; self.people = people; self.speakers = speakers; self.summary = summary
             self.decisions = decisions; self.tasks = tasks; self.dates = dates; self.classNotes = classNotes
             self.model = model; self.made = made; self.takeTeaching = takeTeaching
+            self.waiting = waiting
         }
 
         /// Reads what Claude answered (or proposal.json). `subjects`: the workstream ids it may pick from; anything else becomes the Inbox.
@@ -577,6 +597,7 @@ public enum Recordings {
                 return ProposedTask(title: t, due: Recordings.day(e["due"]?.string), at: e["at"].flatMap(Recordings.seconds), note: e["note"]?.string,
                                     take: e["take"]?.bool ?? true)
             }
+            waiting = Recordings.waiting(v["waiting"]?.array ?? [])
             dates = (v["dates"]?.array ?? []).compactMap { e in
                 guard let w = e["what"]?.string, !w.isEmpty, let d = Recordings.day(e["date"]?.string) else { return nil }
                 let tm = e["time"]?.string.flatMap { $0.range(of: #"^\d{1,2}:\d{2}$"#, options: .regularExpression) != nil ? $0 : nil }
@@ -612,6 +633,17 @@ public enum Recordings {
                 if !t.take { e.append(("take", .bool(false))) }
                 return .object(e)
             })))
+            if !waiting.isEmpty {
+                var list: [JSONValue] = []
+                for w in waiting {
+                    var e: [(String, JSONValue)] = [("title", .string(w.title)), ("who", .string(w.who))]
+                    if let d = w.due { e.append(("due", .string(d))) }
+                    if let a = w.at { e.append(("at", .number(Recordings.r1(a)))) }
+                    if w.take { e.append(("take", .bool(true))) }
+                    list.append(.object(e))
+                }
+                o.append(("waiting", .array(list)))
+            }
             o.append(("dates", .array(dates.map { d in
                 var e: [(String, JSONValue)] = [("what", .string(d.what)), ("date", .string(d.date))]
                 if let t = d.time { e.append(("time", .string(t))) }
@@ -664,6 +696,9 @@ public enum Recordings {
     - "tasks": the user's own action items only (not other people's), each {"title", "due"?: "YYYY-MM-DD", "at": "mm:ss" where it was \
     said, "note"?: one line of context}. Titles start with a verb. A date said as "Friday" or "next week" is worked out from the \
     recording's date. No tasks for a class unless homework or a test was set.
+    - "waiting": what other people promised to do for the user, each {"title": what they will do, starting with a verb ("Send the \
+    counselor letter to Northwestern"), "who": who promised it, by name as said ("Ms Rivera"), "due"?: "YYYY-MM-DD" when they said \
+    by when, "at": "mm:ss" where it was said}. Only clear promises to the user; [] when there are none.
     - "dates": events and deadlines mentioned (a test, a meeting, a hand-in), each {"what", "date": "YYYY-MM-DD", "time"?: "HH:MM", "at": "mm:ss"}.
     - "class": only for a class, else null: {"unit"?: the Study unit or topic code if you can tell, "taught": markdown of what was \
     taught in order, "examples": the worked examples and questions used (one string each, with the numbers), "teaching": markdown \
@@ -735,6 +770,15 @@ public enum Recordings {
         let tasks = p.tasks.filter(\.take)
         if !tasks.isEmpty {
             l += ["", "## To do", ""] + tasks.map { t in "- [ ] \(t.title)" + (t.due.map { " (by \($0))" } ?? "") + (t.at.map { " · \(clock($0))" } ?? "") }
+        }
+        if !p.waiting.isEmpty {
+            // every promise heard, ticked or not, as the laptop core's summary_markdown
+            l += ["", "## They'll do", ""]
+            for w in p.waiting {
+                let due: String = w.due.map { " (by \($0))" } ?? ""
+                let at: String = w.at.map { " · \(clock($0))" } ?? ""
+                l.append("- \(w.who): \(w.title)\(due)\(at)")
+            }
         }
         if !p.dates.isEmpty {
             l += ["", "## Dates", ""] + p.dates.map { d in "- \(d.date)" + (d.time.map { " \($0)" } ?? "") + ": \(d.what)" }
@@ -858,6 +902,69 @@ public enum Recordings {
     static func day(_ s: String?) -> String? {
         guard let s, s.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil else { return nil }
         return s
+    }
+
+    // MARK: what others promised ("They'll do", the laptop core's `waiting`, Dec 7)
+
+    /// The proposal's `waiting`, as the laptop core's `proposal` keeps it: a title and who are needed (not "you", "me" or "I"); who's
+    /// spaces folded; a due only as a day; `take` only when true (offered unticked).
+    public static func waiting(_ list: [JSONValue]) -> [ProposedWaiting] {
+        var out: [ProposedWaiting] = []
+        for e in list {
+            guard let t = e["title"]?.string?.trimmingCharacters(in: .whitespacesAndNewlines), !t.isEmpty else { continue }
+            let raw: String = e["who"]?.string ?? ""
+            let who: String = raw.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+            if who.isEmpty { continue }
+            let low: String = who.lowercased()
+            if low == "you" || low == "me" || low == "i" { continue }
+            var at: Double? = nil
+            if let a = e["at"] { at = seconds(a) }
+            let take: Bool = e["take"]?.bool == true
+            out.append(ProposedWaiting(title: t, who: who, due: day(e["due"]?.string), at: at, take: take))
+        }
+        return out
+    }
+
+    /// One typed on the review ("Ms K: send the outline fri", the laptop's addWait): who before the colon (1 to 40 characters), the
+    /// rest read as the capture box reads it (`dueOf` gives its day, when it says one); ticked. nil without "who:" or words after it.
+    public static func typedWaiting(_ text: String, dueOf: (String) -> (title: String, due: String?)) -> ProposedWaiting? {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let colon = t.firstIndex(of: ":") else { return nil }
+        let who = t[..<colon].trimmingCharacters(in: .whitespaces)
+        let rest = t[t.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+        guard !who.isEmpty, who.count <= 40, !rest.isEmpty else { return nil }
+        let read = dueOf(rest)
+        let title: String = read.title.isEmpty ? rest : read.title
+        return ProposedWaiting(title: title, who: who, due: day(read.due), take: true)
+    }
+
+    /// "waiting on Mr Hale, Ms Ito": the ticked ones' people, each once, as the laptop's Accept says it; nil when none is ticked.
+    public static func waitingWords(_ list: [ProposedWaiting]) -> String? {
+        var names: [String] = []
+        for w in list where w.take && !names.contains(w.who) { names.append(w.who) }
+        if names.isEmpty { return nil }
+        return "waiting on " + names.joined(separator: ", ")
+    }
+
+    /// The characters a recording link keeps as they are (the laptop's `recording_url`).
+    static let linkSafe: Set<UInt8> = Set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_./".utf8)
+
+    /// A link back to a recording, at a moment when given (the laptop's `recording_url`): `nexus://recording/<path>?at=<seconds>`.
+    public static func link(path: String, at: Double?) -> String {
+        var enc = ""
+        for b in path.utf8 {
+            if linkSafe.contains(b) { enc.append(Character(UnicodeScalar(b))) } else { enc += String(format: "%%%02X", b) }
+        }
+        guard let a = at else { return "nexus://recording/\(enc)" }
+        let x: Double = r1(a)
+        let n: String = x == x.rounded() ? String(Int(x)) : String(x)
+        return "nexus://recording/\(enc)?at=\(n)"
+    }
+
+    /// The label of that link on a task's From: "The recording at 2:00", or "The recording".
+    public static func linkLabel(at: Double?) -> String {
+        guard let a = at else { return "The recording" }
+        return "The recording at \(clock(a))"
     }
 
     /// "2026-11-21T09:00:00.000Z", as JavaScript's toISOString.

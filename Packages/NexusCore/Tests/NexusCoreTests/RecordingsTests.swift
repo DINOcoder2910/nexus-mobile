@@ -134,6 +134,45 @@ final class RecordingsTests: XCTestCase {
         XCTAssertEqual(Recordings.taskNote(p.tasks[0], title: p.title, path: "recordings/b"), "From the recording “Redox: half-equations” at 40:00 (recordings/b).")
     }
 
+    /// What others promised (the laptop core's `waiting`, its what_they_promised_is_kept_unticked_unless_he_ticks_it): who is needed
+    /// and isn't the user, a day in words is left out, unticked unless ticked; it reads back the same, so a review edited here keeps
+    /// it; summary.md lists every one under They'll do; one typed is ticked; the link back and Accept's words.
+    func testWhatTheyPromised() throws {
+        let reply = #"{"title": "Letter", "summary": "s", "waiting": [{"title": "Send the counselor letter to Northwestern", "who": " Ms  Rivera ", "due": "2026-12-11", "at": "1:05"}, {"title": "Check the transcript", "who": "Mr Hale", "due": "Friday", "take": true}, {"title": "No one said who"}, {"title": "Mine really", "who": "You"}, {"title": " ", "who": "Ms K"}]}"#
+        let p = try XCTUnwrap(Recordings.parseReply(reply, subjects: nil))
+        XCTAssertEqual(p.waiting, [
+            .init(title: "Send the counselor letter to Northwestern", who: "Ms Rivera", due: "2026-12-11", at: 65, take: false),
+            .init(title: "Check the transcript", who: "Mr Hale", due: nil, at: nil, take: true),
+        ])
+        let w = p.json["waiting"]
+        XCTAssertEqual(w?.text, #"[{"title":"Send the counselor letter to Northwestern","who":"Ms Rivera","due":"2026-12-11","at":65},{"title":"Check the transcript","who":"Mr Hale","take":true}]"#)
+        let again = try XCTUnwrap(Recordings.Proposal(json: try JSONValue.parse(p.json.text)))
+        XCTAssertEqual(again, p, "an edited review written back keeps them")
+        XCTAssertNil(try XCTUnwrap(Recordings.parseReply(#"{"title": "Nothing promised", "summary": "s", "waiting": []}"#, subjects: nil)).json["waiting"], "none leaves the key out")
+        var m = Recordings.Meta(id: "x", kind: .meeting, started: Date(timeIntervalSince1970: 1_795_000_000), device: "d")
+        m.duration = 120
+        let md = Recordings.summaryMarkdown(meta: m, proposal: p, subjectName: nil)
+        XCTAssertTrue(md.contains("## They'll do\n\n- Ms Rivera: Send the counselor letter to Northwestern (by 2026-12-11) · 1:05\n- Mr Hale: Check the transcript"), md)
+        XCTAssertTrue(Recordings.system.contains("\"waiting\": what other people promised"), "Claude is asked for them")
+        // one typed on the review: who before the colon, the day as the capture box reads it, ticked
+        let typed = Recordings.typedWaiting("Ms K: send the outline fri") { rest in (title: "send the outline", due: rest.hasSuffix("fri") ? "2026-12-11" : nil) }
+        XCTAssertEqual(typed, .init(title: "send the outline", who: "Ms K", due: "2026-12-11", at: nil, take: true))
+        XCTAssertNil(Recordings.typedWaiting("send the outline fri") { (title: $0, due: nil) }, "who first")
+        XCTAssertNil(Recordings.typedWaiting("Ms K:   ") { (title: $0, due: nil) }, "and words after it")
+        // Accept's words and the task's From
+        XCTAssertNil(Recordings.waitingWords(p.waiting.filter { !$0.take }))
+        var both = p.waiting
+        both[0].take = true
+        both.append(.init(title: "Another", who: "Mr Hale", take: true))
+        XCTAssertEqual(Recordings.waitingWords(both), "waiting on Ms Rivera, Mr Hale")
+        XCTAssertEqual(Recordings.link(path: "recordings/2026-11-21 0910 Class", at: 120), "nexus://recording/recordings/2026-11-21%200910%20Class?at=120")
+        XCTAssertEqual(Recordings.link(path: "recordings/a", at: 12.54), "nexus://recording/recordings/a?at=12.5")
+        XCTAssertEqual(Recordings.link(path: "recordings/a", at: nil), "nexus://recording/recordings/a")
+        XCTAssertEqual(Recordings.linkLabel(at: 120), "The recording at 2:00")
+        XCTAssertEqual(Recordings.linkLabel(at: nil), "The recording")
+        XCTAssertEqual(NexusLinkTarget.read(Recordings.link(path: "recordings/2026-11-21 0910 Class", at: 120)), .recording(path: "recordings/2026-11-21 0910 Class", at: 120))
+    }
+
     func testPromptAndFiled() throws {
         var m = Recordings.Meta(id: "x", kind: .call, started: Date(timeIntervalSince1970: 1_795_000_000), device: "d")
         m.duration = 65

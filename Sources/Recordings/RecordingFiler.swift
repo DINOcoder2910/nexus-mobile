@@ -15,6 +15,7 @@ enum RecordingFiler {
         let editor = store.editor
         var changes: [Change] = []
         var added: [(id: String, file: String)] = []
+        var waits = 0
         let ws = store.workstream(p.subject)
         let file = ws?.tasksFile ?? "inbox.yaml"
         do {
@@ -29,6 +30,25 @@ enum RecordingFiler {
                 }
             }
             guard var meta = RecordingService.shared.readMeta(path) else { throw RecError("its recording.json can't be read") }
+            // what others promised, the ones ticked (the laptop's recording_accept, Dec 7): a task in the same list waiting on them
+            // since the day it was said, due when they said, its From the moment in this recording
+            let saidDay: String = meta.startedDate.map { Recordings.localDay($0) } ?? store.today
+            for w in p.waiting where w.take {
+                let s = DataFolder.load(root)
+                let (c, id) = try editor.add(title: w.title, to: file, due: w.due, in: s, today: store.today)
+                changes.append(c)
+                added.append((id: id, file: file))
+                waits += 1
+                let note = Recordings.taskNote(Recordings.ProposedTask(title: w.title, due: w.due, at: w.at), title: p.title, path: path)
+                var fresh = DataFolder.load(root)
+                if let task = fresh.tasks[id] { changes.append(try editor.setNote(task, note, in: fresh)) }
+                fresh = DataFolder.load(root)
+                if let task = fresh.tasks[id] {
+                    changes.append(try editor.setSource(task, url: Recordings.link(path: path, at: w.at), label: Recordings.linkLabel(at: w.at), in: fresh))
+                }
+                fresh = DataFolder.load(root)
+                if let task = fresh.tasks[id] { changes.append(try editor.setWaiting(task, on: w.who, since: saidDay, in: fresh)) }
+            }
             func put(_ rel: String, _ text: String, _ message: String) throws {
                 let url = root.appendingPathComponent(rel)
                 let before = (try? FolderAccess.read(url)) ?? ""
@@ -72,7 +92,11 @@ enum RecordingFiler {
         }
         var head = merged[0]
         head.also = Array(merged.dropFirst())
-        head.message = "Filed “\(p.title)”" + (added.isEmpty ? "" : ": \(added.count) task\(added.count == 1 ? "" : "s") in \(ws?.name ?? "the Inbox")")
+        let mine: Int = added.count - waits
+        var said: [String] = []
+        if mine > 0 { said.append("\(mine) task\(mine == 1 ? "" : "s") in \(ws?.name ?? "the Inbox")") }
+        if let w = Recordings.waitingWords(p.waiting), waits > 0 { said.append(w) }
+        head.message = "Filed “\(p.title)”" + (said.isEmpty ? "" : ": " + said.joined(separator: ", "))
         store.reload()
         store.didWrite(touched: order)
         store.toast = NexusStore.Toast(message: head.message, change: head)

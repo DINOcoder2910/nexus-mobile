@@ -112,6 +112,15 @@ class RecordingsTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Summary"].firstMatch.waitForExistence(timeout: 15) || accept.waitForExistence(timeout: 5), "the meeting's review didn't open")
         sleep(1)
         shot("rec-5-meeting-review")
+        // They'll do: what Ms Rivera promised, offered unticked; tick it to wait on her
+        let promise = app.buttons["rec-wait-take-0"].firstMatch
+        reveal(promise, 12)
+        XCTAssertTrue(promise.exists, "no They'll do row for what Ms Rivera promised")
+        XCTAssertEqual(promise.value as? String, "0", "what they promised is offered unticked")
+        XCTAssertTrue(app.staticTexts["Write the counsellor letter for the Common App"].firstMatch.exists, "the promise's words")
+        promise.tap()
+        XCTAssertEqual(promise.value as? String, "1", "ticked")
+        shot("rec-5b-theyll-do")
         reveal(accept, 12)
         XCTAssertTrue(accept.exists, "no Accept on the meeting")
         accept.tap()
@@ -124,6 +133,10 @@ class RecordingsTests: XCTestCase {
         let added = app.staticTexts["Send Ms Rivera the activities list"].firstMatch
         reveal(added, 6)
         XCTAssertTrue(added.exists, "the added task isn't shown")
+        // the ticked promise is a task waiting on her, in the same list
+        let waitingTask = app.staticTexts["Write the counsellor letter for the Common App"].firstMatch
+        reveal(waitingTask, 6)
+        XCTAssertTrue(waitingTask.exists, "what she promised wasn't filed as a task")
         sleep(1)
         shot("rec-6-meeting-filed")
         back()

@@ -22,7 +22,8 @@ enum RecordingDemo {
                      tasks: [.init(title: "Send Ms Rivera the activities list", due: Days.add(today, 2), at: 17),
                              .init(title: "Write a paragraph on the personal statement for Ms Rivera", due: Days.add(today, 2), at: 20)],
                      dates: [.init(what: "Counsellor letter ready", date: Days.add(today, 7))],
-                     model: "claude-sonnet-5-5", made: Recordings.iso(Date()))
+                     model: "claude-sonnet-5-5", made: Recordings.iso(Date()),
+                     waiting: [.init(title: "Write the counsellor letter for the Common App", who: "Ms Rivera", due: Days.add(today, 7), at: 17)])
     }
 
     static let lessonTranscript = Recordings.Transcript(language: "en-US", engine: "demo", segments: [

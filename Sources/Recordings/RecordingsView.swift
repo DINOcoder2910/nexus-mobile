@@ -224,6 +224,9 @@ struct RecordingPage: View {
     @State private var dateSheet: Recordings.ProposedDate?
     @State private var bigPicture: Recordings.Picture?
     @State private var notes: [Recordings.Note] = []
+    /// They'll do's add box, and what it says when the words have no "who:"
+    @State private var addingWait = ""
+    @State private var waitHint: String?
 
     private var folder: URL { store.folder.appendingPathComponent(path) }
 
@@ -343,6 +346,7 @@ struct RecordingPage: View {
                     }
                 } header: { Text("Tasks to add to \(store.workstream(p.subject)?.name ?? "the Inbox")") }
             }
+            if !p.waiting.isEmpty || p.classNotes == nil { waitsSection(p.waiting) }
             if !p.dates.isEmpty { datesSection(p.dates) }
             if let c = p.classNotes { classSection(c, teachingToggle: true) }
             Section {
@@ -380,6 +384,98 @@ struct RecordingPage: View {
         }
         if !p.dates.isEmpty { datesSection(p.dates) }
         if let c = p.classNotes { classSection(c, teachingToggle: false) }
+    }
+
+    /// They'll do (the laptop's review, Dec 7): what others promised, unticked; tick one to file it on Accept as a task waiting on
+    /// them. Who can be changed, a row swiped away, and one typed as "Ms K: send the outline fri" is added ticked.
+    private func waitsSection(_ waits: [Recordings.ProposedWaiting]) -> some View {
+        Section {
+            ForEach(waits.indices, id: \.self) { i in
+                waitRow(i, waits[i])
+            }
+            .onDelete { offsets in
+                guard var p = proposal else { return }
+                p.waiting.remove(atOffsets: offsets)
+                proposal = p
+            }
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 8) {
+                    Image(systemName: "plus").foregroundStyle(.secondary)
+                    TextField("Add one: “Ms K: send the outline fri”", text: $addingWait)
+                        .submitLabel(.done)
+                        .onSubmit { addWait() }
+                        .accessibilityIdentifier("rec-wait-add")
+                }
+                if let h = waitHint { Text(h).font(.caption).foregroundStyle(Theme.late) }
+            }
+        } header: {
+            Text("They'll do")
+        } footer: {
+            Text("What others promised you. Tick one to wait on them: Accept files it as a task waiting on them, due when they said.")
+        }
+    }
+
+    private func waitRow(_ i: Int, _ w: Recordings.ProposedWaiting) -> some View {
+        let due: String? = w.due.map { "by " + Days.label($0) }
+        let at: String? = w.at.map { "said at " + Recordings.clock($0) }
+        let facts: String = [due, at].compactMap { $0 }.joined(separator: " · ")
+        return HStack(alignment: .top, spacing: 10) {
+            Button { toggleWait(i) } label: {
+                Image(systemName: w.take ? "checkmark.circle.fill" : "circle")
+                    .font(.title3).foregroundStyle(w.take ? Theme.accent : Color.secondary)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Wait on \(w.who) for this")
+            .accessibilityValue(w.take ? "1" : "0")
+            .accessibilityIdentifier("rec-wait-take-\(i)")
+            VStack(alignment: .leading, spacing: 2) {
+                TextField("Who", text: whoBinding(i))
+                    .font(.subheadline.weight(.semibold))
+                    .accessibilityIdentifier("rec-wait-who-\(i)")
+                Text(w.title).foregroundStyle(w.take ? .primary : .secondary)
+                if !facts.isEmpty { Text(facts).font(.caption).foregroundStyle(.secondary) }
+            }
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    private func whoBinding(_ i: Int) -> Binding<String> {
+        Binding(get: {
+            let list: [Recordings.ProposedWaiting] = proposal?.waiting ?? []
+            return i < list.count ? list[i].who : ""
+        }, set: { v in
+            guard var p = proposal, i < p.waiting.count else { return }
+            let who = v.trimmingCharacters(in: .whitespaces)
+            if who.isEmpty { return }
+            p.waiting[i].who = who
+            proposal = p
+        })
+    }
+
+    private func toggleWait(_ i: Int) {
+        guard var p = proposal, i < p.waiting.count else { return }
+        p.waiting[i].take.toggle()
+        proposal = p
+    }
+
+    /// "Ms K: send the outline fri": who before the colon, the rest read as the capture box reads it (its day is when they said)
+    private func addWait() {
+        let text = addingWait.trimmingCharacters(in: .whitespacesAndNewlines)
+        if text.isEmpty { waitHint = nil; return }
+        let today = store.today
+        let got = Recordings.typedWaiting(text) { rest in
+            let x = CaptureParse.parseLine(rest, in: nil, today: today)
+            let plan: String? = x.facts.plan.first.map { String($0.prefix(10)) }
+            return (title: x.title, due: x.facts.due ?? plan)
+        }
+        guard let w = got, var p = proposal else {
+            waitHint = "Say who first: “Ms K: send the outline fri”"
+            return
+        }
+        p.waiting.append(w)
+        proposal = p
+        addingWait = ""
+        waitHint = nil
     }
 
     private func datesSection(_ dates: [Recordings.ProposedDate]) -> some View {
