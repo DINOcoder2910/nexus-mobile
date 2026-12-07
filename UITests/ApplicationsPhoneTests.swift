@@ -63,9 +63,13 @@ final class ApplicationsPhoneTests: XCTestCase {
         XCTAssertTrue(app.buttons["school-portal-open"].firstMatch.waitForExistence(timeout: 10), "the portal wasn't saved")
         // the results day (round 4): the sample's Northwestern says when its result comes out; where this core keeps its key date,
         // the time is added through appsSet (a reminder then)
+        // (an admit recorded on an earlier run of this test leaves no results day: the result is in)
+        let admitAlready = app.buttons["school-offer"].firstMatch.exists
         let resultsDay = app.staticTexts["school-results-day"].firstMatch
-        XCTAssertTrue(resultsDay.waitForExistence(timeout: 5), "the Result card doesn't say when the results come out")
-        XCTAssertTrue(resultsDay.label.hasPrefix("Results come out"), "the results day reads \(resultsDay.label)")
+        XCTAssertTrue(resultsDay.waitForExistence(timeout: 5) || admitAlready, "the Result card doesn't say when the results come out")
+        if resultsDay.exists {
+            XCTAssertTrue(resultsDay.label.hasPrefix("Results come out"), "the results day reads \(resultsDay.label)")
+        }
         let setDay = app.buttons["school-results-set"].firstMatch
         if setDay.waitForExistence(timeout: 2) {
             setDay.tap()

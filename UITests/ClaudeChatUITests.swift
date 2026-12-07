@@ -94,6 +94,8 @@ final class ClaudeChatUITests: XCTestCase {
         app.buttons["Earlier conversations"].firstMatch.tap()
         let laptopChat = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'laptop-chat-c'")).firstMatch
         XCTAssertTrue(laptopChat.waitForExistence(timeout: 10), "Earlier conversations has no chat from the laptop")
+        if !laptopChat.isHittable { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(laptopChat.isHittable, "the laptop's chat row isn't on screen")
         sleep(1)
         shot("claude-ipad-earlier-laptop")
         laptopChat.tap()

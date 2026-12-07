@@ -89,10 +89,14 @@ public enum NexusLinkTarget: Equatable, Sendable {
     /// `inDataFolder`): no drive letter ("C:/…"), leading slash, backslash, ".." part or control character.
     public static func inDataFolder(_ p: String) -> Bool {
         if p.isEmpty || p.hasPrefix("/") || p.contains("\\") { return false }
-        let chars = Array(p.unicodeScalars)
-        if chars.count >= 2, chars[1] == ":", CharacterSet.letters.contains(chars[0]), chars[0].isASCII { return false }
-        if p.split(separator: "/", omittingEmptySubsequences: false).contains(where: { $0 == ".." }) { return false }
-        if p.unicodeScalars.contains(where: { $0.value < 0x20 }) { return false }
+        let b = Array(p.utf8)
+        // a Windows drive ("C:/Users/…")
+        if b.count >= 2, b[1] == UInt8(ascii: ":") {
+            let lower = b[0] | 0x20
+            if lower >= UInt8(ascii: "a"), lower <= UInt8(ascii: "z") { return false }
+        }
+        if b.contains(where: { $0 < 0x20 }) { return false }
+        for part in p.split(separator: "/", omittingEmptySubsequences: false) where part == ".." { return false }
         return true
     }
 
