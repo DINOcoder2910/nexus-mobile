@@ -316,7 +316,7 @@ struct EconHome: View {
 
     @ViewBuilder
     private func terms(_ h: Econ.Home) -> some View {
-        Section { Text("Definitions as Paper 1 wants them. Review them as cards in Memorize (the econ-terms deck).").font(.nx(.callout)).foregroundStyle(Kit.muted) }
+        Section { Text("Definitions as Paper 1 wants them. Review them as cards in Memorise (the econ-terms deck).").font(.nx(.callout)).foregroundStyle(Kit.muted) }
         ForEach(Array(Set(h.terms.map(\.unit))).sorted(), id: \.self) { u in
             Section {
                 ForEach(Array(h.terms.filter { $0.unit == u }.enumerated()), id: \.offset) { _, t in

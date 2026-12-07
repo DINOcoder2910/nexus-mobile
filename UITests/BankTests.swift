@@ -133,7 +133,7 @@ final class BankTests: XCTestCase {
         let cramBack = app.navigationBars.buttons.matching(identifier: "BackButton").firstMatch
         (cramBack.waitForExistence(timeout: 3) ? cramBack : app.navigationBars.buttons.firstMatch).tap()
         XCTAssertTrue(reachUnits(timeout: 10), "Back didn't return to the Study page from Cram")
-        // Study's page: the bank right under Memorize, above the chemistry tools (it was the page's last section)
+        // Study's page: the bank right under Memorise, above the chemistry tools (it was the page's last section)
         let bankRow = el("study-bank")
         for _ in 0..<8 where !(bankRow.exists && bankRow.isHittable) { app.collectionViews.firstMatch.swipeUp() }
         XCTAssertTrue(bankRow.waitForExistence(timeout: 10), "no Question bank on the Study page")

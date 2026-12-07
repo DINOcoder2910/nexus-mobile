@@ -89,7 +89,7 @@ struct ShutdownSheet: View {
                 .frame(maxWidth: .infinity)
             }
             .background(Kit.page)
-            .navigationTitle("Close the day")
+            .navigationTitle("Evening shutdown")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Not yet") { dismiss() } }

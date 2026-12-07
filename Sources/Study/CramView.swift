@@ -49,7 +49,7 @@ struct CramView: View {
                 items("Your weakest topics", "from your own marked practice", c.weak, icon: "gauge.with.dots.needle.33percent", key: "weak")
                 if c.cards > 0 {
                     Section {
-                        Label("\(c.cards) \(c.cards == 1 ? "card" : "cards") you hold least well: review them under Memorize", systemImage: "rectangle.on.rectangle")
+                        Label("\(c.cards) \(c.cards == 1 ? "card" : "cards") you hold least well: review them under Memorise", systemImage: "rectangle.on.rectangle")
                             .accessibilityIdentifier("cram-cards")
                     } header: { SectionTitle(title: "Cards") }
                 }

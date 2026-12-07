@@ -2,7 +2,7 @@ import SwiftUI
 import QuickLook
 import NexusCore
 
-/// A workstream's Study, what the laptop's Study tab has: the units covered (study/units.yaml, each with its sheets), Memorize (the
+/// A workstream's Study, what the laptop's Study tab has: the units covered (study/units.yaml, each with its sheets), Memorise (the
 /// decks, and Practice classifying for a deck with a practice list), the chemistry tools, and the practice sheets (a browser over the
 /// sheets folder, with Upload a sheet). The iPad shows the sheets beside the rest; the iPhone gives them their own screen.
 struct StudyPage: View {
@@ -133,10 +133,10 @@ struct StudyPage: View {
                     PracticeRows(study: s)
                 }
             } header: {
-                SectionTitle(title: "Memorize")
+                SectionTitle(title: "Memorise")
             }
             // the question bank (the laptop's Study home shows it too): Open, the papers being worked on, Review later; right
-            // under Memorize so every subject's bank is near the top, not under the tools and the sheets
+            // under Memorise so every subject's bank is near the top, not under the tools and the sheets
             BankGlance(workstreamId: workstreamId, open: questionLink)
             if !wide {
                 Section {
