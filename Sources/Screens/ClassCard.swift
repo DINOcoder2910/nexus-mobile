@@ -10,6 +10,9 @@ struct ClassCard: View {
     @Environment(NexusStore.self) private var store
     var whereShown = "today"
     @State private var ticked: Set<String> = []
+    /// the lessons of the unit taught with an explainer video here (Learn's clips, synced from the laptop), for Watch
+    @State private var videos: [LessonVideos.Lesson] = []
+    @State private var playing: LessonVideos.Lesson?
 
     // (the minute's refresh is on Today's and Home's page, which are always there: an empty card would never run a .task)
     var body: some View { content }
@@ -21,6 +24,8 @@ struct ClassCard: View {
         if let s, let l = s[phase == "now" ? "current" : phase], let ws = l["ws"], let wsId = ws["id"]?.string {
             let color = store.color(workstream: wsId)
             let later = l["day"]?.string != s["today"]?.string
+            let unitCode: String? = l["unit"]?["code"]?.string
+            let videoKey: String = "\(wsId)|\(unitCode ?? "")"
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .center, spacing: 16) { words(s, l, phase, later, color); Spacer(minLength: 8); actions(l, phase, later, wsId) }
                 VStack(alignment: .leading, spacing: 12) { words(s, l, phase, later, color); actions(l, phase, later, wsId) }
@@ -31,7 +36,16 @@ struct ClassCard: View {
             .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(color.opacity(phase == "now" ? 0 : 0.35), lineWidth: 1))
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("class-card-\(phase)")
+            .task(id: videoKey) { await loadVideos(wsId, unitCode) }
+            .fullScreenCover(item: $playing) { lesson in LessonPlayerView(lesson: lesson, root: store.folder) }
         }
+    }
+
+    /// the unit's lessons whose clip is in the class's study/learn/clips
+    private func loadVideos(_ wsId: String, _ code: String?) async {
+        guard let code, !code.isEmpty else { videos = []; return }
+        let all: [LessonVideos.Lesson] = await LessonVideoLoad.of(store.folder, classFolder: store.workstream(wsId)?.folder)
+        videos = LessonVideos.of(all, unit: code)
     }
 
     private static func span(_ a: Int, _ b: Int?) -> String {
@@ -113,16 +127,20 @@ struct ClassCard: View {
     @ViewBuilder
     private func actions(_ l: JSONValue, _ phase: String, _ later: Bool, _ wsId: String) -> some View {
         HStack(spacing: 10) {
-            Button { open(l, wsId, record: false) } label: { Label(phase == "ended" ? "Class page" : "Notes", systemImage: "pencil.and.scribble") }
-                .buttonStyle(.kit)
-                .accessibilityIdentifier("class-card-page")
-            if phase != "ended" && !later {
-                Button { open(l, wsId, record: true) } label: { Label("Record", systemImage: "mic.fill") }
-                    .buttonStyle(KitButtonStyle(kind: phase == "now" ? .primary : .tone))
-                    .accessibilityIdentifier("class-card-record")
+            HStack(spacing: 10) {
+                Button { open(l, wsId, record: false) } label: { Label(phase == "ended" ? "Class page" : "Notes", systemImage: "pencil.and.scribble") }
+                    .buttonStyle(.kit)
+                    .accessibilityIdentifier("class-card-page")
+                if phase != "ended" && !later {
+                    Button { open(l, wsId, record: true) } label: { Label("Record", systemImage: "mic.fill") }
+                        .buttonStyle(KitButtonStyle(kind: phase == "now" ? .primary : .tone))
+                        .accessibilityIdentifier("class-card-record")
+                }
             }
+            .disabled(store.snapshot.readOnlyReason != nil)
+            // the unit's explainer video (only reads, so not held back on a read-only folder)
+            WatchLessonButton(lessons: videos, playing: $playing, testId: "class-card-watch")
         }
-        .disabled(store.snapshot.readOnlyReason != nil)
     }
 
     /// the day's page of the class (made the first time), opened, recording when asked

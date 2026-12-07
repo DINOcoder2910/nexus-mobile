@@ -439,6 +439,8 @@ struct ThemeUnitsView: View {
     @Environment(\.pushPage) private var pushPage
     let workstreamId: String
     let theme: String
+    /// the units with a Learn lesson video here (shown with a play mark; Watch is on the unit's page)
+    @State private var withVideo: Set<String> = []
 
     /// A unit, on top: in the stack's path where there is one (see Screen.studyUnit), else pushed from here.
     @ViewBuilder
@@ -476,6 +478,9 @@ struct ThemeUnitsView: View {
                                     if !u.title.isEmpty { Text(u.title).font(.nx(.callout)).foregroundStyle(.secondary).lineLimit(2) }
                                 }
                                 Spacer(minLength: 6)
+                                if withVideo.contains(u.code.uppercased()) {
+                                    Image(systemName: "play.rectangle").foregroundStyle(Theme.accent).accessibilityLabel("Has a lesson video")
+                                }
                                 let n = StudySheets.sheetsFor(unit: u.code, in: s.sheets.sheets, extra: u.sheets).count
                                 if n > 0 { Text(sheetCount(n)).font(.nx(.caption)).foregroundStyle(.secondary) }
                             }
@@ -496,6 +501,10 @@ struct ThemeUnitsView: View {
         .navigationTitle(t?.name.main ?? theme)
         .navigationBarTitleDisplayMode(.inline)
         .studyRefresh(store)
+        .task(id: workstreamId) {
+            let all: [LessonVideos.Lesson] = await LessonVideoLoad.of(store.folder, classFolder: store.workstream(workstreamId)?.folder)
+            withVideo = LessonVideos.units(all)
+        }
     }
 }
 
@@ -522,6 +531,9 @@ struct UnitDetailView: View {
     @State private var bankOpen = false
     @State private var classes: [UnitClass] = []
     @State private var learn: [JSONValue] = []
+    /// the unit's Learn lessons with an explainer video here (LessonVideoViews.swift), and the one playing
+    @State private var videos: [LessonVideos.Lesson] = []
+    @State private var playing: LessonVideos.Lesson?
 
     struct UnitClass: Equatable { var path: String; var title: String; var when: String }
 
@@ -595,6 +607,7 @@ struct UnitDetailView: View {
             }
             // a course unit's lectures, high on the page (a List builds a row only once it is near the screen: run 6, Dec 5)
             CourseLearnSection(links: learn)
+            LessonVideosSection(lessons: videos, playing: $playing)
             UnitBankSection(workstreamId: workstreamId, code: code) { bankOpen = true }
             Section {
                 if list.isEmpty {
@@ -615,6 +628,11 @@ struct UnitDetailView: View {
         .listStyle(.insetGrouped)
         .task(id: code) { await loadClasses() }
         .task(id: "learn " + code) { await loadLearn() }
+        .task(id: "videos " + code) {
+            let all: [LessonVideos.Lesson] = await LessonVideoLoad.of(store.folder, classFolder: store.workstream(workstreamId)?.folder)
+            videos = LessonVideos.of(all, unit: code)
+        }
+        .fullScreenCover(item: $playing) { lesson in LessonPlayerView(lesson: lesson, root: store.folder) }
         .navigationTitle(code)
         .navigationBarTitleDisplayMode(.inline)
         .quickLookPreview($preview)
