@@ -67,6 +67,19 @@ final class SidebarTreeTests: XCTestCase {
         for (a, b) in zip(names, names.dropFirst()) { XCTAssertLessThan(y(a), y(b), a + " should come before " + b) }
     }
 
+    /// The crumbs scroll sideways and show their end (the notebook you're in): a deep path ("Notebooks › Tutor › Mechanics ›
+    /// Textbook") pushes Notebooks out of the narrow sidebar (train 4 run 9), so scroll back to it first.
+    func tapAllCrumb() {
+        let all = app.buttons["notebook-crumb-all"].firstMatch
+        XCTAssertTrue(all.waitForExistence(timeout: 10), "no Notebooks crumb")
+        if !all.isHittable {
+            // a swipe on the last crumb scrolls the crumbs' own row (its nearest scroll view), not the sidebar
+            let crumbs = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'notebook-crumb-'")).allElementsBoundByIndex
+            if let last = crumbs.last(where: { $0.isHittable }) { last.swipeRight(velocity: .fast); sleep(1) }
+        }
+        all.tap()
+    }
+
     /// Opens a board from its row and shows the sidebar again over it (the board puts it away).
     func openFromSidebar(_ board: String) {
         let r = row(board)
@@ -155,7 +168,7 @@ final class SidebarTreeTests: XCTestCase {
         XCTAssertFalse(app.buttons["notebook-resume"].exists, "Where you were before going anywhere")
         stepInto("A Kinematics")
         openFromSidebar("Velocity")
-        app.buttons["notebook-crumb-all"].firstMatch.tap()
+        tapAllCrumb()
         XCTAssertTrue(row("Planner").waitForExistence(timeout: 20), "the Notebooks crumb didn't return to the full list")
         let here = app.buttons["notebook-here"].firstMatch
         XCTAssertTrue(here.waitForExistence(timeout: 10), "no Show where it is with a board open")
@@ -172,7 +185,7 @@ final class SidebarTreeTests: XCTestCase {
         let back = app.buttons["notebook-back"].firstMatch
         let there = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == 'A Kinematics'"), object: back)
         XCTAssertEqual(XCTWaiter().wait(for: [there], timeout: 20), .completed, "Where you were didn't go to A Kinematics")
-        app.buttons["notebook-crumb-all"].firstMatch.tap()
+        tapAllCrumb()
         XCTAssertTrue(here.waitForExistence(timeout: 20), "the full list without Show where it is")
         here.tap()
         let found = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == 'A Kinematics'"), object: back)

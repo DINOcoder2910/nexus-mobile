@@ -34,12 +34,13 @@ class MistakesTests: XCTestCase {
         e.tap()
     }
 
-    /// Swipes the page's list (the last list on screen: the iPad's sidebar is the first) until the row is on screen.
+    /// Swipes the Study page's own list (the one holding the shelf: on a wide iPad the practice sheets are a second list
+    /// beside it, so "the last list" scrolled the wrong one, train 4 run 9) until the row is on screen.
     func reach(_ e: XCUIElement) -> Bool {
         var n = 0
         while !(e.exists && e.isHittable) && n < 12 {
-            let lists = app.collectionViews.allElementsBoundByIndex
-            let list = lists.last ?? app.collectionViews.firstMatch
+            let page = app.collectionViews.containing(.any, identifier: "shelf-learn").firstMatch
+            let list = page.exists ? page : (app.collectionViews.allElementsBoundByIndex.last ?? app.collectionViews.firstMatch)
             list.swipeUp(velocity: .slow)
             n += 1
         }
