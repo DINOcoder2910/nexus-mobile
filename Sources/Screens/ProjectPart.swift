@@ -17,6 +17,8 @@ struct ProjectPart: View {
     /// this device's core writes notebook entries (projLog), and the entry being written
     @State private var canLog = false
     @State private var writing = false
+    /// a stopped timer's Notebook entry for this project (NotebookAsk): the sheet opens with it filled in
+    @State private var asked: NotebookAsk.Ask?
 
     private var questions: [NexusTask] {
         let s = store.snapshot
@@ -46,8 +48,10 @@ struct ProjectPart: View {
             let folder = store.folder
             // projLog with no project refuses without writing; a core older than the laptop's doesn't know it
             canLog = await Task.detached(priority: .utility) { SharedBackend.shared.knows("projLog", folder: folder) }.value
+            takeAsk()
         }
-        .sheet(isPresented: $writing) { NotebookEntrySheet(workstream: workstream).environment(store) }
+        .onChange(of: NotebookAsk.shared.pending) { _, _ in takeAsk() }
+        .sheet(isPresented: $writing) { NotebookEntrySheet(workstream: workstream, ask: asked).environment(store) }
     }
 
     private func head(_ title: String, count: Int?) -> some View {
@@ -115,7 +119,7 @@ struct ProjectPart: View {
         VStack(alignment: .leading, spacing: 10) {
             head("Log", count: log.isEmpty ? nil : log.count)
             if canLog && store.snapshot.readOnlyReason == nil {
-                Button { writing = true } label: { Label("Notebook entry", systemImage: "book.closed") }
+                Button { asked = nil; writing = true } label: { Label("Engineering notebook entry", systemImage: "book.closed") }
                     .font(.nx(.subheadline, .medium))
                     .buttonStyle(.bordered)
                     .accessibilityIdentifier("project-notebook-new")
@@ -163,6 +167,17 @@ struct ProjectPart: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("project-log-entry")
+    }
+
+    /// A stopped timer asked for a notebook entry on this project: open the sheet with it, once the page has settled.
+    private func takeAsk() {
+        guard canLog, let a = NotebookAsk.shared.pending, a.project == workstream.id else { return }
+        NotebookAsk.shared.pending = nil
+        asked = a
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(500))
+            writing = true
+        }
     }
 
     private func load() {

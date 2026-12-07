@@ -9,6 +9,37 @@ final class ProjectsTests: XCTestCase {
         let s = Projects.standing(yaml)
         XCTAssertEqual(s, Projects.Standing(stage: "building", goal: "A box you drop papers into that scans and files them", next: "Feeder prototype", nextDue: "2026-12-13"))
         XCTAssertEqual(Projects.standing("id: x\nname: X\n"), Projects.Standing())
+        XCTAssertEqual(Projects.standing("id: ftc\nname: FTC\nteam: Murtaza, Aisha\n").team, "Murtaza, Aisha")
+    }
+
+    /// Log it after a timer on a side project (the laptop's timer.tsx offerLogIt): only a project's session of a minute or more,
+    /// a progress line "<title>: 45m on the timer", and the notebook entry offered when the project has entries or a team.
+    func testLogItAfterAProjectTimer() {
+        var s = Snapshot(root: URL(fileURLWithPath: "/tmp"))
+        s.workstreams["robot"] = Workstream(id: "robot", name: "Robot", kind: "project", color: nil, status: "active", aliases: [], folder: "projects/robot", group: "projects")
+        s.workstreams["chem"] = Workstream(id: "chem", name: "Chemistry", kind: "class", color: nil, status: "active", aliases: [], folder: "classes/chem", group: "classes")
+        s.tasks["t1"] = NexusTask(id: "t1", title: "Wire the arm", file: "projects/robot/tasks.yaml", workstream: "robot")
+        s.tasks["t2"] = NexusTask(id: "t2", title: "Redox sheet", file: "classes/chem/tasks.yaml", workstream: "chem")
+        XCTAssertEqual(Projects.logItProject(task: "t1", seconds: 45 * 60, in: s)?.id, "robot")
+        XCTAssertEqual(Projects.logItProject(task: "study:robot", seconds: 60, in: s)?.id, "robot")
+        XCTAssertNil(Projects.logItProject(task: "t1", seconds: 59, in: s))
+        XCTAssertNil(Projects.logItProject(task: "t2", seconds: 3600, in: s))
+        XCTAssertNil(Projects.logItProject(task: "gone", seconds: 3600, in: s))
+        XCTAssertEqual(Projects.logItTitle("  ", project: "Robot"), "Robot")
+        XCTAssertEqual(Projects.logItTitle(String(repeating: "a", count: 70), project: "Robot").count, 60)
+        let args = Projects.logItArgs(project: "robot", title: "Wire the arm", seconds: 45 * 60)
+        XCTAssertEqual(args.map { $0.0 }, ["id", "kind", "title", "text"])
+        XCTAssertEqual(args[1].1.string, "progress")
+        XCTAssertEqual(args[3].1.string, "Wire the arm: 45m on the timer")
+        XCTAssertEqual(Projects.hours(45 * 60), "0.8")
+        XCTAssertEqual(Projects.hours(90 * 60), "1.5")
+        XCTAssertEqual(Projects.hours(60 * 60), "1")
+        XCTAssertEqual(Projects.hours(30), "0.1")
+        let entry = Projects.LogEntry(path: "p", date: "2026-12-07", title: "Drivetrain", kind: "notebook", by: "you", text: "")
+        let plain = Projects.LogEntry(path: "q", date: "2026-12-07", title: "Step", kind: "progress", by: nil, text: "")
+        XCTAssertFalse(Projects.keepsNotebook(Projects.Standing(), log: [plain]))
+        XCTAssertTrue(Projects.keepsNotebook(Projects.Standing(), log: [plain, entry]))
+        XCTAssertTrue(Projects.keepsNotebook(Projects.Standing(team: "Murtaza, Aisha"), log: []))
     }
 
     func testLogFromDatedNotes() {
@@ -41,7 +72,7 @@ final class ProjectsTests: XCTestCase {
         XCTAssertEqual(h.kind, "notebook")
         XCTAssertEqual(h.by, "you")
         XCTAssertTrue(h.body.hasPrefix("## Goal\nA drivetrain"))
-        XCTAssertEqual(Projects.kindName("notebook"), "Notebook")
+        XCTAssertEqual(Projects.kindName("notebook"), "Engineering notebook")
         XCTAssertEqual(Projects.kindName("blocker"), "Blocker")
         let gist = Projects.gist(h.body)
         XCTAssertTrue(gist.hasPrefix("Goal\nA drivetrain that turns in place."))

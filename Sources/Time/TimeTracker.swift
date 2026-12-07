@@ -161,9 +161,75 @@ final class TimeTracker {
         guard let first = list.first else { return }
         let wasFocus = focus != nil
         defer { if wasFocus { FocusMode.runShortcut(on: false) } }
-        let words = TimeLog.spent(first.seconds())
+        let seconds: TimeInterval = first.seconds()
+        let words = TimeLog.spent(seconds)
         stopAll(list, at: Date(), store: store, message: "Stopped: \(words.isEmpty ? "under a minute" : words) on \(title(first, in: store.snapshot))")
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
+        offerLogIt(first, seconds: seconds, store: store)
+    }
+
+    /// A stopped timer on a side project's task (a minute or more): the bar offers Log it, a progress line in the project's log
+    /// through the laptop's `projLog` (Undo takes the note away), and, when the project keeps an engineering notebook (an entry
+    /// already, or a team), Notebook entry: its page with the template's Goal and Hours filled (the laptop's timer.tsx
+    /// offerLogIt). A core without projLog offers neither.
+    private func offerLogIt(_ e: TimeLog.Entry, seconds: TimeInterval, store: NexusStore) {
+        guard store.snapshot.readOnlyReason == nil, let ws = Projects.logItProject(task: e.task, seconds: seconds, in: store.snapshot) else { return }
+        let folder = store.folder
+        let said: String = self.title(e, in: store.snapshot)
+        let line: String = Projects.logItTitle(said, project: ws.name)
+        let standing = Projects.standing(DataFolder.text(folder, ws.folder + "/workstream.yaml") ?? "")
+        let files: [String] = DataFolder.files(folder, in: ws.folder).map { $0.path }
+        let log = Projects.log(folder: ws.folder, files: files) { DataFolder.text(folder, $0) }
+        let notebook: Bool = Projects.keepsNotebook(standing, log: log)
+        let hours: String = Projects.hours(seconds)
+        let team: String = standing.team ?? ""
+        Task { @MainActor in
+            let can: Bool = await Task.detached(priority: .utility) { SharedBackend.shared.knows("projLog", folder: folder) }.value
+            guard can, let was = store.toast else { return }
+            // a new bar (a new id), so it stays the longer time a bar with something to press gets
+            var toast = NexusStore.Toast(message: was.message, change: was.change)
+            toast.action = .init(label: "Log it", testId: "toast-log-it") {
+                TimeTracker.logIt(ws, title: line, seconds: seconds, store: store)
+            }
+            if notebook {
+                toast.also = .init(label: "Notebook entry", testId: "toast-notebook") {
+                    NotebookAsk.shared.pending = .init(project: ws.id, goal: line, hours: hours, team: team)
+                    if let url = URL(string: "nexus://subject/\(ws.id)") { WindowRouter.shared.link = url }
+                }
+            }
+            store.toast = toast
+        }
+    }
+
+    /// Log it: the progress line through projLog, off the main thread, with Undo (the note it wrote goes).
+    private static func logIt(_ ws: Workstream, title: String, seconds: TimeInterval, store: NexusStore) {
+        let folder = store.folder
+        let args: [(String, JSONValue)] = Projects.logItArgs(project: ws.id, title: title, seconds: seconds)
+        let name: String = ws.name
+        Task { @MainActor in
+            do {
+                let v: JSONValue = try await Task.detached(priority: .userInitiated) { () throws -> JSONValue in
+                    try SharedBackend.shared.call("projLog", args, folder: folder)
+                }.value
+                store.reload()
+                let rel: String = v["path"]?.string ?? ""
+                let said: String = v["title"]?.string ?? title
+                let message = "Logged “\(said)” in \(name)'s log"
+                if rel.isEmpty {
+                    store.didWrite(listChanged: true)
+                    store.toast = .init(message: message)
+                } else {
+                    store.didWrite(listChanged: true, touched: [rel])
+                    let after: String = DataFolder.text(folder, rel) ?? ""
+                    var change = Change(file: rel, before: "", after: after, message: message)
+                    change.created = true
+                    store.toast = .init(message: message, change: change)
+                }
+            } catch {
+                let why: String = (error as? SharedBackend.Failure)?.description ?? error.localizedDescription
+                store.toast = .init(message: "Could not log that: \(why)")
+            }
+        }
     }
 
     func toggle(_ task: NexusTask, store: NexusStore) {

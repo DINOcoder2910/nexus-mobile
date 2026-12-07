@@ -14,6 +14,12 @@ struct UndoBar: View {
                 if toast.offerParent != nil {
                     Button("Tick it") { store.tickOfferedParent() }.fontWeight(.semibold)
                 }
+                if let a = toast.action {
+                    Button(a.label) { store.toast = nil; a.run() }.fontWeight(.semibold).accessibilityIdentifier(a.testId)
+                }
+                if let a = toast.also {
+                    Button(a.label) { store.toast = nil; a.run() }.fontWeight(.semibold).accessibilityIdentifier(a.testId)
+                }
                 if toast.change != nil {
                     Button("Undo") { store.undo() }.fontWeight(.semibold)
                 }
@@ -30,7 +36,9 @@ struct UndoBar: View {
             .padding(.horizontal, 16)
             .transition(.move(edge: .bottom).combined(with: .opacity))
             .task(id: toast.id) {
-                try? await Task.sleep(for: .seconds(toast.offerParent == nil ? 5 : 8))
+                // a toast with something to press stays longer (the laptop's Log it: 9 s)
+                let waits: Bool = toast.offerParent != nil || toast.action != nil
+                try? await Task.sleep(for: .seconds(waits ? 9 : 5))
                 if store.toast?.id == toast.id { withAnimation { store.toast = nil } }
             }
         }

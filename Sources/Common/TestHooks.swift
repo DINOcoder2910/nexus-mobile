@@ -24,6 +24,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestEcon") { economics(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPaper1") { paper1(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDrop") { dropFiles(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestProjectTimer") { projectTimer(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestProject") { sideProject(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestYourDay") { yourDay(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSchoolDay") { schoolDay(store); return }
@@ -304,6 +305,20 @@ enum TestHooks {
                 store.setNote(t2, "It fits, but the phone's page gets long. I'd show the last three entries.\n\nAsked by Nexus Claude. Answer in this note, or tell Nexus Claude; tick it when it's settled.")
             }
         }
+        store.toast = nil
+    }
+
+    /// `-NexusTestProjectTimer`: the side project as `-NexusTestProject` keeps it, and a timer on its task "Try the iPad planner"
+    /// running for 45 minutes on this device, so Stop offers Log it and Notebook entry (UITests/ProjectPageTests).
+    static func projectTimer(_ store: NexusStore) {
+        sideProject(store)
+        guard TimeTracker.shared.current == nil else { return }
+        let now = Date()
+        let url = store.folder.appendingPathComponent(TimeLog.file(device: TimeTracker.device, start: now))
+        let e = TimeLog.Entry(task: "smpb", title: "Try the iPad planner", start: TimeLog.stamp(now.addingTimeInterval(-45 * 60)))
+        let before = try? FolderAccess.read(url)
+        try? FolderAccess.write(url, TimeLog.append(before, device: TimeTracker.device, e))
+        store.reload()
         store.toast = nil
     }
 

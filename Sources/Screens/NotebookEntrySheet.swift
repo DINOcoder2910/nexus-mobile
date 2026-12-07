@@ -5,9 +5,12 @@ import NexusCore
 /// A notebook entry from the iPad or iPhone (an FTC team's engineering notebook page), as the laptop's log box writes one
 /// (backend notebook.rs `projLog` with kind `notebook`, through SharedBackend): the template's boxes, Team · Hours · Area, and
 /// photos from the library or the camera, each sent as a JPEG that the backend files in the project's `files/`. Opened from
-/// a project's Log (ProjectPart) on a core that has projLog.
+/// a project's Log (ProjectPart) on a core that has projLog, or from a stopped timer's Notebook entry (NotebookAsk) with the Goal,
+/// Hours and Team filled.
 struct NotebookEntrySheet: View {
     let workstream: Workstream
+    /// what a stopped timer fills in (nil: an empty entry)
+    var ask: NotebookAsk.Ask? = nil
     @Environment(NexusStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var fields: [String: String] = [:]
@@ -67,7 +70,7 @@ struct NotebookEntrySheet: View {
                 }
                 if let problem { Text(problem).foregroundStyle(Theme.late) }
             }
-            .navigationTitle("Notebook entry")
+            .navigationTitle("Engineering notebook entry")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -76,6 +79,7 @@ struct NotebookEntrySheet: View {
                 }
             }
             .onChange(of: picks) { _, items in load(items) }
+            .onAppear { fill() }
             .fullScreenCover(isPresented: $camera) {
                 SnapCamera { img in
                     camera = false
@@ -84,6 +88,14 @@ struct NotebookEntrySheet: View {
                 .ignoresSafeArea()
             }
         }
+    }
+
+    /// a stopped timer's session: its words as the Goal, its hours, the project's team (only into empty boxes)
+    private func fill() {
+        guard let a = ask else { return }
+        if (fields["goal"] ?? "").isEmpty { fields["goal"] = a.goal }
+        if hours.isEmpty { hours = a.hours }
+        if team.isEmpty { team = a.team }
     }
 
     private func binding(_ key: String) -> Binding<String> {
@@ -117,7 +129,7 @@ struct NotebookEntrySheet: View {
                 }.value
                 store.reload()
                 store.didWrite(listChanged: true)
-                store.toast = .init(message: "Added to \(name)'s notebook")
+                store.toast = .init(message: "Added to \(name)'s engineering notebook")
                 dismiss()
             } catch {
                 problem = (error as? SharedBackend.Failure)?.description ?? error.localizedDescription
@@ -137,4 +149,19 @@ struct NotebookEntrySheet: View {
         let out = UIGraphicsImageRenderer(size: size, format: format).image { _ in img.draw(in: CGRect(origin: .zero, size: size)) }
         return out.jpegData(compressionQuality: 0.8)
     }
+}
+
+/// A stopped timer's Notebook entry (TimeTracker.offerLogIt, the laptop's nbAsk.ts): the project's page opens and its Log offers
+/// the entry with these filled in.
+@Observable
+final class NotebookAsk {
+    static let shared = NotebookAsk()
+    struct Ask: Equatable, Identifiable {
+        var project: String
+        var goal: String
+        var hours: String
+        var team: String
+        var id: String { "\(project)|\(goal)|\(hours)" }
+    }
+    var pending: Ask?
 }

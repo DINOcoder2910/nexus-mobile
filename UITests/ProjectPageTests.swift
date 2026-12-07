@@ -1,4 +1,4 @@
-// covers: Sources/Screens/{ProjectPart,NotebookEntrySheet}.swift, NC/{Projects,ProjectNotebook}.swift
+// covers: Sources/Screens/{ProjectPart,NotebookEntrySheet}.swift, NC/{Projects,ProjectNotebook}.swift, Sources/Time/TimeTracker.swift, Sources/Common/UndoBar.swift
 import XCTest
 import UIKit
 
@@ -138,7 +138,34 @@ class ProjectPageTests: XCTestCase {
         let added = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "project-log-entry", "Mount the intake")).firstMatch
         reveal(added)
         XCTAssertTrue(added.waitForExistence(timeout: 10), "the new notebook entry in the log")
+        XCTAssertTrue(added.label.contains("Engineering notebook"), "the entry's chip says Engineering notebook: \(added.label)")
         shot("project-notebook-added")
+    }
+
+    /// Stop on a timer that ran 45 minutes on the project's task (-NexusTestProjectTimer): the bar offers Log it and, since the
+    /// project keeps an engineering notebook, Notebook entry; Log it puts a progress line in the project's log. A core without
+    /// projLog offers neither.
+    func testLogItAfterAProjectTimer() {
+        app.launchArguments = ["-NexusTestProjectTimer"]
+        app.launch()
+        let sample = app.buttons["Try with sample data"]
+        if sample.waitForExistence(timeout: 8) { sample.tap() }
+        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        let stop = app.buttons["Stop the timer"].firstMatch
+        XCTAssertTrue(stop.waitForExistence(timeout: 25), "no running timer on the project's task")
+        stop.tap()
+        let logIt = el("toast-log-it")
+        guard logIt.waitForExistence(timeout: 8) else {
+            shot("project-timer-older-core")
+            return
+        }
+        XCTAssertTrue(el("toast-notebook").exists, "no Notebook entry beside Log it for a project with notebook entries")
+        shot("project-timer-log-it")
+        logIt.tap()
+        let logged = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Logged “Try the iPad planner”")).firstMatch
+        XCTAssertTrue(logged.waitForExistence(timeout: 10), "Log it didn't say it logged the session")
+        shot("project-timer-logged")
     }
 }
 
