@@ -1,4 +1,5 @@
 import Foundation
+import NexusRust
 
 /// What Today, the Planner and the Tasks lenses show, worked out from a snapshot (the iPad's half of the laptop's `planner.js`).
 public struct Planning {
@@ -25,12 +26,16 @@ public struct Planning {
     /// Open tasks planned on `day`, in the one order: with a time by time, then your order of that day (`nexus-day-order.yaml`),
     /// then deadline, then file order. Never by name.
     public func planned(on day: String) -> [NexusTask] {
-        DayOrder.sorted(open.filter { $0.plannedDays.contains(day) && !$0.ticked(on: day) }, keys: s.dayOrder[day] ?? [], dayStart: dayStart) { facts($0, on: day) }
+        if let c = core, let r = coreTasks(c.plannedOn(day: day, order: orderJSON, dayStart: coreDayStart)) { return r }
+        return DayOrder.sorted(open.filter { $0.plannedDays.contains(day) && !$0.ticked(on: day) }, keys: s.dayOrder[day] ?? [], dayStart: dayStart) { facts($0, on: day) }
     }
 
     /// A day's tasks as the Planner's days have them (the laptop's `planned_days`): planned that day, and from today on the repeats
     /// that fall that day; a repeat ticked that day is left out. In the one order.
     public func dayRows(on day: String) -> [NexusTask] {
+        if day >= today, let c = core, let all = RustCore.json(c.plannedDays(today: today, through: day, order: orderJSON, dayStart: coreDayStart)) {
+            return coreTasks(all[day])
+        }
         let rows = open.filter { t in !t.ticked(on: day) && (t.plannedDays.contains(day) || (day >= today && t.repeats(on: day))) }
         return DayOrder.sorted(rows, keys: s.dayOrder[day] ?? [], dayStart: dayStart) { facts($0, on: day) }
     }
@@ -64,7 +69,8 @@ public struct Planning {
 
     /// Key tasks with a deadline, soonest first (late ones included).
     public var keyDates: [NexusTask] {
-        open.filter { $0.key && $0.due != nil }.sorted { ($0.due!, $0.file, $0.order) < ($1.due!, $1.file, $1.order) }
+        if let c = core, let r = coreTasks(c.keyDates(today: today)) { return r }
+        return open.filter { $0.key && $0.due != nil }.sorted { ($0.due!, $0.file, $0.order) < ($1.due!, $1.file, $1.order) }
     }
 
     /// Hours planned on a day (a task's own estimate, else its open subtasks' total).
