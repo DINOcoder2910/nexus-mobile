@@ -20,6 +20,9 @@ struct LearnView: View {
     /// so a Claude that doesn't open says whether the ask never came, never opened, or opened where nothing shows it
     @State private var lastAsk = ""
     @State private var claudeAsks = 0
+    /// Claude beside the lesson (iPad): the page's own column. The app's column on the detail stack (App.swift ClaudeBeside) never
+    /// showed over a page pushed inside a Study page's stack (train 3 runs 4-6: presented set, no inspector in the tree)
+    @State private var beside = false
 
     var body: some View {
         LearnWebView(workstream: workstream, at: at, folder: store.folder, dark: scheme == .dark) { msg in handle(msg) }
@@ -27,6 +30,10 @@ struct LearnView: View {
             .navigationTitle(at.isEmpty ? "Learn" : "Workbench")
             .navigationBarTitleDisplayMode(.inline)
             .overlay(alignment: .topLeading) { markers }
+            .inspector(isPresented: $beside) {
+                ClaudeChatView(conversation: "learn", onClose: { beside = false }, inColumn: true)
+                    .inspectorColumnWidth(min: 320, ideal: 400, max: 520)
+            }
     }
 
     private var markers: some View {
@@ -34,6 +41,7 @@ struct LearnView: View {
             if !lastAsk.isEmpty { Text("asked \(lastAsk)").accessibilityIdentifier("learn-host") }
             if claudeAsks > 0 { Text("Claude asked \(claudeAsks)").accessibilityIdentifier("learn-host-claude") }
             if let key = ClaudeChatSession.shared.presented { Text("Claude open \(key)").accessibilityIdentifier("learn-claude-presented") }
+            if beside { Text("Claude open learn").accessibilityIdentifier("learn-claude-presented") }
         }
         .font(.system(size: 2)).opacity(0.02).allowsHitTesting(false)
     }
@@ -44,7 +52,14 @@ struct LearnView: View {
             claudeAsks += 1
             // after the web view's tap has finished, as a SwiftUI button's open would be
             let looking = "Learn · \(workstream.name)"
-            Task { @MainActor in ClaudeChatSession.open(conversation: "learn", looking: looking, draft: words) }
+            if Device.isPhone {
+                Task { @MainActor in ClaudeChatSession.open(conversation: "learn", looking: looking, draft: words) }
+            } else {
+                let c = ClaudeChatSession.shared.conversation("learn")
+                c.looking = looking
+                c.draft = words
+                beside = true
+            }
         } else if let board = m["board"] as? String, !board.isEmpty {
             var t = NexusStore.BoardTarget(path: board)
             t.tutor = m["tutor"] as? Bool ?? false
