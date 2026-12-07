@@ -86,6 +86,15 @@ final class TodayPlanTests: XCTestCase {
         t.est = nil; XCTAssertEqual(TodayPlan.minutes(t), 0)
     }
 
+    /// Find time, as the laptop's `findTime`: the stretches of an hour or more between events and timed tasks, from now today
+    func testFindTime() {
+        let p = Planning(DataFolder.load(dir), today: "2026-11-20")
+        let slots = WeekPlan.findTime(p, start: "2026-11-20", now: 10 * 60, minutes: 60, days: 2, events: events)
+        XCTAssertEqual(slots, [.init(day: "2026-11-20", span: .init(720, 1320)), .init(day: "2026-11-21", span: .init(480, 1170)),
+                               .init(day: "2026-11-21", span: .init(1215, 1320))])
+        XCTAssertTrue(WeekPlan.findTime(p, start: "2026-11-18", now: 10 * 60, minutes: 60, days: 2, events: events).isEmpty, "no past days")
+    }
+
     /// The Planner's week from today, as the laptop's `week_view`: planned days, loads against free time, deadlines, lanes, the bank.
     func testWeek() {
         let p = Planning(DataFolder.load(dir), today: "2026-11-20")

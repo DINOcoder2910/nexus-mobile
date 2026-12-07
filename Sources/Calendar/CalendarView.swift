@@ -278,7 +278,7 @@ struct CalendarView: View {
 
     private func open(_ thing: CalThing) {
         switch thing.kind {
-        case .event(let e): sheet = .show(e.event)
+        case .event(let e): sheet = e.sheet
         case .task(let t), .deadline(let t): store.open(t)
         }
     }

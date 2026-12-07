@@ -25,6 +25,8 @@ struct StudyShelfSections: View {
     }
 
     private var learn: Bool { spanish || english || econ || study.isChemistry || study.isPhysics || maths }
+    /// a subject with a Learn course (the laptop's learn/registry.ts learnSubjectOf: economics, maths, chemistry, physics)
+    private var learnCourse: Bool { econ || maths || study.isChemistry || study.isPhysics }
     private var practise: Bool { spanish || english || econ || bank }
     private var write: Bool { spanish || english || econ }
 
@@ -51,6 +53,18 @@ struct StudyShelfSections: View {
     }
 
     @ViewBuilder private var learnRows: some View {
+        if learnCourse {
+            // the laptop's Learn, whole: every unit's lessons, live figures, checks, the tutor and notes (Sources/Learn/LearnWeb.swift)
+            NavigationLink { LearnView(workstream: study.workstream) } label: { row("Learn the course", "every unit: lessons, live figures, checks", "graduationcap") }
+                .accessibilityIdentifier("study-learn")
+            // the laptop's workbench for the subject, inside the same page (nexus desktop/src/learn/pad/benches.tsx)
+            if let bench: String = econ ? "econ:bench" : study.isPhysics ? "physics:bench" : maths ? "maths:bench" : nil {
+                NavigationLink { LearnView(workstream: study.workstream, at: bench) } label: {
+                    row("Workbench", econ ? "a market or a policy, every lens on it" : maths ? "a function or equation, every tool on it" : "a setup, every quantity worked out", "slider.horizontal.3")
+                }
+                .accessibilityIdentifier("study-bench")
+            }
+        }
         if spanish {
             NavigationLink { SpanishHost(workstreamId: workstreamId) { SpanishTextTypesList(workstreamId: workstreamId) } } label: {
                 row("Text types", "each type: layout, phrases, a model", "text.book.closed")

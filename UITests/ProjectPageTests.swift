@@ -84,6 +84,14 @@ class ProjectPageTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(app.descendants(matching: .any).matching(identifier: "project-log-entry").count, 2, "both log entries")
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "project-log-entry", "Widget slow")).firstMatch.exists, "the blocker in the log")
         shot("project-log")
+        // messages between Claudes (the laptop's projMessages): shown once the iPad's core has the command (nexus projmsg.rs)
+        let msg = el("project-message")
+        if msg.waitForExistence(timeout: 3) {
+            XCTAssertTrue(msg.label.contains("Paper sorter"), "the message doesn't say who it is from: \(msg.label)")
+            shot("project-messages")
+        } else {
+            print("UINOTE no project messages: this core has no projMessages yet")
+        }
 
         // answering: the note gets it, the question is ticked and leaves. The sample data can hold other questions above
         // ours (train 1 added "Should the iPad keep the laptop's order for Home?"), and the first box answers the first
@@ -95,8 +103,15 @@ class ProjectPageTests: XCTestCase {
             let before = boxes.count
             let box = boxes.firstMatch
             reveal(box)
-            XCTAssertTrue(box.isHittable, "no answer box")
-            box.tap()
+            XCTAssertTrue(box.exists, "no answer box")
+            // train 3 runs 1 and 3: reveal's swipes leave the page gliding, so the box reads not hittable and the first tap
+            // only stops the glide: let it settle, then tap until the box has the keyboard
+            var focusTries = 0
+            while !((box.value(forKey: "hasKeyboardFocus") as? Bool) ?? false) && focusTries < 4 {
+                sleep(1)
+                box.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+                focusTries += 1
+            }
             box.typeText("Yes, the last three")
             XCTAssertTrue(((box.value as? String) ?? "").contains("last three"), "the typed answer isn't in the box: \(box.value ?? "nil")")
             let send = app.descendants(matching: .any).matching(identifier: "project-answer").firstMatch

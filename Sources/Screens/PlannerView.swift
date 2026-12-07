@@ -27,6 +27,9 @@ struct PlannerView: View {
     @State private var hot: String?
     /// The Month on the iPhone: the day whose cards show under the grid.
     @State private var picked: String?
+    /// the Planner's tools (PlanTools.swift): Find time and the Weekly review
+    @State private var finding = false
+    @State private var reviewing = false
 
     enum Filter: String, CaseIterable { case all = "All", soon = "Due soon", key = "Key dates", slipped = "Slipped", noDate = "No date" }
     enum BankGroup: String, CaseIterable { case soonest = "Soonest", workstream = "Workstream", deadline = "Deadline" }
@@ -65,13 +68,26 @@ struct PlannerView: View {
         .background(Kit.page)
         .navigationTitle("Planner")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar { ToolbarItem(placement: .topBarTrailing) { PlanSwitch(on: .lanes) } }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button { finding = true } label: { Label("Find time", systemImage: "magnifyingglass") }
+                        .accessibilityIdentifier("find-time")
+                    Button { reviewing = true } label: { Label("Weekly review", systemImage: "calendar.badge.checkmark") }
+                        .accessibilityIdentifier("weekly-review")
+                } label: { Label("Plan tools", systemImage: "wand.and.stars") }
+                .accessibilityIdentifier("plan-tools")
+            }
+            ToolbarItem(placement: .topBarTrailing) { PlanSwitch(on: .lanes) }
+        }
+        .sheet(isPresented: $finding) { FindTimeSheet { day in start = day } }
+        .sheet(isPresented: $reviewing) { WeeklyReviewSheet() }
         .eventSheet($eventSheet, store: cal)
     }
 
     /// The calendar's events on the days shown, by day (one read for the whole span), without the hidden calendars' when `shown`.
     private func events(_ first: String, _ last: String) -> [String: [CalEvent]] {
-        guard cal.eventsOnPlan && cal.canRead else { return [:] }
+        guard cal.eventsOnPlan else { return [:] }
         var out: [String: [CalEvent]] = [:]
         for e in cal.events(from: first, through: last) { for d in e.days where d >= first && d <= last { out[d, default: []].append(e) } }
         return out
@@ -335,7 +351,7 @@ struct PlannerView: View {
         VStack(alignment: .leading, spacing: 4) {
             if evs.isEmpty { Text("–").font(.nx(size: 12)).foregroundStyle(Kit.selected) }
             ForEach(evs.prefix(4)) { e in
-                Button { eventSheet = .show(e.event) } label: {
+                Button { eventSheet = e.sheet } label: {
                     (Text(e.allDay ? "all day " : Self.eventClock(e, day)) + Text(e.title).foregroundColor(Kit.ink).fontWeight(.medium))
                         .font(.nx(size: 11.5)).foregroundStyle(Kit.muted).lineLimit(1)
                         .padding(.leading, 7).padding(.vertical, 2)

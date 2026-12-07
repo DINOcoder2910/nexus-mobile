@@ -44,18 +44,23 @@ struct CaptureSheet: View {
     private var canIdea: Bool { parent == nil }
     private var hasFacts: Bool { parsed.kind == .task && (parsed.facts.due != nil || !parsed.facts.planEntries.isEmpty || parsed.facts.est != nil) }
     private var guess: Ideas.CaptureKind { Ideas.captureKind(title, hasFacts: hasFacts) }
-    private var kind: String { photo != nil ? "idea" : (kindPick ?? guess.kind) }
-    private var isIdea: Bool { canIdea && kind == "idea" && (photo != nil || !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty) }
-    private var canAdd: Bool { isIdea || (parsed.kind == .task && parsed.ok) }
+    private var kind: String { kindPick == "keep" ? "keep" : photo != nil ? "idea" : (kindPick ?? guess.kind) }
+    private var hasWords: Bool { photo != nil || !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private var isIdea: Bool { canIdea && kind == "idea" && hasWords }
+    /// Keep (Dec 2026): to the second brain (`brain/`), sorted by Claude on the G14 (nexus `nexusclaude.js`)
+    private var isKeep: Bool { canIdea && kind == "keep" && hasWords }
+    private var isNote: Bool { isIdea || isKeep }
+    private var canAdd: Bool { isNote || (parsed.kind == .task && parsed.ok) }
 
     /// Task | Idea, over the card
     private var kindSwitch: some View {
-        Picker("Task or idea", selection: Binding(get: { kind }, set: { k in kindPick = k; if k == "task" { photo = nil; photoItem = nil } })) {
+        Picker("Task, idea or keep", selection: Binding(get: { kind }, set: { k in kindPick = k; if k == "task" { photo = nil; photoItem = nil } })) {
             Label("Task", systemImage: "checkmark").tag("task")
             Label("Idea", systemImage: "lightbulb").tag("idea")
+            Label("Keep", systemImage: "bookmark").tag("keep")
         }
         .pickerStyle(.segmented)
-        .frame(maxWidth: 220)
+        .frame(maxWidth: 320)
         .accessibilityIdentifier("capture-kind")
     }
 
@@ -63,7 +68,7 @@ struct CaptureSheet: View {
     private var ideaCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("Add an idea").font(.nx(.subheadline)).foregroundStyle(Kit.faint)
+                Text(isKeep ? "Keep" : "Add an idea").font(.nx(.subheadline)).foregroundStyle(Kit.faint)
                 Text(guess.kind == "idea" ? guess.text : title.trimmingCharacters(in: .whitespacesAndNewlines)).foregroundColor(Kit.ink)
             }
             .font(.nx(size: 18, .semibold))
@@ -79,8 +84,9 @@ struct CaptureSheet: View {
                 }
                 .accessibilityIdentifier("capture-photo")
             }
-            Text(photo == nil ? "Goes to Ideas. Claude sorts it into a topic." : "Goes to Ideas with the photo (kept in Capture). Claude sorts it into a topic.")
+            Text(noteLine)
                 .font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                .accessibilityIdentifier(isKeep ? "capture-keep" : "capture-idea-line")
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -90,6 +96,11 @@ struct CaptureSheet: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("capture-idea")
     }
+    private var noteLine: String {
+        if isKeep { return photo == nil ? "Goes to your Brain. Claude links it to its people and topics." : "Goes to your Brain with the photo. Claude links it to its people and topics." }
+        return photo == nil ? "Goes to Ideas. Claude sorts it into a topic." : "Goes to Ideas with the photo (kept in Capture). Claude sorts it into a topic."
+    }
+
     /// the workstream of the place the sheet was opened from
     var context: String? { parent?.workstream ?? start.workstream }
 
@@ -115,11 +126,11 @@ struct CaptureSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     if canIdea && (!title.isEmpty || photo != nil) { kindSwitch }
-                    if isIdea { ideaCard } else {
+                    if isNote { ideaCard } else {
                         card
                         fields
                     }
-                    if !isIdea && (pickingDue || pickingPlan) { picker }
+                    if !isNote && (pickingDue || pickingPlan) { picker }
                     if !added.isEmpty {
                         VStack(alignment: .leading, spacing: 6) {
                             Text("Added").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.muted)
@@ -131,7 +142,7 @@ struct CaptureSheet: View {
             }
             .background(Kit.page)
             .safeAreaInset(edge: .bottom, spacing: 0) { inputBar }
-            .navigationTitle(parent != nil ? "New subtask" : isIdea ? "New idea" : "Capture")
+            .navigationTitle(parent != nil ? "New subtask" : isIdea ? "New idea" : isKeep ? "Keep" : "Capture")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(added.isEmpty ? "Cancel" : "Close") { dismiss() } }
@@ -477,7 +488,40 @@ struct CaptureSheet: View {
         focused = true
     }
 
+    /// Something to keep, into the Brain: one file in `brain/` (NexusCore `Brain.item`), the photo beside it in `brain/files/`.
+    private func addKeep() {
+        guard store.snapshot.isDataFolder, store.snapshot.readOnlyReason == nil else { store.problem = "The Brain is in the data folder: open it to keep things."; return }
+        let words = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let id = Brain.newID()
+        let day = Days.today()
+        let clock = DateFormatter()
+        clock.dateFormat = "HH:mm"
+        clock.locale = Locale(identifier: "en_US_POSIX")
+        let time = clock.string(from: Date())
+        var file: String?
+        if let photo {
+            guard let data = photo.jpegData(compressionQuality: 0.85) else { store.problem = "Couldn't save the photo."; return }
+            let rel = Brain.photoPath(day: day, id: id)
+            do { try FolderAccess.writeData(store.folder.appendingPathComponent(rel), data) }
+            catch { store.problem = "Couldn't save the photo: \(error.localizedDescription)"; return }
+            file = rel
+        }
+        let link = words.hasPrefix("http://") || words.hasPrefix("https://") ? words : nil
+        let folder = store.folder
+        let item = Brain.item(text: link == nil ? words : "", url: link, file: file, from: Device.name, day: day, time: time, id: id,
+                              exists: { FileManager.default.fileExists(atPath: folder.appendingPathComponent($0).path) })
+        do { try FolderAccess.write(folder.appendingPathComponent(item.path), item.text); store.didWrite() }
+        catch { store.problem = "Couldn't keep it: \(error.localizedDescription)"; return }
+        added.append("Kept: " + (words.isEmpty ? "Photo" : words))
+        title = ""
+        kindPick = nil
+        photo = nil
+        photoItem = nil
+        focused = true
+    }
+
     private func addIt() {
+        if isKeep { addKeep(); return }
         if isIdea { addIdea(); return }
         let p = parsed
         guard p.kind == .task, p.ok else { return }

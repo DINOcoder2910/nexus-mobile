@@ -138,6 +138,8 @@ final class OralTests: XCTestCase {
         reveal(total, "Total field")
         total.tap(); total.typeText("7")
         let max = el("oral-i-max")
+        // the Total field's keyboard can cover Max (train 3 runs 4 and 6, iPad landscape): swipe it clear first
+        if !max.isHittable { reveal(max, "Max field") }
         max.tap(); max.typeText("10")
         shot("pad-oral-add-form")
         el("oral-i-add").tap()
@@ -248,7 +250,11 @@ final class OralTests: XCTestCase {
         make.tap()
         var alert = app.alerts.firstMatch
         XCTAssertTrue(alert.waitForExistence(timeout: 5))
-        alert.textFields.firstMatch.typeText("Español")
+        // train 3 run 3: the typing came before the field had the keyboard and the notebook was made with no name: tap it first
+        let name = alert.textFields.firstMatch
+        name.tap()
+        name.typeText("Español")
+        if !(((name.value as? String) ?? "").contains("Espa")) { sleep(1); name.tap(); name.typeText("Español") }
         alert.buttons["Make"].tap()
         // above the fold once the sidebar was scrolled to New notebook…: scroll back up to it (as TutorPanelTests.openBoard)
         let nb = app.staticTexts["Español"].firstMatch
@@ -449,6 +455,8 @@ final class OralPhoneTests: XCTestCase {
         reveal(total, "Total field")
         total.tap(); total.typeText("7")
         let max = el("oral-i-max")
+        // the Total field's keyboard can cover Max (train 3 runs 4 and 6, iPad landscape): swipe it clear first
+        if !max.isHittable { reveal(max, "Max field") }
         max.tap(); max.typeText("10")
         shot("phone-oral-add-form")
         el("oral-i-add").tap()

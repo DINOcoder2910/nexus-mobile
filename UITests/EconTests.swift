@@ -115,7 +115,7 @@ final class EconTests: XCTestCase {
     func run(dark: Bool) {
         let mode = dark ? "dark" : "light"
         app = XCUIApplication()
-        app.launchArguments = ["-NexusTestEcon", "-NexusClaudeDemo"] + (dark ? ["-NexusTestDark"] : [])
+        app.launchArguments = ["-NexusTestEcon", "-NexusClaudeDemo", "-NexusTestSlowToast"] + (dark ? ["-NexusTestDark"] : [])
         app.launch()
         // a cold simulator can drop the first tap (docs/ci-lessons.md, Nov 22)
         let sample = app.buttons["Try with sample data"]
@@ -221,5 +221,35 @@ final class EconTests: XCTestCase {
         XCTAssertTrue(el("grades-teacher").waitForExistence(timeout: 5), "the item didn't open to the teacher's comment")
         sleep(1)
         shot("pad-grades-open-\(mode)")
+
+        // if Schoology has it wrong: fix the score (shown in its place, "your fix"), Undo on the bar; then hide it and show it again
+        let list = app.collectionViews["grades"].exists ? app.collectionViews["grades"].firstMatch : app.collectionViews.firstMatch
+        tap("gr-fix", "no box for the real score", in: list)
+        el("gr-fix").typeText("7")
+        // train 3 run 5: the 7 was typed before the box had the keyboard and Save saved nothing: type it again if it isn't there
+        if !(((el("gr-fix").value as? String) ?? "").contains("7")) { sleep(1); el("gr-fix").tap(); el("gr-fix").typeText("7") }
+        tap("gr-fix-save", "no Save for the real score", in: list)
+        // train 3 run 7: the first tap on Save only ended the typing (the 7 stayed in the box, unsaved): tap it again
+        var saves = 1
+        while !el("gr-fixed").waitForExistence(timeout: 4) && el("gr-fix-save").exists && saves < 3 { el("gr-fix-save").tap(); saves += 1 }
+        XCTAssertTrue(el("gr-fixed").waitForExistence(timeout: 10), "the fixed score isn't marked as his")
+        XCTAssertTrue(app.staticTexts["7 / 7"].firstMatch.exists, "the fixed score isn't shown in Schoology's place")
+        sleep(1)
+        shot("pad-grades-fixed-\(mode)")
+        // the score's keyboard can still be up, over the bar (train 3 run 4: "Failed to scroll to visible" on Undo)
+        let hide = app.keyboards.buttons["Hide keyboard"].firstMatch
+        // a tap at its middle: XCUITest can't "scroll to visible" a keyboard key (train 3 run 6, kAXErrorCannotComplete)
+        if hide.exists { hide.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(1) }
+        let undo = app.buttons["Undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo after fixing a score")
+        undo.tap()
+        XCTAssertTrue(el("gr-fixed").waitForNonExistence(timeout: 10), "Undo left the fix on")
+        tap("gr-hide", "no Hide it", in: list)
+        XCTAssertTrue(el("gr-hidden").waitForExistence(timeout: 10), "no word of a hidden item")
+        XCTAssertFalse(app.staticTexts["Unit 3 test (macro)"].firstMatch.exists, "the hidden item is still listed")
+        shot("pad-grades-hidden-\(mode)")
+        tap("gr-hidden", "no Show for the hidden ones", in: list)
+        tap("gr-show", "no Show it again", in: list)
+        XCTAssertTrue(el("gr-hidden").waitForNonExistence(timeout: 10), "Show it again left it hidden")
     }
 }

@@ -212,6 +212,7 @@ extension BoardController {
         canvas.drawing = ledger.drawing(st.strokes, offset: offset)
         strokeCount = canvas.drawing.strokes.count
         shifting = false
+        noteInk()
         rebuildItems()
         growIfNeeded()
     }

@@ -56,20 +56,45 @@ extension BoardController {
         // the markscheme at once (finding the answer reads both PDFs, which can take a moment), then at the answer once it is found
         showClean(ms, title: "Markscheme")
         refreshExtraButtons()
-        let folder = root
         Task { [weak self] in
-            let map = await Task.detached(priority: .userInitiated) { try? SharedBackend.shared.call("sheetMap", [("path", .string(pdf))], folder: folder) }.value
-            guard let self, let a = MarkschemeAt.answer(map, page: at.page, y: at.y) else { return }
-            let pane = (self.split?.side as? UINavigationController)?.viewControllers.first as? PdfPaneController
-                ?? ((self.presentedViewController as? UINavigationController)?.viewControllers.first as? PdfPaneController)
-            if let pane, pane.url.standardizedFileURL == self.root.appendingPathComponent(a.path).standardizedFileURL {
-                pane.title = "Markscheme at \(BankRow.qName(a.q))"
-                pane.go(page: a.page, y: a.y)
-            } else if pane != nil, self.split != nil {
-                // the answers are in another file (the end of the paper itself): that one, at the answer
-                self.showClean(a.path, title: "Markscheme at \(BankRow.qName(a.q))", page: a.page, y: a.y)
-            }
-            self.refreshExtraButtons()
+            guard let self, let map = await self.sheetMap(pdf), let a = MarkschemeAt.answer(map, page: at.page, y: at.y) else { return }
+            self.moveMarkscheme(to: a)
+        }
+    }
+
+    /// The paper's sheet map (the laptop's backend reads both PDFs, which can take a moment), kept for the board.
+    func sheetMap(_ pdf: String) async -> JSONValue? {
+        if let m = sheetMaps[pdf] { return m }
+        let folder = root
+        let map = await Task.detached(priority: .userInitiated) { try? SharedBackend.shared.call("sheetMap", [("path", .string(pdf))], folder: folder) }.value
+        if let map { sheetMaps[pdf] = map }
+        return map
+    }
+
+    /// The markscheme beside the board, at an answer: the pane moves there (or shows the file the answers are in).
+    func moveMarkscheme(to a: MarkschemeAt.Answer) {
+        let pane = (split?.side as? UINavigationController)?.viewControllers.first as? PdfPaneController
+            ?? ((presentedViewController as? UINavigationController)?.viewControllers.first as? PdfPaneController)
+        if let pane, pane.url.standardizedFileURL == root.appendingPathComponent(a.path).standardizedFileURL {
+            pane.title = "Markscheme at \(BankRow.qName(a.q))"
+            pane.go(page: a.page, y: a.y)
+        } else if pane != nil, split != nil {
+            // the answers are in another file (the end of the paper itself): that one, at the answer
+            showClean(a.path, title: "Markscheme at \(BankRow.qName(a.q))", page: a.page, y: a.y)
+        }
+        markschemeQ = a.q
+        refreshExtraButtons()
+    }
+
+    /// The board scrolled to another question while its markscheme is open beside it: the markscheme follows, to that answer
+    /// (the laptop's "This question", without the press).
+    func markschemeFollow() {
+        guard !sittingLocksMarkscheme, let pdf = paperOfBoard, let ms = markschemeOf(pdf), showingInSide(ms),
+              let id = pdfs.first(where: { BoardLinks.resolve(path, $0.value.item.src ?? "") == pdf })?.key,
+              let at = MarkschemeAt.spot(pdfs[id]?.segments ?? [], visible: visibleBoard) else { return }
+        Task { [weak self] in
+            guard let self, let map = await self.sheetMap(pdf), let a = MarkschemeAt.answer(map, page: at.page, y: at.y), a.q != self.markschemeQ else { return }
+            self.moveMarkscheme(to: a)
         }
     }
 

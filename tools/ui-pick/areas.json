@@ -57,7 +57,7 @@
       "Sources/Screens/TasksView.swift",
       "Sources/Common/{TaskRow,TaskDetailView,CaptureSheet,TaskActivitySection,TaskFilesUI,PanelChecklist,UndoBar}.swift",
       "Sources/Writing/AddTaskSheet.swift",
-      "NC/{TaskEditor,TaskFields,TaskFile,TaskFiles,TaskLenses,TaskActivity,CaptureParse,Cards,Reminders}.swift",
+      "NC/{TaskEditor,TaskFields,TaskFile,TaskFiles,TaskLenses,TaskActivity,CaptureParse,Cards,Reminders,Brain}.swift",
       "NC/Resources/activitycore.js"
     ],
     "rustcore": [

@@ -6,7 +6,7 @@ import NexusCore
 /// A class's grades from Schoology on the iPad and iPhone (Dec 3 2026), the laptop's subject Grades tab: each course's grading
 /// periods with their grade, then every graded item (score, grade, category, due day) opening to the teacher's comment, your notes
 /// and copies of the test. The data is `<subject>/grades/grades.yaml`, read from Schoology on the laptop; the laptop's backend
-/// (nexus `desktop/backend` grades.rs: `grades`, `gradeNote`, `gradeAttach`) reads and writes it here too, through NexusCore
+/// (nexus `desktop/backend` grades.rs: `grades`, `gradeNote`, `gradeAttach`, `gradeOwn` for a fixed score or a hidden item) reads and writes it here too, through NexusCore
 /// SharedBackend, so notes and copies keep the file's comments and order and a later read from Schoology never touches them.
 enum Grades {
     static func has(_ store: NexusStore, _ w: Workstream) -> Bool {
@@ -35,6 +35,18 @@ enum Grades {
         if let s = Double(text(i["score"])), let m = Double(text(i["max"])), m > 0 { return "\((s / m * 1000).rounded() / 10)%" }
         return ""
     }
+    /// hidden by him (`hidden: true`): left out of the list until "Show"
+    static func hidden(_ i: JSONValue) -> Bool { i["hidden"]?.bool == true || text(i["hidden"]) == "true" }
+    /// the item as he says it is: his `fixed` score in place of Schoology's (the laptop's `ownItem`)
+    static func own(_ i: JSONValue) -> JSONValue {
+        guard isNum(i["fixed"]), case .object(var pairs) = i else { return i }
+        let f = i["fixed"]!
+        let ib = ibScale(i)
+        pairs.removeAll { $0.0 == "score" || $0.0 == "grade" }
+        pairs.append(("score", f))
+        if ib { pairs.append(("grade", .string(text(f)))) }
+        return .object(pairs)
+    }
 }
 
 struct GradesView: View {
@@ -46,6 +58,7 @@ struct GradesView: View {
     @State private var preview: URL?
     @State private var attachTo: [(String, JSONValue)]?
     @State private var picking = false
+    @State private var showHidden = false
 
     var body: some View {
         List {
@@ -61,7 +74,7 @@ struct GradesView: View {
             }
         }
         .accessibilityIdentifier("grades")
-        .task { await load() }
+        .task(id: store.snapshot.loadedAt) { await load() } // again after Undo on the bar
         .onAppear { Task { await load() } }
         .quickLookPreview($preview)
         .fileImporter(isPresented: $picking, allowedContentTypes: [.pdf, .image, .item], allowsMultipleSelection: true) { r in
@@ -106,7 +119,16 @@ struct GradesView: View {
         ForEach(Array(periods.enumerated()), id: \.offset) { _, p in
             Section {
                 if let c = p["comment"]?.string, !c.isEmpty { Label(c, systemImage: "text.bubble").font(.nx(.callout)) }
-                ForEach(Array((p["items"]?.array ?? []).enumerated()), id: \.offset) { _, i in item(co, p, i) }
+                let all = p["items"]?.array ?? []
+                let hid = all.filter(Grades.hidden).count
+                ForEach(Array(all.filter { showHidden || !Grades.hidden($0) }.enumerated()), id: \.offset) { _, i in item(co, p, i) }
+                if hid > 0 {
+                    Button { withAnimation(Kit.snap) { showHidden.toggle() } } label: {
+                        Text(showHidden ? "Leave the hidden ones out" : "\(hid) hidden · Show").font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("gr-hidden")
+                }
             } header: {
                 HStack {
                     SectionTitle(title: p["name"]?.string ?? "")
@@ -136,6 +158,8 @@ struct GradesView: View {
     private func item(_ co: JSONValue, _ p: JSONValue, _ i: JSONValue) -> some View {
         let key = "\(Grades.text(co["id"]))|\(p["name"]?.string ?? "")|\(Grades.text(i["id"]))"
         let on = open == key
+        let mine = Grades.own(i)
+        let fixed = Grades.isNum(i["fixed"])
         Button { withAnimation(Kit.snap) { open = on ? nil : key } } label: {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -146,8 +170,14 @@ struct GradesView: View {
                 Spacer()
                 if !(i["comment"]?.string ?? "").isEmpty { Image(systemName: "text.bubble").font(.caption).foregroundStyle(Kit.muted) }
                 if !(i["notes"]?.string ?? "").isEmpty { Image(systemName: "pencil").font(.caption).foregroundStyle(Kit.muted) }
-                if !Grades.ibScale(i) { Text(Grades.score(i)).font(.nx(.callout)).foregroundStyle(Kit.muted).monospacedDigit() }
-                Text(Grades.grade(i)).font(.nx(.body, .semibold)).monospacedDigit().accessibilityIdentifier("grades-grade")
+                if Grades.hidden(i) { Text("hidden").font(.nx(.caption)).foregroundStyle(Kit.faint) }
+                if fixed {
+                    Text("your fix").font(.nx(.caption, .medium)).foregroundStyle(Theme.accent)
+                        .padding(.horizontal, 6).padding(.vertical, 2).background(Kit.accentWash, in: Capsule())
+                        .accessibilityIdentifier("gr-fixed")
+                }
+                if !Grades.ibScale(mine) { Text(Grades.score(mine)).font(.nx(.callout)).foregroundStyle(Kit.muted).monospacedDigit() }
+                Text(Grades.grade(mine)).font(.nx(.body, .semibold)).monospacedDigit().accessibilityIdentifier("grades-grade")
             }
             .contentShape(Rectangle()) // a plain button takes taps only on what it draws: the gap between title and grade too
         }
@@ -169,11 +199,51 @@ struct GradesView: View {
                     .font(.nx(.callout))
                     .disabled(store.snapshot.readOnlyReason != nil)
                     .accessibilityIdentifier("grades-attach")
+                wrong(co, p, i)
             }
             .padding(.vertical, 4)
             .accessibilityElement(children: .contain) // its own id, the comment keeps "grades-teacher"
             .accessibilityIdentifier("grades-open")
         }
+    }
+
+    /// "If Schoology has it wrong": the real score (kept across reads, shown in place of Schoology's) and Hide / Show, each with Undo
+    /// on the bar (the laptop's Grades `gradeOwn`).
+    @ViewBuilder
+    private func wrong(_ co: JSONValue, _ p: JSONValue, _ i: JSONValue) -> some View {
+        let title = i["title"]?.string ?? "it"
+        let fixed = Grades.isNum(i["fixed"])
+        Text("If Schoology has it wrong").font(.nx(.caption, .medium)).foregroundStyle(Kit.muted).padding(.top, 4)
+        HStack(spacing: 8) {
+            FixScore(now: fixed ? Grades.text(i["fixed"]) : "", outOf: Grades.text(i["max"])) { v in
+                Task { await own(at(co, p, i), [("fixed", .string(v))], v.isEmpty ? "Back to Schoology's score: \(title)" : "Score fixed to \(v): \(title)") }
+            }
+            if fixed {
+                Button("Use Schoology's") { Task { await own(at(co, p, i), [("fixed", .string(""))], "Back to Schoology's score: \(title)") } }
+                    .font(.nx(.callout)).buttonStyle(.borderless).accessibilityIdentifier("gr-unfix")
+            }
+        }
+        if Grades.hidden(i) {
+            Button { Task { await own(at(co, p, i), [("hidden", .bool(false))], "Shown again: \(title)") } } label: { Label("Show it again", systemImage: "eye") }
+                .font(.nx(.callout)).buttonStyle(.borderless).accessibilityIdentifier("gr-show")
+        } else {
+            Button { Task { await own(at(co, p, i), [("hidden", .bool(true))], "Hidden: \(title)") } } label: { Label("Hide it", systemImage: "eye.slash") }
+                .font(.nx(.callout)).buttonStyle(.borderless).accessibilityIdentifier("gr-hide")
+        }
+    }
+
+    /// His say on one item; the grades file before and after go on the Undo bar.
+    private func own(_ at: [(String, JSONValue)], _ what: [(String, JSONValue)], _ message: String) async {
+        guard store.snapshot.readOnlyReason == nil, let rel = data?["path"]?.string else { return } // the grades file, from the read
+        let url = store.folder.appendingPathComponent(rel)
+        let before = (try? FolderAccess.read(url)) ?? ""
+        do {
+            _ = try await Task.detached { [folder = store.folder] in try SharedBackend.shared.call("gradeOwn", at + what, folder: folder) }.value
+            let after = (try? FolderAccess.read(url)) ?? ""
+            store.toast = NexusStore.Toast(message: message, change: Change(file: rel, before: before, after: after, message: message))
+            store.didWrite()
+            await load()
+        } catch { problem = "That wasn't saved: \(error)" }
     }
 
     private func notes(_ value: String, _ place: String, at: [(String, JSONValue)]) -> some View {
@@ -205,6 +275,33 @@ struct GradesView: View {
             store.didWrite()
             await load()
         } catch { problem = "The copy wasn't added: \(error)" }
+    }
+}
+
+/// The real score: typed and saved on Done (empty is no change; "Use Schoology's" takes a fix off).
+private struct FixScore: View {
+    let now: String
+    let outOf: String
+    let save: (String) -> Void
+    @State private var text = ""
+    var body: some View {
+        HStack(spacing: 4) {
+            TextField(now.isEmpty ? "The real score, like 18" : now, text: $text)
+                .font(.nx(.callout)).keyboardType(.decimalPad).submitLabel(.done)
+                .frame(maxWidth: 190)
+                .onSubmit { done() }
+                .accessibilityIdentifier("gr-fix")
+            if !outOf.isEmpty { Text("/ \(outOf)").font(.nx(.callout)).foregroundStyle(Kit.faint) }
+            if !text.trimmingCharacters(in: .whitespaces).isEmpty {
+                Button("Save") { done() }.font(.nx(.callout, .medium)).buttonStyle(.borderless).accessibilityIdentifier("gr-fix-save")
+            }
+        }
+    }
+    private func done() {
+        let v = text.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: ",", with: ".")
+        guard !v.isEmpty, Double(v) != nil, v != now else { return }
+        text = ""
+        save(v)
     }
 }
 

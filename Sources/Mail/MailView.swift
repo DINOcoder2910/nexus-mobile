@@ -494,6 +494,9 @@ struct MailReader: View {
     /// Make a task: the line in the box (a deadline the email names already in it), while the box is up
     @State private var taskLine = ""
     @State private var makingTask = false
+    /// Catch me up: Claude's reading of the whole conversation (nil: not asked), and while it reads
+    @State private var catchUp: String?
+    @State private var catchingUp = false
     @Environment(NexusStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
@@ -506,6 +509,15 @@ struct MailReader: View {
             VStack(alignment: .leading, spacing: 12) {
                 if let c = convo {
                     header(c)
+                    if c.messages.filter({ !$0.draft }).count >= MailCatchUp.least && catchUp == nil {
+                        Button { Task { await catchMeUp(c) } } label: {
+                            Label(catchingUp ? "Reading…" : "Catch me up", systemImage: "sparkles").font(.nx(.callout, .medium))
+                        }
+                        .buttonStyle(.bordered).tint(Theme.claude)
+                        .disabled(catchingUp)
+                        .accessibilityIdentifier("mail-catchup-btn")
+                    }
+                    if let text = catchUp { MailCatchUpCard(text: text) { catchUp = nil } }
                     if let r = read, !r.isEmpty {
                         MailClaudeCard(read: r, busy: busy, add: { ids in Task { await accept(ids) } }, dismiss: { Task { await dismissAll() } })
                     }
@@ -549,6 +561,15 @@ struct MailReader: View {
         .task(id: id) { await load(); await loadRead() }
         .onChange(of: mail.version) { _, _ in Task { await load() } }
         .accessibilityIdentifier("mail-thread")
+    }
+
+    /// Catch me up: Claude reads the whole conversation (MailCatchUp); a toast says when it couldn't
+    private func catchMeUp(_ c: MailBox.Conversation) async {
+        guard !catchingUp else { return }
+        catchingUp = true
+        defer { catchingUp = false }
+        do { catchUp = try await MailCatchUp.ask(c, folder: store.folder) }
+        catch { store.toast = .init(message: "Claude couldn't read it: \(error)") }
     }
 
     @ViewBuilder private func header(_ c: MailBox.Conversation) -> some View {

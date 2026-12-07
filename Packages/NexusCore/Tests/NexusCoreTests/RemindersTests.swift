@@ -30,7 +30,42 @@ final class RemindersTests: XCTestCase {
         XCTAssertEqual(first.minute, 8 * 60 + 30)
         XCTAssertEqual(first.title, "3 deadlines: 1 today, 1 tomorrow, 1 key date ahead")
         XCTAssertEqual(first.body, "Today: Physics lab report\nTomorrow: ★ Spanish oral\nKey dates: EE draft in 3 days")
-        XCTAssertEqual(r.filter { $0.kind == .deadline }.map(\.day), [today, Days.add(today, 1), Days.add(today, 2), Days.add(today, 3)])
+        // each deadline once on this device: the oral was in today's (as tomorrow), the EE draft's key date too, then once more
+        // the day before it is due (the laptop's dk: then dl:), so no digest on the 2nd day and none on the 4th
+        XCTAssertEqual(r.filter { $0.kind == .deadline }.map(\.day), [today, Days.add(today, 2)])
+        XCTAssertEqual(r[0].keys.count, 3)
+        // a digest already shown here is not told again when the notices are worked out after it
+        let later = Reminders.plan(DataFolder.load(dir), today: Days.add(today, 1), nowMinute: 7 * 60, settings: ReminderSettings(), told: Set(r[0].keys))
+        XCTAssertEqual(later.filter { $0.kind == .deadline }.map(\.day), [Days.add(today, 2)])
+    }
+
+    func testAPlanAfterMidnightIsTheNightAfter() throws {
+        try add("Night revision", plan: [PlanEntry(day: today, time: "00:30")])
+        let r = Reminders.plan(DataFolder.load(dir), today: today, nowMinute: 20 * 60, settings: ReminderSettings(), dayStartHour: 4)
+        XCTAssertEqual(r.map(\.id), ["pl:\(Days.add(today, 1)) 00:30"])
+        XCTAssertEqual(r[0].day, Days.add(today, 1))
+        XCTAssertEqual(r[0].minute, 20)
+        // just after midnight, on the clock's next day, it is still coming
+        let late = Reminders.plan(DataFolder.load(dir), today: Days.add(today, 1), nowMinute: 5, settings: ReminderSettings(), dayStartHour: 4)
+        XCTAssertEqual(late.map(\.id), ["pl:\(Days.add(today, 1)) 00:30"])
+    }
+
+    func testATasksOwnReminderComesAtItsTime() throws {
+        let id = try add("Email Ms Settle", due: Days.add(today, 1))
+        let file = dir.appendingPathComponent("inbox.yaml")
+        var text = try String(contentsOf: file, encoding: .utf8)
+        text = text.replacingOccurrences(of: "title: Email Ms Settle", with: "title: Email Ms Settle\n    remind: ['\(today) 18:00', 'not a time']")
+        try text.write(to: file, atomically: true, encoding: .utf8)
+        let s = DataFolder.load(dir)
+        XCTAssertEqual(s.tasks[id]?.remind, ["\(today) 18:00"])
+        var settings = ReminderSettings()
+        settings.deadlines = false
+        let r = Reminders.plan(s, today: today, nowMinute: 9 * 60, settings: settings)
+        XCTAssertEqual(r.map(\.id), ["rm:\(id):\(today) 18:00"])
+        XCTAssertEqual(r[0].kind, .remind)
+        XCTAssertEqual(r[0].minute, 18 * 60)
+        XCTAssertEqual(r[0].body, "Reminder · due tomorrow")
+        XCTAssertTrue(Reminders.plan(s, today: today, nowMinute: 18 * 60 + 1, settings: settings).isEmpty, "past: not scheduled again")
     }
 
     func testTodaysDigestIsLeftOutOnceItsTimeHasPassed() throws {

@@ -1,4 +1,5 @@
 import Foundation
+import NexusRust
 
 /// Recordings: an in-person meeting, a class, a call or a screen, recorded on one device, turned into words on that device, then read
 /// by Claude, who prepares a title, a subject, a summary, tasks and dates. Nothing is filed until the user accepts it (review first,
@@ -193,6 +194,7 @@ public enum Recordings {
 
     /// A pin's kind as the buttons and the summary say it.
     public static func pinLabel(_ kind: String) -> String {
+        if let v = core("pinLabel", [("kind", .string(kind))])?.string { return v }
         switch kind {
         case "lost": return "Lost me"
         case "exam": return "Exam tip"
@@ -230,6 +232,7 @@ public enum Recordings {
 
     /// At most 140 characters, cut at a word with "…".
     public static func pinSaid(_ text: String) -> String {
+        if let v = core("pinSaid", [("text", .string(text))])?.string { return v }
         let t = text.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
         if t.count <= 140 { return t }
         var cut = String(t.prefix(139))
@@ -519,9 +522,20 @@ public enum Recordings {
         public var examples: [String]
         /// Markdown: how the teacher explains it (methods, words they use, what they stress, mistakes they warn about).
         public var teaching: String
-        public init(unit: String? = nil, taught: String, examples: [String] = [], teaching: String) {
-            self.unit = unit; self.taught = taught; self.examples = examples; self.teaching = teaching
+        /// Flashcards for revising it (as the laptop's, Dec 2): ticked ones go into the subject's "From classes" deck on Accept.
+        public var cards: [Card] = []
+        public init(unit: String? = nil, taught: String, examples: [String] = [], teaching: String, cards: [Card] = []) {
+            self.unit = unit; self.taught = taught; self.examples = examples; self.teaching = teaching; self.cards = cards
         }
+    }
+
+    /// A flashcard Claude made from a class; `take` false when unticked on the review.
+    public struct Card: Equatable, Sendable, Identifiable {
+        public var id: String { front }
+        public var front: String
+        public var back: String
+        public var take: Bool
+        public init(front: String, back: String, take: Bool = true) { self.front = front; self.back = back; self.take = take }
     }
 
     /// What Claude says about a pinned moment: what was happening then (for "lost", a short explanation of that part).
@@ -551,6 +565,8 @@ public enum Recordings {
         public var made: String?
         /// Take the subject's teaching note too (a class only).
         public var takeTeaching: Bool
+        /// Accept puts a class on a page in its subject's notebook (unticked: not).
+        public var takeBoard = true
 
         public init(title: String, subject: String? = nil, people: [String] = [], speakers: [String: String] = [:], summary: String,
                     decisions: [String] = [], tasks: [ProposedTask] = [], dates: [ProposedDate] = [], classNotes: ClassNotes? = nil,
@@ -583,8 +599,14 @@ public enum Recordings {
                 return ProposedDate(what: w, date: d, time: tm, at: e["at"].flatMap(Recordings.seconds), take: e["take"]?.bool ?? true)
             }
             if let c = v["class"], case .object = c, let taught = c["taught"]?.string, !taught.isEmpty {
+                var cards: [Card] = []
+                for e in c["cards"]?.array ?? [] {
+                    let f: String = (e["front"]?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                    let b: String = (e["back"]?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !f.isEmpty && !b.isEmpty { cards.append(Card(front: f, back: b, take: e["take"]?.bool != false)) }
+                }
                 classNotes = ClassNotes(unit: c["unit"]?.string.flatMap { $0.isEmpty ? nil : $0 }, taught: taught,
-                                        examples: (c["examples"]?.array ?? []).compactMap { $0.string }, teaching: c["teaching"]?.string ?? "")
+                                        examples: (c["examples"]?.array ?? []).compactMap { $0.string }, teaching: c["teaching"]?.string ?? "", cards: cards)
             } else {
                 classNotes = nil
             }
@@ -597,6 +619,7 @@ public enum Recordings {
             model = v["model"]?.string
             made = v["made"]?.string
             takeTeaching = v["takeTeaching"]?.bool ?? true
+            takeBoard = v["takeBoard"]?.bool ?? true
         }
 
         public var json: JSONValue {
@@ -623,8 +646,18 @@ public enum Recordings {
                 var e: [(String, JSONValue)] = []
                 if let u = c.unit { e.append(("unit", .string(u))) }
                 e += [("taught", .string(c.taught)), ("examples", .array(c.examples.map { .string($0) })), ("teaching", .string(c.teaching))]
+                if !c.cards.isEmpty {
+                    var cs: [JSONValue] = []
+                    for k in c.cards {
+                        var x: [(String, JSONValue)] = [("front", .string(k.front)), ("back", .string(k.back))]
+                        if !k.take { x.append(("take", .bool(false))) }
+                        cs.append(.object(x))
+                    }
+                    e.append(("cards", .array(cs)))
+                }
                 o.append(("class", .object(e)))
                 if !takeTeaching { o.append(("takeTeaching", .bool(false))) }
+                if !takeBoard { o.append(("takeBoard", .bool(false))) }
             }
             if !moments.isEmpty {
                 o.append(("moments", .array(moments.map { .object([("at", .number(Recordings.r1($0.at))), ("kind", .string($0.kind)), ("what", .string($0.what))]) })))
@@ -668,7 +701,9 @@ public enum Recordings {
     - "class": only for a class, else null: {"unit"?: the Study unit or topic code if you can tell, "taught": markdown of what was \
     taught in order, "examples": the worked examples and questions used (one string each, with the numbers), "teaching": markdown \
     on HOW the teacher teaches it: their method and steps, the words and shortcuts they use, what they stress or say comes up in \
-    tests, common mistakes they warn about. A tutor will read "teaching" to explain things the way this class does.}
+    tests, common mistakes they warn about. A tutor will read "teaching" to explain things the way this class does. "cards": 4 to 12 \
+    flashcards for revising what was taught, each {"front": a question or prompt, "back": the answer in a line or two}: definitions, \
+    key facts, steps of a method, the teacher's exam tips; only what the class actually covered.}
     - "moments": one for each pinned moment you are given, in order, each {"at": "mm:ss", "kind": its kind, "what": one or two \
     sentences on what was being said or shown then and why it matters}. For "lost" (the user got lost there), say what that part was \
     and explain it briefly and clearly. A "homework" moment is usually a task too. [] when no moments are given.
@@ -710,6 +745,13 @@ public enum Recordings {
 
     /// The JSON object in Claude's answer (bare, or in a ``` fence, with words around it).
     public static func parseReply(_ text: String, subjects: Set<String>?) -> Proposal? {
+        // the laptop's reading of the answer (recordings.rs parse_reply), when this build's library has it
+        var args: [(String, JSONValue)] = [("text", .string(text))]
+        if let subjects { args.append(("subjects", .array(subjects.sorted().map { .string($0) }))) }
+        if hasCore {
+            guard let v = core("parseReply", args) else { return nil }
+            return Proposal(json: v, subjects: subjects)
+        }
         var t = text
         if let f = t.range(of: "```") {
             var rest = t[f.upperBound...]
@@ -756,6 +798,10 @@ public enum Recordings {
 
     /// The task's note: where it came from.
     public static func taskNote(_ t: ProposedTask, title: String, path: String) -> String {
+        var task: [(String, JSONValue)] = [("title", .string(t.title))]
+        if let at = t.at { task.append(("at", .number(at))) }
+        if let note = t.note { task.append(("note", .string(note))) }
+        if let v = core("taskNote", [("task", .object(task)), ("title", .string(title)), ("path", .string(path))])?.string { return v }
         var n = "From the recording “\(title)”" + (t.at.map { " at \(clock($0))" } ?? "") + " (\(path))."
         if let x = t.note, !x.isEmpty { n = x + "\n" + n }
         return n
@@ -765,6 +811,14 @@ public enum Recordings {
     /// `moments`: the proposal's; the "lost" ones are listed, so the tutor knows where the user got lost.
     public static func addTeaching(_ existing: String?, subjectName: String, date: String, title: String, path: String, notes c: ClassNotes,
                                    moments: [Moment] = []) -> String {
+        var notes: [(String, JSONValue)] = [("taught", .string(c.taught)), ("teaching", .string(c.teaching)), ("examples", .array(c.examples.map { .string($0) }))]
+        if let unit = c.unit { notes.append(("unit", .string(unit))) }
+        var said: [JSONValue] = []
+        for m in moments { said.append(.object([("at", .number(m.at)), ("kind", .string(m.kind)), ("what", .string(m.what))])) }
+        var args: [(String, JSONValue)] = [("subjectName", .string(subjectName)), ("date", .string(date)), ("title", .string(title)), ("path", .string(path)),
+                                           ("class", .object(notes)), ("moments", .array(said))]
+        if let existing { args.append(("existing", .string(existing))) }
+        if let v = core("addTeaching", args)?.string { return v }
         let head = "# How \(subjectName) is taught\n\nWhat each recorded class showed about how it is taught, newest first. The tutor reads this to explain things the way your class does.\n"
         var body = (existing ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if body.isEmpty { body = head.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -794,6 +848,10 @@ public enum Recordings {
         /// The teaching.md written to, and its text before (for Undo).
         public var teaching: String?
         public var teachingBefore: String?
+        /// A class's page in its subject's notebook (as the laptop's `board`), and how many flashcards went into `deck`.
+        public var board: String?
+        public var cards: Int = 0
+        public var deck: String?
 
         public init(accepted: String, device: String, subject: String?, tasks: [(id: String, file: String)] = [], teaching: String? = nil, teachingBefore: String? = nil) {
             self.accepted = accepted; self.device = device; self.subject = subject; self.tasks = tasks
@@ -803,6 +861,7 @@ public enum Recordings {
         public static func == (a: Filed, b: Filed) -> Bool {
             a.accepted == b.accepted && a.device == b.device && a.subject == b.subject && a.teaching == b.teaching
                 && a.teachingBefore == b.teachingBefore && a.tasks.map(\.id) == b.tasks.map(\.id) && a.tasks.map(\.file) == b.tasks.map(\.file)
+                && a.board == b.board && a.cards == b.cards && a.deck == b.deck
         }
 
         public init?(json v: JSONValue) {
@@ -814,6 +873,9 @@ public enum Recordings {
             }
             teaching = v["teaching"]?.string
             teachingBefore = v["teachingBefore"]?.string
+            board = v["board"]?.string
+            cards = Int(v["cards"]?.number ?? 0)
+            deck = v["deck"]?.string
         }
 
         public var json: JSONValue {
@@ -821,8 +883,30 @@ public enum Recordings {
                                             ("tasks", .array(tasks.map { .object([("id", .string($0.id)), ("file", .string($0.file))]) }))]
             if let t = teaching { o.append(("teaching", .string(t))) }
             if let b = teachingBefore { o.append(("teachingBefore", .string(b))) }
+            if let b = board { o.append(("board", .string(b))) }
+            if cards > 0 { o.append(("cards", .number(Double(cards)))); if let d = deck { o.append(("deck", .string(d))) } }
             return .object(o)
         }
+    }
+
+    // MARK: the shared core
+
+    /// One of the recording format's rules as the laptop runs it (the Rust core's recordings.rs, by name through `recordingsCall`):
+    /// nil when the answer is null, as from a library without that rule (the Swift below is then used).
+    static func core(_ name: String, _ args: [(String, JSONValue)]) -> JSONValue? {
+        guard let v = RustCore.json(recordingsCall(name: name, args: JSONValue.object(args).text)) else { return nil }
+        if case .null = v { return nil }
+        return v
+    }
+
+    /// Whether this build's library answers the recording rules (it knows the clock).
+    static let hasCore: Bool = core("clock", [("seconds", .number(75))])?.string == "1:15"
+
+    /// A moment for the core's day and stamp rules: seconds since 1970 and the zone's minutes from UTC then.
+    static func moment(_ d: Date, _ zone: TimeZone) -> [(String, JSONValue)] {
+        let unix = d.timeIntervalSince1970.rounded(.down)
+        let offset = Double(zone.secondsFromGMT(for: d) / 60)
+        return [("unix", .number(unix)), ("offset", .number(offset))]
     }
 
     // MARK: helpers
@@ -831,6 +915,7 @@ public enum Recordings {
 
     /// 75 -> "1:15", 3725 -> "1:02:05".
     public static func clock(_ seconds: Double) -> String {
+        if seconds.isFinite, let v = core("clock", [("seconds", .number(seconds))])?.string { return v }
         let s = Int(max(0, seconds.rounded(.down)))
         let h = s / 3600, m = (s % 3600) / 60, sec = s % 60
         return h > 0 ? String(format: "%d:%02d:%02d", h, m, sec) : String(format: "%d:%02d", m, sec)
@@ -878,6 +963,7 @@ public enum Recordings {
 
     /// "Sat 21 Nov 2026, 14:30" in the device's time zone (fixed English names: the Rust core writes the same).
     public static func localStamp(_ d: Date, zone: TimeZone = .current) -> String {
+        if let v = core("localStamp", moment(d, zone))?.string { return v }
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = zone; f.dateFormat = "EEE d MMM yyyy, HH:mm"
         return f.string(from: d)
@@ -885,6 +971,7 @@ public enum Recordings {
 
     /// YYYY-MM-DD in the device's time zone.
     public static func localDay(_ d: Date, zone: TimeZone = .current) -> String {
+        if let v = core("localDay", moment(d, zone))?.string { return v }
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = zone; f.dateFormat = "yyyy-MM-dd"
         return f.string(from: d)

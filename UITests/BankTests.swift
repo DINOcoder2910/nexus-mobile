@@ -1,4 +1,4 @@
-// covers: Sources/Study/{BankLibrary,BankQuestionView,BankView,BankQuestionCard,BookletPane,StudyPage,PractiseNow,CramView}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap,Sheets,Sitting}.swift, Sources/Boards/SideBySide.swift, NC/MarkschemeAt.swift, NC/PaperSitting.swift, NC/{SharedBackend,Booklets,Paper}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
+// covers: Sources/Study/{BankLibrary,BankQuestionView,BankView,PracticePaperSheet,BankQuestionCard,BookletPane,StudyPage,PractiseNow,CramView}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap,Sheets,Sitting}.swift, Sources/Boards/SideBySide.swift, NC/MarkschemeAt.swift, NC/PaperSitting.swift, NC/{SharedBackend,Booklets,Paper}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
 import XCTest
 
 /// The question bank on the iPad (Nov 23 2026), as on the laptop: Study's Question bank (the papers, Working on, the questions with their
@@ -114,8 +114,9 @@ final class BankTests: XCTestCase {
         XCTAssertTrue(reachRow("practise-review", timeout: 30), "no Review later row in Practise now")
         shot("pad-practise-now")
         // each unit's bank: a bar on its chip, and on its page how much is done with the questions not done (R3.1: the Acids paper's two)
+        // (train 3 run 6: back up at Practise now, the units card was below the rows the list builds: swipe to the chip)
         let chip = el("study-chip-R3.1")
-        XCTAssertTrue(chip.waitForExistence(timeout: 10), "no R3.1 chip")
+        XCTAssertTrue(reachRow("study-chip-R3.1", timeout: 10), "no R3.1 chip")
         XCTAssertTrue(chip.label.contains("0 of 2 bank questions done"), "the R3.1 chip doesn't say its bank: \(chip.label)")
         chip.tap()
         let facts = el("unit-bank")
@@ -130,6 +131,15 @@ final class BankTests: XCTestCase {
         XCTAssertTrue(el("cram-lede").waitForExistence(timeout: 15), "Cram didn't open")
         sleep(1)
         shot("pad-cram")
+        // a deck's weakest cards, weakest first and unscheduled, when the sample has any slipping
+        let weakest = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'cram-review-'")).firstMatch
+        if weakest.exists && weakest.isHittable {
+            weakest.tap()
+            XCTAssertTrue(app.buttons["Show answer"].waitForExistence(timeout: 10), "the weakest cards didn't open as a review")
+            shot("pad-cram-review")
+            app.buttons["Close"].firstMatch.tap()
+            XCTAssertTrue(el("cram-lede").waitForExistence(timeout: 10), "Close didn't return to Cram")
+        }
         let cramBack = app.navigationBars.buttons.matching(identifier: "BackButton").firstMatch
         (cramBack.waitForExistence(timeout: 3) ? cramBack : app.navigationBars.buttons.firstMatch).tap()
         XCTAssertTrue(reachUnits(timeout: 10), "Back didn't return to the Study page from Cram")
@@ -145,6 +155,13 @@ final class BankTests: XCTestCase {
         XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 10), "the question bank didn't open")
         sleep(2)
         shot("pad-bank")
+        // a practice paper from Claude (the laptop's Practice paper): its units and marks; not written here (it asks Claude)
+        tap("bank-practice-paper", "no practice paper from Claude in the bank")
+        XCTAssertTrue(el("practice-write").waitForExistence(timeout: 5), "the Practice paper sheet didn't open")
+        XCTAssertTrue(el("practice-marks").exists, "the Practice paper sheet has no marks")
+        shot("pad-bank-practice-paper")
+        tap("practice-cancel", "no Cancel on the Practice paper sheet")
+        XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 5), "Cancel didn't close the Practice paper sheet")
         // the card's own id doesn't come through a List row on the iPad (a9e4986), so look for its section's title and its Go on chip
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Working on'")).firstMatch.exists,
                       "no Working on (the pinned Acids paper)")
@@ -306,7 +323,9 @@ final class BankTests: XCTestCase {
             tap("sit-finish", "no Finish")
             if el("sit-q").waitForExistence(timeout: 10) {
                 let got = el("sit-got")
-                got.tap()
+                // train 3 run 7: the first tap didn't give the box the keyboard ("Neither element nor any descendant has keyboard focus")
+                var tries = 0
+                repeat { got.tap(); sleep(1); tries += 1 } while !((got.value(forKey: "hasKeyboardFocus") as? Bool) ?? false) && tries < 4
                 got.typeText("1")
                 sleep(2)
                 shot("pad-sit-mark")

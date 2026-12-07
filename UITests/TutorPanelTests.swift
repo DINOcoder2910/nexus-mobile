@@ -130,6 +130,40 @@ final class TutorPanelTests: XCTestCase {
         shot("tutor-widget-econ")
     }
 
+    /// Demos (Dec 5: the laptop's recipe banks on the iPad): the board's subject's bank first (a notebook named for Physics), found by
+    /// its words and played at once without asking Claude; then Claude's equations that change: each line written from the last, one
+    /// rewritten in place, the answer moved to a cell.
+    func testDemosAndEquationsThatChange() {
+        launch()
+        openBoard("Physics demos")
+        openTutor()
+        let demos = app.buttons["tutor-demos"].firstMatch
+        XCTAssertTrue(demos.waitForExistence(timeout: 10), "no Demos chip in the panel")
+        if !demos.isHittable { app.scrollViews.containing(.button, identifier: "tutor-demos").firstMatch.swipeLeft() }
+        demos.tap()
+        let find = app.textFields["tutor-demos-find"].firstMatch
+        XCTAssertTrue(find.waitForExistence(timeout: 5), "the Demos list didn't open")
+        sleep(1)
+        shot("tutor-demos-list")
+        find.tap()
+        find.typeText("rough slope")
+        let row = app.buttons["tutor-demo-incline-forces"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "no incline demo for 'rough slope'")
+        shot("tutor-demos-find")
+        row.tap()
+        waitForAnswer("the incline demo")
+        XCTAssertTrue(app.descendants(matching: .any)["tutor-by"].firstMatch.waitForExistence(timeout: 10), "no answered-by tag")
+        XCTAssertEqual(app.descendants(matching: .any)["tutor-by"].firstMatch.label, "Answered by Demo, no Claude")
+        shot("tutor-demo-played")
+        let box = app.descendants(matching: .any)["tutor-ask"].firstMatch
+        XCTAssertTrue(box.waitForExistence(timeout: 10), "no ask box")
+        box.tap()
+        box.typeText("Rearrange 3x + 5 = 20 for me")
+        app.buttons["Ask"].firstMatch.tap()
+        waitForAnswer("rearrange")
+        shot("tutor-equations-change")
+    }
+
     /// The ask box keeps what you typed across a pause (Nov 16: typing, stopping a few seconds and typing on lost the first part),
     /// both while the tutor is quiet and while it talks (the panel redraws with every sentence then).
     func testTypingSurvivesAPause() {

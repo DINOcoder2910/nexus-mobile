@@ -1,4 +1,4 @@
-// covers: Sources/Screens/PlannerView.swift, Sources/Calendar/**, @today, @tasks
+// covers: Sources/Screens/PlannerView.swift, Sources/Screens/PlanTools.swift, NC/TodayPlan.swift, NC/Timetable.swift, Sources/Calendar/**, @today, @tasks
 import XCTest
 import UIKit
 
@@ -27,9 +27,9 @@ class PlannerLookTests: XCTestCase {
 
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
-    func openPlanner(dark: Bool) {
+    func openPlanner(dark: Bool, with more: [String] = []) {
         app = XCUIApplication()
-        app.launchArguments = dark ? ["-NexusTestDark"] : []
+        app.launchArguments = (dark ? ["-NexusTestDark"] : []) + more
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.waitForExistence(timeout: 8) { sample.tap() }
@@ -70,6 +70,38 @@ class PlannerLookTests: XCTestCase {
         while !(bank.exists && el("bank-card").isHittable) && tries < 10 { app.scrollViews.firstMatch.swipeUp(velocity: .slow); tries += 1 }
         XCTAssertTrue(el("bank-card").exists, "no task in the bank")
         shot("look-planner-bank-\(mode)")
+    }
+
+    /// The Planner's tools from the laptop: Find time (free stretches with this device's calendars) and the Weekly review
+    func testFindTimeAndWeeklyReview() {
+        openPlanner(dark: false)
+        let tools = el("plan-tools")
+        XCTAssertTrue(tools.waitForExistence(timeout: 10), "no Plan tools in the Planner's bar")
+        tools.tap()
+        let find = app.buttons["Find time"].firstMatch
+        XCTAssertTrue(find.waitForExistence(timeout: 5), "no Find time in Plan tools")
+        find.tap()
+        XCTAssertTrue(el("find-time-want").waitForExistence(timeout: 10), "Find time didn't open")
+        XCTAssertTrue(el("find-time-slot").exists || el("find-time-none").exists, "Find time shows neither stretches nor none")
+        shot("planner-find-time")
+        app.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(tools.waitForExistence(timeout: 5), "Done didn't close Find time")
+        tools.tap()
+        let review = app.buttons["Weekly review"].firstMatch
+        XCTAssertTrue(review.waitForExistence(timeout: 5), "no Weekly review in Plan tools")
+        review.tap()
+        XCTAssertTrue(el("review-sum").waitForExistence(timeout: 20), "the Weekly review didn't open")
+        sleep(1)
+        shot("planner-weekly-review")
+        el("review-done-button").tap()
+    }
+
+    /// The school timetable (the data folder's timetable.json, typed on any device): its periods show with the events, read only
+    func testTheTimetableShowsInThePlanner() {
+        openPlanner(dark: false, with: ["-NexusTestTimetable"])
+        let period = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Form time'")).firstMatch // each event is a Button (its texts merge into the label)
+        XCTAssertTrue(period.waitForExistence(timeout: 10), "the timetable's period isn't in the Planner")
+        shot("planner-timetable")
     }
 
     func testPlannerLight() { run(dark: false) }

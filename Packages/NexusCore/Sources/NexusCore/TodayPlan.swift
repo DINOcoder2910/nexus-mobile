@@ -222,6 +222,26 @@ public enum WeekPlan {
         public var overDays: [Day] { days.filter(\.over) }
     }
 
+    /// One free stretch Find time offers: its day and its minutes from midnight.
+    public struct Slot: Equatable {
+        public var day: String
+        public var span: TodayPlan.Span
+    }
+
+    /// Find time (the laptop's improve.rs `findTime`): the free stretches of at least `minutes` in the `days` from `start`, between the
+    /// day's events and timed tasks, from 8 am (from now, today) to 10 pm; here with this device's calendars.
+    public static func findTime(_ p: Planning, start: String, now: Int, minutes: Int, days: Int = 7, events: (String) -> [TodayPlan.Span]) -> [Slot] {
+        var out: [Slot] = []
+        for i in 0..<max(1, days) {
+            let d = Days.add(start, i)
+            guard d >= p.today else { continue }
+            let busy = TodayPlan.busy(p.dayRows(on: d), on: d, events: events(d))
+            let from = d == p.today ? max(now, TodayPlan.dayFrom) : TodayPlan.dayFrom
+            for g in TodayPlan.gaps(busy, from: from, to: TodayPlan.dayTo) where g.minutes >= minutes { out.append(Slot(day: d, span: g)) }
+        }
+        return out
+    }
+
     /// `days`: how many days from `start` (the Planner's 2 days, 3 days, Week, or Month: 35).
     public static func week(_ p: Planning, start: String, now: Int, days count: Int = 7, events: (String) -> [TodayPlan.Span]) -> Week {
         let today = p.today

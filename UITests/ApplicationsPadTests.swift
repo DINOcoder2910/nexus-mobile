@@ -23,7 +23,11 @@ final class ApplicationsPadTests: XCTestCase {
     func testApplicationsOnTheIPad() {
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        if sample.waitForExistence(timeout: 10) {
+            sample.tap()
+            // train 3 run 1: the first tap, right at launch, was lost and the app stayed on "No data folder yet"
+            if sample.waitForExistence(timeout: 3) { sample.tap() }
+        }
         XCTAssertTrue(app.staticTexts["Today"].firstMatch.waitForExistence(timeout: 15), "the sidebar isn't up")
         let row = app.buttons["Applications"].firstMatch.exists ? app.buttons["Applications"].firstMatch : app.staticTexts["Applications"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10), "the sidebar has no Applications")

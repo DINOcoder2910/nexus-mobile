@@ -15,6 +15,7 @@ struct TaskDetailView: View {
     @FocusState private var titleFocused: Bool
     @State private var dueText = ""
     @State private var planText = ""
+    @State private var untilText = ""
     @State private var badDate: String?
     @State private var waitingText = ""
     @State private var tagText = ""
@@ -56,6 +57,8 @@ struct TaskDetailView: View {
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Close") { dismiss() } } }
             }
         }
+        // its own Undo bar: the window's sits under this sheet, and a tap there closes the sheet instead (train 3, Dec 6 2026)
+        .overlay(alignment: .bottom) { UndoBar().animation(.snappy, value: store.toast) }
     }
 
     /// the laptop's backend gives every task in that list with no id one (`taskIds`), here
@@ -342,19 +345,67 @@ struct TaskDetailView: View {
         .accessibilityIdentifier("panel-est")
     }
 
+    private static let week = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+
+    /// "Monday", "thu" → the short names the chips use, in the order written.
+    private static func weekDays(_ on: [String]) -> [String] {
+        var out: [String] = []
+        for d in on {
+            let short: String = String(d.lowercased().prefix(3))
+            if week.contains(short) && !out.contains(short) { out.append(short) }
+        }
+        return out
+    }
+
+    /// How often, then (weekly) the days it falls on and (any) the day it ends, as the laptop's RepeatField; each change has Undo on the bar.
     private func repeats(_ t: NexusTask) -> some View {
         let freq = t.every?.freq ?? "never"
-        return VStack(alignment: .leading, spacing: 4) {
+        let on = Self.weekDays(t.every?.on ?? [])
+        let until = t.every?.until
+        let put = { (f: String, days: [String], end: String?) in
+            store.setRepeat(t, f == "never" ? nil : NexusCore.Repeat(freq: f, on: f == "week" ? Self.week.filter { days.contains($0) } : [], until: end))
+        }
+        return VStack(alignment: .leading, spacing: 6) {
             FlowRow(spacing: 4) {
                 ForEach([("never", "Never"), ("day", "Daily"), ("weekdays", "Weekdays"), ("week", "Weekly")], id: \.0) { k, l in
-                    option(l, on: freq == k) {
-                        store.setRepeat(t, k == "never" ? nil : NexusCore.Repeat(freq: k, on: k == "week" ? (t.every?.on ?? []) : [], until: t.every?.until))
+                    option(l, on: freq == k) { if k != freq { put(k, on, k == "never" ? nil : until) } }
+                        .accessibilityIdentifier("repeat-\(k)")
+                }
+            }
+            if freq == "week" {
+                HStack(spacing: 4) {
+                    ForEach(Self.week, id: \.self) { d in
+                        option(String(d.prefix(2)).capitalized, on: on.contains(d)) {
+                            put("week", on.contains(d) ? on.filter { $0 != d } : on + [d], until)
+                        }
+                        .accessibilityIdentifier("repeat-on-\(d)")
+                        .accessibilityAddTraits(on.contains(d) ? .isSelected : [])
+                    }
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("repeat-days")
+            }
+            if freq != "never" {
+                if let u = until {
+                    HStack(spacing: 6) {
+                        Text("until \(Days.label(u))").font(.nx(.footnote)).foregroundStyle(Kit.ink)
+                        Button { put(freq, on, nil) } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Kit.faint) }
+                            .buttonStyle(.plain).accessibilityLabel("Keep repeating").accessibilityIdentifier("repeat-until-clear")
+                    }
+                    .accessibilityElement(children: .contain).accessibilityIdentifier("repeat-until")
+                } else {
+                    input($untilText, "Ends: 19 dec, end of term…", id: "repeat-until-in") {
+                        guard !untilText.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+                        if let d = readDate(untilText, due: true) { put(freq, on, String(d.prefix(10))); untilText = ""; badDate = nil }
+                        else { badDate = "repeat-until-in" }
                     }
                 }
             }
             if let r = t.every { Text(r.text).font(.nx(.footnote)).foregroundStyle(Kit.faint) }
             else if let raw = t.everyRaw { Text("As written: \(raw)").font(.nx(.footnote)).foregroundStyle(Kit.faint) }
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("panel-repeat")
     }
 
     private func waiting(_ t: NexusTask) -> some View {

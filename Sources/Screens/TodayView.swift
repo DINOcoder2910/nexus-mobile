@@ -342,7 +342,7 @@ enum TodayEvents {
     /// `past`: minutes after midnight the day runs on (Today's hours go to the app's 4 am end of day), so the next morning's early
     /// events show below 12 am, as minutes past 24:00.
     static func spans(_ cal: CalendarStore, _ day: String, past: Int = 0) -> [(start: Int, end: Int, event: CalEvent)] {
-        guard cal.eventsOnPlan && cal.canRead else { return [] }
+        guard cal.eventsOnPlan else { return [] }
         var seen = Set<String>()
         var ids = Set<String>()
         let next = Days.add(day, 1)
@@ -360,7 +360,7 @@ enum TodayEvents {
     }
 
     static func allDay(_ cal: CalendarStore, _ day: String) -> [CalEvent] {
-        guard cal.eventsOnPlan && cal.canRead else { return [] }
+        guard cal.eventsOnPlan else { return [] }
         return cal.events(on: day).filter(\.allDay)
     }
 }

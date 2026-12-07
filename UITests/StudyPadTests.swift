@@ -1,4 +1,4 @@
-// covers: Sources/Study/{StudyTools,StudyLibrary,ReviewView,UploadSheet,SheetsBrowser,StudyPage,PracticeView,StudyViews,UnitsUpdate}.swift, NC/{StudyDeck,StudyFSRS,StudyReviewFile,StudySession,StudySheets,StudyUnits,StudyUpload,Review,Cards,Chem,Tools}.swift, Sources/Tutor/TutorDrawer.swift, Resources/Tools/**, @rustcore
+// covers: Sources/Study/{StudyTools,StudyLibrary,ReviewView,UploadSheet,SheetsBrowser,StudyPage,ExamReadiness,PracticeView,StudyViews,UnitsUpdate}.swift, NC/{StudyDeck,StudyFSRS,StudyReviewFile,StudySession,StudySheets,StudyUnits,StudyUpload,Review,Cards,Chem,Tools}.swift, Sources/Tutor/TutorDrawer.swift, Resources/Tools/**, @rustcore
 import XCTest
 
 /// Study on the iPad (Nov 16 2026): a chemistry workstream's Study page (units, Memorize, tools, the practice sheets beside them), a
@@ -77,8 +77,14 @@ final class StudyPadTests: XCTestCase {
     func reachUpdate() -> Bool {
         let b = el("units-update-open")
         var n = 0
+        // the Study page's own list: the one holding the units card (train 3 run 1: index 1 became Practice sheets' list)
+        var page = app.collectionViews.element(boundBy: 1)
+        let probe = el("study-theme-R1")
+        if probe.exists {
+            let p = CGPoint(x: probe.frame.midX, y: probe.frame.midY)
+            if let i = app.collectionViews.allElementsBoundByIndex.lastIndex(where: { $0.frame.contains(p) }) { page = app.collectionViews.element(boundBy: i) }
+        }
         while !(b.exists && b.isHittable) && n < 12 {
-            let page = app.collectionViews.element(boundBy: 1)
             let down = !b.exists || b.frame.midY < page.frame.midY
             let from = page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: down ? 0.35 : 0.65))
             from.press(forDuration: 0.05, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: down ? 0.65 : 0.35)))
@@ -92,14 +98,15 @@ final class StudyPadTests: XCTestCase {
     /// (train 2 run 4): swipe the sheet's own list until the row can be tapped
     func reachSheetRow(_ id: String) -> Bool {
         let row = el(id)
-        let theme = el("units-update-theme-S1")
-        _ = el("units-update-save").waitForExistence(timeout: 8)
+        let save = el("units-update-save")
+        _ = save.waitForExistence(timeout: 8)
         var n = 0
         while !(row.exists && row.isHittable) && n < 10 {
-            let probe = row.exists ? row : theme
+            // the sheet's own list: the one just under its Save button (train 3 run 3: a built row below the sheet's edge
+            // pointed at the Study page's list behind the sheet, so the swipes moved the page and never the sheet)
             var list = app.collectionViews.allElementsBoundByIndex.last ?? app.collectionViews.firstMatch
-            if probe.exists {
-                let p = CGPoint(x: probe.frame.midX, y: probe.frame.midY)
+            if save.exists {
+                let p = CGPoint(x: save.frame.midX - 40, y: save.frame.maxY + 60)
                 if let i = app.collectionViews.allElementsBoundByIndex.lastIndex(where: { $0.frame.contains(p) }) { list = app.collectionViews.element(boundBy: i) }
             }
             if row.exists && row.frame.midY < list.frame.midY { list.swipeDown(velocity: .slow) } else { list.swipeUp(velocity: .slow) }
@@ -134,6 +141,7 @@ final class StudyPadTests: XCTestCase {
             print("UISTEP save exists: \(el("units-update-save").exists) cancel: \(el("units-update-cancel").exists)")
         }
         XCTAssertTrue(sheetRow.exists, "the sheet has no R1.2 row")
+        XCTAssertTrue(el("units-update-claude").exists, "the sheet has no Ask Claude from my notes")
         // whatever R1.2 is, set it to another status
         let to = el("units-update-R1.2-done").isSelected ? "partial" : "done"
         el("units-update-R1.2-\(to)").tap()
@@ -192,7 +200,10 @@ final class StudyPadTests: XCTestCase {
         back()
 
         for (tool, name) in [("vsepr", "pad-study-vsepr"), ("enthalpies", "pad-study-enthalpies"), ("molecules", "pad-study-molecules"), ("acidbase", "pad-study-acidbase")] {
-            tap("study-tool-" + tool, "no \(tool) row", in: app.collectionViews.firstMatch)
+            // the Study page's own list, not the sidebar (collectionViews.firstMatch; train 3 runs 4 and 6 "no vsepr row")
+            let mid = CGPoint(x: app.frame.width * 0.4, y: app.frame.height * 0.5)
+            let page = app.collectionViews.allElementsBoundByIndex.lastIndex(where: { $0.frame.contains(mid) }).map { app.collectionViews.element(boundBy: $0) }
+            tap("study-tool-" + tool, "no \(tool) row", in: page ?? app.collectionViews.firstMatch)
             // the tool is a web page: wait for its words, not a fixed time (the first page of a run loads slowest)
             XCTAssertTrue(app.webViews.firstMatch.staticTexts.firstMatch.waitForExistence(timeout: 30), "the \(tool) page stayed blank")
             sleep(2)

@@ -1,5 +1,6 @@
 import EventKit
 import SwiftUI
+import NexusCore
 
 /// Settings › Calendars: whether Nexus may read the device's calendars, which ones show, and how to add the Google and school ones.
 struct CalendarSettings: View {
@@ -35,10 +36,17 @@ struct CalendarSettings: View {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 }
             }
+            // the school timetable: the data folder's, every device's (TimetableEditor)
+            NavigationLink {
+                TimetableEditor()
+            } label: {
+                LabeledContent("Timetable", value: cal.timetable.map { "\($0.slots.count) period\($0.slots.count == 1 ? "" : "s")" } ?? "none yet")
+            }
+            .accessibilityIdentifier("settings-timetable")
         } header: {
             Text("Calendars")
         } footer: {
-            Text("Nexus shows the calendars this \(Device.name) already has, and edits them with the system's event sheets. To add your Google calendar or the school's Microsoft 365 one, open the Settings app › Calendar › Accounts (on iOS 18 and later: Apps › Calendar › Calendar Accounts) › Add Account. If the school blocks that, publish your calendar in Outlook on the web and add its ICS link there as a Subscribed Calendar (read only). Events stay in the calendars; nothing is written to the data folder.")
+            Text("Nexus shows the calendars this \(Device.name) already has, and edits them with the system's event sheets. To add your Google calendar or the school's Microsoft 365 one, open the Settings app › Calendar › Accounts (on iOS 18 and later: Apps › Calendar › Calendar Accounts) › Add Account. If the school blocks that, publish your calendar in Outlook on the web and add its ICS link there as a Subscribed Calendar (read only). Events stay in the calendars; nothing is written to the data folder. Study blocks the laptop copies to your calendar are left out here, since their tasks show already.")
         }
     }
 }

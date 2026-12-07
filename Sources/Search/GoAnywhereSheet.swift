@@ -11,6 +11,8 @@ struct GoAnywhereSheet: View {
     @Environment(\.dismiss) private var dismiss
     /// Where a place opens: the window's screen (the iPhone pushes it on its tab).
     let go: (Screen) -> Void
+    /// A command of the app's (App.runShortcut: the keyboard's commands and the box's own, such as Shut down the day).
+    var run: (String) -> Void = { _ in }
 
     @State private var query = ""
     @State private var hi = 0
@@ -24,6 +26,10 @@ struct GoAnywhereSheet: View {
     @State private var recs: [Recordings.Entry] = []
     /// Gmail's own search for the words (through the hub, a moment after typing stops), while Mail is connected.
     @State private var mailFound: [MailBox.Row] = []
+    /// What holds the words inside it (notes, boards' writing, what was said in recordings, ideas, task notes): the laptop's
+    /// `search`, run by the shared backend, a moment after typing stops.
+    @State private var inside: [Inside] = []
+    @State private var insideFor = ""
     @State private var mailFor = ""
     @FocusState private var focused: Bool
     /// What was opened from here lately, newest first ("id|id"): shown before anything is typed.
@@ -40,11 +46,12 @@ struct GoAnywhereSheet: View {
         case boardSearch(String)
         case newTask
         case file(String)
-        case recording(String)
+        case recording(String, Double?)
         case idea(String)
         case mail(String)
         case mailSearch(String)
         case sayIt
+        case command(String)
     }
 
     struct Item: Identifiable {
@@ -104,6 +111,7 @@ struct GoAnywhereSheet: View {
             files = names
         }
         .task(id: query) { await searchMail() }
+        .task(id: "in:" + query) { await searchInside() }
         .onChange(of: query) { _, _ in hi = 0 }
     }
 
@@ -220,6 +228,7 @@ struct GoAnywhereSheet: View {
         case .mail: return "go-mail"
         case .mailSearch: return "go-mail-search"
         case .sayIt: return "go-say-it"
+        case .command(let id): return "go-cmd-" + id.replacingOccurrences(of: "app.", with: "")
         case .screen(let s):
             if case .guide = s, it.id.hasPrefix("g:") { return "go-guide" }
             return "go-" + it.id.replacingOccurrences(of: ":", with: "-")
@@ -239,6 +248,29 @@ struct GoAnywhereSheet: View {
         if store.snapshot.isDataFolder {
             out.append(Item(id: "c:say-it", title: "Say it", sub: "talk a few things at once; Claude files the tasks and ideas", icon: "mic", act: .sayIt))
         }
+        out.append(contentsOf: commands)
+        return out
+    }
+
+    /// The laptop's commands that mean something here (its commands.ts names), and the keyboard's, with their keys.
+    private var commands: [Item] {
+        func cmd(_ id: String, _ title: String, _ icon: String, sub: String? = nil) -> Item {
+            Item(id: "c:" + id, title: title, sub: sub, icon: icon, key: keyText(id), act: .command(id))
+        }
+        let writable = store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil
+        var out: [Item] = []
+        if writable {
+            out.append(cmd("app.shutdown", "Shut down the day", "moon.stars", sub: "what got done, what's left, tomorrow"))
+            out.append(cmd("app.newNotebook", "New notebook", "book.closed"))
+        }
+        out.append(cmd("app.search", "Search tasks", "magnifyingglass"))
+        if store.toast?.change != nil { out.append(cmd("app.undo", "Undo the last change", "arrow.uturn.backward", sub: store.toast?.message)) }
+        if !TimeTracker.shared.running.isEmpty { out.append(cmd("app.stopTimer", "Stop the timer", "stop.circle")) }
+        out.append(Item(id: "c:goals", title: "Weekly goals", sub: "time a week for each class, in Time", icon: "target", act: .screen(.time)))
+        out.append(cmd("app.editSidebar", "Edit sidebar", "slider.horizontal.3", sub: "what shows, in what order, pins"))
+        if !Device.isPhone { out.append(cmd("app.sidebar", "Show or hide the sidebar", "sidebar.left")) }
+        out.append(cmd("app.reload", "Read the data folder again", "arrow.clockwise"))
+        out.append(Item(id: "c:keys", title: "Keyboard shortcuts", sub: "Settings › Shortcuts", icon: "keyboard", act: .screen(.settings)))
         return out
     }
 
@@ -375,7 +407,13 @@ struct GoAnywhereSheet: View {
         for (k, r) in foundRecs.enumerated() {
             let parts: [String] = [recSubject(r), String(r.meta.started.prefix(10))].filter { !$0.isEmpty }
             out.append(Item(id: "r:" + r.path, title: r.meta.title, sub: parts.isEmpty ? "Recording" : parts.joined(separator: " · "),
-                            icon: "waveform", head: k == 0 ? "Recordings" : nil, act: .recording(r.path)))
+                            icon: "waveform", head: k == 0 ? "Recordings" : nil, act: .recording(r.path, nil)))
+        }
+        // found inside: what holds the words, past what was found by its name above
+        let shownIds = Set(out.map(\.id))
+        let more: [Inside] = (insideFor == q ? inside : []).filter { !shownIds.contains($0.shownId) }
+        for (k, f) in more.prefix(6).enumerated() {
+            out.append(Item(id: "in:" + f.kind + ":" + f.key, title: f.title, sub: f.sub, icon: f.icon, head: k == 0 ? "Found inside" : nil, act: f.act))
         }
         if q.count >= 3 {
             let paragraphs: [(section: String, text: String)] = GuideView.parts.map { (section: $0.title, text: $0.text) }
@@ -415,6 +453,78 @@ struct GoAnywhereSheet: View {
         if Task.isCancelled { return }
         mailFound = Array(MailBox.rows(v).prefix(4))
         mailFor = q
+    }
+
+    struct Inside {
+        let kind: String
+        let key: String
+        let title: String
+        let sub: String
+        let at: String?
+
+        /// The id this thing has when it is found by its name (so it shows once).
+        var shownId: String {
+            switch kind {
+            case "task": return "x:" + key
+            case "board": return "b:" + key
+            case "recording": return "r:" + key
+            case "idea": return "i:" + ideaId
+            default: return "f:" + key
+            }
+        }
+        var ideaId: String { key.components(separatedBy: "#").last ?? key }
+        var icon: String {
+            switch kind {
+            case "task": return "circle"
+            case "board": return "scribble.variable"
+            case "recording": return "waveform"
+            case "idea": return "lightbulb"
+            default: return "doc.text"
+            }
+        }
+        var act: Act {
+            switch kind {
+            case "task": return .task(key)
+            case "board": return .board(key)
+            case "recording": return .recording(key, at.flatMap(Double.init))
+            case "idea": return .idea(ideaId)
+            default: return .file(key)
+            }
+        }
+
+        /// The backend's answer: each item with the words around the hit as its second line.
+        static func read(_ v: JSONValue) -> [Inside] {
+            var out: [Inside] = []
+            for x in v["items"]?.array ?? [] {
+                guard let kind = x["kind"]?.string, let key = x["key"]?.string else { continue }
+                var words = ""
+                for p in x["pieces"]?.array ?? [] { words += p["t"]?.string ?? "" }
+                let said: String = words.trimmingCharacters(in: .whitespacesAndNewlines)
+                var parts: [String] = []
+                if let subject = x["subject"]?["name"]?.string, !subject.isEmpty { parts.append(subject) }
+                if !said.isEmpty { parts.append("…" + said + "…") }
+                let at: String? = x["at"]?.string
+                out.append(Inside(kind: kind, key: key, title: x["title"]?.string ?? key, sub: parts.joined(separator: " · "), at: at))
+            }
+            return out
+        }
+    }
+
+    /// The words inside notes, boards, recordings, ideas and tasks, as the laptop's Ctrl K finds them (its `search`, without PDFs).
+    private func searchInside() async {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard q.count >= 3, GoAnywhere.verb(q).verb == .none else { return }
+        try? await Task.sleep(for: .milliseconds(200))
+        if Task.isCancelled { return }
+        let root = store.folder
+        let found: [Inside] = await Task.detached(priority: .userInitiated) {
+            let kinds: [JSONValue] = ["note", "board", "recording", "idea", "task"].map { .string($0) }
+            guard let v = try? SharedBackend.shared.call("search", [("q", .string(q)), ("limit", .number(4)), ("kinds", .array(kinds))], folder: root) else { return [] }
+            return Inside.read(v)
+        }.value
+        if Task.isCancelled { return }
+        inside = found
+        insideFor = q
     }
 
     // MARK: files
@@ -524,8 +634,9 @@ struct GoAnywhereSheet: View {
         case .file(let path):
             store.fileOpen = path
             go(.files((path as NSString).deletingLastPathComponent))
-        case .recording(let path):
+        case .recording(let path, let at):
             store.recordingOpen = path
+            store.recordingAt = at
             go(.recordings)
         case .idea(let id):
             store.ideaFocus = id
@@ -537,6 +648,7 @@ struct GoAnywhereSheet: View {
             MailService.shared.searchNext = q
             go(.mail)
         case .sayIt: afterClose { store.sayIt = true }
+        case .command(let id): afterClose { run(id) }
         }
     }
 

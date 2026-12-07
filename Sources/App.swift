@@ -257,9 +257,10 @@ struct RootView: View {
         }
         .sheet(item: $store.capture) { start in CaptureSheet(start: start) }
         // the one box (⌘K, the sidebar's magnifier, the iPhone's Go anywhere row): a place opens as if picked in the sidebar
-        .sheet(isPresented: $store.goAnywhere) { GoAnywhereSheet(go: { screen = $0 }) }
+        .sheet(isPresented: $store.goAnywhere) { GoAnywhereSheet(go: { screen = $0 }, run: { runShortcut($0) }) }
         .sheet(isPresented: $store.sayIt) { SayItSheet() }
         .sheet(item: $store.feedback) { start in FeedbackSheet(start: start) }
+        .sheet(isPresented: $store.shutDown) { EveningShutdownSheet() }
         .onChange(of: store.openBoard?.id) { old, now in
             // the main window's board, remembered for a launch after iPadOS closed Nexus (LastBoard)
             if start == nil { LastBoard.remember(store.openBoard?.path) }
@@ -341,6 +342,8 @@ struct RootView: View {
         .task(id: store.snapshot.loadedAt) { SpanishDemo.prepare(store) }
         // and its English demo (an English workstream with quotes, feedback and a marked essay)
         .task(id: store.snapshot.loadedAt) { EnglishDemo.prepare(store) }
+        // the school timetable (the data folder's timetable.json, every device's): its periods show with the calendars' events
+        .task(id: store.snapshot.loadedAt) { AppServices.calendar.timetable = Timetable.parse(DataFolder.text(store.folder, Timetable.file)) }
         .task {
             AppServices.start()
             if router.front == nil { router.front = windowId }
@@ -503,14 +506,27 @@ struct RootView: View {
         .onChange(of: detailPath) { old, new in NavTrace.note("path \(old.count) -> \(new.count)") }
 
         .id(DetailKey(screen: screen, round: detailRound))
-        .inspector(isPresented: Binding(get: { claude.presented != nil && screen != .claude && store.openBoard == nil }, set: { if !$0 { claude.presented = nil } })) {
-            // its own header row in view (an inspector's toolbar items would join the screen's toolbar, even while it is closed)
-            Group {
-                if let key = claude.presented {
-                    ClaudeChatView(conversation: key, onClose: { claude.presented = nil }, inColumn: true)
+        .modifier(ClaudeBeside(allowed: screen != .claude && store.openBoard == nil))
+    }
+
+    /// Claude in a column beside the screen (iPad). Its own view, so the open conversation is read in a body that is watched: read
+    /// in NavigationSplitView's detail closure it woke nothing, and a Claude opened from outside a SwiftUI tap (the Learn page's
+    /// web view, Dec 7 2026) never showed.
+    private struct ClaudeBeside: ViewModifier {
+        let allowed: Bool
+
+        func body(content: Content) -> some View {
+            let claude = ClaudeChatSession.shared
+            let open = claude.presented != nil && allowed
+            return content.inspector(isPresented: Binding(get: { open }, set: { if !$0 { claude.presented = nil } })) {
+                // its own header row in view (an inspector's toolbar items would join the screen's toolbar, even while it is closed)
+                Group {
+                    if let key = claude.presented {
+                        ClaudeChatView(conversation: key, onClose: { claude.presented = nil }, inColumn: true)
+                    }
                 }
+                .inspectorColumnWidth(min: 320, ideal: 400, max: 520)
             }
-            .inspectorColumnWidth(min: 320, ideal: 400, max: 520)
         }
     }
 
@@ -698,6 +714,15 @@ struct RootView: View {
             ShortcutCenter.shared.notebookRequest += 1
         case "app.undo": store.undo()
         case "app.goAnywhere": store.goAnywhere = true
+        // the box's own commands (no key of their own)
+        case "app.shutdown": store.shutDown = true
+        case "app.editSidebar":
+            columns = .all
+            SidebarLayoutModel.shared.editing = true
+        case "app.reload":
+            store.reload()
+            store.toast = NexusStore.Toast(message: "Read the data folder again")
+        case "app.stopTimer": TimeTracker.shared.stop(store: store)
         default: break
         }
     }

@@ -546,6 +546,14 @@ struct EconDiagramView: View {
 
 // MARK: - writing an answer (or a plan) and its marking
 
+/// A Paper 1 answer started this session, outside its page, so going elsewhere and back finds the clock and the drawings where
+/// they were (the draft file keeps the words and the clock too), as the laptop's Running now (asks audit, Dec 5: the clock reset).
+@MainActor
+enum EconKept {
+    static var started: [String: Date] = [:]
+    static var drawings: [String: (a: PKDrawing, b: PKDrawing)] = [:]
+}
+
 struct EconWriteView: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.colorScheme) private var scheme
@@ -569,6 +577,7 @@ struct EconWriteView: View {
 
     private var limit: Int { plan ? 10 * 60 : 75 * 60 }
     private var arg: String { (plan ? "plan-" : "answer-") + question.id }
+    private var keptKey: String { workstreamId + "/" + arg }
     private var draftURL: URL? {
         guard let w = store.workstream(workstreamId) else { return nil }
         return store.folder.appendingPathComponent(w.folder + "/study/econ/drafts/" + arg.replacingOccurrences(of: "[\\\\/:*?\"<>|]", with: "_", options: .regularExpression) + ".md")
@@ -600,7 +609,8 @@ struct EconWriteView: View {
                 }
             }
         }
-        .onAppear(perform: readDraft)
+        .onAppear { readDraft(); keepRun() }
+        .onDisappear { if grade == nil && started != nil { EconKept.drawings[keptKey] = (drawA, drawB) } }
         .task {
             while !Task.isCancelled { try? await Task.sleep(for: .seconds(1)); now = Date() }
         }
@@ -648,7 +658,7 @@ struct EconWriteView: View {
     @ViewBuilder
     private var writing: some View {
         if started == nil {
-            Button(plan ? "Start the 10 minutes" : "Start the clock: 1 h 15 min") { started = Date(); keep() }
+            Button(plan ? "Start the 10 minutes" : "Start the clock: 1 h 15 min") { started = Date(); keepRun(); keep() }
                 .buttonStyle(.kitPrimary)
                 .accessibilityIdentifier("econ-start")
         }
@@ -706,6 +716,9 @@ struct EconWriteView: View {
             let v = try await Econ.job("econMark", args, folder: store.folder)
             grade = v["grade"]
             if let u = draftURL { try? FileManager.default.removeItem(at: u) }
+            EconKept.started[keptKey] = nil
+            EconKept.drawings[keptKey] = nil
+            RunningNow.shared.clear("econ:" + keptKey)
         } catch { problem = "\(error)" }
     }
 
@@ -713,15 +726,26 @@ struct EconWriteView: View {
     private func readDraft() {
         guard !loaded else { return }
         loaded = true
+        // what this session kept (the clock, the drawings), then the draft file
+        if let s = EconKept.started[keptKey] { started = s }
+        if let d = EconKept.drawings[keptKey] { drawA = d.a; drawB = d.b }
         guard let u = draftURL, let text = try? FolderAccess.read(u) else { return }
         let t = text.replacingOccurrences(of: "\r\n", with: "\n")
         guard let head = t.range(of: " -->\n<!-- plan -->\n"), let ra = t.range(of: "\n<!-- a -->\n"), let rb = t.range(of: "\n<!-- b -->\n") else { return }
         if let brace = t[..<head.lowerBound].range(of: "{"), let h = try? JSONValue.parse(String(t[brace.lowerBound..<head.lowerBound])), let c = h["clock"]?.number, c > 0 {
-            started = Date(timeIntervalSince1970: c / 1000)
+            if started == nil { started = Date(timeIntervalSince1970: c / 1000) }
         }
         planText = String(t[head.upperBound..<ra.lowerBound])
         a = String(t[ra.upperBound..<rb.lowerBound])
         b = String(t[rb.upperBound...]).replacingOccurrences(of: "\n$", with: "", options: .regularExpression)
+    }
+
+    /// the clock outside the page, and a Running now row that goes back to the subject's Study
+    private func keepRun() {
+        guard let s = started, grade == nil else { return }
+        EconKept.started[keptKey] = s
+        let until: Date = s.addingTimeInterval(TimeInterval(limit))
+        RunningNow.shared.put(.init(id: "econ:" + keptKey, label: plan ? "Economics plan" : "Economics Paper 1", detail: unitName, until: until, since: nil, screen: .studyPage(workstreamId)))
     }
 
     private func keep() {

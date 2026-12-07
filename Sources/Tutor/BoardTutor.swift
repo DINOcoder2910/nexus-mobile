@@ -54,6 +54,8 @@ final class BoardTutor {
     @ObservationIgnored private var cutoff: (said: String, at: Date)?
     @ObservationIgnored private var lastAsk: String?
     @ObservationIgnored private var pendingAsk: String?
+    /// A demo's reply, played by the next turn in place of Claude's.
+    @ObservationIgnored private var demoText: String?
     /// The last question (Try again after a problem).
     @ObservationIgnored private(set) var lastRequest: (words: String, kind: Kind)?
     /// The microphone is being started (asking for permission); a release before it is up stops it as soon as it is.
@@ -77,6 +79,7 @@ final class BoardTutor {
     /// A model's short name for the panel ("claude-opus-5-5" -> "Opus").
     static func modelName(_ id: String?) -> String? {
         guard let id = id?.lowercased(), !id.isEmpty, id != "demo" else { return nil }
+        if id == "recipe" { return "Demo, no Claude" } // (a recipe played from Demos)
         for n in ["opus", "sonnet", "haiku"] where id.contains(n) { return n.capitalized }
         return nil
     }
@@ -165,6 +168,18 @@ final class BoardTutor {
     /// One question. Asked while it talks (typed or out loud), it cuts the answer off first. kind: Check my work (the board's picture
     /// is checked against what the last turn asked), Try one (a practice problem) or a hint; hints only and what you selected or just
     /// circled go with it too.
+    /// The recipe bank this board's turns use (a folder named for a subject), nil for a board of none.
+    var recipeSubject: String? { RustCore.recipeSubject(path: board.path) }
+
+    /// Demos: a recipe from the bank played as a turn without asking Claude ("Show me: …"), said and drawn like an answer and kept in
+    /// the session so it replays (the laptop's tutorRecipePlay).
+    func playDemo(_ r: RustCore.Recipe) {
+        let text = RustCore.playRecipe(r.name, id: "d" + String(Int(Date().timeIntervalSince1970 * 1000) % 100000))
+        guard !text.isEmpty else { problem = "There is no demo called " + r.name + "."; return }
+        demoText = text
+        ask("Show me: " + (r.about.isEmpty ? r.name : r.about))
+    }
+
     func ask(_ words: String, kind: Kind = .normal) {
         guard !board.readOnly else { problem = "This board is read-only here, so the tutor can't draw on it."; return }
         if busy { stop() }
@@ -190,7 +205,9 @@ final class BoardTutor {
         turnN += 1
         let me = turnN
         liveTurn = me
-        task = Task { await run(w, me: me, asking: asking, focus: focus) }
+        let canned = demoText
+        demoText = nil
+        task = Task { await run(w, me: me, asking: asking, focus: focus, canned: canned) }
     }
 
     func stop() {
@@ -249,7 +266,7 @@ final class BoardTutor {
         return nil
     }
 
-    private func run(_ words: String, me: Int, asking given: TutorPrompt.Asking, focus: CGRect?) async {
+    private func run(_ words: String, me: Int, asking given: TutorPrompt.Asking, focus: CGRect?, canned: String? = nil) async {
         var asking = given
         let started = Date()
         var s = loadSession()
@@ -274,7 +291,9 @@ final class BoardTutor {
         }
         let viewBox = TutorBox(vis.x - frame[0], vis.y - frame[1], vis.w, vis.h)
         if let f = focus { asking.selection = rel(f.minX, f.minY, f.width, f.height) }
+        // (the recipes it can use in one step: the board's subject's bank, as the laptop tells a turn)
         let text = TutorPrompt.iPadTurn(words: words, board: drawer.summary(), view: image == nil ? nil : viewBox, handwriting: handwriting, typed: typed, asking: asking)
+            + "\n\n" + RustCore.recipeListing(subject: recipeSubject)
 
         var messages: [ClaudeMessage] = s.history().map { $0.role == "user" ? .user($0.text) : .assistant($0.text) }
         var content: [ClaudeBlock] = []
@@ -316,11 +335,25 @@ final class BoardTutor {
             let onText: (String) -> Void = { piece in
                 for e in reader.push(piece) { sink.yield(e) }
             }
-            if TutorDemo.active { reply = await TutorDemo.stream(words, asking: asking, model: model, onText: onText) } else {
+            if let canned {
+                // a demo: its steps come as a reply would, a few at a time
+                var i = canned.startIndex
+                while i < canned.endIndex {
+                    let j = canned.index(i, offsetBy: 80, limitedBy: canned.endIndex) ?? canned.endIndex
+                    onText(String(canned[i..<j]))
+                    i = j
+                    try? await Task.sleep(for: .milliseconds(15))
+                }
+                reply = ClaudeReply(text: canned, model: "recipe", mode: .api, msToFirstText: 0)
+            } else if TutorDemo.active { reply = await TutorDemo.stream(words, asking: asking, model: model, onText: onText) } else {
                 reply = try await ClaudeClient.shared.stream(req, onText: onText)
             }
         } catch {
             if turnN == me { problem = (error as? ClaudeError)?.message ?? error.localizedDescription }
+            // the answer broke off part way (the hub or the network dropped): what came is kept as the turn, so the chat and Replay
+            // have what was said and drawn (it was lost before; a Stop already kept its part)
+            let got = reader.text
+            if !got.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { reply = ClaudeReply(text: got, model: model, stopReason: "cut", stopped: true) }
         }
         for e in reader.end() { sink.yield(e) }
         sink.finish()
@@ -461,7 +494,10 @@ final class BoardTutor {
 final class LockedReader: @unchecked Sendable {
     private let lock = NSLock()
     private let reader = TutorReader()
-    func push(_ s: String) -> [TutorEvent] { lock.lock(); defer { lock.unlock() }; return reader.push(s) }
+    private var all = ""
+    func push(_ s: String) -> [TutorEvent] { lock.lock(); defer { lock.unlock() }; all += s; return reader.push(s) }
+    /// everything that came, so far (an answer cut off part way is kept from it)
+    var text: String { lock.lock(); defer { lock.unlock() }; return all }
     func end() -> [TutorEvent] { lock.lock(); defer { lock.unlock() }; return reader.end() }
 }
 

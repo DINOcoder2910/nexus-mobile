@@ -486,7 +486,7 @@ struct DayCard: View {
                             Text(e.title).font(.nx(.caption, .medium)).foregroundStyle(Kit.ink)
                                 .padding(.horizontal, 8).padding(.vertical, 3)
                                 .background(e.color.opacity(0.16), in: Capsule())
-                                .onTapGesture { eventSheet = .show(e.event) }
+                                .onTapGesture { eventSheet = e.sheet }
                         }
                     }
                     .padding(.horizontal, 8)
@@ -583,7 +583,7 @@ struct DayCard: View {
             .background(Kit.page, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             .shadow(color: .black.opacity(0.07), radius: 2, y: 1)
             .contentShape(Rectangle())
-            .onTapGesture { eventSheet = .show(e.event) }
+            .onTapGesture { eventSheet = e.sheet }
             .accessibilityIdentifier("day-event")
         case .task(let t):
             let color = store.color(t)

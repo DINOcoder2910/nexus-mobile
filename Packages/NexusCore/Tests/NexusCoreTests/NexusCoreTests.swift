@@ -179,7 +179,7 @@ final class FolderTests: XCTestCase {
         XCTAssertTrue(t.key)
         XCTAssertEqual(t.added, "2026-11-11")
         XCTAssertEqual(s2.top["classes/beta/tasks.yaml"]?.last, id)
-        XCTAssertTrue(try text("classes/beta/tasks.yaml").hasSuffix("  - id: \(id)\n    title: 'Revise: chapter 3'\n    due: 2026-11-20\n    key: true\n    added: 2026-11-11\n"))
+        XCTAssertTrue(try text("classes/beta/tasks.yaml").hasSuffix("  - id: \(id)\n    title: \"Revise: chapter 3\"\n    due: 2026-11-20\n    key: true\n    added: 2026-11-11\n"))
 
         // under a task with no subtasks yet
         let (_, sub) = try e.add(title: "First step", to: "classes/beta/tasks.yaml", parent: s2.tasks["tjn4"], in: s2, today: "2026-11-11")
@@ -208,12 +208,21 @@ final class FolderTests: XCTestCase {
     func testATaskWrittenOnOneLineIsOpenedToEditIt() throws {
         let yaml = "tasks:\n  - id: aa01\n    title: Supplements\n    subtasks:\n      - {id: aa02, title: 'Background, essay', due: 2026-10-15}\n      - {id: aa03, title: Short}\n  - {id: aa04, title: Submit, plan: [2026-10-01, 2026-10-02]}\n"
         let a = try YamlEdit.setField(yaml, id: "aa02", key: "plan", yaml: "[2026-10-10]")
-        XCTAssertEqual(a, "tasks:\n  - id: aa01\n    title: Supplements\n    subtasks:\n      - id: aa02\n        title: 'Background, essay'\n        due: 2026-10-15\n        plan: [2026-10-10]\n      - {id: aa03, title: Short}\n  - {id: aa04, title: Submit, plan: [2026-10-01, 2026-10-02]}\n")
+        // the laptop's core keeps a one-line task on one line (nexus core/src/ops.rs), as the laptop writes it
+        XCTAssertEqual(a, "tasks:\n  - id: aa01\n    title: Supplements\n    subtasks:\n      - {id: aa02, title: 'Background, essay', due: 2026-10-15, plan: [2026-10-10]}\n      - {id: aa03, title: Short}\n  - {id: aa04, title: Submit, plan: [2026-10-01, 2026-10-02]}\n")
         let b = try YamlEdit.setField(yaml, id: "aa04", key: "plan", yaml: nil)
-        XCTAssertTrue(b.hasSuffix("  - id: aa04\n    title: Submit\n"), b)
+        XCTAssertTrue(b.hasSuffix("  - {id: aa04, title: Submit}\n"), b)
         let c = try YamlEdit.addTask(yaml, id: "aa05", title: "Under Short", parent: "aa03")
         XCTAssertEqual(try TaskFile.parse(c, file: "t.yaml", workstream: nil).tasks.count, 5)
         XCTAssertThrowsError(try YamlEdit.setField(yaml, id: "zz99", key: "plan", yaml: "[]"))
+        XCTAssertThrowsError(try YamlEdit.addTask(yaml, id: "aa06", title: "Lost", parent: "zz99"))
+    }
+
+    func testANewTaskIsWrittenAsTheLaptopWritesIt() throws {
+        let k = try YamlEdit.addTask("tasks:\n  - id: t1\n    title: X\n", id: "n1", title: "New",
+                                     fields: [("added", "2026-11-11"), ("due", "2026-12-01"), ("key", "true"), ("plan", "[2026-12-02]"), ("est", "45m")])
+        XCTAssertEqual(k, "tasks:\n  - id: t1\n    title: X\n  - id: n1\n    title: New\n    due: 2026-12-01\n    key: true\n    plan: [2026-12-02]\n    est: 45m\n    added: 2026-11-11\n")
+        XCTAssertEqual(try YamlEdit.addTask("tasks: []\n", id: "abcd", title: "Re: essay"), "tasks:\n  - id: abcd\n    title: \"Re: essay\"\n")
     }
 
     func testEditsKeepCommentsAndTheRest() throws {

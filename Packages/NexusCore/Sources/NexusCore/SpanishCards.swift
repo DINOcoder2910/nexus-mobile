@@ -88,17 +88,20 @@ public enum SpanishCards {
         return s
     }
 
+    /// `plainTags` keeps the tags as given (a class's cards: its unit), not as a Spanish card's grammar and skills; `from` says where
+    /// a card was made (a class's page), as the laptop's add_card_text.
     public static func addCardText(_ text: String, front: String, back: String, tags: [String] = [], example: String = "", day: String? = nil,
-                                   picture: Picture? = nil) throws -> (text: String, id: String) {
+                                   picture: Picture? = nil, plainTags: Bool = false, from: String = "") throws -> (text: String, id: String) {
         let src = text.isEmpty ? "cards: []\n" : text
         let parsed = try YValue.parse(src)
         let taken = (parsed["cards"]?.list ?? []).map { $0["id"]?.str ?? "" }
         let id = cardId(front, taken: taken)
         var seen = Set<String>()
-        let clean = tags.map(Spanish.cleanTag).filter { !$0.isEmpty && seen.insert($0).inserted }
+        let clean = tags.map { plainTags ? $0.trimmed : Spanish.cleanTag($0) }.filter { !$0.isEmpty && seen.insert($0).inserted }
         var fields: [String] = ["id: \(SpanishYAML.scalar(id))", "front: \(SpanishYAML.scalar(front.trimmed))", "back: \(SpanishYAML.scalar(back.trimmed))"]
         if !clean.isEmpty { fields.append("tags: [ \(clean.map(SpanishYAML.scalar).joined(separator: ", ")) ]") }
         if !example.trimmed.isEmpty { fields.append("example: \(SpanishYAML.scalar(example.trimmed))") }
+        if picture == nil, !from.trimmed.isEmpty { fields.append("from: \(SpanishYAML.scalar(from.trimmed))") }
         if let p = picture {
             if !p.from.isEmpty { fields.append("from: \(SpanishYAML.scalar(p.from))") }
             fields.append("picture: \(SpanishYAML.scalar(p.picture))")

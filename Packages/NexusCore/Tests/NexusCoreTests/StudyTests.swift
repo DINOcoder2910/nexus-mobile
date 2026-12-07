@@ -315,6 +315,15 @@ final class StudyTests: XCTestCase {
         XCTAssertNil(StudySession(deck: deck, dir: .forward, mode: .flip, newLimit: 0, states: s.states, now: T0 + 3 * MIN), "nothing due, no new")
     }
 
+    func testACramAsksTheGivenCardsInOrderUnscheduled() throws {
+        let deck = try XCTUnwrap(StudyDeck.parse(ionsYaml).deck)
+        let s = try XCTUnwrap(StudySession(deck: deck, cram: ["c", "gone", "a"], states: [:], now: 0))
+        XCTAssertEqual(s.current, "c", "the weakest first")
+        XCTAssertEqual(s.total, 2, "a card no longer in the deck is left out")
+        XCTAssertTrue(s.practise, "a cram writes nothing")
+        XCTAssertNil(StudySession(deck: deck, cram: ["gone"], states: [:], now: 0))
+    }
+
     func testMultipleChoiceAndPractise() throws {
         let deck = try XCTUnwrap(StudyDeck.parse(ionsYaml).deck)
         var s = try XCTUnwrap(StudySession(deck: deck, dir: .reverse, mode: .mcq, newLimit: 20, practise: true, states: [:], now: 0))

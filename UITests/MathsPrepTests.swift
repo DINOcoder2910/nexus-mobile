@@ -1,4 +1,4 @@
-// covers: Sources/Study/Maths/**, Sources/Study/StudyPage.swift, Sources/Study/BookletPane.swift, Sources/Study/BankQuestionView.swift, NC/SharedBackend.swift
+// covers: Sources/Study/Maths/**, Sources/Study/StudyPage.swift, Sources/Common/RunningNow.swift, Sources/Study/BookletPane.swift, Sources/Study/BankQuestionView.swift, NC/SharedBackend.swift
 import XCTest
 
 /// Maths' practice papers and the no-calculator drill on the iPad (Dec 2 2026), as on the laptop: Study › Practice papers for Math AA
