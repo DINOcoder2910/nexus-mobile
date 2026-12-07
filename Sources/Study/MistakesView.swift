@@ -81,6 +81,33 @@ struct MistakesView: View {
     }
 }
 
+/// Cram's Go through them (as the laptop's `startStack`): the subject's mistakes one after another, or its Mistakes page when
+/// none of them is a bank question (only the redos its own pages keep) or the stack can't be read.
+struct MistakesGo: View {
+    let workstreamId: String
+    @Environment(NexusStore.self) private var store
+    @State private var items: [MistakeStack.Item] = []
+    @State private var loaded = false
+
+    // (a ZStack, not a Group: a Group hands its .task to each child, so it would run again as the child changes)
+    var body: some View {
+        ZStack {
+            if !loaded {
+                ProgressView()
+            } else if items.isEmpty {
+                MistakesView(workstreamId: workstreamId)
+            } else {
+                MistakesWalk(workstreamId: workstreamId, items: items)
+            }
+        }
+        .task {
+            let s: MistakeStack.Stack? = await MistakesView.read(workstreamId, folder: store.folder)
+            items = s?.items ?? []
+            loaded = true
+        }
+    }
+}
+
 /// Go through them: each mistake's question in turn, with Next at the foot.
 struct MistakesWalk: View {
     let workstreamId: String
