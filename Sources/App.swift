@@ -492,10 +492,7 @@ struct RootView: View {
 
     /// The screen and the pages opened from it, with Back between them.
     private var detailStack: some View {
-        // read here, in the body, so a Claude opened from outside SwiftUI (the Learn page's web view) redraws the column; the binding's
-        // getter alone is read by the inspector later, where nothing watches it
-        let claudeBeside = claude.presented != nil && screen != .claude && store.openBoard == nil
-        return NavigationStack(path: $detailPath) {
+        NavigationStack(path: $detailPath) {
             detail
                 .claudeColumnButton(screen ?? .today, store: store, looking: lookingName)
                 .onAppear { DetailTop.shown = nil }
@@ -509,14 +506,27 @@ struct RootView: View {
         .onChange(of: detailPath) { old, new in NavTrace.note("path \(old.count) -> \(new.count)") }
 
         .id(DetailKey(screen: screen, round: detailRound))
-        .inspector(isPresented: Binding(get: { claudeBeside }, set: { if !$0 { claude.presented = nil } })) {
-            // its own header row in view (an inspector's toolbar items would join the screen's toolbar, even while it is closed)
-            Group {
-                if let key = claude.presented {
-                    ClaudeChatView(conversation: key, onClose: { claude.presented = nil }, inColumn: true)
+        .modifier(ClaudeBeside(allowed: screen != .claude && store.openBoard == nil))
+    }
+
+    /// Claude in a column beside the screen (iPad). Its own view, so the open conversation is read in a body that is watched: read
+    /// in NavigationSplitView's detail closure it woke nothing, and a Claude opened from outside a SwiftUI tap (the Learn page's
+    /// web view, Dec 7 2026) never showed.
+    private struct ClaudeBeside: ViewModifier {
+        let allowed: Bool
+
+        func body(content: Content) -> some View {
+            let claude = ClaudeChatSession.shared
+            let open = claude.presented != nil && allowed
+            return content.inspector(isPresented: Binding(get: { open }, set: { if !$0 { claude.presented = nil } })) {
+                // its own header row in view (an inspector's toolbar items would join the screen's toolbar, even while it is closed)
+                Group {
+                    if let key = claude.presented {
+                        ClaudeChatView(conversation: key, onClose: { claude.presented = nil }, inColumn: true)
+                    }
                 }
+                .inspectorColumnWidth(min: 320, ideal: 400, max: 520)
             }
-            .inspectorColumnWidth(min: 320, ideal: 400, max: 520)
         }
     }
 
