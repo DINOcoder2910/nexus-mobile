@@ -65,6 +65,41 @@ final class TodayPlanTests: XCTestCase {
         XCTAssertEqual(v.gaps, [.init(480, 540), .init(600, 630), .init(720, 1320)])
     }
 
+    /// A promise someone owes him that falls due today stays theirs (the laptop's dayorder.rs `day_plan` and plan.rs
+    /// `due_from_others`, round 6): not on his list or Home's count, one "Due from others" line instead.
+    func testAPromiseDueTodayStaysTheirs() throws {
+        let inbox = """
+        tasks:
+          - id: in1
+            title: Send the outline
+            due: 2026-11-20
+            waiting:
+              on: Ms K
+              since: 2026-11-18
+          - id: in2
+            title: Lend me the charger
+            due: 2026-11-20
+            waiting:
+              since: 2026-11-19
+          - id: in3
+            title: Return the book
+            due: 2026-11-21
+            waiting:
+              on: Sam
+              since: 2026-11-19
+
+        """
+        try inbox.write(to: dir.appendingPathComponent("inbox.yaml"), atomically: true, encoding: .utf8)
+        let p = Planning(DataFolder.load(dir), today: "2026-11-20")
+        XCTAssertEqual(p.s.tasks["in1"]?.waitingOn, "Ms K", "the wait reads")
+        let v = TodayPlan.day(p, now: 10 * 60, events: events)
+        XCTAssertEqual(v.list.map(\.title), ["Redox set", "Due today", "Lab write-up", "Read ahead"], "no promise on his list")
+        XCTAssertEqual(v.dueFromOthers.map(\.id), ["in1", "in2"], "due today only, in file order")
+        XCTAssertEqual(v.dueFromOthers.map(TodayPlan.otherWords), ["Ms K: Send the outline", "Lend me the charger"])
+        XCTAssertFalse(p.dayPlan(on: "2026-11-21").contains { $0.id == "in3" }, "nor on another day's list")
+        XCTAssertEqual(p.dueFromOthers(on: "2026-11-21").map(\.id), ["in3"])
+    }
+
     func testFreeGaps() {
         let busy: [TodayPlan.Span] = [.init(9 * 60, 10 * 60), .init(9 * 60 + 30, 11 * 60), .init(13 * 60, 13 * 60 + 10)]
         XCTAssertEqual(TodayPlan.gaps(busy, from: 8 * 60, to: 14 * 60), [.init(480, 540), .init(660, 780), .init(790, 840)])

@@ -68,6 +68,8 @@ public enum TodayPlan {
         public var keyDates: [KeyDate]
         public var slipped: [Slip]
         public var tomorrow: Tomorrow
+        /// Promises due today that someone else owes him (Planning.dueFromOthers): never on the list, one quiet line under it.
+        public var dueFromOthers: [NexusTask] = []
 
         /// The time a task has today ("HH:MM"), if any.
         public func time(_ t: NexusTask) -> String? { t.time(on: today) }
@@ -151,9 +153,18 @@ public enum TodayPlan {
         let tomorrow = Tomorrow(date: tomorrowDay, list: tlist, planned: tlist.reduce(0) { $0 + minutes($1) },
                                 free: tg.reduce(0) { $0 + $1.minutes }, longest: tg.max { $0.minutes < $1.minutes })
 
-        return Day(today: today, now: now, list: list, done: done, estLeft: list.reduce(0) { $0 + minutes($1) },
-                   freeLeft: gapsNow.reduce(0) { $0 + $1.minutes }, gaps: gapsAll, suggestions: sugg, next: next,
-                   keyDates: keys, slipped: slipped(p), tomorrow: tomorrow)
+        var out = Day(today: today, now: now, list: list, done: done, estLeft: list.reduce(0) { $0 + minutes($1) },
+                      freeLeft: gapsNow.reduce(0) { $0 + $1.minutes }, gaps: gapsAll, suggestions: sugg, next: next,
+                      keyDates: keys, slipped: slipped(p), tomorrow: tomorrow)
+        out.dueFromOthers = p.dueFromOthers(on: today)
+        return out
+    }
+
+    /// One promise on Today's "Due from others" line, as the laptop's Today.tsx says it: "Ms K: Send the outline" (just the title
+    /// when the wait names no one).
+    public static func otherWords(_ t: NexusTask) -> String {
+        let who = (t.waitingOn ?? "").trimmingCharacters(in: .whitespaces)
+        return who.isEmpty ? t.text : who + ": " + t.text
     }
 
     /// What slipped, as the laptop's Today (`todayview.js slippedList`): a deadline passed with no plan from today on, then the tasks
@@ -258,12 +269,19 @@ public enum WeekPlan {
 
 extension Planning {
     /// A day's list as Today has it (the laptop's core `day_plan`): planned that day, due that day without being planned for it (not
-    /// a repeat), and the repeats that fall that day; open, a repeat ticked that day left out; in the one order.
+    /// a repeat, not a promise someone else owes him: a task waiting on someone stays theirs), and the repeats that fall that day;
+    /// open, a repeat ticked that day left out; in the one order.
     public func dayPlan(on day: String) -> [NexusTask] {
         let all = open.filter { !$0.ticked(on: day) }
         let planned = all.filter { $0.plannedDays.contains(day) }
-        let due = all.filter { $0.due == day && !$0.plannedDays.contains(day) && $0.every == nil && $0.everyRaw == nil }
+        let due = all.filter { $0.due == day && !$0.plannedDays.contains(day) && $0.every == nil && $0.everyRaw == nil && $0.waitingOn == nil }
         let repeats = all.filter { $0.repeats(on: day) && !$0.plannedDays.contains(day) }
         return DayOrder.sorted(planned + due + repeats, keys: s.dayOrder[day] ?? [], dayStart: dayStart) { DayOrder.Facts(id: $0.id, time: $0.time(on: day), due: $0.due, file: $0.file, pos: $0.order) }
+    }
+
+    /// Promises due `day` that someone else owes him (an open task waiting on them, not a repeat), in file order: theirs, not his
+    /// to-do, so Today shows them as one quiet "Due from others" line (the laptop's plan.rs `due_from_others`, round 6).
+    public func dueFromOthers(on day: String) -> [NexusTask] {
+        open.filter { $0.due == day && $0.waitingOn != nil && $0.every == nil && $0.everyRaw == nil }
     }
 }

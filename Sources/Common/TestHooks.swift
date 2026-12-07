@@ -14,6 +14,7 @@ enum TestHooks {
         if extras || extrasTask { runExtras(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPerson") { person(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSchoolMail") { schoolMailTask(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestDueFromOthers") { dueFromOthers(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBigBoard") { bigBoard(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestLinksBoard") { linksBoard(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestTime") { timeSessions(store); return }
@@ -319,6 +320,17 @@ enum TestHooks {
         SharedBackend.shared.changed(nil)
         _ = try? SharedBackend.shared.call("taskEdit", [("id", .string(id)), ("set", .object([("source", source)]))], folder: store.folder)
         store.reload()
+        store.toast = nil
+    }
+
+    /// `-NexusTestDueFromOthers`: sample data, then a Chemistry task due today that waits on Ms K (a promise she owes him), so
+    /// Today shows it on its "Due from others" line and not as a row of his own (UITests/TodayLookTests).
+    static func dueFromOthers(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let title = "Send the essay outline"
+        guard !store.snapshot.tasks.values.contains(where: { $0.title == title }) else { return }
+        guard let id = store.add(title: title, workstream: "chemistry-hl", due: store.today), let t = store.task(id) else { return }
+        store.setWaiting(t, on: "Ms K", since: Days.add(store.today, -2))
         store.toast = nil
     }
 

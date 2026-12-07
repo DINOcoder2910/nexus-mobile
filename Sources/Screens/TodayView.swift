@@ -249,6 +249,7 @@ struct TodayView: View {
             }
             Rectangle().fill(Kit.line).frame(height: 1)
             addRow(v)
+            if !v.dueFromOthers.isEmpty { dueFromOthers(v.dueFromOthers) }
             ForEach(v.done) { t in
                 Rectangle().fill(Kit.line).frame(height: 1)
                 TodayRow(task: t, v: v, suggestion: nil)
@@ -261,6 +262,33 @@ struct TodayView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("today-list")
+    }
+
+    /// Promises due today that someone else owes him (NexusCore Planning.dueFromOthers, the laptop's Today.tsx DueFromOthers):
+    /// theirs, so one quiet line under the list, each opening its task, never a row of his own.
+    private func dueFromOthers(_ xs: [NexusTask]) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Rectangle().fill(Kit.line).frame(height: 1)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Image(systemName: "clock").font(.nx(.caption)).foregroundStyle(Kit.faint)
+                Text("Due from others today:").font(.nx(.footnote)).foregroundStyle(Kit.muted)
+            }
+            .padding(.horizontal, 12)
+            .padding(.top, 6)
+            ForEach(xs) { t in
+                Button {
+                    store.open(t)
+                } label: {
+                    Text(TodayPlan.otherWords(t)).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(1)
+                }
+                .buttonStyle(.plain)
+                .padding(.leading, 34)
+                .accessibilityIdentifier("today-due-other")
+            }
+        }
+        .padding(.bottom, 6)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("today-due-others")
     }
 
     private func addRow(_ v: TodayPlan.Day) -> some View {
