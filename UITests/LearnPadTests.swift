@@ -94,9 +94,16 @@ final class LearnPadTests: XCTestCase {
             sleep(1)
             shot("pad-learn-panel")
             ask.tap()
-            XCTAssertTrue(el("claude-close").waitForExistence(timeout: 10), "Claude didn't open beside the lesson")
-            shot("pad-learn-claude")
-            el("claude-close").tap()
+            if !el("claude-close").waitForExistence(timeout: 10) {
+                // which step stopped: the page's ask (learn-host-claude), the open (learn-claude-presented), or the column showing it
+                let host = el("learn-host")
+                let got = host.exists ? host.label : "nothing from the page"
+                shot("pad-learn-claude-missing")
+                XCTFail("Claude didn't open beside the lesson: host got \(got); Claude asked \(el("learn-host-claude").exists); presented \(el("learn-claude-presented").exists)")
+            } else {
+                shot("pad-learn-claude")
+                el("claude-close").tap()
+            }
         }
 
         // Done at the foot of the lesson
