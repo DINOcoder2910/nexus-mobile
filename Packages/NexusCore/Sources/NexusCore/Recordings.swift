@@ -953,7 +953,7 @@ public enum Recordings {
     public static func link(path: String, at: Double?) -> String {
         var enc = ""
         for b in path.utf8 {
-            if linkSafe.contains(b) { enc.append(Character(UnicodeScalar(b))) } else { enc += String(format: "%%%02X", b) }
+            if linkSafe.contains(b) { enc.append(Character(UnicodeScalar(b))) } else { enc += String(format: "%%%02X", UInt32(b)) }
         }
         guard let a = at else { return "nexus://recording/\(enc)" }
         let x: Double = r1(a)
