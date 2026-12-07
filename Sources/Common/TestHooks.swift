@@ -426,8 +426,10 @@ enum TestHooks {
                                        ("upto", .number(1)), ("suggestions", .array([ask]))])
         try? FolderAccess.write(root.appendingPathComponent("suggest/pending/whatsapp-chemclass.json"), chat.text + "\n")
         try? FileManager.default.removeItem(at: root.appendingPathComponent("suggest/radar.json"))
-        // a task an earlier run added and didn't take back would keep its row off the list
-        for t in store.snapshot.tasks.values where t.text == "R3.4 Redox worksheet" || t.text == "Titration lab write-up" { store.delete(t) }
+        // a task an earlier run added and didn't take back would keep its row off the list; the radar compares words in any case,
+        // so this does too (train 4 run 8: HomeLookTests' radar Add left "R3.4 redox worksheet" on the same simulator)
+        let gone: Set<String> = ["r3.4 redox worksheet", "titration lab write-up"]
+        for t in store.snapshot.tasks.values where gone.contains(t.text.lowercased()) { store.delete(t) }
         store.toast = nil
     }
 
