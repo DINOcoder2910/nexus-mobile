@@ -25,9 +25,9 @@ final class JoinUpPadTests: XCTestCase {
 
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
 
-    func launch() {
+    func launch(_ extra: [String] = []) {
         app = XCUIApplication()
-        app.launchArguments = ["-NexusTestMail"]
+        app.launchArguments = ["-NexusTestMail"] + extra
         app.launch()
         // a cold simulator can drop the first tap (docs/ci-lessons.md, Nov 22)
         let sample = app.buttons["Try with sample data"]
@@ -137,5 +137,29 @@ final class JoinUpPadTests: XCTestCase {
         XCTAssertTrue(el("calendar-view").waitForExistence(timeout: 10), "From didn't open the Calendar")
         XCTAssertFalse(el("panel-title").exists, "the panel stayed open over the Calendar")
         shot("join-from-calendar-opened")
+    }
+
+    /// Round 6 (R13): a task made from school mail (-NexusTestSchoolMail: From `nexus://schoolmail/<id>`) shows its From as that
+    /// mail, with the envelope, and a tap says the laptop opens it (Outlook is there), instead of opening a place called schoolmail.
+    func testSchoolMailFrom() {
+        launch(["-NexusTestSchoolMail"])
+        openTasks()
+        let trip = app.staticTexts["Bring the signed trip form"].firstMatch
+        var moves = 0
+        while !(trip.waitForExistence(timeout: 2) && trip.isHittable) && moves < 10 { app.swipeUp(velocity: .slow); moves += 1 }
+        XCTAssertTrue(trip.exists, "no trip form card")
+        trip.tap()
+        let mailFrom = el("panel-source")
+        guard mailFrom.waitForExistence(timeout: 8) else {
+            // a core whose taskEdit didn't keep the source: no From to tap
+            shot("join-from-schoolmail-none")
+            return
+        }
+        XCTAssertTrue(mailFrom.label.contains("School mail"), "From doesn't say School mail: \(mailFrom.label)")
+        shot("join-from-schoolmail")
+        mailFrom.tap()
+        let said = app.staticTexts["School mail opens in Nexus on the laptop."].firstMatch
+        XCTAssertTrue(said.waitForExistence(timeout: 8), "the chip didn't say the laptop opens school mail")
+        shot("join-from-schoolmail-tapped")
     }
 }

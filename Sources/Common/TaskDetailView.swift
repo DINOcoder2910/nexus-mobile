@@ -472,6 +472,7 @@ struct TaskDetailView: View {
         case .idea?: return "lightbulb"
         case .school?: return "graduationcap"
         case .whatsapp?: return "bubble.left"
+        case .schoolMail?: return "envelope"
         case .calendar?: return "calendar"
         case .file?: return "doc"
         case .task?, .subject?, .place?: return "arrow.up.right.square"

@@ -19,6 +19,9 @@ public enum NexusLinkTarget: Equatable, Sendable {
     /// a class, project or person's page (`nexus://subject/<id>`: an event's subject)
     case subject(String)
     case whatsapp(chat: String)
+    /// the school mail a task was made from (`nexus://schoolmail/<Outlook's id>`, the laptop's schoolmail.rs): Outlook on the
+    /// laptop opens it
+    case schoolMail(id: String)
     /// the Calendar on a day (`nexus://calendar/<day>?event=<id>`: the event a task was made to prepare for)
     case calendar(day: String)
     /// a file in the data folder (`nexus://file/<path>`), only a path inside it (`inDataFolder`)
@@ -55,6 +58,10 @@ public enum NexusLinkTarget: Equatable, Sendable {
             return path.isEmpty ? nil : .subject(path)
         case "whatsapp":
             return .whatsapp(chat: path)
+        case "schoolmail":
+            // one id, as the laptop's source.ts reads it (no "/" in it)
+            if path.isEmpty || path.contains("/") { return nil }
+            return .schoolMail(id: path)
         case "calendar":
             // a day opens the Calendar on it; `nexus://calendar` alone (the Planner's switch) is the place, as before
             let day = path.split(separator: "/").first.map(String.init) ?? ""
@@ -79,6 +86,7 @@ public enum NexusLinkTarget: Equatable, Sendable {
         case .school(_, let name): return name.isEmpty ? "Open the school" : "Open \(name)'s essays"
         case .subject: return "Open its page"
         case .whatsapp(let chat): return chat.isEmpty ? "A WhatsApp chat" : "WhatsApp: \(chat)"
+        case .schoolMail: return "School mail"
         case .calendar: return "Open the Calendar on that day"
         case .file: return "Open the file it came from"
         case .place(let p): return "Open \(p)"

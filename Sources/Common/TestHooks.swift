@@ -13,6 +13,7 @@ enum TestHooks {
         manyNotebooks(store)
         if extras || extrasTask { runExtras(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPerson") { person(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestSchoolMail") { schoolMailTask(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBigBoard") { bigBoard(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestLinksBoard") { linksBoard(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestTime") { timeSessions(store); return }
@@ -305,6 +306,19 @@ enum TestHooks {
                 store.setNote(t2, "It fits, but the phone's page gets long. I'd show the last three entries.\n\nAsked by Nexus Claude. Answer in this note, or tell Nexus Claude; tick it when it's settled.")
             }
         }
+        store.toast = nil
+    }
+
+    /// `-NexusTestSchoolMail`: sample data, then a Chemistry task made from school mail (its From `nexus://schoolmail/<id>`, as the
+    /// laptop's schoolmail.rs writes it), set through the core's taskEdit (UITests/JoinUpPadTests).
+    static func schoolMailTask(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let title = "Bring the signed trip form"
+        guard !store.snapshot.tasks.values.contains(where: { $0.title == title }), let id = store.add(title: title, workstream: "chemistry-hl") else { return }
+        let source: JSONValue = .object([("url", .string("nexus://schoolmail/AAMkTripForm42")), ("label", .string("School mail · Trip form"))])
+        SharedBackend.shared.changed(nil)
+        _ = try? SharedBackend.shared.call("taskEdit", [("id", .string(id)), ("set", .object([("source", source)]))], folder: store.folder)
+        store.reload()
         store.toast = nil
     }
 
