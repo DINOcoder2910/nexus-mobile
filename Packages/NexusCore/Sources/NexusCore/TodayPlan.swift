@@ -1,4 +1,5 @@
 import Foundation
+import NexusRust
 
 /// Today as the new laptop app has it (nexus `desktop/backend/src/plan.rs today_view`, Nov 20 2026): your list in the one day order,
 /// the day's free gaps between events and timed tasks, suggested times for the first untimed tasks, Next up, Key dates, what
@@ -156,11 +157,16 @@ public enum TodayPlan {
                    keyDates: keys, slipped: slipped(p), tomorrow: tomorrow)
     }
 
-    /// What slipped, as the laptop's Today (`todayview.js slippedList`): a deadline passed with no plan from today on, then the tasks
-    /// of the last planned day before today that were not done and are not planned again. Repeats and waits are left out. Least
-    /// late first.
+    /// What slipped, as the laptop's Today (core `dayorder::slipped`, PlanCore.swift): a deadline passed with no plan from today on,
+    /// then every task planned on a day before today that was not done and is not planned again. Repeats and waits are left out.
+    /// Least late first. The Swift rule below (only the last planned day's) is used only without the core index.
     public static func slipped(_ p: Planning) -> [Slip] {
         let today = p.today
+        if let c = p.core, let rows = RustCore.json(c.slipped(today: today))?.array {
+            return rows.compactMap { r in
+                r["key"]?.string.flatMap { p.s.tasks[$0] }.map { Slip(task: $0, was: r["was"]?.string ?? "", late: r["late"]?.bool ?? false) }
+            }
+        }
         let open = p.open.filter { $0.every == nil && $0.everyRaw == nil && $0.waitingOn == nil }
         func ahead(_ t: NexusTask) -> Bool { t.plannedDays.contains { Days.isIso($0) && $0 >= today } }
         var out: [(Int, Slip)] = []
@@ -260,6 +266,7 @@ extension Planning {
     /// A day's list as Today has it (the laptop's core `day_plan`): planned that day, due that day without being planned for it (not
     /// a repeat), and the repeats that fall that day; open, a repeat ticked that day left out; in the one order.
     public func dayPlan(on day: String) -> [NexusTask] {
+        if let c = core, let r = coreTasks(c.dayPlan(day: day, order: orderJSON, dayStart: coreDayStart)) { return r }
         let all = open.filter { !$0.ticked(on: day) }
         let planned = all.filter { $0.plannedDays.contains(day) }
         let due = all.filter { $0.due == day && !$0.plannedDays.contains(day) && $0.every == nil && $0.everyRaw == nil }

@@ -1,4 +1,5 @@
 import Foundation
+import NexusRust
 
 /// Everything the planner screens read from a data folder, built fresh from the files (the files are the truth).
 public struct Snapshot {
@@ -20,6 +21,10 @@ public struct Snapshot {
     public var loadedAt = Date()
     /// Your own order of each day's tasks with no time (`nexus-day-order.yaml`, DayOrder.swift): day -> task ids.
     public var dayOrder: [String: [String]] = [:]
+    /// The laptop's planning rules over the files read (PlanCore.swift); nil for a snapshot made in code.
+    public var planIndex: PlanIndex?
+    /// A task has no id yet (the laptop gives it one): the core's index can't be matched to it, so the Swift rules plan.
+    public var idless = false
 
     public init(root: URL) { self.root = root }
 
@@ -58,9 +63,13 @@ public enum DataFolder {
     public static func load(_ root: URL) -> Snapshot {
         var s = Snapshot(root: root)
         let fm = FileManager.default
+        // what the core's planning index is made from: every settings and task file read
+        var files: [(String, String)] = []
         func read(_ rel: String) -> String? {
             guard let d = try? Data(contentsOf: root.appendingPathComponent(rel)) else { return nil }
-            return String(decoding: d, as: UTF8.self)
+            let text = String(decoding: d, as: UTF8.self)
+            if rel != DayOrder.file { files.append((rel, text)) }
+            return text
         }
         guard let nexus = read("nexus.yaml") else { return s }
         s.isDataFolder = true
@@ -130,6 +139,8 @@ public enum DataFolder {
         }
         for g in s.groups { for w in s.workstreams(in: g) { addFile(w.tasksFile, workstream: w.id) } }
         addFile("inbox.yaml", workstream: nil)
+        s.idless = s.tasks.values.contains { !$0.hasId }
+        s.planIndex = Snapshot.planIndex(files)
         s.loadedAt = Date()
         return s
     }

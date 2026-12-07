@@ -397,6 +397,46 @@ RustBuffer uniffi_nexus_core_ffi_fn_method_pdfkit_pieces(uint64_t ptr, RustBuffe
 RustBuffer uniffi_nexus_core_ffi_fn_method_pdfkit_page_png(uint64_t ptr, RustBuffer path, uint32_t page, uint32_t width, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_CLONE_PLANINDEX
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_CLONE_PLANINDEX
+uint64_t uniffi_nexus_core_ffi_fn_clone_planindex(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FREE_PLANINDEX
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FREE_PLANINDEX
+void uniffi_nexus_core_ffi_fn_free_planindex(uint64_t handle, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_CONSTRUCTOR_PLANINDEX_NEW
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_CONSTRUCTOR_PLANINDEX_NEW
+uint64_t uniffi_nexus_core_ffi_fn_constructor_planindex_new(RustBuffer files, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_PLANINDEX_DAY_PLAN
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_PLANINDEX_DAY_PLAN
+RustBuffer uniffi_nexus_core_ffi_fn_method_planindex_day_plan(uint64_t ptr, RustBuffer day, RustBuffer order, uint32_t day_start, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_PLANINDEX_KEY_DATES
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_PLANINDEX_KEY_DATES
+RustBuffer uniffi_nexus_core_ffi_fn_method_planindex_key_dates(uint64_t ptr, RustBuffer today, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_PLANINDEX_PLANNED_DAYS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_PLANINDEX_PLANNED_DAYS
+RustBuffer uniffi_nexus_core_ffi_fn_method_planindex_planned_days(uint64_t ptr, RustBuffer today, RustBuffer through, RustBuffer order, uint32_t day_start, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_PLANINDEX_PLANNED_ON
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_PLANINDEX_PLANNED_ON
+RustBuffer uniffi_nexus_core_ffi_fn_method_planindex_planned_on(uint64_t ptr, RustBuffer day, RustBuffer order, uint32_t day_start, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_PLANINDEX_SLIPPED
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_METHOD_PLANINDEX_SLIPPED
+RustBuffer uniffi_nexus_core_ffi_fn_method_planindex_slipped(uint64_t ptr, RustBuffer today, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_CLONE_REPLYREADER
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_CLONE_REPLYREADER
 uint64_t uniffi_nexus_core_ffi_fn_clone_replyreader(uint64_t handle, RustCallStatus *_Nonnull out_status
@@ -564,6 +604,16 @@ void uniffi_nexus_core_ffi_fn_func_set_pdf_reader(uint64_t reader, RustCallStatu
 void uniffi_nexus_core_ffi_fn_func_set_zone(RustBuffer zone, RustCallStatus *_Nonnull out_status
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TASKS_EDIT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TASKS_EDIT
+RustBuffer uniffi_nexus_core_ffi_fn_func_tasks_edit(RustBuffer text, RustBuffer ops, RustBuffer fp, RustBuffer today, RustBuffer used, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TASKS_READ
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TASKS_READ
+RustBuffer uniffi_nexus_core_ffi_fn_func_tasks_read(RustBuffer text, RustBuffer path, RustCallStatus *_Nonnull out_status
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_AUTO_MODEL
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_AUTO_MODEL
 RustBuffer uniffi_nexus_core_ffi_fn_func_tutor_auto_model(RustBuffer words, int8_t check, int8_t image, RustCallStatus *_Nonnull out_status
@@ -588,6 +638,31 @@ RustBuffer uniffi_nexus_core_ffi_fn_func_tutor_picture_widgets_prompt(RustCallSt
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_READ_REPLY
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_READ_REPLY
 RustBuffer uniffi_nexus_core_ffi_fn_func_tutor_read_reply(RustBuffer text, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_RECIPE_DEMOS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_RECIPE_DEMOS
+RustBuffer uniffi_nexus_core_ffi_fn_func_tutor_recipe_demos(RustBuffer subject, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_RECIPE_EXPAND
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_RECIPE_EXPAND
+RustBuffer uniffi_nexus_core_ffi_fn_func_tutor_recipe_expand(RustBuffer text, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_RECIPE_LISTING
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_RECIPE_LISTING
+RustBuffer uniffi_nexus_core_ffi_fn_func_tutor_recipe_listing(RustBuffer subject, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_RECIPE_PLAY
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_RECIPE_PLAY
+RustBuffer uniffi_nexus_core_ffi_fn_func_tutor_recipe_play(RustBuffer name, RustBuffer id, RustBuffer args, RustCallStatus *_Nonnull out_status
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_RECIPE_SUBJECT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_RECIPE_SUBJECT
+RustBuffer uniffi_nexus_core_ffi_fn_func_tutor_recipe_subject(RustBuffer path, RustCallStatus *_Nonnull out_status
 );
 #endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_FN_FUNC_TUTOR_SPEAKABLE
@@ -1027,6 +1102,18 @@ uint16_t uniffi_nexus_core_ffi_checksum_func_set_zone(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TASKS_EDIT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TASKS_EDIT
+uint16_t uniffi_nexus_core_ffi_checksum_func_tasks_edit(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TASKS_READ
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TASKS_READ
+uint16_t uniffi_nexus_core_ffi_checksum_func_tasks_read(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_AUTO_MODEL
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_AUTO_MODEL
 uint16_t uniffi_nexus_core_ffi_checksum_func_tutor_auto_model(void
@@ -1054,6 +1141,36 @@ uint16_t uniffi_nexus_core_ffi_checksum_func_tutor_picture_widgets_prompt(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_READ_REPLY
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_READ_REPLY
 uint16_t uniffi_nexus_core_ffi_checksum_func_tutor_read_reply(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_RECIPE_DEMOS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_RECIPE_DEMOS
+uint16_t uniffi_nexus_core_ffi_checksum_func_tutor_recipe_demos(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_RECIPE_EXPAND
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_RECIPE_EXPAND
+uint16_t uniffi_nexus_core_ffi_checksum_func_tutor_recipe_expand(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_RECIPE_LISTING
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_RECIPE_LISTING
+uint16_t uniffi_nexus_core_ffi_checksum_func_tutor_recipe_listing(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_RECIPE_PLAY
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_RECIPE_PLAY
+uint16_t uniffi_nexus_core_ffi_checksum_func_tutor_recipe_play(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_RECIPE_SUBJECT
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_FUNC_TUTOR_RECIPE_SUBJECT
+uint16_t uniffi_nexus_core_ffi_checksum_func_tutor_recipe_subject(void
     
 );
 #endif
@@ -1117,6 +1234,36 @@ uint16_t uniffi_nexus_core_ffi_checksum_method_pdfkit_page_png(void
     
 );
 #endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_PLANINDEX_DAY_PLAN
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_PLANINDEX_DAY_PLAN
+uint16_t uniffi_nexus_core_ffi_checksum_method_planindex_day_plan(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_PLANINDEX_KEY_DATES
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_PLANINDEX_KEY_DATES
+uint16_t uniffi_nexus_core_ffi_checksum_method_planindex_key_dates(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_PLANINDEX_PLANNED_DAYS
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_PLANINDEX_PLANNED_DAYS
+uint16_t uniffi_nexus_core_ffi_checksum_method_planindex_planned_days(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_PLANINDEX_PLANNED_ON
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_PLANINDEX_PLANNED_ON
+uint16_t uniffi_nexus_core_ffi_checksum_method_planindex_planned_on(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_PLANINDEX_SLIPPED
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_PLANINDEX_SLIPPED
+uint16_t uniffi_nexus_core_ffi_checksum_method_planindex_slipped(void
+    
+);
+#endif
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_REPLYREADER_END
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_METHOD_REPLYREADER_END
 uint16_t uniffi_nexus_core_ffi_checksum_method_replyreader_end(void
@@ -1144,6 +1291,12 @@ uint16_t uniffi_nexus_core_ffi_checksum_method_replyreader_sentences(void
 #ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_CONSTRUCTOR_BACKEND_OPEN
 #define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_CONSTRUCTOR_BACKEND_OPEN
 uint16_t uniffi_nexus_core_ffi_checksum_constructor_backend_open(void
+    
+);
+#endif
+#ifndef UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_CONSTRUCTOR_PLANINDEX_NEW
+#define UNIFFI_FFIDEF_UNIFFI_NEXUS_CORE_FFI_CHECKSUM_CONSTRUCTOR_PLANINDEX_NEW
+uint16_t uniffi_nexus_core_ffi_checksum_constructor_planindex_new(void
     
 );
 #endif

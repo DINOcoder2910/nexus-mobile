@@ -1486,6 +1486,230 @@ public func FfiConverterTypePdfKit_lower(_ value: PdfKit) -> UInt64 {
 
 
 /**
+ * The planning rules over a data folder's files, as the laptop runs them (`dayorder.rs`: Today's list, the Planner's days, what
+ * slipped, key dates). Made from the files the iPad read (`files` JSON `[[path, text]]`: nexus.yaml, group.yaml, workstream.yaml,
+ * tasks.yaml, inbox.yaml) and kept with them. Each answer names its tasks as `{key, id, path, line}`: `key` is the id, or
+ * `path#line` for a task without one. `order` is the day order JSON `{day: [ids]}`.
+ */
+public protocol PlanIndexProtocol: AnyObject, Sendable {
+    
+    /**
+     * Today's list for `day`: planned, due and not planned, the repeats that fall, in the one order.
+     */
+    func dayPlan(day: String, order: String, dayStart: UInt32)  -> String
+    
+    /**
+     * Key dates: `[{key, id, path, line, days}]`, late first, then soonest.
+     */
+    func keyDates(today: String)  -> String
+    
+    /**
+     * The Planner's days from `today` through `through`: JSON `{day: [rows]}` (planned, and the repeats that fall).
+     */
+    func plannedDays(today: String, through: String, order: String, dayStart: UInt32)  -> String
+    
+    /**
+     * What is planned on `day` (any day), without repeats that only fall that day.
+     */
+    func plannedOn(day: String, order: String, dayStart: UInt32)  -> String
+    
+    /**
+     * What slipped: `[{key, id, path, line, was, late}]`, least late first.
+     */
+    func slipped(today: String)  -> String
+    
+}
+/**
+ * The planning rules over a data folder's files, as the laptop runs them (`dayorder.rs`: Today's list, the Planner's days, what
+ * slipped, key dates). Made from the files the iPad read (`files` JSON `[[path, text]]`: nexus.yaml, group.yaml, workstream.yaml,
+ * tasks.yaml, inbox.yaml) and kept with them. Each answer names its tasks as `{key, id, path, line}`: `key` is the id, or
+ * `path#line` for a task without one. `order` is the day order JSON `{day: [ids]}`.
+ */
+open class PlanIndex: PlanIndexProtocol, @unchecked Sendable {
+    fileprivate let handle: UInt64
+
+    /// Used to instantiate a [FFIObject] without an actual handle, for fakes in tests, mostly.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public struct NoHandle {
+        public init() {}
+    }
+
+    // TODO: We'd like this to be `private` but for Swifty reasons,
+    // we can't implement `FfiConverter` without making this `required` and we can't
+    // make it `required` without making it `public`.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    required public init(unsafeFromHandle handle: UInt64) {
+        self.handle = handle
+    }
+
+    // This constructor can be used to instantiate a fake object.
+    // - Parameter noHandle: Placeholder value so we can have a constructor separate from the default empty one that may be implemented for classes extending [FFIObject].
+    //
+    // - Warning:
+    //     Any object instantiated with this constructor cannot be passed to an actual Rust-backed object. Since there isn't a backing handle the FFI lower functions will crash.
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public init(noHandle: NoHandle) {
+        self.handle = 0
+    }
+
+#if swift(>=5.8)
+    @_documentation(visibility: private)
+#endif
+    public func uniffiCloneHandle() -> UInt64 {
+        return try! rustCall { uniffi_nexus_core_ffi_fn_clone_planindex(self.handle, $0) }
+    }
+public convenience init(files: String) {
+    let handle =
+        try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_constructor_planindex_new(
+        FfiConverterString.lower(files),uniffiCallStatus
+    )
+}
+    self.init(unsafeFromHandle: handle)
+}
+
+    deinit {
+        if handle == 0 {
+            // Mock objects have handle=0 don't try to free them
+            return
+        }
+
+        try! rustCall { uniffi_nexus_core_ffi_fn_free_planindex(handle, $0) }
+    }
+
+    
+
+    
+    /**
+     * Today's list for `day`: planned, due and not planned, the repeats that fall, in the one order.
+     */
+open func dayPlan(day: String, order: String, dayStart: UInt32) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_method_planindex_day_plan(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(day),
+        FfiConverterString.lower(order),
+        FfiConverterUInt32.lower(dayStart),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * Key dates: `[{key, id, path, line, days}]`, late first, then soonest.
+     */
+open func keyDates(today: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_method_planindex_key_dates(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(today),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * The Planner's days from `today` through `through`: JSON `{day: [rows]}` (planned, and the repeats that fall).
+     */
+open func plannedDays(today: String, through: String, order: String, dayStart: UInt32) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_method_planindex_planned_days(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(today),
+        FfiConverterString.lower(through),
+        FfiConverterString.lower(order),
+        FfiConverterUInt32.lower(dayStart),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * What is planned on `day` (any day), without repeats that only fall that day.
+     */
+open func plannedOn(day: String, order: String, dayStart: UInt32) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_method_planindex_planned_on(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(day),
+        FfiConverterString.lower(order),
+        FfiConverterUInt32.lower(dayStart),uniffiCallStatus
+    )
+})
+}
+    
+    /**
+     * What slipped: `[{key, id, path, line, was, late}]`, least late first.
+     */
+open func slipped(today: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_method_planindex_slipped(
+            self.uniffiCloneHandle(),
+        FfiConverterString.lower(today),uniffiCallStatus
+    )
+})
+}
+    
+
+    
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public struct FfiConverterTypePlanIndex: FfiConverter {
+    typealias FfiType = UInt64
+    typealias SwiftType = PlanIndex
+
+    public static func lift(_ handle: UInt64) throws -> PlanIndex {
+        return PlanIndex(unsafeFromHandle: handle)
+    }
+
+    public static func lower(_ value: PlanIndex) -> UInt64 {
+        return value.uniffiCloneHandle()
+    }
+
+    public static func read(from buf: inout (data: Data, offset: Data.Index)) throws -> PlanIndex {
+        let handle: UInt64 = try readInt(&buf)
+        return try lift(handle)
+    }
+
+    public static func write(_ value: PlanIndex, into buf: inout [UInt8]) {
+        writeInt(&buf, lower(value))
+    }
+}
+
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePlanIndex_lift(_ handle: UInt64) throws -> PlanIndex {
+    return try FfiConverterTypePlanIndex.lift(handle)
+}
+
+#if swift(>=5.8)
+@_documentation(visibility: private)
+#endif
+public func FfiConverterTypePlanIndex_lower(_ value: PlanIndex) -> UInt64 {
+    return FfiConverterTypePlanIndex.lower(value)
+}
+
+
+
+
+
+
+/**
  * The tutor's reply read as it streams in (`reply.rs`): each piece in, the events it completes out, in order, as a JSON array of
  * `{"say": "…", "n": 0}` (a sentence to speak) and `{"step": {…}}` (a checked drawing step). Safe from any thread.
  */
@@ -2467,6 +2691,39 @@ public func setZone(zone: HostZone?)  {try! rustCall() {
 }
 }
 /**
+ * Edits to one task list, made as the laptop makes them (ops.rs `run_op_values`, line-level, the rest of the file untouched):
+ * `ops` a JSON array of `{op: "tick" | "untick" | "setField" | "addTask" | "deleteTask" | "placeTask" | ..., ...}`, `fp` the
+ * fingerprint the text was read with (or none), `today` the stamp for ticks and `added`, `used` the ids taken anywhere in the
+ * data folder (a JSON array; a new id is never one of them). `{ok: true, text, fp, changed, id?, assigned?, removed?, removedFrom?}`
+ * or `{ok: false, error, code?, line?}`.
+ */
+public func tasksEdit(text: String, ops: String, fp: String?, today: String?, used: String?) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_tasks_edit(
+        FfiConverterString.lower(text),
+        FfiConverterString.lower(ops),
+        FfiConverterOptionString.lower(fp),
+        FfiConverterOptionString.lower(today),
+        FfiConverterOptionString.lower(used),uniffiCallStatus
+    )
+})
+}
+/**
+ * A task list read as the laptop reads it (container.rs `parse_container`): `{ok, path, kind, fp, extra, tasks, all, warnings,
+ * needsIds}`, each task with `raw` (its mapping as written) and its subtasks, or `{ok: false, error: {message, line, col}}` when it
+ * does not read. The iPad's Today, Planner and Tasks read every tasks.yaml and inbox.yaml through this.
+ */
+public func tasksRead(text: String, path: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_tasks_read(
+        FfiConverterString.lower(text),
+        FfiConverterString.lower(path),uniffiCallStatus
+    )
+})
+}
+/**
  * Which model answers on Auto: Opus for a worked solution, an exam-style question, Check my work or a picture of a question; else Sonnet.
  */
 public func tutorAutoModel(words: String, check: Bool, image: Bool) -> String  {
@@ -2516,6 +2773,63 @@ public func tutorReadReply(text: String) -> String  {
         uniffiCallStatus in
     uniffi_nexus_core_ffi_fn_func_tutor_read_reply(
         FfiConverterString.lower(text),uniffiCallStatus
+    )
+})
+}
+/**
+ * Demos: `{subject, recipes: [{name, about, subject, params}]}`, the recipes the iPad can play, the subject's banks first.
+ */
+public func tutorRecipeDemos(subject: String?) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_tutor_recipe_demos(
+        FfiConverterOptionString.lower(subject),uniffiCallStatus
+    )
+})
+}
+/**
+ * A reply (or the part of it that has come) with its whole recipe steps written out as the sentences and steps they stand for.
+ */
+public func tutorRecipeExpand(text: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_tutor_recipe_expand(
+        FfiConverterString.lower(text),uniffiCallStatus
+    )
+})
+}
+/**
+ * A turn's `<recipes>` block: the recipes of the board's subject (all of them for none) that the iPad draws.
+ */
+public func tutorRecipeListing(subject: String?) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_tutor_recipe_listing(
+        FfiConverterOptionString.lower(subject),uniffiCallStatus
+    )
+})
+}
+/**
+ * A recipe played as a reply would have written it, `args` a JSON object or empty; "" when there is none of that name.
+ */
+public func tutorRecipePlay(name: String, id: String, args: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_tutor_recipe_play(
+        FfiConverterString.lower(name),
+        FfiConverterString.lower(id),
+        FfiConverterString.lower(args),uniffiCallStatus
+    )
+})
+}
+/**
+ * The recipe bank a board belongs to by its path ("Chemistry HL/…" chemistry), None for a board of no subject.
+ */
+public func tutorRecipeSubject(path: String) -> String?  {
+    return try!  FfiConverterOptionString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_tutor_recipe_subject(
+        FfiConverterString.lower(path),uniffiCallStatus
     )
 })
 }
@@ -2658,6 +2972,12 @@ private let initializationResult: InitializationResult = {
     if (uniffi_nexus_core_ffi_checksum_func_set_zone() != 7412) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_nexus_core_ffi_checksum_func_tasks_edit() != 18058) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_tasks_read() != 2107) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_nexus_core_ffi_checksum_func_tutor_auto_model() != 5467) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -2671,6 +2991,21 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_func_tutor_read_reply() != 58435) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_tutor_recipe_demos() != 33285) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_tutor_recipe_expand() != 52563) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_tutor_recipe_listing() != 6665) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_tutor_recipe_play() != 44712) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_tutor_recipe_subject() != 13196) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_func_tutor_speakable() != 53521) {
@@ -2703,6 +3038,21 @@ private let initializationResult: InitializationResult = {
     if (uniffi_nexus_core_ffi_checksum_method_pdfkit_page_png() != 24282) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_nexus_core_ffi_checksum_method_planindex_day_plan() != 30139) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_method_planindex_key_dates() != 17154) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_method_planindex_planned_days() != 40006) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_method_planindex_planned_on() != 19891) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_method_planindex_slipped() != 53105) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_nexus_core_ffi_checksum_method_replyreader_end() != 3940) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -2716,6 +3066,9 @@ private let initializationResult: InitializationResult = {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_constructor_backend_open() != 35324) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_constructor_planindex_new() != 28135) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_constructor_replyreader_new() != 29446) {

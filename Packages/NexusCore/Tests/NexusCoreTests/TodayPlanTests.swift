@@ -65,6 +65,29 @@ final class TodayPlanTests: XCTestCase {
         XCTAssertEqual(v.gaps, [.init(480, 540), .init(600, 630), .init(720, 1320)])
     }
 
+    /// Today's rules come from the laptop's core (PlanCore.swift): every missed plan slips, not only the last planned day's, as on the
+    /// laptop; a folder with a task that has no id yet plans with the Swift rules.
+    func testThePlanningRulesAreTheLaptopsCore() throws {
+        let older = dir.appendingPathComponent("inbox.yaml")
+        try "tasks:\n  - {id: b1, title: Two days ago, plan: ['2026-11-18']}\n".write(to: older, atomically: true, encoding: .utf8)
+        let s = DataFolder.load(dir)
+        XCTAssertNotNil(s.planIndex)
+        XCTAssertFalse(s.idless)
+        let p = Planning(s, today: "2026-11-20")
+        XCTAssertNotNil(p.core)
+        XCTAssertEqual(TodayPlan.slipped(p).map(\.task.title), ["Was yesterday", "Late one", "Two days ago"])
+        XCTAssertEqual(p.dayPlan(on: "2026-11-20").map(\.id), ["a1", "a4", "a2", "a3"])
+        XCTAssertEqual(p.planned(on: "2026-11-19").map(\.id), ["a5"])
+        XCTAssertEqual(p.dayRows(on: "2026-11-21").map(\.id), ["a8"])
+        XCTAssertEqual(p.keyDates.map(\.id), ["a7"])
+
+        try "tasks:\n  - title: No id yet\n    plan: ['2026-11-20']\n".write(to: older, atomically: true, encoding: .utf8)
+        let q = Planning(DataFolder.load(dir), today: "2026-11-20")
+        XCTAssertTrue(q.s.idless)
+        XCTAssertNil(q.core)
+        XCTAssertTrue(q.dayPlan(on: "2026-11-20").map(\.title).contains("No id yet"))
+    }
+
     func testFreeGaps() {
         let busy: [TodayPlan.Span] = [.init(9 * 60, 10 * 60), .init(9 * 60 + 30, 11 * 60), .init(13 * 60, 13 * 60 + 10)]
         XCTAssertEqual(TodayPlan.gaps(busy, from: 8 * 60, to: 14 * 60), [.init(480, 540), .init(660, 780), .init(790, 840)])
