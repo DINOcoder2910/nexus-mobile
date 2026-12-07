@@ -48,7 +48,7 @@ struct PersonCard: View {
         let list: [CalEvent] = cal.events(from: store.today, through: Days.add(store.today, 60))
         var meetings: [PersonPage.Meeting] = []
         for e in list {
-            let people: [String] = (e.event.attendees ?? []).compactMap { $0.name }
+            let people: [String] = (e.event?.attendees ?? []).compactMap { $0.name }
             meetings.append(PersonPage.Meeting(title: e.title, people: people, start: e.start, end: e.end))
         }
         guard let i = PersonPage.next(meetings, names: names, now: Date()) else { return nil }
