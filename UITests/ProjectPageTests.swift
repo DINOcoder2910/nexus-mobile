@@ -83,6 +83,9 @@ class ProjectPageTests: XCTestCase {
         XCTAssertTrue(entry.exists, "no log")
         XCTAssertGreaterThanOrEqual(app.descendants(matching: .any).matching(identifier: "project-log-entry").count, 2, "both log entries")
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "project-log-entry", "Widget slow")).firstMatch.exists, "the blocker in the log")
+        let notebookEntry = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@ AND label CONTAINS %@", "project-log-entry", "Sync bench", "Notebook")).firstMatch
+        reveal(notebookEntry)
+        XCTAssertTrue(notebookEntry.exists, "the notebook entry with its Notebook chip")
         shot("project-log")
 
         // answering: the note gets it, the question is ticked and leaves. The sample data can hold other questions above

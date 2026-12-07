@@ -294,6 +294,8 @@ enum TestHooks {
             "*progress · Nexus Claude*\n\nThe iPad and the laptop stayed in step through **20 edits** without a conflict.\n")
         try? FolderAccess.write(root.appendingPathComponent(p + "/\(store.today) Widget slow.md"),
             "*blocker · Nexus Claude*\n\nThe widget takes 4 s to refresh after a sync; needs a lighter read.\n")
+        try? FolderAccess.write(root.appendingPathComponent(p + "/\(Days.add(store.today, -2)) Sync bench.md"),
+            "*notebook · you*\n\n## Goal\nTime a sync of 20 edits.\n\n## What we did\nRan the bench on the iPad and the laptop.\n\nTeam: Murtaza · Hours: 1 · Area: Testing\n")
         store.reload()
         let title = "Show the log on the iPhone too?"
         if !store.snapshot.tasks.values.contains(where: { $0.title == title && !$0.done }), let id = store.add(title: title, workstream: "nexus"), let t = store.task(id) {
