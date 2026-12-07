@@ -40,7 +40,10 @@ struct UndoBar: View {
                 // a toast with something to press stays longer (the laptop's Log it: 9 s)
                 let waits: Bool = toast.offerParent != nil || toast.action != nil
                 let secs = ProcessInfo.processInfo.arguments.contains("-NexusTestSlowToast") ? 12 : (waits ? 9 : 5)
-                try? await Task.sleep(for: .seconds(secs))
+                // a bar that goes away leaves the toast to the others: the task panel's bar, as the panel closes, is cancelled, and
+                // `try?` let it clear at once what had just been put up (train 4 run 11: a school mail From's words never showed;
+                // an edit's Undo went with the panel too)
+                do { try await Task.sleep(for: .seconds(secs)) } catch { return }
                 if store.toast?.id == toast.id { withAnimation { store.toast = nil } }
             }
         }
