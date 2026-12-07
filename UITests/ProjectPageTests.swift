@@ -112,6 +112,8 @@ class ProjectPageTests: XCTestCase {
             var focusTries = 0
             while !((box.value(forKey: "hasKeyboardFocus") as? Bool) ?? false) && focusTries < 4 {
                 sleep(1)
+                // train 4 run 9: the box was off the built rows (no frame: a coordinate tap there throws), so reveal it again
+                if !box.exists || box.frame.isInfinite || box.frame.isEmpty { reveal(box); focusTries += 1; continue }
                 box.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
                 focusTries += 1
             }

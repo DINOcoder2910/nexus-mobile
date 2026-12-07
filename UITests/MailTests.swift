@@ -472,7 +472,9 @@ class MailTests: XCTestCase {
         shot("mail-sheet-pick")
         first.tap()
         XCTAssertTrue(app.navigationBars["Upload a sheet"].waitForExistence(timeout: 15), "the class's Upload a sheet didn't open")
-        XCTAssertTrue(element("upload-file").waitForExistence(timeout: 10), "Upload a sheet has no file in it")
+        // the sheet first asks what the file is (Sort it), the form with File it only after Claude sorted it (train 4 run 9)
+        XCTAssertTrue(element("upload-sort").waitForExistence(timeout: 10), "Upload a sheet isn't waiting to sort the file")
+        XCTAssertTrue(app.staticTexts["redox-set.pdf"].firstMatch.exists, "Upload a sheet has no file in it")
         sleep(1)
         shot("mail-sheet-upload")
     }
