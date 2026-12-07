@@ -122,4 +122,22 @@ final class SharedBackendTests: XCTestCase {
         // not a Nexus folder: the backend's words
         XCTAssertThrowsError(try SharedBackend().call("bankHome", [], folder: root.appendingPathComponent("files")))
     }
+
+    /// The school page asks what its core can record without writing anything, and saves the portal through appsSet as the
+    /// laptop's Applications do (Dec 7).
+    func testTheSchoolPageAsksItsCoreAndSavesThePortal() throws {
+        let ws = root.appendingPathComponent("applications/northwestern/workstream.yaml")
+        let before = try String(contentsOf: ws, encoding: .utf8)
+        XCTAssertTrue(backend.knows("appsSet", folder: root))
+        XCTAssertFalse(backend.knows("noSuchCommand", folder: root))
+        _ = backend.knows("appDecisionSet", folder: root)
+        _ = backend.knows("appsOffer", folder: root)
+        _ = backend.knows("brainCapture", folder: root)
+        XCTAssertEqual(try String(contentsOf: ws, encoding: .utf8), before, "asking writes nothing")
+        let item: JSONValue = .object([("id", .string("northwestern")), ("values", .object([("portal", .string("https://apply.northwestern.edu"))]))])
+        _ = try backend.call("appsSet", [("items", .array([item]))], folder: root)
+        let after = try YamlValue.document(String(contentsOf: ws, encoding: .utf8))
+        XCTAssertEqual(AppsResults.portal(after), "https://apply.northwestern.edu")
+        XCTAssertEqual(after["applying"]?.bool, true, "the rest of the file is as it was")
+    }
 }

@@ -38,6 +38,20 @@ public final class SharedBackend: @unchecked Sendable {
         return v["ok"] ?? .null
     }
 
+    /// Whether this iPad's core has `cmd` (one older than the laptop's answers "unknown command"), asked by calling it with no
+    /// arguments: only for commands that refuse that without writing anything (appDecisionSet, appsOffer, brainCapture, appsSet).
+    /// A screen leaves out what its core can't do and shows what the files hold.
+    public func knows(_ cmd: String, folder: URL) -> Bool {
+        do {
+            _ = try call(cmd, [], folder: folder)
+            return true
+        } catch let f as Failure {
+            return !f.description.hasPrefix("unknown command")
+        } catch {
+            return false
+        }
+    }
+
     /// Files changed in the folder that the backend didn't write (sync brought them, another screen saved them), relative to the
     /// folder; nil when they aren't known (the folder is then read again before the next call).
     public func changed(_ paths: [String]?) {

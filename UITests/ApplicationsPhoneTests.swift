@@ -1,4 +1,4 @@
-// covers: Sources/Applications/**, NC/{Apps,AppsModel,AppsYaml,Unis,SchoolProfile,SiteFacts}.swift, Resources/Data/**
+// covers: Sources/Applications/**, NC/{Apps,AppsModel,AppsYaml,AppsResults,Unis,SchoolProfile,SiteFacts}.swift, Resources/Data/**
 import XCTest
 
 /// Applications on the iPhone (Nov 16 2026): from More, the Tracker (runway, essays, write order), a school's page with its menu and
@@ -51,6 +51,26 @@ final class ApplicationsPhoneTests: XCTestCase {
         XCTAssertTrue(menu.waitForExistence(timeout: 10), "the school's page didn't open")
         sleep(2)
         shot("phone-apps-school")
+        // the Result card (Dec 7): the portal saved through the laptop's backend; a result where this iPhone's core records one
+        let portal = app.buttons["school-portal"].firstMatch
+        XCTAssertTrue(portal.waitForExistence(timeout: 5), "the school's page has no Result card with its portal")
+        portal.tap()
+        let portalField = app.alerts.textFields.firstMatch
+        XCTAssertTrue(portalField.waitForExistence(timeout: 5), "the portal's box didn't open")
+        portalField.tap()
+        portalField.typeText("apply.northwestern.edu")
+        app.alerts.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["school-portal-open"].firstMatch.waitForExistence(timeout: 10), "the portal wasn't saved")
+        let result = app.buttons["school-result"].firstMatch
+        if result.waitForExistence(timeout: 3) {
+            result.tap()
+            let admitted = app.buttons["Admitted"].firstMatch
+            XCTAssertTrue(admitted.waitForExistence(timeout: 5), "the result menu has no Admitted")
+            admitted.tap()
+            XCTAssertTrue(app.buttons["school-offer"].firstMatch.waitForExistence(timeout: 10), "an admit has no Add the offer")
+        }
+        sleep(1)
+        shot("phone-apps-school-result")
         app.swipeUp()
         sleep(1)
         shot("phone-apps-school-lower")
