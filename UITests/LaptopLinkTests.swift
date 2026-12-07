@@ -58,8 +58,8 @@ class LaptopLinkTests: XCTestCase {
     }
 
     /// The note under the buttons says what the last one did.
-    func waitNote(_ words: String, _ why: String) {
-        let note = el("laptop-note")
+    func waitNote(_ words: String, _ why: String, id: String = "laptop-note") {
+        let note = el(id)
         let ok = XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "label CONTAINS %@", words), evaluatedWith: note)], timeout: 15) == .completed
         XCTAssertTrue(ok, "\(why) (the note says: \(note.exists ? note.label : "nothing"))")
     }
@@ -104,7 +104,8 @@ class LaptopLinkTests: XCTestCase {
         reveal(next)
         XCTAssertTrue(next.waitForExistence(timeout: 10), "no Laptop remote")
         next.tap()
-        waitNote("Sent to Duo", "the remote's Next wasn't sent")
+        // the remote says what it did under its own keys: the Laptop section's note is scrolled away (and not built) by now
+        waitNote("Sent to Duo", "the remote's Next wasn't sent", id: "laptop-remote-note")
         shot("remote-\(mode)")
         app.terminate()
     }
