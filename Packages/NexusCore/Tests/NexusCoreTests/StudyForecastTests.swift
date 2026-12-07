@@ -56,6 +56,9 @@ final class StudyForecastTests: XCTestCase {
         XCTAssertEqual(chem.items[0].units, ["R2.2"])
         XCTAssertNil(chem.items[1].why, "an empty why is none")
         XCTAssertEqual(MistakeStack.line(chem), "2 questions to go through · 1 due · 2 Paper 1 mistakes to redo")
+        // the subject overview's Mistakes fact counts the groups too, as the laptop's At a glance
+        XCTAssertEqual(MistakeStack.fact(chem), "4 mistakes to go back over · 1 due now")
+        XCTAssertEqual(MistakeStack.fact(MistakeStack.Stack(items: [chem.items[1]], groups: [])), "1 mistake to go back over")
         XCTAssertEqual(MistakeStack.detail(chem.items[1]), "2022 Nov P2 · Hard · S1.4, R1.1 · marked \(Days.label("2026-12-06"))")
         XCTAssertTrue(MistakeStack.detail(chem.items[0]).hasPrefix("2023 May P2 · Review later · R2.2 · forgot units"))
         XCTAssertEqual(MistakeStack.line(MistakeStack.read(try JSONValue.parse(#"{"items":[],"groups":[]}"#))),

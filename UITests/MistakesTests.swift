@@ -1,4 +1,4 @@
-// covers: Sources/Study/MistakesView.swift, NC/{MistakeStack,GradeForecast}.swift
+// covers: Sources/Study/MistakesView.swift, NC/{MistakeStack,GradeForecast}.swift, Sources/Shell/SubjectPage.swift
 import XCTest
 import UIKit
 
@@ -82,6 +82,47 @@ class MistakesTests: XCTestCase {
         XCTAssertTrue(count.waitForExistence(timeout: 10), "the walk's count at the foot")
         XCTAssertTrue(count.label.hasPrefix("Mistake 1 of"), count.label)
         shot("mistakes-walk")
+    }
+
+    /// The subject's overview (round 6, the laptop's At a glance › Mistakes): Chemistry HL's Study card says "N mistakes to go back
+    /// over" and opens its stack. On a core without mistakeStack the line isn't there.
+    func testMistakesFactOnTheSubject() {
+        app.launchArguments = ["-NexusTestBank"]
+        app.launch()
+        let sample = app.buttons["Try with sample data"]
+        if sample.waitForExistence(timeout: 20) {
+            sample.tap()
+            if sample.waitForExistence(timeout: 3) { sample.tap() }
+        }
+        if phone {
+            let tab = app.tabBars.buttons["Subjects"].firstMatch
+            XCTAssertTrue(tab.waitForExistence(timeout: 30), "no Subjects tab")
+            tab.tap()
+            let subject = el("subject-chemistry-hl")
+            var tries = 0
+            while !(subject.exists && subject.isHittable) && tries < 6 { app.collectionViews.firstMatch.swipeUp(velocity: .slow); tries += 1 }
+            XCTAssertTrue(subject.exists, "no Chemistry HL in Subjects")
+            subject.tap()
+        } else {
+            let sidebar = app.collectionViews.firstMatch
+            XCTAssertTrue(sidebar.waitForExistence(timeout: 30), "no sidebar")
+            let name = sidebar.staticTexts["Chemistry HL"].firstMatch
+            var tries = 0
+            while !(name.exists && name.isHittable) && tries < 8 { sidebar.swipeUp(velocity: .slow); tries += 1 }
+            XCTAssertTrue(name.exists, "no Chemistry HL in the sidebar")
+            name.tap()
+        }
+        let fact = el("facts-mistakes")
+        guard fact.waitForExistence(timeout: 12) else {
+            shot("mistakes-fact-older-core")
+            return
+        }
+        var swipes = 0
+        while !fact.isHittable && swipes < 5 { app.swipeUp(velocity: .slow); swipes += 1 }
+        XCTAssertTrue(fact.label.contains("to go back over"), "the Mistakes fact: \(fact.label)")
+        shot("mistakes-fact")
+        fact.tap()
+        XCTAssertTrue(el("mistakes-lede").waitForExistence(timeout: 10), "the fact didn't open the Mistakes page")
     }
 }
 

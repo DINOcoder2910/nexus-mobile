@@ -70,6 +70,14 @@ public enum MistakeStack {
         return Stack(items: items, groups: groups)
     }
 
+    /// The subject overview's Mistakes fact (the laptop's SubjectFacts.tsx): "5 mistakes to go back over · 2 due now".
+    public static func fact(_ s: Stack) -> String {
+        let n: Int = s.total
+        var out = "\(n) mistake\(n == 1 ? "" : "s") to go back over"
+        if s.due > 0 { out += " · \(s.due) due now" }
+        return out
+    }
+
     /// The shelf row's line: "5 to go through · 2 due", "Nothing to redo".
     public static func line(_ s: Stack) -> String {
         if s.items.isEmpty && s.groups.isEmpty { return "Nothing to redo: the questions you mark Hard or Review later gather here" }
