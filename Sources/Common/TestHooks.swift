@@ -369,6 +369,9 @@ enum TestHooks {
                                        ("upto", .number(1)), ("suggestions", .array([ask]))])
         try? FolderAccess.write(root.appendingPathComponent("suggest/pending/whatsapp-chemclass.json"), chat.text + "\n")
         try? FileManager.default.removeItem(at: root.appendingPathComponent("suggest/radar.json"))
+        // a task an earlier run added and didn't take back would keep its row off the list
+        for t in store.snapshot.tasks.values where t.text == "R3.4 Redox worksheet" || t.text == "Titration lab write-up" { store.delete(t) }
+        store.toast = nil
     }
 
     /// `-NexusTestSchoolDay`: sample data, then Chemistry HL today 09:00-10:00 in Room 204 and Physics HL at 11:00 (events.yaml),
