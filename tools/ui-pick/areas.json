@@ -51,7 +51,7 @@
     "today": [
       "Sources/Screens/{TodayView,TodayParts,HomeView}.swift",
       "Sources/Claude/DayBriefCard.swift",
-      "NC/{Planning,TodayPlan,DayLayout,DayOrder,Days,DayBrief,PlannerShow}.swift"
+      "NC/{Planning,PlanCore,TodayPlan,DayLayout,DayOrder,Days,DayBrief,PlannerShow}.swift"
     ],
     "tasks": [
       "Sources/Screens/TasksView.swift",
