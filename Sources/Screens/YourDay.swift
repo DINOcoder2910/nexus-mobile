@@ -9,7 +9,8 @@ import NexusCore
 /// - the evening shutdown from its time (`shutdown`): what got done, what is left (each to tomorrow, done or let go), tomorrow
 ///   at a glance and one line on the week. Closing it is this device's own, as the laptop keeps its own in its app folder;
 /// - Needs you on Home: one row per place with something waiting, from the backend's `home` and `sidebar`, as the laptop's
-///   `NeedsYou.tsx` makes them (its sign-in, background and sync rows are the laptop's own and stay there).
+///   `NeedsYou.tsx` makes them (its sign-in, background and sync rows are the laptop's own and stay there), and under them To
+///   confirm (`radar`, `radarAdd`, `radarDismiss`, Undo by `duetUndo`): dated things from Schoology, Mail, WhatsApp and recordings.
 /// Every call runs off the main thread.
 @MainActor
 @Observable
@@ -29,7 +30,23 @@ final class DayLibrary {
     /// lessons with what is due by each, for the shutdown (ClassCard.swift)
     private(set) var school: JSONValue?
     private(set) var schoolTomorrow: JSONValue?
+    /// To confirm (backend radar.rs `radar`): the dated things from Schoology, Mail, followed WhatsApp chats and recordings that
+    /// aren't tasks yet, soonest first (empty from an older core, which has no `radar`)
+    private(set) var radar: [JSONValue] = []
+    /// the backend's today when `radar` was read, for its "Tomorrow" and "Thu"
+    private(set) var radarToday: String?
+    /// the last Add on To confirm, while its Undo is offered
+    private(set) var radarAdded: RadarAdded?
+    /// what went wrong with an Add, a Not now or an Undo on To confirm
+    var radarProblem: String?
     private(set) var loaded = false
+
+    /// An Add on To confirm: the task's title and Claude Duet's changes that Undo takes back (`duetUndo`, as Settings' list does).
+    struct RadarAdded: Equatable {
+        let stamp: UUID
+        let title: String
+        let changes: [String]
+    }
     var problem: String?
 
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
@@ -82,7 +99,7 @@ final class DayLibrary {
             let tomorrow = Days.add(store.today, 1)
             let got: [String: JSONValue] = await Task.detached(priority: .userInitiated) {
                 var out: [String: JSONValue] = [:]
-                for cmd in ["finals", "morningGet", "shutdown", "home", "sidebar", "schoolDay"] {
+                for cmd in ["finals", "morningGet", "shutdown", "home", "sidebar", "schoolDay", "radar"] {
                     if let v = try? SharedBackend.shared.call(cmd, folder: folder) { out[cmd] = v }
                 }
                 if let v = try? SharedBackend.shared.call("schoolDay", [("day", .string(tomorrow))], folder: folder) { out["schoolTomorrow"] = v }
@@ -97,6 +114,8 @@ final class DayLibrary {
             side = got["sidebar"]
             school = got["schoolDay"]
             schoolTomorrow = got["schoolTomorrow"]
+            radar = got["radar"]?["items"]?.array ?? []
+            radarToday = got["radar"]?["today"]?.string
             loaded = true
         } while again
     }
@@ -116,6 +135,53 @@ final class DayLibrary {
             problem = "\(error)"
             return nil
         }
+    }
+
+    /// To confirm's Add (`radarAdd`: the task on its day, with its chip back to where it came from) or Not now (`radarDismiss`);
+    /// both settle the same thing from the other places too. After an Add its Undo is offered for a while.
+    func confirm(_ id: String, title: String, add: Bool, store: NexusStore) async {
+        guard !id.isEmpty else { return }
+        let folder = store.folder
+        let cmd: String = add ? "radarAdd" : "radarDismiss"
+        do {
+            let v = try await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call(cmd, [("id", .string(id))], folder: folder) }.value
+            radarProblem = nil
+            if add {
+                var ids: [String] = []
+                for c in v["changes"]?.array ?? [] { if let s = c["change"]?.string { ids.append(s) } }
+                let stamp = UUID()
+                radarAdded = RadarAdded(stamp: stamp, title: title, changes: ids)
+                Task {
+                    try? await Task.sleep(for: .seconds(15))
+                    if self.radarAdded?.stamp == stamp { self.radarAdded = nil }
+                }
+            }
+            store.reload()
+            store.didWrite()
+        } catch {
+            radarProblem = "\(error)"
+        }
+        await load(store)
+    }
+
+    /// Undo of the last Add on To confirm: Claude Duet's changes taken back, so the task goes and its row comes back.
+    func undoConfirm(store: NexusStore) async {
+        guard let a = radarAdded else { return }
+        radarAdded = nil
+        let folder = store.folder
+        let by: String = Device.isPhone ? "iphone" : "ipad"
+        let changes: [String] = a.changes
+        do {
+            try await Task.detached(priority: .userInitiated) { () throws -> Void in
+                for c in changes { _ = try SharedBackend.shared.call("duetUndo", [("id", .string(c)), ("by", .string(by))], folder: folder) }
+            }.value
+            radarProblem = nil
+            store.reload()
+            store.didWrite()
+        } catch {
+            radarProblem = "\(error)"
+        }
+        await load(store)
     }
 
     /// The school day again, alone (the class card asks each minute: Next class turns into In class now by itself).
@@ -875,12 +941,14 @@ struct NeedsYouCard: View {
 
     var body: some View {
         let rows = Self.rows(home: DayLibrary.shared.home, side: DayLibrary.shared.side, replies: MailService.shared.needsReply.count)
+        let confirming: Bool = !DayLibrary.shared.radar.isEmpty
+        let note: String? = Self.note(rows.count, confirming: confirming)
         VStack(alignment: .leading, spacing: 8) {
-            SectionHead(title: "Needs you", note: rows.isEmpty ? "all clear" : "\(DayWords.plural(rows.count, "thing")), the most pressing first")
-            if rows.isEmpty {
+            SectionHead(title: "Needs you", note: note)
+            if rows.isEmpty && !confirming {
                 Text("Nothing is waiting on you right now.").font(.nx(.subheadline)).foregroundStyle(.secondary)
                     .accessibilityIdentifier("needs-you-clear")
-            } else {
+            } else if !rows.isEmpty {
                 VStack(spacing: 0) {
                     ForEach(rows) { r in
                         Button { go(r.to) } label: { line(r) }
@@ -891,9 +959,17 @@ struct NeedsYouCard: View {
                 }
                 .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
             }
+            // the dated things from Schoology, Mail, WhatsApp and recordings that aren't tasks yet (the laptop's Home "To confirm")
+            ToConfirmList(go: go)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("needs-you")
+    }
+
+    /// "3 things, the most pressing first"; "all clear" only when To confirm has nothing either.
+    static func note(_ n: Int, confirming: Bool) -> String? {
+        if n > 0 { return "\(DayWords.plural(n, "thing")), the most pressing first" }
+        return confirming ? nil : "all clear"
     }
 
     private func line(_ r: Need) -> some View {
@@ -965,5 +1041,150 @@ struct NeedsYouCard: View {
                             sub: "what Claude took from a class", to: .recordings))
         }
         return out
+    }
+}
+
+// MARK: To confirm
+
+/// To confirm in Needs you (Dec 7 2026; the laptop's Home "To confirm", ToConfirm.tsx, from the shared backend's radar.rs): the
+/// dated things that reached him from Schoology (an assignment still to come), a teacher's deadline in Mail or a followed WhatsApp
+/// group, and a date said in a recording, each once, soonest first. Add makes the task on its day with its chip back to where it
+/// came from (Undo takes it back, through Claude Duet's change log); Not now lets it go. The source line opens where it came from.
+struct ToConfirmList: View {
+    @Environment(NexusStore.self) private var store
+    @Environment(\.openURL) private var openURL
+    var go: (Screen) -> Void = { _ in }
+    @State private var busy = ""
+
+    /// One row, read from the backend's item.
+    struct ConfirmRow: Identifiable {
+        let id: String
+        let title: String
+        let when: String
+        let near: Bool
+        let source: String
+        let from: String
+        let link: String
+    }
+
+    var body: some View {
+        let lib = DayLibrary.shared
+        let rows: [ConfirmRow] = Self.rows(lib.radar, today: lib.radarToday ?? store.today)
+        VStack(alignment: .leading, spacing: 8) {
+            if !rows.isEmpty || lib.radarAdded != nil {
+                SectionHead(title: "To confirm", note: rows.isEmpty ? nil : "dates from Schoology, Mail and WhatsApp, not tasks yet")
+                    .padding(.top, 6)
+            }
+            if let a = lib.radarAdded {
+                HStack(spacing: 8) {
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent)
+                    Text("Added “\(a.title)”").font(.nx(.subheadline)).foregroundStyle(Kit.ink).lineLimit(1)
+                    Spacer(minLength: 8)
+                    Button("Undo") { Task { await lib.undoConfirm(store: store) } }
+                        .font(.nx(.subheadline, .semibold))
+                        .accessibilityIdentifier("confirm-undo")
+                }
+                .padding(.horizontal, 12)
+            }
+            if let p = lib.radarProblem {
+                Text(p).font(.nx(.caption)).foregroundStyle(Theme.late).accessibilityIdentifier("confirm-problem")
+            }
+            if !rows.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(rows) { r in
+                        line(r)
+                        if r.id != rows.last?.id { Divider().padding(.leading, 12) }
+                    }
+                }
+                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+            }
+        }
+    }
+
+    private func line(_ r: ConfirmRow) -> some View {
+        HStack(alignment: .center, spacing: 10) {
+            Text(r.when).font(.nx(.subheadline, .semibold)).foregroundStyle(r.near ? Theme.soon : Kit.faint)
+                .frame(width: Device.isPhone ? 64 : 86, alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(r.title).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink).lineLimit(2)
+                Button { open(r) } label: {
+                    Text(r.source).font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(1)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("confirm-source-\(r.id)")
+            }
+            Spacer(minLength: 8)
+            Button("Add") { act(r, add: true) }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                .disabled(busy == r.id)
+                .accessibilityIdentifier("confirm-add-\(r.id)")
+            Button("Not now") { act(r, add: false) }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .disabled(busy == r.id)
+                .accessibilityIdentifier("confirm-dismiss-\(r.id)")
+        }
+        .padding(.horizontal, 12).padding(.vertical, 10)
+    }
+
+    private func act(_ r: ConfirmRow, add: Bool) {
+        busy = r.id
+        Task {
+            await DayLibrary.shared.confirm(r.id, title: r.title, add: add, store: store)
+            busy = ""
+        }
+    }
+
+    /// The source line opens where it came from: the mail or the chat in Mail, the recording, the assignment on Schoology.
+    private func open(_ r: ConfirmRow) {
+        switch r.from {
+        case "mail", "whatsapp": go(.mail)
+        case "recording": go(.recordings)
+        default:
+            if let u = URL(string: r.link), !r.link.isEmpty { openURL(u) }
+        }
+    }
+
+    /// The backend's items as rows.
+    static func rows(_ items: [JSONValue], today: String) -> [ConfirmRow] {
+        var out: [ConfirmRow] = []
+        for x in items {
+            let id: String = x["id"]?.string ?? ""
+            let due: String = x["due"]?.string ?? ""
+            guard !id.isEmpty, Days.isIso(due) else { continue }
+            let n: Int = Days.between(today, due)
+            var also: [String] = []
+            for a in x["also"]?.array ?? [] { if let s = a.string { also.append(s) } }
+            out.append(ConfirmRow(id: id, title: x["title"]?.string ?? "", when: when(today: today, due: due, time: x["time"]?.string),
+                                  near: n <= 1, source: source(label: x["label"]?.string ?? "", also: also, why: x["why"]?.string ?? ""),
+                                  from: x["from"]?.string ?? "", link: x["link"]?.string ?? ""))
+        }
+        return out
+    }
+
+    /// "Today", "Tomorrow", "Thu", "In 9 days" (the laptop's radarWhen), with the time when there is one.
+    static func when(today: String, due: String, time: String?) -> String {
+        let n: Int = Days.between(today, due)
+        var day: String
+        if n <= 0 { day = "Today" } else if n == 1 { day = "Tomorrow" } else if n < 7 { day = weekday(due) } else { day = "In \(n) days" }
+        if let t = time, !t.isEmpty { day += " \(t)" }
+        return day
+    }
+
+    static func weekday(_ iso: String) -> String {
+        guard let d = Days.date(iso) else { return iso }
+        let f = DateFormatter()
+        f.dateFormat = "EEE"
+        return f.string(from: d)
+    }
+
+    /// "Schoology · Chemistry HL · also WhatsApp · Chem HL · Homework"
+    static func source(label: String, also: [String], why: String) -> String {
+        var bits: [String] = []
+        if !label.isEmpty { bits.append(label) }
+        if !also.isEmpty { bits.append("also " + also.joined(separator: ", ")) }
+        if !why.isEmpty { bits.append(why) }
+        return bits.joined(separator: " · ")
     }
 }

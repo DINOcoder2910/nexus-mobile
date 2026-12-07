@@ -321,6 +321,7 @@ enum TestHooks {
         }
         UserDefaults.standard.removeObject(forKey: DayLibrary.closedKey)
         let root = store.folder, b = SharedBackend.shared
+        toConfirm(store)
         b.changed(nil)
         _ = try? b.call("setNow", [("now", .string("21:30"))], folder: root)
         // the simulator keeps the folder between the light and dark runs: the last run's exams go first, so none is doubled
@@ -349,6 +350,25 @@ enum TestHooks {
         b.changed(nil)
         _ = try? b.call("morningSet", [("by", .string("claude")), ("say", .string("A light day before the Chemistry paper: two blocks, then cards.")), ("place", .array(place))], folder: root)
         store.reload()
+    }
+
+    /// To confirm's two rows (part of `-NexusTestYourDay`): a Schoology assignment of Chemistry HL due in 2 days (its gradebook,
+    /// as a look writes it, with a graded quiz the list leaves out) and a teacher's deadline in a followed WhatsApp group in 4 days
+    /// (a waiting suggestion, as suggest.rs keeps it). Each run starts with both waiting: what an earlier run let go is forgotten.
+    static func toConfirm(_ store: NexusStore) {
+        let root = store.folder
+        let soon: String = Days.add(store.today, 2), later: String = Days.add(store.today, 4), before: String = Days.add(store.today, -3)
+        let grades = "courses:\n  - id: 1\n    name: Chem 12 HL\n    periods:\n      - name: Semester 1\n        items:\n"
+            + "          - {id: '801', title: R3.4 Redox worksheet, category: Homework, due: '\(soon)'}\n"
+            + "          - {id: '802', title: Graded quiz, due: '\(before)', score: 8, max: 10}\n"
+        try? FolderAccess.write(root.appendingPathComponent("classes/chemistry-hl/grades/grades.yaml"), grades)
+        let ask: JSONValue = .object([("id", .string("w1")), ("what", .string("date")), ("title", .string("Titration lab write-up")),
+                                      ("due", .string(later)), ("time", .null), ("why", .string("Ms Settle: hand it in by Friday"))])
+        let chat: JSONValue = .object([("kind", .string("whatsapp")), ("key", .string("chemclass")), ("label", .string("WhatsApp · Chem HL class")),
+                                       ("link", .string("nexus://whatsapp/Chem%20HL%20class")), ("subject", .string("chemistry-hl")),
+                                       ("upto", .number(1)), ("suggestions", .array([ask]))])
+        try? FolderAccess.write(root.appendingPathComponent("suggest/pending/whatsapp-chemclass.json"), chat.text + "\n")
+        try? FileManager.default.removeItem(at: root.appendingPathComponent("suggest/radar.json"))
     }
 
     /// `-NexusTestSchoolDay`: sample data, then Chemistry HL today 09:00-10:00 in Room 204 and Physics HL at 11:00 (events.yaml),

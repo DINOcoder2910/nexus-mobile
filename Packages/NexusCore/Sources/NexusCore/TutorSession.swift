@@ -97,7 +97,8 @@ public struct TutorSession: Equatable {
     public var serialized: String {
         var o: [(String, JSONValue)] = [("format", .string(TutorSession.format)), ("created", .string(created)), ("title", .string(title))]
         if let sub = subject, !sub.isEmpty { o.append(("subject", .string(sub))) }
-        o.append(("sessionId", sessionId.map { .string($0) } ?? .null))
+        let sid: JSONValue = sessionId.map { JSONValue.string($0) } ?? .null
+        o.append(("sessionId", sid))
         o.append(("turns", .array(turns)))
         return JSONValue.object(o).indented(1) + "\n"
     }
