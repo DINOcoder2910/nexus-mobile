@@ -31,7 +31,11 @@ struct TodayView: View {
                         }
                         // your day (Sources/Screens/YourDay.swift): the morning plan, the evening shutdown, the finals' countdown
                         MorningPlanCard()
-                        ShutdownStrip()
+                        // the evening strip, and today's habits as small rings with their names (Sources/Habits/TodayHabits.swift)
+                        Group {
+                            ShutdownStrip()
+                            TodayHabitsStrip(go: go)
+                        }
                         if !DayLibrary.shared.finals.isEmpty || !DayLibrary.shared.asks.isEmpty { FinalsStrip(go: go) }
                         top(v, wide: wide)
                         ClassCard()
@@ -48,6 +52,8 @@ struct TodayView: View {
                 }
                 .refreshable { store.reload() }
                 .task(id: store.today) { await DayLibrary.shared.load(store) }
+                // today's habits: read again when the folder changes (a tick on the iPhone, a timer, a new day)
+                .task(id: "habits-\(store.today)-\(store.snapshot.loadedAt.timeIntervalSince1970)") { await TodayHabitsLibrary.shared.load(store) }
                 // the class card's minute (ClassCard.swift): Next class turns into In class now by itself
                 .task(id: Int(tl.date.timeIntervalSince1970 / 60)) { await DayLibrary.shared.refreshSchool(store) }
             }

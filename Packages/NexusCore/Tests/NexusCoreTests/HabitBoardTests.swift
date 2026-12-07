@@ -79,6 +79,22 @@ final class HabitBoardTests: XCTestCase {
         XCTAssertEqual(HabitBoard.press(.init(id: "a", name: "A", kind: "study")), .timers)
     }
 
+    /// Today's strip: the habits due and not rested, "N of M today", and a press there (minutes done or not; sleep and study open Habits)
+    func testTodayStrip() throws {
+        let b = HabitBoard.read(try JSONValue.parse(answer))
+        let due = HabitBoard.dueToday(b)
+        XCTAssertEqual(due.map(\.id), ["water", "run", "phone", "study"])
+        XCTAssertEqual(HabitBoard.todayWords(due), "1 of 4 today")
+        XCTAssertEqual(HabitBoard.todayPress(due[0]), .add(1))
+        XCTAssertEqual(HabitBoard.todayPress(due[1]), .setTo(1))
+        XCTAssertEqual(HabitBoard.todayPress(due[3]), .timers)
+        XCTAssertEqual(HabitBoard.todayPress(.init(id: "r", name: "Read", kind: "minutes", goal: 30, value: 20)), .setTo(30))
+        XCTAssertEqual(HabitBoard.todayPress(.init(id: "r", name: "Read", kind: "minutes", goal: 30, value: 30, met: true)), .setTo(0))
+        XCTAssertEqual(HabitBoard.todayPress(.init(id: "s", name: "Sleep", kind: "sleep")), .sleep)
+        let none = HabitBoard.Board(today: "2026-12-07", habits: [], nights: [], week: .init())
+        XCTAssertTrue(HabitBoard.dueToday(none).isEmpty)
+    }
+
     func testSleepTypedIn() {
         XCTAssertEqual(HabitBoard.sleepArgs(bed: "23:40", wake: "7:05")?.map(\.1), [.string("23:40"), .string("07:05")])
         XCTAssertNil(HabitBoard.sleepArgs(bed: "23:40", wake: "late"))

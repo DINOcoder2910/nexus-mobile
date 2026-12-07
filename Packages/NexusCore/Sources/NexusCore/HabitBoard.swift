@@ -177,6 +177,29 @@ public enum HabitBoard {
         return .minutes
     }
 
+    /// Today's habits strip (the laptop's TodayHabits.tsx): the habits due today and not rested, in the board's order. The strip
+    /// shows nothing when this is empty.
+    public static func dueToday(_ b: Board) -> [Habit] {
+        var out: [Habit] = []
+        for h in b.habits where h.due && !h.skipped { out.append(h) }
+        return out
+    }
+
+    /// The strip's words after "Habits": "2 of 3 today".
+    public static func todayWords(_ due: [Habit]) -> String {
+        var kept = 0
+        for h in due where h.kept { kept += 1 }
+        return "\(kept) of \(due.count) today"
+    }
+
+    /// What a press on Today's small ring does: as on Habits, except a minutes habit is done or not (its goal, or none), and sleep
+    /// and study (`.sleep`, `.timers`) open Habits.
+    public static func todayPress(_ h: Habit) -> Press {
+        let p: Press = press(h)
+        if p == .minutes { return .setTo(h.met ? 0 : Swift.max(1, h.goal)) }
+        return p
+    }
+
     /// The page's lede: "2 of 5 today · 9 of 14 kept this week · sleep 7h 10m a night".
     public static func lede(_ b: Board) -> String {
         if b.habits.isEmpty { return "A few small things, every day or a few times a week. Nothing here nags you." }

@@ -100,6 +100,43 @@ class HabitsTests: XCTestCase {
         waitForExpectations(timeout: 10)
         shot("habits-logged")
     }
+
+    /// Today's habits strip (round 6): the habits due today as small rings, each with its name under it, "N of M today"; a press on
+    /// Drink water logs a glass, and Habits › opens the page. On a core older than the laptop's the strip isn't there at all.
+    func testTodayHabits() {
+        app.launch()
+        let sample = app.buttons["Try with sample data"]
+        if sample.waitForExistence(timeout: 5) { sample.tap() }
+        XCTAssertTrue(element("today-list").waitForExistence(timeout: 20), "Today isn't up")
+        let water = element("today-habit-water")
+        guard water.waitForExistence(timeout: 12) else {
+            XCTAssertFalse(element("today-habits-sum").exists, "a strip with no rings")
+            shot("today-habits-older-core")
+            return
+        }
+        var swipes = 0
+        while !water.isHittable && swipes < 3 {
+            app.swipeUp(velocity: .slow)
+            swipes += 1
+        }
+        XCTAssertTrue(water.isHittable, "Drink water's ring is off the screen")
+        XCTAssertTrue(element("today-habit-name-water").label.contains("Drink water"), "the ring has no name under it")
+        XCTAssertTrue(element("today-habit-name-read").exists, "Read before bed has no ring on Today")
+        let sum = element("today-habits-sum")
+        XCTAssertTrue(sum.label.contains("today"), "no N of M today: \(sum.label)")
+        // the laptop's glasses (three, or more when testHabits ran first on the same folder); one press adds one
+        let glasses = water.label
+        XCTAssertTrue(glasses.contains(" of 8"), "the laptop's glasses: \(glasses)")
+        shot("today-habits")
+        water.tap()
+        expectation(for: NSPredicate(format: "label != %@", glasses), evaluatedWith: water)
+        waitForExpectations(timeout: 10)
+        shot("today-habits-logged")
+        let open = element("today-habits-open")
+        XCTAssertTrue(open.exists, "no Habits › on the strip")
+        open.tap()
+        XCTAssertTrue(element("habits-lede").waitForExistence(timeout: 10), "Habits › didn't open the page")
+    }
 }
 
 final class HabitsPhoneTests: HabitsTests {
