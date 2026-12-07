@@ -98,7 +98,7 @@ extension MessagesService {
         let can: Bool = await Task.detached(priority: .utility) { SharedBackend.shared.knows(cmd, folder: folder) }.value
         guard can else {
             if cmd == "grapherSheets" { return .object([("boards", .array([]))]) }
-            throw Failure(words: "This \(Device.name)'s Nexus puts pictures on boards once the app is updated.")
+            throw Failure(words: "This \(NexusMobile.Device.name)'s Nexus puts pictures on boards once the app is updated.")
         }
         let v: JSONValue = try await Task.detached(priority: .userInitiated) { () throws -> JSONValue in
             try SharedBackend.shared.call(cmd, args, folder: folder)
