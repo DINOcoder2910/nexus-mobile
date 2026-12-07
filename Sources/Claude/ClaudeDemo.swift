@@ -46,9 +46,17 @@ enum ClaudeDemo {
 
     static func fileInbox(_ inbox: String) -> String {
         let lines = inbox.components(separatedBy: "\n")
-        guard let k = lines.firstIndex(where: { $0.trimmingCharacters(in: .whitespaces).hasPrefix("- id:") }), k + 1 < lines.count else {
+        let starts = lines.indices.filter { lines[$0].trimmingCharacters(in: .whitespaces).hasPrefix("- id:") }
+        // the first task with no deadline yet (adding a second `due:` would break the file: train 4 run 9, the sample's first
+        // Inbox task came with one)
+        let undated = starts.first { k in
+            let next = starts.first { $0 > k } ?? lines.count
+            return !lines[(k + 1)..<next].contains { $0.trimmingCharacters(in: .whitespaces).hasPrefix("due:") }
+        }
+        guard let k = undated ?? starts.first, k + 1 < lines.count else {
             return "Your Inbox is empty, so there is nothing to file."
         }
+        if undated == nil { return "Everything in your Inbox already has a deadline, so there is nothing to file." }
         let title = lines[k + 1].trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "title: ", with: "")
         let indent = String(lines[k + 1].prefix { $0 == " " })
         let tomorrow = Days.add(Days.today(), 1)
