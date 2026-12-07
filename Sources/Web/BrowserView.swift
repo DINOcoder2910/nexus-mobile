@@ -132,6 +132,7 @@ struct BrowserView: View {
         .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
         .task(id: store.snapshot.loadedAt) { reload() }
         .onChange(of: model.address) { _, a in if !barFocused { typed = a } }
+        .onAppear { if !barFocused { typed = model.address } }
         .sheet(item: $reading) { k in reader(k) }
     }
 
