@@ -140,10 +140,10 @@ final class JoinUpPadTests: XCTestCase {
     }
 
     /// Round 6 (R13): a task made from school mail (-NexusTestSchoolMail: From `nexus://schoolmail/<id>`) shows its From as that
-    /// mail, with the envelope, and a tap says the laptop opens it (Outlook is there), instead of opening a place called schoolmail.
+    /// mail, with the envelope, and a tap says the laptop opens it (Outlook is there), instead of opening a place called schoolmail;
+    /// the panel stays open, since nothing opens here (train 4 run 11: closed first, the words went with the panel's Undo bar).
     func testSchoolMailFrom() {
-        // the Undo bar's words stay 12 s (-NexusTestSlowToast): the tap on From itself took 6 to 7 s on CI while the panel closed,
-        // so a 5 s bar was gone before the check began (train 4 run 9)
+        // the Undo bar's words stay 12 s (-NexusTestSlowToast), as a slow CI tap can outlast the usual 5 s (train 4 run 9)
         launch(["-NexusTestSchoolMail", "-NexusTestSlowToast"])
         openTasks()
         let trip = app.staticTexts["Bring the signed trip form"].firstMatch
@@ -162,6 +162,7 @@ final class JoinUpPadTests: XCTestCase {
         mailFrom.tap()
         let said = app.staticTexts["School mail opens in Nexus on the laptop."].firstMatch
         XCTAssertTrue(said.waitForExistence(timeout: 8), "the chip didn't say the laptop opens school mail")
+        XCTAssertTrue(el("panel-title").exists, "the panel closed though nothing opens here")
         shot("join-from-schoolmail-tapped")
     }
 }

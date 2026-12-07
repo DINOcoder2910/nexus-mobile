@@ -465,6 +465,9 @@ struct TaskDetailView: View {
         return Button {
             commitTitle(t); commitFields(t)
             guard let url = URL(string: u) else { return }
+            // what only the laptop opens (a WhatsApp chat, a school mail) is said here, the panel left open, since nothing opens on
+            // this device (closing it first took the words away with the panel's own Undo bar: train 4 runs 9-11)
+            if let words = TaskDetailView.laptopOnly(target) { store.toast = .init(message: words); return }
             // a nexus:// link that names nothing it may open (a file outside the data folder) opens nothing, as on the laptop
             if target != nil { WindowRouter.shared.link = url; store.openTaskId = nil } else if url.scheme != "nexus" { openURL(url) }
         } label: {
@@ -528,6 +531,15 @@ struct TaskDetailView: View {
         case .file?: return "doc"
         case .task?, .subject?, .place?: return "arrow.up.right.square"
         case nil: return "globe"
+        }
+    }
+
+    /// The words for a From that only the laptop opens (RootView.openLink says the same for such a link from outside the app).
+    static func laptopOnly(_ target: NexusLinkTarget?) -> String? {
+        switch target {
+        case .whatsapp?: return "WhatsApp chats open in Nexus on the laptop."
+        case .schoolMail?: return "School mail opens in Nexus on the laptop."
+        default: return nil
         }
     }
 
