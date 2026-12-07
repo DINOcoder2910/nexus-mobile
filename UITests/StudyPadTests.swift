@@ -200,7 +200,10 @@ final class StudyPadTests: XCTestCase {
         back()
 
         for (tool, name) in [("vsepr", "pad-study-vsepr"), ("enthalpies", "pad-study-enthalpies"), ("molecules", "pad-study-molecules"), ("acidbase", "pad-study-acidbase")] {
-            tap("study-tool-" + tool, "no \(tool) row", in: app.collectionViews.firstMatch)
+            // the Study page's own list, not the sidebar (collectionViews.firstMatch; train 3 runs 4 and 6 "no vsepr row")
+            let mid = CGPoint(x: app.frame.width * 0.4, y: app.frame.height * 0.5)
+            let page = app.collectionViews.allElementsBoundByIndex.lastIndex(where: { $0.frame.contains(mid) }).map { app.collectionViews.element(boundBy: $0) }
+            tap("study-tool-" + tool, "no \(tool) row", in: page ?? app.collectionViews.firstMatch)
             // the tool is a web page: wait for its words, not a fixed time (the first page of a run loads slowest)
             XCTAssertTrue(app.webViews.firstMatch.staticTexts.firstMatch.waitForExistence(timeout: 30), "the \(tool) page stayed blank")
             sleep(2)
