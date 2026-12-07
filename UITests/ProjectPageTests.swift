@@ -104,7 +104,10 @@ class ProjectPageTests: XCTestCase {
         var answered = 0
         while question.exists && answered < 4 {
             let before = boxes.count
-            let box = boxes.firstMatch
+            // the first box with a frame: train 4 runs 9 and 11 matched one with none ({inf, inf}, never on screen), so no
+            // swipe could reveal it and typing found no focus
+            reveal(boxes.firstMatch)
+            let box = boxes.allElementsBoundByIndex.first { !$0.frame.isInfinite && !$0.frame.isEmpty } ?? boxes.firstMatch
             reveal(box)
             XCTAssertTrue(box.exists, "no answer box")
             // train 3 runs 1 and 3: reveal's swipes leave the page gliding, so the box reads not hittable and the first tap

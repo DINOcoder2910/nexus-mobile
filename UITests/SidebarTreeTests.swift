@@ -72,10 +72,12 @@ final class SidebarTreeTests: XCTestCase {
     func tapAllCrumb() {
         let all = app.buttons["notebook-crumb-all"].firstMatch
         XCTAssertTrue(all.waitForExistence(timeout: 10), "no Notebooks crumb")
-        if !all.isHittable {
-            // a swipe on the last crumb scrolls the crumbs' own row (its nearest scroll view), not the sidebar
-            let crumbs = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'notebook-crumb-'")).allElementsBoundByIndex
-            if let last = crumbs.last(where: { $0.isHittable }) { last.swipeRight(velocity: .fast); sleep(1) }
+        // a swipe on the last crumb on screen scrolls the crumbs' own row (its nearest scroll view), not the sidebar. Decided by
+        // frames: isHittable itself throws on a clipped crumb ("Activation point invalid", train 4 run 11)
+        let crumbs = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'notebook-crumb-'")).allElementsBoundByIndex
+        if all.frame.minX < 20, let last = crumbs.last(where: { $0.frame.minX >= 20 && !$0.frame.isInfinite }) {
+            last.swipeRight(velocity: .fast)
+            sleep(1)
         }
         all.tap()
     }
