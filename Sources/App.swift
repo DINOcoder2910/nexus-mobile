@@ -207,6 +207,8 @@ enum Screen: Hashable {
     case courses
     /// Exams: each subject's paper, day and time, the papers sat (the laptop's Exams panel; Study and Go anywhere open it)
     case exams
+    /// Habits: today's rings, rest days, last night's sleep beside the hours studied (the laptop's Habits, through its backend)
+    case habits
 }
 
 /// The shell: the sidebar on the left (where you go), the screen on the right, and the task panel, add sheet and undo bar over both.
@@ -644,6 +646,7 @@ struct RootView: View {
         case .bank(let id, let paper): return (store.workstream(id).map { "\($0.name)'s question bank" } ?? id) + (paper.map { ", \($0)" } ?? "")
         case .courses: return "Courses beyond IB (university courses)"
         case .exams: return "Exams (each subject's finals paper, day and time)"
+        case .habits: return "Habits (habits/, sleep beside study)"
         }
     }
 
@@ -767,6 +770,7 @@ struct RootView: View {
             case .bank(let id, let paper): BankView(workstreamId: id, paper: paper)
             case .courses: CoursesView()
             case .exams: ExamsView()
+            case .habits: HabitsView()
             }
         }
     }

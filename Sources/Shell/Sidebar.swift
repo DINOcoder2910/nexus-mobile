@@ -323,6 +323,7 @@ struct Sidebar: View {
             out.append(.init(id: "messages", screen: .messages, title: "Messages", icon: "bubble.left.and.bubble.right", count: MessagesService.shared.unread > 0 ? MessagesService.shared.unread : nil, ax: "sidebar-messages"))
             out.append(.init(id: "inbox", screen: .inbox, title: "Inbox", icon: "tray", count: p.openCount(nil)))
             out.append(.init(id: "someday", screen: .someday, title: "Someday", icon: "moon.zzz", count: nil))
+            out.append(.init(id: "habits", screen: .habits, title: "Habits", icon: "leaf", count: nil, ax: "sidebar-habits"))
         }
         // the iPad has these as icons at the foot; the iPhone's More lists them
         if pushes {

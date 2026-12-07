@@ -262,6 +262,7 @@ struct GoAnywhereSheet: View {
         if s.isDataFolder {
             place("inbox", "Inbox", "tray", .inbox, key: "app.inbox")
             place("someday", "Someday", "moon.zzz", .someday, key: "app.someday")
+            place("habits", "Habits", "leaf", .habits, sub: "streaks and goals, sleep beside study")
             place("recordings", "Recordings", "waveform", .recordings)
             place("drop", "Drop", "paperplane", .drop, sub: "files between your devices")
             place("mail", "Mail", "envelope", .mail)
