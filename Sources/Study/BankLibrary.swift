@@ -148,6 +148,9 @@ final class BankLibrary {
         /// where the papers are from and what they are (bank.rs ORIGINS, KINDS), with how many papers each
         var origins: [Choice] = []
         var kinds: [Choice] = []
+        /// the paper numbers its questions are from ("1", "2", ...) and the subject's kind ("maths", "chemistry", ...)
+        var paperNos: [String] = []
+        var subject = ""
         /// the problem reading it, when the backend gave one
         var problem: String?
     }
@@ -213,6 +216,8 @@ final class BankLibrary {
                     b.commands = v["commands"]?.array?.compactMap(\.string) ?? []
                     b.origins = v["origins"]?.array?.map(Choice.init) ?? []
                     b.kinds = v["kinds"]?.array?.map(Choice.init) ?? []
+                    b.paperNos = v["paperNos"]?.array?.compactMap(\.string) ?? []
+                    b.subject = v["subject"]?.string ?? ""
                     b.problem = nil
                 case .failure(let e):
                     b.problem = "\(e)"
@@ -431,10 +436,17 @@ final class BankLibrary {
 struct BankFilter: Equatable, Hashable {
     /// `origin`: where its paper is from (bank.rs ORIGINS' keys, "class" for the class boards')
     var find = "", unit = "", type = "", command = "", mark = "", written = "", difficulty = "", origin = "", level = "", paper = ""
-    var any: Bool { !(find + unit + type + command + mark + written + difficulty + origin + level).isEmpty }
+    /// the laptop's rarer filters (Bank.tsx More filters): the paper's number, worked examples, calculator, the exam-pace clock
+    /// (over, within, none), and marked on or before a day (YYYY-MM-DD)
+    var paperNo = "", worked = "", gdc = "", pace = "", markedBefore = ""
+    var any: Bool { !"\(find)\(picked)".isEmpty }
+    /// every pick list's value together (empty when nothing is picked but maybe the words)
+    var picked: String { "\(unit)\(type)\(command)\(mark)\(written)\(difficulty)\(origin)\(level)\(paperNo)\(worked)\(gdc)\(pace)\(markedBefore)" }
     var json: [(String, JSONValue)] {
-        [("find", find), ("unit", unit), ("type", type), ("command", command), ("mark", mark), ("written", written), ("difficulty", difficulty),
-         ("origin", origin), ("level", level), ("paper", paper)].filter { !$0.1.isEmpty }.map { ($0.0, .string($0.1)) }
+        let all: [(String, String)] = [("find", find), ("unit", unit), ("type", type), ("command", command), ("mark", mark), ("written", written),
+                                       ("difficulty", difficulty), ("origin", origin), ("level", level), ("paper", paper), ("paperNo", paperNo),
+                                       ("worked", worked), ("gdc", gdc), ("pace", pace), ("markedBefore", markedBefore)]
+        return all.filter { !$0.1.isEmpty }.map { ($0.0, .string($0.1)) }
     }
 }
 

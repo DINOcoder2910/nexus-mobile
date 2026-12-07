@@ -1,4 +1,4 @@
-// covers: Sources/Ideas/**, NC/{Ideas,UsageShare,AtlasDoc}.swift, Sources/Claude/UsageSettings.swift
+// covers: Sources/Ideas/**, NC/{Ideas,UsageShare,AtlasDoc,Roadmap,BrainShelf}.swift, Sources/Claude/UsageSettings.swift
 import XCTest
 
 /// Ideas (Sources/Ideas/): the screen from the sidebar on the iPad and from More on the iPhone, on the UI check's ideas
@@ -24,12 +24,12 @@ final class IdeasTests: XCTestCase {
         add(a)
     }
 
-    func openIdeasFromSidebar() {
+    func openIdeasFromSidebar(waitFor: String = "New · 2") {
         // the iPad has Ideas as an icon at the sidebar's foot (the new look)
         let row = app.buttons["sidebar-Ideas"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 15), "no Ideas row in the sidebar")
         row.tap()
-        XCTAssertTrue(app.staticTexts["New · 2"].firstMatch.waitForExistence(timeout: 15), "the seeded ideas didn't show")
+        XCTAssertTrue(app.staticTexts[waitFor].firstMatch.waitForExistence(timeout: 15), "the seeded ideas didn't show")
     }
 
     func testIdeasIPad() throws {
@@ -97,6 +97,69 @@ final class IdeasTests: XCTestCase {
         shot("ideas-ipad-atlas-dark")
     }
 
+    /// Roadmap at the top of Ideas (-NexusTestRoadmap: IdeasModel.roadmapAsks): his asks by where they stand, the question waiting
+    /// on him answered in its box, and one moved from its menu (Undo on the bar).
+    func testRoadmapIPad() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad only") }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        launch(["-NexusTestRoadmap"])
+        openIdeasFromSidebar(waitFor: "roadmap.line")
+        let line = app.staticTexts["roadmap.line"].firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 10), "no Roadmap at the top")
+        XCTAssertEqual(line.label, "6 open asks: 1 waits on you, 2 with nobody on them, 1 ready to ship")
+        XCTAssertTrue(app.staticTexts["Asks you: Should WhatsApp sheets go in the subject's Sheets too?"].firstMatch.exists, "the question waiting on him")
+        XCTAssertTrue(app.staticTexts["University bridge courses"].firstMatch.exists, "a later whose day came is with nobody on it")
+        shot("roadmap-ipad-light")
+        // his answer stays on the ask
+        let ask = app.descendants(matching: .any)["roadmap.ask.rq1"].firstMatch
+        let box = ask.textViews["roadmap.answer"].exists ? ask.textViews["roadmap.answer"] : ask.textFields["roadmap.answer"]
+        XCTAssertTrue(box.waitForExistence(timeout: 5), "no answer box")
+        box.tap()
+        box.typeText("Yes, both")
+        ask.buttons["roadmap.answer.send"].tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'You answered' AND label ENDSWITH ': Yes, both'")).firstMatch.waitForExistence(timeout: 10), "the answer isn't on the ask")
+        if app.keyboards.count > 0 { let hide = app.keyboards.buttons["Hide keyboard"]; if hide.exists { hide.tap() } }
+        shot("roadmap-ipad-answered-light")
+        // its menu: built, so it waits on his ship it
+        let other = app.descendants(matching: .any)["roadmap.ask.rq2"].firstMatch
+        other.buttons["roadmap.menu"].tap()
+        let built = app.buttons["Built, waits on ship it"].firstMatch
+        XCTAssertTrue(built.waitForExistence(timeout: 5), "no Built in the menu")
+        built.tap()
+        XCTAssertTrue(app.staticTexts["6 open asks: 1 waits on you, 1 with nobody on it, 2 ready to ship"].firstMatch.waitForExistence(timeout: 10), "the line didn't move: \(line.label)")
+        shot("roadmap-ipad-moved-light")
+    }
+
+    /// Ideas › Brain (-NexusTestBrain: BrainView.seed): what was kept by day, one opened in full, then People and topics and a
+    /// topic's page with its notes, Log and the things kept about it (an alias counts).
+    func testBrainIPad() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad only") }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        launch(["-NexusTestBrain"])
+        openIdeasFromSidebar()
+        let brain = tab("Brain")
+        XCTAssertTrue(brain.waitForExistence(timeout: 10), "no Brain in Ideas' switch")
+        brain.tap()
+        let kept = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Ms Rao: the mock covers redox")).firstMatch
+        XCTAssertTrue(kept.waitForExistence(timeout: 15), "the kept note didn't show")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "A video on entropy")).firstMatch.exists, "the video")
+        shot("brain-ipad-kept-light")
+        kept.tap()
+        XCTAssertTrue(app.staticTexts["brain.item.title"].firstMatch.waitForExistence(timeout: 10), "the item didn't open")
+        shot("brain-ipad-item-light")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let show = app.segmentedControls["brain.show"].firstMatch
+        XCTAssertTrue(show.waitForExistence(timeout: 10), "no Kept | People and topics switch")
+        show.buttons["People and topics"].tap()
+        let chem = app.descendants(matching: .any)["brain.topic.Chemistry"].firstMatch
+        XCTAssertTrue(chem.waitForExistence(timeout: 10), "no Chemistry topic")
+        shot("brain-ipad-topics-light")
+        chem.tap()
+        XCTAssertTrue(app.staticTexts["Filed the redox class and made 6 cards"].firstMatch.waitForExistence(timeout: 10), "the page's Log didn't show")
+        XCTAssertTrue(app.staticTexts["2 things kept"].firstMatch.exists, "the note and the video (by its alias chem)")
+        shot("brain-ipad-topic-light")
+    }
+
     /// a segment of Ideas' Ideas | Atlas switch (the sidebar also has an "Ideas" button)
     func tab(_ name: String) -> XCUIElement {
         let seg = app.segmentedControls["ideas.tabs"]
@@ -154,6 +217,28 @@ final class IdeasTests: XCTestCase {
 
 /// The iPhone: Ideas is in More (the sidebar as a list).
 final class IdeasPhoneTests: XCTestCase {
+    /// Roadmap on the iPhone: the asks at the top of Ideas, the question waiting on him with its box.
+    func testRoadmapPhone() throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { throw XCTSkip("iPhone only") }
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-NexusTestIdeas", "-NexusTestRoadmap"]
+        app.launch()
+        let sample = app.buttons["Try with sample data"]
+        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        let more = app.tabBars.buttons["More"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 15))
+        more.tap()
+        let row = app.staticTexts["Ideas"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "no Ideas row in More")
+        row.tap()
+        let line = app.staticTexts["roadmap.line"].firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 15), "no Roadmap at the top")
+        XCTAssertEqual(line.label, "6 open asks: 1 waits on you, 2 with nobody on them, 1 ready to ship")
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = "roadmap-phone"; a.lifetime = .keepAlways; add(a)
+        print("UISTEP \(Date().timeIntervalSince1970) roadmap-phone")
+    }
+
     func testIdeasPhone() throws {
         guard UIDevice.current.userInterfaceIdiom == .phone else { throw XCTSkip("iPhone only") }
         continueAfterFailure = false

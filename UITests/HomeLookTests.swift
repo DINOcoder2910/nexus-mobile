@@ -1,4 +1,4 @@
-// covers: Sources/Screens/HomeView.swift, Sources/Screens/ProjectQuestions.swift, Sources/Claude/DayBriefCard.swift
+// covers: Sources/Screens/HomeView.swift, Sources/Screens/ProjectQuestions.swift, Sources/Claude/DayBriefCard.swift, Sources/Screens/RadarCard.swift
 import XCTest
 
 /// Home's look on the iPad (Dec 1 2026, "Make the Nexus UI wow"): the day brief lit beside Where things stand, the key dates, the
@@ -23,7 +23,7 @@ final class HomeLookTests: XCTestCase {
     func run(dark: Bool) {
         let mode = dark ? "dark" : "light"
         app = XCUIApplication()
-        app.launchArguments = ["-NexusTestNestedNotebooks", "-NexusTestProject"] + (dark ? ["-NexusTestDark"] : [])
+        app.launchArguments = ["-NexusTestNestedNotebooks", "-NexusTestProject", "-NexusTestRadar"] + (dark ? ["-NexusTestDark"] : [])
         app.launch()
         XCTAssertTrue(app.staticTexts["Today"].firstMatch.waitForExistence(timeout: 30), "the sidebar isn't up")
         let home = app.buttons["Home"].firstMatch.exists ? app.buttons["Home"].firstMatch : app.staticTexts["Home"].firstMatch
@@ -47,6 +47,26 @@ final class HomeLookTests: XCTestCase {
         shot("home-question-\(mode)")
         app.buttons["home-question-send-\(qid)"].firstMatch.tap()
         XCTAssertTrue(field.waitForNonExistence(timeout: 10), "the answered question stays on Home")
+        radar()
+    }
+
+    /// The homework radar's To confirm (RadarCard.swift; -NexusTestRadar leaves a teacher's mail and a class group's test as
+    /// suggest.rs does): Add makes the worksheet a task, Dismiss lets the test go, and the card leaves when nothing waits
+    func radar() {
+        let card = app.descendants(matching: .any)["home-radar"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 15), "Home has no To confirm")
+        let add = app.buttons["home-radar-add-mail|radar1|s1"].firstMatch
+        for _ in 0..<6 where !add.isHittable { app.swipeUp(); sleep(1) }
+        for _ in 0..<6 where !add.isHittable { app.swipeDown(); sleep(1) }
+        XCTAssertTrue(app.descendants(matching: .any)["home-radar-whatsapp|maths|w1"].exists, "the class group's test isn't in To confirm")
+        sleep(1)
+        shot("home-radar-light")
+        add.tap()
+        XCTAssertTrue(add.waitForNonExistence(timeout: 10), "the added worksheet stays in To confirm")
+        let dismiss = app.buttons["home-radar-dismiss-whatsapp|maths|w1"].firstMatch
+        XCTAssertTrue(dismiss.waitForExistence(timeout: 5), "no Dismiss on the test")
+        dismiss.tap()
+        XCTAssertTrue(card.waitForNonExistence(timeout: 10), "To confirm stays with nothing in it")
     }
 
     func testHomeLight() { run(dark: false) }

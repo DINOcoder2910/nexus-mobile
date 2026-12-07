@@ -156,10 +156,14 @@ struct SubjectPage: View {
         if w.kind == "project" { ProjectPart(workstream: w) }
     }
 
-    /// A person's sessions (the laptop's subject page shows them for a person).
+    /// A person's card (where things stand: last contact, what they owe you, your Brain's notes) and their sessions (the laptop's
+    /// subject page shows both for a person).
     @ViewBuilder
     private func people(_ w: Workstream) -> some View {
-        if w.kind == "person" { SessionsCard(workstream: w, actions: wsActions) }
+        if w.kind == "person" {
+            PersonCard(workstream: w)
+            SessionsCard(workstream: w, actions: wsActions)
+        }
     }
 
     private func cardHead(_ title: String, link: String?, action: (() -> Void)? = nil) -> some View {

@@ -91,6 +91,14 @@ struct PictureCardsSheet: View {
         }
         return out
     }
+    /// The picker's tag for "a new deck named for the board's subject".
+    static let newDeckTag = "+new-deck"
+    /// The board's subject when it has no deck yet: the new deck the sheet offers (named for it), else nil.
+    private var newDeckSubject: Workstream? {
+        guard let id = subject, let w = store.snapshot.workstreams[id] else { return nil }
+        for d in decks where d.ws == id { return nil }
+        return w
+    }
 
     var body: some View {
         NavigationStack {
@@ -121,8 +129,13 @@ struct PictureCardsSheet: View {
                 if StudyLibrary.shared.studies.isEmpty { StudyLibrary.shared.load(store) }
                 if startCropped, crop == nil { crop = CGRect(x: 0, y: 0, width: 1, height: 1) }
                 title = (board as NSString).lastPathComponent.replacingOccurrences(of: ".board", with: "")
+                // the board's subject's deck, unless the last deck used is in that subject too; a subject with none offers a new one
                 let last = UserDefaults.standard.string(forKey: "nexus.board.lastDeck") ?? ""
-                deckPath = decks.first { $0.path == last }?.path ?? decks.first { $0.ws == subject }?.path ?? decks.first?.path ?? ""
+                var choices: [PictureCards.DeckChoice] = []
+                for d in decks { choices.append(PictureCards.DeckChoice(path: d.path, subject: d.ws)) }
+                if let pick = PictureCards.pickDeck(choices, subject: subject, last: last) { deckPath = pick }
+                else if newDeckSubject != nil { deckPath = Self.newDeckTag }
+                else { deckPath = decks.first { $0.path == last }?.path ?? decks.first?.path ?? "" }
             }
         }
     }
@@ -174,11 +187,20 @@ struct PictureCardsSheet: View {
 
     private var form: some View {
         VStack(spacing: 8) {
-            if decks.isEmpty {
+            let fresh: Workstream? = newDeckSubject
+            if decks.isEmpty && fresh == nil {
                 Text("There is no Study deck yet: a subject's study/decks/ folder holds them.").font(.nx(.callout)).foregroundStyle(.secondary)
             } else {
-                Picker("Deck", selection: $deckPath) { ForEach(decks) { Text($0.label).tag($0.path) } }
-                    .accessibilityIdentifier("pc-deck")
+                Picker("Deck", selection: $deckPath) {
+                    if let fresh { Text("New deck: \(fresh.name)").tag(Self.newDeckTag) }
+                    ForEach(decks) { Text($0.label).tag($0.path) }
+                }
+                .accessibilityIdentifier("pc-deck")
+                if let fresh, deckPath == Self.newDeckTag {
+                    Text("\(fresh.name) has no deck yet: Add makes one named for it in its Study folder.")
+                        .font(.nx(.caption)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityIdentifier("pc-new-deck")
+                }
             }
             TextField("Name", text: $title).textFieldStyle(.roundedBorder)
             ScrollView {
@@ -211,14 +233,25 @@ struct PictureCardsSheet: View {
             while fm.fileExists(atPath: assets.appendingPathComponent(name).path) { name = "Cards \(f.string(from: Date())) \(n).png"; n += 1 }
             try FolderAccess.writeData(assets.appendingPathComponent(name), png)
             let rel = board + "/assets/" + name
-            let deckURL = store.folder.appendingPathComponent(deckPath)
-            let cur = (try? String(contentsOf: deckURL, encoding: .utf8)) ?? ""
+            // a new deck named for the board's subject, when that was the choice
+            var path: String = deckPath
+            var start: String?
+            var made: String?
+            if deckPath == Self.newDeckTag {
+                guard let w = newDeckSubject else { throw PictureCardsError("Pick a deck") }
+                let root: URL = store.folder
+                path = PictureCards.newDeckPath(folder: w.folder, name: w.name) { FileManager.default.fileExists(atPath: root.appendingPathComponent($0).path) }
+                start = PictureCards.newDeckText(title: w.name)
+                made = w.name
+            }
+            let deckURL = store.folder.appendingPathComponent(path)
+            let cur: String = start ?? ((try? String(contentsOf: deckURL, encoding: .utf8)) ?? "")
             let r = try PictureCards.add(cur, title: title, picture: rel, from: board, parts: parts, day: Days.today())
             try FolderAccess.write(deckURL, r.text)
-            store.didWrite(touched: [deckPath, rel])
+            store.didWrite(touched: [path, rel])
             StudyLibrary.shared.load(store)
-            UserDefaults.standard.set(deckPath, forKey: "nexus.board.lastDeck")
-            let deck = decks.first { $0.path == deckPath }?.label ?? "the deck"
+            UserDefaults.standard.set(path, forKey: "nexus.board.lastDeck")
+            let deck: String = made.map { "a new \($0) deck" } ?? (decks.first { $0.path == path }?.label ?? "the deck")
             done("\(r.ids.count == 1 ? "One card" : "\(r.ids.count) cards") added to \(deck)")
             dismiss()
         } catch {

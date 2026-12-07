@@ -1,4 +1,4 @@
-// covers: Sources/Common/TaskDetailView.swift, Sources/Screens/{ShutdownSheet,TodayParts,TasksView}.swift, Sources/Mail/{WaitReplies,MailService}.swift, Sources/Calendar/EventSheets.swift, Sources/LiveActivity/WidgetShare.swift, Sources/Intents/ShareIntent.swift
+// covers: Sources/Common/TaskDetailView.swift, Sources/Screens/{ShutdownSheet,TodayParts,TasksView}.swift, Sources/Mail/{WaitReplies,MailService}.swift, Sources/Calendar/EventSheets.swift, Sources/LiveActivity/WidgetShare.swift, Sources/Intents/ShareIntent.swift, NC/{ShutdownCarry,NexusLinks}.swift
 import XCTest
 
 /// Round 5 of joining up Nexus's places on the iPad (Dec 4 2026), on sample data with the pretend mailbox: Slipped's Tomorrow,
@@ -117,5 +117,25 @@ final class JoinUpPadTests: XCTestCase {
         XCTAssertTrue(el("school-more").waitForExistence(timeout: 10), "From didn't open Northwestern's page")
         XCTAssertFalse(el("panel-title").exists, "the panel stayed open over the school")
         shot("join-from-opened")
+    }
+
+    /// Round 4 (Dec 7): a task made to prepare for an event comes from `nexus://calendar/<day>?event=<id>` (the sample's Read 4.2 on
+    /// waves, before tomorrow's Physics): its From opens the Calendar on that day.
+    func testFromOpensTheCalendarDay() {
+        launch()
+        openTasks()
+        let reading = app.staticTexts["Read 4.2 on waves"].firstMatch
+        var moves = 0
+        while !(reading.waitForExistence(timeout: 2) && reading.isHittable) && moves < 8 { app.swipeUp(velocity: .slow); moves += 1 }
+        XCTAssertTrue(reading.exists, "no Read 4.2 on waves card")
+        reading.tap()
+        let calFrom = el("panel-source")
+        XCTAssertTrue(calFrom.waitForExistence(timeout: 8), "the panel has no From")
+        XCTAssertTrue(calFrom.label.contains("Calendar"), "From doesn't say Calendar: \(calFrom.label)")
+        shot("join-from-calendar")
+        calFrom.tap()
+        XCTAssertTrue(el("calendar-view").waitForExistence(timeout: 10), "From didn't open the Calendar")
+        XCTAssertFalse(el("panel-title").exists, "the panel stayed open over the Calendar")
+        shot("join-from-calendar-opened")
     }
 }

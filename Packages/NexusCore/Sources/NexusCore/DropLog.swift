@@ -12,6 +12,13 @@ public enum DropFolder {
     /// A file inside Drop/ (any depth), as the protocol spells paths.
     public static func isDropPath(_ p: String) -> Bool { p.hasPrefix(folder + "/") && p.count > folder.count + 1 }
 
+    /// The link to a file a task made from Drop carries (Make a task…), as the laptop's Drop writes it: `nexus://file/` and the
+    /// path as JavaScript's encodeURIComponent has it ("/" and spaces encoded).
+    public static func fileLink(_ rel: String) -> String {
+        let plain = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_.!~*'()")
+        return "nexus://file/" + (rel.addingPercentEncoding(withAllowedCharacters: plain) ?? rel)
+    }
+
     /// Now as the record writes it ("2026-11-22T19:04:02.123Z").
     public static func stamp(_ d: Date = Date()) -> String { isoMs.string(from: d) }
 

@@ -179,7 +179,7 @@ public enum TaskFile {
         var out: [String] = []
         for r in raw {
             let e: String = r.trimmingCharacters(in: .whitespaces)
-            let ok: Bool = e.count == 16 && Days.isIso(String(e.prefix(10))) && DayLayout.minutes(String(e.suffix(5))) != nil
+            let ok: Bool = Reminders.remindAt(e) != nil
             if ok { out.append(e) }
         }
         return out

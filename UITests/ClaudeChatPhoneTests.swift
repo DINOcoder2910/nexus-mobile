@@ -1,4 +1,4 @@
-// covers: Sources/Claude/**, NC/{ClaudeChat,ClaudeRules,ClaudeTypes,DayBrief}.swift
+// covers: Sources/Claude/**, NC/{ClaudeChat,ClaudeRules,ClaudeTypes,DayBrief,LaptopChats}.swift
 import XCTest
 
 /// Claude on the iPhone (Nov 16 2026): Today's ✦ menu (Plan with Claude, Ask Claude about today), the conversation as a sheet with its
@@ -74,6 +74,20 @@ final class ClaudeChatPhoneTests: XCTestCase {
         el("claude-menu").tap()
         sleep(1)
         shot("phone-claude-menu")
+
+        // the laptop's Claude panel chats (claude/chats, round 4): listed under Earlier conversations, read-only
+        app.buttons["Earlier conversations"].firstMatch.tap()
+        let laptopChat = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'laptop-chat-c'")).firstMatch
+        XCTAssertTrue(laptopChat.waitForExistence(timeout: 10), "Earlier conversations has no chat from the laptop")
+        if !laptopChat.isHittable { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(laptopChat.isHittable, "the laptop's chat row isn't on screen")
+        sleep(1)
+        shot("phone-claude-earlier-laptop")
+        laptopChat.tap()
+        let chatText = el("laptop-chat-text")
+        XCTAssertTrue(chatText.waitForExistence(timeout: 10), "the laptop chat didn't open")
+        XCTAssertTrue(chatText.label.contains("Plan the physics homework"), "the laptop chat reads \(chatText.label)")
+        shot("phone-claude-laptop-chat")
     }
 
     func testClaudeInMore() {

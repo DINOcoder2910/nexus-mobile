@@ -148,6 +148,8 @@ final class WindowRouter {
     var focusIdeas = false
     /// The quick page is asked for (the Action button's "Open the Nexus quick page").
     var quick = false
+    /// Capture anything is asked for (the "Capture anything in Nexus" shortcut), on the camera.
+    var sortIt = false
     /// A `nexus://` link tapped inside the app (a task's From, an event's subject, "Open it" on a reply): opened as the system's
     /// links are (RootView.openLink), without a trip through the system.
     var link: URL?
@@ -207,6 +209,8 @@ enum Screen: Hashable {
     case courses
     /// Exams: each subject's paper, day and time, the papers sat (the laptop's Exams panel; Study and Go anywhere open it)
     case exams
+    /// Habits: a few habits for a healthy day, streaks and goals, sleep beside the hours studied (Sources/Habits; backend habits.rs)
+    case habits
 }
 
 /// The shell: the sidebar on the left (where you go), the screen on the right, and the task panel, add sheet and undo bar over both.
@@ -249,7 +253,7 @@ struct RootView: View {
         // solving a question full screen: no status bar on the iPad either (its board is in the split view's detail column)
         .statusBarHidden(store.openBoard?.solve == true)
         .background {
-            AppShortcutKeys(enabled: store.openTaskId == nil && store.capture == nil && store.openBoard == nil && !store.goAnywhere && !store.sayIt,
+            AppShortcutKeys(enabled: store.openTaskId == nil && store.capture == nil && store.openBoard == nil && !store.goAnywhere && !store.sayIt && store.sortIt == nil,
                             canRun: canRunShortcut, perform: runShortcut)
         }
         .sheet(isPresented: Binding(get: { store.openTaskId != nil }, set: { if !$0 { store.openTaskId = nil } })) {
@@ -259,11 +263,17 @@ struct RootView: View {
         // the one box (⌘K, the sidebar's magnifier, the iPhone's Go anywhere row): a place opens as if picked in the sidebar
         .sheet(isPresented: $store.goAnywhere) { GoAnywhereSheet(go: { screen = $0 }, run: { runShortcut($0) }) }
         .sheet(isPresented: $store.sayIt) { SayItSheet() }
+        .sheet(item: $store.sortIt) { start in SortItSheet(camera: start.camera) }
         .sheet(item: $store.feedback) { start in FeedbackSheet(start: start) }
         .sheet(isPresented: $store.shutDown) { EveningShutdownSheet() }
         .onChange(of: store.openBoard?.id) { old, now in
             // the main window's board, remembered for a launch after iPadOS closed Nexus (LastBoard)
             if start == nil { LastBoard.remember(store.openBoard?.path) }
+            // what is open here, for Continue on the laptop (Phone Link): only a board for now
+            if let path = store.openBoard?.path {
+                let title = ((path as NSString).lastPathComponent as NSString).deletingPathExtension
+                DeviceLinkService.shared.sayHere(kind: "board", path: path, title: title)
+            }
             NavTrace.note((now == nil ? "board closed" : "board open") + ", path \(detailPath.count), kept \(pathUnderBoard.count)")
             // the sidebar goes at once as a board opens, so the board is laid out once, at its own width, and opens straight at its
             // question (sliding it away made the board start at one width and fit the question to another while it was read, Dec 2
@@ -306,6 +316,7 @@ struct RootView: View {
         .alert("Couldn't do that", isPresented: Binding(get: { store.problem != nil }, set: { if !$0 { store.problem = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(store.problem ?? "") }
+        .timerCheckIn()
         .onChange(of: phase) { _, now in
             HangWatch.note("window phase: \(now)")
             if now == .active {
@@ -334,6 +345,7 @@ struct RootView: View {
         .onChange(of: router.addSheet) { _, _ in answerRouter() }
         .onChange(of: router.ideas) { _, _ in answerRouter() }
         .onChange(of: router.quick) { _, _ in answerRouter() }
+        .onChange(of: router.sortIt) { _, _ in answerRouter() }
         .onChange(of: router.link) { _, _ in answerRouter() }
         // the quick page (the Action button), over everything; recording shows its bar on every screen
         .fullScreenCover(isPresented: $quickOpen) { QuickPage(close: { quickOpen = false }).environment(store).recordingCovers(pill: false) }
@@ -405,6 +417,16 @@ struct RootView: View {
         case .whatsapp?:
             store.toast = .init(message: "WhatsApp chats open in Nexus on the laptop.")
             return
+        case .calendar(let day)?:
+            // the event a task prepares for: the Calendar on its day (CalendarView takes the day)
+            store.calendarDay = day
+            screen = .calendar
+            return
+        case .file(let path)?:
+            // a file it came from (inside the data folder only: NexusLinkTarget.inDataFolder): Files opens it, in its folder
+            store.fileOpen = path
+            screen = .files((path as NSString).deletingLastPathComponent)
+            return
         default:
             break
         }
@@ -423,6 +445,7 @@ struct RootView: View {
         case "drop": screen = .drop
         case "mail": screen = .mail
         case "youtube": screen = .youtube
+        case "habits": screen = .habits
         case "messages": screen = .messages
         case "devices":
             Task { @MainActor in
@@ -650,6 +673,7 @@ struct RootView: View {
         case .bank(let id, let paper): return (store.workstream(id).map { "\($0.name)'s question bank" } ?? id) + (paper.map { ", \($0)" } ?? "")
         case .courses: return "Courses beyond IB (university courses)"
         case .exams: return "Exams (each subject's finals paper, day and time)"
+        case .habits: return "Habits (streaks and goals, sleep beside study, habits/)"
         }
     }
 
@@ -673,6 +697,10 @@ struct RootView: View {
         if router.quick {
             router.quick = false
             quickOpen = true
+        }
+        if router.sortIt {
+            router.sortIt = false
+            store.sortIt = .init(camera: true)
         }
         if let url = router.link {
             router.link = nil
@@ -782,6 +810,7 @@ struct RootView: View {
             case .bank(let id, let paper): BankView(workstreamId: id, paper: paper)
             case .courses: CoursesView()
             case .exams: ExamsView()
+            case .habits: HabitsView()
             }
         }
     }
@@ -843,6 +872,17 @@ struct RootView: View {
                 VStack(spacing: 12) {
                 // App feedback: a small button above the + (FeedbackSheet)
                 FeedbackButton(size: 40) { store.feedback = .init(screen: path.wrappedValue.last?.feedbackName(store) ?? phoneRootName(which)) }
+                // Capture anything: one press opens the camera; say or type instead, then Sort it (SortItSheet)
+                Button { store.sortIt = .init(camera: true) } label: {
+                    Image(systemName: "camera.viewfinder")
+                        .font(.nx(.title3, .semibold))
+                        .foregroundStyle(Theme.accent)
+                        .frame(width: 46, height: 46)
+                        .background(.regularMaterial, in: Circle())
+                        .shadow(color: .black.opacity(0.15), radius: 6, y: 2)
+                }
+                .accessibilityLabel("Capture anything")
+                .accessibilityIdentifier("phone-sortit")
                 Button { addFrom(which, path.wrappedValue.last) } label: {
                     Image(systemName: "plus")
                         .font(.nx(.title2, .semibold))

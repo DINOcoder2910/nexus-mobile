@@ -1,4 +1,4 @@
-// covers: Sources/Sync/DeviceLinkService.swift, Sources/Screens/LaptopSettings.swift, Sources/Intents/LaptopIntents.swift, Widgets/LaptopControls.swift, NC/DeviceFile.swift
+// covers: Sources/Sync/DeviceLinkService.swift, Sources/Screens/LaptopSettings.swift, Sources/App.swift, Sources/Intents/LaptopIntents.swift, Widgets/LaptopControls.swift, NC/DeviceFile.swift
 import XCTest
 import UIKit
 
@@ -89,6 +89,23 @@ class LaptopLinkTests: XCTestCase {
         waitNote("on its way to Duo", "Send clipboard to laptop didn't send")
         reveal(el("laptop-note"))
         shot("sent-\(mode)")
+
+        // round 2: the board open on the laptop to continue here, and its ask for a photo answered
+        XCTAssertTrue(el("laptop-continue").exists, "no Continue for the board open on the laptop")
+        XCTAssertTrue(el("laptop-continue").label.contains("Redox"), "Continue doesn't name the board: \(el("laptop-continue").label)")
+        let photo = el("laptop-photo")
+        XCTAssertTrue(photo.exists, "no Take a photo for the laptop's ask")
+        shot("continue-photo-\(mode)")
+        photo.tap()
+        waitNote("on its way to “Redox”", "the photo wasn't sent for the laptop's board")
+        XCTAssertTrue(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: el("laptop-photo"))], timeout: 10) == .completed, "the ask still shows once answered")
+        // round 3: the remote
+        let next = el("laptop-remote-next")
+        reveal(next)
+        XCTAssertTrue(next.waitForExistence(timeout: 10), "no Laptop remote")
+        next.tap()
+        waitNote("Sent to Duo", "the remote's Next wasn't sent")
+        shot("remote-\(mode)")
         app.terminate()
     }
 

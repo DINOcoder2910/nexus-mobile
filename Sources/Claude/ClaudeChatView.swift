@@ -44,6 +44,8 @@ struct ClaudeChatView: View {
         .toolbar { if !inColumn { toolbar(c) } }
         .sheet(isPresented: $showEarlier) { EarlierConversations(conversation: conversation) }
         .onAppear { if let context { c.context = context } }
+        // the conversation closed: talking stops with it (the microphone never stays on unseen)
+        .onDisappear { if TalkSession.shared.phase != .off && TalkSession.shared.key == conversation { TalkSession.shared.stop() } }
     }
 
     // MARK: header
@@ -239,6 +241,7 @@ struct ClaudeChatView: View {
     private func inputBar(_ c: ClaudeConversation) -> some View {
         @Bindable var c = c
         return VStack(spacing: 6) {
+            TalkStrip(conversation: conversation)
             if c.pendingCount > 1 && wide {
                 HStack {
                     Text("\(c.pendingCount) changes wait for you").font(.nx(.caption)).foregroundStyle(.secondary)
@@ -305,6 +308,14 @@ struct ClaudeChatView: View {
                     .submitLabel(.send)
                     .onSubmit { send(c) }
                     .accessibilityIdentifier("claude-input")
+                // Talk to Claude (TalkSession): talk freely, say "go" to send
+                Button { TalkSession.shared.toggle(conversation) } label: {
+                    Image(systemName: TalkSession.shared.phase == .off ? "mic.circle" : "mic.circle.fill").font(.nx(.title))
+                }
+                .tint(TalkSession.shared.phase == .off ? Theme.claude : Color.red)
+                .disabled(!store.snapshot.isDataFolder)
+                .accessibilityLabel(TalkSession.shared.phase == .off ? "Talk to Claude" : "Stop talking")
+                .accessibilityIdentifier("claude-talk")
                 if c.busy {
                     Button { c.stop() } label: { Image(systemName: "stop.circle.fill").font(.nx(.title)) }
                         .tint(Theme.late)
@@ -460,11 +471,14 @@ struct ChangeCard: View {
     }
 }
 
-/// Earlier conversations of a kind (the last 15), to read again or take back up.
+/// Earlier conversations of a kind (the last 15), to read again or take back up, and the laptop's Claude panel chats of that kind
+/// (claude/chats in the data folder, Dec 7 2026), newest first, to read.
 struct EarlierConversations: View {
     let conversation: String
     @Environment(\.dismiss) private var dismiss
+    @Environment(NexusStore.self) private var store
     @State private var list: [ClaudeArchive.File] = []
+    @State private var laptop: [LaptopChats.Chat] = []
 
     var body: some View {
         NavigationStack {
@@ -484,12 +498,60 @@ struct EarlierConversations: View {
                         }
                     }
                 }
+                if !laptop.isEmpty {
+                    Section("Claude chats from the laptop") {
+                        ForEach(laptop) { c in
+                            NavigationLink {
+                                LaptopChatReader(chat: c)
+                            } label: {
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(c.title).lineLimit(2).foregroundStyle(.primary)
+                                    Text(Self.laptopLine(c)).font(.nx(.caption)).foregroundStyle(.secondary)
+                                }
+                            }
+                            .accessibilityIdentifier("laptop-chat-\(c.id)")
+                        }
+                    }
+                }
             }
             .navigationTitle("Earlier conversations")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
-            .onAppear { list = ClaudeArchive.list(key: conversation) }
+            .onAppear {
+                list = ClaudeArchive.list(key: conversation)
+                laptop = LaptopChats.list(store.folder, kind: conversation)
+            }
         }
         .presentationDetents([.medium, .large])
+    }
+
+    /// "6 Dec 2026 at 5:01 PM · 1 asked": when it last moved, and how many times he asked.
+    static func laptopLine(_ c: LaptopChats.Chat) -> String {
+        let when: Date = Date(timeIntervalSince1970: c.at / 1000)
+        return "\(when.formatted(date: .abbreviated, time: .shortened)) · \(c.asked) asked"
+    }
+}
+
+/// A laptop Claude panel chat to read (its claude/chats/<id>.md): read-only, since the laptop's panel keeps the chat itself.
+struct LaptopChatReader: View {
+    @Environment(NexusStore.self) private var store
+    let chat: LaptopChats.Chat
+    @State private var text: String?
+
+    var body: some View {
+        ScrollView {
+            Text(ClaudeChatView.markdown(text ?? ""))
+                .font(.nx(.callout))
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(16)
+                .accessibilityIdentifier("laptop-chat-text")
+        }
+        .navigationTitle(chat.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .task(id: chat.id) {
+            let md = DataFolder.text(store.folder, chat.mdPath)
+            text = md.map { LaptopChats.readable($0) } ?? "This chat's readable copy hasn't come from the laptop yet."
+        }
     }
 }

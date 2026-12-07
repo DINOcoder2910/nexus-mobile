@@ -1,0 +1,46 @@
+import XCTest
+@testable import NexusCore
+
+/// The Brain read on the iPad and iPhone: items as the laptop's brain.rs writes them, newest first; topic pages with their notes
+/// and Log; the people and topics by name and alias, as brain.rs `topics` and `topic` list them.
+final class BrainShelfTests: XCTestCase {
+    let one = "---\nid: a1b2c3d4e5\ntitle: \"Ms Rao: mock on the 12th\"\nadded: \"2026-12-05T09:10\"\nfrom: laptop\nkind: note\ntopics: [Ms Rao, Chemistry]\nsorted: true\n---\n\nShe said the mock covers **redox** and organic.\n"
+    let two = "---\nid: f00\ntitle: A video on entropy\nadded: \"2026-12-06T18:00\"\nfrom: iPhone\nkind: video\nurl: \"https://youtu.be/x\"\ntopics: [chem]\n---\n\nWatch before Thursday.\n"
+    let three = "Just words, no front matter.\n"
+    let page = "---\nkind: topic\naliases: [chem, Chem HL]\n---\n\n# Chemistry\n\nFinals on Dec 9.\n\n## Log\n- 2026-12-06: Filed the redox class\n- 2026-12-04: Made a deck\n"
+
+    func testItemsRead() {
+        let a = Brain.parseItem(path: "brain/2026-12-05 Ms Rao mock.md", text: one)
+        XCTAssertEqual(a.id, "a1b2c3d4e5")
+        XCTAssertEqual(a.title, "Ms Rao: mock on the 12th")
+        XCTAssertEqual(a.topics, ["Ms Rao", "Chemistry"])
+        XCTAssertEqual(a.day, "2026-12-05")
+        XCTAssertEqual(a.body, "She said the mock covers **redox** and organic.")
+        let c = Brain.parseItem(path: "brain/2026-12-01 Loose thought.md", text: three)
+        XCTAssertEqual(c.title, "Loose thought", "no front matter: the file's name")
+        XCTAssertEqual(c.kind, "note")
+        let all = Brain.sorted([a, Brain.parseItem(path: "brain/2026-12-06 A video on entropy.md", text: two), c])
+        XCTAssertEqual(all.map(\.id), ["f00", "a1b2c3d4e5", "brain/2026-12-01 Loose thought.md"], "newest first; an id-less one by its path")
+        XCTAssertEqual(Brain.found(all, "REDOX").map(\.id), ["a1b2c3d4e5"])
+        XCTAssertEqual(Brain.found(all, "youtu").map(\.id), ["f00"], "the link counts")
+    }
+
+    func testTopicsAndPages() {
+        let items = [Brain.parseItem(path: "brain/a.md", text: one), Brain.parseItem(path: "brain/b.md", text: two)]
+        let p = Brain.parsePage(name: "Chemistry", text: page)
+        XCTAssertEqual(p.notes, "Finals on Dec 9.", "the page's heading is left out")
+        XCTAssertEqual(p.log, [Brain.LogLine(day: "2026-12-06", text: "Filed the redox class"), Brain.LogLine(day: "2026-12-04", text: "Made a deck")])
+        XCTAssertEqual(p.aliases, ["chem", "Chem HL"])
+        let rows = Brain.topicRows(items: items, pages: [p])
+        XCTAssertEqual(rows.map(\.name), ["Chemistry", "Ms Rao"], "an alias counts for its page; most recent first")
+        XCTAssertEqual(rows[0].items, 2)
+        XCTAssertEqual(rows[0].last, "2026-12-06")
+        XCTAssertFalse(rows[1].hasPage, "a name with no page yet")
+        let (pg, linked) = Brain.page("chem", items: items, pages: [p])
+        XCTAssertEqual(pg.name, "Chemistry")
+        XCTAssertEqual(linked.map(\.id), ["f00", "a1b2c3d4e5"])
+        let (none, l2) = Brain.page("Ms Rao", items: items, pages: [p])
+        XCTAssertFalse(none.hasPage)
+        XCTAssertEqual(l2.count, 1)
+    }
+}

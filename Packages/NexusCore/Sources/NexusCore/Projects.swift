@@ -6,7 +6,10 @@ import Foundation
 /// the questions its own Claude left (tasks tagged `question`), answered by adding "Answer (day): …" to the note and ticking it.
 public enum Projects {
     public static let questionTag = "question"
-    public static let kinds = ["progress", "decision", "question", "blocker", "idea"]
+    /// The laptop's `LOG_KINDS` (projects.rs). A `notebook` entry is an FTC-style engineering notebook page: `## Goal`,
+    /// `## What we did`, `## Results and tests`, `## Decisions and why`, `## Next`, a `Team: … · Hours: … · Area: …` line and
+    /// photos from the project's `files/`.
+    public static let kinds = ["progress", "decision", "question", "blocker", "idea", "notebook"]
 
     public struct Standing: Equatable {
         public var stage: String?
@@ -67,6 +70,16 @@ public enum Projects {
             }
         }
         return (nil, nil, text.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    /// What a kind's chip says ("Notebook", "Blocker").
+    public static func kindName(_ kind: String) -> String { "\(kind.prefix(1).uppercased())\(kind.dropFirst())" }
+
+    /// A log entry's words for its row: photos (`![…](files/…)`) left out, markdown marks dropped.
+    public static func gist(_ text: String) -> String {
+        let noPics = text.replacingOccurrences(of: #"!\[[^\]]*\]\([^)]*\)"#, with: "", options: .regularExpression)
+        return noPics.replacingOccurrences(of: #"[#*_`>]"#, with: "", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// The log: the dated notes directly in the project's folder, newest first. `read` gives a file's text by its relative path.

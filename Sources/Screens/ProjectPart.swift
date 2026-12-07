@@ -172,15 +172,22 @@ struct ProjectPart: View {
         .accessibilityIdentifier("project-message")
     }
 
+    /// A log entry's kind: a blocker in the soon colour, a notebook entry (FTC engineering notebook) in the accent.
+    private func kindChip(_ k: String) -> some View {
+        let color: Color = k == "blocker" ? Theme.soon : (k == "notebook" ? Theme.accent : .secondary)
+        let icon: String? = k == "notebook" ? "book.closed" : nil
+        return Chip(text: Projects.kindName(k), icon: icon, color: color)
+    }
+
     private func logRow(_ l: Projects.LogEntry) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
                 Text(Days.relative(l.date, today: store.today)).font(.nx(.caption)).foregroundStyle(Kit.muted)
                 Text(l.title.isEmpty ? "Entry" : l.title).font(.nx(.body, .medium)).foregroundStyle(Kit.ink).lineLimit(1)
-                if let k = l.kind { Chip(text: k.capitalized, color: k == "blocker" ? Theme.soon : .secondary) }
+                if let k = l.kind { kindChip(k) }
                 Spacer(minLength: 0)
             }
-            let gist = l.text.replacingOccurrences(of: #"[#*_`>]"#, with: "", options: .regularExpression)
+            let gist = Projects.gist(l.text)
             if !gist.isEmpty || l.by != nil {
                 Text([gist, l.by.map { "· \($0)" } ?? ""].filter { !$0.isEmpty }.joined(separator: " "))
                     .font(.nx(.callout)).foregroundStyle(Kit.muted).lineLimit(3)

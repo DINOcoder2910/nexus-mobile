@@ -8,6 +8,7 @@ enum TestHooks {
     /// (UITests/PdfZoomTests: zoomed-in pages must stay drawn).
     static func run(_ store: NexusStore) {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoBankCheck") { noBankCheck(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestExpiryDays") { installExpiry(store) }
         nestedNotebooks(store)
         manyNotebooks(store)
         if extras || extrasTask { runExtras(store); return }
@@ -103,6 +104,7 @@ enum TestHooks {
         UserDefaults.standard.removeObject(forKey: NotebookPins.key)
         UserDefaults.standard.removeObject(forKey: MovePlaces.key)
         UserDefaults.standard.removeObject(forKey: "closedGroups") // the Notebooks section unfolded too
+        UserDefaults.standard.removeObject(forKey: "notebookPlaces") // no Where you were yet (NotebookPlaceTests)
         let root = store.folder
         // made again at every launch: NotebookFindTests moves boards between them
         for nb in ["notebooks/School", "notebooks/Spanish", "notebooks/Tutor"] { try? FileManager.default.removeItem(at: root.appendingPathComponent(nb)) }
@@ -306,6 +308,8 @@ enum TestHooks {
         // a project's Claude asking the Nexus Claude (nexus projmsg.rs: one file a message in claude/messages)
         try? FolderAccess.write(root.appendingPathComponent("claude/messages/\(store.today) m1.md"),
             "---\nid: m1\nfrom: Paper sorter\nto: Nexus\nby: Paper sorter Claude\nat: \(store.today)T09:00:00Z\n---\n\nCan Nexus show each sorted paper's unit on the bank card? The sorter already writes it.\n")
+        try? FolderAccess.write(root.appendingPathComponent(p + "/\(Days.add(store.today, -2)) Sync bench.md"),
+            "*notebook · you*\n\n## Goal\nTime a sync of 20 edits.\n\n## What we did\nRan the bench on the iPad and the laptop.\n\nTeam: Murtaza · Hours: 1 · Area: Testing\n")
         store.reload()
         let title = "Show the log on the iPhone too?"
         if !store.snapshot.tasks.values.contains(where: { $0.title == title && !$0.done }), let id = store.add(title: title, workstream: "nexus"), let t = store.task(id) {
@@ -321,8 +325,19 @@ enum TestHooks {
     /// Claude for two open tasks, and the backend's clock at 21:30 so the evening shutdown shows (UITests/YourDayTests).
     static func yourDay(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
+        // deadlines on two of today's planned tasks, so the shutdown says "due today" (first, kept on today by the carry) and
+        // "due tomorrow" (round 1 of Dec 7)
+        let dues: [(String, Int)] = [("smpb", 0), ("smp8", 1)]
+        for (id, n) in dues {
+            let day: String = Days.add(store.today, n)
+            if let t = store.task(id), t.due != day {
+                _ = try? TaskEditor(root: store.folder).setDue(t, day, in: store.snapshot)
+                store.reload()
+            }
+        }
         UserDefaults.standard.removeObject(forKey: DayLibrary.closedKey)
         let root = store.folder, b = SharedBackend.shared
+        toConfirm(store)
         b.changed(nil)
         _ = try? b.call("setNow", [("now", .string("21:30"))], folder: root)
         // the simulator keeps the folder between the light and dark runs: the last run's exams go first, so none is doubled
@@ -351,6 +366,28 @@ enum TestHooks {
         b.changed(nil)
         _ = try? b.call("morningSet", [("by", .string("claude")), ("say", .string("A light day before the Chemistry paper: two blocks, then cards.")), ("place", .array(place))], folder: root)
         store.reload()
+    }
+
+    /// To confirm's two rows (part of `-NexusTestYourDay`): a Schoology assignment of Chemistry HL due in 2 days (its gradebook,
+    /// as a look writes it, with a graded quiz the list leaves out) and a teacher's deadline in a followed WhatsApp group in 4 days
+    /// (a waiting suggestion, as suggest.rs keeps it). Each run starts with both waiting: what an earlier run let go is forgotten.
+    static func toConfirm(_ store: NexusStore) {
+        let root = store.folder
+        let soon: String = Days.add(store.today, 2), later: String = Days.add(store.today, 4), before: String = Days.add(store.today, -3)
+        let grades = "courses:\n  - id: 1\n    name: Chem 12 HL\n    periods:\n      - name: Semester 1\n        items:\n"
+            + "          - {id: '801', title: R3.4 Redox worksheet, category: Homework, due: '\(soon)'}\n"
+            + "          - {id: '802', title: Graded quiz, due: '\(before)', score: 8, max: 10}\n"
+        try? FolderAccess.write(root.appendingPathComponent("classes/chemistry-hl/grades/grades.yaml"), grades)
+        let ask: JSONValue = .object([("id", .string("w1")), ("what", .string("date")), ("title", .string("Titration lab write-up")),
+                                      ("due", .string(later)), ("time", .null), ("why", .string("Ms Settle: hand it in by Friday"))])
+        let chat: JSONValue = .object([("kind", .string("whatsapp")), ("key", .string("chemclass")), ("label", .string("WhatsApp · Chem HL class")),
+                                       ("link", .string("nexus://whatsapp/Chem%20HL%20class")), ("subject", .string("chemistry-hl")),
+                                       ("upto", .number(1)), ("suggestions", .array([ask]))])
+        try? FolderAccess.write(root.appendingPathComponent("suggest/pending/whatsapp-chemclass.json"), chat.text + "\n")
+        try? FileManager.default.removeItem(at: root.appendingPathComponent("suggest/radar.json"))
+        // a task an earlier run added and didn't take back would keep its row off the list
+        for t in store.snapshot.tasks.values where t.text == "R3.4 Redox worksheet" || t.text == "Titration lab write-up" { store.delete(t) }
+        store.toast = nil
     }
 
     /// `-NexusTestSchoolDay`: sample data, then Chemistry HL today 09:00-10:00 in Room 204 and Physics HL at 11:00 (events.yaml),
@@ -474,6 +511,13 @@ enum TestHooks {
         for (title, day, time, est) in adds where !store.snapshot.tasks.values.contains(where: { $0.text == title }) {
             _ = store.add(title: title, workstream: "physics-hl", plan: [PlanEntry(day: day, time: time)], est: est)
         }
+    }
+
+    /// `-NexusTestExpiryDays N`: this install stops N days from now (ThisInstall.faked); sample data, and the card's Not now from an
+    /// earlier run forgotten, so it shows again (UITests/InstallExpiryUITests).
+    static func installExpiry(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        UserDefaults.standard.removeObject(forKey: ThisInstall.dismissedKey)
     }
 
     /// `-NexusTestNoBankCheck`: the "Bank check" notebook BankTests leaves in the simulator's sample data (its board holds the
@@ -746,6 +790,8 @@ enum TestHooks {
             ("people/ms-lee/workstream.yaml", "id: ms-lee\nname: Ms Lee\nrole: counsellor\ncadence: every two weeks\nstatus: active\n"),
             ("people/ms-lee/\(Days.add(store.today, -9)) College list.md", WorkstreamText.sessionTemplate + "\nTrimmed to twelve schools.\n"),
             ("people/ms-lee/notes.md", "# Ms Lee\n\n## Decisions\n\n- \(Days.add(store.today, -9)) Apply ED to Columbia, not Northwestern: the programme fits.\n"),
+            // her Brain page (PersonCard: From your Brain)
+            ("brain/topics/Ms Lee.md", "---\nkind: person\naliases: [Counsellor]\n---\n\n# Ms Lee\n\nCollege counsellor. Wants drafts two days early.\n\n## Log\n\n- \(Days.add(store.today, -9)): Went through the college list\n"),
         ]
         for (rel, text) in files {
             let url = store.folder.appendingPathComponent(rel)
@@ -753,6 +799,11 @@ enum TestHooks {
             try? FolderAccess.write(url, text)
         }
         store.reload()
+        // a task in the inbox waiting on her, named another way (PersonCard: They owe you)
+        if let id = store.add(title: "Recommendation letter", workstream: nil), let t = store.task(id) {
+            store.setWaiting(t, on: "Lee", since: Days.add(store.today, -3))
+        }
+        store.toast = nil
     }
 
     static func dayOrder(_ store: NexusStore) {

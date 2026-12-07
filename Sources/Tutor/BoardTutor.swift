@@ -468,6 +468,7 @@ final class BoardTutor {
                 var merged = disk.session
                 merged.turns.append(s.turns[s.turns.count - 1])
                 if let id = s.sessionId { merged.sessionId = id }
+                if merged.subject == nil { merged.subject = s.subject }
                 session = merged
                 try? FolderAccess.write(sessionURL, merged.serialized)
                 board.onSaved?(board.path)

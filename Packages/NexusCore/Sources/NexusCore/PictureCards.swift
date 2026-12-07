@@ -37,6 +37,63 @@ public enum PictureCards {
         }
         return (out, ids)
     }
+
+    // MARK: which deck
+
+    /// A deck cards can go to: its path and the subject (workstream id) whose Study folder holds it.
+    public struct DeckChoice: Equatable, Sendable {
+        public var path: String
+        public var subject: String
+        public init(path: String, subject: String) { self.path = path; self.subject = subject }
+    }
+
+    /// The deck to offer first for cards made on a board of `subject` (the laptop's rule, round 1 of Dec 7): the last deck used when
+    /// it is in that subject, else the subject's first deck, else nil (the sheet then offers a new deck named for the subject). A
+    /// board in no subject takes the last deck used, else the first deck.
+    public static func pickDeck(_ decks: [DeckChoice], subject: String?, last: String) -> String? {
+        guard let subject, !subject.isEmpty else {
+            if let l = decks.first(where: { $0.path == last }) { return l.path }
+            return decks.first?.path
+        }
+        var own: [DeckChoice] = []
+        for d in decks where d.subject == subject { own.append(d) }
+        if let l = own.first(where: { $0.path == last }) { return l.path }
+        return own.first?.path
+    }
+
+    /// Where a new deck named for a subject goes: `<folder>/study/decks/<name as a file name>.yaml`, a number added while taken.
+    public static func newDeckPath(folder: String, name: String, exists: (String) -> Bool) -> String {
+        let base: String = folder + "/study/decks/" + fileName(name)
+        var path: String = base + ".yaml"
+        var n = 2
+        while exists(path) {
+            path = "\(base)-\(n).yaml"
+            n += 1
+        }
+        return path
+    }
+
+    /// A new deck's file before its first card: its title and no cards (the cards go in with `add`).
+    public static func newDeckText(title: String) -> String {
+        "title: \(SpanishYAML.scalar(title.trimmed))\ncards: []\n"
+    }
+
+    /// "Chemistry HL" -> "chemistry-hl": lower case letters and digits (accents dropped), a dash for anything else.
+    static func fileName(_ name: String) -> String {
+        var out = ""
+        var dash = false
+        for ch in name.folding(options: .diacriticInsensitive, locale: nil).lowercased() {
+            if ch.isASCII && (ch.isLetter || ch.isNumber) {
+                out.append(ch)
+                dash = false
+            } else if !out.isEmpty && !dash {
+                out.append("-")
+                dash = true
+            }
+        }
+        while out.hasSuffix("-") { out.removeLast() }
+        return out.isEmpty ? "cards" : out
+    }
 }
 
 public struct PictureCardsError: LocalizedError, Sendable {

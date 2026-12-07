@@ -124,6 +124,24 @@ class DropTests: XCTestCase {
         while mine.exists && waits < 20 { usleep(500_000); waits += 1 }
         XCTAssertFalse(mine.exists, "the deleted photo is still listed")
         shot("drop-5-deleted")
+
+        // hold: Make a task… (Dec 7, the laptop's Drop triage): the words as in capture, and the file leaves Drop for the
+        // task's folder, the task linking it
+        let pdf = item("Redox notes.pdf")
+        reveal(pdf)
+        pdf.press(forDuration: 1.2)
+        let makeTask = app.buttons["Make a task…"].firstMatch
+        XCTAssertTrue(makeTask.waitForExistence(timeout: 10), "no Make a task in the menu")
+        shot("drop-8-triage-menu")
+        makeTask.tap()
+        let taskField = app.alerts.textFields.firstMatch
+        XCTAssertTrue(taskField.waitForExistence(timeout: 10), "Make a task didn't ask for its words")
+        XCTAssertEqual(taskField.value as? String, "Redox notes", "the words don't start as the file's name")
+        app.alerts.buttons["Make the task"].firstMatch.tap()
+        waits = 0
+        while pdf.exists && waits < 20 { usleep(500_000); waits += 1 }
+        XCTAssertFalse(pdf.exists, "the PDF is still in Drop after Make a task")
+        shot("drop-9-task-made")
     }
 
     func testDropDark() {
