@@ -38,6 +38,8 @@ struct SchoolPage: View {
     @State private var resultsAtText = ""
     /// bumped to bring Since you applied into view (a letter step's The facts, or the task panel's Since you applied)
     @State private var jumpSince = 0
+    /// Draft it's Claude beside this page (iPad)
+    @State private var drafting = false
 
     var body: some View {
         let data = AppsData.shared
@@ -75,7 +77,16 @@ struct SchoolPage: View {
     // in three parts: one chain of all the sheets and alerts was too long for the type checker (train 4 run 3)
     private func content(_ s: School, _ m: AppsModel) -> some View {
         let r = row(m, s)
-        return lastModals(laterModals(page(s, m, r), s, m, r), s, m)
+        return besideClaude(lastModals(laterModals(page(s, m, r), s, m, r), s, m))
+    }
+
+    /// Draft it's Claude on the iPad, in this page's own column: the app's column (ClaudeBeside, on the detail stack) doesn't show
+    /// over a pushed page (train 4 run 8: Draft it opened nothing; Learn hangs its own the same way, ci-lessons Dec 7).
+    private func besideClaude(_ v: some View) -> some View {
+        v.inspector(isPresented: $drafting) {
+            ClaudeChatView(conversation: "main", onClose: { drafting = false }, inColumn: true)
+                .inspectorColumnWidth(min: 320, ideal: 400, max: 520)
+        }
     }
 
     private func page(_ s: School, _ m: AppsModel, _ r: UniRow?) -> some View {
@@ -574,7 +585,16 @@ struct SchoolPage: View {
     @ViewBuilder
     private func stepButton(_ t: NexusTask, _ s: School, result: String?) -> some View {
         if AppsDraft.drafts(step: t.step) && !t.done {
-            Button { CounsellorDraft.open(t, store: store) } label: {
+            Button {
+                if Device.isPhone {
+                    CounsellorDraft.open(t, store: store)
+                } else if let words = CounsellorDraft.ask(t, store: store) {
+                    let c = ClaudeChatSession.shared.conversation("main")
+                    c.looking = "Applications"
+                    c.draft = words
+                    drafting = true
+                }
+            } label: {
                 Label("Draft it", systemImage: "square.and.pencil").font(.nx(.caption, .semibold))
             }
             .buttonStyle(KitButtonStyle(kind: .tone, small: true))
