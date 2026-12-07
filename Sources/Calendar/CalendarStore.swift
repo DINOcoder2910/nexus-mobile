@@ -103,6 +103,13 @@ final class CalendarStore {
 
     func isShown(_ c: EKCalendar) -> Bool { !hidden.contains(c.calendarIdentifier) }
 
+    /// How many of this device's calendars are switched off here (an id left from a calendar since removed doesn't count).
+    var hiddenCount: Int {
+        var n = 0
+        for c in calendars where hidden.contains(c.calendarIdentifier) { n += 1 }
+        return n
+    }
+
     func setShown(_ c: EKCalendar, _ on: Bool) {
         if on { hidden.remove(c.calendarIdentifier) } else { hidden.insert(c.calendarIdentifier) }
     }
