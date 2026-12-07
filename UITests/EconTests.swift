@@ -246,7 +246,8 @@ final class EconTests: XCTestCase {
         XCTAssertTrue(el("gr-fixed").waitForNonExistence(timeout: 10), "Undo left the fix on")
         tap("gr-hide", "no Hide it", in: list)
         XCTAssertTrue(el("gr-hidden").waitForExistence(timeout: 10), "no word of a hidden item")
-        XCTAssertFalse(app.staticTexts["Unit 3 test (macro)"].firstMatch.exists, "the hidden item is still listed")
+        // the list redraws a moment after the note (train 4 run 11): wait for the row to go
+        XCTAssertTrue(app.staticTexts["Unit 3 test (macro)"].firstMatch.waitForNonExistence(timeout: 10), "the hidden item is still listed")
         shot("pad-grades-hidden-\(mode)")
         tap("gr-hidden", "no Show for the hidden ones", in: list)
         tap("gr-show", "no Show it again", in: list)
