@@ -226,6 +226,8 @@ final class EconTests: XCTestCase {
         let list = app.collectionViews["grades"].exists ? app.collectionViews["grades"].firstMatch : app.collectionViews.firstMatch
         tap("gr-fix", "no box for the real score", in: list)
         el("gr-fix").typeText("7")
+        // train 3 run 5: the 7 was typed before the box had the keyboard and Save saved nothing: type it again if it isn't there
+        if !(((el("gr-fix").value as? String) ?? "").contains("7")) { sleep(1); el("gr-fix").tap(); el("gr-fix").typeText("7") }
         tap("gr-fix-save", "no Save for the real score", in: list)
         XCTAssertTrue(el("gr-fixed").waitForExistence(timeout: 10), "the fixed score isn't marked as his")
         XCTAssertTrue(app.staticTexts["7 / 7"].firstMatch.exists, "the fixed score isn't shown in Schoology's place")
