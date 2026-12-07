@@ -215,17 +215,21 @@ jobs:
           # the classes the plan gave this Mac (NONE or a list), and the Dark twins it leaves out
           PAD: ${{ matrix.pad }}
           SKIP: ${{ matrix.skip }}
+          MSG: ${{ github.event.head_commit.message }}
         run: |
           if [ "$PAD" = "NONE" ]; then echo "no iPad tests for this change"; echo 0 > status.txt; exit 0; fi
           xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b > /dev/null 2>&1 || true
           ONLY_ARG="$SKIP"
           if [ "$PAD" != "ALL" ]; then for c in $PAD; do ONLY_ARG="$ONLY_ARG -only-testing:NexusMobileUITests/$c"; done; echo "running: $PAD"; fi
           mkdir -p samples
-          # every 5 s: if the app is running, a 1 s sample of all its threads
+          # every 30 s: if the app is running, a 1 s sample of all its threads. Sampling pauses the app's threads while it
+          # reads their stacks: every 5 s (Nov 30 to Dec 7) slowed it for 1 s in every 5; a hang lasts long enough to be caught
+          # at 30 s, and the app writes its own freeze reports (diagnostics/). [ui-sample] in the push message samples every 5 s.
+          GAP=29; case "$MSG" in *"[ui-sample]"*) GAP=4;; esac
           ( while true; do
               PID=$(pgrep -x NexusMobile | head -n 1)
               if [ -n "$PID" ]; then sudo sample "$PID" 1 -mayDie -file "samples/s-$(date +%s).txt" >/dev/null 2>&1; fi
-              sleep 4
+              sleep $GAP
             done ) &
           SAMPLER=$!
           set +e
