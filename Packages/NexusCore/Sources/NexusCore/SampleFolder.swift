@@ -5,11 +5,18 @@ public enum SampleFolder {
     public static func make(at root: URL, today: String) throws {
         let fm = FileManager.default
         func d(_ n: Int) -> String { Days.add(today, n) }
+        // a Claude panel chat from the laptop (claude/chats; Earlier conversations lists it read-only): yesterday at 17:00
+        let chatSeconds: Double = (Days.date(d(-1)) ?? Date()).timeIntervalSince1970 + 17 * 3600
+        let chatMs = Int64(chatSeconds * 1000)
+        let chatEnd = chatMs + 60000
+        let chatId = "c\(chatMs)"
         let files: [String: String] = [
             "nexus.yaml": "nexus: 2\nfields: {}\nviewers: {}\n",
             "inbox.yaml": "tasks:\n  - id: smp1\n    title: Ask about the field trip form\n    added: \(today)\n  - id: smpib1\n    title: Return the phys lab goggles\n    added: \(today)\n  - id: smpib2\n    title: Chemistry HL mole worksheet copies\n    added: \(today)\n  - id: smp2\n    title: Learn to juggle\n    someday: true\n  - id: smpib3\n    title: Sign the trip permission slip\n    added: \(d(-24))\n    email: gmail/sample-slip\n  - id: smpib4\n    title: Email Ms Rivera about the letter\n    added: \(d(-2))\n  - id: smpib5\n    title: Email Ms Rivera about letter\n    added: \(today)\n",
             // what Claude Duet changed (Settings › Changed by Claude Duet; backend duet.rs's log)
             "claude/duet/claude-duet.jsonl": "{\"id\":\"dsmp1\",\"t\":\"\(today)T04:10:00Z\",\"by\":\"claude-duet\",\"action\":\"edit\",\"task\":\"smp3\",\"title\":\"Physics HW sheet\",\"words\":\"Changed the estimate of “Physics HW sheet”\",\"undo\":[{\"act\":\"set\",\"id\":\"smp3\",\"field\":\"est\",\"expect\":\"2h\",\"to\":null}]}\n{\"id\":\"dsmp2\",\"t\":\"\(today)T03:40:00Z\",\"by\":\"claude-duet\",\"action\":\"plan\",\"task\":\"smp4\",\"title\":\"Q1–5\",\"words\":\"Planned “Q1–5” for today at 16:00\",\"undo\":[{\"act\":\"set\",\"id\":\"smp4\",\"field\":\"plan\",\"expect\":null,\"to\":null}]}\n",
+            "claude/chats/\(chatId).json": "{\"id\":\"\(chatId)\",\"kind\":\"main\",\"title\":\"Plan the physics homework\",\"started\":\(chatMs),\"at\":\(chatEnd),\"open\":false,\"msgs\":[{\"who\":\"you\",\"text\":\"Plan the physics homework\",\"at\":\(chatMs)},{\"who\":\"claude\",\"text\":\"Q1–5 today at 16:00 and Q6–10 tomorrow, about 45 minutes each.\",\"at\":\(chatEnd)}]}\n",
+            "claude/chats/\(chatId).md": "# Plan the physics homework\n\nClaude panel chat · \(d(-1)) 17:00 · 1 asked\n\n<!-- A copy to read. Nexus keeps this chat in \(chatId).json beside it: a change here is not read back. -->\n\n## You · 17:00\n\nPlan the physics homework\n\n## Claude · 17:01\n\nQ1–5 today at 16:00 and Q6–10 tomorrow, about 45 minutes each.\n",
             "classes/group.yaml": "label: Classes\norder: 1\nkind: class\n",
             "classes/physics-hl/workstream.yaml": "id: physics-hl\nname: Physics HL\ncolor: blue\naliases: [phys]\nstatus: active\n",
             "classes/physics-hl/tasks.yaml": """
