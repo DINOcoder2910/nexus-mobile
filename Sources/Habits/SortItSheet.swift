@@ -26,6 +26,7 @@ struct SortItSheet: View {
     @State private var undone = false
     @State private var problem: String?
     @State private var opened = false
+    @FocusState private var typing: Bool
 
     var body: some View {
         NavigationStack {
@@ -43,6 +44,7 @@ struct SortItSheet: View {
                     TextField("Say or type anything (or nothing, for a photo)", text: $said, axis: .vertical)
                         .lineLimit(2...8)
                         .font(.nx(.body))
+                        .focused($typing)
                         .accessibilityIdentifier("sortit-field")
                     HStack(spacing: 10) {
                         if UIImagePickerController.isSourceTypeAvailable(.camera) {
@@ -169,6 +171,8 @@ struct SortItSheet: View {
 
     private func sort() async {
         let words = said.trimmingCharacters(in: .whitespacesAndNewlines)
+        // the keyboard goes, so what was filed shows
+        typing = false
         working = true
         problem = nil
         defer { working = false }
