@@ -395,6 +395,8 @@ final class ClaudeChatSession {
     @ObservationIgnored private var conversations: [String: ClaudeConversation] = [:]
     /// The conversation shown in the side column (iPad) or the sheet (iPhone), when one is open.
     var presented: String?
+    /// A laptop Claude chat to read (its id), found in the one box: the Claude screen shows it over itself.
+    var laptopOpen: String?
 
     func conversation(_ key: String) -> ClaudeConversation {
         if let c = conversations[key] { return c }

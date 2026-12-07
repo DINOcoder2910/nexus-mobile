@@ -22,6 +22,10 @@ struct GoAnywhereSheet: View {
     @State private var files: [String] = []
     /// The recordings, read as the box opens.
     @State private var recs: [Recordings.Entry] = []
+    /// Earlier Claude chats, read as the box opens: the laptop's (claude/chats in the data folder) with their words, and this
+    /// device's own earlier conversations.
+    @State private var laptopChats: [LaptopChats.Found] = []
+    @State private var earlier: [ClaudeArchive.File] = []
     /// Gmail's own search for the words (through the hub, a moment after typing stops), while Mail is connected.
     @State private var mailFound: [MailBox.Row] = []
     @State private var mailFor = ""
@@ -45,6 +49,9 @@ struct GoAnywhereSheet: View {
         case mail(String)
         case mailSearch(String)
         case sayIt
+        /// an earlier conversation on this device (taken back up) or a laptop Claude chat (read)
+        case earlierChat(UUID)
+        case laptopChat(String)
     }
 
     struct Item: Identifiable {
@@ -102,6 +109,9 @@ struct GoAnywhereSheet: View {
             recs = Recordings.list(root)
             let names: [String] = await Task.detached(priority: .utility) { GoAnywhereSheet.files(root) }.value
             files = names
+            earlier = ClaudeArchive.list(key: "main")
+            let chats: [LaptopChats.Found] = await Task.detached(priority: .utility) { LaptopChats.withWords(root, kind: "main") }.value
+            laptopChats = chats
         }
         .task(id: query) { await searchMail() }
         .onChange(of: query) { _, _ in hi = 0 }
@@ -220,6 +230,7 @@ struct GoAnywhereSheet: View {
         case .mail: return "go-mail"
         case .mailSearch: return "go-mail-search"
         case .sayIt: return "go-say-it"
+        case .earlierChat, .laptopChat: return "go-claude-chat"
         case .screen(let s):
             if case .guide = s, it.id.hasPrefix("g:") { return "go-guide" }
             return "go-" + it.id.replacingOccurrences(of: ":", with: "-")
@@ -378,6 +389,7 @@ struct GoAnywhereSheet: View {
             out.append(Item(id: "r:" + r.path, title: r.meta.title, sub: parts.isEmpty ? "Recording" : parts.joined(separator: " · "),
                             icon: "waveform", head: k == 0 ? "Recordings" : nil, act: .recording(r.path)))
         }
+        out.append(contentsOf: claudeChats(q))
         if q.count >= 3 {
             let paragraphs: [(section: String, text: String)] = GuideView.parts.map { (section: $0.title, text: $0.text) }
             for (k, h) in GoAnywhere.guideHits(q, in: paragraphs).enumerated() {
@@ -398,6 +410,31 @@ struct GoAnywhereSheet: View {
         out.append(ask)
         out.append(Item(id: "do:search", title: "Search boards for “\(q)”", sub: "handwriting, typed words and PDFs", icon: "magnifyingglass",
                         act: .boardSearch(q)))
+        return out
+    }
+
+    /// Earlier Claude chats by their words (the laptop's Ctrl K, round 5): this device's own earlier conversations first (one
+    /// opens where it left off), then the laptop's (one opens to read); at most four of each.
+    private func claudeChats(_ q: String) -> [Item] {
+        let w: String = q.lowercased()
+        var out: [Item] = []
+        var mine = 0
+        for f in earlier where mine < 4 {
+            var words: String = ""
+            for it in f.items where it.kind == .user || it.kind == .claude { words += it.text.lowercased() + "\n" }
+            if !words.contains(w) { continue }
+            let first: String = f.items.first { $0.kind == .user }?.text ?? "Conversation"
+            let title: String = String(first.prefix(80))
+            let when: String = f.updated.formatted(date: .abbreviated, time: .omitted)
+            out.append(Item(id: "ce:\(f.id.uuidString)", title: title, sub: "Claude chat · \(when)", icon: "sparkles",
+                            head: out.isEmpty ? "Claude chats" : nil, act: .earlierChat(f.id)))
+            mine += 1
+        }
+        for c in LaptopChats.matching(laptopChats, q, limit: 4) {
+            let when: String = Date(timeIntervalSince1970: c.at / 1000).formatted(date: .abbreviated, time: .omitted)
+            out.append(Item(id: "cc:" + c.id, title: c.title, sub: "Claude chat from the laptop · \(when)", icon: "sparkles",
+                            head: out.isEmpty ? "Claude chats" : nil, act: .laptopChat(c.id)))
+        }
         return out
     }
 
@@ -495,6 +532,7 @@ struct GoAnywhereSheet: View {
 
     private func remember(_ it: Item) {
         guard !it.id.hasPrefix("do:"), !it.id.hasPrefix("d:"), !it.id.hasPrefix("g:"), !it.id.hasPrefix("m:") else { return }
+        guard !it.id.hasPrefix("ce:"), !it.id.hasPrefix("cc:") else { return }
         var ids: [String] = recentRaw.split(separator: "|").map(String.init).filter { $0 != it.id }
         ids.insert(it.id, at: 0)
         recentRaw = ids.prefix(8).joined(separator: "|")
@@ -538,6 +576,14 @@ struct GoAnywhereSheet: View {
             MailService.shared.searchNext = q
             go(.mail)
         case .sayIt: afterClose { store.sayIt = true }
+        case .earlierChat(let id):
+            if let f = ClaudeArchive.list(key: "main").first(where: { $0.id == id }) {
+                ClaudeChatSession.shared.conversation("main").resume(f)
+            }
+            go(.claude)
+        case .laptopChat(let id):
+            ClaudeChatSession.shared.laptopOpen = id
+            go(.claude)
         }
     }
 
