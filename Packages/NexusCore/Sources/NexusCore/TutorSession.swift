@@ -370,8 +370,27 @@ public enum TutorPrompt {
 
     /// Where a turn's (0, 0) goes on the board: beside the writing in view (to its right when there is room on screen, else below it),
     /// or near the top-left of the view on an empty one. visible: the board on screen; content: the boxes of what is on the board.
-    public static func frame(visible v: TutorBox, content: [TutorBox], need: Double = 360, gap: Double = 48) -> [Double] {
+    /// `columns`: each PDF's pages. When a page is in view the turn always starts in a column beside the PDF, level with the top of
+    /// the view (or of `level`, what he circled): never below the page, which on a long PDF is the next page, then the one after.
+    public static func frame(visible v: TutorBox, content: [TutorBox], columns: [[TutorBox]] = [], level: Double? = nil, need: Double = 360, gap: Double = 48) -> [Double] {
         let inView = content.filter { $0.maxX > v.x && $0.x < v.maxX && $0.maxY > v.y && $0.y < v.maxY }
+        // right of the widest page of each PDF with a page in view, and of anything in view beside it (his own margin notes)
+        var right: Double = -.infinity
+        var top: Double = .infinity
+        for pages in columns {
+            var widest: Double = -.infinity
+            var shown = false
+            for b in pages {
+                widest = max(widest, b.maxX)
+                if b.maxX > v.x && b.x < v.maxX && b.maxY > v.y && b.y < v.maxY { shown = true; top = min(top, b.y) }
+            }
+            if shown { right = max(right, widest) }
+        }
+        if right > -.infinity {
+            for b in inView { right = max(right, b.maxX) }
+            let y: Double = max(level ?? max(top, v.y + 20), v.y + 20)
+            return [TutorSteps.jsRound(right + gap), TutorSteps.jsRound(y)]
+        }
         guard var u = inView.first else { return [TutorSteps.jsRound(v.x + 40), TutorSteps.jsRound(v.y + 40)] }
         for b in inView.dropFirst() { u = u.union(b) }
         if v.maxX - u.maxX - gap >= need { return [TutorSteps.jsRound(u.maxX + gap), TutorSteps.jsRound(max(u.y, v.y + 20))] }

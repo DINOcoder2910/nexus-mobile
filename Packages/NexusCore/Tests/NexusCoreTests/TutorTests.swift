@@ -640,6 +640,27 @@ final class TutorTests: XCTestCase {
         XCTAssertEqual(TutorPrompt.frame(visible: v, content: [TutorBox(5000, 0, 10, 10)]), [40, 40], "what is out of view doesn't count")
     }
 
+    func testATurnOnPage20OfALongPdf() {
+        // 50 pages 900 wide, 1200 tall, 20 apart, filling the view's width; he is looking at page 20
+        var pages: [TutorBox] = []
+        for i in 0..<50 { let y: Double = Double(i) * 1220; pages.append(TutorBox(0, y, 900, 1200)) }
+        let v = TutorBox(-20, 19 * 1220 + 300, 940, 700)
+        let inView: [TutorBox] = [pages[19]]
+        XCTAssertEqual(TutorPrompt.frame(visible: v, content: inView, columns: [pages]), [948, 19 * 1220 + 320],
+                       "beside the PDF, level with the top of the view, not under the page")
+        XCTAssertEqual(TutorPrompt.frame(visible: v, content: inView, columns: [pages], level: 19 * 1220 + 500), [948, 19 * 1220 + 500],
+                       "level with what he circled")
+        XCTAssertEqual(TutorPrompt.frame(visible: v, content: inView + [TutorBox(910, 23500, 120, 60)], columns: [pages])[0], 1078,
+                       "clear of his own notes beside the page")
+        // a block put on page 20 goes beside it, at the same height; freeSpot alone would push it under page 50
+        let at: [Double] = [100, 19 * 1220 + 400]
+        XCTAssertGreaterThan(TutorSteps.freeSpot(at, size: [300, 80], taken: pages)[1], 49 * 1220, "the old way: after the last page")
+        let side = TutorSteps.offPages(at, size: [300, 80], columns: [pages])
+        XCTAssertEqual(side, [924, 19 * 1220 + 400])
+        XCTAssertEqual(TutorSteps.freeSpot(side, size: [300, 80], taken: pages), side, "and nothing pushes it down")
+        XCTAssertEqual(TutorSteps.offPages([1000, 50], size: [300, 80], columns: [pages]), [1000, 50], "off the pages: left where it is")
+    }
+
     // MARK: recordings
 
     func testRecording() {
