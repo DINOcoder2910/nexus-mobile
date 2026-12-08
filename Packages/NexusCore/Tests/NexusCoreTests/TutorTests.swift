@@ -653,7 +653,7 @@ final class TutorTests: XCTestCase {
         XCTAssertEqual(TutorPrompt.frame(visible: v, content: inView + [TutorBox(910, 23500, 120, 60)], columns: [pages])[0], 1078,
                        "clear of his own notes beside the page")
         // a block put on page 20 goes beside it, at the same height; freeSpot alone would push it under page 50
-        let at = [100.0, 19 * 1220 + 400]
+        let at: [Double] = [100, 19 * 1220 + 400]
         XCTAssertGreaterThan(TutorSteps.freeSpot(at, size: [300, 80], taken: pages)[1], 49 * 1220, "the old way: after the last page")
         let side = TutorSteps.offPages(at, size: [300, 80], columns: [pages])
         XCTAssertEqual(side, [924, 19 * 1220 + 400])
