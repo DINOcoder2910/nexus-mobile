@@ -17,6 +17,8 @@ struct NexusMobileApp: App {
         KitFonts.register()
         // the day start chosen in Settings, before anything works out today
         Days.loadDayStart()
+        // Actions: what this device does goes in its own log (actions/ipad.jsonl or iphone.jsonl)
+        SharedBackend.device = Device.isPhone ? "iphone" : "ipad"
         WebRender.warmUp()
         // Applications' Ask Claude opens the Claude chat on its own conversation, with what the page shows
         AppsData.askHandler = { looking, ctx in ClaudeChatSession.open(conversation: "apps", looking: looking, context: { ctx }) }
@@ -723,7 +725,7 @@ struct RootView: View {
 
     private func canRunShortcut(_ id: String) -> Bool {
         switch id {
-        case "app.undo": return store.toast?.change != nil
+        case "app.undo": return store.toast?.change != nil || store.toast?.action?.testId == "toast-undo-action"
         case "app.newTask", "app.search", "app.newNotebook": return store.snapshot.isDataFolder
         default: return true
         }
@@ -750,7 +752,9 @@ struct RootView: View {
         case "app.newNotebook":
             columns = .all
             ShortcutCenter.shared.notebookRequest += 1
-        case "app.undo": store.undo()
+        case "app.undo":
+            // an Actions bar (a question's Done or Hard) undoes through its own button
+            if store.toast?.change == nil, let a = store.toast?.action, a.testId == "toast-undo-action" { store.toast = nil; a.run() } else { store.undo() }
         case "app.goAnywhere": store.goAnywhere = true
         // the box's own commands (no key of their own)
         case "app.shutdown": store.shutDown = true

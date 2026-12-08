@@ -1,4 +1,4 @@
-// covers: Sources/Study/{BankLibrary,BankQuestionView,BankView,PracticePaperSheet,BankFilterSheet,BankQuestionCard,BookletPane,StudyPage,PractiseNow,CramView}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap,Sheets,Sitting}.swift, Sources/Boards/SideBySide.swift, NC/MarkschemeAt.swift, NC/PaperSitting.swift, NC/{SharedBackend,Booklets,Paper}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
+// covers: Sources/Screens/ActionsView.swift, Sources/Store/NexusStore+Actions.swift, Sources/Study/{BankLibrary,BankQuestionView,BankView,PracticePaperSheet,BankFilterSheet,BankQuestionCard,BookletPane,StudyPage,PractiseNow,CramView}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap,Sheets,Sitting}.swift, Sources/Boards/SideBySide.swift, NC/MarkschemeAt.swift, NC/PaperSitting.swift, NC/{SharedBackend,Booklets,Paper}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
 import XCTest
 
 /// The question bank on the iPad (Nov 23 2026), as on the laptop: Study's Question bank (the papers, Working on, the questions with their
@@ -405,6 +405,15 @@ final class BankTests: XCTestCase {
         XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 10), "the question bank didn't open")
         sleep(2)
         solveFromTheList("pad")
+        // Actions (Settings › Actions): the Done and the Hard just pressed, newest first, each with Undo
+        let settings = app.buttons["sidebar-Settings"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 20), "no Settings icon at the sidebar's foot")
+        settings.tap()
+        tap("settings-actions", "no Actions in Settings")
+        let marked = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Marked question 2'")).firstMatch
+        XCTAssertTrue(marked.waitForExistence(timeout: 15), "Actions doesn't list the question's Done and Hard")
+        sleep(1)
+        shot("pad-actions")
     }
 
     /// Solving from the list (Murtaza, Dec 1): every question of the filter in full, Done and Hard on each, Show markschemes, Collapse
@@ -432,6 +441,15 @@ final class BankTests: XCTestCase {
         XCTAssertTrue(waitOn(hard), "Hard didn't come on")
         XCTAssertEqual(done.value as? String, "off", "Done stayed on with Hard")
         shot("\(p)-bank-list-hard")
+        // the bar says what it did, with Undo (Actions): Undo puts Done back, then Hard again
+        let undo = el("toast-undo-action")
+        XCTAssertTrue(undo.waitForExistence(timeout: 10), "no Undo on the bar after Hard")
+        shot("\(p)-bank-hard-undo-bar")
+        undo.tap()
+        XCTAssertTrue(waitOn(done), "Undo didn't put Done back")
+        XCTAssertEqual(hard.value as? String, "off", "Hard stayed on after Undo")
+        tap("bank-card-hard-2", "no Hard on the question")
+        XCTAssertTrue(waitOn(hard), "Hard didn't come on again")
         tap("bank-card-hard-2", "no Hard on the question")
         sleep(1)
 
