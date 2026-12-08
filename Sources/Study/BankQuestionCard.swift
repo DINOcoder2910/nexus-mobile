@@ -30,12 +30,17 @@ struct BankQuestionCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             head
+            // Hard: the Learn lesson for its unit, as the laptop's card has it
+            if mark == "hard", let code = r.sort["topics"]?.array?.first?.string, !code.isEmpty {
+                LearnTopicLink(workstreamId: workstreamId, code: code).padding(.leading, 26)
+            }
             if !folded {
                 question
                 if showMs { markscheme }
             }
         }
         .padding(.vertical, 4)
+        .readsLearn(mark == "hard" ? store.workstream(workstreamId) : nil, store: store)
         .onChange(of: r.mark, initial: true) { _, m in mark = m }
         .task(id: folded ? "" : pictureKey) { if !folded { await draw() } }
         .task(id: showMs && !folded ? r.id : "") { if showMs && !folded { await lookUpMarkscheme() } }

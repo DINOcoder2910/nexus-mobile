@@ -187,7 +187,10 @@ struct SayItSheet: View {
     }
 
     /// One task as the capture sheet adds it, under the subject Claude named (else where its words land).
-    private func addTask(_ t: SayIt.Todo) -> String? {
+    private func addTask(_ t: SayIt.Todo) -> String? { Self.addTask(t, store: store) }
+
+    /// The same, for the evening check-in (EveningCheckIn.swift), which files what you said you'd do tomorrow.
+    static func addTask(_ t: SayIt.Todo, store: NexusStore) -> String? {
         let s = store.snapshot
         guard s.isDataFolder, s.readOnlyReason == nil else { return nil }
         let p = CaptureParse.parseLine(t.line, in: s, today: store.today, plan: nil, commands: false)

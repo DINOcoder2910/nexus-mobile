@@ -249,7 +249,10 @@ final class EconTests: XCTestCase {
             if hideKeys.exists { hideKeys.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
             sleep(1); settle += 1
         }
-        undo.tap()
+        // train 5 run 1: still y 930 after 6 s on a slow simulator: tap where it sits when it's on screen, else wait once more
+        if !undo.isHittable { sleep(4) }
+        let uf = undo.frame
+        if uf.maxY <= app.frame.maxY && uf.minY >= 0 { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: uf.midX, dy: uf.midY)).tap() } else { undo.tap() }
         XCTAssertTrue(el("gr-fixed").waitForNonExistence(timeout: 10), "Undo left the fix on")
         tap("gr-hide", "no Hide it", in: list)
         XCTAssertTrue(el("gr-hidden").waitForExistence(timeout: 10), "no word of a hidden item")

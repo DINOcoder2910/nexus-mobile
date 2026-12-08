@@ -7,8 +7,8 @@ import WebKit
 /// for a class, in a web view. The page is nexus `desktop/src/learn/pad/main.tsx`, built into Resources/Tools/learn.html by
 /// tools/learn/copy.sh. Its commands (`nexus` handler: learn, learnLesson, learnCheck, learnDone, learnNotes, …) are answered by
 /// the shared Rust backend on this data folder, so progress, checks and notes are the same files the laptop reads; what it can't
-/// do itself it asks of the app (`nexusLearn`: Claude beside the lesson, the lesson's tutor board, back to Study). The page loads
-/// from a `nexus-learn:` address, which also serves a lesson's clips from the folder (`/file/<path>`).
+/// do itself it asks of the app (`nexusLearn`: Claude beside the lesson, the lesson's tutor board, back to Study, a lesson's video in
+/// the app's player, LessonPlayerView). The page loads from a `nexus-learn:` address, which also serves the folder's files (`/file/<path>`).
 struct LearnView: View {
     let workstream: Workstream
     /// where the page starts: "" the course map, or a subject's workbench (`econ:bench`, `physics:bench`, `maths:bench`)
@@ -23,6 +23,8 @@ struct LearnView: View {
     /// Claude beside the lesson (iPad): the page's own column. The app's column on the detail stack (App.swift ClaudeBeside) never
     /// showed over a page pushed inside a Study page's stack (train 3 runs 4-6: presented set, no inspector in the tree)
     @State private var beside = false
+    /// a lesson's explainer video, playing in the app's player (the page's Watch the video asks with {video}: nexus learn/pad/VideoWatch.tsx)
+    @State private var playing: LessonVideos.Lesson?
 
     var body: some View {
         LearnWebView(workstream: workstream, at: at, folder: store.folder, dark: scheme == .dark) { msg in handle(msg) }
@@ -34,6 +36,9 @@ struct LearnView: View {
                 ClaudeChatView(conversation: "learn", onClose: { beside = false }, inColumn: true)
                     .inspectorColumnWidth(min: 320, ideal: 400, max: 520)
             }
+            .fullScreenCover(item: $playing) { lesson in LessonPlayerView(lesson: lesson, root: store.folder) }
+            // a lesson may be done now: Study's line, a unit's ring and Go anywhere read the course again
+            .onDisappear { LearnMap.shared.forget(workstream.id) }
     }
 
     private var markers: some View {
@@ -48,7 +53,10 @@ struct LearnView: View {
 
     private func handle(_ m: [String: Any]) {
         lastAsk = m.keys.sorted().joined(separator: ",")
-        if let words = m["claude"] as? String {
+        if let clip = m["video"] as? String, !clip.isEmpty {
+            let title = m["title"] as? String ?? ""
+            playing = LessonVideos.Lesson(id: clip, unit: "", title: title.isEmpty ? "The lesson's video" : title, order: 0, clip: clip)
+        } else if let words = m["claude"] as? String {
             claudeAsks += 1
             // after the web view's tap has finished, as a SwiftUI button's open would be
             let looking = "Learn · \(workstream.name)"

@@ -54,6 +54,9 @@ final class RoundsPadTests: XCTestCase {
         let row = sidebarRow("Time")
         XCTAssertTrue(row.exists, "no Time row")
         row.tap()
+        // a timer left running by an earlier test on this simulator (Messages' fake Kyra study session, joined) hides the Start rows: stop it first
+        let stop = app.buttons["time-stop"].firstMatch
+        if stop.waitForExistence(timeout: 5) { stop.tap(); sleep(1) }
         let start = app.buttons["time-start"].firstMatch
         // the week's head grew (study streak, train 4): the Start rows can sit below the fold, unbuilt, so scroll to them
         var swipes = 0

@@ -58,8 +58,11 @@ struct StudyShelfSections: View {
     @ViewBuilder private var learnRows: some View {
         if learnCourse {
             // the laptop's Learn, whole: every unit's lessons, live figures, checks, the tutor and notes (Sources/Learn/LearnWeb.swift)
-            NavigationLink { LearnView(workstream: study.workstream) } label: { row("Learn the course", "every unit: lessons, live figures, checks", "graduationcap") }
+            // its line as the laptop's shelf has it: lessons done and the next one (LearnMap, read with the row)
+            let line = LearnMap.shared.courses[workstreamId]?.line ?? "every unit: lessons, live figures, checks"
+            NavigationLink { LearnView(workstream: study.workstream) } label: { row("Learn the course", line, "graduationcap") }
                 .accessibilityIdentifier("study-learn")
+                .readsLearn(study.workstream, store: store)
             // the laptop's workbench for the subject, inside the same page (nexus desktop/src/learn/pad/benches.tsx)
             if let bench: String = econ ? "econ:bench" : study.isPhysics ? "physics:bench" : maths ? "maths:bench" : nil {
                 NavigationLink { LearnView(workstream: study.workstream, at: bench) } label: {
