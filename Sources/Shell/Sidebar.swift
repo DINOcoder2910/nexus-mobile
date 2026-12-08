@@ -207,6 +207,25 @@ struct Sidebar: View {
             if !RunningNow.shared.runs.isEmpty {
                 Section { RunningNowRows(selection: $selection) }
             }
+            // the open board's place, near the top so it is in view: one tap steps the sidebar inside its notebook, its row lit
+            // (Roadmap n25ips01; train 4 run 13: at the list's foot it was off screen, so never built)
+            if !pushes, s.isDataFolder, let open = store.openBoard?.path, (open as NSString).deletingLastPathComponent.hasPrefix(BoardFormat.notebooks + "/") {
+                Section {
+                    Button { step(into: (open as NSString).deletingLastPathComponent) } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "scope").foregroundStyle(Theme.accent).frame(width: 20)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("Show where it is").font(.nx(.caption)).foregroundStyle(Kit.muted)
+                                Text(HandwritingIndex.nameAndPlace(open).name).foregroundStyle(Kit.ink).lineLimit(1)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("notebook-here")
+                }
+            }
             // the places in his order (nexus.yaml's sidebar:, Edit sidebar), each shown, shown while it has something new, or
             // under More (the improvements plan's navigation, Dec 2026)
             Section {
@@ -249,24 +268,6 @@ struct Sidebar: View {
             }
         }
 
-        // the open board's place: one tap steps the sidebar inside its notebook, its row lit (Roadmap n25ips01: finding your place)
-        if !subjectsTab, !pushes, s.isDataFolder, let open = store.openBoard?.path, (open as NSString).deletingLastPathComponent.hasPrefix(BoardFormat.notebooks + "/") {
-            Section {
-                Button { step(into: (open as NSString).deletingLastPathComponent) } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: "scope").foregroundStyle(Theme.accent).frame(width: 20)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text("Show where it is").font(.nx(.caption)).foregroundStyle(Kit.muted)
-                            Text(HandwritingIndex.nameAndPlace(open).name).foregroundStyle(Kit.ink).lineLimit(1)
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.borderless)
-                .accessibilityIdentifier("notebook-here")
-            }
-        }
         if !subjectsTab, s.isDataFolder {
             let pins = Set(pinnedPaths)
             let recent = RecentBoards.list(store.folder).filter { !pins.contains($0) }
