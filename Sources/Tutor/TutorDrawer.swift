@@ -210,7 +210,16 @@ final class TutorDrawer {
         taken += marks
         // (a point far below: no lower than just under the ink)
         let low = flow != nil ? drewAll?.maxY : nil
-        return TutorSteps.freeSpot(TutorSteps.placeBlock(at, size: size, lookup, frame: frame, flow: flow, low: low), size: size, taken: taken)
+        // (a block put on a PDF's page goes beside the page, level with where it was put: moved down clear of the pages it would
+        // land after the last one)
+        var columns: [[TutorBox]] = []
+        for p in board.pdfs.values {
+            var pages: [TutorBox] = []
+            for f in p.frames { pages.append(TutorBox(f.minX, f.minY, f.width, f.height)) }
+            columns.append(pages)
+        }
+        let spot = TutorSteps.offPages(TutorSteps.placeBlock(at, size: size, lookup, frame: frame, flow: flow, low: low), size: size, columns: columns)
+        return TutorSteps.freeSpot(spot, size: size, taken: taken)
     }
 
     /// A label: where it goes by its anchor; a line's shaft or the box a mark marks, when it may go where it covers least instead.

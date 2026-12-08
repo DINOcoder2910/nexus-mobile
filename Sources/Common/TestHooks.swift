@@ -32,6 +32,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSchoolDay") { schoolDay(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestTimetable") { timetable(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBrowser") { browserFiles(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestLongPdf") { longPdf(store); return }
         guard ProcessInfo.processInfo.arguments.contains("-NexusTestPdfBoard") else { return }
         if !store.snapshot.isDataFolder { store.makeSample() }
         sharedPens(store)
@@ -895,6 +896,34 @@ enum TestHooks {
         let text = DayOrder.text([store.today: ["smpb", "smp8"]], today: store.today)
         try? FolderAccess.write(store.folder.appendingPathComponent(DayOrder.file), text)
         store.reload()
+    }
+
+    /// `-NexusTestLongPdf` (UITests/TutorPanelTests): a 30-page worksheet on a board in "Long PDF", opened at page 20, for the tutor's
+    /// answer beside the page he is on (Dec 8: it wrote after the last page).
+    static func longPdf(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let dir = "notebooks/Long PDF"
+        let url = store.folder.appendingPathComponent(dir, isDirectory: true)
+        // page 20's top: the printout at y 60, pages 820 wide (letter: 1061 tall), 24 apart
+        let pageH = BoardFormat.pdfWidth * 792 / 612, top = 60 + 19 * (pageH + BoardFormat.pdfGap)
+        let focus = CGRect(x: 60, y: top, width: BoardFormat.pdfWidth, height: 520)
+        if let made = NotebookActions.names(in: url).first(where: { $0.hasSuffix(".board") }) {
+            store.openBoard = .init(path: dir + "/" + made, focus: focus)
+            return
+        }
+        try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        let page = CGRect(x: 0, y: 0, width: 612, height: 792)
+        let data = UIGraphicsPDFRenderer(bounds: page).pdfData { ctx in
+            for p in 1...30 {
+                ctx.beginPage()
+                let big: [NSAttributedString.Key: Any] = [.font: UIFont.boldSystemFont(ofSize: 20), .foregroundColor: UIColor.black]
+                let body: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 13), .foregroundColor: UIColor.black]
+                ("Question \(p)" as NSString).draw(at: CGPoint(x: 54, y: 54), withAttributes: big)
+                ("Solve 2x + \(p) = \(p + 10) and show your working." as NSString).draw(at: CGPoint(x: 54, y: 92), withAttributes: body)
+            }
+        }
+        try? NotebookActions().newBoard(pdfData: data, named: "Worksheet", in: dir, store)
+        if let rel = store.openBoard?.path { store.openBoard = .init(path: rel, focus: focus) }
     }
 
     /// Three letter pages of small numbered lines and a fine grid, so a blurry or missing page shows at any zoom.

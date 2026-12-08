@@ -99,6 +99,12 @@ struct TutorPanelRoot: View {
             }
         }
         .onChange(of: tutor.compact) { _, _ in onLayout() }
+        .overlay(alignment: .bottomLeading) {
+            // (the UI check reads where the turn started: -NexusTutorDemo only)
+            if TutorDemo.active && !tutor.turnSpot.isEmpty {
+                Text(tutor.turnSpot).font(.system(size: 2)).opacity(0.02).accessibilityIdentifier("tutor-turn-spot")
+            }
+        }
     }
 }
 

@@ -56,6 +56,8 @@ final class BoardTutor {
     @ObservationIgnored private var pendingAsk: String?
     /// A demo's reply, played by the next turn in place of Claude's.
     @ObservationIgnored private var demoText: String?
+    /// The UI check's view of where the last turn started ("x,y" board units; -NexusTutorDemo only, UITests/TutorPanelTests).
+    var turnSpot = ""
     /// The last question (Try again after a problem).
     @ObservationIgnored private(set) var lastRequest: (words: String, kind: Kind)?
     /// The microphone is being started (asking for permission); a release before it is up stops it as soon as it is.
@@ -274,10 +276,18 @@ final class BoardTutor {
 
         // what is on screen (less the bar and the open panel), and where this turn draws
         let area = board.tutorArea
+        let seen = board.boardRect(ofView: area)
+        let columns = pdfColumns()
+        let frame = TutorPrompt.frame(visible: TutorBox(seen.minX, seen.minY, seen.width, seen.height), content: contentBoxes(in: seen),
+                                      columns: columns, level: focus.map { Double($0.minY) })
+        // a PDF page in view: the answer goes in a column beside it, so the view widens to show the page and the column together
+        var onPage = false
+        for p in board.pdfs.values where p.frames.contains(where: { $0.intersects(seen) }) { onPage = true }
+        if onPage { board.showBeside(page: seen, column: CGFloat(frame[0]) + 380) }
         let visible = board.boardRect(ofView: area)
         let vis = TutorBox(visible.minX, visible.minY, visible.width, visible.height)
-        let frame = TutorPrompt.frame(visible: vis, content: contentBoxes(in: visible))
         drawer.turn(at: frame)
+        if TutorDemo.active { turnSpot = "\(Int(frame[0])),\(Int(frame[1]))" }
         let image = snapshot(visible: visible, frame: frame, area: area)
         let strokes = board.content.strokes.filter { st in st.points.contains { visible.contains(CGPoint(x: $0[0], y: $0[1])) } }
         let lines: [HandwritingIndex.Line] = await Task.detached(priority: .userInitiated) { HandwritingIndex.Worker.handwrittenLines(strokes).lines }.value
@@ -379,6 +389,17 @@ final class BoardTutor {
             board.selectTool(.pen)
         }
         if phase != .idle { phase = .idle }
+    }
+
+    /// Each PDF on the board as its pages (a column the tutor writes beside, never under).
+    private func pdfColumns() -> [[TutorBox]] {
+        var out: [[TutorBox]] = []
+        for p in board.pdfs.values where !p.frames.isEmpty {
+            var pages: [TutorBox] = []
+            for f in p.frames { pages.append(TutorBox(f.minX, f.minY, f.width, f.height)) }
+            out.append(pages)
+        }
+        return out
     }
 
     /// Everything on the board that a turn should keep clear of, in view.
@@ -585,6 +606,22 @@ extension BoardController {
             if p.width < r.width * 0.6 { r.size.width = max(240, p.minX - 8 - r.minX) } else { r.size.height = max(200, p.minY - 8 - r.minY) }
         }
         return r
+    }
+
+    /// A turn about a PDF page: the page in view (`seen`, board units) and the tutor's column beside it (up to board x `right`) on
+    /// screen together, the top kept where it is. Zooms out only as far as that takes and never below half (or 0.5), where a page's
+    /// small print stops being readable; then the column is kept in view and the drawing follows it.
+    func showBeside(page seen: CGRect, column right: CGFloat) {
+        let area = tutorArea
+        guard area.width > 0, right > seen.maxX - 1 else { return }
+        let z0 = canvas.zoomScale
+        let lowest = min(z0, max(z0 * 0.5, 0.5, canvas.minimumZoomScale))
+        let z = max(min(z0, area.width / (right + 24 - seen.minX)), lowest)
+        if z < z0 - 0.001 { zoom(to: z, keepX: nil) }
+        let wide = area.width / canvas.zoomScale
+        let left = right + 24 - seen.minX <= wide ? seen.minX : right + 24 - wide
+        let zz = canvas.zoomScale
+        scroll(toBoard: CGPoint(x: left - (area.minX - canvas.frame.minX) / zz, y: seen.minY - (area.minY - canvas.frame.minY) / zz))
     }
 
     /// A rectangle of the view (points) as board units.
