@@ -105,6 +105,9 @@ final class BankPhoneTests: XCTestCase {
         sleep(2)
         tap("study-page-chemistry-hl", "no Study page row for Chemistry HL")
         XCTAssertTrue(reachUnits(timeout: 10), "no units on the Study page")
+        // the bank's row is below the units: swipe up to it (tap() looks up first, and its query timed out at the page's top, Dec 8)
+        var toBank = 0
+        while !el("study-bank").exists && toBank < 6 { app.collectionViews.firstMatch.swipeUp(velocity: .slow); sleep(1); toBank += 1 }
 
         tap("study-bank", "no Question bank on the Study page")
         XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 10), "the question bank didn't open")

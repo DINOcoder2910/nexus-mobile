@@ -175,8 +175,9 @@ final class BankTests: XCTestCase {
 
         // finding papers: the filters right on the page (Dec 8, no sheet): Source picked from its pill's menu (it stays open for
         // more), where each is from read off its folder and name; here the old-syllabus test from a past year
-        // a pill's menu stays open for more picks: Escape closes it (a tap at a point isn't turned with the landscape iPad)
-        func closeMenu() { app.typeKey(XCUIKeyboardKey.escape, modifierFlags: []); sleep(1) }
+        // a pill's menu stays open for more picks: a tap on the page's title bar, by a point taken from the element (the open menu
+        // makes the page not hittable, and Escape doesn't close a menu in the simulator, Dec 8 ci-lessons), closes it
+        func closeMenu() { app.navigationBars["Question bank"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(1) }
         tap("bank-pf-origin", "no Source pill for the papers")
         let past = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Past years'")).firstMatch
         XCTAssertTrue(past.waitForExistence(timeout: 5), "the papers' Source has no Past years' school tests")
@@ -228,7 +229,7 @@ final class BankTests: XCTestCase {
         XCTAssertTrue(el("bank-f-pace").exists, "no Timed pill (the laptop's More filters) on the page")
         shot("pad-bank-filter-review")
         tap("bank-f-unit", "no Unit pill")
-        let unitPicks = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'bank-f-unit-'"))
+        let unitPicks = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'bank-f-unit-' AND NOT identifier ENDSWITH '-none' AND NOT identifier ENDSWITH '-anyall'"))
         XCTAssertTrue(unitPicks.firstMatch.waitForExistence(timeout: 5), "the Unit pill's menu has no units")
         unitPicks.element(boundBy: 0).tap()
         sleep(1)
