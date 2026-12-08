@@ -3,14 +3,17 @@ import XCTest
 
 /// The school day's class card (Dec 5 2026): in the Chemistry lesson (`-NexusTestSchoolDay`, the backend's clock at 09:20) Today
 /// and Home show In class now with its room, unit and the homework due; Record opens the day's page in Chemistry's notebook and
-/// starts recording. iPad; light and dark; screenshots "school-day-…".
-final class SchoolDayTests: XCTestCase {
+/// starts recording. iPad; light and dark; screenshots "school-day-…". Just after the class (`-NexusTestClassEnded`, 10:20) the
+/// card's Mark covered has Undo on the bar (round 6, D4), on the iPad and the iPhone (SchoolDayPhoneTests).
+class SchoolDayTests: XCTestCase {
     var app = XCUIApplication()
+    var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+    class var forPhone: Bool { false }
 
     override func setUpWithError() throws {
-        try XCTSkipIf(UIDevice.current.userInterfaceIdiom != .pad, "iPad only (the iPhone's Today shows the same card)")
+        try XCTSkipIf(phone != Self.forPhone, Self.forPhone ? "iPhone only" : "iPad only")
         continueAfterFailure = true
-        XCUIDevice.shared.orientation = .landscapeLeft
+        XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
     }
 
     func shot(_ name: String) {
@@ -55,6 +58,65 @@ final class SchoolDayTests: XCTestCase {
         shot("school-day-recording-\(device)-\(mode)")
     }
 
-    func testClassCardLight() { run(dark: false) }
-    func testClassCardDark() { run(dark: true) }
+    func testClassCardLight() throws {
+        try XCTSkipIf(phone, "iPad only (the iPhone's Today shows the same card)")
+        run(dark: false)
+    }
+    func testClassCardDark() throws {
+        try XCTSkipIf(phone, "iPad only (the iPhone's Today shows the same card)")
+        run(dark: true)
+    }
+
+    /// Today, on the iPad's sidebar or the iPhone's tab bar
+    func openToday() {
+        if phone {
+            let tab = app.tabBars.buttons["Today"].firstMatch
+            XCTAssertTrue(tab.waitForExistence(timeout: 30), "no Today tab")
+            tab.tap()
+        } else {
+            XCTAssertTrue(app.staticTexts["Today"].firstMatch.waitForExistence(timeout: 30), "the app isn't up")
+            go("Today")
+        }
+    }
+
+    /// Swipes Today's page (from the middle of the screen, never its edges) until the element is on screen.
+    func reach(_ e: XCUIElement) -> Bool {
+        var n = 0
+        while !(e.exists && e.isHittable) && n < 8 {
+            let from = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.6))
+            let to = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.35))
+            from.press(forDuration: 0.05, thenDragTo: to)
+            n += 1
+        }
+        return e.exists && e.isHittable
+    }
+
+    /// Just ended (10:20): the unit taught, partly covered, with Mark covered; pressing it says so with Undo, and Undo puts it back.
+    func testMarkCoveredHasUndo() {
+        let device = phone ? "iphone" : "ipad"
+        app = XCUIApplication()
+        app.launchArguments = ["-NexusTestSchoolDay", "-NexusTestClassEnded"]
+        app.launch()
+        openToday()
+        let card = el("class-card-ended")
+        XCTAssertTrue(card.waitForExistence(timeout: 20), "Today has no Just ended card at 10:20")
+        let mark = el("class-unit-done")
+        XCTAssertTrue(mark.waitForExistence(timeout: 10), "the Just ended card has no Mark covered")
+        XCTAssertTrue(reach(mark), "Mark covered is off the screen")
+        XCTAssertEqual(mark.label, "Mark covered")
+        sleep(1)
+        shot("school-day-ended-\(device)-light")
+        mark.tap()
+        XCTAssertTrue(app.staticTexts["R3.2 is covered"].firstMatch.waitForExistence(timeout: 10), "no toast saying R3.2 is covered")
+        let undo = app.buttons["Undo"].firstMatch
+        XCTAssertTrue(undo.exists, "the toast has no Undo")
+        shot("school-day-covered-\(device)-light")
+        undo.tap()
+        XCTAssertTrue(el("class-unit-done").waitForExistence(timeout: 15), "Undo didn't put R3.2 back to partly covered")
+        shot("school-day-undone-\(device)-light")
+    }
+}
+
+final class SchoolDayPhoneTests: SchoolDayTests {
+    override class var forPhone: Bool { true }
 }

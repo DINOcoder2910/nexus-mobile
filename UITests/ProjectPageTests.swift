@@ -1,4 +1,4 @@
-// covers: Sources/Screens/ProjectPart.swift, NC/Projects.swift
+// covers: Sources/Screens/{ProjectPart,NotebookEntrySheet}.swift, NC/{Projects,ProjectNotebook}.swift, Sources/Time/TimeTracker.swift, Sources/Common/UndoBar.swift
 import XCTest
 import UIKit
 
@@ -34,6 +34,87 @@ class ProjectPageTests: XCTestCase {
         while !(e.exists && e.isHittable) && ups < n { app.swipeUp(velocity: .slow); ups += 1 }
         var downs = 0
         while !(e.exists && e.isHittable) && downs < n { app.swipeDown(velocity: .slow); downs += 1 }
+    }
+
+    /// The page's scrolling part on screen (the scroll view holding the project's card), less the tab bar and the keyboard
+    /// where they cover it. On the iPad it also runs under the floating sidebar, so drags go at the page's own x.
+    func pageArea() -> CGRect {
+        let window: CGRect = app.windows.firstMatch.frame
+        let page = app.scrollViews.containing(NSPredicate(format: "identifier == %@", "project-standing")).firstMatch
+        let f: CGRect = page.exists ? page.frame : .null
+        var area: CGRect
+        if f.isNull || f.isEmpty || f.isInfinite {
+            let top: CGFloat = window.minY + window.height * 0.3
+            area = CGRect(x: window.minX, y: top, width: window.width, height: window.height * 0.6)
+        } else {
+            area = f.intersection(window)
+        }
+        for cover in [app.tabBars.firstMatch, app.keyboards.firstMatch] where cover.exists {
+            let top: CGFloat = cover.frame.minY
+            if top > area.minY && top < area.maxY { area.size.height = top - area.minY }
+        }
+        return area.insetBy(dx: 0, dy: 10)
+    }
+
+    /// Drags the page by `dy` (more than 0: its content goes down) through the middle of its on-screen part at `x` (never
+    /// near the screen's foot or a window's edge), slowly, and holds before letting go, so the page stops where the finger
+    /// does: a whole swipe glides on.
+    func dragPage(_ dy: CGFloat, x: CGFloat) {
+        let area: CGRect = pageArea()
+        guard area.height > 60 else { return }
+        let limit: CGFloat = area.height * 0.6
+        let step: CGFloat = max(-limit, min(limit, dy))
+        let half: CGFloat = step / 2
+        let startY: CGFloat = area.midY - half
+        let endY: CGFloat = area.midY + half
+        let left: CGFloat = area.minX + 24
+        let right: CGFloat = area.maxX - 24
+        let px: CGFloat = min(max(x, left), right)
+        // points from the page's own scroll view, not from `app`: on the landscape iPad the app's own point isn't turned with
+        // the screen (train 4 run 14: `app.swipeDown()` pressed at (417, 129), in the page's head, not the middle)
+        let page = app.scrollViews.containing(NSPredicate(format: "identifier == %@", "project-standing")).firstMatch
+        let base: XCUIElement = page.exists ? page : app.windows.firstMatch
+        let origin: CGRect = base.frame
+        let dx: CGFloat = px - origin.minX
+        let zero = base.coordinate(withNormalizedOffset: .zero)
+        zero.withOffset(CGVector(dx: dx, dy: startY - origin.minY)).press(forDuration: 0.05, thenDragTo: zero.withOffset(CGVector(dx: dx, dy: endY - origin.minY)),
+                                                                         withVelocity: XCUIGestureVelocity(400), thenHoldForDuration: 0.4)
+    }
+
+    /// Brings `e` (a text or a button: they keep their frames off screen) to `at` of the page's height from its top, in held
+    /// drags measured by its frame, until it is there or the page stops moving (at its top or foot).
+    func bringNear(_ e: XCUIElement, at: CGFloat) {
+        var last: CGFloat = .nan
+        for _ in 0..<6 {
+            guard e.exists else { return }
+            let f: CGRect = e.frame
+            let area: CGRect = pageArea()
+            guard !f.isNull, !f.isInfinite, !f.isEmpty else { return }
+            let target: CGFloat = area.minY + area.height * at
+            let dy: CGFloat = target - f.midY
+            if abs(dy) < 20 || abs(f.midY - last) < 3 { return }
+            last = f.midY
+            dragPage(dy, x: f.midX)
+        }
+    }
+
+    /// The box in `question`'s own row: the nearest laid-out box under its title, on the page. A text field off screen has no
+    /// frame ({0, 0, 0, 0} or {inf, inf}); the box of a row above sits over the title.
+    func ownBox(under question: XCUIElement, in boxes: XCUIElementQuery) -> Int? {
+        let q: CGRect = question.frame
+        let area: CGRect = pageArea()
+        guard !q.isNull, !q.isInfinite, !q.isEmpty else { return nil }
+        let below: CGFloat = q.maxY - 4
+        let all: [XCUIElement] = boxes.allElementsBoundByIndex
+        var best: Int? = nil
+        var bestY: CGFloat = .greatestFiniteMagnitude
+        for i in 0..<all.count {
+            let f: CGRect = all[i].frame
+            if f.isNull || f.isInfinite || f.isEmpty { continue }
+            if f.minY < below || f.midY <= area.minY || f.midY >= area.maxY { continue }
+            if f.minY < bestY { best = i; bestY = f.minY }
+        }
+        return best
     }
 
     func testProjectPage() {
@@ -83,6 +164,9 @@ class ProjectPageTests: XCTestCase {
         XCTAssertTrue(entry.exists, "no log")
         XCTAssertGreaterThanOrEqual(app.descendants(matching: .any).matching(identifier: "project-log-entry").count, 2, "both log entries")
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "project-log-entry", "Widget slow")).firstMatch.exists, "the blocker in the log")
+        let notebookEntry = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@ AND label CONTAINS %@", "project-log-entry", "Sync bench", "Engineering notebook")).firstMatch
+        reveal(notebookEntry)
+        XCTAssertTrue(notebookEntry.exists, "the notebook entry with its Engineering notebook chip")
         shot("project-log")
         // messages between Claudes (the laptop's projMessages): shown once the iPad's core has the command (nexus projmsg.rs)
         let msg = el("project-message")
@@ -93,36 +177,57 @@ class ProjectPageTests: XCTestCase {
             print("UINOTE no project messages: this core has no projMessages yet")
         }
 
-        // answering: the note gets it, the question is ticked and leaves. The sample data can hold other questions above
-        // ours (train 1 added "Should the iPad keep the laptop's order for Home?"), and the first box answers the first
-        // question: answer from the top, one at a time, until ours has gone; each answer must take one question away.
+        // answering: the note gets it, the question is ticked and leaves. The sample data can hold other questions (train 1
+        // added "Should the iPad keep the laptop's order for Home?"), so ours is answered in its own row: the box under its
+        // title and the Answer beside that box; each answer must take one question away.
         let question = app.staticTexts["Show the log on the iPhone too?"].firstMatch
         let boxes = app.descendants(matching: .any).matching(identifier: "project-answer-box")
+        let answers = app.descendants(matching: .any).matching(identifier: "project-answer")
         var answered = 0
         while question.exists && answered < 4 {
             let before = boxes.count
-            let box = boxes.firstMatch
-            reveal(box)
-            XCTAssertTrue(box.exists, "no answer box")
-            // train 3 runs 1 and 3: reveal's swipes leave the page gliding, so the box reads not hittable and the first tap
-            // only stops the glide: let it settle, then tap until the box has the keyboard
+            // train 4 run 14: the page sat at its foot (the log) and whole swipes down never brought the question back. On the
+            // iPad they start in the page's fixed head (title, tabs), above its scrolling part, so only swipes up moved it; and
+            // a text field off screen has no frame to scroll by (runs 9 to 13: {inf, inf} or {0, 0, 0, 0}). The question's
+            // text keeps its frame off screen: held drags inside the page put it near the top, its row's box right under it.
+            if question.frame.isEmpty || question.frame.isInfinite { reveal(question) }
+            bringNear(question, at: 0.1)
+            var found = ownBox(under: question, in: boxes)
+            if found == nil { sleep(1); bringNear(question, at: 0.05); found = ownBox(under: question, in: boxes) }
+            guard let slot = found else {
+                shot("project-no-box")
+                XCTFail("no answer box on screen under the question (\(before) boxes; the question at \(question.frame), the page \(pageArea()))")
+                break
+            }
+            let box = boxes.element(boundBy: slot)
+            // tap until the box has the keyboard (train 3 runs 1 and 3: the first tap can land as the page settles)
             var focusTries = 0
             while !((box.value(forKey: "hasKeyboardFocus") as? Bool) ?? false) && focusTries < 4 {
+                // a box off the built rows has no frame and a coordinate tap there throws (train 4 run 9): bring its row back
+                if box.frame.isInfinite || box.frame.isEmpty { bringNear(question, at: 0.1) }
+                if !box.frame.isInfinite && !box.frame.isEmpty { box.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
                 sleep(1)
-                box.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
                 focusTries += 1
             }
             box.typeText("Yes, the last three")
             XCTAssertTrue(((box.value as? String) ?? "").contains("last three"), "the typed answer isn't in the box: \(box.value ?? "nil")")
-            let send = app.descendants(matching: .any).matching(identifier: "project-answer").firstMatch
-            if !send.isHittable { reveal(send) } // the keyboard can cover it
+            // the Answer beside the box: the row puts both on one line (train 4 run 13 pressed the Answer of the question above,
+            // off while its box was empty, so nothing was sent: "2 is not less than 2")
+            let rowY: CGFloat = box.frame.midY
+            var send: XCUIElement = answers.element(boundBy: slot)
+            var gap: CGFloat = .greatestFiniteMagnitude
+            for a in answers.allElementsBoundByIndex {
+                let d: CGFloat = abs(a.frame.midY - rowY)
+                if d < gap { gap = d; send = a }
+            }
+            if !send.isHittable { bringNear(send, at: 0.5) } // the keyboard can cover it
             send.tap()
             var waited = 0
             while boxes.count >= before && waited < 15 {
                 sleep(1); waited += 1
                 // the first tap can land while the keyboard is still moving: tap Answer again if it is still on
                 if waited % 5 == 0 && boxes.count >= before && send.exists && send.isEnabled {
-                    if !send.isHittable { reveal(send) }
+                    if !send.isHittable { bringNear(send, at: 0.5) }
                     if send.isHittable { send.tap() }
                 }
             }
@@ -132,6 +237,63 @@ class ProjectPageTests: XCTestCase {
         }
         XCTAssertFalse(question.exists, "the answered question is still there after \(answered) answers")
         shot("project-answered")
+
+        // a notebook entry from here (a core that has projLog; an older one shows no button): the goal typed, Add, and it is
+        // in the log with its Notebook chip
+        let hide = app.keyboards.buttons["Hide keyboard"].firstMatch
+        if hide.exists && hide.isHittable { hide.tap() }
+        let newEntry = el("project-notebook-new")
+        reveal(newEntry)
+        guard newEntry.exists else { return }
+        newEntry.tap()
+        let goal = el("notebook-goal")
+        XCTAssertTrue(goal.waitForExistence(timeout: 8), "the notebook entry sheet")
+        goal.tap()
+        goal.typeText("Mount the intake on the new plate")
+        shot("project-notebook-entry")
+        el("notebook-save").tap()
+        let added = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "project-log-entry", "Mount the intake")).firstMatch
+        reveal(added)
+        XCTAssertTrue(added.waitForExistence(timeout: 10), "the new notebook entry in the log")
+        XCTAssertTrue(added.label.contains("Engineering notebook"), "the entry's chip says Engineering notebook: \(added.label)")
+        shot("project-notebook-added")
+    }
+
+    /// Stop on a timer that ran 45 minutes on the project's task (-NexusTestProjectTimer): the bar offers Log it and, since the
+    /// project keeps an engineering notebook, Notebook entry; Log it puts a progress line in the project's log. A core without
+    /// projLog offers neither.
+    func testLogItAfterAProjectTimer() {
+        // the bar stays 12 s (-NexusTestSlowToast, 9 s otherwise); on a cold simulator (train 4 run 13: 160 s for this test, 25 to
+        // 46 s before) it still went before Log it was pressed, so a second try launches again: the hook puts a new 45-minute
+        // timer on the task at every launch
+        app.launchArguments = ["-NexusTestProjectTimer", "-NexusTestSlowToast"]
+        for attempt in 1...2 {
+            app.launch()
+            let sample = app.buttons["Try with sample data"]
+            if sample.waitForExistence(timeout: 8) { sample.tap() }
+            let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+            if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+            let stop = app.buttons["Stop the timer"].firstMatch
+            XCTAssertTrue(stop.waitForExistence(timeout: 25), "no running timer on the project's task")
+            stop.tap()
+            let logIt = el("toast-log-it")
+            guard logIt.waitForExistence(timeout: 8) else {
+                shot("project-timer-older-core")
+                return
+            }
+            XCTAssertTrue(el("toast-notebook").exists, "no Notebook entry beside Log it for a project with notebook entries")
+            shot("project-timer-log-it")
+            guard logIt.exists else {
+                print("UINOTE the Log it bar went before it was pressed (try \(attempt))")
+                continue
+            }
+            logIt.tap()
+            let logged = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Logged “Try the iPad planner”")).firstMatch
+            XCTAssertTrue(logged.waitForExistence(timeout: 10), "Log it didn't say it logged the session")
+            shot("project-timer-logged")
+            return
+        }
+        XCTFail("the Log it bar went before it was pressed, twice")
     }
 }
 

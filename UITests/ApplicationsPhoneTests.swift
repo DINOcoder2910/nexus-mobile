@@ -1,4 +1,4 @@
-// covers: Sources/Applications/**, NC/{Apps,AppsModel,AppsYaml,Unis,SchoolProfile,SiteFacts}.swift, Resources/Data/**
+// covers: Sources/Applications/**, NC/{Apps,AppsModel,AppsYaml,AppsResults,AppsSince,AppsDraft,Unis,SchoolProfile,SiteFacts}.swift, Resources/Data/**
 import XCTest
 
 /// Applications on the iPhone (Nov 16 2026): from More, the Tracker (runway, essays, write order), a school's page with its menu and
@@ -51,6 +51,97 @@ final class ApplicationsPhoneTests: XCTestCase {
         XCTAssertTrue(menu.waitForExistence(timeout: 10), "the school's page didn't open")
         sleep(2)
         shot("phone-apps-school")
+        // the Result card (Dec 7): the portal saved through the laptop's backend; a result where this iPhone's core records one
+        let portal = app.buttons["school-portal"].firstMatch
+        XCTAssertTrue(portal.waitForExistence(timeout: 5), "the school's page has no Result card with its portal")
+        portal.tap()
+        let portalField = app.alerts.textFields.firstMatch
+        XCTAssertTrue(portalField.waitForExistence(timeout: 5), "the portal's box didn't open")
+        portalField.tap()
+        portalField.typeText("apply.northwestern.edu")
+        app.alerts.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["school-portal-open"].firstMatch.waitForExistence(timeout: 10), "the portal wasn't saved")
+        // the results day (round 4): the sample's Northwestern says when its result comes out; where this core keeps its key date,
+        // the time is added through appsSet (a reminder then)
+        // (an admit recorded on an earlier run of this test leaves no results day: the result is in)
+        let admitAlready = app.buttons["school-offer"].firstMatch.exists
+        let resultsDay = app.staticTexts["school-results-day"].firstMatch
+        XCTAssertTrue(resultsDay.waitForExistence(timeout: 5) || admitAlready, "the Result card doesn't say when the results come out")
+        if resultsDay.exists {
+            XCTAssertTrue(resultsDay.label.hasPrefix("Results come out"), "the results day reads \(resultsDay.label)")
+        }
+        let setDay = app.buttons["school-results-set"].firstMatch
+        if setDay.waitForExistence(timeout: 2) {
+            setDay.tap()
+            let atField = app.alerts.textFields.element(boundBy: 1)
+            XCTAssertTrue(atField.waitForExistence(timeout: 5), "the results day's box didn't open")
+            atField.tap()
+            atField.typeText("8pm")
+            app.alerts.buttons["Save"].firstMatch.tap()
+            let timed = app.staticTexts.matching(NSPredicate(format: "identifier == 'school-results-day' AND label CONTAINS 'at 8pm'")).firstMatch
+            XCTAssertTrue(timed.waitForExistence(timeout: 10), "the results time wasn't saved")
+        }
+        sleep(1)
+        shot("phone-apps-school-results-day")
+        let result = app.buttons["school-result"].firstMatch
+        if result.waitForExistence(timeout: 3) {
+            // deferred first (Dec 7): Since you applied, where this iPhone's core has appsSince; Keep as a note makes the note
+            result.tap()
+            let deferred = app.buttons["Deferred"].firstMatch
+            XCTAssertTrue(deferred.waitForExistence(timeout: 5), "the result menu has no Deferred")
+            deferred.tap()
+            let since = app.descendants(matching: .any)["school-since"].firstMatch
+            if since.waitForExistence(timeout: 10) {
+                let keep = app.buttons["school-since-keep"].firstMatch
+                XCTAssertTrue(keep.waitForExistence(timeout: 5), "Since you applied has no Keep as a note")
+                if !keep.isHittable { app.swipeUp() }
+                keep.tap()
+                XCTAssertTrue(app.buttons["school-since-open"].firstMatch.waitForExistence(timeout: 10), "Keep didn't make Since I applied.md")
+                sleep(1)
+                shot("phone-apps-school-since")
+                if !result.isHittable { app.swipeDown() }
+            } else {
+                // this iPhone's core is older than the laptop's: no appsSince, so no card (it shows once the core is rebuilt)
+                sleep(1)
+                shot("phone-apps-school-since-older-core")
+            }
+            // round 6: the letter step's The facts brings Since you applied into view, and the midyear step's Draft it opens
+            // Claude with the ask written, for him to send (where this core keeps the steps' keys; an older one writes none)
+            let theFacts = app.buttons["school-task-since"].firstMatch
+            var stepTries = 0
+            while theFacts.exists && !theFacts.isHittable && stepTries < 4 { app.swipeUp(); stepTries += 1 }
+            if theFacts.waitForExistence(timeout: 3) {
+                theFacts.tap()
+                sleep(1)
+                shot("phone-apps-school-the-facts")
+                let draftIt = app.buttons["school-task-voice"].firstMatch
+                stepTries = 0
+                while draftIt.exists && !draftIt.isHittable && stepTries < 4 { app.swipeUp(); stepTries += 1 }
+                XCTAssertTrue(draftIt.exists, "the midyear step has no Draft it")
+                draftIt.tap()
+                let ask = app.descendants(matching: .any)["claude-input"].firstMatch
+                XCTAssertTrue(ask.waitForExistence(timeout: 10), "Draft it didn't open Claude")
+                XCTAssertTrue(((ask.value as? String) ?? "").contains("midyear grades"), "the ask isn't written: \(String(describing: ask.value))")
+                sleep(1)
+                shot("phone-apps-school-draft-it")
+                let closeClaude = app.buttons["claude-close"].firstMatch
+                if closeClaude.exists { closeClaude.tap() }
+                sleep(1)
+            } else {
+                shot("phone-apps-school-steps-older-core")
+            }
+            stepTries = 0
+            // back up to Change: after the steps' swipes it can sit under the navigation bar and still count as hittable
+            // (train 4 run 8: the tap at y 37 opened no menu)
+            while (!result.isHittable || result.frame.minY < app.frame.height * 0.15) && stepTries < 6 { app.swipeDown(); stepTries += 1 }
+            result.tap()
+            let admitted = app.buttons["Admitted"].firstMatch
+            XCTAssertTrue(admitted.waitForExistence(timeout: 5), "the result menu has no Admitted")
+            admitted.tap()
+            XCTAssertTrue(app.buttons["school-offer"].firstMatch.waitForExistence(timeout: 10), "an admit has no Add the offer")
+        }
+        sleep(1)
+        shot("phone-apps-school-result")
         app.swipeUp()
         sleep(1)
         shot("phone-apps-school-lower")

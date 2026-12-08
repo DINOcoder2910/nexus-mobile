@@ -2,7 +2,7 @@ import SwiftUI
 import NexusCore
 
 /// The English screen (the laptop's Study › English for a workstream with `study/english/works.yaml`), on the iPad and the iPhone:
-/// - Quotes: the bank, found by words, work, theme and character (the Quotes deck itself is in Memorize, as on the laptop)
+/// - Quotes: the bank, found by words, work, theme and character (the Quotes deck itself is in Memorise, as on the laptop)
 /// - Map: each theme and character across the Nights or chapters, by how many quotes there are; a square opens its quotes
 /// - Skills: next steps, every skill's standing with how to get better and the evidence from your writing, the focus (up to three)
 /// - Paper 1: the unseen texts beside their guides, a plan clock, annotating on a board, the plans Claude checked (EnglishPaper1Views)
@@ -89,7 +89,7 @@ struct EnglishQuotes: View {
                 Button { adding = true } label: { Label("Add quotes", systemImage: "plus.magnifyingglass") }
                     .accessibilityIdentifier("english-add-quotes")
             } footer: {
-                Text(filter.isEmpty ? "\(d.quotes.count) quotes in your bank. Add quotes finds them in your copy of the book, by its words or with Claude; Learn it puts one in Memorize's Quotes deck."
+                Text(filter.isEmpty ? "\(d.quotes.count) quotes in your bank. Add quotes finds them in your copy of the book, by its words or with Claude; Learn it puts one in Memorise's Quotes deck."
                      : "\(shown.count) of \(d.quotes.count) quotes")
             }
             if let e = d.quotesError { Text(e).foregroundStyle(Theme.late).font(.nx(.callout)) }

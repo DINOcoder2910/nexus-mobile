@@ -67,6 +67,21 @@ final class SidebarTreeTests: XCTestCase {
         for (a, b) in zip(names, names.dropFirst()) { XCTAssertLessThan(y(a), y(b), a + " should come before " + b) }
     }
 
+    /// The crumbs scroll sideways and show their end (the notebook you're in): a deep path ("Notebooks › Tutor › Mechanics ›
+    /// Textbook") pushes Notebooks out of the narrow sidebar (train 4 run 9), so scroll back to it first.
+    func tapAllCrumb() {
+        let all = app.buttons["notebook-crumb-all"].firstMatch
+        XCTAssertTrue(all.waitForExistence(timeout: 10), "no Notebooks crumb")
+        // decided by frames: isHittable itself throws on a clipped crumb ("Activation point invalid", train 4 run 11)
+        // run 12: swiping a crumb failed too ("visible frame is empty"), so tap the part of Notebooks still in view: its right end
+        let f = all.frame
+        if f.minX < 20 && !f.isInfinite {
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.maxX - 8, dy: f.midY)).tap()
+        } else {
+            all.tap()
+        }
+    }
+
     /// Opens a board from its row and shows the sidebar again over it (the board puts it away).
     func openFromSidebar(_ board: String) {
         let r = row(board)
@@ -145,6 +160,41 @@ final class SidebarTreeTests: XCTestCase {
         shot("sidebar-through-\(mode)")
         app.buttons["notebook-back"].firstMatch.tap()
         XCTAssertTrue(row("Planner").waitForExistence(timeout: 20), "Back from Textbook didn't skip Mechanics and Tutor")
+    }
+
+    /// Fewer taps into a deep notebook (Dec 6 2026, Roadmap n25ips01): a top notebook offers Where you were and the boards opened
+    /// lately further in; with a board open, the full list's Show where it is steps inside the board's notebook.
+    func testWhereYouWere() {
+        launch(dark: false)
+        stepInto("Tutor", lands: "Textbook")
+        XCTAssertFalse(app.buttons["notebook-resume"].exists, "Where you were before going anywhere")
+        stepInto("A Kinematics")
+        openFromSidebar("Velocity")
+        tapAllCrumb()
+        XCTAssertTrue(row("Planner").waitForExistence(timeout: 20), "the Notebooks crumb didn't return to the full list")
+        let here = app.buttons["notebook-here"].firstMatch
+        XCTAssertTrue(here.waitForExistence(timeout: 10), "no Show where it is with a board open")
+        sleep(1)
+        shot("sidebar-show-where-light")
+        stepInto("Tutor", lands: "Textbook")
+        let resume = app.buttons["notebook-resume"].firstMatch
+        XCTAssertTrue(resume.waitForExistence(timeout: 10), "no Where you were inside Tutor")
+        let lately = sidebar.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Velocity'")).firstMatch
+        XCTAssertTrue(lately.waitForExistence(timeout: 5), "Velocity isn't under Lately in Textbook")
+        sleep(1)
+        shot("sidebar-where-you-were-light")
+        resume.tap()
+        let back = app.buttons["notebook-back"].firstMatch
+        let there = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == 'A Kinematics'"), object: back)
+        XCTAssertEqual(XCTWaiter().wait(for: [there], timeout: 20), .completed, "Where you were didn't go to A Kinematics")
+        // Where you were opens the notebook's page, which puts the board away (train 4 run 14): open it again for Show where it is
+        openFromSidebar("Velocity")
+        tapAllCrumb()
+        XCTAssertTrue(here.waitForExistence(timeout: 20), "the full list without Show where it is")
+        here.tap()
+        let found = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == 'A Kinematics'"), object: back)
+        XCTAssertEqual(XCTWaiter().wait(for: [found], timeout: 20), .completed, "Show where it is didn't step inside A Kinematics")
+        XCTAssertTrue(row("Velocity").waitForExistence(timeout: 5), "the open board's row isn't there")
     }
 
     func testNestedNotebooksLight() { run(dark: false) }

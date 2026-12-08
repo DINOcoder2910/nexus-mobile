@@ -242,11 +242,19 @@ final class EconTests: XCTestCase {
         if hide.exists { hide.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(1) }
         let undo = app.buttons["Undo"].firstMatch
         XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo after fixing a score")
+        // train 4 run 14: the bar read y 930 on an 834-high screen (still riding above a keyboard going away): wait for it to land
+        var settle = 0
+        while !(undo.frame.maxY <= app.frame.maxY && undo.isHittable) && settle < 6 {
+            let hideKeys = app.keyboards.buttons["Hide keyboard"].firstMatch
+            if hideKeys.exists { hideKeys.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+            sleep(1); settle += 1
+        }
         undo.tap()
         XCTAssertTrue(el("gr-fixed").waitForNonExistence(timeout: 10), "Undo left the fix on")
         tap("gr-hide", "no Hide it", in: list)
         XCTAssertTrue(el("gr-hidden").waitForExistence(timeout: 10), "no word of a hidden item")
-        XCTAssertFalse(app.staticTexts["Unit 3 test (macro)"].firstMatch.exists, "the hidden item is still listed")
+        // the list redraws a moment after the note (train 4 run 11): wait for the row to go
+        XCTAssertTrue(app.staticTexts["Unit 3 test (macro)"].firstMatch.waitForNonExistence(timeout: 10), "the hidden item is still listed")
         shot("pad-grades-hidden-\(mode)")
         tap("gr-hidden", "no Show for the hidden ones", in: list)
         tap("gr-show", "no Show it again", in: list)

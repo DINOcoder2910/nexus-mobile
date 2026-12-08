@@ -105,6 +105,22 @@ final class IdeasModel {
     func remove(_ x: Idea) { save(Ideas.remove(items, x.id), message: "Removed “\(x.shownTitle)”") }
     func unmerge(_ x: Idea) { save(Ideas.unmerge(items, x.id, now: now), message: "On its own again") }
 
+    // MARK: Roadmap (the asks: NexusCore Roadmap, the laptop's roadmap.ts)
+
+    /// an ask's keys changed by hand (where it stands, the day a later comes back), with Undo on the bar
+    func setAsk(_ x: Idea, _ values: [String: String?], message: String) {
+        reloadIfChanged() // (a thread's update_idea that arrived meanwhile stays)
+        save(Roadmap.set(items, x.id, values, today: today, now: now), message: message)
+    }
+    /// his answer to the question waiting on him: kept on the ask, where the thread on it reads it
+    @discardableResult
+    func answer(_ x: Idea, _ text: String) -> Bool {
+        reloadIfChanged()
+        let next = Roadmap.answer(items, x.id, text, today: today, now: now)
+        guard next != items else { return false }
+        return save(next, message: "Answered: \(x.shownTitle)")
+    }
+
     /// Claude on one idea. Already sent: undecided again. A change to Nexus: marked for Claude (the laptop's Ideas puts it in its change
     /// door's ask box). Anything else: Claude works on it now.
     func claude(_ x: Idea) {
@@ -183,6 +199,28 @@ final class IdeasModel {
         var f = Idea(id: "i7h1c8zz", text: "call grandma on sunday"); f.title = "Call grandma on Sunday"; f.topic = "Family"; f.kind = "life"; f.added = today; f.organised = today; f.who = "me"
         var g = Idea(id: "i9x0c3de", text: "build a little weather station with the raspberry pi"); g.added = today; g.from = "iPhone"
         var h = Idea(id: "i4f6g8hh", text: "learn the basics of watercolour"); h.added = today
-        return Ideas.serialize([a, b, c, d, e, f, g, h])
+        var all = [a, b, c, d, e, f, g, h]
+        if roadmapSeed { all += roadmapAsks(today) }
+        return Ideas.serialize(all)
+    }
+
+    /// -NexusTestRoadmap: Roadmap's asks as the laptop and the threads write them (one waiting on him, one built, one nobody has,
+    /// one being built, a later whose day came, a later still to come, one shipped)
+    static let roadmapSeed = ProcessInfo.processInfo.arguments.contains("-NexusTestRoadmap")
+    static func roadmapAsks(_ today: String) -> [Idea] {
+        func ask(_ id: String, _ title: String, _ keys: [(String, String)], done: String? = nil) -> Idea {
+            var x = Idea(id: id, text: title); x.title = title; x.topic = "Nexus"; x.kind = "nexus"; x.added = "2026-12-05"; x.from = "Claude Duet"; x.done = done
+            x.extra = keys.map { .init(key: $0.0, yaml: Ideas.scalar($0.1)) }
+            return x
+        }
+        return [
+            ask("rq1", "Homework radar on the iPad", [("status", "waiting"), ("owner", "Perfect Mail and WhatsApp in Nexus"), ("waits", "Should WhatsApp sheets go in the subject's Sheets too?")]),
+            ask("rq2", "Phone as a remote for the laptop", [("status", "asked"), ("next", "Pick it up in the next round")]),
+            ask("rq3", "Wake word and talking over the answer", [("status", "built"), ("owner", "Add Talk to Claude extras"), ("next", "In the next combined ship"), ("branch", "claude/project-thread-8nxob0")]),
+            ask("rq4", "Roadmap on iPad and iPhone", [("status", "building"), ("owner", "Build the unstarted Roadmap asks"), ("next", "Screenshots from the iPad train")]),
+            ask("rq5", "University bridge courses", [("status", "later"), ("due", "2000-01-01")]),
+            ask("rq6", "CAD app to replace Fusion 360", [("status", "later"), ("due", "2999-01-01")]),
+            ask("rq7", "Project messages become asks", [("status", "shipped")], done: today),
+        ]
     }
 }

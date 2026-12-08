@@ -1,0 +1,50 @@
+{
+  "about": "Talk to Claude: what one stretch of speech means (desktop/src/voice/talkwords.ts readStretch, NexusCore TalkWords.read). words: the send words (null: go, send, send it, reply, over); waiting: Claude waits on a change; reading: the answer is being read aloud. wake: what came after \"Hey Nexus\" (wakeRest, laptop only), null when the stretch doesn't start with it. echo: is a stretch heard while reading its own voice (isEcho).",
+  "read": [
+    { "text": "Go.", "expect": { "kind": "send", "rest": "" } },
+    { "text": "Okay, go.", "expect": { "kind": "send", "rest": "" } },
+    { "text": "Send it please.", "expect": { "kind": "send", "rest": "" } },
+    { "text": "What is due for chemistry? Go.", "expect": { "kind": "send", "rest": "What is due for chemistry?" } },
+    { "text": "I need to go to the shop.", "expect": { "kind": "words", "text": "I need to go to the shop." } },
+    { "text": "Scratch that.", "expect": { "kind": "scratch" } },
+    { "text": "Start over.", "expect": { "kind": "clear" } },
+    { "text": "Stop listening.", "expect": { "kind": "stop" } },
+    { "text": "Over and out.", "words": ["over and out", "done"], "expect": { "kind": "send", "rest": "" } },
+    { "text": "Go.", "words": ["over and out", "done"], "expect": { "kind": "words", "text": "Go." } },
+    { "text": "Accept.", "expect": { "kind": "words", "text": "Accept." } },
+    { "text": "Accept.", "waiting": true, "expect": { "kind": "answer", "allow": true, "all": false } },
+    { "text": "Okay, accept.", "waiting": true, "expect": { "kind": "answer", "allow": true, "all": false } },
+    { "text": "Yes, do it.", "waiting": true, "expect": { "kind": "answer", "allow": true, "all": false } },
+    { "text": "Reject it.", "waiting": true, "expect": { "kind": "answer", "allow": false, "all": false } },
+    { "text": "Don't.", "waiting": true, "expect": { "kind": "answer", "allow": false, "all": false } },
+    { "text": "Accept all.", "waiting": true, "expect": { "kind": "answer", "allow": true, "all": true } },
+    { "text": "Reject them all.", "waiting": true, "expect": { "kind": "answer", "allow": false, "all": true } },
+    { "text": "Accept the change to the inbox but not the plan.", "waiting": true, "expect": { "kind": "words", "text": "Accept the change to the inbox but not the plan." } },
+    { "text": "Stop.", "reading": true, "expect": { "kind": "hush" } },
+    { "text": "Okay, stop.", "reading": true, "expect": { "kind": "hush" } },
+    { "text": "Stop.", "expect": { "kind": "words", "text": "Stop." } },
+    { "text": "Stop listening.", "reading": true, "expect": { "kind": "stop" } }
+  ],
+  "wake": [
+    { "text": "Hey Nexus.", "expect": "" },
+    { "text": "Hey, Nexus. What is due tomorrow?", "expect": "What is due tomorrow?" },
+    { "text": "Hey Nexis, plan my evening. Go.", "expect": "plan my evening. Go." },
+    { "text": "Okay Nexus what's next", "expect": "what's next" },
+    { "text": "Hey Lexus.", "expect": "" },
+    { "text": "Hey next us, read my inbox", "expect": "read my inbox" },
+    { "text": "Nexus is my app.", "expect": null },
+    { "text": "Hey Mum, I'm home.", "expect": null },
+    { "text": "I need to go to the shop.", "expect": null }
+  ],
+  "echo": [
+    { "heard": "You said what is due on Friday", "reading": "You said: What is due on Friday?", "expect": true },
+    { "heard": "Chemistry paper one is on", "reading": "Chemistry Paper 1 is on Thursday. Physics is on Friday.", "expect": true },
+    { "heard": "Actually, plan my evening instead.", "reading": "You said: Is the lab due Monday?", "expect": false },
+    { "heard": "", "reading": "Anything.", "expect": true }
+  ],
+  "speakable": [
+    { "text": "I added **Email the robotics coach** to your Inbox.", "expect": ["I added Email the robotics coach to your Inbox."] },
+    { "text": "## Due this week\n\n- Chemistry Paper 1 on Thursday.\n- The [Spanish draft](classes/spanish/draft.md) on Friday!\n\n```\ncode here\n```\n| a | b |\n1. Plan it tonight", "expect": ["Due this week Chemistry Paper 1 on Thursday.", "The Spanish draft on Friday!", "Plan it tonight"] },
+    { "text": "Is it `inbox.yaml`? Yes... it is.", "expect": ["Is it inbox.yaml?", "Yes...", "it is."] }
+  ]
+}

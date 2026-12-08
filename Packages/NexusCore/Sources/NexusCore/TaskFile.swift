@@ -72,6 +72,8 @@ public enum TaskFile {
                     t.sourceLabel = word(s["label"])
                 }
                 t.added = word(c["added"])
+                // a school's decision step (`step: loci`), read from the task's own keys as the core kept them
+                t.step = word(raw["step"])
                 t.remind = remindEntries(raw["remind"])
                 t.order = out.count
                 let index = out.count
@@ -179,7 +181,7 @@ public enum TaskFile {
         var out: [String] = []
         for r in raw {
             let e: String = r.trimmingCharacters(in: .whitespaces)
-            let ok: Bool = e.count == 16 && Days.isIso(String(e.prefix(10))) && DayLayout.minutes(String(e.suffix(5))) != nil
+            let ok: Bool = Reminders.remindAt(e) != nil
             if ok { out.append(e) }
         }
         return out

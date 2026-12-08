@@ -96,6 +96,7 @@ extension Screen {
         case .drop: return "Drop"
         case .mail: return "Mail"
         case .youtube: return "YouTube"
+        case .habits: return "Habits"
         case .studyPage(let w): return ws(w) + " › Study"
         case .oralPage(let w): return ws(w) + " › Oral"
         case .studyTheme(let w, _), .studyUnit(let w, _): return ws(w) + " › Study"

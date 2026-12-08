@@ -42,6 +42,8 @@ final class NexusStore {
     var fileOpen: String?
     /// Say it (SayItSheet) is open: a few things said at once, filed as tasks and ideas by Claude.
     var sayIt = false
+    /// Capture anything (SortItSheet) is open; `camera` opens it on the camera.
+    var sortIt: SortStart?
     /// App feedback's sheet (FeedbackSheet), from the screen it names.
     var feedback: FeedbackStart?
     /// The evening shutdown, asked for from the one box (Shut down the day).
@@ -79,13 +81,28 @@ final class NexusStore {
         var change: Change?
         /// "All subtasks done. Tick “X” too?"
         var offerParent: String?
+        /// a button beside the words (the laptop's toast action: a stopped project timer's Log it), and a second one
+        var action: ToastAction?
+        var also: ToastAction?
         static func == (a: Toast, b: Toast) -> Bool { a.id == b.id }
+    }
+
+    /// A toast's button: its words, its test id, and what a press does (the bar closes after it).
+    struct ToastAction {
+        var label: String
+        var testId: String
+        var run: @MainActor () -> Void
     }
 
     struct FeedbackStart: Identifiable {
         let id = UUID()
         var screen: String
     }
+    struct SortStart: Identifiable {
+        let id = UUID()
+        var camera: Bool
+    }
+
     struct CaptureStart: Identifiable {
         let id = UUID()
         var workstream: String?

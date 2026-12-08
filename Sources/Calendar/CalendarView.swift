@@ -93,7 +93,8 @@ struct CalendarView: View {
     var body: some View {
         let shown = days
         let p = store.planning
-        let events = cal.events(from: shown.first ?? focus, through: shown.last ?? focus)
+        // the laptop's study blocks only when the planned tasks aren't drawn themselves (else each would show twice), marked
+        let events = cal.events(from: shown.first ?? focus, through: shown.last ?? focus, blocks: !cal.showTasks)
         HStack(spacing: 0) {
             grid(shown, events: events, p: p)
             if placing && !compact {
@@ -128,6 +129,17 @@ struct CalendarView: View {
         .onChange(of: store.calendarDay) { _, _ in takeDay() }
     }
 
+    private var calProblem: CalendarWords.Problem? {
+        CalendarWords.problem(canRead: cal.canRead, notAsked: cal.notAsked, calendars: cal.calendars.count, shown: cal.calendars.count - cal.hiddenCount)
+    }
+
+    /// Today's timed events, study blocks aside (the laptop's lede counts the same).
+    private func todaysTimed() -> Int {
+        var n = 0
+        for e in cal.events(on: store.today) where !e.allDay { n += 1 }
+        return n
+    }
+
     private func takeDay() {
         guard let day = store.calendarDay else { return }
         store.calendarDay = nil
@@ -137,7 +149,16 @@ struct CalendarView: View {
     @ViewBuilder
     private func grid(_ shown: [String], events: [CalEvent], p: Planning) -> some View {
         VStack(spacing: 0) {
-            if !cal.canRead { CalendarAccessCard().padding([.horizontal, .top], 16) }
+            // the laptop's head since round 5: one line for today, and what is wrong as a card of its own under it
+            let problem: CalendarWords.Problem? = calProblem
+            if let line = CalendarWords.lede(todayEvents: todaysTimed(), hidden: cal.hiddenCount, problem: problem) {
+                Text(line)
+                    .font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 16).padding(.top, 8).padding(.bottom, 4)
+                    .accessibilityIdentifier("cal-sum")
+            }
+            if let problem { CalendarAccessCard(problem: problem).padding([.horizontal, .top], 16) }
             switch mode {
             case .day, .three, .week:
                 TimeGridView(days: shown, today: store.today,
@@ -249,7 +270,7 @@ struct CalendarView: View {
     private func timed(on day: String, events: [CalEvent], p: Planning) -> [CalThing] {
         var out: [CalThing] = events.filter { !$0.allDay }.compactMap { e in
             guard let c = DayLayout.clip(start: e.start, end: e.end, day: day) else { return nil }
-            return CalThing(id: "e|\(e.id)|\(day)", kind: .event(e), title: e.title, start: c.start, end: max(c.end, c.start + 15),
+            return CalThing(id: "e|\(e.id)|\(day)", kind: .event(e), title: e.shownTitle, start: c.start, end: max(c.end, c.start + 15),
                             allDay: false, color: e.color)
         }
         if cal.showTasks {
@@ -265,7 +286,7 @@ struct CalendarView: View {
 
     private func allDay(on day: String, events: [CalEvent], p: Planning) -> [CalThing] {
         var out: [CalThing] = events.filter { $0.allDay && $0.days.contains(day) }.map { e in
-            CalThing(id: "e|\(e.id)|\(day)", kind: .event(e), title: e.title, start: 0, end: 0, allDay: true, color: e.color)
+            CalThing(id: "e|\(e.id)|\(day)", kind: .event(e), title: e.shownTitle, start: 0, end: 0, allDay: true, color: e.color)
         }
         if cal.showTasks {
             for t in p.due(on: day) {
@@ -383,35 +404,45 @@ extension CalThing {
     /// An event as a calendar thing, for the lines on Today and the Planner.
     init(event e: CalEvent, day: String) {
         let c = DayLayout.clip(start: e.start, end: e.end, day: day)
-        self.init(id: "e|\(e.id)|\(day)", kind: .event(e), title: e.title, start: c?.start ?? 0, end: c?.end ?? 0, allDay: e.allDay, color: e.color)
+        self.init(id: "e|\(e.id)|\(day)", kind: .event(e), title: e.shownTitle, start: c?.start ?? 0, end: c?.end ?? 0, allDay: e.allDay, color: e.color)
     }
 }
 
-/// Shown where the calendars would be when Nexus may not read them: why, and the one button that fixes it.
+/// A calendar problem as a card under the lede (the laptop's since round 5): no access yet, access refused, no calendar on this
+/// device, or every calendar switched off here; its words from NexusCore CalendarWords, and the one button that fixes it.
 struct CalendarAccessCard: View {
     @Environment(CalendarStore.self) private var cal
     @Environment(\.openURL) private var openURL
+    var problem: CalendarWords.Problem = .notAsked
 
     var body: some View {
+        let card: CalendarWords.Card = CalendarWords.card(problem, device: Device.name)
         HStack(alignment: .top, spacing: 12) {
             Image(systemName: "calendar.badge.exclamationmark").font(.nx(.title2)).foregroundStyle(Theme.accent)
             VStack(alignment: .leading, spacing: 6) {
-                Text(cal.notAsked ? "Show your calendars here" : "Nexus can't see your calendars").font(.nx(.headline))
-                Text("Nexus shows the calendars on this \(Device.name). Add your Google and school accounts in the Settings app (Calendar › Accounts) and their events appear here, beside your planned tasks.")
-                    .font(.nx(.callout)).foregroundStyle(.secondary)
-                Button(cal.notAsked ? "Allow access" : "Open Settings") {
-                    if cal.notAsked {
-                        Task { await cal.requestAccess() }
-                    } else if let url = URL(string: UIApplication.openSettingsURLString) {
-                        openURL(url)
-                    }
-                }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.small)
+                Text(card.title).font(.nx(.headline))
+                Text(card.detail).font(.nx(.callout)).foregroundStyle(.secondary)
+                Button(card.button) { fix() }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                    .accessibilityIdentifier("cal-problem-fix")
             }
             Spacer(minLength: 0)
         }
         .padding(14)
         .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("cal-problem-\(problem.rawValue)")
+    }
+
+    private func fix() {
+        switch problem {
+        case .notAsked:
+            Task { await cal.requestAccess() }
+        case .allHidden:
+            cal.hidden = []
+        case .noAccess, .noCalendars:
+            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+        }
     }
 }

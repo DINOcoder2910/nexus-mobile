@@ -418,6 +418,16 @@ jobs:
             phoneshots
             phone.log
 
+      # where the tests spend their time (waits, taps, swipes, screenshots), so UI checks get faster by measurement
+      # (tools/ui-pick/where_time_goes.py; UI checks were 91% of the account's Mac hours Nov 30 to Dec 7)
+      - name: Where the time goes
+        if: always()
+        continue-on-error: true
+        timeout-minutes: 10
+        run: |
+          B=""; for f in ui.xcresult phone.xcresult; do [ -d "$f" ] && B="$B $f"; done
+          [ -n "$B" ] && python3 tools/ui-pick/where_time_goes.py $B | tee where-time-goes.txt || true
+
       # what passed here, so the branch's next push needn't run it again unless what it tests changed (the plan job reads these)
       - name: What passed
         if: always()
@@ -432,7 +442,9 @@ jobs:
         if: always()
         with:
           name: ui-passed-${{ matrix.n }}
-          path: passed.txt
+          path: |
+            passed.txt
+            where-time-goes.txt
           retention-days: 14
 
       # last, so a reader that sees only the log's end (its last few thousand lines) still sees which tests failed and why

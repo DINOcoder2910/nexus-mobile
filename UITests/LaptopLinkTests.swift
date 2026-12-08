@@ -1,4 +1,4 @@
-// covers: Sources/Sync/DeviceLinkService.swift, Sources/Screens/LaptopSettings.swift, Sources/Intents/LaptopIntents.swift, Widgets/LaptopControls.swift, NC/DeviceFile.swift
+// covers: Sources/Sync/DeviceLinkService.swift, Sources/Screens/LaptopSettings.swift, Sources/App.swift, Sources/Intents/LaptopIntents.swift, Widgets/LaptopControls.swift, NC/DeviceFile.swift
 import XCTest
 import UIKit
 
@@ -58,8 +58,8 @@ class LaptopLinkTests: XCTestCase {
     }
 
     /// The note under the buttons says what the last one did.
-    func waitNote(_ words: String, _ why: String) {
-        let note = el("laptop-note")
+    func waitNote(_ words: String, _ why: String, id: String = "laptop-note") {
+        let note = el(id)
         let ok = XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "label CONTAINS %@", words), evaluatedWith: note)], timeout: 15) == .completed
         XCTAssertTrue(ok, "\(why) (the note says: \(note.exists ? note.label : "nothing"))")
     }
@@ -89,6 +89,24 @@ class LaptopLinkTests: XCTestCase {
         waitNote("on its way to Duo", "Send clipboard to laptop didn't send")
         reveal(el("laptop-note"))
         shot("sent-\(mode)")
+
+        // round 2: the board open on the laptop to continue here, and its ask for a photo answered
+        XCTAssertTrue(el("laptop-continue").exists, "no Continue for the board open on the laptop")
+        XCTAssertTrue(el("laptop-continue").label.contains("Redox"), "Continue doesn't name the board: \(el("laptop-continue").label)")
+        let photo = el("laptop-photo")
+        XCTAssertTrue(photo.exists, "no Take a photo for the laptop's ask")
+        shot("continue-photo-\(mode)")
+        photo.tap()
+        waitNote("on its way to “Redox”", "the photo wasn't sent for the laptop's board")
+        XCTAssertTrue(XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: el("laptop-photo"))], timeout: 10) == .completed, "the ask still shows once answered")
+        // round 3: the remote
+        let next = el("laptop-remote-next")
+        reveal(next)
+        XCTAssertTrue(next.waitForExistence(timeout: 10), "no Laptop remote")
+        next.tap()
+        // the remote says what it did under its own keys: the Laptop section's note is scrolled away (and not built) by now
+        waitNote("Sent to Duo", "the remote's Next wasn't sent", id: "laptop-remote-note")
+        shot("remote-\(mode)")
         app.terminate()
     }
 

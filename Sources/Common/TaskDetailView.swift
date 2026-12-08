@@ -103,6 +103,7 @@ struct TaskDetailView: View {
                 if let u = t.sourceURL, !u.isEmpty {
                     row("From", icon: "link") { source(t, url: u) }
                 }
+                decisionStep(t)
                 let files = store.files(of: t)
                 if !files.isEmpty {
                     row("Files", icon: "paperclip") {
@@ -456,7 +457,7 @@ struct TaskDetailView: View {
     }
 
     /// Where the task came from (`source:`): a place in Nexus opens here (a board at its spot, a school's essays, a recording, an
-    /// idea; NexusCore NexusLinkTarget), a web page or a mail in the browser.
+    /// idea, the Calendar on an event's day, a file; NexusCore NexusLinkTarget), a web page or a mail in the browser.
     private func source(_ t: NexusTask, url u: String) -> some View {
         let target = NexusLinkTarget.read(u)
         let own = t.sourceLabel?.trimmingCharacters(in: .whitespaces) ?? ""
@@ -464,12 +465,58 @@ struct TaskDetailView: View {
         return Button {
             commitTitle(t); commitFields(t)
             guard let url = URL(string: u) else { return }
-            if target != nil { WindowRouter.shared.link = url; store.openTaskId = nil } else { openURL(url) }
+            // what only the laptop opens (a WhatsApp chat, a school mail) is said here, the panel left open, since nothing opens on
+            // this device (closing it first took the words away with the panel's own Undo bar: train 4 runs 9-11)
+            if let words = TaskDetailView.laptopOnly(target) { store.toast = .init(message: words); return }
+            // a nexus:// link that names nothing it may open (a file outside the data folder) opens nothing, as on the laptop
+            if target != nil { WindowRouter.shared.link = url; store.openTaskId = nil } else if url.scheme != "nexus" { openURL(url) }
         } label: {
             Label(words, systemImage: TaskDetailView.sourceIcon(target)).lineLimit(1)
         }
         .buttonStyle(KitButtonStyle(kind: .tone, small: true))
         .accessibilityIdentifier("panel-source")
+    }
+
+    /// A school's decision step, as the laptop's task panel has it: a word to the counsellor gets Draft it (Claude opens with the
+    /// ask filled in, his to send and edit; Nexus sends nothing), the letter of continued interest gets Since you applied (the
+    /// school's page at its facts, while it is deferred or waitlisted).
+    @ViewBuilder
+    private func decisionStep(_ t: NexusTask) -> some View {
+        if !t.done, let ws = t.workstream {
+            if AppsDraft.drafts(step: t.step) {
+                HStack(spacing: 10) {
+                    Button {
+                        commitTitle(t); commitFields(t)
+                        store.openTaskId = nil
+                        // Claude comes once the panel has gone (two sheets at once on the iPhone: the second never shows)
+                        Task { @MainActor in
+                            try? await Task.sleep(for: .milliseconds(450))
+                            CounsellorDraft.open(t, store: store)
+                        }
+                    } label: { Label("Draft it", systemImage: "square.and.pencil") }
+                        .buttonStyle(KitButtonStyle(kind: .tone, small: true))
+                        .accessibilityIdentifier("panel-draft-voice")
+                    Text("an email for you to edit and send").font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                }
+            } else if t.step == "loci", AppsDraft.letter(step: t.step, result: schoolResult(ws)) {
+                HStack(spacing: 10) {
+                    Button {
+                        commitTitle(t); commitFields(t)
+                        AppsData.shared.sinceFor = ws
+                        store.openTaskId = nil
+                        WindowRouter.shared.link = URL(string: "nexus://school/\(ws)")
+                    } label: { Label("Since you applied", systemImage: "graduationcap") }
+                        .buttonStyle(KitButtonStyle(kind: .tone, small: true))
+                        .accessibilityIdentifier("panel-since")
+                    Text("what's new since you applied, for the letter you write").font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                }
+            }
+        }
+    }
+
+    private func schoolResult(_ ws: String) -> String? {
+        guard let s = AppsData.shared.model(store).school(ws) else { return nil }
+        return AppsResults.decision(s.raw)?.result
     }
 
     static func sourceIcon(_ target: NexusLinkTarget?) -> String {
@@ -479,8 +526,20 @@ struct TaskDetailView: View {
         case .idea?: return "lightbulb"
         case .school?: return "graduationcap"
         case .whatsapp?: return "bubble.left"
+        case .schoolMail?: return "envelope"
+        case .calendar?: return "calendar"
+        case .file?: return "doc"
         case .task?, .subject?, .place?: return "arrow.up.right.square"
         case nil: return "globe"
+        }
+    }
+
+    /// The words for a From that only the laptop opens (RootView.openLink says the same for such a link from outside the app).
+    static func laptopOnly(_ target: NexusLinkTarget?) -> String? {
+        switch target {
+        case .whatsapp?: return "WhatsApp chats open in Nexus on the laptop."
+        case .schoolMail?: return "School mail opens in Nexus on the laptop."
+        default: return nil
         }
     }
 

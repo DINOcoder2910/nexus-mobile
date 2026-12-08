@@ -104,6 +104,137 @@ final class RemindersTests: XCTestCase {
         XCTAssertTrue(Reminders.plan(s, today: today, nowMinute: 8 * 60, events: events, settings: settings).isEmpty)
     }
 
+    /// The laptop's study blocks (a planned task copied to the calendar, its notes as calblocks.rs writes them) are known by their
+    /// notes and never get a notice of their own: the planned task's notice already tells it.
+    func testStudyBlocksAreKnownAndNotToldTwice() {
+        let withSubject = "Chemistry · planned in Nexus. Move or change it in Nexus: this event follows your plan."
+        let without = "Planned in Nexus. Move or change it in Nexus: this event follows your plan."
+        XCTAssertTrue(DayLayout.isStudyBlock(notes: withSubject))
+        XCTAssertTrue(DayLayout.isStudyBlock(notes: without))
+        XCTAssertTrue(DayLayout.isStudyBlock(notes: "Notes kept by Google\n\n" + without.uppercased()))
+        XCTAssertFalse(DayLayout.isStudyBlock(notes: nil))
+        XCTAssertFalse(DayLayout.isStudyBlock(notes: ""))
+        XCTAssertFalse(DayLayout.isStudyBlock(notes: "Chemistry revision with Sam"))
+        let blockEvents = [ReminderEvent(id: "c", title: "Revise kinetics", day: today, minute: 16 * 60, hasAlarm: false,
+                                         block: DayLayout.isStudyBlock(notes: withSubject)),
+                           ReminderEvent(id: "d", title: "Chem class", day: today, minute: 11 * 60, hasAlarm: false)]
+        let told = Reminders.plan(DataFolder.load(dir), today: today, nowMinute: 8 * 60, events: blockEvents, settings: ReminderSettings())
+        XCTAssertEqual(told.filter { $0.kind == .event }.map(\.id), ["ev:d:\(today)"])
+    }
+
+    /// Tasks written by hand into a snapshot, as the laptop writes them (no TaskEditor: `remind:` is the laptop's to write).
+    private func snapshot(_ yaml: String, parked: Bool = false) throws -> Snapshot {
+        var snap = Snapshot(root: dir)
+        snap.isDataFolder = true
+        let parsed = try TaskFile.parse(yaml, file: "inbox.yaml", workstream: nil)
+        for t in parsed.tasks { snap.tasks[t.id] = t; snap.order.append(t.id) }
+        if parked {
+            let ws = Workstream(id: "eng", name: "English", kind: nil, color: nil, status: "parked", aliases: [], folder: "classes/eng", group: "classes")
+            snap.workstreams["eng"] = ws
+            let parsedWs = try TaskFile.parse("tasks:\n  - id: p1\n    title: Parked essay\n    remind: [2030-01-07 19:00]\n",
+                                              file: "classes/eng/tasks.yaml", workstream: "eng")
+            for t in parsedWs.tasks { snap.tasks[t.id] = t; snap.order.append(t.id) }
+        }
+        return snap
+    }
+
+    func testEveryRemindFormTheLaptopWritesIsRead() throws {
+        let yaml = """
+        tasks:
+          - id: a1
+            title: Flow list
+            remind: [2030-01-07 18:00]
+          - id: a2
+            title: Quoted list
+            remind: ['2030-01-08 09:30', "2030-01-09 07:05"]
+          - id: a3
+            title: One quoted string
+            remind: '2030-01-07 20:00'
+          - id: a4
+            title: Plain scalar
+            remind: 2030-01-10 12:00
+          - id: a5
+            title: Block list
+            remind:
+              - 2030-01-11 08:00
+              - '2030-01-12 21:45'
+          - id: a6
+            title: Empty list
+            remind: []
+          - id: a7
+            title: No reminder
+        """
+        let tasks = try TaskFile.parse(yaml, file: "inbox.yaml", workstream: nil).tasks
+        XCTAssertEqual(tasks.map(\.remind), [["2030-01-07 18:00"], ["2030-01-08 09:30", "2030-01-09 07:05"], ["2030-01-07 20:00"],
+                                             ["2030-01-10 12:00"], ["2030-01-11 08:00", "2030-01-12 21:45"], [], []])
+    }
+
+    func testARemindEntryIsADayAndATime() throws {
+        let plain = try XCTUnwrap(Reminders.remindAt("2030-01-07 18:00"))
+        XCTAssertEqual(plain.day, "2030-01-07")
+        XCTAssertEqual(plain.minute, 18 * 60)
+        let spaced = try XCTUnwrap(Reminders.remindAt("  2030-01-08 07:05 "))
+        XCTAssertEqual(spaced.day, "2030-01-08")
+        XCTAssertEqual(spaced.minute, 7 * 60 + 5)
+        let isoT = try XCTUnwrap(Reminders.remindAt("2030-01-09T00:00"))
+        XCTAssertEqual(isoT.day, "2030-01-09")
+        XCTAssertEqual(isoT.minute, 0)
+        for bad in ["", "2030-01-07", "2030-01-07 8:00", "2030-01-07 25:00", "2030-01-07 18:60", "2030-01-07 1800 ",
+                    "tomorrow 18:00", "2030-1-07 18:00x", "2030-01-07_18:00", "2030-01-07 18:00:00"] {
+            XCTAssertNil(Reminders.remindAt(bad), bad)
+        }
+    }
+
+    func testATasksOwnRemindersComeAtTheirTimeWithItsTitle() throws {
+        let yaml = """
+        tasks:
+          - id: r1
+            title: Email Mr Patel about the EE
+            due: 2030-01-08
+            plan: ['2030-01-07 14:00']
+            remind: ['2030-01-07 18:00', '2030-01-07 09:00', '2030-01-07 18:00']
+          - id: r2
+            title: Book the SAT
+            someday: true
+            remind: [2030-02-20 09:00]
+          - id: r3
+            title: Already done
+            done: 2030-01-06
+            remind: [2030-01-07 18:00]
+          - id: r4
+            title: Late essay
+            due: 2030-01-05
+            remind: [2030-01-08 07:30]
+          - id: r5
+            title: Broken time
+            remind: [tomorrow evening]
+        """
+        let s = try snapshot(yaml, parked: true)
+        let r = Reminders.plan(s, today: today, nowMinute: 10 * 60, settings: ReminderSettings()).filter { $0.kind == .remind }
+        // 09:00 today has passed, the repeat of 18:00 is one notice, the done task's and the parked workstream's never come,
+        // and one weeks off still does
+        XCTAssertEqual(r.map(\.id), ["rm:r1:2030-01-07 18:00", "rm:r4:2030-01-08 07:30", "rm:r2:2030-02-20 09:00"])
+        XCTAssertEqual(r[0].day, today)
+        XCTAssertEqual(r[0].minute, 18 * 60)
+        XCTAssertEqual(r[0].title, "Email Mr Patel about the EE")
+        XCTAssertEqual(r[0].body, "Reminder · due tomorrow · planned 14:00")
+        XCTAssertEqual(r[0].taskIds, ["r1"])
+        XCTAssertEqual(r[1].body, "Reminder · 3 days late")
+        XCTAssertEqual(r[2].title, "Book the SAT")
+        XCTAssertEqual(r[2].body, "Reminder")
+    }
+
+    func testOwnRemindersFollowOnlyTheMainSwitch() throws {
+        let s = try snapshot("tasks:\n  - id: r1\n    title: Call the dentist\n    remind: [2030-01-07 18:00]\n")
+        var settings = ReminderSettings()
+        settings.deadlines = false
+        settings.plans = false
+        settings.events = false
+        XCTAssertEqual(Reminders.plan(s, today: today, nowMinute: 8 * 60, settings: settings).map(\.id), ["rm:r1:2030-01-07 18:00"])
+        settings.on = false
+        XCTAssertTrue(Reminders.plan(s, today: today, nowMinute: 8 * 60, settings: settings).isEmpty)
+    }
+
     func testShortTitles() {
         XCTAssertEqual(Reminders.short("a  b\nc"), "a b c")
         XCTAssertEqual(Reminders.short("one two three four", 12), "one two…")

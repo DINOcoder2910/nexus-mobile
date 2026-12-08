@@ -31,6 +31,37 @@ final class NexusLinksTests: XCTestCase {
         XCTAssertEqual(NexusLinkTarget.school(id: "northwestern", name: "Northwestern").words, "Open Northwestern's essays")
     }
 
+    /// Round 6 (R13): a task made from school mail (`nexus://schoolmail/<Outlook's id>`, schoolmail.rs) is that mail, not a place
+    /// called "schoolmail"; one id only, as the laptop's source.ts reads it.
+    func testSchoolMailIsTheMailItCameFrom() {
+        XCTAssertEqual(NexusLinkTarget.read("nexus://schoolmail/AAMkAGI2THVSAAA%3D"), .schoolMail(id: "AAMkAGI2THVSAAA="))
+        XCTAssertNil(NexusLinkTarget.read("nexus://schoolmail/"))
+        XCTAssertNil(NexusLinkTarget.read("nexus://schoolmail/a/b"))
+        XCTAssertEqual(NexusLinkTarget.schoolMail(id: "x").words, "School mail")
+    }
+
+    /// Round 4 (Dec 7): Prepare for it's `nexus://calendar/<day>?event=<id>` and Drop's `nexus://file/<path>`, with the laptop's path
+    /// checks (nexus desktop/src/nav/source.ts `inNexus`, `inDataFolder`); a Messages chat stays the place it was.
+    func testCalendarDaysAndFilesAsTheLaptopReadsThem() {
+        XCTAssertEqual(NexusLinkTarget.read("nexus://calendar/2026-12-10?event=ev42"), .calendar(day: "2026-12-10"))
+        XCTAssertEqual(NexusLinkTarget.read("nexus://calendar/2026-12-10"), .calendar(day: "2026-12-10"))
+        XCTAssertEqual(NexusLinkTarget.read("nexus://calendar"), .place("calendar"), "the Planner's switch still opens the Calendar")
+        XCTAssertEqual(NexusLinkTarget.read("nexus://calendar/soon"), .place("calendar"))
+        XCTAssertEqual(NexusLinkTarget.read(DropFolder.fileLink("classes/physics-hl/files/HW sheet.pdf")), .file(path: "classes/physics-hl/files/HW sheet.pdf"))
+        XCTAssertEqual(NexusLinkTarget.read("nexus://file/notes/a.md"), .file(path: "notes/a.md"))
+        XCTAssertNil(NexusLinkTarget.read("nexus://file/C%3A%2FUsers%2Fx.pdf"), "a drive letter")
+        XCTAssertNil(NexusLinkTarget.read("nexus://file/%2Fetc%2Fhosts"), "a leading slash")
+        XCTAssertNil(NexusLinkTarget.read("nexus://file//etc/hosts"), "a leading slash")
+        XCTAssertNil(NexusLinkTarget.read("nexus://file/a%5Cb.pdf"), "a backslash")
+        XCTAssertNil(NexusLinkTarget.read("nexus://file/notes%2F..%2F..%2Fx"), "a ..")
+        XCTAssertNil(NexusLinkTarget.read("nexus://file/"))
+        XCTAssertEqual(NexusLinkTarget.read("nexus://messages/c12#m3"), .place("messages"))
+        XCTAssertTrue(NexusLinkTarget.inDataFolder("Drop/a..b.pdf"), "dots inside a name are fine")
+        XCTAssertFalse(NexusLinkTarget.inDataFolder("x/../y"))
+        XCTAssertEqual(NexusLinkTarget.calendar(day: "2026-12-10").words, "Open the Calendar on that day")
+        XCTAssertEqual(NexusLinkTarget.file(path: "a.pdf").words, "Open the file it came from")
+    }
+
     func testSourceReadAndWritten() throws {
         var s = DataFolder.load(dir)
         let t = try XCTUnwrap(s.tasks["smap3"])

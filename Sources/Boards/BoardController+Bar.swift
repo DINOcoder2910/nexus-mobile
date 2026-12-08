@@ -116,7 +116,7 @@ extension BoardController: UIPencilInteractionDelegate, UIColorPickerViewControl
         case "quietTap": return t == .lasso && lassoTapIsEmpty(g)
         case "tap": return (t == .text || t == .space) && !readOnly ? false : nil
         case "itemPan": return t == .space ? false : nil
-        case "lassoTrace": return t == .lasso
+        case "lassoTrace", "lassoTap": return t == .lasso
         default: return nil
         }
     }

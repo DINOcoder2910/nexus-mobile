@@ -32,6 +32,8 @@ final class MessagesService {
     /// (conversation, person) -> when they last typed
     private(set) var typing: [String: [String: Date]] = [:]
     private var history: [String: [JSONValue]] = [:]
+    /// friends studying now (their eph `studying`, by person; StudyFold, Sources/Messages/StudyFriends.swift)
+    private(set) var studying: [String: StudyFold.Live] = [:]
     private var reads: [String: Double] = [:]
     /// chats muted on this device (muted.json, as the laptop's msg.rs): not in the count
     private(set) var muted: Set<String> = []
@@ -221,7 +223,7 @@ final class MessagesService {
         guard account != nil, loop == nil else { return }
         loop = Task { @MainActor in
             while !Task.isCancelled && self.account != nil {
-                do { try await self.pull(wait: Self.test ? 300 : 25_000); self.problem = nil }
+                do { try await self.pull(wait: Self.test ? 300 : 25_000); self.problem = nil; await StudyShare.shared.send() }
                 catch { self.problem = (error as? Failure)?.words ?? "The Messages server can't be reached."; try? await Task.sleep(for: .seconds(Self.test ? 1 : 20)) }
             }
         }
@@ -269,6 +271,7 @@ final class MessagesService {
                     let words = body["text"]?.string ?? ""
                     if words.isEmpty { status[from] = nil } else { status[from] = (words, body["until"]?.number ?? 0) }
                 }
+                if body["t"]?.string == "studying" && from != me { studying[from] = StudyFold.live(body, at: Date().timeIntervalSince1970 * 1000) }
                 if body["t"]?.string == "call" { signal(conv: conv, from: from, dev: dev, body: body) }
                 continue
             }
@@ -302,6 +305,8 @@ final class MessagesService {
     // MARK: what the screens ask
 
     func bump() { version += 1 }
+    /// a chat's kept lines (Study with friends reads its groups from them)
+    func lines(of conv: String) -> [JSONValue] { history[conv] ?? [] }
     func name(_ id: String) -> String { people.first { $0.id == id }?.name ?? "Someone" }
     var me: String { account?.account ?? "" }
     var others: [Person] { people.filter { $0.id != me } }

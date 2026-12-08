@@ -85,6 +85,48 @@ final class DeviceLinkService {
         return said("Ringing \(to). Press Stop there to stop it.")
     }
 
+    // MARK: rounds 2 and 3: Continue, a photo for a board, the remote
+
+    /// What the laptop has open, to continue here: a board opened there in the last 15 minutes that this folder has.
+    func laptopHere() -> DeviceHere? {
+        guard let h = laptop()?.here, h.kind == "board", DeviceLink.isWithin(h.at, seconds: DeviceLink.hereSeconds),
+              FileManager.default.fileExists(atPath: store.folder.appendingPathComponent(h.path).path) else { return nil }
+        return h
+    }
+
+    /// The laptop's ask for a photo for one of its boards, while it stands and this device hasn't answered it.
+    func laptopAsk() -> DeviceAsk? {
+        guard let a = laptop()?.ask, a.kind == "camera", DeviceLink.isWithin(a.at, seconds: DeviceLink.askSeconds), mine()?.photoAsk != a.id else { return nil }
+        return a
+    }
+
+    /// What is open here, for Continue on the laptop: written when it changes, or again after 5 minutes on the same one.
+    func sayHere(kind: String, path: String, title: String) {
+        guard AppServices.sync.enabled || Self.testing, DeviceLink.safePath(path) else { return }
+        if let h = mine()?.here, h.path == path, DeviceLink.isWithin(h.at, seconds: 5 * 60) { return }
+        write { $0["here"] = DeviceLink.here(kind: kind, path: path, title: title) }
+    }
+
+    /// The photo taken for the laptop's ask: saved beside this device's file, the laptop puts it on its board.
+    @discardableResult
+    func sendPhoto(_ image: UIImage, for ask: DeviceAsk) async -> String {
+        guard let jpg = image.jpegData(compressionQuality: 0.85) else { return said("Couldn't read that photo.") }
+        let rel = DeviceLink.photoPath(me)
+        do { try FolderAccess.writeData(store.folder.appendingPathComponent(rel), jpg) } catch { return said("Couldn't save the photo: \(error.localizedDescription)") }
+        guard write({ $0["photo"] = DeviceLink.photo(ask: ask.id, device: me) }, also: [rel]) else { return note ?? "" }
+        await AppServices.sync.backgroundCycle(store)
+        return said("The photo is on its way to “\(ask.title)” on \(laptop()?.device ?? "the laptop").")
+    }
+
+    /// One press on the remote (next page, play, scroll, a place): the laptop does it within a second or two.
+    @discardableResult
+    func remote(_ action: String) async -> String {
+        guard let r = DeviceLink.remote(action, to: laptop()?.device) else { return said("The laptop doesn't know that one.") }
+        guard write({ $0["remote"] = r }) else { return note ?? "" }
+        await AppServices.sync.backgroundCycle(store)
+        return said(laptop() == nil ? Self.noLaptop : "Sent to \(laptop()!.device).")
+    }
+
     /// This device's battery, for the laptop's Settings › Phone and iPad (when Nexus comes on screen; written only when it moved).
     func noteBattery() {
         guard AppServices.sync.enabled || Self.testing else { return }
@@ -148,6 +190,7 @@ final class DeviceLinkService {
     // MARK: UI check
 
     static var testing: Bool { ProcessInfo.processInfo.arguments.contains("-NexusTestLaptop") }
+    static let testBoard = "classes/chemistry/Redox laptop.board"
 
     /// `-NexusTestLaptop` (UITests/LaptopLinkTests): a laptop named Duo as sync would bring it, at 82% and charging, with
     /// "Room 204 at 3:15" copied a minute ago. Nothing reaches a hub (sync is off in the UI check).
@@ -159,7 +202,12 @@ final class DeviceLinkService {
             "version": 1, "device": "Duo", "app": DeviceLink.laptopApp, "at": at,
             "battery": ["level": 0.82, "charging": true, "at": at],
             "clip": ["id": "test1", "at": at, "kind": "text", "text": "Room 204 at 3:15"],
+            // a board open on the laptop, and its ask for a photo for it (rounds 2 and 3)
+            "here": ["id": "h1", "at": at, "kind": "board", "path": Self.testBoard, "title": "Redox"],
+            "ask": ["id": "a1", "at": at, "kind": "camera", "board": Self.testBoard, "title": "Redox"],
         ]
+        // the board's folder, so Continue offers it (the UI check doesn't open it)
+        try? FileManager.default.createDirectory(at: store.folder.appendingPathComponent(Self.testBoard), withIntermediateDirectories: true)
         guard let d = try? JSONSerialization.data(withJSONObject: laptop, options: [.prettyPrinted, .sortedKeys]) else { return }
         try? FolderAccess.writeData(store.folder.appendingPathComponent(DeviceLink.filePath("Duo")), d)
         version += 1

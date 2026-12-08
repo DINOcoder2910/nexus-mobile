@@ -78,6 +78,8 @@ extension BoardController {
             if landed, held || alwaysSnap || endsInHold(canvas.drawing.strokes[n - 1]) {
                 _ = hold.take()
                 snapLastStroke()
+            } else if landed {
+                tidyLastStroke()
             }
             pendingShape = nil
         }
@@ -91,7 +93,7 @@ extension BoardController {
             return
         }
         let held = hold.take()
-        if let last = canvas.drawing.strokes.last, held || alwaysSnap || endsInHold(last) { snapLastStroke() }
+        if let last = canvas.drawing.strokes.last, held || alwaysSnap || endsInHold(last) { snapLastStroke() } else { tidyLastStroke() }
         pendingShape = nil
     }
 

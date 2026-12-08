@@ -27,7 +27,11 @@ struct ShutdownSheet: View {
     var body: some View {
         // read again from the folder, so a tick, Tomorrow or Let go here shows at once
         let now: [NexusTask] = v.list.compactMap { store.task($0.id) }
-        let open = now.filter { !$0.done && $0.hasId && $0.plannedDays.contains(v.today) }
+        let planned: [NexusTask] = now.filter { !$0.done && $0.hasId && $0.plannedDays.contains(v.today) }
+        // the ones due today first; carrying the rest leaves them on today (NexusCore ShutdownCarry, as the laptop's)
+        let open: [NexusTask] = ShutdownCarry.dueFirst(planned, today: v.today) { $0.due }
+        let moving: [NexusTask] = ShutdownCarry.carried(open, today: v.today)
+        let staying: Int = open.count - moving.count
         let done: [NexusTask] = ShutdownSheet.doneToday(v.done, now)
         let t = v.tomorrow
         NavigationStack {
@@ -54,10 +58,14 @@ struct ShutdownSheet: View {
                             Text("Everything planned today is done.").font(.nx(.callout)).foregroundStyle(Kit.faint)
                         }
                         ForEach(open, id: \.id) { task in openRow(task) }
-                        if !open.isEmpty {
-                            Toggle(open.count == 1 ? "Move the one still open to tomorrow when I shut down" : "Move the \(open.count) still open to tomorrow when I shut down", isOn: $carry)
+                        if !moving.isEmpty {
+                            Toggle(ShutdownCarry.toggleWords(moving.count, whenShuttingDown: true), isOn: $carry)
                                 .font(.nx(.subheadline)).tint(Theme.accent)
                                 .accessibilityIdentifier("shutdown-carry")
+                        }
+                        if let note = ShutdownCarry.stayNote(staying) {
+                            Text(note).font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                                .accessibilityIdentifier("shutdown-stays")
                         }
                     }
                     .accessibilityIdentifier("shutdown-open-list")
@@ -90,17 +98,18 @@ struct ShutdownSheet: View {
             }
             .background(Kit.page)
             .sheet(isPresented: $reviewing) { WeeklyReviewSheet() }
-            .navigationTitle("Close the day")
+            .navigationTitle("Evening shutdown")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Not yet") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Shut down") {
                         if !mind.trimmingCharacters(in: .whitespaces).isEmpty { keep() }
-                        let moving = carry && store.snapshot.readOnlyReason == nil ? open : []
-                        for task in moving { store.move(task, from: v.today, to: t.date) }
+                        let carrying: Bool = carry && store.snapshot.readOnlyReason == nil
+                        let moved: [NexusTask] = carrying ? moving : []
+                        for task in moved { store.move(task, from: v.today, to: t.date) }
                         UserDefaults.standard.set(v.today, forKey: Self.closedKey)
-                        store.toast = .init(message: moving.isEmpty ? "Day closed. See you tomorrow." : "Day closed. \(DayWords.plural(moving.count, "task")) moved to tomorrow.")
+                        store.toast = .init(message: ShutdownCarry.closedMessage(moved: moved.count, kept: carrying ? staying : 0))
                         dismiss()
                     }
                     .fontWeight(.semibold)
@@ -134,6 +143,11 @@ struct ShutdownSheet: View {
         return HStack(spacing: 10) {
             TickRing(task: task, day: v.today)
             Text(task.text).font(.nx(size: 14.5)).foregroundStyle(Kit.ink).lineLimit(1)
+            if let words = ShutdownCarry.dueWords(task.due, today: v.today) {
+                Text(words).font(.nx(.caption, .semibold)).foregroundStyle(task.due == v.today ? Theme.late : Theme.soon)
+                    .fixedSize()
+                    .accessibilityIdentifier("shutdown-due-\(task.id)")
+            }
             Spacer(minLength: 6)
             if store.canEdit(task) {
                 Button("Tomorrow") { withAnimation(Kit.spring) { store.move(task, from: v.today, to: tomorrow) } }

@@ -19,6 +19,8 @@ struct HomeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: wide ? 22 : 16) {
                     header(p, wide: wide)
+                    // this install stops in 2 days or less: reinstall it from the G14 (Sources/Common/ThisInstall.swift)
+                    InstallExpiryCard()
                     // your day (Sources/Screens/YourDay.swift): the morning plan, the evening shutdown, the finals' countdown
                     MorningPlanCard()
                     ShutdownStrip()
@@ -37,6 +39,7 @@ struct HomeView: View {
                         }
                         if !p.keyDates.isEmpty { keyStrip(p) }
                         NeedsYouCard(go: go)
+                        RadarCard()
                         if !MailService.shared.needsReply.isEmpty { MailNeedsReplyCard(go: go) }
                         ProjectQuestionsCard()
                         if inbox(p).isEmpty { quietInbox } else { inboxCard(p) }
@@ -46,6 +49,7 @@ struct HomeView: View {
                         PlanWithClaudeButton(prominent: true)
                         figureRow(p)
                         NeedsYouCard(go: go)
+                        RadarCard()
                         if !p.keyDates.isEmpty { keyStrip(p) }
                         // mail Claude Duet flagged and WhatsApp chats waiting (Sources/Mail/MailClaude.swift; hidden without Mail)
                         if !MailService.shared.needsReply.isEmpty { MailNeedsReplyCard(go: go) }
@@ -69,6 +73,8 @@ struct HomeView: View {
                 }
             }
             .task(id: store.snapshot.loadedAt) { await ProjectQuestionsModel.shared.load(store) }
+            // the homework radar's To confirm (RadarCard.swift)
+            .task(id: store.snapshot.loadedAt) { await RadarModel.shared.load(store) }
         }
         .background(Color(uiColor: .systemGroupedBackground))
         .navigationTitle("Home")
@@ -104,7 +110,7 @@ struct HomeView: View {
         var s = ""
         let planned = p.planned(on: p.today).count
         let hours = p.load(on: p.today)
-        let due = p.due(on: p.today).count
+        let due = p.due(on: p.today).filter { $0.waitingOn == nil }.count  // a promise someone owes him stays theirs
         if planned > 0 {
             s = "\(planned) \(planned == 1 ? "thing" : "things") planned today"
             if hours > 0 { s += ", about " + Self.hours(hours) }

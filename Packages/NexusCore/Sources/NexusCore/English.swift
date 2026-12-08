@@ -4,7 +4,7 @@ import Foundation
 /// docs/guide.md "English") read from the same plain files in `<workstream>/study/english/`: the works (works.yaml), the quote bank
 /// (quotes.yaml), the marked essays (essays/*.md, their marks in the front matter), and the skills: every piece of evidence
 /// (feedback.yaml, from the laptop's marking and the teacher's feedback) and the focus (skills.yaml). Here they are read, the quote
-/// bank is filtered and mapped, the Quotes deck for Memorize is made as the laptop makes it, a skill's standing is worked out by the
+/// bank is filtered and mapped, the Quotes deck for Memorise is made as the laptop makes it, a skill's standing is worked out by the
 /// laptop's rule, and the focus is the one thing written. Writing and marking stay on the laptop.
 public enum English {
     public static let dir = "study/english"
@@ -120,7 +120,7 @@ public enum English {
         return (columns, rows)
     }
 
-    /// The Quotes deck in Memorize, as the laptop makes it (english.rs quote_deck_text): a card for each quote kept in it, the cue
+    /// The Quotes deck in Memorise, as the laptop makes it (english.rs quote_deck_text): a card for each quote kept in it, the cue
     /// (or its work, part, speaker and themes) on the front and the words on the back. nil when no quote is in it.
     public static func deckText(_ qs: [Quote], works: [Work]) -> String? {
         func title(_ id: String) -> String { works.first { $0.id == id }.map(\.title) ?? id }

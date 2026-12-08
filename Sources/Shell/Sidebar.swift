@@ -25,6 +25,9 @@ struct Sidebar: View {
     var subjectsTab = false
     var title = "Nexus"
     @AppStorage("closedGroups") private var closedGroups = ""
+    /// The notebook last stepped into, or last opened a board in, under each top notebook ("top\tpath" lines, newest first; each
+    /// device its own): a top notebook offers it as Where you were (Dec 6 2026, Roadmap n25ips01).
+    @AppStorage("notebookPlaces") private var notebookPlaces = ""
     /// The subjects opened with their arrow ("id|id"), and the ones whose Notebooks row is open ("nb:id").
     @AppStorage("openSubjects") private var openSubjects = ""
     /// The subject the sidebar has stepped inside (its name was tapped), or nil for the full list. Per window.
@@ -77,6 +80,7 @@ struct Sidebar: View {
             .onChange(of: store.openBoard?.path, initial: true) { _, p in
                 guard let p else { return }
                 RecentBoards.add(p)
+                remember((p as NSString).deletingLastPathComponent, force: true)
                 // inside a notebook, a board opened from elsewhere (find, a link, the board's own page): the sidebar shows its notebook
                 let home = (p as NSString).deletingLastPathComponent
                 if !pushes, !inNotebook.isEmpty, home != inNotebook, home.hasPrefix(BoardFormat.notebooks + "/") { inNotebook = home }
@@ -97,6 +101,7 @@ struct Sidebar: View {
         }
         // the subject's page showing another part (its switch, Review): the list lights that part
         .onChange(of: shownPart) { _, _ in if !pushes { followScreen() } }
+        .onChange(of: inNotebook) { _, now in if !now.isEmpty { remember(now, force: false) } }
         // a board picked in the list, closed: the list lights the screen again
         .onChange(of: store.openBoard == nil) { _, closed in
             if !pushes, closed, case .board? = listPick { followScreen() }
@@ -201,6 +206,25 @@ struct Sidebar: View {
             // what you started and is still going: a practice oral, a drill round (Common/RunningNow.swift)
             if !RunningNow.shared.runs.isEmpty {
                 Section { RunningNowRows(selection: $selection) }
+            }
+            // the open board's place, near the top so it is in view: one tap steps the sidebar inside its notebook, its row lit
+            // (Roadmap n25ips01; train 4 run 13: at the list's foot it was off screen, so never built)
+            if !pushes, s.isDataFolder, let open = store.openBoard?.path, (open as NSString).deletingLastPathComponent.hasPrefix(BoardFormat.notebooks + "/") {
+                Section {
+                    Button { step(into: (open as NSString).deletingLastPathComponent) } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "scope").foregroundStyle(Theme.accent).frame(width: 20)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("Show where it is").font(.nx(.caption)).foregroundStyle(Kit.muted)
+                                Text(HandwritingIndex.nameAndPlace(open).name).foregroundStyle(Kit.ink).lineLimit(1)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("notebook-here")
+                }
             }
             // the places in his order (nexus.yaml's sidebar:, Edit sidebar), each shown, shown while it has something new, or
             // under More (the improvements plan's navigation, Dec 2026)
@@ -330,6 +354,7 @@ struct Sidebar: View {
             out.append(.init(id: "youtube", screen: .youtube, title: "YouTube", icon: "play.rectangle", count: nil, ax: "sidebar-youtube"))
             if s.isDataFolder {
                 out.append(.init(id: "claude", screen: .claude, title: "Claude", icon: "sparkles", count: ClaudeChatSession.shared.conversation("main").pendingCount, ax: "sidebar-claude"))
+                out.append(.init(id: "habits", screen: .habits, title: "Habits", icon: "leaf", count: nil, ax: "sidebar-habits"))
             }
         }
         let order = layoutModel.layout.ordered(out.map(\.id))
@@ -732,6 +757,45 @@ struct Sidebar: View {
         return to
     }
 
+    /// Where you were under the notebook `path`: the notebook remembered for its top notebook, when it is deeper than `path`.
+    private func lastPlace(under path: String) -> String? {
+        let top = NotebookTree.crumbs(path).first?.path ?? path
+        for line in notebookPlaces.split(separator: "\n") {
+            let f = line.split(separator: "\t", maxSplits: 1).map(String.init)
+            if f.count == 2, f[0] == top, f[1].hasPrefix(path + "/"), exists(f[1]) { return f[1] }
+        }
+        return nil
+    }
+
+    /// Remembers `path` as the place under its top notebook. Stepping back up (`force` false) keeps the deeper place it came from;
+    /// a board opened there (`force`) is always the place.
+    private func remember(_ path: String, force: Bool) {
+        let crumbs = NotebookTree.crumbs(path)
+        guard crumbs.count > 1, let top = crumbs.first?.path, path.hasPrefix(BoardFormat.notebooks + "/") else { return }
+        if !force, let was = lastPlace(under: path), was != path { return }
+        var keep: [String] = []
+        for line in notebookPlaces.split(separator: "\n") where !line.hasPrefix(top + "\t") { keep.append(String(line)) }
+        keep.insert(top + "\t" + path, at: 0)
+        notebookPlaces = keep.prefix(40).joined(separator: "\n")
+    }
+
+    /// Boards opened lately that sit deeper inside `path` (its own boards are listed under it anyway), at most four.
+    private func recentDeeper(in path: String) -> [String] {
+        var out: [String] = []
+        for p in RecentBoards.list(store.folder) where p.hasPrefix(path + "/") && (p as NSString).deletingLastPathComponent != path {
+            out.append(p)
+            if out.count == 4 { break }
+        }
+        return out
+    }
+
+    /// The notebooks between `path` and `deeper`, as "Mechanics › A Kinematics".
+    private func placeBelow(_ path: String, _ deeper: String) -> String {
+        var names: [String] = []
+        for c in NotebookTree.crumbs(deeper) where c.path.count > path.count { names.append(c.name) }
+        return names.joined(separator: " › ")
+    }
+
     private func stepBack(from path: String) {
         let to = notebookTree.back(from: path, store.folder) ?? ""
         withAnimation(Kit.spring) { inNotebook = to }
@@ -776,6 +840,41 @@ struct Sidebar: View {
                 }
                 .contentShape(Rectangle())
                 .tag(SidebarItem.screen(.notebook(path)))
+            }
+            // fewer taps into a deep notebook (Roadmap n25ips01): back where you were, and the boards opened lately further in
+            if let was = lastPlace(under: path) {
+                Section {
+                    Button { selection = .notebook(was) } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "arrow.uturn.forward").foregroundStyle(Theme.accent).frame(width: 20)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("Where you were").font(.nx(.caption)).foregroundStyle(Kit.muted)
+                                Text(placeBelow(path, was)).foregroundStyle(Kit.ink).lineLimit(1)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("notebook-resume")
+                }
+            }
+            let deeper = recentDeeper(in: path)
+            if !deeper.isEmpty {
+                Section("Lately in \(l.name)") {
+                    ForEach(deeper, id: \.self) { p in
+                        Button { store.openBoard = .init(path: p, focus: nil) } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: "scribble").foregroundStyle(.secondary).frame(width: 20)
+                                Text(HandwritingIndex.nameAndPlace(p).name).foregroundStyle(Kit.ink).lineLimit(1)
+                                Text(placeBelow(path, (p as NSString).deletingLastPathComponent)).font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(1)
+                                Spacer(minLength: 0)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.borderless)
+                    }
+                }
             }
             if !l.notebooks.isEmpty {
                 Section("Notebooks") {
@@ -875,6 +974,7 @@ struct Sidebar: View {
         items.append(.init(screen: .youtube, title: "YouTube", icon: "play.rectangle", id: "sidebar-youtube"))
         if s.isDataFolder {
             items.append(.init(screen: .time, title: "Time", icon: "timer"))
+            items.append(.init(screen: .habits, title: "Habits", icon: "leaf", id: "sidebar-habits"))
             items.append(.init(screen: .files(""), title: "Files", icon: "folder"))
         }
         items.append(.init(screen: .settings, title: "Settings", icon: "gearshape"))

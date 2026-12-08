@@ -22,7 +22,8 @@ enum RecordingDemo {
                      tasks: [.init(title: "Send Ms Rivera the activities list", due: Days.add(today, 2), at: 17),
                              .init(title: "Write a paragraph on the personal statement for Ms Rivera", due: Days.add(today, 2), at: 20)],
                      dates: [.init(what: "Counsellor letter ready", date: Days.add(today, 7))],
-                     model: "claude-sonnet-5-5", made: Recordings.iso(Date()))
+                     model: "claude-sonnet-5-5", made: Recordings.iso(Date()),
+                     waiting: [.init(title: "Write the counsellor letter for the Common App", who: "Ms Rivera", due: Days.add(today, 7), at: 17)])
     }
 
     static let lessonTranscript = Recordings.Transcript(language: "en-US", engine: "demo", segments: [
@@ -72,6 +73,7 @@ enum RecordingDemo {
     static func atStart(_ store: NexusStore) {
         guard on else { return }
         seed(store)
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestReadAgain") { readAgain(store) }
         RecordingService.shared.changed()
         if ProcessInfo.processInfo.arguments.contains("-NexusTestQuick") { WindowRouter.shared.quick = true }
     }
@@ -107,6 +109,39 @@ enum RecordingDemo {
             t: lessonTranscript, pins: classPins)
         put(.meeting, ago: 26 * 60, duration: 36, proposal: meetingProposal, pictures: [], t: transcript)
         AppServices.store.didWrite(touched: [Recordings.dir])
+        store.reload()
+    }
+
+    /// `-NexusTestReadAgain` (UITests/RecordingsTests): a meeting filed two days ago, and Claude's new notes on it after its words
+    /// changed (proposal-update.json: a new task and a new promise from Mr Hale), for the read-again card. Put back at every launch.
+    static func readAgain(_ store: NexusStore) {
+        let root = store.folder
+        guard let day = Days.date(Days.add(Days.today(), -2)) else { return }
+        let start = day.addingTimeInterval(10 * 3600)
+        let path = Recordings.dir + "/" + Recordings.folderName(started: start, kind: .meeting)
+        let folder = root.appendingPathComponent(path)
+        var m = Recordings.Meta(id: "read-again-demo", kind: .meeting, started: start, device: Device.name)
+        m.duration = 36
+        m.state = "done"
+        m.language = "en-US"
+        let due: String = Days.add(Days.today(), 5)
+        let old = Recordings.Proposal(title: "Redox catch-up with Mr Hale", subject: "overview", people: ["Mr Hale"], summary: "Half-equations.",
+                                      decisions: ["Quiz on Friday"], tasks: [.init(title: "Do the sheet", due: due, at: 12)],
+                                      model: "claude-sonnet-5-5", made: Recordings.iso(start),
+                                      waiting: [.init(title: "Post the quiz", who: "Ms Ito", take: true)])
+        // filed, so it is listed by the title filing gave it (RecordingFiler), not "Meeting" (train 4 run 8: no row of that name)
+        m.title = old.title
+        var again = old
+        again.summary = "Half-equations; the deadline for the sheet is Friday."
+        again.tasks.append(.init(title: "Email Mr Hale about the deadline", at: 30))
+        again.waiting.append(.init(title: "Send the mark scheme", who: "Mr Hale", due: due, at: 40))
+        let filed = Recordings.Filed(accepted: Recordings.iso(start.addingTimeInterval(3600)), device: Device.name, subject: "overview")
+        try? FolderAccess.write(folder.appendingPathComponent(Recordings.metaFile), m.json.pretty + "\n")
+        try? FolderAccess.write(folder.appendingPathComponent(Recordings.transcriptFile), transcript.json.pretty + "\n")
+        try? FolderAccess.write(folder.appendingPathComponent(Recordings.proposalFile), old.json.pretty + "\n")
+        try? FolderAccess.write(folder.appendingPathComponent(Recordings.filedFile), filed.json.pretty + "\n")
+        try? FolderAccess.write(folder.appendingPathComponent(RecordingUpdate.file), again.json.pretty + "\n")
+        AppServices.store.didWrite(touched: [path])
         store.reload()
     }
 

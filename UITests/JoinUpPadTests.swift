@@ -1,4 +1,4 @@
-// covers: Sources/Common/TaskDetailView.swift, Sources/Screens/{ShutdownSheet,TodayParts,TasksView}.swift, Sources/Mail/{WaitReplies,MailService}.swift, Sources/Calendar/EventSheets.swift, Sources/LiveActivity/WidgetShare.swift, Sources/Intents/ShareIntent.swift
+// covers: Sources/Common/TaskDetailView.swift, Sources/Screens/{ShutdownSheet,TodayParts,TasksView}.swift, Sources/Mail/{WaitReplies,MailService}.swift, Sources/Calendar/EventSheets.swift, Sources/LiveActivity/WidgetShare.swift, Sources/Intents/ShareIntent.swift, NC/{ShutdownCarry,NexusLinks}.swift
 import XCTest
 
 /// Round 5 of joining up Nexus's places on the iPad (Dec 4 2026), on sample data with the pretend mailbox: Slipped's Tomorrow,
@@ -25,9 +25,9 @@ final class JoinUpPadTests: XCTestCase {
 
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
 
-    func launch() {
+    func launch(_ extra: [String] = []) {
         app = XCUIApplication()
-        app.launchArguments = ["-NexusTestMail"]
+        app.launchArguments = ["-NexusTestMail"] + extra
         app.launch()
         // a cold simulator can drop the first tap (docs/ci-lessons.md, Nov 22)
         let sample = app.buttons["Try with sample data"]
@@ -117,5 +117,52 @@ final class JoinUpPadTests: XCTestCase {
         XCTAssertTrue(el("school-more").waitForExistence(timeout: 10), "From didn't open Northwestern's page")
         XCTAssertFalse(el("panel-title").exists, "the panel stayed open over the school")
         shot("join-from-opened")
+    }
+
+    /// Round 4 (Dec 7): a task made to prepare for an event comes from `nexus://calendar/<day>?event=<id>` (the sample's Read 4.2 on
+    /// waves, before tomorrow's Physics): its From opens the Calendar on that day.
+    func testFromOpensTheCalendarDay() {
+        launch()
+        openTasks()
+        let reading = app.staticTexts["Read 4.2 on waves"].firstMatch
+        var moves = 0
+        while !(reading.waitForExistence(timeout: 2) && reading.isHittable) && moves < 8 { app.swipeUp(velocity: .slow); moves += 1 }
+        XCTAssertTrue(reading.exists, "no Read 4.2 on waves card")
+        reading.tap()
+        let calFrom = el("panel-source")
+        XCTAssertTrue(calFrom.waitForExistence(timeout: 8), "the panel has no From")
+        XCTAssertTrue(calFrom.label.contains("Calendar"), "From doesn't say Calendar: \(calFrom.label)")
+        shot("join-from-calendar")
+        calFrom.tap()
+        XCTAssertTrue(el("calendar-view").waitForExistence(timeout: 10), "From didn't open the Calendar")
+        XCTAssertFalse(el("panel-title").exists, "the panel stayed open over the Calendar")
+        shot("join-from-calendar-opened")
+    }
+
+    /// Round 6 (R13): a task made from school mail (-NexusTestSchoolMail: From `nexus://schoolmail/<id>`) shows its From as that
+    /// mail, with the envelope, and a tap says the laptop opens it (Outlook is there), instead of opening a place called schoolmail;
+    /// the panel stays open, since nothing opens here (train 4 run 11: closed first, the words went with the panel's Undo bar).
+    func testSchoolMailFrom() {
+        // the Undo bar's words stay 12 s (-NexusTestSlowToast), as a slow CI tap can outlast the usual 5 s (train 4 run 9)
+        launch(["-NexusTestSchoolMail", "-NexusTestSlowToast"])
+        openTasks()
+        let trip = app.staticTexts["Bring the signed trip form"].firstMatch
+        var moves = 0
+        while !(trip.waitForExistence(timeout: 2) && trip.isHittable) && moves < 10 { app.swipeUp(velocity: .slow); moves += 1 }
+        XCTAssertTrue(trip.exists, "no trip form card")
+        trip.tap()
+        let mailFrom = el("panel-source")
+        guard mailFrom.waitForExistence(timeout: 8) else {
+            // a core whose taskEdit didn't keep the source: no From to tap
+            shot("join-from-schoolmail-none")
+            return
+        }
+        XCTAssertTrue(mailFrom.label.contains("School mail"), "From doesn't say School mail: \(mailFrom.label)")
+        shot("join-from-schoolmail")
+        mailFrom.tap()
+        let said = app.staticTexts["School mail opens in Nexus on the laptop."].firstMatch
+        XCTAssertTrue(said.waitForExistence(timeout: 8), "the chip didn't say the laptop opens school mail")
+        XCTAssertTrue(el("panel-title").exists, "the panel closed though nothing opens here")
+        shot("join-from-schoolmail-tapped")
     }
 }

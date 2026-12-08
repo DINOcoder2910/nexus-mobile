@@ -93,4 +93,36 @@ final class DeviceFileTests: XCTestCase {
         XCTAssertNil(DeviceLink.textClip(String(repeating: "x", count: DeviceLink.textMax + 1)))
         XCTAssertEqual(DeviceLink.imageClip(device: "My iPhone", now: now)["file"] as? String, "devices/my-iphone-clip.png")
     }
+
+    func testContinueAPhotoForABoardAndTheRemote() throws {
+        let now = Date()
+        // the laptop's file: what is open there, and an ask for a photo for a board
+        let laptop = DeviceLink.updated(nil, device: "Duo", now: now) { o in
+            o["here"] = DeviceLink.here(kind: "board", path: "classes/chem/Redox.board", title: "Redox", now: now)
+            o["ask"] = ["id": "a1", "at": DropFolder.stamp(now), "kind": "camera", "board": "classes/chem/Redox.board", "title": "Redox"]
+        }
+        let v = try XCTUnwrap(DeviceInfo.parse(Data(laptop.utf8)))
+        XCTAssertEqual(v.here?.path, "classes/chem/Redox.board")
+        XCTAssertEqual(v.here?.title, "Redox")
+        XCTAssertEqual(v.ask?.id, "a1")
+        XCTAssertTrue(DeviceLink.isWithin(v.here!.at, seconds: DeviceLink.hereSeconds, now: now.addingTimeInterval(14 * 60)))
+        XCTAssertFalse(DeviceLink.isWithin(v.here!.at, seconds: DeviceLink.hereSeconds, now: now.addingTimeInterval(16 * 60)))
+        // a path that leaves the folder or points into devices/ is not read
+        XCTAssertFalse(DeviceLink.safePath("../x.board"))
+        XCTAssertFalse(DeviceLink.safePath("devices/duo.device"))
+        XCTAssertFalse(DeviceLink.safePath("/etc/x"))
+        XCTAssertTrue(DeviceLink.safePath("classes/chem/Redox.board"))
+        // the phone's answer and a press on the remote
+        let mine = DeviceLink.updated(nil, device: "My iPhone", now: now) { o in
+            o["photo"] = DeviceLink.photo(ask: "a1", device: "My iPhone", now: now)
+            o["remote"] = DeviceLink.remote("next", to: "Duo", now: now)
+        }
+        let m = try XCTUnwrap(DeviceInfo.parse(Data(mine.utf8)))
+        XCTAssertEqual(m.photoAsk, "a1")
+        let o = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(mine.utf8)) as? [String: Any])
+        XCTAssertEqual((o["photo"] as? [String: Any])?["file"] as? String, "devices/my-iphone-photo.jpg")
+        XCTAssertEqual((o["remote"] as? [String: Any])?["action"] as? String, "next")
+        XCTAssertEqual((o["remote"] as? [String: Any])?["to"] as? String, "Duo")
+        XCTAssertNil(DeviceLink.remote("shutdown", to: "Duo"), "only the laptop's own actions")
+    }
 }

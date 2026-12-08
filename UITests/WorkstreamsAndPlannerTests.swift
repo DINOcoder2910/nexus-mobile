@@ -1,4 +1,4 @@
-// covers: Sources/Screens/{PlannerView,WorkstreamView}.swift, Sources/Shell/{WorkstreamActions,SubjectPage}.swift, Sources/Calendar/CalendarView.swift, NC/{Workstreams,PlannerShow,Planning,CaptureParse}.swift
+// covers: Sources/Screens/{PlannerView,WorkstreamView}.swift, Sources/Shell/{WorkstreamActions,SubjectPage,PersonCard}.swift, Sources/Calendar/CalendarView.swift, NC/{Workstreams,PlannerShow,Planning,CaptureParse,PersonPage}.swift
 import XCTest
 import UIKit
 
@@ -280,6 +280,20 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         XCTAssertTrue(row("session", "College list").exists, "the sample session isn't listed")
         XCTAssertTrue(row("decision", "Apply ED to Columbia").exists, "her decision isn't listed")
         shot("ws-person")
+
+        // where things stand with her, above her sessions: the inbox task waiting on "Lee", her last session, her Brain page
+        let personOwes = row("person-owes", "Recommendation letter")
+        tries = 0
+        while !(personOwes.exists && personOwes.isHittable) && tries < 4 { app.scrollViews.firstMatch.swipeDown(velocity: .slow); tries += 1 }
+        XCTAssertTrue(personOwes.isHittable, "the task waiting on her isn't under Waiting on Ms Lee")
+        // the laptop's heading: "Waiting on Ms Lee" (a title keeps her whole name)
+        XCTAssertTrue(row("person-waiting-head", "Waiting on Ms Lee").exists, "the heading isn't Waiting on Ms Lee")
+        XCTAssertTrue(row("person-last-contact", "9 days ago").exists, "no last contact from her session")
+        XCTAssertTrue(row("person-brain-notes", "Wants drafts two days early").exists, "her Brain notes aren't shown")
+        XCTAssertTrue(row("person-brain-log", "Went through the college list").exists, "her Brain log isn't shown")
+        shot("ws-person-card")
+        tries = 0
+        while !el("new-session").isHittable && tries < 6 { app.scrollViews.firstMatch.swipeUp(velocity: .slow); tries += 1 }
         el("new-session").tap()
         answer("Essays", "Create")
         XCTAssertTrue(app.navigationBars.staticTexts.matching(NSPredicate(format: "label ENDSWITH 'Essays'")).firstMatch.waitForExistence(timeout: 8), "the new session's note didn't open")
