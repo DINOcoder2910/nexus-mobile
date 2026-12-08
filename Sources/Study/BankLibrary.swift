@@ -293,8 +293,10 @@ final class BankLibrary {
             }.value
             switch got {
             case .success(let v):
-                if let w = store.snapshot.workstreams[id] { store.didWrite(touched: [w.folder + "/" + file]) } else { store.didWrite() }
+                if let w = store.snapshot.workstreams[id] { store.didWrite(touched: [w.folder + "/" + file] + (v["action"] == nil ? [] : [NexusStore.actionsFile])) } else { store.didWrite() }
                 self.refresh(id, store: store)
+                // Done, Hard, a reason, a pin: the bar says what it did, with Undo (Actions)
+                store.offerUndo(v) { [weak self] in self?.refresh(id, store: store) }
                 done?(v)
             case .failure(let e):
                 self.problem = "\(failed): \(e)"

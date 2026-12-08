@@ -22,6 +22,7 @@ struct SettingsView: View {
         static let share = "share sheet send"
         static let claude = "claude ai model key api"
         static let duet = "claude duet changes undo changed"
+        static let actions = "actions undo history what i did done hard ticked"
         static let usage = "usage tokens cost spend limit"
         static let chat = "claude chat conversation"
         static let tutor = "tutor study textbooks"
@@ -29,7 +30,7 @@ struct SettingsView: View {
         static let live = "live activity activities lock screen dynamic island timer"
         static let widgets = "widgets home screen"
         static let about = "about version day starts midnight hour install expires reinstall sideloadly"
-        static let all = [folder, shortcuts, notes, sync, laptop, calendar, reminders, share, claude, duet, usage, chat, tutor, recordings, live, widgets, about]
+        static let all = [actions, folder, shortcuts, notes, sync, laptop, calendar, reminders, share, claude, duet, usage, chat, tutor, recordings, live, widgets, about]
     }
     private func shows(_ words: String) -> Bool {
         let q = find.lowercased().split(separator: " ")
@@ -39,6 +40,13 @@ struct SettingsView: View {
     var body: some View {
         let s = store.snapshot
         Form {
+            if shows(W.actions) { Section {
+                NavigationLink { ActionsView() } label: { Label("Actions", systemImage: "arrow.uturn.backward.circle") }
+                    .accessibilityIdentifier("settings-actions")
+            } footer: {
+                Text("What you did on any device (a tick, a question's Done or Hard…) and what Claude did, each with Undo.")
+            } }
+
             if shows(W.folder) { Section {
                 LabeledContent("Folder", value: store.folderName)
                 if s.isDataFolder {
