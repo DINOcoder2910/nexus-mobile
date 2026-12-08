@@ -189,7 +189,9 @@ final class BankTests: XCTestCase {
         XCTAssertTrue(el("bank-pf-origin").label.contains("Past years"), "the Source pill doesn't say what's picked: \(el("bank-pf-origin").label)")
         XCTAssertTrue(el("bank-pf-added").exists, "no Added for the papers")
         // the list draws only the rows on screen, and the papers sit under Working on: scroll to it (Dec 2, PR #89)
-        let atomic = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Mole & Atomic Structure'")).firstMatch
+        // the past year's test is the Kinetics paper; look for its title, not a label (a question row's unit says "Mole & Atomic
+        // Structure" further down, and the old check found that one, Dec 8)
+        let atomic = app.buttons.matching(NSPredicate(format: "identifier == 'bank-paper-title' AND label BEGINSWITH 'Kinetics'")).firstMatch
         var pastSwipes = 0
         while !atomic.exists && pastSwipes < 4 { app.collectionViews.firstMatch.swipeUp(velocity: .slow); pastSwipes += 1 }
         XCTAssertTrue(atomic.waitForExistence(timeout: 5), "the past year's test isn't listed")
