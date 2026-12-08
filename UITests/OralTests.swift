@@ -142,7 +142,10 @@ final class OralTests: XCTestCase {
         if !max.isHittable { reveal(max, "Max field") }
         max.tap(); max.typeText("10")
         shot("pad-oral-add-form")
-        el("oral-i-add").tap()
+        // Max's keyboard can cover Add too (train 4 run 14: no waiting note, the tap missed): bring it clear first
+        let add = el("oral-i-add")
+        if !add.isHittable { reveal(add, "Add button") }
+        add.tap()
         let waiting = el("oral-waiting")
         reveal(waiting, "waiting note")
         XCTAssertTrue(text("Waiting for the laptop").waitForExistence(timeout: 10), "the new recording isn't marked as waiting")
@@ -459,7 +462,10 @@ final class OralPhoneTests: XCTestCase {
         if !max.isHittable { reveal(max, "Max field") }
         max.tap(); max.typeText("10")
         shot("phone-oral-add-form")
-        el("oral-i-add").tap()
+        // Max's keyboard can cover Add too (train 4 run 14: no waiting note, the tap missed): bring it clear first
+        let add = el("oral-i-add")
+        if !add.isHittable { reveal(add, "Add button") }
+        add.tap()
         let waiting = el("oral-waiting")
         reveal(waiting, "waiting note")
         XCTAssertTrue(text("Waiting for the laptop").waitForExistence(timeout: 10), "the new recording isn't marked as waiting")

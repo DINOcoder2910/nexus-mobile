@@ -42,10 +42,17 @@ final class TalkUITests: XCTestCase {
         XCTAssertTrue(said || doing.label.hasPrefix("Claude wants"), "what was said isn't shown")
         shot("talk-ipad-listening")
         // "Go." sends it: the question shows as your message, the change cards come with the answer
-        XCTAssertTrue(app.buttons["change-accept"].firstMatch.waitForExistence(timeout: 30), "no change card after go")
-        let waits = NSPredicate(format: "label BEGINSWITH 'Claude wants to'")
-        XCTAssertTrue(app.staticTexts.containing(waits).firstMatch.waitForExistence(timeout: 15), "the strip doesn't say what waits")
-        shot("talk-ipad-waiting")
+        // the demo's "accept all" can follow so fast that the card is already Saved when we look (train 4 run 14): either will do
+        let pending = app.buttons["change-accept"].firstMatch
+        let saved = app.buttons["change-undo"].firstMatch
+        var looked = 0
+        while !(pending.exists || saved.exists) && looked < 30 { sleep(1); looked += 1 }
+        XCTAssertTrue(pending.exists || saved.exists, "no change card after go")
+        if pending.exists {
+            let waits = NSPredicate(format: "label BEGINSWITH 'Claude wants to'")
+            XCTAssertTrue(app.staticTexts.containing(waits).firstMatch.waitForExistence(timeout: 15), "the strip doesn't say what waits")
+            shot("talk-ipad-waiting")
+        }
         // "Accept all." said: every card accepted
         XCTAssertTrue(app.buttons["change-undo"].firstMatch.waitForExistence(timeout: 20), "accept all didn't accept")
         XCTAssertFalse(app.buttons["change-accept"].firstMatch.exists, "a card still waits")

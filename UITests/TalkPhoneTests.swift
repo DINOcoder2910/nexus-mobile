@@ -37,10 +37,17 @@ final class TalkPhoneTests: XCTestCase {
         talk.tap()
         XCTAssertTrue(el("talk-said").waitForExistence(timeout: 8), "what was said isn't shown")
         shot("phone-talk-listening")
-        XCTAssertTrue(app.buttons["change-accept"].firstMatch.waitForExistence(timeout: 30), "no change card after go")
-        let waits = NSPredicate(format: "label BEGINSWITH 'Claude wants to'")
-        XCTAssertTrue(app.staticTexts.containing(waits).firstMatch.waitForExistence(timeout: 15), "the strip doesn't say what waits")
-        shot("phone-talk-waiting")
+        // the demo's "accept all" can follow so fast that the card is already Saved when we look (train 4 run 14): either will do
+        let pending = app.buttons["change-accept"].firstMatch
+        let saved = app.buttons["change-undo"].firstMatch
+        var looked = 0
+        while !(pending.exists || saved.exists) && looked < 30 { sleep(1); looked += 1 }
+        XCTAssertTrue(pending.exists || saved.exists, "no change card after go")
+        if pending.exists {
+            let waits = NSPredicate(format: "label BEGINSWITH 'Claude wants to'")
+            XCTAssertTrue(app.staticTexts.containing(waits).firstMatch.waitForExistence(timeout: 15), "the strip doesn't say what waits")
+            shot("phone-talk-waiting")
+        }
         XCTAssertTrue(app.buttons["change-undo"].firstMatch.waitForExistence(timeout: 20), "accept all didn't accept")
         shot("phone-talk-accepted")
         el("talk-stop").tap()
