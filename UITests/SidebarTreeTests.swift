@@ -187,6 +187,8 @@ final class SidebarTreeTests: XCTestCase {
         let back = app.buttons["notebook-back"].firstMatch
         let there = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == 'A Kinematics'"), object: back)
         XCTAssertEqual(XCTWaiter().wait(for: [there], timeout: 20), .completed, "Where you were didn't go to A Kinematics")
+        // Where you were opens the notebook's page, which puts the board away (train 4 run 14): open it again for Show where it is
+        openFromSidebar("Velocity")
         tapAllCrumb()
         XCTAssertTrue(here.waitForExistence(timeout: 20), "the full list without Show where it is")
         here.tap()

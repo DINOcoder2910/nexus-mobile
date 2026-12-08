@@ -55,7 +55,10 @@ final class RoundsPadTests: XCTestCase {
         XCTAssertTrue(row.exists, "no Time row")
         row.tap()
         let start = app.buttons["time-start"].firstMatch
-        XCTAssertTrue(start.waitForExistence(timeout: 10), "the Time screen offers no Start on today's tasks")
+        // the week's head grew (study streak, train 4): the Start rows can sit below the fold, unbuilt, so scroll to them
+        var swipes = 0
+        while !start.waitForExistence(timeout: swipes == 0 ? 10 : 2) && swipes < 5 { app.swipeUp(velocity: .slow); swipes += 1 }
+        XCTAssertTrue(start.exists, "the Time screen offers no Start on today's tasks")
         shot("rounds-time")
         start.tap()
         XCTAssertTrue(app.buttons["time-start"].firstMatch.waitForNonExistence(timeout: 5), "the Start list stays while a timer runs")

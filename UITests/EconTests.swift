@@ -242,6 +242,13 @@ final class EconTests: XCTestCase {
         if hide.exists { hide.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(1) }
         let undo = app.buttons["Undo"].firstMatch
         XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo after fixing a score")
+        // train 4 run 14: the bar read y 930 on an 834-high screen (still riding above a keyboard going away): wait for it to land
+        var settle = 0
+        while !(undo.frame.maxY <= app.frame.maxY && undo.isHittable) && settle < 6 {
+            let hideKeys = app.keyboards.buttons["Hide keyboard"].firstMatch
+            if hideKeys.exists { hideKeys.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+            sleep(1); settle += 1
+        }
         undo.tap()
         XCTAssertTrue(el("gr-fixed").waitForNonExistence(timeout: 10), "Undo left the fix on")
         tap("gr-hide", "no Hide it", in: list)
