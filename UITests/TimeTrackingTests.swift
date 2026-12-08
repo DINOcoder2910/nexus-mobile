@@ -137,6 +137,7 @@ class TimeTrackingTests: XCTestCase {
         if link.exists && link.isHittable {
             link.tap()
             XCTAssertTrue(app.switches["focus-shortcuts"].firstMatch.waitForExistence(timeout: 5), "the Focus setup page didn't open")
+            XCTAssertTrue(app.switches["focus-every-timer"].firstMatch.exists, "no Every timer switch")
             shot("time-8-focus-setup")
             app.navigationBars.buttons.firstMatch.tap()
             sleep(1)
@@ -159,6 +160,35 @@ class TimeTrackingTests: XCTestCase {
         while !note.waitForExistence(timeout: 2) && down < 5 { app.swipeUp(); down += 1 }
         XCTAssertTrue(note.exists, "the note isn't on the session")
         shot("time-10-focus-noted")
+    }
+
+    /// A running timer is in sight everywhere (Dec 8 2026): on the iPad, with the sidebar (and its timer row) hidden, it floats at the
+    /// foot as on the iPhone; nexus://time (the ping a laptop timer sends to the phone) opens the Time screen.
+    func testTimerInSightEverywhere() {
+        XCTAssertTrue(app.staticTexts["Redox worksheet"].firstMatch.waitForExistence(timeout: 20), "Today isn't up")
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let ask = springboard.alerts.firstMatch
+        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        sleep(2)
+        if !phone {
+            var hidden = false
+            for name in ["ToggleSidebar", "Hide Sidebar"] where !hidden {
+                let b = app.buttons[name].firstMatch
+                if b.exists && b.isHittable { b.tap(); hidden = true }
+            }
+            XCTAssertTrue(hidden, "no button hides the sidebar")
+            sleep(2)
+            let stops = app.buttons.matching(NSPredicate(format: "label == %@", "Stop the timer")).allElementsBoundByIndex
+            var seen = false
+            for b in stops where b.isHittable { seen = true }
+            XCTAssertTrue(seen, "no timer in sight with the sidebar hidden")
+            shot("time-11-no-sidebar")
+        }
+        app.open(URL(string: "nexus://time")!)
+        let open = springboard.buttons["Open"].firstMatch
+        if open.waitForExistence(timeout: 3) { open.tap() }
+        XCTAssertTrue(app.staticTexts["time-hero"].firstMatch.waitForExistence(timeout: 10), "nexus://time didn't open the Time screen")
+        shot("time-12-from-ping")
     }
 }
 

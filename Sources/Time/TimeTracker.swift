@@ -136,7 +136,7 @@ final class TimeTracker {
         let rel = TimeLog.file(device: Self.device, start: at)
         edit(rel, store: store) { TimeLog.append($0, device: Self.device, e) }
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        if goal != nil { FocusMode.runShortcut(on: true) }
+        if FocusMode.counts(goal: goal) { FocusMode.runShortcut(on: true) }
     }
 
     /// A timer on a subject with words, or on words only (a study group's session joined in Messages), a focus of `goal` minutes:
@@ -152,14 +152,14 @@ final class TimeTracker {
         let e = TimeLog.Entry(task: task, title: title, start: TimeLog.stamp(at), goal: goal)
         edit(TimeLog.file(device: Self.device, start: at), store: store) { TimeLog.append($0, device: Self.device, e) }
         UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        if goal != nil { FocusMode.runShortcut(on: true) }
+        if FocusMode.counts(goal: goal) { FocusMode.runShortcut(on: true) }
     }
 
     /// Stops every timer that runs (Undo on the bar: it runs on).
     func stop(store: NexusStore) {
         let list = running
         guard let first = list.first else { return }
-        let wasFocus = focus != nil
+        let wasFocus = focus != nil || FocusMode.everyTimer
         defer { if wasFocus { FocusMode.runShortcut(on: false) } }
         let seconds: TimeInterval = first.seconds()
         let words = TimeLog.spent(seconds)
@@ -283,7 +283,7 @@ final class TimeTracker {
         var x = e
         x.goal = minutes > 0 ? minutes : nil
         guard put(e, x, store: store) else { return }
-        if (e.goal == nil) != (x.goal == nil) { FocusMode.runShortcut(on: x.goal != nil) }
+        if (e.goal == nil) != (x.goal == nil) && !FocusMode.everyTimer { FocusMode.runShortcut(on: x.goal != nil) }
     }
 
     /// What was done in a session, kept on its line.
