@@ -101,6 +101,7 @@ final class IdeasModel {
     }
     func rename(_ x: Idea, _ title: String) { save(Ideas.rename(items, x.id, title, now: now), message: "Renamed") }
     func me(_ x: Idea) { save(Ideas.setWho(items, x.id, "me", now: now), message: x.who == "me" ? "Undecided: \(x.shownTitle)" : "Yours: \(x.shownTitle)") }
+    func unclear(_ x: Idea) { save(Ideas.setWho(items, x.id, "unclear", now: now), message: x.who == "unclear" ? "Undecided: \(x.shownTitle)" : "Owner unclear: \(x.shownTitle)") }
     func tick(_ x: Idea) { save(Ideas.tick(items, x.id, today: today, now: now), message: x.done == nil ? "Done: \(x.shownTitle)" : "Not done: \(x.shownTitle)") }
     func remove(_ x: Idea) { save(Ideas.remove(items, x.id), message: "Removed “\(x.shownTitle)”") }
     func unmerge(_ x: Idea) { save(Ideas.unmerge(items, x.id, now: now), message: "On its own again") }
@@ -126,6 +127,8 @@ final class IdeasModel {
     func claude(_ x: Idea) {
         if working.contains(x.id) { return }
         if x.who == "claude" && x.sent != nil { save(Ideas.setWho(items, x.id, nil, now: now), message: "Undecided: \(x.shownTitle)"); return }
+        // an ask on Roadmap (its owner unclear, say): the Claudes that build it take it, nothing starts here
+        if Roadmap.status(x) != nil { save(Ideas.setWho(items, x.id, "claude", now: now), message: x.who == "claude" ? "Undecided: \(x.shownTitle)" : "For Claude: \(x.shownTitle)"); return }
         if Ideas.goesToDoor(x) {
             save(Ideas.setWho(items, x.id, "claude", now: now), message: "For Claude: send it from Ideas on the laptop, where changes to Nexus are made")
             return

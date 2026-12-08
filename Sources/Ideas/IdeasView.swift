@@ -206,7 +206,7 @@ struct IdeasView: View {
             if model.working.contains(x.id) { f.append("Claude is working on it…") }
             else if let s = x.sent { f.append(Ideas.goesToDoor(x) ? "Sent to the change door \(s)" : "Claude worked on it \(s)") }
             else { f.append(Ideas.goesToDoor(x) ? "For Claude: send it from the laptop" : "For Claude") }
-        } else if x.who == "me" { f.append("Yours") }
+        } else if x.who == "me" { f.append("Yours") } else if x.who == "unclear" { f.append("Owner unclear: pick Claude or Me") }
         if let k = x.kind, let l = Ideas.kindLabel[k] { f.append(l) }
         if let sc = x.screen { f.append("on \(sc)") } // app feedback: the screen it was sent from
         if let from = x.from, from != Device.name { f.append("from \(from)") }
@@ -217,6 +217,7 @@ struct IdeasView: View {
         HStack(spacing: 2) {
             pick("Claude", on: x.who == "claude", tint: Theme.claude) { model.claude(x) }
             pick("Me", on: x.who == "me", tint: .primary) { model.me(x) }
+            pick("Unclear", on: x.who == "unclear", tint: .orange) { model.unclear(x) }
         }
         .padding(2)
         .background(Color.secondary.opacity(0.12), in: Capsule())
