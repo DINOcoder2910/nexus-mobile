@@ -35,7 +35,9 @@ final class TutorPanelTests: XCTestCase {
         XCTAssertTrue(make.waitForExistence(timeout: 10), "no New notebook… row")
         make.tap()
         let alert = app.alerts.firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        // train 7 run 5 (slow simulator): the first tap opened no name alert: tap once more
+        if !alert.waitForExistence(timeout: 5) { make.tap() }
+        XCTAssertTrue(alert.waitForExistence(timeout: 10), "New notebook… opened no name alert")
         alert.textFields.firstMatch.typeText(notebook)
         alert.buttons["Make"].tap()
         // the sidebar is scrolled to its foot for New notebook…, and a name early in the alphabet ("Maths check") lands above
