@@ -543,6 +543,15 @@ struct TimeView: View {
         } header: { Text("Start studying") }
     }
 
+    /// Under a running timer: its task's class, or for study time (Start studying, a group's session) the class it counts toward.
+    static func placeWords(_ c: TimeLog.Entry, _ store: NexusStore) -> String {
+        if let t = store.task(c.task) { return store.workstreamName(t) }
+        guard c.task.hasPrefix(TimeTracker.study) else { return "not in the folder any more" }
+        let id = String(c.task.dropFirst(TimeTracker.study.count))
+        guard !id.isEmpty else { return "study time" }
+        return store.snapshot.workstreams[id]?.name ?? "study time"
+    }
+
     private func startStudy(_ title: String, subject: String?, goal: Int?) {
         guard !title.isEmpty else { return }
         tracker.start(title: title, goal: goal, subject: subject, store: store)
@@ -559,7 +568,7 @@ struct TimeView: View {
                     Text(tracker.title(c, in: store.snapshot)).font(.nx(.headline)).lineLimit(1).foregroundStyle(.primary)
                 }
                 .buttonStyle(.plain)
-                Text(store.task(c.task).map { store.workstreamName($0) } ?? "not in the folder any more")
+                Text(Self.placeWords(c, store))
                     + Text(c.device != TimeTracker.device ? " · started on \(TimeLog.deviceWords(c.device))" : "")
             }
             .font(.nx(.caption)).foregroundStyle(.secondary)

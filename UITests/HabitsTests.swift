@@ -132,12 +132,14 @@ extension HabitsPadTests {
 
     /// The evening check-in on Close the day (typed here; Talk is the microphone) writes the day up, ticks the habit Claude
     /// heard and takes it all back with Undo; the week's report card in Close the week shows the habit (-NexusClaudeDemo).
+    /// It adds Stretch, not Drink water: the simulator keeps the folder between tests, and testHabitsStarterPressesAndSleep needs
+    /// Drink water still a starter.
     func testCheckInAndReportCard() {
         go("habits", "go-p-habits")
-        let starter = app.buttons.matching(identifier: "habit-starter").matching(NSPredicate(format: "label CONTAINS %@", "Drink water")).firstMatch
-        XCTAssertTrue(starter.waitForExistence(timeout: 10), "no Drink water starter on an empty Habits")
+        let starter = app.buttons.matching(identifier: "habit-starter").matching(NSPredicate(format: "label CONTAINS %@", "Stretch")).firstMatch
+        XCTAssertTrue(starter.waitForExistence(timeout: 10), "no Stretch starter on Habits")
         starter.tap()
-        XCTAssertTrue(app.buttons["habit-press-drink-water"].firstMatch.waitForExistence(timeout: 10), "Drink water didn't become a habit")
+        XCTAssertTrue(app.buttons["habit-press-stretch"].firstMatch.waitForExistence(timeout: 10), "Stretch didn't become a habit")
         go("today", "go-p-today")
         let open = el("shutdown-open")
         reach(open, inside: "today-list", "the Tomorrow card has no Close the day")
@@ -150,7 +152,7 @@ extension HabitsPadTests {
         let answer = el("checkin-a")
         XCTAssertTrue(answer.waitForExistence(timeout: 5), "Check in didn't ask its first question")
         answer.tap()
-        answer.typeText("Did the redox questions and drank water")
+        answer.typeText("Did the redox questions and stretched")
         shot("checkin-question")
         for _ in 0..<3 {
             let next = app.buttons["checkin-next"].firstMatch
@@ -162,7 +164,7 @@ extension HabitsPadTests {
         finish.tap()
         let summary = el("checkin-summary")
         XCTAssertTrue(summary.waitForExistence(timeout: 15), "the day wasn't written up")
-        let ticked = el("checkin-done").staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Drink water")).firstMatch
+        let ticked = el("checkin-done").staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Stretch")).firstMatch
         XCTAssertTrue(ticked.waitForExistence(timeout: 5), "the check-in didn't tick the habit Claude heard")
         shot("checkin-done")
 
@@ -171,7 +173,7 @@ extension HabitsPadTests {
         XCTAssertTrue(el("review-sum").waitForExistence(timeout: 20), "Close the week didn't open")
         let card = el("rc-habits")
         reach(card, inside: "review-sum", "the report card has no Habits and sleep")
-        XCTAssertTrue(card.staticTexts["Drink water"].firstMatch.waitForExistence(timeout: 5), "the report card doesn't list the habit")
+        XCTAssertTrue(card.staticTexts["Stretch"].firstMatch.waitForExistence(timeout: 5), "the report card doesn't list the habit")
         shot("report-card")
         el("review-done-button").tap()
 
@@ -195,6 +197,7 @@ extension HabitsPadTests {
         let stop = app.buttons["time-stop"].firstMatch
         XCTAssertTrue(stop.waitForExistence(timeout: 8), "Start studying didn't start a timer")
         XCTAssertTrue(app.staticTexts["Redox past paper"].firstMatch.waitForExistence(timeout: 5), "the running timer isn't the words typed")
+        XCTAssertFalse(app.staticTexts["not in the folder any more"].exists, "study time reads as a task that is gone")
         shot("time-study-running")
         stop.tap()
     }

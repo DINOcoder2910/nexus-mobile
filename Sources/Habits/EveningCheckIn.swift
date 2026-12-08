@@ -186,7 +186,7 @@ struct EveningCheckIn: View {
             let reply: String
             if ClaudeDemo.active {
                 try? await Task.sleep(for: .milliseconds(400))
-                reply = CheckInWords.demoReply(habits.first?.id)
+                reply = CheckInWords.demoReply(habits.last?.id)
             } else {
                 BackendClaude.install()
                 reply = try await BackendClaude.ask(system: CheckInWords.system, content: [.text(prompt)], model: "sonnet", maxTokens: 1500).0
@@ -349,7 +349,7 @@ enum CheckInWords {
         }
     }
 
-    /// The UI check's Claude (-NexusClaudeDemo): a short day, the first habit kept, one thing for tomorrow and one idea.
+    /// The UI check's Claude (-NexusClaudeDemo): a short day, the newest habit kept, one thing for tomorrow and one idea.
     static func demoReply(_ habit: String?) -> String {
         let h = habit.map { "[{\"id\": \"\($0)\", \"value\": 1}]" } ?? "[]"
         return """
