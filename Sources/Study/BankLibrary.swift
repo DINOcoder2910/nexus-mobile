@@ -39,6 +39,8 @@ final class BankLibrary {
         /// a printout's notebook and folders ("Chemistry HL › Notes"), a copy's first path, hidden or no question numbers
         var whereOn: String?
         var duplicate: Bool = false
+        /// the day it went into the bank (bank.rs `paper_added`: its first sort, else the file's day), YYYY-MM-DD
+        var added: String?
         var hidden: Bool { facts["hidden"]?.bool == true || facts["noQuestions"]?.bool == true || duplicate }
         var id: String { path }
         var isPdf: Bool { path.lowercased().hasSuffix(".pdf") }
@@ -53,6 +55,7 @@ final class BankLibrary {
             covers = v["covers"]?.array?.compactMap(\.string) ?? []
             whereOn = v["where"]?.string
             if let d = v["duplicateOf"], d != .null { duplicate = true }
+            added = v["added"]?.string
             let u = v["unit"]
             unit = u?["label"]?.string ?? u?.string
             markscheme = v["markscheme"]?.string
@@ -360,6 +363,23 @@ final class BankLibrary {
         }
     }
 
+    /// Sort all (Dec 8): every paper not sorted yet, one after another, each as Sort it does; Stop ends it after the one sorting.
+    private(set) var sortingAll: (done: Int, of: Int)?
+    func sortAll(_ store: NexusStore, _ id: String, papers: [String]) {
+        guard sortingAll == nil, !papers.isEmpty else { return }
+        sortingAll = (0, papers.count)
+        Task { @MainActor in
+            for (i, p) in papers.enumerated() {
+                guard sortingAll != nil else { break }
+                sortingAll = (i, papers.count)
+                sort(store, id, paper: p)
+                while busy[p] != nil { try? await Task.sleep(for: .milliseconds(400)) }
+            }
+            sortingAll = nil
+        }
+    }
+    func stopSortAll() { sortingAll = nil }
+
     /// Claude writes a markscheme for a paper with none (bank.rs `bankMarkscheme`, mswrite.rs), saved beside it as
     /// "<paper> markscheme.pdf" and labelled as Claude's.
     func writeMarkscheme(_ store: NexusStore, _ id: String, paper: String) {
@@ -439,13 +459,20 @@ struct BankFilter: Equatable, Hashable {
     /// the laptop's rarer filters (Bank.tsx More filters): the paper's number, worked examples, calculator, the exam-pace clock
     /// (over, within, none), and marked on or before a day (YYYY-MM-DD)
     var paperNo = "", worked = "", gdc = "", pace = "", markedBefore = ""
+    /// Added (Dec 8): the span picked (BankAdded's ids) and the days it filters on (YYYY-MM-DD, either end)
+    var added = "", addedFrom = "", addedTo = ""
+    /// the pick lists on All (AND) instead of Any ("unit|origin"), and "any" to keep what passes any one filter (bank.rs `keep`)
+    var all = "", match = ""
     var any: Bool { !"\(find)\(picked)".isEmpty }
     /// every pick list's value together (empty when nothing is picked but maybe the words)
-    var picked: String { "\(unit)\(type)\(command)\(mark)\(written)\(difficulty)\(origin)\(level)\(paperNo)\(worked)\(gdc)\(pace)\(markedBefore)" }
+    var picked: String { "\(unit)\(type)\(command)\(mark)\(written)\(difficulty)\(origin)\(level)\(paperNo)\(worked)\(gdc)\(pace)\(markedBefore)\(addedFrom)\(addedTo)" }
+    /// how many filters are set (Match all / any shows from two)
+    var setCount: Int { [unit, type, command, mark, written, difficulty, origin, level, paperNo, worked, gdc, pace, markedBefore, addedFrom + addedTo].filter { !$0.isEmpty }.count }
     var json: [(String, JSONValue)] {
         let all: [(String, String)] = [("find", find), ("unit", unit), ("type", type), ("command", command), ("mark", mark), ("written", written),
                                        ("difficulty", difficulty), ("origin", origin), ("level", level), ("paper", paper), ("paperNo", paperNo),
-                                       ("worked", worked), ("gdc", gdc), ("pace", pace), ("markedBefore", markedBefore)]
+                                       ("worked", worked), ("gdc", gdc), ("pace", pace), ("markedBefore", markedBefore),
+                                       ("addedFrom", addedFrom), ("addedTo", addedTo), ("all", self.all), ("match", match)]
         return all.filter { !$0.1.isEmpty }.map { ($0.0, .string($0.1)) }
     }
 }
@@ -454,7 +481,10 @@ struct BankFilter: Equatable, Hashable {
 /// whether it has a markscheme, its syllabus; and the words of its name.
 struct PaperFilter: Equatable, Hashable {
     var find = "", origin = "", kind = "", unit = "", level = "", ms = "", era = ""
-    var any: Bool { !(find + origin + kind + unit + level + ms + era).isEmpty }
+    /// Added, Any / All per list and Match any, as BankFilter's
+    var added = "", addedFrom = "", addedTo = "", all = "", match = ""
+    var any: Bool { !(find + origin + kind + unit + level + ms + era + addedFrom + addedTo).isEmpty }
+    var setCount: Int { [origin, kind, unit, level, ms, era, addedFrom + addedTo].filter { !$0.isEmpty }.count }
 
     /// a unit code and a code a paper covers are the same unit, or one is inside the other ("R3.2" and "R3.2.1")
     static func sameUnit(_ u: String, _ c: String) -> Bool { c == u || c.hasPrefix(u + ".") || u.hasPrefix(c + ".") }
@@ -462,13 +492,26 @@ struct PaperFilter: Equatable, Hashable {
     func keeps(_ p: BankLibrary.Paper) -> Bool {
         let f = find.trimmingCharacters(in: .whitespaces).lowercased()
         if !f.isEmpty && !"\(p.title) \(p.whereOn ?? "") \(p.unit ?? "")".lowercased().contains(f) { return false }
-        // each list's choices joined by "|": a paper passes a list when it matches any of them
-        func any(_ v: String, _ ok: (String) -> Bool) -> Bool { v.isEmpty || v.split(separator: "|").contains { ok(String($0)) } }
-        return any(origin) { p.origin.contains($0) } && any(kind) { p.kind == $0 }
-            && any(unit) { u in p.covers.contains { Self.sameUnit(u, $0) } }
-            && any(level) { (p.level ?? "").contains($0) }
-            && any(ms) { $0 == "with" ? p.markscheme != nil : p.markscheme == nil }
-            && any(era) { $0 == "unknown" ? p.era == nil : p.era == $0 }
+        // each list's choices joined by "|": a paper passes a list when it matches any of them (all of them on All), and the
+        // filters set when it passes all of them (any one on Match any), as the laptop's Bank.tsx `keepPaper`
+        let allOf = all.split(separator: "|").map(String.init)
+        var got: [Bool] = []
+        func list(_ k: String, _ v: String, _ ok: (String) -> Bool) {
+            guard !v.isEmpty else { return }
+            let picks = v.split(separator: "|").map(String.init)
+            got.append(allOf.contains(k) ? picks.allSatisfy(ok) : picks.contains(where: ok))
+        }
+        list("origin", origin) { p.origin.contains($0) }
+        list("kind", kind) { p.kind == $0 }
+        list("unit", unit) { u in p.covers.contains { Self.sameUnit(u, $0) } }
+        list("level", level) { (p.level ?? "").contains($0) }
+        list("ms", ms) { $0 == "with" ? p.markscheme != nil : p.markscheme == nil }
+        list("era", era) { $0 == "unknown" ? p.era == nil : p.era == $0 }
+        if !addedFrom.isEmpty || !addedTo.isEmpty {
+            let a = p.added ?? ""
+            got.append(!a.isEmpty && (addedFrom.isEmpty || a >= addedFrom) && (addedTo.isEmpty || a <= addedTo))
+        }
+        return match == "any" ? got.isEmpty || got.contains(true) : !got.contains(false)
     }
 }
 
@@ -495,6 +538,8 @@ struct BankRow: Identifiable, Equatable {
     var to: (page: Int, y: Double)?
     /// sorted by question number or unit: its number, or its unit's code ("" for none)
     var group: String?
+    /// the day it went into the bank (marked on a board: that day; else its paper's), YYYY-MM-DD
+    var added: String?
     var id: String { paper + "#" + q }
 
     static func == (a: BankRow, b: BankRow) -> Bool {
@@ -522,6 +567,7 @@ struct BankRow: Identifiable, Equatable {
         from = BankLibrary.pageSpot(v["from"])
         to = BankLibrary.pageSpot(v["to"])
         group = v["group"]?.string
+        added = v["added"]?.string
     }
 
     var topics: [String] { sort["topics"]?.array?.compactMap(\.string) ?? [] }

@@ -173,27 +173,37 @@ final class BankTests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Go on at'")).firstMatch.exists,
                       "the pinned Acids paper has no Go on at its bookmark")
 
-        // finding papers: the papers' Filters sheet (every list open, a choice tapped on and off, Dec 6), where each is from
-        // (read off its folder and name), here the old-syllabus test from a past year
-        tap("bank-pfilters", "no Filters for the papers")
+        // finding papers: the filters right on the page (Dec 8, no sheet): Source picked from its pill's menu (it stays open for
+        // more), where each is from read off its folder and name; here the old-syllabus test from a past year
+        // a pill's menu stays open for more picks: Escape closes it (a tap at a point isn't turned with the landscape iPad)
+        func closeMenu() { app.typeKey(XCUIKeyboardKey.escape, modifierFlags: []); sleep(1) }
+        tap("bank-pf-origin", "no Source pill for the papers")
         let past = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Past years'")).firstMatch
-        XCTAssertTrue(past.waitForExistence(timeout: 5), "the papers' Filters sheet has no Past years' school tests")
-        XCTAssertTrue(el("bank-popt-quick-ms").exists, "the papers' Filters sheet has no quick picks")
+        XCTAssertTrue(past.waitForExistence(timeout: 5), "the papers' Source has no Past years' school tests")
+        XCTAssertTrue(el("bank-pf-quick-ms").exists, "the papers' quick picks aren't on the page")
         past.tap()
-        XCTAssertTrue(app.staticTexts["1 picked"].waitForExistence(timeout: 5), "Where it's from doesn't say 1 picked")
-        shot("pad-bank-papers-filter-sheet")
-        tap("bank-popt-show", "the papers' Filters sheet has no Show")
         sleep(1)
-        let pastChip = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'bank-popt-on-origin-'")).firstMatch
-        XCTAssertTrue(pastChip.waitForExistence(timeout: 5), "no chip under Find a paper for the picked Where it's from")
-        sleep(1)
+        shot("pad-bank-papers-source-menu")
+        closeMenu()
+        XCTAssertTrue(el("bank-pf-origin").label.contains("Past years"), "the Source pill doesn't say what's picked: \(el("bank-pf-origin").label)")
+        XCTAssertTrue(el("bank-pf-added").exists, "no Added for the papers")
         // the list draws only the rows on screen, and the papers sit under Working on: scroll to it (Dec 2, PR #89)
         let atomic = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Mole & Atomic Structure'")).firstMatch
         var pastSwipes = 0
         while !atomic.exists && pastSwipes < 4 { app.collectionViews.firstMatch.swipeUp(velocity: .slow); pastSwipes += 1 }
         XCTAssertTrue(atomic.waitForExistence(timeout: 5), "the past year's test isn't listed")
+        // each paper shows its first page; Peek shows its first pages without opening it
+        XCTAssertTrue(el("bank-paper-thumb").waitForExistence(timeout: 5), "a paper has no first page on its row")
         shot("pad-bank-papers-past-tests")
-        tap("bank-popt-on-clear", "no Clear all under the papers' filters")
+        tap("bank-paper-peek", "a paper has no Peek")
+        XCTAssertTrue(el("bank-paper-peek-pages").waitForExistence(timeout: 10), "Peek didn't show the paper's pages")
+        shot("pad-bank-paper-peek")
+        let away = app.otherElements["PopoverDismissRegion"]
+        if away.exists { away.tap() } else { closeMenu() }
+        XCTAssertFalse(el("bank-paper-peek-pages").waitForExistence(timeout: 2), "Peek didn't close")
+        sleep(1)
+        for _ in 0..<pastSwipes { app.collectionViews.firstMatch.swipeDown(velocity: .slow) }
+        tap("bank-pf-clear", "no Clear beside the papers' filters")
         sleep(1)
 
         // a paper not sorted yet sorts here, and one with no markscheme gets one written here: no laptop needed (Dec 4). Not tapped:
@@ -210,18 +220,35 @@ final class BankTests: XCTestCase {
         for _ in 0..<(sortSwipes + 1) { app.collectionViews.firstMatch.swipeDown(velocity: .slow) }
         sleep(1)
 
-        // a filter: only what is marked Review later
-        // (the questions' Filters sheet: its quick pick, then the list behind it shows only those, with a chip to take it off)
-        tap("bank-filters", "no Filters for the questions")
-        tap("bank-opt-quick-review", "the questions' Filters sheet has no Review later quick pick")
-        XCTAssertTrue(el("bank-opt-mark-review").waitForExistence(timeout: 5), "the Filters sheet has no Marked list")
-        XCTAssertTrue(el("bank-opt-pace-over").exists, "the Filters sheet has no Timed list (the laptop's More filters)")
-        shot("pad-bank-filter-sheet")
-        tap("bank-opt-show", "the questions' Filters sheet has no Show")
+        // the questions' filters on the page (Dec 8): a quick pick, two units with Any / All beside them (OR / AND), Match all /
+        // Match any once two filters are set, and Added
+        tap("bank-f-quick-review", "no Review later quick pick on the page")
         sleep(1)
-        XCTAssertTrue(el("bank-opt-on-mark-review").waitForExistence(timeout: 5), "no Review later chip under Find a question")
+        XCTAssertTrue(el("bank-f-mark").label.contains("Review later"), "the Marked pill doesn't say Review later: \(el("bank-f-mark").label)")
+        XCTAssertTrue(el("bank-f-pace").exists, "no Timed pill (the laptop's More filters) on the page")
         shot("pad-bank-filter-review")
-        tap("bank-opt-on-clear", "no Clear all under the questions' filters")
+        tap("bank-f-unit", "no Unit pill")
+        let unitPicks = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'bank-f-unit-'"))
+        XCTAssertTrue(unitPicks.firstMatch.waitForExistence(timeout: 5), "the Unit pill's menu has no units")
+        unitPicks.element(boundBy: 0).tap()
+        sleep(1)
+        unitPicks.element(boundBy: 1).tap()
+        sleep(1)
+        closeMenu()
+        let anyAll = el("bank-f-unit-anyall")
+        XCTAssertTrue(anyAll.waitForExistence(timeout: 5), "two units picked, but no Any / All beside the Unit pill")
+        XCTAssertEqual(anyAll.value as? String, "Any", "two units start on Any (OR)")
+        anyAll.tap()
+        sleep(1)
+        XCTAssertEqual(el("bank-f-unit-anyall").value as? String, "All", "Any / All didn't switch to All (AND)")
+        XCTAssertTrue(el("bank-f-match").exists, "two filters set, but no Match all / Match any")
+        shot("pad-bank-filters-any-all")
+        tap("bank-f-added", "no Added pill")
+        tap("bank-f-added-7", "Added has no Last week")
+        sleep(1)
+        XCTAssertTrue(el("bank-f-added").label.contains("Last week"), "the Added pill doesn't say Last week: \(el("bank-f-added").label)")
+        shot("pad-bank-filters-added")
+        tap("bank-f-clear", "no Clear beside the questions' filters")
         sleep(1)
 
         // the questions of every paper by question number (every question 1 under one heading), then by unit in the syllabus' order
