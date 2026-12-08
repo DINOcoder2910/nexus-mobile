@@ -68,6 +68,8 @@ struct NexusMobileApp: App {
         await sync.backgroundCycle(AppServices.store)
         AppServices.store.reloadIfChanged()
         reminders.reschedule()
+        // a Live Activity already on the Lock Screen takes a timer started on the laptop now (iOS lets it be updated, not started, from here)
+        LiveActivities.shared.apply()
     }
 }
 
@@ -443,6 +445,8 @@ struct RootView: View {
             if store.task(id) != nil { store.openTaskId = id }
         case "recordings": screen = .recordings
         case "today": screen = .today
+        // the phone's ping for a timer started on the laptop (nexus devices.rs): opening Nexus puts it on the Lock Screen
+        case "time": screen = .time
         // the Planner's and the Calendar's Lanes | Time | Agenda switch (PlanSwitch)
         case "planner": screen = .planner
         case "calendar": screen = .calendar
@@ -492,6 +496,18 @@ struct RootView: View {
                 FeedbackButton(size: 44) { store.feedback = .init(screen: (top ?? .today).feedbackName(store)) }
                     .padding(.trailing, 20)
                     .padding(.bottom, store.toast == nil ? 20 : 84)
+                    .animation(.snappy, value: store.toast == nil)
+            }
+        }
+        // the running timer over a board or any screen while the sidebar (its timer row) is hidden, as on the iPhone (Dec 8 2026)
+        .overlay(alignment: .bottomLeading) {
+            let top = detailPath.last ?? screen
+            if columns == .detailOnly && store.snapshot.isDataFolder && TimeTracker.shared.current != nil && top != .claude {
+                RunningTimerPill()
+                    .frame(maxWidth: 360, alignment: .leading)
+                    .padding(.leading, 20)
+                    .padding(.bottom, store.toast == nil ? 20 : 84)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
                     .animation(.snappy, value: store.toast == nil)
             }
         }

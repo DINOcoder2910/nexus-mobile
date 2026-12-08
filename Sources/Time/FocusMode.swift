@@ -13,12 +13,14 @@ import NexusCore
 /// The running focus is mirrored here in the app's defaults, so the intent answers at once without reading the folder.
 enum FocusMode {
     static let onKey = "focus.on", untilKey = "focus.until", titleKey = "focus.title", shortcutsKey = "focus.shortcuts"
+    static let everyKey = "focus.everyTimer"
     static let onShortcut = "Nexus Focus On", offShortcut = "Nexus Focus Off"
 
     /// The timer's state written where the intent reads it (every time the time files are read or written).
     static func update(after tracker: TimeTracker) {
         let d = UserDefaults.standard
-        if let f = tracker.focus {
+        // with "Every timer" on, any running timer counts (one started on the laptop too, as of the last read of the folder)
+        if let f = tracker.focus ?? (everyTimer ? tracker.current : nil) {
             d.set(true, forKey: onKey)
             d.set(f.goalEnd?.timeIntervalSince1970 ?? 0, forKey: untilKey)
             d.set(f.title, forKey: titleKey)
@@ -30,6 +32,16 @@ enum FocusMode {
     }
 
     static var focusing: Bool { UserDefaults.standard.bool(forKey: onKey) }
+
+    /// "Every timer, not only a focus" (Dec 8 2026, his "too easy to forget I started the timer"): any timer is a focus for the
+    /// shortcuts and for "Is Nexus focusing?", so the distracting apps send him back to Nexus while any timer runs.
+    static var everyTimer: Bool {
+        get { UserDefaults.standard.bool(forKey: everyKey) }
+        set { UserDefaults.standard.set(newValue, forKey: everyKey) }
+    }
+
+    /// Whether a timer with this goal turns the Focus on.
+    static func counts(goal: Int?) -> Bool { goal != nil || everyTimer }
 
     /// "Turn on my Focus too": a focus started or ended here runs your shortcut.
     static var runsShortcuts: Bool {
@@ -69,6 +81,7 @@ struct IsNexusFocusingIntent: AppIntent {
 /// The steps to join a Nexus focus to the iPhone's Focus, with the one switch Nexus has.
 struct FocusSetupView: View {
     @State private var runs = FocusMode.runsShortcuts
+    @State private var every = FocusMode.everyTimer
 
     var body: some View {
         List {
@@ -76,8 +89,11 @@ struct FocusSetupView: View {
                 Toggle("Turn on my Focus too", isOn: $runs)
                     .onChange(of: runs) { _, v in FocusMode.runsShortcuts = v }
                     .accessibilityIdentifier("focus-shortcuts")
+                Toggle("Every timer, not only a focus", isOn: $every)
+                    .onChange(of: every) { _, v in FocusMode.everyTimer = v; FocusMode.update(after: TimeTracker.shared) }
+                    .accessibilityIdentifier("focus-every-timer")
             } footer: {
-                Text("Starting a focus in Nexus runs your shortcut \"\(FocusMode.onShortcut)\"; ending it runs \"\(FocusMode.offShortcut)\". Shortcuts opens for a moment and comes back here.")
+                Text("Starting a \(every ? "timer" : "focus") in Nexus runs your shortcut \"\(FocusMode.onShortcut)\"; stopping it runs \"\(FocusMode.offShortcut)\". Shortcuts opens for a moment and comes back here.\(every ? " A timer running on the laptop counts too for step 3." : "")")
             }
             Section("1 · Your allowed apps") {
                 step("Settings › Focus › + › Study (or Custom).")
