@@ -252,7 +252,9 @@ final class OralTests: XCTestCase {
         XCTAssertTrue(make.waitForExistence(timeout: 10), "no New notebook… row")
         make.tap()
         var alert = app.alerts.firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        // train 5 run 1 (slow simulator): the first tap didn't open the name alert: tap once more
+        if !alert.waitForExistence(timeout: 5) { make.tap() }
+        XCTAssertTrue(alert.waitForExistence(timeout: 10), "New notebook… opened no name alert")
         // train 3 run 3: the typing came before the field had the keyboard and the notebook was made with no name: tap it first
         let name = alert.textFields.firstMatch
         name.tap()
