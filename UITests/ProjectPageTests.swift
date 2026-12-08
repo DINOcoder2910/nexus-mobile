@@ -109,10 +109,12 @@ class ProjectPageTests: XCTestCase {
             // run 12: every box read {0, 0, 0, 0} with the question scrolled above the top, so bring the question on screen
             // first, then take a box that is laid out
             reveal(question)
-            let laidOut = { boxes.allElementsBoundByIndex.first { !$0.frame.isInfinite && !$0.frame.isEmpty && $0.frame.minY > 0 } }
+            let laidOut = { boxes.allElementsBoundByIndex.firstIndex { !$0.frame.isInfinite && !$0.frame.isEmpty && $0.frame.minY > 0 } }
             var settle = 0
             while laidOut() == nil && settle < 3 { app.swipeUp(velocity: .slow); sleep(1); settle += 1 }
-            let box = laidOut() ?? boxes.firstMatch
+            // its place among the boxes: each question's row has one box and its own Answer, so the same place finds that Answer
+            let slot: Int = laidOut() ?? 0
+            let box = boxes.element(boundBy: slot)
             reveal(box)
             XCTAssertTrue(box.exists, "no answer box")
             // train 3 runs 1 and 3: reveal's swipes leave the page gliding, so the box reads not hittable and the first tap
@@ -127,7 +129,9 @@ class ProjectPageTests: XCTestCase {
             }
             box.typeText("Yes, the last three")
             XCTAssertTrue(((box.value as? String) ?? "").contains("last three"), "the typed answer isn't in the box: \(box.value ?? "nil")")
-            let send = app.descendants(matching: .any).matching(identifier: "project-answer").firstMatch
+            // the Answer in the same row (train 4 run 13: the page's first Answer belonged to the question above, whose box was
+            // empty, so it was off and the press did nothing: "2 is not less than 2")
+            let send = app.descendants(matching: .any).matching(identifier: "project-answer").element(boundBy: slot)
             if !send.isHittable { reveal(send) } // the keyboard can cover it
             send.tap()
             var waited = 0
@@ -171,26 +175,37 @@ class ProjectPageTests: XCTestCase {
     /// project keeps an engineering notebook, Notebook entry; Log it puts a progress line in the project's log. A core without
     /// projLog offers neither.
     func testLogItAfterAProjectTimer() {
-        app.launchArguments = ["-NexusTestProjectTimer"]
-        app.launch()
-        let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 8) { sample.tap() }
-        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
-        let stop = app.buttons["Stop the timer"].firstMatch
-        XCTAssertTrue(stop.waitForExistence(timeout: 25), "no running timer on the project's task")
-        stop.tap()
-        let logIt = el("toast-log-it")
-        guard logIt.waitForExistence(timeout: 8) else {
-            shot("project-timer-older-core")
+        // the bar stays 12 s (-NexusTestSlowToast, 9 s otherwise); on a cold simulator (train 4 run 13: 160 s for this test, 25 to
+        // 46 s before) it still went before Log it was pressed, so a second try launches again: the hook puts a new 45-minute
+        // timer on the task at every launch
+        app.launchArguments = ["-NexusTestProjectTimer", "-NexusTestSlowToast"]
+        for attempt in 1...2 {
+            app.launch()
+            let sample = app.buttons["Try with sample data"]
+            if sample.waitForExistence(timeout: 8) { sample.tap() }
+            let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+            if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+            let stop = app.buttons["Stop the timer"].firstMatch
+            XCTAssertTrue(stop.waitForExistence(timeout: 25), "no running timer on the project's task")
+            stop.tap()
+            let logIt = el("toast-log-it")
+            guard logIt.waitForExistence(timeout: 8) else {
+                shot("project-timer-older-core")
+                return
+            }
+            XCTAssertTrue(el("toast-notebook").exists, "no Notebook entry beside Log it for a project with notebook entries")
+            shot("project-timer-log-it")
+            guard logIt.exists else {
+                print("UINOTE the Log it bar went before it was pressed (try \(attempt))")
+                continue
+            }
+            logIt.tap()
+            let logged = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Logged “Try the iPad planner”")).firstMatch
+            XCTAssertTrue(logged.waitForExistence(timeout: 10), "Log it didn't say it logged the session")
+            shot("project-timer-logged")
             return
         }
-        XCTAssertTrue(el("toast-notebook").exists, "no Notebook entry beside Log it for a project with notebook entries")
-        shot("project-timer-log-it")
-        logIt.tap()
-        let logged = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Logged “Try the iPad planner”")).firstMatch
-        XCTAssertTrue(logged.waitForExistence(timeout: 10), "Log it didn't say it logged the session")
-        shot("project-timer-logged")
+        XCTFail("the Log it bar went before it was pressed, twice")
     }
 }
 
