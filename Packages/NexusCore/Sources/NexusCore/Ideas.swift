@@ -125,7 +125,7 @@ public enum Ideas {
         x.reply = one("reply", block: true); x.edited = one("edited")
         x.added = day("added"); x.organised = day("organised"); x.sent = day("sent"); x.done = day("done")
         let kind = trim(vals["kind"]).lowercased(); x.kind = kinds.contains(kind) ? kind : nil
-        let who = trim(vals["who"]).lowercased(); x.who = who == "claude" || who == "me" ? who : nil
+        let who = trim(vals["who"]).lowercased(); x.who = whoChoices.contains(who) ? who : nil
         x.extra = extra
         return x
     }
@@ -328,9 +328,12 @@ public enum Ideas {
         return change(items, id, now: now) { y in guard !t.isEmpty, t != y.shownTitle else { return false }; y.title = t; return true }
     }
     /// claude, me, or nil (undecided); the same one again is undecided.
+    /// who does it: Claude, the user, or owner unclear (Dec 8, his "an owner unclear thing as well as you or me"; the laptop's WHO)
+    public static let whoChoices: Set<String> = ["claude", "me", "unclear"]
+
     public static func setWho(_ items: [Idea], _ id: String, _ who: String?, now: String?) -> [Idea] {
         change(items, id, now: now) { y in
-            var w = who == "claude" || who == "me" ? who : nil
+            var w = who.flatMap { whoChoices.contains($0) ? $0 : nil }
             if y.who == w { if w == nil { return false }; w = nil }
             y.who = w; return true
         }
@@ -362,7 +365,7 @@ public enum Ideas {
         let row = { (x: Idea) in Row(idea: x, repeats: repeats[x.id] ?? []) }
         let waiting = tops.filter(\.isWaiting)
         let done = tops.filter { $0.done != nil }.sorted { ($0.done ?? "") > ($1.done ?? "") }.map(row)
-        func rank(_ x: Idea) -> Int { x.who == nil ? 0 : x.who == "claude" ? 1 : 2 }
+        func rank(_ x: Idea) -> Int { x.who == "unclear" ? -1 : x.who == nil ? 0 : x.who == "claude" ? 1 : 2 }
         var order: [String] = []; var map: [String: [Idea]] = [:]
         for x in tops where x.done == nil && x.organised != nil { let t = x.topic ?? "Other"; if map[t] == nil { order.append(t) }; map[t, default: []].append(x) }
         let topics = order.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }.map { t in

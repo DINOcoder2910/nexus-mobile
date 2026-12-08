@@ -127,6 +127,19 @@ final class IdeasTests: XCTestCase {
         built.tap()
         XCTAssertTrue(app.staticTexts["6 open asks: 1 waits on you, 1 with nobody on it, 2 ready to ship"].firstMatch.waitForExistence(timeout: 10), "the line didn't move: \(line.label)")
         shot("roadmap-ipad-moved-light")
+        // owner unclear (Dec 8): from the ⋯ menu, it comes first until he picks; one tap on Claude takes it back to Being built
+        let rq4 = app.descendants(matching: .any)["roadmap.ask.rq4"].firstMatch
+        rq4.buttons["roadmap.menu"].tap()
+        let unclearPick = app.buttons["Owner unclear"].firstMatch
+        XCTAssertTrue(unclearPick.waitForExistence(timeout: 5), "no Owner unclear in the menu")
+        unclearPick.tap()
+        XCTAssertTrue(app.staticTexts["6 open asks: 1 owner unclear, 1 waits on you, 1 with nobody on it, 2 ready to ship"].firstMatch.waitForExistence(timeout: 10), "the line didn't count it: \(line.label)")
+        XCTAssertTrue(app.descendants(matching: .any)["roadmap.sec.unclear"].firstMatch.exists, "no Owner unclear section")
+        shot("roadmap-ipad-owner-unclear-light")
+        let takeIt = app.descendants(matching: .any)["roadmap.ask.rq4"].firstMatch.buttons["roadmap.claude"]
+        XCTAssertTrue(takeIt.waitForExistence(timeout: 5), "no Claude button on the unclear ask")
+        takeIt.tap()
+        XCTAssertTrue(app.staticTexts["6 open asks: 1 waits on you, 1 with nobody on it, 2 ready to ship"].firstMatch.waitForExistence(timeout: 10), "Claude didn't take it: \(line.label)")
         // last, as it scrolls: a later whose day came is with nobody on it, lower in the list (a List row off screen is never built)
         let later = app.staticTexts["University bridge courses"].firstMatch
         for _ in 0..<8 where !(later.exists && later.isHittable) { app.swipeUp(velocity: .slow) }

@@ -63,6 +63,19 @@ final class RoadmapTests: XCTestCase {
         XCTAssertEqual(Roadmap.countLine(items, today: "2026-12-06"), "6 open asks: 1 waits on you, 2 with nobody on them, 1 ready to ship")
     }
 
+    func testOwnerUnclearComesFirstUntilHePicks() {
+        // Dec 8: his "an owner unclear thing as well as you or me"
+        var items = Ideas.parse(file).items
+        items = Ideas.setWho(items, "rq2", "unclear", now: "T")
+        let s = Roadmap.sections(items, today: "2026-12-06")
+        XCTAssertEqual(s.map(\.key), ["unclear", "waiting", "asked", "building", "built", "later"])
+        XCTAssertEqual(s[0].asks.map(\.id), ["rq2"])
+        XCTAssertEqual(s[2].asks.map(\.id), ["rq3"], "and only there")
+        XCTAssertEqual(Roadmap.countLine(items, today: "2026-12-06"), "6 open asks: 1 owner unclear, 1 waits on you, 1 with nobody on it, 1 ready to ship")
+        items = Ideas.setWho(items, "rq2", "claude", now: "T")
+        XCTAssertEqual(Roadmap.sections(items, today: "2026-12-06").map(\.key), ["waiting", "asked", "building", "built", "later"])
+    }
+
     func testAChangeKeepsTheRestAndShippedTicksItDone() {
         let items = Ideas.parse(file).items
         var next = Roadmap.set(items, "rq6", ["status": "built", "next": "Waits on ship it"], today: "2026-12-06", now: "2026-12-06T10:00:00Z")

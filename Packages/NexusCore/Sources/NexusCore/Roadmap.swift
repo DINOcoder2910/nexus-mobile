@@ -47,10 +47,16 @@ public enum Roadmap {
         public var key: String; public var title: String; public var line: String; public var asks: [Idea]
         public var id: String { key }
     }
-    /// the open asks by where they stand, each section in the list's order; empty sections left out
+    /// owner unclear (Dec 8, his "an owner unclear thing as well as you or me"): nobody knows yet whose it is, so it comes first
+    /// until he picks Claude or Me (roadmap.ts's Needs you); a parked one stays parked
+    public static func unclear(_ x: Idea) -> Bool { x.who == "unclear" && status(x) != "parked" }
+    /// the open asks by where they stand, each section in the list's order (Owner unclear first); empty sections left out
     public static func sections(_ items: [Idea], today: String) -> [Section] {
-        let open = items.filter(isAsk)
+        let all = items.filter(isAsk)
+        let mixed: [Idea] = all.filter(unclear)
+        let open = all.filter { !unclear($0) }
         var out: [Section] = []
+        if !mixed.isEmpty { out.append(Section(key: "unclear", title: "Owner unclear", line: "Nobody knows yet whose it is: pick Claude or Me", asks: mixed)) }
         for k in order {
             let a: [Idea] = open.filter { standing($0, today: today) == k }
             if !a.isEmpty { out.append(Section(key: k, title: word[k] ?? k, line: line[k] ?? "", asks: a)) }
@@ -62,11 +68,13 @@ public enum Roadmap {
         let open = items.filter(isAsk)
         if open.isEmpty { return "No open asks" }
         var by: [String: Int] = [:]
-        for x in open { by[standing(x, today: today), default: 0] += 1 }
+        for x in open { by[unclear(x) ? "unclear" : standing(x, today: today), default: 0] += 1 }
+        let u: Int = by["unclear"] ?? 0
         let w: Int = by["waiting"] ?? 0
         let a: Int = by["asked"] ?? 0
         let b: Int = by["built"] ?? 0
         var bits: [String] = []
+        if u > 0 { bits.append("\(u) owner unclear") }
         if w > 0 { bits.append(w == 1 ? "1 waits on you" : "\(w) wait on you") }
         if a > 0 { bits.append(a == 1 ? "1 with nobody on it" : "\(a) with nobody on them") }
         if b > 0 { bits.append("\(b) ready to ship") }
