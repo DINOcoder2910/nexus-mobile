@@ -10,7 +10,7 @@ import CryptoKit
 /// new build of the app, and nothing else that can write to the folder can change what the page runs.
 public enum LivePage {
     /// the laptop's live public keys (raw ed25519, base64); the private one stays beside the laptop's Nexus (nexus-live-key.pem)
-    public static let keys: [String] = ["8nuEb6Ec/p1Pg9ixj0yRfrbhj7eVqG1HKOyRfRBkHcE="]
+    public static let keys: [String] = ["qv2UIFDnwuywJZ5P4ZwlqfpocfDuew10go/tPBIONDE="]
 
     /// whether `signature` (base64, as the .sig file holds it) is one of `keys` signing `page`
     public static func verify(_ page: Data, signature: String, keys: [String] = LivePage.keys) -> Bool {
