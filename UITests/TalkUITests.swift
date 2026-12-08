@@ -39,7 +39,9 @@ final class TalkUITests: XCTestCase {
         XCTAssertTrue(doing.waitForExistence(timeout: 5), "no talk strip")
         // the demo can answer before the said line is caught (train 4 run 9): the strip has then moved on to the change
         let said = el("talk-said").waitForExistence(timeout: 8)
-        XCTAssertTrue(said || doing.label.hasPrefix("Claude wants"), "what was said isn't shown")
+        // (run 15: or past that too, the card already accepted)
+        XCTAssertTrue(said || doing.label.hasPrefix("Claude wants") || app.buttons["change-undo"].firstMatch.exists
+                      || app.buttons["change-accept"].firstMatch.exists, "what was said isn't shown")
         shot("talk-ipad-listening")
         // "Go." sends it: the question shows as your message, the change cards come with the answer
         // the demo's "accept all" can follow so fast that the card is already Saved when we look (train 4 run 14): either will do
