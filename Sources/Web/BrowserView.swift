@@ -1,0 +1,441 @@
+import SwiftUI
+import WebKit
+import NexusCore
+
+/// The Browser on the iPad and iPhone: the laptop's Nexus Browser lists (nexus desktop/src/web/, docs/guide.md "Web tabs"), on
+/// the same files (NexusCore WebLists): his class spaces with the sites pinned to each (the class on now first), bookmarks by
+/// folder, Read later (the words kept, readable offline) and his highlights. A page opens in the web view here; the star
+/// bookmarks it, ⋯ keeps it to read later or pins it to a class's space. What he browses (history) stays on each device.
+/// `-NexusTestBrowser` opens a small page for any address instead of the web (TestHooks.browserFiles).
+@MainActor @Observable
+final class BrowserModel {
+    static let shared = BrowserModel()
+    static let test = ProcessInfo.processInfo.arguments.contains("-NexusTestBrowser")
+
+    var showStart = true
+    var address = ""
+    var title = ""
+    var canBack = false
+    var canForward = false
+    var progress = 1.0
+    /// the space the start page shows (a workstream id; "" = Everything else)
+    var space: String?
+    @ObservationIgnored private var obs: [NSKeyValueObservation] = []
+    @ObservationIgnored private var webView: WKWebView?
+
+    var web: WKWebView {
+        if let webView { return webView }
+        let config = WKWebViewConfiguration()
+        config.allowsInlineMediaPlayback = true
+        let w = WKWebView(frame: .zero, configuration: config)
+        w.allowsBackForwardNavigationGestures = true
+        w.isInspectable = Self.test
+        obs = [
+            w.observe(\.url, options: [.new]) { w, _ in MainActor.assumeIsolated { BrowserModel.shared.address = w.url?.absoluteString ?? "" } },
+            w.observe(\.title, options: [.new]) { w, _ in MainActor.assumeIsolated { BrowserModel.shared.title = w.title ?? "" } },
+            w.observe(\.canGoBack, options: [.new]) { w, _ in MainActor.assumeIsolated { BrowserModel.shared.canBack = w.canGoBack } },
+            w.observe(\.canGoForward, options: [.new]) { w, _ in MainActor.assumeIsolated { BrowserModel.shared.canForward = w.canGoForward } },
+            w.observe(\.estimatedProgress, options: [.new]) { w, _ in MainActor.assumeIsolated { BrowserModel.shared.progress = w.estimatedProgress } },
+        ]
+        webView = w
+        return w
+    }
+
+    func open(_ url: URL) {
+        showStart = false
+        address = url.absoluteString
+        if Self.test {
+            let name = url.host ?? "page"
+            web.loadHTMLString("<html><head><title>Test page on \(name)</title><meta name=viewport content='width=device-width'></head><body style='font:20px -apple-system;padding:24px'><h1>A page on \(name)</h1><p>Le Chatelier's principle: a system at equilibrium shifts to undo a change.</p></body></html>", baseURL: url)
+        } else {
+            web.load(URLRequest(url: url))
+        }
+    }
+
+    func go(_ typed: String) { if let u = WebLists.target(typed) { open(u) } }
+
+    /// the page's words, for Read later (its main text as the page shows it)
+    func pageWords() async -> String {
+        let js = "(function(){var m=document.querySelector('article')||document.querySelector('main')||document.body;return m?m.innerText:''})()"
+        let v = try? await web.evaluateJavaScript(js)
+        return String((v as? String ?? "").prefix(200_000))
+    }
+}
+
+/// The lists as the data folder has them now.
+struct BrowserLists {
+    var bookmarks: [WebLists.Bookmark] = []
+    var kept: [WebLists.Kept] = []
+    var highlights: [WebLists.Highlight] = []
+
+    static func read(_ root: URL) -> BrowserLists {
+        var l = BrowserLists()
+        l.bookmarks = WebLists.parseBookmarks(DataFolder.text(root, WebLists.bookmarksFile))
+        for (dir, isKept) in [(WebLists.readLaterDir, true), (WebLists.highlightsDir, false)] {
+            let names = ((try? FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent(dir).path)) ?? []).filter { $0.hasSuffix(".md") }.sorted()
+            for n in names {
+                let rel = dir + "/" + n
+                guard let t = DataFolder.text(root, rel) else { continue }
+                if isKept { if let k = WebLists.parseKept(t, file: rel) { l.kept.append(k) } } else { l.highlights += WebLists.parseHighlights(t, file: rel) }
+            }
+        }
+        l.kept.sort { $0.at > $1.at }
+        l.highlights.sort { $0.at > $1.at }
+        return l
+    }
+}
+
+private struct BrowserWeb: UIViewRepresentable {
+    let web: WKWebView
+    func makeUIView(context: Context) -> UIView {
+        let box = UIView()
+        web.removeFromSuperview()
+        web.frame = box.bounds
+        web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        box.addSubview(web)
+        return box
+    }
+    func updateUIView(_ box: UIView, context: Context) {
+        if web.superview !== box {
+            web.removeFromSuperview()
+            web.frame = box.bounds
+            box.addSubview(web)
+        }
+    }
+}
+
+struct BrowserView: View {
+    @Environment(NexusStore.self) private var store
+    @State private var model = BrowserModel.shared
+    @State private var lists = BrowserLists()
+    @State private var typed = ""
+    @State private var reading: WebLists.Kept?
+    @FocusState private var barFocused: Bool
+
+    var body: some View {
+        VStack(spacing: 0) {
+            bar
+            if model.progress < 1 && !model.showStart {
+                ProgressView(value: model.progress).progressViewStyle(.linear).frame(height: 2).tint(.accentColor)
+            } else { Divider() }
+            ZStack {
+                BrowserWeb(web: model.web)
+                if model.showStart {
+                    start.background(Color(uiColor: .systemGroupedBackground))
+                        .transition(.opacity)
+                }
+            }
+            .animation(.easeOut(duration: 0.12), value: model.showStart)
+        }
+        .navigationTitle("Browser")
+        .navigationBarTitleDisplayMode(.inline)
+        .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
+        .task(id: store.snapshot.loadedAt) { reload() }
+        .onChange(of: model.address) { _, a in if !barFocused { typed = a } }
+        .onAppear { if !barFocused { typed = model.address } }
+        .sheet(item: $reading) { k in reader(k) }
+    }
+
+    private func reload() {
+        lists = BrowserLists.read(store.folder)
+        if model.space == nil { model.space = nowSpace ?? spaces.first ?? "" }
+    }
+
+    // MARK: spaces
+
+    private var subjects: [Workstream] { store.snapshot.workstreams.values.filter { !$0.parked && !$0.finished }.sorted { $0.name < $1.name } }
+    private var spaces: [String] {
+        WebLists.spaces(AppServices.calendar.timetable, subjects.map { (id: $0.id, name: $0.name, isClass: $0.folder.hasPrefix("classes/")) })
+    }
+    /// the class on now, by the timetable
+    private var nowSpace: String? {
+        guard let tt = AppServices.calendar.timetable else { return nil }
+        let c = Calendar.current.dateComponents([.hour, .minute], from: Date())
+        let now = String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
+        guard let p = tt.periods(from: store.today, through: store.today).first(where: { $0.slot.start <= now && now < $0.slot.end }) else { return nil }
+        return WebLists.subjectOf(p.slot.title, subjects.map { (id: $0.id, name: $0.name) }).flatMap { spaces.contains($0) ? $0 : nil }
+    }
+    private func name(_ id: String) -> String { id.isEmpty ? "Everything else" : store.workstream(id)?.name ?? id }
+
+    // MARK: the bar
+
+    private var bookmarked: Bool { lists.bookmarks.contains { $0.url == model.address } }
+
+    private var bar: some View {
+        HStack(spacing: 10) {
+            Button { model.web.goBack(); model.showStart = false } label: { Image(systemName: "chevron.left") }
+                .disabled(!model.canBack).accessibilityLabel("Back")
+            Button { model.web.goForward(); model.showStart = false } label: { Image(systemName: "chevron.right") }
+                .disabled(!model.canForward).accessibilityLabel("Forward")
+            Button { model.showStart.toggle() } label: { Image(systemName: model.showStart ? "square.grid.2x2.fill" : "square.grid.2x2") }
+                .disabled(model.address.isEmpty).accessibilityLabel("Start page").accessibilityIdentifier("browser-start")
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField("Search Google or type an address", text: $typed)
+                    .textFieldStyle(.plain).submitLabel(.go).autocorrectionDisabled().textInputAutocapitalization(.never).keyboardType(.webSearch)
+                    .focused($barFocused)
+                    .onSubmit { model.go(typed) }
+                    .accessibilityIdentifier("browser-address")
+                if !model.showStart && model.progress < 1 {
+                    Button { model.web.stopLoading() } label: { Image(systemName: "xmark") }.accessibilityLabel("Stop")
+                } else if !model.showStart {
+                    Button { model.web.reload() } label: { Image(systemName: "arrow.clockwise") }.accessibilityLabel("Reload")
+                }
+            }
+            .padding(.horizontal, 10).padding(.vertical, 7)
+            .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
+            if !model.showStart && !model.address.isEmpty {
+                Button { setBookmark(!bookmarked) } label: { Image(systemName: bookmarked ? "star.fill" : "star") }
+                    .accessibilityLabel(bookmarked ? "Remove bookmark" : "Bookmark").accessibilityIdentifier("browser-star")
+                pageMenu
+            }
+        }
+        .padding(.horizontal, 12).padding(.vertical, 8)
+    }
+
+    private var pageMenu: some View {
+        Menu {
+            Button { Task { await keep() } } label: { Label("Read later", systemImage: "text.badge.plus") }
+            Menu {
+                ForEach(spaces, id: \.self) { id in
+                    Button(name(id)) { pin(id) }
+                }
+                if lists.bookmarks.first(where: { $0.url == model.address })?.subject.isEmpty == false {
+                    Button("Unpin", role: .destructive) { pin("") }
+                }
+            } label: { Label("Pin to a class", systemImage: "pin") }
+            if let u = URL(string: model.address) {
+                ShareLink(item: u) { Label("Share", systemImage: "square.and.arrow.up") }
+                Button { UIApplication.shared.open(u) } label: { Label("Open in Safari", systemImage: "safari") }
+            }
+        } label: { Image(systemName: "ellipsis.circle") }
+            .accessibilityLabel("Page actions").accessibilityIdentifier("browser-menu")
+    }
+
+    // MARK: changes (the data folder's files, as the laptop writes them)
+
+    private var nowMs: Int64 { Int64(Date().timeIntervalSince1970 * 1000) }
+
+    private func saveBookmarks(_ items: [WebLists.Bookmark], _ words: String) {
+        if let r = store.snapshot.readOnlyReason { store.toast = .init(message: r); return }
+        do {
+            try FolderAccess.write(store.folder.appendingPathComponent(WebLists.bookmarksFile), WebLists.bookmarksText(items))
+            store.didWrite(touched: [WebLists.bookmarksFile])
+            lists.bookmarks = items
+            store.toast = .init(message: words)
+        } catch { store.toast = .init(message: "Couldn't save the bookmark: \(error.localizedDescription)") }
+    }
+
+    private func setBookmark(_ on: Bool) {
+        let items = WebLists.toggled(lists.bookmarks, url: model.address, title: model.title, on: on, now: nowMs)
+        saveBookmarks(items, on ? "Bookmarked" : "Bookmark removed")
+    }
+
+    private func pin(_ id: String) {
+        let items = WebLists.pinned(lists.bookmarks, url: model.address, title: model.title, subject: id, now: nowMs)
+        saveBookmarks(items, id.isEmpty ? "Unpinned" : "Pinned to \(name(id))")
+    }
+
+    private func keep() async {
+        if let r = store.snapshot.readOnlyReason { store.toast = .init(message: r); return }
+        let words = await model.pageWords()
+        let url = model.address, title = model.title
+        let root = store.folder
+        let rel = lists.kept.first(where: { $0.url == url })?.file
+            ?? WebLists.freeName(folder: WebLists.readLaterDir, title: title, url: url) { FileManager.default.fileExists(atPath: root.appendingPathComponent($0).path) }
+        do {
+            try FolderAccess.write(root.appendingPathComponent(rel), WebLists.keptText(url: url, title: title, at: nowMs, text: words))
+            store.didWrite(touched: [rel])
+            lists = BrowserLists.read(root)
+            store.toast = .init(message: "Kept to read later, words and all")
+        } catch { store.toast = .init(message: "Couldn't keep it: \(error.localizedDescription)") }
+    }
+
+    private func doneReading(_ k: WebLists.Kept) {
+        try? FileManager.default.removeItem(at: store.folder.appendingPathComponent(k.file))
+        store.didWrite(touched: [k.file])
+        lists.kept.removeAll { $0.file == k.file }
+    }
+
+    /// minutes to read words, at 230 a minute (at least 1)
+    private func minutes(_ text: String) -> Int {
+        let n: Int = text.split(whereSeparator: { $0.isWhitespace }).count
+        return max(1, n / 230)
+    }
+
+    private func open(_ url: String) { if let u = URL(string: url) { typed = url; model.open(u) } }
+
+    // MARK: the start page
+
+    private var start: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                spaceRow
+                pinnedGrid
+                if !lists.kept.isEmpty { readLater }
+                if !lists.bookmarks.isEmpty { bookmarkFolders }
+                if !lists.highlights.isEmpty { highlightList }
+                if lists.bookmarks.isEmpty && lists.kept.isEmpty {
+                    Text("Bookmarks, the sites pinned to each class and pages kept to read later show here, the same as in the laptop's Nexus Browser.")
+                        .font(.callout).foregroundStyle(.secondary)
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: 860, alignment: .leading)
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    private var spaceRow: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(spaces + [""], id: \.self) { id in
+                    let on = (model.space ?? "") == id
+                    Button { model.space = id } label: {
+                        HStack(spacing: 6) {
+                            if id == nowSpace { Circle().fill(Color.green).frame(width: 7, height: 7) }
+                            Text(name(id)).font(.subheadline.weight(on ? .semibold : .regular))
+                        }
+                        .padding(.horizontal, 12).padding(.vertical, 7)
+                        .background(on ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.1), in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("browser-space-" + (id.isEmpty ? "else" : id))
+                    .accessibilityAddTraits(on ? .isSelected : [])
+                }
+            }
+        }
+    }
+
+    private var pinnedHere: [WebLists.Bookmark] {
+        let sp = model.space ?? ""
+        return sp.isEmpty ? lists.bookmarks.filter { $0.subject.isEmpty || !spaces.contains($0.subject) }.prefix(12).map { $0 }
+            : lists.bookmarks.filter { $0.subject == sp }
+    }
+
+    private var pinnedGrid: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text((model.space ?? "").isEmpty ? "Sites" : "Pinned to \(name(model.space ?? ""))").font(.headline)
+                .accessibilityIdentifier("browser-start-page")
+            if pinnedHere.isEmpty {
+                Text("Nothing pinned here yet: open a page, then ⋯ › Pin to a class.").font(.callout).foregroundStyle(.secondary)
+            } else {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
+                    ForEach(Array(pinnedHere.enumerated()), id: \.element.url) { i, b in
+                        Button { open(b.url) } label: {
+                            HStack(spacing: 8) {
+                                Text(String(WebLists.site(b.url).prefix(1)).uppercased())
+                                    .font(.headline).frame(width: 30, height: 30)
+                                    .background(Color.accentColor.opacity(0.15), in: RoundedRectangle(cornerRadius: 7))
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(b.name).font(.subheadline).lineLimit(1)
+                                    Text(WebLists.site(b.url)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .padding(10)
+                            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("browser-pinned-\(i)")
+                    }
+                }
+            }
+        }
+    }
+
+    private var readLater: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Read later").font(.headline)
+            ForEach(lists.kept.prefix(8)) { k in
+                Button { reading = k } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(k.title.isEmpty ? WebLists.site(k.url) : k.title).font(.subheadline).lineLimit(1)
+                        Text("\(WebLists.site(k.url)) · \(minutes(k.text)) min read")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(10)
+                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("browser-later-row")
+            }
+        }
+    }
+
+    private var bookmarkFolders: some View {
+        let folders = Dictionary(grouping: lists.bookmarks, by: { $0.folder.isEmpty ? "Bookmarks" : $0.folder })
+        let names = folders.keys.sorted { a, b in a == "Bookmarks" ? true : b == "Bookmarks" ? false : a < b }
+        return VStack(alignment: .leading, spacing: 8) {
+            Text("Bookmarks").font(.headline)
+            ForEach(names, id: \.self) { f in
+                DisclosureGroup {
+                    ForEach(folders[f] ?? []) { b in
+                        Button { open(b.url) } label: {
+                            HStack {
+                                Text(b.name).lineLimit(1)
+                                Spacer()
+                                Text(WebLists.site(b.url)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.vertical, 3)
+                    }
+                } label: {
+                    Text("\(f)  \(folders[f]?.count ?? 0)").font(.subheadline)
+                        .accessibilityIdentifier("browser-folder-\(f)")
+                }
+            }
+        }
+        .padding(12)
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+    }
+
+    private var highlightList: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Highlights").font(.headline)
+            ForEach(lists.highlights.prefix(6)) { h in
+                Button { open(h.url) } label: {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("“\(h.text)”").font(.subheadline).lineLimit(3).multilineTextAlignment(.leading)
+                        Text(h.title.isEmpty ? WebLists.site(h.url) : h.title).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(10)
+                    .background(Color.yellow.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private func reader(_ k: WebLists.Kept) -> some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    Text(k.title.isEmpty ? WebLists.site(k.url) : k.title).font(.title2.weight(.semibold))
+                        .accessibilityIdentifier("browser-reader")
+                    Text(WebLists.site(k.url)).font(.caption).foregroundStyle(.secondary)
+                    Text(k.text.isEmpty ? "No words were kept for this page: open it to read." : k.text)
+                        .font(.system(.body, design: .serif)).lineSpacing(5).textSelection(.enabled)
+                }
+                .padding(20)
+                .frame(maxWidth: 700, alignment: .leading)
+                .frame(maxWidth: .infinity)
+            }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Close") { reading = nil } }
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Open page") { reading = nil; open(k.url) }.accessibilityIdentifier("browser-reader-open")
+                }
+                ToolbarItem(placement: .bottomBar) {
+                    Button("Done reading") { doneReading(k); reading = nil }.accessibilityIdentifier("browser-reader-done")
+                }
+            }
+        }
+    }
+}

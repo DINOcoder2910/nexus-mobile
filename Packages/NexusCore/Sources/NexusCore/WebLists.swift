@@ -1,0 +1,252 @@
+import Foundation
+
+/// The browser's lists, as files of the data folder the laptop's Nexus Browser keeps too (nexus desktop/backend/src/webfiles.rs,
+/// docs/data-format.md "The layout"), so the iPad and iPhone have the same bookmarks, class spaces and Read later:
+/// - `nexus-bookmarks.yaml`: one bookmark a line, newest first, each a JSON object `- {"url","title","folder","subject","from","at"}`
+///   (`subject` = pinned to that class's space). Written byte for byte as the laptop writes it, so the hub's line merge joins
+///   two devices' changes and nothing else moves.
+/// - `Read later/<title>.md`: front matter url, title, at; then the page's words as kept.
+/// - `Web highlights/<title>.md`: front matter url, title, subject; each highlight a bullet `- words <!-- id at -->`.
+public enum WebLists {
+    public static let bookmarksFile = "nexus-bookmarks.yaml"
+    public static let readLaterDir = "Read later"
+    public static let highlightsDir = "Web highlights"
+    static let head = "# Nexus bookmarks: one a line, newest first (url, title, folder, subject = pinned to that class's space, at)\nformat: nexus-bookmarks/1\nitems:\n"
+
+    public struct Bookmark: Equatable, Sendable, Identifiable {
+        public var url: String
+        public var title: String
+        public var folder: String
+        /// the workstream whose class space it is pinned to ("" = none)
+        public var subject: String
+        /// the browser it was imported from ("" = added in Nexus)
+        public var from: String
+        /// ms since 1970
+        public var at: Int64
+        public var id: String { url }
+        public init(url: String, title: String, folder: String = "", subject: String = "", from: String = "", at: Int64 = 0) {
+            self.url = url; self.title = title; self.folder = folder; self.subject = subject; self.from = from; self.at = at
+        }
+        /// what to show for it: its title, else its site
+        public var name: String { title.isEmpty || title == url ? WebLists.site(url) : title }
+    }
+
+    // MARK: bookmarks
+
+    public static func parseBookmarks(_ text: String?) -> [Bookmark] {
+        guard let text else { return [] }
+        var out: [Bookmark] = []
+        for line in text.split(separator: "\n", omittingEmptySubsequences: true) {
+            let t = line.drop(while: { $0 == " " || $0 == "\t" })
+            guard t.hasPrefix("- {"), let d = String(t.dropFirst(2)).trimmingCharacters(in: .whitespacesAndNewlines).data(using: .utf8),
+                  let o = (try? JSONSerialization.jsonObject(with: d)) as? [String: Any],
+                  let url = o["url"] as? String, !url.isEmpty else { continue }
+            let at = (o["at"] as? NSNumber)?.int64Value ?? 0
+            out.append(Bookmark(url: url, title: o["title"] as? String ?? "", folder: o["folder"] as? String ?? "",
+                                subject: o["subject"] as? String ?? "", from: o["from"] as? String ?? "", at: at))
+        }
+        return out
+    }
+
+    /// The file's words, as the laptop writes them (each address once, the first kept).
+    public static func bookmarksText(_ items: [Bookmark]) -> String {
+        var seen = Set<String>()
+        var t = head
+        for b in items {
+            let url = oneLine(b.url)
+            guard !url.isEmpty, seen.insert(url).inserted else { continue }
+            var parts = ["\"url\":\(json(url))", "\"title\":\(json(oneLine(b.title)))"]
+            if !b.folder.isEmpty { parts.append("\"folder\":\(json(oneLine(b.folder)))") }
+            if !b.subject.isEmpty { parts.append("\"subject\":\(json(oneLine(b.subject)))") }
+            if !b.from.isEmpty { parts.append("\"from\":\(json(oneLine(b.from)))") }
+            parts.append("\"at\":\(max(0, b.at))")
+            t += "- {" + parts.joined(separator: ",") + "}\n"
+        }
+        return t
+    }
+
+    /// A string as serde_json writes it (no `\/`, other characters as they are).
+    public static func json(_ s: String) -> String {
+        var o = "\""
+        for u in s.unicodeScalars {
+            switch u {
+            case "\"": o += "\\\""
+            case "\\": o += "\\\\"
+            case "\n": o += "\\n"
+            case "\r": o += "\\r"
+            case "\t": o += "\\t"
+            case "\u{08}": o += "\\b"
+            case "\u{0C}": o += "\\f"
+            default:
+                if u.value < 0x20 { o += String(format: "\\u%04x", u.value) } else { o.unicodeScalars.append(u) }
+            }
+        }
+        return o + "\""
+    }
+
+    static func oneLine(_ s: String) -> String {
+        s.replacingOccurrences(of: "\r", with: " ").replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)
+    }
+
+    /// Adds (newest first) or takes away a bookmark; `subject` set pins it to that space ("" unpins), as the laptop's webBookmark.
+    public static func toggled(_ items: [Bookmark], url: String, title: String, on: Bool, now: Int64) -> [Bookmark] {
+        var v = items
+        if !on { v.removeAll { $0.url == url } } else if !v.contains(where: { $0.url == url }) {
+            v.insert(Bookmark(url: url, title: title.isEmpty ? url : title, at: now), at: 0)
+        }
+        return v
+    }
+
+    public static func pinned(_ items: [Bookmark], url: String, title: String, subject: String, now: Int64) -> [Bookmark] {
+        var v = toggled(items, url: url, title: title, on: true, now: now)
+        if let i = v.firstIndex(where: { $0.url == url }) { v[i].subject = subject }
+        return v
+    }
+
+    // MARK: Read later and highlights (markdown files, front matter first)
+
+    public struct Kept: Equatable, Sendable, Identifiable {
+        public var url: String
+        public var title: String
+        public var text: String
+        public var at: Int64
+        /// its file, from the data folder's top ("Read later/A page.md")
+        public var file: String
+        public var id: String { file }
+    }
+
+    public struct Highlight: Equatable, Sendable, Identifiable {
+        public var url: String
+        public var title: String
+        public var subject: String
+        public var text: String
+        public var at: Int64
+        public var file: String
+        public var id: String { file + "\n" + text }
+    }
+
+    /// a file's front matter (`key: value` lines between `---`) and what follows it
+    static func split(_ t: String) -> ([String: String], String) {
+        var s = t
+        if s.hasPrefix("\u{feff}") { s.removeFirst() }
+        s = s.replacingOccurrences(of: "\r\n", with: "\n")
+        guard s.hasPrefix("---\n") else { return ([:], s) }
+        let rest = s.dropFirst(4)
+        guard let end = rest.range(of: "\n---") else { return ([:], s) }
+        var kv: [String: String] = [:]
+        for l in rest[..<end.lowerBound].split(separator: "\n") {
+            guard let c = l.firstIndex(of: ":") else { continue }
+            let k = l[..<c].trimmingCharacters(in: .whitespaces)
+            if kv[k] == nil { kv[k] = l[l.index(after: c)...].trimmingCharacters(in: .whitespaces) }
+        }
+        let body = String(rest[end.upperBound...]).drop(while: { $0 == "\n" || $0 == "\r" })
+        return (kv, String(body))
+    }
+
+    public static func parseKept(_ text: String, file: String) -> Kept? {
+        let (kv, body) = split(text)
+        guard let url = kv["url"], !url.isEmpty else { return nil }
+        var b = body
+        while b.last == "\n" || b.last == " " { b.removeLast() }
+        return Kept(url: url, title: kv["title"] ?? "", text: b, at: Int64(kv["at"] ?? "") ?? 0, file: file)
+    }
+
+    /// a Read later file's words, as the laptop writes them
+    public static func keptText(url: String, title: String, at: Int64, text: String) -> String {
+        var b = text
+        while b.last == "\n" || b.last == " " || b.last == "\t" || b.last == "\r" { b.removeLast() }
+        return "---\nurl: \(oneLine(url))\ntitle: \(oneLine(title))\nat: \(at)\n---\n\(b)\n"
+    }
+
+    public static func parseHighlights(_ text: String, file: String) -> [Highlight] {
+        let (kv, body) = split(text)
+        guard let url = kv["url"], !url.isEmpty else { return [] }
+        var out: [Highlight] = []
+        for line in body.split(separator: "\n") {
+            let l = line.drop(while: { $0 == " " })
+            guard l.hasPrefix("- ") else { continue }
+            var item = String(l.dropFirst(2)).trimmingCharacters(in: .whitespaces)
+            var at: Int64 = 0
+            if item.hasSuffix("-->"), let i = item.range(of: "<!--", options: .backwards) {
+                let meta = item[i.upperBound...].dropLast(3).split(separator: " ")
+                if meta.count > 1 { at = Int64(meta[1]) ?? 0 }
+                item = String(item[..<i.lowerBound]).trimmingCharacters(in: .whitespaces)
+            }
+            if item.isEmpty { continue }
+            out.append(Highlight(url: url, title: kv["title"] ?? "", subject: kv["subject"] ?? "", text: item, at: at, file: file))
+        }
+        return out
+    }
+
+    /// a file name for a page as the laptop picks it (schoology.rs safe_name), without its folder or `.md`
+    public static func safeName(_ s: String) -> String {
+        let bad = Set("\\/:*?\"<>|")
+        let t = String(s.map { bad.contains($0) || $0.unicodeScalars.allSatisfy({ CharacterSet.controlCharacters.contains($0) }) ? " " : $0 })
+        var r = String(t.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ").prefix(80))
+        while r.last == "." || r.last == " " { r.removeLast() }
+        return r
+    }
+
+    /// a free `<folder>/<name>.md` for a page (`taken` says whether a path is used)
+    public static func freeName(folder: String, title: String, url: String, taken: (String) -> Bool) -> String {
+        var stem = safeName(title)
+        if stem.isEmpty { stem = safeName(site(url)) }
+        if stem.isEmpty { stem = "Web page" }
+        var rel = "\(folder)/\(stem).md"
+        var k = 2
+        while taken(rel) && k < 500 { rel = "\(folder)/\(stem) (\(k)).md"; k += 1 }
+        return rel
+    }
+
+    // MARK: addresses and spaces
+
+    /// an address's site as the lists keep it: its host, lower case, without www.
+    public static func site(_ u: String) -> String {
+        let rest = u.range(of: "://").map { String(u[$0.upperBound...]) } ?? u
+        var h = String(rest.split(whereSeparator: { "/?#".contains($0) }).first ?? "")
+        if let at = h.lastIndex(of: "@") { h = String(h[h.index(after: at)...]) }
+        h = String(h.split(separator: ":").first ?? "").lowercased()
+        return h.hasPrefix("www.") ? String(h.dropFirst(4)) : h
+    }
+
+    /// What the address bar goes to: an address as it is (https:// added), else a Google search.
+    public static func target(_ typed: String) -> URL? {
+        let t = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        if t.isEmpty { return nil }
+        let lower = t.lowercased()
+        if lower.hasPrefix("http://") || lower.hasPrefix("https://") { return URL(string: t) }
+        if !t.contains(" "), t.contains("."), let dot = t.split(separator: "/").first, dot.contains("."), !dot.hasSuffix("."),
+           let u = URL(string: "https://" + t) { return u }
+        var c = URLComponents(string: "https://www.google.com/search")!
+        c.queryItems = [URLQueryItem(name: "q", value: t)]
+        return c.url
+    }
+
+    static func norm(_ s: String) -> String {
+        var t = " " + s.lowercased() + " "
+        for w in ["hl", "sl", "ab initio", "class", "lesson"] {
+            t = t.replacingOccurrences(of: "(?<![a-z0-9])\(w)(?![a-z0-9])", with: " ", options: .regularExpression)
+        }
+        t = t.replacingOccurrences(of: "[^a-z0-9]+", with: " ", options: .regularExpression)
+        return t.trimmingCharacters(in: .whitespaces)
+    }
+
+    /// the subject a timetable period is (as the laptop's web/spaces.ts): the same name, or one name inside the other
+    public static func subjectOf(_ title: String, _ subjects: [(id: String, name: String)]) -> String? {
+        let t = norm(title)
+        if t.isEmpty { return nil }
+        if let s = subjects.first(where: { norm($0.name) == t }) { return s.id }
+        return subjects.first(where: { let n = norm($0.name); return !n.isEmpty && (t.contains(n) || n.contains(t)) })?.id
+    }
+
+    /// The class spaces, as the laptop's: the timetable's classes in its order, else the Classes group (at most 8).
+    public static func spaces(_ timetable: Timetable?, _ subjects: [(id: String, name: String, isClass: Bool)]) -> [String] {
+        var out: [String] = []
+        let pairs = subjects.map { (id: $0.id, name: $0.name) }
+        for s in timetable?.slots ?? [] {
+            if let id = subjectOf(s.title, pairs), !out.contains(id) { out.append(id) }
+        }
+        if out.isEmpty { out = Array(subjects.filter { $0.isClass }.map { $0.id }.prefix(8)) }
+        return out
+    }
+}

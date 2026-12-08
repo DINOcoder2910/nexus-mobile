@@ -607,6 +607,7 @@ struct UnitDetailView: View {
             }
             // a course unit's lectures, high on the page (a List builds a row only once it is near the screen: run 6, Dec 5)
             CourseLearnSection(links: learn)
+            LearnUnitSection(workstreamId: workstreamId, code: code)
             LessonVideosSection(lessons: videos, playing: $playing)
             UnitBankSection(workstreamId: workstreamId, code: code) { bankOpen = true }
             Section {
@@ -628,6 +629,7 @@ struct UnitDetailView: View {
         .listStyle(.insetGrouped)
         .task(id: code) { await loadClasses() }
         .task(id: "learn " + code) { await loadLearn() }
+        .readsLearn(store.workstream(workstreamId), store: store)
         .task(id: "videos " + code) {
             let all: [LessonVideos.Lesson] = await LessonVideoLoad.of(store.folder, classFolder: store.workstream(workstreamId)?.folder)
             videos = LessonVideos.of(all, unit: code)

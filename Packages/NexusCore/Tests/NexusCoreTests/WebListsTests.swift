@@ -1,0 +1,46 @@
+import XCTest
+@testable import NexusCore
+
+/// The browser's files as the laptop writes them (nexus desktop/backend/src/webfiles.rs tests).
+final class WebListsTests: XCTestCase {
+    func testBookmarksRoundTripByteForByte() {
+        // as the laptop's bookmarks_text writes them (serde_json, preserve_order)
+        let laptop = WebLists.head
+            + "- {\"url\":\"https://chem.example/b\",\"title\":\"B\",\"subject\":\"chemistry-hl\",\"at\":2}\n"
+            + "- {\"url\":\"https://example.com/a?x=1/2\",\"title\":\"A \\\"quoted\\\" page — é\",\"folder\":\"School\",\"from\":\"Chrome\",\"at\":1}\n"
+        let items = WebLists.parseBookmarks(laptop)
+        XCTAssertEqual(items.count, 2)
+        XCTAssertEqual(items[0].subject, "chemistry-hl")
+        XCTAssertEqual(items[1].title, "A \"quoted\" page — é")
+        XCTAssertEqual(items[1].from, "Chrome")
+        XCTAssertEqual(WebLists.bookmarksText(items), laptop)
+        let off = WebLists.toggled(items, url: "https://example.com/a?x=1/2", title: "", on: false, now: 9)
+        XCTAssertEqual(off.map(\.url), ["https://chem.example/b"])
+        let pin = WebLists.pinned(off, url: "https://new.example/", title: "New", subject: "physics-hl", now: 9)
+        XCTAssertEqual(pin.first?.subject, "physics-hl")
+        XCTAssertEqual(WebLists.json("a\u{01}\tb"), "\"a\\u0001\\tb\"")
+    }
+
+    func testReadLaterAndHighlights() {
+        let t = WebLists.keptText(url: "https://example.com/a", title: "A page", at: 5, text: "Its words.\n\n")
+        XCTAssertEqual(t, "---\nurl: https://example.com/a\ntitle: A page\nat: 5\n---\nIts words.\n")
+        let k = WebLists.parseKept(t, file: "Read later/A page.md")
+        XCTAssertEqual(k?.text, "Its words.")
+        XCTAssertEqual(k?.at, 5)
+        let md = "---\nurl: https://en.wikipedia.org/wiki/Le_Chatelier\ntitle: Le Chatelier\nsubject: chemistry-hl\n---\n# Le Chatelier\n\nFrom [en.wikipedia.org](https://en.wikipedia.org/wiki/Le_Chatelier)\n\n- the position of equilibrium shifts <!-- h-1 1700 -->\n- a catalyst changes the rate only\n"
+        let h = WebLists.parseHighlights(md, file: "Web highlights/Le Chatelier.md")
+        XCTAssertEqual(h.map(\.text), ["the position of equilibrium shifts", "a catalyst changes the rate only"])
+        XCTAssertEqual(h[0].at, 1700)
+        XCTAssertEqual(WebLists.freeName(folder: "Read later", title: "What? A: page.", url: "", taken: { $0 == "Read later/What A page.md" }), "Read later/What A page (2).md")
+    }
+
+    func testAddressesAndSpaces() {
+        XCTAssertEqual(WebLists.site("https://www.Example.com:8080/x?y"), "example.com")
+        XCTAssertEqual(WebLists.target("example.com/a")?.absoluteString, "https://example.com/a")
+        XCTAssertEqual(WebLists.target("le chatelier")?.host, "www.google.com")
+        let subs: [(id: String, name: String, isClass: Bool)] = [("physics-hl", "Physics HL", true), ("chemistry-hl", "Chemistry HL", true), ("college", "College", false)]
+        let tt = Timetable(slots: [.init(days: [1], start: "08:00", end: "09:00", title: "Chemistry"), .init(days: [1], start: "09:00", end: "10:00", title: "Form time")])
+        XCTAssertEqual(WebLists.spaces(tt, subs), ["chemistry-hl"])
+        XCTAssertEqual(WebLists.spaces(nil, subs), ["physics-hl", "chemistry-hl"])
+    }
+}

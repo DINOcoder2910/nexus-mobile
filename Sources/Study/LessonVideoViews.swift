@@ -4,7 +4,7 @@ import NexusCore
 
 /// Learn's explainer videos on the iPad and iPhone (Dec 7 2026, round 6): Watch on a unit's page and on the class card opens a
 /// lesson's clip (study/learn/clips/, synced from the laptop; NexusCore `LessonVideos`) full screen in the system player.
-/// The rest of Learn (lessons, checks) stays on the laptop.
+/// The lessons themselves (Learn the course, Sources/Learn) play the same clip in the same player from a lesson's Watch the video.
 enum LessonVideoLoad {
     /// a class's lessons whose clip is here, read off the main thread
     static func of(_ root: URL, classFolder: String?) async -> [LessonVideos.Lesson] {

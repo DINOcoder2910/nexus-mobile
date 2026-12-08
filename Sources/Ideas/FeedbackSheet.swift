@@ -97,10 +97,12 @@ extension Screen {
         case .mail: return "Mail"
         case .youtube: return "YouTube"
         case .habits: return "Habits"
+        case .browser: return "Browser"
         case .studyPage(let w): return ws(w) + " › Study"
         case .oralPage(let w): return ws(w) + " › Oral"
         case .studyTheme(let w, _), .studyUnit(let w, _): return ws(w) + " › Study"
         case .bankQuestion(let w, _, _), .bank(let w, _): return ws(w) + " › Question bank"
+        case .learn(let w, _): return ws(w) + " › Learn"
         // (screens other branches add, until they name themselves here)
         default: return "Nexus"
         }
