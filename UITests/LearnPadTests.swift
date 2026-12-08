@@ -1,4 +1,4 @@
-// covers: Sources/Learn/LearnWeb.swift, Resources/Tools/learn.html, Sources/Study/StudyShelf.swift
+// covers: Sources/Learn/LearnWeb.swift, Packages/NexusCore/Sources/NexusCore/LivePage.swift, Resources/Tools/learn.html, Sources/Study/StudyShelf.swift
 import XCTest
 
 /// Learn on the iPad: Economics' Study has "Learn the course" first under Learn; it opens the laptop's Learn page (the course map),
