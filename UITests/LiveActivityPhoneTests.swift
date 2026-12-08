@@ -143,6 +143,8 @@ final class LiveActivityPhoneTests: XCTestCase {
                 // the first press had worked, and the button went during the second tap's lookup, failing the query)
                 if stop.exists {
                     let f = stop.frame
+                    // train 7 run 5: the card went between exists and frame (an infinite frame throws): look again next round
+                    if f.isInfinite || f.isNull || f.isEmpty { sleep(1); presses += 1; continue }
                     springboard.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.midY)).tap()
                 }
                 presses += 1
