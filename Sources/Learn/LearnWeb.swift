@@ -170,7 +170,7 @@ final class LearnBridge: NSObject, WKScriptMessageHandler, WKURLSchemeHandler {
         var data: Data?
         var type = "text/html"
         if path == "/learn.html" || path == "/" {
-            data = Self.page()
+            data = Self.page(folder: folder)
         } else if path.hasPrefix("/file/") {
             let rel = String(path.dropFirst(6))
             let file = folder.appendingPathComponent(rel).standardizedFileURL
@@ -192,10 +192,11 @@ final class LearnBridge: NSObject, WKScriptMessageHandler, WKURLSchemeHandler {
 
     func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {}
 
-    /// learn.html as the app carries it
-    static func page() -> Data? {
-        guard let url = Bundle.main.url(forResource: "learn", withExtension: "html", subdirectory: "Tools") else { return nil }
-        return try? Data(contentsOf: url)
+    /// learn.html: the laptop's copy in the data folder's .nexus-tools/ when its signature holds and it is at least as new (the live
+    /// lane: a change to Learn reaches the iPad without a new build, NexusCore LivePage), else the one the app carries
+    static func page(folder: URL? = nil) -> Data? {
+        let own = Bundle.main.url(forResource: "learn", withExtension: "html", subdirectory: "Tools").flatMap { try? Data(contentsOf: $0) }
+        return LivePage.pick(file: folder?.appendingPathComponent(".nexus-tools/learn.html"), own: own)
     }
 
     static func mime(_ ext: String) -> String {
