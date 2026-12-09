@@ -65,30 +65,52 @@ class NavWalkTests: XCTestCase {
         return nil
     }
 
-    /// What the page shows, enough to tell one page from another: its bar's title, else its first words.
+    /// What the page shows, enough to tell one page from another: the screen and how many pages deep (from the app's nav trace,
+    /// -NexusTestNavTrace), and the page bar's title.
     func look() -> String {
-        if let b = pageBar() {
-            let t = b.identifier
-            if !t.isEmpty { return t }
-            let s = b.staticTexts.firstMatch
-            if s.exists && !s.label.isEmpty { return s.label }
+        let t = app.descendants(matching: .any)["nav-trace"].firstMatch
+        let parts = t.exists ? t.label.components(separatedBy: " | ") : []
+        var screen = "?"
+        var depth = "0"
+        for p in parts {
+            if p.hasPrefix("screen -> ") { screen = String(p.dropFirst(10)) }
+            if p.hasPrefix("path ") {
+                let bits = p.components(separatedBy: " -> ")
+                if bits.count == 2 { depth = bits[1] }
+            }
         }
-        let left = pageLeft()
-        var words: [String] = []
-        for t in app.staticTexts.allElementsBoundByIndex.prefix(40) where t.exists && t.frame.minX >= left && !t.label.isEmpty {
-            words.append(String(t.label.prefix(30)))
-            if words.count >= 2 { break }
-        }
-        return words.joined(separator: " | ")
+        var title = ""
+        if let b = pageBar() { title = b.identifier }
+        return "\(screen.prefix(40)) d\(depth) \(title.prefix(40))"
     }
 
-    /// The page bar's Back (the arrow iOS puts first in the bar of a pushed page).
+    /// How many pages deep the page is (the number after "d" in `look()`).
+    func depthOf(_ l: String) -> Int {
+        for w in l.components(separatedBy: " ") where w.hasPrefix("d") {
+            if let n = Int(w.dropFirst()) { return n }
+        }
+        return 0
+    }
+
+    /// Closes what a press left over the page: a menu, a sheet, the Claude panel (Esc on the iPad's keyboard).
+    func calm() {
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        usleep(300000)
+        app.typeKey(XCUIKeyboardKey.escape.rawValue, modifierFlags: [])
+        usleep(300000)
+    }
+
+    /// The page's Back: the arrow iOS puts first in a pushed page's bar (any bar: with the sidebar floating over the page, the
+    /// page's bar starts under it).
     func backButton() -> XCUIElement? {
-        guard let b = pageBar() else { return nil }
-        let byId = b.buttons["BackButton"]
-        if byId.exists { return byId }
-        let first = b.buttons.element(boundBy: 0)
-        if first.exists && first.frame.minX < b.frame.minX + 60 && first.isHittable { return first }
+        for b in app.navigationBars.allElementsBoundByIndex where b.exists {
+            let byId = b.buttons["BackButton"]
+            if byId.exists && byId.isHittable { return byId }
+        }
+        if let b = pageBar() {
+            let first = b.buttons.element(boundBy: 0)
+            if first.exists && first.frame.minX < b.frame.minX + 60 && first.isHittable && first.label != "Show Sidebar" { return first }
+        }
         return nil
     }
 
@@ -104,7 +126,7 @@ class NavWalkTests: XCTestCase {
     }
 
     /// Presses that would start, send or change something for good, or leave the app.
-    let skip = try! NSRegularExpression(pattern: "delete|remove|clear|sign out|disconnect|send|record|^start|^stop|call|share|install|import|export|print|publish|copy|undo|archive|done|tick|complete|mark|keep|accept|reset|log out|erase|pencil|ink|speak|listen|dictat|mic", options: [.caseInsensitive])
+    let skip = try! NSRegularExpression(pattern: "^app feedback$|^claude$|sonnet|opus|haiku|api key|your plan|delete|remove|clear|sign out|disconnect|send|record|^start|^stop|call|share|install|import|export|print|publish|copy|undo|archive|done|tick|complete|mark|keep|accept|reset|log out|erase|pencil|ink|speak|listen|dictat|mic", options: [.caseInsensitive])
 
     /// The page's buttons, named by their words (or id), top to bottom, as many as `max`.
     func presses(max: Int) -> [String] {
@@ -191,6 +213,61 @@ class NavWalkTests: XCTestCase {
         }
     }
 
+    /// Goes in from a screen (the first press that opens a page on top, up to four deep), then Back all the way: each Back should
+    /// land one page up, on the same screen, ending where it started.
+    func deep(_ place: String, open: () -> Bool) {
+        guard open() else { say("\(place) | deep | can't open"); return }
+        sleep(2)
+        calm()
+        var trail: [String] = [look()]
+        var via: [String] = [""]
+        for _ in 0..<4 {
+            let here = trail[trail.count - 1]
+            var moved = false
+            for name in presses(max: 14) {
+                guard press(name) else { continue }
+                sleep(2)
+                let now = look()
+                if depthOf(now) > depthOf(here) {
+                    trail.append(now)
+                    via.append(name)
+                    moved = true
+                    break
+                }
+                if now != here {
+                    // went sideways (another screen, a tab of the same page): back to where the trail is, or stop
+                    if let back = backButton() { back.tap(); sleep(2) } else { calm() }
+                    if look() != here { say("\(place) | deep | \(name) went to \(now) and Back didn't return to \(here)"); break }
+                } else {
+                    calm()
+                }
+            }
+            if !moved { break }
+        }
+        shot("\(place)-deep")
+        var steps: [String] = []
+        for i in 0..<trail.count { steps.append((via[i].isEmpty ? "" : via[i] + " → ") + trail[i]) }
+        say("\(place) | deep trail: " + steps.joined(separator: "  ⟶  "))
+        var i = trail.count - 1
+        while i > 0 {
+            guard let back = backButton() else {
+                say("\(place) | deep | ODD: on \(trail[i]) there is no Back")
+                shot("\(place)-deep-noback")
+                break
+            }
+            back.tap()
+            sleep(2)
+            let after = look()
+            if after != trail[i - 1] {
+                say("\(place) | deep | ODD: Back from \(trail[i]) landed on \(after), not \(trail[i - 1])")
+                shot("\(place)-deep-back\(i)")
+                break
+            }
+            i -= 1
+        }
+        if i == 0 { say("\(place) | deep | Back unwound \(trail.count - 1) pages ok") }
+    }
+
     func row(_ title: String) -> XCUIElement {
         let starts = NSPredicate(format: "label == %@ OR label BEGINSWITH %@", title, title + ",")
         let b = sidebar.buttons.matching(starts).firstMatch
@@ -220,9 +297,12 @@ class NavWalkTests: XCTestCase {
     func testWalkPad() {
         if phone { return }
         launch()
-        let places = ["Home", "Today", "Planner", "Tasks", "Calendar", "Applications", "Study", "Recordings", "Drop", "Mail",
-                      "Messages", "Inbox", "Ideas", "YouTube", "Browser", "Habits", "Time", "Files", "Settings", "Chemistry HL"]
-        for p in places { walk(p) { openRow(p) } }
+        let places = ["Chemistry HL", "Study", "Home", "Today", "Tasks", "Applications", "Recordings", "Mail", "Inbox", "Ideas",
+                      "Settings", "Files", "Calendar"]
+        for p in places {
+            deep(p) { openRow(p) }
+            calm()
+        }
     }
 
     func testWalkPhone() {
@@ -230,7 +310,7 @@ class NavWalkTests: XCTestCase {
         launch()
         let tabs = ["Today", "Calendar", "Inbox", "Subjects", "More"]
         for t in tabs {
-            walk(t) {
+            deep(t) {
                 let tab = app.tabBars.buttons[t].firstMatch
                 guard tab.waitForExistence(timeout: 5) else { return false }
                 tab.tap()
