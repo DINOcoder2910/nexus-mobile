@@ -45,11 +45,10 @@ import NexusCore
         }
     }
 
-    /// the app was on this device before this launch (its Documents folder is older than an hour), not a fresh install
+    /// the app was in use before this update: it syncs with a hub (set up by hand, which no test does), not a fresh install
+    /// (train 8: a Documents-age rule could show the row in the middle of a long UI test run)
     private static var installedBefore: Bool {
-        guard let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first,
-              let made = (try? FileManager.default.attributesOfItem(atPath: docs.path))?[.creationDate] as? Date else { return false }
-        return Date().timeIntervalSince(made) > 3600
+        !(UserDefaults.standard.string(forKey: "sync.hubAddress") ?? "").isEmpty
     }
 
     func seen() {

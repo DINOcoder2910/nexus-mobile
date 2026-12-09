@@ -68,6 +68,8 @@ struct TrackerView: View {
                         .frame(maxWidth: .infinity)
                         .padding(.top, 30)
                 } else {
+                    // every applying school's admissions mail (AdmissionsMail.swift)
+                    AdmissionsMailCard()
                     RunwayStrip(model: model, go: go)
                     if size == .regular {
                         HStack(alignment: .top, spacing: 18) {

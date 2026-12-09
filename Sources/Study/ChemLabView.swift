@@ -19,6 +19,7 @@ enum ChemLab {
     static let lenses: [Lens] = [
         Lens(id: "structure", label: "Structure", icon: "atom", unit: "S2.2", full: "molecules"),
         Lens(id: "shape", label: "Shape and bonding", icon: "cube.transparent", unit: "S2.2", full: "vsepr"),
+        Lens(id: "orbitals", label: "Orbitals", icon: "play.circle", unit: "S2.2", full: nil),
         Lens(id: "acids", label: "Acids and bases", icon: "drop", unit: "R3.1", full: "acidbase"),
         Lens(id: "energetics", label: "Energetics", icon: "flame", unit: "R1.2", full: "enthalpies"),
         Lens(id: "gibbs", label: "Gibbs", icon: "speedometer", unit: "R1.4", full: nil),
@@ -317,6 +318,9 @@ struct LabSpeciesSections: View {
                     Text("No single central atom: the VSEPR and Molecules pages show each atom's shape.").foregroundStyle(.secondary)
                 }
             }
+        }
+        if on("orbitals") {
+            LabLens(id: "orbitals") { LabOrbitals(workstreamId: workstreamId, m: m, q: q) }
         }
         if on("acids") {
             LabLens(id: "acids") {
@@ -648,4 +652,72 @@ struct LabMB: View {
         }
         return path
     }
+}
+
+/// The Orbitals lens (Dec 9 2026, the laptop's LabOrbitals.tsx, nexus 497pz8): the substance's σ and π bonds and hybrids, which of
+/// Learn's bonding animations fits it (its own molecular orbital diagram for two like atoms, H₂ to Ne₂; else the hybrids laid
+/// over the closest of methane, ethene, ethyne and benzene), and the two Learn lessons that play them (Learn's own scenes:
+/// play, pause, scrub, Your turn), opened here.
+struct LabOrbitals: View {
+    let workstreamId: String
+    let m: JSONValue
+    let q: String
+    @Environment(NexusStore.self) private var store
+    @State private var lesson: String?
+
+    static let hybridLesson = "chem-S2.2-sigma-pi-hybridisation"
+    static let moLesson = "chem-S2.2-molecular-orbitals"
+
+    /// the MO molecule (two like atoms from H to Ne, maybe an ion) and the hybrid picture closest to it
+    static func pick(_ m: JSONValue) -> (mo: String?, kind: String, exact: Bool) {
+        let atoms = (m["r"]?["g"]?["atoms"]?.array ?? []).compactMap(\.string)
+        let ch = Int(m["r"]?["charge"]?.number ?? 0)
+        let ion = ch == 0 ? "" : ch == 1 ? "+" : ch == -1 ? "-" : ch == -2 ? " 2-" : "?"
+        let light = ["H", "He", "Li", "Be", "B", "C", "N", "O", "F", "Ne"]
+        let mo = atoms.count == 2 && atoms[0] == atoms[1] && light.contains(atoms[0]) && ion != "?" ? "\(atoms[0])₂\(ion)" : nil
+        let parts = m["atoms"]?.array ?? []
+        let cs = parts.filter { $0["el"]?.string == "C" }
+        let nH = atoms.filter { $0 == "H" }.count
+        let exact: [String: String] = ["C1H4": "methane", "C2H4": "ethene", "C2H2": "ethyne", "C6H6": "benzene"]
+        if let k = exact["C\(cs.count)H\(nH)"], atoms.count == cs.count + nH { return (mo, k, true) }
+        let central = Int(m["r"]?["central"]?.number ?? -1)
+        let hybs = (cs.isEmpty ? (parts.indices.contains(central) ? [parts[central]] : []) : cs).compactMap { $0["hyb"]?.string }
+        let ring = m["r"]?["g"]?["ring"]?.bool ?? false
+        let kind = hybs.contains("sp") ? "ethyne" : hybs.contains("sp²") ? (ring && cs.count >= 6 ? "benzene" : "ethene") : "methane"
+        return (mo, kind, false)
+    }
+
+    var body: some View {
+        let p = Self.pick(m)
+        let bc = m["bondCounts"]
+        let name = m["name"]?.string ?? q
+        let hybs = Array(Set((m["atoms"]?.array ?? []).filter { $0["el"]?.string != "H" }.compactMap { a -> String? in
+            guard let h = a["hyb"]?.string, !h.isEmpty, let el = a["el"]?.string else { return nil }
+            return "\(el) \(h)"
+        })).sorted()
+        VStack(alignment: .leading, spacing: 8) {
+            Text("\(Int(bc?["sigma"]?.number ?? 0)) σ, \(Int(bc?["pi"]?.number ?? 0)) π" + (hybs.isEmpty ? "" : " · " + hybs.joined(separator: ", ")))
+                .accessibilityIdentifier("lab-orb-facts")
+            Text(p.exact ? "The hybrids laid over: \(name) itself." : "The hybrids laid over: the closest picture is \(p.kind)\(hybs.isEmpty ? "" : ", as \(name) has \(hybs.joined(separator: ", "))").")
+                .foregroundStyle(.secondary)
+            if let mo = p.mo { Text("Molecular orbitals: \(mo) has its own diagram (bond order, magnetism).").foregroundStyle(.secondary) }
+            HStack(spacing: 10) {
+                Button { lesson = Self.hybridLesson } label: { Label("Hybrids, σ and π", systemImage: "play.fill") }
+                    .accessibilityIdentifier("lab-orb-overlay")
+                Button { lesson = Self.moLesson } label: { Label(p.mo == nil ? "Bond energy, orbitals" : "\(p.mo!)'s orbitals", systemImage: "play.fill") }
+                    .accessibilityIdentifier("lab-orb-mo")
+            }
+            .buttonStyle(.bordered)
+        }
+        .sheet(item: Binding(get: { lesson.map { LessonId(id: $0) } }, set: { lesson = $0?.id })) { l in
+            NavigationStack {
+                if let w = store.workstream(workstreamId) {
+                    LearnView(workstream: w, at: l.id)
+                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { lesson = nil } } }
+                }
+            }
+        }
+    }
+
+    private struct LessonId: Identifiable { let id: String }
 }

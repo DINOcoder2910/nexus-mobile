@@ -121,6 +121,8 @@ struct ClassCard: View {
                 .padding(.top, 4)
                 .accessibilityElement(children: .contain)
             }
+            // the class was recorded: its Learn lesson and the unit's bank questions (ClassStudy.swift)
+            if phase == "ended", let f = ClassStudy.read(l["after"]?["recording"]?["study"], subject: l["ws"]?["id"]?.string) { ClassGoOverIt(found: f) }
         }
     }
 

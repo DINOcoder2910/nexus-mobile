@@ -1,4 +1,4 @@
-// covers: Sources/Screens/ClassCard.swift, Sources/Screens/YourDay.swift, Sources/Screens/ShutdownSheet.swift, @today, NC/SharedBackend.swift, @rustcore
+// covers: Sources/Screens/ClassCard.swift, Sources/Recordings/ClassStudy.swift, Sources/Screens/AlsoUpNext.swift, Sources/Screens/YourDay.swift, Sources/Screens/ShutdownSheet.swift, @today, NC/SharedBackend.swift, @rustcore
 import XCTest
 
 /// The school day's class card (Dec 5 2026): in the Chemistry lesson (`-NexusTestSchoolDay`, the backend's clock at 09:20) Today
@@ -114,6 +114,47 @@ class SchoolDayTests: XCTestCase {
         undo.tap()
         XCTAssertTrue(el("class-unit-done").waitForExistence(timeout: 15), "Undo didn't put R3.2 back to partly covered")
         shot("school-day-undone-\(device)-light")
+    }
+
+    /// Also up next (the laptop's nextUp): the Learn lesson started yesterday to carry on, and its check due again today, each
+    /// opening the lesson
+    func testAlsoUpNextOpensTheLesson() {
+        let device = phone ? "iphone" : "ipad"
+        app = XCUIApplication()
+        app.launchArguments = ["-NexusTestSchoolDay", "-NexusTestAlsoUpNext"]
+        app.launch()
+        openToday()
+        let list = el("next-up-list")
+        XCTAssertTrue(list.waitForExistence(timeout: 20), "Today has no Also up next")
+        let carry = el("next-up-learn")
+        XCTAssertTrue(carry.waitForExistence(timeout: 5), "no Carry on row for the lesson started yesterday")
+        XCTAssertTrue(el("next-up-learnChecks").exists, "no Learn checks row")
+        XCTAssertTrue(reach(carry), "Also up next is off the screen")
+        sleep(1)
+        shot("also-up-next-\(device)-light")
+        carry.tap()
+        XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 15), "the lesson didn't open")
+        sleep(2)
+        shot("also-up-next-lesson-\(device)-light")
+    }
+
+    /// The class was recorded: Just ended has Go over it, its Learn lesson (R3.2's cells, matched from the class notes) a tap away
+    func testGoOverItAfterARecordedClass() {
+        let device = phone ? "iphone" : "ipad"
+        app = XCUIApplication()
+        app.launchArguments = ["-NexusTestSchoolDay", "-NexusTestClassEnded", "-NexusTestClassRecorded"]
+        app.launch()
+        openToday()
+        XCTAssertTrue(el("class-card-ended").waitForExistence(timeout: 20), "Today has no Just ended card at 10:20")
+        let lesson = el("class-study-lesson")
+        XCTAssertTrue(lesson.waitForExistence(timeout: 15), "the Just ended card has no Go over it lesson")
+        XCTAssertTrue(reach(lesson), "Go over it is off the screen")
+        sleep(1)
+        shot("class-study-ended-\(device)-light")
+        lesson.tap()
+        XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 15), "the lesson didn't open")
+        sleep(2)
+        shot("class-study-lesson-\(device)-light")
     }
 }
 
