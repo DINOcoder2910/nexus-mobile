@@ -252,7 +252,10 @@ final class EconTests: XCTestCase {
         // train 5 run 1: still y 930 after 6 s on a slow simulator: tap where it sits when it's on screen, else wait once more
         if !undo.isHittable { sleep(4) }
         let uf = undo.frame
-        if uf.maxY <= app.frame.maxY && uf.minY >= 0 { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: uf.midX, dy: uf.midY)).tap() } else { undo.tap() }
+        // train 8 run 1: the bar's foot (y 1015) ran past app.frame, so this fell to undo.tap(), which can't scroll a bar into view:
+        // tap near its top whenever its top is on screen
+        let bottom = max(app.frame.maxY, app.windows.firstMatch.frame.maxY)
+        if uf.minY >= 0 && uf.minY < bottom - 12 { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: uf.midX, dy: uf.minY + min(18, uf.height / 2))).tap() } else { undo.tap() }
         XCTAssertTrue(el("gr-fixed").waitForNonExistence(timeout: 10), "Undo left the fix on")
         tap("gr-hide", "no Hide it", in: list)
         XCTAssertTrue(el("gr-hidden").waitForExistence(timeout: 10), "no word of a hidden item")
