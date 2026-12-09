@@ -1,4 +1,4 @@
-// covers: Sources/Learn/LearnWeb.swift, Packages/NexusCore/Sources/NexusCore/LivePage.swift, Resources/Tools/learn.html, Sources/Study/StudyShelf.swift
+// covers: Sources/Learn/LearnWeb.swift, Sources/Shell/Sidebar.swift, Sources/Shell/SubjectPage.swift, Sources/Search/GoAnywhereSheet.swift, Packages/NexusCore/Sources/NexusCore/LivePage.swift, Resources/Tools/learn.html, Sources/Study/StudyShelf.swift
 import XCTest
 
 /// Learn on the iPad: Economics' Study has "Learn the course" first under Learn; it opens the laptop's Learn page (the course map),
@@ -147,6 +147,62 @@ final class LearnPadTests: XCTestCase {
         XCTAssertTrue(webText(title).waitForExistence(timeout: 25), "\(title) didn't show")
         sleep(1)
         shot(name)
+    }
+
+    /// Dec 9 2026 ("like 7 buttons to navigate to all the lessons in Learn on iPad"): the course map is two taps away. The subject's
+    /// name, then Learn among its parts; Learn on the subject's page; ⌘K "learn". The crumb from the sidebar's Learn goes to Study.
+    func testLearnInTwoTaps() {
+        launch(["-NexusTestEcon"])
+        let sidebar = app.collectionViews["Sidebar"].exists ? app.collectionViews["Sidebar"] : app.collectionViews.firstMatch
+        let name = sidebar.staticTexts["Economics HL"].firstMatch
+        var n = 0
+        while !(name.exists && name.isHittable) && n < 10 { sidebar.swipeUp(velocity: .slow); n += 1 }
+        XCTAssertTrue(name.waitForExistence(timeout: 10) && name.isHittable, "can't reach Economics HL in the sidebar")
+        name.tap()
+        XCTAssertTrue(el("subject-back").waitForExistence(timeout: 10), "didn't step inside Economics HL")
+        // 1. the sidebar: Learn among the subject's parts, with the question bank
+        let learn = el("subject-learn-economics-hl")
+        XCTAssertTrue(learn.waitForExistence(timeout: 15), "no Learn among Economics HL's parts")
+        sleep(1)
+        shot("pad-learn-sidebar-parts")
+        learn.tap()
+        XCTAssertTrue(el("learn-web").waitForExistence(timeout: 15), "the sidebar's Learn didn't open the course")
+        XCTAssertTrue(webText("lessons done").waitForExistence(timeout: 25), "the sidebar's Learn didn't show the course map")
+        sleep(1)
+        shot("pad-learn-from-sidebar")
+        // the crumb: the subject's Study
+        n = 0
+        let crumb = webButton("· Study")
+        while !crumb.isHittable && n < 8 { app.webViews.firstMatch.swipeDown(); n += 1 }
+        crumb.tap()
+        XCTAssertTrue(el("study-learn").waitForExistence(timeout: 15), "the crumb didn't go to the subject's Study")
+
+        // 2. the subject's page: Learn in its bar, on any part
+        let button = el("subject-page-learn")
+        XCTAssertTrue(button.waitForExistence(timeout: 10), "no Learn on Economics HL's page")
+        sleep(1)
+        shot("pad-learn-page-button")
+        button.tap()
+        XCTAssertTrue(webText("lessons done").waitForExistence(timeout: 25), "the page's Learn didn't show the course map")
+        n = 0
+        while !crumb.isHittable && n < 8 { app.webViews.firstMatch.swipeDown(); n += 1 }
+        crumb.tap()
+        XCTAssertTrue(el("subject-page-learn").waitForExistence(timeout: 10), "the crumb didn't go back to the subject's page")
+
+        // 3. ⌘K: "learn" lists each course
+        let go = app.buttons["go-anywhere"].firstMatch
+        XCTAssertTrue(go.waitForExistence(timeout: 8), "no Go anywhere button")
+        go.tap()
+        let field = app.textFields["go-field"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 8), "the box didn't open")
+        field.tap()
+        field.typeText("econ learn")
+        let item = app.buttons["go-t-economics-hl-learn"].firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 8), "the box doesn't list Economics HL › Learn")
+        sleep(1)
+        shot("pad-learn-go-anywhere")
+        item.tap()
+        XCTAssertTrue(webText("lessons done").waitForExistence(timeout: 25), "the box's Learn didn't show the course map")
     }
 
     func testPhysicsWorkbenchOnTheIPad() { bench("-NexusTestPhysics", "study-page-physics-hl", "Physics workbench", "pad-learn-bench-physics") }

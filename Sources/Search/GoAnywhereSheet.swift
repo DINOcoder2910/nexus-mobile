@@ -328,6 +328,7 @@ struct GoAnywhereSheet: View {
         place("files", "Files", "folder", .files(""), sub: "the data folder")
         place("settings", "Settings", "gearshape", .settings, key: "app.settings")
         place("guide", "How Nexus works", "questionmark.circle", .guide)
+        place("whats-new", "What's new", "sparkles", .guide, sub: "what the last updates brought to this \(WhatsNew.deviceName)")
         return out
     }
 
@@ -348,6 +349,11 @@ struct GoAnywhereSheet: View {
                 out.append(tab(w, .notebooks, "Notebooks", "book.closed", dot))
                 if StudyLibrary.shared.study(w.id) != nil {
                     out.append(tab(w, .study, "Study", "rectangle.on.rectangle.angled", dot))
+                }
+                // the Learn course, all its lessons, in one step ("econ learn", "learn")
+                if LearnMap.learnable(w) {
+                    out.append(Item(id: "t:\(w.id):learn", title: "\(w.name) › Learn", sub: "every unit's lessons", icon: "graduationcap", dot: dot,
+                                    act: .screen(.learn(w.id, ""))))
                 }
                 if BankLibrary.shared.bank(w.id) != nil {
                     out.append(Item(id: "t:\(w.id):bank", title: "\(w.name) › Question bank", icon: "list.number", dot: dot,
@@ -678,6 +684,7 @@ struct GoAnywhereSheet: View {
     private func run(_ it: Item) {
         remember(it)
         let act = it.act
+        if it.id == "p:whats-new" { WhatsNew.shared.pending = true }
         dismiss()
         switch act {
         case .screen(let s): go(s)
