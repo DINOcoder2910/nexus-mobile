@@ -349,6 +349,11 @@ struct GoAnywhereSheet: View {
                 if StudyLibrary.shared.study(w.id) != nil {
                     out.append(tab(w, .study, "Study", "rectangle.on.rectangle.angled", dot))
                 }
+                // the Learn course, all its lessons, in one step ("econ learn", "learn")
+                if LearnMap.learnable(w) {
+                    out.append(Item(id: "t:\(w.id):learn", title: "\(w.name) › Learn", sub: "every unit's lessons", icon: "graduationcap", dot: dot,
+                                    act: .screen(.learn(w.id, ""))))
+                }
                 if BankLibrary.shared.bank(w.id) != nil {
                     out.append(Item(id: "t:\(w.id):bank", title: "\(w.name) › Question bank", icon: "list.number", dot: dot,
                                     act: .screen(.bank(w.id, nil))))
