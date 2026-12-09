@@ -106,6 +106,10 @@ final class IdeasTests: XCTestCase {
         let id = items[0].id
         items = Ideas.setWho(items, id, "me", now: "T2"); XCTAssertEqual(items[0].who, "me")
         items = Ideas.setWho(items, id, "me", now: "T3"); XCTAssertNil(items[0].who)
+        // owner unclear (Dec 8): a choice of its own, kept when the file is read and written back
+        items = Ideas.setWho(items, id, "unclear", now: "T3"); XCTAssertEqual(items[0].who, "unclear")
+        XCTAssertEqual(Ideas.parse(Ideas.serialize(items)).items[0].who, "unclear")
+        items = Ideas.setWho(items, id, nil, now: "T3")
         items = Ideas.markSent(items, id, today: "2026-11-13", reply: " Plan ", now: "T4")
         XCTAssertEqual([items[0].who, items[0].sent, items[0].reply, items[0].edited], ["claude", "2026-11-13", "Plan", "T4"])
         items = Ideas.rename(items, id, " Stretch app ", now: nil); XCTAssertEqual(items[0].title, "Stretch app")

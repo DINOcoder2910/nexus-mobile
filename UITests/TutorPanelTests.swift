@@ -35,7 +35,9 @@ final class TutorPanelTests: XCTestCase {
         XCTAssertTrue(make.waitForExistence(timeout: 10), "no New notebook… row")
         make.tap()
         let alert = app.alerts.firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        // train 7 run 5 (slow simulator): the first tap opened no name alert: tap once more
+        if !alert.waitForExistence(timeout: 5) { make.tap() }
+        XCTAssertTrue(alert.waitForExistence(timeout: 10), "New notebook… opened no name alert")
         alert.textFields.firstMatch.typeText(notebook)
         alert.buttons["Make"].tap()
         // the sidebar is scrolled to its foot for New notebook…, and a name early in the alphabet ("Maths check") lands above
@@ -98,6 +100,34 @@ final class TutorPanelTests: XCTestCase {
         shot("tutor-4-pill")
         app.buttons["Open the tutor"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Minimise the tutor"].firstMatch.waitForExistence(timeout: 10), "the pill doesn't open the panel again")
+    }
+
+    /// A question on page 20 of a 30-page PDF (Dec 8, his slipped ask): the answer is written in a column beside page 20 and the view
+    /// shows the page and the answer together; before, it went under the page, which pushed it after the last page.
+    func testLongPdfAnswersBesideThePage() {
+        launch(["-NexusTestLongPdf"])
+        XCTAssertTrue(app.buttons["Insert"].firstMatch.waitForExistence(timeout: 20), "the long PDF board didn't open")
+        sleep(2)
+        openTutor()
+        let box = app.descendants(matching: .any)["tutor-ask"].firstMatch
+        XCTAssertTrue(box.waitForExistence(timeout: 10), "no ask box")
+        box.tap()
+        box.typeText("Explain question 20")
+        app.buttons["Ask"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Pause"].firstMatch.waitForExistence(timeout: 20), "no talking bar while it answers")
+        sleep(6)
+        shot("tutor-longpdf-1-writing")
+        waitForAnswer("long pdf")
+        shot("tutor-longpdf-2-beside-page-20")
+        let spot = app.descendants(matching: .any)["tutor-turn-spot"].firstMatch
+        XCTAssertTrue(spot.waitForExistence(timeout: 5), "no turn spot")
+        let xy = spot.label.split(separator: ",").compactMap { Double($0) }
+        XCTAssertEqual(xy.count, 2, "turn spot: \(spot.label)")
+        // pages 820 wide from x 60; page 20 runs from y 20679 to 21740, page 30 ends at 32603
+        let pageH = 820.0 * 792 / 612, top = 60 + 19 * (pageH + 24)
+        XCTAssertGreaterThan(xy[0], 880, "the answer starts beside the PDF, not on or under it: \(spot.label)")
+        // (level with the top of the view: page 19's foot may show above page 20, so the column can start a little above the page)
+        XCTAssertTrue(xy[1] >= top - 300 && xy[1] < top + pageH, "the answer is level with page 20: \(spot.label)")
     }
 
     /// The model switch in the panel (Dec 4: Auto, Haiku, Sonnet, Opus, kept) and the picture widgets drawn by the laptop's own code: a

@@ -21,6 +21,8 @@ final class NexusStore {
 
     /// The last edit, for the undo bar.
     var toast: Toast?
+    /// An edit's Actions log line being written (NexusStore+Actions.swift), by its bar, so the bar's Undo marks it undone there.
+    @ObservationIgnored var recorded: [UUID: Task<String?, Never>] = [:]
     /// An edit that could not be made, shown as an alert.
     var problem: String?
     /// The task whose panel is open.
@@ -250,6 +252,7 @@ final class NexusStore {
             reload()
             didWrite()
             toast = Toast(message: c.message, change: c, offerParent: c.offerParent)
+            recordAction(c)
         } catch {
             problem = "\(error)"
             reload()
@@ -354,6 +357,7 @@ final class NexusStore {
             reload()
             didWrite()
             toast = Toast(message: c.message, change: c)
+            recordAction(c)
             return id
         } catch {
             problem = "\(error)"
@@ -415,6 +419,7 @@ final class NexusStore {
             reload()
             didWrite(listChanged: list)
             toast = Toast(message: c.message, change: c)
+            recordAction(c)
             return true
         } catch {
             problem = "\(error)"
@@ -448,7 +453,8 @@ final class NexusStore {
 
     func undo() {
         guard let c = toast?.change else { return }
-        do { try editor.undo(c); toast = Toast(message: "Undone") } catch { problem = "\(error)" }
+        let was = toast?.id
+        do { try editor.undo(c); markRecordedUndone(was); toast = Toast(message: "Undone") } catch { problem = "\(error)" }
         reload()
         didWrite(listChanged: c.moved != nil || c.created)
     }

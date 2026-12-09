@@ -2,7 +2,7 @@ import SwiftUI
 import NexusCore
 
 /// Roadmap on the iPad and iPhone (ledger-66, the laptop's Roadmap at the top of Ideas): the user's asks by where they stand, most
-/// pressing first (Waits on you, Nobody on it, Being built, Built and waiting on his ship it, Later, Parked folded). Each says who is
+/// pressing first (Owner unclear, Waits on you, Nobody on it, Being built, Built and waiting on his ship it, Later, Parked folded). Each says who is
 /// on it, the next step and the branch; one waiting on him has the question and an answer box (the answer stays on the ask, where
 /// the thread on it reads it); the ⋯ menu changes where it stands (Later picks the day it comes back; Shipped ticks it done), with
 /// Undo on the bar. The same keys the laptop, Claude Duet and every thread write (NexusCore Roadmap), so the list is one list.
@@ -28,7 +28,7 @@ struct RoadmapSections: View {
                 if s.key != "parked" || parkedOpen { ForEach(s.asks) { x in row(x, s.key) } }
             } header: {
                 HStack {
-                    Text("\(s.title) · \(s.asks.count)").foregroundStyle(s.key == "waiting" ? Theme.late : s.key == "built" ? Theme.accent : .secondary)
+                    Text("\(s.title) · \(s.asks.count)").foregroundStyle(s.key == "unclear" ? .orange : s.key == "waiting" ? Theme.late : s.key == "built" ? Theme.accent : .secondary)
                     if s.key == "parked" {
                         Spacer()
                         Button(parkedOpen ? "Fold" : "Show") { withAnimation(Kit.snap) { parkedOpen.toggle() } }.font(.nx(.footnote)).buttonStyle(.borderless)
@@ -37,7 +37,7 @@ struct RoadmapSections: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("roadmap.sec.\(s.key)")
             } footer: {
-                if s.key == "waiting" || s.key == "built" { Text(s.line) }
+                if s.key == "waiting" || s.key == "built" || s.key == "unclear" { Text(s.line) }
             }
         }
     }
@@ -62,6 +62,17 @@ struct RoadmapSections: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 menu(x)
+            }
+            if stands == "unclear" {
+                // one tap: whose it is
+                HStack(spacing: 8) {
+                    Button { model.claude(x) } label: { Label("Claude", systemImage: "sparkles") }
+                        .buttonStyle(.bordered).controlSize(.small).accessibilityIdentifier("roadmap.claude")
+                    Button { model.me(x) } label: { Text("Me") }
+                        .buttonStyle(.bordered).controlSize(.small).accessibilityIdentifier("roadmap.me")
+                }
+                .disabled(model.error != nil)
+                .padding(.leading, 32)
             }
             if stands == "waiting" {
                 HStack(spacing: 8) {
@@ -92,6 +103,7 @@ struct RoadmapSections: View {
 
     private func icon(_ s: String) -> String {
         switch s {
+        case "unclear": return "person.crop.circle.badge.questionmark"
         case "waiting": return "questionmark.bubble"
         case "building": return "hammer"
         case "built": return "checkmark.seal"
@@ -124,6 +136,11 @@ struct RoadmapSections: View {
                 } label: { Label("Later…", systemImage: "calendar") }
                 Button { model.setAsk(x, ["status": "parked"], message: "Parked: \(x.shownTitle)") } label: { Label("Park", systemImage: "pause.circle") }
                 Button { model.setAsk(x, ["status": "shipped"], message: "Shipped: \(x.shownTitle)") } label: { Label("Shipped", systemImage: "checkmark.circle") }
+            }
+            Section("Who does it") {
+                Button { model.claude(x) } label: { Label("Claude", systemImage: "sparkles") }
+                Button { model.me(x) } label: { Label("Me", systemImage: "person") }
+                Button { model.unclear(x) } label: { Label("Owner unclear", systemImage: "person.crop.circle.badge.questionmark") }
             }
         } label: {
             Image(systemName: "ellipsis.circle").font(.nx(.title3)).foregroundStyle(.secondary).frame(width: 36, height: 30)

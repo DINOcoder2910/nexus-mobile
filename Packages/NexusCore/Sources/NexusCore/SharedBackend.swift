@@ -24,6 +24,10 @@ public final class SharedBackend: @unchecked Sendable {
 
     public init() {}
 
+    /// This device's name in Actions ("ipad", "iphone"; nexus actions.rs `setDevice`), given to each backend as it opens. The app
+    /// sets it at launch; without it the backend writes the laptop's log.
+    public static var device: String?
+
     public struct Failure: Error, CustomStringConvertible {
         public var description: String
     }
@@ -86,6 +90,8 @@ public final class SharedBackend: @unchecked Sendable {
         _ = Self.readerOnce
         do {
             let b = try Backend.open(dir: url.standardizedFileURL.path)
+            // an older core answers "unknown command": its Actions just aren't there
+            if let d = Self.device { _ = b.call(cmd: "setDevice", args: JSONValue.object([("device", .string(d))]).text) }
             backend = b; folder = url.standardizedFileURL; pending = []; stale = false
             return b
         } catch BackendError.Open(let reason) {

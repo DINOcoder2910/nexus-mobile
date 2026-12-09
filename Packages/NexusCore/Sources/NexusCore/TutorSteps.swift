@@ -440,6 +440,27 @@ public enum TutorSteps {
         }
         return [x, y]
     }
+    /// A block's top-left moved right, level, off a printout's pages (`columns`: each printout's pages): a long PDF's pages run on one
+    /// under the other, so moving a block down clear of them (freeSpot) would put an answer about page 20 after page 50. Beside the
+    /// pages it stays next to the question it is about.
+    public static func offPages(_ at: [Double], size: [Double], columns: [[TutorBox]], margin: Double = 10, gap: Double = 24) -> [Double] {
+        var x = at[0]
+        let y = at[1], w = size[0], h = size[1]
+        for _ in 0..<8 {
+            var moved = false
+            for pages in columns {
+                var hit = false
+                var right: Double = -.infinity
+                for b in pages {
+                    right = max(right, b.x + b.w)
+                    if x < b.x + b.w + margin && x + w + margin > b.x && y < b.y + b.h + margin && y + h + margin > b.y { hit = true }
+                }
+                if hit { x = right + gap; moved = true }
+            }
+            if !moved { break }
+        }
+        return [x, y]
+    }
     /// Where the next block without "at" goes once `box` is drawn (placed by `at`): under it when it went below the one before, at a
     /// point (a new column starts there) or followed the flow itself, so a column goes on; after a block put beside or above another (a
     /// side note), the flow keeps its column and goes below the lowest of the two.

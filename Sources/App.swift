@@ -17,6 +17,8 @@ struct NexusMobileApp: App {
         KitFonts.register()
         // the day start chosen in Settings, before anything works out today
         Days.loadDayStart()
+        // Actions: what this device does goes in its own log (actions/ipad.jsonl or iphone.jsonl)
+        SharedBackend.device = Device.isPhone ? "iphone" : "ipad"
         WebRender.warmUp()
         // Applications' Ask Claude opens the Claude chat on its own conversation, with what the page shows
         AppsData.askHandler = { looking, ctx in ClaudeChatSession.open(conversation: "apps", looking: looking, context: { ctx }) }
@@ -68,6 +70,8 @@ struct NexusMobileApp: App {
         await sync.backgroundCycle(AppServices.store)
         AppServices.store.reloadIfChanged()
         reminders.reschedule()
+        // a Live Activity already on the Lock Screen takes a timer started on the laptop now (iOS lets it be updated, not started, from here)
+        LiveActivities.shared.apply()
     }
 }
 
@@ -443,6 +447,8 @@ struct RootView: View {
             if store.task(id) != nil { store.openTaskId = id }
         case "recordings": screen = .recordings
         case "today": screen = .today
+        // the phone's ping for a timer started on the laptop (nexus devices.rs): opening Nexus puts it on the Lock Screen
+        case "time": screen = .time
         // the Planner's and the Calendar's Lanes | Time | Agenda switch (PlanSwitch)
         case "planner": screen = .planner
         case "calendar": screen = .calendar
@@ -492,6 +498,18 @@ struct RootView: View {
                 FeedbackButton(size: 44) { store.feedback = .init(screen: (top ?? .today).feedbackName(store)) }
                     .padding(.trailing, 20)
                     .padding(.bottom, store.toast == nil ? 20 : 84)
+                    .animation(.snappy, value: store.toast == nil)
+            }
+        }
+        // the running timer over a board or any screen while the sidebar (its timer row) is hidden, as on the iPhone (Dec 8 2026)
+        .overlay(alignment: .bottomLeading) {
+            let top = detailPath.last ?? screen
+            if columns == .detailOnly && store.snapshot.isDataFolder && TimeTracker.shared.current != nil && top != .claude {
+                RunningTimerPill()
+                    .frame(maxWidth: 360, alignment: .leading)
+                    .padding(.leading, 20)
+                    .padding(.bottom, store.toast == nil ? 20 : 84)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
                     .animation(.snappy, value: store.toast == nil)
             }
         }
@@ -723,7 +741,7 @@ struct RootView: View {
 
     private func canRunShortcut(_ id: String) -> Bool {
         switch id {
-        case "app.undo": return store.toast?.change != nil
+        case "app.undo": return store.toast?.change != nil || store.toast?.action?.testId == "toast-undo-action"
         case "app.newTask", "app.search", "app.newNotebook": return store.snapshot.isDataFolder
         default: return true
         }
@@ -750,7 +768,9 @@ struct RootView: View {
         case "app.newNotebook":
             columns = .all
             ShortcutCenter.shared.notebookRequest += 1
-        case "app.undo": store.undo()
+        case "app.undo":
+            // an Actions bar (a question's Done or Hard) undoes through its own button
+            if store.toast?.change == nil, let a = store.toast?.action, a.testId == "toast-undo-action" { store.toast = nil; a.run() } else { store.undo() }
         case "app.goAnywhere": store.goAnywhere = true
         // the box's own commands (no key of their own)
         case "app.shutdown": store.shutDown = true
