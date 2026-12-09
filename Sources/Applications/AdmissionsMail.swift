@@ -130,7 +130,9 @@ struct AdmissionsMailCard: View {
     private func row(_ it: AdmissionsMail.Item) -> some View {
         let k = AdmissionsMail.label[it.kind] ?? ("Email", "envelope")
         return HStack(alignment: .top, spacing: 10) {
+            // the kind's id on its icon: a lone row's container folds into the card's, and its id with it
             Image(systemName: k.1).foregroundStyle(it.asks ? Theme.accent : .secondary).frame(width: 22)
+                .accessibilityIdentifier("am-card-\(it.kind)")
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     if it.kind != "news" { Text(k.0).font(.nx(.caption, .semibold)) }
@@ -167,7 +169,6 @@ struct AdmissionsMailCard: View {
         }
         .padding(.vertical, 6)
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("am-card-\(it.kind)")
     }
 
     private func load() async {
@@ -284,7 +285,8 @@ struct AdmissionsDayCard: View {
         return HStack(spacing: 12) {
             Image(systemName: "graduationcap.fill").font(.title3).foregroundStyle(r.stage == "posted" || r.stage == "today" ? Theme.accent : .secondary)
             VStack(alignment: .leading, spacing: 2) {
-                Text(t.0).font(.nx(.subheadline, .semibold))
+                // the stage's id on the title: a lone row's container folds into the card's, and its id with it (train 8 run 2)
+                Text(t.0).font(.nx(.subheadline, .semibold)).accessibilityIdentifier("admday-\(r.stage)")
                 Text(t.1).font(.nx(.caption)).foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
@@ -300,6 +302,5 @@ struct AdmissionsDayCard: View {
         .padding(14)
         .background(RoundedRectangle(cornerRadius: 14).fill(Color(uiColor: .secondarySystemGroupedBackground)))
         .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("admday-\(r.stage)")
     }
 }

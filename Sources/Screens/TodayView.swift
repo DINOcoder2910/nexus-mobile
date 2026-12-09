@@ -56,12 +56,14 @@ struct TodayView: View {
                     .frame(maxWidth: 1240)
                     .frame(maxWidth: .infinity)
                 }
-                .refreshable { store.reload() }
+                .refreshable { store.reload(); await AlsoUpNextLibrary.shared.load(store); await AdmissionsDayLibrary.shared.load(store) }
                 .task(id: store.today) { await DayLibrary.shared.load(store) }
                 // today's habits: read again when the folder changes (a tick on the iPhone, a timer, a new day)
                 .task(id: "habits-\(store.today)-\(store.snapshot.loadedAt.timeIntervalSince1970)") { await TodayHabitsLibrary.shared.load(store) }
-                .task(id: "alsonext-\(store.today)-\(store.snapshot.loadedAt.timeIntervalSince1970)") { await AlsoUpNextLibrary.shared.load(store) }
-                .task(id: "admday-\(store.today)-\(store.snapshot.loadedAt.timeIntervalSince1970)") { await AdmissionsDayLibrary.shared.load(store) }
+                // Also up next and decision days: once a day (and on pull to refresh), never on every folder change: the whole-day
+                // `today` read held the core while a write waited on it (YourDayTests.testPaperDay, train 8 run 2)
+                .task(id: "alsonext-\(store.today)") { await AlsoUpNextLibrary.shared.load(store) }
+                .task(id: "admday-\(store.today)") { await AdmissionsDayLibrary.shared.load(store) }
                 // the class card's minute (ClassCard.swift): Next class turns into In class now by itself
                 .task(id: Int(tl.date.timeIntervalSince1970 / 60)) { await DayLibrary.shared.refreshSchool(store) }
             }
