@@ -17,6 +17,9 @@ public struct SidebarLayout: Equatable {
     public var quiet: [String]?
     public var pins: [Pin] = []
     public var tabs: [String: [String]] = [:]
+    /// each subject's tools pinned at the top of its Study, by the laptop's tool keys (Shelf.tsx; Dec 9 2026). A subject with an
+    /// empty list took them all off; one not here has the first tool of each group.
+    public var study: [String: [String]] = [:]
 
     public init(order: [String] = [], hidden: [String] = [], quiet: [String]? = nil, pins: [Pin] = [], tabs: [String: [String]] = [:]) {
         self.order = order; self.hidden = hidden; self.quiet = quiet; self.pins = pins; self.tabs = tabs
@@ -77,7 +80,19 @@ public struct SidebarLayout: Equatable {
             return Pin(title: p["title"]?.text1 ?? to, to: to)
         }
         for (id, off) in v["tabs"]?.object ?? [] { let w = words(off); if !w.isEmpty { l.tabs[id] = w } }
+        for (id, keys) in v["study"]?.object ?? [] where keys.array != nil && !id.trimmingCharacters(in: .whitespaces).isEmpty { l.study[id] = words(keys) }
         return l
+    }
+
+    /// nexus.yaml with a subject's pinned Study tools (`sidebar: study: <id>:`, shared with the laptop), the rest as it was
+    public static func writingStudy(_ nexusYaml: String, id: String, keys: [String]) throws -> String {
+        let doc = try YamlValue.document(nexusYaml)
+        var side: [(String, JSONValue)] = doc["sidebar"]?.object ?? []
+        var study: [(String, JSONValue)] = side.first { $0.0 == "study" }?.1.object ?? []
+        let list: JSONValue = .array(keys.map { .string($0) })
+        if let i = study.firstIndex(where: { $0.0 == id }) { study[i].1 = list } else { study.append((id, list)) }
+        if let i = side.firstIndex(where: { $0.0 == "study" }) { side[i].1 = .object(study) } else { side.append(("study", .object(study))) }
+        return try DetailEdit.set(nexusYaml, key: "sidebar", .object(side))
     }
 
     // MARK: writing

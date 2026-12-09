@@ -37,6 +37,23 @@ import NexusCore
         }
     }
 
+    /// a subject's tools pinned at the top of its Study (shared with the laptop: `sidebar: study:`)
+    func saveStudy(_ store: NexusStore, id: String, keys: [String]) {
+        if let r = store.snapshot.readOnlyReason { store.problem = r; return }
+        let url = store.folder.appendingPathComponent("nexus.yaml")
+        do {
+            let before = try FolderAccess.read(url)
+            let after = try SidebarLayout.writingStudy(before, id: id, keys: keys)
+            if after != before {
+                try FolderAccess.write(url, after)
+                store.didWrite(touched: ["nexus.yaml"])
+            }
+            layout = SidebarLayout.forIPad(after)
+        } catch {
+            store.problem = "The pinned tools could not be saved: \(error)"
+        }
+    }
+
     func setShow(_ store: NexusStore, _ id: String, _ s: SidebarLayout.Show) { save(store, pad: layout.setting(id, s)) }
 
     func move(_ store: NexusStore, ids: [String], from: IndexSet, to: Int) {

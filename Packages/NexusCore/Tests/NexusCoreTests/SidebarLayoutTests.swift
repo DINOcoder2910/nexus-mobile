@@ -53,6 +53,20 @@ final class SidebarLayoutTests: XCTestCase {
         XCTAssertEqual(SidebarLayout.forIPad(reset).show("drop"), .shown)
     }
 
+    func testStudyPinsAreSharedWithTheLaptop() throws {
+        XCTAssertEqual(SidebarLayout.forIPad(laptop).study, [:])
+        let one = try SidebarLayout.writingStudy(laptop, id: "chemistry", keys: ["bank", "cram"])
+        XCTAssertEqual(SidebarLayout.forIPad(one).study, ["chemistry": ["bank", "cram"]])
+        XCTAssertTrue(one.hasPrefix("# my folder"))
+        // all taken off: an empty list is kept (the laptop's nav.rs keeps it too), another subject added beside
+        let two = try SidebarLayout.writingStudy(try SidebarLayout.writingStudy(one, id: "chemistry", keys: []), id: "physics", keys: ["physics"])
+        XCTAssertEqual(SidebarLayout.forIPad(two).study, ["chemistry": [], "physics": ["physics"]])
+        XCTAssertEqual(SidebarLayout.forIPad(two).pins, SidebarLayout.forIPad(laptop).pins)
+        // the iPad's own sidebar edit keeps them
+        let three = try SidebarLayout.writingIPad(two, SidebarLayout(order: ["today"]), pins: [])
+        XCTAssertEqual(SidebarLayout.forIPad(three).study["physics"], ["physics"])
+    }
+
     func testPlacePaths() {
         XCTAssertEqual(PlacePath("place/mail"), .place("mail"))
         XCTAssertEqual(PlacePath("subject/chemistry/study/banktab:questions"), .subject("chemistry", view: "study", at: "banktab:questions"))
