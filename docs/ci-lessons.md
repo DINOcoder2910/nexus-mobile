@@ -55,6 +55,7 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 
 ## Compiling
 
+- **Dec 9: `ChemLabTests.testLabReadsAReactionAndASubstanceThroughLenses` "no kinetics lens in the strip"** (iPad train 8 run 2, PR 144, 0398b5d). The new Orbitals lens went third in the lens strip, a horizontal ScrollView, and pushed Kinetics past its right edge; the test only scrolls the list up and down. Fix: Orbitals goes last in `ChemLab.lenses`. Rule: a new chip in a horizontal strip goes at its end, or grep UITests for the ids of the chips after it.
 - **Dec 8: "heterogeneous collection literal could only be inferred to '[Any]'" at TutorTests.swift** (branch lporxg, 2572219). `let at = [100.0, 19 * 1220 + 400]`: a Double literal beside an Int expression of literals makes `[Any]`. Fix: annotate (`let at: [Double] = …`); an array literal mixing `100.0` with arithmetic on whole numbers always gets a type.
 
 - **Dec 4: "cannot find type 'JSONValue' in scope" at Sources/Render/WebRender.swift:205** (iPad merge train 1, PR #130, bd2b78f). PR #122 gave `WidgetRender.picture` a `JSONValue` parameter in a file that imported only UIKit and WebKit; #122 never had a finished CI run, so the train was its first build. Fix: `import NexusCore`. Before pushing, a file that starts using a NexusCore type (`JSONValue`, `NexusTask`, …) imports NexusCore.
