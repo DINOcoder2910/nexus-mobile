@@ -19,7 +19,6 @@ enum ChemLab {
     static let lenses: [Lens] = [
         Lens(id: "structure", label: "Structure", icon: "atom", unit: "S2.2", full: "molecules"),
         Lens(id: "shape", label: "Shape and bonding", icon: "cube.transparent", unit: "S2.2", full: "vsepr"),
-        Lens(id: "orbitals", label: "Orbitals", icon: "play.circle", unit: "S2.2", full: nil),
         Lens(id: "acids", label: "Acids and bases", icon: "drop", unit: "R3.1", full: "acidbase"),
         Lens(id: "energetics", label: "Energetics", icon: "flame", unit: "R1.2", full: "enthalpies"),
         Lens(id: "gibbs", label: "Gibbs", icon: "speedometer", unit: "R1.4", full: nil),
@@ -27,6 +26,8 @@ enum ChemLab {
         Lens(id: "kinetics", label: "Kinetics", icon: "timer", unit: "R2.2", full: nil),
         Lens(id: "redox", label: "Redox", icon: "arrow.triangle.2.circlepath", unit: "R3.2", full: nil),
         Lens(id: "practice", label: "Practice", icon: "square.stack", unit: "", full: nil),
+        // last in the strip: the strip shows the lenses that were there before it without scrolling (ChemLabTests kinetics)
+        Lens(id: "orbitals", label: "Orbitals", icon: "play.circle", unit: "S2.2", full: nil),
     ]
 
     static func lens(_ id: String) -> Lens? { lenses.first { $0.id == id } }
