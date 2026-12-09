@@ -207,6 +207,8 @@ struct Sidebar: View {
             if !RunningNow.shared.runs.isEmpty {
                 Section { RunningNowRows(selection: $selection) }
             }
+            // after an update: what it brought to this device, until opened or closed (Screens/WhatsNewView.swift)
+            WhatsNewRow()
             // the open board's place, near the top so it is in view: one tap steps the sidebar inside its notebook, its row lit
             // (Roadmap n25ips01; train 4 run 13: at the list's foot it was off screen, so never built)
             if !pushes, s.isDataFolder, let open = store.openBoard?.path, (open as NSString).deletingLastPathComponent.hasPrefix(BoardFormat.notebooks + "/") {

@@ -11,6 +11,7 @@ struct RoadmapSections: View {
     let asks: [Idea]
     @State private var answers: [String: String] = [:]
     @State private var parkedOpen = false
+    @State private var whatsNew = false
 
     private var today: String { Days.today() }
 
@@ -19,6 +20,11 @@ struct RoadmapSections: View {
         if !secs.isEmpty {
             Section {
                 Text(Roadmap.countLine(asks, today: today)).font(.nx(.callout)).foregroundStyle(.secondary).accessibilityIdentifier("roadmap.line")
+                // as the laptop's Roadmap › Ships: what each update brought (Screens/WhatsNewView.swift)
+                Button { whatsNew = true } label: { Label("What's new in each update", systemImage: "sparkles").font(.nx(.callout)) }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("roadmap-whats-new")
+                    .sheet(isPresented: $whatsNew, onDismiss: { WhatsNew.shared.seen() }) { NavigationStack { WhatsNewView(closes: true) } }
             } header: {
                 Label("Roadmap: everything you asked for", systemImage: "map").font(.nx(.headline)).foregroundStyle(.primary)
             }

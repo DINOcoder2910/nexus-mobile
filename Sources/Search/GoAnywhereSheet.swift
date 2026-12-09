@@ -328,6 +328,7 @@ struct GoAnywhereSheet: View {
         place("files", "Files", "folder", .files(""), sub: "the data folder")
         place("settings", "Settings", "gearshape", .settings, key: "app.settings")
         place("guide", "How Nexus works", "questionmark.circle", .guide)
+        place("whats-new", "What's new", "sparkles", .guide, sub: "what the last updates brought to this \(WhatsNew.deviceName)")
         return out
     }
 
@@ -683,6 +684,7 @@ struct GoAnywhereSheet: View {
     private func run(_ it: Item) {
         remember(it)
         let act = it.act
+        if it.id == "p:whats-new" { WhatsNew.shared.pending = true }
         dismiss()
         switch act {
         case .screen(let s): go(s)
