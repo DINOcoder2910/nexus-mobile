@@ -41,7 +41,11 @@ struct TodayView: View {
                         if !DayLibrary.shared.finals.isEmpty || !DayLibrary.shared.asks.isEmpty { FinalsStrip(go: go) }
                         top(v, wide: wide)
                         ClassCard()
-                        if let n = v.next { NextUpCard(task: n, v: v) }
+                        Group {
+                            if let n = v.next { NextUpCard(task: n, v: v) }
+                            // what Learn, WhatsApp and Mail want today (AlsoUpNext.swift)
+                            if !AlsoUpNextLibrary.shared.rows.isEmpty { AlsoUpNextCard() }
+                        }
                         middle(v, wide: wide)
                         bottom(v, wide: wide)
                         problems
@@ -56,6 +60,7 @@ struct TodayView: View {
                 .task(id: store.today) { await DayLibrary.shared.load(store) }
                 // today's habits: read again when the folder changes (a tick on the iPhone, a timer, a new day)
                 .task(id: "habits-\(store.today)-\(store.snapshot.loadedAt.timeIntervalSince1970)") { await TodayHabitsLibrary.shared.load(store) }
+                .task(id: "alsonext-\(store.today)-\(store.snapshot.loadedAt.timeIntervalSince1970)") { await AlsoUpNextLibrary.shared.load(store) }
                 .task(id: "admday-\(store.today)-\(store.snapshot.loadedAt.timeIntervalSince1970)") { await AdmissionsDayLibrary.shared.load(store) }
                 // the class card's minute (ClassCard.swift): Next class turns into In class now by itself
                 .task(id: Int(tl.date.timeIntervalSince1970 / 60)) { await DayLibrary.shared.refreshSchool(store) }

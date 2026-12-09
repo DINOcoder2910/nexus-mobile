@@ -478,6 +478,11 @@ enum TestHooks {
         let lesson = "---\nid: chem-R3.2-cells\nunit: R3.2\ntitle: Electrochemical cells\norder: 2\nminutes: 15\n---\n\nA cell turns a redox reaction into a current.\n"
         try? lesson.write(to: root.appendingPathComponent(learn + "/R3.2/02-cells.md"), atomically: true, encoding: .utf8)
         if let clip = Data(base64Encoded: schoolDayClip) { try? clip.write(to: root.appendingPathComponent(learn + "/clips/chem-R3.2-cells.mp4")) }
+        // `-NexusTestAlsoUpNext`: the cells lesson started yesterday and one of its checks due again today (Today's Also up next)
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestAlsoUpNext") {
+            let progress = "lessons:\n  chem-R3.2-cells: { at: \(Days.add(d, -1)), ok: [], score: 0/2 }\nmissed:\n  - lesson: chem-R3.2-cells\n    check: c1\n    due: \(d)\n"
+            try? progress.write(to: root.appendingPathComponent("classes/chemistry-hl/study/learn.yaml"), atomically: true, encoding: .utf8)
+        }
         store.reload()
         b.changed(nil)
         _ = try? b.call("studyUnitSet", [("id", .string("chemistry-hl")), ("code", .string("R3.2")), ("status", .string("partial"))], folder: root)
