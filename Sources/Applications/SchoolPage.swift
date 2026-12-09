@@ -110,6 +110,8 @@ struct SchoolPage: View {
                 VStack(alignment: .leading, spacing: 14) {
                     header(s, m, r)
                     outcome(s)
+                    // every email the school sent, as dated cards (AdmissionsMail.swift)
+                    if !s.dropped { AdmissionsMailCard(school: s.id, canSet: s.applying && AppsResults.decision(s.raw) == nil) }
                     if size == .regular {
                         HStack(alignment: .top, spacing: 14) {
                             VStack(alignment: .leading, spacing: 14) { work(s, m) }.frame(maxWidth: .infinity, alignment: .top)

@@ -1,4 +1,4 @@
-// covers: Sources/Study/StudyShelf.swift, Sources/Study/StudyPage.swift, Sources/English/EnglishViews.swift, Sources/Study/EconPaper1.swift
+// covers: Sources/Study/StudyShelf.swift, Sources/Study/StartStudy.swift, Sources/Shell/SidebarLayoutModel.swift, Sources/Study/StudyPage.swift, Sources/English/EnglishViews.swift, Sources/Study/EconPaper1.swift
 import XCTest
 
 /// A subject's Study page opens with its own tools by when you'd use them: Learn, Practise, Write and Exam, in that order, each
@@ -60,13 +60,38 @@ final class StudyShelfPadTests: XCTestCase {
         sleep(1)
     }
 
+    /// The top of a subject's Study is a launcher (the laptop's Dec 9 Study): Start studying, the pinned tools, Find a tool and
+    /// All tools; Start studying starts a focus timer on the subject and opens its block, most pressing step first.
+    func testLauncherFindsAToolAndStartsABlock() {
+        launch(["-NexusTestEcon", "-NexusClaudeDemo"])
+        openStudy("study-page-economics-hl")
+        XCTAssertTrue(el("start-studying").waitForExistence(timeout: 10), "no Start studying at the top of Study")
+        XCTAssertTrue(el("pin-learn").exists, "the first tool of Learn is pinned when none is set")
+        let find = el("shelf-find")
+        XCTAssertTrue(find.exists, "no Find a tool")
+        find.tap()
+        find.typeText("diagr")
+        XCTAssertTrue(el("found-econ-diagrams").waitForExistence(timeout: 5), "Find a tool didn't find Diagrams")
+        shot("pad-study-launcher-find")
+        // All tools folds the shelf away (open in the tests; folded is how it starts for him)
+        find.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5))
+        if app.keyboards.count > 0 { app.swipeDown() }
+        el("shelf-all").tap()
+        XCTAssertTrue(el("shelf-learn").waitForNonExistence(timeout: 5), "All tools didn't fold the shelf")
+        shot("pad-study-launcher")
+        tap("start-studying", "no Start studying", until: el("block-lede"))
+        XCTAssertTrue(el("block-lede").waitForExistence(timeout: 15), "the block didn't open")
+        XCTAssertTrue(el("block-clock").waitForExistence(timeout: 10), "Start studying didn't start the timer")
+        shot("pad-study-block")
+    }
+
     func testSpanishToolsByWhenYouUseThem() {
         launch(["-NexusSpanishDemo"])
         openStudy("study-page-spanish-ab")
         for g in ["shelf-practise", "shelf-write", "shelf-exam"] { XCTAssertTrue(el(g).exists, "no \(g)") }
         XCTAssertLessThan(el("shelf-learn").frame.minY, el("shelf-practise").frame.minY, "Learn comes before Practise")
         XCTAssertLessThan(el("shelf-practise").frame.minY, el("shelf-write").frame.minY, "Practise comes before Write")
-        XCTAssertTrue(el("study-es-types").isHittable, "Text types is on screen, under Learn")
+        XCTAssertTrue(el("study-es-types").exists, "Text types is under Learn")
         shot("pad-shelf-spanish")
         let types = app.navigationBars["Text types"].firstMatch
         tap("study-es-types", "no Text types", until: types)
@@ -77,7 +102,7 @@ final class StudyShelfPadTests: XCTestCase {
     func testEconomicsToolsByWhenYouUseThem() {
         launch(["-NexusTestEcon", "-NexusClaudeDemo"])
         openStudy("study-page-economics-hl")
-        XCTAssertTrue(el("study-econ-terms").isHittable, "Key terms under Learn")
+        XCTAssertTrue(el("study-econ-terms").exists, "Key terms under Learn")
         XCTAssertTrue(el("study-econ-diagrams").exists && el("study-econ").exists, "Diagrams under Practise, Paper 1 under Write")
         shot("pad-shelf-econ")
         let econ = app.navigationBars["Economics"].firstMatch

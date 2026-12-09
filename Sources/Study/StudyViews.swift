@@ -10,6 +10,14 @@ struct StudyHome: View {
     var body: some View {
         List {
             let studies = lib.studies
+            if !studies.isEmpty {
+                // one start for every subject (the laptop's Time / Finals way in): Nexus picks the subject
+                Section {
+                    StartStudyingRow(workstreamId: nil)
+                } header: {
+                    HStack { Spacer(); StudyBlockLengthMenu() }
+                }
+            }
             if studies.isEmpty {
                 Section {
                     EmptyNote(title: "No study folders yet",

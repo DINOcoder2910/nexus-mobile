@@ -12,6 +12,14 @@ struct StudyShelfSections: View {
     @Environment(\.pushPage) private var pushPage
     /// this subject's mistakes (mistakeStack), nil on a core without it
     @State private var mistakes: MistakeStack.Stack?
+    /// Find a tool's words
+    @State private var find = ""
+    /// All tools open (the laptop's nexus-study-alltools, kept on this device); the UI tests start with it open, every launch, as
+    /// they reach every row
+    @AppStorage("study-alltools") private var kept = false
+    @State private var testWhole = true
+    private static let testing = ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("-Nexus") }
+    private var whole: Bool { Self.testing ? testWhole : kept }
 
     private var workstreamId: String { study.workstream.id }
     private var spanish: Bool { SpanishLibrary.shared.workstream(workstreamId) != nil }
@@ -20,11 +28,186 @@ struct StudyShelfSections: View {
     private var maths: Bool { MathsPrepLibrary.isMaths(study.workstream.name) }
     private var bank: Bool { study.isChemistry || study.isPhysics || maths }
 
+    /// One tool of the shelf, by the laptop's key (Shelf.tsx `shelfOf`), so a pin made on either device shows on both.
+    struct Tool: Hashable { var key: String; var group: String; var title: String; var sub: String }
+
+    /// The subject's tools in shelf order (Learn, Practise, Write, Exam): what the launcher pins and finds, and All tools lists.
+    var tools: [Tool] {
+        var t: [Tool] = []
+        func add(_ g: String, _ k: String, _ title: String, _ sub: String) { t.append(Tool(key: k, group: g, title: title, sub: sub)) }
+        if learnCourse {
+            add("learn", "learn", "Learn the course", LearnMap.shared.courses[workstreamId]?.line ?? "every unit: lessons, live figures, checks")
+            if econ { add("learn", "econ-bench", "Workbench", "a market or a policy, every lens on it") }
+            else if study.isPhysics { add("learn", "physics-bench", "Workbench", "a setup, every quantity worked out") }
+            else if maths { add("learn", "maths-bench", "Workbench", "a function or equation, every tool on it") }
+        }
+        if spanish { add("learn", "es-types", "Text types", "each type: layout, phrases, a model") }
+        if english {
+            add("learn", "english", "Quote bank", "quotes by theme and character")
+            add("learn", "english-map", "Map", "themes and characters, linked")
+            add("learn", "english-types", "Text types", "what to look for in each")
+        }
+        if econ {
+            add("learn", "econ-terms", "Key terms", "definitions, by unit")
+            add("learn", "econ-examples", "Real-world examples", "with their numbers")
+        }
+        if study.isChemistry {
+            add("learn", "lab", "Chemistry lab", "substances and reactions, through lenses")
+            add("learn", "chem-tools", "Chemistry tools", "VSEPR, enthalpies, molecules, acids and bases")
+        }
+        if study.isPhysics || maths { add("learn", "grapher", "Grapher", "graphs in 2D and 3D") }
+        if spanish {
+            add("practise", "spanish", "Check and tutor", "check sentences, the tutor, your skills")
+            add("practise", "oral", "Oral practice", "past orals, a recording, the listening test")
+        }
+        if english { add("practise", "english-skills", "Your skills", "next steps, from feedback") }
+        if econ {
+            add("practise", "econ-diagrams", "Diagrams", "draw them from memory")
+            add("practise", "econ-eval", "Evaluation", "angles, for and against, drills")
+        }
+        if bank { add("practise", "bank", "Question bank", "every past question, by unit") }
+        if maths { add("practise", "maths-drill", "No-calculator drill", "three-minute rounds") }
+        if spanish { add("write", "es-writing", "Writing", "a piece to a prompt, marked") }
+        if english {
+            add("write", "english-p1", "Paper 1", "unseen texts: plan, write, marked")
+            add("write", "english-p2", "Paper 2 essays", "your marked essays")
+        }
+        if econ { add("write", "econ-p1", "Paper 1", "(a) and (b), written and marked") }
+        if spanish { add("exam", "es-paper", "Paper 1", "two tasks, timed, marked") }
+        if maths { add("exam", "maths-papers", "Practice papers", "made from your question bank, timed, marked") }
+        if study.isPhysics { add("exam", "physics", "Paper 1", "drill, timed paper, mistakes, 1B") }
+        if study.isChemistry { add("exam", "paper1", "Paper 1", "1A multiple choice, 1B, timed") }
+        if mistakes != nil { add("exam", "mistakes", "Mistakes", "every subject's, in one stack") }
+        add("exam", "cram", "Cram", "the last hours before the paper")
+        return t
+    }
+
+    /// the pinned tools: the ones pinned (on either device), else the first of each group
+    private var pins: [Tool] {
+        let all = tools
+        if let saved = SidebarLayoutModel.shared.layout.study[workstreamId] { return saved.compactMap { k in all.first { $0.key == k } } }
+        var seen = Set<String>()
+        return all.filter { seen.insert($0.group).inserted }
+    }
+
+    private var found: [Tool] {
+        let q = find.trimmingCharacters(in: .whitespaces).lowercased()
+        guard !q.isEmpty else { return [] }
+        let all = tools
+        return Array((all.filter { $0.title.lowercased().contains(q) } + all.filter { !$0.title.lowercased().contains(q) && $0.sub.lowercased().contains(q) }).prefix(8))
+    }
+
     var body: some View {
-        if learn { group("Learn", "understand it", id: "learn") { learnRows } }
-        if practise { group("Practise", "make it stick", id: "practise") { practiseRows } }
-        if write { group("Write", "answers, marked", id: "write") { writeRows } }
-        group("Exam", "close to the paper", id: "exam") { examRows }
+        // the launcher (the laptop's Dec 9 Study: Start studying, the pinned tools, Find a tool, All tools)
+        Section {
+            StartStudyingRow(workstreamId: workstreamId)
+            ForEach(pins, id: \.key) { t in link(t).accessibilityIdentifier("pin-\(t.key)").contextMenu { pinMenu(t.key) } }
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField("Find a tool", text: $find).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    .accessibilityIdentifier("shelf-find")
+            }
+            ForEach(found, id: \.key) { t in link(t).accessibilityIdentifier("found-\(t.key)").contextMenu { pinMenu(t.key) } }
+            if !find.isEmpty && found.isEmpty {
+                Text("No tool here is called that. Go anywhere (⌘K) finds every subject's tools.").font(.nx(.caption)).foregroundStyle(.secondary)
+            }
+            Button { if Self.testing { testWhole.toggle() } else { kept.toggle() } } label: {
+                Label(whole ? "Fewer tools" : "All tools · \(tools.count)", systemImage: whole ? "chevron.up" : "chevron.down")
+            }
+            .accessibilityIdentifier("shelf-all")
+        } header: {
+            HStack {
+                SectionTitle(title: "Study")
+                Spacer()
+                StudyBlockLengthMenu()
+            }
+        }
+        // (the mistakes' reader sits on the launcher, which is always there)
+        .task(id: "\(workstreamId)|\(BankLibrary.shared.version)") {
+            mistakes = await MistakesView.read(workstreamId, folder: store.folder)
+        }
+        if whole {
+            if learn { group("Learn", "understand it", id: "learn") { learnRows } }
+            if practise { group("Practise", "make it stick", id: "practise") { practiseRows } }
+            if write { group("Write", "answers, marked", id: "write") { writeRows } }
+            group("Exam", "close to the paper", id: "exam") { examRows }
+        }
+    }
+
+    private func pin(_ t: Tool, on: Bool) {
+        var keys = pins.map(\.key).filter { $0 != t.key }
+        if on { keys.append(t.key) }
+        SidebarLayoutModel.shared.saveStudy(store, id: workstreamId, keys: keys)
+    }
+
+    /// a tool's row with where it goes (the pinned and found rows; All tools keeps its own rows below)
+    @ViewBuilder private func link(_ t: Tool) -> some View {
+        let label = row(t.title, t.sub, icon(t.key))
+        switch t.key {
+        case "learn": NavigationLink { LearnView(workstream: study.workstream) } label: { label }.readsLearn(study.workstream, store: store)
+        case "econ-bench": NavigationLink { LearnView(workstream: study.workstream, at: "econ:bench") } label: { label }
+        case "physics-bench": NavigationLink { LearnView(workstream: study.workstream, at: "physics:bench") } label: { label }
+        case "maths-bench": NavigationLink { LearnView(workstream: study.workstream, at: "maths:bench") } label: { label }
+        case "es-types": NavigationLink { SpanishHost(workstreamId: workstreamId) { SpanishTextTypesList(workstreamId: workstreamId) } } label: { label }
+        case "english": NavigationLink { EnglishHome(workstreamId: workstreamId, start: .quotes) } label: { label }
+        case "english-map": NavigationLink { EnglishHome(workstreamId: workstreamId, start: .map) } label: { label }
+        case "english-types": NavigationLink { EnglishHome(workstreamId: workstreamId, start: .types) } label: { label }
+        case "econ-terms": NavigationLink { EconHome(workstreamId: workstreamId, start: "terms") } label: { label }
+        case "econ-examples": NavigationLink { EconHome(workstreamId: workstreamId, start: "examples") } label: { label }
+        case "lab": NavigationLink { ChemLabView(workstreamId: workstreamId) } label: { label }
+        case "chem-tools": StudyToolRows()
+        case "grapher": StudyToolRows(chemistry: false)
+        case "spanish": NavigationLink { SpanishHome(workstreamId: workstreamId) } label: { label }
+        case "oral": NavigationLink { OralPage(workstreamId: workstreamId) } label: { label }
+        case "english-skills": NavigationLink { EnglishHome(workstreamId: workstreamId, start: .skills) } label: { label }
+        case "econ-diagrams": NavigationLink { EconHome(workstreamId: workstreamId, start: "diagrams") } label: { label }
+        case "econ-eval": NavigationLink { EconHome(workstreamId: workstreamId, start: "evaluation") } label: { label }
+        case "bank":
+            if pushPage != nil, !Device.isPhone {
+                NavigationLink(value: Screen.bank(workstreamId, nil)) { label }
+            } else {
+                NavigationLink { BankView(workstreamId: workstreamId) } label: { label }
+            }
+        case "maths-drill": NavigationLink { MathsDrillView(workstreamId: workstreamId) } label: { label }
+        case "es-writing": NavigationLink { SpanishHost(workstreamId: workstreamId) { SpanishWritingList(workstreamId: workstreamId) } } label: { label }
+        case "english-p1": NavigationLink { EnglishHome(workstreamId: workstreamId, start: .paper1) } label: { label }
+        case "english-p2": NavigationLink { EnglishHome(workstreamId: workstreamId, start: .essays) } label: { label }
+        case "econ-p1": NavigationLink { EconHome(workstreamId: workstreamId, start: "paper1") } label: { label }
+        case "es-paper": NavigationLink { SpanishHost(workstreamId: workstreamId) { SpanishPaperView(workstreamId: workstreamId) } } label: { label }
+        case "maths-papers": NavigationLink { MathsPrepHome(workstreamId: workstreamId) } label: { label }
+        case "physics": NavigationLink { PhysicsPaper1View(workstreamId: workstreamId) } label: { label }
+        case "paper1": NavigationLink { ChemPaper1View(workstreamId: workstreamId) } label: { label }
+        case "mistakes": NavigationLink { MistakesView(workstreamId: workstreamId) } label: { label }
+        default: NavigationLink { CramView(workstreamId: workstreamId) } label: { label }
+        }
+    }
+
+    private func icon(_ key: String) -> String {
+        switch key {
+        case "learn": return "graduationcap"
+        case "econ-bench", "physics-bench", "maths-bench": return "slider.horizontal.3"
+        case "es-types", "english-types": return "text.book.closed"
+        case "english": return "bookmark"
+        case "english-map": return "point.3.connected.trianglepath.dotted"
+        case "econ-terms", "bank": return "rectangle.stack"
+        case "econ-examples": return "globe"
+        case "lab", "chem-tools": return "flask"
+        case "grapher": return "function"
+        case "spanish": return "character.bubble"
+        case "oral": return "mic"
+        case "english-skills": return "gauge.with.dots.needle.33percent"
+        case "econ-diagrams": return "pencil.and.outline"
+        case "econ-eval": return "scalemass"
+        case "maths-drill": return "gauge.with.dots.needle.67percent"
+        case "es-writing": return "pencil.and.list.clipboard"
+        case "english-p1", "maths-papers": return "doc.text"
+        case "english-p2": return "pencil.line"
+        case "econ-p1": return "chart.line.uptrend.xyaxis"
+        case "physics": return "checklist"
+        case "mistakes": return "arrow.uturn.backward.circle"
+        case "cram": return "lightbulb"
+        default: return "clock"
+        }
     }
 
     private var learn: Bool { spanish || english || econ || study.isChemistry || study.isPhysics || maths }
@@ -52,6 +235,14 @@ struct StudyShelfSections: View {
                 Text(title)
                 Text(sub).font(.nx(.caption)).foregroundStyle(.secondary)
             }
+        }
+    }
+
+    /// pin or unpin from the top of Study (All tools' rows, held)
+    private func pinMenu(_ key: String) -> some View {
+        let on = pins.contains { $0.key == key }
+        return Button(on ? "Unpin from Study" : "Pin to the top of Study", systemImage: on ? "pin.slash" : "pin") {
+            if let t = tools.first(where: { $0.key == key }) { pin(t, on: !on) }
         }
     }
 
@@ -177,9 +368,6 @@ struct StudyShelfSections: View {
         }
         NavigationLink { CramView(workstreamId: workstreamId) } label: { row("Cram", "the last hours before the paper", "lightbulb") }
             .accessibilityIdentifier("study-cram")
-            // on the row that is always there, so it runs (never on the Mistakes row it decides)
-            .task(id: "\(workstreamId)|\(BankLibrary.shared.version)") {
-                mistakes = await MistakesView.read(workstreamId, folder: store.folder)
-            }
+            .contextMenu { pinMenu("cram") }
     }
 }

@@ -74,6 +74,10 @@ struct LearnView: View {
             var t = NexusStore.BoardTarget(path: board)
             t.tutor = m["tutor"] as? Bool ?? false
             store.openBoard = t
+        } else if let rec = m["recording"] as? String, !rec.isEmpty {
+            // a lesson's "Taught in your class": the recording, in Recordings
+            let enc = rec.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? rec
+            WindowRouter.shared.link = URL(string: "nexus://recording/" + enc)
         } else if m["study"] != nil {
             // pushed (from Study, the subject's page): back to it; the screen itself (the sidebar's Learn row): the subject's Study
             if isPresented { dismiss() } else if let selectScreen {

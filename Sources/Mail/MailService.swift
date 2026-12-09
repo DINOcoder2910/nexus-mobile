@@ -271,6 +271,42 @@ final class MailFake {
         return .object([("id", .string(msg.id)), ("threadId", .string(into))])
     }
 
+    private var admitGone: Set<String> = []
+    private var admitAdded: [String: String] = [:]
+    func admissions(_ cmd: String, _ a: JSONValue) -> JSONValue {
+        let today = Days.today()
+        let mail = a["mail"]?.string ?? ""
+        switch cmd {
+        case "admissionsMailAdd": admitAdded[mail] = "amt1"; return .object([("task", .string("amt1"))])
+        case "admissionsMailDismiss":
+            if a["back"]?.bool == true { admitGone.remove(mail); admitAdded[mail] = nil } else { admitGone.insert(mail) }
+            return .object([("ok", .bool(true))])
+        case "admissionsMailRead": return .object([("ok", .bool(true)), ("found", .number(4))])
+        case "admissionsDay":
+            let row: [(String, JSONValue)] = [("id", .string("northwestern")), ("name", .string("Northwestern")), ("round", .string("ed")),
+                                              ("portal", .string("https://apply.northwestern.edu/portal/status")), ("stage", .string("today")), ("day", .string(today)), ("about", .bool(false))]
+            return .object([("items", .array([.object(row)]))])
+        default:
+            func it(_ id: String, _ school: (String, String), _ kind: String, _ subject: String, _ back: Int, task: (String, String)? = nil) -> JSONValue {
+                var o: [(String, JSONValue)] = [("id", .string(id)), ("source", .string("gmail")), ("schools", .array([.object([("id", .string(school.0)), ("name", .string(school.1))])])),
+                    ("kind", .string(kind)), ("subject", .string(subject)), ("from", .string("\(school.1) Admissions")), ("at", .number(0)), ("day", .string(Days.add(today, -back))), ("snippet", .string(""))]
+                if let t = task { o.append(("task", .object([("title", .string(t.0)), ("due", .string(t.1))]))) }
+                if let t = admitAdded[id] { o.append(("added", .string(t))) }
+                return .object(o)
+            }
+            let only = a["id"]?.string ?? ""
+            let all = [
+                it("am1", ("northwestern", "Northwestern"), "missing", "Your application is incomplete: mid-year report", 1, task: ("Send Northwestern what's missing", Days.add(today, 3))),
+                it("am2", ("columbia", "Columbia"), "portal", "Your Columbia applicant portal is ready", 3, task: ("Set up the Columbia portal", Days.add(today, 2))),
+                it("am3", ("northwestern", "Northwestern"), "received", "Application - Complete", 6),
+                it("am4", ("ucla", "UCLA"), "news", "Bruin Day is coming", 9),
+            ].filter { x in !admitGone.contains(x["id"]?.string ?? "") && (only.isEmpty || x["schools"]?.array?.first?["id"]?.string == only) }
+            var dec: [(String, JSONValue)] = []
+            if only.isEmpty || only == "northwestern" { dec.append(("northwestern", .object([("day", .string(today)), ("from", .string("mail")), ("about", .bool(true))]))) }
+            return .object([("items", .array(all)), ("decides", .object(dec))])
+        }
+    }
+
     func answer(_ cmd: String, _ a: JSONValue) throws -> JSONValue {
         let arg = { (k: String) in a[k]?.string ?? "" }
         tick()
@@ -443,6 +479,8 @@ final class MailFake {
             let data = Data("%PDF-1.4 pretend".utf8).base64EncodedString()
             let o: Fields = [("name", .string("redox-set.pdf")), ("size", .number(9)), ("program", .bool(false)), ("data", .string(data))]
             return .object(o)
+        // Applications' admissions mail (the G14's admitmail.rs through the hub): three schools' email, one asking for a task
+        case "admissionsMail", "admissionsDay", "admissionsMailRead", "admissionsMailAdd", "admissionsMailDismiss": return admissions(cmd, a)
         default: throw MailError(words: "Not here: \(cmd)")
         }
     }
