@@ -483,6 +483,19 @@ enum TestHooks {
         _ = try? b.call("studyUnitSet", [("id", .string("chemistry-hl")), ("code", .string("R3.2")), ("status", .string("partial"))], folder: root)
         // `-NexusTestClassEnded`: the clock at 10:20, just after Chemistry, with R3.2 (the unit taught) partly covered
         if ProcessInfo.processInfo.arguments.contains("-NexusTestClassEnded") {
+            // `-NexusTestClassRecorded` too: the lesson was recorded (at 09:10), its notes naming R3.2 and cells, so the card has Go
+            // over it (classStudy: the R3.2 Learn lesson)
+            if ProcessInfo.processInfo.arguments.contains("-NexusTestClassRecorded"), let at = Calendar.current.date(bySettingHour: 9, minute: 10, second: 0, of: Date()) {
+                let dir = root.appendingPathComponent("recordings/Chemistry-class")
+                try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+                let started = ISO8601DateFormatter().string(from: at)
+                let meta = #"{"format": "nexus-recordings/1", "id": "Chemistry-class", "kind": "class", "title": "Chemistry HL", "subject": "chemistry-hl", "started": "\#(started)", "duration": 3000, "device": "iPad", "state": "done", "audio": "audio.m4a", "pictures": []}"#
+                let proposal = #"{"title": "Cells", "subject": "chemistry-hl", "summary": "", "tasks": [], "class": {"unit": "R3.2", "taught": "Electrochemical cells: a redox reaction as a current", "examples": []}}"#
+                try? meta.write(to: dir.appendingPathComponent("recording.json"), atomically: true, encoding: .utf8)
+                try? proposal.write(to: dir.appendingPathComponent("proposal.json"), atomically: true, encoding: .utf8)
+                store.reload()
+                b.changed(nil)
+            }
             _ = try? b.call("setNow", [("now", .string("10:20"))], folder: root)
             return
         }

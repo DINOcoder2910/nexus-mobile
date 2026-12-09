@@ -72,6 +72,10 @@ struct LearnView: View {
             var t = NexusStore.BoardTarget(path: board)
             t.tutor = m["tutor"] as? Bool ?? false
             store.openBoard = t
+        } else if let rec = m["recording"] as? String, !rec.isEmpty {
+            // a lesson's "Taught in your class": the recording, in Recordings
+            let enc = rec.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? rec
+            WindowRouter.shared.link = URL(string: "nexus://recording/" + enc)
         } else if m["study"] != nil {
             dismiss()
         }
