@@ -139,7 +139,14 @@ final class StudyPhoneTests: XCTestCase {
         for (tool, name) in [("vsepr", "phone-study-vsepr"), ("molecules", "phone-study-molecules"), ("acidbase", "phone-study-acidbase")] {
             tap("study-tool-" + tool, "no \(tool) row")
             // the tool is a web page: wait for its words, not a fixed time (the first page of a run loads slowest)
-            XCTAssertTrue(app.webViews.firstMatch.staticTexts.firstMatch.waitForExistence(timeout: 30), "the \(tool) page stayed blank")
+            // train 7 run 6 (twice): the VSEPR row sat under the nav bar, so the tap hit the bar and the Study page stayed (the video
+            // shows it): when no web page came, pull the list down a little and tap the row again
+            if !app.webViews.firstMatch.waitForExistence(timeout: 10) {
+                app.collectionViews.firstMatch.swipeDown(velocity: .slow); sleep(1)
+                tap("study-tool-" + tool, "no \(tool) row")
+            }
+            XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 20), "the \(tool) tool didn't open")
+            XCTAssertTrue(app.webViews.firstMatch.staticTexts.firstMatch.waitForExistence(timeout: 45), "the \(tool) page stayed blank")
             sleep(2)
             shot(name)
             back()
