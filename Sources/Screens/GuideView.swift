@@ -72,8 +72,12 @@ struct GuideView: View {
                     Label("Everything Nexus can do", systemImage: "sparkles.rectangle.stack").font(.nx(.body, .semibold))
                 }
                 .accessibilityIdentifier("guide-features")
+                NavigationLink { ViewMapView() } label: {
+                    Label("View map", systemImage: "map").font(.nx(.body, .semibold))
+                }
+                .accessibilityIdentifier("guide-viewmap")
             } footer: {
-                Text("Every feature on the laptop, iPad and iPhone: what it does, where it is, one thing to try, and what's new this week.")
+                Text("Every feature on the laptop, iPad and iPhone: what it does, where it is, one thing to try, and what's new this week. The View map is every screen and the presses it takes to get there.")
             }
             ForEach(Self.parts) { p in
                 Section {
