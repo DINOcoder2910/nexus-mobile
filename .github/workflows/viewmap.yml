@@ -1,0 +1,36 @@
+# The View map's iPad and iPhone half (How Nexus works › View map): tools/viewmap/gen.mjs reads every screen from the Swift and
+# writes Resources/Tools/guide/viewmap.json. On a pull request it checks that every screen can be placed; on main it writes the
+# file again from what landed and commits it when it changed ([skip ci]: no Mac starts), so the map is current after every merge
+# and the laptop, which fetches this file as it builds, shows the iPad as it is. A Linux runner: free on this public repo, no Mac.
+name: View map
+on:
+  push:
+    branches: [main]
+    paths: ['Sources/**', 'tools/viewmap/**', '.github/workflows/viewmap.yml']
+  pull_request:
+    paths: ['Sources/**', 'tools/viewmap/**']
+permissions:
+  contents: write
+concurrency: { group: viewmap-${{ github.ref }}, cancel-in-progress: false }
+jobs:
+  map:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Every screen can be placed
+        run: node tools/viewmap/gen.mjs --check
+      - name: Write the map and commit it when it changed (main only)
+        if: github.event_name == 'push'
+        run: |
+          node tools/viewmap/gen.mjs
+          if git diff --quiet -- Resources/Tools/guide/viewmap.json; then echo "the map is current"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Resources/Tools/guide/viewmap.json
+          git commit -m "View map: the iPad and iPhone screens as main has them [skip ci]"
+          for i in 1 2 3; do
+            if git push origin HEAD:main; then exit 0; fi
+            git pull --rebase origin main && node tools/viewmap/gen.mjs && git add Resources/Tools/guide/viewmap.json && (git diff --cached --quiet || git commit --amend --no-edit)
+          done
+          exit 1

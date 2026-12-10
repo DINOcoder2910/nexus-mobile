@@ -14,6 +14,19 @@
    "ipadAt": "Sources/Shell/SidebarLayoutModel.swift"
   },
   {
+   "id": "view-map",
+   "name": "View map: every screen and how you get there",
+   "area": "Finding your way",
+   "guide": "Finding your way",
+   "what": "Every screen, panel and Settings section on the laptop, iPad and iPhone with the presses it takes, what is inside it and where its buttons lead, plus suggestions of what should move.",
+   "where": "How Nexus works (F1) › View map, or Ctrl K view map; iPad and iPhone: How Nexus works › View map",
+   "try": "Pick 3 presses or more and see what hides deepest.",
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-12-10",
+   "open": { "kind": "guide", "at": "map" },
+   "ipadAt": "Sources/Screens/ViewMapView.swift"
+  },
+  {
    "id": "nav-command-palette",
    "name": "Ctrl K does and asks",
    "area": "Finding your way",
@@ -2786,9 +2799,9 @@
    "name": "Examples and Evaluation",
    "area": "Study",
    "guide": "Economics",
-   "what": "Real-world examples led by the few to memorise (a map of which answers each unit, the rest as extras), which Claude can add to by searching, plus evaluation angles by topic and a five-line drill.",
+   "what": "Real-world examples led by the few to memorise (a map of which answers each unit, the rest as extras), each saying the IB idea it shows and pressing open to a full bullet-point explanation (background, the chain step by step, numbers, evaluation, IB topics and the questions it answers), which Claude can add to by searching, plus evaluation angles by topic and a five-line drill.",
    "where": "Economics page, Examples and Evaluation tabs",
-   "try": "Press Find examples and keep two you would use.",
+   "try": "Press the oil shock example to open its full explanation, then press Find examples and keep two you would use.",
    "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-12-02",
    "ipadAt": "README.md:26"
