@@ -30,7 +30,8 @@ struct SettingsView: View {
         static let live = "live activity activities lock screen dynamic island timer"
         static let widgets = "widgets home screen"
         static let about = "about version day starts midnight hour install expires reinstall sideloadly"
-        static let all = [actions, folder, shortcuts, notes, sync, laptop, calendar, reminders, share, claude, duet, usage, chat, tutor, recordings, live, widgets, about]
+        static let smarthome = "smart home lights light wipro tuya smart life alexa echo wake-up wake schedule bulb"
+        static let all = [actions, smarthome, folder, shortcuts, notes, sync, laptop, calendar, reminders, share, claude, duet, usage, chat, tutor, recordings, live, widgets, about]
     }
     private func shows(_ words: String) -> Bool {
         let q = find.lowercased().split(separator: " ")
@@ -45,6 +46,13 @@ struct SettingsView: View {
                     .accessibilityIdentifier("settings-actions")
             } footer: {
                 Text("What you did on any device (a tick, a question's Done or Hard…) and what Claude did, each with Undo.")
+            } }
+
+            if shows(W.smarthome) { Section {
+                NavigationLink { SmartHomeView() } label: { Label("Smart home", systemImage: "lightbulb") }
+                    .accessibilityIdentifier("settings-smarthome")
+            } footer: {
+                Text("Your lights on your home Wi-Fi, schedules and the wake-up light, through the G14.")
             } }
 
             if shows(W.folder) { Section {
