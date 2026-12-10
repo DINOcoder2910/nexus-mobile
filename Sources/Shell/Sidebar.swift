@@ -600,7 +600,7 @@ struct Sidebar: View {
                 // no id on the iPad's row: on the row its arrow took the id too (a tap "on the row" opened it), and on the name it
                 // would hide the name from tests that find the row by it; tests tap the name
                 label
-                    .frame(minHeight: 30)
+                    .frame(minHeight: 22)
                     .onTapGesture { openSubject(w) }
             }
             .contextMenu { WorkstreamMenu(workstream: w, actions: wsActions) }
@@ -618,8 +618,9 @@ struct Sidebar: View {
                 .font(.nx(.caption, .semibold))
                 .foregroundStyle(Color.secondary)
                 .rotationEffect(.degrees(open ? 90 : 0))
-                .frame(width: Self.arrowWidth, height: 36)
-                .contentShape(Rectangle())
+                .frame(width: Self.arrowWidth, height: 22)
+                // still a finger's height to hit: the shape reaches past the short frame (Dec 10: 36-point arrows spaced the classes out)
+                .contentShape(Rectangle().inset(by: -7))
         }
         .buttonStyle(.borderless)
         .accessibilityLabel((open ? "Collapse " : "Expand ") + name)

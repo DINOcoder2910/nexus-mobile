@@ -495,7 +495,7 @@ struct RootView: View {
         .overlay(alignment: .bottomTrailing) {
             let top = detailPath.last ?? screen
             if !(store.openBoard != nil && boardShown) && top != .claude && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil {
-                FeedbackButton(size: 44) { store.feedback = .init(screen: (top ?? .today).feedbackName(store)) }
+                FeedbackButton(size: 44) { store.feedback = .init(screen: (top ?? .today).feedbackName(store), shot: FeedbackPictures.screen()) }
                     .padding(.trailing, 20)
                     .padding(.bottom, store.toast == nil ? 20 : 84)
                     .animation(.snappy, value: store.toast == nil)
@@ -904,7 +904,7 @@ struct RootView: View {
             if which != .calendar && path.wrappedValue.last != .claude && path.wrappedValue.last != .settings && path.wrappedValue.last != .messages && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil {
                 VStack(spacing: 12) {
                 // App feedback: a small button above the + (FeedbackSheet)
-                FeedbackButton(size: 40) { store.feedback = .init(screen: path.wrappedValue.last?.feedbackName(store) ?? phoneRootName(which)) }
+                FeedbackButton(size: 40) { store.feedback = .init(screen: path.wrappedValue.last?.feedbackName(store) ?? phoneRootName(which), shot: FeedbackPictures.screen()) }
                 // Capture anything: one press opens the camera; say or type instead, then Sort it (SortItSheet)
                 Button { store.sortIt = .init(camera: true) } label: {
                     Image(systemName: "camera.viewfinder")
