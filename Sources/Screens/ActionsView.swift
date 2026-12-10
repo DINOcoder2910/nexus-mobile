@@ -1,9 +1,11 @@
 import SwiftUI
 import NexusCore
 
-/// Settings › Actions, as on the laptop (nexus desktop/src/screens/Actions.tsx): what you did on every device (a tick, a question's
-/// Done or Hard, a habit…) and what Claude did, newest first, a heading for each day, each with Undo, which puts back just that change.
-/// The list and the undo are the shared backend's (`actions`, `actionUndo`, backend actions.rs).
+/// History (Dec 10 2026, his "one history of changes, outside Settings"; was Settings › Actions and Settings › Claude's Duet changes),
+/// as on the laptop (nexus desktop/src/screens/Actions.tsx): every change in one list, newest first, a heading for each day: what you
+/// did on every device (a tick, a question's Done or Hard, a habit…) and what each Claude did, each with Undo, which puts back just
+/// that change, and each Nexus update (the features this device gained, WhatsNew's list from docs/features.json). The list and the
+/// undo are the shared backend's (`actions`, `actionUndo`, backend actions.rs). In the iPad sidebar's foot, the iPhone's More, Go anywhere.
 struct ActionsView: View {
     @Environment(NexusStore.self) private var store
 
@@ -13,49 +15,86 @@ struct ActionsView: View {
         let device: String
         let words: String
         let claude: Bool
+        let task: String
         let undone: Bool
         let canUndo: Bool
+        /// a Nexus update: a feature this device gained that day (no Undo, no time)
+        var update = false
     }
-    enum Show: String, CaseIterable { case all = "All", you = "You", claude = "Claude" }
+    enum Show: String, CaseIterable { case all = "All", you = "You", claude = "Claude", nexus = "Nexus updates" }
     struct Day: Identifiable {
         let id: String
         var rows: [Item]
     }
 
+    /// the kind to show first (Settings › Claude's What Claude did opens on Claude)
+    var start: Show = .all
     @State private var items: [Item]?
     @State private var total = 0
     @State private var limit = 100
-    @State private var show = Show.all
+    @State private var show: Show?
     @State private var busy = false
     @State private var note: String?
 
     var body: some View {
-        let list = (items ?? []).filter { show == .all || (show == .claude) == $0.claude }
+        let showing = Binding(get: { show ?? start }, set: { show = $0 })
+        let list = rows(showing.wrappedValue)
         List {
             Section {
-                Picker("Show", selection: $show) { ForEach(Show.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
+                Picker("Show", selection: showing) { ForEach(Show.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
                     .pickerStyle(.segmented)
                     .accessibilityIdentifier("actions-show")
             } footer: {
-                Text("What you did on any device, and what Claude did. Undo puts back just that one change; if you changed the same thing again since, it says so and leaves it.")
+                Text("What you did on any device, what Claude did, and each Nexus update. Undo puts back just that one change; if you changed the same thing again since, it says so and leaves it.")
             }
             if let note { Text(note).font(.nx(.callout)).foregroundStyle(.secondary) }
             if items == nil {
                 ProgressView()
             } else if list.isEmpty {
-                Text("Nothing yet. When you tick a task, mark a question Done or Hard, or log a habit, it shows here with Undo.")
+                Text(showing.wrappedValue == .nexus ? "No Nexus updates in the last \(WhatsNew.days) days."
+                     : "Nothing yet. When you tick a task, mark a question Done or Hard, or log a habit, or a Claude changes something, it shows here with Undo.")
                     .font(.nx(.callout)).foregroundStyle(.secondary)
                     .accessibilityIdentifier("actions-none")
             }
             ForEach(days(list)) { day in
                 Section(day.id) { ForEach(day.rows) { row($0) } }
             }
-            if total > (items?.count ?? 0) {
+            if total > (items?.count ?? 0) && showing.wrappedValue != .nexus {
                 Button("Show more") { limit += 200; Task { await load() } }.accessibilityIdentifier("actions-more")
             }
         }
-        .navigationTitle("Actions")
+        .navigationTitle("History")
         .task(id: store.snapshot.loadedAt) { await load() }
+    }
+
+    /// what one kind shows: the actions, the Nexus updates, or both by time
+    private func rows(_ s: Show) -> [Item] {
+        let acts = (items ?? []).filter { s == .all || (s == .claude) == $0.claude }
+        let ups = s == .all || s == .nexus ? Self.updates(today: store.today) : []
+        if s == .nexus { return ups }
+        if s != .all { return acts }
+        // beside the actions: the updates in the same stretch of days (all of the last month when every action is shown)
+        let oldest = total > (items?.count ?? 0) ? acts.last?.t ?? "" : ""
+        return (acts + ups.filter { $0.t >= oldest }).sorted { Self.date($0.t) > Self.date($1.t) }
+    }
+
+    /// the features this device gained in the last month, each a row on the day it shipped
+    @MainActor static func updates(today: String) -> [Item] {
+        let from = Days.add(today, -WhatsNew.days)
+        return WhatsNew.mine.filter { $0.added >= from && $0.added <= today }.sorted { $0.added > $1.added }.map {
+            Item(id: "update-" + $0.id, t: noon($0.added), device: "Nexus update", words: $0.name, claude: false, task: "", undone: false, canUndo: false, update: true)
+        }
+    }
+    private static func noon(_ day: String) -> String {
+        let f = DateFormatter()
+        f.dateFormat = "yyyy-MM-dd HH:mm"
+        guard let d = f.date(from: day + " 12:00") else { return day }
+        return ISO8601DateFormatter().string(from: d)
+    }
+    private static func date(_ iso: String) -> Date {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f.date(from: iso) ?? ISO8601DateFormatter().date(from: iso) ?? .distantPast
     }
 
     /// the rows under a heading for each day ("Today", "Yesterday", "Mon 1 Dec"), in order
@@ -70,15 +109,27 @@ struct ActionsView: View {
 
     private func row(_ r: Item) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
-            Text(String(DuetChangesSection.when(r.t, today: store.today).suffix(5))).font(.nx(.caption)).foregroundStyle(.secondary).monospacedDigit()
-            Label { Text(r.device) } icon: { if r.claude { Image(systemName: "sparkles") } }
+            Text(r.update ? "" : String(DuetChangesSection.when(r.t, today: store.today).suffix(5))).font(.nx(.caption)).foregroundStyle(.secondary).monospacedDigit()
+                .frame(minWidth: 38, alignment: .leading)
+            Label { Text(r.device) } icon: {
+                if r.claude { Image(systemName: "sparkles") } else if r.update { Image(systemName: "paperplane") }
+            }
                 .labelStyle(.titleAndIcon)
                 .font(.nx(.caption)).foregroundStyle(r.claude ? Color.accentColor : .secondary)
                 .frame(minWidth: 70, alignment: .leading)
                 .accessibilityIdentifier("action-who")
-            Text(r.words).strikethrough(r.undone).multilineTextAlignment(.leading)
+            if !r.task.isEmpty, let t = store.task(r.task) {
+                Button { store.open(t) } label: { Text(r.words).strikethrough(r.undone).multilineTextAlignment(.leading) }
+                    .buttonStyle(.borderless)
+            } else {
+                Text(r.words).strikethrough(r.undone).multilineTextAlignment(.leading)
+            }
             Spacer(minLength: 6)
-            if r.undone {
+            if r.update {
+                NavigationLink { WhatsNewView() } label: { Label("What's new", systemImage: "sparkles") }
+                    .buttonStyle(.bordered).controlSize(.small)
+                    .accessibilityIdentifier("history-update-open")
+            } else if r.undone {
                 Text("Undone").font(.nx(.caption)).foregroundStyle(.secondary)
             } else if r.canUndo {
                 Button { Task { await undo(r) } } label: { Label("Undo", systemImage: "arrow.uturn.backward") }
@@ -108,7 +159,8 @@ struct ActionsView: View {
                 let claude = a["who"]?.string == "claude"
                 let dev = a["device"]?.string ?? ""
                 out.append(Item(id: id, t: a["t"]?.string ?? "", device: claude ? Self.who(a["by"]?.string ?? "") : Self.devices[dev] ?? dev,
-                                words: a["words"]?.string ?? "", claude: claude, undone: a["undone"]?.bool ?? false, canUndo: a["canUndo"]?.bool ?? false))
+                                words: a["words"]?.string ?? "", claude: claude, task: a["task"]?.string ?? "",
+                                undone: a["undone"]?.bool ?? false, canUndo: a["canUndo"]?.bool ?? false))
             }
             items = out
             total = Int(v["total"]?.number ?? 0)
@@ -116,7 +168,7 @@ struct ActionsView: View {
         } catch {
             items = []
             // a core older than Actions answers "unknown command"
-            note = "\(error)".hasPrefix("unknown command") ? "Actions needs the newer Nexus core: reinstall Nexus on this \(Device.name)." : "Couldn't read Actions: \(error)"
+            note = "\(error)".hasPrefix("unknown command") ? "History needs the newer Nexus core: reinstall Nexus on this \(Device.name)." : "Couldn't read History: \(error)"
         }
     }
 

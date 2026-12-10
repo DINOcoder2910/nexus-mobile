@@ -1,4 +1,4 @@
-// covers: Sources/Screens/{InboxFiling,WorkstreamView,HomeView,PlannerView,TodayParts}.swift, Sources/Calendar/{PlaceTasks,CalendarGrids}.swift, Sources/Claude/DuetChangesSection.swift, Sources/Study/{StudyTools,StudyPage}.swift
+// covers: Sources/Screens/{InboxFiling,WorkstreamView,HomeView,PlannerView,TodayParts}.swift, Sources/Calendar/{PlaceTasks,CalendarGrids}.swift, Sources/Claude/DuetChangesSection.swift, Sources/Screens/ActionsView.swift, Sources/Study/{StudyTools,StudyPage}.swift
 import XCTest
 
 /// The laptop's features the iPad lacked (Dec 4 2026, "Close the gaps between iPad and laptop"), on sample data: the Inbox's
@@ -105,23 +105,34 @@ final class GapsPadTests: XCTestCase {
         shot("gaps-calendar-place-opened")
     }
 
-    func testDuetChangesInSettings() {
+    /// History (Dec 10: what Claude did moved out of Settings): Settings › What Claude did opens History on Claude, Duet's change with
+    /// Undo; the sidebar foot's History, Nexus updates lists what this iPad gained
+    func testWhatClaudeDidInHistory() {
         launch()
         // Settings is an icon at the sidebar's foot (the new look)
         let settings = app.buttons["sidebar-Settings"].firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 10), "no Settings icon at the sidebar's foot")
         settings.tap()
-        let undo = el("duet-undo-dsmp1")
-        _ = undo.waitForExistence(timeout: 10)
-        for _ in 0..<24 where !(undo.exists && undo.isHittable) { app.swipeUp() }
-        // bring the section up from the screen's foot
-        if undo.isHittable {
-            undo.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.35)))
-            sleep(1)
-        }
-        shot("gaps-settings-duet")
-        XCTAssertTrue(undo.exists, "Settings has no Changed by Claude Duet with Undo")
+        let link = el("settings-history")
+        _ = link.waitForExistence(timeout: 10)
+        for _ in 0..<24 where !(link.exists && link.isHittable) { app.swipeUp() }
+        sleep(1)
+        shot("gaps-settings-history-link")
+        XCTAssertTrue(link.isHittable, "Settings has no What Claude did line to History")
+        link.tap()
+        let undo = el("action-undo-dsmp1")
+        XCTAssertTrue(undo.waitForExistence(timeout: 15), "History › Claude has no Duet change with Undo")
+        sleep(1)
+        shot("gaps-history-claude")
+        // the sidebar foot's History, Nexus updates
+        let history = app.buttons["sidebar-history"].firstMatch
+        XCTAssertTrue(history.waitForExistence(timeout: 10), "no History icon at the sidebar's foot")
+        history.tap()
+        let nexus = app.buttons["Nexus updates"].firstMatch
+        XCTAssertTrue(nexus.waitForExistence(timeout: 10), "History has no Nexus updates")
+        nexus.tap()
+        sleep(1)
+        shot("gaps-history-nexus-updates")
     }
 
     func testGrapherOnPhysicsStudy() {

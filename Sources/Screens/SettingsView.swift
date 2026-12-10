@@ -40,13 +40,6 @@ struct SettingsView: View {
     var body: some View {
         let s = store.snapshot
         Form {
-            if shows(W.actions) { Section {
-                NavigationLink { ActionsView() } label: { Label("Actions", systemImage: "arrow.uturn.backward.circle") }
-                    .accessibilityIdentifier("settings-actions")
-            } footer: {
-                Text("What you did on any device (a tick, a question's Done or Hard…) and what Claude did, each with Undo.")
-            } }
-
             if shows(W.folder) { Section {
                 LabeledContent("Folder", value: store.folderName)
                 if s.isDataFolder {
@@ -99,7 +92,13 @@ struct SettingsView: View {
 
             if shows(W.claude) { ClaudeSettings() }
 
-            if shows(W.duet) { DuetChangesSection() }
+            // What Claude did and your Actions moved out of Settings into History (Dec 10 2026): one line here opens it on Claude
+            if shows(W.duet) || shows(W.actions) { Section {
+                NavigationLink { ActionsView(start: .claude) } label: { Label("What Claude did", systemImage: "clock.arrow.circlepath") }
+                    .accessibilityIdentifier("settings-history")
+            } footer: {
+                Text("Every change a Claude made, beside yours and each Nexus update, is in History (the sidebar; More on the iPhone), each with Undo.")
+            } }
 
             if shows(W.usage) { UsageSettings() }
 
