@@ -23,7 +23,18 @@ struct IdeasView: View {
         Group {
             if tab == "atlas" { AtlasView(model: model).navigationTitle("Atlas") }
             else if tab == "brain" { BrainView().navigationTitle("Brain") }
-            else { list }
+            else {
+                // a wide iPad: the list, and a column beside it with where the asks stand (RoadmapSide; Dec 10, "space for a sidebar")
+                GeometryReader { g in
+                    if g.size.width >= 840 {
+                        HStack(spacing: 0) {
+                            list
+                            Divider()
+                            RoadmapSide(asks: Self.found(model.items, find)).frame(width: 300)
+                        }
+                    } else { list }
+                }
+            }
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {

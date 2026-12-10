@@ -109,6 +109,12 @@ final class IdeasTests: XCTestCase {
         XCTAssertEqual(line.label, "6 open asks: 1 waits on you, 2 with nobody on them, 1 ready to ship")
         XCTAssertTrue(app.staticTexts["Asks you: Should WhatsApp sheets go in the subject's Sheets too?"].firstMatch.exists, "the question waiting on him")
         shot("roadmap-ipad-light")
+        // a wide iPad: a column beside the list says where the asks stand and what waits on him (Dec 10)
+        let side = app.descendants(matching: .any)["roadmap.side"].firstMatch
+        XCTAssertTrue(side.waitForExistence(timeout: 5), "no column beside Roadmap on a wide iPad")
+        XCTAssertTrue(app.descendants(matching: .any)["roadmap.side.waiting"].firstMatch.exists, "where it stands: Waits on you")
+        XCTAssertTrue(app.descendants(matching: .any)["roadmap.side.wait"].firstMatch.exists, "the question waiting on him")
+        shot("roadmap-ipad-side-light")
         // his answer stays on the ask
         let ask = app.descendants(matching: .any)["roadmap.ask.rq1"].firstMatch
         let box = ask.textViews["roadmap.answer"].exists ? ask.textViews["roadmap.answer"] : ask.textFields["roadmap.answer"]
