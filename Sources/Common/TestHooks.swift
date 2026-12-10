@@ -414,7 +414,14 @@ enum TestHooks {
         _ = try? b.call("examSet", [("subject", .string("physics-hl")), ("date", .string(Days.add(store.today, -1))), ("time", .string("09:00")), ("paper", .string("Paper 1"))], folder: root)
         // `-NexusTestPaperDay` too: Chemistry's paper is today at 23:00 in Hall B (the paper day card), not in 3 days
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPaperDay") {
-            _ = try? b.call("examSet", [("subject", .string("chemistry-hl")), ("date", .string(store.today)), ("time", .string("23:00")), ("paper", .string("Paper 1")), ("room", .string("Hall B"))], folder: root)
+            let ex = try? b.call("examSet", [("subject", .string("chemistry-hl")), ("date", .string(store.today)), ("time", .string("23:00")), ("paper", .string("Paper 1")), ("room", .string("Hall B"))], folder: root)
+            // the laptop put a school invite on it that waits on his answer (invites.rs): its Answer subtask, tagged rsvp
+            if let examId = ex?["id"]?.string {
+                let src: JSONValue = .object([("url", .string("https://outlook.office.com/calendar/view/day/2026/12/14")), ("label", .string("School invite from Diana Soule"))])
+                let args: JSONValue = .object([("title", .string("Answer Diana Soule's invite: Room 207 Exam Accommodations")), ("parent", .string(examId)), ("tags", .array([.string("rsvp")])),
+                                               ("source", src), ("due", .string(store.today)), ("new", .bool(true))])
+                _ = try? b.call("duetDo", [("action", .string("add")), ("args", args), ("by", .string("school-invites"))], folder: root)
+            }
         } else {
             _ = try? b.call("examSet", [("subject", .string("chemistry-hl")), ("date", .string(Days.add(store.today, 3))), ("time", .string("09:00")), ("paper", .string("Paper 1"))], folder: root)
         }
