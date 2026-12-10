@@ -154,8 +154,10 @@ final class WindowRouter {
     var quick = false
     /// Go (the launch grid) is asked for (the Go control in Control Center or on the Action button, the "Open Nexus Go" shortcut).
     var go = false
-    /// Capture anything is asked for (the "Capture anything in Nexus" shortcut), on the camera.
-    var sortIt = false
+    /// The Capture box is asked for on the camera (the "Capture anything in Nexus" shortcut).
+    var photo = false
+    /// Share to Nexus handed something over (ShareToNexusIntent): the sheet that asks where it goes.
+    var shareIn: ShareIn?
     /// A `nexus://` link tapped inside the app (a task's From, an event's subject, "Open it" on a reply): opened as the system's
     /// links are (RootView.openLink), without a trip through the system.
     var link: URL?
@@ -261,7 +263,7 @@ struct RootView: View {
     @State private var tab: PhoneTab = .today
     @State private var todayPath: [Screen] = []
     @State private var calendarPath: [Screen] = []
-    @State private var inboxPath: [Screen] = []
+    @State private var studyPath: [Screen] = []
     @State private var subjectsPath: [Screen] = []
     @State private var morePath: [Screen] = []
     @State private var quickOpen = false
@@ -272,7 +274,7 @@ struct RootView: View {
         // solving a question full screen: no status bar on the iPad either (its board is in the split view's detail column)
         .statusBarHidden(store.openBoard?.solve == true)
         .background {
-            AppShortcutKeys(enabled: store.openTaskId == nil && store.capture == nil && store.openBoard == nil && !store.goAnywhere && !store.sayIt && store.sortIt == nil,
+            AppShortcutKeys(enabled: store.openTaskId == nil && store.capture == nil && store.openBoard == nil && !store.goAnywhere && !store.sayIt && store.shareIn == nil,
                             canRun: canRunShortcut, perform: runShortcut)
         }
         .sheet(isPresented: Binding(get: { store.openTaskId != nil }, set: { if !$0 { store.openTaskId = nil } })) {
@@ -282,8 +284,8 @@ struct RootView: View {
         // the one box (⌘K, the sidebar's magnifier, the iPhone's Go anywhere row): a place opens as if picked in the sidebar
         .sheet(isPresented: $store.goAnywhere) { GoAnywhereSheet(go: { screen = $0 }, run: { runShortcut($0) }) }
         .sheet(isPresented: $store.sayIt) { SayItSheet() }
-        .sheet(item: $store.sortIt) { start in SortItSheet(camera: start.camera) }
         .sheet(item: $store.feedback) { start in FeedbackSheet(start: start) }
+        .sheet(item: $store.shareIn) { share in ShareInSheet(share: share) }
         .sheet(isPresented: $store.shutDown) { EveningShutdownSheet() }
         .onChange(of: store.openBoard?.id) { old, now in
             // the main window's board, remembered for a launch after iPadOS closed Nexus (LastBoard)
@@ -365,7 +367,8 @@ struct RootView: View {
         .onChange(of: router.ideas) { _, _ in answerRouter() }
         .onChange(of: router.quick) { _, _ in answerRouter() }
         .onChange(of: router.go) { _, _ in answerRouter() }
-        .onChange(of: router.sortIt) { _, _ in answerRouter() }
+        .onChange(of: router.photo) { _, _ in answerRouter() }
+        .onChange(of: router.shareIn?.id) { _, _ in answerRouter() }
         .onChange(of: router.link) { _, _ in answerRouter() }
         // the quick page (the Action button), over everything; recording shows its bar on every screen
         .fullScreenCover(isPresented: $quickOpen) { QuickPage(close: { quickOpen = false }).environment(store).recordingCovers(pill: false) }
@@ -491,7 +494,7 @@ struct RootView: View {
         let writable = store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil
         switch link {
         case .launcher: screen = .launcher
-        case .capture: if writable { store.sortIt = .init(camera: true) }
+        case .capture: if writable { store.capture = .init(workstream: nil, parent: nil, plan: nil) }
         case .task: if writable { store.capture = .init(workstream: nil, parent: nil, plan: nil) }
         case .sayIt: if writable { store.sayIt = true }
         case .search: store.goAnywhere = true
@@ -764,9 +767,14 @@ struct RootView: View {
             router.go = false
             screen = .launcher
         }
-        if router.sortIt {
-            router.sortIt = false
-            store.sortIt = .init(camera: true)
+        if let share = router.shareIn {
+            router.shareIn = nil
+            store.capture = nil
+            store.shareIn = share
+        }
+        if router.photo {
+            router.photo = false
+            store.capture = .init(workstream: nil, parent: nil, plan: nil, camera: true)
         }
         if let url = router.link {
             router.link = nil
@@ -889,7 +897,10 @@ struct RootView: View {
 
     // MARK: the iPhone: a tab bar
 
-    enum PhoneTab: Hashable { case today, calendar, inbox, subjects, more }
+    /// Five tabs (Dec 10 2026, "the iPhone app is in shambles, so many menus"): the day, the calendar, Study (one tap, his View map
+    /// pick), his subjects and their notebooks, and Go, a grid with every other place one tap in (Sources/Screens/PhoneLauncher.swift).
+    /// The Inbox is a tile on Go with its count; More's long sidebar list is gone.
+    enum PhoneTab: Hashable { case today, calendar, study, subjects, go }
 
     private var phoneTabs: some View {
         TabView(selection: $tab) {
@@ -899,22 +910,26 @@ struct RootView: View {
             phoneStack(.calendar, $calendarPath) { screenView(.calendar, go: { calendarPath.append($0) }) }
                 .tabItem { Label("Calendar", systemImage: "calendar") }
                 .tag(PhoneTab.calendar)
-            phoneStack(.inbox, $inboxPath) { screenView(.inbox, go: { inboxPath.append($0) }) }
-                .tabItem { Label("Inbox", systemImage: "tray") }
-                .badge(store.snapshot.isDataFolder ? store.planning.openCount(nil) : 0)
-                .tag(PhoneTab.inbox)
-            // the new look's Subjects tab: each subject opens its page; every notebook below them
+            // the decks due, each class's study, the bank, papers and Learn (a study tab only once there are decks)
+            if store.snapshot.isDataFolder && StudyLibrary.shared.hasStudy {
+                phoneStack(.study, $studyPath) { screenView(.study, go: { studyPath.append($0) }) }
+                    .tabItem { Label("Study", systemImage: "rectangle.on.rectangle.angled") }
+                    .badge(StudyLibrary.shared.dueTotal)
+                    .tag(PhoneTab.study)
+            }
+            // each subject opens its page; every notebook below them, and the boards opened lately
             phoneStack(.subjects, $subjectsPath) {
                 Sidebar(selection: .constant(nil), pushes: true, subjectsTab: true, title: "Subjects")
             }
             .tabItem { Label("Subjects", systemImage: "books.vertical") }
             .tag(PhoneTab.subjects)
-            // More is every screen, the ones in the tab bar too (the sidebar as a list)
-            phoneStack(.more, $morePath) {
-                Sidebar(selection: .constant(nil), pushes: true, title: "More")
+            // Go: the big buttons (capture, a task, say it, find) and a tile for every place
+            phoneStack(.go, $morePath) {
+                PhoneGoTab(open: openFromGo)
             }
-            .tabItem { Label("More", systemImage: "ellipsis.circle") }
-            .tag(PhoneTab.more)
+            .tabItem { Label("Go", systemImage: "square.grid.2x2") }
+            .badge(store.snapshot.isDataFolder ? store.planning.openCount(nil) : 0)
+            .tag(PhoneTab.go)
         }
         // Claude opened from a screen (Today's menu, a task, Plan with Claude's result): a sheet over the tabs
         .sheet(isPresented: Binding(get: { ClaudeChatSession.shared.presented != nil }, set: { if !$0 { ClaudeChatSession.shared.presented = nil } })) {
@@ -929,6 +944,17 @@ struct RootView: View {
         }
     }
 
+    /// A tile on Go: Today and the Calendar are tabs of their own, a subject or a notebook opens on Subjects, the rest push on Go.
+    private func openFromGo(_ s: Screen) {
+        switch s {
+        case .today: tab = .today; todayPath = []
+        case .calendar: tab = .calendar; calendarPath = []
+        case .study where StudyLibrary.shared.hasStudy: tab = .study; studyPath = []
+        case .notebook, .boardSearch, .boards, .subject: tab = .subjects; subjectsPath = [s]
+        default: morePath.append(s)
+        }
+    }
+
     /// A tab's stack: its screens push onto it, with the undo bar and the floating + over it (above the tab bar).
     private func phoneStack<Root: View>(_ which: PhoneTab, _ path: Binding<[Screen]>, @ViewBuilder _ root: () -> Root) -> some View {
         let content = root()
@@ -940,21 +966,11 @@ struct RootView: View {
         .overlay(alignment: .bottomTrailing) {
             // the Calendar has its own + (a new event) in its bottom bar; Claude has its box and send button there; Settings has no
             // tasks to add, and the + would cover its last row's value (About › Day starts at); Messages has its own send button there
-            if which != .calendar && path.wrappedValue.last != .claude && path.wrappedValue.last != .settings && path.wrappedValue.last != .messages && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil {
-                VStack(spacing: 12) {
-                // App feedback: a small button above the + (FeedbackSheet)
-                FeedbackButton(size: 40) { store.feedback = .init(screen: path.wrappedValue.last?.feedbackName(store) ?? phoneRootName(which), shot: FeedbackPictures.screen()) }
-                // Capture anything: one press opens the camera; say or type instead, then Sort it (SortItSheet)
-                Button { store.sortIt = .init(camera: true) } label: {
-                    Image(systemName: "camera.viewfinder")
-                        .font(.nx(.title3, .semibold))
-                        .foregroundStyle(Theme.accent)
-                        .frame(width: 46, height: 46)
-                        .background(.regularMaterial, in: Circle())
-                        .shadow(color: .black.opacity(0.15), radius: 6, y: 2)
-                }
-                .accessibilityLabel("Capture anything")
-                .accessibilityIdentifier("phone-sortit")
+            // Go's own first screen has Capture and Photo as big buttons, so no + there either
+            let goRoot = which == .go && path.wrappedValue.isEmpty
+            if which != .calendar && !goRoot && path.wrappedValue.last != .claude && path.wrappedValue.last != .settings && path.wrappedValue.last != .messages && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil {
+                // one button, not three (Dec 10 2026): a tap opens the one Capture box (Claude sorts it); a hold has Photo (the same box
+                // on the camera), Say it, and feedback on this screen (the feedback and camera buttons stood above it on every screen)
                 Button { addFrom(which, path.wrappedValue.last) } label: {
                     Image(systemName: "plus")
                         .font(.nx(.title2, .semibold))
@@ -963,7 +979,16 @@ struct RootView: View {
                         .background(Theme.accent, in: Circle())
                         .shadow(color: .black.opacity(0.2), radius: 8, y: 3)
                 }
-                .accessibilityLabel("Add a task")
+                .accessibilityLabel("Capture")
+                .accessibilityIdentifier("phone-add")
+                .contextMenu {
+                    Button { store.capture = .init(workstream: nil, parent: nil, plan: nil, camera: true) } label: { Label("Photo", systemImage: "camera") }
+                        .accessibilityIdentifier("phone-sortit")
+                    Button { store.sayIt = true } label: { Label("Say it", systemImage: "mic") }
+                    Button { store.feedback = .init(screen: path.wrappedValue.last?.feedbackName(store) ?? phoneRootName(which), shot: FeedbackPictures.screen()) } label: {
+                        Label("Feedback on this screen", systemImage: "bubble.left")
+                    }
+                    .accessibilityIdentifier("feedback-button")
                 }
                 .padding(.trailing, 18)
                 .padding(.bottom, store.toast == nil ? 18 : 84)
@@ -994,9 +1019,9 @@ struct RootView: View {
         switch which {
         case .today: return "Today"
         case .calendar: return "Calendar"
-        case .inbox: return "Inbox"
+        case .study: return "Study"
         case .subjects: return "Subjects"
-        case .more: return "More"
+        case .go: return "Go"
         }
     }
 
@@ -1012,9 +1037,10 @@ struct RootView: View {
         switch s {
         case .today: tab = .today; todayPath = []
         case .calendar: tab = .calendar; calendarPath = []
-        case .inbox: tab = .inbox; inboxPath = []
+        case .study where StudyLibrary.shared.hasStudy: tab = .study; studyPath = []
         case .notebook, .boardSearch, .boards, .subject: tab = .subjects; subjectsPath = [s]
-        default: tab = .more; morePath = [s]
+        case .launcher: tab = .go; morePath = []
+        default: tab = .go; morePath = [s]
         }
     }
 }

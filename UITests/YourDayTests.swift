@@ -202,8 +202,8 @@ final class YourDayPhoneTests: XCTestCase {
         // Dec 7: Home's Needs you has To confirm on the iPhone too (the hook's Schoology assignment and WhatsApp deadline)
         app.buttons["Later"].firstMatch.tap()
         sleep(1)
-        let more = app.tabBars.buttons["More"]
-        XCTAssertTrue(more.waitForExistence(timeout: 10), "no More tab")
+        let more = app.tabBars.buttons["Go"]
+        XCTAssertTrue(more.waitForExistence(timeout: 10), "no Go tab")
         more.tap()
         let home = app.buttons["Home"].firstMatch
         XCTAssertTrue(home.waitForExistence(timeout: 10), "More has no Home")

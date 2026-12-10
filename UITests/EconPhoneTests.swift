@@ -104,8 +104,8 @@ final class EconPhoneTests: XCTestCase {
             if sample.waitForExistence(timeout: 3) { sample.tap() }
         }
         XCTAssertTrue(el("today-list").waitForExistence(timeout: 30), "Today didn't open")
-        let more = app.tabBars.buttons["More"]
-        XCTAssertTrue(more.waitForExistence(timeout: 15), "no More tab")
+        let more = app.tabBars.buttons["Go"]
+        XCTAssertTrue(more.waitForExistence(timeout: 15), "no Go tab")
         more.tap()
         tap("sidebar-Study", "no Study row")
         sleep(2)

@@ -37,7 +37,7 @@ final class GoPhoneTests: XCTestCase {
     func testGoGrid() throws {
         guard UIDevice.current.userInterfaceIdiom == .phone else { throw XCTSkip("iPhone only") }
         openGo(dark: false)
-        for id in ["launch-capture", "launch-task", "launch-sayit", "launch-search", "sidebar-Today", "sidebar-Tasks", "sidebar-Calendar"] {
+        for id in ["launch-capture", "launch-photo", "launch-sayit", "launch-search", "sidebar-Today", "sidebar-Tasks", "sidebar-Calendar"] {
             XCTAssertTrue(el(id).waitForExistence(timeout: 5), "Go has no \(id)")
         }
         shot("1-grid")

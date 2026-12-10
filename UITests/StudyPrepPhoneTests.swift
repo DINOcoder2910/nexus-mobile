@@ -63,8 +63,8 @@ final class StudyPrepPhoneTests: XCTestCase {
             if sample.waitForExistence(timeout: 3) { sample.tap() }
         }
         answerAlert()
-        let more = app.tabBars.buttons["More"]
-        XCTAssertTrue(more.waitForExistence(timeout: 15), "no More tab")
+        let more = app.tabBars.buttons["Go"]
+        XCTAssertTrue(more.waitForExistence(timeout: 15), "no Go tab")
         more.tap()
         tap("sidebar-Study", "no Study row")
         sleep(2)
@@ -121,8 +121,8 @@ final class StudyPrepPhoneTests: XCTestCase {
             if sample.waitForExistence(timeout: 3) { sample.tap() }
         }
         answerAlert()
-        let more = app.tabBars.buttons["More"]
-        XCTAssertTrue(more.waitForExistence(timeout: 15), "no More tab")
+        let more = app.tabBars.buttons["Go"]
+        XCTAssertTrue(more.waitForExistence(timeout: 15), "no Go tab")
         more.tap()
         let row = app.buttons["Settings"].firstMatch
         var n = 0
@@ -136,7 +136,7 @@ final class StudyPrepPhoneTests: XCTestCase {
         XCTAssertTrue(picker.isHittable, "no Day starts at in Settings › About")
         shot("phone-day-start-settings")
         // no floating + on Settings: it covered the picker's value
-        XCTAssertFalse(app.buttons["Add a task"].firstMatch.exists, "the floating + is on Settings")
+        XCTAssertFalse(app.buttons["phone-add"].firstMatch.exists, "the floating + is on Settings")
         picker.tap()
         let six = app.buttons["6:00"].firstMatch
         XCTAssertTrue(six.waitForExistence(timeout: 5), "the day start menu didn't open")

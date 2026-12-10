@@ -52,7 +52,7 @@ class RecordingsTests: XCTestCase {
     }
 
     func openRecordings() {
-        if phone { app.tabBars.buttons["More"].tap() }
+        if phone { app.tabBars.buttons["Go"].tap() }
         let list = app.collectionViews.firstMatch
         let row = app.buttons["Recordings"].firstMatch
         // the sidebar steps inside a notebook opened before (a board's Record): step back out to the top list first
@@ -116,11 +116,11 @@ class RecordingsTests: XCTestCase {
         let capture = app.buttons["rec-capture"].firstMatch
         XCTAssertTrue(capture.waitForExistence(timeout: 5), "no Capture on the meeting's page")
         capture.tap()
-        let field = app.descendants(matching: .any)["sortit-field"].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "Capture didn't open the capture sheet")
-        XCTAssertTrue(app.descendants(matching: .any)["sortit-meeting"].firstMatch.exists, "the sheet doesn't say it is kept with the meeting")
+        let field = app.descendants(matching: .any)["capture-field"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "Capture didn't open the one Capture box")
         field.tap()
         field.typeText("her checklist for the portfolio")
+        XCTAssertTrue(app.descendants(matching: .any)["capture-meeting"].firstMatch.waitForExistence(timeout: 5), "the box doesn't say it is kept with the meeting")
         shot("rec-5a-meeting-capture")
         app.buttons["Cancel"].firstMatch.tap()
         sleep(1)
@@ -195,7 +195,7 @@ class RecordingsTests: XCTestCase {
         XCTAssertTrue(app.buttons["rec-pill-stop"].firstMatch.waitForExistence(timeout: 10), "no recording pill on Today")
         sleep(1)
         shot("rec-7b-pill")
-        if phone { app.tabBars.buttons["More"].tap() } else { app.buttons["Recordings"].firstMatch.tap() }
+        if phone { app.tabBars.buttons["Go"].tap() } else { app.buttons["Recordings"].firstMatch.tap() }
         XCTAssertTrue(app.buttons["rec-stop"].firstMatch.waitForExistence(timeout: 10), "back on Recordings, no Stop")
         app.buttons["rec-stop"].firstMatch.tap()
         XCTAssertTrue(app.buttons["rec-start-meeting"].firstMatch.waitForExistence(timeout: 10), "recording didn't stop")

@@ -33,7 +33,7 @@ class TimeTrackingTests: XCTestCase {
     /// The Time screen: the iPad's sidebar row (at its foot, by Settings), the iPhone's More tab.
     func openTimeScreen() {
         if phone {
-            app.tabBars.buttons["More"].tap()
+            app.tabBars.buttons["Go"].tap()
         }
         let list = app.collectionViews.firstMatch
         let row = app.buttons["Time"].firstMatch

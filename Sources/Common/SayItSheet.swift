@@ -2,7 +2,7 @@ import SwiftUI
 import NexusCore
 
 /// "Say it" on the iPad and iPhone (the laptop's dock pill): talk (Apple's speech recognition, on the device when it can) or type a
-/// few things at once, then the one sorter files them (Dec 10, flow map pick 7: SortItSheet.run, the backend's captureSort and
+/// few things at once, then the one sorter files them (Dec 10, flow map pick 7: SortIt.run, the backend's captureSort and
 /// captureApply, the same Claude and places as the Add sheet and the laptop): tasks under their class, events, ideas, a project's
 /// log (anything about earning money to Money ideas), notes kept in the Brain, and a change to what's there shown back for Claude.
 /// Opened from Go anywhere (its mic, or "Say it").
@@ -13,7 +13,7 @@ struct SayItSheet: View {
     @State private var listener: Listener?
     @State private var listening = false
     @State private var working = false
-    @State private var outcome: SortItSheet.Outcome?
+    @State private var outcome: SortIt.Outcome?
     @State private var problem: String?
     @State private var undone: String?
 
@@ -60,7 +60,7 @@ struct SayItSheet: View {
                         if !o.say.isEmpty { Text(o.say).font(.nx(.callout)).foregroundStyle(Kit.muted) }
                         if undone == nil {
                             ForEach(o.filed, id: \.self) { a in
-                                Label(a, systemImage: SortItSheet.icon(a))
+                                Label(a, systemImage: SortIt.icon(a))
                                     .accessibilityIdentifier("sayit-added")
                             }
                         }
@@ -129,7 +129,7 @@ struct SayItSheet: View {
         typing = false
         working = true
         defer { working = false }
-        let o = await SortItSheet.run(words: words, photo: nil, voice: true, folder: store.folder, demo: Self.demoPlan)
+        let o = await SortIt.run(words: words, photo: nil, voice: true, folder: store.folder, demo: Self.demoPlan)
         store.reload()
         outcome = o
         problem = o.problem

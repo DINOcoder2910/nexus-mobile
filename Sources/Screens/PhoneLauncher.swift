@@ -60,8 +60,9 @@ struct PhoneLauncherGrid: View {
 
     private var actions: some View {
         HStack(spacing: 10) {
-            big("Capture", "camera.viewfinder", id: "launch-capture") { store.sortIt = .init(camera: true) }
-            big("Task", "plus", id: "launch-task") { store.capture = .init(workstream: nil, parent: nil, plan: nil) }
+            // one Capture box (Dec 10 2026): a task, an idea, a photo, a project's note; Claude sorts it. Photo opens it on the camera.
+            big("Capture", "plus", id: "launch-capture") { store.capture = .init(workstream: nil, parent: nil, plan: nil) }
+            big("Photo", "camera", id: "launch-photo") { store.capture = .init(workstream: nil, parent: nil, plan: nil, camera: true) }
             big("Say it", "mic", id: "launch-sayit") { store.sayIt = true }
             big("Find", "magnifyingglass", id: "launch-search") { store.goAnywhere = true }
         }

@@ -7,6 +7,7 @@ enum TestHooks {
     /// `-NexusTestPdfBoard`: sample data, then a notebook "PDF zoom" with a board made from a 3-page PDF of fine print, opened
     /// (UITests/PdfZoomTests: zoomed-in pages must stay drawn).
     static func run(_ store: NexusStore) {
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestShareIn") { WindowRouter.shared.shareIn = shareInSample() }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoBankCheck") { noBankCheck(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestExpiryDays") { installExpiry(store) }
         nestedNotebooks(store)
@@ -981,4 +982,20 @@ enum TestHooks {
             }
         }
     }
+
+    /// `-NexusTestShareIn` (UITests/ShareInTests): as if Share to Nexus had handed over a photo and a link from Safari.
+    static func shareInSample() -> ShareIn {
+        let size = CGSize(width: 240, height: 160)
+        let img: UIImage = UIGraphicsImageRenderer(size: size).image { ctx in
+            UIColor.systemTeal.setFill()
+            ctx.fill(CGRect(origin: .zero, size: size))
+            UIColor.white.setFill()
+            ctx.fill(CGRect(x: 20, y: 20, width: 200, height: 24))
+            ctx.fill(CGRect(x: 20, y: 60, width: 150, height: 16))
+        }
+        let png: Data = img.pngData() ?? Data()
+        let link: Data = Data("https://example.com/redox-notes".utf8)
+        return ShareIn.stash([("Worksheet.png", "public.png", png), ("Redox notes.txt", "public.utf8-plain-text", link)])
+    }
+
 }

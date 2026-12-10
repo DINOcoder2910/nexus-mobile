@@ -43,11 +43,11 @@ struct PasteFromLaptopIntent: AppIntent {
     }
 }
 
-/// Capture, from Control Center, the Lock Screen or the Action button: Nexus opens on the Capture sheet (a task or an idea, a photo).
+/// Capture, from Control Center, the Lock Screen or the Action button: Nexus opens on the one Capture box (Claude sorts it).
 /// Here with the laptop's buttons because the extension builds this file too (its ControlWidget needs the type).
 struct OpenCaptureFromControlIntent: AppIntent {
     static let title: LocalizedStringResource = "Capture in Nexus"
-    static let description = IntentDescription("Opens Nexus on the Capture sheet: type a task or an idea, or add a photo.")
+    static let description = IntentDescription("Opens Nexus on the Capture box: type or add a photo, and Claude sorts it.")
     static let openAppWhenRun = true
     static let isDiscoverable = false
 

@@ -274,11 +274,11 @@ final class IdeasPhoneTests: XCTestCase {
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.waitForExistence(timeout: 10) { sample.tap() }
-        let more = app.tabBars.buttons["More"].firstMatch
+        let more = app.tabBars.buttons["Go"].firstMatch
         XCTAssertTrue(more.waitForExistence(timeout: 15))
         more.tap()
-        let row = app.staticTexts["Ideas"].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "no Ideas row in More")
+        let row = app.descendants(matching: .any)["sidebar-Ideas"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "no Ideas tile on Go")
         row.tap()
         let line = app.staticTexts["roadmap.line"].firstMatch
         XCTAssertTrue(line.waitForExistence(timeout: 15), "no Roadmap at the top")
@@ -295,11 +295,11 @@ final class IdeasPhoneTests: XCTestCase {
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.waitForExistence(timeout: 10) { sample.tap() }
-        let more = app.tabBars.buttons["More"].firstMatch
+        let more = app.tabBars.buttons["Go"].firstMatch
         XCTAssertTrue(more.waitForExistence(timeout: 15))
         more.tap()
-        let row = app.staticTexts["Ideas"].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "no Ideas row in More")
+        let row = app.descendants(matching: .any)["sidebar-Ideas"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "no Ideas tile on Go")
         row.tap()
         XCTAssertTrue(app.staticTexts["New · 2"].firstMatch.waitForExistence(timeout: 15), "the seeded ideas didn't show")
         let shot = { (name: String) in
