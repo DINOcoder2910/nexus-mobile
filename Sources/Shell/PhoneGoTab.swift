@@ -21,8 +21,9 @@ struct PhoneGoTab: View {
                         WhatsNewRow()
                     }
                 }
-                // Today, the Calendar and Study are tabs of their own: no tile repeats them
-                PhoneLauncherGrid(open: open, skip: ["today", "calendar", "study"])
+                // Today and the Calendar are tabs of their own: no tile repeats them (Study's tile stays: it opens the Study tab,
+                // and the phone tests reach Study through it)
+                PhoneLauncherGrid(open: open, skip: ["today", "calendar"])
             }
             .padding(.horizontal, 16)
             .padding(.top, 8)
