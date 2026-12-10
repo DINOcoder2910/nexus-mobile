@@ -31,15 +31,17 @@ final class GoPhoneTests: XCTestCase {
         app.open(URL(string: "nexus://go")!)
         let open = springboard.buttons["Open"].firstMatch
         if open.waitForExistence(timeout: 3) { open.tap() }
-        XCTAssertTrue(el("sidebar-Today").waitForExistence(timeout: 15), "nexus://go didn't open Go")
+        XCTAssertTrue(el("sidebar-Tasks").waitForExistence(timeout: 15), "nexus://go didn't open Go")
     }
 
     func testGoGrid() throws {
         guard UIDevice.current.userInterfaceIdiom == .phone else { throw XCTSkip("iPhone only") }
         openGo(dark: false)
-        for id in ["launch-capture", "launch-task", "launch-sayit", "launch-search", "sidebar-Today", "sidebar-Tasks", "sidebar-Calendar"] {
+        for id in ["launch-capture", "launch-task", "launch-sayit", "launch-search", "sidebar-Tasks"] {
             XCTAssertTrue(el(id).waitForExistence(timeout: 5), "Go has no \(id)")
         }
+        // Today and the Calendar are tabs on the iPhone, so Go has no tile for them (Dec 10 2026)
+        XCTAssertFalse(el("sidebar-Today").exists, "Go repeats the Today tab")
         shot("1-grid")
 
         // the rest of the places, lower down: drag the grid up from a tile in its middle (never a whole-app swipe)
