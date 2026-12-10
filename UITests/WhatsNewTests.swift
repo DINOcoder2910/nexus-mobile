@@ -4,8 +4,8 @@ import XCTest
 /// What's new on the iPad and iPhone (Dec 9 2026): after an update the sidebar (More on the iPhone) has a What's new row with what
 /// the update brought; it opens the page (newest first, New since your last update on top) and goes once seen. Roadmap has
 /// "What's new in each update". -NexusTestWhatsNew = as after an update that brought the newest day's features.
-/// The screenshots ("whatsnew-…", "phone-whatsnew-…") are the preview.
-final class WhatsNewTests: XCTestCase {
+/// The screenshots ("whatsnew-…") are the preview; the iPhone's are WhatsNewPhoneTests (the phone step runs only …PhoneTests).
+class WhatsNewTests: XCTestCase {
     let app = XCUIApplication()
 
     override func setUp() { continueAfterFailure = false }
@@ -60,15 +60,5 @@ final class WhatsNewTests: XCTestCase {
         XCTAssertTrue(el("whatsnew-lede").waitForExistence(timeout: 10), "What's new didn't open from Roadmap")
         shot("whatsnew-pad-roadmap")
         el("whatsnew-done").tap()
-    }
-
-    func testWhatsNewPhone() throws {
-        guard UIDevice.current.userInterfaceIdiom == .phone else { throw XCTSkip("iPhone only") }
-        launch()
-        let more = app.tabBars.buttons["More"].firstMatch
-        XCTAssertTrue(more.waitForExistence(timeout: 30), "no More tab")
-        sleep(1)
-        more.tap()
-        openFromRow("phone-whatsnew-")
     }
 }
