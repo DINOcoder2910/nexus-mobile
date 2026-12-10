@@ -125,6 +125,10 @@ class TimeTrackingTests: XCTestCase {
     func testFocus() {
         openTimeScreen()
         sleep(1)
+        // a timer left running by another class (Start studying's block is a 45-minute focus: StudyShelfPadTests) shows
+        // "Focus · 45 min" instead of the lengths (train 9 run 1): make it a plain timer first
+        let plain = app.buttons["focus-off"].firstMatch
+        if plain.exists && plain.isHittable { plain.tap(); sleep(1) }
         let f25 = app.buttons["focus-25"].firstMatch
         XCTAssertTrue(f25.waitForExistence(timeout: 5), "no focus lengths on the running timer")
         f25.tap()

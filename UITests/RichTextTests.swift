@@ -36,7 +36,9 @@ final class RichTextTests: XCTestCase {
         XCTAssertTrue(make.waitForExistence(timeout: 10), "no New notebook… row")
         make.tap()
         var alert = app.alerts.firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        // the first tap can land while the list still moves and open nothing (train 9 run 1, as Oral/TutorPanel in train 7): tap again
+        if !alert.waitForExistence(timeout: 5) { make.tap() }
+        XCTAssertTrue(alert.waitForExistence(timeout: 10), "New notebook… opened no name alert")
         alert.textFields.firstMatch.typeText(notebook)
         alert.buttons["Make"].tap()
         let row = app.staticTexts[notebook].firstMatch
