@@ -490,7 +490,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestClassEnded") {
             // `-NexusTestClassRecorded` too: the lesson was recorded (at 09:10), its notes naming R3.2 and cells, so the card has Go
             // over it (classStudy: the R3.2 Learn lesson)
-            if ProcessInfo.processInfo.arguments.contains("-NexusTestClassRecorded"), let at = Calendar.current.date(bySettingHour: 9, minute: 10, second: 0, of: Date()) {
+            if ProcessInfo.processInfo.arguments.contains("-NexusTestClassRecorded"), let at = Self.localTime(d, "09:10") {
                 let dir = root.appendingPathComponent("recordings/Chemistry-class")
                 try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
                 let started = ISO8601DateFormatter().string(from: at)
@@ -505,6 +505,14 @@ enum TestHooks {
             return
         }
         _ = try? b.call("setNow", [("now", .string("09:20"))], folder: root)
+    }
+
+    /// 09:10 on the store's day (not on `Date()`'s: just after midnight the store's day is still yesterday's, train 8 run 3)
+    static func localTime(_ day: String, _ hm: String) -> Date? {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd HH:mm"
+        return f.date(from: "\(day) \(hm)")
     }
 
     /// With `-NexusTestSchoolDay`: a one-second 160×90 H.264 clip (blue), the R3.2 lesson's explainer video for Watch.
