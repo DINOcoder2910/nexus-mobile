@@ -679,6 +679,10 @@
      {
       "to": "page/ViewMapView",
       "label": "View Map"
+     },
+     {
+      "to": "page/GuideAtlas",
+      "label": "Guide Atlas"
      }
     ],
     "files": [
@@ -1576,9 +1580,12 @@
    {
     "id": "screen/exams",
     "label": "Exams",
-    "group": "Opened from a page",
-    "how": null,
-    "presses": null,
+    "group": "Sidebar",
+    "how": [
+     "Sidebar",
+     "Exams"
+    ],
+    "presses": 1,
     "links": [
      {
       "to": "page/AllPapersView",
@@ -2900,6 +2907,24 @@
     ],
     "files": [
      "Sources/Screens/ViewMapView.swift"
+    ]
+   },
+   {
+    "id": "page/GuideAtlas",
+    "label": "How Nexus works › Guide Atlas",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar foot",
+     "How Nexus works",
+     "Guide Atlas"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/guide"
+    ],
+    "files": [
+     "Sources/Screens/GuideView.swift"
     ]
    },
    {
@@ -4789,6 +4814,10 @@
      {
       "to": "page/ViewMapView",
       "label": "View Map"
+     },
+     {
+      "to": "page/GuideAtlas",
+      "label": "Guide Atlas"
      }
     ],
     "files": [
@@ -7066,6 +7095,25 @@
     ],
     "files": [
      "Sources/Screens/ViewMapView.swift"
+    ]
+   },
+   {
+    "id": "page/GuideAtlas",
+    "label": "How Nexus works › Guide Atlas",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "More",
+     "How Nexus works",
+     "Guide Atlas"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/guide"
+    ],
+    "files": [
+     "Sources/Screens/GuideView.swift"
     ]
    },
    {

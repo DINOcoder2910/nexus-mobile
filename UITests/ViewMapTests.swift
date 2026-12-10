@@ -1,4 +1,4 @@
-// covers: Sources/Screens/{ViewMapView,GuideView}.swift, Resources/Tools/guide/viewmap*.json, tools/viewmap/**
+// covers: Sources/Screens/{ViewMapView,GuideView}.swift, Sources/Ideas/AtlasView.swift, Resources/Tools/guide/viewmap*.json, tools/viewmap/**
 import XCTest
 
 /// How Nexus works › View map (Dec 10 2026, the laptop's View map tab): every screen with the presses to it and its path, a row
@@ -60,6 +60,7 @@ final class ViewMapTests: XCTestCase {
 
         let link = el("guide-viewmap")
         XCTAssertTrue(link.waitForExistence(timeout: 10), "How Nexus works has the View map")
+        XCTAssertTrue(el("guide-atlas").exists, "and the Feature map (Atlas) beside it: the three maps together")
         link.tap()
         XCTAssertTrue(el("vm-sum").waitForExistence(timeout: 10), "the View map opens with its counts")
         XCTAssertTrue(el("vm-idea").waitForExistence(timeout: 5), "the suggestions show on top")
