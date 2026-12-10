@@ -78,6 +78,31 @@ class MoneyPadTests: XCTestCase {
         XCTAssertTrue(now.waitForNonExistence(timeout: 10), "Done didn't take it off")
         shot("3-done")
     }
+
+    /// Money › Brands: the sample brand's row on Money, its page (how to reach them, the research with what the last refresh
+    /// found marked New), its linked stream under Work, and a line of what they said kept under Messages
+    func testBrandPage() {
+        openMoney()
+        let setUp = el("money-setup-go")
+        if setUp.waitForExistence(timeout: 10) { setUp.tap() }
+        let row = el("brand-row-ember-roasters")
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "no row for the sample brand on Money")
+        shot("brand-1-list")
+        row.tap()
+        XCTAssertTrue(el("brand-reach").waitForExistence(timeout: 10), "the brand page doesn't say how to reach them")
+        XCTAssertTrue(app.staticTexts["New"].firstMatch.waitForExistence(timeout: 5), "what the last refresh found isn't marked New")
+        shot("brand-2-page")
+        app.buttons["Work"].firstMatch.tap()
+        XCTAssertTrue(el("brand-stream-websites-for-shops-you-know").waitForExistence(timeout: 8), "its linked money stream isn't under Work")
+        shot("brand-3-work")
+        app.buttons["Messages"].firstMatch.tap()
+        let noteField = el("brand-note")
+        XCTAssertTrue(noteField.waitForExistence(timeout: 8), "no box for what they said")
+        noteField.tap()
+        noteField.typeText("Asked for a price for the site\n")
+        XCTAssertTrue(app.staticTexts["Asked for a price for the site"].firstMatch.waitForExistence(timeout: 10), "what they said isn't kept")
+        shot("brand-4-messages")
+    }
 }
 
 class MoneyPhoneTests: MoneyPadTests {
