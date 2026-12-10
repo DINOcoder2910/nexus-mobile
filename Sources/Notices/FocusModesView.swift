@@ -1,0 +1,239 @@
+import SwiftUI
+import NexusCore
+
+/// Focus modes on the iPad and iPhone (Dec 10 2026, the laptop's Focus row and Settings › Focus modes, desktop/src/notices/Focus.tsx):
+/// the mode on now and why, each mode to turn on (until you turn it off, or for an hour), Turn off, and an editor for what gets through.
+/// The modes live in the data folder (focus/modes.json, focus/now.json), so a mode turned on here is on for the laptop too. The rules are
+/// the shared backend's (focusmodes.rs `focusModes`, `focusOn`, `focusOff`, `focusModesSet`); this device's reminders that a mode
+/// holds come quietly, with no sound or banner (ReminderCenter, `focusHolds`). A section of a List (NoticesScreen).
+struct FocusModesView: View {
+    @Environment(NexusStore.self) private var store
+
+    struct Mode: Identifiable, Equatable {
+        /// the backend's id ("" for a new one: the backend makes it from the name)
+        var modeId: String
+        var name: String
+        var icon: String
+        var allow: [String]
+        var people: String
+        var followed: Bool
+        var apps: String
+        var strict: Bool
+        var schedule: [JSONValue]
+        var withStudy: Bool
+        var withExam: Bool
+        /// the editor's own key for the row
+        var id = UUID().uuidString
+    }
+
+    /// what each kind is called, as on the laptop (Focus.tsx KIND_WORDS)
+    static let kinds: [(String, String)] = [
+        ("event", "Calendar"), ("remind", "My reminders"), ("call", "Calls"), ("deadline", "Deadlines"), ("plan", "Planned times"),
+        ("mail", "Mail"), ("whatsapp", "WhatsApp"), ("message", "Messages"), ("claude", "What Claude did"), ("sweep", "Claude's sweep"),
+        ("drop", "Drop"), ("devices", "Phone and iPad"), ("schoology", "Schoology"), ("nexus", "Everything else"),
+    ]
+
+    @State private var modes: [Mode] = []
+    @State private var nowId = ""
+    @State private var nowName = ""
+    @State private var nowWhy = ""
+    @State private var editing = false
+    @State private var note: String?
+
+    var body: some View {
+        Section {
+            HStack(spacing: 10) {
+                Image(systemName: nowId.isEmpty ? "moon" : "moon.fill").foregroundStyle(nowId.isEmpty ? Kit.muted : Theme.accent)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(nowId.isEmpty ? "No focus mode on" : "\(nowName) is on").font(.nx(.body, .semibold))
+                    if !nowWhy.isEmpty { Text(nowWhy).font(.nx(.caption)).foregroundStyle(.secondary) }
+                }
+                Spacer(minLength: 0)
+                if !nowId.isEmpty {
+                    Button("Turn off") { Task { await set("focusOff", []) } }
+                        .buttonStyle(.borderless)
+                        .accessibilityIdentifier("focus-off")
+                }
+            }
+            .accessibilityElement(children: .contain)
+            ForEach(modes.filter { $0.modeId != nowId }) { m in
+                HStack {
+                    Text(m.name).font(.nx(.body))
+                    Spacer(minLength: 0)
+                    Button("On") { Task { await set("focusOn", [("id", .string(m.modeId))]) } }
+                        .accessibilityIdentifier("focus-on-\(m.modeId)")
+                    Button("1 hour") { Task { await set("focusOn", [("id", .string(m.modeId)), ("minutes", .number(60))]) } }
+                        .accessibilityIdentifier("focus-hour-\(m.modeId)")
+                }
+                .buttonStyle(.borderless)
+                .accessibilityElement(children: .contain)
+            }
+            Button { editing = true } label: { Label("Edit focus modes", systemImage: "slider.horizontal.3") }
+                .accessibilityIdentifier("focus-edit")
+            if let note { Text(note).font(.nx(.callout)).foregroundStyle(.secondary) }
+        } header: {
+            Text("Focus")
+        } footer: {
+            Text("While a mode is on, only what it lets through comes with a sound; the rest comes quietly. The laptop and this device follow the same modes.")
+        }
+        .task(id: store.snapshot.loadedAt) { await load() }
+        .sheet(isPresented: $editing) {
+            FocusModesEditor(modes: modes) { saved in
+                read(saved)
+                store.reload()
+            }
+        }
+    }
+
+    private func load() async {
+        guard store.snapshot.isDataFolder else { return }
+        do {
+            let v = try await Task.detached(priority: .userInitiated) { [folder = store.folder] in
+                try SharedBackend.shared.call("focusModes", [], folder: folder)
+            }.value
+            read(v)
+        } catch {
+            note = "Couldn't read the focus modes: \(error)"
+        }
+    }
+
+    private func set(_ cmd: String, _ args: [(String, JSONValue)]) async {
+        do {
+            let v = try await Task.detached(priority: .userInitiated) { [folder = store.folder] in
+                try SharedBackend.shared.call(cmd, args, folder: folder)
+            }.value
+            read(v)
+            note = nil
+            store.reload()
+            store.didWrite()
+        } catch {
+            note = "\(error)"
+        }
+    }
+
+    private func read(_ v: JSONValue) {
+        modes = (v["modes"]?.array ?? []).map(Self.mode)
+        let n = v["now"]
+        nowId = n?["id"]?.string ?? ""
+        nowName = n?["name"]?.string ?? ""
+        nowWhy = Self.why(n)
+    }
+
+    static func mode(_ m: JSONValue) -> Mode {
+        Mode(modeId: m["id"]?.string ?? "", name: m["name"]?.string ?? "", icon: m["icon"]?.string ?? "moon",
+             allow: (m["allow"]?.array ?? []).compactMap(\.string), people: (m["people"]?.array ?? []).compactMap(\.string).joined(separator: ", "),
+             followed: m["followed"]?.bool ?? false, apps: m["apps"]?.string ?? "", strict: m["strict"]?.bool ?? false,
+             schedule: m["schedule"]?.array ?? [], withStudy: m["withStudy"]?.bool ?? false, withExam: m["withExam"]?.bool ?? false)
+    }
+
+    static func json(_ m: Mode) -> JSONValue {
+        let people: [JSONValue] = m.people.split(separator: ",").map { JSONValue.string($0.trimmingCharacters(in: .whitespaces)) }
+            .filter { $0.string?.isEmpty == false }
+        return .object([("id", .string(m.modeId)), ("name", .string(m.name)), ("icon", .string(m.icon)), ("allow", .array(m.allow.map { .string($0) })),
+                        ("people", .array(people)), ("followed", .bool(m.followed)), ("apps", .string(m.apps)), ("strict", .bool(m.strict)),
+                        ("schedule", .array(m.schedule)), ("withStudy", .bool(m.withStudy)), ("withExam", .bool(m.withExam))])
+    }
+
+    /// why it is on, as the laptop's sidebar says it
+    static func why(_ n: JSONValue?) -> String {
+        guard let n else { return "" }
+        switch n["why"]?.string ?? "" {
+        case "study": return "while you study"
+        case "exam": return "around your exam paper"
+        case "schedule": return "until \(n["until"]?.string ?? "")"
+        default:
+            guard let ms = n["until"]?.number else { return "until you turn it off" }
+            let f = DateFormatter()
+            f.dateFormat = "HH:mm"
+            return "until " + f.string(from: Date(timeIntervalSince1970: ms / 1000))
+        }
+    }
+}
+
+/// The modes' editor (a sheet): name, what gets through, people who always do, and what turns each on by itself. The times each week
+/// are shown and kept; they are changed on the laptop (Settings › Focus modes).
+struct FocusModesEditor: View {
+    @Environment(NexusStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
+    @State private var modes: [FocusModesView.Mode]
+    private let saved: (JSONValue) -> Void
+    @State private var problem: String?
+
+    init(modes: [FocusModesView.Mode], saved: @escaping (JSONValue) -> Void) {
+        _modes = State(initialValue: modes)
+        self.saved = saved
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                ForEach($modes) { $m in
+                    Section {
+                        TextField("Name", text: $m.name).accessibilityIdentifier("focus-name")
+                        ForEach(FocusModesView.kinds, id: \.0) { k in
+                            Toggle(k.1, isOn: Binding(get: { m.allow.contains(k.0) }, set: { on in
+                                var list: [String] = m.allow.filter { $0 != k.0 }
+                                if on { list.append(k.0) }
+                                m.allow = list
+                            }))
+                            .accessibilityIdentifier("focus-kind-\(k.0)")
+                        }
+                        TextField("People who always get through (Ammi, Sumit Sir)", text: $m.people).accessibilityIdentifier("focus-people")
+                        Toggle("The WhatsApp chats I follow get through", isOn: $m.followed)
+                        Toggle("On while I study", isOn: $m.withStudy).accessibilityIdentifier("focus-study")
+                        Toggle("On around an exam paper", isOn: $m.withExam)
+                        if !m.schedule.isEmpty {
+                            Text(Self.times(m.schedule)).font(.nx(.caption)).foregroundStyle(.secondary)
+                        }
+                        Button("Remove this mode", role: .destructive) { let key = m.id
+                            modes.removeAll { $0.id == key } }
+                    } header: {
+                        Text(m.name.isEmpty ? "New mode" : m.name)
+                    }
+                }
+                Button { modes.append(.init(modeId: "", name: "New mode", icon: "moon", allow: ["call", "event", "remind"], people: "", followed: false, apps: "", strict: false, schedule: [], withStudy: false, withExam: false)) } label: {
+                    Label("New focus mode", systemImage: "plus")
+                }
+                .accessibilityIdentifier("focus-new")
+                if let problem { Text(problem).foregroundStyle(.red).font(.nx(.callout)) }
+            }
+            .navigationTitle("Focus modes")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") { Task { await save() } }.accessibilityIdentifier("focus-save")
+                }
+            }
+        }
+    }
+
+    private func save() async {
+        let list: [JSONValue] = modes.map(FocusModesView.json)
+        do {
+            let v = try await Task.detached(priority: .userInitiated) { [folder = store.folder] in
+                try SharedBackend.shared.call("focusModesSet", [("modes", .array(list))], folder: folder)
+            }.value
+            saved(v)
+            store.didWrite()
+            dismiss()
+        } catch {
+            problem = "\(error)"
+        }
+    }
+
+    /// "Mon–Fri 16:00–18:00" in plain words: the days, then the times
+    static func times(_ schedule: [JSONValue]) -> String {
+        var out: [String] = []
+        for x in schedule {
+            var names: [String] = []
+            for d in (x["days"]?.array ?? []).compactMap(\.string) {
+                let first: String = d.prefix(1).uppercased()
+                names.append(first + String(d.dropFirst()))
+            }
+            let days: String = names.joined(separator: " ")
+            out.append("\(days) \(x["from"]?.string ?? "")–\(x["to"]?.string ?? "")")
+        }
+        return "Each week: " + out.joined(separator: "; ") + " (changed on the laptop)"
+    }
+}

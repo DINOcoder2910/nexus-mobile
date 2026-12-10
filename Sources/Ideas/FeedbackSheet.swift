@@ -224,6 +224,7 @@ extension Screen {
         case .mail: return "Mail"
         case .youtube: return "YouTube"
         case .habits: return "Habits"
+        case .notices: return "Notifications"
         case .browser: return "Browser"
         case .studyPage(let w): return ws(w) + " › Study"
         case .oralPage(let w): return ws(w) + " › Oral"

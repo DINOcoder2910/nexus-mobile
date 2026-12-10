@@ -125,6 +125,8 @@ public enum SampleFolder {
         var all = files.mapValues { Data($0.utf8) }
         for (rel, data) in study(today: today) { all[rel] = data }
         // no habits here: Habits starts empty with its starters (UITests HabitsTests); `habits(today:)` is HabitBoardTests' fixture
+        // what Nexus's Claude did on its own and its morning sweep (the laptop's watch.rs files; UITests NoticesTests)
+        for (rel, text) in claude(today: today, now: Date()) { all[rel] = Data(text.utf8) }
         // the sheet the physics homework points at (Next up's file and Write on it)
         all["classes/physics-hl/files/Physics HW sheet.pdf"] = pdf(["Physics HW sheet: waves", "1. A wave has a frequency of 5 Hz and a wavelength of 2 m. Find its speed.",
                                                                    "2. Sketch a transverse wave and label its amplitude and wavelength."])
@@ -134,6 +136,19 @@ public enum SampleFolder {
             if fm.fileExists(atPath: url.path) { continue } // never overwrite
             try data.write(to: url, options: .atomic)
         }
+    }
+
+    // MARK: Claude on its own (the laptop's watch.rs files)
+
+    /// Two things Claude did by itself today (a task from a WhatsApp chat, a reply drafted to a mail, never sent) and the morning sweep.
+    static func claude(today: String, now: Date) -> [String: String] {
+        let ms = Int(now.timeIntervalSince1970 * 1000)
+        let did = [
+            #"{"id":"sd1","at":\#(ms - 3_600_000),"what":"task","title":"Send Mr K the integration set","words":"Added “Send Mr K the integration set” to the Inbox","from":"WhatsApp · Maths AA HL","link":"nexus://today","why":"Mr K asked for it by Friday","kind":"whatsapp"}"#,
+            #"{"id":"sd2","at":\#(ms - 1_800_000),"what":"reply","title":"Draft a reply","words":"Drafted a reply to Ms Rao in Gmail","from":"Email · Ms Rao: Redox worksheet","link":"","why":"she asked if Monday works","text":"Monday works, thank you! I will bring it to class.","kind":"mail"}"#,
+        ].joined(separator: "\n") + "\n"
+        let sweep = #"{"day":"\#(today)","slot":"07:30","at":\#(ms - 5_400_000),"headline":"Ms Rao wants the redox worksheet Monday; Mr K wants the integration set by Friday.","needs":[{"title":"Answer Ms Rao about Monday","why":"she asked if Monday works","kind":"reply","link":null},{"title":"Finish the integration set","why":"Mr K, by Friday","kind":"do","link":null}],"tasks":[],"fyi":["Chemistry class moved to 5 pm tomorrow (Sumit Sir, WhatsApp)"]}"#
+        return ["claude/did/\(today).jsonl": did, "claude/sweep/\(today)-0730.json": sweep + "\n"]
     }
 
     // MARK: habits (the laptop's habits.rs files)
