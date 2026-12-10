@@ -486,12 +486,12 @@ final class SyncService {
         return args[i + 1] == "toobig"
     }
 
-    /// `-NexusTestSyncChip insync|syncing|offline|conflicts|problem|toobig` (UITests/SyncChipTests).
+    /// `-NexusTestSyncChip insync|syncing|offline|conflicts|problem|toobig|fixed` (UITests/SyncChipTests).
     nonisolated private static func testChipFromLaunch() -> SyncChip? {
         let args = ProcessInfo.processInfo.arguments
         guard let i = args.firstIndex(of: "-NexusTestSyncChip"), i + 1 < args.count else { return nil }
         switch args[i + 1] {
-        case "insync", "toobig": return SyncChip.of(.inSync, lastSynced: Date().addingTimeInterval(-120))
+        case "insync", "toobig", "fixed": return SyncChip.of(.inSync, lastSynced: Date().addingTimeInterval(-120))
         case "syncing": return SyncChip.of(.syncing(3))
         case "offline": return SyncChip.of(.offline, waiting: 3)
         case "conflicts": return SyncChip.of(.inSync, conflicts: 2)
