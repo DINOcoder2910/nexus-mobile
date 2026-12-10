@@ -11,7 +11,7 @@ Short on purpose: it loads into every session and every subagent. The iPad and i
 
 ## Rules
 
-- Branch off `main`, commit each step, push your branch; a PR to `main` merges only when the user says "ship it" in the thread, after screenshots of every visible change (from CI's UI tests).
+- Branch off `main`, commit each step, push your branch; a PR to `main` merges with his OK: his standing OK covers the iPad merge trains (merged when green), otherwise a "ship it" in the thread. Either way, first show screenshots of every visible change (from CI's UI tests).
 - No Swift compiler in the cloud: GitHub's Mac CI builds, tests and screenshots (`build.yml`, `ui-check.yml`). Mac jobs are scarce: push in batches, and before each push go through the "Before you push" checklist at the top of `docs/ci-lessons.md`. Every CI failure gets its cause and fix added there.
 - A UI test file starts with a `// covers:` line (`tools/ui-pick/`): a push runs only the UI tests for what it changed.
 - Rules both apps implement live in nexus `dev/shared/`; the copy here is `Packages/NexusCore/Tests/NexusCoreTests/Fixtures/shared` (`sh tools/shared-cases/copy.sh ../nexus`). After changing nexus `core/`: `sh tools/rust-core/test.sh ../nexus`.
