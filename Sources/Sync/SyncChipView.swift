@@ -5,8 +5,13 @@ import NexusCore
 /// Syncing 3, Offline · 2 waiting, 2 conflicts, Sync problem), as on the laptop's sidebar. Hidden while sync is off or not set up.
 /// Tapping it opens the sync view (SyncActivityView: what's moving, from where, how big, how long), which links to Sync settings.
 struct SyncChipView: View {
+    /// The sidebar still passes where Settings is; the sheet links to Sync settings itself, so it is unused. Kept so
+    /// Sources/Shell/Sidebar.swift stays untouched (a change there runs every UI test on the Mac).
+    let open: () -> Void
     @Environment(SyncService.self) private var sync
     @State private var showing = false
+
+    init(open: @escaping () -> Void = {}) { self.open = open }
 
     var body: some View {
         let c = sync.chip
