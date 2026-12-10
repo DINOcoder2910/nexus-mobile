@@ -18,7 +18,7 @@ struct PhoneLauncher: View {
                 .padding(.top, 8)
                 .padding(.bottom, 96) // clear of the floating buttons
         }
-        .background(Theme.page)
+        .background(Kit.page)
         .navigationTitle("Go")
     }
 }
@@ -42,7 +42,7 @@ struct PhoneLauncherGrid: View {
                 let tiles = g.ids.compactMap(place).filter { !hidden.contains($0.id) }
                 if !tiles.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text(g.title).font(.nx(.subheadline, .semibold)).foregroundStyle(Theme.muted)
+                        Text(g.title).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.muted)
                         LazyVGrid(columns: columns, spacing: 14) {
                             ForEach(tiles) { t in tile(t) }
                         }
@@ -75,8 +75,8 @@ struct PhoneLauncherGrid: View {
             }
             .foregroundStyle(Theme.accent)
             .frame(maxWidth: .infinity, minHeight: 64)
-            .background(Theme.accentWash, in: RoundedRectangle(cornerRadius: Theme.surfaceRadius, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: Theme.surfaceRadius, style: .continuous))
+            .background(Kit.accentWash, in: RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
@@ -103,7 +103,7 @@ struct PhoneLauncherGrid: View {
                 .accessibilityIdentifier("launch-timer-stop")
             }
             .padding(12)
-            .background(Theme.rests, in: RoundedRectangle(cornerRadius: Theme.surfaceRadius, style: .continuous))
+            .background(Kit.rests, in: RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous))
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("launch-timer")
         } else if canWrite && StudyLibrary.shared.hasStudy {
@@ -111,14 +111,14 @@ struct PhoneLauncherGrid: View {
                 HStack(spacing: 12) {
                     Image(systemName: "play.circle.fill").font(.nx(.title2)).foregroundStyle(Theme.accent)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Start studying").font(.nx(.body, .semibold)).foregroundStyle(Theme.ink)
+                        Text("Start studying").font(.nx(.body, .semibold)).foregroundStyle(Kit.ink)
                         Text("Nexus picks the subject and starts the timer").font(.nx(.caption)).foregroundStyle(.secondary)
                     }
                     Spacer(minLength: 8)
-                    Image(systemName: "chevron.right").font(.nx(.caption, .semibold)).foregroundStyle(Theme.faint)
+                    Image(systemName: "chevron.right").font(.nx(.caption, .semibold)).foregroundStyle(Kit.faint)
                 }
                 .padding(12)
-                .background(Theme.rests, in: RoundedRectangle(cornerRadius: Theme.surfaceRadius, style: .continuous))
+                .background(Kit.rests, in: RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous))
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("launch-study")
@@ -211,9 +211,9 @@ struct PhoneLauncherGrid: View {
         VStack(spacing: 6) {
             Image(systemName: t.icon)
                 .font(.nx(.title3))
-                .foregroundStyle(Theme.ink)
+                .foregroundStyle(Kit.ink)
                 .frame(width: 56, height: 56)
-                .background(Theme.rests, in: RoundedRectangle(cornerRadius: Theme.surfaceRadius, style: .continuous))
+                .background(Kit.rests, in: RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous))
                 .overlay(alignment: .topTrailing) {
                     if let n = t.count, n > 0 {
                         Text(n > 99 ? "99+" : "\(n)")
@@ -226,7 +226,7 @@ struct PhoneLauncherGrid: View {
                 }
             Text(t.title)
                 .font(.nx(.caption))
-                .foregroundStyle(Theme.ink)
+                .foregroundStyle(Kit.ink)
                 .lineLimit(2)
                 .multilineTextAlignment(.center)
                 .minimumScaleFactor(0.85)
@@ -246,7 +246,7 @@ struct PhoneLauncherGrid: View {
                     .lineLimit(2)
             }
             .font(.nx(.footnote))
-            .foregroundStyle(Theme.muted)
+            .foregroundStyle(Kit.muted)
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("launch-show-hidden")

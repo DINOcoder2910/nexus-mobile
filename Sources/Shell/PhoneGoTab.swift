@@ -27,7 +27,7 @@ struct PhoneGoTab: View {
             .padding(.top, 8)
             .padding(.bottom, 96)
         }
-        .background(Theme.page)
+        .background(Kit.page)
         .navigationTitle("Go")
         .refreshable { store.reload() }
         // what More's list read with the folder: the decks (Study's count), the Spanish and English workstreams (Study's links)
