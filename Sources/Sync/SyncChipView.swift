@@ -3,22 +3,22 @@ import NexusCore
 
 /// The sync chip (the Nexus repo's docs/sync.md "The sync chip"): where this device stands with the hub in a few words (In sync,
 /// Syncing 3, Offline · 2 waiting, 2 conflicts, Sync problem), as on the laptop's sidebar. Hidden while sync is off or not set up.
-/// Tapping it opens Settings, where Sync says more.
+/// Tapping it opens the sync view (SyncActivityView: what's moving, from where, how big, how long), which links to Sync settings.
 struct SyncChipView: View {
+    /// The sidebar still passes where Settings is; the sheet links to Sync settings itself, so it is unused. Kept so
+    /// Sources/Shell/Sidebar.swift stays untouched (a change there runs every UI test on the Mac).
+    let open: () -> Void
     @Environment(SyncService.self) private var sync
-    /// What a tap does (the iPad: show Settings); nil: a link to Settings on the navigation stack it is in (the iPhone's More).
-    var open: (() -> Void)?
+    @State private var showing = false
+
+    init(open: @escaping () -> Void = {}) { self.open = open }
 
     var body: some View {
         let c = sync.chip
         if c.tone != .hidden {
-            Group {
-                if let open {
-                    Button(action: open) { pill(c) }.buttonStyle(.plain)
-                } else {
-                    NavigationLink(value: Screen.settings) { pill(c) }
-                }
-            }
+            Button { showing = true } label: { pill(c) }
+            .buttonStyle(.plain)
+            .sheet(isPresented: $showing) { SyncActivityView() }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(c.text)
             .accessibilityHint(c.detail)

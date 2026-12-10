@@ -33,7 +33,7 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 - A string built from several optionals (`a + (b ?? "") + (c ?? "")`) is interpolated instead (the type checker times out on `+` chains of `??`).
 - An edit anchored on a line: that line occurs once in the file (`grep -c`), else it may land in another view.
 - No `.accessibilityIdentifier` on a plain container (HStack, VStack, List) whose children have ids of their own: it replaces theirs.
-- Touch `Sources/App.swift` only when you must: it makes the picker run every UI test.
+- Touch `Sources/App.swift`, `Sources/Shell/Sidebar.swift` or any other file in tools/ui-pick/areas.json "full" only when you must: one changed line there makes the picker run every UI test (about 9 Mac hours). `git diff --name-only origin/main` against that list before pushing; keep an old call working (a default argument) instead of editing the caller.
 - A change to a NexusCore list or order (views, rows, menus): grep `Packages/NexusCore/Tests` for the old list and update it; a NexusCore failure ends that Mac shard before its UI tests.
 - A file that starts using a NexusCore type (`JSONValue`, …) has `import NexusCore`.
 - Push in batches; a new UITests file starts with a `// covers:` line (README, "Building").
@@ -106,6 +106,7 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 
 ## Time limits
 
+- **Dec 10: the sync view push (t8erj1, 08fbe88) ran every UI test (3 Macs × ~191 min) for a one-line change in `Sources/Shell/Sidebar.swift`** (`SyncChipView { go(.settings) }` → `SyncChipView()`), a file on the picker's "full" list. Cancelled after 75 min. Fix: Sidebar.swift left as main has it (SyncChipView keeps an unused `open` argument), so the picker runs only the Sync and Drop classes. Rule added to the checklist.
 - **Dec 4: a full PR #114 run (3829f1c, library 8751d967) failed `BankTests` ("no Question 2 heading", "the questions aren't shown in full": the page was up, the list hadn't scrolled to them) and `TutorPanelTests.testTutorChatDark` (TutorPanelTests.swift:38, the New notebook alert), all three passing in the run before on the same Swift.** The run took 72 minutes on the iPad step (bank tests 430 s and 246 s). Fix: main merged in and the three classes run alone as `[ui-only: …]`; see the entry's follow-up in the PR.
 - **Dec 4: `BankPhoneTests.testQuestionBankOnTheIPhone` "Failed to launch" at `app.launch()` (BankPhoneTests.swift:54)** (ui on 85a7fc7, PR #114), with the class's other test and every other picked test passing in the same run (and this one in the run before, on the same library). The simulator, not the change (see Dec 2 and Dec 3). Fix: a `[ui-only: BankPhoneTests]` push instead of re-running the whole 3-hour job.
 - **Dec 4: `BankTests.testQuestionBankOnTheIPad` "Failed to swipe down CollectionView (Element at index 1): No matches found"** (PR #104, f572b26; every other picked class passed, the same file's other test with the same line too). Two seconds after tapping Study the Study page's list (the second collection view) wasn't there yet on a slow runner, and the tap helper swiped it before the row showed. Fix: the helper waits for the list it is handed before swiping. Wait for a container before acting on it, not only for the row.
