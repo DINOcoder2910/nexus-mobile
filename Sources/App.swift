@@ -837,7 +837,8 @@ struct RootView: View {
             case .someday: TasksView(lens: .someday)
             case .inbox:
                 VStack(spacing: 0) {
-                    InboxSourcesStrip(go: go)
+                    // the iPhone has Drop, Mail, Recordings and Ideas as tiles on Go, one tap from here (nothing shown twice)
+                    if !Device.isPhone { InboxSourcesStrip(go: go) }
                     WorkstreamView(workstreamId: nil)
                 }
             case .workstream(let id): WorkstreamView(workstreamId: id)
@@ -977,7 +978,9 @@ struct RootView: View {
         // a recording (not on Recordings, which has its own Stop) and the running timer, over every tab (Snap, Stop; the timer's task opens on a tap)
         .overlay(alignment: .bottomLeading) {
             let recording = RecordingService.shared.active.map { !$0.filming } == true && path.wrappedValue.last != .recordings
-            let timing = store.snapshot.isDataFolder && TimeTracker.shared.current != nil
+            // (Go's own first screen and Time show the timer, with Stop, themselves)
+            let showsOwnTimer: Bool = (which == .go && path.wrappedValue.isEmpty) || path.wrappedValue.last == .time
+            let timing = store.snapshot.isDataFolder && TimeTracker.shared.current != nil && !showsOwnTimer
             if (recording || timing) && path.wrappedValue.last != .claude {
                 VStack(alignment: .leading, spacing: 8) {
                     if recording { RecordingPill() }

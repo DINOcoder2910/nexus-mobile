@@ -68,7 +68,12 @@ final class FeedbackTests: XCTestCase {
         XCTAssertTrue(more.waitForExistence(timeout: 15))
         more.tap()
         let ideas = app.descendants(matching: .any)["sidebar-Ideas"].firstMatch
-        XCTAssertTrue(ideas.waitForExistence(timeout: 10), "no Ideas tile on Go")
+        var drags = 0
+        while !(ideas.waitForExistence(timeout: 2) && ideas.isHittable) && drags < 6 {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)))
+            drags += 1
+        }
+        XCTAssertTrue(ideas.exists, "no Ideas tile on Go")
         ideas.tap()
         XCTAssertTrue(app.staticTexts["New · 3"].firstMatch.waitForExistence(timeout: 15), "the feedback didn't go to Ideas")
         shot("feedback-phone-in-ideas")

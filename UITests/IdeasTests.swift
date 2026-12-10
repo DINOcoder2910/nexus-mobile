@@ -245,8 +245,14 @@ final class IdeasPhoneTests: XCTestCase {
         let more = app.tabBars.buttons["Go"].firstMatch
         XCTAssertTrue(more.waitForExistence(timeout: 15))
         more.tap()
+        // Go's grid makes its tiles as they scroll near: drag up until the Ideas tile is there
         let row = app.descendants(matching: .any)["sidebar-Ideas"].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "no Ideas tile on Go")
+        var drags = 0
+        while !(row.waitForExistence(timeout: 2) && row.isHittable) && drags < 6 {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)))
+            drags += 1
+        }
+        XCTAssertTrue(row.exists, "no Ideas tile on Go")
         row.tap()
         let line = app.staticTexts["roadmap.line"].firstMatch
         XCTAssertTrue(line.waitForExistence(timeout: 15), "no Roadmap at the top")
@@ -266,8 +272,14 @@ final class IdeasPhoneTests: XCTestCase {
         let more = app.tabBars.buttons["Go"].firstMatch
         XCTAssertTrue(more.waitForExistence(timeout: 15))
         more.tap()
+        // Go's grid makes its tiles as they scroll near: drag up until the Ideas tile is there
         let row = app.descendants(matching: .any)["sidebar-Ideas"].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "no Ideas tile on Go")
+        var drags = 0
+        while !(row.waitForExistence(timeout: 2) && row.isHittable) && drags < 6 {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)))
+            drags += 1
+        }
+        XCTAssertTrue(row.exists, "no Ideas tile on Go")
         row.tap()
         XCTAssertTrue(app.staticTexts["New · 2"].firstMatch.waitForExistence(timeout: 15), "the seeded ideas didn't show")
         let shot = { (name: String) in
