@@ -9,7 +9,8 @@ struct RoadmapStatus: View {
     let items: [Idea]
     /// shows an ask in the list (the screen's own "go to this idea")
     let show: (String) -> Void
-    @AppStorage("nexus.ideas.status.open") private var open = false
+    // (folded each time the screen opens: an open Status kept from before would push Roadmap down past the first screen)
+    @State private var open = false
 
     var body: some View {
         let v = AskStatus.view(items, today: Days.today())
