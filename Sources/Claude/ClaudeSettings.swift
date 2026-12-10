@@ -28,7 +28,7 @@ struct ClaudeSettings: View {
         } header: {
             Text("Claude")
         } footer: {
-            Text("One switch for every Claude feature on this iPad; the Plan / API chip beside each one flips it too. API uses your key from the Claude Console and answers fastest, anywhere. Your plan runs on your computer through the hub: the Duo when Nexus is open there, otherwise the G14. Spending counts only this iPad's API replies; the laptop has its own switch.")
+            Text("One switch for every Claude feature on this iPad; the Plan · API slider beside each one shows which is in use and switches it too (its gear opens this section). API uses your key from the Claude Console and answers fastest, anywhere. Your plan runs on your computer through the hub: the Duo when Nexus is open there, otherwise the G14. Spending counts only this iPad's API replies; the laptop has its own switch.")
         }
         .sheet(isPresented: $addingKey) {
             ClaudeKeyForm(switchAfter: wantsAPI) { addingKey = false; wantsAPI = false }

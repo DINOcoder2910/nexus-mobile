@@ -447,7 +447,7 @@ struct BankView: View {
             .accessibilityIdentifier("bank-fold-all")
             Spacer(minLength: 8)
             Button { showMs.toggle() } label: {
-                Label(showMs ? "Hide markschemes" : "Show markschemes", systemImage: showMs ? "checkmark.seal.fill" : "checkmark.seal")
+                Label("Markschemes", systemImage: showMs ? "checkmark.seal.fill" : "checkmark.seal")
             }
             .accessibilityValue(showMs ? "on" : "off")
             .accessibilityIdentifier("bank-show-ms")
