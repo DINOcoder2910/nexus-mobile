@@ -1,7 +1,7 @@
 // covers: Sources/Applications/AdmissionsMail.swift, Sources/Applications/ApplicationsView.swift, Sources/Screens/TodayView.swift
 import XCTest
 
-/// Admissions mail on the iPad (Dec 9 2026, the laptop's AppsMail.tsx): Today's decision-day card, every school's email as dated
+/// Admissions mail on the iPad (Dec 9 2026, the laptop's AppsMail.tsx): every school's email as dated
 /// cards in the Tracker with Add task (Undo in the toast), and one school's own on its page with its decision day. The mail is the
 /// G14's, asked through the hub: `-NexusTestMail` answers from the pretend mailbox. Screenshots "pad-admissions-…" are for the ship
 /// it. Skips itself on the iPhone.
@@ -33,13 +33,7 @@ final class AdmissionsMailTests: XCTestCase {
             if sample.waitForExistence(timeout: 3) { sample.tap() }
         }
         XCTAssertTrue(app.staticTexts["Today"].firstMatch.waitForExistence(timeout: 30), "the sidebar isn't up")
-        // Today: Northwestern's decision day, with its portal a tap away
-        app.staticTexts["Today"].firstMatch.tap()
-        XCTAssertTrue(el("admday-today").waitForExistence(timeout: 15), "Today has no decision-day card")
-        XCTAssertTrue(el("admday-portal").exists, "the card has no Portal")
-        sleep(1)
-        shot("pad-admissions-today")
-
+        // (no decision-day card on Today: his Dec 9 no, "I want to check it myself on the portal")
         let row = app.buttons["Applications"].firstMatch.exists ? app.buttons["Applications"].firstMatch : app.staticTexts["Applications"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 10), "the sidebar has no Applications")
         row.tap()
