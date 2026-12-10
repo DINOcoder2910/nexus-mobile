@@ -5,7 +5,8 @@ import NexusCore
 /// Capture anything on the iPhone and iPad (the laptop's Capture › Sort it, nexus `desktop/src/brain/sortit.ts`): take a photo, say
 /// or type anything, press Sort it, and Nexus files it. The thing is kept in the Brain first (`brainCapture`, the photo always stays
 /// there), Claude reads it (`captureSort`, a job, through this app's Claude), and the backend files each part (`captureApply`): a
-/// task under its class with its day, an idea, the photo into a class's Files, or a note kept in the Brain. One Undo takes it all
+/// task under its class with its day, an idea, the photo into a class's Files, a project's log, an event on the calendar, a job for
+/// Claude Code on the Roadmap, a change for Claude (kept in the Brain), or a note kept in the Brain. One Undo takes it all
 /// back (`captureUndo`). Opened from the iPhone's camera button over the +, Go anywhere, and the "Capture anything in Nexus"
 /// shortcut (the Action button). With -NexusClaudeDemo the plan is a made-up one and Claude is never called.
 struct SortItSheet: View {
@@ -176,12 +177,35 @@ struct SortItSheet: View {
         working = true
         problem = nil
         defer { working = false }
-        let folder = store.folder
+        let r = await Self.run(words: words, photo: photo, voice: spoke, folder: store.folder)
+        store.reload()
+        say = r.say
+        filed = r.filed
+        undo = r.undo
+        problem = r.problem
+    }
+
+    /// What one Sort it did: shared by this sheet and the Add sheet (CaptureSheet), which sorts every line by default.
+    struct Outcome {
+        var keptId: String?
+        var say = ""
+        var filed: [String] = []
+        var undo: JSONValue?
+        /// changes to what is there already, for Claude (kept in the Brain meanwhile)
+        var rest = ""
+        var problem: String?
+        /// Claude sorted it (false: kept in the Brain only, or not even that)
+        var sorted = false
+    }
+
+    /// Keep it in the Brain, let Claude sort it, file each part; the photo always stays in the Brain.
+    static func run(words: String, photo: UIImage?, voice: Bool, folder: URL) async -> Outcome {
+        var out = Outcome()
         var keep: [(String, JSONValue)] = [("from", .string(Device.isPhone ? "iphone" : "ipad"))]
         if !words.isEmpty { keep.append(("text", .string(words))) }
-        if let photo, let data = Self.jpeg(photo) {
+        if let photo, let data = jpeg(photo) {
             keep.append(("photo", .string(data.base64EncodedString())))
-        } else if spoke {
+        } else if voice {
             keep.append(("kind", .string("voice")))
         }
         let kept: JSONValue
@@ -189,25 +213,28 @@ struct SortItSheet: View {
             let k = keep
             kept = try await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call("brainCapture", k, folder: folder) }.value
         } catch {
-            problem = "Couldn't keep it: \(error.localizedDescription)"
-            return
+            out.problem = "Couldn't keep it: \(error.localizedDescription)"
+            return out
         }
-        guard let id = kept["id"]?.string else { problem = "Couldn't keep it."; return }
+        guard let id = kept["id"]?.string else { out.problem = "Couldn't keep it."; return out }
+        out.keptId = id
+        let keptLine = "Kept: \(kept["title"]?.string ?? "in your Brain")"
         do {
             let plan = try await Self.plan(id: id, words: words, folder: folder)
             let r = try await Task.detached(priority: .userInitiated) {
                 try SharedBackend.shared.call("captureApply", [("id", .string(id)), ("plan", .string(plan))], folder: folder)
             }.value
-            say = r["say"]?.string ?? ""
-            filed = (r["done"]?.array ?? []).map(Self.line)
-            if filed.isEmpty { filed = ["Kept: \(kept["title"]?.string ?? "in your Brain")"] }
-            undo = r["undo"]
-            store.reload()
+            out.say = r["say"]?.string ?? ""
+            out.filed = (r["done"]?.array ?? []).map(Self.line)
+            if out.filed.isEmpty { out.filed = [keptLine] }
+            out.undo = r["undo"]
+            out.rest = r["rest"]?.string ?? ""
+            out.sorted = true
         } catch {
-            store.reload()
-            filed = ["Kept: \(kept["title"]?.string ?? "in your Brain")"]
-            problem = "Kept in your Brain; Claude couldn't sort it just now (\(error.localizedDescription))."
+            out.filed = [keptLine]
+            out.problem = "Kept in your Brain; Claude couldn't sort it just now (\(error.localizedDescription))."
         }
+        return out
     }
 
     private func takeBack() async {
@@ -246,6 +273,9 @@ struct SortItSheet: View {
         case "task": return place.isEmpty ? "Task: \(title)" : "Task: \(title) (\(place))"
         case "idea": return "Idea: \(title)"
         case "file", "project": return "\(title) into \(place)"
+        case "event": return place.isEmpty ? "Event: \(title)" : "Event: \(title) (\(place))"
+        case "change": return "For Claude: \(title)"
+        case "build": return "For Claude Code: \(title)"
         default: return "Kept: \(title)"
         }
     }

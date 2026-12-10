@@ -100,12 +100,12 @@ class TasksLookTests: XCTestCase {
         app.buttons["Done"].firstMatch.tap()
         sleep(1)
 
-        // capture: the words read as they are typed
+        // capture: "task:" reads the words as they are typed (without it Claude sorts the line, below)
         el("new-task").tap()
         let field = el("capture-field")
         XCTAssertTrue(field.waitForExistence(timeout: 8), "capture didn't open")
         field.tap()
-        field.typeText("phys lab report by fri 2h; data table; graph")
+        field.typeText("task: phys lab report by fri 2h; data table; graph")
         sleep(1)
         XCTAssertTrue(el("capture-preview").exists, "no preview")
         XCTAssertTrue(el("capture-chips").exists, "the preview read no fields")
@@ -113,14 +113,18 @@ class TasksLookTests: XCTestCase {
         app.buttons["Cancel"].firstMatch.tap()
         sleep(1)
 
-        // a thought is read as an idea (it would go to Ideas), with the Task | Idea switch over it
+        // Dec 10 2026: any other line is sorted by Claude (a task, an event, an idea, a project, a change, a job for Claude Code),
+        // with the Task | Idea | Keep | Sort it switch over it
         el("new-task").tap()
         XCTAssertTrue(field.waitForExistence(timeout: 8), "capture didn't open again")
         field.tap()
         field.typeText("what if my grades showed on Home")
         sleep(1)
-        XCTAssertTrue(el("capture-idea").exists, "a thought wasn't read as an idea")
-        XCTAssertTrue(el("capture-kind").exists, "no Task | Idea switch")
+        XCTAssertTrue(el("capture-sort").waitForExistence(timeout: 4), "a line with no task: or idea: isn't sorted by Claude")
+        XCTAssertTrue(el("capture-kind").exists, "no Task | Idea | Keep | Sort it switch")
+        shot("look-capture-sort-\(mode)")
+        app.buttons["Idea"].firstMatch.tap()
+        XCTAssertTrue(el("capture-idea-line").waitForExistence(timeout: 4), "Idea didn't say it goes to Ideas")
         shot("look-capture-idea-\(mode)")
         // Keep: the same words to the Brain instead (Claude on the G14 sorts it)
         app.buttons["Keep"].firstMatch.tap()

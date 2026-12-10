@@ -65,16 +65,27 @@ struct CaptureSheet: View {
     private var canIdea: Bool { parent == nil }
     private var hasFacts: Bool { parsed.kind == .task && (parsed.facts.due != nil || !parsed.facts.planEntries.isEmpty || parsed.facts.est != nil) }
     private var guess: Ideas.CaptureKind { Ideas.captureKind(title, hasFacts: hasFacts) }
-    private var kind: String { kindPick == "keep" ? "keep" : photo != nil ? "idea" : (kindPick ?? guess.kind) }
+    /// Since Dec 10 2026 Claude sorts every line (his ask: "use Claude every time to look at what I'm saying"), unless "task:" /
+    /// "idea:" was typed or a kind picked; a photo too, unless Idea or Keep is picked
+    private var kind: String {
+        if kindPick == "keep" || kindPick == "sort" { return kindPick ?? "sort" }
+        if photo != nil { return kindPick == "idea" ? "idea" : "sort" }
+        return kindPick ?? (guess.said ? guess.kind : "sort")
+    }
+    /// sorted because nothing said otherwise
+    private var auto: Bool { kind == "sort" && kindPick == nil }
     private var hasWords: Bool { photo != nil || !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private var isIdea: Bool { canIdea && kind == "idea" && hasWords }
     /// Keep (Dec 2026): to the second brain (`brain/`), sorted by Claude on the G14 (nexus `nexusclaude.js`)
     private var isKeep: Bool { canIdea && kind == "keep" && hasWords }
-    private var isNote: Bool { isIdea || isKeep }
+    /// Sort it: Claude files it (SortItSheet.run, the laptop's sortit.ts): a task, an event, an idea, a project's log, a change, a job
+    private var isSort: Bool { canIdea && kind == "sort" && hasWords }
+    private var isNote: Bool { isIdea || isKeep || isSort }
     /// the note's words: the line without a typed "idea:"
     private var noteWords: String { guess.kind == "idea" ? guess.text : title.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var toProj: Ideas.CaptureProject {
-        isNote ? Ideas.captureProject(noteWords, projects: projects.map { (id: $0.id, name: $0.name) }) : Ideas.CaptureProject(project: nil, ask: false)
+        // (a line sorted by default with a day or time read in it is left to Claude, which knows the projects too)
+        isNote && !(auto && hasFacts) ? Ideas.captureProject(noteWords, projects: projects.map { (id: $0.id, name: $0.name) }) : Ideas.CaptureProject(project: nil, ask: false)
     }
     /// the project it goes to: picked, else the one its words name
     private var proj: ProjChip? {
@@ -90,9 +101,10 @@ struct CaptureSheet: View {
             Label("Task", systemImage: "checkmark").tag("task")
             Label("Idea", systemImage: "lightbulb").tag("idea")
             Label("Keep", systemImage: "bookmark").tag("keep")
+            Label("Sort it", systemImage: "sparkles").tag("sort")
         }
         .pickerStyle(.segmented)
-        .frame(maxWidth: 320)
+        .frame(maxWidth: 400)
         .accessibilityIdentifier("capture-kind")
     }
 
@@ -100,7 +112,7 @@ struct CaptureSheet: View {
     private var ideaCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(isKeep ? "Keep" : "Add an idea").font(.nx(.subheadline)).foregroundStyle(Kit.faint)
+                Text(isSort ? "Claude sorts" : isKeep ? "Keep" : "Add an idea").font(.nx(.subheadline)).foregroundStyle(Kit.faint)
                 Text(guess.kind == "idea" ? guess.text : title.trimmingCharacters(in: .whitespacesAndNewlines)).foregroundColor(Kit.ink)
             }
             .font(.nx(size: 18, .semibold))
@@ -129,7 +141,7 @@ struct CaptureSheet: View {
             } else if askProj {
                 VStack(alignment: .leading, spacing: 8) {
                     Text("Which project is it for?").font(.nx(.footnote)).fontWeight(.semibold).foregroundColor(Kit.ink)
-                    Text(isKeep ? "Or Add keeps it in your Brain." : "Or Add puts it in Ideas.").font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                    Text(isSort ? "Or Add lets Claude sort it." : isKeep ? "Or Add keeps it in your Brain." : "Or Add puts it in Ideas.").font(.nx(.footnote)).foregroundStyle(Kit.muted)
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 6) {
                             ForEach(allProj ? projects : Array(projects.prefix(Self.projChips))) { p in
@@ -151,9 +163,13 @@ struct CaptureSheet: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("capture-ask-project")
             } else {
-                Text(noteLine)
-                    .font(.nx(.footnote)).foregroundStyle(Kit.muted)
-                    .accessibilityIdentifier(isKeep ? "capture-keep" : "capture-idea-line")
+                HStack(spacing: 8) {
+                    if isSort && saving { ProgressView().controlSize(.small) }
+                    Text(noteLine)
+                        .font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier(isSort ? "capture-sort" : isKeep ? "capture-keep" : "capture-idea-line")
             }
         }
         .padding(16)
@@ -165,6 +181,10 @@ struct CaptureSheet: View {
         .accessibilityIdentifier("capture-idea")
     }
     private var noteLine: String {
+        if isSort {
+            if saving { return "Claude is sorting it…" }
+            return "Claude sorts it: a task, an event, an idea, a project’s log, a change to what’s there, a job for Claude Code or your Brain. One Undo."
+        }
         if isKeep { return photo == nil ? "Goes to your Brain. Claude links it to its people and topics." : "Goes to your Brain with the photo. Claude links it to its people and topics." }
         return photo == nil ? "Goes to Ideas. Claude sorts it into a topic." : "Goes to Ideas with the photo (kept in Capture). Claude sorts it into a topic."
     }
@@ -210,7 +230,7 @@ struct CaptureSheet: View {
             }
             .background(Kit.page)
             .safeAreaInset(edge: .bottom, spacing: 0) { inputBar }
-            .navigationTitle(parent != nil ? "New subtask" : isIdea ? "New idea" : isKeep ? "Keep" : "Capture")
+            .navigationTitle(parent != nil ? "New subtask" : isIdea ? "New idea" : isKeep ? "Keep" : isSort ? "Capture anything" : "Capture")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(added.isEmpty ? "Cancel" : "Close") { dismiss() } }
@@ -250,7 +270,7 @@ struct CaptureSheet: View {
             } else {
                 Image(systemName: "plus").font(.system(size: 15, weight: .medium)).foregroundStyle(Kit.faint).padding(.bottom, 9)
             }
-            TextField(parent == nil ? "A task or an idea: “chem lab report by fri 2h”, “idea: …”" : "Subtask", text: $title, axis: .vertical)
+            TextField(parent == nil ? "Anything, Claude sorts it: “chem lab report by fri”, “dentist sat 4pm”, “task: …”" : "Subtask", text: $title, axis: .vertical)
                 .font(.nx(size: 18))
                 .lineLimit(1...4)
                 .focused($focused)
@@ -650,11 +670,57 @@ struct CaptureSheet: View {
         }
     }
 
+    /// Claude sorts it (SortItSheet.run): the sheet lists where each part went, with Undo. When Claude can't (offline, out of
+    /// messages) a line that reads as a task is added as one, else it goes to Ideas, as before.
+    private func addSort() {
+        guard store.snapshot.isDataFolder, store.snapshot.readOnlyReason == nil else { store.problem = "Open the data folder to capture here."; return }
+        let words: String = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let pic: UIImage? = photo
+        let folder: URL = store.folder
+        let asTask: Bool = pic == nil && guess.kind == "task" && parsed.kind == .task && parsed.ok
+        saving = true
+        Task { @MainActor in
+            let r: SortItSheet.Outcome = await SortItSheet.run(words: words, photo: pic, voice: false, folder: folder)
+            store.reload()
+            saving = false
+            if r.sorted {
+                store.didWrite(listChanged: true)
+                added.append(contentsOf: r.filed)
+                if let u = r.undo {
+                    var toast = NexusStore.Toast(message: r.filed.joined(separator: " · "))
+                    toast.action = .init(label: "Undo", testId: "toast-sort-undo") {
+                        _ = try? SharedBackend.shared.call("captureUndo", [("undo", u)], folder: folder)
+                        store.reload()
+                        store.didWrite(listChanged: true)
+                    }
+                    store.toast = toast
+                }
+                title = ""
+                kindPick = nil
+                photo = nil
+                photoItem = nil
+                projPicked = false
+                projPick = nil
+                focused = true
+                return
+            }
+            guard let id = r.keptId, pic == nil, auto else { store.problem = r.problem; return }
+            _ = try? await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call("brainRemove", [("id", .string(id))], folder: folder) }.value
+            if asTask { addTask() } else { addIdea() }
+            store.toast = NexusStore.Toast(message: "Claude couldn’t sort it just now, so it was added as it reads.")
+        }
+    }
+
     private func addIt() {
         if saving { return }
         if let p = proj { addToProject(p); return }
+        if isSort { addSort(); return }
         if isKeep { addKeep(); return }
         if isIdea { addIdea(); return }
+        addTask()
+    }
+
+    private func addTask() {
         let p = parsed
         guard p.kind == .task, p.ok else { return }
         let ws = effWorkstream
