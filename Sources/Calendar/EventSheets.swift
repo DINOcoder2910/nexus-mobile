@@ -24,7 +24,7 @@ extension View {
             case .show(let e):
                 EventShow(event: e) { item.wrappedValue = nil; store.reloadCalendars() }
             case .new(let d):
-                EventEditSheet(store: store.ek, start: d) { item.wrappedValue = nil; store.reloadCalendars() }
+                EventEditSheet(store: store.ek, start: d, calendar: store.newEventCalendar) { item.wrappedValue = nil; store.reloadCalendars() }
                     .ignoresSafeArea()
             }
         }
@@ -91,10 +91,13 @@ struct EventDetailSheet: UIViewControllerRepresentable {
     }
 }
 
-/// The system's new-event form, starting at a time, saved to the default calendar unless another is picked.
+/// The system's new-event form, starting at a time, saved to the calendar the laptop adds to (CalendarStore.newEventCalendar: his
+/// Google calendar unless he picked another in Settings) unless another is picked in the form.
 struct EventEditSheet: UIViewControllerRepresentable {
     let store: EKEventStore
     let start: Date
+    /// where the event goes; nil = the device's default
+    let calendar: EKCalendar?
     let onDone: () -> Void
 
     func makeUIViewController(context: Context) -> EKEventEditViewController {
@@ -103,7 +106,7 @@ struct EventEditSheet: UIViewControllerRepresentable {
         let e = EKEvent(eventStore: store)
         e.startDate = start
         e.endDate = start.addingTimeInterval(3600)
-        if let c = store.defaultCalendarForNewEvents { e.calendar = c }
+        if let c = calendar ?? store.defaultCalendarForNewEvents { e.calendar = c }
         vc.event = e
         vc.editViewDelegate = context.coordinator
         return vc

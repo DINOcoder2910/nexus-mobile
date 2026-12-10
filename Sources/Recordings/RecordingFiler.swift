@@ -153,6 +153,8 @@ enum RecordingFiler {
 struct HeardDateSheet: UIViewControllerRepresentable {
     let store: EKEventStore
     let date: Recordings.ProposedDate
+    /// where it goes (CalendarStore.newEventCalendar: the laptop's Google calendar); nil = the device's default
+    let calendar: EKCalendar?
     let onDone: () -> Void
 
     func makeUIViewController(context: Context) -> EKEventEditViewController {
@@ -171,7 +173,7 @@ struct HeardDateSheet: UIViewControllerRepresentable {
             e.startDate = start
             e.endDate = start
         }
-        if let c = store.defaultCalendarForNewEvents { e.calendar = c }
+        if let c = calendar ?? store.defaultCalendarForNewEvents { e.calendar = c }
         vc.event = e
         vc.editViewDelegate = context.coordinator
         return vc

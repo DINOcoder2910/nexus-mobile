@@ -292,7 +292,7 @@ struct RecordingPage: View {
         }
         .onDisappear { player?.pause() }
         .sheet(item: Binding(get: { dateSheet.map { DateItem(d: $0) } }, set: { dateSheet = $0?.d })) { item in
-            HeardDateSheet(store: calendar.ek, date: item.d) { dateSheet = nil; calendar.reloadCalendars() }.ignoresSafeArea()
+            HeardDateSheet(store: calendar.ek, date: item.d, calendar: calendar.newEventCalendar) { dateSheet = nil; calendar.reloadCalendars() }.ignoresSafeArea()
         }
         .sheet(item: Binding(get: { bigPicture.map { PicItem(p: $0) } }, set: { bigPicture = $0?.p })) { item in
             NavigationStack {

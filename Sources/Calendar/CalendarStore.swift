@@ -57,6 +57,10 @@ final class CalendarStore {
     var eventsOnPlan: Bool {
         didSet { UserDefaults.standard.set(eventsOnPlan, forKey: "calEventsOnPlan") }
     }
+    /// The calendar he picked for new events in Settings (its identifier); nil = automatic (his Google calendar, the laptop's).
+    var newEventsPick: String? {
+        didSet { UserDefaults.standard.set(newEventsPick, forKey: "calNewEventsTo") }
+    }
 
     /// The school timetable (the data folder's timetable.json, set by the store when it reads the folder): its periods show with the
     /// events, read only, as on the laptop.
@@ -72,6 +76,7 @@ final class CalendarStore {
         hidden = Set(d.stringArray(forKey: "calHidden") ?? [])
         showTasks = d.object(forKey: "calShowTasks") as? Bool ?? true
         eventsOnPlan = d.object(forKey: "calEventsOnPlan") as? Bool ?? true
+        newEventsPick = d.string(forKey: "calNewEventsTo")
         observer = NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: ek, queue: .main) { [weak self] _ in
             self?.reloadCalendars()
         }
@@ -123,6 +128,26 @@ final class CalendarStore {
 
     func setShown(_ c: EKCalendar, _ on: Bool) {
         if on { hidden.remove(c.calendarIdentifier) } else { hidden.insert(c.calendarIdentifier) }
+    }
+
+    /// The calendars that can take a new event (not subscribed, holidays or birthdays).
+    var writableCalendars: [EKCalendar] { calendars.filter { $0.allowsContentModifications } }
+
+    /// Where a new event goes (New event, a date heard in a recording): his pick, else his Google calendar, the one the laptop adds
+    /// to (CalendarPick), else the device's default. So an event made here shows on the laptop too.
+    var newEventChoice: CalendarPick.Choice? {
+        var list: [CalendarPick.Cal] = []
+        for c in calendars {
+            let kind: EKSourceType = c.source?.sourceType ?? .local
+            list.append(CalendarPick.Cal(id: c.calendarIdentifier, title: c.title, source: c.source?.title ?? "",
+                                         calDAV: kind == .calDAV, writable: c.allowsContentModifications))
+        }
+        return CalendarPick.choose(list, picked: newEventsPick, deviceDefault: ek.defaultCalendarForNewEvents?.calendarIdentifier)
+    }
+
+    var newEventCalendar: EKCalendar? {
+        guard canRead, let id = newEventChoice?.id else { return ek.defaultCalendarForNewEvents }
+        return calendars.first { $0.calendarIdentifier == id } ?? ek.defaultCalendarForNewEvents
     }
 
     /// The calendars by account ("Google", "Exchange", "iCloud", "Subscribed Calendars").
