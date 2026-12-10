@@ -72,7 +72,7 @@ class ReviewTourTests: XCTestCase {
     func runPhone(dark: Bool) {
         let mode = dark ? "dark" : "light"
         launch(dark: dark)
-        for title in ["Today", "Calendar", "Subjects", "Go"] {
+        for title in ["Today", "Calendar", "Study", "Subjects", "Go"] {
             let tab = app.tabBars.buttons[title].firstMatch
             guard tab.waitForExistence(timeout: 5) else { print("TOUR no tab \(title)"); continue }
             tab.tap()

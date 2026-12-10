@@ -254,6 +254,7 @@ struct RootView: View {
     @State private var tab: PhoneTab = .today
     @State private var todayPath: [Screen] = []
     @State private var calendarPath: [Screen] = []
+    @State private var studyPath: [Screen] = []
     @State private var subjectsPath: [Screen] = []
     @State private var morePath: [Screen] = []
     @State private var quickOpen = false
@@ -875,10 +876,10 @@ struct RootView: View {
 
     // MARK: the iPhone: a tab bar
 
-    /// Four tabs (Dec 10 2026, "the iPhone app is in shambles, so many menus"): the day, the calendar, his subjects and their
-    /// notebooks, and Go, a grid with every other place one tap in (Sources/Screens/PhoneLauncher.swift). The Inbox is a tile on Go
-    /// with its count; More's long sidebar list is gone.
-    enum PhoneTab: Hashable { case today, calendar, subjects, go }
+    /// Five tabs (Dec 10 2026, "the iPhone app is in shambles, so many menus"): the day, the calendar, Study (one tap, his View map
+    /// pick), his subjects and their notebooks, and Go, a grid with every other place one tap in (Sources/Screens/PhoneLauncher.swift).
+    /// The Inbox is a tile on Go with its count; More's long sidebar list is gone.
+    enum PhoneTab: Hashable { case today, calendar, study, subjects, go }
 
     private var phoneTabs: some View {
         TabView(selection: $tab) {
@@ -888,6 +889,13 @@ struct RootView: View {
             phoneStack(.calendar, $calendarPath) { screenView(.calendar, go: { calendarPath.append($0) }) }
                 .tabItem { Label("Calendar", systemImage: "calendar") }
                 .tag(PhoneTab.calendar)
+            // the decks due, each class's study, the bank, papers and Learn (a study tab only once there are decks)
+            if store.snapshot.isDataFolder && StudyLibrary.shared.hasStudy {
+                phoneStack(.study, $studyPath) { screenView(.study, go: { studyPath.append($0) }) }
+                    .tabItem { Label("Study", systemImage: "rectangle.on.rectangle.angled") }
+                    .badge(StudyLibrary.shared.dueTotal)
+                    .tag(PhoneTab.study)
+            }
             // each subject opens its page; every notebook below them, and the boards opened lately
             phoneStack(.subjects, $subjectsPath) {
                 Sidebar(selection: .constant(nil), pushes: true, subjectsTab: true, title: "Subjects")
@@ -920,6 +928,7 @@ struct RootView: View {
         switch s {
         case .today: tab = .today; todayPath = []
         case .calendar: tab = .calendar; calendarPath = []
+        case .study where StudyLibrary.shared.hasStudy: tab = .study; studyPath = []
         case .notebook, .boardSearch, .boards, .subject: tab = .subjects; subjectsPath = [s]
         default: morePath.append(s)
         }
@@ -989,6 +998,7 @@ struct RootView: View {
         switch which {
         case .today: return "Today"
         case .calendar: return "Calendar"
+        case .study: return "Study"
         case .subjects: return "Subjects"
         case .go: return "Go"
         }
@@ -1006,6 +1016,7 @@ struct RootView: View {
         switch s {
         case .today: tab = .today; todayPath = []
         case .calendar: tab = .calendar; calendarPath = []
+        case .study where StudyLibrary.shared.hasStudy: tab = .study; studyPath = []
         case .notebook, .boardSearch, .boards, .subject: tab = .subjects; subjectsPath = [s]
         case .launcher: tab = .go; morePath = []
         default: tab = .go; morePath = [s]
