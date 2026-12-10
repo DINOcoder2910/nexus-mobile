@@ -332,6 +332,26 @@
    "added": "2026-12-07"
   },
   {
+   "id": "inbox-to-sort",
+   "name": "To sort",
+   "area": "Capture, plan, do",
+   "guide": "Finding your way",
+   "what": "The Inbox is one queue of what waits on you to decide: To confirm (dates from mail, chats, Schoology and recordings), the tasks Nexus couldn't place, each with its best guess and one click to file it, and new files in Drop. No strip of links on top.",
+   "where": "Inbox (To sort)",
+   "try": "Open the Inbox and press File in … on a task, or Make a task on a To confirm row.",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "added": "2026-12-10",
+   "ipadAt": "Sources/Screens/ToSortView.swift",
+   "open": {
+    "kind": "place",
+    "place": "inbox"
+   }
+  },
+  {
    "id": "inbox-one-place",
    "name": "One Inbox to sort",
    "area": "Capture, plan, do",
