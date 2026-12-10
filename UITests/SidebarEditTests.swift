@@ -1,4 +1,4 @@
-// covers: Sources/Shell/{Sidebar,SidebarLayoutModel,InboxStrip,SubjectPage}.swift,Packages/NexusCore/Sources/NexusCore/SidebarLayout.swift
+// covers: Sources/Shell/{Sidebar,SidebarLayoutModel,SubjectPage}.swift,Packages/NexusCore/Sources/NexusCore/SidebarLayout.swift
 import XCTest
 
 /// Edit sidebar on the iPad (Dec 2026 navigation rework): a row's hold menu moves it under More, Edit sidebar shows every place
@@ -69,14 +69,14 @@ final class SidebarEditTests: XCTestCase {
         XCTAssertTrue(el("sidebar-Planner").waitForExistence(timeout: 10), "Reset didn't bring Planner back")
         shot("side-reset")
 
-        // 3. The Inbox has its sources on top (Drop, Mail, Recordings, Ideas), one tap away
+        // 3. The Inbox is To sort (Dec 2026): no strip of its sources on top any more
         let inbox = el("sidebar-Inbox")
         var downs = 0
         while !can(inbox) && downs < 8 { sidebar.swipeUp(velocity: .slow); downs += 1 }
         XCTAssertTrue(can(inbox), "can't reach Inbox")
         inbox.tap()
-        XCTAssertTrue(el("inbox-strip").waitForExistence(timeout: 10), "the Inbox has no strip of its sources")
-        XCTAssertTrue(can(el("inbox-src-drop")), "Drop isn't on the Inbox's strip")
+        XCTAssertTrue(app.staticTexts["To sort"].firstMatch.waitForExistence(timeout: 10), "the Inbox isn't To sort")
+        XCTAssertFalse(el("inbox-strip").exists, "the Inbox still has a strip of its sources")
         sleep(1)
         shot("side-inbox")
     }

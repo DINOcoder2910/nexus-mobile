@@ -64,7 +64,6 @@
      "shell/TabBar.tsx",
      "shell/SidePanel.tsx",
      "screens/Capture.tsx",
-     "nav/InboxStrip.tsx",
      "shell/RunningRow.tsx",
      "shell/UpdateChip.tsx",
      "shell/SyncChip.tsx",
@@ -191,7 +190,7 @@
       "label": "new in school mail"
      },
      {
-      "to": "place/today",
+      "to": "place/inbox",
       "label": ""
      },
      {
@@ -240,9 +239,10 @@
      "kit/WaitChip.tsx",
      "screens/Away.tsx",
      "kit/Triage.tsx",
+     "screens/ToConfirm.tsx",
+     "screens/ToSortDrop.tsx",
      "screens/MakeYours.tsx",
      "shell/Setup.tsx",
-     "screens/ToConfirm.tsx",
      "screens/Decisions.tsx",
      "kit/Aurora.tsx",
      "screens/Interview.tsx"
@@ -480,7 +480,6 @@
      }
     ],
     "from": [
-     "place/drop",
      "place/friends",
      "place/messages"
     ],
@@ -638,10 +637,6 @@
       "label": "new in school mail"
      },
      {
-      "to": "place/today",
-      "label": ""
-     },
-     {
       "to": "subject/overview",
       "label": ""
      },
@@ -694,9 +689,10 @@
      "kit/WaitChip.tsx",
      "screens/Away.tsx",
      "kit/Triage.tsx",
+     "screens/ToConfirm.tsx",
+     "screens/ToSortDrop.tsx",
      "screens/MakeYours.tsx",
      "shell/Setup.tsx",
-     "screens/ToConfirm.tsx",
      "screens/Decisions.tsx",
      "kit/Aurora.tsx",
      "screens/Interview.tsx"
@@ -705,10 +701,10 @@
    {
     "id": "place/recordings",
     "label": "Recordings",
-    "group": "Inbox",
+    "group": "Sidebar, under More",
     "how": [
      "Sidebar",
-     "Inbox",
+     "More",
      "Recordings"
     ],
     "presses": 2,
@@ -757,10 +753,10 @@
    {
     "id": "place/ideas",
     "label": "Roadmap",
-    "group": "Inbox",
+    "group": "Sidebar, under More",
     "how": [
      "Sidebar",
-     "Inbox",
+     "More",
      "Roadmap"
     ],
     "presses": 2,
@@ -807,10 +803,10 @@
    {
     "id": "place/drop",
     "label": "Drop",
-    "group": "Inbox",
+    "group": "Sidebar, under More",
     "how": [
      "Sidebar",
-     "Inbox",
+     "More",
      "Drop"
     ],
     "presses": 2,
@@ -820,12 +816,6 @@
      "kind": "place",
      "place": "drop"
     },
-    "links": [
-     {
-      "to": "place/brain",
-      "label": "Open"
-     }
-    ],
     "from": [
      "place/home",
      "place/inbox"
@@ -837,10 +827,10 @@
    {
     "id": "place/mail",
     "label": "Mail",
-    "group": "Inbox",
+    "group": "Sidebar, under More",
     "how": [
      "Sidebar",
-     "Inbox",
+     "More",
      "Mail"
     ],
     "presses": 2,
@@ -885,10 +875,10 @@
    {
     "id": "place/whatsapp",
     "label": "WhatsApp",
-    "group": "Inbox",
+    "group": "Sidebar, under More",
     "how": [
      "Sidebar",
-     "Inbox",
+     "More",
      "WhatsApp"
     ],
     "presses": 2,
@@ -916,10 +906,10 @@
    {
     "id": "place/messages",
     "label": "Messages",
-    "group": "Inbox",
+    "group": "Sidebar, under More",
     "how": [
      "Sidebar",
-     "Inbox",
+     "More",
      "Messages"
     ],
     "presses": 2,
@@ -4129,7 +4119,8 @@
     "files": [
      "screens/Guide.tsx",
      "screens/Features.tsx",
-     "screens/ViewMap.tsx"
+     "screens/ViewMap.tsx",
+     "screens/FlowMap.tsx"
     ]
    },
    {
@@ -4151,7 +4142,7 @@
     "group": "No sidebar row",
     "how": [
      "Sidebar",
-     "Inbox",
+     "More",
      "Roadmap",
      "Report"
     ],
@@ -4199,7 +4190,7 @@
     "group": "No sidebar row",
     "how": [
      "Sidebar",
-     "Inbox",
+     "More",
      "Roadmap",
      "Map"
     ],

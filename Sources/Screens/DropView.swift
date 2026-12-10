@@ -488,7 +488,7 @@ struct DropRow: Identifiable, Equatable {
 }
 
 /// A row: a picture's thumbnail or the file's symbol, its name, who sent it and when, its size.
-private struct DropRowView: View {
+struct DropRowView: View {
     let row: DropRow
     let isNew: Bool
     @State private var thumb: UIImage?
