@@ -45,8 +45,9 @@
    "what": "Assignments Schoology marks Missing in the last month show first on Home's To confirm, with how late they are; Add makes a task due today linked to the assignment.",
    "where": "Home, Needs you, To confirm",
    "try": "Add a Missing row and open the task's chip to the assignment.",
-   "devices": ["laptop"],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-12-07",
+   "ipadAt": "Sources/Screens/YourDay.swift",
    "open": {
     "kind": "place",
     "place": "home"
@@ -57,7 +58,7 @@
    "name": "Subject pages",
    "area": "Finding your way",
    "guide": "Finding your way",
-   "what": "Each subject has a page with At a glance (its exam papers, grade, recordings), its Notes (notes.md first, dated notes newest first, New note) and tabs for Tasks, Notebooks, Study, Bank, Grades and Files.",
+   "what": "Each subject has a page with At a glance (its exam papers, grade, recordings), its Notes (notes.md first, dated notes newest first, its Learn notes, New note; Learn's own lesson files left out) and tabs for Tasks, Notebooks, Study, Bank, Grades and Files.",
    "where": "Click a subject's name in the sidebar",
    "try": "Open a subject and read At a glance for its next exam and latest grade.",
    "devices": ["laptop", "ipad", "iphone"],
@@ -245,6 +246,21 @@
    "ipadAt": "README.md:16"
   },
   {
+   "id": "plan-project-milestones",
+   "name": "Project milestones on the Planner",
+   "area": "Capture, plan, do",
+   "guide": "Plan: put tasks on days",
+   "what": "A project's next milestone shows in the Planner's Deadlines lane on its day, with a flag; a click opens the project.",
+   "where": "Planner (Ctrl+3), the Deadlines lane",
+   "try": "Set a project's next milestone with a date, then find it on the Planner.",
+   "devices": ["laptop"],
+   "added": "2026-12-07",
+   "open": {
+    "kind": "place",
+    "place": "planner"
+   }
+  },
+  {
    "id": "plan-even-out",
    "name": "Even out the week",
    "area": "Capture, plan, do",
@@ -294,7 +310,7 @@
    "name": "One Inbox to sort",
    "area": "Capture, plan, do",
    "guide": "Plan: put tasks on days",
-   "what": "The Inbox lists mail and WhatsApp chats waiting on a reply and recordings ready to review under its tasks: make a reply task with a link back, mark it done or snooze it, with Undo.",
+   "what": "The Inbox lists mail and WhatsApp chats waiting on a reply, WhatsApp messages you flagged to reply to or call back, and recordings ready to review under its tasks: make a reply task with a link back, mark it done or snooze it, with Undo.",
    "where": "Inbox, under the tasks",
    "try": "Open the Inbox and press + on a Needs reply row.",
    "devices": [
@@ -349,11 +365,27 @@
    "added": "2026-12-05"
   },
   {
+   "id": "time-off-task",
+   "name": "Off-task warning and the timer on your phone",
+   "area": "Capture, plan, do",
+   "guide": "Track your time",
+   "what": "While a timer runs, an app or site on your list (YouTube, Instagram, Discord…) turns the timer pill red and asks you to get back to it; a minute or more of it is asked about like time away, and Strict minimises it. A timer started on the laptop pings your phone, and a tap puts it on the Lock Screen.",
+   "where": "Time screen › The day in numbers › ⚙; Settings › Phone and iPad › A timer I start here",
+   "try": "Start studying, then open YouTube in Chrome for ten seconds.",
+   "devices": ["laptop", "iphone", "ipad"],
+   "added": "2026-12-08",
+   "ipadAt": "Sources/LiveActivity/LiveActivities.swift",
+   "open": {
+    "kind": "place",
+    "place": "time"
+   }
+  },
+  {
    "id": "time-pill",
    "name": "Timer pill, breaks and the day in numbers",
    "area": "Capture, plan, do",
    "guide": "Track your time",
-   "what": "Start studying by subject or words, take breaks, and a small pill on top of every app keeps a running timer in sight; Nexus asks about time away and checks in every 90 minutes; a daily goal ring, timeline and streak.",
+   "what": "Start studying by subject or words, take breaks, and a small pill on top of every app keeps a running timer in sight; Nexus asks about time away and checks in every 90 minutes (only for a timer on the laptop, never one on the iPad or iPhone, and not inside a focus or a joined session before its end); a daily goal ring (your Study habit's goal when you have one, its change with Undo), timeline and streak (your Study habit's own, as Habits shows it).",
    "where": "Time screen: Start studying, The day in numbers; the pill floats when Nexus is behind",
    "try": "Start studying Chemistry on the Time screen, then switch to another app.",
    "devices": ["laptop"],
@@ -369,7 +401,7 @@
    "name": "Study with friends",
    "area": "Messages",
    "guide": "Study with friends",
-   "what": "Study groups with friends who use Nexus: who is studying now, day/week/month leaderboards, shared study sessions, camera study rooms and the group chat.",
+   "what": "Study groups with friends who use Nexus: who is studying now (a timer, or inside the group's session), day/week/month leaderboards, shared study sessions (starting one starts your own timer too; pick the subject it counts toward, the last one studied already picked, then Join or Start), camera study rooms and the group chat.",
    "where": "Sidebar, Study with friends",
    "try": "Make a study group with a friend from Messages and start a 50 minute session.",
    "devices": ["laptop"],
@@ -433,9 +465,9 @@
    "name": "Grade forecast",
    "area": "Deadline, plan and key",
    "guide": "Deadline, plan and key",
-   "what": "Each class's likely IB grade (1 to 7, with a range) from its Schoology grade, the paper marks you got and how well its units are held, how far below the next grade it is, and the one unit that would move it most, a click away.",
-   "where": "Exams (Ctrl K, Exams), under Grade forecast",
-   "try": "Open Exams and click Would move it most on a subject.",
+   "what": "Each class's likely IB grade (1 to 7, with a range) from its Schoology grade, the paper marks you got and how well its units are held, how far below the next grade it is, and the one unit that would move it most, a click away. It also shows in the subject's At a glance, on its Finals card and in its Cram's head, as \"Rough guess: 1 to 2\" when it rests on one kind of marks only. A course beyond IB (from Courses) gets none.",
+   "where": "Exams (Ctrl K, Exams), under Grade forecast; a class's At a glance; each Finals card on Home and Today; Cram",
+   "try": "Open a class's overview and click its Forecast line.",
    "devices": ["laptop"],
    "added": "2026-12-07",
    "open": {"kind": "exams"}
@@ -445,9 +477,9 @@
    "name": "Mistake stack",
    "area": "Deadline, plan and key",
    "guide": "Deadline, plan and key",
-   "what": "Every subject's mistakes in one list: the bank's Hard and Review later questions one by one (why each lost marks, due first), plus each subject's own redos and Learn misses; Go through them opens each on its own page with Next on a bar at the top.",
-   "where": "Ctrl K, Mistakes; or Mistakes in the Exam group of a subject's Study page",
-   "try": "Open Mistakes and press Go through them.",
+   "what": "Every subject's mistakes in one list: the bank's Hard and Review later questions one by one (why each lost marks, due first), plus each subject's own redos, Learn misses and Spanish's weak skills; Go through them opens each on its own page with Next on a bar at the top. From a subject it is that subject's own (All subjects widens it); they stay after its papers are sat.",
+   "where": "Ctrl K, Mistakes; Mistakes in the Exam group of a subject's Study page or on its At a glance (that subject's); Go through them on Cram's Redo your mistakes",
+   "try": "On a subject's Cram, press Go through them.",
    "devices": ["laptop"],
    "added": "2026-12-07",
    "open": {"kind": "mistakes"}
@@ -468,7 +500,7 @@
    "name": "Cram",
    "area": "Deadline, plan and key",
    "guide": "Deadline, plan and key",
-   "what": "One page for the last hours before a paper: your mistakes, weakest topics (each with its Learn lesson) and cards, the booklet, and why you lose marks most.",
+   "what": "One page for the last hours before a paper: your mistakes (Go through them whenever there are any, even one marked Hard today), the newest past paper you haven't sat, weakest topics (each with its Learn lesson) and cards, the booklet, and why you lose marks most.",
    "where": "Cram on a Finals card, or on a subject's Study page",
    "try": "Open Cram for your next exam and read the lost marks reason.",
    "devices": ["laptop", "ipad", "iphone"],
@@ -507,7 +539,7 @@
    "name": "Weekly review",
    "area": "Deadline, plan and key",
    "guide": "Deadline, plan and key",
-   "what": "What got done by subject, time against last week, your weekly goal and what you planned, what shipped and moved on Roadmap, what slipped, who you wait on and next week's load, with a note of your own.",
+   "what": "What got done by subject, time against last week (up to the same day while the week is going), your weekly goal and what you planned, what shipped and moved on Roadmap, what slipped, who you wait on, People to see (people pages due a meeting by their cadence, each opening their page) and next week's load, with a note of your own.",
    "where": "From the shutdown's week line, or Ctrl K, Weekly review",
    "try": "Open the Weekly review and write one line in your note.",
    "devices": ["laptop"],
@@ -618,9 +650,9 @@
    "name": "Flag WhatsApp messages for later",
    "area": "Claude",
    "guide": "Claude",
-   "what": "Flag a WhatsApp message to reply to, a reel to watch or someone to call back; the Flagged list takes you straight back to that message.",
-   "where": "WhatsApp's bar: the flag, then the bookmark for the list",
-   "try": "Open a chat, press the flag, pick Watch later and a message, then press it in Flagged.",
+   "what": "Flag a WhatsApp message to reply to, a reel to watch or someone to call back; the Flagged list takes you straight back to that message, and Make a task turns one into a task with a link back. The kinds have the Inbox's names (Needs reply, Call back, To watch, Look later), and Needs reply and Call back flags also wait in Needs reply on Home and in the Inbox. A blocked chat's flags never show there or reach Claude.",
+   "where": "WhatsApp's bar: the flag, then Flagged for the list; Needs reply on Home and in the Inbox",
+   "try": "Open a chat, press the flag, pick Needs reply and a message, then find it under Needs reply in the Inbox.",
    "devices": [
     "laptop"
    ],
@@ -648,13 +680,29 @@
    "name": "Claude chats and History",
    "area": "Claude",
    "guide": "Claude",
-   "what": "Start a new chat with Claude and keep the old one: History lists earlier chats to find, reopen where they stopped, or delete.",
-   "where": "The Claude panel's header: + for New chat, the clock for History",
-   "try": "Ask Claude something, press +, then open History and reopen the first chat.",
+   "what": "Start a new chat with Claude and keep the old one: History lists earlier chats to find, reopen where they stopped, or delete. Ctrl K finds an earlier chat by its words too, and opens it in the panel.",
+   "where": "The Claude panel's header: + for New chat, the clock for History; Ctrl K",
+   "try": "Ask Claude something, press +, then type a word of the first chat in Ctrl K and open it.",
    "devices": [
     "laptop"
    ],
    "added": "2026-12-06"
+  },
+  {
+   "id": "claude-chats-files",
+   "name": "Claude chats kept in your data folder",
+   "area": "Claude",
+   "guide": "Claude",
+   "what": "Every Claude panel chat is saved as you go as files in your data folder (claude/chats/, a readable .md beside each), so a new install still has them, they sync to the G14, and Claude Duet can look one up.",
+   "where": "Your data folder's claude/chats/; History in the Claude panel",
+   "try": "Ask Claude something, then open claude/chats/ in Files and read the chat's .md.",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "added": "2026-12-07",
+   "ipadAt": "Sources/Claude/ClaudeChatView.swift"
   },
   {
    "id": "claude-morning-plan",
@@ -698,6 +746,22 @@
    "added": "2026-12-06"
   },
   {
+   "id": "person-one-page",
+   "name": "One page per person",
+   "area": "Claude",
+   "guide": "Claude",
+   "what": "Everything about one person on one page, the same layout on their People page and their Brain page: one lede line (what is open, the last contact, a calendar meeting or school mail counting, and the next meeting, which opens the Calendar on its day), Waiting on them (with Replied once they answer, school mail too) beside what you owe them (a task anywhere whose title names them included; the next meeting shows once), Met: every past meeting in one list (recordings, the calendar's, your sessions), their mail (school mail too, on the laptop) and followed chat, and your Brain notes and Log (a line about a recording Met shows is left out); empty Notes and Decisions fold under More. A cadence on their People page (Monthly…) says when to meet again, or just the cadence when a meeting is already booked before then. A calendar meeting's card with them lists You owe them and Waiting on them. Their People page when you keep one, else their Brain page; the other forwards to it.",
+   "where": "A person in the sidebar's People, a person in the Brain, Waiting on in a task (Their page), the names in a recording's With; their page beside a mail's sender, a school mail row, a calendar event's card, a WhatsApp chat and the Weekly review's Waiting on",
+   "try": "Open a task that waits on someone, press Their page beside Waiting on; with a meeting with them in your calendar, next in the line under their name opens its day.",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "added": "2026-12-07",
+   "ipadAt": "Sources/Shell/PersonCard.swift"
+  },
+  {
    "id": "brain-files-versions",
    "name": "Files in the Brain, with older copies (Open with Nexus)",
    "area": "Claude",
@@ -728,8 +792,8 @@
    "name": "My writing voice (Claude writes like you)",
    "area": "Claude",
    "guide": "Claude",
-   "what": "Claude learns how you write from emails, essays and notes you pick, keeps it as your page with a section per tone (formal, casual, school) and a Never list, writes in that voice for you, and checks any draft sounds like you.",
-   "where": "Ctrl K: My writing voice; Mail's Write with Claude; a recording's Write from it; an email from the Claude panel; Claude Duet (writing_voice)",
+   "what": "Claude learns how you write from emails, essays (your English essays too: only your answer, not their marks) and notes you pick, keeps it as your page with a section per tone (formal, casual, school) and a Never list, writes in that voice for you, and checks any draft sounds like you. A draft asked for before it has learned (a school's Draft it) waits on the page while you learn.",
+   "where": "Ctrl K: My writing voice; a school's next steps (Draft it); Mail's Write with Claude; a recording's Write from it; an email from the Claude panel; Claude Duet (writing_voice)",
    "try": "Open My writing voice, press Learn my voice, then write a short email in the Formal tone and press Check it sounds like me.",
    "devices": [
     "laptop"
@@ -775,6 +839,29 @@
    "ipadAt": "README.md:8"
   },
   {
+   "id": "projects-github",
+   "name": "GitHub on a project's page",
+   "area": "Claude",
+   "guide": "Claude",
+   "what": "A side project's page shows its GitHub repo: whether CI passed, the open pull requests and the newest commits, with Log it on a commit to put it in the project's log. Claude Duet reads the same.",
+   "where": "A project's page under Projects: Code (Add its GitHub repo)",
+   "try": "On a project's page press Add its GitHub repo, paste its github.com link, then Log it on the newest commit.",
+   "devices": ["laptop"],
+   "added": "2026-12-07"
+  },
+  {
+   "id": "project-engineering-notebook",
+   "name": "Engineering notebook",
+   "area": "Claude",
+   "guide": "Claude",
+   "what": "Log a step on a project's page yourself, write engineering notebook entries from a template with photos (or let the project's Claude write them), turn a GitHub commit into an entry with Log it › Engineering notebook entry (offered once the project has an entry or a team; Area Programming, \"commit 9f3c2a1 on main\" in What we did, linked to GitHub when saved), Log it on a stopped timer on the project or its task, wherever it was stopped (a progress line with the time, or an engineering notebook entry with its Hours filled; a team's project offers the entry from its first stop), time not logged yet waiting at the top of the Log (Log it, Notebook entry or Don't log), and export the notebook as a PDF or one Markdown file for the portfolio.",
+   "where": "A project's page under Projects: the box at the top of Log, Engineering notebook entry, Log it on a commit in Code, the waiting time above the Log box, Export engineering notebook",
+   "try": "On your FTC project's page, pick Engineering notebook entry beside Log a step, fill it in, paste a photo and save; then Export engineering notebook › PDF.",
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-12-07",
+   "ipadAt": "Sources/Screens/ProjectPart.swift"
+  },
+  {
    "id": "claude-project-messages",
    "name": "Claudes that message each other",
    "area": "Claude",
@@ -799,6 +886,20 @@
     "laptop"
    ],
    "added": "2026-12-07"
+  },
+  {
+   "id": "study-side-income",
+   "name": "Side income",
+   "area": "Claude",
+   "guide": "Claude",
+   "what": "Ways to earn with Claude, each tried for real before you launch it: Websites for businesses you know first, ranked by stage, with its samples, pipeline and the money in.",
+   "where": "Ctrl K, type Side income",
+   "try": "Open Side income and press Set up Side income.",
+   "devices": ["laptop"],
+   "added": "2026-12-07",
+   "open": {
+    "kind": "income"
+   }
   },
   {
    "id": "claude-tutor-pointer",
@@ -877,7 +978,7 @@
    "name": "Hey Nexus",
    "area": "Claude",
    "guide": "Voice and dictation",
-   "what": "Say Hey Nexus to start Talk to Claude without touching the laptop; what you say after the name is the start of your message.",
+   "what": "Say Hey Nexus to start Talk to Claude without touching the laptop; what you say after the name is the start of your message. It rests while a call or a recording has the microphone, and Settings › Voice says so.",
    "where": "Settings › Voice › Start with Hey Nexus (off at first)",
    "try": "Turn it on, then say: Hey Nexus, what's due tomorrow? Go.",
    "devices": ["laptop"],
@@ -980,6 +1081,23 @@
     "laptop"
    ],
    "added": "2026-12-06",
+   "open": {
+    "kind": "place",
+    "place": "recordings"
+   }
+  },
+  {
+   "id": "recording-theyll-do",
+   "name": "What they promised waits on them",
+   "area": "Claude",
+   "guide": "Voice and dictation",
+   "what": "A recording's review lists what the others promised you, unticked. Tick one and Accept makes it a task waiting on that person, due when they said and linked to the moment (the chip names the recording), filed on their People page when they have one (a recording with one such person files under their page by default), so it shows on their page under Waiting on them and in Waiting on; on its day Today shows it under Due from others, never as your own to-do, and Home's Due today leaves it out. The waiting on chip shows on it in the Inbox, Home's Coming up and Today. A filed recording Claude reads again offers its new promises the same way on the Claude read it again card.",
+   "where": "Recordings › a recording waiting for review › Waiting on others; a filed one's Claude read it again card",
+   "try": "Under Waiting on others, type \"Ms K: send the outline fri\", Accept, then open Ms K's page.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-07",
    "open": {
     "kind": "place",
     "place": "recordings"
@@ -1354,6 +1472,21 @@
    "ipadAt": "Sources/Applications/SchoolPage.swift"
   },
   {
+   "id": "apps-school-mail",
+   "name": "A school's own mail on its page",
+   "area": "Applications",
+   "guide": "Applications",
+   "what": "A school's page lists the emails it sent you in the last 90 days, from its own addresses, with a Decision chip on a decision notice; a click opens one in Mail.",
+   "where": "Applications › a school's page: Mail from <school>",
+   "try": "With Mail connected, open a school you apply to and click one of its emails.",
+   "devices": ["laptop"],
+   "added": "2026-12-07",
+   "open": {
+    "kind": "place",
+    "place": "applications"
+   }
+  },
+  {
    "id": "apps-find-prompts",
    "name": "Find prompts with Claude",
    "area": "Applications",
@@ -1437,11 +1570,12 @@
    "name": "A school's result",
    "area": "Applications",
    "guide": "Applications",
-   "what": "Record a result (Admitted, Deferred, Waitlisted, Not admitted, Withdrawn) by hand or from Home's Decision posted card: it shows instead of Applied everywhere and its next steps become tasks, with Undo. A regular admit is answered by its reply day (1 May), not a deposit in a week. The school's portal is one click away.",
-   "where": "A school's page › Result; the Tracker's Results; Your list's row; Home's Decision posted card",
-   "try": "On a school you applied to, press Admitted under Result, then paste its portal address beside Portal.",
-   "devices": ["laptop"],
+   "what": "Record a result (Admitted, Deferred, Waitlisted, Not admitted, Withdrawn) by hand or from Home's Decision posted card: it shows instead of Applied everywhere and its next steps become tasks, with Undo; Not admitted or Withdrawn also parks that school's other open tasks in Someday (off Today and the Planner), the toast says how many. A regular admit is answered by its reply day (1 May), not a deposit in a week. The school's portal is one click away. Until the result is in, Results come out takes the day (and time) it is posted: one key date, \"<School> results\", linked back to the result, with a reminder at the time, ticked when you record the result. Deferred or waitlisted: Since you applied gathers your grades, finals papers, project log and forecast since you applied, kept as Since I applied.md with a My letter section you write in (Undo takes it back; kept again, the lines you wrote or changed stay), and Check: sounds like me checks your letter; the letter's task opens those facts. A step that is a word to your counsellor has Draft it in my voice, in its panel and on the school page's next steps (a draft for you to edit and send, its first line \"To: Name <address>\" from your counsellor's People page); an Early Decision admit's withdraw task lists the other schools with their portals, and once you have withdrawn, Withdrawn from all N (its panel, the school page) records them all with one Undo. Claude Duet can add a school by name, record a result or withdraw the others, set its results day and read what's new since you applied.",
+   "where": "A school's page › Result (Since you applied) and its next steps (Draft it, The facts); a counsellor or letter step's task panel; the Tracker's Results; Your list's row; Home's Decision posted card",
+   "try": "On a school you applied to, set Results come out to the day its portal said, then press Admitted under Result when it comes.",
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-12-07",
+   "ipadAt": "Sources/Applications/SchoolPage.swift",
    "open": {
     "kind": "place",
     "place": "applications"
@@ -1452,7 +1586,7 @@
    "name": "Offers compared",
    "area": "Applications",
    "guide": "Applications",
-   "what": "Each admit's offer (cost, need-based grants, merit scholarships, loans, work-study, reply day, deposit) gives its net cost a year; the Tracker's Results puts the admits side by side with the schools still waiting, over 4 years, with the days left to reply, tiers, your notes and the database's facts.",
+   "what": "Each admit's offer (cost, need-based grants, merit scholarships, loans, work-study, reply day, deposit) gives its net cost a year; the Tracker's Results puts the admits side by side (a school still waiting, deferred or waitlisted is one line under them with its results day, or \"results: pick the day\"), over 4 years, with the days left to reply, tiers, your notes and the database's facts.",
    "where": "A school's page › Result › Add the offer; Applications › Tracker › Results",
    "try": "Add an admit's offer from its aid letter, then look at Results on the Tracker.",
    "devices": ["laptop"],
@@ -1780,8 +1914,8 @@
    "name": "Grapher sheets",
    "area": "Notebooks and boards",
    "guide": "Notebooks and boards",
-   "what": "Each graph in the Grapher tab is a sheet kept as a file in your data folder's Grapher folder; open a recent one again, start a new one, or put it on a board as a live grapher card.",
-   "where": "The Grapher tab's bar: Sheets, New sheet, Put on a board",
+   "what": "Each graph in the Grapher tab is a sheet kept as a file in your data folder's Grapher folder; open a recent one again, start a new one, or put it on a board as a live grapher card. Ask Claude Duet to graph something and it makes a sheet there, with Undo.",
+   "where": "The Grapher tab's bar: Sheets, New sheet, Put on a board; Claude Duet (grapher_sheet)",
    "try": "Graph y = x^2, press New sheet, then Sheets to come back to it.",
    "devices": ["laptop"],
    "added": "2026-12-07",
@@ -1800,6 +1934,18 @@
    "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
    "ipadAt": "Sources/Boards/BoardController+Tools.swift"
+  },
+  {
+   "id": "nb-python",
+   "name": "Python on boards",
+   "area": "Notebooks and boards",
+   "guide": "Notebooks and boards",
+   "what": "A Python card on a board: type code, press Run, and its printout and plots show under it and stay on the board. It runs with the Python on the laptop, only when you press Run, for 30 s at most. A file in the board's folder opens with open(here('data.csv')), and a .py helper there imports by name; drop a .csv, .tsv, .txt, .json or .py on the board and it goes into that folder, the toast saying how to open it, with Copy. The iPad and iPhone show the last run.",
+   "where": "On a board: Tools › Python, then Put on the board; drop a data file on the board",
+   "try": "Drop a CSV on a board, put Python on the board, type print(open(here('data.csv')).read()), and press Ctrl+Enter.",
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-12-07",
+   "ipadAt": "Sources/Boards/ToolViews.swift"
   },
   {
    "id": "nb-insert-row",
@@ -1836,6 +1982,17 @@
    "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-12-05",
    "ipadAt": "Sources/Boards/BoardExport.swift"
+  },
+  {
+   "id": "nb-pdf-beside-chat",
+   "name": "Save as PDF beside the board or into a chat",
+   "area": "Notebooks and boards",
+   "guide": "Notebooks and boards",
+   "what": "Save as PDF is a menu: Downloads, beside the board (so the PDF shows in that subject's Files), or sent in a Messages chat.",
+   "where": "On a board: the View row › Save as PDF ›",
+   "try": "Save a board beside itself, then find the PDF in the subject's Files.",
+   "devices": ["laptop"],
+   "added": "2026-12-07"
   },
   {
    "id": "nb-navigate-select",
@@ -2143,7 +2300,7 @@
    "area": "Study",
    "guide": "Study",
    "what": "A most-pressing-first list of what to practise: mistakes, cards due, Review later questions, what yesterday's class covered, your weakest unit.",
-   "where": "A class's page, Study tab, Practise now (above Memorize)",
+   "where": "A class's page, Study tab, Practise now (above Memorise)",
    "try": "Open Study for a subject and start with the top item in Practise now.",
    "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-12-04",
@@ -2155,7 +2312,7 @@
    "name": "Courses beyond IB",
    "area": "Study",
    "guide": "Study",
-   "what": "Free first and second-year university engineering courses from MIT OpenCourseWare that become a subject with units, decks and tutor.",
+   "what": "Free first and second-year university engineering courses from MIT OpenCourseWare that become a subject with units, decks, tutor and its track's tools (the Grapher, the question bank and a workbench for maths, physics and engineering; never an IB Paper 1).",
    "where": "Ctrl K, type Courses (or All courses on a course's Study page)",
    "try": "Start a course such as linear algebra and open its first unit's Learn it.",
    "devices": ["laptop", "ipad", "iphone"],
@@ -2172,7 +2329,7 @@
    "area": "Study",
    "guide": "Study",
    "what": "Spaced-repetition decks you review by flipping, typing the answer or multiple choice, with the schedule worked out for you.",
-   "where": "A class's Study tab, Memorize, then Review",
+   "where": "A class's Study tab, Memorise, then Review",
    "try": "Pick a deck, choose Type the answer, and answer five cards.",
    "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
@@ -2185,7 +2342,7 @@
    "area": "Study",
    "guide": "Study",
    "what": "Shows how many flashcards come due each day for the next seven days so you can fit reviews around exams.",
-   "where": "A class's Study tab, Memorize, above the decks",
+   "where": "A class's Study tab, Memorise, above the decks",
    "try": "Check the week ahead and spot your heaviest review day.",
    "devices": ["laptop"],
    "added": "2026-12-05"
@@ -2196,7 +2353,7 @@
    "area": "Study",
    "guide": "Study",
    "what": "Shuffled practice of every acid or base item with four options or typed answers, ending with a score and the missed ones.",
-   "where": "Memorize, on the acids and bases deck, beside Review and List",
+   "where": "Memorise, on the acids and bases deck, beside Review and List",
    "try": "Run Practice classifying once and then Practise the missed ones.",
    "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
@@ -2487,7 +2644,7 @@
    "area": "Study",
    "guide": "Spanish",
    "what": "Vocab decks per unit and grammar decks you review Spanish first, English first or mixed, with checks as you add cards.",
-   "where": "Spanish Study tab, Memorize",
+   "where": "Spanish Study tab, Memorise",
    "try": "Review a deck on Mixed, then Add a card from a word you checked.",
    "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
@@ -2637,24 +2794,21 @@
    "ipadAt": "README.md:26"
   },
   {
-   "id": "study-side-income",
-   "name": "Side income",
+   "id": "study-econ-eval-lists",
+   "name": "Economics evaluation lists by chapter",
    "area": "Study",
-   "guide": "Study",
-   "what": "Ways to earn with Claude, each tried for real before you launch it: Websites for businesses you know first, ranked by stage, with its samples, pipeline and the money in.",
-   "where": "Ctrl K, type Side income",
-   "try": "Open Side income and press Set up Side income.",
+   "guide": "Economics",
+   "what": "Every list a part (b) evaluates with (costs of inflation, who loses, strengths of monetary policy...), Ch 8-13 from the coursebook and your Anki cards, as a table to sort and filter; open one to read it, test yourself by revealing or typing (Claude checks, saved by day) or open the textbook page. A chapter bar and Chapter tab show everything for one chapter.",
+   "where": "Economics page, Evaluation and Chapter tabs",
+   "try": "Open Costs of inflation, press Test me: reveal and tick the points you had.",
    "devices": ["laptop"],
-   "added": "2026-12-07",
-   "open": {
-    "kind": "income"
-   }
+   "added": "2026-12-07"
   },
   {
    "id": "study-web-tabs",
    "name": "Web tabs",
    "area": "Study",
-   "guide": "Study",
+   "guide": "Web and the browser",
    "what": "Browse web pages inside Nexus with bookmarks, history, Reader view and Ask Claude to read, translate or compare tabs.",
    "where": "Ctrl K, type Web",
    "try": "Open a Web tab, star a page and press Ask Claude.",
@@ -2681,7 +2835,7 @@
    "id": "study-web-highlights-clips",
    "name": "Web highlights and clips",
    "area": "Study",
-   "guide": "Study",
+   "guide": "Web and the browser",
    "what": "Highlight words on a page to keep them, make flashcards from them, save a page to a subject's Web clips board or turn it into a task.",
    "where": "Web tab bar: the highlighter, Save to a board, and the menu",
    "try": "Highlight a sentence and press Make flashcards from these.",
@@ -2695,12 +2849,26 @@
    "id": "study-web-focus-peek",
    "name": "Link Peek and focus sites",
    "area": "Study",
-   "guide": "Study",
+   "guide": "Web and the browser",
    "what": "Links open in a Peek over your work, and during a focus session distracting sites wait behind a calm card.",
    "where": "Click any link on a board, note, mail or PDF; Time, focus session",
    "try": "Click a link in a note and press Open as tab.",
    "devices": ["laptop"],
    "added": "2026-11-21"
+  },
+  {
+   "id": "browser-spaces",
+   "name": "Spaces, split view and the school profile",
+   "area": "Study",
+   "guide": "Web and the browser",
+   "what": "Each class in your timetable is a space of Web tabs that comes up during its class, with a tab list on the left edge (links tucked under the page that opened them); Ctrl+click up to four tabs for Split view; a playing video goes on in a small window when you leave its tab; New school tab opens school sites in the school profile, signed in apart from your own.",
+   "where": "A Web tab: the thin line on its left edge (the tab list), right-click a tab (Move to, Split view with this tab), ⋯ › New school tab",
+   "try": "Ctrl+click two Web tabs and press Split view, then Join the split.",
+   "devices": ["laptop"],
+   "added": "2026-12-07",
+   "open": {
+    "kind": "web"
+   }
   },
   {
    "id": "learn-explainer-videos",
@@ -2774,17 +2942,40 @@
   },
   {
    "id": "study-mastery",
-   "name": "Mastery map and Study now",
+   "name": "Mastery map",
    "area": "Study",
    "guide": "Study",
-   "what": "Each unit of a subject in one row: done in class or not, Learn lessons and checks, bank questions done and hard, cards and how well you hold them, when you last practised, and how solid it is overall. Study now starts the one thing to do next and says why.",
-   "where": "A subject's Study, Practise now's head: Study now and Mastery",
-   "try": "Open Chemistry's Study, press Mastery to see your weakest units, then Study now.",
+   "what": "Each unit of a subject in one row: done in class or not, Learn lessons and checks, bank questions done and hard, cards and how well you hold them, its own Paper 1 or practice papers, when you last practised, and how solid it is overall. Cram, the Finals strip, Plan revision and Start studying take the weakest unit off it, so they agree.",
+   "where": "A subject's Study, Practise now's head: Mastery",
+   "try": "Open Chemistry's Study, press Mastery to see your weakest units, then Start studying.",
    "devices": [
     "laptop"
    ],
    "added": "2026-12-06",
    "star": true
+  },
+  {
+   "id": "study-start",
+   "name": "Start studying",
+   "area": "Study",
+   "guide": "Study",
+   "what": "One start for revising: a focus timer on a subject for 25 to 90 minutes, filled with its practice due, then its weakest units off the Mastery map, then the cards you hold least well, step by step with the time left. With no subject named, Nexus picks the soonest paper (else the most due).",
+   "where": "The top of a subject's Study; Cram; Mastery; each Finals card; Time; Ctrl K Start studying",
+   "try": "Open Economics' Study and press Start studying, then Start on the first step.",
+   "devices": ["laptop"],
+   "added": "2026-12-10",
+   "star": true
+  },
+  {
+   "id": "study-launcher",
+   "name": "Study page as a launcher",
+   "area": "Study",
+   "guide": "Study",
+   "what": "The top of each subject's Study is short: Start studying, the tools you pinned, Find a tool and All tools for the whole shelf, instead of every tool at once.",
+   "where": "A subject's Study, at the top",
+   "try": "Open Spanish's Study, type 'pictures' in Find a tool and press Enter; open All tools and pin one.",
+   "devices": ["laptop"],
+   "added": "2026-12-10"
   },
   {
    "id": "all-papers",
@@ -2804,8 +2995,8 @@
    "name": "Learn joined to the bank, cards and the Grapher",
    "area": "Study",
    "guide": "Study",
-   "what": "A Learn check you get wrong comes back with your other practice (Finals, Cram, Today, the iPad) and can become a card; a lesson shows its unit's bank questions and asks if you covered the unit in class; a Hard bank question or a missed Paper 1 drill item links its Learn lesson; lessons and the physics workbench open their curves in the Grapher.",
-   "where": "Any Learn lesson's checks and foot; Hard questions in the bank; Physics and Chemistry Paper 1 results; Physics workbench Graphs",
+   "what": "A Learn check you get wrong comes back with your other practice (Finals, Cram, Today, the iPad) and can become a card; a lesson shows its unit's bank questions and asks if you covered the unit in class; a Hard bank question or a missed Paper 1 drill item links its Learn lesson; lessons and the physics workbench open their curves in the Grapher; the class card on Today and Home offers the unit's lesson (Read ahead before the class, Lesson beside Mark covered after).",
+   "where": "Any Learn lesson's checks and foot; the class card; Hard questions in the bank; Physics and Chemistry Paper 1 results; Physics workbench Graphs",
    "try": "Get a Learn check wrong, press Make a card, then mark the lesson done and say the unit is covered in class.",
    "devices": [
     "laptop"
@@ -2833,9 +3024,9 @@
    "name": "Sync with iPad",
    "area": "Backup",
    "guide": "Backup",
-   "what": "Keeps this folder in step with the iPad through the hub on the G14, PDFs included; both work offline and conflicts keep both versions.",
+   "what": "Keeps this folder in step with the iPad through the hub on the G14, PDFs included; both work offline and conflicts keep both versions, which you compare and keep one of, or both, or have Claude merge.",
    "where": "Settings › Sync",
-   "try": "Change a task here and watch it appear on the iPad a few seconds later.",
+   "try": "Change a task here and watch it appear on the iPad a few seconds later; when a file is kept twice, Compare it and press Resolve with Claude.",
    "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
    "open": {
@@ -2867,7 +3058,7 @@
    "name": "Drop",
    "area": "Backup",
    "guide": "Backup",
-   "what": "Send files, screenshots or links between laptop, iPad, iPhone and the G14, like AirDrop between your own devices.",
+   "what": "Send files, screenshots or links between laptop, iPad, iPhone and the G14, like AirDrop between your own devices. An arrival can become a task (the file goes with it) or be kept in your Brain, each with Undo.",
    "where": "Drop in the sidebar (under More on the iPhone); or right-click a file in Explorer › Send to › Nexus Drop",
    "try": "Copy a screenshot, open Drop and press Ctrl+V to send it to your iPad.",
    "devices": ["laptop", "ipad", "iphone"],
@@ -2914,9 +3105,9 @@
    "name": "Google and school calendars",
    "area": "Calendars",
    "guide": "Calendars",
-   "what": "Shows your Google Calendar and school Outlook calendar side by side and lets you create, move and edit events; its week starts today, as the Planner's does.",
+   "what": "Shows your Google Calendar and school Outlook calendar side by side and lets you create, move and edit events; its week starts today, as the Planner's does. The lede stays one line: a sign-in that lapsed gets a card under it with Connect again, and a calendar that couldn't sync one that says why in plain words, with Sync again.",
    "where": "Calendar; connect under Settings › Calendars",
-   "try": "Open Settings › Calendars and connect Google, then press Sync at the top of the Calendar.",
+   "try": "Open Settings › Calendars and connect Google, then press Sync at the top of the Calendar; if it ever says a calendar signed Nexus out, press Connect again there.",
    "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
    "open": {
@@ -2995,7 +3186,7 @@
    "name": "Prepare for it",
    "area": "Calendars",
    "guide": "Calendars",
-   "what": "An event from today on has a button that plans a task the day before, in the event's subject.",
+   "what": "An event from today on has a button that plans a task the day before, in the event's subject; the task's From opens that event's card on its day in the Calendar.",
    "where": "An event's card in the Calendar › Prepare for it",
    "try": "Open an upcoming event and press Prepare for it.",
    "devices": ["laptop"],
@@ -3006,8 +3197,8 @@
    "name": "Mail with Needs reply",
    "area": "Mail",
    "guide": "Mail",
-   "what": "Your Gmail in Nexus: read, archive, star, reply, search, and make a task from an email that keeps a link back.",
-   "where": "Mail; Home › Needs reply; connect with Mail › Connect Gmail",
+   "what": "Your Gmail in Nexus: read, archive, star, reply, search, and make a task from an email that keeps a link back. The page has the usual head (the account and what is unread), and its folder is Gmail inbox, apart from Nexus's own Inbox.",
+   "where": "Mail (Gmail inbox); Home › Needs reply; connect with Mail › Connect Gmail",
    "try": "Open an email and press Make a task to turn it into a task.",
    "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-12-02",
@@ -3022,9 +3213,9 @@
    "name": "School mail inside Mail",
    "area": "Mail",
    "guide": "Mail",
-   "what": "Your school's Outlook inbox listed in Mail (who, subject, first line, unread, files), read from Outlook on the web that Nexus keeps signed in.",
-   "where": "Mail › School mail",
-   "try": "Press School mail, sign in to Outlook once, then press Read now.",
+   "what": "Your school's Outlook inbox listed in Mail (who, subject, first line, unread, files), read from Outlook on the web that Nexus keeps signed in. Each row has Make a task (the subject, with a chip that opens the mail again), Not now (a reminder to reply) and Done, with Undo; Home says when Outlook needs you to sign in. Unread school mail counts in the sidebar's Mail number and on Home (\"2 new in school mail\", opening School mail), and a read that can't find Outlook's list keeps the last rows and says so (Home: \"School mail hasn’t been read since …\" after two hours). It stays on the laptop and Claude never reads it.",
+   "where": "Mail › School mail; the sidebar's Mail number; Home's Needs you (new school mail, signed out, not read since)",
+   "try": "Press School mail, sign in to Outlook once, press Check now, then hover a row and press Make a task.",
    "devices": ["laptop"],
    "added": "2026-12-07",
    "open": {
@@ -3196,6 +3387,19 @@
    "added": "2026-12-06"
   },
   {
+   "id": "messages-call-whiteboard-board",
+   "name": "A call's whiteboard onto a board",
+   "area": "Messages",
+   "guide": "Messages",
+   "what": "Saving a call's whiteboard offers your recent boards: pick one and the picture goes below what is on it, one Undo there.",
+   "where": "In a call: the whiteboard's Save › Put it on a board too",
+   "try": "Draw on a call's whiteboard, press Save, then pick a board.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-07"
+  },
+  {
    "id": "messages-call-second-device",
    "name": "Draw on a call from a second device",
    "area": "Messages",
@@ -3249,7 +3453,7 @@
    "name": "Share a task in chat",
    "area": "Messages",
    "guide": "Messages",
-   "what": "Send one of your tasks into a chat as a card; a friend can add it to their own tasks.",
+   "what": "Send one of your tasks into a chat as a card with its due day; a friend can add it to their own tasks, due day kept. A task made in a chat links back to that message (a Messages: chip).",
    "where": "In a chat: + › One of your tasks",
    "try": "Share a task with a friend and ask them to press Add to my tasks.",
    "devices": ["laptop"],
@@ -3568,8 +3772,8 @@
    "name": "Storage clean-up",
    "area": "Storage clean-up",
    "guide": "Storage clean-up",
-   "what": "See what fills your computer, sorted by how safe it is to clear; ticked things wait in a holding folder with Undo until you delete them for good.",
-   "where": "Ctrl K › Storage clean-up",
+   "what": "See what fills your computer, sorted by how safe it is to clear; ticked things wait in a holding folder with Undo until you delete them for good. When the data folder's drive has under 10 GB free, Home's Needs you says \"N GB free: Clean up\" and opens it.",
+   "where": "Ctrl K › Storage clean-up; Home's Needs you when the drive is short of room",
    "try": "Press Scan, open Safe to clear, tick your temp files and press Move to holding.",
    "devices": [
     "laptop"
@@ -3612,23 +3816,12 @@
    }
   },
   {
-   "id": "make-artifact",
-   "name": "Make an artifact",
-   "area": "Finding your way",
-   "guide": "Tabs and the path bar",
-   "what": "Any page as a claude.ai artifact to share with friends: a snapshot of how it looks now, with no progress, storage or links back into Nexus; pressing it again updates the same artifact.",
-   "where": "A tab's right-click menu › Make an artifact, or Ctrl K › Make an artifact of this page",
-   "try": "Right-click the Today tab, choose Make an artifact, then press Open on the toast.",
-   "devices": ["laptop"],
-   "added": "2026-12-07"
-  },
-  {
    "id": "habits",
    "name": "Habits",
    "area": "Habits",
    "guide": "Habits",
-   "what": "Simple daily habits with streaks and goals: tick, count glasses or minutes, a rest day that keeps the streak, habits a few times a week, and ones to stay off.",
-   "where": "Habits (sidebar, Ctrl K)",
+   "what": "Simple daily habits with streaks and goals: tick, count glasses or minutes, a rest day that keeps the streak, habits a few times a week, and ones to stay off. Today shows the ones due today as small named rings, one press each.",
+   "where": "Habits (sidebar, Ctrl K); Today, under the summary",
    "try": "Open Habits, add Drink water from the starters, and press its ring three times.",
    "devices": ["laptop"],
    "added": "2026-12-07",
@@ -3641,7 +3834,7 @@
    "name": "Sleep beside study",
    "area": "Habits",
    "guide": "Habits",
-   "what": "Each night's sleep next to that day's study hours for the last two weeks, from the timer, Apple Health on the iPhone, or typed in.",
+   "what": "Each night's sleep next to that day's study hours for the last two weeks: study from the timer, sleep as you type it in.",
    "where": "Habits › Sleep and study",
    "try": "Press Log last night, type 23:30 and 7:15, and see the bar beside today's study.",
    "devices": ["laptop"],
@@ -3656,7 +3849,7 @@
    "area": "Habits",
    "guide": "Habits",
    "what": "Every Sunday: hours per subject against last week, mastery gained, the grades trend, habits kept, average sleep and what slipped.",
-   "where": "Weekly review (and a card on Home from Saturday)",
+   "where": "Weekly review (and a strip on Home on Saturday and Sunday)",
    "try": "Open the Weekly review and read the report card at the top.",
    "devices": ["laptop"],
    "added": "2026-12-07",
@@ -3669,8 +3862,8 @@
    "name": "Evening check-in",
    "area": "Habits",
    "guide": "Habits",
-   "what": "An optional talk at the end of the day: a few questions about what you did, answered by voice or typing; it writes the day's journal note and ticks the habits you mention.",
-   "where": "Shut down the day › Check in",
+   "what": "An optional talk at the end of the day: a few questions about what you did, answered by voice or typing; it writes the day's journal note and ticks the habits you mention. Checking in again adds to the note; the week's check-ins come back on the Weekly review (In your words) and to Claude Duet.",
+   "where": "Evening shutdown › Check in; Weekly review › In your words",
    "try": "Open Shut down the day, press Check in and answer by voice.",
    "devices": ["laptop"],
    "added": "2026-12-07",
@@ -3683,8 +3876,8 @@
    "name": "Capture anything (Sort it)",
    "area": "Capture, plan, do",
    "guide": "Capture: type it the way you would say it",
-   "what": "Paste or drop a photo, or say or type anything, press Sort it, and Nexus files it: a task, an idea, a class's files or the Brain, with one Undo.",
-   "where": "Capture (N) › Sort it, Alt+S",
+   "what": "Paste or drop a photo, or say or type anything, press Sort it, and Nexus files it: a task, an idea, a class's files or the Brain, with one Undo. A picture that arrives in Drop has Sort it too.",
+   "where": "Capture (N) › Sort it, Alt+S; Drop › a picture's Sort it",
    "try": "Paste a photo of a handout into Capture and press Enter.",
    "devices": ["laptop"],
    "added": "2026-12-07"
@@ -3741,6 +3934,19 @@
     "kind": "place",
     "place": "customize"
    }
+  },
+  {
+   "id": "web-nexus",
+   "name": "Nexus on the web",
+   "area": "Nexus on the web",
+   "guide": "Nexus on the web",
+   "what": "Nexus in a browser at nexus.halfsoldered.com, study first: try it without an account or sign in with Google to keep your progress on any device; the same screens and code as the app.",
+   "where": "nexus.halfsoldered.com",
+   "try": "Open the site on your phone, sign in with Google, add Economics and open its Study page.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-09"
   }
 ]
 }
