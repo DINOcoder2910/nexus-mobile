@@ -320,7 +320,7 @@ struct TodayView: View {
         let t = adding.trimmingCharacters(in: .whitespaces)
         adding = ""
         guard !t.isEmpty else { return }
-        store.add(title: t, workstream: nil, plan: [PlanEntry(day: store.today)])
+        store.add(title: t, workstream: QuickAdd.home(t, store: store), plan: [PlanEntry(day: store.today)])
     }
 
     /// A task dropped on the list: before `target` (nil: the end) in your order. A timed one loses its time; one from another day

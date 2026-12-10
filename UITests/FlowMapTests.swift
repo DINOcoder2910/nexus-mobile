@@ -71,12 +71,13 @@ class FlowMapTests: XCTestCase {
         sleep(1)
         shot("\(pre)flowmap-lit")
 
-        // only the ways that always end in the Inbox
-        let inbox = app.buttons["Always Inbox"].firstMatch
-        XCTAssertTrue(inbox.waitForExistence(timeout: 5), "the Always Inbox filter")
+        // only the ways that can end in the Inbox (none always does: every add reads its words first)
+        let inbox = app.buttons["To Inbox"].firstMatch
+        XCTAssertTrue(inbox.waitForExistence(timeout: 5), "the To Inbox filter")
         inbox.tap()
-        XCTAssertTrue(el("fm-tag-inbox").waitForExistence(timeout: 5), "the ways that always end in the Inbox")
-        XCTAssertTrue(el("fm-row-share").exists, "Save to Nexus always puts a task in the Inbox")
+        XCTAssertTrue(el("fm-tag-inbox").waitForExistence(timeout: 5), "the ways that can end in the Inbox, tagged")
+        XCTAssertTrue(el("fm-row-share").exists, "Save to Nexus puts a task the words don't place in the Inbox")
+        XCTAssertFalse(app.staticTexts["Always to the Inbox"].exists, "no way always ends in the Inbox any more")
         shot("\(pre)flowmap-inbox")
 
         // a find: this device's +
