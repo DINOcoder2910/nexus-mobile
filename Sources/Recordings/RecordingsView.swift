@@ -218,6 +218,8 @@ struct RecordingPage: View {
     @State private var meta: Recordings.Meta?
     @State private var transcript: Recordings.Transcript?
     @State private var proposal: Recordings.Proposal?
+    /// when Claude last summed it up (proposal.json's file time): "Summed up 2 h ago" (his Dec 10 ask)
+    @State private var madeAt: Date?
     @State private var filed: Recordings.Filed?
     @State private var covers: ClassCoversSection.Found?
     @State private var player: AVPlayer?
@@ -344,10 +346,12 @@ struct RecordingPage: View {
             } header: {
                 Label("Claude prepared this. Check it, then accept.", systemImage: "sparkles").foregroundStyle(Theme.claude).textCase(nil)
             }
-            Section("Summary") {
+            Section {
                 Text(LocalizedStringKey(p.summary)).fixedSize(horizontal: false, vertical: true)
                 if !p.people.isEmpty { Text("With " + p.people.joined(separator: ", ")).font(.footnote).foregroundStyle(.secondary) }
                 ForEach(p.decisions, id: \.self) { d in Label(d, systemImage: "checkmark.seal") }
+            } header: {
+                HStack { Text("Summary"); Spacer(); if let at = madeAt { MadeAgo(at: at, verb: "Summed up").textCase(nil) } }
             }
             if !p.tasks.isEmpty {
                 Section {
@@ -388,6 +392,7 @@ struct RecordingPage: View {
     private func filedSection(_ p: Recordings.Proposal, _ f: Recordings.Filed) -> some View {
         Section {
             Label("Filed under \(store.workstream(f.subject)?.name ?? "the Inbox")", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.accent)
+            if let at = madeAt { MadeAgo(at: at, verb: "Summed up").font(.footnote).foregroundStyle(.secondary) }
             Text(LocalizedStringKey(p.summary)).fixedSize(horizontal: false, vertical: true)
             ForEach(p.decisions, id: \.self) { d in Label(d, systemImage: "checkmark.seal") }
         } header: { Text("Summary") }
@@ -751,6 +756,7 @@ struct RecordingPage: View {
         // a proposal being edited stays as edited until it is accepted
         if proposal == nil || filed != nil { proposal = json(Recordings.proposalFile).flatMap { Recordings.Proposal(json: $0) } }
         filedReading = filed == nil ? nil : json(Recordings.proposalFile)
+        madeAt = (try? FileManager.default.attributesOfItem(atPath: folder.appendingPathComponent(Recordings.proposalFile).path))?[.modificationDate] as? Date
         update = filed == nil ? nil : json(RecordingUpdate.file)
         if player == nil, let m = meta {
             let media = folder.appendingPathComponent(m.video ?? m.audio)
