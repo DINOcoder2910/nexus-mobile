@@ -310,6 +310,7 @@ struct Sidebar: View {
             Section {
                 if s.isDataFolder { row(.time, "Time", "timer", count: nil) }
                 if s.isDataFolder { row(.files(""), "Files", "folder", count: nil) }
+                if s.isDataFolder { row(.history, "History", "clock.arrow.circlepath", count: nil) }
                 row(.settings, "Settings", "gearshape", count: nil)
                 row(.guide, "How Nexus works", "questionmark.circle", count: nil)
             } footer: {
@@ -1018,6 +1019,7 @@ struct Sidebar: View {
             items.append(.init(screen: .habits, title: "Habits", icon: "leaf", id: "sidebar-habits"))
             items.append(.init(screen: .files(""), title: "Files", icon: "folder"))
         }
+        if s.isDataFolder { items.append(.init(screen: .history, title: "History", icon: "clock.arrow.circlepath", id: "sidebar-history")) }
         items.append(.init(screen: .settings, title: "Settings", icon: "gearshape"))
         items.append(.init(screen: .guide, title: "How Nexus works", icon: "questionmark.circle"))
         let pending = s.isDataFolder ? ClaudeChatSession.shared.conversation("main").pendingCount : 0
