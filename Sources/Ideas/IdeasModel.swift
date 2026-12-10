@@ -208,8 +208,9 @@ final class IdeasModel {
     }
 
     /// -NexusTestRoadmap: Roadmap's asks as the laptop and the threads write them (one waiting on him, one built, one nobody has,
-    /// one being built, a later whose day came, a later still to come, one shipped)
+    /// one being built, a later whose day came, a later still to come, one shipped; with -NexusTestSuggest also two suggestions from the daily run)
     static let roadmapSeed = ProcessInfo.processInfo.arguments.contains("-NexusTestRoadmap")
+    static let suggestSeed = ProcessInfo.processInfo.arguments.contains("-NexusTestSuggest")
     static func roadmapAsks(_ today: String) -> [Idea] {
         func ask(_ id: String, _ title: String, _ keys: [(String, String)], done: String? = nil) -> Idea {
             var x = Idea(id: id, text: title); x.title = title; x.topic = "Nexus"; x.kind = "nexus"; x.added = "2026-12-05"; x.from = "Claude Duet"; x.done = done
@@ -224,6 +225,9 @@ final class IdeasModel {
             ask("rq5", "University bridge courses", [("status", "later"), ("due", "2000-01-01")]),
             ask("rq6", "CAD app to replace Fusion 360", [("status", "later"), ("due", "2999-01-01")]),
             ask("rq7", "Project messages become asks", [("status", "shipped")], done: today),
-        ]
+        ] + (suggestSeed ? [
+            ask("sg1", "Build the iPad half in the same thread", [("status", "suggested"), ("why", "Dec 9-10: two iPad halves were missed until he asked"), ("rule", "memory")]),
+            ask("sg2", "Open Today from what it showed last", [("status", "suggested"), ("why", "Performance: Today's p95 was 900 ms against a 300 ms budget")]),
+        ] : [])
     }
 }

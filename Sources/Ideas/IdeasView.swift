@@ -67,7 +67,8 @@ struct IdeasView: View {
     @ViewBuilder private var list: some View {
         // Roadmap's open asks stand at the top by where they stand (RoadmapSections), shown once: not again in a topic
         let shown = Self.found(model.items, find)
-        let g = Ideas.group(shown.filter { !Roadmap.isAsk($0) })
+        // the daily run's suggestions stand on their own (SuggestionsSection) until he takes one: not among the ideas
+        let g = Ideas.group(shown.filter { !Roadmap.isAsk($0) && !Roadmap.isSuggested($0) })
         ScrollViewReader { proxy in
         List {
             Section {
@@ -99,6 +100,7 @@ struct IdeasView: View {
                 }
                 if let e = model.error { Text(e).font(.nx(.callout)).foregroundStyle(Theme.late) }
             }
+            SuggestionsSection(model: model, items: shown)
             RoadmapSections(model: model, asks: shown)
             if !g.waiting.isEmpty {
                 Section { ForEach(g.waiting) { x in row(x, repeats: []) } } header: { Text("New · \(g.waiting.count)").foregroundStyle(Theme.accent) }
@@ -109,7 +111,7 @@ struct IdeasView: View {
             if !g.done.isEmpty {
                 Section("Done · \(g.done.count)") { ForEach(g.done) { r in row(r.idea, repeats: r.repeats) } }
             }
-            if model.loaded && g.waiting.isEmpty && g.topics.isEmpty && (g.done.isEmpty || find.isEmpty) && !shown.contains(where: Roadmap.isAsk) {
+            if model.loaded && g.waiting.isEmpty && g.topics.isEmpty && (g.done.isEmpty || find.isEmpty) && !shown.contains(where: Roadmap.isAsk) && !shown.contains(where: Roadmap.isSuggested) {
                 Text(!find.isEmpty ? "No idea holds “\(find)”." : model.items.isEmpty ? "Nothing yet. Write down the first idea above." : "Nothing open.")
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("ideas.none")

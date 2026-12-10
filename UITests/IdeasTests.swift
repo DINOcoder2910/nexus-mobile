@@ -152,6 +152,26 @@ final class IdeasTests: XCTestCase {
         XCTAssertTrue(later.exists, "a later whose day came is with nobody on it")
     }
 
+    /// Suggested (Dec 10, -NexusTestRoadmap -NexusTestSuggest): the daily run's suggestions at the top of Ideas, each with why and
+    /// where a rule change goes; Accept makes one an ask (the asks line counts it), Not now parks the other and the section goes.
+    func testSuggestionsIPad() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad only") }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        launch(["-NexusTestRoadmap", "-NexusTestSuggest"])
+        openIdeasFromSidebar(waitFor: "suggestions.head")
+        XCTAssertEqual(app.staticTexts["suggestions.head"].firstMatch.label, "Suggested · 2")
+        let memo = app.descendants(matching: .any)["suggestion.sg1"].firstMatch
+        XCTAssertTrue(memo.staticTexts["Project memory"].exists, "a rule change says where it goes")
+        XCTAssertTrue(memo.staticTexts["Why: Dec 9-10: two iPad halves were missed until he asked"].exists, "and why")
+        XCTAssertEqual(app.staticTexts["roadmap.line"].firstMatch.label, "6 open asks: 1 waits on you, 2 with nobody on them, 1 ready to ship", "suggestions aren't asks yet")
+        shot("suggestions-ipad-light")
+        memo.buttons["suggestion.accept"].tap()
+        XCTAssertTrue(app.staticTexts["7 open asks: 1 waits on you, 3 with nobody on them, 1 ready to ship"].firstMatch.waitForExistence(timeout: 10), "Accept makes it an ask")
+        app.descendants(matching: .any)["suggestion.sg2"].firstMatch.buttons["suggestion.reject"].tap()
+        XCTAssertTrue(app.staticTexts["suggestions.head"].firstMatch.waitForNonExistence(timeout: 10), "Not now parks it and the section goes")
+        shot("suggestions-ipad-decided-light")
+    }
+
     /// Ideas › Brain (-NexusTestBrain: BrainView.seed): what was kept by day, one opened in full, then People and topics and a
     /// topic's page with its notes, Log and the things kept about it (an alias counts).
     func testBrainIPad() throws {
