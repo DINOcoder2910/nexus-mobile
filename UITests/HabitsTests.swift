@@ -92,8 +92,12 @@ class HabitsPadTests: XCTestCase {
 
     func testCaptureAnythingSortsAndUndoes() {
         if phone {
+            // the iPhone's one +: a hold has Capture anything (Dec 10 2026; it was its own button above the +)
+            let add = app.buttons["phone-add"].firstMatch
+            XCTAssertTrue(add.waitForExistence(timeout: 8), "no + on Today")
+            add.press(forDuration: 1.2)
             let camera = app.buttons["phone-sortit"].firstMatch
-            XCTAssertTrue(camera.waitForExistence(timeout: 8), "no Capture anything button over the +")
+            XCTAssertTrue(camera.waitForExistence(timeout: 8), "no Capture anything in the +'s hold menu")
             camera.tap()
         } else {
             go("capture anything", "go-sort-it")

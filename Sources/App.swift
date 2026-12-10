@@ -254,7 +254,6 @@ struct RootView: View {
     @State private var tab: PhoneTab = .today
     @State private var todayPath: [Screen] = []
     @State private var calendarPath: [Screen] = []
-    @State private var inboxPath: [Screen] = []
     @State private var subjectsPath: [Screen] = []
     @State private var morePath: [Screen] = []
     @State private var quickOpen = false
@@ -876,7 +875,10 @@ struct RootView: View {
 
     // MARK: the iPhone: a tab bar
 
-    enum PhoneTab: Hashable { case today, calendar, inbox, subjects, more }
+    /// Four tabs (Dec 10 2026, "the iPhone app is in shambles, so many menus"): the day, the calendar, his subjects and their
+    /// notebooks, and Go, a grid with every other place one tap in (Sources/Screens/PhoneLauncher.swift). The Inbox is a tile on Go
+    /// with its count; More's long sidebar list is gone.
+    enum PhoneTab: Hashable { case today, calendar, subjects, go }
 
     private var phoneTabs: some View {
         TabView(selection: $tab) {
@@ -886,22 +888,19 @@ struct RootView: View {
             phoneStack(.calendar, $calendarPath) { screenView(.calendar, go: { calendarPath.append($0) }) }
                 .tabItem { Label("Calendar", systemImage: "calendar") }
                 .tag(PhoneTab.calendar)
-            phoneStack(.inbox, $inboxPath) { screenView(.inbox, go: { inboxPath.append($0) }) }
-                .tabItem { Label("Inbox", systemImage: "tray") }
-                .badge(store.snapshot.isDataFolder ? store.planning.openCount(nil) : 0)
-                .tag(PhoneTab.inbox)
-            // the new look's Subjects tab: each subject opens its page; every notebook below them
+            // each subject opens its page; every notebook below them, and the boards opened lately
             phoneStack(.subjects, $subjectsPath) {
                 Sidebar(selection: .constant(nil), pushes: true, subjectsTab: true, title: "Subjects")
             }
             .tabItem { Label("Subjects", systemImage: "books.vertical") }
             .tag(PhoneTab.subjects)
-            // More is every screen, the ones in the tab bar too (the sidebar as a list)
-            phoneStack(.more, $morePath) {
-                Sidebar(selection: .constant(nil), pushes: true, title: "More")
+            // Go: the big buttons (capture, a task, say it, find) and a tile for every place
+            phoneStack(.go, $morePath) {
+                PhoneGoTab(open: openFromGo)
             }
-            .tabItem { Label("More", systemImage: "ellipsis.circle") }
-            .tag(PhoneTab.more)
+            .tabItem { Label("Go", systemImage: "square.grid.2x2") }
+            .badge(store.snapshot.isDataFolder ? store.planning.openCount(nil) : 0)
+            .tag(PhoneTab.go)
         }
         // Claude opened from a screen (Today's menu, a task, Plan with Claude's result): a sheet over the tabs
         .sheet(isPresented: Binding(get: { ClaudeChatSession.shared.presented != nil }, set: { if !$0 { ClaudeChatSession.shared.presented = nil } })) {
@@ -916,6 +915,16 @@ struct RootView: View {
         }
     }
 
+    /// A tile on Go: Today and the Calendar are tabs of their own, a subject or a notebook opens on Subjects, the rest push on Go.
+    private func openFromGo(_ s: Screen) {
+        switch s {
+        case .today: tab = .today; todayPath = []
+        case .calendar: tab = .calendar; calendarPath = []
+        case .notebook, .boardSearch, .boards, .subject: tab = .subjects; subjectsPath = [s]
+        default: morePath.append(s)
+        }
+    }
+
     /// A tab's stack: its screens push onto it, with the undo bar and the floating + over it (above the tab bar).
     private func phoneStack<Root: View>(_ which: PhoneTab, _ path: Binding<[Screen]>, @ViewBuilder _ root: () -> Root) -> some View {
         let content = root()
@@ -927,21 +936,11 @@ struct RootView: View {
         .overlay(alignment: .bottomTrailing) {
             // the Calendar has its own + (a new event) in its bottom bar; Claude has its box and send button there; Settings has no
             // tasks to add, and the + would cover its last row's value (About › Day starts at); Messages has its own send button there
-            if which != .calendar && path.wrappedValue.last != .claude && path.wrappedValue.last != .settings && path.wrappedValue.last != .messages && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil {
-                VStack(spacing: 12) {
-                // App feedback: a small button above the + (FeedbackSheet)
-                FeedbackButton(size: 40) { store.feedback = .init(screen: path.wrappedValue.last?.feedbackName(store) ?? phoneRootName(which)) }
-                // Capture anything: one press opens the camera; say or type instead, then Sort it (SortItSheet)
-                Button { store.sortIt = .init(camera: true) } label: {
-                    Image(systemName: "camera.viewfinder")
-                        .font(.nx(.title3, .semibold))
-                        .foregroundStyle(Theme.accent)
-                        .frame(width: 46, height: 46)
-                        .background(.regularMaterial, in: Circle())
-                        .shadow(color: .black.opacity(0.15), radius: 6, y: 2)
-                }
-                .accessibilityLabel("Capture anything")
-                .accessibilityIdentifier("phone-sortit")
+            // Go's own first screen has Task and Capture as big buttons, so no + there either
+            let goRoot = which == .go && path.wrappedValue.isEmpty
+            if which != .calendar && !goRoot && path.wrappedValue.last != .claude && path.wrappedValue.last != .settings && path.wrappedValue.last != .messages && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil {
+                // one button, not three (Dec 10 2026): a tap adds a task; a hold has Capture anything (the camera), Say it, and
+                // feedback on this screen (the feedback and camera buttons stood above it on every screen; Go has them too)
                 Button { addFrom(which, path.wrappedValue.last) } label: {
                     Image(systemName: "plus")
                         .font(.nx(.title2, .semibold))
@@ -951,6 +950,15 @@ struct RootView: View {
                         .shadow(color: .black.opacity(0.2), radius: 8, y: 3)
                 }
                 .accessibilityLabel("Add a task")
+                .accessibilityIdentifier("phone-add")
+                .contextMenu {
+                    Button { store.sortIt = .init(camera: true) } label: { Label("Capture anything", systemImage: "camera.viewfinder") }
+                        .accessibilityIdentifier("phone-sortit")
+                    Button { store.sayIt = true } label: { Label("Say it", systemImage: "mic") }
+                    Button { store.feedback = .init(screen: path.wrappedValue.last?.feedbackName(store) ?? phoneRootName(which)) } label: {
+                        Label("Feedback on this screen", systemImage: "bubble.left")
+                    }
+                    .accessibilityIdentifier("feedback-button")
                 }
                 .padding(.trailing, 18)
                 .padding(.bottom, store.toast == nil ? 18 : 84)
@@ -981,9 +989,8 @@ struct RootView: View {
         switch which {
         case .today: return "Today"
         case .calendar: return "Calendar"
-        case .inbox: return "Inbox"
         case .subjects: return "Subjects"
-        case .more: return "More"
+        case .go: return "Go"
         }
     }
 
@@ -999,9 +1006,9 @@ struct RootView: View {
         switch s {
         case .today: tab = .today; todayPath = []
         case .calendar: tab = .calendar; calendarPath = []
-        case .inbox: tab = .inbox; inboxPath = []
         case .notebook, .boardSearch, .boards, .subject: tab = .subjects; subjectsPath = [s]
-        default: tab = .more; morePath = [s]
+        case .launcher: tab = .go; morePath = []
+        default: tab = .go; morePath = [s]
         }
     }
 }

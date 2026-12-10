@@ -1,4 +1,4 @@
-// covers: UITests/PhoneTourPhoneTests.swift
+// covers: Sources/Shell/PhoneGoTab.swift, Sources/Screens/PhoneLauncher.swift
 import XCTest
 
 /// A walk over the whole iPhone app (Dec 10 2026, "the iPhone app is in shambles, so many menus"): every tab, its top bar's
@@ -108,7 +108,7 @@ final class PhoneTourPhoneTests: XCTestCase {
             shot("phone-tour-\(screen)")
             walkBar(screen, tab: name) { home(name) }
             home(name)
-            scrolls(screen, times: name == "More" || name == "Subjects" ? 6 : 3)
+            scrolls(screen, times: name == "More" || name == "Go" || name == "Subjects" ? 6 : 3)
         }
     }
 
@@ -117,7 +117,7 @@ final class PhoneTourPhoneTests: XCTestCase {
         start()
         let places = ["Home", "Planner", "Tasks", "Applications", "Study", "Recordings", "Drop", "Mail", "Messages", "Inbox",
                       "Someday", "Ideas", "YouTube", "Browser", "Claude", "Habits", "Time", "Files", "Settings", "How Nexus works"]
-        let tab = app.tabBars.buttons["More"].exists ? "More" : (app.tabBars.buttons.allElementsBoundByIndex.last?.label ?? "More")
+        let tab = app.tabBars.buttons["More"].exists ? "More" : "Go"
         for p in places {
             func open() -> Bool {
                 home(tab)

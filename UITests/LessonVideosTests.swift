@@ -121,8 +121,8 @@ class LessonVideosTests: XCTestCase {
     func testLearnThisUnitAndItsVideo() {
         launch()
         if phone {
-            let more = app.tabBars.buttons["More"]
-            XCTAssertTrue(more.waitForExistence(timeout: 30), "no More tab")
+            let more = app.tabBars.buttons["Go"]
+            XCTAssertTrue(more.waitForExistence(timeout: 30), "no Go tab")
             more.tap()
         }
         tap("sidebar-Study", "no Study row")
@@ -160,8 +160,8 @@ class LessonVideosTests: XCTestCase {
     func testWatchOnTheUnitsPage() {
         launch()
         if phone {
-            let more = app.tabBars.buttons["More"]
-            XCTAssertTrue(more.waitForExistence(timeout: 30), "no More tab")
+            let more = app.tabBars.buttons["Go"]
+            XCTAssertTrue(more.waitForExistence(timeout: 30), "no Go tab")
             more.tap()
         }
         tap("sidebar-Study", "no Study row")

@@ -38,9 +38,10 @@ class GoAnywherePadTests: XCTestCase {
     /// Opens the box (the iPad's magnifier or ⌘K; the iPhone's row on Subjects) and types the words.
     func open(_ words: String, key: Bool = false) {
         if phone {
-            let tab = app.tabBars.buttons["Subjects"].firstMatch
+            // the iPhone's one box is Go's Find (Dec 10 2026; it was a row on Subjects)
+            let tab = app.tabBars.buttons["Go"].firstMatch
             if tab.waitForExistence(timeout: 5) { tab.tap() }
-            let row = app.buttons["go-anywhere-row"].firstMatch
+            let row = app.buttons["launch-search"].firstMatch
             // a page the last pick pushed covers the tab's list: back to it
             var backs = 0
             while !row.waitForExistence(timeout: 2) && backs < 3 {
@@ -48,7 +49,7 @@ class GoAnywherePadTests: XCTestCase {
                 if back.exists { back.tap() }
                 backs += 1
             }
-            XCTAssertTrue(row.waitForExistence(timeout: 8), "no Go anywhere row on Subjects")
+            XCTAssertTrue(row.waitForExistence(timeout: 8), "no Find on Go")
             row.tap()
         } else if key {
             app.typeKey("k", modifierFlags: .command)

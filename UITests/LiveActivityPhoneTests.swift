@@ -35,7 +35,7 @@ final class LiveActivityPhoneTests: XCTestCase {
 
     /// A row of More (Settings, Recordings), scrolled to.
     func openMoreRow(_ name: String) {
-        app.tabBars.buttons["More"].tap()
+        app.tabBars.buttons["Go"].tap()
         let row = app.buttons[name].firstMatch
         var tries = 0
         while !(row.exists && row.isHittable) && tries < 8 { app.collectionViews.firstMatch.swipeUp(); tries += 1 }
@@ -101,7 +101,7 @@ final class LiveActivityPhoneTests: XCTestCase {
         sleep(4)
         shot("live-3-island-timer")
         app.activate()
-        XCTAssertTrue(app.tabBars.buttons["More"].waitForExistence(timeout: 15), "Nexus didn't come back")
+        XCTAssertTrue(app.tabBars.buttons["Go"].waitForExistence(timeout: 15), "Nexus didn't come back")
         openMoreRow("Settings")
         _ = liveStatus()
         printLog("back from the home screen")
@@ -159,7 +159,7 @@ final class LiveActivityPhoneTests: XCTestCase {
         XCUIDevice.shared.press(.home)
         sleep(1)
         app.activate()
-        XCTAssertTrue(app.tabBars.buttons["More"].waitForExistence(timeout: 15), "Nexus didn't come back")
+        XCTAssertTrue(app.tabBars.buttons["Go"].waitForExistence(timeout: 15), "Nexus didn't come back")
         sleep(2)
         if found {
             let pill = app.buttons["Stop the timer"].firstMatch
@@ -201,7 +201,7 @@ final class LiveActivityPhoneTests: XCTestCase {
             XCUIDevice.shared.press(.home)
             sleep(1)
             app.activate()
-            XCTAssertTrue(app.tabBars.buttons["More"].waitForExistence(timeout: 15), "Nexus didn't come back")
+            XCTAssertTrue(app.tabBars.buttons["Go"].waitForExistence(timeout: 15), "Nexus didn't come back")
             let pill = app.buttons["Stop the timer"].firstMatch
             XCTAssertTrue(pill.waitForExistence(timeout: 15), "Start on the Lock Screen didn't start the timer")
             openMoreRow("Settings")

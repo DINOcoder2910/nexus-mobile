@@ -179,8 +179,7 @@ struct Sidebar: View {
     private var sections: some View {
         if showsFind {
             Section {
-                // the iPhone's one box (the iPad has ⌘K and the magnifier over the list): anywhere, not only notebooks
-                if subjectsTab { goAnywhereRow }
+                // the iPhone's one box is Go's Find now (Dec 10 2026: two search boxes stood on top of Subjects)
                 findField
             }
         }
@@ -270,7 +269,8 @@ struct Sidebar: View {
             }
         }
 
-        if !subjectsTab, s.isDataFolder {
+        // the boards opened lately: the iPad's sidebar and the iPhone's Subjects tab (they were at the foot of More's long list)
+        if s.isDataFolder {
             let pins = Set(pinnedPaths)
             let recent = RecentBoards.list(store.folder).filter { !pins.contains($0) }
             if !recent.isEmpty {
@@ -436,26 +436,6 @@ struct Sidebar: View {
     }
 
     /// "Find a notebook or board": every notebook and board by its name (and where it sits), as you type.
-    /// The iPhone's Go anywhere: looks like a search field, opens the one box (GoAnywhereSheet).
-    private var goAnywhereRow: some View {
-        Button { store.goAnywhere = true } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").font(.nx(.subheadline)).foregroundStyle(Kit.ink)
-                Text("Go anywhere, capture, ask Claude").font(.nx(.body)).foregroundStyle(Kit.ink)
-                Spacer(minLength: 4)
-                Image(systemName: "sparkles").font(.nx(.caption)).foregroundStyle(Kit.muted)
-            }
-            .padding(.horizontal, 10)
-            .frame(minHeight: 40)
-            .background(Kit.accentWash, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("go-anywhere-row")
-        .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
-        .listRowBackground(Color.clear)
-    }
-
     private var findField: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
