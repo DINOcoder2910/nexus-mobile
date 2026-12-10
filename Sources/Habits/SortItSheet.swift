@@ -5,11 +5,15 @@ import NexusCore
 /// Capture anything on the iPhone and iPad (the laptop's Capture › Sort it, nexus `desktop/src/brain/sortit.ts`): take a photo, say
 /// or type anything, press Sort it, and Nexus files it. The thing is kept in the Brain first (`brainCapture`, the photo always stays
 /// there), Claude reads it (`captureSort`, a job, through this app's Claude), and the backend files each part (`captureApply`): a
-/// task under its class with its day, an idea, the photo into a class's Files, or a note kept in the Brain. One Undo takes it all
+/// task under its class with its day, an idea, the photo into a class's Files, a project's log, an event on the calendar, a job for
+/// Claude Code on the Roadmap, a change for Claude (kept in the Brain), or a note kept in the Brain. One Undo takes it all
 /// back (`captureUndo`). Opened from the iPhone's camera button over the +, Go anywhere, and the "Capture anything in Nexus"
 /// shortcut (the Action button). With -NexusClaudeDemo the plan is a made-up one and Claude is never called.
 struct SortItSheet: View {
     var camera = false
+    /// a meeting's or class's Capture: the recording it is kept with too (nexus sortit.rs `recording`)
+    var recording: String? = nil
+    var recordingTitle: String = ""
     @Environment(NexusStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var said = ""
@@ -52,6 +56,14 @@ struct SortItSheet: View {
                                 .buttonStyle(.bordered)
                                 .accessibilityIdentifier("sortit-camera")
                         }
+                        if ScanCamera.isSupported {
+                            Button {
+                                typing = false
+                                ScanCamera.present(from: nil) { pages in if let page = Self.stitch(pages) { photo = page } }
+                            } label: { Label("Scan", systemImage: "doc.viewfinder") }
+                                .buttonStyle(.bordered)
+                                .accessibilityIdentifier("sortit-scan")
+                        }
                         PhotosPicker(selection: $picked, matching: .images) { Label("Library", systemImage: "photo") }
                             .buttonStyle(.bordered)
                             .accessibilityIdentifier("sortit-library")
@@ -75,7 +87,8 @@ struct SortItSheet: View {
                             .accessibilityIdentifier("sortit-go")
                     }
                 } footer: {
-                    Text("Claude reads it and files each part: a task under its class with its day, an idea, a class's Files, or your Brain. A photo always stays in your Brain too.")
+                    Text(recording == nil ? footerWords : footerWords + " It is kept with “\(recordingTitle)” too, so its page shows it and Claude reads it with the recording.")
+                        .accessibilityIdentifier(recording == nil ? "sortit-footer" : "sortit-meeting")
                 }
                 if let problem {
                     Section { Text(problem).foregroundStyle(Theme.late).accessibilityIdentifier("sortit-problem") }
@@ -95,7 +108,7 @@ struct SortItSheet: View {
                     } header: { SectionTitle(title: undone ? "Taken back" : "Filed") }
                 }
             }
-            .navigationTitle("Capture anything")
+            .navigationTitle(recording == nil ? "Capture anything" : "Capture for \(recordingTitle)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -133,6 +146,9 @@ struct SortItSheet: View {
     static func icon(_ line: String) -> String {
         if line.hasPrefix("Task") { return "checkmark.circle" }
         if line.hasPrefix("Idea") { return "lightbulb" }
+        if line.hasPrefix("Event") { return "calendar" }
+        if line.hasPrefix("For Claude") { return "sparkles" }
+        if line.hasPrefix("Kept with") { return "waveform" }
         if line.hasPrefix("Kept") { return "brain" }
         return "folder"
     }
@@ -176,12 +192,35 @@ struct SortItSheet: View {
         working = true
         problem = nil
         defer { working = false }
-        let folder = store.folder
+        let r = await Self.run(words: words, photo: photo, voice: spoke, folder: store.folder, recording: recording)
+        store.reload()
+        say = r.say
+        filed = r.filed
+        undo = r.undo
+        problem = r.problem
+    }
+
+    /// What one Sort it did: shared by this sheet and the Add sheet (CaptureSheet), which sorts every line by default.
+    struct Outcome {
+        var keptId: String?
+        var say = ""
+        var filed: [String] = []
+        var undo: JSONValue?
+        /// changes to what is there already, for Claude (kept in the Brain meanwhile)
+        var rest = ""
+        var problem: String?
+        /// Claude sorted it (false: kept in the Brain only, or not even that)
+        var sorted = false
+    }
+
+    /// Keep it in the Brain, let Claude sort it, file each part; the photo always stays in the Brain.
+    static func run(words: String, photo: UIImage?, voice: Bool, folder: URL, recording: String? = nil) async -> Outcome {
+        var out = Outcome()
         var keep: [(String, JSONValue)] = [("from", .string(Device.isPhone ? "iphone" : "ipad"))]
         if !words.isEmpty { keep.append(("text", .string(words))) }
-        if let photo, let data = Self.jpeg(photo) {
+        if let photo, let data = jpeg(photo) {
             keep.append(("photo", .string(data.base64EncodedString())))
-        } else if spoke {
+        } else if voice {
             keep.append(("kind", .string("voice")))
         }
         let kept: JSONValue
@@ -189,25 +228,31 @@ struct SortItSheet: View {
             let k = keep
             kept = try await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call("brainCapture", k, folder: folder) }.value
         } catch {
-            problem = "Couldn't keep it: \(error.localizedDescription)"
-            return
+            out.problem = "Couldn't keep it: \(error.localizedDescription)"
+            return out
         }
-        guard let id = kept["id"]?.string else { problem = "Couldn't keep it."; return }
+        guard let id = kept["id"]?.string else { out.problem = "Couldn't keep it."; return out }
+        out.keptId = id
+        let keptLine = "Kept: \(kept["title"]?.string ?? "in your Brain")"
         do {
-            let plan = try await Self.plan(id: id, words: words, folder: folder)
+            let plan = try await Self.plan(id: id, words: words, folder: folder, recording: recording)
+            var apply: [(String, JSONValue)] = [("id", .string(id)), ("plan", .string(plan))]
+            if let recording { apply.append(("recording", .string(recording))) }
+            let args = apply
             let r = try await Task.detached(priority: .userInitiated) {
-                try SharedBackend.shared.call("captureApply", [("id", .string(id)), ("plan", .string(plan))], folder: folder)
+                try SharedBackend.shared.call("captureApply", args, folder: folder)
             }.value
-            say = r["say"]?.string ?? ""
-            filed = (r["done"]?.array ?? []).map(Self.line)
-            if filed.isEmpty { filed = ["Kept: \(kept["title"]?.string ?? "in your Brain")"] }
-            undo = r["undo"]
-            store.reload()
+            out.say = r["say"]?.string ?? ""
+            out.filed = (r["done"]?.array ?? []).map(Self.line)
+            if out.filed.isEmpty { out.filed = [keptLine] }
+            out.undo = r["undo"]
+            out.rest = r["rest"]?.string ?? ""
+            out.sorted = true
         } catch {
-            store.reload()
-            filed = ["Kept: \(kept["title"]?.string ?? "in your Brain")"]
-            problem = "Kept in your Brain; Claude couldn't sort it just now (\(error.localizedDescription))."
+            out.filed = [keptLine]
+            out.problem = "Kept in your Brain; Claude couldn't sort it just now (\(error.localizedDescription))."
         }
+        return out
     }
 
     private func takeBack() async {
@@ -221,14 +266,17 @@ struct SortItSheet: View {
     }
 
     /// Claude's plan for the kept thing: the backend's captureSort job, asked after every second until it is done.
-    static func plan(id: String, words: String, folder: URL) async throws -> String {
+    static func plan(id: String, words: String, folder: URL, recording: String? = nil) async throws -> String {
         if ClaudeDemo.active {
             let line = words.isEmpty ? "Worksheet by fri" : words
             let quoted = line.replacingOccurrences(of: "\\", with: "").replacingOccurrences(of: "\"", with: "")
             return "{\"say\": \"One thing to do.\", \"items\": [{\"place\": \"task\", \"line\": \"\(quoted)\", \"subject\": \"\"}]}"
         }
         BackendClaude.install()
-        let started = try await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call("captureSort", [("id", .string(id))], folder: folder) }.value
+        var ask: [(String, JSONValue)] = [("id", .string(id))]
+        if let recording { ask.append(("recording", .string(recording))) }
+        let sortArgs = ask
+        let started = try await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call("captureSort", sortArgs, folder: folder) }.value
         guard let job = started["job"] else { return started["text"]?.string ?? "" }
         for _ in 0..<180 {
             try await Task.sleep(for: .seconds(1))
@@ -246,7 +294,38 @@ struct SortItSheet: View {
         case "task": return place.isEmpty ? "Task: \(title)" : "Task: \(title) (\(place))"
         case "idea": return "Idea: \(title)"
         case "file", "project": return "\(title) into \(place)"
+        case "event": return place.isEmpty ? "Event: \(title)" : "Event: \(title) (\(place))"
+        case "change": return "For Claude: \(title)"
+        case "build": return "For Claude Code: \(title)"
+        case "meeting": return "Kept with \(place)"
         default: return "Kept: \(title)"
+        }
+    }
+
+    private var footerWords: String {
+        "Claude reads it and files each part: a task, an event, an idea, a class's Files, a project's log, a job for Claude Code, or your Brain. A photo always stays in your Brain too."
+    }
+
+    /// Scanned pages as one picture, one under the other (the first four; jpeg() makes it small enough to send).
+    static func stitch(_ pages: [UIImage]) -> UIImage? {
+        let some = Array(pages.prefix(4))
+        guard let first = some.first else { return nil }
+        if some.count == 1 { return first }
+        let width: CGFloat = first.size.width
+        var height: CGFloat = 0
+        for p in some {
+            let h: CGFloat = p.size.height * width / max(p.size.width, 1)
+            height += h
+        }
+        let format = UIGraphicsImageRendererFormat.default()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: CGSize(width: width, height: height), format: format).image { _ in
+            var y: CGFloat = 0
+            for p in some {
+                let h: CGFloat = p.size.height * width / max(p.size.width, 1)
+                p.draw(in: CGRect(x: 0, y: y, width: width, height: h))
+                y += h
+            }
         }
     }
 
