@@ -8,6 +8,7 @@ set -e
 nexus="${1:-../nexus}"
 here="$(cd "$(dirname "$0")/../.." && pwd)"
 cp "$nexus/docs/features.json" "$here/Resources/Tools/guide/features.json"
+cp "$nexus/docs/flowmap.json" "$here/Resources/Tools/guide/flowmap.json"
 echo "copied $(grep -c '"id":' "$here/Resources/Tools/guide/features.json") features"
 node "$here/tools/viewmap/laptop.mjs" "$nexus" "$here/Resources/Tools/guide/viewmap-laptop.json"
 node "$here/tools/viewmap/gen.mjs"

@@ -5,7 +5,7 @@
 name: View map
 on:
   pull_request:
-    paths: ['Sources/**', 'tools/viewmap/**', 'Resources/Tools/guide/viewmap.json', '.github/workflows/viewmap.yml']
+    paths: ['Sources/**', 'Widgets/**', 'tools/viewmap/**', 'tools/flowmap/**', 'Resources/Tools/guide/viewmap.json', 'Resources/Tools/guide/flowmap.json', '.github/workflows/viewmap.yml']
 permissions:
   contents: read
 jobs:
@@ -18,3 +18,5 @@ jobs:
         run: node tools/viewmap/gen.mjs --check
       - name: The committed map is current (else run node tools/viewmap/gen.mjs and commit)
         run: node tools/viewmap/gen.mjs --stale
+      - name: Every way in is on the flow map (else add its row to nexus docs/flowmap.json and run tools/features/copy.sh)
+        run: node tools/flowmap/check.mjs
