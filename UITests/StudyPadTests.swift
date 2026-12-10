@@ -69,7 +69,9 @@ final class StudyPadTests: XCTestCase {
         // up from there no longer reached the tools (train 10 run 1 "no vsepr row", the tree held only units, practice and bank)
         while !e.exists && tries < 10 { l.swipeDown(); tries += 1 }
         tries = 0
-        while !(e.exists && e.isHittable) && tries < 8 { l.swipeUp(); tries += 1 }
+        // a row that is there but not hittable yet (the sidebar still settling after the sample data) is waited for, not swiped
+        // away: train 10 run 2 swiped the sidebar to its foot from a Study row that was on screen ("no Study row")
+        while !(e.exists && e.isHittable) && tries < 8 { if e.exists { sleep(1) } else { l.swipeUp() }; tries += 1 }
         XCTAssertTrue(e.waitForExistence(timeout: 5), why)
         e.tap()
     }
