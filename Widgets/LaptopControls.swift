@@ -58,3 +58,17 @@ struct RingLaptopControl: ControlWidget {
         .description("Rings your laptop until you press Stop there.")
     }
 }
+
+/// Go: Nexus opens on its launch grid (Control Center, the Lock Screen, the Action button).
+@available(iOS 18.0, *)
+struct GoControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "app.nexus.mobile.control.go") {
+            ControlWidgetButton(action: OpenGoIntent()) {
+                Label("Nexus Go", systemImage: "square.grid.2x2")
+            }
+        }
+        .displayName("Nexus Go")
+        .description("Opens Nexus on Go: capture, a task, say it, find, and every place.")
+    }
+}

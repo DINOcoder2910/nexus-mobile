@@ -81,3 +81,20 @@ struct RingLaptopFromControlIntent: AppIntent {
         #endif
     }
 }
+
+/// Go, the launch grid: from Control Center, the Lock Screen, the Action button or the Shortcuts app (GoControl).
+struct OpenGoIntent: AppIntent {
+    static let title: LocalizedStringResource = "Open Nexus Go"
+    static let description = IntentDescription("Opens Nexus on Go: capture, a task, say it, find, and a tile for every place.")
+    static let openAppWhenRun = true
+
+    init() {}
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        #if !NEXUS_WIDGET
+        WindowRouter.shared.go = true
+        #endif
+        return .result()
+    }
+}
