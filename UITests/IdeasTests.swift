@@ -229,38 +229,6 @@ final class IdeasTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["atlas.runs.g14"].firstMatch.exists, "no G14 group")
         shot("ideas-ipad-atlas-runs-light")
     }
-}
-
-/// The iPhone: Ideas is in More (the sidebar as a list).
-final class IdeasPhoneTests: XCTestCase {
-    /// Roadmap on the iPhone: the asks at the top of Ideas, the question waiting on him with its box.
-    func testRoadmapPhone() throws {
-        guard UIDevice.current.userInterfaceIdiom == .phone else { throw XCTSkip("iPhone only") }
-        continueAfterFailure = false
-        let app = XCUIApplication()
-        app.launchArguments = ["-NexusTestIdeas", "-NexusTestRoadmap"]
-        app.launch()
-        let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 10) { sample.tap() }
-        let more = app.tabBars.buttons["More"].firstMatch
-        XCTAssertTrue(more.waitForExistence(timeout: 15))
-        more.tap()
-        let row = app.staticTexts["Ideas"].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "no Ideas row in More")
-        row.tap()
-        let line = app.staticTexts["roadmap.line"].firstMatch
-        XCTAssertTrue(line.waitForExistence(timeout: 15), "no Roadmap at the top")
-        XCTAssertEqual(line.label, "6 open asks: 1 waits on you, 2 with nobody on them, 1 ready to ship")
-        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = "roadmap-phone"; a.lifetime = .keepAlways; add(a)
-        print("UISTEP \(Date().timeIntervalSince1970) roadmap-phone")
-        // Status above it, opened: the same sections as the laptop's
-        let status = app.buttons["roadmap.status"].firstMatch
-        XCTAssertTrue(status.waitForExistence(timeout: 5), "no Status at the top")
-        status.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["roadmap.status.sec.queued"].firstMatch.waitForExistence(timeout: 5), "Status didn't open")
-        let s = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); s.name = "roadmap-status-phone"; s.lifetime = .keepAlways; add(s)
-        print("UISTEP \(Date().timeIntervalSince1970) roadmap-status-phone")
-    }
 
     /// Status at the top of Roadmap (RoadmapStatus, AskStatus): the asks as a status reply, one line, open for the sections in a status
     /// reply's order (the queued one with its run and landing time, waiting on you last); a row goes to its ask in the list.
@@ -295,6 +263,38 @@ final class IdeasPhoneTests: XCTestCase {
         status.tap()
         XCTAssertTrue(app.descendants(matching: .any)["roadmap.status.sec.needs"].firstMatch.waitForExistence(timeout: 5))
         shot("roadmap-status-ipad-dark")
+    }
+}
+
+/// The iPhone: Ideas is in More (the sidebar as a list).
+final class IdeasPhoneTests: XCTestCase {
+    /// Roadmap on the iPhone: the asks at the top of Ideas, the question waiting on him with its box.
+    func testRoadmapPhone() throws {
+        guard UIDevice.current.userInterfaceIdiom == .phone else { throw XCTSkip("iPhone only") }
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-NexusTestIdeas", "-NexusTestRoadmap"]
+        app.launch()
+        let sample = app.buttons["Try with sample data"]
+        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        let more = app.tabBars.buttons["More"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 15))
+        more.tap()
+        let row = app.staticTexts["Ideas"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "no Ideas row in More")
+        row.tap()
+        let line = app.staticTexts["roadmap.line"].firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 15), "no Roadmap at the top")
+        XCTAssertEqual(line.label, "6 open asks: 1 waits on you, 2 with nobody on them, 1 ready to ship")
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = "roadmap-phone"; a.lifetime = .keepAlways; add(a)
+        print("UISTEP \(Date().timeIntervalSince1970) roadmap-phone")
+        // Status above it, opened: the same sections as the laptop's
+        let status = app.buttons["roadmap.status"].firstMatch
+        XCTAssertTrue(status.waitForExistence(timeout: 5), "no Status at the top")
+        status.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["roadmap.status.sec.queued"].firstMatch.waitForExistence(timeout: 5), "Status didn't open")
+        let s = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); s.name = "roadmap-status-phone"; s.lifetime = .keepAlways; add(s)
+        print("UISTEP \(Date().timeIntervalSince1970) roadmap-status-phone")
     }
 
     func testIdeasPhone() throws {
