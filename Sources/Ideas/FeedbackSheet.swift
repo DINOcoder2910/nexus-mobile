@@ -226,6 +226,7 @@ extension Screen {
         case .habits: return "Habits"
         case .notices: return "Notifications"
         case .history: return "History"
+        case .money: return "Money"
         case .browser: return "Browser"
         case .studyPage(let w): return ws(w) + " › Study"
         case .oralPage(let w): return ws(w) + " › Oral"

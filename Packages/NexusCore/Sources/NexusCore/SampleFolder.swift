@@ -69,6 +69,11 @@ public enum SampleFolder {
                 """,
             "projects/group.yaml": "label: Projects\norder: 2\nkind: project\n",
             "projects/nexus/workstream.yaml": "id: nexus\nname: Nexus\ncolor: violet\nstatus: active\n",
+            // Money ideas (Money › What to do now, backend money.rs): its brief's Pending ideas become the streams at Set up, and a
+            // link thrown into capture waits to be weighed
+            "projects/money-ideas/workstream.yaml": "id: money-ideas\nname: Money ideas\ncolor: green\nstatus: active\nstage: idea\n",
+            "projects/money-ideas/notes.md": "# Money ideas\n\n## Goal\n\nEarn online with Claude doing most of the work.\n\n## Pending ideas\n\n**Go**\n1. Websites for shops you know: a site and monthly updates.\n2. Study packs for younger students (sold online).\n\n**Bets (later)**\n- Chrome extension with a paid tier\n",
+            "projects/money-ideas/\(today) A video on templates for dentists.md": "*idea · you*\n\nhttps://youtu.be/sample a video on selling Notion templates to dentists\n",
             // Applications: two schools applying, a UC campus with its questions picked, one being considered, the overview and the Common App
             "applications/group.yaml": "label: Applications\norder: 3\nkind: school\ndefault: overview\n",
             "applications/overview/workstream.yaml": "id: overview\nname: Applications overview\nkind: project\nstatus: active\ninternal_rule: {for: \(d(20)), date: \(d(13))}\n",
