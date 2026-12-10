@@ -1,0 +1,22 @@
+# The View map's iPad and iPhone half (How Nexus works › View map): tools/viewmap/gen.mjs reads every screen from the Swift and
+# writes Resources/Tools/guide/viewmap.json. On every pull request it checks that every screen can be placed and that the committed
+# file is what the code says now, so a merge to main always carries a current map (fix: `node tools/viewmap/gen.mjs`, commit). It
+# never pushes to main itself: only a merge he OKs does. A Linux runner: free on this public repo, no Mac.
+name: View map
+on:
+  pull_request:
+    paths: ['Sources/**', 'Widgets/**', 'tools/viewmap/**', 'tools/flowmap/**', 'Resources/Tools/guide/viewmap.json', 'Resources/Tools/guide/flowmap.json', '.github/workflows/viewmap.yml']
+permissions:
+  contents: read
+jobs:
+  map:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Every screen can be placed
+        run: node tools/viewmap/gen.mjs --check
+      - name: The committed map is current (else run node tools/viewmap/gen.mjs and commit)
+        run: node tools/viewmap/gen.mjs --stale
+      - name: Every way in is on the flow map (else add its row to nexus docs/flowmap.json and run tools/features/copy.sh)
+        run: node tools/flowmap/check.mjs

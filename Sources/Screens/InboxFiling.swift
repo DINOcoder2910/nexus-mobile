@@ -6,15 +6,21 @@ import NexusCore
 /// Inbox page gets "File N where they point". Each is one edit with Undo on the bar.
 @MainActor
 enum InboxFiling {
-    /// The subject a task's title points at, or nil (the laptop's `guess_for`).
+    /// The subject a task's title points at (the laptop's `guess_for`), else To sort's second guess: the subject whose own tasks
+    /// share its telling words (the laptop's home.rs `like_guess`, read through the shared backend's `inbox`), or nil.
     static func guess(_ t: NexusTask, store: NexusStore) -> Workstream? {
         let s = store.snapshot
         let p = CaptureParse.parseLine(t.title, in: s, today: store.today, plan: nil, commands: false)
-        guard p.kind == .task else { return nil }
-        let l = CaptureParse.land(p, in: s)
-        guard l.how == .tag || l.how == .words else { return nil }
-        return l.workstream
+        if p.kind == .task {
+            let l = CaptureParse.land(p, in: s)
+            if l.how == .tag || l.how == .words, let w = l.workstream { return w }
+        }
+        guard t.hasId, let like = InboxGuesses.shared.like[t.id] else { return nil }
+        return store.workstream(like.ws)
     }
+
+    /// The task most like it, when the guess came from like tasks ("like “Common App portal login”").
+    static func like(_ t: NexusTask) -> String? { InboxGuesses.shared.like[t.id]?.example }
 
     /// Every subject that isn't parked, in the sidebar's order.
     static func subjects(_ s: Snapshot) -> [Workstream] {
@@ -60,6 +66,7 @@ struct InboxFileControls: View {
                 .controlSize(.small)
                 .accessibilityIdentifier("inbox-file")
                 .accessibilityLabel("File in \(w.name)")
+                .help(InboxFiling.like(task).map { "Best guess: \(w.name) has “\($0)”" } ?? "Its words point at \(w.name)")
             }
             Menu {
                 Section("Move to") {

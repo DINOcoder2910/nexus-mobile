@@ -55,12 +55,20 @@ final class HomeLookTests: XCTestCase {
     func radar() {
         let card = app.descendants(matching: .any)["home-radar"].firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 15), "Home has no To confirm")
+        // one thing, one task: the mail's chemistry final is the starred task he has, so it is linked (said once) and not asked;
+        // the worksheet may be the sample's Redox worksheet, so it offers Link to
+        let linked = app.descendants(matching: .any)["home-radar-linked"].firstMatch
+        XCTAssertTrue(linked.waitForExistence(timeout: 10), "the linked final isn't said on Home")
+        XCTAssertFalse(app.descendants(matching: .any)["home-radar-mail|radar2|s1"].exists, "the final is asked although it is a task he has")
+        XCTAssertTrue(app.buttons["home-radar-link-mail|radar1|s1"].firstMatch.exists, "no Link to on the worksheet")
         let add = app.buttons["home-radar-add-mail|radar1|s1"].firstMatch
         for _ in 0..<6 where !add.isHittable { app.swipeUp(); sleep(1) }
         for _ in 0..<6 where !add.isHittable { app.swipeDown(); sleep(1) }
         XCTAssertTrue(app.descendants(matching: .any)["home-radar-whatsapp|maths|w1"].exists, "the class group's test isn't in To confirm")
         sleep(1)
         shot("home-radar-light")
+        for _ in 0..<6 where !linked.isHittable { app.swipeDown(); sleep(1) }
+        shot("home-radar-linked")
         add.tap()
         XCTAssertTrue(add.waitForNonExistence(timeout: 10), "the added worksheet stays in To confirm")
         let dismiss = app.buttons["home-radar-dismiss-whatsapp|maths|w1"].firstMatch

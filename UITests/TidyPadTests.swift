@@ -1,0 +1,76 @@
+// covers: Sources/Screens/{TidyView,TasksView}.swift, Sources/Ideas/{IdeasView,IdeasModel}.swift
+import XCTest
+
+/// Tidy up on the iPad (Dec 10 2026, the laptop's Tidy.tsx; backend tidy.rs): a review, never a sort. On Tasks (-NexusTestTidy:
+/// TidyView.write adds the Physics HW sheet a second time and a quiz whose day went by) it suggests the merge and the tick, Merge
+/// with Undo on the bar; on Roadmap (with -NexusTestRoadmap, IdeasModel.roadmapAsks adds the phone-remote ask twice) the same ask
+/// twice. Screenshots "pad-tidy-…" are printed in the UI check log. Skips itself on the iPhone.
+final class TidyPadTests: XCTestCase {
+    var app = XCUIApplication()
+
+    override func setUpWithError() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom != .pad, "iPad only")
+        continueAfterFailure = true
+        XCUIDevice.shared.orientation = .landscapeLeft
+    }
+
+    func shot(_ name: String) {
+        print("UISTEP \(Date().timeIntervalSince1970) \(name)")
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.name = name
+        a.lifetime = .keepAlways
+        add(a)
+    }
+
+    func el(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
+
+    func launch(_ extra: [String]) {
+        app = XCUIApplication()
+        app.launchArguments = ["-NexusTestTidy"] + extra
+        app.launch()
+        // a cold simulator can drop the first tap (docs/ci-lessons.md, Nov 22)
+        let sample = app.buttons["Try with sample data"]
+        if sample.waitForExistence(timeout: 20) {
+            sample.tap()
+            if sample.waitForExistence(timeout: 3) { sample.tap() }
+        }
+        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+    }
+
+    func testTidyUpTasks() {
+        launch([])
+        XCTAssertTrue(el("today-list").waitForExistence(timeout: 20), "Today isn't up")
+        let row = app.staticTexts["Tasks"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 20), "the sidebar isn't up")
+        row.tap()
+        let tidy = el("tasks-tidy")
+        XCTAssertTrue(tidy.waitForExistence(timeout: 15), "no Tidy up on Tasks")
+        tidy.tap()
+        let twice = el("tidy-row-duplicate")
+        XCTAssertTrue(twice.waitForExistence(timeout: 20), "Tidy up doesn't name the Physics HW sheet twice")
+        XCTAssertTrue(el("tidy-row-done").waitForExistence(timeout: 5), "Tidy up doesn't offer to tick off the quiz whose day went by")
+        shot("pad-tidy-tasks")
+        twice.buttons["tidy-accept"].firstMatch.tap()
+        // the Undo bar goes after a few seconds: tap it first, then look (docs/ci-lessons.md, the Look-alikes test)
+        let undo = app.buttons["Undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 4), "no Undo bar after Merge")
+        shot("pad-tidy-merged")
+        undo.tap()
+        el("tidy-close").tap()
+    }
+
+    func testTidyUpRoadmap() {
+        launch(["-NexusTestIdeas", "-NexusTestRoadmap"])
+        let side = app.buttons["sidebar-Ideas"].firstMatch
+        XCTAssertTrue(side.waitForExistence(timeout: 20), "no Ideas in the sidebar")
+        side.tap()
+        let tidy = el("ideas-tidy")
+        XCTAssertTrue(tidy.waitForExistence(timeout: 15), "no Tidy up on Roadmap")
+        tidy.tap()
+        let twice = el("tidy-row-duplicate")
+        XCTAssertTrue(twice.waitForExistence(timeout: 20), "Tidy up doesn't name the phone-remote ask twice")
+        shot("pad-tidy-roadmap")
+        el("tidy-close").tap()
+    }
+}

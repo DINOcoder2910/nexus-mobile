@@ -30,7 +30,8 @@ struct SettingsView: View {
         static let live = "live activity activities lock screen dynamic island timer"
         static let widgets = "widgets home screen"
         static let about = "about version day starts midnight hour install expires reinstall sideloadly"
-        static let all = [actions, folder, shortcuts, notes, sync, laptop, calendar, reminders, share, claude, duet, usage, chat, tutor, recordings, live, widgets, about]
+        static let smarthome = "smart home lights light wipro tuya smart life alexa echo wake-up wake schedule bulb"
+        static let all = [actions, smarthome, folder, shortcuts, notes, sync, laptop, calendar, reminders, share, claude, duet, usage, chat, tutor, recordings, live, widgets, about]
     }
     private func shows(_ words: String) -> Bool {
         let q = find.lowercased().split(separator: " ")
@@ -40,11 +41,11 @@ struct SettingsView: View {
     var body: some View {
         let s = store.snapshot
         Form {
-            if shows(W.actions) { Section {
-                NavigationLink { ActionsView() } label: { Label("Actions", systemImage: "arrow.uturn.backward.circle") }
-                    .accessibilityIdentifier("settings-actions")
+            if shows(W.smarthome) { Section {
+                NavigationLink { SmartHomeView() } label: { Label("Smart home", systemImage: "lightbulb") }
+                    .accessibilityIdentifier("settings-smarthome")
             } footer: {
-                Text("What you did on any device (a tick, a question's Done or Hard…) and what Claude did, each with Undo.")
+                Text("Your lights on your home Wi-Fi, schedules and the wake-up light, through the G14.")
             } }
 
             if shows(W.folder) { Section {
@@ -99,7 +100,13 @@ struct SettingsView: View {
 
             if shows(W.claude) { ClaudeSettings() }
 
-            if shows(W.duet) { DuetChangesSection() }
+            // What Claude did and your Actions moved out of Settings into History (Dec 10 2026): one line here opens it on Claude
+            if shows(W.duet) || shows(W.actions) { Section {
+                NavigationLink { ActionsView(start: .claude) } label: { Label("What Claude did", systemImage: "clock.arrow.circlepath") }
+                    .accessibilityIdentifier("settings-history")
+            } footer: {
+                Text("Every change a Claude made, beside yours and each Nexus update, is in History (the sidebar; More on the iPhone), each with Undo.")
+            } }
 
             if shows(W.usage) { UsageSettings() }
 

@@ -6,6 +6,9 @@ import NexusCore
 /// Calendar on it), the guide's paragraphs, and two verbs at the foot: Capture "…" (a task or an idea, filed by its words) and Ask
 /// Claude "…". A leading + only captures, a leading ? only asks. Ranking and verbs are the laptop's (NexusCore GoAnywhere).
 /// With a keyboard: ↑ ↓ move, ↩ opens, esc closes.
+/// A feature's name typed whole (capture, tasks, today, timer, ideas: NexusCore GoAnywhere.Feature) lights up with Tab: Tab (or a tap
+/// on its row) goes into it, and the box does it right there, the laptop's Alt+Space launcher way (add the task as the capture box
+/// reads it, tick today's tasks off, start or stop a timer, add an idea). Backspace on an empty field, or esc, comes back out.
 struct GoAnywhereSheet: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -16,6 +19,10 @@ struct GoAnywhereSheet: View {
 
     @State private var query = ""
     @State private var hi = 0
+    /// The feature the box is inside (a name and Tab): it does the thing right here.
+    @State private var feature: GoAnywhere.Feature?
+    /// What was just done inside a feature (today's ticks stay in the box, one after another).
+    @State private var did: String?
     /// Every notebook and board, read once as the box opens (off the main thread).
     @State private var boards: [NotebookFind.Entry] = []
     /// The ideas (nexus-ideas.yaml), read once as the box opens.
@@ -60,6 +67,14 @@ struct GoAnywhereSheet: View {
         /// an earlier conversation on this device (taken back up) or a laptop Claude chat (read)
         case earlierChat(UUID)
         case laptopChat(String)
+        /// a feature, done right here (a name and Tab)
+        case enterFeature(GoAnywhere.Feature)
+        case addTask(String)
+        case addIdea(String)
+        case tick(String)
+        case startTimer(String, Int?, String?)
+        case startTaskTimer(String, Int?)
+        case stopTimer
     }
 
     struct Item: Identifiable {
@@ -136,7 +151,21 @@ struct GoAnywhereSheet: View {
     private func field(_ shown: [Item]) -> some View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass").font(.nx(.title3)).foregroundStyle(Kit.muted)
-            TextField("Go anywhere, capture, or ask Claude", text: $query)
+            if let f = feature {
+                Button { leaveFeature() } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: f.icon).font(.nx(.caption))
+                        Text(f.name).font(.nx(.subheadline)).fontWeight(.semibold)
+                    }
+                    .foregroundStyle(Theme.accent)
+                    .padding(.horizontal, 10).padding(.vertical, 4)
+                    .background(Kit.accentWash, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Leave \(f.name)")
+                .accessibilityIdentifier("go-feature")
+            }
+            TextField(feature?.hint ?? "Go anywhere, capture, or ask Claude", text: $query)
                 .font(.nx(.title3))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -148,10 +177,37 @@ struct GoAnywhereSheet: View {
                     return .handled
                 }
                 .onKeyPress(.escape) {
-                    dismiss()
+                    if feature != nil && !query.isEmpty { query = "" } else if feature != nil { leaveFeature() } else { dismiss() }
+                    return .handled
+                }
+                // a feature's name, then Tab: into it
+                .onKeyPress(.tab) {
+                    guard feature == nil, let f = GoAnywhere.feature(query) else { return .ignored }
+                    enter(f)
+                    return .handled
+                }
+                .onKeyPress(.delete) {
+                    guard feature != nil, query.isEmpty else { return .ignored }
+                    leaveFeature()
                     return .handled
                 }
                 .accessibilityIdentifier("go-field")
+            // the feature a typed name would Tab into, lit at the end of the field
+            if feature == nil, !Device.isPhone, let f = GoAnywhere.feature(query) {
+                HStack(spacing: 5) {
+                    Text("Tab").font(.nx(.caption)).fontWeight(.semibold)
+                        .foregroundStyle(Color.white)
+                        .padding(.horizontal, 6).padding(.vertical, 1)
+                        .background(Theme.accent, in: Capsule())
+                    Image(systemName: f.icon).font(.nx(.caption))
+                    Text(f.name).font(.nx(.subheadline)).fontWeight(.semibold)
+                }
+                .foregroundStyle(Theme.accent)
+                .padding(.leading, 4).padding(.trailing, 10).padding(.vertical, 4)
+                .background(Kit.accentWash, in: Capsule())
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("go-tabto")
+            }
             if !query.isEmpty {
                 Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Kit.muted) }
                     .buttonStyle(.borderless)
@@ -179,6 +235,7 @@ struct GoAnywhereSheet: View {
             hint("↩", "open")
             hint("+", "capture")
             hint("?", "ask Claude")
+            hint("tab", feature == nil ? "do it here" : "")
             Spacer()
             hint("esc", "close")
         }
@@ -247,6 +304,12 @@ struct GoAnywhereSheet: View {
         case .command(let id): return "go-cmd-" + id.replacingOccurrences(of: "app.", with: "")
         case .photo: return "go-photo"
         case .earlierChat, .laptopChat: return "go-claude-chat"
+        case .enterFeature(let f): return "go-tab-" + f.rawValue
+        case .addTask: return "go-fx-task"
+        case .addIdea: return "go-fx-idea"
+        case .tick: return "go-fx-tick"
+        case .startTimer, .startTaskTimer: return "go-fx-start"
+        case .stopTimer: return "go-fx-stop"
         case .screen(let s):
             if case .guide = s, it.id.hasPrefix("g:") { return "go-guide" }
             return "go-" + it.id.replacingOccurrences(of: ":", with: "-")
@@ -322,6 +385,8 @@ struct GoAnywhereSheet: View {
         place("ideas", "Ideas", "lightbulb", .ideas)
         place("time", "Time", "timer", .time, sub: "tracked time")
         if s.isDataFolder { place("habits", "Habits", "leaf", .habits, sub: "streaks and goals, sleep beside study") }
+        if s.isDataFolder { place("history", "History", "clock.arrow.circlepath", .history, sub: "what you, Claude and Nexus updates changed, with Undo; What Claude did, Actions") }
+        if s.isDataFolder { place("money", "Money", "indianrupeesign.circle", .money, sub: "what to do now, every money stream") }
         place("youtube", "YouTube", "play.rectangle", .youtube)
         place("browser", "Browser", "globe", .browser, sub: "class spaces, bookmarks, Read later")
         place("search-boards", "Search boards", "magnifyingglass", .boardSearch, key: "app.notebooks", sub: "handwriting, typed words, PDFs")
@@ -379,8 +444,9 @@ struct GoAnywhereSheet: View {
     /// What shows: with nothing typed, what was opened lately and then every place and subject; with words, the laptop's order:
     /// the day, the best places and subjects, notebooks and boards, tasks, the guide, then Capture, Ask and Search boards.
     private var items: [Item] {
-        let all = everything
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let f = feature { return featureItems(f, q) }
+        let all = everything
         if q.isEmpty {
             var recent: [Item] = recents(all)
             if !recent.isEmpty { recent[0].head = "Recent" }
@@ -402,6 +468,11 @@ struct GoAnywhereSheet: View {
         case .none: break
         }
         var out: [Item] = []
+        // a feature's name: first, for Tab (or a tap) to go into it
+        if let f = GoAnywhere.feature(q) {
+            out.append(Item(id: "tab:" + f.rawValue, title: f.verb, sub: (Device.isPhone ? "tap, then type: " : "Tab, then type: ") + f.hint.lowercased(),
+                            icon: f.icon, key: Device.isPhone ? nil : "Tab", head: "Do it here", act: .enterFeature(f)))
+        }
         if let iso = GoAnywhere.day(q, today: store.today) {
             out.append(Item(id: "d:" + iso, title: "\(GoAnywhere.dayTitle(iso, today: store.today)) in the Calendar", sub: "opens the Calendar on that day",
                             icon: "calendar", head: "Day", act: .day(iso)))
@@ -672,6 +743,7 @@ struct GoAnywhereSheet: View {
     }
 
     private func remember(_ it: Item) {
+        guard !it.id.hasPrefix("fx:"), !it.id.hasPrefix("tab:") else { return }
         guard !it.id.hasPrefix("do:"), !it.id.hasPrefix("d:"), !it.id.hasPrefix("g:"), !it.id.hasPrefix("m:") else { return }
         guard !it.id.hasPrefix("ce:"), !it.id.hasPrefix("cc:") else { return }
         var ids: [String] = recentRaw.split(separator: "|").map(String.init).filter { $0 != it.id }
@@ -682,6 +754,15 @@ struct GoAnywhereSheet: View {
     // MARK: opening
 
     private func run(_ it: Item) {
+        // inside a feature: going in, and today's ticks, stay in the box
+        switch it.act {
+        case .enterFeature(let f): enter(f); return
+        case .tick(let id):
+            if let t = store.task(id) { store.toggleDone(t); did = "Done: \(t.title)" }
+            query = ""
+            return
+        default: break
+        }
         remember(it)
         let act = it.act
         if it.id == "p:whats-new" { WhatsNew.shared.pending = true }
@@ -729,7 +810,143 @@ struct GoAnywhereSheet: View {
         case .laptopChat(let id):
             ClaudeChatSession.shared.laptopOpen = id
             go(.claude)
+        case .addTask(let line): addTask(line)
+        case .addIdea(let text):
+            let said = Ideas.captureKind(text, hasFacts: false)
+            let words: String = said.kind == "idea" ? said.text : text
+            _ = IdeasFile.add(words, store: store, undo: "Added “\(words)” to Ideas")
+        case .startTimer(let title, let goal, let subject): TimeTracker.shared.start(title: title, goal: goal, subject: subject, store: store)
+        case .startTaskTimer(let id, let goal):
+            if let t = store.task(id) { TimeTracker.shared.start(t, goal: goal, store: store) }
+        case .stopTimer: TimeTracker.shared.stop(store: store)
+        case .enterFeature, .tick: break
         }
+    }
+
+    // MARK: a feature, done right here
+
+    private func enter(_ f: GoAnywhere.Feature) {
+        feature = f
+        query = ""
+        did = nil
+        hi = 0
+        focused = true
+    }
+
+    private func leaveFeature() {
+        feature = nil
+        query = ""
+        did = nil
+        hi = 0
+    }
+
+    /// The line read the way the capture box reads it (NexusCore CaptureParse), and where it would land.
+    private func taskLine(_ q: String) -> (CaptureParsed, CaptureLanding)? {
+        guard store.snapshot.isDataFolder, !q.isEmpty else { return nil }
+        let p = CaptureParse.parseLine(q, in: store.snapshot, today: store.today, plan: nil, commands: false)
+        guard p.kind == .task, p.ok else { return nil }
+        return (p, CaptureParse.land(p, in: store.snapshot))
+    }
+
+    /// A task from the line, as the capture box adds it (its subtasks too); the bar says where it went, with Undo.
+    private func addTask(_ q: String) {
+        guard let read = taskLine(q) else { return }
+        let p: CaptureParsed = read.0
+        let l: CaptureLanding = read.1
+        guard let id = store.add(title: p.title, workstream: l.workstream?.id, due: p.facts.due, plan: p.facts.planEntries, key: p.facts.key,
+                                 est: p.facts.est, extras: p.facts) else { return }
+        for sub in p.subtasksToAdd {
+            _ = store.add(title: sub.title, workstream: l.workstream?.id, parent: store.task(id), due: sub.facts.due, plan: sub.facts.planEntries,
+                          key: sub.facts.key, est: sub.facts.est, extras: sub.facts)
+        }
+    }
+
+    private func featureItems(_ f: GoAnywhere.Feature, _ q: String) -> [Item] {
+        var out: [Item] = []
+        let writable = store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil
+        func taskRow() {
+            guard writable, let read = taskLine(q) else { return }
+            let p: CaptureParsed = read.0
+            let chips: [String] = CaptureParse.chips(p, landing: read.1, today: store.today).map { $0.kind == .ws ? "to " + $0.text : $0.text }
+            out.append(Item(id: "fx:task", title: "Add the task “\(p.title)”", sub: chips.joined(separator: " · "), icon: "checklist", act: .addTask(q)))
+        }
+        func ideaRow() {
+            guard writable, !q.isEmpty else { return }
+            out.append(Item(id: "fx:idea", title: "Add “\(q)” to Ideas", sub: "your list of ideas", icon: "lightbulb", act: .addIdea(q)))
+        }
+        switch f {
+        case .capture:
+            var dated = false
+            if let read = taskLine(q) {
+                let facts: CaptureFacts = read.0.facts
+                dated = !facts.plan.isEmpty || facts.due != nil || facts.est != nil
+            }
+            let guess = Ideas.captureKind(q, hasFacts: dated)
+            if guess.kind == "idea" { ideaRow(); taskRow() } else { taskRow(); ideaRow() }
+        case .tasks:
+            let open: [NexusTask] = q.count >= 2 ? openTasks(q) : []
+            let named = q.count >= 3 && open.contains { $0.title.lowercased().hasPrefix(q.lowercased()) }
+            if !named { taskRow() }
+            for t in open {
+                out.append(Item(id: "x:" + t.id, title: t.title, sub: store.snapshot.workstream(of: t)?.name ?? "Inbox", icon: "circle", act: .task(t.id)))
+            }
+            if named { taskRow() }
+            if q.isEmpty { out.append(Item(id: "fx:open", title: "Open Tasks", sub: "Nexus", icon: "checklist", act: .screen(.tasks))) }
+        case .today:
+            let list: [NexusTask] = store.planning.dayPlan(on: store.today).filter { !$0.isDone(on: store.today) }
+            for t in list where q.isEmpty || GoAnywhere.score(q, "\(t.title) \(store.snapshot.workstream(of: t)?.name ?? "")") >= 0 {
+                let parts: [String?] = [store.snapshot.workstream(of: t)?.name, t.est, t.due == store.today ? "due today" : nil]
+                let bits: [String] = parts.compactMap { $0 }
+                out.append(Item(id: "fx:tick:" + t.id, title: t.title, sub: bits.joined(separator: " · "), icon: "circle", act: .tick(t.id)))
+            }
+            if list.isEmpty { out.append(Item(id: "fx:open", title: "Nothing left on today's list", sub: "opens Today", icon: "sun.max", act: .screen(.today))) }
+        case .timer:
+            if let going = TimeTracker.shared.running.first, q.isEmpty || "stop".hasPrefix(q.lowercased()) {
+                out.append(Item(id: "fx:stop", title: "Stop the timer: “\(TimeTracker.shared.title(going, in: store.snapshot))”", sub: going.goal.map { "a \($0) min focus" },
+                                icon: "stop.circle", act: .stopTimer))
+            }
+            let (goal, words) = GoAnywhere.readTimer(q)
+            let len: String = goal.map { "\($0) min " } ?? ""
+            let lw = words.lowercased()
+            let classes: [Workstream] = store.snapshot.workstreams.values.filter { !$0.finished }.sorted { $0.name < $1.name }
+            // a class by its name, the start of it, or its first word ("spanish" for Spanish ab initio)
+            let typed: [String] = lw.split(separator: " ").map(String.init)
+            var subject: Workstream?
+            if lw.count >= 3 {
+                for w in classes {
+                    let n: String = w.name.lowercased()
+                    let first: String = n.split(separator: " ").first.map(String.init) ?? n
+                    if lw.contains(n) || n.hasPrefix(lw) || (first.count >= 4 && typed.contains(first)) { subject = w; break }
+                }
+            }
+            if q.isEmpty {
+                out.append(Item(id: "fx:start", title: "Start a 25 min focus", sub: "or type what and how long: “physics 25m”", icon: "timer",
+                                act: .startTimer("Focus", 25, nil)))
+            } else if let w = subject {
+                out.append(Item(id: "fx:start", title: "Start a \(len)timer on \(w.name)", sub: goal.map { "a focus session, \($0) min" } ?? "counts up until you stop it",
+                                icon: "timer", dot: store.color(workstream: w.id), act: .startTimer(w.name, goal, w.id)))
+            } else {
+                out.append(Item(id: "fx:start", title: words.isEmpty ? "Start a \(len)focus" : "Start a \(len)timer: “\(words)”",
+                                sub: goal.map { "a focus session, \($0) min" } ?? "counts up until you stop it", icon: "timer",
+                                act: .startTimer(words.isEmpty ? "Focus" : words, goal, nil)))
+            }
+            if words.count >= 2 {
+                for t in openTasks(words) {
+                    out.append(Item(id: "fx:start:" + t.id, title: "Start a \(len)timer on “\(t.title)”", sub: store.snapshot.workstream(of: t)?.name ?? "Inbox",
+                                    icon: "circle", act: .startTaskTimer(t.id, goal)))
+                }
+            }
+        case .ideas:
+            ideaRow()
+            let found: [Idea] = q.count >= 2 ? GoAnywhere.best(ideas, q, limit: 8) { "\($0.title ?? "") \($0.text)" } : []
+            for x in found {
+                out.append(Item(id: "i:" + x.id, title: x.title ?? x.text, sub: x.topic.map { "Idea · \($0)" } ?? "Idea", icon: "lightbulb", act: .idea(x.id)))
+            }
+            if q.isEmpty { out.append(Item(id: "fx:open", title: "Open Ideas", sub: "Nexus", icon: "lightbulb", act: .screen(.ideas))) }
+        }
+        if let did, !out.isEmpty { out[0].head = did }
+        if out.isEmpty { out.append(Item(id: "fx:hint", title: f.hint, icon: f.icon, act: .enterFeature(f))) }
+        return out
     }
 
     /// A sheet that comes after this one waits for it to close (two sheets at once: the second never shows).

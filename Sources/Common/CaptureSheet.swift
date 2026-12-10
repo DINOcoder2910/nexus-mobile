@@ -38,9 +38,6 @@ struct CaptureSheet: View {
     @State private var snapping = false
     @State private var library = false
     @State private var opened = false
-    /// the last sort's Undo, offered in the sheet too (the toast shows under the sheet); `undone` once pressed
-    @State private var sortUndo: JSONValue?
-    @State private var undone = false
     @State private var photo: UIImage?
     // Capture to a project (Dec 10 2026, the laptop's too): the open projects, the last written to first; a pick by hand wins over
     // what the words say (projPicked: false = the words' reading; projPick nil then = not a project, to Ideas or the Brain)
@@ -229,12 +226,6 @@ struct CaptureSheet: View {
                         VStack(alignment: .leading, spacing: 6) {
                             Text("Added").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.muted)
                             ForEach(added, id: \.self) { Label($0, systemImage: "checkmark").font(.nx(.callout)).foregroundStyle(Kit.muted) }
-                            if let u = sortUndo {
-                                Button("Undo the last one") { takeBack(u) }
-                                    .font(.nx(.callout, .semibold)).accessibilityIdentifier("capture-undo")
-                            } else if undone {
-                                Text("Taken back.").font(.nx(.callout)).foregroundStyle(Kit.muted).accessibilityIdentifier("capture-undone")
-                            }
                         }
                     }
                 }
@@ -242,6 +233,8 @@ struct CaptureSheet: View {
             }
             .background(Kit.page)
             .safeAreaInset(edge: .bottom, spacing: 0) { inputBar }
+            // every add's bar (Added.swift: where it went, Undo) shows over the sheet, not under it
+            .overlay(alignment: .bottom) { UndoBar().animation(.snappy, value: store.toast) }
             .navigationTitle(start.recording != nil ? "Capture for \(start.recordingTitle)" : parent != nil ? "New subtask" : isIdea ? "New idea" : "Capture")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -605,8 +598,10 @@ struct CaptureSheet: View {
             catch { store.problem = "Couldn't save the photo: \(error.localizedDescription)"; return }
             file = rel
         }
-        guard IdeasFile.add(words, store: store, file: file) else { return }
-        added.append("Idea: " + (words.isEmpty ? "Photo" : words))
+        // one line onto Ideas through the shared backend (never the file whole), then where it went with Undo
+        guard let x = Added.addIdea(words, store: store, file: file) else { return }
+        Added.idea(store, id: x.id, text: x.text)
+        added.append("Idea: " + x.text)
         title = ""
         kindPick = nil
         photo = nil
@@ -691,8 +686,6 @@ struct CaptureSheet: View {
             if r.sorted {
                 store.didWrite(listChanged: true)
                 added.append(contentsOf: r.filed)
-                sortUndo = r.undo
-                undone = false
                 if let u = r.undo {
                     var toast = NexusStore.Toast(message: r.filed.joined(separator: " · "))
                     toast.action = .init(label: "Undo", testId: "toast-sort-undo") {
@@ -719,25 +712,8 @@ struct CaptureSheet: View {
         }
     }
 
-    /// The last sort taken back (captureUndo), from the sheet's own button.
-    private func takeBack(_ u: JSONValue) {
-        let folder: URL = store.folder
-        sortUndo = nil
-        Task { @MainActor in
-            let r = try? await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call("captureUndo", [("undo", u)], folder: folder) }.value
-            let failed = (r?["failed"]?.array ?? []).compactMap(\.string)
-            if !failed.isEmpty { store.problem = "Some of it couldn't be taken back (\(failed.joined(separator: "; ")))." }
-            undone = true
-            store.toast = nil
-            store.reload()
-            store.didWrite(listChanged: true)
-        }
-    }
-
     private func addIt() {
         if saving { return }
-        sortUndo = nil
-        undone = false
         if let p = proj { addToProject(p); return }
         if isSort { addSort(); return }
         if isIdea { addIdea(); return }

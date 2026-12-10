@@ -1,4 +1,4 @@
-// covers: Sources/Screens/YourDay.swift, @today, NC/{SharedBackend,ShutdownCarry}.swift, @rustcore
+// covers: Sources/Screens/YourDay.swift, Sources/Screens/InviteWait.swift, @today, NC/{SharedBackend,ShutdownCarry}.swift, @rustcore
 import XCTest
 
 /// Your day on the iPad (Dec 4 2026): the morning plan, the evening shutdown and the finals' countdown on Today and Home, Needs
@@ -139,6 +139,8 @@ final class YourDayTests: XCTestCase {
         sidebar("Today")
         XCTAssertTrue(el("paper-day").waitForExistence(timeout: 20), "Today has no paper day card")
         XCTAssertTrue(el("paper-day-count").exists, "the paper day card has no countdown")
+        // a school invite on it still waits on his answer (the laptop's invites.rs): said on the card, with Open in Outlook
+        XCTAssertTrue(el("paper-day-invite").waitForExistence(timeout: 5), "the paper day card doesn't say the invite waits")
         XCTAssertTrue(el("exam-note").waitForExistence(timeout: 5), "the ask has no line to type")
         el("exam-note").tap()
         el("exam-note").typeText("Ran out of time on 1B.")

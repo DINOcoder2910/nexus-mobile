@@ -110,10 +110,12 @@ class HabitsPadTests: XCTestCase {
         let task = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Task: ")).firstMatch
         XCTAssertTrue(task.waitForExistence(timeout: 15), "Claude's sort didn't become a task")
         shot("sortit-filed")
-        let undo = app.buttons["capture-undo"].firstMatch
-        XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo in the Capture box")
+        // every add's bar shows over the box: where it went, and one Undo for all of it
+        let undo = app.buttons["toast-sort-undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo over the Capture box")
         undo.tap()
-        XCTAssertTrue(el("capture-undone").waitForExistence(timeout: 8), "Undo didn't take it back")
+        sleep(1)
+        XCTAssertFalse(undo.exists, "Undo didn't go after taking it back")
         shot("sortit-undone")
         if phone {
             // the +'s hold menu: Photo opens the same box (on the camera, which the simulator lacks: the box opens as it is)

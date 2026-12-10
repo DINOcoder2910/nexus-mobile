@@ -1,0 +1,85 @@
+// covers: Sources/Money/*.swift, NC/SampleFolder.swift
+import XCTest
+import UIKit
+
+/// Money › What to do now (Dec 10 2026, the laptop's Money screen brought over through the shared backend), on sample data: Set up
+/// reads the Money ideas brief into streams, the link thrown into capture waits to be weighed, a next step typed on a stream that
+/// needs a look goes to What to do now, and Done takes it off. Screenshots are "money-…" (iPad) and "phone-money-…" (iPhone).
+class MoneyPadTests: XCTestCase {
+    let app = XCUIApplication()
+    var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+    class var forPhone: Bool { false }
+
+    override func setUpWithError() throws {
+        try XCTSkipIf(phone != Self.forPhone, Self.forPhone ? "iPhone only" : "iPad only")
+        continueAfterFailure = true
+        XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
+        app.launch()
+        let sample = app.buttons["Try with sample data"]
+        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        XCTAssertTrue(app.descendants(matching: .any)["today-list"].firstMatch.waitForExistence(timeout: 20), "Today isn't up after the sample data")
+        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        if ask.waitForExistence(timeout: 3) { ask.buttons.element(boundBy: 0).tap() }
+    }
+
+    func shot(_ name: String) {
+        let full = (phone ? "phone-money-" : "money-") + name
+        print("UISTEP \(Date().timeIntervalSince1970) \(full)")
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.name = full
+        a.lifetime = .keepAlways
+        add(a)
+    }
+
+    func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+
+    /// Go anywhere (the iPhone's row on Subjects, the iPad's button over the sidebar), "money" typed, its row picked.
+    func openMoney() {
+        if phone {
+            let tab = app.tabBars.buttons["Subjects"].firstMatch
+            if tab.waitForExistence(timeout: 5) { tab.tap() }
+            let row = app.buttons["go-anywhere-row"].firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 8), "no Go anywhere row on Subjects")
+            row.tap()
+        } else {
+            let button = app.buttons["go-anywhere"].firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: 8), "no Go anywhere button over the sidebar")
+            button.tap()
+        }
+        let field = app.textFields["go-field"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 8), "the box didn't open")
+        field.tap()
+        field.typeText("money")
+        let b = app.buttons["go-p-money"].firstMatch
+        XCTAssertTrue(b.waitForExistence(timeout: 8), "the box doesn't list Money")
+        b.tap()
+        sleep(1)
+    }
+
+    func testWhatToDoNow() {
+        openMoney()
+        let setUp = el("money-setup-go")
+        XCTAssertTrue(setUp.waitForExistence(timeout: 10), "no Set up before the streams exist")
+        shot("1-setup")
+        setUp.tap()
+        let quiet = el("money-quiet-websites-for-shops-you-know")
+        XCTAssertTrue(quiet.waitForExistence(timeout: 10), "the brief's first idea doesn't need a look")
+        XCTAssertTrue(el("money-weigh-row").exists, "the captured link doesn't wait to be weighed")
+        let next = el("money-next-websites-for-shops-you-know")
+        XCTAssertTrue(next.waitForExistence(timeout: 5), "no next step field")
+        next.tap()
+        next.typeText("List 10 shops you know\n")
+        let now = el("money-now-websites-for-shops-you-know")
+        XCTAssertTrue(now.waitForExistence(timeout: 10), "the next step isn't in What to do now")
+        shot("2-now")
+        let done = el("money-did-websites-for-shops-you-know")
+        XCTAssertTrue(done.exists, "no Done")
+        done.tap()
+        XCTAssertTrue(now.waitForNonExistence(timeout: 10), "Done didn't take it off")
+        shot("3-done")
+    }
+}
+
+class MoneyPhoneTests: MoneyPadTests {
+    override class var forPhone: Bool { true }
+}

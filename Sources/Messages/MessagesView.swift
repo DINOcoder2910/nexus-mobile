@@ -440,7 +440,7 @@ struct MsgChat: View {
                             }
                             Spacer(minLength: 6)
                             if !m.mine {
-                                Button("Add to my tasks") { store.add(title: card.title, workstream: nil, due: card.due) }
+                                Button("Add to my tasks") { store.add(title: card.title, workstream: QuickAdd.home(card.title, store: store), due: card.due) }
                                     .font(.nx(.caption, .semibold)).buttonStyle(.bordered).accessibilityIdentifier("msg-card-add")
                             }
                         }

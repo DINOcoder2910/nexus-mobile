@@ -8,6 +8,7 @@ struct SyncSettings: View {
     @Environment(NexusStore.self) private var store
     /// With the Duo shut's rows, loaded here on a row that is always there (a .task on its own empty section would never run)
     @State private var duoJobs: [DuoShutSection.Job] = []
+    @State private var fixes: [SyncFixesSection.Fix] = []
 
     var body: some View {
         Section {
@@ -19,7 +20,7 @@ struct SyncSettings: View {
                     .autocorrectionDisabled()
                     .multilineTextAlignment(.trailing)
             }
-            .task { duoJobs = await DuoShutSection.load(folder: store.folder) }
+            .task { duoJobs = await DuoShutSection.load(folder: store.folder); fixes = await SyncFixesSection.load(folder: store.folder) }
             LabeledContent("Hub token") {
                 SecureField("Hub token", text: Binding(get: { sync.token }, set: { sync.setToken($0) }), prompt: Text("Paste it here"))
                     .textInputAutocapitalization(.never)
@@ -76,9 +77,11 @@ struct SyncSettings: View {
             } header: {
                 SectionTitle(title: "Conflict copies", count: sync.conflictCopies.count)
             } footer: {
-                Text("When the same lines changed on two devices, the hub keeps one version and saves the other beside it with “(conflict …)” in its name. Open both, keep what you want, then delete the copy.")
+                Text("When the same lines changed on two devices, the hub keeps one version and saves the other beside it with “(conflict …)” in its name. The laptop sorts most of these out by itself within a couple of minutes (Fixed by itself, below); any it can’t decide wait in the laptop’s Settings › Sync.")
             }
         }
+
+        SyncFixesSection(fixes: fixes)
 
         if !sync.problems.isEmpty {
             Section {

@@ -85,6 +85,33 @@ class SyncChipChecks: XCTestCase {
         }
     }
 
+    /// Settings › Sync's "Fixed by itself" (`-NexusTestSyncChip fixed`): the conflicts the laptop and the hub fixed by themselves,
+    /// newest first, in words. Screenshots "sync-fixed-…".
+    func checkFixedByItself() {
+        XCUIDevice.shared.orientation = pad ? .landscapeLeft : .portrait
+        let device = pad ? "ipad" : "iphone"
+        for dark in [false, true] {
+            app = XCUIApplication()
+            app.launchArguments = ["-NexusTestSyncChip", "fixed"] + (dark ? ["-NexusTestDark"] : [])
+            app.launch()
+            let sample = app.buttons["Try with sample data"]
+            if sample.waitForExistence(timeout: 20) { sample.tap() }
+            if !pad {
+                let more = app.tabBars.buttons["More"]
+                XCTAssertTrue(more.waitForExistence(timeout: 20), "no More tab")
+                more.tap()
+            }
+            XCTAssertTrue(chip.waitForExistence(timeout: 20), "no sync chip")
+            chip.tap()
+            let fix = app.descendants(matching: .any)["sync-fix"].firstMatch
+            for _ in 0..<8 where !(fix.exists && fix.isHittable) { app.swipeUp() }
+            XCTAssertTrue(fix.waitForExistence(timeout: 10), "no Fixed by itself rows")
+            XCTAssertTrue(fix.label.contains("item by item"), "the newest fix first, in words: \(fix.label)")
+            shot("sync-fixed-\(device)-\(dark ? "dark" : "light")")
+            app.terminate()
+        }
+    }
+
     func checkNoChipWhileOff() {
         XCUIDevice.shared.orientation = pad ? .landscapeLeft : .portrait
         launch(nil)
@@ -103,6 +130,7 @@ final class SyncChipTests: SyncChipChecks {
     func testTheChipSaysWhereSyncStands() { checkTheChip() }
     func testNoChipWhileSyncIsOff() { checkNoChipWhileOff() }
     func testAFileTooBigForTheHub() { checkTooBig() }
+    func testConflictsFixedByThemselves() { checkFixedByItself() }
 }
 
 /// The iPhone's chip, on top of More.
@@ -115,4 +143,5 @@ final class SyncChipPhoneTests: SyncChipChecks {
     func testTheChipSaysWhereSyncStands() { checkTheChip() }
     func testNoChipWhileSyncIsOff() { checkNoChipWhileOff() }
     func testAFileTooBigForTheHub() { checkTooBig() }
+    func testConflictsFixedByThemselves() { checkFixedByItself() }
 }

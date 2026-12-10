@@ -393,6 +393,23 @@ extension CaptureParse {
 
     static func firstWord(_ name: String) -> String { nameWords(name).first ?? "" }
 
+    /// Words that are about college applications even when no school is named (the core's `COLLEGE_WORDS`).
+    public static let collegeWords: Set<String> = ["college", "colleges", "admission", "admissions", "applicant", "portal", "portals", "uc",
+        "ucs", "fafsa", "css", "scholarship", "scholarships", "supplement", "supplements", "transcript", "transcripts", "recommendation",
+        "recommendations"]
+
+    /// The Applications group's home for college words: its `default:`, else its overview workstream, with the word that sent it
+    /// there; nil when the words have none, there is no Applications group, or its home is parked.
+    public static func collegeHome(_ text: String, in s: Snapshot) -> (workstream: Workstream, word: String)? {
+        guard let word = captureWords(text).first(where: { collegeWords.contains($0) }),
+              let g = s.groups.first(where: { $0.id == "applications" || $0.label.lowercased() == "applications" || $0.kind == "applications" })
+        else { return nil }
+        let home = groupDefault(g, in: s)
+            ?? s.workstreams(in: g).first { $0.id == "overview" || $0.name.lowercased().contains("overview") }
+        guard let h = home, !h.parked else { return nil }
+        return (h, word)
+    }
+
     /// Where a parsed line lands: a #tag naming a workstream, then the words, then the context's workstream (the page it was added
     /// from), then the Inbox. `recent`: the last workstreams used (ids), for the alternatives.
     public static func land(_ p: CaptureParsed, in s: Snapshot, context: String? = nil, recent: [String] = []) -> CaptureLanding {
@@ -405,6 +422,9 @@ extension CaptureParse {
             if let w = m.workstream { ws = w; how = .words; from = m.matches[0].words }
         }
         if ws == nil, let c = context, let w = s.workstreams[c] { ws = w; how = .context }
+        // college words with no school named ("check UC portals") go to the Applications overview, not the Inbox (the core's
+        // capture.rs college_home, Flow map suggestion 4)
+        if ws == nil && p.kind == .task, let h = collegeHome(p.matchText, in: s) { ws = h.workstream; how = .words; from = [h.word] }
         var alts: [Workstream?] = []
         func push(_ w: Workstream?) { if !alts.contains(where: { $0?.id == w?.id }) { alts.append(w) } }
         if let g = ws {

@@ -14,6 +14,32 @@
    "ipadAt": "Sources/Shell/SidebarLayoutModel.swift"
   },
   {
+   "id": "view-map",
+   "name": "View map: every screen and how you get there",
+   "area": "Finding your way",
+   "guide": "Finding your way",
+   "what": "Every screen, panel and Settings section on the laptop, iPad and iPhone with the presses it takes, what is inside it and where its buttons lead, plus suggestions of what should move.",
+   "where": "How Nexus works (F1) › View map, or Ctrl K view map; iPad and iPhone: How Nexus works › View map",
+   "try": "Pick 3 presses or more and see what hides deepest.",
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-12-10",
+   "open": { "kind": "guide", "at": "map" },
+   "ipadAt": "Sources/Screens/ViewMapView.swift"
+  },
+  {
+   "id": "flow-map",
+   "name": "Flow map: where everything you add goes",
+   "area": "Finding your way",
+   "guide": "Finding your way",
+   "what": "Every way something new gets into Nexus on the laptop, iPad and iPhone (Capture, Alt Space, Ctrl K, Sort it, Keep, Claude, Mail, Drop and more), what it makes and where it lands, which ones end in the Inbox, and numbered suggestions for what could merge or go.",
+   "where": "How Nexus works (F1) › Flow map, or Ctrl K flow map; iPad and iPhone: How Nexus works › Flow map",
+   "try": "Pick Always to the Inbox and see what fills your Inbox.",
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-12-10",
+   "open": { "kind": "guide", "at": "flows" },
+   "ipadAt": "Sources/Screens/FlowMapView.swift"
+  },
+  {
    "id": "nav-command-palette",
    "name": "Ctrl K does and asks",
    "area": "Finding your way",
@@ -304,6 +330,26 @@
    "try": "In the Calendar, press Find time and click a free slot.",
    "devices": ["laptop"],
    "added": "2026-12-07"
+  },
+  {
+   "id": "inbox-to-sort",
+   "name": "To sort",
+   "area": "Capture, plan, do",
+   "guide": "Finding your way",
+   "what": "The Inbox is one queue of what waits on you to decide: To confirm (dates from mail, chats, Schoology and recordings), the tasks Nexus couldn't place, each with its best guess and one click to file it, and new files in Drop. No strip of links on top.",
+   "where": "Inbox (To sort)",
+   "try": "Open the Inbox and press File in … on a task, or Make a task on a To confirm row.",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "added": "2026-12-10",
+   "ipadAt": "Sources/Screens/ToSortView.swift",
+   "open": {
+    "kind": "place",
+    "place": "inbox"
+   }
   },
   {
    "id": "inbox-one-place",
@@ -2786,9 +2832,9 @@
    "name": "Examples and Evaluation",
    "area": "Study",
    "guide": "Economics",
-   "what": "Real-world examples led by the few to memorise (a map of which answers each unit, the rest as extras), which Claude can add to by searching, plus evaluation angles by topic and a five-line drill.",
+   "what": "Real-world examples led by the few to memorise (a map of which answers each unit, the rest as extras), each saying the IB idea it shows and pressing open to a full bullet-point explanation (background, the chain step by step, numbers, evaluation, IB topics and the questions it answers), which Claude can add to by searching, plus evaluation angles by topic and a five-line drill.",
    "where": "Economics page, Examples and Evaluation tabs",
-   "try": "Press Find examples and keep two you would use.",
+   "try": "Press the oil shock example to open its full explanation, then press Find examples and keep two you would use.",
    "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-12-02",
    "ipadAt": "README.md:26"

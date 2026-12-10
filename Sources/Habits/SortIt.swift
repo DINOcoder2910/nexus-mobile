@@ -23,8 +23,9 @@ enum SortIt {
     }
 
     /// Keep it in the Brain, let Claude sort it, file each part; the photo always stays in the Brain.
-    /// `wait`: how many seconds Claude gets (Siri's Add to Nexus can't wait three minutes).
-    static func run(words: String, photo: UIImage?, voice: Bool, folder: URL, recording: String? = nil, wait: Int = 180) async -> Outcome {
+    /// The one sorter (Dec 10, flow map pick 7): the Capture box, Say it (SayItSheet) and Siri all come through here. `wait`: how
+    /// many seconds Claude gets (Siri's Add to Nexus can't wait three minutes). `demo`: the UI check's plan (-NexusClaudeDemo).
+    static func run(words: String, photo: UIImage?, voice: Bool, folder: URL, recording: String? = nil, wait: Int = 180, demo: String? = nil) async -> Outcome {
         var out = Outcome()
         var keep: [(String, JSONValue)] = [("from", .string(Device.isPhone ? "iphone" : "ipad"))]
         if !words.isEmpty { keep.append(("text", .string(words))) }
@@ -45,7 +46,8 @@ enum SortIt {
         out.keptId = id
         let keptLine = "Kept: \(kept["title"]?.string ?? "in your Brain")"
         do {
-            let plan = try await Self.plan(id: id, words: words, folder: folder, recording: recording, wait: wait)
+            let plan: String
+            if ClaudeDemo.active, let demo { plan = demo } else { plan = try await Self.plan(id: id, words: words, folder: folder, recording: recording, wait: wait) }
             var apply: [(String, JSONValue)] = [("id", .string(id)), ("plan", .string(plan))]
             if let recording { apply.append(("recording", .string(recording))) }
             let args = apply
@@ -84,6 +86,17 @@ enum SortIt {
             if v["done"]?.bool == true { return v["value"]?["text"]?.string ?? "" }
         }
         throw SortFailure(errorDescription: "Claude took too long")
+    }
+
+    /// The icon for one filed line (Say it's list).
+    static func icon(_ line: String) -> String {
+        if line.hasPrefix("Task") { return "checkmark.circle" }
+        if line.hasPrefix("Idea") { return "lightbulb" }
+        if line.hasPrefix("Event") { return "calendar" }
+        if line.hasPrefix("For Claude") { return "sparkles" }
+        if line.hasPrefix("Kept with") { return "waveform" }
+        if line.hasPrefix("Kept") { return "brain" }
+        return "folder"
     }
 
     /// One filed part in words, as the laptop's toast says it.
