@@ -2,7 +2,7 @@ import Foundation
 import NexusCore
 
 /// The one bar every add ends on (Dec 10, the laptop's desktop/src/added.ts; flow map 6): where it went, Open, and Undo that takes
-/// just that one thing out again. The + sheet's task, idea and Keep, Drop's Make the task, Mail's Add the task and the Ideas box all
+/// just that one thing out again. The + sheet's task and idea, Drop's Make the task, Mail's Add the task and the Ideas box all
 /// end here. Ideas are added one line at a time through the shared backend's `ideaAdd` (flow map 5), never the file written whole,
 /// so a Roadmap change another device makes at the same moment can't park the add in a conflict copy.
 @MainActor
@@ -82,21 +82,6 @@ enum Added {
             } catch {
                 store.problem = (error as? SharedBackend.Failure)?.description ?? error.localizedDescription
             }
-        }
-        store.toast = toast
-    }
-
-    /// Something kept in the Brain (one file in brain/, a photo beside it): Undo takes it out the way the laptop does (`brainRemove`,
-    /// which keeps it restorable), or removes the files it wrote when the backend here can't.
-    static func kept(_ store: NexusStore, id: String, title: String, paths: [String]) {
-        var toast = NexusStore.Toast(message: words(title, "your Brain"))
-        let folder = store.folder
-        toast.action = .init(label: "Undo", testId: "toast-added-undo") {
-            if (try? SharedBackend.shared.call("brainRemove", [("id", .string(id))], folder: folder)) == nil {
-                for p in paths { try? FileManager.default.removeItem(at: folder.appendingPathComponent(p)) }
-            }
-            store.didWrite(listChanged: true, touched: paths)
-            store.toast = NexusStore.Toast(message: "Took back “\(title)”")
         }
         store.toast = toast
     }
