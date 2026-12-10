@@ -93,7 +93,7 @@ final class BankTests: XCTestCase {
     }
 
     func launch() {
-        app.launchArguments = ["-NexusTestBank", "-NexusTestNavTrace"]
+        app.launchArguments = ["-NexusTestBank", "-NexusTestNavTrace", "-NexusTestSlowToast"]  // a slow simulator took longer than the Undo bar's 5 s to reach Undo (train 9 run 2)
         app.launch()
         // a cold simulator can drop the first tap (docs/ci-lessons.md, Nov 22)
         let sample = app.buttons["Try with sample data"]
@@ -446,7 +446,8 @@ final class BankTests: XCTestCase {
         XCTAssertTrue(undo.waitForExistence(timeout: 10), "no Undo on the bar after Hard")
         shot("\(p)-bank-hard-undo-bar")
         undo.tap()
-        XCTAssertTrue(waitOn(done), "Undo didn't put Done back")
+        // Undo goes through the core and reloads the list: on a busy CI Mac it came at 9 s (train 9 run 1)
+        XCTAssertTrue(waitOn(done, timeout: 20), "Undo didn't put Done back")
         XCTAssertEqual(hard.value as? String, "off", "Hard stayed on after Undo")
         tap("bank-card-hard-2", "no Hard on the question")
         XCTAssertTrue(waitOn(hard), "Hard didn't come on again")
@@ -470,9 +471,9 @@ final class BankTests: XCTestCase {
         XCTAssertTrue(el("bank-card-clip-2").waitForExistence(timeout: 10), "Show all in full didn't bring the questions back")
     }
 
-    func waitOn(_ e: XCUIElement) -> Bool {
+    func waitOn(_ e: XCUIElement, timeout: TimeInterval = 8) -> Bool {
         let done = expectation(for: NSPredicate(format: "value == 'on'"), evaluatedWith: e)
-        return XCTWaiter().wait(for: [done], timeout: 8) == .completed
+        return XCTWaiter().wait(for: [done], timeout: timeout) == .completed
     }
 
 }

@@ -45,8 +45,12 @@ final class TalkPhoneTests: XCTestCase {
         XCTAssertTrue(pending.exists || saved.exists, "no change card after go")
         if pending.exists {
             let waits = NSPredicate(format: "label BEGINSWITH 'Claude wants to'")
-            XCTAssertTrue(app.staticTexts.containing(waits).firstMatch.waitForExistence(timeout: 15), "the strip doesn't say what waits")
-            shot("phone-talk-waiting")
+            // the demo's accept all can land while we wait (train 9 run 2): then the card is Saved and the strip has gone
+            let strip = app.staticTexts.containing(waits).firstMatch
+            var t = 0
+            while !strip.exists && !saved.exists && t < 15 { sleep(1); t += 1 }
+            XCTAssertTrue(strip.exists || saved.exists, "the strip doesn't say what waits")
+            if strip.exists { shot("phone-talk-waiting") }
         }
         XCTAssertTrue(app.buttons["change-undo"].firstMatch.waitForExistence(timeout: 20), "accept all didn't accept")
         shot("phone-talk-accepted")
