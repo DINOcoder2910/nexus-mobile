@@ -65,7 +65,9 @@ final class StudyPadTests: XCTestCase {
         // a list only keeps the rows on screen: a row that is gone may be above (the page is still scrolled down), so look up first, then down
         let l = list ?? app.collectionViews.firstMatch
         var tries = 0
-        while !e.exists && tries < 4 { l.swipeDown(); tries += 1 }
+        // since Study's launcher (train 8) sits above the tools, the page's foot (practice, bank) is further from them: 4 swipes
+        // up from there no longer reached the tools (train 10 run 1 "no vsepr row", the tree held only units, practice and bank)
+        while !e.exists && tries < 10 { l.swipeDown(); tries += 1 }
         tries = 0
         while !(e.exists && e.isHittable) && tries < 8 { l.swipeUp(); tries += 1 }
         XCTAssertTrue(e.waitForExistence(timeout: 5), why)
