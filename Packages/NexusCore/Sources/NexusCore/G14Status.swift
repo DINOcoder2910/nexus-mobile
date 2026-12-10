@@ -52,6 +52,23 @@ public enum G14Status {
     static func fmt(_ x: Double) -> String { x == x.rounded() ? String(Int(x)) : String(format: "%.1f", x) }
     static func join(_ parts: [String]) -> String { parts.filter { !$0.isEmpty }.joined(separator: " · ") }
 
+    /// "free memory 2.1 GB, 16 cpus: about 1 lanes" (or "…, lanes set to 3") -> "Last run started with 2.1 GB free", "1 test lane · …"
+    static func startRow(_ line: String, _ when: String) -> Row {
+        let pattern = "free memory ([0-9.]+) GB, [0-9]+ cpus(?:: about ([0-9]+) lanes|, lanes set to ([0-9]+))?"
+        guard let re = try? NSRegularExpression(pattern: pattern),
+              let m = re.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)),
+              let gbRange = Range(m.range(at: 1), in: line) else {
+            return Row(text: "Last run started with", sub: join([short(line, 70), when]), tone: .quiet)
+        }
+        let gbText = String(line[gbRange])
+        var lanes = 0
+        for i in [2, 3] { if let r = Range(m.range(at: i), in: line), let n = Int(line[r]) { lanes = n } }
+        let plural = lanes == 1 ? "" : "s"
+        let lanesText = lanes > 0 ? "\(lanes) test lane\(plural)" : ""
+        let freeGB: Double = Double(gbText) ?? 0
+        return Row(text: "Last run started with \(gbText) GB free", sub: join([lanesText, when]), tone: freeGB < 3 ? .warn : .quiet)
+    }
+
     /// the hub's `machine` block -> rows (none for a hub too old to have one)
     public static func rows(_ m: JSONValue?, now: Date = Date()) -> [Row] {
         guard let m, m.object != nil else { return [] }
@@ -99,8 +116,7 @@ public enum G14Status {
                 out.append(Row(text: "Shipping: \(short(n["title"]?.string, 70))", sub: join([since, waits, short(q["lastLine"]?["line"]?.string, 70)]), tone: .busy))
             } else { out.append(Row(text: "Ship queue: idle", sub: join([waits, lastWord]), tone: .ok)) }
             if let line = q["memoryAtStart"]?["line"]?.string {
-                let l = line.hasPrefix("free memory ") ? String(line.dropFirst("free memory ".count)) : line
-                out.append(Row(text: "Last run started with", sub: join([short(l, 70) + " free", ago(q["memoryAtStart"]?["at"]?.string, now)]), tone: .quiet))
+                out.append(startRow(line, ago(q["memoryAtStart"]?["at"]?.string, now)))
             }
             if let r = q["release"], r["on"]?.bool == true {
                 var lastV = "none yet"
