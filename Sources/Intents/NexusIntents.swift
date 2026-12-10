@@ -228,4 +228,12 @@ enum QuickAdd {
         }
         return (p.title, l.workstream?.name ?? "the Inbox")
     }
+
+    /// Where a task titled this goes when nothing else names its place: the class, school or area its words point to (a #tag, a
+    /// name, college words), else nil for the Inbox. The laptop's `home_for` (Flow map suggestion 1: one placing rule for every add).
+    static func home(_ title: String, store: NexusStore) -> String? {
+        let p = CaptureParse.parseLine(title, in: store.snapshot, today: store.today, plan: nil, commands: false)
+        guard p.kind == .task else { return nil }
+        return CaptureParse.land(p, in: store.snapshot).workstream?.id
+    }
 }

@@ -10,10 +10,12 @@ struct FlowMapView: View {
         let id: String; let group: String; let devices: [String]; let name: String; let reach: String
         let makes: String; let lands: String; let ai: String; let undo: Bool; let inbox: String
         var always: Bool { inbox.hasPrefix("always") }
+        /// a task from it can end in the Inbox: always, or when its words place it nowhere
+        var reachesInbox: Bool { always || inbox.hasPrefix("fallback") }
     }
     struct Idea: Identifiable { let id: String; let n: Int; let kind: String; let title: String; let now: String; let change: String; let why: String; let status: String; let ways: [String] }
     enum Show: String, CaseIterable, Identifiable {
-        case all = "Everything", inbox = "Always Inbox", ai = "Claude", noUndo = "No Undo"
+        case all = "Everything", inbox = "To Inbox", ai = "Claude", noUndo = "No Undo"
         var id: String { rawValue }
     }
 
@@ -64,7 +66,7 @@ struct FlowMapView: View {
             if device != "all" && !w.devices.contains(device) { return false }
             switch show {
             case .all: break
-            case .inbox: if !w.always { return false }
+            case .inbox: if !w.reachesInbox { return false }
             case .ai: if w.ai.isEmpty { return false }
             case .noUndo: if w.undo { return false }
             }
@@ -154,7 +156,10 @@ struct FlowMapView: View {
                 }
             }
             HStack(spacing: 8) {
-                if w.always { Text("Always to the Inbox").font(.nx(.caption, .semibold)).foregroundStyle(.orange).accessibilityIdentifier("fm-tag-inbox") }
+                if w.always || (show == .inbox && w.reachesInbox) {
+                    Text(w.always ? "Always to the Inbox" : "Inbox if unplaced").font(.nx(.caption, .semibold))
+                        .foregroundStyle(w.always ? Color.orange : Color.secondary).accessibilityIdentifier("fm-tag-inbox")
+                }
                 if !w.ai.isEmpty { Text("Claude").font(.nx(.caption)).foregroundStyle(Color.accentColor) }
                 if !w.undo { Text("No Undo").font(.nx(.caption)).foregroundStyle(.secondary) }
                 Spacer()

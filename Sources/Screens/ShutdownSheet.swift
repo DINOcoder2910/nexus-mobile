@@ -167,7 +167,7 @@ struct ShutdownSheet: View {
         let m = mind.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !m.isEmpty else { return }
         mind = ""
-        if store.add(title: m, workstream: nil) != nil { kept.append(m) }
+        if store.add(title: m, workstream: QuickAdd.home(m, store: store)) != nil { kept.append(m) }
     }
 }
 
