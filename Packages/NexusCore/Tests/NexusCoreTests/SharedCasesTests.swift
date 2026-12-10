@@ -27,7 +27,7 @@ final class SharedCasesTests: XCTestCase {
 
     /// Every rule folder is one this file runs (a new rule needs a runner here and in the laptop's dev/unit-shared.mjs).
     func testTheRules() {
-        XCTAssertEqual(dirs(shared), ["capture", "capture-kind", "day-order-file", "fsrs", "order", "recordings", "repeat", "talk", "tutor"])
+        XCTAssertEqual(dirs(shared), ["capture", "capture-kind", "capture-project", "day-order-file", "fsrs", "order", "recordings", "repeat", "talk", "tutor"])
     }
 
     /// talk/cases.json: Talk to Claude's words (the backend's talkRead and talkSpeakable, through the core; no Swift copy).
@@ -73,6 +73,27 @@ final class SharedCasesTests: XCTestCase {
             XCTAssertEqual(k.kind, x["expect"]?["kind"]?.string, "kind: \(text)")
             XCTAssertEqual(k.text, x["expect"]?["text"]?.string, "text: \(text)")
             XCTAssertEqual(k.said, x["expect"]?["said"]?.bool, "said: \(text)")
+        }
+    }
+
+    /// capture-project/cases.json: an idea or a Keep that names a project goes to its log; a talk with no project asks which
+    /// (Ideas.captureProject; the laptop's ideas.js captureProject).
+    func testCaptureProject() throws {
+        let c = try cases("capture-project")
+        var projects: [(id: String, name: String)] = []
+        for p in c["projects"]?.array ?? [] {
+            let id: String = p["id"]?.string ?? ""
+            let name: String = p["name"]?.string ?? ""
+            projects.append((id: id, name: name))
+        }
+        XCTAssertFalse(projects.isEmpty)
+        let all = c["cases"]?.array ?? []
+        XCTAssertFalse(all.isEmpty)
+        for x in all {
+            let text = x["text"]?.string ?? ""
+            let got = Ideas.captureProject(text, projects: projects)
+            XCTAssertEqual(got.project, x["expect"]?["project"]?.string, "project: \(text)")
+            XCTAssertEqual(got.ask, x["expect"]?["ask"]?.bool, "ask: \(text)")
         }
     }
 

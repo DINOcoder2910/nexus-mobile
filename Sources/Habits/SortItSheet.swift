@@ -245,7 +245,7 @@ struct SortItSheet: View {
         switch d["kind"]?.string ?? "" {
         case "task": return place.isEmpty ? "Task: \(title)" : "Task: \(title) (\(place))"
         case "idea": return "Idea: \(title)"
-        case "file": return "\(title) into \(place)"
+        case "file", "project": return "\(title) into \(place)"
         default: return "Kept: \(title)"
         }
     }
