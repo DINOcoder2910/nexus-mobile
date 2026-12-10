@@ -99,6 +99,8 @@ final class NexusStore {
     struct FeedbackStart: Identifiable {
         let id = UUID()
         var screen: String
+        /// the screen as it was when the button was pressed (FeedbackPictures.screen)
+        var shot: UIImage? = nil
     }
     struct SortStart: Identifiable {
         let id = UUID()

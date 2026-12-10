@@ -3,7 +3,7 @@ import XCTest
 
 /// App feedback (Sources/Ideas/FeedbackSheet.swift): the small speech-bubble button over the screens (the iPad's bottom right, above
 /// the iPhone's +) opens a sheet; what is typed goes to Ideas under "App feedback" with the screen it was sent from. On the UI check's
-/// ideas (-NexusTestIdeas: two waiting). Screenshots named "feedback-…" are printed in the ui-check log.
+/// ideas (-NexusTestIdeas: two waiting). The screen's picture comes with it, and Photos, Camera and Paste add more. Screenshots named "feedback-…" are printed in the ui-check log.
 final class FeedbackTests: XCTestCase {
     var app = XCUIApplication()
 
@@ -35,6 +35,10 @@ final class FeedbackTests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 10), "the feedback sheet didn't open")
         let whereText = app.staticTexts["feedback-where"].firstMatch
         XCTAssertTrue(whereText.waitForExistence(timeout: 5) && whereText.label.contains("from \(screenName)"), "it doesn't name the screen: \(whereText.label)")
+        // the screen when the button was pressed comes in by itself; Photos, Camera and Paste add more (Dec 10)
+        XCTAssertTrue(app.images["feedback-shot"].firstMatch.waitForExistence(timeout: 5), "the screen's picture isn't in the sheet")
+        XCTAssertTrue(app.buttons["feedback-photos"].firstMatch.exists, "no Photos button in the feedback sheet")
+        XCTAssertTrue(whereText.label.contains("with the picture"), "it doesn't say the picture goes too: \(whereText.label)")
         field.typeText(words)
         shot("feedback-\(UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "phone")-sheet")
         app.buttons["feedback-send"].tap()
