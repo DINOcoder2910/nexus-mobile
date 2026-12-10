@@ -111,4 +111,20 @@ final class RoadmapTests: XCTestCase {
         XCTAssertEqual(Roadmap.get(x, "answered"), "2026-12-06")
         XCTAssertEqual(Roadmap.answer(items, "rq1", "  ", today: "2026-12-06", now: nil), items, "nothing typed: nothing")
     }
+
+    /// a suggestion from the daily run (Dec 10): not an ask until he accepts it; its reason and rule kept; Not now parks it
+    func testASuggestionIsNotAnAskUntilAccepted() {
+        let text = "ideas:\n  - id: sg1\n    text: Build the iPad half in the same thread\n    status: suggested\n    why: \"two iPad halves were missed\"\n    rule: memory\n"
+        let items = Ideas.parse(text).items
+        XCTAssertTrue(Roadmap.isSuggested(items[0]))
+        XCTAssertFalse(Roadmap.isAsk(items[0]))
+        XCTAssertEqual(Roadmap.get(items[0], "why"), "two iPad halves were missed")
+        XCTAssertEqual(Roadmap.ruleWord(Roadmap.get(items[0], "rule")!), "Project memory")
+        let taken = Roadmap.set(items, "sg1", ["status": "asked"], today: "2026-12-10", now: nil)
+        XCTAssertTrue(Roadmap.isAsk(taken[0]))
+        XCTAssertFalse(Roadmap.isSuggested(taken[0]))
+        XCTAssertEqual(Roadmap.get(taken[0], "why"), "two iPad halves were missed", "the reason stays")
+        let parked = Roadmap.set(items, "sg1", ["status": "parked"], today: "2026-12-10", now: nil)
+        XCTAssertEqual(Roadmap.status(parked[0]), "parked")
+    }
 }
