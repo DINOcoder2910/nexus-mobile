@@ -20,8 +20,8 @@ class SyncChipChecks: XCTestCase {
         if pad {
             XCTAssertTrue(app.staticTexts["Today"].firstMatch.waitForExistence(timeout: 20), "the sidebar isn't up")
         } else {
-            let more = app.tabBars.buttons["More"]
-            XCTAssertTrue(more.waitForExistence(timeout: 20), "no More tab")
+            let more = app.tabBars.buttons["Go"]
+            XCTAssertTrue(more.waitForExistence(timeout: 20), "no Go tab")
             more.tap()
         }
     }
@@ -69,8 +69,8 @@ class SyncChipChecks: XCTestCase {
             let sample = app.buttons["Try with sample data"]
             if sample.waitForExistence(timeout: 20) { sample.tap() }
             if !pad {
-                let more = app.tabBars.buttons["More"]
-                XCTAssertTrue(more.waitForExistence(timeout: 20), "no More tab")
+                let more = app.tabBars.buttons["Go"]
+                XCTAssertTrue(more.waitForExistence(timeout: 20), "no Go tab")
                 more.tap()
             }
             XCTAssertTrue(chip.waitForExistence(timeout: 20), "no sync chip")

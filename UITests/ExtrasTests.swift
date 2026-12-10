@@ -124,7 +124,7 @@ class ExtrasTests: XCTestCase {
 
     func openSettings() {
         if Self.forPhone {
-            app.tabBars.buttons["More"].tap()
+            app.tabBars.buttons["Go"].tap()
             let row = app.buttons["Settings"].firstMatch
             var n = 0
             while !(row.exists && row.isHittable) && n < 8 { app.collectionViews.firstMatch.swipeUp(); n += 1 }

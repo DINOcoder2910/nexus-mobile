@@ -41,8 +41,8 @@ class MessagesTests: XCTestCase {
     /// The sidebar's Messages row (under More on the iPhone), opened.
     func openMessages() {
         if phone {
-            let more = app.tabBars.buttons["More"]
-            XCTAssertTrue(more.waitForExistence(timeout: 20), "no More tab")
+            let more = app.tabBars.buttons["Go"]
+            XCTAssertTrue(more.waitForExistence(timeout: 20), "no Go tab")
             more.tap()
         }
         var row = app.buttons["sidebar-messages"].firstMatch

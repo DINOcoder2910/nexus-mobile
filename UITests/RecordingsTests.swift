@@ -52,7 +52,7 @@ class RecordingsTests: XCTestCase {
     }
 
     func openRecordings() {
-        if phone { app.tabBars.buttons["More"].tap() }
+        if phone { app.tabBars.buttons["Go"].tap() }
         let list = app.collectionViews.firstMatch
         let row = app.buttons["Recordings"].firstMatch
         // the sidebar steps inside a notebook opened before (a board's Record): step back out to the top list first
@@ -183,7 +183,7 @@ class RecordingsTests: XCTestCase {
         XCTAssertTrue(app.buttons["rec-pill-stop"].firstMatch.waitForExistence(timeout: 10), "no recording pill on Today")
         sleep(1)
         shot("rec-7b-pill")
-        if phone { app.tabBars.buttons["More"].tap() } else { app.buttons["Recordings"].firstMatch.tap() }
+        if phone { app.tabBars.buttons["Go"].tap() } else { app.buttons["Recordings"].firstMatch.tap() }
         XCTAssertTrue(app.buttons["rec-stop"].firstMatch.waitForExistence(timeout: 10), "back on Recordings, no Stop")
         app.buttons["rec-stop"].firstMatch.tap()
         XCTAssertTrue(app.buttons["rec-start-meeting"].firstMatch.waitForExistence(timeout: 10), "recording didn't stop")

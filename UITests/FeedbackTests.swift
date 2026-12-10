@@ -27,6 +27,12 @@ final class FeedbackTests: XCTestCase {
 
     /// The button, the sheet naming the screen, Send.
     func sendFeedback(_ words: String, from screenName: String) {
+        // the iPhone's feedback is in the one +'s hold menu (Dec 10 2026; it was a button above the +)
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            let add = app.buttons["phone-add"].firstMatch
+            XCTAssertTrue(add.waitForExistence(timeout: 15), "no + on this screen")
+            add.press(forDuration: 1.2)
+        }
         let button = app.buttons["feedback-button"].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 15) && button.isHittable, "no App feedback button")
         shot("feedback-\(UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "phone")-button")
@@ -58,11 +64,11 @@ final class FeedbackTests: XCTestCase {
         guard UIDevice.current.userInterfaceIdiom == .phone else { throw XCTSkip("iPhone only") }
         launch()
         sendFeedback("Ink lags on big boards", from: "Today")
-        let more = app.tabBars.buttons["More"].firstMatch
+        let more = app.tabBars.buttons["Go"].firstMatch
         XCTAssertTrue(more.waitForExistence(timeout: 15))
         more.tap()
-        let ideas = app.staticTexts["Ideas"].firstMatch
-        XCTAssertTrue(ideas.waitForExistence(timeout: 10), "no Ideas row in More")
+        let ideas = app.descendants(matching: .any)["sidebar-Ideas"].firstMatch
+        XCTAssertTrue(ideas.waitForExistence(timeout: 10), "no Ideas tile on Go")
         ideas.tap()
         XCTAssertTrue(app.staticTexts["New · 3"].firstMatch.waitForExistence(timeout: 15), "the feedback didn't go to Ideas")
         shot("feedback-phone-in-ideas")

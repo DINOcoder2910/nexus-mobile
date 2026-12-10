@@ -43,8 +43,8 @@ class YouTubeTests: XCTestCase {
     /// YouTube from the sidebar's foot (the iPad) or More (the iPhone).
     func openYouTube() {
         if phone {
-            let more = app.tabBars.buttons["More"]
-            XCTAssertTrue(more.waitForExistence(timeout: 20), "no More tab")
+            let more = app.tabBars.buttons["Go"]
+            XCTAssertTrue(more.waitForExistence(timeout: 20), "no Go tab")
             more.tap()
         }
         let row = el("sidebar-youtube")

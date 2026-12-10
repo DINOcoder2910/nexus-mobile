@@ -12,9 +12,11 @@ struct NexusWidgets: WidgetBundle {
         NexusLiveWidget()
         NexusDayWidget() // the Home Screen widgets (NexusHomeWidget.swift), in this same extension: no slot of their own
         NexusGlanceWidget() // the next class, due today and the exam countdown (same file, same key)
+        NexusLaunchWidget() // Go: tiles that open Nexus on a thing or a place (NexusLaunchWidget.swift; no key)
         // your laptop's buttons in Control Center (LaptopControls.swift)
         if #available(iOS 18.0, *) {
             CaptureControl()
+            GoControl()
             SendClipboardControl()
             PasteFromLaptopControl()
             RingLaptopControl()

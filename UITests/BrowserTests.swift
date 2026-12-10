@@ -44,8 +44,8 @@ class BrowserTests: XCTestCase {
     /// The Browser from the sidebar's foot (the iPad) or More (the iPhone).
     func openBrowser() {
         if phone {
-            let more = app.tabBars.buttons["More"]
-            XCTAssertTrue(more.waitForExistence(timeout: 20), "no More tab")
+            let more = app.tabBars.buttons["Go"]
+            XCTAssertTrue(more.waitForExistence(timeout: 20), "no Go tab")
             more.tap()
         }
         // (More's list makes no row below the screen: swipe it up until Browser exists and can be tapped)
