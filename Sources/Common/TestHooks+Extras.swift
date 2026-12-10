@@ -60,6 +60,26 @@ extension TestHooks {
         func iso(_ ago: Double) -> String { ISO8601DateFormatter().string(from: now.addingTimeInterval(-ago)) }
         let path = query.first { $0.0 == "path" }?.1 ?? googleTestPath
         switch route {
+        case "/v2/status":
+            // what runs on the G14 (G14Section), as the hub's machine.rs says it
+            func role(_ k: String, _ l: String, _ c: Double, _ mb: Double, _ ago: Double?, _ exp: Bool = false) -> JSONValue {
+                .object([("key", .string(k)), ("label", .string(l)), ("count", .number(c)), ("memMB", .number(mb)), ("since", ago.map { .string(iso($0)) } ?? .null), ("expected", .bool(exp))])
+            }
+            return .object([("at", .string(iso(20))), ("machine", .object([
+                ("at", .string(iso(20))), ("memory", .object([("totalGB", .number(15.4)), ("freeGB", .number(6.8))])), ("cpu", .object([("loadPct", .number(23)), ("cores", .number(16))])),
+                ("bootAt", .string(iso(177300))), ("disks", .array([.object([("drive", .string("C:")), ("freeGB", .number(141.6)), ("sizeGB", .number(476.3))])])),
+                ("roles", .array([role("hub", "Sync hub", 1, 38, 93600, true), role("helpers", "Hub helpers (iPad Claude, Google Docs, reminders)", 1, 96, 93600),
+                                  role("queue", "Ship queue", 2, 71, 18000, true), role("tests", "Builds and tests", 9, 2310, 660),
+                                  role("claude", "Claude app and Remote Control", 6, 820, 10800), role("syncthing", "Syncthing", 2, 64, 172800, true),
+                                  role("tailscale", "Tailscale", 2, 58, 172800, true), role("windows", "Windows itself", 96, 1850, nil)])),
+                ("other", .object([("count", .number(14)), ("memMB", .number(640)), ("top", .array([.object([("name", .string("MsMpEng")), ("count", .number(1)), ("memMB", .number(210))])]))])),
+                ("tasks", .array([.object([("name", .string("Nexus hub watchdog")), ("state", .string("Ready")), ("lastRun", .string(iso(120))), ("lastResult", .number(0)), ("nextRun", .string(iso(-180)))])])),
+                ("queue", .object([("running", .bool(true)), ("paused", .bool(false)),
+                                   ("now", .object([("title", .string("Show what runs on the G14")), ("started", .string(iso(660)))])),
+                                   ("waiting", .array([.string("mhig79"), .string("w9dmk1")])), ("last", .array([.object([("name", .string("a6qrvt")), ("ok", .bool(true)), ("at", .string(iso(2100)))])])),
+                                   ("release", .object([("on", .bool(true)), ("lastVersion", .string("0.20261210.855")), ("lastAt", .string(iso(18000)))])),
+                                   ("lastLine", .object([("at", .string(iso(60))), ("line", .string("c8ghjr: screen cases 4 of 9 areas"))]))])),
+            ]))])
         case "/v1/google/status":
             return .object([("enabled", .bool(true)), ("connected", .bool(true)), ("label", .string("your Google account")),
                             ("links", .array([.object([("path", .string(path)), ("state", .string("ok")), ("at", .string(iso(120))),

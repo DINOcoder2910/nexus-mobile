@@ -8,6 +8,8 @@ struct SyncSettings: View {
     @Environment(NexusStore.self) private var store
     /// With the Duo shut's rows, loaded here on a row that is always there (a .task on its own empty section would never run)
     @State private var duoJobs: [DuoShutSection.Job] = []
+    /// What runs on the G14 (G14Section), looked at once a minute while Settings is open
+    @State private var g14: (rows: [G14Status.Row], at: Date?) = ([], nil)
 
     var body: some View {
         Section {
@@ -25,6 +27,12 @@ struct SyncSettings: View {
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .multilineTextAlignment(.trailing)
+            }
+            .task {
+                while !Task.isCancelled {
+                    g14 = await G14Section.load()
+                    try? await Task.sleep(for: .seconds(60))
+                }
             }
             LabeledContent("This device's name") {
                 TextField("This device's name", text: Binding(get: { sync.deviceName }, set: { sync.setDeviceName($0) }), prompt: Text(Device.name))
@@ -93,6 +101,7 @@ struct SyncSettings: View {
             }
         }
         DuoShutSection(jobs: duoJobs)
+        G14Section(rows: g14.rows, at: g14.at)
     }
 
     private func firstSync(_ s: FirstSyncSummary) -> some View {
