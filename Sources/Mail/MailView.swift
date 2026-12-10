@@ -762,7 +762,8 @@ struct MailReader: View {
             }
             store.didWrite(listChanged: true)
             let label = made["label"]?.string ?? "the Inbox"
-            store.toast = .init(message: "Added to \(label): \(made["title"]?.string ?? line)")
+            // where it went, Open, Undo (Added.swift), as every add
+            Added.task(store, id: made["id"]?.string, title: made["title"]?.string ?? line, place: label)
         } catch {
             store.toast = .init(message: (error as? SharedBackend.Failure)?.description ?? error.localizedDescription)
         }

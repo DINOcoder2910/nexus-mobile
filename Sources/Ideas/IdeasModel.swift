@@ -92,7 +92,18 @@ final class IdeasModel {
     // MARK: the edits
 
     var now: String { Ideas.stamp() }
+    /// one line on the end of the file through the shared backend (Added.swift: never the list written whole, so a Roadmap change
+    /// from another device can't clash with it), then where it went with Undo; the whole write only when there is no file yet
+    /// (the old To-do list carried over) or the backend here can't add it
     func add(_ text: String) -> Bool {
+        guard loaded, let store else { return false }
+        if let error { store.problem = error; return false }
+        if written != nil, let x = try? Added.line(text, store: store) {
+            load()
+            Added.idea(store, id: x.id, text: x.text) { [weak self] in self?.load() }
+            autoSort()
+            return true
+        }
         let next = Ideas.add(items, text, today: today, now: now, from: Device.name)
         guard next != items else { return false }
         save(next, message: nil)

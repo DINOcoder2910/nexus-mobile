@@ -356,7 +356,11 @@ final class NexusStore {
             }
             reload()
             didWrite()
-            toast = Toast(message: c.message, change: c)
+            // every add's bar (Added.swift): where it went, Open, and the change's own Undo
+            let place = parent.map { "“\($0.text)”" } ?? self.workstream(workstream)?.name ?? "the Inbox"
+            var bar = Toast(message: Added.words(title, place), change: c)
+            bar.action = ToastAction(label: "Open", testId: "toast-added-open") { [weak self] in self?.openTaskId = id }
+            toast = bar
             recordAction(c)
             return id
         } catch {

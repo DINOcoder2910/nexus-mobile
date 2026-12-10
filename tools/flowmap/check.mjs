@@ -21,7 +21,7 @@ for (const w of map.ways) for (const c of w.code) {
   else if (!fs.readFileSync(p, 'utf8').includes(words)) bad.push(`${w.id}: ${file} no longer has "${words}"`);
 }
 for (const f of Object.keys(map.notWaysMobile ?? {})) if (!fs.existsSync(path.join(root, f))) bad.push(`notWaysMobile ${f} is gone`);
-const WRITERS = ['store.add(', 'IdeasFile.add(', 'Brain.item(', 'call("capture"', 'call("brainCapture"', 'call("captureApply"', 'EKEventEditViewController'];
+const WRITERS = ['store.add(', 'IdeasFile.add(', 'Added.addIdea(', 'Added.line(', 'Brain.item(', 'call("capture"', 'call("brainCapture"', 'call("captureApply"', 'EKEventEditViewController'];
 const walk = (dir, out = []) => { if (!fs.existsSync(dir)) return out; for (const e of fs.readdirSync(dir, { withFileTypes: true })) { const p = path.join(dir, e.name); if (e.isDirectory()) walk(p, out); else if (e.name.endsWith('.swift')) out.push(p); } return out; };
 for (const dir of ['Sources', 'Widgets', 'Packages/NexusCore/Sources']) for (const p of walk(path.join(root, dir))) {
   const rel = path.relative(root, p).split(path.sep).join('/');

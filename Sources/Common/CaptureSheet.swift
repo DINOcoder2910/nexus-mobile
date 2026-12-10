@@ -210,6 +210,8 @@ struct CaptureSheet: View {
             }
             .background(Kit.page)
             .safeAreaInset(edge: .bottom, spacing: 0) { inputBar }
+            // every add's bar (Added.swift: where it went, Undo) shows over the sheet, not under it
+            .overlay(alignment: .bottom) { UndoBar().animation(.snappy, value: store.toast) }
             .navigationTitle(parent != nil ? "New subtask" : isIdea ? "New idea" : isKeep ? "Keep" : "Capture")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -548,8 +550,10 @@ struct CaptureSheet: View {
             catch { store.problem = "Couldn't save the photo: \(error.localizedDescription)"; return }
             file = rel
         }
-        guard IdeasFile.add(words, store: store, file: file) else { return }
-        added.append("Idea: " + (words.isEmpty ? "Photo" : words))
+        // one line onto Ideas through the shared backend (never the file whole), then where it went with Undo
+        guard let x = Added.addIdea(words, store: store, file: file) else { return }
+        Added.idea(store, id: x.id, text: x.text)
+        added.append("Idea: " + x.text)
         title = ""
         kindPick = nil
         photo = nil
@@ -581,6 +585,7 @@ struct CaptureSheet: View {
                               exists: { FileManager.default.fileExists(atPath: folder.appendingPathComponent($0).path) })
         do { try FolderAccess.write(folder.appendingPathComponent(item.path), item.text); store.didWrite() }
         catch { store.problem = "Couldn't keep it: \(error.localizedDescription)"; return }
+        Added.kept(store, id: id, title: words.isEmpty ? "Photo" : words, paths: [item.path] + (file.map { [$0] } ?? []))
         added.append("Kept: " + (words.isEmpty ? "Photo" : words))
         title = ""
         kindPick = nil

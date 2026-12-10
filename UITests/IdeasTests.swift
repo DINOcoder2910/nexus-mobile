@@ -1,4 +1,4 @@
-// covers: Sources/Ideas/**, NC/{Ideas,UsageShare,AtlasDoc,Roadmap,BrainShelf}.swift, Sources/Claude/UsageSettings.swift
+// covers: Sources/Ideas/**, NC/{Ideas,UsageShare,AtlasDoc,Roadmap,BrainShelf}.swift, Sources/Claude/UsageSettings.swift, Sources/Common/Added.swift
 import XCTest
 
 /// Ideas (Sources/Ideas/): the screen from the sidebar on the iPad and from More on the iPhone, on the UI check's ideas
@@ -44,7 +44,13 @@ final class IdeasTests: XCTestCase {
         field.typeText("Make a playlist for the long drive")
         app.buttons["ideas.add"].tap()
         XCTAssertTrue(app.staticTexts["New · 3"].firstMatch.waitForExistence(timeout: 10), "the idea wasn't added")
+        // every add's bar (Added.swift): where it went, with Undo that takes just it out (one line through ideaAdd, Dec 10)
+        XCTAssertTrue(app.staticTexts["Added “Make a playlist for the long drive” to Ideas"].firstMatch.waitForExistence(timeout: 5), "the bar doesn't say where it went")
         shot("ideas-ipad-added-light")
+        let undoAdd = app.buttons["toast-added-undo"].firstMatch
+        XCTAssertTrue(undoAdd.exists, "no Undo on the bar")
+        undoAdd.tap()
+        XCTAssertTrue(app.staticTexts["New · 2"].firstMatch.waitForExistence(timeout: 10), "Undo didn't take the idea out")
         // Settings › Usage
         // the keyboard stays up after Add (for the next idea) and covers the sidebar's lower half: put it away
         if app.keyboards.count > 0 {

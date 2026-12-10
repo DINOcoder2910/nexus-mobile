@@ -225,7 +225,10 @@ struct DropView: View {
                 sync.wake(touched: touched)
                 let title = made["title"]?.string ?? text
                 let place = made["label"]?.string ?? "the Inbox"
-                store.toast = .init(message: "Made “\(title)” in \(place), with \(name)")
+                // where it went, Open, Undo: the task out again and the file back into Drop
+                let back: String = to
+                Added.task(store, id: id, title: title, place: place, words: "Made “\(title)” in \(place), with \(name)",
+                           undoAlso: { moveBack(back, i) }, after: { reload() })
             } catch {
                 store.problem = (error as? SharedBackend.Failure)?.description ?? error.localizedDescription
             }
