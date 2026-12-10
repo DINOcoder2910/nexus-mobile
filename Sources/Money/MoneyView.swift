@@ -13,6 +13,7 @@ struct MoneyView: View {
     @State private var problem: String?
     @State private var nextFor: [String: String] = [:]
     @State private var allOpen = false
+    @State private var brands: JSONValue?
 
     private func lines(_ k: String) -> [JSONValue] { v?[k]?.array ?? [] }
     private func s(_ x: JSONValue, _ k: String) -> String { x[k]?.string ?? "" }
@@ -36,6 +37,7 @@ struct MoneyView: View {
                     if lines("now").isEmpty { Text("Nothing waits on you right now. Claude fills the next steps in the morning run.").font(.nx(.callout)).foregroundStyle(Kit.muted) }
                     ForEach(Array(lines("now").enumerated()), id: \.offset) { i, x in nowRow(x, i + 1) }
                 } header: { SectionTitle(title: "What to do now") }
+                if let list = brands?["brands"]?.array, !list.isEmpty { BrandsSection(brands: list) }
                 if !lines("weigh").isEmpty {
                     Section {
                         ForEach(Array(lines("weigh").enumerated()), id: \.offset) { _, w in
@@ -95,6 +97,7 @@ struct MoneyView: View {
         if let t = Self.tier[s(x, "tier")] { parts.append(t) }
         if let m = n(x, "mins") { parts.append("\(m) min") }
         if let w = n(x, "worth") { parts.append("₹\(w)/mo") }
+        parts.append(contentsOf: brandNames(s(x, "id")))
         return parts.joined(separator: " · ")
     }
 
@@ -160,7 +163,13 @@ struct MoneyView: View {
         var parts: [String] = [Self.tier[s(x, "tier")] ?? "Bet"]
         parts.append(s(x, "next").isEmpty ? "no next step" : s(x, "next"))
         if !open, let st = x["state"]?.string { parts.append(st) }
+        parts.append(contentsOf: brandNames(s(x, "id")))
         return parts.joined(separator: " · ")
+    }
+
+    /// the brands a stream is part of (Money › Brands), named on its row
+    private func brandNames(_ id: String) -> [String] {
+        (brands?["byStream"]?[id]?.array ?? []).compactMap { $0["name"]?.string }
     }
 
     private func load() async {
@@ -169,6 +178,8 @@ struct MoneyView: View {
             v = try await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call("money", [], folder: folder) }.value
             problem = nil
         } catch { problem = "Couldn't read the money streams: \(error.localizedDescription)" }
+        // a core built before brands.rs has no `brands`: the section stays away
+        brands = try? await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call("brands", [], folder: folder) }.value
         loaded = true
     }
 
