@@ -1,4 +1,4 @@
-// covers: Sources/Ideas/**, NC/{Ideas,UsageShare,AtlasDoc,Roadmap,BrainShelf}.swift, Sources/Claude/UsageSettings.swift, Sources/Common/Added.swift
+// covers: Sources/Ideas/**, NC/{Ideas,UsageShare,AtlasDoc,Roadmap,AskStatus,BrainShelf}.swift, Sources/Claude/UsageSettings.swift, Sources/Common/Added.swift
 import XCTest
 
 /// Ideas (Sources/Ideas/): the screen from the sidebar on the iPad and from More on the iPhone, on the UI check's ideas
@@ -261,6 +261,42 @@ final class IdeasTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["atlas.runs.g14"].firstMatch.exists, "no G14 group")
         shot("ideas-ipad-atlas-runs-light")
     }
+
+    /// Status at the top of Roadmap (RoadmapStatus, AskStatus): the asks as a status reply, one line, open for the sections in a status
+    /// reply's order (the queued one with its run and landing time, waiting on you last); a row goes to its ask in the list.
+    func testRoadmapStatusIPad() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad only") }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        launch(["-NexusTestRoadmap"])
+        openIdeasFromSidebar(waitFor: "roadmap.line")
+        // (text inside a Button is the button's label)
+        let status = app.buttons["roadmap.status"].firstMatch
+        XCTAssertTrue(status.waitForExistence(timeout: 10), "no Status at the top")
+        XCTAssertTrue(status.label.contains("1 in the ship queue · next lands about today 6:20 PM · 1 landed today · 1 still building · 1 needs you"), "the line: \(status.label)")
+        shot("roadmap-status-ipad-folded-light")
+        status.tap()
+        // (the first screen's sections: rows lower in the List aren't in the tree until scrolled to)
+        for k in ["queued", "landed", "building"] {
+            XCTAssertTrue(app.descendants(matching: .any)["roadmap.status.sec.\(k)"].firstMatch.waitForExistence(timeout: 5), "no \(k) section")
+        }
+        let queued = app.buttons["roadmap.status.row.rq3"].firstMatch
+        XCTAssertTrue(queued.label.contains("run 1 of 2 · lands about today 6:20 PM"), "the queued ask's place and time: \(queued.label)")
+        shot("roadmap-status-ipad-light")
+        queued.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["roadmap.ask.rq3"].firstMatch.waitForExistence(timeout: 5), "the ask in the list")
+    }
+
+    func testRoadmapStatusIPadDark() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad only") }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        launch(["-NexusTestRoadmap", "-NexusTestDark"])
+        openIdeasFromSidebar(waitFor: "roadmap.line")
+        let status = app.buttons["roadmap.status"].firstMatch
+        XCTAssertTrue(status.waitForExistence(timeout: 10), "no Status at the top")
+        status.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["roadmap.status.sec.queued"].firstMatch.waitForExistence(timeout: 5), "Status didn't open")
+        shot("roadmap-status-ipad-dark")
+    }
 }
 
 /// The iPhone: Ideas is in More (the sidebar as a list).
@@ -285,6 +321,13 @@ final class IdeasPhoneTests: XCTestCase {
         XCTAssertEqual(line.label, "6 open asks: 1 waits on you, 2 with nobody on them, 1 ready to ship")
         let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = "roadmap-phone"; a.lifetime = .keepAlways; add(a)
         print("UISTEP \(Date().timeIntervalSince1970) roadmap-phone")
+        // Status above it, opened: the same sections as the laptop's
+        let status = app.buttons["roadmap.status"].firstMatch
+        XCTAssertTrue(status.waitForExistence(timeout: 5), "no Status at the top")
+        status.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["roadmap.status.sec.queued"].firstMatch.waitForExistence(timeout: 5), "Status didn't open")
+        let s = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); s.name = "roadmap-status-phone"; s.lifetime = .keepAlways; add(s)
+        print("UISTEP \(Date().timeIntervalSince1970) roadmap-status-phone")
     }
 
     func testIdeasPhone() throws {

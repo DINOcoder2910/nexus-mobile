@@ -27,7 +27,32 @@ final class SharedCasesTests: XCTestCase {
 
     /// Every rule folder is one this file runs (a new rule needs a runner here and in the laptop's dev/unit-shared.mjs).
     func testTheRules() {
-        XCTAssertEqual(dirs(shared), ["capture", "capture-kind", "capture-project", "day-order-file", "fsrs", "order", "recordings", "repeat", "sync-transfers", "talk", "tutor"])
+        XCTAssertEqual(dirs(shared), ["capture", "capture-kind", "capture-project", "day-order-file", "fsrs", "order", "recordings", "repeat", "status", "sync-transfers", "talk", "tutor"])
+    }
+
+    /// status/cases.json: Roadmap's rows read as a status reply (AskStatus.view; the laptop's askstatus.js). Each case's rows are
+    /// written as nexus-ideas.yaml and read as the app reads the file.
+    func testStatus() throws {
+        let c = try cases("status")
+        let all = c["cases"]?.array ?? []
+        XCTAssertFalse(all.isEmpty)
+        for x in all {
+            let about = x["about"]?.string ?? ""
+            var yaml = "ideas:\n"
+            for item in x["items"]?.array ?? [] {
+                for (i, kv) in (item.object ?? []).enumerated() { yaml += "\(i == 0 ? "  - " : "    ")\(kv.0): \(kv.1.text)\n" }
+            }
+            let items = Ideas.parse(yaml).items
+            let v = AskStatus.view(items, today: x["today"]?.string ?? "")
+            let e = x["expect"]
+            XCTAssertEqual(v.line, e?["line"]?.string, "line: \(about)")
+            XCTAssertEqual(v.tone, e?["tone"]?.string, "tone: \(about)")
+            let want: [String] = (e?["sections"]?.array ?? []).map { s in
+                "\(s["key"]?.string ?? "")=" + (s["items"]?.array ?? []).map { r in ["id", "text", "sub", "tone"].map { r[$0]?.string ?? "" }.joined(separator: "|") }.joined(separator: ";")
+            }
+            let got = v.sections.map { s in "\(s.key)=" + s.items.map { [$0.id, $0.text, $0.sub, $0.tone].joined(separator: "|") }.joined(separator: ";") }
+            XCTAssertEqual(got, want, "sections: \(about)")
+        }
     }
 
     /// talk/cases.json: Talk to Claude's words (the backend's talkRead and talkSpeakable, through the core; no Swift copy).

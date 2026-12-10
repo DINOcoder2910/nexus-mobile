@@ -1,0 +1,75 @@
+{
+  "rule": "status",
+  "about": "Status at the top of Roadmap (renderer/src/askstatus.js, NexusCore AskStatus.swift): the Roadmap rows read as a status reply. Each case: items (rows of nexus-ideas.yaml), today, and expect: the line, the tone, and each section's key with its rows (id, text, sub, tone), in order.",
+  "cases": [
+    {
+      "about": "every kind of row, each in its place; a shipped ask from yesterday, a later, a parked, a repeat and a plain idea are left out",
+      "today": "2026-12-10",
+      "items": [
+        { "id": "a", "text": "a status view", "title": "Status view", "status": "built", "owner": "t1", "next": "Shipping now: started today 4:10 PM, lands about today 5:05 PM if its tests pass (with 2 other branches)" },
+        { "id": "b", "text": "dark boards", "status": "built", "owner": "t2", "next": "In the ship queue: run 2 of 3, lands about today 7:40 PM if its tests pass" },
+        { "id": "c", "text": "faster search", "status": "built", "owner": "t3", "next": "In the ship queue: run 1 of 3, lands about today 6:20 PM if its tests pass (requeued by its thread after a failed ship)" },
+        { "id": "d", "text": "mail labels", "status": "waiting", "owner": "t4", "waits": "Ship failed today 2:00 PM (cause clash): a conflict in Mail.tsx. Back with its thread." },
+        { "id": "e", "text": "exam card", "status": "building", "owner": "t5", "next": "Ship failed today 1:00 PM (cause flaky): exams case timed out" },
+        { "id": "f", "text": "pen colours", "status": "shipped", "done": "2026-12-10", "branch": "claude/project-thread-abc123" },
+        { "id": "g", "text": "old one", "status": "shipped", "done": "2026-12-09" },
+        { "id": "h", "text": "go grid", "status": "built", "owner": "t6", "next": "Laptop half landed today 3:00 PM (main 1234abcd); the iPad half ships with its iPad merge" },
+        { "id": "i", "text": "quiet notices", "status": "built", "owner": "t7" },
+        { "id": "j", "text": "learn rounds", "status": "building", "owner": "t8", "next": "rounds 2 of 3" },
+        { "id": "k", "text": "nobody's build", "status": "building" },
+        { "id": "l", "text": "pick a look", "status": "waiting", "owner": "t9", "waits": "Pick A or B?" },
+        { "id": "m", "text": "later thing", "status": "later", "due": "2026-12-20" },
+        { "id": "n", "text": "parked thing", "status": "parked" },
+        { "id": "o", "text": "a status view again", "status": "asked", "same_as": "a" },
+        { "id": "p", "text": "just an idea" }
+      ],
+      "expect": {
+        "line": "1 shipping now · 2 in the ship queue · next lands about today 5:05 PM · 2 failed ships being fixed · 1 landed today · 1 still building · 1 needs you",
+        "tone": "bad",
+        "sections": [
+          { "key": "shipping", "items": [{ "id": "a", "text": "Status view", "sub": "started today 4:10 PM, lands about today 5:05 PM", "tone": "busy" }] },
+          { "key": "queued", "items": [
+            { "id": "c", "text": "faster search", "sub": "run 1 of 3 · lands about today 6:20 PM", "tone": "busy" },
+            { "id": "b", "text": "dark boards", "sub": "run 2 of 3 · lands about today 7:40 PM", "tone": "busy" }] },
+          { "key": "failed", "items": [
+            { "id": "d", "text": "mail labels", "sub": "Ship failed today 2:00 PM (cause clash): a conflict in Mail.tsx. Back with its thread.", "tone": "bad" },
+            { "id": "e", "text": "exam card", "sub": "Ship failed today 1:00 PM (cause flaky): exams case timed out", "tone": "bad" }] },
+          { "key": "landed", "items": [{ "id": "f", "text": "pen colours", "sub": "on main · abc123", "tone": "ok" }] },
+          { "key": "built", "items": [
+            { "id": "h", "text": "go grid", "sub": "Laptop half landed today 3:00 PM (main 1234abcd); the iPad half ships with its iPad merge", "tone": "quiet" },
+            { "id": "i", "text": "quiet notices", "sub": "Built, not in the ship queue yet", "tone": "quiet" }] },
+          { "key": "building", "items": [{ "id": "j", "text": "learn rounds", "sub": "rounds 2 of 3", "tone": "busy" }] },
+          { "key": "nobody", "items": [{ "id": "k", "text": "nobody's build", "sub": "Nobody on it yet", "tone": "quiet" }] },
+          { "key": "needs", "items": [{ "id": "l", "text": "pick a look", "sub": "Pick A or B?", "tone": "warn" }] }
+        ]
+      }
+    },
+    {
+      "about": "only the queue and one question: the next landing is run 1's, the tone is the question's",
+      "today": "2026-12-10",
+      "items": [
+        { "id": "q2", "text": "second", "status": "built", "owner": "t", "next": "In the ship queue: run 2 of 2, lands about Dec 11, 1:20 AM if its tests pass" },
+        { "id": "q1", "text": "first", "status": "built", "owner": "t", "next": "In the ship queue: run 1 of 2, lands about today 11:40 PM if its tests pass" },
+        { "id": "w", "text": "a later whose day came", "status": "later", "due": "2026-12-10" },
+        { "id": "y", "text": "an answer", "status": "waiting", "owner": "t", "next": "Asked in the thread" }
+      ],
+      "expect": {
+        "line": "2 in the ship queue · next lands about today 11:40 PM · 1 needs you",
+        "tone": "warn",
+        "sections": [
+          { "key": "queued", "items": [
+            { "id": "q1", "text": "first", "sub": "run 1 of 2 · lands about today 11:40 PM", "tone": "busy" },
+            { "id": "q2", "text": "second", "sub": "run 2 of 2 · lands about Dec 11, 1:20 AM", "tone": "busy" }] },
+          { "key": "nobody", "items": [{ "id": "w", "text": "a later whose day came", "sub": "Nobody on it yet", "tone": "quiet" }] },
+          { "key": "needs", "items": [{ "id": "y", "text": "an answer", "sub": "Asked in the thread", "tone": "warn" }] }
+        ]
+      }
+    },
+    {
+      "about": "nothing asked: no line, nothing to show",
+      "today": "2026-12-10",
+      "items": [{ "id": "p", "text": "just an idea" }, { "id": "s", "text": "shipped last week", "status": "shipped", "done": "2026-12-03" }],
+      "expect": { "line": "", "tone": "ok", "sections": [] }
+    }
+  ]
+}

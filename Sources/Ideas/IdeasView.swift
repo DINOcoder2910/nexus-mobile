@@ -4,7 +4,8 @@ import NexusCore
 /// The Ideas screen (the sidebar's Ideas row; on the iPhone in More): add an idea (type or dictate), Claude sorts the new ones into
 /// topics, and on each idea Claude or Me. The laptop shows the same file on its Customize screen (nexus docs/guide.md "Ideas").
 /// Its Atlas tab (AtlasView) is the daily run's map of Nexus, findings and ideas for improving it, each one an Add to Ideas away.
-/// At the top, Roadmap (RoadmapSections): the user's asks by where they stand, as on the laptop.
+/// At the top, Status (RoadmapStatus: Roadmap read as a status reply) and Roadmap (RoadmapSections): the user's asks by where they
+/// stand, as on the laptop.
 struct IdeasView: View {
     @Environment(NexusStore.self) private var store
     @State private var model = IdeasModel()
@@ -105,6 +106,7 @@ struct IdeasView: View {
                 }
                 if let e = model.error { Text(e).font(.nx(.callout)).foregroundStyle(Theme.late) }
             }
+            if find.isEmpty { RoadmapStatus(items: model.items) { store.ideaFocus = $0 } }
             SuggestionsSection(model: model, items: shown)
             RoadmapSections(model: model, asks: shown)
             if !g.waiting.isEmpty {
