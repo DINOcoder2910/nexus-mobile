@@ -212,6 +212,8 @@ final class ClaudeChatTests: XCTestCase {
         XCTAssertNil(ClaudeChat.command(in: "/nope"))
         XCTAssertTrue(ClaudeChat.expand("/plan", today: "2026-11-16")!.contains("about 6 hours of planned work and starting around 04:00"))
         XCTAssertTrue(ClaudeChat.expand("/file-inbox", args: "skip the bank", today: "2026-11-16")!.hasSuffix("The user adds: skip the bank"))
+        // the one sorter's money rule (Dec 10): side-income things go to the Money ideas project, as the laptop files them
+        XCTAssertTrue(ClaudeChat.expand("/file-inbox", today: "2026-11-16")!.contains("belongs to the Money ideas project"))
         XCTAssertNil(ClaudeChat.expand("/nope", today: "2026-11-16"))
 
         let ids = ClaudeChat.freeIds(5, taken: ["abcd"])

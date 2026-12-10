@@ -213,8 +213,9 @@ struct SortItSheet: View {
         var sorted = false
     }
 
-    /// Keep it in the Brain, let Claude sort it, file each part; the photo always stays in the Brain.
-    static func run(words: String, photo: UIImage?, voice: Bool, folder: URL, recording: String? = nil) async -> Outcome {
+    /// Keep it in the Brain, let Claude sort it, file each part; the photo always stays in the Brain. The one sorter (Dec 10, flow map
+    /// pick 7): the Add sheet, this sheet and Say it (SayItSheet) all come through here. `demo`: the UI check's plan (-NexusClaudeDemo).
+    static func run(words: String, photo: UIImage?, voice: Bool, folder: URL, recording: String? = nil, demo: String? = nil) async -> Outcome {
         var out = Outcome()
         var keep: [(String, JSONValue)] = [("from", .string(Device.isPhone ? "iphone" : "ipad"))]
         if !words.isEmpty { keep.append(("text", .string(words))) }
@@ -235,7 +236,8 @@ struct SortItSheet: View {
         out.keptId = id
         let keptLine = "Kept: \(kept["title"]?.string ?? "in your Brain")"
         do {
-            let plan = try await Self.plan(id: id, words: words, folder: folder, recording: recording)
+            let plan: String
+            if ClaudeDemo.active, let demo { plan = demo } else { plan = try await Self.plan(id: id, words: words, folder: folder, recording: recording) }
             var apply: [(String, JSONValue)] = [("id", .string(id)), ("plan", .string(plan))]
             if let recording { apply.append(("recording", .string(recording))) }
             let args = apply
