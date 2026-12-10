@@ -35,6 +35,27 @@ struct CaptureSheet: View {
     @State private var kindPick: String?
     @State private var photoItem: PhotosPickerItem?
     @State private var photo: UIImage?
+    // Capture to a project (Dec 10 2026, the laptop's too): the open projects, the last written to first; a pick by hand wins over
+    // what the words say (projPicked: false = the words' reading; projPick nil then = not a project, to Ideas or the Brain)
+    @State private var projects: [ProjChip] = []
+    @State private var projPicked = false
+    @State private var projPick: String?
+    @State private var allProj = false
+    @State private var saving = false
+    struct ProjChip: Identifiable, Equatable { let id: String; let name: String; let last: String }
+    private static let projChips = 6
+    /// the last written to first, then by name
+    private static func lastFirst(_ a: ProjChip, _ b: ProjChip) -> Bool {
+        if a.last != b.last { return a.last > b.last }
+        return a.name.localizedCaseInsensitiveCompare(b.name) == .orderedAscending
+    }
+    /// "Goes to paper_binder’s log with the photo. Its Claude sees it there."
+    private func goesToProject(_ name: String) -> Text {
+        let rest: String = photo == nil ? "’s log. Its Claude sees it there." : "’s log with the photo. Its Claude sees it there."
+        let lead: Text = Text("Goes to ")
+        let named: Text = Text(name).fontWeight(.semibold).foregroundColor(Kit.ink)
+        return lead + named + Text(rest)
+    }
 
     var parent: NexusTask? { store.task(start.parent) }
 
@@ -50,6 +71,17 @@ struct CaptureSheet: View {
     /// Keep (Dec 2026): to the second brain (`brain/`), sorted by Claude on the G14 (nexus `nexusclaude.js`)
     private var isKeep: Bool { canIdea && kind == "keep" && hasWords }
     private var isNote: Bool { isIdea || isKeep }
+    /// the note's words: the line without a typed "idea:"
+    private var noteWords: String { guess.kind == "idea" ? guess.text : title.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var toProj: Ideas.CaptureProject {
+        isNote ? Ideas.captureProject(noteWords, projects: projects.map { (id: $0.id, name: $0.name) }) : Ideas.CaptureProject(project: nil, ask: false)
+    }
+    /// the project it goes to: picked, else the one its words name
+    private var proj: ProjChip? {
+        guard isNote, let id = projPicked ? projPick : toProj.project else { return nil }
+        return projects.first { $0.id == id }
+    }
+    private var askProj: Bool { isNote && proj == nil && !projPicked && toProj.ask && !projects.isEmpty }
     private var canAdd: Bool { isNote || (parsed.kind == .task && parsed.ok) }
 
     /// Task | Idea, over the card
@@ -84,9 +116,45 @@ struct CaptureSheet: View {
                 }
                 .accessibilityIdentifier("capture-photo")
             }
-            Text(noteLine)
-                .font(.nx(.footnote)).foregroundStyle(Kit.muted)
-                .accessibilityIdentifier(isKeep ? "capture-keep" : "capture-idea-line")
+            if let proj {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    goesToProject(proj.name)
+                        .font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                    Spacer(minLength: 4)
+                    Button("Not a project") { projPicked = true; projPick = nil }
+                        .font(.nx(.footnote)).accessibilityIdentifier("capture-project-off")
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("capture-project")
+            } else if askProj {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Which project is it for?").font(.nx(.footnote)).fontWeight(.semibold).foregroundColor(Kit.ink)
+                    Text(isKeep ? "Or Add keeps it in your Brain." : "Or Add puts it in Ideas.").font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(allProj ? projects : Array(projects.prefix(Self.projChips))) { p in
+                                Button(p.name) { projPicked = true; projPick = p.id }
+                                    .font(.nx(.footnote)).foregroundStyle(Kit.ink)
+                                    .padding(.horizontal, 10).padding(.vertical, 5)
+                                    .background(Kit.line.opacity(0.6), in: Capsule())
+                                    .buttonStyle(.plain)
+                                    .accessibilityIdentifier("capture-project-\(p.id)")
+                            }
+                            if !allProj && projects.count > Self.projChips {
+                                Button("\(projects.count - Self.projChips) more") { allProj = true }
+                                    .font(.nx(.footnote)).padding(.horizontal, 10).padding(.vertical, 5)
+                                    .accessibilityIdentifier("capture-project-more")
+                            }
+                        }
+                    }
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("capture-ask-project")
+            } else {
+                Text(noteLine)
+                    .font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                    .accessibilityIdentifier(isKeep ? "capture-keep" : "capture-idea-line")
+            }
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -152,10 +220,11 @@ struct CaptureSheet: View {
                 if title.isEmpty, let text = start.text { title = text }
                 reparse()
                 focused = true
+                if parent == nil { loadProjects() }
             }
             .onChange(of: title) {
                 reparse()
-                if title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && photo == nil { kindPick = nil }
+                if title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && photo == nil { kindPick = nil; projPicked = false; projPick = nil }
             }
             .onChange(of: photoItem) {
                 guard let item = photoItem else { return }
@@ -520,7 +589,70 @@ struct CaptureSheet: View {
         focused = true
     }
 
+    /// The open projects for the chips and the words' reading, the last written to (a dated note in its folder) first.
+    private func loadProjects() {
+        let folder: URL = store.folder
+        var out: [ProjChip] = []
+        for w in store.snapshot.workstreams.values where w.kind == "project" && !w.parked && !w.finished {
+            var last: String = ""
+            for f in DataFolder.files(folder, in: w.folder) {
+                let name: String = (f.path as NSString).lastPathComponent
+                if let day = Projects.dated(name)?.date, day > last { last = day }
+            }
+            out.append(ProjChip(id: w.id, name: w.name, last: last))
+        }
+        out.sort(by: Self.lastFirst)
+        projects = out
+    }
+
+    /// An idea or a Keep for a project: a dated note in its log (kind idea) through projLog, the photo in its files/, with Undo.
+    private func addToProject(_ p: ProjChip) {
+        guard store.snapshot.readOnlyReason == nil else { store.problem = "The data folder is read-only here."; return }
+        let words = noteWords
+        var args: [(String, JSONValue)] = [("id", .string(p.id)), ("kind", .string("idea")), ("text", .string(words))]
+        if let photo {
+            guard let data = NotebookEntrySheet.jpeg(photo) else { store.problem = "Couldn't save the photo."; return }
+            args.append(("photos", .array([.object([("name", .string("Photo.jpg")), ("data", .string(data.base64EncodedString()))])])))
+        }
+        let withPhoto = photo != nil
+        let folder = store.folder
+        saving = true
+        Task { @MainActor in
+            do {
+                let v: JSONValue = try await Task.detached(priority: .userInitiated) { () throws -> JSONValue in
+                    try SharedBackend.shared.call("projLog", args, folder: folder)
+                }.value
+                store.reload()
+                let rel: String = v["path"]?.string ?? ""
+                store.didWrite(listChanged: true, touched: rel.isEmpty ? [] : [rel])
+                let undo: JSONValue = v["undo"] ?? .array([])
+                var toast = NexusStore.Toast(message: "Added to \(p.name)’s log" + (withPhoto ? " with the photo" : ""))
+                toast.action = .init(label: "Undo", testId: "toast-project-undo") {
+                    _ = try? SharedBackend.shared.call("projLog", [("undo", undo)], folder: folder)
+                    store.reload()
+                    store.didWrite(listChanged: true)
+                }
+                store.toast = toast
+                added.append("\(p.name): " + (words.isEmpty ? "Photo" : words))
+                title = ""
+                kindPick = nil
+                photo = nil
+                photoItem = nil
+                projPicked = false
+                projPick = nil
+                allProj = false
+                focused = true
+            } catch {
+                let why: String = (error as? SharedBackend.Failure)?.description ?? error.localizedDescription
+                store.problem = "Couldn't add it to \(p.name): \(why)"
+            }
+            saving = false
+        }
+    }
+
     private func addIt() {
+        if saving { return }
+        if let p = proj { addToProject(p); return }
         if isKeep { addKeep(); return }
         if isIdea { addIdea(); return }
         let p = parsed

@@ -117,7 +117,7 @@ class TasksLookTests: XCTestCase {
         el("new-task").tap()
         XCTAssertTrue(field.waitForExistence(timeout: 8), "capture didn't open again")
         field.tap()
-        field.typeText("what if Nexus read my grades")
+        field.typeText("what if my grades showed on Home")
         sleep(1)
         XCTAssertTrue(el("capture-idea").exists, "a thought wasn't read as an idea")
         XCTAssertTrue(el("capture-kind").exists, "no Task | Idea switch")
@@ -127,6 +127,34 @@ class TasksLookTests: XCTestCase {
         XCTAssertTrue(el("capture-keep").waitForExistence(timeout: 4), "Keep didn't say it goes to the Brain")
         shot("look-capture-keep-\(mode)")
         app.buttons["Cancel"].firstMatch.tap()
+        sleep(1)
+
+        // Capture to a project (Dec 10 2026): an idea that names one goes to its log; a talk that names none asks which
+        el("new-task").tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 8), "capture didn't open a third time")
+        field.tap()
+        field.typeText("idea: a hinge sketch for Nexus")
+        sleep(1)
+        XCTAssertTrue(el("capture-project").waitForExistence(timeout: 4), "an idea naming the Nexus project didn't say it goes to its log")
+        shot("look-capture-project-\(mode)")
+        el("capture-project-off").tap()
+        XCTAssertTrue(el("capture-idea-line").waitForExistence(timeout: 4), "Not a project didn't send it back to Ideas")
+        app.buttons["Cancel"].firstMatch.tap()
+        sleep(1)
+        el("new-task").tap()
+        XCTAssertTrue(field.waitForExistence(timeout: 8), "capture didn't open a fourth time")
+        field.tap()
+        field.typeText("idea: after the talk with my friend today")
+        sleep(1)
+        XCTAssertTrue(el("capture-ask-project").waitForExistence(timeout: 4), "a talk with no project named didn't ask which project")
+        shot("look-capture-ask-project-\(mode)")
+        el("capture-project-nexus").tap()
+        XCTAssertTrue(el("capture-project").waitForExistence(timeout: 4), "the picked project isn't where it goes")
+        app.buttons["Add"].firstMatch.tap()
+        let filed = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Nexus: after the talk")).firstMatch
+        XCTAssertTrue(filed.waitForExistence(timeout: 8), "the sheet doesn't list it as added to Nexus")
+        shot("look-capture-project-added-\(mode)")
+        app.buttons["Close"].firstMatch.tap()
     }
 
     func testTasksLight() { run(dark: false) }
