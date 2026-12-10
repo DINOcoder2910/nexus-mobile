@@ -978,8 +978,8 @@ struct RootView: View {
         // a recording (not on Recordings, which has its own Stop) and the running timer, over every tab (Snap, Stop; the timer's task opens on a tap)
         .overlay(alignment: .bottomLeading) {
             let recording = RecordingService.shared.active.map { !$0.filming } == true && path.wrappedValue.last != .recordings
-            // (Go's own first screen and Time show the timer, with Stop, themselves)
-            let showsOwnTimer: Bool = (which == .go && path.wrappedValue.isEmpty) || path.wrappedValue.last == .time
+            // (Go's own first screen shows the timer, with Stop, itself)
+            let showsOwnTimer: Bool = which == .go && path.wrappedValue.isEmpty
             let timing = store.snapshot.isDataFolder && TimeTracker.shared.current != nil && !showsOwnTimer
             if (recording || timing) && path.wrappedValue.last != .claude {
                 VStack(alignment: .leading, spacing: 8) {

@@ -68,7 +68,8 @@ final class BankPhoneTests: XCTestCase {
         var e = el(id)
         if !e.waitForExistence(timeout: 8) { e = app.buttons[id].firstMatch }
         // a list only keeps the rows on screen: a row that is gone may be above (the page is still scrolled down), so look up first, then down
-        let list = app.collectionViews.firstMatch
+        // (Go, where Study is a tile, is a scroll view, not a list)
+        var list: XCUIElement { app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.scrollViews.firstMatch }
         var tries = 0
         // with every markscheme shown the list is long and Hide markschemes is at its top: a tap on the status bar scrolls
         // the list to its top first, then up to 12 fast swipes (8 weren't always enough, Dec 4)
