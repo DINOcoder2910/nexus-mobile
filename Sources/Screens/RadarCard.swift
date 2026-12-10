@@ -10,25 +10,60 @@ import NexusCore
 final class RadarModel {
     static let shared = RadarModel()
     var items: [RadarCard.Item] = []
+    /// what the backend linked to a task he already had instead of asking (nexus taskmatch.rs, "one thing, one task"): said once,
+    /// with Undo, until he presses OK
+    var linked: [RadarCard.Linked] = []
 
     nonisolated static func parse(_ v: JSONValue) -> [RadarCard.Item] {
         var out: [RadarCard.Item] = []
         for x in v["items"]?.array ?? [] {
             guard let id = x["id"]?.string else { continue }
             let also: [String] = (x["also"]?.array ?? []).compactMap { $0.string }
+            // a task he has that may be this one: "Link to …" (a clear one is linked before it reaches the list)
+            let maybe = x["fit"]?.string == "maybe" ? x["match"]?["title"]?.string : nil
             out.append(RadarCard.Item(id: id, from: x["from"]?.string ?? "", title: x["title"]?.string ?? "", due: x["due"]?.string ?? "",
-                                      time: x["time"]?.string, label: x["label"]?.string ?? "", why: x["why"]?.string ?? "", also: also))
+                                      time: x["time"]?.string, label: x["label"]?.string ?? "", why: x["why"]?.string ?? "", also: also, maybe: maybe))
         }
         return out
+    }
+
+    nonisolated static func parseLinked(_ v: JSONValue) -> [RadarCard.Linked] {
+        (v["linked"]?.array ?? []).map { x in
+            RadarCard.Linked(title: x["title"]?.string ?? "", taskTitle: x["taskTitle"]?.string ?? "", change: x["change"]?.string, from: x["from"]?.string ?? "")
+        }
     }
 
     func load(_ store: NexusStore) async {
         let folder = store.folder
         if RadarModel.seed { RadarModel.write(folder, today: store.today) }
-        let found: [RadarCard.Item] = (try? await Task.detached(priority: .utility) { () throws -> [RadarCard.Item] in
-            RadarModel.parse(try SharedBackend.shared.call("radar", [], folder: folder))
-        }.value) ?? []
-        if found != items { items = found }
+        let found: (items: [RadarCard.Item], linked: [RadarCard.Linked])? = try? await Task.detached(priority: .utility) { () throws -> ([RadarCard.Item], [RadarCard.Linked]) in
+            let v = try SharedBackend.shared.call("radar", [], folder: folder)
+            return (RadarModel.parse(v), RadarModel.parseLinked(v))
+        }.value
+        guard let found else { return }
+        if found.items != items { items = found.items }
+        if !found.linked.isEmpty { linked += found.linked; store.didWrite(listChanged: true) }
+    }
+
+    /// Link to: this row's link and day onto the task he has (radarLink), Undo in the toast
+    func link(_ item: RadarCard.Item, _ store: NexusStore) {
+        do {
+            let r = try SharedBackend.shared.call("radarLink", [("id", .string(item.id))], folder: store.folder)
+            items = RadarModel.parse(r)
+            store.didWrite(listChanged: true)
+            store.toast = .init(message: "Linked to “\(item.maybe ?? "")”: its link and day are on that task now")
+        } catch {
+            store.toast = .init(message: (error as? SharedBackend.Failure)?.description ?? error.localizedDescription)
+        }
+    }
+
+    /// Undo of a link the backend made on its own (duetUndo): the row is asked again
+    func undo(_ l: RadarCard.Linked, _ store: NexusStore) {
+        linked.removeAll { $0 == l }
+        guard let c = l.change else { return }
+        _ = try? SharedBackend.shared.call("duetUndo", [("id", .string(c))], folder: store.folder)
+        store.didWrite(listChanged: true)
+        store.toast = .init(message: "Undone: it will be asked again")
     }
 
     /// Add or Dismiss one row; the answer carries the rows still waiting
@@ -43,7 +78,8 @@ final class RadarModel {
         }
     }
 
-    /// -NexusTestRadar: a teacher's mail with a worksheet due in three days and a class group's test, as suggest.rs leaves them
+    /// -NexusTestRadar: a teacher's mail with a worksheet due in three days and a class group's test, as suggest.rs leaves them, and
+    /// a mail naming the chemistry final that the sample gets a starred task for (one thing, one task: linked, not asked)
     static let seed = ProcessInfo.processInfo.arguments.contains("-NexusTestRadar")
     private static func write(_ folder: URL, today: String) {
         let dir = folder.appendingPathComponent("suggest/pending", isDirectory: true)
@@ -58,6 +94,15 @@ final class RadarModel {
         """
         try? m.write(to: mail, atomically: true, encoding: .utf8)
         try? w.write(to: dir.appendingPathComponent("whatsapp-maths.json"), atomically: true, encoding: .utf8)
+        // one thing, one task: a mail naming the chemistry final he already has a starred task for, on its day (linked, not asked)
+        let tasks = folder.appendingPathComponent("classes/chemistry-hl/tasks.yaml")
+        if let text = try? String(contentsOf: tasks, encoding: .utf8), !text.contains("Chemistry HL final exam") {
+            try? (text.hasSuffix("\n") ? text : text + "\n").appending("  - id: smfx\n    title: Chemistry HL final exam\n    due: \(Days.add(today, 4))\n    key: true\n").write(to: tasks, atomically: true, encoding: .utf8)
+        }
+        let f = """
+        {"kind":"mail","key":"radar2","label":"Email · Chemistry HL","subject":"chemistry-hl","link":"https://mail.google.com/mail/#all/radar2","upto":1,"suggestions":[{"id":"s1","what":"task","title":"(S) Chem Paper 1 - Final Exam","due":"\(Days.add(today, 4))","time":null,"why":"the exam timetable"}]}
+        """
+        try? f.write(to: dir.appendingPathComponent("mail-radar2.json"), atomically: true, encoding: .utf8)
     }
 }
 
@@ -67,10 +112,20 @@ struct RadarCard: View {
 
     struct Item: Identifiable, Equatable {
         var id: String; var from: String; var title: String; var due: String; var time: String?; var label: String; var why: String; var also: [String]
+        /// the title of a task he has that may be this one (Link to)
+        var maybe: String? = nil
     }
+    struct Linked: Equatable { var title: String; var taskTitle: String; var change: String?; var from: String }
 
     var body: some View {
         Group {
+            if !model.linked.isEmpty {
+                Card(title: "Linked to your tasks", count: model.linked.count, icon: "link") {
+                    ForEach(Array(model.linked.enumerated()), id: \.offset) { _, l in linkedRow(l) }
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("home-radar-linked")
+            }
             if !model.items.isEmpty {
                 Card(title: "To confirm", count: model.items.count, icon: "dot.radiowaves.left.and.right") {
                     Text("Dates that reached you from Mail, WhatsApp and Schoology. Nothing is added until you say.")
@@ -93,6 +148,11 @@ struct RadarCard: View {
                 Text(when).font(.nx(.caption, .semibold)).foregroundStyle(Theme.accent)
                 Text(places).font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(2)
                 if !i.why.isEmpty { Text(i.why).font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(2) }
+                if let m = i.maybe {
+                    Button { model.link(i, store) } label: { Label("Link to “\(m)”", systemImage: "link").lineLimit(1) }
+                        .font(.nx(.caption, .semibold)).buttonStyle(.bordered).tint(Theme.accent)
+                        .accessibilityIdentifier("home-radar-link-\(i.id)")
+                }
             }
             Spacer(minLength: 6)
             Button("Add") { model.settle(i, add: true, store) }
@@ -105,6 +165,24 @@ struct RadarCard: View {
         .padding(.vertical, 4)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home-radar-\(i.id)")
+    }
+
+    private func linkedRow(_ l: Linked) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "link").foregroundStyle(Theme.accent).frame(width: 20)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Linked to your task “\(l.taskTitle)”").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
+                Text("“\(l.title)” from \(l.from) is that task, so no new one was made: its link is on it now").font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(3)
+            }
+            Spacer(minLength: 6)
+            if l.change != nil {
+                Button("Undo") { model.undo(l, store) }.buttonStyle(.bordered).accessibilityIdentifier("home-radar-linked-undo")
+            }
+            Button("OK") { model.linked.removeAll { $0 == l } }.buttonStyle(.bordered).accessibilityIdentifier("home-radar-linked-ok")
+        }
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("home-radar-linked-row")
     }
 
     private func icon(_ from: String) -> String {

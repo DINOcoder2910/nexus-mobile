@@ -224,6 +224,6 @@ final class IdeasModel {
             ask("rq5", "University bridge courses", [("status", "later"), ("due", "2000-01-01")]),
             ask("rq6", "CAD app to replace Fusion 360", [("status", "later"), ("due", "2999-01-01")]),
             ask("rq7", "Project messages become asks", [("status", "shipped")], done: today),
-        ]
+        ] + (TidyView.seed ? [ask("rq8", "A phone as a remote for the laptop", [("status", "asked")])] : [])
     }
 }
