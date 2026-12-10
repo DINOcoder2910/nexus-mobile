@@ -306,6 +306,13 @@ func pre(_ prefix: String, _ v: String?) -> String {
     return prefix + v
 }
 
+/// an exam's room as said: "207" is "room 207", "Hall B" stays (a school invite gives the bare number)
+func roomWords(_ room: String?) -> String? {
+    guard let room, !room.isEmpty else { return nil }
+    let digits: Bool = room.allSatisfy { $0.isNumber }
+    return digits ? "room \(room)" : room
+}
+
 // MARK: words
 
 enum DayWords {
@@ -462,7 +469,7 @@ struct FinalsStrip: View {
                     }
                     Text("\(r["ws"]?["name"]?.str ?? "") · \(r["paper"]?.str ?? "")")
                         .font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink).lineLimit(2).multilineTextAlignment(.leading)
-                    Text("\(DayWords.day(r["date"]?.str ?? ""))\(pre(" at ", r["time"]?.string))")
+                    Text("\(DayWords.day(r["date"]?.str ?? ""))\(pre(" at ", r["time"]?.string))\(pre(" · ", roomWords(r["room"]?.string)))")
                         .font(.nx(.caption)).foregroundStyle(.secondary)
                     if !practice.isEmpty {
                         Text("Due now: " + practice.joined(separator: ", ")).font(.nx(.caption)).foregroundStyle(store.color(workstream: wsId)).lineLimit(2)
@@ -473,6 +480,7 @@ struct FinalsStrip: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("finals-exam")
+            InviteWaitLine(exam: examId, compact: true).frame(width: 190, alignment: .leading)
             // Plan revision (the laptop's FinalCard): one revision block a day on the free days before it, with Undo
             HStack(spacing: 8) {
                 if let ids = added[examId] {
@@ -569,6 +577,7 @@ struct PaperDayCard: View {
                     Text("Bring: \(bring)").font(.nx(.subheadline)).foregroundStyle(Kit.ink)
                         .accessibilityIdentifier("paper-day-bring")
                 }
+                InviteWaitLine(exam: r["id"]?.string)
             }
         }
         .padding(14)
