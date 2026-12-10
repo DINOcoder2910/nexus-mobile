@@ -71,4 +71,27 @@ final class GoAnywhereTests: XCTestCase {
         let cut = GoAnywhere.guideHits("needle", in: [(section: "Long", text: long)])[0].text
         XCTAssertTrue(cut.hasPrefix("…") && cut.hasSuffix("…") && cut.contains("needle"), cut)
     }
+
+    func testFeaturesByName() {
+        XCTAssertEqual(GoAnywhere.feature("capture"), .capture)
+        XCTAssertEqual(GoAnywhere.feature("Capt"), .capture)
+        XCTAssertEqual(GoAnywhere.feature("task"), .tasks)
+        XCTAssertEqual(GoAnywhere.feature("focus"), .timer)
+        XCTAssertEqual(GoAnywhere.feature("today"), .today)
+        XCTAssertEqual(GoAnywhere.feature("idea"), .ideas)
+        XCTAssertNil(GoAnywhere.feature("c"))
+        XCTAssertNil(GoAnywhere.feature("chemistry"))
+    }
+
+    func testTimerWords() {
+        XCTAssertEqual(GoAnywhere.readTimer("physics 25m").goal, 25)
+        XCTAssertEqual(GoAnywhere.readTimer("physics 25m").words, "physics")
+        XCTAssertEqual(GoAnywhere.readTimer("25 min essay").goal, 25)
+        XCTAssertEqual(GoAnywhere.readTimer("25 min essay").words, "essay")
+        XCTAssertEqual(GoAnywhere.readTimer("essay 1h").goal, 60)
+        XCTAssertEqual(GoAnywhere.readTimer("1.5h").goal, 90)
+        XCTAssertNil(GoAnywhere.readTimer("read chapter").goal)
+        XCTAssertEqual(GoAnywhere.readTimer("read chapter").words, "read chapter")
+        XCTAssertNil(GoAnywhere.readTimer("900m").goal)
+    }
 }
