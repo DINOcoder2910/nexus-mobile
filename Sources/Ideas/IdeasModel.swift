@@ -219,7 +219,7 @@ final class IdeasModel {
         return [
             ask("rq1", "Homework radar on the iPad", [("status", "waiting"), ("owner", "Perfect Mail and WhatsApp in Nexus"), ("waits", "Should WhatsApp sheets go in the subject's Sheets too?")]),
             ask("rq2", "Phone as a remote for the laptop", [("status", "asked"), ("next", "Pick it up in the next round")]),
-            ask("rq3", "Wake word and talking over the answer", [("status", "built"), ("owner", "Add Talk to Claude extras"), ("next", "In the next combined ship"), ("branch", "claude/project-thread-8nxob0")]),
+            ask("rq3", "Wake word and talking over the answer", [("status", "built"), ("owner", "Add Talk to Claude extras"), ("next", "In the ship queue: run 1 of 2, lands about today 6:20 PM if its tests pass"), ("branch", "claude/project-thread-8nxob0")]),
             ask("rq4", "Roadmap on iPad and iPhone", [("status", "building"), ("owner", "Build the unstarted Roadmap asks"), ("next", "Screenshots from the iPad train")]),
             ask("rq5", "University bridge courses", [("status", "later"), ("due", "2000-01-01")]),
             ask("rq6", "CAD app to replace Fusion 360", [("status", "later"), ("due", "2999-01-01")]),
