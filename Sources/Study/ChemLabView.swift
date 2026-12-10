@@ -320,9 +320,6 @@ struct LabSpeciesSections: View {
                 }
             }
         }
-        if on("orbitals") {
-            LabLens(id: "orbitals") { LabOrbitals(workstreamId: workstreamId, m: m, q: q) }
-        }
         if on("acids") {
             LabLens(id: "acids") {
                 Text(status).font(.nx(.callout, .semibold))
@@ -356,6 +353,10 @@ struct LabSpeciesSections: View {
             LabLens(id: "practice") {
                 LabPractice(workstreamId: workstreamId, units: ["S2.2", status.lowercased().contains("acid") || status.lowercased().contains("base") ? "R3.1" : "", ionic != nil ? "S2.1" : "R1.2"])
             }
+        }
+        // last: it is the tallest, and the lenses above stay where they were (ChemLabTests "no acids and bases lens", train 8 run 3)
+        if on("orbitals") {
+            LabLens(id: "orbitals") { LabOrbitals(workstreamId: workstreamId, m: m, q: q) }
         }
     }
 }
