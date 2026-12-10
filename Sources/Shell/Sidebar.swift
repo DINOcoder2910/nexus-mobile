@@ -37,6 +37,8 @@ struct Sidebar: View {
     /// The notebook the sidebar has stepped inside (its row was tapped, its page opened), or "" for the list. Per window. It comes
     /// before a subject: Back from a top notebook returns to the subject the sidebar was inside, if any.
     @State private var inNotebook = ""
+    /// a finals paper in the next 14 days: Exams gets its own row under Calendar (Dec 10, the View map's suggestion he OK'd)
+    @State private var examsSoon = false
     @State private var notebookActions = NotebookActions()
     @State private var wsActions = WorkstreamActions()
     /// The notebook tree's view of the folder, read lazily (NotebookTreeModel).
@@ -91,6 +93,7 @@ struct Sidebar: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !pushes { footer }
         }
+        .task(id: store.today) { await lookForExams() }
         .notebookPrompts(notebookActions, store: store)
         .workstreamPrompts(wsActions, store: store)
         .onAppear {
@@ -324,6 +327,21 @@ struct Sidebar: View {
     private var layoutModel: SidebarLayoutModel { SidebarLayoutModel.shared }
 
     /// A place's row, by the laptop's id for it (Edit sidebar's order, More, "when new" use these ids).
+    /// whether a finals paper is 0 to 14 days away (the shared backend's `finals`, as Today's Finals strip reads it)
+    private func lookForExams() async {
+        guard !pushes, store.snapshot.isDataFolder else { examsSoon = false; return }
+        let folder = store.folder
+        let soon: Bool = await Task.detached(priority: .utility) {
+            guard let v = try? SharedBackend.shared.call("finals", folder: folder) else { return false }
+            for r in v["rows"]?.array ?? [] {
+                let d: Double = r["days"]?.number ?? -1
+                if d >= 0 && d <= 14 { return true }
+            }
+            return false
+        }.value
+        examsSoon = soon
+    }
+
     struct PlaceRow { let id: String; let screen: Screen; let title: String; let icon: String; let count: Int?; var ax: String? = nil }
 
     /// Every place the sidebar can show, in the iPad's own order; his order (SidebarLayout.ordered) goes over it.
@@ -337,6 +355,9 @@ struct Sidebar: View {
             .init(id: "tasks", screen: .tasks, title: "Tasks", icon: "checklist", count: nil),
             .init(id: "calendar", screen: .calendar, title: "Calendar", icon: "calendar", count: nil),
         ]
+        if !pushes && examsSoon {
+            out.append(.init(id: "exams", screen: .exams, title: "Exams", icon: "graduationcap", count: nil, ax: "sidebar-exams"))
+        }
         if s.isDataFolder && s.workstreams.values.contains(where: { $0.kind == "school" }) {
             out.append(.init(id: "applications", screen: .applications, title: "Applications", icon: "graduationcap", count: nil))
         }

@@ -92,6 +92,8 @@ export function mobileMap() {
   // the sidebar's rows (iPad and iPhone More), the iPad's foot icons, the iPhone's tabs
   const side = files.find((f) => f.rel === 'Sources/Shell/Sidebar.swift').src;
   const rows = [...side.matchAll(/\.init\(id: "(\w+)", screen: \.(\w+)(?:\("[^"]*"\))?, title: "([^"]+)"/g)].map((m) => ({ id: m[1], screen: m[2], title: m[3] }));
+  // rows in an `if !pushes …` block: the iPad's sidebar only, never the iPhone's More (Exams while finals are on)
+  const padOnly = (() => { const at = side.indexOf('var placeRows'); const out = []; for (let i = side.indexOf('if !pushes', at); i >= 0 && i < side.indexOf('let order', at); i = side.indexOf('if !pushes', i + 1)) out.push(...[...blockAt(side, i).text.matchAll(/id: "(\w+)"/g)].map((m) => m[1])); return out; })();
   const pushesOnly = (() => { const i = side.indexOf('if pushes {', side.indexOf('var placeRows')); return i < 0 ? [] : [...blockAt(side, i).text.matchAll(/id: "(\w+)"/g)].map((m) => m[1]); })();
   const footI = side.indexOf('private var footer');
   const foot = footI < 0 ? [] : [...blockAt(side, side.indexOf('{', footI)).text.matchAll(/\.init\(screen: \.(\w+)(?:\("[^"]*"\))?, title: "([^"]+)"/g)].map((m) => ({ screen: m[1], title: m[2] }));
@@ -123,7 +125,7 @@ export function mobileMap() {
     } else {
       for (const t of tabs) if (t.tab !== 'subjects' && t.tab !== 'more') reach(`screen/${t.tab}`, ['Tab bar', t.title], 'Tab bar');
       reach('screen/subject', ['Tab bar', 'Subjects', 'a class'], 'A class');
-      for (const r of [...rows, ...moreRows]) reach(`screen/${r.screen}`, ['Tab bar', 'More', r.title], 'More');
+      for (const r of [...rows, ...moreRows]) if (!padOnly.includes(r.id)) reach(`screen/${r.screen}`, ['Tab bar', 'More', r.title], 'More');
     }
     // pages pushed or opened over a screen, and screens linked to: one more press each, from the nearest
     const viewScreen = new Map(); // a View that is a screen of its own -> its id
