@@ -92,6 +92,8 @@ enum Econ {
         var terms: [(term: String, def: String, unit: String)] = []
         var habits: [(name: String, what: String, weak: Int, strong: Int)] = []
         var errors: [String] = []
+        /// the class's folder in the data folder (an example's video is in its study/learn/clips/)
+        var folder = ""
 
         init(_ v: JSONValue) {
             func s(_ x: JSONValue?, _ k: String) -> String { x?[k]?.string ?? "" }
@@ -102,6 +104,7 @@ enum Econ {
             essays = (v["essays"]?.array ?? []).map { Essay(path: s($0, "path"), question: s($0, "question"), mode: s($0, "mode"), written: s($0, "written"),
                                                              minutes: $0["minutes"]?.number.map { Int($0) }, a: n($0, "a"), b: n($0, "b"), total: n($0, "total")) }
             examples = v["examples"]?.array ?? []
+            folder = s(v, "folder")
             angles = (v["evaluation"]?["angles"]?.array ?? []).map { (s($0, "name"), s($0, "ask")) }
             topics = (v["evaluation"]?["topics"]?.array ?? []).map { Topic(id: s($0, "id"), unit: s($0, "unit"), title: s($0, "title"), pro: list($0, "for"), con: list($0, "against")) }
             drills = v["drills"]?.array ?? []
@@ -364,17 +367,18 @@ struct EconHome: View {
             }
         } header: { SectionTitle(title: "Find more") }
         .onAppear { if findUnit.isEmpty { findUnit = h.units.first?.code ?? "" } }
-        ForEach(Array(Set(h.examples.compactMap { $0["unit"]?.string })).sorted(), id: \.self) { u in
+        // the few to know (core: true) first, numbered as on the laptop; each opens to its full explanation when tapped
+        let core = h.examples.filter { $0["core"]?.bool == true }
+        if !core.isEmpty {
             Section {
-                ForEach(Array(h.examples.filter { $0["unit"]?.string == u }.enumerated()), id: \.offset) { _, x in
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text([x["title"]?.string, x["country"]?.string, x["year"]?.string].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")).font(.nx(.body, .semibold))
-                        if let w = x["what"]?.string, !w.isEmpty { Text(w).font(.nx(.subheadline)) }
-                        if let n = x["numbers"]?.string, !n.isEmpty { Text(n).font(.nx(.caption)).foregroundStyle(Kit.muted) }
-                    }
-                    .accessibilityIdentifier("econ-example")
-                }
-            } header: { SectionTitle(title: h.unitName(u)) }
+                ForEach(Array(core.enumerated()), id: \.offset) { i, x in EconExampleRow(x: x, n: i + 1, units: h.units, terms: h.terms, folder: h.folder) }
+            } header: { SectionTitle(title: "The ones to know") }
+        }
+        let rest = h.examples.filter { $0["core"]?.bool != true }
+        ForEach(Array(Set(rest.compactMap { $0["unit"]?.string })).sorted(), id: \.self) { u in
+            Section {
+                ForEach(Array(rest.filter { $0["unit"]?.string == u }.enumerated()), id: \.offset) { _, x in EconExampleRow(x: x, n: 0, units: h.units, terms: h.terms, folder: h.folder) }
+            } header: { SectionTitle(title: core.isEmpty ? h.unitName(u) : "Extras · \(h.unitName(u))") }
         }
     }
 

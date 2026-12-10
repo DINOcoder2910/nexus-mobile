@@ -1,4 +1,4 @@
-// covers: Sources/Study/{EconPaper1,StudyPage,StudyLibrary}.swift, Sources/Shell/{GradesView,SubjectPage}.swift, Sources/Claude/ClaudeDemo.swift, Sources/Common/TestHooks.swift, Resources/Tools/econ/**, NC/SharedBackend.swift, @rustcore
+// covers: Sources/Study/{EconPaper1,EconExampleRow,StudyPage,StudyLibrary}.swift, Sources/Shell/{GradesView,SubjectPage}.swift, Sources/Claude/ClaudeDemo.swift, Sources/Common/TestHooks.swift, Resources/Tools/econ/**, NC/SharedBackend.swift, @rustcore
 import XCTest
 
 /// Economics' Paper 1 prep and a class's Schoology grades on the iPad (Dec 3 2026), as the laptop's Study › Economics and its
@@ -185,8 +185,21 @@ final class EconTests: XCTestCase {
         press("econ-find", "no Find examples")
         XCTAssertTrue(el("econ-found").waitForExistence(timeout: 30), "Claude's example didn't show")
         press("econ-find-keep", "no Keep")
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'RBI holds the repo rate'")).firstMatch.waitForExistence(timeout: 10), "the kept example isn't in the bank")
+        // an example's title is the label of the button that opens it (Dec 10 2026), so it is found among the buttons
+        let kept = app.buttons.matching(NSPredicate(format: "label CONTAINS 'RBI holds the repo rate'")).firstMatch
+        XCTAssertTrue(kept.waitForExistence(timeout: 10), "the kept example isn't in the bank")
         shot("pad-econ-find-examples-\(mode)")
+        // tapped, it opens to its explanation as bullet points with where it sits in the IB course
+        reveal(kept, "the kept example isn't on screen")
+        kept.tap()
+        XCTAssertTrue(el("econ-example-full").waitForExistence(timeout: 5), "the example didn't open to its explanation")
+        sleep(1)
+        shot("pad-econ-example-open-\(mode)")
+        kept.tap()
+        // a core example whose video is in the clips folder has Watch the video, which plays it in Learn's player
+        let watch = el("econ-example-watch")
+        reveal(watch, "no Watch the video on the oil shock example")
+        shot("pad-econ-example-watch-\(mode)")
 
         // the evaluation drill, marked out of 4
         app.buttons["Evaluation"].firstMatch.tap()

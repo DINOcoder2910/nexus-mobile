@@ -690,6 +690,9 @@ enum TestHooks {
         store.reload()
         SharedBackend.shared.changed(nil)
         _ = try? SharedBackend.shared.call("econSetup", [("id", .string("economics-hl"))], folder: root)
+        // the oil shock example's explainer video, where the laptop keeps it (Watch the video on its row)
+        try? FileManager.default.createDirectory(at: root.appendingPathComponent(p + "/study/learn/clips"), withIntermediateDirectories: true)
+        if let clip = Data(base64Encoded: schoolDayClip) { try? clip.write(to: root.appendingPathComponent(p + "/study/learn/clips/example-core-oil-shock-india-2026.mp4")) }
         store.reload()
     }
 
