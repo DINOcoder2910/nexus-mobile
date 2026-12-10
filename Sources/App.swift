@@ -594,12 +594,12 @@ struct RootView: View {
         detailRound += 1
     }
 
-    /// A link inside a screen on the iPad. A place of its own in the sidebar (Today, Planner, Settings…) is picked there; anything
-    /// else (a subject, a notebook, a school, a Study page, a folder) opens on top, with Back to the page it was opened from. A page
-    /// already in the stack (a notebook's crumbs) goes back to it instead of opening again.
+    /// A link inside a screen on the iPad: whatever it opens (a place like Today or Tasks, a subject, a notebook, a school, a Study
+    /// page, a folder) opens on top, with Back to the page it was opened from, as on the iPhone. A page already in the stack (a
+    /// notebook's crumbs) goes back to it instead of opening again. Only the sidebar (and Go anywhere) switches places (Dec 9 2026:
+    /// Home's tiles switched the place, so the only way back to Home was its sidebar row).
     private func openOnTop(_ s: Screen) {
         NavTrace.note("openOnTop \(s), board \(store.openBoard != nil)")
-        if Self.isPlace(s) { screen = s; return }
         // from a board: on top of the pages that were under it, given back when the stack shows again
         if store.openBoard != nil, !pathUnderBoard.isEmpty, s != screen {
             var p = pathUnderBoard
@@ -652,7 +652,7 @@ struct RootView: View {
         }
     }
 
-    /// The screens that are places of the sidebar (a row or an icon of their own): a link to one picks it.
+    /// The screens that are places of the sidebar (a row or an icon of their own).
     static func isPlace(_ s: Screen) -> Bool {
         switch s {
         case .workstream, .notebook, .school, .subject, .studyPage, .oralPage, .studyTheme, .studyUnit, .bankQuestion, .bank, .courses: return false
