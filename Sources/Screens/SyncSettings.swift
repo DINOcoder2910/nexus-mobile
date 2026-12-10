@@ -47,6 +47,7 @@ struct SyncSettings: View {
                     LabeledContent("Hub") { Text("New hub, live changes") }
                 }
                 Button("Sync now") { sync.syncNow() }.disabled(!sync.isSetUp)
+                SyncActivityButton()
             }
         } header: {
             Text("Sync")

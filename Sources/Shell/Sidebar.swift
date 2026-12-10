@@ -1025,7 +1025,7 @@ struct Sidebar: View {
             // where this iPad stands with the hub (hidden while sync is off)
             if sync.chip.tone != .hidden {
                 HStack {
-                    SyncChipView { go(.settings) }
+                    SyncChipView()
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, 4)

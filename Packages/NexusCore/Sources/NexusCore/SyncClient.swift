@@ -92,6 +92,8 @@ public actor SyncClient {
     public private(set) var hubFeatures: Set<String> = []
     /// Which hub answered last (`rust`, or nil for the Node hub).
     public private(set) var hubImpl: String?
+    /// The devices that have synced, from the hub's last hello (the sync view).
+    public private(set) var hubDevices: [HubDevice] = []
     /// A write's op id, kept until the hub answers it (path -> what was sent, and its id): see `op`.
     private var ops: [String: (sent: String, op: String)] = [:]
     /// The feed failed in a way a retry won't fix (this transport has none): the long poll from then on.
@@ -101,12 +103,16 @@ public actor SyncClient {
 
     /// This device's name as the hub knows it (the Drop record says who sent what).
     public let device: String
+    /// What is moving, for the sync view (SyncTransfers; the Nexus repo's docs/sync.md "What's moving").
+    public nonisolated let transfers: SyncTransfers
 
-    public init(folder: URL, stateURL: URL, hubUrl: String, transport: SyncTransport, device: String = "iPad") {
+    public init(folder: URL, stateURL: URL, hubUrl: String, transport: SyncTransport, device: String = "iPad",
+                transfers: SyncTransfers = SyncTransfers()) {
         self.folder = folder
         self.stateURL = stateURL
         self.transport = transport
         self.device = device
+        self.transfers = transfers
         let read = SyncState.load(stateURL)
         var s = read ?? SyncState(hubUrl: hubUrl)
         s.hubUrl = hubUrl
@@ -211,6 +217,7 @@ public actor SyncClient {
         guard hello.protocolVersion == 1 else { throw SyncError.newerHub(hello.protocolVersion) }
         hubFeatures = hello.features
         hubImpl = hello.v2?.hub?.impl
+        hubDevices = hello.devices
         guard folderExists() else { return .notADataFolder }
         if !replayed { replayJournal() }
 
@@ -429,15 +436,25 @@ public actor SyncClient {
                 return (a.value.mtimeMs, a.key) < (b.value.mtimeMs, b.key)
             }
         var remaining = deleted.count + changed.count
+        // the sync view: what goes up, deletions first as sent
+        var going: [SyncTransfer] = []
+        for p in deleted { going.append(SyncTransfer(path: p, dir: "out", kind: "delete")) }
+        for (p, file) in changed { going.append(SyncTransfer(path: p, dir: "out", size: file.size)) }
+        transfers.plan("out", going, at: SyncTransfers.now())
 
         for p in deleted {
             try Task.checkCancellation()
             progress?(SyncProgress(remaining: remaining))
             remaining -= 1
-            guard let base = state.bases[p] else { continue }
+            guard let base = state.bases[p] else {
+                transfers.drop("out", p)
+                continue
+            }
+            transfers.begin("out", p, at: SyncTransfers.now(), size: 0)
             let r = try await transport.delete(path: p, base: base, op: op("del", p, base, ""))
             ops[p] = nil
             report.pushed.append(p)
+            transfers.finish("out", p, at: SyncTransfers.now(), note: r.result == "kept" ? "Another device had edited it, so it came back instead." : "")
             if r.result == "kept" {
                 // An edit on another device wins over this deletion: take the file back.
                 switch try await fetch(p, expecting: nil) {
@@ -457,39 +474,54 @@ public actor SyncClient {
             remaining -= 1
             if let r = refused[p], r.hash == file.hash {
                 report.problems.append(r.problem)
+                transfers.drop("out", p)
                 continue
             }
             if file.size > sendLimit {
                 refuse(p, file.hash, Self.tooBigWords(sendLimit), &report)
+                transfers.begin("out", p, at: SyncTransfers.now(), size: file.size)
+                transfers.finish("out", p, at: SyncTransfers.now(), ok: false, note: "Too big for the hub.")
                 continue
             }
             let url = folder.appendingPathComponent(p)
             let body: SyncBody
             let sent: String
             if file.size <= Self.inMemoryLimit {
-                guard let d = try? Data(contentsOf: url) else { continue }
+                guard let d = try? Data(contentsOf: url) else {
+                    transfers.drop("out", p)
+                    continue
+                }
                 body = .data(d)
                 sent = SyncHash.data(d)
             } else {
                 body = .file(url)
                 sent = file.hash
             }
+            transfers.begin("out", p, at: SyncTransfers.now(), size: file.size)
             let r: PutResult
             do {
                 r = try await transport.put(path: p, base: state.bases[p], body: body, hash: sent, op: op("put", p, state.bases[p], sent))
                 ops[p] = nil
             } catch SyncError.sameNameDifferentCase {
                 refuse(p, sent, "Another file on the hub has the same name in different capitals, so this one isn't synced. Rename one of them.", &report)
+                transfers.finish("out", p, at: SyncTransfers.now(), ok: false, note: "Another file on the hub has the same name in different capitals.")
                 continue
             } catch SyncError.tooLarge {
                 refuse(p, sent, "Too big for the hub, so it isn't synced.", &report)
+                transfers.finish("out", p, at: SyncTransfers.now(), ok: false, note: "Too big for the hub.")
                 continue
             } catch SyncError.badRequest(let why) {
                 // A big file that changed while it was being sent fails the hub's hash check: it goes again next time.
-                if (try? localHash(p)) != sent { continue }
+                if (try? localHash(p)) != sent {
+                    transfers.finish("out", p, at: SyncTransfers.now(), ok: false, note: "It changed while it was sent: it goes again next time.")
+                    continue
+                }
                 refuse(p, sent, "The hub refused it: \(why)", &report)
+                transfers.finish("out", p, at: SyncTransfers.now(), ok: false, note: "The hub refused it.")
                 continue
             }
+            let merged = r.result == "merged" ? "Merged with another device's edit." : ""
+            transfers.finish("out", p, at: SyncTransfers.now(), note: r.result == "conflict" ? "Kept both versions." : merged)
             report.pushed.append(p)
             if r.result == "ok" && state.bases[p] == nil && DropFolder.isDropPath(p) {
                 report.dropped.append(DropItem(path: p, hash: r.hash ?? sent, from: device, at: DropFolder.stamp(), here: true))
@@ -537,6 +569,15 @@ public actor SyncClient {
         guard page.folderId == state.folderId else { return } // the hub was reset just now: the next cycle starts again
         var held = false
         var remaining = page.changes.count
+        // the sync view: what may come down (the hub's version differs from the last agreement), who changed it, its size
+        var coming: [SyncTransfer] = []
+        for c in page.changes where SyncPaths.isSafe(c.path) && !SyncPaths.isIgnored(c.path) {
+            let gone = c.deleted || c.hash == nil
+            if gone ? state.bases[c.path] != nil : c.hash != state.bases[c.path] {
+                coming.append(SyncTransfer(path: c.path, dir: "in", kind: gone ? "delete" : "file", peer: c.device ?? "", size: gone ? 0 : (c.size ?? 0)))
+            }
+        }
+        transfers.plan("in", coming, at: SyncTransfers.now())
         for c in page.changes {
             try Task.checkCancellation()
             remaining -= 1
@@ -549,18 +590,26 @@ public actor SyncClient {
             let here: String?
             do { here = try localHash(p) } catch {
                 report.problems.append(SyncProblem(path: p, message: "Couldn't read it here: \(describe(error))"))
+                transfers.drop("in", p)
                 held = true
                 continue
             }
             let base = state.bases[p]
+            var arrived = false
             if c.deleted || c.hash == nil {
                 if here == nil {
                     state.bases[p] = nil
                 } else if let base, here == base {
+                    transfers.begin("in", p, at: SyncTransfers.now(), size: 0)
                     do {
-                        if try removeLocal(p, expecting: base) { state.bases[p] = nil; report.pulled.append(p) }
+                        if try removeLocal(p, expecting: base) {
+                            state.bases[p] = nil
+                            report.pulled.append(p)
+                            arrived = true
+                        }
                     } catch {
                         report.problems.append(SyncProblem(path: p, message: "Couldn't delete it here: \(describe(error))"))
+                        transfers.finish("in", p, at: SyncTransfers.now(), ok: false, note: "Couldn't delete it here.")
                         held = true
                     }
                 }
@@ -572,10 +621,13 @@ public actor SyncClient {
                 } else if here == base {
                     // Unchanged here since the base (or absent with no base): take the hub's.
                     progress?(SyncProgress(remaining: remaining + 1))
+                    transfers.begin("in", p, at: SyncTransfers.now(), size: c.size ?? 0)
                     do {
                         switch try await fetch(p, expecting: here) {
                         case .wrote(let got):
-                            state.bases[p] = got; report.pulled.append(p)
+                            state.bases[p] = got
+                            report.pulled.append(p)
+                            arrived = true
                             if DropFolder.isDropPath(p) && (c.device ?? "") != device {
                                 report.dropped.append(DropItem(path: p, hash: got, from: c.device ?? "", at: DropFolder.stamp(), here: false))
                             }
@@ -583,13 +635,20 @@ public actor SyncClient {
                         }
                     } catch SyncError.local(let why) {
                         report.problems.append(SyncProblem(path: p, message: why))
+                        transfers.finish("in", p, at: SyncTransfers.now(), ok: false, note: why)
                         held = true
                     }
                 }
                 // Else changed here meanwhile: left alone, sent on the next cycle.
             }
+            if arrived {
+                transfers.finish("in", p, at: SyncTransfers.now())
+            } else {
+                transfers.drop("in", p) // (nothing left of it when it already finished as not arrived)
+            }
             touch()
         }
+        transfers.endCycle()
         // A file that couldn't be written keeps the cursor where it was, so it is tried again.
         if !held { state.cursor = page.seq }
     }

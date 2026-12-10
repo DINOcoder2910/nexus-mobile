@@ -27,7 +27,7 @@ final class SharedCasesTests: XCTestCase {
 
     /// Every rule folder is one this file runs (a new rule needs a runner here and in the laptop's dev/unit-shared.mjs).
     func testTheRules() {
-        XCTAssertEqual(dirs(shared), ["capture", "capture-kind", "day-order-file", "fsrs", "order", "recordings", "repeat", "talk", "tutor"])
+        XCTAssertEqual(dirs(shared), ["capture", "capture-kind", "day-order-file", "fsrs", "order", "recordings", "repeat", "sync-transfers", "talk", "tutor"])
     }
 
     /// talk/cases.json: Talk to Claude's words (the backend's talkRead and talkSpeakable, through the core; no Swift copy).
@@ -205,6 +205,78 @@ final class SharedCasesTests: XCTestCase {
     }
 
     // MARK: the rules NexusCore's Swift and the shared Rust core both answer (each case through both)
+
+    /// sync-transfers/cases.json: the sync view's tracker and words (SyncTransfers; the laptop's renderer/src/sync/transfers.js).
+    func testSyncTransfers() throws {
+        let c = try json(shared.appendingPathComponent("sync-transfers").appendingPathComponent("cases.json"))
+        for case let pair as [Any] in c["size"] as? [Any] ?? [] {
+            let n = (pair[0] as? NSNumber)?.int64Value ?? -1
+            XCTAssertEqual(SyncTransfers.sizeWords(n), pair[1] as? String, "size \(n)")
+        }
+        for case let pair as [Any] in c["speed"] as? [Any] ?? [] {
+            let n = (pair[0] as? NSNumber)?.int64Value
+            XCTAssertEqual(SyncTransfers.speedWords(n), pair[1] as? String, "speed \(String(describing: n))")
+        }
+        for case let pair as [Any] in c["eta"] as? [Any] ?? [] {
+            let n = (pair[0] as? NSNumber)?.intValue
+            XCTAssertEqual(SyncTransfers.etaWords(n), pair[1] as? String, "eta \(String(describing: n))")
+        }
+        for case let run as [String: Any] in c["runs"] as? [Any] ?? [] {
+            let about = run["about"] as? String ?? ""
+            var t = SyncTransfers()
+            var i = 0
+            for case let s as [String: Any] in run["steps"] as? [Any] ?? [] {
+                i += 1
+                let at = (s["at"] as? NSNumber)?.doubleValue ?? 0
+                let dir = s["dir"] as? String ?? ""
+                let path = s["path"] as? String ?? ""
+                let note = s["note"] as? String ?? ""
+                switch s["do"] as? String ?? "" {
+                case "setDay":
+                    t.setDay(s["day"] as? String ?? "")
+                case "plan":
+                    var files: [SyncTransfer] = []
+                    for case let f as [String: Any] in s["files"] as? [Any] ?? [] {
+                        let size: Int64 = (f["size"] as? NSNumber)?.int64Value ?? 0
+                        files.append(SyncTransfer(path: f["path"] as? String ?? "", dir: dir, kind: f["kind"] as? String ?? "file",
+                                                  peer: f["peer"] as? String ?? "", size: size))
+                    }
+                    t.plan(dir, files, at: at)
+                case "begin":
+                    t.begin(dir, path, at: at)
+                case "bytes":
+                    t.bytes(dir, path, (s["n"] as? NSNumber)?.int64Value ?? 0, at: at)
+                case "finish":
+                    t.finish(dir, path, at: at, ok: s["ok"] as? Bool ?? true, note: note)
+                case "drop":
+                    t.drop(dir, path)
+                case "endCycle":
+                    t.endCycle()
+                case "stop":
+                    t.stop(at: at, note: note)
+                case "reload":
+                    t = SyncTransfers(saved: t.saved())
+                case "expect":
+                    let v = t.snapshot(at: at)
+                    let name = "sync-transfers: \(about) (step \(i))"
+                    XCTAssertEqual(v.moving.map { $0.path }, s["moving"] as? [String] ?? [], name + " moving")
+                    XCTAssertEqual(v.waitingCount, (s["waitingCount"] as? NSNumber)?.intValue ?? -1, name + " waitingCount")
+                    let left = (s["left"] as? [NSNumber] ?? []).map { $0.int64Value }
+                    XCTAssertEqual([Int64(v.left.files), v.left.bytes], left, name + " left")
+                    let speed: [Int64?] = (s["speed"] as? [Any] ?? []).map { ($0 as? NSNumber)?.int64Value }
+                    XCTAssertEqual([v.speedIn, v.speedOut], speed, name + " speed")
+                    XCTAssertEqual(v.eta, (s["eta"] as? NSNumber)?.intValue, name + " eta")
+                    let recent = v.recent.map { "\($0.dir):\($0.path):\($0.peer):\($0.state)" }
+                    XCTAssertEqual(recent, s["recent"] as? [String] ?? [], name + " recent")
+                    let today = (s["today"] as? [[NSNumber]] ?? []).map { pair in pair.map { $0.int64Value } }
+                    let got: [[Int64]] = [[Int64(v.today.incoming.files), v.today.incoming.bytes], [Int64(v.today.outgoing.files), v.today.outgoing.bytes]]
+                    XCTAssertEqual(got, today, name + " today")
+                default:
+                    XCTFail("unknown step \(s["do"] ?? "")")
+                }
+            }
+        }
+    }
 
     func cases(_ rule: String) throws -> JSONValue {
         try JSONValue.parse(String(contentsOf: shared.appendingPathComponent(rule).appendingPathComponent("cases.json"), encoding: .utf8))

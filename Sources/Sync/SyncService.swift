@@ -51,6 +51,13 @@ final class SyncService {
     private(set) var hubImpl: String?
     /// `-NexusTestSyncChip <state>` (UITests/SyncChipTests): the chip as it would be, with no hub.
     private let testChip: SyncChip? = SyncService.testChipFromLaunch()
+    /// The devices that have synced, from the hub's last hello (the sync view's other devices).
+    private(set) var hubDevices: [HubDevice] = []
+    /// Goes up when a cycle ends, so an open sync view reads the transfers again while nothing moves.
+    private(set) var transfersSeen = 0
+    /// What is moving, today's totals and the last transfers (NexusCore SyncTransfers; the sync view). Kept between runs.
+    @ObservationIgnored let transfers: SyncTransfers
+    @ObservationIgnored private var demoFeed: Task<Void, Never>?
 
     @ObservationIgnored private weak var store: NexusStore?
     @ObservationIgnored private var client: SyncClient?
@@ -77,6 +84,7 @@ final class SyncService {
 
     init() {
         let d = UserDefaults.standard
+        transfers = Self.testMoving ? Self.demoTransfers() : SyncTransfers(saved: try? Data(contentsOf: Self.transfersURL))
         hubAddress = d.string(forKey: Keys.hub) ?? ""
         deviceName = d.string(forKey: Keys.device) ?? Device.name
         enabled = d.bool(forKey: Keys.enabled)
@@ -100,6 +108,16 @@ final class SyncService {
         NotificationCenter.default.addObserver(forName: NexusStore.folderChanged, object: nil, queue: .main) { [weak self] _ in
             Task { @MainActor in self?.restart() }
         }
+        demoDevices()
+        feedDemo()
+    }
+
+    /// `-NexusTestSyncChip syncing`: the other devices as the hub would list them.
+    private func demoDevices() {
+        guard Self.testMoving else { return }
+        let other = Device.isPhone ? "iPad" : "iPhone"
+        hubDevices = [HubDevice(name: "Duo", lastSeen: Self.iso(-20)), HubDevice(name: Device.name, lastSeen: Self.iso(0)),
+                      HubDevice(name: other, lastSeen: Self.iso(-3 * 3600))]
     }
 
     var isSetUp: Bool { HTTPSyncTransport.hubURL(hubAddress) != nil && !cleanToken.isEmpty }
@@ -168,8 +186,9 @@ final class SyncService {
         let full = key + "|" + cleanToken + "|" + cleanDevice
         if client == nil || clientKey != full {
             let transport = HTTPSyncTransport(base: url, token: cleanToken, device: cleanDevice, session: Self.session,
-                                              appInfo: HTTPSyncTransport.appInfo(build: LivePresence.build))
-            client = SyncClient(folder: store.folder, stateURL: Self.stateURL(key), hubUrl: url.absoluteString, transport: transport, device: cleanDevice)
+                                              appInfo: HTTPSyncTransport.appInfo(build: LivePresence.build), transfers: transfers)
+            client = SyncClient(folder: store.folder, stateURL: Self.stateURL(key), hubUrl: url.absoluteString, transport: transport, device: cleanDevice,
+                                transfers: transfers)
             presenceTransport = transport
             clientKey = full
             conflictCopies = []
@@ -310,11 +329,14 @@ final class SyncService {
         cycling = true
         defer { cycling = false }
         await Self.hand(takeHints(), to: client)
+        transfers.setDay(store?.today ?? "")
+        defer { keepTransfers() }
         do {
             let outcome = try await client.cycle(progress: { p in _ = Task { @MainActor in self.showProgress(p) } })
             failures = 0
             waitingHere = 0
             hubImpl = await client.hubImpl
+            hubDevices = await client.hubDevices
             switch outcome {
             case .synced(let r):
                 conflictCopies = r.conflictCopies
@@ -362,6 +384,40 @@ final class SyncService {
             status = .problem(error.localizedDescription)
             return .after(60)
         }
+    }
+
+    /// A cycle ended: anything it left moving didn't arrive (it broke off), and what the tracker keeps is written (a few KB).
+    private func keepTransfers() {
+        if transfers.busy {
+            let why: String
+            switch status {
+            case .offline: why = "The hub couldn't be reached: it goes again when it can."
+            case .problem(let w): why = "Stopped: \(w)"
+            default: why = "Stopped before it finished: it goes again next time."
+            }
+            transfers.stop(at: SyncTransfers.now(), note: why)
+        }
+        transfersSeen += 1
+        guard let data = transfers.saved() else { return }
+        let url = Self.transfersURL
+        Task.detached(priority: .utility) {
+            try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? data.write(to: url, options: .atomic)
+        }
+    }
+
+    /// The tracker's file in Application Support/Sync.
+    static var transfersURL: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("Sync", isDirectory: true)
+            .appendingPathComponent("sync-transfers.json")
+    }
+
+    /// Something is on its way now (the sync view reads the bytes once a second only then).
+    var isMoving: Bool {
+        if Self.testMoving { return true }
+        if case .syncing = status { return true }
+        return false
     }
 
     private func showProgress(_ p: SyncProgress) {
@@ -478,6 +534,55 @@ final class SyncService {
         case .hubEmpty: state = .waiting("The hub is empty. Sync the laptop with it first.")
         }
         return SyncChip.of(state, waiting: waitingHere, conflicts: conflictCopies.count, lastSynced: lastSynced)
+    }
+
+    /// `-NexusTestSyncChip syncing`: the sync view as it would be a minute into a busy cycle (a film coming from the laptop).
+    nonisolated static var testMoving: Bool {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "-NexusTestSyncChip"), i + 1 < args.count else { return false }
+        return args[i + 1] == "syncing"
+    }
+
+    private static func iso(_ seconds: Double) -> String {
+        ISO8601DateFormatter().string(from: Date().addingTimeInterval(seconds))
+    }
+
+    /// The tracker for `-NexusTestSyncChip syncing`: two transfers done, a film coming from Duo (5 MB/s, kept going by
+    /// `feedDemo` while the app runs), a photo from the other phone or iPad, a board tile going up and a deletion waiting.
+    private static func demoTransfers() -> SyncTransfers {
+        let t = SyncTransfers()
+        let now = SyncTransfers.now()
+        let mb: Int64 = 1 << 20
+        let other = Device.isPhone ? "iPad" : "iPhone"
+        t.setDay("demo")
+        t.plan("out", [SyncTransfer(path: "Drop/Boards export.zip", dir: "out", size: 30 * mb)], at: now - 50_000)
+        t.begin("out", "Drop/Boards export.zip", at: now - 50_000)
+        t.finish("out", "Drop/Boards export.zip", at: now - 44_000)
+        t.plan("in", [SyncTransfer(path: "projects/personal/reading-list.md", dir: "in", peer: "Duo", size: 2300)], at: now - 40_000)
+        t.begin("in", "projects/personal/reading-list.md", at: now - 40_000)
+        t.finish("in", "projects/personal/reading-list.md", at: now - 39_000)
+        let film = "recordings/2026-12-10 0910 Chem/video.mov"
+        t.plan("in", [SyncTransfer(path: film, dir: "in", peer: "Duo", size: 612 * mb),
+                      SyncTransfer(path: "Drop/IMG_2041.HEIC", dir: "in", peer: other, size: 3 * mb),
+                      SyncTransfer(path: "old/notes.md", dir: "in", kind: "delete", peer: "Duo")], at: now - 30_000)
+        t.plan("out", [SyncTransfer(path: "boards/chem/tiles/0_0.json", dir: "out", size: 180_000)], at: now - 30_000)
+        t.begin("in", film, at: now - 30_000)
+        for s in 1...30 { t.bytes("in", film, 5 * mb, at: now - 30_000 + Double(s) * 1000) }
+        return t
+    }
+
+    /// Keeps the demo film coming at 5 MB/s while the app runs (tests only).
+    func feedDemo() {
+        guard Self.testMoving, demoFeed == nil else { return }
+        let t = transfers
+        demoFeed = Task.detached(priority: .utility) {
+            let film = "recordings/2026-12-10 0910 Chem/video.mov"
+            for _ in 0..<300 {
+                try? await Task.sleep(for: .seconds(1))
+                if Task.isCancelled { return }
+                t.bytes("in", film, 5 << 20, at: SyncTransfers.now())
+            }
+        }
     }
 
     nonisolated private static var testTooBig: Bool {
