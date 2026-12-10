@@ -250,6 +250,7 @@ struct CaptureSheet: View {
             }
             .onAppear {
                 if title.isEmpty, let text = start.text { title = text }
+                if photo == nil, let d = start.photo, let img = UIImage(data: d) { photo = img }
                 reparse()
                 // the Action button's Capture anything, Go's Photo and the +'s Photo open on the camera; else the keyboard is up
                 if start.camera && !opened && UIImagePickerController.isSourceTypeAvailable(.camera) { snapping = true } else { focused = true }

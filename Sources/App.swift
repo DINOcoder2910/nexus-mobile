@@ -156,6 +156,8 @@ final class WindowRouter {
     var go = false
     /// The Capture box is asked for on the camera (the "Capture anything in Nexus" shortcut).
     var photo = false
+    /// Share to Nexus handed something over (ShareToNexusIntent): the sheet that asks where it goes.
+    var shareIn: ShareIn?
     /// A `nexus://` link tapped inside the app (a task's From, an event's subject, "Open it" on a reply): opened as the system's
     /// links are (RootView.openLink), without a trip through the system.
     var link: URL?
@@ -265,7 +267,7 @@ struct RootView: View {
         // solving a question full screen: no status bar on the iPad either (its board is in the split view's detail column)
         .statusBarHidden(store.openBoard?.solve == true)
         .background {
-            AppShortcutKeys(enabled: store.openTaskId == nil && store.capture == nil && store.openBoard == nil && !store.goAnywhere && !store.sayIt,
+            AppShortcutKeys(enabled: store.openTaskId == nil && store.capture == nil && store.openBoard == nil && !store.goAnywhere && !store.sayIt && store.shareIn == nil,
                             canRun: canRunShortcut, perform: runShortcut)
         }
         .sheet(isPresented: Binding(get: { store.openTaskId != nil }, set: { if !$0 { store.openTaskId = nil } })) {
@@ -276,6 +278,7 @@ struct RootView: View {
         .sheet(isPresented: $store.goAnywhere) { GoAnywhereSheet(go: { screen = $0 }, run: { runShortcut($0) }) }
         .sheet(isPresented: $store.sayIt) { SayItSheet() }
         .sheet(item: $store.feedback) { start in FeedbackSheet(start: start) }
+        .sheet(item: $store.shareIn) { share in ShareInSheet(share: share) }
         .sheet(isPresented: $store.shutDown) { EveningShutdownSheet() }
         .onChange(of: store.openBoard?.id) { old, now in
             // the main window's board, remembered for a launch after iPadOS closed Nexus (LastBoard)
@@ -358,6 +361,7 @@ struct RootView: View {
         .onChange(of: router.quick) { _, _ in answerRouter() }
         .onChange(of: router.go) { _, _ in answerRouter() }
         .onChange(of: router.photo) { _, _ in answerRouter() }
+        .onChange(of: router.shareIn?.id) { _, _ in answerRouter() }
         .onChange(of: router.link) { _, _ in answerRouter() }
         // the quick page (the Action button), over everything; recording shows its bar on every screen
         .fullScreenCover(isPresented: $quickOpen) { QuickPage(close: { quickOpen = false }).environment(store).recordingCovers(pill: false) }
@@ -749,6 +753,11 @@ struct RootView: View {
         if router.go {
             router.go = false
             screen = .launcher
+        }
+        if let share = router.shareIn {
+            router.shareIn = nil
+            store.capture = nil
+            store.shareIn = share
         }
         if router.photo {
             router.photo = false
