@@ -76,12 +76,16 @@ struct GuideView: View {
                     Label("View map", systemImage: "map").font(.nx(.body, .semibold))
                 }
                 .accessibilityIdentifier("guide-viewmap")
+                NavigationLink { FlowMapView() } label: {
+                    Label("Flow map", systemImage: "arrow.triangle.branch").font(.nx(.body, .semibold))
+                }
+                .accessibilityIdentifier("guide-flowmap")
                 NavigationLink { GuideAtlas() } label: {
                     Label("Feature map (Atlas)", systemImage: "point.3.connected.trianglepath.dotted").font(.nx(.body, .semibold))
                 }
                 .accessibilityIdentifier("guide-atlas")
             } footer: {
-                Text("Every feature on the laptop, iPad and iPhone: what it does, where it is, one thing to try, and what's new this week. The View map is every screen and the presses it takes to get there; the Feature map (Atlas) is how the parts of Nexus stand and connect, also under Ideas › Atlas.")
+                Text("Every feature on the laptop, iPad and iPhone: what it does, where it is, one thing to try, and what's new this week. The View map is every screen and the presses it takes to get there; the Flow map is every way something gets into Nexus and where it lands; the Feature map (Atlas) is how the parts of Nexus stand and connect, also under Ideas › Atlas.")
             }
             ForEach(Self.parts) { p in
                 Section {

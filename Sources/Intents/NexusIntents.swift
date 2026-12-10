@@ -173,7 +173,10 @@ struct RingLaptopIntent: AppIntent {
     }
 }
 
-/// One idea added to nexus-ideas.yaml from outside the Ideas screen (the shortcut): read, add as written, write whole (Ideas.swift).
+/// One idea added to nexus-ideas.yaml from outside the Ideas screen (the shortcut, Say it, the check-in, Feedback): one line on the
+/// end through the shared backend's `ideaAdd` (Added.swift, Dec 10: the whole-file write could clash with a Roadmap change made on
+/// another device and park the idea in a conflict copy); read, added and written whole (Ideas.swift) only for the old To-do list's
+/// first idea or a backend without it.
 @MainActor
 enum IdeasFile {
     /// `screen`: app feedback (FeedbackSheet), filed under "App feedback" with the screen; `undo`: the bar's message, with Undo.
@@ -183,13 +186,20 @@ enum IdeasFile {
         let file = store.folder.appendingPathComponent(Ideas.file)
         // (the UI check: its ideas are written first, as the Ideas screen would, so the one added here stays)
         if IdeasModel.testSeed && !IdeasModel.seededThisLaunch { IdeasModel.seededThisLaunch = true; try? FolderAccess.write(file, IdeasModel.seed(Days.today())) }
+        let cur = try? FolderAccess.read(file)
+        // a list that doesn't read is never written to: it says so and waits for a fix
+        if let cur, let e = Ideas.parse(cur).error { store.problem = Ideas.file + " " + e + ", so the idea wasn't saved."; return false }
+        if cur != nil, let x = try? Added.line(text, store: store, file: photo, screen: screen) {
+            if let undo { Added.idea(store, id: x.id, text: x.text); store.toast?.message = undo }
+            return true
+        }
         let parsed: Ideas.Parsed
-        if let cur = try? FolderAccess.read(file) { parsed = Ideas.parse(cur) }
+        if let cur { parsed = Ideas.parse(cur) }
         else { parsed = Ideas.parse(nil, todo: try? FolderAccess.read(store.folder.appendingPathComponent(Ideas.todoFile))) }
         if let e = parsed.error { store.problem = Ideas.file + " " + e + ", so the idea wasn't saved."; return false }
         let next = Ideas.add(parsed.items, text, today: Days.today(), now: Ideas.stamp(), from: Device.name, file: photo, screen: screen)
         guard next != parsed.items else { return false }
-        let before = (try? FolderAccess.read(file)) ?? Ideas.serialize(parsed.items)
+        let before = cur ?? Ideas.serialize(parsed.items)
         let after = Ideas.serialize(next)
         do {
             try FolderAccess.write(file, after); store.didWrite()

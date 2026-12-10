@@ -27,6 +27,19 @@
    "ipadAt": "Sources/Screens/ViewMapView.swift"
   },
   {
+   "id": "flow-map",
+   "name": "Flow map: where everything you add goes",
+   "area": "Finding your way",
+   "guide": "Finding your way",
+   "what": "Every way something new gets into Nexus on the laptop, iPad and iPhone (Capture, Alt Space, Ctrl K, Sort it, Keep, Claude, Mail, Drop and more), what it makes and where it lands, which ones end in the Inbox, and numbered suggestions for what could merge or go.",
+   "where": "How Nexus works (F1) › Flow map, or Ctrl K flow map; iPad and iPhone: How Nexus works › Flow map",
+   "try": "Pick Always to the Inbox and see what fills your Inbox.",
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-12-10",
+   "open": { "kind": "guide", "at": "flows" },
+   "ipadAt": "Sources/Screens/FlowMapView.swift"
+  },
+  {
    "id": "nav-command-palette",
    "name": "Ctrl K does and asks",
    "area": "Finding your way",

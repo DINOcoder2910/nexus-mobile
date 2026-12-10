@@ -681,6 +681,10 @@
       "label": "View Map"
      },
      {
+      "to": "page/FlowMapView",
+      "label": "Flow Map"
+     },
+     {
       "to": "page/GuideAtlas",
       "label": "Guide Atlas"
      }
@@ -2907,6 +2911,24 @@
     ],
     "files": [
      "Sources/Screens/ViewMapView.swift"
+    ]
+   },
+   {
+    "id": "page/FlowMapView",
+    "label": "How Nexus works › Flow Map",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar foot",
+     "How Nexus works",
+     "Flow Map"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/guide"
+    ],
+    "files": [
+     "Sources/Screens/FlowMapView.swift"
     ]
    },
    {
@@ -4816,6 +4838,10 @@
       "label": "View Map"
      },
      {
+      "to": "page/FlowMapView",
+      "label": "Flow Map"
+     },
+     {
       "to": "page/GuideAtlas",
       "label": "Guide Atlas"
      }
@@ -7095,6 +7121,25 @@
     ],
     "files": [
      "Sources/Screens/ViewMapView.swift"
+    ]
+   },
+   {
+    "id": "page/FlowMapView",
+    "label": "How Nexus works › Flow Map",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "More",
+     "How Nexus works",
+     "Flow Map"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/guide"
+    ],
+    "files": [
+     "Sources/Screens/FlowMapView.swift"
     ]
    },
    {
