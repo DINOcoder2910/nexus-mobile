@@ -26,6 +26,8 @@ struct PhoneLauncher: View {
 /// The tiles only (no scroll view, no title), for a tab root that puts its own things above or below them.
 struct PhoneLauncherGrid: View {
     let open: (Screen) -> Void
+    /// places the tab root already shows elsewhere (the iPhone's Today, Calendar and Study tabs): left out, and not "hidden"
+    var skip: Set<String> = []
     @Environment(NexusStore.self) private var store
     @Environment(SyncService.self) private var sync
     @State private var timer = TimeTracker.shared
@@ -39,7 +41,7 @@ struct PhoneLauncherGrid: View {
             if canWrite { actions }
             nowRow
             ForEach(Launcher.groups) { g in
-                let tiles = g.ids.compactMap(place).filter { !hidden.contains($0.id) }
+                let tiles = g.ids.compactMap(place).filter { !hidden.contains($0.id) && !skip.contains($0.id) }
                 if !tiles.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
                         Text(g.title).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.muted)
