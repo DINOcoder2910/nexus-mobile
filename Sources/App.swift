@@ -154,8 +154,8 @@ final class WindowRouter {
     var quick = false
     /// Go (the launch grid) is asked for (the Go control in Control Center or on the Action button, the "Open Nexus Go" shortcut).
     var go = false
-    /// Capture anything is asked for (the "Capture anything in Nexus" shortcut), on the camera.
-    var sortIt = false
+    /// The Capture box is asked for on the camera (the "Capture anything in Nexus" shortcut).
+    var photo = false
     /// A `nexus://` link tapped inside the app (a task's From, an event's subject, "Open it" on a reply): opened as the system's
     /// links are (RootView.openLink), without a trip through the system.
     var link: URL?
@@ -265,7 +265,7 @@ struct RootView: View {
         // solving a question full screen: no status bar on the iPad either (its board is in the split view's detail column)
         .statusBarHidden(store.openBoard?.solve == true)
         .background {
-            AppShortcutKeys(enabled: store.openTaskId == nil && store.capture == nil && store.openBoard == nil && !store.goAnywhere && !store.sayIt && store.sortIt == nil,
+            AppShortcutKeys(enabled: store.openTaskId == nil && store.capture == nil && store.openBoard == nil && !store.goAnywhere && !store.sayIt,
                             canRun: canRunShortcut, perform: runShortcut)
         }
         .sheet(isPresented: Binding(get: { store.openTaskId != nil }, set: { if !$0 { store.openTaskId = nil } })) {
@@ -275,7 +275,6 @@ struct RootView: View {
         // the one box (⌘K, the sidebar's magnifier, the iPhone's Go anywhere row): a place opens as if picked in the sidebar
         .sheet(isPresented: $store.goAnywhere) { GoAnywhereSheet(go: { screen = $0 }, run: { runShortcut($0) }) }
         .sheet(isPresented: $store.sayIt) { SayItSheet() }
-        .sheet(item: $store.sortIt) { start in SortItSheet(camera: start.camera) }
         .sheet(item: $store.feedback) { start in FeedbackSheet(start: start) }
         .sheet(isPresented: $store.shutDown) { EveningShutdownSheet() }
         .onChange(of: store.openBoard?.id) { old, now in
@@ -358,7 +357,7 @@ struct RootView: View {
         .onChange(of: router.ideas) { _, _ in answerRouter() }
         .onChange(of: router.quick) { _, _ in answerRouter() }
         .onChange(of: router.go) { _, _ in answerRouter() }
-        .onChange(of: router.sortIt) { _, _ in answerRouter() }
+        .onChange(of: router.photo) { _, _ in answerRouter() }
         .onChange(of: router.link) { _, _ in answerRouter() }
         // the quick page (the Action button), over everything; recording shows its bar on every screen
         .fullScreenCover(isPresented: $quickOpen) { QuickPage(close: { quickOpen = false }).environment(store).recordingCovers(pill: false) }
@@ -481,7 +480,7 @@ struct RootView: View {
         let writable = store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil
         switch link {
         case .launcher: screen = .launcher
-        case .capture: if writable { store.sortIt = .init(camera: true) }
+        case .capture: if writable { store.capture = .init(workstream: nil, parent: nil, plan: nil) }
         case .task: if writable { store.capture = .init(workstream: nil, parent: nil, plan: nil) }
         case .sayIt: if writable { store.sayIt = true }
         case .search: store.goAnywhere = true
@@ -751,9 +750,9 @@ struct RootView: View {
             router.go = false
             screen = .launcher
         }
-        if router.sortIt {
-            router.sortIt = false
-            store.sortIt = .init(camera: true)
+        if router.photo {
+            router.photo = false
+            store.capture = .init(workstream: nil, parent: nil, plan: nil, camera: true)
         }
         if let url = router.link {
             router.link = nil
@@ -945,11 +944,11 @@ struct RootView: View {
         .overlay(alignment: .bottomTrailing) {
             // the Calendar has its own + (a new event) in its bottom bar; Claude has its box and send button there; Settings has no
             // tasks to add, and the + would cover its last row's value (About › Day starts at); Messages has its own send button there
-            // Go's own first screen has Task and Capture as big buttons, so no + there either
+            // Go's own first screen has Capture and Photo as big buttons, so no + there either
             let goRoot = which == .go && path.wrappedValue.isEmpty
             if which != .calendar && !goRoot && path.wrappedValue.last != .claude && path.wrappedValue.last != .settings && path.wrappedValue.last != .messages && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil {
-                // one button, not three (Dec 10 2026): a tap adds a task; a hold has Capture anything (the camera), Say it, and
-                // feedback on this screen (the feedback and camera buttons stood above it on every screen; Go has them too)
+                // one button, not three (Dec 10 2026): a tap opens the one Capture box (Claude sorts it); a hold has Photo (the same box
+                // on the camera), Say it, and feedback on this screen (the feedback and camera buttons stood above it on every screen)
                 Button { addFrom(which, path.wrappedValue.last) } label: {
                     Image(systemName: "plus")
                         .font(.nx(.title2, .semibold))
@@ -958,10 +957,10 @@ struct RootView: View {
                         .background(Theme.accent, in: Circle())
                         .shadow(color: .black.opacity(0.2), radius: 8, y: 3)
                 }
-                .accessibilityLabel("Add a task")
+                .accessibilityLabel("Capture")
                 .accessibilityIdentifier("phone-add")
                 .contextMenu {
-                    Button { store.sortIt = .init(camera: true) } label: { Label("Capture anything", systemImage: "camera.viewfinder") }
+                    Button { store.capture = .init(workstream: nil, parent: nil, plan: nil, camera: true) } label: { Label("Photo", systemImage: "camera") }
                         .accessibilityIdentifier("phone-sortit")
                     Button { store.sayIt = true } label: { Label("Say it", systemImage: "mic") }
                     Button { store.feedback = .init(screen: path.wrappedValue.last?.feedbackName(store) ?? phoneRootName(which)) } label: {

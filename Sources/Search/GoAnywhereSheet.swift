@@ -56,7 +56,7 @@ struct GoAnywhereSheet: View {
         case mailSearch(String)
         case sayIt
         case command(String)
-        case sortIt
+        case photo
         /// an earlier conversation on this device (taken back up) or a laptop Claude chat (read)
         case earlierChat(UUID)
         case laptopChat(String)
@@ -245,7 +245,7 @@ struct GoAnywhereSheet: View {
         case .mailSearch: return "go-mail-search"
         case .sayIt: return "go-say-it"
         case .command(let id): return "go-cmd-" + id.replacingOccurrences(of: "app.", with: "")
-        case .sortIt: return "go-sort-it"
+        case .photo: return "go-photo"
         case .earlierChat, .laptopChat: return "go-claude-chat"
         case .screen(let s):
             if case .guide = s, it.id.hasPrefix("g:") { return "go-guide" }
@@ -260,12 +260,12 @@ struct GoAnywhereSheet: View {
     private var everything: [Item] {
         var out: [Item] = places
         out.append(contentsOf: subjects)
-        let newTask = Item(id: "c:new-task", title: "New task", sub: "or an idea, typed the laptop's way", icon: "square.and.pencil",
+        let newTask = Item(id: "c:new-task", title: "Capture", sub: "a task, an idea, a photo; Claude sorts it", icon: "plus.bubble",
                            key: keyText("app.newTask"), act: .newTask)
         out.append(newTask)
         if store.snapshot.isDataFolder {
             out.append(Item(id: "c:say-it", title: "Say it", sub: "talk a few things at once; Claude files the tasks and ideas", icon: "mic", act: .sayIt))
-            out.append(Item(id: "c:sort-it", title: "Capture anything", sub: "a photo, or anything said or typed; Nexus sorts it", icon: "camera.viewfinder", act: .sortIt))
+            out.append(Item(id: "c:photo", title: "Capture a photo", sub: "the Capture box on the camera", icon: "camera", act: .photo))
         }
         out.append(contentsOf: commands)
         return out
@@ -720,7 +720,7 @@ struct GoAnywhereSheet: View {
             go(.mail)
         case .sayIt: afterClose { store.sayIt = true }
         case .command(let id): afterClose { run(id) }
-        case .sortIt: afterClose { store.sortIt = .init(camera: false) }
+        case .photo: afterClose { store.capture = .init(workstream: nil, parent: nil, plan: nil, camera: true) }
         case .earlierChat(let id):
             if let f = ClaudeArchive.list(key: "main").first(where: { $0.id == id }) {
                 ClaudeChatSession.shared.conversation("main").resume(f)

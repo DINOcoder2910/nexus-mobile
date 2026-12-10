@@ -44,8 +44,6 @@ final class NexusStore {
     var fileOpen: String?
     /// Say it (SayItSheet) is open: a few things said at once, filed as tasks and ideas by Claude.
     var sayIt = false
-    /// Capture anything (SortItSheet) is open; `camera` opens it on the camera.
-    var sortIt: SortStart?
     /// App feedback's sheet (FeedbackSheet), from the screen it names.
     var feedback: FeedbackStart?
     /// The evening shutdown, asked for from the one box (Shut down the day).
@@ -100,11 +98,6 @@ final class NexusStore {
         let id = UUID()
         var screen: String
     }
-    struct SortStart: Identifiable {
-        let id = UUID()
-        var camera: Bool
-    }
-
     struct CaptureStart: Identifiable {
         let id = UUID()
         var workstream: String?
@@ -112,6 +105,8 @@ final class NexusStore {
         var plan: String?
         /// The words the line starts with (the one box's Capture "…").
         var text: String? = nil
+        /// Opens straight on the camera (the Action button's Capture anything, Go's Photo, the + hold menu's Photo).
+        var camera = false
     }
 
     init() {
