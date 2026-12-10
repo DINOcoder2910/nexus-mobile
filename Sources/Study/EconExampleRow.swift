@@ -12,18 +12,35 @@ struct EconExampleRow: View {
     let n: Int
     let units: [(code: String, title: String)]
     let terms: [(term: String, def: String, unit: String)]
+    /// the class's folder: an example's video (`video`, from the shared backend) is in its study/learn/clips/
+    var folder = ""
+    @Environment(NexusStore.self) private var store
     @State private var open = false
+    @State private var playing: LessonVideos.Lesson?
     @State private var shown: EconTermMarks.Term?
 
     private func s(_ k: String) -> String { x[k]?.string ?? "" }
+
+    /// its explainer video, played in Learn's player (the same file the laptop plays on the card)
+    private var video: LessonVideos.Lesson? {
+        let v = s("video")
+        guard !v.isEmpty, !folder.isEmpty else { return nil }
+        return LessonVideos.Lesson(id: v, unit: s("unit"), title: s("title"), order: 0, clip: "\(folder)/study/learn/clips/\(v)")
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Button { withAnimation(.snappy(duration: 0.18)) { open.toggle() } } label: { head }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("econ-example-open")
+            if let clip = video {
+                Button { playing = clip } label: { Label("Watch the video", systemImage: "play.rectangle") }
+                    .buttonStyle(KitButtonStyle(kind: .tone, small: true))
+                    .accessibilityIdentifier("econ-example-watch")
+            }
             if open { full(EconTermMarks.explain(x, terms: EconTermMarks.terms(terms))) }
         }
+        .fullScreenCover(item: $playing) { lesson in LessonPlayerView(lesson: lesson, root: store.folder) }
         .padding(.vertical, 4)
         .environment(\.openURL, OpenURLAction { url in
             if url.scheme == "nexusterm", let t = EconTermMarks.term(url, in: terms) { shown = t }

@@ -196,6 +196,10 @@ final class EconTests: XCTestCase {
         sleep(1)
         shot("pad-econ-example-open-\(mode)")
         kept.tap()
+        // a core example whose video is in the clips folder has Watch the video, which plays it in Learn's player
+        let watch = el("econ-example-watch")
+        reveal(watch, "no Watch the video on the oil shock example")
+        shot("pad-econ-example-watch-\(mode)")
 
         // the evaluation drill, marked out of 4
         app.buttons["Evaluation"].firstMatch.tap()
