@@ -73,6 +73,27 @@ final class ClaudeChatUITests: XCTestCase {
         shot("claude-ipad-column-saved")
     }
 
+    /// Dec 10: the Plan · API slider lights the one in use (never the one a tap switches to); its gear opens Settings › Claude over the screen.
+    func testTheModeSliderShowsTheOneInUse() {
+        launch()
+        let row = el("sidebar-claude")
+        XCTAssertTrue(row.waitForExistence(timeout: 15), "no Claude row in the sidebar")
+        row.tap()
+        let plan = app.buttons["claude-mode-plan"].firstMatch
+        let api = app.buttons["claude-mode-api"].firstMatch
+        XCTAssertTrue(plan.waitForExistence(timeout: 10), "no Plan side on the slider")
+        XCTAssertTrue(api.exists, "no API side on the slider")
+        XCTAssertTrue(plan.isSelected != api.isSelected, "exactly one side is lit")
+        sleep(1)
+        shot("claude-ipad-mode-slider")
+        app.buttons["claude-mode-settings"].firstMatch.tap()
+        let done = app.buttons["Done"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 10), "the gear didn't open Settings › Claude")
+        sleep(1)
+        shot("claude-ipad-mode-settings")
+        done.tap()
+    }
+
     func testTheClaudeScreen() {
         launch()
         let row = el("sidebar-claude")

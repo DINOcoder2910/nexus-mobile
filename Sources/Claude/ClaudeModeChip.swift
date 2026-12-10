@@ -1,32 +1,37 @@
 import SwiftUI
 import NexusCore
 
-/// The Plan / API chip that sits beside every Claude feature on the iPad. A tap flips the one app-wide setting (ClaudeAccount); a flip to
-/// API without a key opens a small form for the key right there, so the switch is always where the feature is. The note the flip leaves
-/// ("Claude now uses your API key everywhere. $0.21 this month") shows under the chip that was tapped for a few seconds.
+/// The Plan · API slider that sits beside every Claude feature on the iPad (the laptop's has Local too): the one in use is lit, never the
+/// one a tap would switch to. A tap on the other switches the one app-wide setting (ClaudeAccount); API without a key opens a small form for
+/// the key right there. The gear opens Settings › Claude over the feature. The note a switch leaves ("Claude now uses your API key
+/// everywhere. $0.21 this month") shows under the slider that was tapped for a few seconds.
 struct ClaudeModeChip: View {
     var small = false
     private var account: ClaudeAccount { .shared }
     @State private var mine = false
     @State private var askKey = false
+    @State private var settings = false
 
     var body: some View {
-        let api = account.mode == .api
-        Button {
-            mine = true
-            if !account.setMode(api ? .plan : .api) { askKey = true }
-        } label: {
-            Text(account.mode.chip)
-                .font((small ? Font.caption2 : Font.caption).weight(.semibold))
-                .padding(.horizontal, small ? 7 : 9)
-                .frame(height: small ? 20 : 24)
-                .foregroundStyle(api ? Theme.claude : Color.secondary)
-                .background(Capsule().fill(api ? Theme.claudeTint : Color.clear))
-                .overlay(Capsule().strokeBorder(api ? Theme.claude.opacity(0.35) : Color.secondary.opacity(0.35)))
+        HStack(spacing: 2) {
+            HStack(spacing: 0) {
+                choice(.plan, "Plan", "your Claude plan, included")
+                choice(.api, "API", "your API key, paid per use")
+            }
+            .padding(2)
+            .background(Capsule().fill(Theme.claudeTint))
+            .animation(.easeOut(duration: 0.14), value: account.mode)
+            Button { settings = true } label: {
+                Image(systemName: "gearshape")
+                    .font((small ? Font.caption2 : Font.caption).weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: small ? 20 : 24, height: small ? 20 : 24)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Claude settings")
+            .accessibilityIdentifier("claude-mode-settings")
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(api ? "Claude uses your API key. Tap to use your plan." : "Claude uses your plan. Tap to use your API key.")
-        .help(api ? "Claude uses your API key (\(account.spendText)). Tap to use your plan everywhere." : "Claude uses your plan. Tap to use your API key everywhere.")
         .overlay(alignment: .top) {
             if mine, let note = account.notice, !askKey {
                 Text(note)
@@ -46,6 +51,39 @@ struct ClaudeModeChip: View {
                 .padding(20)
                 .frame(width: 380)
         }
+        .sheet(isPresented: $settings) {
+            NavigationStack {
+                Form { ClaudeSettings(); ClaudeChatSettings() }
+                    .navigationTitle("Settings › Claude")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { settings = false } } }
+            }
+        }
+    }
+
+    /// one side of the slider: lit when it is the one in use; a tap on the other switches every Claude feature
+    private func choice(_ m: ClaudeMode, _ label: String, _ what: String) -> some View {
+        let on = account.mode == m
+        return Button {
+            if on { return }
+            mine = true
+            if !account.setMode(m) { askKey = true }
+        } label: {
+            Text(label)
+                .font((small ? Font.caption2 : Font.caption).weight(.semibold))
+                .padding(.horizontal, small ? 7 : 9)
+                .frame(height: small ? 16 : 20)
+                .foregroundStyle(on ? (m == .api ? Theme.soon : Theme.claude) : Color.secondary)
+                .background(Capsule().fill(on ? Color(uiColor: .systemBackground) : Color.clear).shadow(color: .black.opacity(on ? 0.12 : 0), radius: 1.5, y: 0.5))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+        .accessibilityValue(on ? "In use" : "")
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityHint(on ? "Claude uses \(what) everywhere" : "Switch every Claude feature to \(what)")
+        .accessibilityIdentifier("claude-mode-\(m.rawValue)")
+        .help(on ? "In use: \(what) (\(account.spendText) with the key this month)" : "Switch every Claude feature to \(what)")
     }
 }
 
