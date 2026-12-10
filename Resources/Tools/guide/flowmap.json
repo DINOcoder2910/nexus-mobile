@@ -115,7 +115,7 @@
     { "n": 1, "id": "one-router", "kind": "merge", "size": "bigger", "status": "proposed", "ways": ["capture-task", "today-add", "inbox-add", "mail-task", "whatsapp-task", "drop", "messages-task", "shutdown", "panel", "share", "to-confirm", "school-mail"],
       "title": "Every add goes through the one Capture router",
       "now": "Three task engines decide where a task goes (words and tags; a named class or the Inbox; always the Inbox) plus eight hand-made ones in Mail, WhatsApp, recordings, Schoology and more, so the same words land in a class from Mail but in the Inbox from To confirm or the iPhone's Today row.",
-      "change": "Every box that adds a task (Today, Inbox, Tasks, Mail, WhatsApp, Drop, Messages, Close the day, Claude's Make a task, Share, To confirm) calls the one router the capture thread is building, so the same words land in the same place from anywhere.",
+      "change": "Every box that adds a task (Today, Inbox, Tasks, Mail, WhatsApp, Drop, Messages, Close the day, Claude's Make a task, Share, To confirm) calls the one Claude router being built for Capture now, so the same words land in the same place from anywhere.",
       "why": "One rule you can learn, and the Inbox only fills when Claude really can't tell." },
     { "n": 2, "id": "one-box", "kind": "merge", "size": "bigger", "status": "proposed", "ways": ["capture-task", "capture-idea", "capture-keep", "sortit", "sayit", "brain-keep-box", "brain-keep-mobile", "phone-plus"],
       "title": "One Capture box: drop the Task / Idea / Keep / Sort it switch",
