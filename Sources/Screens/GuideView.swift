@@ -58,9 +58,16 @@ struct GuideView: View {
         ]
     }
 
+    /// Go anywhere's What's new opens it here
+    @State private var whatsNew = false
+
     var body: some View {
         List {
             Section {
+                NavigationLink { WhatsNewView() } label: {
+                    Label("What's new", systemImage: "sparkles").font(.nx(.body, .semibold))
+                }
+                .accessibilityIdentifier("guide-whatsnew")
                 NavigationLink { FeaturesView() } label: {
                     Label("Everything Nexus can do", systemImage: "sparkles.rectangle.stack").font(.nx(.body, .semibold))
                 }
@@ -77,6 +84,9 @@ struct GuideView: View {
             }
         }
         .listStyle(.insetGrouped)
+        .navigationDestination(isPresented: $whatsNew) { WhatsNewView() }
+        .onAppear { if WhatsNew.shared.pending { WhatsNew.shared.pending = false; whatsNew = true } }
+        .onChange(of: WhatsNew.shared.pending) { _, p in if p { WhatsNew.shared.pending = false; whatsNew = true } }
         .navigationTitle("How Nexus works")
         .navigationBarTitleDisplayMode(.inline)
     }

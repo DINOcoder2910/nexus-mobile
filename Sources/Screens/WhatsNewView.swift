@@ -1,0 +1,169 @@
+import SwiftUI
+import NexusCore
+
+/// What's new on the iPad and iPhone (Dec 9 2026, his "whats new is missing on ipad"; the laptop has Roadmap › Ships and its What's new
+/// after an update, nexus desktop/src/claude/Ships.tsx): the features this device gained, by the day they shipped, newest first, from
+/// the laptop's docs/features.json (Resources/Tools/guide, tools/features/copy.sh, copied again by every iPad train). After an update
+/// the sidebar (More on the iPhone) has a What's new row with the features this device didn't have before, until it is opened or
+/// closed. Also on Roadmap ("What's new in each update"), in Go anywhere and at the top of How Nexus works.
+@MainActor @Observable final class WhatsNew {
+    static let shared = WhatsNew()
+    static let knownKey = "nexus.whatsnew.known"
+    /// how far back the page goes
+    static let days = 30
+
+    /// Go anywhere's What's new: How Nexus works opens the page when it appears
+    var pending = false
+    /// the features new on this device since the last update, until seen
+    private(set) var unseen: [String] = []
+
+    static var device: String { Device.isPhone ? "iphone" : "ipad" }
+    static var deviceName: String { Device.isPhone ? "iPhone" : "iPad" }
+    static var mine: [FeaturesView.Feature] { FeaturesView.all.filter { $0.devices.contains(device) } }
+
+    init() {
+        let args = ProcessInfo.processInfo.arguments
+        let defaults = UserDefaults.standard
+        let ids = Self.mine.map(\.id)
+        if args.contains("-NexusTestWhatsNew") {
+            // the screenshots: as after an update that brought the newest day's features
+            let newest = Self.mine.map(\.added).max() ?? ""
+            unseen = Self.mine.filter { $0.added == newest }.map(\.id)
+            return
+        }
+        if args.contains(where: { $0.hasPrefix("-NexusTest") }) { return }
+        if let known = defaults.stringArray(forKey: Self.knownKey) {
+            let k = Set(known)
+            unseen = ids.filter { !k.contains($0) }
+        } else if Self.installedBefore {
+            // the first update that has What's new: the last week's features count as new
+            let since = Days.add(Days.today(), -7)
+            unseen = Self.mine.filter { $0.added > since }.map(\.id)
+        } else {
+            // a fresh install: nothing is new yet, the guide has it all
+            defaults.set(ids, forKey: Self.knownKey)
+        }
+    }
+
+    /// the app was in use before this update: it syncs with a hub (set up by hand, which no test does), not a fresh install
+    /// (train 8: a Documents-age rule could show the row in the middle of a long UI test run)
+    private static var installedBefore: Bool {
+        !(UserDefaults.standard.string(forKey: "sync.hubAddress") ?? "").isEmpty
+    }
+
+    func seen() {
+        unseen = []
+        UserDefaults.standard.set(Self.mine.map(\.id), forKey: Self.knownKey)
+    }
+}
+
+/// The sidebar's row after an update (More on the iPhone): "What's new · N new on the iPad", opens the page, × closes it.
+struct WhatsNewRow: View {
+    @State private var open = false
+    private var news: WhatsNew { WhatsNew.shared }
+
+    var body: some View {
+        if !news.unseen.isEmpty {
+            Section {
+                HStack(spacing: 10) {
+                    Button { open = true } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "sparkles").foregroundStyle(Theme.accent).frame(width: 20)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("What's new").foregroundStyle(Kit.ink)
+                                Text("\(news.unseen.count) new on the \(WhatsNew.deviceName) since your last update").font(.nx(.caption)).foregroundStyle(Kit.muted)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("whatsnew-row")
+                    Button { withAnimation(Kit.snap) { news.seen() } } label: { Image(systemName: "xmark").font(.nx(.caption)) }
+                        .buttonStyle(.borderless).foregroundStyle(.secondary)
+                        .accessibilityLabel("Close What's new")
+                        .accessibilityIdentifier("whatsnew-close")
+                }
+                // seen once closed: the row (and this sheet with it) stays while it is open
+                .sheet(isPresented: $open, onDismiss: { news.seen() }) { NavigationStack { WhatsNewView(closes: true) } }
+            }
+        }
+    }
+}
+
+/// The page: what came new since the last update first (after one), then the last month's features on this device by the day
+/// they shipped, each with what it does, where it is and one thing to try; at the foot, Everything Nexus can do.
+struct WhatsNewView: View {
+    var closes = false
+    @Environment(\.dismiss) private var dismiss
+    @State private var fresh: Set<String> = []
+    @State private var showAll = false
+
+    private var groups: [FeaturesView.FeatureGroup] {
+        let since = Days.add(Days.today(), -WhatsNew.days)
+        var out: [FeaturesView.FeatureGroup] = []
+        let list = WhatsNew.mine.filter { $0.added > since || fresh.contains($0.id) }.sorted { $0.added > $1.added }
+        let now = list.filter { fresh.contains($0.id) }
+        if !now.isEmpty { out.append(.init(title: "New since your last update", list: now)) }
+        for f in list where !fresh.contains(f.id) {
+            let key = "Shipped \(DayWords.day(f.added))"
+            if let i = out.firstIndex(where: { $0.title == key }) { out[i].list.append(f) } else { out.append(.init(title: key, list: [f])) }
+        }
+        return out
+    }
+
+    var body: some View {
+        let g = groups
+        List {
+            Section {
+                Text("What the \(WhatsNew.deviceName) gained in the last \(WhatsNew.days) days, newest first. The laptop's own list is on its Roadmap › Ships.")
+                    .font(.nx(.subheadline)).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("whatsnew-lede")
+            }
+            if g.isEmpty {
+                Text("Nothing new on the \(WhatsNew.deviceName) in the last \(WhatsNew.days) days.").foregroundStyle(.secondary)
+                    .accessibilityIdentifier("whatsnew-none")
+            }
+            ForEach(g) { grp in
+                Section {
+                    ForEach(grp.list) { f in card(f) }
+                } header: {
+                    Text("\(grp.title) · \(grp.list.count)").font(.nx(.subheadline, .semibold))
+                        .foregroundStyle(grp.title.hasPrefix("New since") ? Theme.accent : .secondary)
+                }
+            }
+            Section {
+                Button { showAll = true } label: { Label("Everything Nexus can do", systemImage: "sparkles.rectangle.stack") }
+                    .accessibilityIdentifier("whatsnew-all")
+            }
+        }
+        .listStyle(.insetGrouped)
+        .navigationTitle("What's new")
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(isPresented: $showAll) { FeaturesView() }
+        .toolbar {
+            if closes { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.accessibilityIdentifier("whatsnew-done") } }
+        }
+        .onAppear {
+            // what this update brought stays at the top while the page is open; the row goes (from the row's sheet: once it closes)
+            if fresh.isEmpty { fresh = Set(WhatsNew.shared.unseen) }
+            if !closes { WhatsNew.shared.seen() }
+        }
+    }
+
+    private func card(_ f: FeaturesView.Feature) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(f.name).font(.nx(.body, .semibold)).foregroundStyle(Kit.ink)
+            Text(f.what).font(.nx(.subheadline)).foregroundStyle(Kit.ink).fixedSize(horizontal: false, vertical: true)
+            if !f.place.isEmpty { line("Where", f.place) }
+            if !f.tryIt.isEmpty { line("Try", f.tryIt) }
+        }
+        .padding(.vertical, 3)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("whatsnew-card")
+    }
+
+    private func line(_ label: String, _ text: String) -> some View {
+        (Text(label).bold() + Text(" " + text)).font(.nx(.footnote)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    }
+}

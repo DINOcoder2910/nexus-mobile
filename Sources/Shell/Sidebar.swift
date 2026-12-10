@@ -207,6 +207,8 @@ struct Sidebar: View {
             if !RunningNow.shared.runs.isEmpty {
                 Section { RunningNowRows(selection: $selection) }
             }
+            // after an update: what it brought to this device, until opened or closed (Screens/WhatsNewView.swift)
+            WhatsNewRow()
             // the open board's place, near the top so it is in view: one tap steps the sidebar inside its notebook, its row lit
             // (Roadmap n25ips01; train 4 run 13: at the list's foot it was off screen, so never built)
             if !pushes, s.isDataFolder, let open = store.openBoard?.path, (open as NSString).deletingLastPathComponent.hasPrefix(BoardFormat.notebooks + "/") {
@@ -681,6 +683,17 @@ struct Sidebar: View {
             .tag(SidebarItem.part(w.id, .study))
             .accessibilityIdentifier("subject-study-" + w.id)
         }
+        // straight to the subject's Learn course (every unit's lessons) and its question bank, one tap from the subject: they sat
+        // behind Study › its shelf (Dec 9 2026: "like 7 buttons to navigate to all the lessons in Learn on iPad")
+        if LearnMap.learnable(w), !SubjectPage.isOff(w.id, .study) {
+            screenPart(.learn(w.id, ""), "Learn", "graduationcap", count: learnCount(w.id), pad: pad)
+                .accessibilityIdentifier("subject-learn-" + w.id)
+                .readsLearn(w, store: store)
+        }
+        if BankLibrary.shared.bank(w.id) != nil, !SubjectPage.isOff(w.id, .study) {
+            screenPart(.bank(w.id, nil), "Question bank", "list.number", count: nil, pad: pad)
+                .accessibilityIdentifier("subject-bank-" + w.id)
+        }
         if !SubjectPage.isOff(w.id, .files) {
             part(w.id, .files, "Files", "folder", count: nil, pad: pad)
         }
@@ -700,6 +713,27 @@ struct Sidebar: View {
             .contentShape(Rectangle())
         }
         .tag(SidebarItem.part(id, tab))
+    }
+
+    /// "3/12": the course's lessons done of all, once LearnMap has read it
+    private func learnCount(_ id: String) -> String? {
+        guard let c: LearnMap.Course = LearnMap.shared.courses[id], c.total > 0 else { return nil }
+        return "\(c.done)/\(c.total)"
+    }
+
+    /// A screen of a subject's own under it (its Learn course, its question bank): shown in the detail as a screen of its own.
+    private func screenPart(_ s: Screen, _ title: String, _ icon: String, count: String?, pad: CGFloat) -> some View {
+        HStack(spacing: 2) {
+            Color.clear.frame(width: pad + Self.arrowWidth, height: 1)
+            HStack(spacing: 10) {
+                Image(systemName: icon).foregroundStyle(.secondary).frame(width: 20)
+                Text(title)
+                Spacer(minLength: 4)
+                if let count { Text(count).font(.nx(.caption)).foregroundStyle(.secondary).monospacedDigit() }
+            }
+            .contentShape(Rectangle())
+        }
+        .tag(SidebarItem.screen(s))
     }
 
     /// The notebooks a subject holds, by their names (NexusCore SubjectNotebooks).

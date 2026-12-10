@@ -173,5 +173,16 @@ final class ChemLabTests: XCTestCase {
         XCTAssertTrue(el("lens-acids").waitForExistence(timeout: 5), "no acids and bases lens")
         sleep(1)
         shot("pad-chemlab-substance")
+        // the Orbitals lens (Dec 9): ethene's σ and π and its sp² hybrids, Learn's bonding animations a tap away
+        look("C2H4")
+        XCTAssertTrue(el("lab-name").waitForExistence(timeout: 10), "no substance for C2H4")
+        scrollTo("lab-orb-facts", "no Orbitals lens for ethene", in: list, below: true)
+        scrollTo("lab-orb-overlay", "no Hybrids, σ and π button", in: list, below: true)
+        sleep(1)
+        shot("pad-chemlab-orbitals")
+        el("lab-orb-overlay").tap()
+        XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 15), "the bonding lesson didn't open")
+        sleep(3)
+        shot("pad-chemlab-orbitals-lesson")
     }
 }

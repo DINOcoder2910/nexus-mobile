@@ -75,6 +75,14 @@ struct SubjectPage: View {
             ToolbarItemGroup(placement: .primaryAction) {
                 Button { store.capture = .init(workstream: w.id, parent: nil, plan: nil) } label: { Label("Task", systemImage: "plus") }
                     .disabled(store.snapshot.readOnlyReason != nil)
+                // the subject's Learn course, all its lessons, from any part of its page (it was Study › its shelf › Learn the course)
+                if LearnMap.learnable(w) && !SubjectPage.isOff(w.id, .study) {
+                    Button { go(.learn(w.id, "")) } label: {
+                        // its word too on the iPad; the iPhone's bar has room for the mark only
+                        if Device.isPhone { Label("Learn", systemImage: "graduationcap") } else { Label("Learn", systemImage: "graduationcap").labelStyle(.titleAndIcon) }
+                    }
+                    .accessibilityIdentifier("subject-page-learn")
+                }
                 let due = lib.due(w.id)
                 if due > 0 {
                     Button { withAnimation(Kit.spring) { tab.wrappedValue = .study } } label: { Text("Review \(due)") }

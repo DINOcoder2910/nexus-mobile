@@ -15,6 +15,8 @@ struct LearnView: View {
     var at = ""
     @Environment(NexusStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.isPresented) private var isPresented
+    @Environment(\.selectScreen) private var selectScreen
     @Environment(\.colorScheme) private var scheme
     /// what the page last asked of the app (its keys) and how many times it asked for Claude: unseen markers the UI check reads,
     /// so a Claude that doesn't open says whether the ask never came, never opened, or opened where nothing shows it
@@ -72,8 +74,16 @@ struct LearnView: View {
             var t = NexusStore.BoardTarget(path: board)
             t.tutor = m["tutor"] as? Bool ?? false
             store.openBoard = t
+        } else if let rec = m["recording"] as? String, !rec.isEmpty {
+            // a lesson's "Taught in your class": the recording, in Recordings
+            let enc = rec.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? rec
+            WindowRouter.shared.link = URL(string: "nexus://recording/" + enc)
         } else if m["study"] != nil {
-            dismiss()
+            // pushed (from Study, the subject's page): back to it; the screen itself (the sidebar's Learn row): the subject's Study
+            if isPresented { dismiss() } else if let selectScreen {
+                SubjectNav.shared.tabs[workstream.id] = .study
+                selectScreen(.subject(workstream.id))
+            }
         }
     }
 }

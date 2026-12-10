@@ -365,6 +365,8 @@ struct RecordingPage: View {
             if !p.waiting.isEmpty || p.classNotes == nil { waitsSection(p.waiting) }
             if !p.dates.isEmpty { datesSection(p.dates) }
             if let c = p.classNotes { classSection(c, teachingToggle: true) }
+            // the Learn lesson and the unit's bank questions this class matches (ClassStudy.swift)
+            if p.classNotes != nil { ClassStudySection(path: path) }
             Section {
                 Button { accept() } label: {
                     Label("Accept and file", systemImage: "tray.and.arrow.down.fill").frame(maxWidth: .infinity).font(.headline)
@@ -400,6 +402,7 @@ struct RecordingPage: View {
         }
         if !p.dates.isEmpty { datesSection(p.dates) }
         if let c = p.classNotes { classSection(c, teachingToggle: false) }
+        if p.classNotes != nil { ClassStudySection(path: path, key: "filed") }
         classFiledSection(f)
     }
 

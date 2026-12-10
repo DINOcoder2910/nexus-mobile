@@ -112,9 +112,8 @@ final class YourDayTests: XCTestCase {
             add.tap()
             let undo = el("confirm-undo")
             XCTAssertTrue(undo.waitForExistence(timeout: 15), "Add on To confirm offers no Undo")
-            expectation(for: gone, evaluatedWith: el(addSchoology))
-            waitForExpectations(timeout: 15)
-            sleep(1)
+            // Undo stays 15 s from the add: on a slow simulator the waits below used it all up (train 8 run 5), so keep them short
+            XCTAssertTrue(el(addSchoology).waitForNonExistence(timeout: 5), "Add left the Schoology row in To confirm")
             shot("your-day-confirm-added-\(mode)")
             undo.tap()
             XCTAssertTrue(el(addSchoology).waitForExistence(timeout: 15), "Undo didn't bring the Schoology row back")

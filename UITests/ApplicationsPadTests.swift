@@ -36,7 +36,10 @@ final class ApplicationsPadTests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["apps-tab"].waitForExistence(timeout: 10), "Applications didn't open")
         sleep(2)
         shot("pad-apps-tracker")
-        // an essay's written tick on the board (Dec 4): marks it, then back
+        // an essay's written tick on the board (Dec 4): marks it, then back. First the Admissions mail card above the board comes
+        // in (it reads the mail when the Tracker opens), so the board doesn't move under the tap (train 8 run 3)
+        _ = app.descendants(matching: .any)["apps-mail"].waitForExistence(timeout: 15)
+        sleep(1)
         let tick = app.buttons.matching(identifier: "essay-written").firstMatch
         XCTAssertTrue(tick.waitForExistence(timeout: 10), "the essay board has no written tick")
         if tick.isHittable {

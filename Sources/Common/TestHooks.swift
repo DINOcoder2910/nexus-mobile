@@ -478,15 +478,41 @@ enum TestHooks {
         let lesson = "---\nid: chem-R3.2-cells\nunit: R3.2\ntitle: Electrochemical cells\norder: 2\nminutes: 15\n---\n\nA cell turns a redox reaction into a current.\n"
         try? lesson.write(to: root.appendingPathComponent(learn + "/R3.2/02-cells.md"), atomically: true, encoding: .utf8)
         if let clip = Data(base64Encoded: schoolDayClip) { try? clip.write(to: root.appendingPathComponent(learn + "/clips/chem-R3.2-cells.mp4")) }
+        // `-NexusTestAlsoUpNext`: the cells lesson started yesterday and one of its checks due again today (Today's Also up next)
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestAlsoUpNext") {
+            let progress = "lessons:\n  chem-R3.2-cells: { at: \(Days.add(d, -1)), ok: [], score: 0/2 }\nmissed:\n  - lesson: chem-R3.2-cells\n    check: c1\n    due: \(d)\n"
+            try? progress.write(to: root.appendingPathComponent("classes/chemistry-hl/study/learn.yaml"), atomically: true, encoding: .utf8)
+        }
         store.reload()
         b.changed(nil)
         _ = try? b.call("studyUnitSet", [("id", .string("chemistry-hl")), ("code", .string("R3.2")), ("status", .string("partial"))], folder: root)
         // `-NexusTestClassEnded`: the clock at 10:20, just after Chemistry, with R3.2 (the unit taught) partly covered
         if ProcessInfo.processInfo.arguments.contains("-NexusTestClassEnded") {
+            // `-NexusTestClassRecorded` too: the lesson was recorded (at 09:10), its notes naming R3.2 and cells, so the card has Go
+            // over it (classStudy: the R3.2 Learn lesson)
+            if ProcessInfo.processInfo.arguments.contains("-NexusTestClassRecorded"), let at = Self.localTime(d, "09:10") {
+                let dir = root.appendingPathComponent("recordings/Chemistry-class")
+                try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
+                let started = ISO8601DateFormatter().string(from: at)
+                let meta = #"{"format": "nexus-recordings/1", "id": "Chemistry-class", "kind": "class", "title": "Chemistry HL", "subject": "chemistry-hl", "started": "\#(started)", "duration": 3000, "device": "iPad", "state": "done", "audio": "audio.m4a", "pictures": []}"#
+                let proposal = #"{"title": "Cells", "subject": "chemistry-hl", "summary": "", "tasks": [], "class": {"unit": "R3.2", "taught": "Electrochemical cells: a redox reaction as a current", "examples": []}}"#
+                try? meta.write(to: dir.appendingPathComponent("recording.json"), atomically: true, encoding: .utf8)
+                try? proposal.write(to: dir.appendingPathComponent("proposal.json"), atomically: true, encoding: .utf8)
+                store.reload()
+                b.changed(nil)
+            }
             _ = try? b.call("setNow", [("now", .string("10:20"))], folder: root)
             return
         }
         _ = try? b.call("setNow", [("now", .string("09:20"))], folder: root)
+    }
+
+    /// 09:10 on the store's day (not on `Date()`'s: just after midnight the store's day is still yesterday's, train 8 run 3)
+    static func localTime(_ day: String, _ hm: String) -> Date? {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd HH:mm"
+        return f.date(from: "\(day) \(hm)")
     }
 
     /// With `-NexusTestSchoolDay`: a one-second 160×90 H.264 clip (blue), the R3.2 lesson's explainer video for Watch.

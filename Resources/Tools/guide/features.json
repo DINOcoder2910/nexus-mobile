@@ -1,5 +1,5 @@
 {
- "about": "Every feature of Nexus (laptop, iPad, iPhone): what it is, where it is, one thing to try, the date it first shipped. Shown as How Nexus works › Features (F1) and on the feature guide page. A new feature gets an entry here in the same change as its guide.md words (dev/unit-guide.mjs checks every guide heading has one).",
+ "about": "Every feature of Nexus (laptop, iPad, iPhone): what it is, where it is, one thing to try, the date it first shipped. Shown as How Nexus works › Features (F1) and on the feature guide page. A new feature gets an entry here in the same change as its guide.md words (dev/unit-guide.mjs checks every guide heading has one). A card on the iPad names where the mobile app does it in `ipadAt` (a nexus-mobile Swift file or README.md line), checked against a nexus-mobile checkout beside this one; the iPhone has every iPad feature (nexus-mobile README).",
  "features": [
   {
    "id": "nav-edit-sidebar",
@@ -9,11 +9,9 @@
    "what": "Reorder, hide or fold sidebar rows so only the places you use show, and Reset puts them back.",
    "where": "Right-click a sidebar row, or Ctrl K, Edit sidebar (also under More)",
    "try": "Right-click a row you never use and choose Move under More.",
-   "devices": [
-    "laptop",
-    "ipad"
-   ],
-   "added": "2026-12-04"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-12-04",
+   "ipadAt": "Sources/Shell/SidebarLayoutModel.swift"
   },
   {
    "id": "nav-command-palette",
@@ -23,9 +21,7 @@
    "what": "One box that finds anything, captures a task, asks Claude, searches the guide and PDFs, or jumps to a calendar day.",
    "where": "Ctrl K, or Search at the top of the sidebar",
    "try": "Press Ctrl K, type next tuesday, and open the Calendar on that week.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-11-21",
    "star": true
   },
@@ -37,24 +33,36 @@
    "what": "Pin any page, such as a subject's question bank, to the sidebar for one click access.",
    "where": "Ctrl K, Pin this page, or a tab's menu, Pin to the sidebar",
    "try": "Pin Chemistry's Questions page and open it from the Pinned list.",
-   "devices": [
-    "laptop",
-    "ipad"
-   ],
-   "added": "2026-12-04"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-12-04",
+   "ipadAt": "Sources/Shell/SidebarLayoutModel.swift"
+  },
+  {
+   "id": "home-confirm-missing",
+   "name": "Missing on Schoology to confirm",
+   "area": "Finding your way",
+   "guide": "Finding your way",
+   "what": "Assignments Schoology marks Missing in the last month show first on Home's To confirm, with how late they are; Add makes a task due today linked to the assignment.",
+   "where": "Home, Needs you, To confirm",
+   "try": "Add a Missing row and open the task's chip to the assignment.",
+   "devices": ["laptop"],
+   "added": "2026-12-07",
+   "open": {
+    "kind": "place",
+    "place": "home"
+   }
   },
   {
    "id": "nav-subject-pages",
    "name": "Subject pages",
    "area": "Finding your way",
    "guide": "Finding your way",
-   "what": "Each subject has a page with At a glance (next exam, grade, recordings) and tabs for Tasks, Notebooks, Study, Bank, Grades and Files.",
+   "what": "Each subject has a page with At a glance (its exam papers, grade, recordings), its Notes (notes.md first, dated notes newest first, New note) and tabs for Tasks, Notebooks, Study, Bank, Grades and Files.",
    "where": "Click a subject's name in the sidebar",
    "try": "Open a subject and read At a glance for its next exam and latest grade.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-12-04"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-12-04",
+   "ipadAt": "Sources/Shell/SubjectPage.swift"
   },
   {
    "id": "nav-fold-sidebar",
@@ -64,9 +72,7 @@
    "what": "Shrink the sidebar to a rail of icons with counts, or hide it entirely to give the page all the room.",
    "where": "Sidebar foot's three dots, Fold the sidebar to icons; Ctrl+Shift+B hides it",
    "try": "Press Ctrl+Shift+B to hide the sidebar, then again to bring it back.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-05"
   },
   {
@@ -77,14 +83,13 @@
    "what": "Tabs across the Tasks screen show All, Deadlines, Waiting on, No date, Slipped, Done and Someday tasks, with tag filters.",
    "where": "Tasks (Ctrl+4), or a subject's Tasks tab",
    "try": "Open Tasks and click Deadlines to see key dates first.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
    "open": {
     "kind": "place",
     "place": "tasks"
-   }
+   },
+   "ipadAt": "README.md:20"
   },
   {
    "id": "nav-motion",
@@ -94,9 +99,7 @@
    "what": "Small quick animations throughout the app, which you can turn off completely.",
    "where": "Settings, Appearance, Motion, Instant",
    "try": "Set Motion to Instant if you want no animation at all.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-05",
    "open": {
     "kind": "place",
@@ -111,9 +114,7 @@
    "what": "Everything you open is a tab like in VS Code; a single click opens an italic preview tab that the next click reuses.",
    "where": "Click a sidebar row or a file in Files; Ctrl+W closes, Ctrl+Shift+T reopens",
    "try": "Close a tab, then press Ctrl+Shift+T to bring it back.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-11-21"
   },
   {
@@ -124,9 +125,7 @@
    "what": "Shows where you are and lets you click a folder, heading or group to jump somewhere else nearby.",
    "where": "The bar under the tabs",
    "try": "Open a note and click a heading in the path bar to jump to another one.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-11-21"
   },
   {
@@ -137,11 +136,20 @@
    "what": "Split the content area into groups to keep a Planner or workstream in view while you write, or show two notes together.",
    "where": "Split button at the right of a tab bar, or Ctrl+\\",
    "try": "Open the Planner and a note, then press Ctrl+\\ to put them side by side.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-11-21",
    "star": true
+  },
+  {
+   "id": "more-windows",
+   "name": "More windows",
+   "area": "Finding your way",
+   "guide": "Tabs and the path bar",
+   "what": "Open Nexus in a second (or third) window, each with its own tabs, over the same data: one per screen.",
+   "where": "Ctrl+Shift+N, Ctrl K › New window, or right-click a tab › Open in new window",
+   "try": "Right-click a tab and pick Move to new window, then drag that window to your other screen.",
+   "devices": ["laptop"],
+   "added": "2026-12-07"
   },
   {
    "id": "tabs-terminals",
@@ -151,9 +159,7 @@
    "what": "Terminals open in your data folder as tabs in a bottom panel that you can drag, split or hide while they keep running.",
    "where": "Ctrl+J, or the sidebar foot's three dots, Terminal",
    "try": "Press Ctrl+J to open a shell in your data folder.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-11-21"
   },
   {
@@ -164,11 +170,10 @@
    "what": "Type one line like 'physics hw sheet by fri; q1-5 by thu on wed 45m' and Nexus reads deadline, plan day, estimate and subtasks.",
    "where": "Press N, or Capture in the dock, or + New task in the sidebar",
    "try": "Press N and type: read chapter 4 by fri on wed 45m; and watch the chips.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
-   "star": true
+   "star": true,
+   "ipadAt": "Sources/Common/CaptureSheet.swift"
   },
   {
    "id": "capture-quick-global",
@@ -178,15 +183,14 @@
    "what": "A key you press from any app that opens the capture line while Nexus is in the background.",
    "where": "Set the key under Settings, Shortcuts (Across Windows)",
    "try": "Set a quick capture key in Settings, then add a task from another app.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
    "open": {
     "kind": "place",
     "place": "settings",
     "at": "shortcuts"
-   }
+   },
+   "ipadAt": "README.md:53"
   },
   {
    "id": "capture-launcher",
@@ -196,9 +200,7 @@
    "what": "One box for apps, files, open windows, sums, units, web searches, clipboard history, snippets and all of Nexus.",
    "where": "Alt+Space from anywhere",
    "try": "Press Alt+Space and type 5 km to mi, then try = for a calculator.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-04",
    "star": true
   },
@@ -210,9 +212,7 @@
    "what": "Talk naturally and Claude turns what you said into tasks and ideas in one go, with one Undo.",
    "where": "Say it in the dock, or the microphone in the capture line",
    "try": "Press Say it and speak two tasks with a deadline, then check the list.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-04",
    "star": true
   },
@@ -224,10 +224,9 @@
    "what": "Capture files a thought like 'what if...' into Ideas and anything with a date into tasks; photos pasted in go to Ideas.",
    "where": "Capture line: start with idea: or task:, or Alt+I / Alt+T",
    "try": "Capture 'idea: a study timer widget' and find it in Ideas.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-12-04"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-12-04",
+   "ipadAt": "README.md:54"
   },
   {
    "id": "plan-drag-to-days",
@@ -237,14 +236,13 @@
    "what": "Plan work by dragging cards from the task bank, an email or a WhatsApp chat onto Planner days, Today or the dock.",
    "where": "Planner (Ctrl+3), task bank under the days",
    "try": "Drag a task from To plan onto tomorrow in the Planner.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
    "open": {
     "kind": "place",
     "place": "planner"
-   }
+   },
+   "ipadAt": "README.md:16"
   },
   {
    "id": "plan-even-out",
@@ -254,9 +252,7 @@
    "what": "When days are over their free time, Nexus suggests which untimed tasks move to days with room, with one Undo.",
    "where": "On an overfull Planner day: Even out; or the summary's Even out the week",
    "try": "Click Even out on a crowded day and look at what it would move.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-05"
   },
   {
@@ -267,10 +263,9 @@
    "what": "Shows each day as one list in time order with free gaps marked, and can copy the span as text.",
    "where": "Planner or Calendar head: the Agenda switch (A key)",
    "try": "Press A in the Planner and copy the week as text.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-11-21"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-11-21",
+   "ipadAt": "Sources/Calendar/CalendarView.swift"
   },
   {
    "id": "plan-plan-it-split",
@@ -280,10 +275,36 @@
    "what": "One-click planning helpers: Plan it puts a deadline on the roomiest day, Split halves a long task, Day off moves a day's work.",
    "where": "On Planner and Tasks cards and day heads",
    "try": "Click Plan it on a deadline that says not planned.",
+   "devices": ["laptop"],
+   "added": "2026-12-05"
+  },
+  {
+   "id": "plan-keeps-deadlines",
+   "name": "Planning keeps deadlines and days off",
+   "area": "Capture, plan, do",
+   "guide": "Plan: put tasks on days",
+   "what": "Work due today or late is planned on the soonest day with room, never a week out; a Day off is remembered and left free; the shutdown and Today's evening move say what is due today and leave it; Find time offers the tasks that fit a free slot; the Weekly review's Next week has Even out, Plan it and Open the Planner.",
+   "where": "Planner, Today, Calendar's Find time, Evening shutdown, Weekly review",
+   "try": "In the Calendar, press Find time and click a free slot.",
+   "devices": ["laptop"],
+   "added": "2026-12-07"
+  },
+  {
+   "id": "inbox-one-place",
+   "name": "One Inbox to sort",
+   "area": "Capture, plan, do",
+   "guide": "Plan: put tasks on days",
+   "what": "The Inbox lists mail and WhatsApp chats waiting on a reply and recordings ready to review under its tasks: make a reply task with a link back, mark it done or snooze it, with Undo.",
+   "where": "Inbox, under the tasks",
+   "try": "Open the Inbox and press + on a Needs reply row.",
    "devices": [
     "laptop"
    ],
-   "added": "2026-12-05"
+   "added": "2026-12-06",
+   "open": {
+    "kind": "place",
+    "place": "inbox"
+   }
   },
   {
    "id": "plan-inbox-one-at-a-time",
@@ -293,9 +314,7 @@
    "what": "Go through the Inbox with single keys: Enter files it, D done, T today, W tomorrow, S someday, digits set an estimate.",
    "where": "Inbox, One at a time",
    "try": "Open the Inbox and file a few tasks with keys only.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-05",
    "open": {
     "kind": "place",
@@ -310,16 +329,13 @@
    "what": "Drag or Alt+arrow tasks into your own order on Today; timed tasks stay on top and the order syncs to iPad and iPhone.",
    "where": "Today (Ctrl+2)",
    "try": "Press Alt+Up on a task in Today to move it up.",
-   "devices": [
-    "laptop",
-    "ipad",
-    "iphone"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
    "open": {
     "kind": "place",
     "place": "today"
-   }
+   },
+   "ipadAt": "Sources/Screens/TodayView.swift"
   },
   {
    "id": "do-since-yesterday",
@@ -329,10 +345,40 @@
    "what": "Today opens with what Claude Duet changed and what came in, and offers short tasks that fit the gap left today.",
    "where": "Top of Today",
    "try": "Open Today and click Today on a Quick win.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-05"
+  },
+  {
+   "id": "time-pill",
+   "name": "Timer pill, breaks and the day in numbers",
+   "area": "Capture, plan, do",
+   "guide": "Track your time",
+   "what": "Start studying by subject or words, take breaks, and a small pill on top of every app keeps a running timer in sight; Nexus asks about time away and checks in every 90 minutes; a daily goal ring, timeline and streak.",
+   "where": "Time screen: Start studying, The day in numbers; the pill floats when Nexus is behind",
+   "try": "Start studying Chemistry on the Time screen, then switch to another app.",
+   "devices": ["laptop"],
+   "added": "2026-12-07",
+   "open": {
+    "kind": "place",
+    "place": "time"
+   },
+   "star": true
+  },
+  {
+   "id": "study-friends",
+   "name": "Study with friends",
+   "area": "Messages",
+   "guide": "Study with friends",
+   "what": "Study groups with friends who use Nexus: who is studying now, day/week/month leaderboards, shared study sessions, camera study rooms and the group chat.",
+   "where": "Sidebar, Study with friends",
+   "try": "Make a study group with a friend from Messages and start a 50 minute session.",
+   "devices": ["laptop"],
+   "added": "2026-12-07",
+   "open": {
+    "kind": "place",
+    "place": "friends"
+   },
+   "star": true
   },
   {
    "id": "time-timer",
@@ -342,16 +388,13 @@
    "what": "Start a timer on any task; one runs at a time across devices, and the Time screen shows week bars and sessions.",
    "where": "t on a card, task menu Start timer, or the sidebar's Time row",
    "try": "Press t on a task, then open the Time screen.",
-   "devices": [
-    "laptop",
-    "ipad",
-    "iphone"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
    "open": {
     "kind": "place",
     "place": "time"
-   }
+   },
+   "ipadAt": "Sources/Time/TimeTracker.swift"
   },
   {
    "id": "time-focus",
@@ -361,45 +404,63 @@
    "what": "Turn the timer into a 25, 50 or 90 minute quiet focus that holds back mail, WhatsApp and other notices, then asks what you got done.",
    "where": "Time screen, Focus; iPhone: Focus on this iPhone",
    "try": "Start a 25 minute focus on a task from the Time screen.",
-   "devices": [
-    "laptop",
-    "ipad",
-    "iphone"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-12-04",
    "open": {
     "kind": "place",
     "place": "time"
    },
-   "star": true
+   "star": true,
+   "ipadAt": "Sources/Time/FocusMode.swift"
   },
   {
    "id": "key-exams",
    "name": "Exams and Finals strip",
    "area": "Deadline, plan and key",
    "guide": "Deadline, plan and key",
-   "what": "Set each subject's exam day and paper; a Finals strip on Home and Today counts down with the practice due for each.",
+   "what": "Set each subject's papers, a row each with its day and time (+ Paper adds another); a Finals strip on Home and Today counts down to each subject's next paper with the practice due and the weakest unit (with its Learn lesson).",
    "where": "Ctrl K, Exams; or beside Practise now on a subject's Study page",
    "try": "Open Exams and set one subject's paper day.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-12-04",
    "open": {
     "kind": "exams"
-   }
+   },
+   "ipadAt": "README.md:13"
+  },
+  {
+   "id": "grade-forecast",
+   "name": "Grade forecast",
+   "area": "Deadline, plan and key",
+   "guide": "Deadline, plan and key",
+   "what": "Each class's likely IB grade (1 to 7, with a range) from its Schoology grade, the paper marks you got and how well its units are held, how far below the next grade it is, and the one unit that would move it most, a click away.",
+   "where": "Exams (Ctrl K, Exams), under Grade forecast",
+   "try": "Open Exams and click Would move it most on a subject.",
+   "devices": ["laptop"],
+   "added": "2026-12-07",
+   "open": {"kind": "exams"}
+  },
+  {
+   "id": "mistake-stack",
+   "name": "Mistake stack",
+   "area": "Deadline, plan and key",
+   "guide": "Deadline, plan and key",
+   "what": "Every subject's mistakes in one list: the bank's Hard and Review later questions one by one (why each lost marks, due first), plus each subject's own redos and Learn misses; Go through them opens each on its own page with Next on a bar at the top.",
+   "where": "Ctrl K, Mistakes; or Mistakes in the Exam group of a subject's Study page",
+   "try": "Open Mistakes and press Go through them.",
+   "devices": ["laptop"],
+   "added": "2026-12-07",
+   "open": {"kind": "mistakes"}
   },
   {
    "id": "key-plan-revision",
    "name": "Plan revision",
    "area": "Deadline, plan and key",
    "guide": "Deadline, plan and key",
-   "what": "Puts one revision block a day on the days before an exam as plain planned tasks, with Undo.",
+   "what": "Puts one revision block a day on the days before an exam as plain planned tasks, with Undo; weakest-unit blocks name your real weakest unit and open its lesson.",
    "where": "The Finals strip on Home or Today",
    "try": "Click Plan revision on a Finals card and check the Planner.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-03"
   },
   {
@@ -407,26 +468,23 @@
    "name": "Cram",
    "area": "Deadline, plan and key",
    "guide": "Deadline, plan and key",
-   "what": "One page for the last hours before a paper: your mistakes, weakest topics and cards, the booklet, and why you lose marks most.",
+   "what": "One page for the last hours before a paper: your mistakes, weakest topics (each with its Learn lesson) and cards, the booklet, and why you lose marks most.",
    "where": "Cram on a Finals card, or on a subject's Study page",
    "try": "Open Cram for your next exam and read the lost marks reason.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-12-04",
-   "star": true
+   "star": true,
+   "ipadAt": "Sources/Study/CramView.swift"
   },
   {
    "id": "key-remind-me",
    "name": "Remind me",
    "area": "Deadline, plan and key",
    "guide": "Deadline, plan and key",
-   "what": "Set a reminder on a task like Tonight 8pm; you get a notification with Done, Open and Snooze.",
+   "what": "Set a reminder on a task like Tonight 8pm; you get a notification with Done, Open and Snooze, and the G14 sends it to your phone's ntfy app too, laptop shut or not.",
    "where": "Task panel, Remind me",
    "try": "Open a task and set Remind me for tomorrow 9am.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-04"
   },
   {
@@ -437,25 +495,22 @@
    "what": "A guided end of day: what got done, what slipped, tomorrow at a glance and a box for what is on your mind.",
    "where": "Strip on Home and Today from 21:00, or Ctrl K, Shut down the day",
    "try": "Run Shut down the day tonight and let go of one slipped task.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-12-04",
    "open": {
     "kind": "shutdown"
-   }
+   },
+   "ipadAt": "Sources/Screens/ShutdownSheet.swift"
   },
   {
    "id": "key-weekly-review",
    "name": "Weekly review",
    "area": "Deadline, plan and key",
    "guide": "Deadline, plan and key",
-   "what": "What got done by subject, time against last week, what slipped, who you wait on and next week's load, with a note of your own.",
+   "what": "What got done by subject, time against last week, your weekly goal and what you planned, what shipped and moved on Roadmap, what slipped, who you wait on and next week's load, with a note of your own.",
    "where": "From the shutdown's week line, or Ctrl K, Weekly review",
    "try": "Open the Weekly review and write one line in your note.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-05",
    "open": {
     "kind": "review"
@@ -469,10 +524,9 @@
    "what": "Track who you are waiting on and for how long, and park tasks as Someday so they leave Today and the Planner.",
    "where": "Tasks lenses Waiting on and Someday",
    "try": "Capture 'waiting on Megan' in a task line.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-11-21"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-11-21",
+   "ipadAt": "README.md:20"
   },
   {
    "id": "task-panel",
@@ -482,10 +536,9 @@
    "what": "Click any task to edit everything in place: dates, estimate, tags, subtasks, notes, activity, with Undo for bigger changes.",
    "where": "Click a task card",
    "try": "Open a task and change its planned day from the panel.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-11-21"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-11-21",
+   "ipadAt": "README.md:36"
   },
   {
    "id": "task-where-from",
@@ -495,10 +548,9 @@
    "what": "A task made from an email, WhatsApp chat, recording or idea keeps a link back, and a waiting-on task notices when they reply.",
    "where": "Task panel, From row",
    "try": "Open a task from a recording and play it from the moment it was said.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-12-04"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-12-04",
+   "ipadAt": "README.md:60"
   },
   {
    "id": "subtasks-tree",
@@ -508,10 +560,9 @@
    "what": "Subtasks are full tasks with their own dates and estimates, nested as deep as you like, with progress shown on the parent.",
    "where": "Capture with ; or press a on a card, or the panel's Add a subtask",
    "try": "Capture 'lab report by fri; intro; method; results' and drag one subtask to a day.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-11-21"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-11-21",
+   "ipadAt": "Sources/Common/PanelChecklist.swift"
   },
   {
    "id": "files-explorer",
@@ -521,9 +572,7 @@
    "what": "Turn the sidebar into a VS Code style explorer of your data folder, with rename, drag and drop, and jump by pasting a path.",
    "where": "Files at the top of the sidebar, Ctrl+Shift+E",
    "try": "Press Ctrl+Shift+E and paste a file path into the filter.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-11-21"
   },
   {
@@ -534,10 +583,9 @@
    "what": "Opens PDFs with search and remembered pages, images, code with colours and folding, CSV tables, Word pages, audio and video.",
    "where": "Click a file in Files",
    "try": "Open a PDF and press Ctrl+F to search the whole document.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-11-21"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-11-21",
+   "ipadAt": "Sources/Screens/FilesView.swift"
   },
   {
    "id": "files-notes-code",
@@ -547,9 +595,7 @@
    "what": "Markdown notes with [[links]] to workstreams, notes, files and tasks, version history, and coloured code blocks.",
    "where": "Any note; code colours in Settings, Notes",
    "try": "Type [[ in a note to link another note or task.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-11-21"
   },
   {
@@ -560,10 +606,25 @@
    "what": "WhatsApp Web in the app with call keys, followed chats turned into notes and tasks, and Claude drafting replies you send yourself.",
    "where": "WhatsApp in the sidebar",
    "try": "Follow your counsellor's chat with the bell and see the suggested tasks.",
+   "devices": ["laptop"],
+   "added": "2026-11-21",
+   "open": {
+    "kind": "place",
+    "place": "whatsapp"
+   }
+  },
+  {
+   "id": "whatsapp-flags",
+   "name": "Flag WhatsApp messages for later",
+   "area": "Claude",
+   "guide": "Claude",
+   "what": "Flag a WhatsApp message to reply to, a reel to watch or someone to call back; the Flagged list takes you straight back to that message.",
+   "where": "WhatsApp's bar: the flag, then the bookmark for the list",
+   "try": "Open a chat, press the flag, pick Watch later and a message, then press it in Flagged.",
    "devices": [
     "laptop"
    ],
-   "added": "2026-11-21",
+   "added": "2026-12-06",
    "open": {
     "kind": "place",
     "place": "whatsapp"
@@ -574,28 +635,39 @@
    "name": "Claude panel",
    "area": "Claude",
    "guide": "Claude",
-   "what": "Claude reads your files and the web, shows every change before writing it, and can add or move calendar events with cards.",
-   "where": "Claude in the sidebar foot, the dock, or type / in the dock",
+   "what": "Claude reads your files and the web, shows every change before writing it, and can add or move calendar events with cards. Under each answer: Copy, Keep (into your Brain) and Make a task.",
+   "where": "The dock's Claude button (Ctrl+Shift+J), or type / in the dock",
    "try": "Ask Claude to add an exam timetable to your calendar and review the card.",
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-11-21",
+   "star": true,
+   "ipadAt": "README.md:45"
+  },
+  {
+   "id": "claude-chat-history",
+   "name": "Claude chats and History",
+   "area": "Claude",
+   "guide": "Claude",
+   "what": "Start a new chat with Claude and keep the old one: History lists earlier chats to find, reopen where they stopped, or delete.",
+   "where": "The Claude panel's header: + for New chat, the clock for History",
+   "try": "Ask Claude something, press +, then open History and reopen the first chat.",
    "devices": [
     "laptop"
    ],
-   "added": "2026-11-21",
-   "star": true
+   "added": "2026-12-06"
   },
   {
    "id": "claude-morning-plan",
    "name": "Morning plan",
    "area": "Claude",
    "guide": "Claude",
-   "what": "Each morning Nexus drafts your day with exams coming and asks from Mail and WhatsApp; untick what you don't want and keep it.",
-   "where": "Your morning plan on Home and Today",
-   "try": "Click Draft again on the morning plan and then Keep this plan.",
-   "devices": [
-    "laptop"
-   ],
+   "what": "When you ask, Claude drafts your day with exams coming and asks from Mail and WhatsApp; untick what you don't want and keep it. It never plans your day by itself unless you turn that on.",
+   "where": "Plan with Claude on Today, while there's no morning plan yet (Settings, Claude to draft it by itself)",
+   "try": "Click Plan with Claude on Today first thing, then Keep this plan.",
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-12-04",
-   "star": true
+   "star": true,
+   "ipadAt": "README.md:13"
   },
   {
    "id": "claude-duet",
@@ -603,16 +675,92 @@
    "area": "Claude",
    "guide": "Claude",
    "what": "Claude in the cloud reads your tasks, notes, exams and Study data and can add, plan and tick tasks, with every change undoable.",
-   "where": "Settings, Claude, Changed by Claude Duet",
-   "try": "Ask Claude Duet to plan your morning, then check Changed by Claude Duet.",
-   "devices": [
-    "laptop"
-   ],
+   "where": "Settings, Claude, What Claude did",
+   "try": "Ask Claude Duet to add a task, then check What Claude did.",
+   "devices": ["laptop"],
    "added": "2026-12-01",
    "open": {
     "kind": "place",
     "place": "settings"
    }
+  },
+  {
+   "id": "claude-brain",
+   "name": "Brain (one place for everything you keep)",
+   "area": "Claude",
+   "guide": "Claude",
+   "what": "Keep a note, link, photo or something that happened; Claude links it to its people and topics, whose pages keep your notes and a dated Log. Every Claude of yours reads it and writes back.",
+   "where": "Sidebar: Brain; the capture box's Keep (Alt+K)",
+   "try": "Press Alt+K in the capture box, type something about a person, then open Brain and click their topic.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-06"
+  },
+  {
+   "id": "brain-files-versions",
+   "name": "Files in the Brain, with older copies (Open with Nexus)",
+   "area": "Claude",
+   "guide": "Claude",
+   "what": "Keep any file (a PDF, an HTML page, a photo) in the Brain; a newer copy becomes the one in use and the older ones are kept, Use this one brings one back. An HTML file has Change it with Claude.",
+   "where": "Brain: drop files on it, or Explorer's Open with › Nexus (Brain › Show Nexus in Open with)",
+   "try": "Drop a PDF on the Brain, then drop a newer copy and pick A new version of it.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-06"
+  },
+  {
+   "id": "brain-keep-box",
+   "name": "One Keep box: Claude files each thing in its place",
+   "area": "Claude",
+   "guide": "Claude",
+   "what": "Type anything in the Brain's Keep box: a thing to do becomes a task, an idea goes on the Roadmap, the rest stays in the Brain. A person's or topic's page shows Elsewhere in Nexus: the tasks, ideas, recordings, notes and files that name them.",
+   "where": "Brain: the box on top, and each person's or topic's page",
+   "try": "In the Brain's box type 'Email Ms Ito about the lab report', then open a topic and look under Elsewhere in Nexus.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-06"
+  },
+  {
+   "id": "claude-writing-voice",
+   "name": "My writing voice (Claude writes like you)",
+   "area": "Claude",
+   "guide": "Claude",
+   "what": "Claude learns how you write from emails, essays and notes you pick, keeps it as your page with a section per tone (formal, casual, school) and a Never list, writes in that voice for you, and checks any draft sounds like you.",
+   "where": "Ctrl K: My writing voice; Mail's Write with Claude; a recording's Write from it; an email from the Claude panel; Claude Duet (writing_voice)",
+   "try": "Open My writing voice, press Learn my voice, then write a short email in the Formal tone and press Check it sounds like me.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-06"
+  },
+  {
+   "id": "claude-pictures-email",
+   "name": "Claude reads pictures and drafts emails",
+   "area": "Claude",
+   "guide": "Claude",
+   "what": "Attach a photo to the Claude panel; ask for an email and it comes back on a card with Open in Mail. Nothing is sent for you.",
+   "where": "The Claude panel: the picture button, paste or drop",
+   "try": "Paste a photo of notes into the panel and ask it to draft an update email from them.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-06"
+  },
+  {
+   "id": "claude-what-claude-did",
+   "name": "What Claude did",
+   "area": "Claude",
+   "guide": "Claude",
+   "what": "Every change any Claude made in Nexus (Duet, the panel here with the file and calendar changes you accepted, Claude on the G14), newest first, with who did it and Undo.",
+   "where": "Settings › Claude › What Claude did; Ctrl K \"What Claude did\"",
+   "try": "Open What Claude did and press Undo on a change.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-06"
   },
   {
    "id": "claude-side-projects",
@@ -622,10 +770,35 @@
    "what": "Each side project can have its own Claude project that logs progress, decisions and questions for you into the project's page.",
    "where": "A project's page under Projects: Questions for you, Log, Brief",
    "try": "Answer a project's question in Questions for you.",
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-12-04",
+   "ipadAt": "README.md:8"
+  },
+  {
+   "id": "claude-project-messages",
+   "name": "Claudes that message each other",
+   "area": "Claude",
+   "guide": "Claude",
+   "what": "Your projects' Claudes and the Nexus Claude ask each other questions and answer back through Nexus, so the paper sorter's Claude can ask the Nexus Claude something and the other way round.",
+   "where": "A project's page under Projects: Messages (between Claudes)",
+   "try": "Ask the Nexus Claude to send the Paper sorter's Claude a question, then open the Paper sorter's page.",
    "devices": [
     "laptop"
    ],
-   "added": "2026-12-04"
+   "added": "2026-12-05"
+  },
+  {
+   "id": "claude-project-open-in-project",
+   "name": "Open in project",
+   "area": "Claude",
+   "guide": "Claude",
+   "what": "A message waiting on a project's Claude gets a button that copies it, with what to do, and opens that project in the Claude app, so you paste it into a new chat there instead of copying it by hand.",
+   "where": "A project's page under Projects: Messages, Open in project (Link its Claude project once)",
+   "try": "On a project's page, press Open in project on a message waiting on its Claude, paste the project's claude.ai link once, then paste into a new chat in the Claude app.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-07"
   },
   {
    "id": "claude-tutor-pointer",
@@ -633,11 +806,9 @@
    "area": "Claude",
    "guide": "Claude",
    "what": "A pointer flies to a spot on screen and circles, underlines or highlights it, used by the tutor to show you things.",
-   "where": "Ctrl+P, Try the tutor's screen pointer",
-   "try": "Press Ctrl+P to see the pointer on Nexus.",
-   "devices": [
-    "laptop"
-   ],
+   "where": "Ctrl K, Try the tutor's screen pointer",
+   "try": "Press Ctrl K, type pointer and pick Try the tutor's screen pointer.",
+   "devices": ["laptop"],
    "added": "2026-11-21"
   },
   {
@@ -648,16 +819,13 @@
    "what": "Choose between your Claude plan or your own API key for everything, and see API spend and plan usage bars.",
    "where": "Settings, Claude, Plan or API and Usage",
    "try": "Open Usage and click Refresh to see your 5-hour and weekly bars.",
-   "devices": [
-    "laptop",
-    "ipad",
-    "iphone"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
    "open": {
     "kind": "place",
     "place": "settings"
-   }
+   },
+   "ipadAt": "Sources/Claude/ClaudeSettings.swift"
   },
   {
    "id": "voice-dictation",
@@ -667,9 +835,7 @@
    "what": "Hold Ctrl+Win, speak, let go, and your words are typed where the cursor is, in any app, offline.",
    "where": "Hold Ctrl+Win; options in Settings, Voice",
    "try": "Hold Ctrl+Win in a note, say a sentence, and let go.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-11-21",
    "star": true
   },
@@ -681,10 +847,64 @@
    "what": "Speak to Claude freely; say go and it sends, and the answer is read aloud with an offline voice.",
    "where": "Microphone in Claude's panel, or Ctrl+Shift+Space",
    "try": "Press Ctrl+Shift+Space, ask a question, then say go.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-03"
+  },
+  {
+   "id": "voice-accept-by-voice",
+   "name": "Accept or reject by voice",
+   "area": "Claude",
+   "guide": "Voice and dictation",
+   "what": "While Claude waits on a change, it reads out what it wants to do; say accept or reject on its own (or accept all) and the turn goes on hands-free.",
+   "where": "Talk to Claude, when a change card waits",
+   "try": "Talk to Claude, say \"add milk to my inbox, go\", then say accept.",
+   "devices": ["laptop"],
+   "added": "2026-12-07"
+  },
+  {
+   "id": "voice-talk-anywhere",
+   "name": "Talk anywhere",
+   "area": "Claude",
+   "guide": "Voice and dictation",
+   "what": "Hold Win+Alt over any app, ask Claude, let go: the answer shows in a small pill at the bottom of the screen and is read aloud, without opening Nexus.",
+   "where": "Win+Alt in any app (Settings › Voice › Talk anywhere)",
+   "try": "In your browser, hold Win+Alt, ask what's due tomorrow, let go.",
+   "devices": ["laptop"],
+   "added": "2026-12-07"
+  },
+  {
+   "id": "voice-hey-nexus",
+   "name": "Hey Nexus",
+   "area": "Claude",
+   "guide": "Voice and dictation",
+   "what": "Say Hey Nexus to start Talk to Claude without touching the laptop; what you say after the name is the start of your message.",
+   "where": "Settings › Voice › Start with Hey Nexus (off at first)",
+   "try": "Turn it on, then say: Hey Nexus, what's due tomorrow? Go.",
+   "devices": ["laptop"],
+   "added": "2026-12-07"
+  },
+  {
+   "id": "voice-talk-over",
+   "name": "Talk over the answer",
+   "area": "Claude",
+   "guide": "Voice and dictation",
+   "what": "While Claude's answer is read aloud, say stop or just start talking: the reading stops and what you say counts. Its own voice through the speakers is left out.",
+   "where": "Talk to Claude (Settings › Voice turns it off)",
+   "try": "Ask something long, then say stop while it reads.",
+   "devices": ["laptop"],
+   "added": "2026-12-07"
+  },
+  {
+   "id": "ipad-notebook-places",
+   "name": "Where you were, on the iPad's notebooks",
+   "area": "Notebooks and boards",
+   "guide": "Notebooks and boards",
+   "what": "A top notebook in the iPad's sidebar offers Where you were (the notebook deep inside you last used) and the boards you opened lately further in; with a board open, Show where it is steps inside its notebook.",
+   "where": "iPad sidebar, inside a notebook; Show where it is at the top while a board is open",
+   "try": "Open a board deep in a notebook, go back to Notebooks, then tap the top notebook.",
+   "devices": ["ipad"],
+   "ipadAt": "Sources/Shell/Sidebar.swift",
+   "added": "2026-12-07"
   },
   {
    "id": "voice-record-button",
@@ -694,16 +914,13 @@
    "what": "Records the call sound and Live at once, with Screen or Camera added while it runs, and tells voices apart as S1, S2.",
    "where": "Recordings, Record",
    "try": "Start Record on your next call and add Screen from the bar.",
-   "devices": [
-    "laptop",
-    "ipad",
-    "iphone"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-12-05",
    "open": {
     "kind": "place",
     "place": "recordings"
-   }
+   },
+   "ipadAt": "Sources/Recordings/RecordingsView.swift"
   },
   {
    "id": "voice-live-help",
@@ -713,13 +930,27 @@
    "what": "While recording, a column shows words as heard, translations, cards for people, universities and terms, short answers and your notes.",
    "where": "A Live column beside any screen while recording",
    "try": "Record a call mentioning a university and read its card.",
-   "devices": [
-    "laptop",
-    "ipad",
-    "iphone"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
-   "star": true
+   "star": true,
+   "ipadAt": "Sources/Recordings/LiveHelp.swift"
+  },
+  {
+   "id": "search-ask-notes",
+   "name": "Ask Claude about your notes",
+   "area": "Claude",
+   "guide": "Finding your way",
+   "what": "Ask a question in Search and Claude answers from your notes and boards, numbering each fact by the note it came from.",
+   "where": "Search (Ctrl+Shift+F) \u203a Ask Claude",
+   "try": "Type a question ending in ? about a class, press Enter, then click a number to open its note.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-07",
+   "open": {
+    "kind": "search",
+    "q": ""
+   }
   },
   {
    "id": "voice-recording-search",
@@ -729,10 +960,43 @@
    "what": "Search what was said in every recording, ask Claude about them, and tick tasks your recordings added.",
    "where": "Recordings page search box",
    "try": "Search a word from a class recording and play from there.",
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-12-04",
+   "open": {
+    "kind": "place",
+    "place": "recordings"
+   },
+   "ipadAt": "Sources/Recordings/RecordingsView.swift"
+  },
+  {
+   "id": "recording-tasks-filled-in",
+   "name": "Meeting tasks filled in",
+   "area": "Claude",
+   "guide": "Voice and dictation",
+   "what": "A recording's tasks come with the subject each belongs to, a day to do it, how long it takes, the star and the deadline, and Accept files each one in its own place instead of every task as a bare line in one list.",
+   "where": "Recordings › a recording waiting for review › Tasks",
+   "try": "Type \"email Ms K fri 30m! #english\" under a recording's tasks, then Accept and see where it went.",
    "devices": [
     "laptop"
    ],
-   "added": "2026-12-04",
+   "added": "2026-12-06",
+   "open": {
+    "kind": "place",
+    "place": "recordings"
+   }
+  },
+  {
+   "id": "recording-talk-through",
+   "name": "Talk a meeting through with Claude",
+   "area": "Claude",
+   "guide": "Voice and dictation",
+   "what": "From a recording's page, ask Claude what you need to do after it, or talk about it typed or out loud; the tasks that come up land on a card in Claude's panel, filled in, and you add them with one click (Undo takes them out).",
+   "where": "Recordings › a recording › Talk it through",
+   "try": "Open a meeting and press What do I need to do?, change a task's day on the card, then Add.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-06",
    "open": {
     "kind": "place",
     "place": "recordings"
@@ -746,9 +1010,7 @@
    "what": "Click or right-click any part of the screen, say what should change, and Claude edits Nexus's own code for you.",
    "where": "Customize in the sidebar foot, or Ctrl+Shift+.",
    "try": "Press Ctrl+Shift+., click a button and ask for a small tweak.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-11-21",
    "open": {
     "kind": "place",
@@ -764,9 +1026,7 @@
    "what": "A second window shows the change on a copy of your data; Keep makes it yours, Refine asks for more, Discard drops it.",
    "where": "After a Customize change finishes",
    "try": "Try a change in the preview, then Discard it.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-11-21"
   },
   {
@@ -777,12 +1037,57 @@
    "what": "See each update's build steps, go back to the previous version, or pause updates until a date such as exam days.",
    "where": "Updating Nexus row at the sidebar foot, or Ctrl K, Nexus update",
    "try": "Open the Update view and read what the latest update brought.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-03",
    "open": {
     "kind": "update"
+   }
+  },
+  {
+   "id": "customize-roadmap",
+   "name": "Roadmap",
+   "area": "Customize",
+   "guide": "Customize",
+   "what": "One place for everything about Nexus: every ask with where it stands and who is on it, bugs and app feedback, ideas, every feature card, and the Map.",
+   "where": "Roadmap in the sidebar (was Ideas); Home's Needs you, the day brief and a daily notice raise the asks waiting on you; Ctrl K shows an ask's question",
+   "try": "Open Roadmap, change an ask's status from its menu, then open the Features tab.",
+   "devices": ["laptop"],
+   "added": "2026-12-06",
+   "star": true,
+   "open": {
+    "kind": "place",
+    "place": "ideas"
+   }
+  },
+  {
+   "id": "roadmap-ships",
+   "name": "Ships on Roadmap",
+   "area": "Customize",
+   "guide": "Customize",
+   "what": "Every ship's What's new in one place: the asks each ship brought in, the ship your Nexus runs, and the ship and version the Community version's installer links serve.",
+   "where": "Roadmap › Ships (Ctrl K \"Ships\"); a shipped ask's ship chip; the versions line at the top of Roadmap; the Update view's Every ship on Roadmap",
+   "try": "Open Roadmap › Ships, see which ship you and the Community version are on, then press an ask under a ship.",
+   "devices": ["laptop"],
+   "added": "2026-12-07",
+   "open": {
+    "kind": "place",
+    "place": "ideas",
+    "at": "ships"
+   }
+  },
+  {
+   "id": "home-while-away",
+   "name": "While you were away",
+   "area": "Customize",
+   "guide": "Customize",
+   "what": "On Home, the asks that moved on Roadmap since you last looked: what shipped, what is built and waits on your ship it, what Claude asked you, what is being built.",
+   "where": "Home, above the day brief, when something moved",
+   "try": "Open an ask from the card, then press Got it.",
+   "devices": ["laptop"],
+   "added": "2026-12-06",
+   "open": {
+    "kind": "place",
+    "place": "home"
    }
   },
   {
@@ -791,18 +1096,15 @@
    "area": "Customize",
    "guide": "Customize",
    "what": "An inbox for anything to do or try; Claude sorts new ideas by topic and can work on them or hand a change to Customize.",
-   "where": "Ideas in the sidebar, or Ctrl K, Add an idea; also on iPad and iPhone",
+   "where": "Roadmap in the sidebar, or Ctrl K, Add an idea; also on iPad and iPhone",
    "try": "Add an idea, press Sort now, and choose Claude on it.",
-   "devices": [
-    "laptop",
-    "ipad",
-    "iphone"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
    "open": {
     "kind": "place",
     "place": "ideas"
-   }
+   },
+   "ipadAt": "Sources/Ideas/IdeasView.swift"
   },
   {
    "id": "customize-atlas",
@@ -810,17 +1112,16 @@
    "area": "Customize",
    "guide": "Customize",
    "what": "A daily overview of how Nexus fits together, what needs attention, what is in progress and what could come next.",
-   "where": "Ideas, Atlas tab, or Ctrl K, atlas",
-   "try": "Open Atlas, click Refresh, and Add to Ideas on a proposal.",
-   "devices": [
-    "laptop"
-   ],
+   "where": "Roadmap, Map tab, or Ctrl K, atlas",
+   "try": "Open Atlas, click Refresh, and Add to Roadmap on a proposal.",
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-12-04",
    "open": {
     "kind": "place",
     "place": "ideas",
     "at": "atlas"
-   }
+   },
+   "ipadAt": "Sources/Ideas/AtlasView.swift"
   },
   {
    "id": "customize-feature-map",
@@ -830,9 +1131,7 @@
    "what": "Draws the machines and parts of Nexus, every feature area with its screens, commands and files, and which feed each other.",
    "where": "Ctrl K, feature map",
    "try": "Search a feature by name and click it for its screens and files.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-04",
    "star": true
   },
@@ -844,11 +1143,9 @@
    "what": "Lists each time the iPad stopped answering, how long, what it was stuck on and what you did last.",
    "where": "Customize, Ideas, iPad freezes",
    "try": "Open iPad freezes and read the newest report.",
-   "devices": [
-    "laptop",
-    "ipad"
-   ],
-   "added": "2026-12-04"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-12-04",
+   "ipadAt": "Sources/Common/HangWatch.swift"
   },
   {
    "id": "customize-your-changes",
@@ -858,9 +1155,7 @@
    "what": "Lists every change to Nexus, where it came from and which is running, with Undo or Redo for each.",
    "where": "Customize screen, Your changes",
    "try": "Undo your last change and then Redo it.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-11-21",
    "open": {
     "kind": "place",
@@ -875,14 +1170,13 @@
    "what": "Shows the deadline runway, the essay board and a suggested write order; nothing is planned until you press Accept.",
    "where": "Applications › Tracker",
    "try": "Open Tracker and look at the suggested write order before pressing Accept.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
    "open": {
     "kind": "place",
     "place": "applications"
-   }
+   },
+   "ipadAt": "Sources/Applications/ApplicationsView.swift"
   },
   {
    "id": "apps-research-grid",
@@ -892,15 +1186,14 @@
    "what": "A database of about 1,000 US universities with numbers and rankings, shown as a sortable grid with All, Considering and Applying lists.",
    "where": "Applications › Research",
    "try": "Sort by a column, then press + Consider on a school to add it to your list.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
    "open": {
     "kind": "place",
     "place": "applications"
    },
-   "star": true
+   "star": true,
+   "ipadAt": "Sources/Applications/ResearchView.swift"
   },
   {
    "id": "apps-number-shading",
@@ -910,14 +1203,13 @@
    "what": "Each figure is shaded green for the best fifth and red for the worst, compared with every school or just your list.",
    "where": "Applications › Research, hover a figure",
    "try": "Hover a shaded figure to see its place, such as Top 20% of the schools on your list.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
    "open": {
     "kind": "place",
     "place": "applications"
-   }
+   },
+   "ipadAt": "Sources/Applications/ResearchView.swift"
   },
   {
    "id": "apps-round-rates",
@@ -927,9 +1219,7 @@
    "what": "Considering and Applying show the ED, ED2, EA and RD admit rates, plus Greek life, instead of the overall rate.",
    "where": "Applications › Research › Considering or Applying",
    "try": "Sort by a round to put the hardest schools first, and hover a rate for its source.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-11-21",
    "open": {
     "kind": "place",
@@ -944,15 +1234,14 @@
    "what": "Claude searches the web for each school: brief, admit rates, city, engineering opportunities, Greek life, and Issues and concerns, with pages used.",
    "where": "Considering or Applying: Research n schools; on a school's page: About › Research with Claude",
    "try": "Open one school's page and press Research with Claude, then read Issues and concerns.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
    "open": {
     "kind": "place",
     "place": "applications"
    },
-   "star": true
+   "star": true,
+   "ipadAt": "Sources/Applications/AppsData.swift"
   },
   {
    "id": "apps-grid-keys",
@@ -962,9 +1251,7 @@
    "what": "Move the cell cursor with arrows, open a school's record with Enter, and edit your own numbers with F2 or a digit.",
    "where": "Applications › Research grid",
    "try": "Click a cell, press Enter to open the record, then use the up and down arrows to flip through schools.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-11-21",
    "open": {
     "kind": "place",
@@ -979,14 +1266,13 @@
    "what": "Tag any school as Safety, Target, Reach or Dream, with an optional 1 to 5 place in the tier, each with its own colour.",
    "where": "Applications › Research, the Tier cell",
    "try": "Click a Tier cell and press T, then a number, to tag a school.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
    "open": {
     "kind": "place",
     "place": "applications"
-   }
+   },
+   "ipadAt": "Sources/Applications/ResearchView.swift"
   },
   {
    "id": "apps-deadlines-from-site",
@@ -996,14 +1282,13 @@
    "what": "Claude reads the admissions page and keeps only dates and requirements whose exact sentence is on the page, for you to tick and save.",
    "where": "A school's record or school page: Get deadlines from the school's site",
    "try": "Run it on one Considering school, tick the right dates and press Save selected.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
    "open": {
     "kind": "place",
     "place": "applications"
-   }
+   },
+   "ipadAt": "Sources/Applications/SiteCheckSheet.swift"
   },
   {
    "id": "apps-filter",
@@ -1013,14 +1298,13 @@
    "what": "One panel shows every filter: type, size, state, admit rate, tier, engineering or CS, ranking, rounds. The search box finds name or city.",
    "where": "Applications › Research › Filter",
    "try": "Filter to schools offering engineering ranked within the top 50, then remove a chip with the cross.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
    "open": {
     "kind": "place",
     "place": "applications"
-   }
+   },
+   "ipadAt": "Sources/Applications/ResearchView.swift"
   },
   {
    "id": "apps-row-actions",
@@ -1030,9 +1314,7 @@
    "what": "Row buttons stay at the right edge: Start applying (asks which round), Notes, Remove, and Mark as applied.",
    "where": "Applications › Research, right edge of a row",
    "try": "Press Start applying on a Considering school and pick a round.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-11-30",
    "open": {
     "kind": "place",
@@ -1047,14 +1329,13 @@
    "what": "Opens the school's notes.md in the note editor, made with the school's name as its heading the first time.",
    "where": "A row, the record or the school page: Notes",
    "try": "Press Notes on a school and jot one thing you liked about it.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
    "open": {
     "kind": "place",
     "place": "applications"
-   }
+   },
+   "ipadAt": "Sources/Applications/SchoolPage.swift"
   },
   {
    "id": "apps-open-work-essays",
@@ -1064,14 +1345,13 @@
    "what": "A school's page lists its folder's tasks and essay prompts; the ring marks a prompt written, and you can add your own.",
    "where": "Applications › a school's page: Open work, Essay prompts",
    "try": "Open a school's page, add an essay prompt, then tick it written.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
    "open": {
     "kind": "place",
     "place": "applications"
-   }
+   },
+   "ipadAt": "Sources/Applications/SchoolPage.swift"
   },
   {
    "id": "apps-find-prompts",
@@ -1081,9 +1361,7 @@
    "what": "Claude looks up this cycle's supplemental essay prompts word for word, with limits and links, and sorts them into the essay board.",
    "where": "A school's page: Find prompts with Claude; above the essay board: Find prompts for n schools",
    "try": "Press Find prompts for n schools above the essay board.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-11-30",
    "open": {
     "kind": "place",
@@ -1099,14 +1377,13 @@
    "what": "While UC campuses are on your list, a strip lets you pick your 4 of the 8 questions; they go on the board once.",
    "where": "Applications › Tracker and each UC campus page",
    "try": "Press Pick your 4 on the UC strip and choose your four questions.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
    "open": {
     "kind": "place",
     "place": "applications"
-   }
+   },
+   "ipadAt": "Sources/Applications/ApplicationsView.swift"
   },
   {
    "id": "apps-mark-applied",
@@ -1116,14 +1393,13 @@
    "what": "Records the day you sent an application; the school then shows Applied with the date, and Not applied yet takes it back.",
    "where": "An Applying school's row, record or page",
    "try": "After sending an application, press Mark as applied on its row.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
    "open": {
     "kind": "place",
     "place": "applications"
-   }
+   },
+   "ipadAt": "Sources/Applications/SchoolPage.swift"
   },
   {
    "id": "apps-uc-group",
@@ -1133,9 +1409,7 @@
    "what": "Adding any University of California campus adds all nine under one foldable row, each keeping its own tier, notes and deadlines.",
    "where": "Applications › Considering, Applying, Tracker chips and sidebar",
    "try": "Add one UC campus and fold the University of California row with its chevron.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-11-21",
    "open": {
     "kind": "place",
@@ -1148,16 +1422,76 @@
    "area": "Applications",
    "guide": "Applications",
    "what": "Opens a conversation that knows your schools, tiers and deadlines and which school you are on; changes wait for your Accept.",
-   "where": "The Applications header or a school's page: Ask Claude; also the Claude tab beside Tracker and Research",
+   "where": "Applications › Research or a school's page: Ask Claude",
    "try": "On a school's page, ask Claude to add a note about its deadlines to notes.md.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
    "open": {
     "kind": "place",
     "place": "applications"
+   },
+   "ipadAt": "Sources/Applications/ApplicationsView.swift"
+  },
+  {
+   "id": "apps-results",
+   "name": "A school's result",
+   "area": "Applications",
+   "guide": "Applications",
+   "what": "Record a result (Admitted, Deferred, Waitlisted, Not admitted, Withdrawn) by hand or from Home's Decision posted card: it shows instead of Applied everywhere and its next steps become tasks, with Undo. A regular admit is answered by its reply day (1 May), not a deposit in a week. The school's portal is one click away.",
+   "where": "A school's page › Result; the Tracker's Results; Your list's row; Home's Decision posted card",
+   "try": "On a school you applied to, press Admitted under Result, then paste its portal address beside Portal.",
+   "devices": ["laptop"],
+   "added": "2026-12-07",
+   "open": {
+    "kind": "place",
+    "place": "applications"
    }
+  },
+  {
+   "id": "apps-offers-compare",
+   "name": "Offers compared",
+   "area": "Applications",
+   "guide": "Applications",
+   "what": "Each admit's offer (cost, need-based grants, merit scholarships, loans, work-study, reply day, deposit) gives its net cost a year; the Tracker's Results puts the admits side by side with the schools still waiting, over 4 years, with the days left to reply, tiers, your notes and the database's facts.",
+   "where": "A school's page › Result › Add the offer; Applications › Tracker › Results",
+   "try": "Add an admit's offer from its aid letter, then look at Results on the Tracker.",
+   "devices": ["laptop"],
+   "added": "2026-12-07",
+   "open": {
+    "kind": "place",
+    "place": "applications"
+   }
+  },
+  {
+   "id": "apps-going-here",
+   "name": "I'm going here",
+   "area": "Applications",
+   "guide": "Applications",
+   "what": "On one admit: the getting-there checklist (deposit, withdraw or decline the others, I-20, SEVIS fee, DS-160, F-1 visa appointment, housing, health forms, final IB results, orientation, flights, packing) as its tasks, due from the reply day, one Undo; the list is a file you edit.",
+   "where": "A school's page › Result, or its column in the Tracker's Results: I'm going here",
+   "try": "Press I'm going here on an admit, then open applications/getting-there.yaml to make the list yours.",
+   "devices": ["laptop"],
+   "added": "2026-12-07",
+   "open": {
+    "kind": "place",
+    "place": "applications"
+   }
+  },
+  {
+   "id": "apps-essay-docs",
+   "name": "An essay's Google Doc",
+   "area": "Applications",
+   "guide": "Applications",
+   "what": "Link an essay's Google Doc, then Open it or change or remove the link from its card (only the link is kept).",
+   "where": "Applications › Tracker › Essay board, and a school's Prompts: the link icon on a card",
+   "try": "Press the link icon on an essay card and paste its doc's address.",
+   "devices": ["laptop", "ipad"],
+   "added": "2026-12-07",
+   "open": {
+    "kind": "place",
+    "place": "applications"
+   },
+   "ipadAt": "Sources/Applications/ApplicationsView.swift"
   },
   {
    "id": "nb-boards",
@@ -1167,12 +1501,10 @@
    "what": "A board is an endless sheet to write, type and lay PDFs on, like a OneNote page, kept in notebooks that nest as deep as you like.",
    "where": "Sidebar › Notebooks, then +; right-click to rename, move or colour",
    "try": "Press + beside Notebooks and make a notebook with one board in it.",
-   "devices": [
-    "laptop",
-    "ipad"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
-   "star": true
+   "star": true,
+   "ipadAt": "Sources/Shell/NotebooksList.swift"
   },
   {
    "id": "nb-notebook-page",
@@ -1182,11 +1514,9 @@
    "what": "A notebook's page shows its boards as cards with a picture of each, sorted in order or by recent, with drag to reorder.",
    "where": "Click a notebook in the sidebar",
    "try": "Switch In order to Recent, then drag a card to a section tile to move the board.",
-   "devices": [
-    "laptop",
-    "ipad"
-   ],
-   "added": "2026-12-05"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-12-05",
+   "ipadAt": "Sources/Shell/NotebookPage.swift"
   },
   {
    "id": "nb-find-in-notebook",
@@ -1196,10 +1526,9 @@
    "what": "Searches only one notebook: typed words, handwriting as the iPad read it, notes and the inside of its PDFs.",
    "where": "The box at the top of a notebook's page",
    "try": "Search a word you wrote by hand and press Enter to open the first match.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-12-05"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-12-05",
+   "ipadAt": "README.md:79"
   },
   {
    "id": "nb-type-it-out",
@@ -1209,9 +1538,7 @@
    "what": "Lasso handwriting and Claude copies it into a text block under it, with maths as maths; the ink stays.",
    "where": "On a board: lasso with V, then Type it out on the selection bar",
    "try": "Lasso a few handwritten lines and press Type it out.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-05",
    "star": true
   },
@@ -1223,10 +1550,9 @@
    "what": "A column of the notebook's boards with pictures, like OneNote's page list; Ctrl+PageDown and Ctrl+PageUp step between boards.",
    "where": "On a board in a notebook: the Pages button",
    "try": "Open Pages, then press Ctrl+PageDown to jump to the next board.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-12-05"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-12-05",
+   "ipadAt": "README.md:12"
   },
   {
    "id": "nb-import-onenote",
@@ -1236,9 +1562,7 @@
    "what": "Brings OneNote notebooks in from a OneDrive zip: pages become boards, typed notes stay editable, handwriting becomes real ink.",
    "where": "Notebooks › + › Import from OneNote…",
    "try": "Download one notebook from OneDrive as a zip and import it.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-11-21"
   },
   {
@@ -1249,11 +1573,9 @@
    "what": "Write with Pen, Pencil or Highlighter in ten colours and six widths, pen pressure counts, and ink matches the iPad's.",
    "where": "On a board: Pen (P), Pencil (B), Highlighter (I)",
    "try": "Right-click a pen colour to change it, then write a line.",
-   "devices": [
-    "laptop",
-    "ipad"
-   ],
-   "added": "2026-11-21"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-11-21",
+   "ipadAt": "Sources/Boards/BoardController+Writing.swift"
   },
   {
    "id": "nb-hold-shape",
@@ -1263,11 +1585,10 @@
    "what": "Draw a line, circle, rectangle or triangle and hold the pen still; it snaps straight and stays ink.",
    "where": "On a board with the Pen",
    "try": "Draw a wobbly circle and keep the pen still for a moment.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
-   "star": true
+   "star": true,
+   "ipadAt": "Sources/Boards/BoardController+Snap.swift"
   },
   {
    "id": "nb-straight-highlighter",
@@ -1277,9 +1598,7 @@
    "what": "A highlighter line drawn roughly straight is laid straight as you lift, level if it was nearly level.",
    "where": "On a board: the Highlighter's Straight lines switch",
    "try": "Highlight along a line of a PDF and lift the pen.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-05"
   },
   {
@@ -1290,9 +1609,7 @@
    "what": "Scribble quickly back and forth over ink with the pen or pencil and that ink goes, scribble included; Ctrl+Z restores it.",
    "where": "On a board with the Pen; switch beside the eraser",
    "try": "Write a word, then scribble over it five times.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-05"
   },
   {
@@ -1303,28 +1620,21 @@
    "what": "Click an empty spot and type; text is markdown with a bar for headings, lists, checklists, colour and sticky-note backgrounds.",
    "where": "On a board: click empty paper, or the Text tool (T)",
    "try": "Click empty paper, type a checklist with [] and tick a box on the board.",
-   "devices": [
-    "laptop",
-    "ipad"
-   ],
-   "added": "2026-11-21"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-11-21",
+   "ipadAt": "Sources/Boards/TextBlockView.swift"
   },
   {
    "id": "nb-rich-text-blocks",
    "name": "Rich-text board blocks",
    "area": "Notebooks and boards",
    "guide": "Notebooks and boards",
-   "what": "A preview setting where a text block shows its formatting as it will look instead of markdown marks.",
-   "where": "Settings › Notes: Rich-text board blocks (preview)",
-   "try": "Turn it on in Settings › Notes and type **bold** in a block.",
-   "devices": [
-    "laptop"
-   ],
+   "what": "A text block on a board shows its formatting as it will look instead of markdown marks; typing **bold**, - , ## or [] still formats.",
+   "where": "Any board: the Text tool (T), or click an empty spot and type",
+   "try": "On a board, click an empty spot, type **bold** and see it turn bold.",
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
-   "open": {
-    "kind": "place",
-    "place": "settings"
-   }
+   "ipadAt": "README.md:68"
   },
   {
    "id": "nb-writing-view",
@@ -1334,11 +1644,10 @@
    "what": "Opens a text block as a full page editor with Suggesting mode, Drafts, Comments, Google Docs, History, Find and Replace, and a word goal.",
    "where": "A text block's ⋯ menu › Writing view, or Ctrl+Enter",
    "try": "Click in a long block and press Ctrl+Enter, then set a word goal.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
-   "star": true
+   "star": true,
+   "ipadAt": "Sources/Writing/WritingView.swift"
   },
   {
    "id": "nb-review-drafts",
@@ -1348,10 +1657,9 @@
    "what": "Shows your edits as suggestions to apply or reject, and keeps old text as locked, comparable drafts.",
    "where": "A text block's ⋯ menu: Review mode, New draft",
    "try": "Press New draft on a block, rewrite it, then compare with Draft 1.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-11-21"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-11-21",
+   "ipadAt": "Sources/Boards/BoardController+Drafts.swift"
   },
   {
    "id": "nb-comments",
@@ -1361,11 +1669,9 @@
    "what": "Pin a comment to selected words or a spot; if the words go, the comment stays as a faint ghost. Marks from the iPad show too.",
    "where": "On a board: Ctrl+Alt+M, or Comment in the text bar; the board's ⋯ lists them",
    "try": "Select some words and press Ctrl+Alt+M.",
-   "devices": [
-    "laptop",
-    "ipad"
-   ],
-   "added": "2026-11-21"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-11-21",
+   "ipadAt": "Sources/Boards/BoardController+Marks.swift"
   },
   {
    "id": "nb-record",
@@ -1375,12 +1681,10 @@
    "what": "Records sound while you write and type; on playback with Notes in step on, strokes and words reappear as they were written.",
    "where": "On a board: the microphone at the top",
    "try": "Record a minute of writing, then click a stroke to hear what you said then.",
-   "devices": [
-    "laptop",
-    "ipad"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-24",
-   "star": true
+   "star": true,
+   "ipadAt": "Sources/Tutor/BoardRecorder.swift"
   },
   {
    "id": "nb-read-aloud",
@@ -1390,10 +1694,9 @@
    "what": "Reads the text block you are typing in, or the PDF page in view, a sentence at a time, marking the line.",
    "where": "On a board: the speaker beside the microphone",
    "try": "Open a PDF on a board and press the speaker.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-11-24"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-11-24",
+   "ipadAt": "Sources/Tutor/ReadAloud.swift"
   },
   {
    "id": "nb-spanish-blocks",
@@ -1403,10 +1706,9 @@
    "what": "Underlines Spanish spelling and accent mistakes as you type, with Apply, Look it up in SpanishDict or Add a card.",
    "where": "A text block that looks Spanish, or its menu: Spanish block",
    "try": "Type a Spanish sentence with a missing accent and click the underline.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-11-21"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-11-21",
+   "ipadAt": "README.md:71"
   },
   {
    "id": "nb-practice-mode",
@@ -1416,10 +1718,9 @@
    "what": "Turns all help off and shows a timer for 15 to 60 minutes; Check it now checks grammar and counts toward your Skills.",
    "where": "A Spanish block's menu: Practice mode…",
    "try": "Start a 15 minute practice, write a paragraph, then press Check it now.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-11-21"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-11-21",
+   "ipadAt": "Sources/Writing/SpanishTools.swift"
   },
   {
    "id": "nb-revision-tape",
@@ -1429,23 +1730,21 @@
    "what": "Covers words until you double-click to peek, for self-testing from your own notes.",
    "where": "On a board: Insert › Tape, or on selected words",
    "try": "Select a definition in your notes and cover it with Revision tape.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-11-21"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-11-21",
+   "ipadAt": "Sources/Boards/Tape.swift"
   },
   {
    "id": "nb-flashcard-task",
    "name": "Flashcard and task from a line",
    "area": "Notebooks and boards",
    "guide": "Notebooks and boards",
-   "what": "Make a flashcard from a line into a deck you choose, or turn a line into a real Nexus task with a tickable chip.",
+   "what": "Make a flashcard from a line into a deck you choose (the board's own subject's first, or a new deck in it), or turn a line into a real Nexus task with a tickable chip.",
    "where": "A text block's menu: Make a flashcard… and Add a Nexus task…",
    "try": "Pick a line of notes and choose Make a flashcard…",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-11-21"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-11-21",
+   "ipadAt": "Sources/Writing/FlashcardSheet.swift"
   },
   {
    "id": "nb-picture-cards",
@@ -1455,11 +1754,10 @@
    "what": "Draw a box round a diagram or notes, cover the parts to learn, and each becomes a Study card revealed on the answer.",
    "where": "On a board: Insert › Picture cards",
    "try": "Box a labelled diagram and cover three labels.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-12-04",
-   "star": true
+   "star": true,
+   "ipadAt": "README.md:29"
   },
   {
    "id": "nb-grapher",
@@ -1469,15 +1767,27 @@
    "what": "A graphing calculator and 3D grapher: type maths, get slider-driven graphs, stats, complex roots, matrices, ODEs, Laplace and units.",
    "where": "Ctrl K, Grapher; also on a board's Tools",
    "try": "Type f(x) = x^3 - 3x, then f'(x), and drag the graph.",
-   "devices": [
-    "laptop",
-    "ipad"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-25",
    "open": {
     "kind": "grapher"
    },
-   "star": true
+   "star": true,
+   "ipadAt": "Sources/Study/StudyTools.swift"
+  },
+  {
+   "id": "nb-grapher-sheets",
+   "name": "Grapher sheets",
+   "area": "Notebooks and boards",
+   "guide": "Notebooks and boards",
+   "what": "Each graph in the Grapher tab is a sheet kept as a file in your data folder's Grapher folder; open a recent one again, start a new one, or put it on a board as a live grapher card.",
+   "where": "The Grapher tab's bar: Sheets, New sheet, Put on a board",
+   "try": "Graph y = x^2, press New sheet, then Sheets to come back to it.",
+   "devices": ["laptop"],
+   "added": "2026-12-07",
+   "open": {
+    "kind": "grapher"
+   }
   },
   {
    "id": "nb-tools",
@@ -1487,11 +1797,9 @@
    "what": "Molecules, VSEPR chart, Enthalpies, Acids and bases, the grapher and any .html file, usable as live cards on a board.",
    "where": "On a board: the Tools button after +",
    "try": "Open Tools, pick Molecules, and press Put on the board.",
-   "devices": [
-    "laptop",
-    "ipad"
-   ],
-   "added": "2026-11-21"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-11-21",
+   "ipadAt": "Sources/Boards/BoardController+Tools.swift"
   },
   {
    "id": "nb-insert-row",
@@ -1501,10 +1809,9 @@
    "what": "One row adds Text, Photo, PDF printouts, screen Clip, Ask about a clip, Space, Question, Picture cards, New page, Tape and Tools.",
    "where": "On a board: the + button",
    "try": "Press + › Clip and drag a box over anything on screen.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-12-05"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-12-05",
+   "ipadAt": "Sources/Boards/BoardBar+Modes.swift"
   },
   {
    "id": "nb-background-dark",
@@ -1514,10 +1821,9 @@
    "what": "Choose plain, dots, grid, lined or graph paper, and make the board follow dark mode or stay light.",
    "where": "On a board: the grid button",
    "try": "Switch to graph paper, then set Dark board to Always.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-11-21"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-11-21",
+   "ipadAt": "Sources/Boards/BoardController+Bar.swift"
   },
   {
    "id": "nb-save-pdf",
@@ -1527,10 +1833,9 @@
    "what": "Exports the whole board as A4 pages to Downloads, with text, PDFs, pictures and ink as on light paper.",
    "where": "On a board: the View row › Save as PDF",
    "try": "Export a finished board and open it in Explorer.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-12-05"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-12-05",
+   "ipadAt": "Sources/Boards/BoardExport.swift"
   },
   {
    "id": "nb-navigate-select",
@@ -1540,10 +1845,9 @@
    "what": "Pan, zoom, jump through PDF pages with Contents, select, resize, duplicate and copy between boards.",
    "where": "On a board: Hand (H), Select (V), Contents (Ctrl+G)",
    "try": "Press Ctrl+G on a PDF board and jump to a chapter.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-11-21"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-11-21",
+   "ipadAt": "README.md:72"
   },
   {
    "id": "nb-crop",
@@ -1553,10 +1857,7 @@
    "what": "Drag the box edges on a selected picture and Crop saves a new picture beside the board, so the iPad shows it too.",
    "where": "On a board: select a picture, then Crop",
    "try": "Select a picture and crop it with Enter.",
-   "devices": [
-    "laptop",
-    "ipad"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-05"
   },
   {
@@ -1567,12 +1868,10 @@
    "what": "Replays the board from empty with ink as written and typing letter by letter, up to 64 times speed, with Restore to here.",
    "where": "On a board: the clock › Play the history…",
    "try": "Replay a board at 16 times speed and press Restore to here on one moment.",
-   "devices": [
-    "laptop",
-    "ipad"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
-   "star": true
+   "star": true,
+   "ipadAt": "Sources/Boards/HistoryViewController.swift"
   },
   {
    "id": "nb-live-sync",
@@ -1582,11 +1881,9 @@
    "what": "Type on the laptop while you mark up the same board on the iPad; each sees the other's changes within seconds.",
    "where": "Open the same board on both",
    "try": "Open one board on both and write on the iPad while typing here.",
-   "devices": [
-    "laptop",
-    "ipad"
-   ],
-   "added": "2026-11-21"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-11-21",
+   "ipadAt": "Sources/Boards/BoardController+Live.swift"
   },
   {
    "id": "nb-links",
@@ -1596,10 +1893,9 @@
    "what": "Link any two things, words, ink, blocks, pictures, PDF spots, tasks, notes, cards or other boards, shown as bridges with peek tabs.",
    "where": "On a board: Link tool (L), or right-click › Link to…",
    "try": "Drag with the Link tool from a word to another board.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-11-21"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-11-21",
+   "ipadAt": "Sources/Boards/BoardController+Links.swift"
   },
   {
    "id": "nb-pdf-excerpt",
@@ -1609,10 +1905,9 @@
    "what": "Drag a passage of a PDF out onto the board, or press Excerpt, to get a note of its words that stays linked to its spot.",
    "where": "On a PDF on a board: the Link tool over a passage, then Excerpt",
    "try": "Drag over a PDF sentence and press Excerpt.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-11-21"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-11-21",
+   "ipadAt": "Sources/Boards/BoardController+Links.swift"
   },
   {
    "id": "tutor-ask",
@@ -1622,11 +1917,21 @@
    "what": "Hold the tutor key and ask out loud; Claude sees your screen, answers aloud, points and draws on a board while it talks.",
    "where": "Ctrl+Alt+Space; or the palette: Ask the tutor… and Ask the tutor about a clip…",
    "try": "Hold Ctrl+Alt+Space over a problem on screen and ask how to solve it.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
-   "star": true
+   "star": true,
+   "ipadAt": "Sources/Tutor/BoardTutor.swift"
+  },
+  {
+   "id": "tutor-subject-chip",
+   "name": "The tutor knows the subject in front",
+   "area": "The tutor",
+   "guide": "The tutor",
+   "what": "Asked over other apps or from the palette, the tutor works under the subject you have open (or the class on now), with its units, teaching and weak spots; a chip on the pop-up shows it and changes it.",
+   "where": "The tutor pop-up's subject chip (Ctrl+Alt+Space)",
+   "try": "Open Chemistry, hold Ctrl+Alt+Space and ask; the chip says Chemistry.",
+   "devices": ["laptop"],
+   "added": "2026-12-07"
   },
   {
    "id": "tutor-teaches-on-board",
@@ -1636,10 +1941,9 @@
    "what": "Writes each line as it speaks, notes reasons in grey and moves an orange pointer; Replay plays it all again on a scratch copy.",
    "where": "The tutor's board: Replay, or palette: Replay the tutor's explanation",
    "try": "After an answer, press Replay to watch it again.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-11-21"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-11-21",
+   "ipadAt": "Sources/Tutor/TutorDrawer.swift"
   },
   {
    "id": "tutor-bar",
@@ -1649,9 +1953,7 @@
    "what": "A small pill over any app shows what the tutor is doing, with Pause, Stop, say that again, skip, and a transcript to replay from a line.",
    "where": "Top of the screen while the tutor works",
    "try": "Pause an answer mid-sentence, then Resume.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-11-21"
   },
   {
@@ -1662,11 +1964,10 @@
    "what": "The tutor stops for you to write the next step and checks it; Hints only gives one hint at a time and Try one gives practice.",
    "where": "The tutor pop-up: Write, Check my work, the bulb, Try one",
    "try": "Ask a problem, press the bulb for a hint only, then write the next step.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
-   "star": true
+   "star": true,
+   "ipadAt": "Sources/Tutor/BoardTutor.swift"
   },
   {
    "id": "tutor-session-boards",
@@ -1676,11 +1977,9 @@
    "what": "Each tutor session is saved as a board with its conversation in Notebooks, and opens on the iPad.",
    "where": "Notebooks › Tutor",
    "try": "Open yesterday's tutor session from Notebooks › Tutor.",
-   "devices": [
-    "laptop",
-    "ipad"
-   ],
-   "added": "2026-11-21"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-11-21",
+   "ipadAt": "Packages/NexusCore/Sources/NexusCore/TutorSession.swift"
   },
   {
    "id": "tutor-draws",
@@ -1690,11 +1989,9 @@
    "what": "Draws as ordinary ink on a pop-up board, the board in front or a clip; on boards it lays out cells, rewrites equations and drives live cards.",
    "where": "The tutor's pop-up board: Keep, Open as tab, Discard",
    "try": "Ask for a free-body diagram, then press Keep.",
-   "devices": [
-    "laptop",
-    "ipad"
-   ],
-   "added": "2026-11-21"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-11-21",
+   "ipadAt": "Sources/Tutor/TutorDrawer.swift"
   },
   {
    "id": "tutor-live-corrections",
@@ -1704,9 +2001,7 @@
    "what": "Speak Spanish to the tutor and it lists your mistakes under the transcript and underlines them, saved with Spanish study.",
    "where": "The tutor panel when it hears Spanish",
    "try": "Ask the tutor something in Spanish with a deliberate mistake.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-11-25"
   },
   {
@@ -1717,11 +2012,10 @@
    "what": "Checks each line of your working against the one before by working it out, so a slip is found, not guessed.",
    "where": "The tutor panel's second tab on a board; From the board",
    "try": "Press From the board on a worked solution.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-12-01",
-   "star": true
+   "star": true,
+   "ipadAt": "Sources/Tutor/MathsCheck.swift"
   },
   {
    "id": "tutor-model",
@@ -1731,15 +2025,14 @@
    "what": "Pick Auto, Haiku, Sonnet, Opus or Local; Auto uses Opus for worked solutions and exam-style questions, and each answer shows its model.",
    "where": "The chip at the top of the tutor panel; Settings › Claude › Tutor",
    "try": "Switch the chip to Opus for one hard question.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-12-05",
    "open": {
     "kind": "place",
     "place": "settings",
     "at": "claude"
-   }
+   },
+   "ipadAt": "Sources/Tutor/BoardTutor.swift"
   },
   {
    "id": "tutor-subject-diagrams",
@@ -1749,10 +2042,9 @@
    "what": "Answers draw the setup first: beams with shear and moment diagrams, Mohr's circle, circuits, titration curves, economics diagrams and more.",
    "where": "Ask the tutor a physics, chemistry, engineering or economics problem",
    "try": "Ask for the shear force and bending moment diagrams of a simply supported beam.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-12-05"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-12-05",
+   "ipadAt": "Sources/Render/WebRender.swift"
   },
   {
    "id": "tutor-plane-card",
@@ -1762,9 +2054,7 @@
    "what": "A dark moving grid in 3Blue1Brown style that animates matrices, shears, determinants and eigenvectors as the tutor talks.",
    "where": "Ask about a matrix; or Insert › Plane on a board",
    "try": "Ask the tutor to show what a shear matrix does to the plane.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-05",
    "star": true
   },
@@ -1776,9 +2066,7 @@
    "what": "A demonstration the tutor may want again is saved as a recipe and used next time in one step.",
    "where": ".nexus-tools/tutor-recipes.json",
    "try": "Ask for the same kind of demonstration twice and notice the second is faster.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-05"
   },
   {
@@ -1789,9 +2077,7 @@
    "what": "A live card showing a molecule in 3D with angles and dipoles, or a 2D mechanism with curly arrows, plus spectra and equilibrium pictures.",
    "where": "Ask about a molecule; or Insert › Chemistry on a board",
    "try": "Ask the tutor to show the shape of ammonia, or a curly arrow mechanism.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-05"
   },
   {
@@ -1802,9 +2088,7 @@
    "what": "Puts the tutor's physics, fluids, heat, vibration, probability and circuit pictures on any board by hand.",
    "where": "On a board: Insert › Diagram",
    "try": "Insert a diagram, pick a mass-spring-damper and set the damping.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-05"
   },
   {
@@ -1815,9 +2099,7 @@
    "what": "Type a topic and Opus prepares a three-part lesson ahead (big picture, worked example, your turn) with a task for tomorrow.",
    "where": "The tutor panel on a board",
    "try": "Enter next week's test topic and play part one.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-05",
    "star": true
   },
@@ -1829,9 +2111,7 @@
    "what": "Plays a finished explanation again from the start and records it with its voice as a .webm beside the board.",
    "where": "The button under a finished explanation: Save as video",
    "try": "Save one good explanation as a video to rewatch.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-05"
   },
   {
@@ -1842,9 +2122,7 @@
    "what": "Straightens lines and rounds off circles and boxes you drew, in place; writing stays as it is.",
    "where": "On a board: select your drawing, then Tidy on the selection bar",
    "try": "Sketch a rough diagram, select it and press Tidy.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-05"
   },
   {
@@ -1855,10 +2133,9 @@
    "what": "Shows each syllabus unit as done, partly or not yet, with its notes, sheets and the class recordings that covered it.",
    "where": "A class's page, Study tab, Units covered",
    "try": "Click a unit and mark it Partly, then press Show them in Practice sheets.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-12-05"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-12-05",
+   "ipadAt": "Sources/Study/StudyPage.swift"
   },
   {
    "id": "study-practise-now",
@@ -1868,11 +2145,10 @@
    "what": "A most-pressing-first list of what to practise: mistakes, cards due, Review later questions, what yesterday's class covered, your weakest unit.",
    "where": "A class's page, Study tab, Practise now (above Memorize)",
    "try": "Open Study for a subject and start with the top item in Practise now.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-12-04",
-   "star": true
+   "star": true,
+   "ipadAt": "Sources/Study/PractiseNow.swift"
   },
   {
    "id": "study-courses-beyond-ib",
@@ -1882,14 +2158,13 @@
    "what": "Free first and second-year university engineering courses from MIT OpenCourseWare that become a subject with units, decks and tutor.",
    "where": "Ctrl K, type Courses (or All courses on a course's Study page)",
    "try": "Start a course such as linear algebra and open its first unit's Learn it.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-12-05",
    "open": {
     "kind": "courses"
    },
-   "star": true
+   "star": true,
+   "ipadAt": "Sources/Study/Courses.swift"
   },
   {
    "id": "study-flashcard-review",
@@ -1899,11 +2174,10 @@
    "what": "Spaced-repetition decks you review by flipping, typing the answer or multiple choice, with the schedule worked out for you.",
    "where": "A class's Study tab, Memorize, then Review",
    "try": "Pick a deck, choose Type the answer, and answer five cards.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
-   "star": true
+   "star": true,
+   "ipadAt": "README.md:22"
   },
   {
    "id": "study-week-ahead",
@@ -1913,9 +2187,7 @@
    "what": "Shows how many flashcards come due each day for the next seven days so you can fit reviews around exams.",
    "where": "A class's Study tab, Memorize, above the decks",
    "try": "Check the week ahead and spot your heaviest review day.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-05"
   },
   {
@@ -1926,10 +2198,9 @@
    "what": "Shuffled practice of every acid or base item with four options or typed answers, ending with a score and the missed ones.",
    "where": "Memorize, on the acids and bases deck, beside Review and List",
    "try": "Run Practice classifying once and then Practise the missed ones.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-11-21"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-11-21",
+   "ipadAt": "Sources/Study/PracticeView.swift"
   },
   {
    "id": "study-chemistry-lab",
@@ -1939,12 +2210,10 @@
    "what": "One search for a substance or reaction that balances it and shows structure, shape, energetics, Gibbs, equilibrium, kinetics and redox as switchable lenses.",
    "where": "A chem class's Study tab, Tools, the chemistry tile",
    "try": "Type CH4 + O2 -> CO2 + H2O and switch on the Energetics lens.",
-   "devices": [
-    "laptop",
-    "ipad"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-12-04",
-   "star": true
+   "star": true,
+   "ipadAt": "Sources/Study/ChemLabView.swift"
   },
   {
    "id": "study-vsepr-chart",
@@ -1954,10 +2223,9 @@
    "what": "A chart of molecular shapes by bonding and lone pairs, with a 3D model, angles, hybridisation and examples.",
    "where": "A chem class's Study tab, Tools, VSEPR chart",
    "try": "Click a shape, then press MG and drag the model to turn it.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-11-21"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-11-21",
+   "ipadAt": "Sources/Study/StudyTools.swift"
   },
   {
    "id": "study-enthalpies",
@@ -1967,10 +2235,9 @@
    "what": "Born-Haber cycles drawn to scale with a walk-through, a hide-a-step quiz, all the enthalpy terms and a Which method? guide.",
    "where": "A chem class's Study tab, Tools, Enthalpies",
    "try": "Pick a compound in Born-Haber and press Hide on a step to solve for it.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-11-21"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-11-21",
+   "ipadAt": "Sources/Study/StudyTools.swift"
   },
   {
    "id": "study-acids-bases",
@@ -1980,10 +2247,9 @@
    "what": "Six tabs of IB working: pH and K with ICE tables, titration curves, buffers, salts, periodic trends and Bronsted-Lowry versus Lewis.",
    "where": "A chem class's Study tab, Tools, Acids and bases",
    "try": "Open Titration curves and drag along the curve to see what is in the flask.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-12-02"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-12-02",
+   "ipadAt": "README.md:72"
   },
   {
    "id": "study-molecules",
@@ -1993,11 +2259,10 @@
    "what": "Type a formula or IUPAC name and get the Lewis structure, shape, polarity, orbitals and a 3D model, or draw your own structure.",
    "where": "A chem class's Study tab, Tools, Molecules; Ctrl+Shift+M anywhere",
    "try": "Type 2-methylbutan-2-ol, then try Draw a structure and Check my structure.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
-   "star": true
+   "star": true,
+   "ipadAt": "Sources/Study/StudyTools.swift"
   },
   {
    "id": "study-chem-paper-1",
@@ -2007,10 +2272,9 @@
    "what": "Practise IB Paper 1 from your question bank: 1A multiple choice, 1B data questions, a full timed paper, or your mistakes back two days later.",
    "where": "A chem class's Study tab, Paper 1",
    "try": "Run a 1A set and flag a question with F.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-11-21"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-11-21",
+   "ipadAt": "README.md:31"
   },
   {
    "id": "study-practice-sheets",
@@ -2020,10 +2284,9 @@
    "what": "Every sheet in your sheets folder grouped by unit with kind, level, marks, markscheme and filters, searchable and sortable.",
    "where": "A class's Study tab, Practice sheets",
    "try": "Filter to sheets that have a markscheme and sort by marks.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-11-21"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-11-21",
+   "ipadAt": "Sources/Study/SheetsBrowser.swift"
   },
   {
    "id": "study-question-bank",
@@ -2033,11 +2296,10 @@
    "what": "Papers and their questions, filterable by unit, where it's from, difficulty and more, with a board for every paper and Ask Claude on each question.",
    "where": "A class's Study tab, Bank (Questions | Papers)",
    "try": "Open Questions, filter to one unit, and press Ask Claude on a question.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-24",
-   "star": true
+   "star": true,
+   "ipadAt": "README.md:30"
   },
   {
    "id": "study-make-cards-didnt-know",
@@ -2047,9 +2309,7 @@
    "what": "When you tap Didn't know it on a question, Claude drafts 2 to 4 flashcards of what it needed for you to check.",
    "where": "On a bank question or Paper 1 question, after Didn't know it",
    "try": "Tap Didn't know it on a question, then Make cards of it.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-05"
   },
   {
@@ -2060,9 +2320,7 @@
    "what": "A question you marked Hard comes back on Practise now three days later to try cold, with Practise more on its unit.",
    "where": "Practise now, Hard questions to try again",
    "try": "Mark a bank question Hard and tap Practise more on its unit.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-05"
   },
   {
@@ -2073,9 +2331,7 @@
    "what": "Claude writes a new paper with markscheme on chosen units at 20, 40 or 60 marks, saved as a PDF; any paper can get a generated markscheme.",
    "where": "Question bank, Practice paper (beside Filter); Generate markscheme on a paper",
    "try": "Make a 20-mark practice paper on one unit.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-02",
    "star": true
   },
@@ -2087,9 +2343,7 @@
    "what": "On any PDF a Syllabus pane lists the syllabus points on the page and your bank's similar questions, with no Claude needed.",
    "where": "On a PDF in the viewer or a board, the Syllabus button",
    "try": "Open a past paper PDF and press Syllabus, then scroll.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-04",
    "star": true
   },
@@ -2101,10 +2355,9 @@
    "what": "Make a timed paper from your bank (full, Section A or B, half or quick), write on boards, mark yourself and redo lost marks later.",
    "where": "A maths class's Study tab, Practice papers",
    "try": "Make a Quick set, start the clock and finish it.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-12-02"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-12-02",
+   "ipadAt": "README.md:32"
   },
   {
    "id": "study-no-calculator-drill",
@@ -2114,10 +2367,9 @@
    "what": "Three-minute four-answer rounds of exact trig, logs, surds, derivatives, integrals and more, answered with keys 1 to 4.",
    "where": "A maths class's Study tab, No-calculator drill",
    "try": "Run one mixed round and read the list of misses.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-12-02"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-12-02",
+   "ipadAt": "README.md:32"
   },
   {
    "id": "study-upload-sheet",
@@ -2127,11 +2379,10 @@
    "what": "Drop a PDF and Claude reads it, suggests its unit, folder and name, flags duplicates, and files it only when you confirm.",
    "where": "Study tab, Upload a sheet (or drop files anywhere on Study)",
    "try": "Drop one past paper on Study and review the suggested name before File it.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
-   "star": true
+   "star": true,
+   "ipadAt": "Sources/Study/UploadSheet.swift"
   },
   {
    "id": "study-grades",
@@ -2141,11 +2392,9 @@
    "what": "Your marks from Schoology per semester with teacher comments, your own notes and copies of tests on each graded item.",
    "where": "A class's page, Grades tab beside Study",
    "try": "Open a graded item and add a note.",
-   "devices": [
-    "laptop",
-    "ipad"
-   ],
-   "added": "2026-12-02"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-12-02",
+   "ipadAt": "Sources/Shell/GradesView.swift"
   },
   {
    "id": "study-spanish-setup",
@@ -2155,9 +2404,7 @@
    "what": "Turns a Spanish class's Study tab into a Spanish one with units, decks, profile and skills, without overwriting any file.",
    "where": "On the Spanish workstream page: the ... menu, Set up Spanish study",
    "try": "Run Set up Spanish study on your Spanish class.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-11-21"
   },
   {
@@ -2168,11 +2415,10 @@
    "what": "Type Spanish and a dictionary, LanguageTool and Claude mark mistakes, accents and good bits, with the rule for each and a fixed sentence.",
    "where": "Spanish Study tab, Check (always at the top)",
    "try": "Type a sentence using ser or estar and click an underlined mark for its rule.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
-   "star": true
+   "star": true,
+   "ipadAt": "Sources/Spanish/SpanishChecker.swift"
   },
   {
    "id": "study-spanish-tutor",
@@ -2182,10 +2428,9 @@
    "what": "A chat with Claude that explains in English, checks what you write and, on End chat, proposes updates to your profile you can undo.",
    "where": "Spanish Study tab, Tutor",
    "try": "Ask the tutor to teach you the imperative, then End chat and review the profile changes.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-11-21"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-11-21",
+   "ipadAt": "Sources/Spanish/SpanishChat.swift"
   },
   {
    "id": "study-spanish-writing",
@@ -2195,10 +2440,9 @@
    "what": "Write to prompts and get marked on IB ab initio Paper 1 criteria A, B and C, with the examiners' rules applied.",
    "where": "Spanish Study tab, Writing",
    "try": "Add a prompt, write 100 words and press mark.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-11-21"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-11-21",
+   "ipadAt": "Sources/Spanish/SpanishWriting.swift"
   },
   {
    "id": "study-spanish-text-types",
@@ -2208,10 +2452,9 @@
    "what": "A guide for each ab initio text type with structure, rules, sentence stems and an exemplar, shown beside your answer.",
    "where": "Spanish Study tab, Writing, or Text types",
    "try": "Pick a postcard guide in Writing and click a stem to put it in.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-11-24"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-11-24",
+   "ipadAt": "Sources/Spanish/SpanishTextTypesView.swift"
   },
   {
    "id": "study-spanish-paper-1",
@@ -2221,10 +2464,9 @@
    "what": "Sit the full Paper 1 with three prompts per task, a clock and no help, marked out of 30 with what to fix first.",
    "where": "Spanish Study tab, Writing, Practice paper",
    "try": "Start a practice paper and pick one prompt for each task.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-12-02"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-12-02",
+   "ipadAt": "README.md:34"
   },
   {
    "id": "study-spanish-oral",
@@ -2234,13 +2476,10 @@
    "what": "Practise the IB ab initio individual oral with a picture, spoken questions and marking of what you meant, said and sounded like.",
    "where": "Spanish Study tab, Oral; iPad and iPhone show past orals and take recordings",
    "try": "Start Conversation only and answer three questions aloud.",
-   "devices": [
-    "laptop",
-    "ipad",
-    "iphone"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
-   "star": true
+   "star": true,
+   "ipadAt": "Sources/Spanish/OralPracticeView.swift"
   },
   {
    "id": "study-spanish-memorize",
@@ -2250,10 +2489,9 @@
    "what": "Vocab decks per unit and grammar decks you review Spanish first, English first or mixed, with checks as you add cards.",
    "where": "Spanish Study tab, Memorize",
    "try": "Review a deck on Mixed, then Add a card from a word you checked.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-11-21"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-11-21",
+   "ipadAt": "README.md:22"
   },
   {
    "id": "study-spanish-skills",
@@ -2263,10 +2501,9 @@
    "what": "Every grammar skill with whether it is taught, how often you get it right and a Practise button; SpanishDict opens in a side panel.",
    "where": "Spanish Study tab, Skills; SpanishDict in the bar or command SpanishDict (side panel)",
    "try": "Press Practise on your weakest skill.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-11-21"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-11-21",
+   "ipadAt": "Sources/Spanish/SpanishLists.swift"
   },
   {
    "id": "study-english-setup",
@@ -2276,9 +2513,7 @@
    "what": "Creates your English study area with your two novels and adds Quote bank, Paper 2, Paper 1 and Text types.",
    "where": "On the English class page: the ... menu, Set up English study",
    "try": "Run Set up English study, then point Books at your copies.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-11-25"
   },
   {
@@ -2289,9 +2524,7 @@
    "what": "Pick your copy of each book and Nexus finds chapters; give a few printed page numbers and every quote gets its page.",
    "where": "English Study tab, Books",
    "try": "Add two page markers so quotes show their page.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-11-25"
   },
   {
@@ -2302,11 +2535,10 @@
    "what": "Keep exact quotes from your copy tagged by theme, character and technique, find more with Claude, learn them as cards or read closely.",
    "where": "English Study tab, Quotes",
    "try": "Press Find quotes on a theme and Learn it on one.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-25",
-   "star": true
+   "star": true,
+   "ipadAt": "Sources/English/EnglishQuoteFinder.swift"
   },
   {
    "id": "study-english-map",
@@ -2316,10 +2548,9 @@
    "what": "A grid of each theme and character across chapters by quote count, so gaps show where to look.",
    "where": "English Study tab, Map",
    "try": "Click an empty square to see where to find a quote.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-11-25"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-11-25",
+   "ipadAt": "README.md:35"
   },
   {
    "id": "study-english-papers",
@@ -2329,11 +2560,10 @@
    "what": "Write Paper 2 or Paper 1 under the clock with a plan and your quotes beside you; Claude marks by the four criteria and checks quotes.",
    "where": "English Study tab, Paper 2 or Paper 1",
    "try": "Write a Paper 2 plan, then Mark it.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-25",
-   "star": true
+   "star": true,
+   "ipadAt": "README.md:35"
   },
   {
    "id": "study-english-paper1-texts",
@@ -2343,10 +2573,9 @@
    "what": "Add a Paper 1 text by pasting, picture or PDF, or let Claude find a real one, then time a 15-minute plan against a guide.",
    "where": "English Study tab, Paper 1, Find a real text and Plan it",
    "try": "Press Find a real text and do Plan it in 15 minutes.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-12-02"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-12-02",
+   "ipadAt": "Sources/English/EnglishPaper1Views.swift"
   },
   {
    "id": "study-english-text-types",
@@ -2356,10 +2585,9 @@
    "what": "A guide for each kind of unseen text (adverts, speeches, cartoons, poems) with what to look for, questions and terms.",
    "where": "English Study tab, Text types",
    "try": "Open the advert guide and read its terms.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-12-02"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-12-02",
+   "ipadAt": "README.md:35"
   },
   {
    "id": "study-english-skills",
@@ -2369,10 +2597,9 @@
    "what": "Shows which essay skills are strengths or need work, with next steps, and counts your teacher's feedback as evidence.",
    "where": "English Study tab, Skills",
    "try": "Press Add your teacher's feedback on a marked essay and set a focus skill.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-11-21"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-11-21",
+   "ipadAt": "README.md:35"
   },
   {
    "id": "study-econ-setup",
@@ -2382,9 +2609,7 @@
    "what": "Set up Economics adds macro units and terms; write Paper 1 under the 75-minute clock with diagrams and Claude marks (a) and (b).",
    "where": "Economics class: the ... menu, Set up Economics study, then Paper 1",
    "try": "Run Set up Economics study and plan a question in 10 minutes.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-02"
   },
   {
@@ -2395,23 +2620,35 @@
    "what": "Eighteen macro diagrams to look at, draw from memory on the pad, compare and tick off a checklist.",
    "where": "Economics page, Diagrams tab",
    "try": "Draw one diagram from memory, then compare.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-12-02"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-12-02",
+   "ipadAt": "README.md:26"
   },
   {
    "id": "study-econ-examples-evaluation",
    "name": "Examples and Evaluation",
    "area": "Study",
    "guide": "Economics",
-   "what": "Real-world examples with numbers that Claude can search for, plus evaluation angles by topic and a five-line drill.",
+   "what": "Real-world examples led by the few to memorise (a map of which answers each unit, the rest as extras), which Claude can add to by searching, plus evaluation angles by topic and a five-line drill.",
    "where": "Economics page, Examples and Evaluation tabs",
    "try": "Press Find examples and keep two you would use.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-12-02"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-12-02",
+   "ipadAt": "README.md:26"
+  },
+  {
+   "id": "study-side-income",
+   "name": "Side income",
+   "area": "Study",
+   "guide": "Study",
+   "what": "Ways to earn with Claude, each tried for real before you launch it: Websites for businesses you know first, ranked by stage, with its samples, pipeline and the money in.",
+   "where": "Ctrl K, type Side income",
+   "try": "Open Side income and press Set up Side income.",
+   "devices": ["laptop"],
+   "added": "2026-12-07",
+   "open": {
+    "kind": "income"
+   }
   },
   {
    "id": "study-web-tabs",
@@ -2421,14 +2658,24 @@
    "what": "Browse web pages inside Nexus with bookmarks, history, Reader view and Ask Claude to read, translate or compare tabs.",
    "where": "Ctrl K, type Web",
    "try": "Open a Web tab, star a page and press Ask Claude.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-04",
    "open": {
     "kind": "web"
    },
    "star": true
+  },
+  {
+   "id": "study-web-ipad-browser",
+   "name": "Browser on iPad and iPhone",
+   "area": "Study",
+   "guide": "Study",
+   "what": "The Nexus Browser's class spaces, pinned sites, bookmarks, Read later and highlights on the iPad and iPhone, from the same files as the laptop.",
+   "where": "iPad: the globe at the sidebar's foot; iPhone: More, Browser",
+   "try": "Pin a site to a class on the laptop, then open Browser on the iPad: it is in that class's space.",
+   "devices": ["ipad", "iphone"],
+   "added": "2026-12-08",
+   "ipadAt": "Sources/Web/BrowserView.swift"
   },
   {
    "id": "study-web-highlights-clips",
@@ -2438,9 +2685,7 @@
    "what": "Highlight words on a page to keep them, make flashcards from them, save a page to a subject's Web clips board or turn it into a task.",
    "where": "Web tab bar: the highlighter, Save to a board, and the menu",
    "try": "Highlight a sentence and press Make flashcards from these.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-05",
    "open": {
     "kind": "web"
@@ -2454,10 +2699,118 @@
    "what": "Links open in a Peek over your work, and during a focus session distracting sites wait behind a calm card.",
    "where": "Click any link on a board, note, mail or PDF; Time, focus session",
    "try": "Click a link in a note and press Open as tab.",
+   "devices": ["laptop"],
+   "added": "2026-11-21"
+  },
+  {
+   "id": "learn-explainer-videos",
+   "name": "Explainer videos for lessons",
+   "area": "Study",
+   "guide": "Study",
+   "what": "A Learn lesson with its explainer video (a narrated, animated film made for that lesson, Economics Unit 3 first) plays it from Watch the video; the animated lesson stays a press away.",
+   "where": "Any Learn lesson that has a video: Watch the video under its title",
+   "try": "Open Economics 3.2 Aggregate demand and press Watch the video.",
+   "devices": ["laptop"],
+   "added": "2026-12-07"
+  },
+  {
+   "id": "learn-play-page",
+   "name": "Play a lesson page aloud",
+   "area": "Study",
+   "guide": "Study",
+   "what": "Play on any Learn lesson reads the page itself aloud: it scrolls and lights each sentence, draws the diagrams in place and presses their buttons, plays scenes with the voice and stops at each question.",
+   "where": "Any Learn lesson: Play under its title (the bar sits at the foot of the page)",
+   "try": "Open Economics 3.2 Aggregate demand, press Play, and watch the AD/AS diagram draw itself and shift.",
+   "devices": ["laptop"],
+   "added": "2026-12-07"
+  },
+  {
+   "id": "learn-watch-modes",
+   "name": "Watch a lesson, and lesson modes",
+   "area": "Study",
+   "guide": "Study",
+   "what": "Any Learn lesson plays as a narrated, animated film (figures draw themselves and move, scenes play with the voice, it stops for each question), and reads or plays at a length (Short, Standard, Full) with Focus switches (Exam points, Diagrams, Calculations; Evaluation and Real-world examples in Economics) and Quiz me.",
+   "where": "Any Learn lesson: Watch and the mode chips under its title",
+   "try": "Open an Economics lesson, press Watch, then pick Short and press Explain this part on a short line.",
    "devices": [
     "laptop"
    ],
-   "added": "2026-11-21"
+   "added": "2026-12-06",
+   "star": true
+  },
+  {
+   "id": "learn-econ-chains",
+   "name": "Explain the chain in your words",
+   "area": "Study",
+   "guide": "Study",
+   "what": "Each Economics lesson's chain has three tabs: Explain (write it in your words, Claude (Haiku) checks it against the lesson's model answer and says what to add; reveal the answer), Next link (type or pick one link at a time) and Order.",
+   "where": "Any Economics Learn lesson with a chain: the tabs at the chain's top right",
+   "try": "Open Economics 3.1 The circular flow, explain why a rise in exports raises national income, and press Check it.",
+   "devices": ["laptop"],
+   "added": "2026-12-08"
+  },
+  {
+   "id": "learn-maths-pen-graphs",
+   "name": "Maths Learn: write it by hand, match the graph, Galton board",
+   "area": "Study",
+   "guide": "Study",
+   "what": "In Maths lessons, write an answer by hand and Claude reads it into the box, pick the graph that matches a function, drop balls through a Galton board into the binomial shape, and get exam questions or a quick Claude-written paper on the lesson's unit.",
+   "where": "Maths Learn lessons: Write it beside an answer box, the checks, the binomial and normal lessons, the Paper lens",
+   "try": "Open Maths Learn 4.8 The binomial distribution and press Drop 300 balls on the Galton board.",
+   "devices": ["laptop"],
+   "added": "2026-12-07"
+  },
+  {
+   "id": "learn-tutor-notes",
+   "name": "Tutor and notes beside a lesson",
+   "area": "Study",
+   "guide": "Study",
+   "what": "Ask the tutor about the lesson you are reading (it draws, and goes past the syllabus when you ask), write your own notes beside it, and keep tutor answers in them with an Out of syllabus flag.",
+   "where": "Any Learn lesson, Tutor and notes at the top right, or Ask about this on a section or figure",
+   "try": "Open a Learn lesson, ask how its idea is used in engineering, then press Add to notes under the answer.",
+   "devices": ["laptop"],
+   "added": "2026-12-05",
+   "star": true
+  },
+  {
+   "id": "study-mastery",
+   "name": "Mastery map and Study now",
+   "area": "Study",
+   "guide": "Study",
+   "what": "Each unit of a subject in one row: done in class or not, Learn lessons and checks, bank questions done and hard, cards and how well you hold them, when you last practised, and how solid it is overall. Study now starts the one thing to do next and says why.",
+   "where": "A subject's Study, Practise now's head: Study now and Mastery",
+   "try": "Open Chemistry's Study, press Mastery to see your weakest units, then Study now.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-06",
+   "star": true
+  },
+  {
+   "id": "all-papers",
+   "name": "All papers",
+   "area": "Study",
+   "guide": "Study",
+   "what": "Every subject's papers in one place: the PDFs in Files and the ones printed onto a board, each once, with progress, markscheme and timed sittings, the ones you're working on first.",
+   "where": "Ctrl K All papers; the button on Exams; Every subject's papers on a bank's Papers tab",
+   "try": "Ctrl K All papers, then type a paper's name in Find.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-07"
+  },
+  {
+   "id": "study-joined",
+   "name": "Learn joined to the bank, cards and the Grapher",
+   "area": "Study",
+   "guide": "Study",
+   "what": "A Learn check you get wrong comes back with your other practice (Finals, Cram, Today, the iPad) and can become a card; a lesson shows its unit's bank questions and asks if you covered the unit in class; a Hard bank question or a missed Paper 1 drill item links its Learn lesson; lessons and the physics workbench open their curves in the Grapher.",
+   "where": "Any Learn lesson's checks and foot; Hard questions in the bank; Physics and Chemistry Paper 1 results; Physics workbench Graphs",
+   "try": "Get a Learn check wrong, press Make a card, then mark the lesson done and say the unit is covered in class.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-06"
   },
   {
    "id": "backup-online",
@@ -2465,11 +2818,9 @@
    "area": "Backup",
    "guide": "Backup",
    "what": "Saves versions of your data folder to a private GitHub repository, with your edits and Claude's kept as separate versions.",
-   "where": "Settings › Backup; the line at the foot of the sidebar",
-   "try": "Click the backup line at the bottom of the sidebar to back up right now.",
-   "devices": [
-    "laptop"
-   ],
+   "where": "Settings › Backup",
+   "try": "Open Settings › Backup and press Back up now.",
+   "devices": ["laptop"],
    "added": "2026-11-21",
    "open": {
     "kind": "place",
@@ -2485,17 +2836,15 @@
    "what": "Keeps this folder in step with the iPad through the hub on the G14, PDFs included; both work offline and conflicts keep both versions.",
    "where": "Settings › Sync",
    "try": "Change a task here and watch it appear on the iPad a few seconds later.",
-   "devices": [
-    "laptop",
-    "ipad"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
    "open": {
     "kind": "place",
     "place": "settings",
     "at": "sync"
    },
-   "star": true
+   "star": true,
+   "ipadAt": "Sources/Sync/SyncService.swift"
   },
   {
    "id": "backup-background",
@@ -2505,9 +2854,7 @@
    "what": "Lists what Nexus keeps running with no window open (sync, backup, calendars, Mail) and restarts anything that gets stuck.",
    "where": "Settings › Background",
    "try": "Open Settings › Background and check every service shows as running.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-11-21",
    "open": {
     "kind": "place",
@@ -2523,38 +2870,32 @@
    "what": "Send files, screenshots or links between laptop, iPad, iPhone and the G14, like AirDrop between your own devices.",
    "where": "Drop in the sidebar (under More on the iPhone); or right-click a file in Explorer › Send to › Nexus Drop",
    "try": "Copy a screenshot, open Drop and press Ctrl+V to send it to your iPad.",
-   "devices": [
-    "laptop",
-    "ipad",
-    "iphone"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-23",
    "open": {
     "kind": "place",
     "place": "drop"
    },
-   "star": true
+   "star": true,
+   "ipadAt": "Sources/Screens/DropView.swift"
   },
   {
    "id": "backup-phone-and-ipad",
    "name": "Phone and iPad together",
    "area": "Backup",
    "guide": "Backup",
-   "what": "Share the clipboard, ring your phone or laptop, and get phone notices when files arrive or a timer ends, like Phone Link.",
+   "what": "Share the clipboard, ring your phone or laptop, get phone notices when files arrive or a timer ends, continue the board or PDF open on the other device, put a photo from the iPhone on a board, and use the iPhone as a remote, like Phone Link.",
    "where": "Settings › Phone and iPad; on the phone Settings › Laptop",
    "try": "Turn on Share what I copy, copy text here, then use Paste from laptop on the phone.",
-   "devices": [
-    "laptop",
-    "ipad",
-    "iphone"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-12-01",
    "open": {
     "kind": "place",
     "place": "settings",
     "at": "phone"
    },
-   "star": true
+   "star": true,
+   "ipadAt": "Sources/Sync/DeviceLinkService.swift"
   },
   {
    "id": "backup-google-docs",
@@ -2564,27 +2905,25 @@
    "what": "Keeps a board text block and a Google Doc in step, comments and suggestions included, even with the computer off.",
    "where": "Settings › Sync › Google Docs › Connect; then a block's menu › Link to a Google Doc…",
    "try": "Open a typed block's menu and choose Make a Google Doc from this block.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-11-21"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-11-21",
+   "ipadAt": "README.md:70"
   },
   {
    "id": "calendars-connect",
    "name": "Google and school calendars",
    "area": "Calendars",
    "guide": "Calendars",
-   "what": "Shows your Google Calendar and school Outlook calendar side by side and lets you create, move and edit events.",
+   "what": "Shows your Google Calendar and school Outlook calendar side by side and lets you create, move and edit events; its week starts today, as the Planner's does.",
    "where": "Calendar; connect under Settings › Calendars",
    "try": "Open Settings › Calendars and connect Google, then press Sync at the top of the Calendar.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
    "open": {
     "kind": "place",
     "place": "calendar"
-   }
+   },
+   "ipadAt": "README.md:18"
   },
   {
    "id": "calendars-find-time",
@@ -2594,9 +2933,7 @@
    "what": "Lists free stretches of 30 minutes, an hour or two in the next week; one opens its day.",
    "where": "Calendar › Find time",
    "try": "Press Find time and open the first free hour this week.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-05",
    "open": {
     "kind": "place",
@@ -2611,15 +2948,14 @@
    "what": "Opens the Planner's task bank beside the calendar so you drag a task onto a day or time to plan it.",
    "where": "Calendar › Place tasks",
    "try": "Press Place tasks and drag a task onto tomorrow afternoon.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
    "open": {
     "kind": "place",
     "place": "calendar"
    },
-   "star": true
+   "star": true,
+   "ipadAt": "README.md:18"
   },
   {
    "id": "calendars-timetable",
@@ -2629,9 +2965,7 @@
    "what": "Type each class period once and your lessons show on school days in Today, the Planner and the Calendar as busy time.",
    "where": "Settings › Calendars, Timetable at the bottom",
    "try": "Add one class period with its days, time and room.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-11-21",
    "open": {
     "kind": "place",
@@ -2644,12 +2978,10 @@
    "name": "Study blocks on your calendar",
    "area": "Calendars",
    "guide": "Calendars",
-   "what": "Every task you plan at a time in the next two weeks appears as an event on your calendar, so your phone shows the plan.",
+   "what": "Every task you plan at a time in the next two weeks appears as an event on your calendar, so your phone shows the plan; the events carry no reminders of their own, since Nexus already reminds you.",
    "where": "Settings › Calendars, Study blocks",
    "try": "Turn on Study blocks, pick a calendar, then plan a task at a time and check your phone.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-04",
    "open": {
     "kind": "place",
@@ -2666,9 +2998,7 @@
    "what": "An event from today on has a button that plans a task the day before, in the event's subject.",
    "where": "An event's card in the Calendar › Prepare for it",
    "try": "Open an upcoming event and press Prepare for it.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-05"
   },
   {
@@ -2679,12 +3009,24 @@
    "what": "Your Gmail in Nexus: read, archive, star, reply, search, and make a task from an email that keeps a link back.",
    "where": "Mail; Home › Needs reply; connect with Mail › Connect Gmail",
    "try": "Open an email and press Make a task to turn it into a task.",
-   "devices": [
-    "laptop",
-    "ipad",
-    "iphone"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-12-02",
+   "open": {
+    "kind": "place",
+    "place": "mail"
+   },
+   "ipadAt": "Sources/Mail/MailView.swift"
+  },
+  {
+   "id": "mail-school-inbox",
+   "name": "School mail inside Mail",
+   "area": "Mail",
+   "guide": "Mail",
+   "what": "Your school's Outlook inbox listed in Mail (who, subject, first line, unread, files), read from Outlook on the web that Nexus keeps signed in.",
+   "where": "Mail › School mail",
+   "try": "Press School mail, sign in to Outlook once, then press Read now.",
+   "devices": ["laptop"],
+   "added": "2026-12-07",
    "open": {
     "kind": "place",
     "place": "mail"
@@ -2698,10 +3040,9 @@
    "what": "After Send a message waits a few seconds and the note offers Undo, which opens it again.",
    "where": "Mail › after pressing Send; Settings › Mail › Sending sets the delay",
    "try": "Send a test mail to yourself and press Undo in the note.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-12-05"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-12-05",
+   "ipadAt": "README.md:40"
   },
   {
    "id": "mail-send-later",
@@ -2711,10 +3052,9 @@
    "what": "Pick a time to send, or ask to be reminded if nobody replies; both can run on the G14 with the laptop closed.",
    "where": "Mail composer: the clock and bell beside Send; Scheduled list",
    "try": "Write a mail, press the clock beside Send and pick tomorrow morning.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-12-05"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-12-05",
+   "ipadAt": "README.md:40"
   },
   {
    "id": "mail-snooze",
@@ -2724,10 +3064,9 @@
    "what": "Takes a conversation out of the Inbox until a time you pick, then returns it unread at the top.",
    "where": "Mail: B on a conversation, or the clock on a row; Snoozed list",
    "try": "Select a mail and press B to snooze it until tonight.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-12-05"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-12-05",
+   "ipadAt": "README.md:40"
   },
   {
    "id": "mail-claude-reads",
@@ -2737,11 +3076,10 @@
    "what": "Claude sums up new mail in one line and suggests a task, event or key date to tick and Add; Suggest works on any mail.",
    "where": "Mail; turn on in Settings › Mail",
    "try": "Open a mail and press Suggest, then tick one suggestion and Add.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-12-02",
-   "star": true
+   "star": true,
+   "ipadAt": "README.md:39"
   },
   {
    "id": "mail-catch-me-up",
@@ -2751,9 +3089,7 @@
    "what": "On a conversation of three or more mails, Claude says where it stands and what it asks of you.",
    "where": "Mail › an open conversation › Catch me up",
    "try": "Open a long thread and press Catch me up.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-05"
   },
   {
@@ -2764,9 +3100,7 @@
    "what": "Say what a mail should say, or make what you wrote Shorter, Friendlier, More formal or fixed; you still press Send.",
    "where": "Mail composer › the sparkle button",
    "try": "In a reply press the sparkle and type: say yes, ask if 5:30 works.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-05",
    "star": true
   },
@@ -2778,10 +3112,9 @@
    "what": "Keep words you send again and again and drop them into any mail; {name} becomes the first name in To.",
    "where": "Mail composer › the cards button",
    "try": "Save a reply you often write as a template.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-12-05"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-12-05",
+   "ipadAt": "README.md:40"
   },
   {
    "id": "mail-search",
@@ -2791,12 +3124,9 @@
    "what": "Filter by Unread, Attachments and more, type a search as a sentence for Claude to turn into Gmail words, and save searches.",
    "where": "Mail › search box; the bookmark saves under Searches",
    "try": "Type a sentence like the redox set Ms Rao sent this week and press the sparkle.",
-   "devices": [
-    "laptop",
-    "ipad",
-    "iphone"
-   ],
-   "added": "2026-12-03"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-12-03",
+   "ipadAt": "Sources/Mail/MailView.swift"
   },
   {
    "id": "mail-invites",
@@ -2806,9 +3136,7 @@
    "what": "A mail with a calendar invitation shows what, when and where, and Add to my plan makes a task at that time.",
    "where": "Mail › an invitation mail › Add to my plan",
    "try": "Open an invitation mail and press Add to my plan.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-05"
   },
   {
@@ -2819,15 +3147,14 @@
    "what": "End-to-end encrypted chat with friends who use Nexus, with groups, replies, reactions, voice notes, photos and a safety number.",
    "where": "Inbox › Messages (own sidebar row while unread); join with a friend's invite",
    "try": "Press New chat and send a friend a message with a reaction.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-12-04",
    "open": {
     "kind": "place",
     "place": "messages"
    },
-   "star": true
+   "star": true,
+   "ipadAt": "README.md:43"
   },
   {
    "id": "messages-calls",
@@ -2837,11 +3164,62 @@
    "what": "Voice and video calls with shared mics, drawing on a shared screen, a joint focus timer and recording with live notes.",
    "where": "A chat's phone or camera button; call menu ⋯",
    "try": "Start a call, turn on Shared mics, and hold Space to talk.",
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-12-05",
+   "star": true,
+   "ipadAt": "README.md:43"
+  },
+  {
+   "id": "messages-play-together",
+   "name": "Listen and watch together in calls",
+   "area": "Messages",
+   "guide": "Messages",
+   "what": "Play songs or a video from your computer into a call: everyone hears and sees the same moment, anyone can pause or skip, each sets their own loudness.",
+   "where": "In a call: ⋯ › Listen together or Watch together",
+   "try": "In a call, pick ⋯ › Listen together and choose two songs, then skip to the second.",
    "devices": [
     "laptop"
    ],
-   "added": "2026-12-05",
-   "star": true
+   "added": "2026-12-06"
+  },
+  {
+   "id": "messages-call-whiteboard",
+   "name": "Whiteboard and pen in calls",
+   "area": "Messages",
+   "guide": "Messages",
+   "what": "Draw together on a whiteboard in any call, or with a pen right on a shared screen; save a board into the chat and reopen it later.",
+   "where": "In a call: ⋯ › Whiteboard; the pen beside the ink while a screen is shared",
+   "try": "In a call, open ⋯ › Whiteboard, draw, press Save, then Saved › Reopen.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-06"
+  },
+  {
+   "id": "messages-call-second-device",
+   "name": "Draw on a call from a second device",
+   "area": "Messages",
+   "guide": "Messages",
+   "what": "While a call runs on one device, another of yours joins only to draw: it sees the shared screen and the whiteboard, and its strokes reach everyone.",
+   "where": "On your other device during a call: Your call is on another device › Draw on it",
+   "try": "Start a call on the laptop, share your screen, then press Draw on it on your other device and draw.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-06"
+  },
+  {
+   "id": "messages-call-remote-control",
+   "name": "Remote control in calls",
+   "area": "Messages",
+   "guide": "Messages",
+   "what": "The person watching your shared screen can ask to control it, or you offer it; only after you allow it do their clicks and keys reach your computer, and Esc takes it back at once.",
+   "where": "In a one-to-one call while a whole screen is shared: Ask for control / Give control",
+   "try": "Share your whole screen in a call, press Give control, then Esc to take it back.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-06"
   },
   {
    "id": "messages-spaces",
@@ -2851,9 +3229,7 @@
    "what": "A space works like a Discord server with a #general channel and a Study room voice room you drop into.",
    "where": "Messages › New chat › Make it a space",
    "try": "Make a space with a friend and join its Study room.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-05"
   },
   {
@@ -2864,10 +3240,9 @@
    "what": "Send a poll, or a quiz for studying together where friends see the right answer and why after answering.",
    "where": "In a chat: + › A poll or quiz",
    "try": "Make a quiz with one right answer and an explanation.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-12-02"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-12-02",
+   "ipadAt": "README.md:43"
   },
   {
    "id": "messages-share-task",
@@ -2877,9 +3252,7 @@
    "what": "Send one of your tasks into a chat as a card; a friend can add it to their own tasks.",
    "where": "In a chat: + › One of your tasks",
    "try": "Share a task with a friend and ask them to press Add to my tasks.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-05"
   },
   {
@@ -2890,22 +3263,19 @@
    "what": "Messages sent after you turn it on are deleted from every device after a time, from 1 hour to 90 days.",
    "where": "The clock at the top of a chat",
    "try": "Turn on 1 hour disappearing messages in a test chat.",
-   "devices": [
-    "laptop"
-   ],
-   "added": "2026-12-05"
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-12-05",
+   "ipadAt": "README.md:43"
   },
   {
    "id": "friends-installer",
-   "name": "Nexus for friends",
-   "area": "Nexus for friends",
-   "guide": "Nexus for friends",
+   "name": "Community version",
+   "area": "Community version",
+   "guide": "Community version",
    "what": "Friends get their own empty Nexus, with a guide and a Claude interview about how they work; it never has your data.",
    "where": "Settings › Modules; Make Nexus yours",
    "try": "Open Settings › Modules and read what a friend can switch on.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-04",
    "open": {
     "kind": "place",
@@ -2916,28 +3286,105 @@
   {
    "id": "friends-report-problem",
    "name": "Report a problem",
-   "area": "Nexus for friends",
-   "guide": "Nexus for friends",
-   "what": "Sends what happened, with the version, recent errors and log end, to your From friends list, where Claude can fix it.",
+   "area": "Community version",
+   "guide": "Community version",
+   "what": "Sends a problem (with the version, recent errors and log end) or an idea, with a screenshot, to your From friends list, where Claude can fix it. Friends need no GitHub account: it goes to your G14, which files it with their name, and waits in their Nexus while the G14 is off.",
    "where": "The flag at the foot of the sidebar, or Ctrl K",
    "try": "Press Ctrl K, type report a problem, and look at what it would send.",
+   "devices": ["laptop"],
+   "added": "2026-12-05"
+  },
+  {
+   "id": "friends-module-review",
+   "name": "Safe review of friends' modules",
+   "area": "Community version",
+   "guide": "Community version",
+   "what": "Each module a friend shares is checked with no AI (protected files, packages, hidden or encoded text, text aimed at an AI, doing more than its card says), then Review has Claude read it with no tools before Try. Only friends you invited, and a stopped one needs Try anyway.",
+   "where": "Settings › Modules › From friends",
+   "try": "Open Settings › Modules and look at From friends: each shared module says what its card uses and what the check found.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-06"
+  },
+  {
+   "id": "friends-build-your-own",
+   "name": "Build your own, in plain sight",
+   "area": "Community version",
+   "guide": "Community version",
+   "what": "A friend sees how to build their own features and views from day one: a Build your own row in the sidebar, a step in the first-run guide that says what the 5 GB setup is and checks their free space, and a Start here step on Home.",
+   "where": "Friends' sidebar › Build your own; the first-run guide; Home › Start here",
+   "try": "In a friends' Nexus, press Build your own in the sidebar.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-06"
+  },
+  {
+   "id": "friends-other-devices",
+   "name": "Your other devices: their own hub, iPad and iPhone",
+   "area": "Community version",
+   "guide": "Community version",
+   "what": "A friend's own computer becomes their hub with one switch, so their iPad and iPhone sync with it (same Wi-Fi, or anywhere through Tailscale); step-by-step Sideloadly setup with the app file, and a prompt for any AI that never holds the hub's code.",
+   "where": "Friends' Settings › Your other devices; Home › Start here",
+   "try": "In a friends' Nexus, open Settings › Your other devices and switch on Share my Nexus with my other devices.",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "ipadAt": "Sources/Sync/SyncService.swift",
+   "added": "2026-12-06"
+  },
+  {
+   "id": "friends-bring-tasks",
+   "name": "Bring in tasks from another app",
+   "area": "Community version",
+   "guide": "Community version",
+   "what": "Turns a pasted list into tasks, one per line, read as capture reads it.",
+   "where": "Ctrl K › Bring in tasks from another app",
+   "try": "Paste three lines of to-dos and watch them become tasks.",
+   "devices": ["laptop"],
+   "added": "2026-12-05"
+  },
+  {
+   "id": "modules-everything",
+   "name": "Switch any feature on or off",
+   "area": "Community version",
+   "guide": "Community version",
+   "what": "Every feature outside the core (Study, Learn, the question bank, the tutor, Exams, subject tools, Time, Daily review, Recordings, Applications, Side income, Web and the accounts) is a module with a picture, switched on or off in one place; off, it leaves the sidebar, Ctrl K and every screen, and your files stay.",
+   "where": "Settings › Modules",
+   "try": "Switch Applications off, see it leave the sidebar, then open an old tab of it and press Switch on.",
    "devices": [
     "laptop"
    ],
    "added": "2026-12-05"
   },
   {
-   "id": "friends-bring-tasks",
-   "name": "Bring in tasks from another app",
-   "area": "Nexus for friends",
-   "guide": "Nexus for friends",
-   "what": "Turns a pasted list into tasks, one per line, read as capture reads it.",
-   "where": "Ctrl K › Bring in tasks from another app",
-   "try": "Paste three lines of to-dos and watch them become tasks.",
+   "id": "without-claude",
+   "name": "Nexus without Claude",
+   "area": "Community version",
+   "guide": "Community version",
+   "what": "For someone with no AI at all (no Claude, Gemini or ChatGPT): Nexus works as usual, buttons only an AI can do are hidden, and where the AI marks you mark it yourself (Economics Paper 1 against the markbands, evaluation drills against their four points). The guide asks your classes with a press each.",
+   "where": "Settings › Claude › No AI, or the first-start guide's Your AI step",
+   "try": "Pick No AI, write an Economics Paper 1 answer and press Mark it yourself, then Turn Claude on in the Claude panel to go back.",
    "devices": [
     "laptop"
    ],
    "added": "2026-12-05"
+  },
+  {
+   "id": "other-ais",
+   "name": "Gemini, ChatGPT or a local model instead of Claude",
+   "area": "Community version",
+   "guide": "Community version",
+   "what": "A friend with no Claude plan still gets every AI feature (marking, the tutor, the panel, sorting): Gemini with a free Google AI Studio key, ChatGPT through Sign in with ChatGPT (a Plus or Pro plan's own limits, no key), an OpenAI API key, or a model on their own computer. Each kind of job gets a fitting model: a quick one for sorting, a better one for marking and the tutor. When one runs out (a ChatGPT plan's limit, Gemini's free day), a second AI they set up answers instead, and Settings shows today's answers. Keys stay encrypted on their computer.",
+   "where": "The first-start guide's Your AI step (Which AI do you have?), or Settings › Claude › Nexus's AI",
+   "try": "In Settings › Claude pick Gemini, press Open Google AI Studio, paste the key and Use this key: Nexus asks Gemini a short question to check it.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-06"
   },
   {
    "id": "shortcuts-settings",
@@ -2947,16 +3394,14 @@
    "what": "Lists every key in Nexus with search; click a key to rebind it, with clashes shown in red.",
    "where": "Ctrl+/ opens Settings › Shortcuts",
    "try": "Press Ctrl+/ and rebind one key to something easier.",
-   "devices": [
-    "laptop",
-    "ipad"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-11-21",
    "open": {
     "kind": "place",
     "place": "settings",
     "at": "shortcuts"
-   }
+   },
+   "ipadAt": "Sources/Screens/ShortcutsView.swift"
   },
   {
    "id": "shortcuts-ctrl-k",
@@ -2966,10 +3411,336 @@
    "what": "Search or jump to anything in Nexus; press again to close.",
    "where": "Ctrl+K",
    "try": "Press Ctrl+K and type the name of a class or a screen.",
+   "devices": ["laptop"],
+   "added": "2026-11-21"
+  },
+  {
+   "id": "board-sit-it",
+   "name": "Sit a past paper on its board",
+   "area": "Notebooks and boards",
+   "guide": "Notebooks and boards",
+   "what": "A timed sitting on a paper's board: the clock runs from the cover time, the markscheme stays shut until you finish, then Mark it scores each question.",
+   "where": "A past paper's board › Sit it",
+   "try": "Open a past paper's board, press Sit it, write an answer, then Finish and Mark it.",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "added": "2026-12-06",
+   "ipadAt": "README.md:13"
+  },
+  {
+   "id": "board-shapes",
+   "name": "Shapes: line, arrow, box, oval",
+   "area": "Notebooks and boards",
+   "guide": "Notebooks and boards",
+   "what": "Drag out a straight line, an arrow, a box or an oval as ink in your pen's colour; Shift keeps it square, round or at 45°.",
+   "where": "A board › Shapes (S)",
+   "try": "Press S on a board, pick Arrow and drag.",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "added": "2026-12-06",
+   "ipadAt": "README.md:69"
+  },
+  {
+   "id": "board-type-diagram",
+   "name": "Type a diagram",
+   "area": "Notebooks and boards",
+   "guide": "Notebooks and boards",
+   "what": "A few typed lines become hand-drawn boxes, ovals, diamonds and labelled arrows, laid out for you; one Undo takes it away.",
+   "where": "A board › Shapes › Type a diagram…",
+   "try": "Type \"Reactants -> (Transition state) -> Products: gives out heat\" and press Draw it.",
    "devices": [
     "laptop"
    ],
-   "added": "2026-11-21"
+   "added": "2026-12-06"
+  },
+  {
+   "id": "board-zoom-chip",
+   "name": "Zoom chip and Fit width",
+   "area": "Notebooks and boards",
+   "guide": "Notebooks and boards",
+   "what": "The zoom in a board's corner: 100%, Fit width (the page in view as wide as the window) and Fit all.",
+   "where": "A board, bottom left; Ctrl+Shift+1 fits the width",
+   "try": "Open a printout's board and press Ctrl+Shift+1.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-06"
+  },
+  {
+   "id": "tutor-answer-redrawn",
+   "name": "A tutor answer left mid-way is drawn later",
+   "area": "The tutor",
+   "guide": "The tutor",
+   "what": "Leave a board while the tutor is still answering and the answer is drawn when you open that board again, without asking Claude again.",
+   "where": "Any board with the tutor",
+   "try": "Ask the tutor something, switch away before it finishes, then open the board again.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-06"
+  },
+  {
+   "id": "tutor-hand",
+   "name": "The tutor's hand",
+   "area": "The tutor",
+   "guide": "The tutor",
+   "what": "An arrow over the board that follows the tutor's pen as it writes and glides to whatever it is talking about.",
+   "where": "Any board's tutor, while it explains",
+   "try": "Ask the tutor to solve an equation and watch the arrow.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-06"
+  },
+  {
+   "id": "tutor-weak-spots",
+   "name": "Tutor knows your weak spots",
+   "area": "The tutor",
+   "guide": "The tutor",
+   "what": "The tutor is told your Hard and Review-later questions, the Learn checks you got wrong and the flashcards you keep forgetting, and slows down there.",
+   "where": "The tutor panel on a subject's board (the line \"Knows your N weak spots\")",
+   "try": "Mark a bank question Hard, then ask the tutor about that topic.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-06"
+  },
+  {
+   "id": "tutor-your-class",
+   "name": "Explains the way your class does",
+   "area": "The tutor",
+   "guide": "The tutor",
+   "what": "Filing a recorded class teaches the tutor how the subject is taught; it explains that way, notebook boards included.",
+   "where": "Recordings › file a class; the tutor panel says so",
+   "try": "File a recorded class, then open the tutor on that subject's board.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-06"
+  },
+  {
+   "id": "tutor-like-teacher",
+   "name": "Like my teacher",
+   "area": "The tutor",
+   "guide": "The tutor",
+   "what": "A tutor mode that answers the way your teacher would, learnt from what they said in your recorded classes.",
+   "where": "The \"Like <teacher>\" chip in the tutor panel",
+   "try": "Switch on Like my teacher and ask about something from that class.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-06"
+  },
+  {
+   "id": "tutor-extras-module",
+   "name": "Tutor extras switches",
+   "area": "The tutor",
+   "guide": "The tutor",
+   "what": "Turn each of the tutor's extras on or off: learning from recorded classes, Like my teacher, weak spots, its hand and Demos.",
+   "where": "Settings › Modules › Tutor extras",
+   "try": "Switch Demos off and see the shapes button go from the tutor panel.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-06"
+  },
+  {
+   "id": "tutor-dont-learn",
+   "name": "Don't learn from someone",
+   "area": "The tutor",
+   "guide": "The tutor",
+   "what": "Keep a person's recordings (or one recording) out of what the tutor learns from: Like my teacher and the teaching notes skip them; the recordings stay.",
+   "where": "A recording's ⋯ menu, Never learn from <name>; the list in Settings › Recordings",
+   "try": "Open a class recording, pick Never learn from its teacher, and see the line under its title.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-08"
+  },
+  {
+   "id": "storage-cleanup",
+   "name": "Storage clean-up",
+   "area": "Storage clean-up",
+   "guide": "Storage clean-up",
+   "what": "See what fills your computer, sorted by how safe it is to clear; ticked things wait in a holding folder with Undo until you delete them for good.",
+   "where": "Ctrl K › Storage clean-up",
+   "try": "Press Scan, open Safe to clear, tick your temp files and press Move to holding.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-07",
+   "open": {
+    "kind": "storage"
+   }
+  },
+  {
+   "id": "storage-map",
+   "name": "Space map: Orbit and Boxes",
+   "area": "Storage clean-up",
+   "guide": "Storage clean-up",
+   "what": "See your drive as a 3D planet with folder rings (Orbit) or a fast box map (Boxes), coloured by type, age or how safe it is to clear; click to go in, open, show in Explorer or tick.",
+   "where": "Storage clean-up, the map under Scan",
+   "try": "After a scan, switch to Orbit, click the biggest ring segment, then press Clean-up.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-07",
+   "open": {
+    "kind": "storage"
+   }
+  },
+  {
+   "id": "storage-drives",
+   "name": "SD cards and USB drives",
+   "area": "Storage clean-up",
+   "guide": "Storage clean-up",
+   "what": "Move files you rarely use to an SD card or USB drive, checked byte for byte, and find them later even while the drive is unplugged.",
+   "where": "Storage clean-up › Drives",
+   "try": "Plug in a USB drive, press Remember this drive, then type a file name in Find.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-07",
+   "open": {
+    "kind": "storage"
+   }
+  },
+  {
+   "id": "make-artifact",
+   "name": "Make an artifact",
+   "area": "Finding your way",
+   "guide": "Tabs and the path bar",
+   "what": "Any page as a claude.ai artifact to share with friends: a snapshot of how it looks now, with no progress, storage or links back into Nexus; pressing it again updates the same artifact.",
+   "where": "A tab's right-click menu › Make an artifact, or Ctrl K › Make an artifact of this page",
+   "try": "Right-click the Today tab, choose Make an artifact, then press Open on the toast.",
+   "devices": ["laptop"],
+   "added": "2026-12-07"
+  },
+  {
+   "id": "habits",
+   "name": "Habits",
+   "area": "Habits",
+   "guide": "Habits",
+   "what": "Simple daily habits with streaks and goals: tick, count glasses or minutes, a rest day that keeps the streak, habits a few times a week, and ones to stay off.",
+   "where": "Habits (sidebar, Ctrl K)",
+   "try": "Open Habits, add Drink water from the starters, and press its ring three times.",
+   "devices": ["laptop"],
+   "added": "2026-12-07",
+   "open": {
+    "kind": "habits"
+   }
+  },
+  {
+   "id": "habits-sleep-study",
+   "name": "Sleep beside study",
+   "area": "Habits",
+   "guide": "Habits",
+   "what": "Each night's sleep next to that day's study hours for the last two weeks, from the timer, Apple Health on the iPhone, or typed in.",
+   "where": "Habits › Sleep and study",
+   "try": "Press Log last night, type 23:30 and 7:15, and see the bar beside today's study.",
+   "devices": ["laptop"],
+   "added": "2026-12-07",
+   "open": {
+    "kind": "habits"
+   }
+  },
+  {
+   "id": "weekly-report-card",
+   "name": "Weekly report card",
+   "area": "Habits",
+   "guide": "Habits",
+   "what": "Every Sunday: hours per subject against last week, mastery gained, the grades trend, habits kept, average sleep and what slipped.",
+   "where": "Weekly review (and a card on Home from Saturday)",
+   "try": "Open the Weekly review and read the report card at the top.",
+   "devices": ["laptop"],
+   "added": "2026-12-07",
+   "open": {
+    "kind": "review"
+   }
+  },
+  {
+   "id": "evening-checkin",
+   "name": "Evening check-in",
+   "area": "Habits",
+   "guide": "Habits",
+   "what": "An optional talk at the end of the day: a few questions about what you did, answered by voice or typing; it writes the day's journal note and ticks the habits you mention.",
+   "where": "Shut down the day › Check in",
+   "try": "Open Shut down the day, press Check in and answer by voice.",
+   "devices": ["laptop"],
+   "added": "2026-12-07",
+   "open": {
+    "kind": "shutdown"
+   }
+  },
+  {
+   "id": "capture-sort-it",
+   "name": "Capture anything (Sort it)",
+   "area": "Capture, plan, do",
+   "guide": "Capture: type it the way you would say it",
+   "what": "Paste or drop a photo, or say or type anything, press Sort it, and Nexus files it: a task, an idea, a class's files or the Brain, with one Undo.",
+   "where": "Capture (N) › Sort it, Alt+S",
+   "try": "Paste a photo of a handout into Capture and press Enter.",
+   "devices": ["laptop"],
+   "added": "2026-12-07"
+  },
+  {
+   "id": "desk-card",
+   "name": "Desk card",
+   "area": "Capture, plan, do",
+   "guide": "Track your time",
+   "what": "A small card on your desktop, under your windows: the running timer with Stop, today's classes with the one now lit, the next deadline and the finals countdown, without opening Nexus.",
+   "where": "Your desktop (Settings › Notifications and capture › Desk card on the desktop)",
+   "try": "Start a timer on a task, then show the desktop (Win+D) and stop it from the card.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-07",
+   "open": {
+    "kind": "place",
+    "place": "settings",
+    "at": "notify"
+   }
+  },
+  {
+   "id": "tutor-backup",
+   "name": "Backup tutor on this computer",
+   "area": "The tutor",
+   "guide": "The tutor",
+   "what": "When your Claude limit or credits run out, or you are offline, the local model answers the tutor instead and the panel says so.",
+   "where": "The tutor panel; Settings › Claude › Tutor",
+   "try": "With Ollama running, ask the tutor a question while offline: the answer comes marked Local.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-07",
+   "open": {
+    "kind": "place",
+    "place": "settings",
+    "at": "claude"
+   }
+  },
+  {
+   "id": "customize-local",
+   "name": "Small changes on this computer",
+   "area": "Customize",
+   "guide": "Customize",
+   "what": "Customize's On this computer has the local model make a small change (a label, a colour, a setting), free and offline, with the same checks, preview and Keep; Try again hands what it can't do to Claude.",
+   "where": "Customize › Ask › On this computer",
+   "try": "Press Ctrl+Shift+., click a button's label, ask to rename it, then On this computer.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-07",
+   "open": {
+    "kind": "place",
+    "place": "customize"
+   }
   }
- ]
+]
 }

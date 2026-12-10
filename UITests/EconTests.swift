@@ -240,7 +240,9 @@ final class EconTests: XCTestCase {
         let hide = app.keyboards.buttons["Hide keyboard"].firstMatch
         // a tap at its middle: XCUITest can't "scroll to visible" a keyboard key (train 3 run 6, kAXErrorCannotComplete)
         if hide.exists { hide.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(1) }
-        let undo = app.buttons["Undo"].firstMatch
+        // the bar's Undo, in the app's own window: the keyboard's window has an Undo key too (train 8 run 3: firstMatch was that
+        // key, y 930 below an 834-high screen, after the bar had gone)
+        let undo = app.windows.element(boundBy: 0).buttons["Undo"].firstMatch
         XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo after fixing a score")
         // train 4 run 14: the bar read y 930 on an 834-high screen (still riding above a keyboard going away): wait for it to land
         var settle = 0
@@ -251,8 +253,11 @@ final class EconTests: XCTestCase {
         }
         // train 5 run 1: still y 930 after 6 s on a slow simulator: tap where it sits when it's on screen, else wait once more
         if !undo.isHittable { sleep(4) }
+        // train 8 run 1: the bar's foot (y 1015) ran past app.frame, so this fell to undo.tap(), which can't scroll a bar into view:
+        // tap near its top whenever its top is on screen
+        let bottom = max(app.frame.maxY, app.windows.firstMatch.frame.maxY)
         let uf = undo.frame
-        if uf.maxY <= app.frame.maxY && uf.minY >= 0 { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: uf.midX, dy: uf.midY)).tap() } else { undo.tap() }
+        if uf.minY >= 0 && uf.minY < bottom - 12 { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: uf.midX, dy: uf.minY + min(18, uf.height / 2))).tap() } else { undo.tap() }
         XCTAssertTrue(el("gr-fixed").waitForNonExistence(timeout: 10), "Undo left the fix on")
         tap("gr-hide", "no Hide it", in: list)
         XCTAssertTrue(el("gr-hidden").waitForExistence(timeout: 10), "no word of a hidden item")

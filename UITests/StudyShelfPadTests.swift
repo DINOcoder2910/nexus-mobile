@@ -1,4 +1,4 @@
-// covers: Sources/Study/StudyShelf.swift, Sources/Study/StudyPage.swift, Sources/English/EnglishViews.swift, Sources/Study/EconPaper1.swift
+// covers: Sources/Study/StudyShelf.swift, Sources/Study/StartStudy.swift, Sources/Shell/SidebarLayoutModel.swift, Sources/Study/StudyPage.swift, Sources/English/EnglishViews.swift, Sources/Study/EconPaper1.swift
 import XCTest
 
 /// A subject's Study page opens with its own tools by when you'd use them: Learn, Practise, Write and Exam, in that order, each
@@ -60,14 +60,68 @@ final class StudyShelfPadTests: XCTestCase {
         sleep(1)
     }
 
+    /// Scrolls the Study page until what has this id is in the tree and on screen: the launcher sits above the groups now, so
+    /// Practise, Write and Exam start below the screen, where a List makes no rows (train 8 run 2). Drags held, from the lowest
+    /// (or highest, going up) group header or launcher control on screen, never from `app`'s own points.
+    func reveal(_ id: String, _ why: String, up: Bool = false) {
+        let e = el(id)
+        let marks: [String] = ["start-studying", "shelf-find", "shelf-all", "shelf-learn", "shelf-practise", "shelf-write", "shelf-exam"]
+        for _ in 0..<8 {
+            if e.exists && e.isHittable { break }
+            var seen: [XCUIElement] = []
+            for m in marks { let x = el(m); if x.exists && x.isHittable { seen.append(x) } }
+            seen.sort { (p: XCUIElement, q: XCUIElement) -> Bool in p.frame.midY < q.frame.midY }
+            guard let from = up ? seen.first : seen.last else { break }
+            let start = from.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            let dy: CGFloat = up ? 260 : -260
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: dy)), withVelocity: .default, thenHoldForDuration: 0.2)
+            sleep(1)
+        }
+        XCTAssertTrue(e.exists, why)
+    }
+
+    /// The top of a subject's Study is a launcher (the laptop's Dec 9 Study): Start studying, the pinned tools, Find a tool and
+    /// All tools; Start studying starts a focus timer on the subject and opens its block, most pressing step first.
+    func testLauncherFindsAToolAndStartsABlock() {
+        launch(["-NexusTestEcon", "-NexusClaudeDemo"])
+        openStudy("study-page-economics-hl")
+        XCTAssertTrue(el("start-studying").waitForExistence(timeout: 10), "no Start studying at the top of Study")
+        XCTAssertTrue(el("pin-learn").exists, "the first tool of Learn is pinned when none is set")
+        XCTAssertTrue(el("shelf-find").exists, "no Find a tool")
+        // All tools folds the shelf away (open in the tests; folded is how it starts for him)
+        el("shelf-all").tap()
+        XCTAssertTrue(el("shelf-learn").waitForNonExistence(timeout: 5), "All tools didn't fold the shelf")
+        shot("pad-study-launcher")
+        tap("start-studying", "no Start studying", until: el("block-lede"))
+        XCTAssertTrue(el("block-lede").waitForExistence(timeout: 15), "the block didn't open")
+        XCTAssertTrue(el("block-clock").waitForExistence(timeout: 10), "Start studying didn't start the timer")
+        shot("pad-study-block")
+        // back on the launcher: Find a tool (typed last, so the keyboard covers nothing still to tap)
+        let bar = app.navigationBars.matching(NSPredicate(format: "identifier BEGINSWITH 'Studying' OR identifier BEGINSWITH 'Start studying'")).firstMatch
+        let backButton = bar.exists ? bar.buttons.firstMatch : app.navigationBars.buttons.element(boundBy: 0)
+        backButton.tap()
+        let find = el("shelf-find")
+        XCTAssertTrue(find.waitForExistence(timeout: 10), "no Find a tool after the block")
+        find.tap()
+        find.typeText("diagr")
+        XCTAssertTrue(el("found-econ-diagrams").waitForExistence(timeout: 5), "Find a tool didn't find Diagrams")
+        shot("pad-study-launcher-find")
+    }
+
     func testSpanishToolsByWhenYouUseThem() {
         launch(["-NexusSpanishDemo"])
         openStudy("study-page-spanish-ab")
-        for g in ["shelf-practise", "shelf-write", "shelf-exam"] { XCTAssertTrue(el(g).exists, "no \(g)") }
-        XCTAssertLessThan(el("shelf-learn").frame.minY, el("shelf-practise").frame.minY, "Learn comes before Practise")
-        XCTAssertLessThan(el("shelf-practise").frame.minY, el("shelf-write").frame.minY, "Practise comes before Write")
-        XCTAssertTrue(el("study-es-types").isHittable, "Text types is on screen, under Learn")
+        reveal("study-es-types", "Text types is under Learn")
         shot("pad-shelf-spanish")
+        // the groups in order, going down the page: each below the one before while both are on screen
+        var prev = "shelf-learn"
+        for g in ["shelf-practise", "shelf-write", "shelf-exam"] {
+            reveal(g, "no \(g)")
+            let a = el(prev)
+            if a.exists && a.isHittable { XCTAssertLessThan(a.frame.minY, el(g).frame.minY, "\(prev) comes before \(g)") }
+            prev = g
+        }
+        reveal("study-es-types", "Text types is gone going back up", up: true)
         let types = app.navigationBars["Text types"].firstMatch
         tap("study-es-types", "no Text types", until: types)
         XCTAssertTrue(types.waitForExistence(timeout: 10), "Text types didn't open")
@@ -77,9 +131,11 @@ final class StudyShelfPadTests: XCTestCase {
     func testEconomicsToolsByWhenYouUseThem() {
         launch(["-NexusTestEcon", "-NexusClaudeDemo"])
         openStudy("study-page-economics-hl")
-        XCTAssertTrue(el("study-econ-terms").isHittable, "Key terms under Learn")
-        XCTAssertTrue(el("study-econ-diagrams").exists && el("study-econ").exists, "Diagrams under Practise, Paper 1 under Write")
+        reveal("study-econ-terms", "Key terms under Learn")
+        reveal("study-econ-diagrams", "Diagrams under Practise")
         shot("pad-shelf-econ")
+        reveal("study-econ", "Paper 1 under Write")
+        reveal("study-econ-diagrams", "Diagrams is gone going back up", up: true)
         let econ = app.navigationBars["Economics"].firstMatch
         tap("study-econ-diagrams", "no Diagrams", until: econ)
         XCTAssertTrue(econ.waitForExistence(timeout: 10), "Economics didn't open")
