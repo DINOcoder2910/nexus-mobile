@@ -31,7 +31,8 @@ struct PhoneLauncherGrid: View {
     @State private var timer = TimeTracker.shared
     @AppStorage("launcherHidden") private var hiddenRaw = ""
 
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: 4)
+    /// about four across on the iPhone, more on the iPad
+    private let columns = [GridItem(.adaptive(minimum: 72, maximum: 120), spacing: 10, alignment: .top)]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
