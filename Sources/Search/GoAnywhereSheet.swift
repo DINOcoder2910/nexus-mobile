@@ -322,6 +322,7 @@ struct GoAnywhereSheet: View {
         place("ideas", "Ideas", "lightbulb", .ideas)
         place("time", "Time", "timer", .time, sub: "tracked time")
         if s.isDataFolder { place("habits", "Habits", "leaf", .habits, sub: "streaks and goals, sleep beside study") }
+        if s.isDataFolder { place("money", "Money", "indianrupeesign.circle", .money, sub: "what to do now, every money stream") }
         place("youtube", "YouTube", "play.rectangle", .youtube)
         place("browser", "Browser", "globe", .browser, sub: "class spaces, bookmarks, Read later")
         place("search-boards", "Search boards", "magnifyingglass", .boardSearch, key: "app.notebooks", sub: "handwriting, typed words, PDFs")

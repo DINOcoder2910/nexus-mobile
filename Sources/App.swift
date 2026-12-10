@@ -217,6 +217,8 @@ enum Screen: Hashable {
     case exams
     /// Habits: a few habits for a healthy day, streaks and goals, sleep beside the hours studied (Sources/Habits; backend habits.rs)
     case habits
+    /// Money › What to do now: every money stream, its next step, captures to weigh (Sources/Money; backend money.rs)
+    case money
     /// A class's Learn (Sources/Learn) at a place: "" the course map, "unit:<code>" a unit's lessons, a lesson's id (Go anywhere's lessons)
     case learn(String, String)
 }
@@ -459,6 +461,7 @@ struct RootView: View {
         case "mail": screen = .mail
         case "youtube": screen = .youtube
         case "habits": screen = .habits
+        case "money": screen = .money
         case "browser": screen = .browser
         case "messages": screen = .messages
         case "devices":
@@ -701,6 +704,7 @@ struct RootView: View {
         case .courses: return "Courses beyond IB (university courses)"
         case .exams: return "Exams (each subject's finals paper, day and time)"
         case .habits: return "Habits (streaks and goals, sleep beside study, habits/)"
+        case .money: return "Money (what to do now, every money stream, Money ideas streams.yaml)"
         case .learn(let id, let at): return (store.workstream(id).map { "\($0.name)'s Learn course" } ?? id) + (at.isEmpty ? "" : ", at \(at)")
         }
     }
@@ -842,6 +846,7 @@ struct RootView: View {
             case .courses: CoursesView()
             case .exams: ExamsView()
             case .habits: HabitsView()
+            case .money: MoneyView()
             case .learn(let id, let at):
                 if let w = store.workstream(id) { LearnView(workstream: w, at: at) } else { ContentUnavailableView("No such class", systemImage: "graduationcap") }
             }
