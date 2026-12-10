@@ -360,6 +360,7 @@ struct Sidebar: View {
             if s.isDataFolder {
                 out.append(.init(id: "claude", screen: .claude, title: "Claude", icon: "sparkles", count: ClaudeChatSession.shared.conversation("main").pendingCount, ax: "sidebar-claude"))
                 out.append(.init(id: "habits", screen: .habits, title: "Habits", icon: "leaf", count: nil, ax: "sidebar-habits"))
+                out.append(.init(id: "notices", screen: .notices, title: "Notifications", icon: "bell", count: nil, ax: "sidebar-notices"))
             }
         }
         let order = layoutModel.layout.ordered(out.map(\.id))
@@ -1007,6 +1008,7 @@ struct Sidebar: View {
         let s = store.snapshot
         var items: [SidebarIcon] = []
         if s.isDataFolder { items.append(.init(screen: .claude, title: "Claude", icon: "sparkles", id: "sidebar-claude")) }
+        if s.isDataFolder { items.append(.init(screen: .notices, title: "Notifications", icon: "bell", id: "sidebar-notices")) }
         items.append(.init(screen: .ideas, title: "Ideas", icon: "lightbulb"))
         items.append(.init(screen: .youtube, title: "YouTube", icon: "play.rectangle", id: "sidebar-youtube"))
         if s.isDataFolder { items.append(.init(screen: .browser, title: "Browser", icon: "globe", id: "sidebar-browser")) }

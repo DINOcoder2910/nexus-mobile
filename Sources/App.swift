@@ -219,6 +219,8 @@ enum Screen: Hashable {
     case habits
     /// A class's Learn (Sources/Learn) at a place: "" the course map, "unit:<code>" a unit's lessons, a lesson's id (Go anywhere's lessons)
     case learn(String, String)
+    /// Notifications: the focus mode and the modes, Claude's sweep and what Claude did on its own, with Undo (Sources/Notices)
+    case notices
 }
 
 /// The shell: the sidebar on the left (where you go), the screen on the right, and the task panel, add sheet and undo bar over both.
@@ -459,6 +461,7 @@ struct RootView: View {
         case "mail": screen = .mail
         case "youtube": screen = .youtube
         case "habits": screen = .habits
+        case "notices": screen = .notices
         case "browser": screen = .browser
         case "messages": screen = .messages
         case "devices":
@@ -701,6 +704,7 @@ struct RootView: View {
         case .courses: return "Courses beyond IB (university courses)"
         case .exams: return "Exams (each subject's finals paper, day and time)"
         case .habits: return "Habits (streaks and goals, sleep beside study, habits/)"
+        case .notices: return "Notifications (focus modes, Claude's sweep and what Claude did on its own: focus/, claude/did, claude/sweep)"
         case .learn(let id, let at): return (store.workstream(id).map { "\($0.name)'s Learn course" } ?? id) + (at.isEmpty ? "" : ", at \(at)")
         }
     }
@@ -842,6 +846,7 @@ struct RootView: View {
             case .courses: CoursesView()
             case .exams: ExamsView()
             case .habits: HabitsView()
+            case .notices: NoticesScreen()
             case .learn(let id, let at):
                 if let w = store.workstream(id) { LearnView(workstream: w, at: at) } else { ContentUnavailableView("No such class", systemImage: "graduationcap") }
             }
