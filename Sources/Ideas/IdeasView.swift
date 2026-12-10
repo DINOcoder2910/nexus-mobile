@@ -18,6 +18,8 @@ struct IdeasView: View {
     @State private var tab = "ideas"
     /// The idea asked for from elsewhere (the one box, a nexus://idea link): scrolled to and lit for a moment.
     @State private var lit: String?
+    /// Tidy up (TidyView): the review of Roadmap against the feature cards and decisions, as a sheet
+    @State private var tidy = false
 
     var body: some View {
         Group {
@@ -96,6 +98,9 @@ struct IdeasView: View {
                     Button { model.sort() } label: { Label("Sort now", systemImage: "sparkles") }
                         .buttonStyle(.bordered).controlSize(.small)
                         .disabled(model.sorting || g.waiting.isEmpty || model.error != nil)
+                    Button { tidy = true } label: { Label("Tidy up", systemImage: "checklist") }
+                        .buttonStyle(.bordered).controlSize(.small)
+                        .accessibilityIdentifier("ideas-tidy")
                     ClaudeModeChip(small: true)
                 }
                 if let e = model.error { Text(e).font(.nx(.callout)).foregroundStyle(Theme.late) }
@@ -120,6 +125,7 @@ struct IdeasView: View {
         .listStyle(.insetGrouped)
         .textCase(nil)
         .navigationTitle("Ideas")
+        .sheet(isPresented: $tidy) { NavigationStack { TidyView(list: "ideas") { model.load() } } }
         .searchable(text: $find, prompt: "Find an idea")
         .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
         .task {

@@ -228,6 +228,6 @@ final class IdeasModel {
         ] + (suggestSeed ? [
             ask("sg1", "Build the iPad half in the same thread", [("status", "suggested"), ("why", "Dec 9-10: two iPad halves were missed until he asked"), ("rule", "memory")]),
             ask("sg2", "Open Today from what it showed last", [("status", "suggested"), ("why", "Performance: Today's p95 was 900 ms against a 300 ms budget")]),
-        ] : [])
+        ] : []) + (TidyView.seed ? [ask("rq8", "A phone as a remote for the laptop", [("status", "asked")])] : [])
     }
 }
