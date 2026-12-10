@@ -112,6 +112,18 @@ class RecordingsTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Summary"].firstMatch.waitForExistence(timeout: 15) || accept.waitForExistence(timeout: 5), "the meeting's review didn't open")
         sleep(1)
         shot("rec-5-meeting-review")
+        // Capture for this meeting (Dec 10 2026): a photo, a scan or a line, sorted by Claude and kept with the meeting's notes
+        let capture = app.buttons["rec-capture"].firstMatch
+        XCTAssertTrue(capture.waitForExistence(timeout: 5), "no Capture on the meeting's page")
+        capture.tap()
+        let field = app.descendants(matching: .any)["sortit-field"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "Capture didn't open the capture sheet")
+        XCTAssertTrue(app.descendants(matching: .any)["sortit-meeting"].firstMatch.exists, "the sheet doesn't say it is kept with the meeting")
+        field.tap()
+        field.typeText("her checklist for the portfolio")
+        shot("rec-5a-meeting-capture")
+        app.buttons["Cancel"].firstMatch.tap()
+        sleep(1)
         // Waiting on others: what Ms Rivera promised, offered unticked; tick it to wait on her
         let promise = app.buttons["rec-wait-take-0"].firstMatch
         reveal(promise, 12)

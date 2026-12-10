@@ -235,6 +235,8 @@ struct RecordingPage: View {
     @State private var update: JSONValue?
     @State private var filedReading: JSONValue?
     @State private var canUpdate = false
+    /// Capture for this meeting or class (Dec 10 2026): a photo, a scan or a line, sorted by Claude and kept with its notes
+    @State private var capturing = false
 
     private var folder: URL { store.folder.appendingPathComponent(path) }
 
@@ -267,6 +269,15 @@ struct RecordingPage: View {
         }
         .navigationTitle(meta?.title ?? "Recording")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button { capturing = true } label: { Label("Capture", systemImage: "camera.viewfinder") }
+                    .accessibilityIdentifier("rec-capture")
+            }
+        }
+        .sheet(isPresented: $capturing, onDismiss: { load() }) {
+            SortItSheet(recording: path, recordingTitle: meta?.title ?? "Recording")
+        }
         .onAppear { load(); if let at = startAt { seek(at) } }
         .task(id: "\(path)|\(meta?.kind == .lesson)") {
             guard meta?.kind == .lesson else { return }
