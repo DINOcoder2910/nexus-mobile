@@ -152,6 +152,8 @@ final class WindowRouter {
     var focusIdeas = false
     /// The quick page is asked for (the Action button's "Open the Nexus quick page").
     var quick = false
+    /// Go (the launch grid) is asked for (the Go control in Control Center or on the Action button, the "Open Nexus Go" shortcut).
+    var go = false
     /// Capture anything is asked for (the "Capture anything in Nexus" shortcut), on the camera.
     var sortIt = false
     /// A `nexus://` link tapped inside the app (a task's From, an event's subject, "Open it" on a reply): opened as the system's
@@ -221,6 +223,8 @@ enum Screen: Hashable {
     case learn(String, String)
     /// Notifications: the focus mode and the modes, Claude's sweep and what Claude did on its own, with Undo (Sources/Notices)
     case notices
+    /// Go: the iPhone's launch grid (Sources/Screens/PhoneLauncher.swift; nexus://go, the Go widget)
+    case launcher
 }
 
 /// The shell: the sidebar on the left (where you go), the screen on the right, and the task panel, add sheet and undo bar over both.
@@ -355,6 +359,7 @@ struct RootView: View {
         .onChange(of: router.addSheet) { _, _ in answerRouter() }
         .onChange(of: router.ideas) { _, _ in answerRouter() }
         .onChange(of: router.quick) { _, _ in answerRouter() }
+        .onChange(of: router.go) { _, _ in answerRouter() }
         .onChange(of: router.sortIt) { _, _ in answerRouter() }
         .onChange(of: router.link) { _, _ in answerRouter() }
         // the quick page (the Action button), over everything; recording shows its bar on every screen
@@ -464,11 +469,26 @@ struct RootView: View {
         case "notices": screen = .notices
         case "browser": screen = .browser
         case "messages": screen = .messages
+        // Go and its widget's tiles: nexus://go, capture, add, say, search, a place (NexusCore Launcher.link)
+        case let host? where Launcher.link(host) != nil: launch(Launcher.link(host)!)
         case "devices":
             Task { @MainActor in
                 if let words = await DeviceLinkService.shared.open(url) { store.toast = .init(message: words) }
             }
         default: break
+        }
+    }
+
+    /// What a Go link asks for (the Go widget's tiles, nexus://go): a sheet at once, or a screen.
+    private func launch(_ link: Launcher.Link) {
+        let writable = store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil
+        switch link {
+        case .launcher: screen = .launcher
+        case .capture: if writable { store.sortIt = .init(camera: true) }
+        case .task: if writable { store.capture = .init(workstream: nil, parent: nil, plan: nil) }
+        case .sayIt: if writable { store.sayIt = true }
+        case .search: store.goAnywhere = true
+        case .place(let id): if let s = PhoneLauncherGrid.screen(id) { screen = s }
         }
     }
 
@@ -706,6 +726,7 @@ struct RootView: View {
         case .habits: return "Habits (streaks and goals, sleep beside study, habits/)"
         case .notices: return "Notifications (focus modes, Claude's sweep and what Claude did on its own: focus/, claude/did, claude/sweep)"
         case .learn(let id, let at): return (store.workstream(id).map { "\($0.name)'s Learn course" } ?? id) + (at.isEmpty ? "" : ", at \(at)")
+        case .launcher: return "Go (the launch grid)"
         }
     }
 
@@ -729,6 +750,10 @@ struct RootView: View {
         if router.quick {
             router.quick = false
             quickOpen = true
+        }
+        if router.go {
+            router.go = false
+            screen = .launcher
         }
         if router.sortIt {
             router.sortIt = false
@@ -849,6 +874,7 @@ struct RootView: View {
             case .notices: NoticesScreen()
             case .learn(let id, let at):
                 if let w = store.workstream(id) { LearnView(workstream: w, at: at) } else { ContentUnavailableView("No such class", systemImage: "graduationcap") }
+            case .launcher: PhoneLauncher(open: go)
             }
         }
     }
