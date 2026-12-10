@@ -116,11 +116,11 @@ class RecordingsTests: XCTestCase {
         let capture = app.buttons["rec-capture"].firstMatch
         XCTAssertTrue(capture.waitForExistence(timeout: 5), "no Capture on the meeting's page")
         capture.tap()
-        let field = app.descendants(matching: .any)["sortit-field"].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "Capture didn't open the capture sheet")
-        XCTAssertTrue(app.descendants(matching: .any)["sortit-meeting"].firstMatch.exists, "the sheet doesn't say it is kept with the meeting")
+        let field = app.descendants(matching: .any)["capture-field"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "Capture didn't open the one Capture box")
         field.tap()
         field.typeText("her checklist for the portfolio")
+        XCTAssertTrue(app.descendants(matching: .any)["capture-meeting"].firstMatch.waitForExistence(timeout: 5), "the box doesn't say it is kept with the meeting")
         shot("rec-5a-meeting-capture")
         app.buttons["Cancel"].firstMatch.tap()
         sleep(1)

@@ -3,10 +3,12 @@ import SwiftUI
 import NexusCore
 
 /// Adding to Nexus from anywhere: Siri ("Add to Nexus"), the Shortcuts app, the Action button and Spotlight run these in the
-/// app's own process (no extension, so nothing extra to sign when sideloading). The line is read as the add sheet reads it.
+/// app's own process (no extension, so nothing extra to sign when sideloading). The line is filed as the one Capture box files it
+/// (Dec 10 2026): Claude sorts it (SortIt.run) unless "task:" or "idea:" was said; when Claude can't answer in time, it is read
+/// as before (a task, or an idea when it reads like one).
 struct AddToNexusIntent: AppIntent {
     static let title: LocalizedStringResource = "Add to Nexus"
-    static let description = IntentDescription("Captures a line the way the add box reads it: a task (“physics sheet by fri 45m #physics”), or an idea for Ideas when it reads like one (“what if…”, “idea: …”).")
+    static let description = IntentDescription("Captures a line the way the Capture box does: Claude sorts it into a task, an event, an idea, a project's log or your Brain. Say “task: …” or “idea: …” to choose.")
     static let openAppWhenRun = false
 
     @Parameter(title: "Task or idea", requestValueDialog: "What should I add?")
@@ -24,6 +26,18 @@ struct AddToNexusIntent: AppIntent {
         let p = CaptureParse.parseLine(text, in: store.snapshot, today: store.today, plan: nil, commands: false)
         let dated = p.kind == .task && (p.facts.due != nil || !p.facts.planEntries.isEmpty || p.facts.est != nil)
         let k = Ideas.captureKind(text, hasFacts: dated)
+        if !k.said {
+            // the one Capture box's way: Claude sorts it (a short wait: Siri can't hold on for long)
+            let r = await SortIt.run(words: text, photo: nil, voice: true, folder: store.folder, wait: 20)
+            if r.sorted {
+                store.reload()
+                await sync.backgroundCycle(store)
+                let filed = r.filed.joined(separator: "; ")
+                return .result(dialog: IntentDialog(stringLiteral: filed.isEmpty ? "Sorted." : "Sorted: \(filed)."))
+            }
+            // Claude couldn't: take it out of the Brain and read it as before
+            if let id = r.keptId { _ = try? SharedBackend.shared.call("brainRemove", [("id", .string(id))], folder: store.folder) }
+        }
         if k.kind == "idea" {
             guard IdeasFile.add(k.text, store: store) else {
                 return .result(dialog: IntentDialog(stringLiteral: store.problem ?? "Couldn't save that idea. Is the Nexus folder set up?"))

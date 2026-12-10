@@ -236,7 +236,7 @@ struct RecordingPage: View {
     @State private var filedReading: JSONValue?
     @State private var canUpdate = false
     /// Capture for this meeting or class (Dec 10 2026): a photo, a scan or a line, sorted by Claude and kept with its notes
-    @State private var capturing = false
+    @State private var capturing: NexusStore.CaptureStart?
 
     private var folder: URL { store.folder.appendingPathComponent(path) }
 
@@ -271,13 +271,14 @@ struct RecordingPage: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                Button { capturing = true } label: { Label("Capture", systemImage: "camera.viewfinder") }
+                Button {
+                    capturing = .init(workstream: nil, parent: nil, plan: nil, recording: path, recordingTitle: meta?.title ?? "Recording")
+                } label: { Label("Capture", systemImage: "plus.bubble") }
                     .accessibilityIdentifier("rec-capture")
             }
         }
-        .sheet(isPresented: $capturing, onDismiss: { load() }) {
-            SortItSheet(recording: path, recordingTitle: meta?.title ?? "Recording")
-        }
+        // the one Capture box, kept with this meeting (its own sheet: this page can be in a sheet itself)
+        .sheet(item: $capturing, onDismiss: { load() }) { start in CaptureSheet(start: start) }
         .onAppear { load(); if let at = startAt { seek(at) } }
         .task(id: "\(path)|\(meta?.kind == .lesson)") {
             guard meta?.kind == .lesson else { return }

@@ -34,6 +34,13 @@ struct CaptureSheet: View {
     // Task or Idea: picked with the switch, else the line's own reading (Ideas.captureKind); a photo makes it an idea
     @State private var kindPick: String?
     @State private var photoItem: PhotosPickerItem?
+    /// the photo comes from the camera, a document scan or the library (one menu by the line, Dec 10 2026: the one Capture box)
+    @State private var snapping = false
+    @State private var library = false
+    @State private var opened = false
+    /// the last sort's Undo, offered in the sheet too (the toast shows under the sheet); `undone` once pressed
+    @State private var sortUndo: JSONValue?
+    @State private var undone = false
     @State private var photo: UIImage?
     // Capture to a project (Dec 10 2026, the laptop's too): the open projects, the last written to first; a pick by hand wins over
     // what the words say (projPicked: false = the words' reading; projPick nil then = not a project, to Ideas or the Brain)
@@ -68,7 +75,8 @@ struct CaptureSheet: View {
     /// Since Dec 10 2026 Claude sorts every line (his ask: "use Claude every time to look at what I'm saying"), unless "task:" /
     /// "idea:" was typed or a kind picked; a photo too, unless Idea is picked
     private var kind: String {
-        if kindPick == "sort" { return "sort" }
+        // a meeting's Capture is always sorted with the meeting (Claude reads it beside the recording)
+        if kindPick == "sort" || start.recording != nil { return "sort" }
         if photo != nil { return kindPick == "idea" ? "idea" : "sort" }
         return kindPick ?? (guess.said ? guess.kind : "sort")
     }
@@ -76,7 +84,7 @@ struct CaptureSheet: View {
     private var auto: Bool { kind == "sort" && kindPick == nil }
     private var hasWords: Bool { photo != nil || !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private var isIdea: Bool { canIdea && kind == "idea" && hasWords }
-    /// Sort it: Claude files it (SortItSheet.run, the laptop's sortit.ts): a task, an event, an idea, a project's log, a change, a job
+    /// Sort it: Claude files it (SortIt.run, the laptop's sortit.ts): a task, an event, an idea, a project's log, a change, a job
     private var isSort: Bool { canIdea && kind == "sort" && hasWords }
     /// (Keep left the sheet Dec 10 2026, his call: Sort it keeps in the Brain what belongs there)
     private var isNote: Bool { isIdea || isSort }
@@ -167,7 +175,7 @@ struct CaptureSheet: View {
                         .font(.nx(.footnote)).foregroundStyle(Kit.muted)
                 }
                 .accessibilityElement(children: .combine)
-                .accessibilityIdentifier(isSort ? "capture-sort" : "capture-idea-line")
+                .accessibilityIdentifier(isSort ? (start.recording != nil ? "capture-meeting" : "capture-sort") : "capture-idea-line")
             }
         }
         .padding(16)
@@ -181,6 +189,7 @@ struct CaptureSheet: View {
     private var noteLine: String {
         if isSort {
             if saving { return "Claude is sorting it…" }
+            if start.recording != nil { return "Claude sorts it and keeps it with “\(start.recordingTitle)” too, so its page shows it. One Undo." }
             return "Claude sorts it: a task, an event, an idea, a project’s log, a change to what’s there, a job for Claude Code or your Brain. One Undo."
         }
         return photo == nil ? "Goes to Ideas. Claude sorts it into a topic." : "Goes to Ideas with the photo (kept in Capture). Claude sorts it into a topic."
@@ -210,7 +219,7 @@ struct CaptureSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    if canIdea && (!title.isEmpty || photo != nil) { kindSwitch }
+                    if canIdea && start.recording == nil && (!title.isEmpty || photo != nil) { kindSwitch }
                     if isNote { ideaCard } else {
                         card
                         fields
@@ -220,6 +229,12 @@ struct CaptureSheet: View {
                         VStack(alignment: .leading, spacing: 6) {
                             Text("Added").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.muted)
                             ForEach(added, id: \.self) { Label($0, systemImage: "checkmark").font(.nx(.callout)).foregroundStyle(Kit.muted) }
+                            if let u = sortUndo {
+                                Button("Undo the last one") { takeBack(u) }
+                                    .font(.nx(.callout, .semibold)).accessibilityIdentifier("capture-undo")
+                            } else if undone {
+                                Text("Taken back.").font(.nx(.callout)).foregroundStyle(Kit.muted).accessibilityIdentifier("capture-undone")
+                            }
                         }
                     }
                 }
@@ -227,7 +242,7 @@ struct CaptureSheet: View {
             }
             .background(Kit.page)
             .safeAreaInset(edge: .bottom, spacing: 0) { inputBar }
-            .navigationTitle(parent != nil ? "New subtask" : isIdea ? "New idea" : isSort ? "Capture anything" : "Capture")
+            .navigationTitle(start.recording != nil ? "Capture for \(start.recordingTitle)" : parent != nil ? "New subtask" : isIdea ? "New idea" : "Capture")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button(added.isEmpty ? "Cancel" : "Close") { dismiss() } }
@@ -236,9 +251,20 @@ struct CaptureSheet: View {
             .onAppear {
                 if title.isEmpty, let text = start.text { title = text }
                 reparse()
-                focused = true
+                // the Action button's Capture anything, Go's Photo and the +'s Photo open on the camera; else the keyboard is up
+                if start.camera && !opened && UIImagePickerController.isSourceTypeAvailable(.camera) { snapping = true } else { focused = true }
+                opened = true
                 if parent == nil { loadProjects() }
             }
+            .fullScreenCover(isPresented: $snapping) {
+                SnapCamera { image in
+                    snapping = false
+                    if let image { photo = image }
+                    focused = true
+                }
+                .ignoresSafeArea()
+            }
+            .photosPicker(isPresented: $library, selection: $photoItem, matching: .images)
             .onChange(of: title) {
                 reparse()
                 if title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && photo == nil { kindPick = nil; projPicked = false; projPick = nil }
@@ -259,8 +285,21 @@ struct CaptureSheet: View {
     private var inputBar: some View {
         HStack(alignment: .bottom, spacing: 10) {
             if canIdea {
-                PhotosPicker(selection: $photoItem, matching: .images) {
-                    Image(systemName: "photo").font(.system(size: 16, weight: .medium)).foregroundStyle(Kit.muted).frame(width: 30, height: 38)
+                Menu {
+                    if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                        Button { snapping = true } label: { Label("Take a photo", systemImage: "camera") }
+                            .accessibilityIdentifier("capture-camera")
+                    }
+                    if ScanCamera.isSupported {
+                        Button {
+                            ScanCamera.present(from: nil) { pages in if let page = SortIt.stitch(pages) { photo = page } }
+                        } label: { Label("Scan a page", systemImage: "doc.viewfinder") }
+                            .accessibilityIdentifier("capture-scan")
+                    }
+                    Button { library = true } label: { Label("Choose a photo", systemImage: "photo.on.rectangle") }
+                        .accessibilityIdentifier("capture-library")
+                } label: {
+                    Image(systemName: "camera").font(.system(size: 16, weight: .medium)).foregroundStyle(Kit.muted).frame(width: 30, height: 38)
                 }
                 .accessibilityLabel("Add a photo")
                 .accessibilityIdentifier("capture-photo-pick")
@@ -635,7 +674,7 @@ struct CaptureSheet: View {
         }
     }
 
-    /// Claude sorts it (SortItSheet.run): the sheet lists where each part went, with Undo. When Claude can't (offline, out of
+    /// Claude sorts it (SortIt.run): the sheet lists where each part went, with Undo. When Claude can't (offline, out of
     /// messages) a line that reads as a task is added as one, else it goes to Ideas, as before.
     private func addSort() {
         guard store.snapshot.isDataFolder, store.snapshot.readOnlyReason == nil else { store.problem = "Open the data folder to capture here."; return }
@@ -645,12 +684,14 @@ struct CaptureSheet: View {
         let asTask: Bool = pic == nil && guess.kind == "task" && parsed.kind == .task && parsed.ok
         saving = true
         Task { @MainActor in
-            let r: SortItSheet.Outcome = await SortItSheet.run(words: words, photo: pic, voice: false, folder: folder)
+            let r: SortIt.Outcome = await SortIt.run(words: words, photo: pic, voice: false, folder: folder, recording: start.recording)
             store.reload()
             saving = false
             if r.sorted {
                 store.didWrite(listChanged: true)
                 added.append(contentsOf: r.filed)
+                sortUndo = r.undo
+                undone = false
                 if let u = r.undo {
                     var toast = NexusStore.Toast(message: r.filed.joined(separator: " · "))
                     toast.action = .init(label: "Undo", testId: "toast-sort-undo") {
@@ -669,15 +710,33 @@ struct CaptureSheet: View {
                 focused = true
                 return
             }
-            guard let id = r.keptId, pic == nil, auto else { store.problem = r.problem; return }
+            // (a meeting's capture stays in the Brain, kept with the meeting, for Claude to sort later)
+            guard let id = r.keptId, pic == nil, auto, start.recording == nil else { store.problem = r.problem; return }
             _ = try? await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call("brainRemove", [("id", .string(id))], folder: folder) }.value
             if asTask { addTask() } else { addIdea() }
             store.toast = NexusStore.Toast(message: "Claude couldn’t sort it just now, so it was added as it reads.")
         }
     }
 
+    /// The last sort taken back (captureUndo), from the sheet's own button.
+    private func takeBack(_ u: JSONValue) {
+        let folder: URL = store.folder
+        sortUndo = nil
+        Task { @MainActor in
+            let r = try? await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call("captureUndo", [("undo", u)], folder: folder) }.value
+            let failed = (r?["failed"]?.array ?? []).compactMap(\.string)
+            if !failed.isEmpty { store.problem = "Some of it couldn't be taken back (\(failed.joined(separator: "; ")))." }
+            undone = true
+            store.toast = nil
+            store.reload()
+            store.didWrite(listChanged: true)
+        }
+    }
+
     private func addIt() {
         if saving { return }
+        sortUndo = nil
+        undone = false
         if let p = proj { addToProject(p); return }
         if isSort { addSort(); return }
         if isIdea { addIdea(); return }

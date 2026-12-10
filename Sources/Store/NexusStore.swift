@@ -107,6 +107,9 @@ final class NexusStore {
         var text: String? = nil
         /// Opens straight on the camera (the Action button's Capture anything, Go's Photo, the + hold menu's Photo).
         var camera = false
+        /// A meeting's or class's Capture (its page's Capture button): the recording it is kept with too (nexus sortit.rs `recording`)
+        var recording: String? = nil
+        var recordingTitle = ""
     }
 
     init() {
