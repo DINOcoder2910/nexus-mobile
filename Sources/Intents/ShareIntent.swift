@@ -100,7 +100,7 @@ enum ShareSave {
                     try makeFolder(dir, store)
                     r.boards.append(try photoBoard(img, named: Shared.boardName(fileName: it.name, kind: kind), in: dir, actions, store))
                 case .link, .text:
-                    guard let t = Shared.task(kind), let id = store.add(title: t.title, workstream: nil) else { r.skipped += 1; continue }
+                    guard let t = Shared.task(kind), let id = store.add(title: t.title, workstream: QuickAdd.home(t.title, store: store)) else { r.skipped += 1; continue }
                     if let note = t.note, let task = store.task(id) { store.setNote(task, note) }
                     // a link keeps where it came from: the task's From opens the page again (the laptop's `source:`)
                     if case .link(let u) = kind, let task = store.task(id) { store.setSource(task, url: u, label: Shared.linkLabel(u)) }

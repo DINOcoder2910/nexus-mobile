@@ -72,8 +72,20 @@ struct GuideView: View {
                     Label("Everything Nexus can do", systemImage: "sparkles.rectangle.stack").font(.nx(.body, .semibold))
                 }
                 .accessibilityIdentifier("guide-features")
+                NavigationLink { ViewMapView() } label: {
+                    Label("View map", systemImage: "map").font(.nx(.body, .semibold))
+                }
+                .accessibilityIdentifier("guide-viewmap")
+                NavigationLink { FlowMapView() } label: {
+                    Label("Flow map", systemImage: "arrow.triangle.branch").font(.nx(.body, .semibold))
+                }
+                .accessibilityIdentifier("guide-flowmap")
+                NavigationLink { GuideAtlas() } label: {
+                    Label("Feature map (Atlas)", systemImage: "point.3.connected.trianglepath.dotted").font(.nx(.body, .semibold))
+                }
+                .accessibilityIdentifier("guide-atlas")
             } footer: {
-                Text("Every feature on the laptop, iPad and iPhone: what it does, where it is, one thing to try, and what's new this week.")
+                Text("Every feature on the laptop, iPad and iPhone: what it does, where it is, one thing to try, and what's new this week. The View map is every screen and the presses it takes to get there; the Flow map is every way something gets into Nexus and where it lands; the Feature map (Atlas) is how the parts of Nexus stand and connect, also under Ideas › Atlas.")
             }
             ForEach(Self.parts) { p in
                 Section {
@@ -90,4 +102,11 @@ struct GuideView: View {
         .navigationTitle("How Nexus works")
         .navigationBarTitleDisplayMode(.inline)
     }
+}
+
+/// How Nexus works › Feature map: the Atlas (Ideas › Atlas) beside Features and the View map, so the three maps of Nexus are in one
+/// place (Dec 10, the View map's suggestion he OK'd). Its own IdeasModel for Add to Ideas.
+private struct GuideAtlas: View {
+    @State private var model = IdeasModel()
+    var body: some View { AtlasView(model: model).navigationTitle("Feature map") }
 }
