@@ -93,7 +93,7 @@ final class BankTests: XCTestCase {
     }
 
     func launch() {
-        app.launchArguments = ["-NexusTestBank", "-NexusTestNavTrace"]
+        app.launchArguments = ["-NexusTestBank", "-NexusTestNavTrace", "-NexusTestSlowToast"]  // a slow simulator took longer than the Undo bar's 5 s to reach Undo (train 9 run 2)
         app.launch()
         // a cold simulator can drop the first tap (docs/ci-lessons.md, Nov 22)
         let sample = app.buttons["Try with sample data"]
