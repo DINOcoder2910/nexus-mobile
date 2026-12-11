@@ -584,6 +584,9 @@ struct PaperDayCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(store.color(workstream: wsId).opacity(0.10), in: RoundedRectangle(cornerRadius: 14))
         .overlay(alignment: .leading) { RoundedRectangle(cornerRadius: 2).fill(store.color(workstream: wsId)).frame(width: 3).padding(.vertical, 12) }
+        .contentShape(Rectangle())
+        // tapped: the exam's task, its room at the top (Dec 11 2026)
+        .onTapGesture { if let id = r["id"]?.string, let t = store.task(id) { store.open(t) } }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("paper-day")
         .onChange(of: now) { shown = Date() }
