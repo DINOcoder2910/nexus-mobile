@@ -20,6 +20,88 @@ enum SortIt {
         var problem: String?
         /// Claude sorted it (false: kept in the Brain only, or not even that)
         var sorted = false
+        /// each filed part as the backend says it (kind, title, where, item: its plan item), and Claude's plan as filed (Move it)
+        var done: [JSONValue] = []
+        var plan: JSONValue?
+    }
+
+    /// Where Move it can put one part (the laptop's filed.tsx Target).
+    enum Target: Equatable {
+        case task(String)
+        case idea
+        case brain
+        case project(String)
+        case build
+    }
+
+    /// A part Move it can re-file (a change to what is there already, or a meeting's notes, stays as it is).
+    static func movable(_ d: JSONValue) -> Bool {
+        ["task", "idea", "event", "project", "build", "brain", "file"].contains(d["kind"]?.string ?? "") && d["item"]?.number != nil
+    }
+
+    /// One plan item's own words, whatever place it was for.
+    static func words(_ x: JSONValue, fallback: String) -> String {
+        let str = { (k: String) -> String in (x[k]?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines) }
+        if str("place") == "event" {
+            return [str("title"), str("day").isEmpty ? "" : "on \(str("day"))", str("start")].filter { !$0.isEmpty }.joined(separator: " ")
+        }
+        for k in ["line", "text", "title"] where !str(k).isEmpty { return str(k) }
+        return fallback
+    }
+
+    /// The plan with item `i` filed somewhere else instead, its words kept.
+    static func moved(_ plan: JSONValue, item i: Int, to: Target, fallback: String) -> JSONValue {
+        let items: [JSONValue] = (plan["items"]?.array ?? []).enumerated().map { k, x in
+            if k != i { return x }
+            let w: JSONValue = .string(words(x, fallback: fallback))
+            switch to {
+            case .task(let s): return .object([("place", .string("task")), ("line", w), ("subject", .string(s))])
+            case .idea: return .object([("place", .string("idea")), ("text", w)])
+            case .project(let s): return .object([("place", .string("project")), ("subject", .string(s)), ("text", w)])
+            case .build: return .object([("place", .string("build")), ("text", w)])
+            case .brain: return .object([("place", .string("brain")), ("title", w), ("topics", x["topics"] ?? .array([]))])
+            }
+        }
+        return plan.setting("items", .array(items))
+    }
+
+    /// File a plan (the backend's captureApply) and say what came of it.
+    static func apply(id: String?, plan: String, folder: URL, recording: String?) async throws -> Outcome {
+        var a: [(String, JSONValue)] = [("plan", .string(plan))]
+        if let id { a.append(("id", .string(id))) }
+        if let recording { a.append(("recording", .string(recording))) }
+        let args = a
+        let r = try await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call("captureApply", args, folder: folder) }.value
+        var out = Outcome()
+        out.keptId = id
+        out.say = r["say"]?.string ?? ""
+        out.done = r["done"]?.array ?? []
+        out.filed = out.done.map(Self.line)
+        out.undo = r["undo"]
+        out.rest = r["rest"]?.string ?? ""
+        out.plan = r["plan"]
+        out.sorted = true
+        return out
+    }
+
+    private static func undo(_ o: Outcome, folder: URL) async throws {
+        guard let u = o.undo else { return }
+        _ = try await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call("captureUndo", [("undo", u)], folder: folder) }.value
+    }
+
+    /// Move it: Undo, then file it again with one part somewhere else (no new call to Claude).
+    static func move(_ o: Outcome, item: Int, to: Target, words: String, folder: URL, recording: String?) async throws -> Outcome {
+        guard let plan = o.plan else { throw SortFailure(errorDescription: "Nothing to move") }
+        try await undo(o, folder: folder)
+        return try await apply(id: o.keptId, plan: moved(plan, item: item, to: to, fallback: words).text, folder: folder, recording: recording)
+    }
+
+    /// Not what I meant: Undo, then Claude sorts it again the way he says (captureSort {fix, did}).
+    static func again(_ o: Outcome, fix: String, words: String, folder: URL, recording: String?) async throws -> Outcome {
+        guard let id = o.keptId else { throw SortFailure(errorDescription: "Nothing to sort again") }
+        try await undo(o, folder: folder)
+        let plan = try await Self.plan(id: id, words: words, folder: folder, recording: recording, fix: fix, did: o.filed.joined(separator: " · "))
+        return try await apply(id: id, plan: plan, folder: folder, recording: recording)
     }
 
     /// Keep it in the Brain, let Claude sort it, file each part; the photo always stays in the Brain.
@@ -48,18 +130,8 @@ enum SortIt {
         do {
             let plan: String
             if ClaudeDemo.active, let demo { plan = demo } else { plan = try await Self.plan(id: id, words: words, folder: folder, recording: recording, wait: wait) }
-            var apply: [(String, JSONValue)] = [("id", .string(id)), ("plan", .string(plan))]
-            if let recording { apply.append(("recording", .string(recording))) }
-            let args = apply
-            let r = try await Task.detached(priority: .userInitiated) {
-                try SharedBackend.shared.call("captureApply", args, folder: folder)
-            }.value
-            out.say = r["say"]?.string ?? ""
-            out.filed = (r["done"]?.array ?? []).map(Self.line)
+            out = try await apply(id: id, plan: plan, folder: folder, recording: recording)
             if out.filed.isEmpty { out.filed = [keptLine] }
-            out.undo = r["undo"]
-            out.rest = r["rest"]?.string ?? ""
-            out.sorted = true
         } catch {
             out.filed = [keptLine]
             out.problem = "Kept in your Brain; Claude couldn't sort it just now (\(error.localizedDescription))."
@@ -68,8 +140,14 @@ enum SortIt {
     }
 
     /// Claude's plan for the kept thing: the backend's captureSort job, asked after every second until it is done.
-    static func plan(id: String, words: String, folder: URL, recording: String? = nil, wait: Int = 180) async throws -> String {
+    /// `fix`, `did`: Not what I meant (what he says it should be, and what it did the first time).
+    static func plan(id: String, words: String, folder: URL, recording: String? = nil, wait: Int = 180, fix: String? = nil, did: String? = nil) async throws -> String {
         if ClaudeDemo.active {
+            // (sorted again: what he said becomes an idea, so the UI test sees the second sort)
+            if let fix {
+                let q = fix.replacingOccurrences(of: "\\", with: "").replacingOccurrences(of: "\"", with: "")
+                return "{\"say\": \"An idea.\", \"items\": [{\"place\": \"idea\", \"text\": \"\(q)\"}]}"
+            }
             let line = words.isEmpty ? "Worksheet by fri" : words
             let quoted = line.replacingOccurrences(of: "\\", with: "").replacingOccurrences(of: "\"", with: "")
             return "{\"say\": \"One thing to do.\", \"items\": [{\"place\": \"task\", \"line\": \"\(quoted)\", \"subject\": \"\"}]}"
@@ -77,6 +155,7 @@ enum SortIt {
         BackendClaude.install()
         var ask: [(String, JSONValue)] = [("id", .string(id))]
         if let recording { ask.append(("recording", .string(recording))) }
+        if let fix { ask.append(("fix", .string(fix))); ask.append(("did", .string(did ?? ""))) }
         let sortArgs = ask
         let started = try await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call("captureSort", sortArgs, folder: folder) }.value
         guard let job = started["job"] else { return started["text"]?.string ?? "" }
@@ -111,6 +190,7 @@ enum SortIt {
         case "change": return "For Claude: \(title)"
         case "build": return "For Claude Code: \(title)"
         case "meeting": return "Kept with \(place)"
+        case "do": return place.isEmpty ? "Done: \(title)" : "Done: \(title) (\(place))"
         default: return "Kept: \(title)"
         }
     }

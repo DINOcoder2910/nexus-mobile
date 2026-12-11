@@ -111,9 +111,31 @@ class HabitsPadTests: XCTestCase {
         let task = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Task: ")).firstMatch
         XCTAssertTrue(task.waitForExistence(timeout: 15), "Claude's sort didn't become a task")
         shot("sortit-filed")
-        // every add's bar shows over the box: where it went, and one Undo for all of it
-        let undo = app.buttons["toast-sort-undo"].firstMatch
-        XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo over the Capture box")
+        // Move it (Dec 11 2026): an idea instead, with no new call to Claude
+        let move = app.buttons["capture-move"].firstMatch
+        XCTAssertTrue(move.waitForExistence(timeout: 5), "no Move beside the filed task")
+        move.tap()
+        let toIdea = app.buttons["An idea on Roadmap"].firstMatch
+        XCTAssertTrue(toIdea.waitForExistence(timeout: 5), "Move has no idea choice")
+        shot("sortit-move")
+        toIdea.tap()
+        let idea = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Idea: physics sheet")).firstMatch
+        XCTAssertTrue(idea.waitForExistence(timeout: 10), "Move didn't make it an idea")
+        // Not what I meant: taken back, then sorted again with what was said (the demo files those words as an idea)
+        let fixIt = app.buttons["capture-fix"].firstMatch
+        XCTAssertTrue(fixIt.waitForExistence(timeout: 5), "no Not what I meant")
+        fixIt.tap()
+        let fix = el("capture-fix-field")
+        XCTAssertTrue(fix.waitForExistence(timeout: 5), "no field to say what it should do")
+        fix.tap()
+        fix.typeText("remember the physics sheet")
+        shot("sortit-fix")
+        app.buttons["capture-fix-go"].firstMatch.tap()
+        let again = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Idea: remember the physics sheet")).firstMatch
+        XCTAssertTrue(again.waitForExistence(timeout: 10), "it wasn't sorted again")
+        shot("sortit-refiled")
+        let undo = app.buttons["capture-undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo in the Capture box")
         undo.tap()
         sleep(1)
         XCTAssertFalse(undo.exists, "Undo didn't go after taking it back")
