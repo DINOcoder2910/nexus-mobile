@@ -304,3 +304,87 @@ struct NexusLiveLockView: View {
         .padding(.horizontal, 16).padding(.vertical, 12)
     }
 }
+
+/// The card on Apple Watch (Dec 11 2026): watchOS 11 puts the iPhone's Live Activity in the watch's Smart Stack, with no watch app
+/// (free signing can't install one from Windows yet), and draws this, its small size (Widgets/NexusLiveActivity.swift). The badge and
+/// the title; the big clock with the tick and Start or Stop beside it (they work from the wrist); then the next exam's countdown and
+/// today's ticks.
+struct NexusLiveWatchView: View {
+    let state: NexusLiveState
+
+    var body: some View {
+        let now = Date()
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 5) {
+                NexusLiveIcon(state: state, size: 16)
+                Text(state.title).font(.system(size: 13, weight: .semibold)).lineLimit(1)
+            }
+            HStack(alignment: .center, spacing: 4) {
+                big(now)
+                    .font(.system(size: 24, weight: .semibold, design: .rounded))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .frame(maxWidth: 100, alignment: .leading)
+                Spacer(minLength: 2)
+                NexusLiveWatchButtons(state: state).fixedSize().layoutPriority(2)
+            }
+            if let exam = state.glance?.examLead(from: now) {
+                Text(exam).font(.system(size: 11, weight: .semibold)).foregroundStyle(.orange).lineLimit(1)
+            }
+            Text(ticks).font(.system(size: 11, weight: .medium)).foregroundStyle(.secondary).lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private func big(_ now: Date) -> some View {
+        if state.clocks(now) || (state.focus == .next && state.timed) {
+            NexusLiveClock(state: state, alignment: .leading)
+        } else {
+            Text(state.focus == .clear ? (state.done > 0 ? "All done" : "Free") : "Up next")
+        }
+    }
+
+    private var ticks: String {
+        state.total > 0 ? "\(state.done) of \(state.total) done today" : "Nothing planned today"
+    }
+}
+
+/// The watch card's buttons, round and big enough for a finger: the tick and Stop (a timer), Stop (a recording), the tick and Start
+/// (the next task).
+struct NexusLiveWatchButtons: View {
+    let state: NexusLiveState
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        HStack(spacing: 5) {
+            switch state.focus {
+            case .timer:
+                Button(intent: DoneTaskLiveIntent(task: state.task)) { dot("checkmark", Color.primary.opacity(0.18), .primary) }
+                    .buttonStyle(.plain).accessibilityLabel("Tick it off")
+                Button(intent: StopTimerLiveIntent()) { dot("stop.fill", .red, .white) }
+                    .buttonStyle(.plain).accessibilityLabel("Stop the timer")
+            case .recording:
+                Button(intent: StopRecordingLiveIntent()) { dot("stop.fill", .red, .white) }
+                    .buttonStyle(.plain).accessibilityLabel("Stop recording")
+            case .next:
+                if !state.task.isEmpty {
+                    Button(intent: DoneTaskLiveIntent(task: state.task)) { dot("checkmark", Color.primary.opacity(0.18), .primary) }
+                        .buttonStyle(.plain).accessibilityLabel("Tick it off")
+                    Button(intent: StartTaskLiveIntent(task: state.task)) { dot("play.fill", NexusLive.tint(state, scheme), .white) }
+                        .buttonStyle(.plain).accessibilityLabel("Start the timer on it")
+                }
+            case .clear:
+                EmptyView()
+            }
+        }
+    }
+
+    private func dot(_ icon: String, _ bg: Color, _ fg: Color) -> some View {
+        Image(systemName: icon)
+            .font(.system(size: 13, weight: .bold))
+            .foregroundStyle(fg)
+            .frame(width: 32, height: 32)
+            .background(bg, in: Circle())
+    }
+}

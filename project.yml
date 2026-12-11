@@ -111,6 +111,9 @@ targets:
   NexusLiveActivity:
     type: app-extension
     platform: iOS
+    # iOS 18: the Apple Watch size of the Live Activity (supplementalActivityFamilies) can't be asked for conditionally in a widget's
+    # configuration; an older iPhone just goes without the widgets
+    deploymentTarget: "18.0"
     sources:
       - Widgets
       - Sources/LiveActivity/NexusActivity.swift
