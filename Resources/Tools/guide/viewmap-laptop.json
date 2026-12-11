@@ -4613,6 +4613,7 @@
      "has": "export function examWeek"
     }
    },
+   "roadmap": "i7bmhnia in3ow3t6",
    "on": {
     "laptop": true
    }
@@ -4645,6 +4646,7 @@
      "has": "also?: { label: string; at: string }[]"
     }
    },
+   "roadmap": "i7bmhnia in3ow3t6",
    "on": {
     "laptop": true
    }
@@ -4662,7 +4664,8 @@
    "move": "Its own row in the sidebar (1 press), as the iPad already has Ideas at its sidebar's foot.",
    "why": "Roadmap is the list of what you asked for, not something that came in.",
    "size": "small",
-   "status": "done"
+   "status": "done",
+   "roadmap": "idbss4dz"
   },
   {
    "id": "maps-together",
@@ -4680,7 +4683,8 @@
    "move": "How Nexus works gets Features, Feature map and View map side by side; Roadmap keeps Atlas and Ships with a link across.",
    "why": "Three lists of what Nexus has, in two places, is the kind of split you said makes things hard to find.",
    "size": "small",
-   "status": "done"
+   "status": "done",
+   "roadmap": "idbss4dz"
   },
   {
    "id": "one-history",
@@ -4711,6 +4715,7 @@
      "screen": "screen/history"
     }
    },
+   "roadmap": "i86gkx6g",
    "on": {
     "laptop": true,
     "ipad": false,
@@ -4732,7 +4737,8 @@
    "move": "A gear in each screen's header opens its section (1 press from the screen). The sections stay in Settings too.",
    "why": "You change Mail's settings while you're in Mail, not after a trip to the bottom of the sidebar.",
    "size": "small",
-   "status": "done"
+   "status": "done",
+   "roadmap": "idbss4dz"
   },
   {
    "id": "whatsapp-lists",
@@ -4748,7 +4754,8 @@
    "move": "Follow and Block in a chat's menu, and a Followed filter at the top of the chat list. Settings keeps calls, text size and Claude.",
    "why": "Who you follow is about the chats, and you'd look for it next to them.",
    "size": "bigger",
-   "status": "done"
+   "status": "done",
+   "roadmap": "idbss4dz"
   },
   {
    "id": "conflicts-direct",
@@ -4763,7 +4770,8 @@
    "move": "The row opens the compare view itself; Settings › Sync keeps the list for later.",
    "why": "Fixing a conflict is a job to finish, not a setting to change.",
    "size": "small",
-   "status": "done"
+   "status": "done",
+   "roadmap": "idbss4dz"
   },
   {
    "id": "modules-in-customize",
@@ -4779,7 +4787,8 @@
    "move": "Customize opens on Modules (what's on, what's off) with Build your own under it; Settings keeps a link.",
    "why": "Both answer \"what does my Nexus have\", so they belong on one page.",
    "size": "bigger",
-   "status": "done"
+   "status": "done",
+   "roadmap": "idbss4dz"
   },
   {
    "id": "youtube-laptop-row",
@@ -4794,7 +4803,8 @@
    "move": "A YouTube row under the sidebar's More (shown when you pick it in Edit sidebar).",
    "why": "Every screen should have at least one button to it.",
    "size": "small",
-   "status": "done"
+   "status": "done",
+   "roadmap": "idbss4dz"
   },
   {
    "id": "exams-row",
@@ -4811,7 +4821,8 @@
    "move": "While exam mode is on (an exam in the next 14 days), an Exams row shows in the sidebar on both.",
    "why": "Finals run Dec 11-17 and it's the page you'll open most that week.",
    "size": "small",
-   "status": "done"
+   "status": "done",
+   "roadmap": "idbss4dz"
   },
   {
    "id": "iphone-study",
@@ -4832,6 +4843,7 @@
      "how": "Tab bar › Study"
     }
    },
+   "roadmap": "ir1asxyn",
    "on": {
     "iphone": false
    }

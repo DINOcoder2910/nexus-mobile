@@ -21,7 +21,7 @@ struct ViewMapView: View {
         let links: [Link]
         let from: [String]
     }
-    struct Suggestion: Identifiable { let id: String; let title: String; let now: String; let move: String; let why: String; let devices: [String]; let status: String; let on: [String: Bool] }
+    struct Suggestion: Identifiable { let id: String; let title: String; let now: String; let move: String; let why: String; let devices: [String]; let status: String; let on: [String: Bool]; let roadmap: String? }
     struct MapGroup: Identifiable { let title: String; var list: [MapScreen]; var id: String { title } }
 
     enum Show: String, CaseIterable, Identifiable {
@@ -36,6 +36,9 @@ struct ViewMapView: View {
     /// List (rows in words) or Picture (the same map as a tree, ViewMapPicture), kept between visits
     @AppStorage("nexus.viewmap.look") private var look: String = "list"
     @State private var pendingJump: String?
+    /// Roadmap's rows (nexus-ideas.yaml), read as the map opens: an OK'd suggestion shows its row's status (NexusCore MapStatus)
+    @State private var roadmapIdeas: [Idea]?
+    @Environment(NexusStore.self) private var store
 
     static let deviceNames: [String: String] = ["laptop": "Laptop", "ipad": "iPad", "iphone": "iPhone"]
     static let order = ["Everywhere", "Sidebar", "Tab bar", "Inbox", "More", "Sidebar foot", "Sidebar, bottom", "A class", "Study tools", "Settings", "No sidebar row", "Opened from a page", "Opened over a page", "Your files"]
@@ -81,7 +84,7 @@ struct ViewMapView: View {
         for p in json("viewmap-laptop")?["proposals"]?.array ?? [] {
             guard let id = p["id"]?.string, let title = p["title"]?.string else { continue }
             out.append(Suggestion(id: id, title: title, now: p["now"]?.string ?? "", move: p["move"]?.string ?? "", why: p["why"]?.string ?? "",
-                                  devices: strings(p["devices"]), status: p["status"]?.string ?? "proposed", on: landed(p)))
+                                  devices: strings(p["devices"]), status: p["status"]?.string ?? "proposed", on: landed(p), roadmap: p["roadmap"]?.string))
         }
         return out
     }()
@@ -107,8 +110,9 @@ struct ViewMapView: View {
         return out
     }
     /// "Done", "On the laptop · iPad in the next update", or the status as written
-    static func statusWords(_ p: Suggestion) -> String {
-        if p.status == "doing" && !p.on.isEmpty {
+    static func statusWords(_ p: Suggestion, ideas: [Idea]?) -> String {
+        let status: String = MapStatus.live(written: p.status, roadmap: p.roadmap, ideas: ideas)
+        if (status == "doing" || status == "approved") && !p.on.isEmpty {
             var inn: [String] = []
             var out: [String] = []
             for d in p.devices where p.on[d] != nil {
@@ -117,13 +121,13 @@ struct ViewMapView: View {
             if !inn.isEmpty && out.isEmpty { return "Done" }
             if !inn.isEmpty { return "On the \(inn.joined(separator: " and ")) · \(out.joined(separator: " and ")) in the next update" }
         }
-        switch p.status {
+        switch status {
         case "proposed": return "Waiting on your OK"
         case "approved": return "OK’d"
         case "doing": return "Being built"
         case "done": return "Done"
         case "declined": return "Not doing"
-        default: return p.status
+        default: return status
         }
     }
 
@@ -179,6 +183,11 @@ struct ViewMapView: View {
         }
         .searchable(text: $find, placement: .navigationBarDrawer(displayMode: .always), prompt: "Find a screen or button")
         .navigationTitle("View map")
+        .task {
+            let file = store.folder.appendingPathComponent(Ideas.file)
+            let parsed: Ideas.Parsed = await Task.detached(priority: .utility) { Ideas.parse(try? FolderAccess.read(file)) }.value
+            roadmapIdeas = parsed.items
+        }
     }
 
     @ViewBuilder private var lookPicker: some View {
@@ -267,7 +276,7 @@ struct ViewMapView: View {
             HStack {
                 Text(p.title).font(.nx(.body, .semibold)).accessibilityIdentifier("vm-idea")
                 Spacer(minLength: 6)
-                Text(Self.statusWords(p)).font(.nx(.caption)).foregroundStyle(.secondary).accessibilityIdentifier("vm-idea-status")
+                Text(Self.statusWords(p, ideas: roadmapIdeas)).font(.nx(.caption)).foregroundStyle(.secondary).accessibilityIdentifier("vm-idea-status")
             }
             Text("**Now** \(p.now)").font(.nx(.footnote))
             Text("**Move** \(p.move)").font(.nx(.footnote)).foregroundStyle(Color.accentColor)
