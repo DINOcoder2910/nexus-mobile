@@ -180,7 +180,7 @@
   {
    "src": "cloud",
    "label": "Cloud sessions (project threads, coordinator, scheduled tasks)",
-   "how": "each session reports its own totals (tools/tokens/cloud-log.mjs, a step before a thread resolves and in the daily run)",
+   "how": "each session notes the turns it worked (tools/tokens/cloud-log.mjs) and the daily run reads their totals",
    "can": "counted",
    "tokens": 2035000,
    "usd": 2.5,

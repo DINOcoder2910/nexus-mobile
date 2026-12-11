@@ -60,14 +60,23 @@ final class TokenUseTests: XCTestCase {
         XCTAssertTrue(chats.exists, "claude.ai chats are said to show only the plan %")
         shot("tokens-ipad-overview-light")
         // an area opens its jobs, a job its runs, a run its models
-        let area = app.buttons.containing(NSPredicate(format: "label CONTAINS 'Building Nexus'")).firstMatch
+        // the areas sit below the sources, off screen (a List keeps rows off screen out of the tree): drag the sources up under the
+        // bar, then the Areas picker, taking both points from elements
+        let bar = app.navigationBars["Token use"].firstMatch
+        let area = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Building Nexus'")).firstMatch
+        for _ in 0..<4 where !(area.exists && area.frame.maxY < app.windows.firstMatch.frame.maxY - 120) {
+            let picker = app.buttons["Areas"].firstMatch
+            let from = picker.exists && picker.frame.minY > bar.frame.maxY + 60 ? picker : any.matching(NSPredicate(format: "identifier == 'tokens.source'")).allElementsBoundByIndex.last ?? chats
+            from.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.05, thenDragTo: bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1.5)))
+            sleep(1)
+        }
         XCTAssertTrue(area.waitForExistence(timeout: 5), "no Building Nexus area")
         tapUp(area, bar: "Token use")
-        let job = app.buttons.containing(NSPredicate(format: "label CONTAINS 'Fix Safari export'")).firstMatch
+        let job = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Fix Safari export'")).firstMatch
         XCTAssertTrue(job.waitForExistence(timeout: 5), "the area's job isn't listed")
         tapUp(job, bar: "Token use")
         XCTAssertTrue(app.staticTexts["claude/project-thread-abc123"].firstMatch.waitForExistence(timeout: 10), "the job's branch")
-        let run = app.buttons.containing(NSPredicate(format: "label CONTAINS 'Fix the Safari export button'")).firstMatch
+        let run = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Fix the Safari export button'")).firstMatch
         XCTAssertTrue(run.waitForExistence(timeout: 5), "the job's run")
         shot("tokens-ipad-job-light")
         tapUp(run, bar: "Fix Safari export")

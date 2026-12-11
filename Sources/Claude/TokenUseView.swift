@@ -31,8 +31,6 @@ struct TokenUseView: View {
                     }
                     .padding(.vertical, 4)
                     strip(o.days)
-                } header: {
-                    Text("Token use")
                 } footer: {
                     Text("Tokens of every kind (cached reads too) and what the API would charge for them, also for what your plan covers. As of \(o.asOf).")
                         .accessibilityIdentifier("tokens.lede")
