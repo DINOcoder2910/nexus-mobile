@@ -37,7 +37,8 @@ struct ProjectPart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
             if part != .side { standingCard }
-            if part == .side { pulseCard }
+            // the side column's top on a wide iPad; under where it stands on the iPhone and a narrow window
+            if part != .main { pulseCard }
             let qs = part == .main ? [] : questions
             if !qs.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {

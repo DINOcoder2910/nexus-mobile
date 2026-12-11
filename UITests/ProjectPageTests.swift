@@ -250,6 +250,8 @@ class ProjectPageTests: XCTestCase {
         let hide = app.keyboards.buttons["Hide keyboard"].firstMatch
         if hide.exists && hide.isHittable { hide.tap() }
         let newEntry = el("project-notebook-new")
+        // the page's own scroll (whole-app swipes don't scroll the landscape iPad's page), then swipes as before
+        bringNear(newEntry, at: 0.4)
         reveal(newEntry)
         guard newEntry.exists else { return }
         newEntry.tap()

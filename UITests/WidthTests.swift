@@ -17,8 +17,14 @@ class WidthTests: XCTestCase {
     static let names = ["home", "today", "planner", "calendar", "tasks", "someday", "inbox", "study", "courses", "exams", "subject",
                         "project", "studyPage", "bank", "learn", "applications", "recordings", "ideas", "time", "habits", "guide",
                         "files", "settings", "claude", "drop", "mail", "youtube", "browser", "messages"]
-    /// The screens that must stay full width (the case fails if one goes narrow): each was measured full on the UI check.
-    static let full: [String] = []
+    /// The screens that must stay full width (the case fails if one goes narrow): each measured full on the UI check of Dec 11
+    /// 2026 on both devices. Not here: the Calendar (its week grid is drawn lines, which have no element to measure; the
+    /// screenshot shows it fills the width), Browser and YouTube (only their empty start on the test iPad).
+    static var full: [String] {
+        var out: [String] = []
+        for n in names where !["calendar", "browser", "youtube"].contains(n) { out.append(n) }
+        return out
+    }
 
     override func setUpWithError() throws {
         try XCTSkipIf(phone != Self.forPhone, Self.forPhone ? "iPhone only" : "iPad only")
