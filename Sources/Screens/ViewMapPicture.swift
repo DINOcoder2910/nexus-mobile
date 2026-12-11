@@ -75,7 +75,9 @@ struct PicLayout {
         }
         for k in n.kids { place(k, &y, &deepest) }
         let firstKey: String = n.kids[0]
-        nodes[key]?.y = nodes[firstKey]?.y ?? y
+        // read first, then write: one statement reading and writing `nodes` is an overlapping access (train 12 run 7)
+        let firstY: CGFloat = nodes[firstKey]?.y ?? y
+        nodes[key]?.y = firstY
     }
 
     /// the boxes of a screen's way in, from the left
