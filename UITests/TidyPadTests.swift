@@ -53,11 +53,13 @@ final class TidyPadTests: XCTestCase {
         shot("pad-tidy-tasks")
         twice.buttons["tidy-accept"].firstMatch.tap()
         // the Undo bar goes after a few seconds: tap it first, then look (docs/ci-lessons.md, the Look-alikes test)
-        let undo = app.buttons["Undo"].firstMatch
+        let undo = el("tidy-undo")
         XCTAssertTrue(undo.waitForExistence(timeout: 4), "no Undo bar after Merge")
         shot("pad-tidy-merged")
         undo.tap()
-        el("tidy-close").tap()
+        let close = el("tidy-close")
+        XCTAssertTrue(close.waitForExistence(timeout: 5), "Undo closed Tidy up (the bar it tapped was under the sheet)")
+        close.tap()
     }
 
     func testTidyUpRoadmap() {
