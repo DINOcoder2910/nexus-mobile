@@ -90,6 +90,7 @@ struct TaskDetailView: View {
                     }
                 }
                 head(t, editable: editable)
+                if let r = ExamRoom.row(for: t, in: DayLibrary.shared.finals) { ExamWhere(r: r, editable: editable) }
                 VStack(spacing: 0) {
                     row("Deadline", icon: "calendar") { deadline(t) }
                     row("Planned", icon: "calendar.day.timeline.left") { planned(t) }
@@ -665,5 +666,65 @@ struct TaskDetailView: View {
     private func commitTitle(_ t: NexusTask) {
         let clean = title.trimmingCharacters(in: .whitespacesAndNewlines)
         if !clean.isEmpty, clean != t.title, store.canEdit(t) { store.setTitle(t, clean) }
+    }
+}
+
+/// An exam's room and when, at the top of its task (Dec 11 2026: his Econ room was only on the paper day card), and on his own
+/// "<Subject> final exam" beside it; the room is typed here too and saved on the exam (the laptop's panel-exam, TaskPanel.tsx).
+struct ExamWhere: View {
+    @Environment(NexusStore.self) private var store
+    let r: JSONValue
+    let editable: Bool
+    @State private var room = ""
+    @FocusState private var typing: Bool
+
+    var body: some View {
+        let wsId = r["ws"]?["id"]?.string
+        let color = store.color(workstream: wsId)
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: "mappin.and.ellipse").foregroundStyle(color)
+                Text("Room").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+                TextField("Which room? Type it", text: $room)
+                    .font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink)
+                    .focused($typing)
+                    .submitLabel(.done)
+                    .onSubmit { save() }
+                    .disabled(!editable)
+                    .accessibilityIdentifier("panel-exam-room")
+            }
+            if let time = r["time"]?.string {
+                Text(when(time))
+                    .font(.nx(.subheadline, .medium)).foregroundStyle(Kit.ink)
+                    .accessibilityIdentifier("panel-exam-when")
+            }
+            if let bring = r["bringBy"]?.string {
+                Text("Bring: \(bring)").font(.nx(.footnote)).foregroundStyle(Kit.muted)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(color.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("panel-exam")
+        .onAppear { room = r["room"]?.string ?? "" }
+        .onChange(of: r["room"]?.string) { _, new in if !typing { room = new ?? "" } }
+        .onChange(of: typing) { _, now in if !now { save() } }
+    }
+
+    /// "Fri 11 Dec, 11:30 · leave by 10:45"
+    private func when(_ time: String) -> String {
+        let day: String = TimeWords.dayName(r["date"]?.string ?? "", today: store.today)
+        var line: String = "\(day), \(time)"
+        if let leave = r["leaveBy"]?.string { line += " · leave by \(leave)" }
+        return line
+    }
+
+    private func save() {
+        let now = room.trimmingCharacters(in: .whitespaces)
+        guard now != (r["room"]?.string ?? ""), let id = r["id"]?.string, let ws = r["ws"]?["id"]?.string, let date = r["date"]?.string else { return }
+        let args: [(String, JSONValue)] = [("subject", .string(ws)), ("id", .string(id)), ("date", .string(date)),
+                                           ("time", .string(r["time"]?.string ?? "")), ("paper", .string(r["paper"]?.string ?? "")), ("room", .string(now))]
+        Task { _ = await DayLibrary.shared.write("examSet", args, store: store) }
     }
 }
