@@ -34,8 +34,11 @@ final class ViewMapTests: XCTestCase {
             XCTAssertTrue(row.waitForExistence(timeout: 10), "the sidebar has no How Nexus works")
             row.tap()
         } else {
-            let more = app.tabBars.buttons["More"]
-            XCTAssertTrue(more.waitForExistence(timeout: 30), "no More tab")
+            // the iPhone's last tab: More, or Go since the Dec 10 redesign (whichever this build has)
+            let go = app.tabBars.buttons["Go"]
+            _ = app.tabBars.firstMatch.waitForExistence(timeout: 30)
+            let more = go.exists ? go : app.tabBars.buttons["More"]
+            XCTAssertTrue(more.waitForExistence(timeout: 10), "no Go or More tab")
             _ = el("today-list").waitForExistence(timeout: 20)
             sleep(1)
             more.tap()
