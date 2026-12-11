@@ -20,31 +20,20 @@ struct SmartHomeView: View {
     @State private var center = "in"
     @State private var say = ""
     @State private var adding = false
+    @State private var jump = 0
     @State private var addAt = SmartHomeView.defaultAt()
     @State private var addLight = ""
     @State private var addKind = "off"
 
     var body: some View {
+        ScrollViewReader { proxy in
         List {
             if let p = problem {
                 Section { Text(p).foregroundStyle(.secondary).accessibilityIdentifier("smarthome-error") }
             }
-            if let n = note {
-                Section {
-                    HStack {
-                        Text(n).accessibilityIdentifier("smarthome-note")
-                        Spacer()
-                        if undo != nil {
-                            Button("Undo") { Task { await runUndo() } }
-                                .buttonStyle(.borderless)
-                                .accessibilityIdentifier("smarthome-undo")
-                        }
-                    }
-                }
-            }
             if let s = status {
                 Section {
-                    Text(SmartHome.lede(s)).accessibilityIdentifier("smarthome-lede")
+                    Text(SmartHome.lede(s)).accessibilityIdentifier("smarthome-lede").id("smarthome-top")
                     ForEach(s.problems, id: \.self) { p in Text(p).foregroundStyle(.orange) }
                 }
                 if s.empty || showAdd {
@@ -61,9 +50,30 @@ struct SmartHomeView: View {
                 Section { ProgressView() }
             }
         }
+        // what just happened (and its Undo) in a bar at the foot, so it is in sight wherever the list is scrolled (train 12 run 3:
+        // a note in the list's first section was off screen below the key fields, so the UI test never found it)
+        .safeAreaInset(edge: .bottom) {
+            if let n = note {
+                HStack {
+                    Text(n).accessibilityIdentifier("smarthome-note")
+                    Spacer()
+                    if undo != nil {
+                        Button("Undo") { Task { await runUndo() } }
+                            .buttonStyle(.bordered)
+                            .accessibilityIdentifier("smarthome-undo")
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .background(.bar)
+            }
+        }
         .navigationTitle("Smart home")
         .task { await load() }
         .refreshable { await load() }
+        // the lights just added: back to the top, where they are (the key fields were at the foot)
+        .onChange(of: jump) { _, _ in proxy.scrollTo("smarthome-top", anchor: .top) }
+        }
     }
 
     // ---- the parts
@@ -341,6 +351,7 @@ struct SmartHomeView: View {
             note = "\(added) lights added · \(found) found on your network"
             undo = nil
             showAdd = false
+            jump += 1
         } catch {
             note = words(error)
             undo = nil

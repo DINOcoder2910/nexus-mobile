@@ -118,6 +118,8 @@ struct TidyView: View {
         guard let text = try? String(contentsOf: tasks, encoding: .utf8), !text.contains("smtd1") else { return }
         let more = "  - id: smtd1\n    title: Physics HW sheet\n    due: \(Days.add(today, 2))\n  - id: smtd2\n    title: Physics quiz\n    due: \(Days.add(today, -4))\n"
         try? (text.hasSuffix("\n") ? text : text + "\n").appending(more).write(to: tasks, atomically: true, encoding: .utf8)
+        // the open backend read the tasks before this write (RadarCard's seed, train 12 run 3)
+        SharedBackend.shared.changed(["classes/physics-hl/tasks.yaml"])
     }
 
     private func load() async {

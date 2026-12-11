@@ -82,16 +82,6 @@ struct FlowMapView: View {
                 Section {
                     Text("Every way something new gets into Nexus, what it makes and where it lands. Checked against Nexus's own code, so a new way in can't ship without its row here.")
                         .font(.nx(.subheadline)).foregroundStyle(.secondary)
-                    Picker("Device", selection: $device) {
-                        ForEach(["all", "iphone", "ipad", "laptop"], id: \.self) { d in Text(Self.deviceNames[d] ?? d).tag(d) }
-                    }
-                    .pickerStyle(.segmented)
-                    .accessibilityIdentifier("fm-device")
-                    Picker("Show", selection: $show) {
-                        ForEach(Show.allCases) { s in Text(s.rawValue).tag(s) }
-                    }
-                    .pickerStyle(.segmented)
-                    .accessibilityIdentifier("fm-show")
                 }
                 if show == .all && find.isEmpty {
                     Section {
@@ -114,8 +104,27 @@ struct FlowMapView: View {
                 }
             }
             .searchable(text: $find, placement: .navigationBarDrawer(displayMode: .always), prompt: "Find a way in (mail, photo, Inbox…)")
+            // the filters stay above the list, so they are still there after Show on the map scrolls to a suggestion's ways
+            .safeAreaInset(edge: .top, spacing: 0) { filters }
         }
         .navigationTitle("Flow map")
+    }
+
+    private var filters: some View {
+        VStack(spacing: 8) {
+            Picker("Device", selection: $device) {
+                ForEach(["all", "iphone", "ipad", "laptop"], id: \.self) { d in Text(Self.deviceNames[d] ?? d).tag(d) }
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("fm-device")
+            Picker("Show", selection: $show) {
+                ForEach(Show.allCases) { s in Text(s.rawValue).tag(s) }
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("fm-show")
+        }
+        .padding(.horizontal, 16).padding(.vertical, 8)
+        .background(.bar)
     }
 
     private func idea(_ p: Idea, _ proxy: ScrollViewProxy) -> some View {

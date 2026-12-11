@@ -169,18 +169,18 @@ struct FocusModesEditor: View {
             Form {
                 ForEach($modes) { $m in
                     Section {
-                        TextField("Name", text: $m.name).accessibilityIdentifier("focus-name")
+                        TextField("Name", text: $m.name).accessibilityIdentifier("focus-name-\(m.modeId)")
                         ForEach(FocusModesView.kinds, id: \.0) { k in
                             Toggle(k.1, isOn: Binding(get: { m.allow.contains(k.0) }, set: { on in
                                 var list: [String] = m.allow.filter { $0 != k.0 }
                                 if on { list.append(k.0) }
                                 m.allow = list
                             }))
-                            .accessibilityIdentifier("focus-kind-\(k.0)")
+                            .accessibilityIdentifier("focus-kind-\(m.modeId)-\(k.0)")
                         }
-                        TextField("People who always get through (Ammi, Sumit Sir)", text: $m.people).accessibilityIdentifier("focus-people")
+                        TextField("People who always get through (Ammi, Sumit Sir)", text: $m.people).accessibilityIdentifier("focus-people-\(m.modeId)")
                         Toggle("The WhatsApp chats I follow get through", isOn: $m.followed)
-                        Toggle("On while I study", isOn: $m.withStudy).accessibilityIdentifier("focus-study")
+                        Toggle("On while I study", isOn: $m.withStudy).accessibilityIdentifier("focus-study-\(m.modeId)")
                         Toggle("On around an exam paper", isOn: $m.withExam)
                         if !m.schedule.isEmpty {
                             Text(Self.times(m.schedule)).font(.nx(.caption)).foregroundStyle(.secondary)
@@ -197,6 +197,7 @@ struct FocusModesEditor: View {
                 .accessibilityIdentifier("focus-new")
                 if let problem { Text(problem).foregroundStyle(.red).font(.nx(.callout)) }
             }
+            .accessibilityIdentifier("focus-editor")
             .navigationTitle("Focus modes")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

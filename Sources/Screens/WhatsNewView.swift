@@ -184,10 +184,10 @@ struct WhatsNewView: View {
         }
     }
 
-    /// the other devices' files; in the screenshots (sample data has none) a laptop on a ship queue run
+    /// the other devices' files; in the screenshots, only a laptop on a ship queue run (a file another UI test left in the simulator's
+    /// folder, LaptopLinkTests' Duo, must not stand in for it: train 12 run 3)
     private static func others() -> [DeviceInfo] {
-        let list = DeviceLinkService.shared.others()
-        guard list.isEmpty, ProcessInfo.processInfo.arguments.contains("-NexusTestWhatsNew") else { return list }
+        guard ProcessInfo.processInfo.arguments.contains("-NexusTestWhatsNew") else { return DeviceLinkService.shared.others() }
         let sample = #"{"device":"Zephyrus Duo 16","app":"nexus-desktop","at":"","build":"0cd22db","ship":"Ship queue (11): Go, the iPhone's launch grid (guide and card); The website deploys again"}"#
         return DeviceInfo.parse(Data(sample.utf8)).map { [$0] } ?? []
     }

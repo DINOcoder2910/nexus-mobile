@@ -43,7 +43,7 @@ final class FeedbackTests: XCTestCase {
         XCTAssertTrue(whereText.waitForExistence(timeout: 5) && whereText.label.contains("from \(screenName)"), "it doesn't name the screen: \(whereText.label)")
         // the screen when the button was pressed comes in by itself; Photos, Camera and Paste add more (Dec 10)
         XCTAssertTrue(app.images["feedback-shot"].firstMatch.waitForExistence(timeout: 5), "the screen's picture isn't in the sheet")
-        XCTAssertTrue(app.buttons["feedback-photos"].firstMatch.exists, "no Photos button in the feedback sheet")
+        XCTAssertTrue(app.buttons["feedback-photos"].firstMatch.waitForExistence(timeout: 5), "no Photos button in the feedback sheet")
         XCTAssertTrue(whereText.label.contains("with the picture"), "it doesn't say the picture goes too: \(whereText.label)")
         field.typeText(words)
         shot("feedback-\(UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "phone")-sheet")

@@ -139,8 +139,11 @@ struct StudyShelfSections: View {
             }
             .accessibilityIdentifier("shelf-all")
             if examOpen, let p = paper {
+                // one element read as its words (a Label's own label is its symbol's name, "Itunes U": train 12 run 3)
                 Label(Self.examWeekLine(p.days), systemImage: "graduationcap")
                     .font(.nx(.footnote)).foregroundStyle(.secondary)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Self.examWeekLine(p.days))
                     .accessibilityIdentifier("shelf-examweek")
             }
         } header: {

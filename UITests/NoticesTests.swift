@@ -34,6 +34,21 @@ class NoticesPadTests: XCTestCase {
 
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
+    /// Notifications' own list (named; the iPad's sidebar list comes first in the tree)
+    var list: XCUIElement {
+        let named = app.collectionViews["notices-list"].firstMatch
+        return named.exists ? named : app.collectionViews.element(boundBy: app.collectionViews.count - 1)
+    }
+
+    /// Scrolls Notifications' list until the element is on screen (rows below the fold aren't in the tree until then).
+    func reach(_ e: XCUIElement, down: Bool) {
+        var n = 0
+        while !(e.exists && e.isHittable) && n < 8 {
+            if down { list.swipeUp(velocity: .slow) } else { list.swipeDown(velocity: .slow) }
+            n += 1
+        }
+    }
+
     /// Notifications: the bell at the sidebar's foot (iPad), a row under More (iPhone)
     func openNotices() {
         if phone {
@@ -61,31 +76,42 @@ class NoticesPadTests: XCTestCase {
         XCTAssertTrue(head.label.contains("redox worksheet Monday"), "the sweep's headline: \(head.label)")
         XCTAssertEqual(app.buttons.matching(identifier: "sweep-need").count, 2, "what needs you")
         shot("1-sweep")
-        // what Claude did on its own, further down
+        // what Claude did on its own, further down: scrolled in the screen's own list (on the iPad the sidebar's list is first in the tree)
         let draft = app.staticTexts["Drafted a reply to Ms Rao in Gmail"].firstMatch
-        var swipes = 0
-        while !(draft.exists && draft.isHittable) && swipes < 4 { app.collectionViews.firstMatch.swipeUp(); swipes += 1 }
+        reach(draft, down: true)
         XCTAssertTrue(draft.exists, "the reply Claude drafted")
-        XCTAssertTrue(app.staticTexts["Monday works, thank you! I will bring it to class."].exists, "the draft's words, never sent")
-        XCTAssertTrue(app.staticTexts["Added “Send Mr K the integration set” to the Inbox"].exists, "the task Claude added")
+        let words = app.staticTexts["Monday works, thank you! I will bring it to class."].firstMatch
+        reach(words, down: true)
+        XCTAssertTrue(words.exists, "the draft's words, never sent")
+        let added = app.staticTexts["Added “Send Mr K the integration set” to the Inbox"].firstMatch
+        reach(added, down: true)
+        XCTAssertTrue(added.exists, "the task Claude added")
         shot("2-did")
         // Study for an hour, then off
-        while !app.buttons["focus-hour-study"].isHittable && swipes > -4 { app.collectionViews.firstMatch.swipeDown(); swipes -= 1 }
-        app.buttons["focus-hour-study"].tap()
+        let hour = app.buttons["focus-hour-study"].firstMatch
+        reach(hour, down: false)
+        hour.tap()
         XCTAssertTrue(app.staticTexts["Study is on"].waitForExistence(timeout: 10), "Study turned on")
         XCTAssertTrue(app.buttons["focus-off"].exists, "and Turn off")
         shot("3-study-on")
-        // the editor: Mail gets through Study
-        app.buttons["focus-edit"].tap()
+        // the editor: Mail gets through Study (Do not disturb's section comes first, so Study's switch is further down the form)
+        let edit = app.buttons["focus-edit"].firstMatch
+        reach(edit, down: true)
+        edit.tap()
         let save = app.buttons["focus-save"].firstMatch
         XCTAssertTrue(save.waitForExistence(timeout: 10), "the modes' editor")
-        let mail = app.switches["focus-kind-mail"].firstMatch
-        XCTAssertTrue(mail.waitForExistence(timeout: 5), "Mail's switch in Study")
+        let mail = app.switches["focus-kind-study-mail"].firstMatch
+        let form = app.collectionViews["focus-editor"].exists ? app.collectionViews["focus-editor"] : app.collectionViews.element(boundBy: app.collectionViews.count - 1)
+        var n = 0
+        while !(mail.exists && mail.isHittable) && n < 10 { form.swipeUp(velocity: .slow); n += 1 }
+        XCTAssertTrue(mail.exists, "Mail's switch in Study")
         XCTAssertEqual(mail.value as? String, "0", "Study holds mail at first")
         mail.tap()
         shot("4-editor")
         save.tap()
         XCTAssertTrue(save.waitForNonExistence(timeout: 10), "the editor closed after Save")
+        let off = app.buttons["focus-off"].firstMatch
+        reach(off, down: false)
         app.buttons["focus-off"].tap()
         XCTAssertTrue(app.staticTexts["No focus mode on"].waitForExistence(timeout: 10), "off again")
     }

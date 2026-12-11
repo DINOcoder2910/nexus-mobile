@@ -58,10 +58,12 @@ class MoneyPadTests: XCTestCase {
 
     func testWhatToDoNow() {
         openMoney()
+        // testBrandPage runs first on the same simulator and may have set the streams up already (the sample folder is shared)
         let setUp = el("money-setup-go")
-        XCTAssertTrue(setUp.waitForExistence(timeout: 10), "no Set up before the streams exist")
-        shot("1-setup")
-        setUp.tap()
+        if setUp.waitForExistence(timeout: 10) {
+            shot("1-setup")
+            setUp.tap()
+        }
         let quiet = el("money-quiet-websites-for-shops-you-know")
         XCTAssertTrue(quiet.waitForExistence(timeout: 10), "the brief's first idea doesn't need a look")
         XCTAssertTrue(el("money-weigh-row").exists, "the captured link doesn't wait to be weighed")
@@ -90,18 +92,29 @@ class MoneyPadTests: XCTestCase {
         shot("brand-1-list")
         row.tap()
         XCTAssertTrue(el("brand-reach").waitForExistence(timeout: 10), "the brand page doesn't say how to reach them")
-        XCTAssertTrue(app.staticTexts["New"].firstMatch.waitForExistence(timeout: 5), "what the last refresh found isn't marked New")
+        // a row is one button, so its New chip is part of the button's label, not a text of its own
+        let newRow = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'brand-item' AND label CONTAINS 'New'")).firstMatch
+        XCTAssertTrue(newRow.waitForExistence(timeout: 5), "what the last refresh found isn't marked New")
         shot("brand-2-page")
-        app.buttons["Work"].firstMatch.tap()
+        brandTab("Work").tap()
         XCTAssertTrue(el("brand-stream-websites-for-shops-you-know").waitForExistence(timeout: 8), "its linked money stream isn't under Work")
         shot("brand-3-work")
-        app.buttons["Messages"].firstMatch.tap()
+        let messagesTab = brandTab("Messages")
+        messagesTab.tap()
+        // a tap that lands while the list is still settling can be lost: once more if the tab didn't switch
+        if !el("brand-note").waitForExistence(timeout: 4) && !messagesTab.isSelected { messagesTab.tap() }
         let noteField = el("brand-note")
         XCTAssertTrue(noteField.waitForExistence(timeout: 8), "no box for what they said")
         noteField.tap()
         noteField.typeText("Asked for a price for the site\n")
         XCTAssertTrue(app.staticTexts["Asked for a price for the site"].firstMatch.waitForExistence(timeout: 10), "what they said isn't kept")
         shot("brand-4-messages")
+    }
+
+    /// a segment of the brand page's Research | Work | Messages | Updates switch (the sidebar also has a "Messages" button)
+    func brandTab(_ name: String) -> XCUIElement {
+        let seg = app.segmentedControls["brand-tabs"]
+        return seg.waitForExistence(timeout: 5) ? seg.buttons[name] : app.buttons[name].firstMatch
     }
 }
 

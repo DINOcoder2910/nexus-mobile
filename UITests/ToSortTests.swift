@@ -52,7 +52,6 @@ class ToSortTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["To sort"].firstMatch.waitForExistence(timeout: 15), "the Inbox isn't To sort")
         XCTAssertFalse(el("inbox-strip").exists, "the strip of links is still on top")
         XCTAssertTrue(el("tosort-confirm-mail|radar1|s1").waitForExistence(timeout: 15), "To confirm isn't in To sort")
-        XCTAssertTrue(app.buttons["tosort-drop-IMG_0042.jpg"].firstMatch.waitForExistence(timeout: 10), "the photo from Duo isn't under New in Drop")
         sleep(1)
         shot("tosort-1")
 
@@ -63,6 +62,14 @@ class ToSortTests: XCTestCase {
         let gone = NSPredicate(format: "exists == false")
         expectation(for: gone, evaluatedWith: el("tosort-confirm-mail|radar1|s1"))
         waitForExpectations(timeout: 10)
+
+        // New in Drop sits under To confirm: on a landscape iPad it can start below the screen, where a List has no rows in the
+        // tree, so the list is swiped to it (docs/ci-lessons.md, Dec 11)
+        let photo = app.buttons["tosort-drop-IMG_0042.jpg"].firstMatch
+        var swipes = 0
+        while !photo.waitForExistence(timeout: swipes == 0 ? 10 : 2) && swipes < 6 { app.swipeUp(velocity: .slow); swipes += 1 }
+        XCTAssertTrue(photo.exists, "the photo from Duo isn't under New in Drop")
+        shot("tosort-drop")
 
         // Leave them in Drop: no longer new here
         let leave = app.buttons["tosort-drop-leave"].firstMatch

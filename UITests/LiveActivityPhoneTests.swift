@@ -163,11 +163,11 @@ final class LiveActivityPhoneTests: XCTestCase {
         XCTAssertTrue(app.tabBars.buttons["Go"].waitForExistence(timeout: 15), "Nexus didn't come back")
         sleep(2)
         if found {
-            let pill = app.buttons["Stop the timer"].firstMatch
+            let pill = app.buttons.matching(NSPredicate(format: "label == %@ OR identifier == %@", "Stop the timer", "launch-timer-stop")).firstMatch
             let gone = XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: pill)], timeout: 15)
             XCTAssertEqual(gone, .completed, "Stop on the Lock Screen didn't stop the timer")
         } else {
-            let pill = app.buttons["Stop the timer"].firstMatch
+            let pill = app.buttons.matching(NSPredicate(format: "label == %@ OR identifier == %@", "Stop the timer", "launch-timer-stop")).firstMatch
             if pill.waitForExistence(timeout: 5) { pill.tap() }
         }
 
@@ -203,7 +203,8 @@ final class LiveActivityPhoneTests: XCTestCase {
             sleep(1)
             app.activate()
             XCTAssertTrue(app.tabBars.buttons["Go"].waitForExistence(timeout: 15), "Nexus didn't come back")
-            let pill = app.buttons["Stop the timer"].firstMatch
+            // Go's root shows the timer in its own row (launch-timer-stop) instead of the floating pill
+            let pill = app.buttons.matching(NSPredicate(format: "label == %@ OR identifier == %@", "Stop the timer", "launch-timer-stop")).firstMatch
             XCTAssertTrue(pill.waitForExistence(timeout: 15), "Start on the Lock Screen didn't start the timer")
             openMoreRow("Settings")
             let started = liveStatus()

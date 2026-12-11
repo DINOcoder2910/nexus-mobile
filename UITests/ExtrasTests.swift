@@ -187,7 +187,10 @@ class ExtrasTests: XCTestCase {
         n = 0
         while !shown(queued) && n < 10 { app.swipeUp(velocity: .slow); n += 1 }
         XCTAssertTrue(queued.exists, "Ship queue on the G14 has no urgent branch row")
+        // the failed branch is the section's last row: rows below the screen aren't in a List's tree until scrolled to
         let failed = app.descendants(matching: .any).matching(identifier: "g14-queue-row").matching(NSPredicate(format: "label CONTAINS 'back with its thread to fix'")).firstMatch
+        n = 0
+        while !shown(failed) && n < 10 { app.swipeUp(velocity: .slow); n += 1 }
         XCTAssertTrue(failed.exists, "no failed branch row")
         shot("g14-queue-\(mode)")
     }

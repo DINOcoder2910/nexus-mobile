@@ -50,6 +50,8 @@ final class RoundsPadTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["settings-none"].firstMatch.waitForExistence(timeout: 5), "no \"No setting has that.\" for a word no section has")
         // a typo is forgiven when nothing matches as written (SettingsFind, the laptop's iwm6tf81)
         field.buttons["Clear text"].firstMatch.tap()
+        // Clear text can leave the field without the keyboard (train 12 run 3: "Neither element nor any descendant has keyboard focus")
+        field.tap()
         field.typeText("notifcation")
         sleep(1)
         XCTAssertFalse(app.staticTexts["settings-none"].firstMatch.exists, "\"notifcation\" found no section")
