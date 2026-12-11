@@ -1,6 +1,8 @@
 import AVFoundation
 import AVKit
 import SwiftUI
+import UIKit
+import UniformTypeIdentifiers
 import NexusCore
 
 /// The Recordings screen: start one, and every recording by state (recording, being worked on, ready to review, filed).
@@ -11,6 +13,7 @@ struct RecordingsView: View {
     @State private var allFiled = false
     /// A recording asked for from elsewhere (the one box, a nexus://recording link): its page, pushed over the list.
     @State private var opened: Opened?
+    @State private var addingSound = false
 
     struct Opened: Hashable, Identifiable {
         let path: String
@@ -31,8 +34,18 @@ struct RecordingsView: View {
             } else {
             Section {
                 RecordButtons(big: false)
+                // a sound from Files (a voice memo, a call recording saved there): made into a recording like one recorded here
+                Button { addingSound = true } label: { Label("Add a sound file", systemImage: "waveform.badge.plus") }
+                    .accessibilityIdentifier("rec-add-sound")
             } footer: {
-                Text("The sound is turned into words on this \(Device.name), then Claude prepares a summary, tasks and dates for you to review. Nothing is filed until you accept it.")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("The sound is turned into words on this \(Device.name), then Claude prepares a summary, tasks and dates for you to review. Nothing is filed until you accept it.")
+                    // phone calls: iOS lets only the Phone app record them; its recording reaches Nexus through Notes' share sheet
+                    if UIDevice.current.userInterfaceIdiom == .phone {
+                        Text("**Phone calls:** press record in the Phone app during the call (it tells the other person). Then in Notes › Call Recordings, open it and choose ⋯ › Share Audio › Nexus. WhatsApp calls can't be recorded on the iPhone: take them in Nexus on the laptop.")
+                            .accessibilityIdentifier("rec-calls-hint")
+                    }
+                }
             }
             let review = all.filter { $0.status == .review }
             if !review.isEmpty {
@@ -62,6 +75,10 @@ struct RecordingsView: View {
         .searchable(text: $find, prompt: "Find what was said")
         .task { RecordingDemo.seed(store); rec.resume(); rec.changed(); takeOpen() }
         .onChange(of: store.recordingOpen) { _, _ in takeOpen() }
+        .fileImporter(isPresented: $addingSound, allowedContentTypes: [.audio]) { r in
+            guard case .success(let url) = r else { return }
+            Task { if let path = await rec.importShared(url) { store.recordingOpen = path } }
+        }
         .navigationDestination(item: $opened) { o in RecordingPage(path: o.path, startAt: o.at) }
     }
 

@@ -1,0 +1,46 @@
+import Foundation
+import NexusCore
+
+/// A screen by its View map name (tools/viewmap: "screen/today" is "today"), for the link `nexus://screen/<name>`: the UI check's
+/// width test (UITests/WidthTests) opens every screen this way, and any link can name a screen the same way. Screens of one
+/// class or project take the first one there is ("subject" a class, "project" a side project). Unknown names open nothing.
+extension Screen {
+    @MainActor
+    static func named(_ name: String, _ store: NexusStore) -> Screen? {
+        let streams = store.snapshot.workstreams.values.sorted { $0.id < $1.id }
+        let aClass = streams.first { $0.kind == "class" }?.id
+        let aProject = streams.first { $0.kind == "project" }?.id
+        switch name {
+        case "today": return .today
+        case "planner": return .planner
+        case "calendar": return .calendar
+        case "tasks": return .tasks
+        case "someday": return .someday
+        case "inbox": return .inbox
+        case "settings": return .settings
+        case "study": return .study
+        case "ideas": return .ideas
+        case "time": return .time
+        case "home": return .home
+        case "guide": return .guide
+        case "files": return .files("")
+        case "claude": return .claude
+        case "applications": return .applications
+        case "recordings": return .recordings
+        case "drop": return .drop
+        case "mail": return .mail
+        case "youtube": return .youtube
+        case "browser": return .browser
+        case "messages": return .messages
+        case "courses": return .courses
+        case "exams": return .exams
+        case "habits": return .habits
+        case "subject": return aClass.map { .subject($0) }
+        case "project": return aProject.map { .subject($0) }
+        case "studyPage": return aClass.map { .studyPage($0) }
+        case "bank": return aClass.map { .bank($0, nil) }
+        case "learn": return aClass.map { .learn($0, "") }
+        default: return nil
+        }
+    }
+}

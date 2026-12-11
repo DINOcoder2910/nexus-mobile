@@ -1,4 +1,4 @@
-// covers: Sources/Screens/{ProjectPart,NotebookEntrySheet}.swift, NC/{Projects,ProjectNotebook}.swift, Sources/Time/TimeTracker.swift, Sources/Common/UndoBar.swift
+// covers: Sources/Screens/{ProjectPart,ProjectLinkCard,NotebookEntrySheet}.swift, NC/{Projects,ProjectNotebook}.swift, Sources/Time/TimeTracker.swift, Sources/Common/UndoBar.swift
 import XCTest
 import UIKit
 
@@ -158,6 +158,13 @@ class ProjectPageTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Show the log on the iPhone too?"].firstMatch.waitForExistence(timeout: 5), "the question waits")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "from Nexus Claude")).firstMatch.exists, "with who asked")
         shot("project-page")
+        // the page fills the width (Dec 11 2026): How it's moving sits beside where it stands on a wide window, above it on a narrow one
+        let pulse = el("project-pulse")
+        XCTAssertTrue(pulse.waitForExistence(timeout: 5), "no How it's moving panel")
+        XCTAssertTrue(pulse.label.contains("in the last 2 weeks") || pulse.label.contains("How it's moving"), "the panel: \(pulse.label)")
+        if app.windows.firstMatch.frame.width > 1000 {
+            XCTAssertGreaterThan(pulse.frame.minX, standing.frame.maxX - 1, "the panel is beside the log, using the right side")
+        }
 
         let entry = el("project-log-entry")
         reveal(entry)
@@ -176,6 +183,22 @@ class ProjectPageTests: XCTestCase {
         } else {
             print("UINOTE no project messages: this core has no projMessages yet")
         }
+
+        // Link it with its own Claude (the laptop's ProjectLink): the words with its name, where they go, Copy
+        let link = el("project-link")
+        reveal(link)
+        XCTAssertTrue(link.exists, "no Link it with its own Claude card")
+        XCTAssertTrue(link.label.contains("Link it with its own Claude"), "not linked yet: \(link.label)")
+        let words = el("project-link-prompt")
+        reveal(words)
+        XCTAssertTrue(words.label.contains("This project is Nexus,"), "the words carry its name: \(words.label.prefix(80))")
+        XCTAssertTrue(el("project-link-where").label.contains("Project instructions"), "where they go")
+        let copy = el("project-link-copy")
+        reveal(copy)
+        shot("project-link")
+        copy.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Copied. Paste it")).firstMatch.waitForExistence(timeout: 5), "the toast says where to paste")
+        shot("project-link-copied")
 
         // answering: the note gets it, the question is ticked and leaves. The sample data can hold other questions (train 1
         // added "Should the iPad keep the laptop's order for Home?"), so ours is answered in its own row: the box under its
@@ -243,6 +266,8 @@ class ProjectPageTests: XCTestCase {
         let hide = app.keyboards.buttons["Hide keyboard"].firstMatch
         if hide.exists && hide.isHittable { hide.tap() }
         let newEntry = el("project-notebook-new")
+        // the page's own scroll (whole-app swipes don't scroll the landscape iPad's page), then swipes as before
+        bringNear(newEntry, at: 0.4)
         reveal(newEntry)
         guard newEntry.exists else { return }
         newEntry.tap()

@@ -1337,6 +1337,10 @@
       "label": "Practice"
      },
      {
+      "to": "screen/money",
+      "label": "Money"
+     },
+     {
       "to": "page/StudyBlockView",
       "label": "Study Block"
      },
@@ -1887,6 +1891,9 @@
       "to": "page/BrandPage",
       "label": "Brand"
      }
+    ],
+    "from": [
+     "screen/subject"
     ],
     "files": [
      "Sources/Money/MoneyView.swift"
@@ -5971,6 +5978,10 @@
       "label": "Practice"
      },
      {
+      "to": "screen/money",
+      "label": "Money"
+     },
+     {
       "to": "page/StudyBlockView",
       "label": "Study Block"
      },
@@ -6521,6 +6532,9 @@
       "to": "page/BrandPage",
       "label": "Brand"
      }
+    ],
+    "from": [
+     "screen/subject"
     ],
     "files": [
      "Sources/Money/MoneyView.swift"

@@ -208,6 +208,19 @@ final class IdeasTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Filed the redox class and made 6 cards"].firstMatch.waitForExistence(timeout: 10), "the page's Log didn't show")
         XCTAssertTrue(app.staticTexts["2 things kept"].firstMatch.exists, "the note and the video (by its alias chem)")
         shot("brain-ipad-topic-light")
+        // tags: "Claude research" lists only its pages, each saying how old its notes are; the old one says check what's new
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let research = app.descendants(matching: .any)["brain.tag.Claude research"].firstMatch
+        XCTAssertTrue(research.waitForExistence(timeout: 10), "no Claude research tag")
+        research.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["brain.topic.Browser research"].firstMatch.waitForExistence(timeout: 10), "the tagged page")
+        XCTAssertFalse(app.descendants(matching: .any)["brain.topic.Chemistry"].firstMatch.exists, "an untagged page is left out")
+        let old = app.descendants(matching: .any)["brain.topic.Browser research"].firstMatch
+        XCTAssertTrue(old.label.contains("check what's new"), "the old page says to check what's new: \(old.label)")
+        shot("brain-ipad-tags-light")
+        app.descendants(matching: .any)["brain.topic.Browser research"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["brain.page.asof"].firstMatch.waitForExistence(timeout: 10), "the page says how old its notes are")
+        shot("brain-ipad-tagged-page-light")
     }
 
     /// a segment of Ideas' Ideas | Atlas switch (the sidebar also has an "Ideas" button)

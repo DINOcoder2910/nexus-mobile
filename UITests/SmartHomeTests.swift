@@ -1,4 +1,4 @@
-// covers: Sources/Screens/SmartHomeView.swift, NC/SmartHome.swift, Sources/Screens/SettingsView.swift
+// covers: Sources/Screens/SmartHomeView.swift, Sources/Screens/SpeakersSection.swift, NC/SmartHome.swift, NC/Speakers.swift, Sources/Screens/SettingsView.swift
 import XCTest
 
 /// Smart home on the iPad (Settings › Smart home, SmartHomeView.swift): before any lights, how to add them; a wrong Access Secret
@@ -81,6 +81,36 @@ final class SmartHomeTests: XCTestCase {
         XCTAssertTrue(undo.waitForExistence(timeout: 10), "no Undo after removing")
         undo.tap()
         XCTAssertTrue(sched.waitForExistence(timeout: 10), "Undo didn't put the schedule back")
+    }
+
+    /// Speakers (SpeakersSection.swift, the page's last section): what plays, a HomePod played with a tap, Stop, Play on all.
+    func testSpeakersIPad() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad only") }
+        let settings = app.buttons["sidebar-Settings"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 20), "no Settings icon at the sidebar's foot")
+        settings.tap()
+        let row = el("settings-smarthome")
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "no Smart home in Settings")
+        row.tap()
+        XCTAssertTrue(app.textFields["smarthome-key-id"].firstMatch.waitForExistence(timeout: 10), "Smart home didn't open")
+
+        let studyRoom = app.buttons["speakers-toggle-a"].firstMatch
+        for _ in 0..<8 where !(studyRoom.exists && studyRoom.isHittable) { app.swipeUp() }
+        XCTAssertTrue(studyRoom.isHittable, "no Study Room under Speakers")
+        let now = el("speakers-now")
+        XCTAssertTrue(now.exists && now.label.contains("Khruangbin"), "what plays isn't shown")
+        shot("smarthome-ipad-speakers-light")
+
+        studyRoom.tap()
+        let stateA = app.staticTexts["speakers-state-a"].firstMatch
+        XCTAssertTrue(stateA.waitForLabel("Playing"), "Study Room didn't start playing")
+        el("speakers-stop").tap()
+        let stateB = app.staticTexts["speakers-state-b"].firstMatch
+        XCTAssertTrue(stateB.waitForLabel("AirPlay"), "Stop didn't stop Study Room (2)")
+        XCTAssertFalse(el("speakers-now").exists, "'now playing' stays with every speaker off")
+        el("speakers-all").tap()
+        let stateC = app.staticTexts["speakers-state-c"].firstMatch
+        XCTAssertTrue(stateC.waitForLabel("Playing"), "Play on all didn't play the Beosound A5")
     }
 }
 

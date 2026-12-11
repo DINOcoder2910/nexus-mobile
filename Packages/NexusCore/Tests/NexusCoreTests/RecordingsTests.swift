@@ -4,6 +4,20 @@ import XCTest
 final class RecordingsTests: XCTestCase {
     let utc = TimeZone(identifier: "UTC")!
 
+    /// A call recording shared in from Notes (or any sound file): named and kind from its file name.
+    func testSharedSoundIsNamedFromItsFile() {
+        let a = Recordings.shared(fileName: "Call with  Maya Rao.m4a")
+        XCTAssertEqual(a.kind, .call); XCTAssertEqual(a.title, "Call with Maya Rao"); XCTAssertEqual(a.with, "Maya Rao")
+        XCTAssertEqual(Recordings.shared(fileName: "Phone_call_with_Mum.m4a").with, "Mum")
+        let n = Recordings.shared(fileName: "+91 98765 43210.m4a")
+        XCTAssertEqual(n.kind, .call); XCTAssertEqual(n.with, "+91 98765 43210")
+        let c = Recordings.shared(fileName: "Call Recording.m4a")
+        XCTAssertEqual(c.kind, .call); XCTAssertEqual(c.title, "Phone call"); XCTAssertNil(c.with)
+        let m = Recordings.shared(fileName: "Physics tuition.m4a")
+        XCTAssertEqual(m.kind, .meeting); XCTAssertEqual(m.title, "Physics tuition"); XCTAssertNil(m.with)
+        XCTAssertEqual(Recordings.shared(fileName: "New Recording.m4a").title, "Meeting")
+    }
+
     func testFolderNamesAndPictures() {
         let d = Date(timeIntervalSince1970: 1_795_000_000) // 2026-11-18 11:06 UTC
         XCTAssertEqual(Recordings.folderName(started: d, kind: .meeting, zone: utc), "2026-11-18 1106 Meeting")

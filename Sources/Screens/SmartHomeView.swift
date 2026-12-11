@@ -49,6 +49,7 @@ struct SmartHomeView: View {
             } else if problem == nil {
                 Section { ProgressView() }
             }
+            SpeakersSection()
         }
         // what just happened (and its Undo) in a bar at the foot, so it is in sight wherever the list is scrolled (train 12 run 3:
         // a note in the list's first section was off screen below the key fields, so the UI test never found it)

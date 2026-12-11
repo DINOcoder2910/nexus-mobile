@@ -13,7 +13,7 @@ struct FlowMapView: View {
         /// a task from it can end in the Inbox: always, or when its words place it nowhere
         var reachesInbox: Bool { always || inbox.hasPrefix("fallback") }
     }
-    struct Idea: Identifiable { let id: String; let n: Int; let kind: String; let title: String; let now: String; let change: String; let why: String; let status: String; let ways: [String] }
+    struct Idea: Identifiable { let id: String; let n: Int; let kind: String; let title: String; let now: String; let change: String; let why: String; let status: String; let ways: [String]; let roadmap: String? }
     enum Show: String, CaseIterable, Identifiable {
         case all = "Everything", inbox = "To Inbox", ai = "Claude", noUndo = "No Undo"
         var id: String { rawValue }
@@ -23,6 +23,10 @@ struct FlowMapView: View {
     @State private var show: Show = .all
     @State private var find = ""
     @State private var lit: Set<String> = []
+    /// Roadmap's rows (nexus-ideas.yaml), read as the map opens: a picked suggestion shows its row's status (NexusCore MapStatus;
+    /// this view's own `Idea` is a suggestion, so Roadmap's is NexusCore.Idea here)
+    @State private var roadmapRows: [NexusCore.Idea]?
+    @Environment(NexusStore.self) private var store
 
     static let deviceNames: [String: String] = ["all": "Every device", "laptop": "Laptop", "ipad": "iPad", "iphone": "iPhone"]
     static let kinds: [String: String] = ["merge": "Merge", "remove": "Remove", "rework": "Rework", "fix": "Fix", "keep": "Keep as is"]
@@ -53,7 +57,7 @@ struct FlowMapView: View {
         for p in data?["proposals"]?.array ?? [] {
             guard let id = p["id"]?.string, let title = p["title"]?.string else { continue }
             out.append(Idea(id: id, n: Int(p["n"]?.number ?? 0), kind: p["kind"]?.string ?? "", title: title, now: p["now"]?.string ?? "",
-                            change: p["change"]?.string ?? "", why: p["why"]?.string ?? "", status: p["status"]?.string ?? "proposed", ways: strings(p["ways"])))
+                            change: p["change"]?.string ?? "", why: p["why"]?.string ?? "", status: p["status"]?.string ?? "proposed", ways: strings(p["ways"]), roadmap: p["roadmap"]?.string))
         }
         return out
     }()
@@ -113,6 +117,22 @@ struct FlowMapView: View {
             .onChange(of: find) { _, _ in proxy.scrollTo("fm-top", anchor: .top) }
         }
         .navigationTitle("Flow map")
+        .task {
+            let file = store.folder.appendingPathComponent(Ideas.file)
+            let parsed: Ideas.Parsed = await Task.detached(priority: .utility) { Ideas.parse(try? FolderAccess.read(file)) }.value
+            roadmapRows = parsed.items
+        }
+    }
+
+    static func statusWords(_ s: String) -> String {
+        switch s {
+        case "proposed": return "Waiting on your pick"
+        case "approved": return "OK’d"
+        case "doing": return "Being built"
+        case "done": return "Done"
+        case "declined": return "Not doing"
+        default: return s.capitalized
+        }
     }
 
     private var filters: some View {
@@ -139,7 +159,8 @@ struct FlowMapView: View {
                     .frame(minWidth: 22, minHeight: 22).background(Circle().fill(Color.accentColor.opacity(0.12)))
                 Text(p.title).font(.nx(.body, .semibold)).accessibilityIdentifier("fm-idea")
                 Spacer(minLength: 6)
-                Text(p.status == "proposed" ? "Waiting on your pick" : p.status.capitalized).font(.nx(.caption)).foregroundStyle(.secondary)
+                Text(Self.statusWords(MapStatus.live(written: p.status, roadmap: p.roadmap, ideas: roadmapRows))).font(.nx(.caption)).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("fm-idea-status")
             }
             Text("**Now** \(p.now)").font(.nx(.footnote))
             Text("**Change** \(p.change)").font(.nx(.footnote)).foregroundStyle(Color.accentColor)

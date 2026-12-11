@@ -45,6 +45,9 @@ struct GoAnywhereSheet: View {
     @FocusState private var focused: Bool
     /// What was opened from here lately, newest first ("id|id"): shown before anything is typed.
     @AppStorage("goAnywhereRecent") private var recentRaw = ""
+    /// the types switched off in Show (NexusCore SearchTypes, the laptop's Ctrl K Show strip), kept on this device
+    @AppStorage("goAnywhereOff") private var offRaw = ""
+    @State private var showTypes = false
 
     enum Act {
         case screen(Screen)
@@ -86,12 +89,15 @@ struct GoAnywhereSheet: View {
         var key: String? = nil
         var head: String? = nil
         let act: Act
+        /// other words the box finds it by, not shown ("ship queue" for Roadmap)
+        var also: String? = nil
     }
 
     var body: some View {
         let shown: [Item] = items
         VStack(spacing: 0) {
             field(shown)
+            if showTypes { typeStrip }
             Divider()
             ScrollViewReader { proxy in
                 ScrollView {
@@ -213,6 +219,21 @@ struct GoAnywhereSheet: View {
                     .buttonStyle(.borderless)
                     .accessibilityLabel("Clear")
             }
+            // Show: which types of result the box lists (Dec 11, as the laptop's Ctrl K)
+            Button { withAnimation(.easeOut(duration: 0.15)) { showTypes.toggle() } } label: {
+                // (the iPhone's narrow box: the icon alone, its words read aloud)
+                if Device.isPhone {
+                    Image(systemName: "slider.horizontal.3").font(.nx(.title3))
+                        .foregroundStyle(showTypes || !offRaw.isEmpty ? Theme.accent : Kit.muted)
+                } else {
+                    Label(SearchTypes.buttonTitle(offRaw), systemImage: "slider.horizontal.3")
+                        .font(.nx(.caption))
+                        .foregroundStyle(showTypes ? Kit.ink : Kit.muted)
+                }
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel(SearchTypes.buttonTitle(offRaw))
+            .accessibilityIdentifier("go-types")
             // Say it, straight from the box
             Button {
                 dismiss()
@@ -227,6 +248,39 @@ struct GoAnywhereSheet: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
+    }
+
+    /// the Show strip: each type of result a switch, lit while on; All on when any is off (kept in goAnywhereOff)
+    private var typeStrip: some View {
+        let off = SearchTypes.off(offRaw)
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(SearchTypes.all, id: \.id) { k in
+                    let on = !off.contains(k.id)
+                    Button { offRaw = SearchTypes.toggled(offRaw, k.id); hi = 0 } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: on ? "checkmark" : k.icon).font(.system(size: 10, weight: .semibold))
+                            Text(k.label).font(.nx(.caption))
+                        }
+                        .padding(.horizontal, 10).padding(.vertical, 5)
+                        .foregroundStyle(on ? Theme.accent : Kit.faint)
+                        .background(on ? Kit.accentWash : Color.clear, in: Capsule())
+                        .overlay(Capsule().strokeBorder(on ? Color.clear : Kit.line, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("go-type-" + k.id)
+                    .accessibilityValue(on ? "on" : "off")
+                }
+                if !off.isEmpty {
+                    Button("All on") { offRaw = ""; hi = 0 }
+                        .font(.nx(.caption)).foregroundStyle(Theme.accent)
+                        .buttonStyle(.borderless)
+                        .accessibilityIdentifier("go-types-all")
+                }
+            }
+            .padding(.horizontal, 16)
+        }
+        .padding(.bottom, 10)
     }
 
     private var footer: some View {
@@ -359,8 +413,8 @@ struct GoAnywhereSheet: View {
     private var places: [Item] {
         let s = store.snapshot
         var out: [Item] = []
-        func place(_ id: String, _ title: String, _ icon: String, _ screen: Screen, key: String? = nil, sub: String? = nil) {
-            out.append(Item(id: "p:" + id, title: title, sub: sub, icon: icon, key: key.flatMap { keyText($0) }, act: .screen(screen)))
+        func place(_ id: String, _ title: String, _ icon: String, _ screen: Screen, key: String? = nil, sub: String? = nil, also: String? = nil) {
+            out.append(Item(id: "p:" + id, title: title, sub: sub, icon: icon, key: key.flatMap { keyText($0) }, act: .screen(screen), also: also))
         }
         place("home", "Home", "house", .home)
         place("today", "Today", "sun.max", .today, key: "app.today")
@@ -382,7 +436,7 @@ struct GoAnywhereSheet: View {
             place("messages", "Messages", "bubble.left.and.bubble.right", .messages)
             place("claude", "Claude", "sparkles", .claude)
         }
-        place("ideas", "Ideas", "lightbulb", .ideas)
+        place("ideas", "Ideas", "lightbulb", .ideas, also: "Roadmap project status ship queue shipping what is shipping landed")
         place("time", "Time", "timer", .time, sub: "tracked time")
         if s.isDataFolder { place("habits", "Habits", "leaf", .habits, sub: "streaks and goals, sleep beside study") }
         if s.isDataFolder { place("history", "History", "clock.arrow.circlepath", .history, sub: "what you, Claude and Nexus updates changed, with Undo; What Claude did, Actions") }
@@ -478,7 +532,7 @@ struct GoAnywhereSheet: View {
             out.append(Item(id: "d:" + iso, title: "\(GoAnywhere.dayTitle(iso, today: store.today)) in the Calendar", sub: "opens the Calendar on that day",
                             icon: "calendar", head: "Day", act: .day(iso)))
         }
-        out.append(contentsOf: GoAnywhere.best(all, q, limit: 24) { $0.title })
+        out.append(contentsOf: GoAnywhere.best(all, q, limit: 24) { it in it.also.map { "\(it.title) \($0)" } ?? it.title })
         let found = NotebookFind.search(q, in: boards, recent: RecentBoards.list(store.folder), limit: 8)
         for (k, e) in found.enumerated() {
             let board = e.kind == .board
@@ -541,7 +595,12 @@ struct GoAnywhereSheet: View {
         out.append(ask)
         out.append(Item(id: "do:search", title: "Search boards for “\(q)”", sub: "handwriting, typed words and PDFs", icon: "magnifyingglass",
                         act: .boardSearch(q)))
-        return out
+        // the types switched off in Show leave their rows out (Dec 11); Found inside keeps its head on its first row left
+        let off = SearchTypes.off(offRaw)
+        if off.isEmpty { return out }
+        var kept: [Item] = out.filter { !off.contains(SearchTypes.of(goId: $0.id)) }
+        if let k = kept.firstIndex(where: { $0.id.hasPrefix("in:") }) { kept[k].head = "Found inside" }
+        return kept
     }
 
     /// Every class's Learn lessons that LearnMap has read (the box reads them as it opens), classes by name.
@@ -587,7 +646,7 @@ struct GoAnywhereSheet: View {
     /// Gmail's search for the words, a moment after typing stops (the laptop's Ctrl K does the same).
     private func searchMail() async {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard MailService.shared.status.connected, q.count >= 3, GoAnywhere.verb(q).verb == .none else { return }
+        guard MailService.shared.status.connected, q.count >= 3, GoAnywhere.verb(q).verb == .none, !SearchTypes.off(offRaw).contains("mail") else { return }
         try? await Task.sleep(for: .milliseconds(350))
         if Task.isCancelled { return }
         guard let v = try? await MailService.shared.call("mailList", [("q", .string(q))]) else { return }

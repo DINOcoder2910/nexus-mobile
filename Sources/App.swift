@@ -385,6 +385,10 @@ struct RootView: View {
             TestHooks.run(store)
             RecordingDemo.atStart(store)
             RecordingService.shared.resume()
+            // papers from photos: how far Claude got, in Running now (Common/PaperJobsWatch.swift; a task of its own, not another
+            // modifier on this long chain)
+            let papers = Task { await PaperJobsWatch.run(store) }
+            defer { papers.cancel() }
             // Another writer (sync, the Files app) can change the folder at any time: look every few seconds while open,
             // and tell the other stores (and sync) what changed.
             while !Task.isCancelled {
@@ -400,6 +404,14 @@ struct RootView: View {
     /// A `nexus://` link, from the system (the Live Activity, an alert, a link tapped in another app) or from inside the app
     /// (WindowRouter.link): a place in Nexus opens over whatever is showing, the task panel closing first.
     private func openLink(_ url: URL) {
+        // a sound shared to Nexus (the Phone app's call recording from Notes › Share Audio, a voice memo): into Recordings
+        if url.isFileURL {
+            guard SharedSound.isSound(url) else { return }
+            store.openTaskId = nil
+            screen = .recordings
+            Task { if let path = await RecordingService.shared.importShared(url) { store.recordingOpen = path } }
+            return
+        }
         guard url.scheme == "nexus" else { return }
         let target = NexusLinkTarget.read(url.absoluteString)
         switch target {
@@ -477,6 +489,8 @@ struct RootView: View {
         case "messages": screen = .messages
         // Go and its widget's tiles: nexus://go, capture, add, say, search, a place (NexusCore Launcher.link)
         case let host? where Launcher.link(host) != nil: launch(Launcher.link(host)!)
+        // any screen by its View map name (Shell/ScreenNames.swift; the UI check's WidthTests opens every screen this way)
+        case "screen": if let s = Screen.named(url.lastPathComponent, store) { screen = s }
         case "devices":
             Task { @MainActor in
                 if let words = await DeviceLinkService.shared.open(url) { store.toast = .init(message: words) }

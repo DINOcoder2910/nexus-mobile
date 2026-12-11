@@ -1,4 +1,4 @@
-// covers: Sources/Screens/{ViewMapView,GuideView}.swift, Sources/Ideas/AtlasView.swift, Resources/Tools/guide/viewmap*.json, tools/viewmap/**
+// covers: Sources/Screens/{ViewMapView,ViewMapPicture,GuideView}.swift, Sources/Ideas/AtlasView.swift, Resources/Tools/guide/viewmap*.json, tools/viewmap/**, NC/MapStatus.swift
 import XCTest
 
 /// How Nexus works › View map (Dec 10 2026, the laptop's View map tab): every screen with the presses to it and its path, a row
@@ -65,6 +65,9 @@ final class ViewMapTests: XCTestCase {
         XCTAssertTrue(link.waitForExistence(timeout: 10), "How Nexus works has the View map")
         XCTAssertTrue(el("guide-atlas").exists, "and the Feature map (Atlas) beside it: the three maps together")
         link.tap()
+        // the map opens as it was left: back to List if a run left it on Picture
+        let listLook = app.buttons["List"].firstMatch
+        if listLook.waitForExistence(timeout: 5) && !listLook.isSelected { listLook.tap() }
         XCTAssertTrue(el("vm-sum").waitForExistence(timeout: 10), "the View map opens with its counts")
         XCTAssertTrue(el("vm-idea").waitForExistence(timeout: 5), "the suggestions show on top")
         shot("\(pre)viewmap")
@@ -106,4 +109,30 @@ final class ViewMapTests: XCTestCase {
         XCTAssertTrue(el("vm-row-place/home").waitForExistence(timeout: 5), "the laptop's screens")
         shot("\(pre)viewmap-laptop")
     }
+
+    /// Picture (Dec 11, his "a more visual view of it, in addition"): the same map as a tree, a box per screen, a tapped box opens
+    /// its card with where its buttons lead, and In the list goes back to its row
+    func testPicture() {
+        app.launch()
+        let sample = app.buttons["Try with sample data"]
+        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        openGuide()
+        let link = el("guide-viewmap")
+        XCTAssertTrue(link.waitForExistence(timeout: 10), "How Nexus works has the View map")
+        link.tap()
+        XCTAssertTrue(el("vm-idea-status").waitForExistence(timeout: 10), "each suggestion says where it stands")
+        let picture = app.buttons["Picture"].firstMatch
+        XCTAssertTrue(picture.waitForExistence(timeout: 5), "the Picture choice")
+        picture.tap()
+        let today = el("vm-box-screen/today")
+        XCTAssertTrue(today.waitForExistence(timeout: 10) && today.isHittable, "Today is a box on the picture")
+        shot("viewmap-picture")
+        today.tap()
+        let back = el("vm-pic-tolist")
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "a box opens its card")
+        shot("viewmap-picture-picked")
+        back.tap()
+        XCTAssertTrue(el("vm-row-screen/today").waitForExistence(timeout: 10), "In the list goes back to its row")
+    }
+
 }
