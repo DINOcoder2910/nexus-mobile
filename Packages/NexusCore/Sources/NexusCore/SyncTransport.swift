@@ -16,16 +16,32 @@ public struct HubHello: Codable, Equatable, Sendable {
     /// The devices that have synced, with when each was last heard from (the sync view's other devices).
     public var devices: [HubDevice] = []
 
-    enum CodingKeys: String, CodingKey {
-        case hub, protocolVersion = "protocol", folderId, seq, v2, devices
-    }
+    /// The newest iPad and iPhone build the hub keeps for Sideloadly (nexus ipafetch.js: `ipa.build`, a commit), nil when none.
+    public var newestBuild: String?
 
-    public init(hub: String, protocolVersion: Int, folderId: String, seq: Int, v2: HubV2? = nil) {
+    enum CodingKeys: String, CodingKey {
+        case hub, protocolVersion = "protocol", folderId, seq, v2, devices, ipa
+    }
+    private struct Ipa: Codable { var build: String? }
+
+    public init(hub: String, protocolVersion: Int, folderId: String, seq: Int, v2: HubV2? = nil, newestBuild: String? = nil) {
         self.hub = hub
         self.protocolVersion = protocolVersion
         self.folderId = folderId
         self.seq = seq
         self.v2 = v2
+        self.newestBuild = newestBuild
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(hub, forKey: .hub)
+        try c.encode(protocolVersion, forKey: .protocolVersion)
+        try c.encode(folderId, forKey: .folderId)
+        try c.encode(seq, forKey: .seq)
+        try c.encodeIfPresent(v2, forKey: .v2)
+        try c.encode(devices, forKey: .devices)
+        if let b = newestBuild { try c.encode(Ipa(build: b), forKey: .ipa) }
     }
 
     public init(from decoder: Decoder) throws {
@@ -36,6 +52,7 @@ public struct HubHello: Codable, Equatable, Sendable {
         seq = try c.decode(Int.self, forKey: .seq)
         v2 = try? c.decodeIfPresent(HubV2.self, forKey: .v2) // a v2 this app can't read is no v2: protocol 1 still works
         devices = (try? c.decodeIfPresent([HubDevice].self, forKey: .devices)) ?? []
+        newestBuild = ((try? c.decodeIfPresent(Ipa.self, forKey: .ipa)) ?? nil)?.build.flatMap { $0.isEmpty ? nil : $0 }
     }
 
     /// The v2 features this hub has (`ops`, `feed`, `ifhash`, `backup`, `activity`).
