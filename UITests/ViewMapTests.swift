@@ -93,7 +93,12 @@ final class ViewMapTests: XCTestCase {
         laptop.tap()
         search.tap()
         search.typeText("Home")
-        XCTAssertTrue(el("vm-row-place/home").waitForExistence(timeout: 5), "the laptop's screens")
+        // the list keeps where it was scrolled to when the device changes (train 12 run 8: the laptop's Sidebar group, Home
+        // first, sat above the top with "Settings › Your other devices" showing): drag any map row down until Home is there
+        let home = el("vm-row-place/home")
+        let anyRow = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'vm-row-'")).firstMatch
+        for _ in 0..<4 where !home.waitForExistence(timeout: 2) && anyRow.exists { anyRow.swipeDown(velocity: .fast) }
+        XCTAssertTrue(home.waitForExistence(timeout: 5), "the laptop's screens")
         shot("\(pre)viewmap-laptop")
     }
 

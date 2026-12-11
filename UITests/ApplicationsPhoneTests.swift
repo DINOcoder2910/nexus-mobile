@@ -36,10 +36,15 @@ final class ApplicationsPhoneTests: XCTestCase {
             swipes += 1
         }
         XCTAssertTrue(row.waitForExistence(timeout: 5), "Go has no Applications tile")
+        // a tap while the grid still glides from the last drag only stops it (train 12 run 8): let it settle, and tap again if
+        // the tile is still there
+        sleep(1)
         row.tap()
+        let tracker = app.descendants(matching: .any)["apps-tab"]
+        if !tracker.waitForExistence(timeout: 10) && row.exists && row.isHittable { row.tap() }
 
         // the tracker
-        XCTAssertTrue(app.descendants(matching: .any)["apps-tab"].waitForExistence(timeout: 10), "Applications didn't open")
+        XCTAssertTrue(tracker.waitForExistence(timeout: 15), "Applications didn't open")
         sleep(2)
         shot("phone-apps-tracker")
         app.swipeUp()
