@@ -9,6 +9,7 @@ enum TestHooks {
     static func run(_ store: NexusStore) {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestShareIn") { WindowRouter.shared.shareIn = shareInSample() }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoBankCheck") { noBankCheck(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestInboxSlip") { inboxSlip(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestExpiryDays") { installExpiry(store) }
         nestedNotebooks(store)
         manyNotebooks(store)
@@ -660,6 +661,24 @@ enum TestHooks {
     static func noBankCheck(_ store: NexusStore) {
         let nb = store.folder.appendingPathComponent("notebooks/Bank check", isDirectory: true)
         if FileManager.default.fileExists(atPath: nb.path) { try? FileManager.default.removeItem(at: nb); store.reload() }
+    }
+
+    /// `-NexusTestInboxSlip`: sample data, with a mail slip (from Mail, added 24 days ago) open in the Inbox. Earlier classes on the
+    /// same simulator file, tick or sort away the sample's own (smpib3), so the hook puts it back, or adds one like it when it is
+    /// gone (UITests/PlanHelpersPadTests.testInboxFromAndAge; docs/ci-lessons.md, Dec 11).
+    static func inboxSlip(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        if let t = store.task("smpib3") {
+            if t.workstream != nil { store.moveTask(t, to: nil) }
+            if let t = store.task("smpib3"), t.done { store.toggleDone(t) }
+        } else if !store.snapshot.tasks.values.contains(where: { $0.workstream == nil && !$0.done && $0.email == "gmail/test-slip" }),
+                  let id = store.add(title: "Sign the trip permission slip", workstream: nil) {
+            let set: JSONValue = .object([("email", .string("gmail/test-slip")), ("added", .string(Days.add(store.today, -24)))])
+            SharedBackend.shared.changed(nil)
+            _ = try? SharedBackend.shared.call("taskEdit", [("id", .string(id)), ("set", set)], folder: store.folder)
+            store.reload()
+        }
+        store.toast = nil
     }
 
     /// `-NexusTestEcon`: sample data, then Economics HL set up as the laptop's "Set up Economics study" does (its questions, terms,
