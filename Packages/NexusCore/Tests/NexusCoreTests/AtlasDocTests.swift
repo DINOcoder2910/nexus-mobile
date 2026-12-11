@@ -28,9 +28,44 @@ final class AtlasDocTests: XCTestCase {
         XCTAssertEqual(AtlasDoc.better(d).map(\.title), ["One chemistry model", "Mistakes feed Today"])
         XCTAssertEqual(AtlasDoc.better(d, kind: "integration").map(\.title), ["Mistakes feed Today"])
         XCTAssertEqual(AtlasDoc.kindLabel("integration"), "Integration")
-        XCTAssertEqual(AtlasDoc.inProgress(d).map(\.what), ["Navigation rework"])
-        XCTAssertEqual(AtlasDoc.next(d).map(\.tag), ["M", "gap", "link"])
+        // the Atlas's own roadmap list went Dec 11 2026 (what's being built is Roadmap's): next is gaps and links only
+        XCTAssertEqual(AtlasDoc.next(d).map(\.tag), ["gap", "link"])
         XCTAssertNil(AtlasDoc.parse("not json"))
+    }
+
+    /// Ways to make it better live on Roadmap once the daily run files them (laptop Atlas.tsx atlasBetter, same rows): open rows with
+    /// status suggested and an atlas-<kind>- ref replace the file's list; with none, the file's list stays.
+    func testBetterFromRoadmapSuggestions() throws {
+        let d = try XCTUnwrap(AtlasDoc.parse(Self.text))
+        XCTAssertEqual(AtlasDoc.better(d, ideas: []).map(\.title), ["One chemistry model", "Mistakes feed Today"], "no rows yet: the file's list")
+        let items = Ideas.parse("""
+        ideas:
+          - id: a1
+            text: One reaction in every tool
+            title: One reaction in every tool
+            status: suggested
+            ref: atlas-integration-one-reaction
+            why: The chemistry tools each keep their own copy.
+          - id: a2
+            text: Already taken up
+            status: asked
+            ref: atlas-polish-taken
+          - id: a3
+            text: Faster planner drag
+            status: suggested
+            ref: atlas-polish-planner-drag
+          - id: a4
+            text: Not the Atlas's
+            status: suggested
+            ref: suggest-2026-12-11-1
+
+        """).items
+        let rows = AtlasDoc.better(d, ideas: items)
+        XCTAssertEqual(rows.map(\.title), ["One reaction in every tool", "Faster planner drag"])
+        XCTAssertEqual(rows.map(\.kind), ["integration", "polish"])
+        XCTAssertEqual(rows.first?.why, "The chemistry tools each keep their own copy.")
+        XCTAssertTrue(rows.allSatisfy { $0.onRoadmap == true })
+        XCTAssertEqual(AtlasDoc.better(d, ideas: items, kind: "polish").map(\.title), ["Faster planner drag"])
     }
 
     func testWhereItRuns() throws {
