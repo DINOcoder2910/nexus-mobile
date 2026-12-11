@@ -31,6 +31,7 @@ struct ProjectPart: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
             standingCard
+            if isMoneyIdeas { MoneyProjectCard() }
             let qs = questions
             if !qs.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
@@ -56,6 +57,11 @@ struct ProjectPart: View {
         }
         .onChange(of: NotebookAsk.shared.pending) { _, _ in takeAsk() }
         .sheet(isPresented: $writing) { NotebookEntrySheet(workstream: workstream, ask: asked).environment(store) }
+    }
+
+    /// the Money ideas project (nexus money.rs PROJECT, or its name): its page shows What to do now
+    private var isMoneyIdeas: Bool {
+        workstream.id == "money-ideas" || workstream.name.lowercased() == "money ideas"
     }
 
     private func head(_ title: String, count: Int?) -> some View {

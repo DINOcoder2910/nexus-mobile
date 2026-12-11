@@ -1,4 +1,4 @@
-// covers: Sources/Money/*.swift, NC/SampleFolder.swift
+// covers: Sources/Money/*.swift, Sources/Screens/ProjectPart.swift, NC/SampleFolder.swift
 import XCTest
 import UIKit
 
@@ -34,7 +34,7 @@ class MoneyPadTests: XCTestCase {
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
     /// Go anywhere (the iPhone's row on Subjects, the iPad's button over the sidebar), "money" typed, its row picked.
-    func openMoney() {
+    func openMoney(_ words: String = "money", row: String = "go-p-money") {
         if phone {
             let tab = app.tabBars.buttons["Subjects"].firstMatch
             if tab.waitForExistence(timeout: 5) { tab.tap() }
@@ -49,9 +49,9 @@ class MoneyPadTests: XCTestCase {
         let field = app.textFields["go-field"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 8), "the box didn't open")
         field.tap()
-        field.typeText("money")
-        let b = app.buttons["go-p-money"].firstMatch
-        XCTAssertTrue(b.waitForExistence(timeout: 8), "the box doesn't list Money")
+        field.typeText(words)
+        let b = app.buttons[row].firstMatch
+        XCTAssertTrue(b.waitForExistence(timeout: 8), "the box doesn't list \(row)")
         b.tap()
         sleep(1)
     }
@@ -111,6 +111,18 @@ class MoneyPadTests: XCTestCase {
         noteField.typeText("Asked for a price for the site\n")
         XCTAssertTrue(app.staticTexts["Asked for a price for the site"].firstMatch.waitForExistence(timeout: 10), "what they said isn't kept")
         shot("brand-4-messages")
+    }
+
+    /// the Money ideas project's own page shows What to do now (Dec 11: he opened the project and saw only its log), and Open goes to Money
+    func testProjectCard() {
+        openMoney("money ideas", row: "go-s-money-ideas")
+        let open = el("money-glance-open")
+        XCTAssertTrue(open.waitForExistence(timeout: 10), "the project page doesn't show What to do now")
+        shot("project-card")
+        open.tap()
+        let money = app.navigationBars["Money"].firstMatch
+        let reached = money.waitForExistence(timeout: 10) || el("money-setup-go").exists || el("money-reviewed").exists
+        XCTAssertTrue(reached, "Open doesn't go to Money")
     }
 
     /// a segment of the brand page's Research | Work | Messages | Updates switch (the sidebar also has a "Messages" button)
