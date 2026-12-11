@@ -38,7 +38,7 @@ final class LiveActivityPhoneTests: XCTestCase {
         app.tabBars.buttons["Go"].tap()
         let row = app.buttons[name].firstMatch
         var tries = 0
-        while !(row.exists && row.isHittable) && tries < 8 { app.collectionViews.firstMatch.swipeUp(); tries += 1 }
+        while !(row.exists && row.isHittable) && tries < 8 { (app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app as XCUIElement).swipeUp(); tries += 1 }
         XCTAssertTrue(row.waitForExistence(timeout: 10), "More has no \(name)")
         row.tap()
         sleep(2)

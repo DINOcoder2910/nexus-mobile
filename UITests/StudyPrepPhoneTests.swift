@@ -127,8 +127,8 @@ final class StudyPrepPhoneTests: XCTestCase {
         more.tap()
         let row = app.buttons["Settings"].firstMatch
         var n = 0
-        while !(row.exists && row.isHittable) && n < 8 { app.collectionViews.firstMatch.swipeUp(); n += 1 }
-        XCTAssertTrue(row.exists, "no Settings row under More")
+        while !(row.exists && row.isHittable) && n < 8 { (app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app as XCUIElement).swipeUp(); n += 1 }
+        XCTAssertTrue(row.exists, "no Settings tile on Go")
         row.tap()
         sleep(2)
         let picker = el("settings-day-start")

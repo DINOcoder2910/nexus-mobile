@@ -32,7 +32,7 @@ class ReminderSettingsTests: XCTestCase {
             more.tap()
             let row = app.buttons["Settings"].firstMatch
             var n = 0
-            while !(row.exists && row.isHittable) && n < 8 { app.collectionViews.firstMatch.swipeUp(); n += 1 }
+            while !(row.exists && row.isHittable) && n < 8 { (app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app as XCUIElement).swipeUp(); n += 1 }
             row.tap()
         } else {
             let settings = app.buttons["sidebar-Settings"].firstMatch

@@ -47,7 +47,7 @@ class StudyFriendsTests: XCTestCase {
         if !row.waitForExistence(timeout: 15) { row = app.buttons["Messages"].firstMatch }
         var swipes = 0
         while !(row.exists && row.isHittable) && swipes < 8 {
-            if app.collectionViews.firstMatch.exists { app.collectionViews.firstMatch.swipeUp() }
+            (app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app as XCUIElement).swipeUp()
             else if app.tables.firstMatch.exists { app.tables.firstMatch.swipeUp() }
             else { app.swipeUp() }
             swipes += 1

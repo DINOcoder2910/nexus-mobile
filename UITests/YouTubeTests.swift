@@ -51,7 +51,7 @@ class YouTubeTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 15), "no YouTube in the sidebar")
         var swipes = 0
         while !row.isHittable && swipes < 8 {
-            if app.tables.firstMatch.exists { app.tables.firstMatch.swipeUp() } else { app.collectionViews.firstMatch.swipeUp() }
+            if app.tables.firstMatch.exists { app.tables.firstMatch.swipeUp() } else { (app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app as XCUIElement).swipeUp() }
             swipes += 1
         }
         row.tap()
