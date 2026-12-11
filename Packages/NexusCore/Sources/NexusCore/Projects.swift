@@ -80,6 +80,29 @@ public enum Projects {
         return "\(kind.prefix(1).uppercased())\(kind.dropFirst())"
     }
 
+    /// How a project is moving (the laptop's Project.tsx ProjectPulse, Dec 11 2026): its log entries a week over the last `count`
+    /// weeks, oldest first, the week ending today last. An entry dated after today or before the first week is left out.
+    public static func weeks(_ log: [LogEntry], today: String, count: Int = 8) -> [Int] {
+        var out = Array(repeating: 0, count: count)
+        for l in log where Days.isIso(l.date) {
+            let days = Days.between(l.date, today)
+            let w = days / 7
+            if days >= 0 && w < count { out[count - 1 - w] += 1 }
+        }
+        return out
+    }
+
+    /// Each kind of entry in the log and how many it has, in the kinds' own order ("progress" 4, "idea" 2).
+    public static func kindCounts(_ log: [LogEntry]) -> [(kind: String, count: Int)] {
+        var out: [(kind: String, count: Int)] = []
+        for k in kinds {
+            var n = 0
+            for l in log where l.kind == k { n += 1 }
+            if n > 0 { out.append((k, n)) }
+        }
+        return out
+    }
+
     /// The project keeps an engineering notebook (the laptop's Project.tsx:306): it has a notebook entry, or a team.
     public static func keepsNotebook(_ standing: Standing, log: [LogEntry]) -> Bool {
         if standing.team != nil { return true }

@@ -12,6 +12,16 @@ final class ProjectsTests: XCTestCase {
         XCTAssertEqual(Projects.standing("id: ftc\nname: FTC\nteam: Murtaza, Aisha\n").team, "Murtaza, Aisha")
     }
 
+    /// The side panel's "How it's moving" (the laptop's ProjectPulse): entries a week over the last 8 weeks, this week last; the
+    /// kinds it has with their counts, in the kinds' order.
+    func testWeeksAndKindsForThePulse() {
+        let e = { (d: String, k: String?) in Projects.LogEntry(path: "p/\(d)-\(k ?? "x").md", date: d, title: "t", kind: k, by: nil, text: "") }
+        let log = [e("2026-12-11", "progress"), e("2026-12-05", "idea"), e("2026-12-04", "progress"), e("2026-11-01", "decision"), e("2026-10-01", "progress"), e("2026-12-20", "progress")]
+        XCTAssertEqual(Projects.weeks(log, today: "2026-12-11"), [0, 0, 1, 0, 0, 0, 1, 2])
+        XCTAssertEqual(Projects.kindCounts(log).map { "\($0.kind) \($0.count)" }, ["progress 4", "decision 1", "idea 1"])
+        XCTAssertEqual(Projects.weeks([], today: "2026-12-11", count: 3), [0, 0, 0])
+    }
+
     /// Log it after a timer on a side project (the laptop's timer.tsx offerLogIt): only a project's session of a minute or more,
     /// a progress line "<title>: 45m on the timer", and the notebook entry offered when the project has entries or a team.
     func testLogItAfterAProjectTimer() {
