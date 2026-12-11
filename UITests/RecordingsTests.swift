@@ -80,6 +80,9 @@ class RecordingsTests: XCTestCase {
         let lesson = app.buttons["rec-row-Redox: writing half-equations"].firstMatch
         XCTAssertTrue(lesson.waitForExistence(timeout: 15), "the seeded class isn't listed")
         XCTAssertTrue(app.buttons["rec-row-Counsellor letter with Ms Rivera"].firstMatch.exists, "the seeded meeting isn't listed")
+        // a sound from Files, and (iPhone) how a phone call's recording gets here from Notes
+        XCTAssertTrue(app.buttons["rec-add-sound"].firstMatch.exists, "no Add a sound file")
+        if phone { XCTAssertTrue(app.staticTexts["rec-calls-hint"].firstMatch.exists, "no phone calls hint") }
         sleep(1)
         shot("rec-1-list")
 

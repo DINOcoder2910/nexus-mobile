@@ -50,6 +50,15 @@ targets:
         UILaunchScreen: {}
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
+        # sounds open in Nexus (Share sheet › Nexus): the Phone app's call recordings from Notes › Share Audio go into Recordings
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Sound
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - public.audio
+              - com.apple.m4a-audio
+              - public.mpeg-4-audio
         UIRequiresFullScreen: false
         # the iPad can have several Nexus windows (side by side, Stage Manager); each has its own task panel, add sheet and Undo
         UIApplicationSceneManifest:
