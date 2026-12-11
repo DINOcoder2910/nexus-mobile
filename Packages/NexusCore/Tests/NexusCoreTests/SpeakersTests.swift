@@ -1,0 +1,61 @@
+import XCTest
+@testable import NexusCore
+
+/// Speakers through the hub (Speakers.swift): the laptop's answer read, the ask's body, the words for a speaker and for the hub's refusals.
+final class SpeakersTests: XCTestCase {
+    let answer = """
+    {"result":{"ready":true,"master":80,"app":"spotify.exe","appName":"Spotify","other":null,
+     "speakers":[{"id":"a","name":"Study Room","kind":"airplay","on":true,"volume":40,"status":"playing","error":"","retries":0},
+                 {"id":"b","name":"Study Room (2)","kind":"airplay","on":true,"volume":35,"status":"reconnecting","error":"not connected to remote","retries":3},
+                 {"id":"bt:echo","name":"Echo Show","kind":"bluetooth","on":false,"volume":50,"status":"idle","error":"","retries":0}],
+     "nowPlaying":{"app":"Spotify","title":"Khruangbin - Maria También"}}}
+    """
+
+    func testTheLaptopsAnswer() throws {
+        let s = try Speakers.state(answer).get()
+        XCTAssertTrue(s.ready)
+        XCTAssertEqual(s.master, 80)
+        XCTAssertEqual(s.appName, "Spotify")
+        XCTAssertNil(s.other)
+        XCTAssertEqual(s.speakers.map(\.name), ["Study Room", "Study Room (2)", "Echo Show"])
+        XCTAssertEqual(s.playing.map(\.id), ["a", "b"])
+        XCTAssertEqual(s.speakers[2].kind, "bluetooth")
+        XCTAssertEqual(s.nowPlaying, "Spotify · Khruangbin - Maria También")
+    }
+
+    func testNothingPlaysWhenNoSpeakerIsOn() throws {
+        let off = answer.replacingOccurrences(of: "\"on\":true", with: "\"on\":false")
+        let s = try Speakers.state(off).get()
+        XCTAssertTrue(s.playing.isEmpty)
+        XCTAssertEqual(s.nowPlaying, "", "no 'now playing' line with every speaker off")
+    }
+
+    func testAnErrorIsSaidInWords() {
+        XCTAssertEqual(Speakers.state("{\"error\":\"Speakers needs Windows.\"}"), .failure(SpeakersError(words: "Speakers needs Windows.")))
+        XCTAssertEqual(Speakers.state("not json"), .failure(SpeakersError(words: "The laptop's answer didn't read.")))
+    }
+
+    func testTheAsk() throws {
+        let body = Speakers.ask("speakersDo", [("call", .string("on")), ("id", .string("a"))])
+        let back = try JSONValue.parse(body.text)
+        XCTAssertEqual(back["kind"]?.string, "speakers")
+        XCTAssertEqual(back["what"]?.string, "speakersDo")
+        XCTAssertEqual(back["args"]?["call"]?.string, "on")
+        XCTAssertEqual(back["args"]?["id"]?.string, "a")
+    }
+
+    func testASpeakerInWords() throws {
+        let s = try Speakers.state(answer).get()
+        XCTAssertEqual(Speakers.words(s.speakers[0]), "Playing")
+        XCTAssertEqual(Speakers.words(s.speakers[1]), "Dropped, trying again (3)…")
+        XCTAssertEqual(Speakers.words(s.speakers[2]), "Bluetooth")
+    }
+
+    func testTheHubsRefusals() {
+        XCTAssertTrue(Speakers.unreachable(503, "").contains("open Nexus"))
+        XCTAssertTrue(Speakers.unreachable(409, "{\"error\":\"The laptop isn't connected to the hub.\"}").contains("open Nexus"))
+        XCTAssertTrue(Speakers.unreachable(404, "").contains("update it on the G14"))
+        XCTAssertTrue(Speakers.unreachable(401, "").contains("Settings › Sync"))
+        XCTAssertEqual(Speakers.unreachable(500, "{\"error\":\"boom\"}"), "boom")
+    }
+}
