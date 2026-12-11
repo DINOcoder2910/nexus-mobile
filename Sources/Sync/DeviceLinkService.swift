@@ -22,6 +22,15 @@ final class DeviceLinkService {
 
     /// The laptop's file, as last synced here.
     func laptop() -> DeviceInfo? { DeviceLink.laptop(store.folder, me: me) }
+    /// every other device's file, laptops first (What's new › What you're on)
+    func others() -> [DeviceInfo] {
+        var laptops: [DeviceInfo] = []
+        var rest: [DeviceInfo] = []
+        for d in DeviceLink.all(store.folder) where d.device.caseInsensitiveCompare(me) != .orderedSame {
+            if d.isLaptop { laptops.append(d) } else { rest.append(d) }
+        }
+        return laptops + rest
+    }
     /// This device's own file.
     func mine() -> DeviceInfo? {
         (try? Data(contentsOf: store.folder.appendingPathComponent(DeviceLink.filePath(me)))).flatMap(DeviceInfo.parse)
@@ -177,7 +186,9 @@ final class DeviceLinkService {
                 touched.append(ignore)
             }
             let old = try? Data(contentsOf: url)
-            try FolderAccess.write(url, DeviceLink.updated(old, device: me, change))
+            // with what this app is (build and the day it was built), for the laptop's Roadmap › Ships "What you're on"
+            let stamp = WhatYoureOn.stamp(build: LivePresence.build, built: LivePresence.built)
+            try FolderAccess.write(url, DeviceLink.updated(old, device: me) { o in change(&o); o.merge(stamp) { $1 } })
         } catch {
             _ = said("Couldn't write to the Nexus folder: \(error.localizedDescription)")
             return false

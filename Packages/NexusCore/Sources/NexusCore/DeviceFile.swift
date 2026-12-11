@@ -220,6 +220,11 @@ public struct DeviceInfo: Equatable, Sendable {
     public var ask: DeviceAsk?
     /// the laptop's ask this device last answered with a photo
     public var photoAsk: String?
+    /// what it runs (Dec 11, the laptop's Roadmap › Ships "What you're on"): its build (a commit), the day an iPad or iPhone build was
+    /// made, and a laptop's ship ("Ship 23: …" or a ship queue's title)
+    public var build: String?
+    public var built: String?
+    public var ship: String?
 
     public var isLaptop: Bool { app == DeviceLink.laptopApp }
 
@@ -242,6 +247,46 @@ public struct DeviceInfo: Equatable, Sendable {
             v.ask = DeviceAsk(id: a["id"] as? String ?? "", at: at, kind: a["kind"] as? String ?? "camera", board: board, title: a["title"] as? String ?? board)
         }
         if let p = o["photo"] as? [String: Any] { v.photoAsk = p["ask"] as? String }
+        v.build = Self.word(o["build"])
+        v.built = Self.word(o["built"])
+        v.ship = Self.word(o["ship"])
         return v
     }
+
+    /// a text field, nil when missing, empty or a dev build's "dev"
+    private static func word(_ any: Any?) -> String? {
+        guard let s = any as? String, !s.isEmpty, s != "dev" else { return nil }
+        return s
+    }
+}
+
+/// What a device runs, in words, for What's new's "What you're on" (the laptop's Roadmap › Ships side panel says the same).
+public enum WhatYoureOn {
+    /// the build stamp this app writes in its own file: the commit, and the day CI built it (Info.plist NexusBuild, NexusBuilt)
+    public static func stamp(build: String, built: String) -> [String: Any] {
+        var o: [String: Any] = [:]
+        if !build.isEmpty, build != "dev" { o["build"] = String(build.prefix(7)) }
+        if !built.isEmpty, !built.hasPrefix("$(") { o["built"] = built }
+        return o
+    }
+    /// two builds are the same when one commit starts the other
+    public static func same(_ a: String?, _ b: String?) -> Bool {
+        guard let a, let b, !a.isEmpty, !b.isEmpty else { return false }
+        return a.hasPrefix(b) || b.hasPrefix(a)
+    }
+    /// a ship's title made short: "Ship 23: Learn videos" -> "Ship 23"; a ship queue's run of changes -> its first change and how many more
+    /// ("Ship queue (11): Go, the iPhone's launch grid (guide and card); The website …" -> "Go, the iPhone's launch grid and 10 more")
+    public static func shipWords(_ title: String) -> String {
+        let t = title.trimmingCharacters(in: .whitespaces)
+        if let r = t.range(of: #"^(?i)(combined )?ship (\d+)"#, options: .regularExpression) { return String(t[r]).capitalizedFirst }
+        guard let r = t.range(of: #"^(?i)ship queue \((\d+)\):\s*"#, options: .regularExpression) else { return t }
+        let n = Int(t[r].filter(\.isNumber)) ?? 1
+        let rest = String(t[r.upperBound...])
+        let first = rest.components(separatedBy: "; ").first?.components(separatedBy: " (").first ?? rest
+        return n > 1 ? "\(first) and \(n - 1) more" : first
+    }
+}
+
+private extension String {
+    var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
 }

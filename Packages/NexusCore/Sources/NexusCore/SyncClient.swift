@@ -92,6 +92,8 @@ public actor SyncClient {
     public private(set) var hubFeatures: Set<String> = []
     /// Which hub answered last (`rust`, or nil for the Node hub).
     public private(set) var hubImpl: String?
+    /// The newest iPad and iPhone build the hub keeps for Sideloadly (its hello's `ipa`), for What's new's "What you're on".
+    public private(set) var newestBuild: String?
     /// A write's op id, kept until the hub answers it (path -> what was sent, and its id): see `op`.
     private var ops: [String: (sent: String, op: String)] = [:]
     /// The feed failed in a way a retry won't fix (this transport has none): the long poll from then on.
@@ -211,6 +213,7 @@ public actor SyncClient {
         guard hello.protocolVersion == 1 else { throw SyncError.newerHub(hello.protocolVersion) }
         hubFeatures = hello.features
         hubImpl = hello.v2?.hub?.impl
+        newestBuild = hello.newestBuild
         guard folderExists() else { return .notADataFolder }
         if !replayed { replayJournal() }
 
