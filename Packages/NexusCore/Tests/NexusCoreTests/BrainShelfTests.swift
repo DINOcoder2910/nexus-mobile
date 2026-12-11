@@ -43,4 +43,21 @@ final class BrainShelfTests: XCTestCase {
         XCTAssertFalse(none.hasPage)
         XCTAssertEqual(l2.count, 1)
     }
+
+    func testTagsAndHowOldThePageIs() {
+        let research = "---\nkind: topic\ntags: [Claude research]\nupdated: 2026-11-20\n---\n\n# Browser research\n\nWebView2 (checked 2026-11-20).\n"
+        let money = "---\nkind: topic\ntags: [Claude research, money]\nupdated: 2026-12-10\n---\n\n# Money ideas\n\nApify first.\n"
+        let a = Brain.parsePage(name: "Browser research", text: research)
+        let b = Brain.parsePage(name: "Money ideas", text: money)
+        XCTAssertEqual(a.tags, ["Claude research"])
+        XCTAssertEqual(a.updated, "2026-11-20")
+        XCTAssertEqual(Brain.tagCounts([a, b, Brain.parsePage(name: "Chemistry", text: page)]), [Brain.TagCount(name: "Claude research", pages: 2), Brain.TagCount(name: "money", pages: 1)])
+        let rows = Brain.topicRows(items: [], pages: [a, b])
+        XCTAssertEqual(rows.map(\.name), ["Money ideas", "Browser research"], "the notes' day counts as the page's last")
+        XCTAssertTrue(Brain.isStale(a.updated, today: "2026-12-11"), "three weeks old")
+        XCTAssertFalse(Brain.isStale(b.updated, today: "2026-12-11"))
+        XCTAssertTrue(Brain.asOf(a.updated, today: "2026-12-11").hasSuffix("check what's new"))
+        XCTAssertEqual(Brain.asOf(b.updated, today: "2026-12-10"), "as of today")
+        XCTAssertEqual(Brain.asOf("", today: "2026-12-10"), "")
+    }
 }

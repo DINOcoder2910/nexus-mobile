@@ -14,6 +14,8 @@ struct BrainView: View {
     @State private var loaded = false
     @State private var find = ""
     @State private var show = "kept"
+    /// a tag picked over the topics ("Claude research"): only its pages, each saying how old its notes are
+    @State private var tag: String?
     @State private var stamp: Date?
 
     var body: some View {
@@ -66,7 +68,27 @@ struct BrainView: View {
     }
 
     @ViewBuilder private var topicList: some View {
+        let tags = Brain.tagCounts(pages)
+        if !tags.isEmpty {
+            Section("Tags") {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(tags) { g in
+                            Button { tag = tag == g.name ? nil : g.name } label: {
+                                Label("\(g.name) \(g.pages)", systemImage: "tag").font(.nx(.footnote, .semibold))
+                                    .padding(.horizontal, 10).padding(.vertical, 5)
+                                    .background(Capsule().fill(tag == g.name ? Theme.claude.opacity(0.18) : Color.secondary.opacity(0.12)))
+                                    .foregroundStyle(tag == g.name ? Theme.claude : .primary)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("brain.tag." + g.name)
+                        }
+                    }
+                }
+            }
+        }
         let rows = Brain.topicRows(items: items, pages: pages).filter { find.isEmpty || $0.name.localizedCaseInsensitiveContains(find) }
+            .filter { r in tag.map { t in r.tags.contains { $0.lowercased() == t.lowercased() } } ?? true }
         if loaded && rows.isEmpty {
             Text(find.isEmpty ? "No people or topics yet: Claude links each thing you keep to the people and topics it is about." : "No person or topic called “\(find)”.")
                 .foregroundStyle(.secondary)
@@ -74,8 +96,10 @@ struct BrainView: View {
         }
         let people = rows.filter { $0.kind == "person" }
         let topics = rows.filter { $0.kind != "person" }
+        if let tag { Section("\(tag) · \(rows.count)") { ForEach(rows) { r in topicLink(r) } } } else {
         if !people.isEmpty { Section("People · \(people.count)") { ForEach(people) { r in topicLink(r) } } }
         if !topics.isEmpty { Section("Topics · \(topics.count)") { ForEach(topics) { r in topicLink(r) } } }
+        }
     }
 
     private func topicLink(_ r: Brain.TopicRow) -> some View {
@@ -85,6 +109,10 @@ struct BrainView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(r.name)
                     Text(Self.topicFacts(r)).font(.nx(.caption)).foregroundStyle(.secondary)
+                    if !r.updated.isEmpty {
+                        Text(Brain.asOf(r.updated, today: store.today)).font(.nx(.caption))
+                            .foregroundStyle(Brain.isStale(r.updated, today: store.today) ? Color.orange : .secondary)
+                    }
                 }
             }
         }
@@ -142,6 +170,8 @@ struct BrainView: View {
             ("brain/\(today) A video on entropy.md", "---\nid: b2\ntitle: A video on entropy\nadded: \"\(today)T18:00\"\nfrom: iPhone\nkind: video\nurl: \"https://youtu.be/dQw4w9WgXcQ\"\ntopics: [chem]\n---\n\nWatch before Thursday's class.\n"),
             ("brain/\(Days.add(today, -2)) Bed alarm wake time idea.md", "---\nid: b3\ntitle: Show the bed alarm's wake time on Today\nadded: \"\(Days.add(today, -2))T21:30\"\nfrom: laptop\nkind: note\ntopics: [Bed alarm]\n---\n\nA small line under the day's first block.\n"),
             ("brain/topics/Chemistry.md", "---\nkind: topic\naliases: [chem]\n---\n\n# Chemistry\n\nFinals paper 1 on the 9th. Weakest: redox.\n\n## Log\n- \(today): Filed the redox class and made 6 cards\n- \(Days.add(today, -1)): Planned two revision blocks\n"),
+            ("brain/topics/Browser research.md", "---\nkind: topic\ntags: [Claude research]\nupdated: \(Days.add(today, -20))\n---\n\n# Browser research\n\nEngine: WebView2 (checked \(Days.add(today, -20))).\n\n## Log\n- \(Days.add(today, -20)): Merged four passes into one note\n"),
+            ("brain/topics/Money ideas research.md", "---\nkind: topic\ntags: [Claude research, money]\nupdated: \(today)\n---\n\n# Money ideas research\n\nApify tools first (checked \(today)).\n"),
         ]
         for (rel, text) in files { try? FolderAccess.write(root.appendingPathComponent(rel), text) }
     }
@@ -228,6 +258,7 @@ struct BrainItemPage: View {
 
 /// A person or topic: its own notes, its Log (newest first: what any Claude did about it), and what is kept about it.
 struct BrainTopicPage: View {
+    @Environment(NexusStore.self) private var store
     let name: String
     let pages: [Brain.Page]
     let items: [Brain.Item]
@@ -240,6 +271,12 @@ struct BrainTopicPage: View {
             Section {
                 Label(p.kind == "person" ? "Person" : "Topic", systemImage: p.kind == "person" ? "person.crop.circle" : "number").foregroundStyle(Theme.claude)
                 if !p.aliases.isEmpty { Text("Also called " + p.aliases.joined(separator: ", ")).font(.nx(.footnote)).foregroundStyle(.secondary) }
+                if !p.tags.isEmpty { Label(p.tags.joined(separator: ", "), systemImage: "tag").font(.nx(.footnote)).foregroundStyle(.secondary).accessibilityIdentifier("brain.page.tags") }
+                if !p.updated.isEmpty {
+                    Text("Notes " + Brain.asOf(p.updated, today: store.today)).font(.nx(.footnote))
+                        .foregroundStyle(Brain.isStale(p.updated, today: store.today) ? Color.orange : .secondary)
+                        .accessibilityIdentifier("brain.page.asof")
+                }
                 if !p.notes.isEmpty { Text((try? AttributedString(markdown: p.notes, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(p.notes)).accessibilityIdentifier("brain.page.notes") }
                 if !p.hasPage { Text("No page yet: Claude makes one the first time it writes about \(p.name).").font(.nx(.footnote)).foregroundStyle(.secondary) }
             }
