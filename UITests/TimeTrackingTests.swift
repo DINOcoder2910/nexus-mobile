@@ -35,7 +35,7 @@ class TimeTrackingTests: XCTestCase {
         if phone {
             app.tabBars.buttons["Go"].tap()
         }
-        let list = app.collectionViews.firstMatch
+        var list: XCUIElement { app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app as XCUIElement }
         let row = app.buttons["Time"].firstMatch
         var tries = 0
         while !(row.exists && row.isHittable) && tries < 8 { list.swipeUp(); tries += 1 }

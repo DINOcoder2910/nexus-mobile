@@ -54,7 +54,7 @@ class DropTests: XCTestCase {
         }
         var row = app.buttons["sidebar-drop"].firstMatch
         if !row.waitForExistence(timeout: 15) { row = app.buttons["Drop"].firstMatch }
-        let list = app.collectionViews.firstMatch
+        var list: XCUIElement { app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app as XCUIElement }
         var swipes = 0
         while !(row.exists && row.isHittable) && swipes < 8 { list.swipeUp(); swipes += 1 }
         XCTAssertTrue(row.exists, "no Drop row in the sidebar")
