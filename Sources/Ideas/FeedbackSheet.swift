@@ -36,30 +36,34 @@ struct FeedbackSheet: View {
                     Text("Goes to Ideas › App feedback, from \(start.screen) on this \(Device.name)\(pictures.isEmpty ? "" : pictures.count == 1 ? ", with the picture" : ", with the \(pictures.count) pictures"). Claude works through them when you ask.")
                         .accessibilityIdentifier("feedback-where")
                 }
+                // one row: the add buttons and the pictures together, so neither is ever a row the lazy Form hasn't drawn yet
+                // (train 12: the buttons' own row sat below the keyboard on the iPad and wasn't in the tree)
                 Section("Screenshots and photos") {
-                    if !pictures.isEmpty {
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 10) {
-                                ForEach(Array(pictures.enumerated()), id: \.offset) { i, img in thumb(img, at: i) }
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(spacing: 18) {
+                            PhotosPicker(selection: $picked, maxSelectionCount: 6, matching: .images) {
+                                Label("Photos", systemImage: "photo.on.rectangle")
                             }
-                            .padding(.vertical, 4)
+                            .accessibilityIdentifier("feedback-photos")
+                            if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                                Button { snapping = true } label: { Label("Camera", systemImage: "camera") }
+                                    .accessibilityIdentifier("feedback-camera")
+                            }
+                            PasteButton(supportedContentTypes: [.image]) { providers in paste(providers) }
+                                .labelStyle(.titleAndIcon)
+                                .accessibilityIdentifier("feedback-paste")
+                            Spacer(minLength: 0)
+                        }
+                        .buttonStyle(.borderless)
+                        if !pictures.isEmpty {
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 10) {
+                                    ForEach(Array(pictures.enumerated()), id: \.offset) { i, img in thumb(img, at: i) }
+                                }
+                                .padding(.vertical, 4)
+                            }
                         }
                     }
-                    HStack(spacing: 18) {
-                        PhotosPicker(selection: $picked, maxSelectionCount: 6, matching: .images) {
-                            Label("Photos", systemImage: "photo.on.rectangle")
-                        }
-                        .accessibilityIdentifier("feedback-photos")
-                        if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                            Button { snapping = true } label: { Label("Camera", systemImage: "camera") }
-                                .accessibilityIdentifier("feedback-camera")
-                        }
-                        PasteButton(supportedContentTypes: [.image]) { providers in paste(providers) }
-                            .labelStyle(.titleAndIcon)
-                            .accessibilityIdentifier("feedback-paste")
-                        Spacer(minLength: 0)
-                    }
-                    .buttonStyle(.borderless)
                 }
             }
             .navigationTitle("App feedback")
