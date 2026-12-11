@@ -120,6 +120,11 @@ struct WhatsNewView: View {
                     .font(.nx(.subheadline)).foregroundStyle(.secondary)
                     .accessibilityIdentifier("whatsnew-lede")
             }
+            Section {
+                onRows
+            } header: {
+                Text("What you’re on").font(.nx(.subheadline, .semibold)).foregroundStyle(.secondary)
+            }
             if g.isEmpty {
                 Text("Nothing new on the \(WhatsNew.deviceName) in the last \(WhatsNew.days) days.").foregroundStyle(.secondary)
                     .accessibilityIdentifier("whatsnew-none")
@@ -149,6 +154,56 @@ struct WhatsNewView: View {
             if fresh.isEmpty { fresh = Set(WhatsNew.shared.unseen) }
             if !closes { WhatsNew.shared.seen() }
         }
+    }
+
+    /// What you're on (Dec 11, as the laptop's Roadmap › Ships side panel): this device's build and the day it was made, a newer build
+    /// waiting on the G14 for Sideloadly, and what the laptop and the other devices run (their files in devices/, DeviceLinkService).
+    @ViewBuilder private var onRows: some View {
+        let newest = AppServices.sync.newestBuild
+        let mine = LivePresence.build
+        VStack(alignment: .leading, spacing: 3) {
+            Text("This \(WhatsNew.deviceName)").font(.nx(.body, .semibold)).foregroundStyle(Kit.ink)
+            Text(Self.buildWords(mine, built: LivePresence.built)).font(.nx(.footnote)).foregroundStyle(.secondary)
+            if let n = newest, mine != "dev", !WhatYoureOn.same(mine, n) {
+                Text("A newer build (\(String(n.prefix(7)))) is ready on the G14: install it with Sideloadly.")
+                    .font(.nx(.footnote)).foregroundStyle(Theme.accent)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("whatsnew-on-me")
+        ForEach(Self.others(), id: \.device) { d in
+            VStack(alignment: .leading, spacing: 3) {
+                Text(d.isLaptop ? "Laptop · \(d.device)" : d.device).font(.nx(.body, .semibold)).foregroundStyle(Kit.ink)
+                Text(words(d)).font(.nx(.footnote)).foregroundStyle(.secondary)
+                if !d.isLaptop, let n = newest, let b = d.build, !WhatYoureOn.same(b, n) {
+                    Text("A newer build is ready on the G14 for it.").font(.nx(.footnote)).foregroundStyle(Theme.accent)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("whatsnew-on-device")
+        }
+    }
+
+    /// the other devices' files; in the screenshots (sample data has none) a laptop on a ship queue run
+    private static func others() -> [DeviceInfo] {
+        let list = DeviceLinkService.shared.others()
+        guard list.isEmpty, ProcessInfo.processInfo.arguments.contains("-NexusTestWhatsNew") else { return list }
+        let sample = #"{"device":"Zephyrus Duo 16","app":"nexus-desktop","at":"","build":"0cd22db","ship":"Ship queue (11): Go, the iPhone's launch grid (guide and card); The website deploys again"}"#
+        return DeviceInfo.parse(Data(sample.utf8)).map { [$0] } ?? []
+    }
+
+    private func words(_ d: DeviceInfo) -> String {
+        if d.isLaptop { return d.ship.map(WhatYoureOn.shipWords) ?? d.build.map { "Build \($0)" } ?? "Not known yet: it says once it runs the newest Nexus" }
+        guard let b = d.build else { return "Not known yet: it says with its next build" }
+        return Self.buildWords(b, built: d.built ?? "")
+    }
+
+    /// "Build abc1234, built Wed 10 Dec" (a build made on a Mac in Xcode says so)
+    private static func buildWords(_ build: String, built: String) -> String {
+        if build == "dev" { return "A build made on a Mac" }
+        let day: String = String(built.prefix(10))
+        if day.isEmpty { return "Build \(build)" }
+        return "Build \(build), built \(DayWords.day(day))"
     }
 
     private func card(_ f: FeaturesView.Feature) -> some View {

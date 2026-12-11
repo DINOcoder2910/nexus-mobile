@@ -62,6 +62,28 @@ final class DeviceFileTests: XCTestCase {
         XCTAssertEqual(DeviceLink.ago(recent, now: now), "just now")
     }
 
+    func testWhatEachDeviceIsOn() throws {
+        // this app's stamp: the commit and the day CI built it; a dev build and an unset Info.plist value say nothing
+        let text = DeviceLink.updated(nil, device: "iPad") { o in o.merge(WhatYoureOn.stamp(build: "abc1234def", built: "2026-12-10T08:00:00Z")) { $1 } }
+        let me = try XCTUnwrap(DeviceInfo.parse(Data(text.utf8)))
+        XCTAssertEqual(me.build, "abc1234")
+        XCTAssertEqual(me.built, "2026-12-10T08:00:00Z")
+        XCTAssertTrue(WhatYoureOn.stamp(build: "dev", built: "$(NEXUS_BUILT)").isEmpty)
+        // the laptop's file says its build and ship (devices.rs device_write)
+        let laptop = #"{"version":1,"device":"Duo","app":"nexus-desktop","at":"2026-12-11T05:00:00.000Z","build":"0cd22db","ship":"Ship queue (3): Go, the launch grid (guide); Website deploys; Merge main into x"}"#
+        let l = try XCTUnwrap(DeviceInfo.parse(Data(laptop.utf8)))
+        XCTAssertEqual(l.build, "0cd22db")
+        XCTAssertEqual(WhatYoureOn.shipWords(l.ship ?? ""), "Go, the launch grid and 2 more")
+        XCTAssertEqual(WhatYoureOn.shipWords("Ship 23: Learn videos"), "Ship 23")
+        XCTAssertEqual(WhatYoureOn.shipWords("Website deploy check works on Windows"), "Website deploy check works on Windows")
+        XCTAssertTrue(WhatYoureOn.same("abc1234", "abc1234def"))
+        XCTAssertFalse(WhatYoureOn.same("abc1234", nil))
+        // the hub's newest build for Sideloadly, from its hello
+        let hello = #"{"hub":"nexus-hub","protocol":1,"folderId":"f","seq":3,"ipa":{"build":"def5678","at":"x","size":1,"published":null}}"#
+        XCTAssertEqual(try JSONDecoder().decode(HubHello.self, from: Data(hello.utf8)).newestBuild, "def5678")
+        XCTAssertNil(try JSONDecoder().decode(HubHello.self, from: Data(#"{"hub":"nexus-hub","protocol":1,"folderId":"f","seq":3,"ipa":null}"#.utf8)).newestBuild)
+    }
+
     func testWritesItsOwnFileKeepingWhatWasThere() throws {
         let now = Date()
         var text = DeviceLink.updated(nil, device: "My iPhone", now: now) { o in

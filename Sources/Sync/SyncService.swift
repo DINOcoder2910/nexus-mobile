@@ -49,6 +49,8 @@ final class SyncService {
     private(set) var waitingHere = 0
     /// Which hub answered last: "rust" for the Rust hub, nil for the Node hub.
     private(set) var hubImpl: String?
+    /// The newest build waiting on the G14 for Sideloadly (What's new › What you're on says when it is newer than this one).
+    private(set) var newestBuild: String?
     /// `-NexusTestSyncChip <state>` (UITests/SyncChipTests): the chip as it would be, with no hub.
     private let testChip: SyncChip? = SyncService.testChipFromLaunch()
     /// The devices that have synced, from the hub's last hello (the sync view's other devices).
@@ -337,6 +339,7 @@ final class SyncService {
             waitingHere = 0
             hubImpl = await client.hubImpl
             hubDevices = await client.hubDevices
+            newestBuild = await client.newestBuild
             switch outcome {
             case .synced(let r):
                 conflictCopies = r.conflictCopies

@@ -60,6 +60,8 @@ targets:
         NSLocalNetworkUsageDescription: Nexus syncs your notes with your home hub.
         # the commit this build was made from (the cloud build sets NEXUS_BUILD): told to the hub, so the laptop can say when the iPad is behind
         NexusBuild: $(NEXUS_BUILD)
+        # when the cloud build made it (NEXUS_BUILT, UTC): What's new and the laptop's Roadmap › Ships list what came after it
+        NexusBuilt: $(NEXUS_BUILT)
         NSCameraUsageDescription: Nexus scans pages into a new board or a practice sheet into your study folder, films a class, and snaps the board while recording.
         NSPhotoLibraryUsageDescription: Nexus puts a photo on a new board, sends photos and videos to your other devices through Drop, or to a friend in Messages.
         NSMicrophoneUsageDescription: Nexus listens while you hold the tutor button, records meetings and classes when you ask it to, and records voice notes in Messages.

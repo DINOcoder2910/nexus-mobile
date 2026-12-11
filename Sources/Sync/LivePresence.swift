@@ -25,6 +25,11 @@ final class LivePresence {
         let b = (Bundle.main.infoDictionary?["NexusBuild"] as? String) ?? ""
         return b.isEmpty || b.hasPrefix("$(") ? "dev" : b
     }
+    /// When the cloud build made this app (Info.plist `NexusBuilt`, UTC), "" for a build made elsewhere.
+    nonisolated static var built: String {
+        let b = (Bundle.main.infoDictionary?["NexusBuilt"] as? String) ?? ""
+        return b.hasPrefix("$(") ? "" : b
+    }
 
     func start(_ t: HTTPSyncTransport) {
         stop()
