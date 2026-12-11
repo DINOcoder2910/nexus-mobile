@@ -44,8 +44,8 @@ final class NexusStore {
     var fileOpen: String?
     /// Say it (SayItSheet) is open: a few things said at once, filed as tasks and ideas by Claude.
     var sayIt = false
-    /// Capture anything (SortItSheet) is open; `camera` opens it on the camera.
-    var sortIt: SortStart?
+    /// Share to Nexus's sheet (ShareInSheet): what was shared, waiting for where it goes.
+    var shareIn: ShareIn?
     /// App feedback's sheet (FeedbackSheet), from the screen it names.
     var feedback: FeedbackStart?
     /// The evening shutdown, asked for from the one box (Shut down the day).
@@ -99,12 +99,9 @@ final class NexusStore {
     struct FeedbackStart: Identifiable {
         let id = UUID()
         var screen: String
+        /// the screen as it was when the button was pressed (FeedbackPictures.screen)
+        var shot: UIImage? = nil
     }
-    struct SortStart: Identifiable {
-        let id = UUID()
-        var camera: Bool
-    }
-
     struct CaptureStart: Identifiable {
         let id = UUID()
         var workstream: String?
@@ -112,6 +109,13 @@ final class NexusStore {
         var plan: String?
         /// The words the line starts with (the one box's Capture "…").
         var text: String? = nil
+        /// A photo it starts with (Share to Nexus › Capture), as JPEG or PNG bytes.
+        var photo: Data? = nil
+        /// Opens straight on the camera (the Action button's Capture anything, Go's Photo, the + hold menu's Photo).
+        var camera = false
+        /// A meeting's or class's Capture (its page's Capture button): the recording it is kept with too (nexus sortit.rs `recording`)
+        var recording: String? = nil
+        var recordingTitle = ""
     }
 
     init() {
@@ -356,7 +360,11 @@ final class NexusStore {
             }
             reload()
             didWrite()
-            toast = Toast(message: c.message, change: c)
+            // every add's bar (Added.swift): where it went, Open, and the change's own Undo
+            let place = parent.map { "“\($0.text)”" } ?? self.workstream(workstream)?.name ?? "the Inbox"
+            var bar = Toast(message: Added.words(title, place), change: c)
+            bar.action = ToastAction(label: "Open", testId: "toast-added-open") { [weak self] in self?.openTaskId = id }
+            toast = bar
             recordAction(c)
             return id
         } catch {

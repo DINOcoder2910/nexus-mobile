@@ -32,6 +32,26 @@ struct SaveToNexusIntent: AppIntent {
     }
 }
 
+/// Share to Nexus (Dec 10 2026, his ask: "add media, add to a notebook or send to Capture with a note, or put it in a place myself"):
+/// the Share Sheet's Shortcut runs this, Nexus opens on what was shared (ShareInSheet), and he picks: Capture (the one Capture box,
+/// with the photo or link and his note; Claude sorts it), a notebook, or a place (a class's or project's files, or Drop).
+struct ShareToNexusIntent: AppIntent {
+    static let title: LocalizedStringResource = "Share to Nexus"
+    static let description = IntentDescription("Opens Nexus on what you share: send it to Capture with a note for Claude, add it to a notebook, or put it in a class, a project or Drop.")
+    static let openAppWhenRun = true
+
+    @Parameter(title: "Items")
+    var items: [IntentFile]
+
+    static var parameterSummary: some ParameterSummary { Summary("Share \(\.$items) to Nexus") }
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        WindowRouter.shared.shareIn = ShareIn.stash(items.map { ($0.filename, $0.type?.identifier, $0.data) })
+        return .result()
+    }
+}
+
 /// Words or a link straight from the Share Sheet's text (a Shortcut's input as text, or Siri's "save this to Nexus").
 struct SaveTextToNexusIntent: AppIntent {
     static let title: LocalizedStringResource = "Save text to Nexus"
@@ -79,14 +99,15 @@ enum ShareSave {
         }
     }
 
-    static func save(_ items: [(name: String, type: String?, data: Data)], notebook want: String?, store: NexusStore) -> Result {
+    /// `inDir`: a notebook picked in the app (Share to Nexus), as its path ("notebooks/Chem/R3"); else `want`, typed in the Shortcut.
+    static func save(_ items: [(name: String, type: String?, data: Data)], notebook want: String?, inDir: String? = nil, store: NexusStore) -> Result {
         var r = Result()
         guard store.snapshot.isDataFolder, store.snapshot.readOnlyReason == nil else {
             r.problem = store.snapshot.readOnlyReason ?? "Set up the Nexus folder in the app first."
             return r
         }
-        r.notebook = Shared.notebook(want)
-        let dir = BoardFormat.notebooks + "/" + r.notebook
+        r.notebook = inDir.map { ($0 as NSString).lastPathComponent } ?? Shared.notebook(want)
+        let dir = inDir ?? BoardFormat.notebooks + "/" + r.notebook
         let actions = NotebookActions()
         for it in items {
             let kind = Shared.kind(typeId: it.type, name: it.name, data: it.data)
@@ -100,7 +121,7 @@ enum ShareSave {
                     try makeFolder(dir, store)
                     r.boards.append(try photoBoard(img, named: Shared.boardName(fileName: it.name, kind: kind), in: dir, actions, store))
                 case .link, .text:
-                    guard let t = Shared.task(kind), let id = store.add(title: t.title, workstream: nil) else { r.skipped += 1; continue }
+                    guard let t = Shared.task(kind), let id = store.add(title: t.title, workstream: QuickAdd.home(t.title, store: store)) else { r.skipped += 1; continue }
                     if let note = t.note, let task = store.task(id) { store.setNote(task, note) }
                     // a link keeps where it came from: the task's From opens the page again (the laptop's `source:`)
                     if case .link(let u) = kind, let task = store.task(id) { store.setSource(task, url: u, label: Shared.linkLabel(u)) }

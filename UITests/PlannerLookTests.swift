@@ -36,8 +36,8 @@ class PlannerLookTests: XCTestCase {
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
         if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
         if phone {
-            let more = app.tabBars.buttons["More"]
-            XCTAssertTrue(more.waitForExistence(timeout: 15), "no More tab")
+            let more = app.tabBars.buttons["Go"]
+            XCTAssertTrue(more.waitForExistence(timeout: 15), "no Go tab")
             more.tap()
             let row = app.buttons["Planner"].firstMatch
             var tries = 0

@@ -33,8 +33,8 @@ final class FeaturesTests: XCTestCase {
             XCTAssertTrue(row.waitForExistence(timeout: 10), "the sidebar has no How Nexus works")
             row.tap()
         } else {
-            let more = app.tabBars.buttons["More"]
-            XCTAssertTrue(more.waitForExistence(timeout: 30), "no More tab")
+            let more = app.tabBars.buttons["Go"]
+            XCTAssertTrue(more.waitForExistence(timeout: 30), "no Go tab")
             _ = el("today-list").waitForExistence(timeout: 20)
             sleep(1)
             more.tap()

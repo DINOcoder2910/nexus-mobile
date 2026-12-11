@@ -3,10 +3,12 @@ import SwiftUI
 import NexusCore
 
 /// Adding to Nexus from anywhere: Siri ("Add to Nexus"), the Shortcuts app, the Action button and Spotlight run these in the
-/// app's own process (no extension, so nothing extra to sign when sideloading). The line is read as the add sheet reads it.
+/// app's own process (no extension, so nothing extra to sign when sideloading). The line is filed as the one Capture box files it
+/// (Dec 10 2026): Claude sorts it (SortIt.run) unless "task:" or "idea:" was said; when Claude can't answer in time, it is read
+/// as before (a task, or an idea when it reads like one).
 struct AddToNexusIntent: AppIntent {
     static let title: LocalizedStringResource = "Add to Nexus"
-    static let description = IntentDescription("Captures a line the way the add box reads it: a task (“physics sheet by fri 45m #physics”), or an idea for Ideas when it reads like one (“what if…”, “idea: …”).")
+    static let description = IntentDescription("Captures a line the way the Capture box does: Claude sorts it into a task, an event, an idea, a project's log or your Brain. Say “task: …” or “idea: …” to choose.")
     static let openAppWhenRun = false
 
     @Parameter(title: "Task or idea", requestValueDialog: "What should I add?")
@@ -24,6 +26,18 @@ struct AddToNexusIntent: AppIntent {
         let p = CaptureParse.parseLine(text, in: store.snapshot, today: store.today, plan: nil, commands: false)
         let dated = p.kind == .task && (p.facts.due != nil || !p.facts.planEntries.isEmpty || p.facts.est != nil)
         let k = Ideas.captureKind(text, hasFacts: dated)
+        if !k.said {
+            // the one Capture box's way: Claude sorts it (a short wait: Siri can't hold on for long)
+            let r = await SortIt.run(words: text, photo: nil, voice: true, folder: store.folder, wait: 20)
+            if r.sorted {
+                store.reload()
+                await sync.backgroundCycle(store)
+                let filed = r.filed.joined(separator: "; ")
+                return .result(dialog: IntentDialog(stringLiteral: filed.isEmpty ? "Sorted." : "Sorted: \(filed)."))
+            }
+            // Claude couldn't: take it out of the Brain and read it as before
+            if let id = r.keptId { _ = try? SharedBackend.shared.call("brainRemove", [("id", .string(id))], folder: store.folder) }
+        }
         if k.kind == "idea" {
             guard IdeasFile.add(k.text, store: store) else {
                 return .result(dialog: IntentDialog(stringLiteral: store.problem ?? "Couldn't save that idea. Is the Nexus folder set up?"))
@@ -173,7 +187,10 @@ struct RingLaptopIntent: AppIntent {
     }
 }
 
-/// One idea added to nexus-ideas.yaml from outside the Ideas screen (the shortcut): read, add as written, write whole (Ideas.swift).
+/// One idea added to nexus-ideas.yaml from outside the Ideas screen (the shortcut, Say it, the check-in, Feedback): one line on the
+/// end through the shared backend's `ideaAdd` (Added.swift, Dec 10: the whole-file write could clash with a Roadmap change made on
+/// another device and park the idea in a conflict copy); read, added and written whole (Ideas.swift) only for the old To-do list's
+/// first idea or a backend without it.
 @MainActor
 enum IdeasFile {
     /// `screen`: app feedback (FeedbackSheet), filed under "App feedback" with the screen; `undo`: the bar's message, with Undo.
@@ -183,13 +200,20 @@ enum IdeasFile {
         let file = store.folder.appendingPathComponent(Ideas.file)
         // (the UI check: its ideas are written first, as the Ideas screen would, so the one added here stays)
         if IdeasModel.testSeed && !IdeasModel.seededThisLaunch { IdeasModel.seededThisLaunch = true; try? FolderAccess.write(file, IdeasModel.seed(Days.today())) }
+        let cur = try? FolderAccess.read(file)
+        // a list that doesn't read is never written to: it says so and waits for a fix
+        if let cur, let e = Ideas.parse(cur).error { store.problem = Ideas.file + " " + e + ", so the idea wasn't saved."; return false }
+        if cur != nil, let x = try? Added.line(text, store: store, file: photo, screen: screen) {
+            if let undo { Added.idea(store, id: x.id, text: x.text); store.toast?.message = undo }
+            return true
+        }
         let parsed: Ideas.Parsed
-        if let cur = try? FolderAccess.read(file) { parsed = Ideas.parse(cur) }
+        if let cur { parsed = Ideas.parse(cur) }
         else { parsed = Ideas.parse(nil, todo: try? FolderAccess.read(store.folder.appendingPathComponent(Ideas.todoFile))) }
         if let e = parsed.error { store.problem = Ideas.file + " " + e + ", so the idea wasn't saved."; return false }
         let next = Ideas.add(parsed.items, text, today: Days.today(), now: Ideas.stamp(), from: Device.name, file: photo, screen: screen)
         guard next != parsed.items else { return false }
-        let before = (try? FolderAccess.read(file)) ?? Ideas.serialize(parsed.items)
+        let before = cur ?? Ideas.serialize(parsed.items)
         let after = Ideas.serialize(next)
         do {
             try FolderAccess.write(file, after); store.didWrite()
@@ -217,5 +241,13 @@ enum QuickAdd {
                       key: s.facts.key, est: s.facts.est, extras: s.facts)
         }
         return (p.title, l.workstream?.name ?? "the Inbox")
+    }
+
+    /// Where a task titled this goes when nothing else names its place: the class, school or area its words point to (a #tag, a
+    /// name, college words), else nil for the Inbox. The laptop's `home_for` (Flow map suggestion 1: one placing rule for every add).
+    static func home(_ title: String, store: NexusStore) -> String? {
+        let p = CaptureParse.parseLine(title, in: store.snapshot, today: store.today, plan: nil, commands: false)
+        guard p.kind == .task else { return nil }
+        return CaptureParse.land(p, in: store.snapshot).workstream?.id
     }
 }

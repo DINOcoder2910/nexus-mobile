@@ -49,8 +49,8 @@ class WorkstreamsAndPlannerTests: XCTestCase {
 
     func openPlanner() {
         if phone {
-            let more = app.tabBars.buttons["More"]
-            XCTAssertTrue(more.waitForExistence(timeout: 15), "no More tab")
+            let more = app.tabBars.buttons["Go"]
+            XCTAssertTrue(more.waitForExistence(timeout: 15), "no Go tab")
             more.tap()
             let row = app.buttons["Planner"].firstMatch
             var tries = 0

@@ -201,6 +201,12 @@ final class EconTests: XCTestCase {
         sleep(1)
         shot("pad-econ-example-open-\(mode)")
         kept.tap()
+        // a core example whose video is in the clips folder has Watch the video, which plays it in Learn's player
+        let watch = el("econ-example-watch")
+        var back = 0 // the core examples sit above the bank's Extras the test scrolled down to
+        while !watch.exists && back < 10 { home.swipeDown(); sleep(1); back += 1 }
+        reveal(watch, "no Watch the video on the oil shock example")
+        shot("pad-econ-example-watch-\(mode)")
 
         // the evaluation drill, marked out of 4 (back up to the tabs first: the bank scrolled them away)
         let evaluation = app.buttons["Evaluation"].firstMatch

@@ -26,11 +26,11 @@ struct BrainView: View {
                 .pickerStyle(.segmented)
                 .accessibilityIdentifier("brain.show")
                 Button { store.capture = .init(workstream: nil, parent: nil, plan: nil) } label: {
-                    Label("Keep something", systemImage: "bookmark")
+                    Label("Capture something", systemImage: "plus.bubble")
                 }
                 .accessibilityIdentifier("brain.keep")
             } footer: {
-                Text("Pick Keep in the Capture sheet: a note, a link or a photo. Claude on the G14 links it to its people and topics; the laptop's Brain shows the same.")
+                Text("A note, a link or a photo, in the one Capture box: Claude files it, and what isn't a task, an idea or a project's stays here. Claude on the G14 links it to its people and topics; the laptop's Brain shows the same.")
             }
             if show == "topics" { topicList } else { keptList }
         }

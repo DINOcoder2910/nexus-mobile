@@ -1,0 +1,4418 @@
+{
+ "laptop": {
+  "device": "laptop",
+  "screens": [
+   {
+    "id": "everywhere",
+    "label": "The sidebar and tab bar (on every screen)",
+    "group": "Everywhere",
+    "how": [],
+    "presses": 0,
+    "ctrlK": false,
+    "links": [
+     {
+      "to": "place/settings",
+      "label": "(sync-chip)"
+     },
+     {
+      "to": "place/recordings",
+      "label": ""
+     },
+     {
+      "to": "subject/overview",
+      "label": ""
+     },
+     {
+      "to": "place/settings",
+      "label": "(background-row)"
+     },
+     {
+      "to": "notebook",
+      "label": ""
+     },
+     {
+      "to": "update",
+      "label": "Nexus updated: what each change brings in"
+     },
+     {
+      "to": "place/time",
+      "label": "Edit sidebar…"
+     },
+     {
+      "to": "place/settings",
+      "label": ""
+     },
+     {
+      "to": "place/customize",
+      "label": ""
+     },
+     {
+      "to": "guide",
+      "label": "How Nexus works (F1)"
+     },
+     {
+      "to": "subject/overview",
+      "label": "Overview"
+     },
+     {
+      "to": "income",
+      "label": "Its ventures ranked, samples and money in"
+     }
+    ],
+    "files": [
+     "shell/Sidebar.tsx",
+     "shell/TabBar.tsx",
+     "shell/SidePanel.tsx",
+     "screens/Capture.tsx",
+     "shell/RunningRow.tsx",
+     "shell/UpdateChip.tsx",
+     "shell/SyncChip.tsx",
+     "shell/BackgroundChip.tsx"
+    ]
+   },
+   {
+    "id": "place/home",
+    "label": "Home",
+    "group": "Sidebar",
+    "how": [
+     "Sidebar",
+     "Home"
+    ],
+    "presses": 1,
+    "ctrlK": true,
+    "route": {
+     "kind": "place",
+     "place": "home"
+    },
+    "links": [
+     {
+      "to": "place/tasks",
+      "label": "(home)"
+     },
+     {
+      "to": "place/ideas",
+      "label": "Open Roadmap"
+     },
+     {
+      "to": "place/mail",
+      "label": "(home-confirm)"
+     },
+     {
+      "to": "place/settings/calendars",
+      "label": "Bring in your calendar and timetable"
+     },
+     {
+      "to": "school",
+      "label": "Add the offer"
+     },
+     {
+      "to": "place/settings/modules",
+      "label": "Make Nexus yours with Claude"
+     },
+     {
+      "to": "place/whatsapp",
+      "label": "(home-confirm)"
+     },
+     {
+      "to": "place/recordings",
+      "label": "(home-confirm)"
+     },
+     {
+      "to": "place/settings/devices",
+      "label": "Put Nexus on your iPad and iPhone"
+     },
+     {
+      "to": "place/ideas",
+      "label": ""
+     },
+     {
+      "to": "place/customize",
+      "label": "Build a feature or view of your own"
+     },
+     {
+      "to": "place/mail",
+      "label": "Open the email in Mail"
+     },
+     {
+      "to": "place/mail",
+      "label": "Gmail signed Nexus out"
+     },
+     {
+      "to": "place/mail",
+      "label": "School mail needs you to sign in"
+     },
+     {
+      "to": "place/mail",
+      "label": ""
+     },
+     {
+      "to": "storage",
+      "label": ""
+     },
+     {
+      "to": "habits",
+      "label": "Start a few habits"
+     },
+     {
+      "to": "place/settings/calendars",
+      "label": ""
+     },
+     {
+      "to": "place/settings/background",
+      "label": ""
+     },
+     {
+      "to": "place/settings/sync",
+      "label": "Nexus sync is not running"
+     },
+     {
+      "to": "place/settings/sync",
+      "label": ""
+     },
+     {
+      "to": "place/today",
+      "label": "due today"
+     },
+     {
+      "to": "review",
+      "label": "Your week's report card."
+     },
+     {
+      "to": "subject/overview",
+      "label": ""
+     },
+     {
+      "to": "place/today",
+      "label": "(setup)"
+     },
+     {
+      "to": "place/mail",
+      "label": "new in school mail"
+     },
+     {
+      "to": "place/inbox",
+      "label": ""
+     },
+     {
+      "to": "subject/overview",
+      "label": ""
+     },
+     {
+      "to": "place/ideas",
+      "label": ""
+     },
+     {
+      "to": "place/applications",
+      "label": ""
+     },
+     {
+      "to": "place/inbox",
+      "label": "in the Inbox to file"
+     },
+     {
+      "to": "subject/study",
+      "label": ""
+     },
+     {
+      "to": "place/drop",
+      "label": ""
+     },
+     {
+      "to": "place/recordings",
+      "label": ""
+     },
+     {
+      "to": "storage",
+      "label": "Make room"
+     }
+    ],
+    "files": [
+     "screens/Home.tsx",
+     "screens/StartHere.tsx",
+     "claude/mode.tsx",
+     "claude/PlanDay.tsx",
+     "claude/FileInbox.tsx",
+     "claude/MorningPlan.tsx",
+     "habits/ReportCard.tsx",
+     "screens/NeedsYou.tsx",
+     "kit/FromChip.tsx",
+     "kit/WaitChip.tsx",
+     "screens/Away.tsx",
+     "kit/Triage.tsx",
+     "screens/ToConfirm.tsx",
+     "screens/ToSortDrop.tsx",
+     "screens/MakeYours.tsx",
+     "shell/Setup.tsx",
+     "screens/Decisions.tsx",
+     "kit/Aurora.tsx",
+     "screens/Interview.tsx"
+    ]
+   },
+   {
+    "id": "place/today",
+    "label": "Today",
+    "group": "Sidebar",
+    "how": [
+     "Sidebar",
+     "Today"
+    ],
+    "presses": 1,
+    "ctrlK": true,
+    "route": {
+     "kind": "place",
+     "place": "today"
+    },
+    "links": [
+     {
+      "to": "habits",
+      "label": "Habits"
+     }
+    ],
+    "from": [
+     "place/home",
+     "place/inbox",
+     "place/settings"
+    ],
+    "files": [
+     "screens/Today.tsx",
+     "claude/PlanDay.tsx",
+     "claude/MorningPlan.tsx",
+     "kit/WaitChip.tsx",
+     "habits/TodayHabits.tsx",
+     "screens/SlipRow.tsx"
+    ]
+   },
+   {
+    "id": "place/planner",
+    "label": "Planner",
+    "group": "Sidebar",
+    "how": [
+     "Sidebar",
+     "Planner"
+    ],
+    "presses": 1,
+    "ctrlK": true,
+    "route": {
+     "kind": "place",
+     "place": "planner"
+    },
+    "links": [
+     {
+      "to": "school",
+      "label": "(plan-app-deadline)"
+     },
+     {
+      "to": "subject/overview",
+      "label": "(plan-milestone)"
+     }
+    ],
+    "from": [
+     "review"
+    ],
+    "files": [
+     "screens/Planner.tsx"
+    ]
+   },
+   {
+    "id": "place/tasks",
+    "label": "Tasks",
+    "group": "Sidebar",
+    "how": [
+     "Sidebar",
+     "Tasks"
+    ],
+    "presses": 1,
+    "ctrlK": true,
+    "route": {
+     "kind": "place",
+     "place": "tasks"
+    },
+    "from": [
+     "place/home"
+    ],
+    "files": [
+     "screens/Tasks.tsx",
+     "screens/Subtasks.tsx"
+    ]
+   },
+   {
+    "id": "place/calendar",
+    "label": "Calendar",
+    "group": "Sidebar",
+    "how": [
+     "Sidebar",
+     "Calendar"
+    ],
+    "presses": 1,
+    "ctrlK": true,
+    "route": {
+     "kind": "place",
+     "place": "calendar"
+    },
+    "links": [
+     {
+      "to": "school",
+      "label": ""
+     },
+     {
+      "to": "place/settings",
+      "label": "Connect Google or your school calendar in Settings"
+     },
+     {
+      "to": "place/settings/calendars",
+      "label": "Connect in Settings"
+     },
+     {
+      "to": "place/settings/calendars",
+      "label": "Add the link again"
+     },
+     {
+      "to": "place/settings/calendars",
+      "label": "Sign in again"
+     },
+     {
+      "to": "place/recordings",
+      "label": "Recorded during it"
+     },
+     {
+      "to": "place/settings/calendars",
+      "label": "Change the timetable"
+     }
+    ],
+    "from": [
+     "place/recordings"
+    ],
+    "files": [
+     "screens/Calendar.tsx",
+     "screens/CalEditor.tsx"
+    ]
+   },
+   {
+    "id": "place/applications",
+    "label": "Applications",
+    "group": "Sidebar",
+    "how": [
+     "Sidebar",
+     "Applications"
+    ],
+    "presses": 1,
+    "ctrlK": true,
+    "route": {
+     "kind": "place",
+     "place": "applications"
+    },
+    "links": [
+     {
+      "to": "school",
+      "label": ""
+     },
+     {
+      "to": "file",
+      "label": "Open"
+     },
+     {
+      "to": "school",
+      "label": ""
+     },
+     {
+      "to": "myvoice",
+      "label": "See what"
+     }
+    ],
+    "from": [
+     "place/home",
+     "place/inbox",
+     "school"
+    ],
+    "files": [
+     "screens/Applications.tsx",
+     "screens/AppsResearch.tsx",
+     "screens/AppsOffers.tsx",
+     "claude/AppsPrompts.tsx"
+    ]
+   },
+   {
+    "id": "place/brain",
+    "label": "Brain",
+    "group": "Sidebar",
+    "how": [
+     "Sidebar",
+     "Brain"
+    ],
+    "presses": 1,
+    "ctrlK": true,
+    "route": {
+     "kind": "place",
+     "place": "brain"
+    },
+    "links": [
+     {
+      "to": "subject/overview",
+      "label": ""
+     },
+     {
+      "to": "place/recordings",
+      "label": "Open the recording"
+     },
+     {
+      "to": "file",
+      "label": "Open"
+     },
+     {
+      "to": "file",
+      "label": ""
+     },
+     {
+      "to": "web",
+      "label": ""
+     },
+     {
+      "to": "file",
+      "label": "Open the file"
+     },
+     {
+      "to": "subject/overview",
+      "label": "(brain-elsewhere-page)"
+     },
+     {
+      "to": "place/ideas",
+      "label": "(brain-keep)"
+     }
+    ],
+    "from": [
+     "place/friends",
+     "place/messages"
+    ],
+    "files": [
+     "brain/Brain.tsx",
+     "brain/OpenWith.tsx"
+    ]
+   },
+   {
+    "id": "place/friends",
+    "label": "Study with friends",
+    "group": "Sidebar",
+    "how": [
+     "Sidebar",
+     "Study with friends"
+    ],
+    "presses": 1,
+    "ctrlK": true,
+    "route": {
+     "kind": "place",
+     "place": "friends"
+    },
+    "links": [
+     {
+      "to": "place/messages",
+      "label": "Set up Messages"
+     },
+     {
+      "to": "place/brain",
+      "label": "Their page"
+     }
+    ],
+    "files": [
+     "friends/StudyFriends.tsx",
+     "messages/calls.tsx",
+     "messages/groupcall.tsx",
+     "messages/callboard.tsx",
+     "messages/companion.tsx",
+     "messages/together.tsx",
+     "messages/Chat.tsx",
+     "messages/parts.tsx",
+     "time/TimeExtras.tsx",
+     "friends/session.tsx"
+    ]
+   },
+   {
+    "id": "place/inbox",
+    "label": "Inbox",
+    "group": "Sidebar",
+    "how": [
+     "Sidebar",
+     "Inbox"
+    ],
+    "presses": 1,
+    "ctrlK": true,
+    "route": {
+     "kind": "place",
+     "place": "inbox"
+    },
+    "links": [
+     {
+      "to": "place/ideas",
+      "label": "Open Roadmap"
+     },
+     {
+      "to": "place/mail",
+      "label": "(home-confirm)"
+     },
+     {
+      "to": "place/settings/calendars",
+      "label": "Bring in your calendar and timetable"
+     },
+     {
+      "to": "school",
+      "label": "Add the offer"
+     },
+     {
+      "to": "place/settings/modules",
+      "label": "Make Nexus yours with Claude"
+     },
+     {
+      "to": "place/whatsapp",
+      "label": "(home-confirm)"
+     },
+     {
+      "to": "place/recordings",
+      "label": "(home-confirm)"
+     },
+     {
+      "to": "place/settings/devices",
+      "label": "Put Nexus on your iPad and iPhone"
+     },
+     {
+      "to": "place/ideas",
+      "label": ""
+     },
+     {
+      "to": "place/customize",
+      "label": "Build a feature or view of your own"
+     },
+     {
+      "to": "place/mail",
+      "label": "Open the email in Mail"
+     },
+     {
+      "to": "place/mail",
+      "label": "Gmail signed Nexus out"
+     },
+     {
+      "to": "place/mail",
+      "label": "School mail needs you to sign in"
+     },
+     {
+      "to": "place/mail",
+      "label": ""
+     },
+     {
+      "to": "storage",
+      "label": ""
+     },
+     {
+      "to": "habits",
+      "label": "Start a few habits"
+     },
+     {
+      "to": "place/settings/calendars",
+      "label": ""
+     },
+     {
+      "to": "place/settings/background",
+      "label": ""
+     },
+     {
+      "to": "place/settings/sync",
+      "label": "Nexus sync is not running"
+     },
+     {
+      "to": "place/settings/sync",
+      "label": ""
+     },
+     {
+      "to": "place/today",
+      "label": "due today"
+     },
+     {
+      "to": "review",
+      "label": "Your week's report card."
+     },
+     {
+      "to": "place/today",
+      "label": "(setup)"
+     },
+     {
+      "to": "place/mail",
+      "label": "new in school mail"
+     },
+     {
+      "to": "subject/overview",
+      "label": ""
+     },
+     {
+      "to": "place/ideas",
+      "label": ""
+     },
+     {
+      "to": "place/applications",
+      "label": ""
+     },
+     {
+      "to": "subject/study",
+      "label": ""
+     },
+     {
+      "to": "place/drop",
+      "label": ""
+     },
+     {
+      "to": "place/recordings",
+      "label": ""
+     },
+     {
+      "to": "place/recordings",
+      "label": "Recordings"
+     },
+     {
+      "to": "place/recordings",
+      "label": "(inbox-rec-row)"
+     },
+     {
+      "to": "storage",
+      "label": "Make room"
+     }
+    ],
+    "from": [
+     "place/home"
+    ],
+    "files": [
+     "screens/Home.tsx",
+     "screens/StartHere.tsx",
+     "claude/mode.tsx",
+     "claude/PlanDay.tsx",
+     "claude/FileInbox.tsx",
+     "claude/MorningPlan.tsx",
+     "habits/ReportCard.tsx",
+     "screens/NeedsYou.tsx",
+     "kit/FromChip.tsx",
+     "kit/WaitChip.tsx",
+     "screens/Away.tsx",
+     "kit/Triage.tsx",
+     "screens/ToConfirm.tsx",
+     "screens/ToSortDrop.tsx",
+     "screens/MakeYours.tsx",
+     "shell/Setup.tsx",
+     "screens/Decisions.tsx",
+     "kit/Aurora.tsx",
+     "screens/Interview.tsx"
+    ]
+   },
+   {
+    "id": "place/recordings",
+    "label": "Recordings",
+    "group": "Sidebar, under More",
+    "how": [
+     "Sidebar",
+     "More",
+     "Recordings"
+    ],
+    "presses": 2,
+    "ctrlK": true,
+    "note": "Shows in the sidebar by itself while it has something new",
+    "route": {
+     "kind": "place",
+     "place": "recordings"
+    },
+    "links": [
+     {
+      "to": "place/calendar",
+      "label": "Recorded in"
+     },
+     {
+      "to": "board",
+      "label": "Open its page in"
+     },
+     {
+      "to": "place/whatsapp",
+      "label": ""
+     },
+     {
+      "to": "place/mail",
+      "label": ""
+     }
+    ],
+    "from": [
+     "everywhere",
+     "place/brain",
+     "place/calendar",
+     "place/home",
+     "place/inbox",
+     "subject/study"
+    ],
+    "files": [
+     "screens/Recordings.tsx",
+     "claude/Talk.tsx",
+     "screens/RecordingSettings.tsx",
+     "board/reading.tsx",
+     "screens/RecTask.tsx",
+     "messages/calls.tsx",
+     "voice/Pill.tsx"
+    ]
+   },
+   {
+    "id": "place/ideas",
+    "label": "Roadmap",
+    "group": "Sidebar, under More",
+    "how": [
+     "Sidebar",
+     "More",
+     "Roadmap"
+    ],
+    "presses": 2,
+    "ctrlK": true,
+    "note": "Shows in the sidebar by itself while it has something new",
+    "route": {
+     "kind": "place",
+     "place": "ideas"
+    },
+    "links": [
+     {
+      "to": "guide",
+      "label": ""
+     },
+     {
+      "to": "place/ideas/atlas",
+      "label": "Report"
+     },
+     {
+      "to": "place/ideas/atlas-map",
+      "label": "Map"
+     },
+     {
+      "to": "place/ideas/atlas-map",
+      "label": "The map"
+     }
+    ],
+    "from": [
+     "place/brain",
+     "place/home",
+     "place/inbox"
+    ],
+    "files": [
+     "claude/Ideas.tsx",
+     "claude/mode.tsx",
+     "kit/ClaudeResult.tsx",
+     "claude/ProjectStatus.tsx",
+     "claude/Atlas.tsx",
+     "screens/Features.tsx",
+     "claude/Ships.tsx",
+     "claude/AtlasMap.tsx"
+    ]
+   },
+   {
+    "id": "place/drop",
+    "label": "Drop",
+    "group": "Sidebar, under More",
+    "how": [
+     "Sidebar",
+     "More",
+     "Drop"
+    ],
+    "presses": 2,
+    "ctrlK": true,
+    "note": "Shows in the sidebar by itself while it has something new",
+    "route": {
+     "kind": "place",
+     "place": "drop"
+    },
+    "from": [
+     "place/home",
+     "place/inbox"
+    ],
+    "files": [
+     "screens/Drop.tsx"
+    ]
+   },
+   {
+    "id": "place/mail",
+    "label": "Mail",
+    "group": "Sidebar, under More",
+    "how": [
+     "Sidebar",
+     "More",
+     "Mail"
+    ],
+    "presses": 2,
+    "ctrlK": true,
+    "note": "Shows in the sidebar by itself while it has something new",
+    "route": {
+     "kind": "place",
+     "place": "mail"
+    },
+    "tabs": [
+     "All",
+     "People",
+     "School",
+     "Tutors",
+     "GitHub",
+     "Receipts",
+     "Newsletters",
+     "Updates"
+    ],
+    "links": [
+     {
+      "to": "place/settings/calendars",
+      "label": "Set up Google"
+     }
+    ],
+    "from": [
+     "place/home",
+     "place/inbox",
+     "place/recordings",
+     "school"
+    ],
+    "files": [
+     "mail/Mail.tsx",
+     "kit/Triage.tsx",
+     "mail/School.tsx",
+     "claude/Suggestions.tsx",
+     "whatsapp/Flags.tsx",
+     "claude/AppsClaude.tsx",
+     "brain/TheirPage.tsx"
+    ]
+   },
+   {
+    "id": "place/whatsapp",
+    "label": "WhatsApp",
+    "group": "Sidebar, under More",
+    "how": [
+     "Sidebar",
+     "More",
+     "WhatsApp"
+    ],
+    "presses": 2,
+    "ctrlK": true,
+    "note": "Shows in the sidebar by itself while it has something new",
+    "route": {
+     "kind": "place",
+     "place": "whatsapp"
+    },
+    "from": [
+     "place/home",
+     "place/inbox",
+     "place/recordings"
+    ],
+    "files": [
+     "whatsapp/WhatsApp.tsx",
+     "whatsapp/Flags.tsx",
+     "brain/TheirPage.tsx",
+     "screens/Feedback.tsx",
+     "whatsapp/Follow.tsx",
+     "whatsapp/WaFiles.tsx",
+     "shell/Report.tsx"
+    ]
+   },
+   {
+    "id": "place/messages",
+    "label": "Messages",
+    "group": "Sidebar, under More",
+    "how": [
+     "Sidebar",
+     "More",
+     "Messages"
+    ],
+    "presses": 2,
+    "ctrlK": true,
+    "note": "Shows in the sidebar by itself while it has something new",
+    "route": {
+     "kind": "place",
+     "place": "messages"
+    },
+    "links": [
+     {
+      "to": "place/brain",
+      "label": "Their page"
+     },
+     {
+      "to": "place/settings",
+      "label": "(msg-setup)"
+     }
+    ],
+    "from": [
+     "board",
+     "place/friends"
+    ],
+    "files": [
+     "messages/Messages.tsx",
+     "messages/calls.tsx",
+     "messages/Chat.tsx",
+     "messages/parts.tsx",
+     "messages/format.tsx",
+     "messages/dialogs.tsx",
+     "messages/presence.tsx"
+    ]
+   },
+   {
+    "id": "place/time",
+    "label": "Time",
+    "group": "Sidebar, bottom",
+    "how": [
+     "Sidebar (bottom)",
+     "Time"
+    ],
+    "presses": 1,
+    "ctrlK": true,
+    "route": {
+     "kind": "place",
+     "place": "time"
+    },
+    "links": [
+     {
+      "to": "subject/study",
+      "label": ""
+     }
+    ],
+    "from": [
+     "everywhere"
+    ],
+    "files": [
+     "screens/Time.tsx",
+     "time/TimeExtras.tsx"
+    ]
+   },
+   {
+    "id": "place/settings",
+    "label": "Settings",
+    "group": "Sidebar, bottom",
+    "how": [
+     "Sidebar (bottom)",
+     "Settings"
+    ],
+    "presses": 1,
+    "ctrlK": true,
+    "route": {
+     "kind": "place",
+     "place": "settings"
+    },
+    "links": [
+     {
+      "to": "place/today",
+      "label": "(setup)"
+     },
+     {
+      "to": "storage",
+      "label": "Make room"
+     }
+    ],
+    "from": [
+     "board",
+     "everywhere",
+     "place/calendar",
+     "place/messages"
+    ],
+    "files": [
+     "screens/Settings.tsx",
+     "screens/MakeYours.tsx",
+     "shell/Setup.tsx",
+     "screens/SyncSettings.tsx",
+     "screens/RecordingSettings.tsx",
+     "kit/Aurora.tsx",
+     "screens/Interview.tsx",
+     "screens/Timetable.tsx",
+     "claude/OtherAI.tsx",
+     "screens/ConflictResolver.tsx",
+     "shell/Backups.tsx",
+     "screens/Shortcuts.tsx",
+     "screens/SettingsVoice.tsx",
+     "claude/Settings.tsx",
+     "screens/PhoneSettings.tsx",
+     "screens/BackgroundSettings.tsx",
+     "screens/Modules.tsx",
+     "screens/OtherDevices.tsx",
+     "web/BrowserSettings.tsx",
+     "site/Account.tsx",
+     "site/Visitors.tsx",
+     "claude/DuetChanges.tsx",
+     "site/Gate.tsx",
+     "site/Later.tsx"
+    ]
+   },
+   {
+    "id": "place/customize",
+    "label": "Customize",
+    "group": "Sidebar, bottom",
+    "how": [
+     "Sidebar (bottom)",
+     "Customize"
+    ],
+    "presses": 1,
+    "ctrlK": true,
+    "route": {
+     "kind": "place",
+     "place": "customize"
+    },
+    "links": [
+     {
+      "to": "place/ideas/ships",
+      "label": "Ships on Roadmap"
+     },
+     {
+      "to": "storage",
+      "label": "Make room"
+     }
+    ],
+    "from": [
+     "everywhere",
+     "place/home",
+     "place/inbox"
+    ],
+    "files": [
+     "customize/Customize.tsx",
+     "customize/Pick.tsx",
+     "screens/Together.tsx"
+    ]
+   },
+   {
+    "id": "place/settings/calendars",
+    "label": "Settings › Calendars",
+    "group": "Settings",
+    "how": [
+     "Sidebar (bottom)",
+     "Settings"
+    ],
+    "presses": 1,
+    "ctrlK": false,
+    "route": {
+     "kind": "place",
+     "place": "settings",
+     "at": "calendars"
+    },
+    "cards": [
+     "Calendar links",
+     "This Mac's calendars",
+     "Study blocks on your calendar"
+    ],
+    "from": [
+     "place/calendar",
+     "place/home",
+     "place/inbox",
+     "place/mail",
+     "place/settings/mail"
+    ],
+    "files": [
+     "screens/Settings.tsx"
+    ]
+   },
+   {
+    "id": "place/settings/day",
+    "label": "Settings › Day & planning",
+    "group": "Settings",
+    "how": [
+     "Sidebar (bottom)",
+     "Settings",
+     "Day & planning"
+    ],
+    "presses": 2,
+    "ctrlK": false,
+    "route": {
+     "kind": "place",
+     "place": "settings",
+     "at": "day"
+    },
+    "cards": [
+     "Your day"
+    ],
+    "files": [
+     "screens/Settings.tsx"
+    ]
+   },
+   {
+    "id": "place/settings/notify",
+    "label": "Settings › Notifications and capture",
+    "group": "Settings",
+    "how": [
+     "Sidebar (bottom)",
+     "Settings",
+     "Notifications and capture"
+    ],
+    "presses": 2,
+    "ctrlK": false,
+    "route": {
+     "kind": "place",
+     "place": "settings",
+     "at": "notify"
+    },
+    "cards": [
+     "Notifications",
+     "Keys over every app",
+     "Sorting questions"
+    ],
+    "settings": [
+     "Key dates ★",
+     "At most",
+     "Events",
+     "Your reminders",
+     "Launcher",
+     "Quick capture",
+     "The tutor",
+     "Runs on",
+     "Start Nexus when you log in",
+     "Tell me about deadlines and plans",
+     "Deadlines",
+     "Planned times",
+     "Roadmap asks",
+     "Evening shutdown",
+     "Keep a clipboard history",
+     "Desk card on the desktop",
+     "Open web links in Nexus"
+    ],
+    "files": [
+     "screens/Settings.tsx"
+    ]
+   },
+   {
+    "id": "place/settings/voice",
+    "label": "Settings › Voice",
+    "group": "Settings",
+    "how": [
+     "Sidebar (bottom)",
+     "Settings",
+     "Voice"
+    ],
+    "presses": 2,
+    "ctrlK": false,
+    "route": {
+     "kind": "place",
+     "place": "settings",
+     "at": "voice"
+    },
+    "cards": [
+     "Dictation",
+     "Listening",
+     "Talk to Claude",
+     "Speaking"
+    ],
+    "settings": [
+     "Hold to dictate",
+     "You speak",
+     "Sounds when listening starts and stops",
+     "Listening model",
+     "Runs on",
+     "Free the memory after",
+     "Names to expect",
+     "Who's speaking",
+     "Words that send",
+     "Pause that ends a stretch",
+     "Read the answer aloud",
+     "Talk over the answer to stop it",
+     "Start with “Hey Nexus”",
+     "Talk anywhere",
+     "Voice",
+     "Speaking speed"
+    ],
+    "files": [
+     "screens/SettingsVoice.tsx"
+    ]
+   },
+   {
+    "id": "place/settings/claude",
+    "label": "Settings › Claude",
+    "group": "Settings",
+    "how": [
+     "Sidebar (bottom)",
+     "Settings",
+     "Claude"
+    ],
+    "presses": 2,
+    "ctrlK": false,
+    "route": {
+     "kind": "place",
+     "place": "settings",
+     "at": "claude"
+    },
+    "cards": [
+     "Which AI Nexus uses",
+     "Usage",
+     "Models",
+     "Tutor",
+     "Claude's rules",
+     "Local model"
+    ],
+    "settings": [
+     "Claude Code's sign-in",
+     "Nexus's AI",
+     "API key",
+     "Monthly API credit",
+     "The Claude panel",
+     "Background work",
+     "Ideas model",
+     "Claude drafts a morning plan by itself",
+     "Tutor model",
+     "Backup tutor on this computer",
+     "Quick answers",
+     "Runs with",
+     "Unsloth Studio key",
+     "Download another"
+    ],
+    "files": [
+     "claude/Settings.tsx"
+    ]
+   },
+   {
+    "id": "place/settings/schoology",
+    "label": "Settings › Schoology",
+    "group": "Settings",
+    "how": [
+     "Sidebar (bottom)",
+     "Settings",
+     "Schoology"
+    ],
+    "presses": 2,
+    "ctrlK": false,
+    "note": "Shows once schoology is on (Settings › Modules)",
+    "route": {
+     "kind": "place",
+     "place": "settings",
+     "at": "schoology"
+    },
+    "cards": [
+     "Schoology",
+     "Chemistry",
+     "Maths"
+    ],
+    "files": [
+     "screens/Settings.tsx"
+    ]
+   },
+   {
+    "id": "place/settings/recordings",
+    "label": "Settings › Recordings",
+    "group": "Settings",
+    "how": [
+     "Sidebar (bottom)",
+     "Settings",
+     "Recordings"
+    ],
+    "presses": 2,
+    "ctrlK": false,
+    "note": "Shows once recordings is on (Settings › Modules)",
+    "route": {
+     "kind": "place",
+     "place": "settings",
+     "at": "recordings"
+    },
+    "cards": [
+     "Calls on your calendar",
+     "Live help during calls",
+     "Live buttons",
+     "Moments by what was said",
+     "The tutor doesn’t learn from"
+    ],
+    "settings": [
+     "Offer to record when a call starts",
+     "Words, translation and cards as the call goes",
+     "Answer live help for your iPad and iPhone",
+     "This computer answers as",
+     "Pin moments by what’s said"
+    ],
+    "files": [
+     "screens/RecordingSettings.tsx"
+    ]
+   },
+   {
+    "id": "place/settings/mail",
+    "label": "Settings › Mail",
+    "group": "Settings",
+    "how": [
+     "Sidebar (bottom)",
+     "Settings",
+     "Mail"
+    ],
+    "presses": 2,
+    "ctrlK": false,
+    "note": "Shows once mail is on (Settings › Modules)",
+    "route": {
+     "kind": "place",
+     "place": "settings",
+     "at": "mail"
+    },
+    "cards": [
+     "Gmail",
+     "Claude Duet's label",
+     "School mail",
+     "Sending",
+     "Notifications",
+     "Reading",
+     "On the iPad and iPhone",
+     "Claude reads new mail"
+    ],
+    "settings": [
+     "Send later and Snooze on the G14",
+     "Notify me of new mail",
+     "For every tab",
+     "Open the next one",
+     "Suggestions for new mail",
+     "Read new mail on this computer"
+    ],
+    "links": [
+     {
+      "to": "place/settings/calendars",
+      "label": "Set up Google"
+     }
+    ],
+    "files": [
+     "mail/Mail.tsx"
+    ]
+   },
+   {
+    "id": "place/settings/whatsapp",
+    "label": "Settings › WhatsApp",
+    "group": "Settings",
+    "how": [
+     "Sidebar (bottom)",
+     "Settings",
+     "WhatsApp"
+    ],
+    "presses": 2,
+    "ctrlK": false,
+    "note": "Shows once whatsapp is on (Settings › Modules)",
+    "route": {
+     "kind": "place",
+     "place": "settings",
+     "at": "whatsapp"
+    },
+    "cards": [
+     "Calls and messages",
+     "Text size",
+     "Claude",
+     "Followed chats",
+     "Blocked chats"
+    ],
+    "settings": [
+     "Claude Duet can draft replies"
+    ],
+    "files": [
+     "whatsapp/WhatsApp.tsx"
+    ]
+   },
+   {
+    "id": "place/settings/browser",
+    "label": "Settings › Browser",
+    "group": "Settings",
+    "how": [
+     "Sidebar (bottom)",
+     "Settings",
+     "Browser"
+    ],
+    "presses": 2,
+    "ctrlK": false,
+    "route": {
+     "kind": "place",
+     "place": "settings",
+     "at": "browser"
+    },
+    "cards": [
+     "Browser"
+    ],
+    "settings": [
+     "Browser window",
+     "Default browser",
+     "Links from other apps open in",
+     "School sites",
+     "Save passwords"
+    ],
+    "files": [
+     "web/BrowserSettings.tsx"
+    ]
+   },
+   {
+    "id": "place/settings/notes",
+    "label": "Settings › Notes",
+    "group": "Settings",
+    "how": [
+     "Sidebar (bottom)",
+     "Settings",
+     "Notes"
+    ],
+    "presses": 2,
+    "ctrlK": false,
+    "route": {
+     "kind": "place",
+     "place": "settings",
+     "at": "notes"
+    },
+    "cards": [
+     "Markdown notes and code",
+     "Board text"
+    ],
+    "settings": [
+     "Code colours",
+     "Text font",
+     "A note opens",
+     "Readable line length",
+     "Line numbers in notes",
+     "Spellcheck"
+    ],
+    "files": [
+     "screens/Settings.tsx"
+    ]
+   },
+   {
+    "id": "place/settings/shortcuts",
+    "label": "Settings › Shortcuts",
+    "group": "Settings",
+    "how": [
+     "Sidebar (bottom)",
+     "Settings",
+     "Shortcuts"
+    ],
+    "presses": 2,
+    "ctrlK": false,
+    "route": {
+     "kind": "place",
+     "place": "settings",
+     "at": "shortcuts"
+    },
+    "files": [
+     "screens/Shortcuts.tsx"
+    ]
+   },
+   {
+    "id": "place/settings/appearance",
+    "label": "Settings › Appearance",
+    "group": "Settings",
+    "how": [
+     "Sidebar (bottom)",
+     "Settings",
+     "Appearance"
+    ],
+    "presses": 2,
+    "ctrlK": false,
+    "route": {
+     "kind": "place",
+     "place": "settings",
+     "at": "appearance"
+    },
+    "cards": [
+     "Theme"
+    ],
+    "settings": [
+     "Motion"
+    ],
+    "files": [
+     "screens/Settings.tsx"
+    ]
+   },
+   {
+    "id": "place/settings/folder",
+    "label": "Settings › Data folder",
+    "group": "Settings",
+    "how": [
+     "Sidebar (bottom)",
+     "Settings",
+     "Data folder"
+    ],
+    "presses": 2,
+    "ctrlK": false,
+    "route": {
+     "kind": "place",
+     "place": "settings",
+     "at": "folder"
+    },
+    "cards": [
+     "Data folder",
+     "Excluded files and folders",
+     "Workstream colours"
+    ],
+    "files": [
+     "screens/Settings.tsx"
+    ]
+   },
+   {
+    "id": "place/settings/devices",
+    "label": "Settings › Your other devices",
+    "group": "Settings",
+    "how": [
+     "Sidebar (bottom)",
+     "Settings",
+     "Your other devices"
+    ],
+    "presses": 2,
+    "ctrlK": false,
+    "route": {
+     "kind": "place",
+     "place": "settings",
+     "at": "devices"
+    },
+    "cards": [
+     "1. This computer is the hub",
+     "2. Away from home (optional): Tailscale",
+     "3. iPad and iPhone",
+     "Android phones and tablets",
+     "Stuck? Ask any AI"
+    ],
+    "settings": [
+     "Share my Nexus with my other devices"
+    ],
+    "from": [
+     "place/home",
+     "place/inbox"
+    ],
+    "files": [
+     "screens/OtherDevices.tsx"
+    ]
+   },
+   {
+    "id": "place/settings/sync",
+    "label": "Settings › Sync",
+    "group": "Settings",
+    "how": [
+     "Sidebar (bottom)",
+     "Settings",
+     "Sync"
+    ],
+    "presses": 2,
+    "ctrlK": false,
+    "note": "Shows once hub is on (Settings › Modules)",
+    "route": {
+     "kind": "place",
+     "place": "settings",
+     "at": "sync"
+    },
+    "cards": [
+     "Nexus sync isn’t set up on this computer",
+     "Nexus sync isn’t running",
+     "Nexus sync looks after another folder",
+     "With the Duo shut",
+     "Settings"
+    ],
+    "settings": [
+     "Sync with the hub"
+    ],
+    "from": [
+     "place/home",
+     "place/inbox"
+    ],
+    "files": [
+     "screens/SyncSettings.tsx"
+    ]
+   },
+   {
+    "id": "place/settings/backup",
+    "label": "Settings › Backup",
+    "group": "Settings",
+    "how": [
+     "Sidebar (bottom)",
+     "Settings",
+     "Backup"
+    ],
+    "presses": 2,
+    "ctrlK": false,
+    "note": "Shows once hub is on (Settings › Modules)",
+    "route": {
+     "kind": "place",
+     "place": "settings",
+     "at": "backup"
+    },
+    "cards": [
+     "Nexus sync isn’t set up on this computer",
+     "Nexus sync isn’t running",
+     "Nexus sync looks after another folder",
+     "Settings"
+    ],
+    "settings": [
+     "Back up the data folder automatically",
+     "Save a version after"
+    ],
+    "files": [
+     "screens/SyncSettings.tsx"
+    ]
+   },
+   {
+    "id": "place/settings/phone",
+    "label": "Settings › Phone and iPad",
+    "group": "Settings",
+    "how": [
+     "Sidebar (bottom)",
+     "Settings",
+     "Phone and iPad"
+    ],
+    "presses": 2,
+    "ctrlK": false,
+    "note": "Shows once hub is on (Settings › Modules)",
+    "route": {
+     "kind": "place",
+     "place": "settings",
+     "at": "phone"
+    },
+    "cards": [
+     "Your devices",
+     "Clipboard",
+     "Alerts on the phone",
+     "Continue and Remote",
+     "On the iPhone and iPad"
+    ],
+    "settings": [
+     "Share what I copy with my iPhone and iPad",
+     "Files I send through Drop",
+     "A timer I start here",
+     "A timer left running for 3 hours",
+     "This laptop’s battery is low",
+     "Claude finished while I was away",
+     "Continue on another device",
+     "My iPhone works this laptop as a remote"
+    ],
+    "files": [
+     "screens/PhoneSettings.tsx"
+    ]
+   },
+   {
+    "id": "place/settings/background",
+    "label": "Settings › Background",
+    "group": "Settings",
+    "how": [
+     "Sidebar (bottom)",
+     "Settings",
+     "Background"
+    ],
+    "presses": 2,
+    "ctrlK": false,
+    "route": {
+     "kind": "place",
+     "place": "settings",
+     "at": "background"
+    },
+    "cards": [
+     "The last run ended without quitting",
+     "Recent record"
+    ],
+    "from": [
+     "place/home",
+     "place/inbox"
+    ],
+    "files": [
+     "screens/BackgroundSettings.tsx"
+    ]
+   },
+   {
+    "id": "place/settings/modules",
+    "label": "Settings › Modules",
+    "group": "Settings",
+    "how": [
+     "Sidebar (bottom)",
+     "Settings",
+     "Modules"
+    ],
+    "presses": 2,
+    "ctrlK": false,
+    "route": {
+     "kind": "place",
+     "place": "settings",
+     "at": "modules"
+    },
+    "cards": [
+     "Claude"
+    ],
+    "from": [
+     "place/home",
+     "place/inbox",
+     "storage"
+    ],
+    "files": [
+     "screens/Modules.tsx"
+    ]
+   },
+   {
+    "id": "subject/overview",
+    "label": "A class",
+    "group": "A class",
+    "how": [
+     "Sidebar",
+     "a class"
+    ],
+    "presses": 1,
+    "ctrlK": true,
+    "links": [
+     {
+      "to": "board",
+      "label": ""
+     },
+     {
+      "to": "file",
+      "label": "(subject-note)"
+     },
+     {
+      "to": "study/bank",
+      "label": "Bank"
+     },
+     {
+      "to": "subject/study",
+      "label": "Open Study"
+     },
+     {
+      "to": "subject/files",
+      "label": "All"
+     },
+     {
+      "to": "notebook",
+      "label": ""
+     }
+    ],
+    "from": [
+     "everywhere",
+     "file",
+     "income",
+     "place/brain",
+     "place/home",
+     "place/inbox",
+     "place/planner",
+     "subject/files",
+     "subject/notebooks",
+     "subject/tasks"
+    ],
+    "files": [
+     "screens/Screens.tsx"
+    ]
+   },
+   {
+    "id": "subject/tasks",
+    "label": "A class › Tasks",
+    "group": "A class",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Tasks"
+    ],
+    "presses": 2,
+    "ctrlK": true,
+    "links": [
+     {
+      "to": "board",
+      "label": ""
+     },
+     {
+      "to": "file",
+      "label": "(subject-note)"
+     },
+     {
+      "to": "subject/overview",
+      "label": "d: 'tabs-on'"
+     },
+     {
+      "to": "study/bank",
+      "label": "Bank"
+     },
+     {
+      "to": "subject/study",
+      "label": "Open Study"
+     },
+     {
+      "to": "subject/overview",
+      "label": ""
+     },
+     {
+      "to": "subject/files",
+      "label": "All"
+     },
+     {
+      "to": "notebook",
+      "label": ""
+     }
+    ],
+    "files": [
+     "screens/Screens.tsx"
+    ]
+   },
+   {
+    "id": "subject/notebooks",
+    "label": "A class › Notebooks",
+    "group": "A class",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Notebooks"
+    ],
+    "presses": 2,
+    "ctrlK": true,
+    "links": [
+     {
+      "to": "board",
+      "label": ""
+     },
+     {
+      "to": "file",
+      "label": "(subject-note)"
+     },
+     {
+      "to": "subject/overview",
+      "label": "d: 'tabs-on'"
+     },
+     {
+      "to": "study/bank",
+      "label": "Bank"
+     },
+     {
+      "to": "subject/study",
+      "label": "Open Study"
+     },
+     {
+      "to": "subject/overview",
+      "label": ""
+     },
+     {
+      "to": "subject/files",
+      "label": "All"
+     },
+     {
+      "to": "notebook",
+      "label": ""
+     }
+    ],
+    "files": [
+     "screens/Screens.tsx"
+    ]
+   },
+   {
+    "id": "subject/study",
+    "label": "A class › Study",
+    "group": "A class",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Study"
+    ],
+    "presses": 2,
+    "ctrlK": true,
+    "links": [
+     {
+      "to": "grapher",
+      "label": "Grapher"
+     },
+     {
+      "to": "board",
+      "label": ""
+     },
+     {
+      "to": "exams",
+      "label": "Exams"
+     },
+     {
+      "to": "mistakes",
+      "label": "Mistakes"
+     },
+     {
+      "to": "board",
+      "label": "On its board"
+     },
+     {
+      "to": "board",
+      "label": "(bq-note)"
+     },
+     {
+      "to": "study/cram",
+      "label": "Cram"
+     },
+     {
+      "to": "place/recordings",
+      "label": "Open the recording: what was said, its pictures and what it covered"
+     }
+    ],
+    "from": [
+     "board",
+     "exams",
+     "mistakes",
+     "place/home",
+     "place/inbox",
+     "place/time",
+     "subject/files",
+     "subject/notebooks",
+     "subject/overview",
+     "subject/tasks"
+    ],
+    "files": [
+     "screens/study/Study.tsx",
+     "learn/UnitLink.tsx",
+     "screens/study/Review.tsx",
+     "screens/study/Deck.tsx",
+     "screens/study/Practice.tsx",
+     "screens/study/BankQuestion.tsx",
+     "screens/study/Stand.tsx",
+     "screens/study/Mastery.tsx",
+     "screens/study/UnitsUpdate.tsx",
+     "screens/study/Shelf.tsx",
+     "screens/study/PictureCard.tsx"
+    ]
+   },
+   {
+    "id": "subject/grades",
+    "label": "A class › Grades",
+    "group": "A class",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Grades"
+    ],
+    "presses": 2,
+    "ctrlK": true,
+    "files": [
+     "screens/Grades.tsx"
+    ]
+   },
+   {
+    "id": "subject/files",
+    "label": "A class › Files",
+    "group": "A class",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Files"
+    ],
+    "presses": 2,
+    "ctrlK": true,
+    "links": [
+     {
+      "to": "board",
+      "label": ""
+     },
+     {
+      "to": "file",
+      "label": "(subject-note)"
+     },
+     {
+      "to": "subject/overview",
+      "label": "d: 'tabs-on'"
+     },
+     {
+      "to": "study/bank",
+      "label": "Bank"
+     },
+     {
+      "to": "subject/study",
+      "label": "Open Study"
+     },
+     {
+      "to": "subject/overview",
+      "label": ""
+     },
+     {
+      "to": "notebook",
+      "label": ""
+     }
+    ],
+    "from": [
+     "subject/notebooks",
+     "subject/overview",
+     "subject/tasks"
+    ],
+    "files": [
+     "screens/Screens.tsx"
+    ]
+   },
+   {
+    "id": "study/learn",
+    "label": "Study › Learn the course",
+    "group": "Study tools",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Study",
+     "Learn the course"
+    ],
+    "presses": 3,
+    "ctrlK": true,
+    "subjects": [
+     "Chemistry",
+     "Physics",
+     "Maths",
+     "Economics"
+    ],
+    "links": [
+     {
+      "to": "study/bank",
+      "label": "(ln-bank)"
+     },
+     {
+      "to": "courses",
+      "label": "Open the course in Courses"
+     },
+     {
+      "to": "board",
+      "label": "Open the board"
+     }
+    ],
+    "files": [
+     "learn/CourseMap.tsx",
+     "learn/LessonPage.tsx",
+     "learn/Blocks.tsx",
+     "learn/FigureFrame.tsx",
+     "learn/AskPanel.tsx",
+     "learn/ScenePlayer.tsx",
+     "learn/play/Player.tsx",
+     "learn/play/ReadAlong.tsx",
+     "learn/play/VideoWatch.tsx",
+     "learn/Check.tsx",
+     "learn/play/Stage.tsx"
+    ]
+   },
+   {
+    "id": "study/lab",
+    "label": "Chemistry › Chemistry lab",
+    "group": "Study tools",
+    "how": [
+     "Sidebar",
+     "Chemistry",
+     "Study",
+     "All tools",
+     "Chemistry lab"
+    ],
+    "presses": 4,
+    "ctrlK": true,
+    "sub": "one search, every tool as a lens",
+    "note": "Pin it in Study (its ⋯ menu) to put it at the top",
+    "subjects": [
+     "Chemistry"
+    ],
+    "files": [
+     "screens/study/Tools.tsx"
+    ]
+   },
+   {
+    "id": "study/molecules",
+    "label": "Chemistry › Molecules",
+    "group": "Study tools",
+    "how": [
+     "Sidebar",
+     "Chemistry",
+     "Study",
+     "All tools",
+     "Chemistry lab",
+     "Molecules"
+    ],
+    "presses": 5,
+    "ctrlK": true,
+    "note": "Pin it in Study (its ⋯ menu) to put it at the top",
+    "subjects": [
+     "Chemistry"
+    ],
+    "files": [
+     "screens/study/Tools.tsx"
+    ]
+   },
+   {
+    "id": "study/vsepr",
+    "label": "Chemistry › VSEPR chart",
+    "group": "Study tools",
+    "how": [
+     "Sidebar",
+     "Chemistry",
+     "Study",
+     "All tools",
+     "Chemistry lab",
+     "VSEPR chart"
+    ],
+    "presses": 5,
+    "ctrlK": true,
+    "note": "Pin it in Study (its ⋯ menu) to put it at the top",
+    "subjects": [
+     "Chemistry"
+    ],
+    "files": [
+     "screens/study/Tools.tsx"
+    ]
+   },
+   {
+    "id": "study/enthalpy",
+    "label": "Chemistry › Enthalpies",
+    "group": "Study tools",
+    "how": [
+     "Sidebar",
+     "Chemistry",
+     "Study",
+     "All tools",
+     "Chemistry lab",
+     "Enthalpies"
+    ],
+    "presses": 5,
+    "ctrlK": true,
+    "note": "Pin it in Study (its ⋯ menu) to put it at the top",
+    "subjects": [
+     "Chemistry"
+    ],
+    "files": [
+     "screens/study/Tools.tsx"
+    ]
+   },
+   {
+    "id": "study/acids",
+    "label": "Chemistry › Acids and bases",
+    "group": "Study tools",
+    "how": [
+     "Sidebar",
+     "Chemistry",
+     "Study",
+     "All tools",
+     "Chemistry lab",
+     "Acids and bases"
+    ],
+    "presses": 5,
+    "ctrlK": true,
+    "note": "Pin it in Study (its ⋯ menu) to put it at the top",
+    "subjects": [
+     "Chemistry"
+    ],
+    "files": [
+     "screens/study/Tools.tsx"
+    ]
+   },
+   {
+    "id": "study/bank",
+    "label": "Study › Question bank",
+    "group": "Study tools",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Bank"
+    ],
+    "presses": 2,
+    "ctrlK": true,
+    "sub": "every past question, by unit",
+    "subjects": [
+     "Chemistry",
+     "Physics",
+     "Maths",
+     "A course"
+    ],
+    "viaLink": true,
+    "links": [
+     {
+      "to": "board",
+      "label": "Write on it"
+     },
+     {
+      "to": "board",
+      "label": "(bank-paper)"
+     },
+     {
+      "to": "papers",
+      "label": "Every subject's papers"
+     },
+     {
+      "to": "board",
+      "label": ""
+     }
+    ],
+    "from": [
+     "study/learn",
+     "study/paper1",
+     "subject/files",
+     "subject/notebooks",
+     "subject/overview",
+     "subject/tasks"
+    ],
+    "files": [
+     "screens/study/Bank.tsx",
+     "screens/study/PracticePaper.tsx",
+     "screens/study/BankCard.tsx"
+    ]
+   },
+   {
+    "id": "study/paper1",
+    "label": "Chemistry › Paper 1",
+    "group": "Study tools",
+    "how": [
+     "Sidebar",
+     "Chemistry",
+     "Study",
+     "Paper 1"
+    ],
+    "presses": 3,
+    "ctrlK": true,
+    "sub": "1A multiple choice, 1B, timed",
+    "subjects": [
+     "Chemistry"
+    ],
+    "links": [
+     {
+      "to": "board",
+      "label": "Write on it"
+     },
+     {
+      "to": "mistakes",
+      "label": "Redo them"
+     },
+     {
+      "to": "study/bank",
+      "label": "Question bank"
+     },
+     {
+      "to": "board",
+      "label": "Write on it"
+     }
+    ],
+    "files": [
+     "screens/study/ChemPaper1.tsx",
+     "learn/UnitLink.tsx",
+     "screens/study/BankCard.tsx"
+    ]
+   },
+   {
+    "id": "study/cram",
+    "label": "Study › Cram",
+    "group": "Study tools",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Study",
+     "Cram"
+    ],
+    "presses": 3,
+    "ctrlK": true,
+    "sub": "your mistakes, weakest topics, cards",
+    "subjects": [
+     "Chemistry",
+     "Physics",
+     "Maths",
+     "Economics",
+     "English",
+     "Spanish"
+    ],
+    "links": [
+     {
+      "to": "mistakes",
+      "label": "Mistakes"
+     },
+     {
+      "to": "mistakes",
+      "label": ""
+     },
+     {
+      "to": "exams",
+      "label": "set its day in Exams"
+     },
+     {
+      "to": "pdf",
+      "label": "(cram-booklet)"
+     }
+    ],
+    "from": [
+     "subject/study"
+    ],
+    "files": [
+     "screens/study/Cram.tsx",
+     "screens/Forecast.tsx",
+     "screens/study/PracticePaper.tsx",
+     "screens/mistakestack.tsx"
+    ]
+   },
+   {
+    "id": "study/physics:bench",
+    "label": "Physics / A course › Physics workbench",
+    "group": "Study tools",
+    "how": [
+     "Sidebar",
+     "Physics or A course",
+     "Study",
+     "Physics workbench"
+    ],
+    "presses": 3,
+    "ctrlK": true,
+    "sub": "one situation, every lens",
+    "subjects": [
+     "Physics",
+     "A course"
+    ],
+    "links": [
+     {
+      "to": "grapher",
+      "label": "Open in the Grapher"
+     }
+    ],
+    "files": [
+     "screens/study/physics/Paper1.tsx",
+     "screens/study/physics/Bench.tsx",
+     "screens/study/physics/Run.tsx",
+     "learn/physics/kit.tsx"
+    ]
+   },
+   {
+    "id": "study/physics:weak",
+    "label": "Physics › Weakest topics",
+    "group": "Study tools",
+    "how": [
+     "Sidebar",
+     "Physics",
+     "Study",
+     "All tools",
+     "Weakest topics"
+    ],
+    "presses": 4,
+    "ctrlK": true,
+    "sub": "1A questions where you slip",
+    "note": "Pin it in Study (its ⋯ menu) to put it at the top",
+    "subjects": [
+     "Physics"
+    ],
+    "links": [
+     {
+      "to": "grapher",
+      "label": "Open in the Grapher"
+     }
+    ],
+    "files": [
+     "screens/study/physics/Paper1.tsx",
+     "screens/study/physics/Bench.tsx",
+     "screens/study/physics/Run.tsx",
+     "learn/physics/kit.tsx"
+    ]
+   },
+   {
+    "id": "study/physics",
+    "label": "Physics › Paper 1",
+    "group": "Study tools",
+    "how": [
+     "Sidebar",
+     "Physics",
+     "Study",
+     "Paper 1"
+    ],
+    "presses": 3,
+    "ctrlK": true,
+    "sub": "1A drills and mocks, 1B",
+    "subjects": [
+     "Physics"
+    ],
+    "links": [
+     {
+      "to": "grapher",
+      "label": "Open in the Grapher"
+     }
+    ],
+    "files": [
+     "screens/study/physics/Paper1.tsx",
+     "screens/study/physics/Bench.tsx",
+     "screens/study/physics/Run.tsx",
+     "learn/physics/kit.tsx"
+    ]
+   },
+   {
+    "id": "study/maths:bench",
+    "label": "Maths › Maths workbench",
+    "group": "Study tools",
+    "how": [
+     "Sidebar",
+     "Maths",
+     "Study",
+     "All tools",
+     "Maths workbench"
+    ],
+    "presses": 4,
+    "ctrlK": true,
+    "sub": "one function, every tool on it",
+    "note": "Pin it in Study (its ⋯ menu) to put it at the top",
+    "subjects": [
+     "Maths"
+    ],
+    "links": [
+     {
+      "to": "grapher",
+      "label": "Open in the Grapher"
+     },
+     {
+      "to": "grapher",
+      "label": "Open in the Grapher"
+     },
+     {
+      "to": "board",
+      "label": "Its board"
+     }
+    ],
+    "files": [
+     "screens/study/maths/Maths.tsx",
+     "kit/PaperClock.tsx",
+     "screens/study/maths/Drill.tsx",
+     "screens/study/maths/bench/Bench.tsx",
+     "learn/maths/plot.tsx",
+     "learn/maths/figures/Stats.tsx",
+     "learn/maths/figures/Algebra.tsx",
+     "learn/maths/figures/Graph.tsx",
+     "learn/maths/figures/Ladder.tsx"
+    ]
+   },
+   {
+    "id": "study/maths:drill",
+    "label": "Maths › No-calculator drill",
+    "group": "Study tools",
+    "how": [
+     "Sidebar",
+     "Maths",
+     "Study",
+     "All tools",
+     "No-calculator drill"
+    ],
+    "presses": 4,
+    "ctrlK": true,
+    "sub": "exact values, logs, calculus",
+    "note": "Pin it in Study (its ⋯ menu) to put it at the top",
+    "subjects": [
+     "Maths"
+    ],
+    "links": [
+     {
+      "to": "grapher",
+      "label": "Open in the Grapher"
+     },
+     {
+      "to": "grapher",
+      "label": "Open in the Grapher"
+     },
+     {
+      "to": "board",
+      "label": "Its board"
+     }
+    ],
+    "files": [
+     "screens/study/maths/Maths.tsx",
+     "kit/PaperClock.tsx",
+     "screens/study/maths/Drill.tsx",
+     "screens/study/maths/bench/Bench.tsx",
+     "learn/maths/plot.tsx",
+     "learn/maths/figures/Stats.tsx",
+     "learn/maths/figures/Algebra.tsx",
+     "learn/maths/figures/Graph.tsx",
+     "learn/maths/figures/Ladder.tsx"
+    ]
+   },
+   {
+    "id": "study/maths",
+    "label": "Maths › Practice papers",
+    "group": "Study tools",
+    "how": [
+     "Sidebar",
+     "Maths",
+     "Study",
+     "Practice papers"
+    ],
+    "presses": 3,
+    "ctrlK": true,
+    "sub": "timed, from the bank, marked",
+    "subjects": [
+     "Maths"
+    ],
+    "links": [
+     {
+      "to": "grapher",
+      "label": "Open in the Grapher"
+     },
+     {
+      "to": "grapher",
+      "label": "Open in the Grapher"
+     },
+     {
+      "to": "board",
+      "label": "Its board"
+     }
+    ],
+    "files": [
+     "screens/study/maths/Maths.tsx",
+     "kit/PaperClock.tsx",
+     "screens/study/maths/Drill.tsx",
+     "screens/study/maths/bench/Bench.tsx",
+     "learn/maths/plot.tsx",
+     "learn/maths/figures/Stats.tsx",
+     "learn/maths/figures/Algebra.tsx",
+     "learn/maths/figures/Graph.tsx",
+     "learn/maths/figures/Ladder.tsx"
+    ]
+   },
+   {
+    "id": "study/econ:bench",
+    "label": "Economics › Economics workbench",
+    "group": "Study tools",
+    "how": [
+     "Sidebar",
+     "Economics",
+     "Study",
+     "All tools",
+     "Economics workbench"
+    ],
+    "presses": 4,
+    "ctrlK": true,
+    "sub": "one market or policy, every lens on it",
+    "note": "Pin it in Study (its ⋯ menu) to put it at the top",
+    "subjects": [
+     "Economics"
+    ],
+    "tabs": [
+     "Chapter",
+     "Paper 1",
+     "Diagrams",
+     "Terms",
+     "Examples",
+     "Evaluation",
+     "set(0)} data-testid=\"ec-ch-all\">"
+    ],
+    "links": [
+     {
+      "to": "study/econ:diagrams",
+      "label": ""
+     }
+    ],
+    "files": [
+     "screens/study/Econ.tsx"
+    ]
+   },
+   {
+    "id": "study/econ:terms",
+    "label": "Economics › Key terms",
+    "group": "Study tools",
+    "how": [
+     "Sidebar",
+     "Economics",
+     "Study",
+     "All tools",
+     "Key terms"
+    ],
+    "presses": 4,
+    "ctrlK": true,
+    "sub": "definitions, by unit",
+    "note": "Pin it in Study (its ⋯ menu) to put it at the top",
+    "subjects": [
+     "Economics"
+    ],
+    "tabs": [
+     "Chapter",
+     "Paper 1",
+     "Diagrams",
+     "Terms",
+     "Examples",
+     "Evaluation",
+     "set(0)} data-testid=\"ec-ch-all\">"
+    ],
+    "links": [
+     {
+      "to": "study/econ:diagrams",
+      "label": ""
+     }
+    ],
+    "files": [
+     "screens/study/Econ.tsx"
+    ]
+   },
+   {
+    "id": "study/econ:examples",
+    "label": "Economics › Real-world examples",
+    "group": "Study tools",
+    "how": [
+     "Sidebar",
+     "Economics",
+     "Study",
+     "All tools",
+     "Real-world examples"
+    ],
+    "presses": 4,
+    "ctrlK": true,
+    "sub": "with their numbers",
+    "note": "Pin it in Study (its ⋯ menu) to put it at the top",
+    "subjects": [
+     "Economics"
+    ],
+    "tabs": [
+     "Chapter",
+     "Paper 1",
+     "Diagrams",
+     "Terms",
+     "Examples",
+     "Evaluation",
+     "set(0)} data-testid=\"ec-ch-all\">"
+    ],
+    "links": [
+     {
+      "to": "study/econ:diagrams",
+      "label": ""
+     }
+    ],
+    "files": [
+     "screens/study/Econ.tsx"
+    ]
+   },
+   {
+    "id": "study/econ:diagrams",
+    "label": "Economics › Diagrams",
+    "group": "Study tools",
+    "how": [
+     "Sidebar",
+     "Economics",
+     "Study",
+     "Diagrams"
+    ],
+    "presses": 3,
+    "ctrlK": true,
+    "sub": "draw them from memory",
+    "subjects": [
+     "Economics"
+    ],
+    "tabs": [
+     "Chapter",
+     "Paper 1",
+     "Diagrams",
+     "Terms",
+     "Examples",
+     "Evaluation",
+     "set(0)} data-testid=\"ec-ch-all\">"
+    ],
+    "from": [
+     "study/econ:bench",
+     "study/econ:evaluation",
+     "study/econ:examples",
+     "study/econ:paper1",
+     "study/econ:terms"
+    ],
+    "files": [
+     "screens/study/Econ.tsx"
+    ]
+   },
+   {
+    "id": "study/econ:evaluation",
+    "label": "Economics › Evaluation",
+    "group": "Study tools",
+    "how": [
+     "Sidebar",
+     "Economics",
+     "Study",
+     "All tools",
+     "Evaluation"
+    ],
+    "presses": 4,
+    "ctrlK": true,
+    "sub": "lists by chapter, test yourself, drills",
+    "note": "Pin it in Study (its ⋯ menu) to put it at the top",
+    "subjects": [
+     "Economics"
+    ],
+    "tabs": [
+     "Chapter",
+     "Paper 1",
+     "Diagrams",
+     "Terms",
+     "Examples",
+     "Evaluation",
+     "set(0)} data-testid=\"ec-ch-all\">"
+    ],
+    "links": [
+     {
+      "to": "study/econ:diagrams",
+      "label": ""
+     }
+    ],
+    "files": [
+     "screens/study/Econ.tsx"
+    ]
+   },
+   {
+    "id": "study/econ:paper1",
+    "label": "Economics › Paper 1",
+    "group": "Study tools",
+    "how": [
+     "Sidebar",
+     "Economics",
+     "Study",
+     "Paper 1"
+    ],
+    "presses": 3,
+    "ctrlK": true,
+    "sub": "(a) and (b), timed and marked",
+    "subjects": [
+     "Economics"
+    ],
+    "tabs": [
+     "Chapter",
+     "Paper 1",
+     "Diagrams",
+     "Terms",
+     "Examples",
+     "Evaluation",
+     "set(0)} data-testid=\"ec-ch-all\">"
+    ],
+    "links": [
+     {
+      "to": "study/econ:diagrams",
+      "label": ""
+     }
+    ],
+    "files": [
+     "screens/study/Econ.tsx"
+    ]
+   },
+   {
+    "id": "study/english:quotes",
+    "label": "English › Quote bank",
+    "group": "Study tools",
+    "how": [
+     "Sidebar",
+     "English",
+     "Study",
+     "Quote bank"
+    ],
+    "presses": 3,
+    "ctrlK": true,
+    "sub": "quotes by theme and character",
+    "subjects": [
+     "English"
+    ],
+    "tabs": [
+     "Quotes",
+     "Map",
+     "Paper 2",
+     "Paper 1",
+     "Text types",
+     "Skills",
+     "Books"
+    ],
+    "links": [
+     {
+      "to": "board",
+      "label": ""
+     }
+    ],
+    "files": [
+     "screens/study/English.tsx"
+    ]
+   },
+   {
+    "id": "study/english:map",
+    "label": "English › Map",
+    "group": "Study tools",
+    "how": [
+     "Sidebar",
+     "English",
+     "Study",
+     "All tools",
+     "Quote bank",
+     "Map"
+    ],
+    "presses": 5,
+    "ctrlK": true,
+    "note": "Pin it in Study (its ⋯ menu) to put it at the top",
+    "subjects": [
+     "English"
+    ],
+    "tabs": [
+     "Quotes",
+     "Map",
+     "Paper 2",
+     "Paper 1",
+     "Text types",
+     "Skills",
+     "Books"
+    ],
+    "links": [
+     {
+      "to": "board",
+      "label": ""
+     }
+    ],
+    "files": [
+     "screens/study/English.tsx"
+    ]
+   },
+   {
+    "id": "study/english:books",
+    "label": "English › Books",
+    "group": "Study tools",
+    "how": [
+     "Sidebar",
+     "English",
+     "Study",
+     "All tools",
+     "Quote bank",
+     "Books"
+    ],
+    "presses": 5,
+    "ctrlK": true,
+    "note": "Pin it in Study (its ⋯ menu) to put it at the top",
+    "subjects": [
+     "English"
+    ],
+    "tabs": [
+     "Quotes",
+     "Map",
+     "Paper 2",
+     "Paper 1",
+     "Text types",
+     "Skills",
+     "Books"
+    ],
+    "links": [
+     {
+      "to": "board",
+      "label": ""
+     }
+    ],
+    "files": [
+     "screens/study/English.tsx"
+    ]
+   },
+   {
+    "id": "study/english:types",
+    "label": "English › Text types",
+    "group": "Study tools",
+    "how": [
+     "Sidebar",
+     "English",
+     "Study",
+     "All tools",
+     "Text types"
+    ],
+    "presses": 4,
+    "ctrlK": true,
+    "sub": "what to look for in each",
+    "note": "Pin it in Study (its ⋯ menu) to put it at the top",
+    "subjects": [
+     "English"
+    ],
+    "tabs": [
+     "Quotes",
+     "Map",
+     "Paper 2",
+     "Paper 1",
+     "Text types",
+     "Skills",
+     "Books"
+    ],
+    "links": [
+     {
+      "to": "board",
+      "label": ""
+     }
+    ],
+    "files": [
+     "screens/study/English.tsx"
+    ]
+   },
+   {
+    "id": "study/english:skills",
+    "label": "English › Your skills",
+    "group": "Study tools",
+    "how": [
+     "Sidebar",
+     "English",
+     "Study",
+     "Your skills"
+    ],
+    "presses": 3,
+    "ctrlK": true,
+    "sub": "next steps, from feedback",
+    "subjects": [
+     "English"
+    ],
+    "tabs": [
+     "Quotes",
+     "Map",
+     "Paper 2",
+     "Paper 1",
+     "Text types",
+     "Skills",
+     "Books"
+    ],
+    "links": [
+     {
+      "to": "board",
+      "label": ""
+     }
+    ],
+    "files": [
+     "screens/study/English.tsx"
+    ]
+   },
+   {
+    "id": "study/english:paper1",
+    "label": "English › Paper 1",
+    "group": "Study tools",
+    "how": [
+     "Sidebar",
+     "English",
+     "Study",
+     "Paper 1"
+    ],
+    "presses": 3,
+    "ctrlK": true,
+    "sub": "unseen texts: plan, write, marked",
+    "subjects": [
+     "English"
+    ],
+    "tabs": [
+     "Quotes",
+     "Map",
+     "Paper 2",
+     "Paper 1",
+     "Text types",
+     "Skills",
+     "Books"
+    ],
+    "links": [
+     {
+      "to": "board",
+      "label": ""
+     }
+    ],
+    "files": [
+     "screens/study/English.tsx"
+    ]
+   },
+   {
+    "id": "study/english:paper2",
+    "label": "English › Paper 2",
+    "group": "Study tools",
+    "how": [
+     "Sidebar",
+     "English",
+     "Study",
+     "All tools",
+     "Paper 2"
+    ],
+    "presses": 4,
+    "ctrlK": true,
+    "sub": "comparative essays, marked",
+    "note": "Pin it in Study (its ⋯ menu) to put it at the top",
+    "subjects": [
+     "English"
+    ],
+    "tabs": [
+     "Quotes",
+     "Map",
+     "Paper 2",
+     "Paper 1",
+     "Text types",
+     "Skills",
+     "Books"
+    ],
+    "links": [
+     {
+      "to": "board",
+      "label": ""
+     }
+    ],
+    "files": [
+     "screens/study/English.tsx"
+    ]
+   },
+   {
+    "id": "study/spanish:types",
+    "label": "Spanish › Text types",
+    "group": "Study tools",
+    "how": [
+     "Sidebar",
+     "Spanish",
+     "Study",
+     "Text types"
+    ],
+    "presses": 3,
+    "ctrlK": true,
+    "sub": "each type: layout, phrases, a model",
+    "subjects": [
+     "Spanish"
+    ],
+    "tabs": [
+     "Check",
+     "Tutor",
+     "Writing",
+     "Text types",
+     "Skills"
+    ],
+    "links": [
+     {
+      "to": "study/spanish:tutor",
+      "label": ""
+     }
+    ],
+    "files": [
+     "screens/study/Spanish.tsx"
+    ]
+   },
+   {
+    "id": "study/spanish:skills",
+    "label": "Spanish › Grammar and skills",
+    "group": "Study tools",
+    "how": [
+     "Sidebar",
+     "Spanish",
+     "Study",
+     "All tools",
+     "Grammar and skills"
+    ],
+    "presses": 4,
+    "ctrlK": true,
+    "sub": "what is taught, what is solid",
+    "note": "Pin it in Study (its ⋯ menu) to put it at the top",
+    "subjects": [
+     "Spanish"
+    ],
+    "tabs": [
+     "Check",
+     "Tutor",
+     "Writing",
+     "Text types",
+     "Skills"
+    ],
+    "links": [
+     {
+      "to": "study/spanish:tutor",
+      "label": ""
+     }
+    ],
+    "files": [
+     "screens/study/Spanish.tsx"
+    ]
+   },
+   {
+    "id": "study/spanish:tutor",
+    "label": "Spanish › Tutor",
+    "group": "Study tools",
+    "how": [
+     "Sidebar",
+     "Spanish",
+     "Study",
+     "All tools",
+     "Tutor"
+    ],
+    "presses": 4,
+    "ctrlK": true,
+    "sub": "learn it with Claude, in Spanish",
+    "note": "Pin it in Study (its ⋯ menu) to put it at the top",
+    "subjects": [
+     "Spanish"
+    ],
+    "tabs": [
+     "Check",
+     "Tutor",
+     "Writing",
+     "Text types",
+     "Skills"
+    ],
+    "from": [
+     "study/spanish:check",
+     "study/spanish:paper",
+     "study/spanish:skills",
+     "study/spanish:types",
+     "study/spanish:writing"
+    ],
+    "files": [
+     "screens/study/Spanish.tsx"
+    ]
+   },
+   {
+    "id": "study/spanish:check",
+    "label": "Spanish › Check a sentence",
+    "group": "Study tools",
+    "how": [
+     "Sidebar",
+     "Spanish",
+     "Study",
+     "Check a sentence"
+    ],
+    "presses": 3,
+    "ctrlK": true,
+    "sub": "mistakes underlined as you go",
+    "subjects": [
+     "Spanish"
+    ],
+    "tabs": [
+     "Check",
+     "Tutor",
+     "Writing",
+     "Text types",
+     "Skills"
+    ],
+    "links": [
+     {
+      "to": "study/spanish:tutor",
+      "label": ""
+     }
+    ],
+    "files": [
+     "screens/study/Spanish.tsx"
+    ]
+   },
+   {
+    "id": "study/oral",
+    "label": "Spanish › Oral practice",
+    "group": "Study tools",
+    "how": [
+     "Sidebar",
+     "Spanish",
+     "Study",
+     "All tools",
+     "Oral practice"
+    ],
+    "presses": 4,
+    "ctrlK": true,
+    "sub": "live with the examiner, pictures",
+    "note": "Pin it in Study (its ⋯ menu) to put it at the top",
+    "subjects": [
+     "Spanish"
+    ],
+    "tabs": [
+     "Past orals",
+     "Live",
+     "Pictures",
+     "Conversation",
+     "Oral skills",
+     "Listening test",
+     "Settings"
+    ],
+    "links": [
+     {
+      "to": "study/oral:live",
+      "label": "Live"
+     }
+    ],
+    "from": [
+     "study/oral:live",
+     "study/oral:pictures",
+     "study/oral:test"
+    ],
+    "files": [
+     "screens/study/Oral.tsx"
+    ]
+   },
+   {
+    "id": "study/oral:live",
+    "label": "Spanish › Live",
+    "group": "Study tools",
+    "how": [
+     "Sidebar",
+     "Spanish",
+     "Study",
+     "All tools",
+     "Oral practice",
+     "Live"
+    ],
+    "presses": 5,
+    "ctrlK": true,
+    "note": "Pin it in Study (its ⋯ menu) to put it at the top",
+    "subjects": [
+     "Spanish"
+    ],
+    "tabs": [
+     "Past orals",
+     "Live",
+     "Pictures",
+     "Conversation",
+     "Oral skills",
+     "Listening test",
+     "Settings"
+    ],
+    "links": [
+     {
+      "to": "study/oral",
+      "label": "Practice oral"
+     },
+     {
+      "to": "study/oral",
+      "label": "Conversation only"
+     },
+     {
+      "to": "study/oral",
+      "label": "Past orals"
+     }
+    ],
+    "from": [
+     "study/oral",
+     "study/oral:pictures",
+     "study/oral:test"
+    ],
+    "files": [
+     "screens/study/Oral.tsx"
+    ]
+   },
+   {
+    "id": "study/oral:pictures",
+    "label": "Spanish › Pictures",
+    "group": "Study tools",
+    "how": [
+     "Sidebar",
+     "Spanish",
+     "Study",
+     "All tools",
+     "Oral practice",
+     "Pictures"
+    ],
+    "presses": 5,
+    "ctrlK": true,
+    "note": "Pin it in Study (its ⋯ menu) to put it at the top",
+    "subjects": [
+     "Spanish"
+    ],
+    "tabs": [
+     "Past orals",
+     "Live",
+     "Pictures",
+     "Conversation",
+     "Oral skills",
+     "Listening test",
+     "Settings"
+    ],
+    "links": [
+     {
+      "to": "study/oral",
+      "label": "Practice oral"
+     },
+     {
+      "to": "study/oral",
+      "label": "Conversation only"
+     },
+     {
+      "to": "study/oral:live",
+      "label": "Live"
+     },
+     {
+      "to": "study/oral",
+      "label": "Past orals"
+     }
+    ],
+    "files": [
+     "screens/study/Oral.tsx"
+    ]
+   },
+   {
+    "id": "study/oral:test",
+    "label": "Spanish › Listening test",
+    "group": "Study tools",
+    "how": [
+     "Sidebar",
+     "Spanish",
+     "Study",
+     "All tools",
+     "Oral practice",
+     "Listening test"
+    ],
+    "presses": 5,
+    "ctrlK": true,
+    "note": "Pin it in Study (its ⋯ menu) to put it at the top",
+    "subjects": [
+     "Spanish"
+    ],
+    "tabs": [
+     "Past orals",
+     "Live",
+     "Pictures",
+     "Conversation",
+     "Oral skills",
+     "Listening test",
+     "Settings"
+    ],
+    "links": [
+     {
+      "to": "study/oral",
+      "label": "Practice oral"
+     },
+     {
+      "to": "study/oral",
+      "label": "Conversation only"
+     },
+     {
+      "to": "study/oral:live",
+      "label": "Live"
+     },
+     {
+      "to": "study/oral",
+      "label": "Past orals"
+     }
+    ],
+    "files": [
+     "screens/study/Oral.tsx"
+    ]
+   },
+   {
+    "id": "study/spanish:writing",
+    "label": "Spanish › Writing",
+    "group": "Study tools",
+    "how": [
+     "Sidebar",
+     "Spanish",
+     "Study",
+     "Writing"
+    ],
+    "presses": 3,
+    "ctrlK": true,
+    "sub": "a piece to a prompt, marked",
+    "subjects": [
+     "Spanish"
+    ],
+    "tabs": [
+     "Check",
+     "Tutor",
+     "Writing",
+     "Text types",
+     "Skills"
+    ],
+    "links": [
+     {
+      "to": "study/spanish:tutor",
+      "label": ""
+     }
+    ],
+    "files": [
+     "screens/study/Spanish.tsx"
+    ]
+   },
+   {
+    "id": "study/spanish:paper",
+    "label": "Spanish › Paper 1",
+    "group": "Study tools",
+    "how": [
+     "Sidebar",
+     "Spanish",
+     "Study",
+     "Paper 1"
+    ],
+    "presses": 3,
+    "ctrlK": true,
+    "sub": "two tasks, timed, marked",
+    "subjects": [
+     "Spanish"
+    ],
+    "tabs": [
+     "Check",
+     "Tutor",
+     "Writing",
+     "Text types",
+     "Skills"
+    ],
+    "links": [
+     {
+      "to": "study/spanish:tutor",
+      "label": ""
+     }
+    ],
+    "files": [
+     "screens/study/Spanish.tsx"
+    ]
+   },
+   {
+    "id": "notebook",
+    "label": "A notebook",
+    "group": "Your files",
+    "how": [
+     "Sidebar",
+     "a class",
+     "a button"
+    ],
+    "presses": 2,
+    "ctrlK": false,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "board",
+      "label": ""
+     }
+    ],
+    "from": [
+     "board",
+     "everywhere",
+     "subject/files",
+     "subject/notebooks",
+     "subject/overview",
+     "subject/tasks"
+    ],
+    "files": [
+     "screens/Screens.tsx"
+    ]
+   },
+   {
+    "id": "file",
+    "label": "A file",
+    "group": "Your files",
+    "how": [
+     "Sidebar",
+     "Applications",
+     "Open"
+    ],
+    "presses": 2,
+    "ctrlK": false,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "board",
+      "label": "(file-screen)"
+     },
+     {
+      "to": "subject/overview",
+      "label": ""
+     },
+     {
+      "to": "subject/overview",
+      "label": ""
+     },
+     {
+      "to": "board",
+      "label": "Your board for it"
+     },
+     {
+      "to": "subject/overview",
+      "label": "Open"
+     }
+    ],
+    "from": [
+     "board",
+     "exams",
+     "place/applications",
+     "place/brain",
+     "review",
+     "school",
+     "subject/files",
+     "subject/notebooks",
+     "subject/overview",
+     "subject/tasks",
+     "web"
+    ],
+    "files": [
+     "files/FileScreen.tsx",
+     "files/PdfView.tsx",
+     "files/NoteEditor.tsx",
+     "files/CodeView.tsx",
+     "files/Viewers.tsx",
+     "files/NoteHistory.tsx"
+    ]
+   },
+   {
+    "id": "search",
+    "label": "Search results",
+    "group": "No sidebar row",
+    "how": null,
+    "presses": null,
+    "ctrlK": false,
+    "files": [
+     "files/Search.tsx"
+    ]
+   },
+   {
+    "id": "board",
+    "label": "A board",
+    "group": "Your files",
+    "how": [
+     "Sidebar",
+     "a class",
+     "a button"
+    ],
+    "presses": 2,
+    "ctrlK": false,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "file",
+      "label": ""
+     },
+     {
+      "to": "pdf",
+      "label": ""
+     },
+     {
+      "to": "grapher",
+      "label": "Open in the Grapher"
+     },
+     {
+      "to": "place/settings",
+      "label": ""
+     },
+     {
+      "to": "place/messages",
+      "label": "Open the chat"
+     },
+     {
+      "to": "file",
+      "label": "Open"
+     },
+     {
+      "to": "notebook",
+      "label": ""
+     },
+     {
+      "to": "subject/study",
+      "label": "This board's questions in the subject's question bank"
+     }
+    ],
+    "from": [
+     "file",
+     "grapher",
+     "notebook",
+     "place/recordings",
+     "study/bank",
+     "study/english:books",
+     "study/english:map",
+     "study/english:paper1",
+     "study/english:paper2",
+     "study/english:quotes",
+     "study/english:skills",
+     "study/english:types",
+     "study/learn",
+     "study/maths",
+     "study/maths:bench",
+     "study/maths:drill",
+     "study/paper1",
+     "subject/files",
+     "subject/notebooks",
+     "subject/overview",
+     "subject/study",
+     "subject/tasks",
+     "web",
+     "youtube"
+    ],
+    "files": [
+     "board/Board.tsx",
+     "board/reading.tsx",
+     "board/gdocs.tsx",
+     "board/clipscreen.tsx",
+     "board/links.tsx",
+     "shell/DeviceLink.tsx",
+     "screens/study/SpanishBox.tsx",
+     "tutor/Tutor.tsx",
+     "tutor/ModelPick.tsx",
+     "board/comments.tsx",
+     "board/writing.tsx",
+     "board/sitting.tsx",
+     "board/history.tsx",
+     "board/find.tsx",
+     "board/study.tsx",
+     "board/picturecards.tsx",
+     "board/diagram.tsx",
+     "board/recorder.tsx",
+     "board/readaloud.tsx",
+     "board/crop.tsx"
+    ]
+   },
+   {
+    "id": "pdf",
+    "label": "A PDF",
+    "group": "Your files",
+    "how": [
+     "Sidebar",
+     "a class",
+     "a button",
+     "a button"
+    ],
+    "presses": 3,
+    "ctrlK": false,
+    "viaLink": true,
+    "from": [
+     "board",
+     "study/cram",
+     "web"
+    ],
+    "files": [
+     "board/pdfview.tsx",
+     "board/reading.tsx",
+     "files/PdfView.tsx",
+     "shell/DeviceLink.tsx"
+    ]
+   },
+   {
+    "id": "school",
+    "label": "A school’s page",
+    "group": "No sidebar row",
+    "how": [
+     "Sidebar",
+     "Home",
+     "Add the offer"
+    ],
+    "presses": 2,
+    "ctrlK": false,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "myvoice",
+      "label": ""
+     },
+     {
+      "to": "place/applications",
+      "label": "Applications"
+     },
+     {
+      "to": "file",
+      "label": "Open"
+     },
+     {
+      "to": "myvoice",
+      "label": "See what"
+     },
+     {
+      "to": "place/mail",
+      "label": ""
+     }
+    ],
+    "from": [
+     "place/applications",
+     "place/calendar",
+     "place/home",
+     "place/inbox",
+     "place/planner"
+    ],
+    "files": [
+     "screens/AppsSchool.tsx",
+     "claude/AppsClaude.tsx",
+     "screens/AppsResearch.tsx",
+     "screens/AppsOffers.tsx",
+     "claude/AppsPrompts.tsx"
+    ]
+   },
+   {
+    "id": "perf",
+    "label": "Performance panel",
+    "group": "No sidebar row",
+    "how": null,
+    "presses": null,
+    "ctrlK": false,
+    "files": [
+     "tools/Performance.tsx"
+    ]
+   },
+   {
+    "id": "update",
+    "label": "Nexus update",
+    "group": "No sidebar row",
+    "how": [
+     "Any screen",
+     "Nexus updated: what each change brings in"
+    ],
+    "presses": 1,
+    "ctrlK": false,
+    "route": {
+     "kind": "update"
+    },
+    "viaLink": true,
+    "links": [
+     {
+      "to": "place/ideas/ships",
+      "label": "Every ship on Roadmap"
+     }
+    ],
+    "from": [
+     "everywhere"
+    ],
+    "files": [
+     "tools/Update.tsx",
+     "claude/ProjectStatus.tsx",
+     "claude/Ships.tsx"
+    ]
+   },
+   {
+    "id": "exams",
+    "label": "Exams",
+    "group": "No sidebar row",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Study",
+     "Exams"
+    ],
+    "presses": 3,
+    "ctrlK": true,
+    "sub": "your finals",
+    "route": {
+     "kind": "exams"
+    },
+    "viaLink": true,
+    "links": [
+     {
+      "to": "mistakes",
+      "label": "Mistakes"
+     },
+     {
+      "to": "papers",
+      "label": "All papers"
+     },
+     {
+      "to": "subject/study",
+      "label": "(exam-summary-row)"
+     },
+     {
+      "to": "file",
+      "label": "Finals notes"
+     }
+    ],
+    "from": [
+     "study/cram",
+     "subject/study"
+    ],
+    "files": [
+     "screens/Exams.tsx",
+     "screens/Forecast.tsx"
+    ]
+   },
+   {
+    "id": "mistakes",
+    "label": "Mistakes",
+    "group": "No sidebar row",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Study",
+     "Mistakes"
+    ],
+    "presses": 3,
+    "ctrlK": true,
+    "sub": "every subject's mistakes in one stack",
+    "route": {
+     "kind": "mistakes"
+    },
+    "viaLink": true,
+    "links": [
+     {
+      "to": "subject/study",
+      "label": "(mistakes-subject)"
+     }
+    ],
+    "from": [
+     "exams",
+     "study/cram",
+     "study/paper1",
+     "subject/study"
+    ],
+    "files": [
+     "screens/Mistakes.tsx",
+     "screens/mistakestack.tsx"
+    ]
+   },
+   {
+    "id": "courses",
+    "label": "Courses",
+    "group": "No sidebar row",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Study",
+     "Learn the course",
+     "Open the course in Courses"
+    ],
+    "presses": 4,
+    "ctrlK": true,
+    "sub": "beyond IB: university and engineering courses",
+    "route": {
+     "kind": "courses"
+    },
+    "viaLink": true,
+    "from": [
+     "study/learn"
+    ],
+    "files": [
+     "screens/study/Courses.tsx",
+     "screens/study/PracticePaper.tsx"
+    ]
+   },
+   {
+    "id": "papers",
+    "label": "All papers",
+    "group": "No sidebar row",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Bank",
+     "Every subject's papers"
+    ],
+    "presses": 3,
+    "ctrlK": false,
+    "route": {
+     "kind": "papers"
+    },
+    "viaLink": true,
+    "from": [
+     "exams",
+     "study/bank"
+    ],
+    "files": [
+     "screens/study/AllPapers.tsx"
+    ]
+   },
+   {
+    "id": "shutdown",
+    "label": "Shut down the day",
+    "group": "No sidebar row",
+    "how": null,
+    "presses": null,
+    "ctrlK": false,
+    "route": {
+     "kind": "shutdown"
+    },
+    "links": [
+     {
+      "to": "review",
+      "label": "Weekly review"
+     }
+    ],
+    "files": [
+     "screens/Shutdown.tsx",
+     "screens/SlipRow.tsx",
+     "habits/CheckIn.tsx"
+    ]
+   },
+   {
+    "id": "review",
+    "label": "Weekly review",
+    "group": "No sidebar row",
+    "how": [
+     "Sidebar",
+     "Home",
+     "Your week's report card."
+    ],
+    "presses": 2,
+    "ctrlK": false,
+    "route": {
+     "kind": "review"
+    },
+    "viaLink": true,
+    "links": [
+     {
+      "to": "place/planner",
+      "label": "Open the Planner"
+     },
+     {
+      "to": "habits",
+      "label": "Start a few habits"
+     },
+     {
+      "to": "file",
+      "label": ""
+     }
+    ],
+    "from": [
+     "place/home",
+     "place/inbox",
+     "shutdown"
+    ],
+    "files": [
+     "screens/WeeklyReview.tsx",
+     "habits/ReportCard.tsx",
+     "screens/SlipRow.tsx",
+     "brain/TheirPage.tsx"
+    ]
+   },
+   {
+    "id": "grapher",
+    "label": "Grapher",
+    "group": "No sidebar row",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Study",
+     "Grapher"
+    ],
+    "presses": 3,
+    "ctrlK": true,
+    "sub": "graphing calculator and 3D",
+    "route": {
+     "kind": "grapher"
+    },
+    "viaLink": true,
+    "links": [
+     {
+      "to": "board",
+      "label": "Open"
+     }
+    ],
+    "from": [
+     "board",
+     "study/maths",
+     "study/maths:bench",
+     "study/maths:drill",
+     "study/physics",
+     "study/physics:bench",
+     "study/physics:weak",
+     "subject/study"
+    ],
+    "files": [
+     "grapher/GrapherScreen.tsx",
+     "grapher/Lenses.tsx"
+    ]
+   },
+   {
+    "id": "myvoice",
+    "label": "My writing voice",
+    "group": "No sidebar row",
+    "how": [
+     "Sidebar",
+     "Applications",
+     "See what"
+    ],
+    "presses": 2,
+    "ctrlK": true,
+    "sub": "how you write, by tone: Claude writes in it and checks drafts",
+    "route": {
+     "kind": "myvoice"
+    },
+    "viaLink": true,
+    "from": [
+     "place/applications",
+     "school"
+    ],
+    "files": [
+     "writing/MyVoice.tsx",
+     "claude/AppsClaude.tsx"
+    ]
+   },
+   {
+    "id": "habits",
+    "label": "Habits",
+    "group": "No sidebar row",
+    "how": [
+     "Sidebar",
+     "Home",
+     "Start a few habits"
+    ],
+    "presses": 2,
+    "ctrlK": true,
+    "sub": "streaks and goals, sleep beside study",
+    "route": {
+     "kind": "habits"
+    },
+    "viaLink": true,
+    "from": [
+     "place/home",
+     "place/inbox",
+     "place/today",
+     "review"
+    ],
+    "files": [
+     "habits/Habits.tsx",
+     "habits/HabitForm.tsx",
+     "habits/ring.tsx",
+     "habits/SleepStudy.tsx"
+    ]
+   },
+   {
+    "id": "income",
+    "label": "Side income",
+    "group": "No sidebar row",
+    "how": [
+     "Any screen",
+     "Its ventures ranked, samples and money in"
+    ],
+    "presses": 1,
+    "ctrlK": true,
+    "sub": "ways to earn with Claude: samples, pipeline, money in",
+    "route": {
+     "kind": "income"
+    },
+    "viaLink": true,
+    "links": [
+     {
+      "to": "subject/overview",
+      "label": "Open its page"
+     }
+    ],
+    "from": [
+     "everywhere"
+    ],
+    "files": [
+     "income/Income.tsx"
+    ]
+   },
+   {
+    "id": "storage",
+    "label": "Storage clean-up",
+    "group": "No sidebar row",
+    "how": [
+     "Sidebar",
+     "Home",
+     "a button"
+    ],
+    "presses": 2,
+    "ctrlK": true,
+    "sub": "what fills your drives, the holding folder, SD cards and USB drives",
+    "route": {
+     "kind": "storage"
+    },
+    "viaLink": true,
+    "links": [
+     {
+      "to": "place/settings/modules",
+      "label": "Back to Build your own modules"
+     }
+    ],
+    "from": [
+     "place/customize",
+     "place/home",
+     "place/inbox",
+     "place/settings"
+    ],
+    "files": [
+     "storage/Storage.tsx",
+     "storage/Explorer.tsx",
+     "storage/BoxMap.tsx",
+     "storage/OrbitMap.tsx"
+    ]
+   },
+   {
+    "id": "youtube",
+    "label": "YouTube",
+    "group": "No sidebar row",
+    "how": null,
+    "presses": null,
+    "ctrlK": true,
+    "sub": "videos with their transcript, description and snaps",
+    "route": {
+     "kind": "youtube"
+    },
+    "links": [
+     {
+      "to": "board",
+      "label": "Open"
+     },
+     {
+      "to": "board",
+      "label": ""
+     }
+    ],
+    "files": [
+     "youtube/YouTube.tsx"
+    ]
+   },
+   {
+    "id": "web",
+    "label": "Web",
+    "group": "No sidebar row",
+    "how": [
+     "Sidebar",
+     "Brain",
+     "a button"
+    ],
+    "presses": 2,
+    "ctrlK": true,
+    "sub": "a web page in a Nexus tab",
+    "route": {
+     "kind": "web"
+    },
+    "viaLink": true,
+    "links": [
+     {
+      "to": "file",
+      "label": ""
+     },
+     {
+      "to": "pdf",
+      "label": ""
+     },
+     {
+      "to": "board",
+      "label": "Open"
+     }
+    ],
+    "from": [
+     "place/brain"
+    ],
+    "files": [
+     "web/Web.tsx",
+     "web/SiteCard.tsx",
+     "web/Snip.tsx",
+     "web/windows.tsx",
+     "web/TabList.tsx"
+    ]
+   },
+   {
+    "id": "guide",
+    "label": "How Nexus works",
+    "group": "No sidebar row",
+    "how": [
+     "Any screen",
+     "How Nexus works (F1)"
+    ],
+    "presses": 1,
+    "ctrlK": true,
+    "route": {
+     "kind": "guide"
+    },
+    "viaLink": true,
+    "from": [
+     "everywhere",
+     "place/ideas"
+    ],
+    "files": [
+     "screens/Guide.tsx",
+     "screens/Features.tsx",
+     "screens/ViewMap.tsx",
+     "screens/FlowMap.tsx"
+    ]
+   },
+   {
+    "id": "terminal",
+    "label": "Terminal",
+    "group": "No sidebar row",
+    "how": null,
+    "presses": null,
+    "ctrlK": false,
+    "files": [
+     "shell/Terminal.tsx",
+     "screens/Feedback.tsx",
+     "shell/Report.tsx"
+    ]
+   },
+   {
+    "id": "place/ideas/atlas",
+    "label": "Atlas",
+    "group": "No sidebar row",
+    "how": [
+     "Sidebar",
+     "More",
+     "Roadmap",
+     "Report"
+    ],
+    "presses": 3,
+    "ctrlK": true,
+    "sub": "Ideas › map of Nexus, findings, roadmap",
+    "route": {
+     "kind": "place",
+     "place": "ideas",
+     "at": "atlas"
+    },
+    "viaLink": true,
+    "from": [
+     "place/ideas"
+    ],
+    "files": []
+   },
+   {
+    "id": "place/ideas/ships",
+    "label": "Ships and What’s new",
+    "group": "No sidebar row",
+    "how": [
+     "Sidebar (bottom)",
+     "Customize",
+     "Ships on Roadmap"
+    ],
+    "presses": 2,
+    "ctrlK": true,
+    "sub": "Roadmap › every ship, its asks, your version and the Community version",
+    "route": {
+     "kind": "place",
+     "place": "ideas",
+     "at": "ships"
+    },
+    "viaLink": true,
+    "from": [
+     "place/customize",
+     "update"
+    ],
+    "files": []
+   },
+   {
+    "id": "place/ideas/atlas-map",
+    "label": "Feature map",
+    "group": "No sidebar row",
+    "how": [
+     "Sidebar",
+     "More",
+     "Roadmap",
+     "Map"
+    ],
+    "presses": 3,
+    "ctrlK": true,
+    "sub": "Ideas › Atlas › every feature, how the parts connect",
+    "route": {
+     "kind": "place",
+     "place": "ideas",
+     "at": "atlas-map"
+    },
+    "viaLink": true,
+    "from": [
+     "place/ideas"
+    ],
+    "files": []
+   }
+  ]
+ },
+ "proposals": [
+  {
+   "id": "exam-week-tools",
+   "title": "Show every study tool of a class in its exam week",
+   "devices": [
+    "laptop"
+   ],
+   "screens": [
+    "study/econ:terms",
+    "study/econ:examples",
+    "study/econ:evaluation",
+    "study/econ:bench"
+   ],
+   "now": "Economics' Key terms, Real-world examples and Evaluation are behind All tools: 4 presses (Sidebar › Economics › Study › All tools › Key terms), with the paper tomorrow.",
+   "move": "While a class has a paper in the next 7 days, its Study opens with All tools shown (or pins its exam tools). 3 presses.",
+   "why": "Finals week is when you need them fastest, and they hide behind a fold.",
+   "size": "small",
+   "status": "proposed"
+  },
+  {
+   "id": "tool-subpages",
+   "title": "Put a tool's own pages under its tile",
+   "devices": [
+    "laptop"
+   ],
+   "screens": [
+    "study/molecules",
+    "study/vsepr",
+    "study/enthalpy",
+    "study/acids",
+    "study/english:map",
+    "study/english:books",
+    "study/oral:live",
+    "study/oral:pictures",
+    "study/oral:test"
+   ],
+   "now": "Molecules, VSEPR chart, Enthalpies and Acids and bases are 5 presses (Sidebar › Chemistry › Study › All tools › Chemistry lab › Molecules); so are English's Map and Books and Spanish's Live, Pictures and Listening test.",
+   "move": "Show a tile's own pages as small links under it wherever the tile is, pinned or not. 3 presses.",
+   "why": "The deepest screens on the laptop are all one fold away from where they'd be easy.",
+   "size": "small",
+   "status": "proposed"
+  },
+  {
+   "id": "roadmap-own-row",
+   "title": "Give Roadmap its own sidebar row",
+   "devices": [
+    "laptop"
+   ],
+   "screens": [
+    "place/ideas"
+   ],
+   "now": "Roadmap sits inside the Inbox: Sidebar › Inbox › Roadmap (2 presses), next to Drop, Mail and WhatsApp.",
+   "move": "Its own row in the sidebar (1 press), as the iPad already has Ideas at its sidebar's foot.",
+   "why": "Roadmap is the list of what you asked for, not something that came in.",
+   "size": "small",
+   "status": "proposed"
+  },
+  {
+   "id": "maps-together",
+   "title": "Put the three maps of Nexus together",
+   "devices": [
+    "laptop",
+    "ipad"
+   ],
+   "screens": [
+    "place/ideas/atlas-map",
+    "place/ideas/atlas",
+    "guide"
+   ],
+   "now": "Features and View map are in How Nexus works (F1); Feature map is Roadmap › Atlas › Feature map; Atlas and Ships are tabs of Roadmap.",
+   "move": "How Nexus works gets Features, Feature map and View map side by side; Roadmap keeps Atlas and Ships with a link across.",
+   "why": "Three lists of what Nexus has, in two places, is the kind of split you said makes things hard to find.",
+   "size": "small",
+   "status": "proposed"
+  },
+  {
+   "id": "one-history",
+   "title": "One history of changes, outside Settings",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "screens": [
+    "place/settings/claude",
+    "page/ActionsView"
+   ],
+   "now": "What Claude did is in Settings › Claude (laptop); the Actions list with Undo is Ctrl K on the laptop and Settings › Actions on the iPad, and Claude Duet's changes are another Settings section there.",
+   "move": "One Actions screen (what you did and what any Claude did, each with Undo), opened from the sidebar's foot and from an Undo toast. Settings keeps only Claude's settings.",
+   "why": "A history you check after Claude works isn't a setting, and today it's in two places per device.",
+   "size": "bigger",
+   "status": "proposed"
+  },
+  {
+   "id": "gear-on-screens",
+   "title": "A gear on Mail, WhatsApp and Recordings",
+   "devices": [
+    "laptop"
+   ],
+   "screens": [
+    "place/settings/mail",
+    "place/settings/whatsapp",
+    "place/settings/recordings"
+   ],
+   "now": "Each of these has a Settings section of its own (Sidebar (bottom) › Settings › Mail), and the screen itself has no way to it.",
+   "move": "A gear in each screen's header opens its section (1 press from the screen). The sections stay in Settings too.",
+   "why": "You change Mail's settings while you're in Mail, not after a trip to the bottom of the sidebar.",
+   "size": "small",
+   "status": "proposed"
+  },
+  {
+   "id": "whatsapp-lists",
+   "title": "Followed and blocked chats inside WhatsApp",
+   "devices": [
+    "laptop"
+   ],
+   "screens": [
+    "place/settings/whatsapp",
+    "place/whatsapp"
+   ],
+   "now": "Followed chats and Blocked chats are cards in Settings › WhatsApp.",
+   "move": "Follow and Block in a chat's menu, and a Followed filter at the top of the chat list. Settings keeps calls, text size and Claude.",
+   "why": "Who you follow is about the chats, and you'd look for it next to them.",
+   "size": "bigger",
+   "status": "proposed"
+  },
+  {
+   "id": "conflicts-direct",
+   "title": "Open a sync conflict straight from Home",
+   "devices": [
+    "laptop"
+   ],
+   "screens": [
+    "place/settings/sync"
+   ],
+   "now": "Home's Needs you says \"files changed in two places: compare them in Settings › Sync\" and takes you to Settings.",
+   "move": "The row opens the compare view itself; Settings › Sync keeps the list for later.",
+   "why": "Fixing a conflict is a job to finish, not a setting to change.",
+   "size": "small",
+   "status": "proposed"
+  },
+  {
+   "id": "modules-in-customize",
+   "title": "Modules inside Customize",
+   "devices": [
+    "laptop"
+   ],
+   "screens": [
+    "place/settings/modules",
+    "place/customize"
+   ],
+   "now": "Switching parts of Nexus on and off is Settings › Modules (2 presses); building your own is Customize, a separate row beside it.",
+   "move": "Customize opens on Modules (what's on, what's off) with Build your own under it; Settings keeps a link.",
+   "why": "Both answer \"what does my Nexus have\", so they belong on one page.",
+   "size": "bigger",
+   "status": "proposed"
+  },
+  {
+   "id": "youtube-laptop-row",
+   "title": "A way to YouTube on the laptop",
+   "devices": [
+    "laptop"
+   ],
+   "screens": [
+    "youtube"
+   ],
+   "now": "YouTube has no button on the laptop: Ctrl K, or a video link in Courses. The iPad has it at the sidebar's foot.",
+   "move": "A YouTube row under the sidebar's More (shown when you pick it in Edit sidebar).",
+   "why": "Every screen should have at least one button to it.",
+   "size": "small",
+   "status": "proposed"
+  },
+  {
+   "id": "exams-row",
+   "title": "Exams in the sidebar while finals are on",
+   "devices": [
+    "laptop",
+    "ipad"
+   ],
+   "screens": [
+    "exams",
+    "screen/exams"
+   ],
+   "now": "Exams is 2 to 3 presses on the laptop (a Home card when one shows, else a class's Study › Exams) and on the iPad only Go anywhere or Today's exam card.",
+   "move": "While exam mode is on (an exam in the next 14 days), an Exams row shows in the sidebar on both.",
+   "why": "Finals run Dec 11-17 and it's the page you'll open most that week.",
+   "size": "small",
+   "status": "proposed"
+  },
+  {
+   "id": "iphone-study",
+   "title": "Study one tap away on the iPhone",
+   "devices": [
+    "iphone"
+   ],
+   "screens": [
+    "screen/study"
+   ],
+   "now": "On the iPhone Study is in More (2 taps) and every study page is 3 to 5 taps (More › Study › Oral › Live).",
+   "move": "Study as a tab or a first-row tile of the new phone launcher; for the thread redesigning the iPhone.",
+   "why": "Study is what the phone gets opened for in exam weeks.",
+   "size": "bigger",
+   "status": "proposed"
+  }
+ ]
+}

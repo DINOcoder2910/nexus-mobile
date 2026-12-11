@@ -405,13 +405,12 @@ final class BankTests: XCTestCase {
         XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 10), "the question bank didn't open")
         sleep(2)
         solveFromTheList("pad")
-        // Actions (Settings › Actions): the Done and the Hard just pressed, newest first, each with Undo
-        let settings = app.buttons["sidebar-Settings"].firstMatch
-        XCTAssertTrue(settings.waitForExistence(timeout: 20), "no Settings icon at the sidebar's foot")
-        settings.tap()
-        tap("settings-actions", "no Actions in Settings")
+        // History (the sidebar foot's clock): the Done and the Hard just pressed, newest first, each with Undo
+        let history = app.buttons["sidebar-history"].firstMatch
+        XCTAssertTrue(history.waitForExistence(timeout: 20), "no History icon at the sidebar's foot")
+        history.tap()
         let marked = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Marked question 2'")).firstMatch
-        XCTAssertTrue(marked.waitForExistence(timeout: 15), "Actions doesn't list the question's Done and Hard")
+        XCTAssertTrue(marked.waitForExistence(timeout: 15), "History doesn't list the question's Done and Hard")
         sleep(1)
         shot("pad-actions")
     }

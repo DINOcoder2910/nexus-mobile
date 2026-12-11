@@ -348,6 +348,22 @@ final class CaptureParseTests: XCTestCase {
         XCTAssertEqual(L("ia draft").1.workstream?.id, "math-ia") // an alias matches a parked workstream too
     }
 
+    func testCollegeWordsGoToApplications() {
+        let uc = L("check UC portals").1
+        XCTAssertEqual(uc.workstream?.id, "overview") // no school named: the Applications group's home, not the Inbox
+        XCTAssertEqual(uc.how, .words)
+        XCTAssertEqual(uc.from, "uc")
+        XCTAssertEqual(L("fafsa form by friday").1.workstream?.id, "overview")
+        XCTAssertEqual(L("northwestern portal login").1.workstream?.id, "northwestern") // a school named wins
+        XCTAssertEqual(L("scholarship essay", context: "pat").1.workstream?.id, "pat") // the page it was added on wins
+        XCTAssertNil(L("buy a gift for secret santa").1.workstream) // life things stay in the Inbox
+        var s = folder()
+        s.groups[3].defaultWorkstream = nil // no default: the overview by its id
+        XCTAssertEqual(CaptureParse.collegeHome("admissions interview", in: s)?.workstream.id, "overview")
+        s.workstreams["overview"]?.status = "parked"
+        XCTAssertNil(CaptureParse.collegeHome("admissions interview", in: s))
+    }
+
     func testAlternatives() {
         let ids = { (l: CaptureLanding) in l.alternatives.map { $0?.id ?? "inbox" } }
         XCTAssertEqual(ids(L("beta quiz", recent: ["alpha", "beta", "pat", "columbia"]).1), ["beta", "beta-lab", "alpha", "pat", "inbox"])

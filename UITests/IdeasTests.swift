@@ -1,4 +1,4 @@
-// covers: Sources/Ideas/**, NC/{Ideas,UsageShare,AtlasDoc,Roadmap,BrainShelf}.swift, Sources/Claude/UsageSettings.swift
+// covers: Sources/Ideas/**, NC/{Ideas,UsageShare,AtlasDoc,Roadmap,AskStatus,BrainShelf}.swift, Sources/Claude/UsageSettings.swift, Sources/Common/Added.swift
 import XCTest
 
 /// Ideas (Sources/Ideas/): the screen from the sidebar on the iPad and from More on the iPhone, on the UI check's ideas
@@ -44,7 +44,13 @@ final class IdeasTests: XCTestCase {
         field.typeText("Make a playlist for the long drive")
         app.buttons["ideas.add"].tap()
         XCTAssertTrue(app.staticTexts["New · 3"].firstMatch.waitForExistence(timeout: 10), "the idea wasn't added")
+        // every add's bar (Added.swift): where it went, with Undo that takes just it out (one line through ideaAdd, Dec 10)
+        XCTAssertTrue(app.staticTexts["Added “Make a playlist for the long drive” to Ideas"].firstMatch.waitForExistence(timeout: 5), "the bar doesn't say where it went")
         shot("ideas-ipad-added-light")
+        let undoAdd = app.buttons["toast-added-undo"].firstMatch
+        XCTAssertTrue(undoAdd.exists, "no Undo on the bar")
+        undoAdd.tap()
+        XCTAssertTrue(app.staticTexts["New · 2"].firstMatch.waitForExistence(timeout: 10), "Undo didn't take the idea out")
         // Settings › Usage
         // the keyboard stays up after Add (for the next idea) and covers the sidebar's lower half: put it away
         if app.keyboards.count > 0 {
@@ -109,6 +115,12 @@ final class IdeasTests: XCTestCase {
         XCTAssertEqual(line.label, "6 open asks: 1 waits on you, 2 with nobody on them, 1 ready to ship")
         XCTAssertTrue(app.staticTexts["Asks you: Should WhatsApp sheets go in the subject's Sheets too?"].firstMatch.exists, "the question waiting on him")
         shot("roadmap-ipad-light")
+        // a wide iPad: a column beside the list says where the asks stand and what waits on him (Dec 10)
+        let side = app.descendants(matching: .any)["roadmap.side"].firstMatch
+        XCTAssertTrue(side.waitForExistence(timeout: 5), "no column beside Roadmap on a wide iPad")
+        XCTAssertTrue(app.descendants(matching: .any)["roadmap.side.waiting"].firstMatch.exists, "where it stands: Waits on you")
+        XCTAssertTrue(app.descendants(matching: .any)["roadmap.side.wait"].firstMatch.exists, "the question waiting on him")
+        shot("roadmap-ipad-side-light")
         // his answer stays on the ask
         let ask = app.descendants(matching: .any)["roadmap.ask.rq1"].firstMatch
         let box = ask.textViews["roadmap.answer"].exists ? ask.textViews["roadmap.answer"] : ask.textFields["roadmap.answer"]
@@ -144,6 +156,26 @@ final class IdeasTests: XCTestCase {
         let later = app.staticTexts["University bridge courses"].firstMatch
         for _ in 0..<8 where !(later.exists && later.isHittable) { app.swipeUp(velocity: .slow) }
         XCTAssertTrue(later.exists, "a later whose day came is with nobody on it")
+    }
+
+    /// Suggested (Dec 10, -NexusTestRoadmap -NexusTestSuggest): the daily run's suggestions at the top of Ideas, each with why and
+    /// where a rule change goes; Accept makes one an ask (the asks line counts it), Not now parks the other and the section goes.
+    func testSuggestionsIPad() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad only") }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        launch(["-NexusTestRoadmap", "-NexusTestSuggest"])
+        openIdeasFromSidebar(waitFor: "suggestions.head")
+        XCTAssertEqual(app.staticTexts["suggestions.head"].firstMatch.label, "Suggested · 2")
+        let memo = app.descendants(matching: .any)["suggestion.sg1"].firstMatch
+        XCTAssertTrue(memo.staticTexts["Project memory"].exists, "a rule change says where it goes")
+        XCTAssertTrue(memo.staticTexts["Why: Dec 9-10: two iPad halves were missed until he asked"].exists, "and why")
+        XCTAssertEqual(app.staticTexts["roadmap.line"].firstMatch.label, "6 open asks: 1 waits on you, 2 with nobody on them, 1 ready to ship", "suggestions aren't asks yet")
+        shot("suggestions-ipad-light")
+        memo.buttons["suggestion.accept"].tap()
+        XCTAssertTrue(app.staticTexts["7 open asks: 1 waits on you, 3 with nobody on them, 1 ready to ship"].firstMatch.waitForExistence(timeout: 10), "Accept makes it an ask")
+        app.descendants(matching: .any)["suggestion.sg2"].firstMatch.buttons["suggestion.reject"].tap()
+        XCTAssertTrue(app.staticTexts["suggestions.head"].firstMatch.waitForNonExistence(timeout: 10), "Not now parks it and the section goes")
+        shot("suggestions-ipad-decided-light")
     }
 
     /// Ideas › Brain (-NexusTestBrain: BrainView.seed): what was kept by day, one opened in full, then People and topics and a
@@ -229,6 +261,42 @@ final class IdeasTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["atlas.runs.g14"].firstMatch.exists, "no G14 group")
         shot("ideas-ipad-atlas-runs-light")
     }
+
+    /// Status at the top of Roadmap (RoadmapStatus, AskStatus): the asks as a status reply, one line, open for the sections in a status
+    /// reply's order (the queued one with its run and landing time, waiting on you last); a row goes to its ask in the list.
+    func testRoadmapStatusIPad() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad only") }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        launch(["-NexusTestRoadmap"])
+        openIdeasFromSidebar(waitFor: "roadmap.line")
+        // (text inside a Button is the button's label)
+        let status = app.buttons["roadmap.status"].firstMatch
+        XCTAssertTrue(status.waitForExistence(timeout: 10), "no Status at the top")
+        XCTAssertTrue(status.label.contains("1 in the ship queue · next lands about today 6:20 PM · 1 landed today · 1 still building · 1 needs you"), "the line: \(status.label)")
+        shot("roadmap-status-ipad-folded-light")
+        status.tap()
+        // (the first screen's sections: rows lower in the List aren't in the tree until scrolled to)
+        for k in ["queued", "landed", "building"] {
+            XCTAssertTrue(app.descendants(matching: .any)["roadmap.status.sec.\(k)"].firstMatch.waitForExistence(timeout: 5), "no \(k) section")
+        }
+        let queued = app.buttons["roadmap.status.row.rq3"].firstMatch
+        XCTAssertTrue(queued.label.contains("run 1 of 2 · lands about today 6:20 PM"), "the queued ask's place and time: \(queued.label)")
+        shot("roadmap-status-ipad-light")
+        queued.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["roadmap.ask.rq3"].firstMatch.waitForExistence(timeout: 5), "the ask in the list")
+    }
+
+    func testRoadmapStatusIPadDark() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad only") }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        launch(["-NexusTestRoadmap", "-NexusTestDark"])
+        openIdeasFromSidebar(waitFor: "roadmap.line")
+        let status = app.buttons["roadmap.status"].firstMatch
+        XCTAssertTrue(status.waitForExistence(timeout: 10), "no Status at the top")
+        status.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["roadmap.status.sec.queued"].firstMatch.waitForExistence(timeout: 5), "Status didn't open")
+        shot("roadmap-status-ipad-dark")
+    }
 }
 
 /// The iPhone: Ideas is in More (the sidebar as a list).
@@ -242,17 +310,24 @@ final class IdeasPhoneTests: XCTestCase {
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.waitForExistence(timeout: 10) { sample.tap() }
-        let more = app.tabBars.buttons["More"].firstMatch
+        let more = app.tabBars.buttons["Go"].firstMatch
         XCTAssertTrue(more.waitForExistence(timeout: 15))
         more.tap()
-        let row = app.staticTexts["Ideas"].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "no Ideas row in More")
+        let row = app.descendants(matching: .any)["sidebar-Ideas"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "no Ideas tile on Go")
         row.tap()
         let line = app.staticTexts["roadmap.line"].firstMatch
         XCTAssertTrue(line.waitForExistence(timeout: 15), "no Roadmap at the top")
         XCTAssertEqual(line.label, "6 open asks: 1 waits on you, 2 with nobody on them, 1 ready to ship")
         let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = "roadmap-phone"; a.lifetime = .keepAlways; add(a)
         print("UISTEP \(Date().timeIntervalSince1970) roadmap-phone")
+        // Status above it, opened: the same sections as the laptop's
+        let status = app.buttons["roadmap.status"].firstMatch
+        XCTAssertTrue(status.waitForExistence(timeout: 5), "no Status at the top")
+        status.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["roadmap.status.sec.queued"].firstMatch.waitForExistence(timeout: 5), "Status didn't open")
+        let s = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); s.name = "roadmap-status-phone"; s.lifetime = .keepAlways; add(s)
+        print("UISTEP \(Date().timeIntervalSince1970) roadmap-status-phone")
     }
 
     func testIdeasPhone() throws {
@@ -263,11 +338,11 @@ final class IdeasPhoneTests: XCTestCase {
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.waitForExistence(timeout: 10) { sample.tap() }
-        let more = app.tabBars.buttons["More"].firstMatch
+        let more = app.tabBars.buttons["Go"].firstMatch
         XCTAssertTrue(more.waitForExistence(timeout: 15))
         more.tap()
-        let row = app.staticTexts["Ideas"].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "no Ideas row in More")
+        let row = app.descendants(matching: .any)["sidebar-Ideas"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "no Ideas tile on Go")
         row.tap()
         XCTAssertTrue(app.staticTexts["New · 2"].firstMatch.waitForExistence(timeout: 15), "the seeded ideas didn't show")
         let shot = { (name: String) in

@@ -83,6 +83,11 @@ struct DayBriefCard: View {
             HStack(spacing: 10) {
                 if written != nil {
                     Label("Written by Claude", systemImage: "sparkles").font(.nx(.caption)).foregroundStyle(Theme.claude)
+                    // when (his Dec 10 ask): "Made 2 h ago", the exact time on a long press or hover
+                    if let at = writer.cache?.generatedAt {
+                        MadeAgo(at: Date(timeIntervalSince1970: at), verb: "·").font(.nx(.caption)).foregroundStyle(.secondary)
+                            .accessibilityIdentifier("day-brief-made")
+                    }
                 } else if writer.busy {
                     ProgressView().controlSize(.mini)
                     Text("Claude is writing today's brief…").font(.nx(.caption)).foregroundStyle(.secondary)

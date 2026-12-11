@@ -12,6 +12,8 @@ struct TasksView: View {
     @AppStorage("tasksGroup") private var group = "none"
     @AppStorage("tasksShort") private var shortFirst = false
     @State private var find = ""
+    /// Tidy up (TidyView): the review of the lists, as a sheet
+    @State private var tidy = false
     @State private var subjects: Set<String> = []
     @State private var tags: Set<String> = []
     /// Cards whose subtasks are open.
@@ -117,6 +119,7 @@ struct TasksView: View {
             findFocused = true
         }
         .refreshable { store.reload() }
+        .sheet(isPresented: $tidy) { NavigationStack { TidyView(list: "tasks") } }
         .navigationTitle(lens == .someday ? "Someday" : "Tasks")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("tasks")
@@ -194,6 +197,9 @@ struct TasksView: View {
                 seg(shortFirst, "Shortest first") { shortFirst = !shortFirst }.accessibilityIdentifier("tasks-short")
             }
             .padding(3).background(Kit.rests, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            Button { tidy = true } label: { Label("Tidy up", systemImage: "sparkles").font(.nx(.subheadline)) }
+                .buttonStyle(.bordered).tint(Theme.accent)
+                .accessibilityIdentifier("tasks-tidy")
         }
         let findField = HStack(spacing: 6) {
             Image(systemName: "magnifyingglass").font(.system(size: 13)).foregroundStyle(Kit.faint)

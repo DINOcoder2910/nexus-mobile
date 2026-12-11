@@ -1,7 +1,8 @@
 import SwiftUI
 import NexusCore
 
-/// Settings › Share into Nexus: how to make the Shortcut that puts Nexus in the Share Sheet (SaveToNexusIntent). Free signing
+/// Settings › Share into Nexus: how to make the Shortcut that puts Nexus in the Share Sheet (ShareToNexusIntent; SaveToNexusIntent
+/// saves without asking). Free signing
 /// can't carry a share extension, so the Share Sheet reaches Nexus through a Shortcut instead.
 struct ShareSettings: View {
     var body: some View {
@@ -12,7 +13,7 @@ struct ShareSettings: View {
                 Label("Share into Nexus", systemImage: "square.and.arrow.down")
             }
         } footer: {
-            Text("Send a PDF, a photo or a link to Nexus from Safari, Photos, Files or Mail.")
+            Text("Share a photo, a PDF, a file or a link from any app, then send it to Capture with a note, a notebook, or a place you pick.")
         }
     }
 }
@@ -22,9 +23,9 @@ struct ShareHowTo: View {
 
     private let steps: [(String, String)] = [
         ("Open Shortcuts and make a new shortcut", "Tap + in the Shortcuts app."),
-        ("Add “Save to Nexus”", "Search for Nexus and tap Save to Nexus."),
+        ("Add “Share to Nexus”", "Search for Nexus and tap Share to Nexus (Save to Nexus saves without asking where)."),
         ("Show it in the Share Sheet", "Tap the shortcut's ⓘ (Details) and turn on Show in Share Sheet."),
-        ("Pass on what was shared", "Tap Items in the Save to Nexus action and pick Shortcut Input."),
+        ("Pass on what was shared", "Tap Items in the Share to Nexus action and pick Shortcut Input."),
         ("Name it Nexus", "Tap the name at the top. It now shows when you tap Share in any app."),
     ]
 
@@ -54,9 +55,11 @@ struct ShareHowTo: View {
             }
 
             Section("Where things land") {
-                Label("A PDF or a photo becomes a board in the notebook \(Shared.defaultNotebook). To use another notebook, type its name in the action's Notebook field.", systemImage: "rectangle.on.rectangle")
-                Label("A link or some words become a task in the Inbox, with the link kept as it is.", systemImage: "tray")
-                Label("It syncs to your other devices straight away, without opening Nexus.", systemImage: "arrow.triangle.2.circlepath")
+                Label("Nexus opens on what you shared and asks where it goes.", systemImage: "square.and.arrow.down")
+                Label("Capture: the Capture box with the photo or link; add a note and Claude sorts it.", systemImage: "plus.bubble")
+                Label("A notebook: a PDF or a photo becomes a board in the notebook you pick.", systemImage: "rectangle.on.rectangle")
+                Label("A place: files go in a class's or project's Files, a link becomes one of its tasks; or Drop sends it to your other devices.", systemImage: "folder")
+                Label("Save to Nexus instead saves without asking: boards in \(Shared.defaultNotebook), links as tasks in the Inbox.", systemImage: "tray")
             }
             .font(.nx(.callout))
         }

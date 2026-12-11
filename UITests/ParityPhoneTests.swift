@@ -64,8 +64,8 @@ final class ParityPhoneTests: XCTestCase {
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.waitForExistence(timeout: 10) { sample.tap() }
-        let more = app.tabBars.buttons["More"]
-        XCTAssertTrue(more.waitForExistence(timeout: 15), "no More tab")
+        let more = app.tabBars.buttons["Go"]
+        XCTAssertTrue(more.waitForExistence(timeout: 15), "no Go tab")
         // the sample data lands on Today a moment after the tap, which took the app back from More (Dec 2: "More has no Home",
         // "Home has no figures" on a slow runner): wait for Today's list first, and tap More again whenever it isn't the tab shown
         _ = app.descendants(matching: .any)["today-list"].waitForExistence(timeout: 20)

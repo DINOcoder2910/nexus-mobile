@@ -38,9 +38,10 @@ class GoAnywherePadTests: XCTestCase {
     /// Opens the box (the iPad's magnifier or ⌘K; the iPhone's row on Subjects) and types the words.
     func open(_ words: String, key: Bool = false) {
         if phone {
-            let tab = app.tabBars.buttons["Subjects"].firstMatch
+            // the iPhone's one box is Go's Find (Dec 10 2026; it was a row on Subjects)
+            let tab = app.tabBars.buttons["Go"].firstMatch
             if tab.waitForExistence(timeout: 5) { tab.tap() }
-            let row = app.buttons["go-anywhere-row"].firstMatch
+            let row = app.buttons["launch-search"].firstMatch
             // a page the last pick pushed covers the tab's list: back to it
             var backs = 0
             while !row.waitForExistence(timeout: 2) && backs < 3 {
@@ -48,7 +49,7 @@ class GoAnywherePadTests: XCTestCase {
                 if back.exists { back.tap() }
                 backs += 1
             }
-            XCTAssertTrue(row.waitForExistence(timeout: 8), "no Go anywhere row on Subjects")
+            XCTAssertTrue(row.waitForExistence(timeout: 8), "no Find on Go")
             row.tap()
         } else if key {
             app.typeKey("k", modifierFlags: .command)
@@ -130,6 +131,63 @@ class GoAnywherePadTests: XCTestCase {
         XCTAssertTrue(app.buttons["go-guide"].firstMatch.waitForExistence(timeout: 5), "no guide paragraph for “search boards”")
         XCTAssertTrue(app.buttons["go-search-boards"].firstMatch.exists, "no Search boards for … at the foot")
         shot("guide")
+    }
+}
+
+extension GoAnywherePadTests {
+    /// Into a feature: its name, then Tab (the iPad's keyboard) or a tap on its row (the iPhone), and the box does it right there.
+    func into(_ name: String) {
+        open(name)
+        if !phone {
+            XCTAssertTrue(app.descendants(matching: .any)["go-tabto"].firstMatch.waitForExistence(timeout: 5), "“\(name)” isn't lit for Tab")
+            field.typeKey(.tab, modifierFlags: [])
+            sleep(1)
+        }
+        // (a tap on its row goes in too: the iPhone's way, and the iPad's if the keyboard's Tab didn't reach the field)
+        if !app.buttons["go-feature"].firstMatch.exists {
+            let row = app.buttons["go-tab-" + name].firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 5), "no row to go into " + name)
+            row.tap()
+        }
+        XCTAssertTrue(app.buttons["go-feature"].firstMatch.waitForExistence(timeout: 5), "not inside " + name)
+    }
+
+    /// The laptop launcher's way (Dec 10): capture adds the task as the capture box reads it, a timer starts on a class by a few
+    /// letters and its minutes, today's list ticks off one after another without the box closing.
+    func testFeaturesRightInTheBox() {
+        open("capture")
+        if !phone { shot("tab-capture") }
+        app.buttons["Clear"].firstMatch.tap()
+        into("capture")
+        field.typeText("read chapter 7 tomorrow 30m")
+        sleep(1)
+        XCTAssertTrue(app.buttons["go-fx-task"].firstMatch.waitForExistence(timeout: 5), "no Add the task in Capture")
+        XCTAssertTrue(app.buttons["go-fx-idea"].firstMatch.exists, "no Add to Ideas in Capture")
+        shot("fx-capture")
+        pick("go-fx-task", "Add the task")
+
+        into("timer")
+        field.typeText("chem 25m")
+        sleep(1)
+        XCTAssertTrue(app.buttons["go-fx-start"].firstMatch.waitForExistence(timeout: 5), "no Start a timer")
+        XCTAssertTrue(app.buttons["go-fx-start"].firstMatch.label.contains("25 min"), "the timer's minutes aren't read: " + app.buttons["go-fx-start"].firstMatch.label)
+        shot("fx-timer")
+        pick("go-fx-start", "Start a timer")
+        into("timer")
+        XCTAssertTrue(app.buttons["go-fx-stop"].firstMatch.waitForExistence(timeout: 5), "no Stop the timer while one runs")
+        shot("fx-timer-stop")
+        pick("go-fx-stop", "Stop the timer")
+
+        into("today")
+        let tick = app.buttons.matching(identifier: "go-fx-tick").firstMatch
+        XCTAssertTrue(tick.waitForExistence(timeout: 5), "today's list isn't in the box")
+        let n = app.buttons.matching(identifier: "go-fx-tick").count
+        shot("fx-today")
+        tick.tap()
+        sleep(1)
+        XCTAssertTrue(field.exists, "the box closed after a tick")
+        XCTAssertEqual(app.buttons.matching(identifier: "go-fx-tick").count, n - 1, "the ticked task is still on the list")
+        shot("fx-today-ticked")
     }
 }
 

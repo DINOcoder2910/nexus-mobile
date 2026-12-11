@@ -55,8 +55,8 @@ class AllPapersTests: XCTestCase {
             if sample.waitForExistence(timeout: 3) { sample.tap() }
         }
         if phone {
-            let more = app.tabBars.buttons["More"]
-            XCTAssertTrue(more.waitForExistence(timeout: 15), "no More tab")
+            let more = app.tabBars.buttons["Go"]
+            XCTAssertTrue(more.waitForExistence(timeout: 15), "no Go tab")
             more.tap()
         }
         tap("sidebar-Study", "no Study row")

@@ -7,6 +7,7 @@ enum TestHooks {
     /// `-NexusTestPdfBoard`: sample data, then a notebook "PDF zoom" with a board made from a 3-page PDF of fine print, opened
     /// (UITests/PdfZoomTests: zoomed-in pages must stay drawn).
     static func run(_ store: NexusStore) {
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestShareIn") { WindowRouter.shared.shareIn = shareInSample() }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoBankCheck") { noBankCheck(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestExpiryDays") { installExpiry(store) }
         nestedNotebooks(store)
@@ -33,6 +34,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestTimetable") { timetable(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBrowser") { browserFiles(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestLongPdf") { longPdf(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestLibrary") { library(store); return }
         guard ProcessInfo.processInfo.arguments.contains("-NexusTestPdfBoard") else { return }
         if !store.snapshot.isDataFolder { store.makeSample() }
         sharedPens(store)
@@ -414,7 +416,14 @@ enum TestHooks {
         _ = try? b.call("examSet", [("subject", .string("physics-hl")), ("date", .string(Days.add(store.today, -1))), ("time", .string("09:00")), ("paper", .string("Paper 1"))], folder: root)
         // `-NexusTestPaperDay` too: Chemistry's paper is today at 23:00 in Hall B (the paper day card), not in 3 days
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPaperDay") {
-            _ = try? b.call("examSet", [("subject", .string("chemistry-hl")), ("date", .string(store.today)), ("time", .string("23:00")), ("paper", .string("Paper 1")), ("room", .string("Hall B"))], folder: root)
+            let ex = try? b.call("examSet", [("subject", .string("chemistry-hl")), ("date", .string(store.today)), ("time", .string("23:00")), ("paper", .string("Paper 1")), ("room", .string("Hall B"))], folder: root)
+            // the laptop put a school invite on it that waits on his answer (invites.rs): its Answer subtask, tagged rsvp
+            if let examId = ex?["id"]?.string {
+                let src: JSONValue = .object([("url", .string("https://outlook.office.com/calendar/view/day/2026/12/14")), ("label", .string("School invite from Diana Soule"))])
+                let args: JSONValue = .object([("title", .string("Answer Diana Soule's invite: Room 207 Exam Accommodations")), ("parent", .string(examId)), ("tags", .array([.string("rsvp")])),
+                                               ("source", src), ("due", .string(store.today)), ("new", .bool(true))])
+                _ = try? b.call("duetDo", [("action", .string("add")), ("args", args), ("by", .string("school-invites"))], folder: root)
+            }
         } else {
             _ = try? b.call("examSet", [("subject", .string("chemistry-hl")), ("date", .string(Days.add(store.today, 3))), ("time", .string("09:00")), ("paper", .string("Paper 1"))], folder: root)
         }
@@ -437,6 +446,21 @@ enum TestHooks {
     /// To confirm's two rows (part of `-NexusTestYourDay`): a Schoology assignment of Chemistry HL due in 2 days (its gradebook,
     /// as a look writes it, with a graded quiz the list leaves out) and a teacher's deadline in a followed WhatsApp group in 4 days
     /// (a waiting suggestion, as suggest.rs keeps it). Each run starts with both waiting: what an earlier run let go is forgotten.
+    /// `-NexusTestLibrary`: two papers in the research library as the laptop's papers.rs keeps them (papers/library.json), one
+    /// journal article tagged IA and one book; each run starts from them (UITests/LibraryTests)
+    static func library(_ store: NexusStore) {
+        let json = """
+        {"papers": [
+          {"id": "smith2021rates", "key": "smith2021rates", "type": "article", "title": "Rates of reaction in water", "authors": ["Smith, John A.", "Rao, Priya"],
+           "year": "2021", "journal": "Journal of Chemistry", "volume": "12", "issue": "3", "pages": "45-60", "doi": "10.1000/xyz",
+           "abstract": "How temperature moves the rate of a reaction in water.", "tags": ["IA"], "for": "Chemistry IA", "notes": "Table 2 has the rates", "read": "to read", "added": "2026-12-09"},
+          {"id": "atkins2018physical", "key": "atkins2018physical", "type": "book", "title": "Physical Chemistry", "authors": ["Atkins, Peter"],
+           "year": "2018", "publisher": "Oxford University Press", "tags": ["textbook"], "read": "reading", "added": "2026-12-08"}
+        ]}
+        """
+        try? FolderAccess.write(store.folder.appendingPathComponent("papers/library.json"), json)
+    }
+
     static func toConfirm(_ store: NexusStore) {
         let root = store.folder
         let soon: String = Days.add(store.today, 2), later: String = Days.add(store.today, 4), before: String = Days.add(store.today, -3)
@@ -682,6 +706,9 @@ enum TestHooks {
         store.reload()
         SharedBackend.shared.changed(nil)
         _ = try? SharedBackend.shared.call("econSetup", [("id", .string("economics-hl"))], folder: root)
+        // the oil shock example's explainer video, where the laptop keeps it (Watch the video on its row)
+        try? FileManager.default.createDirectory(at: root.appendingPathComponent(p + "/study/learn/clips"), withIntermediateDirectories: true)
+        if let clip = Data(base64Encoded: schoolDayClip) { try? clip.write(to: root.appendingPathComponent(p + "/study/learn/clips/example-core-oil-shock-india-2026.mp4")) }
         store.reload()
     }
 
@@ -974,4 +1001,20 @@ enum TestHooks {
             }
         }
     }
+
+    /// `-NexusTestShareIn` (UITests/ShareInTests): as if Share to Nexus had handed over a photo and a link from Safari.
+    static func shareInSample() -> ShareIn {
+        let size = CGSize(width: 240, height: 160)
+        let img: UIImage = UIGraphicsImageRenderer(size: size).image { ctx in
+            UIColor.systemTeal.setFill()
+            ctx.fill(CGRect(origin: .zero, size: size))
+            UIColor.white.setFill()
+            ctx.fill(CGRect(x: 20, y: 20, width: 200, height: 24))
+            ctx.fill(CGRect(x: 20, y: 60, width: 150, height: 16))
+        }
+        let png: Data = img.pngData() ?? Data()
+        let link: Data = Data("https://example.com/redox-notes".utf8)
+        return ShareIn.stash([("Worksheet.png", "public.png", png), ("Redox notes.txt", "public.utf8-plain-text", link)])
+    }
+
 }

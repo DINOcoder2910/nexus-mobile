@@ -1,4 +1,4 @@
-// covers: Sources/Habits/*.swift, Sources/Store/NexusStore.swift, NC/HabitBoard.swift, Sources/Screens/ShutdownSheet.swift, Sources/Screens/PlanTools.swift, Sources/Time/TimeViews.swift, Sources/Common/SayItSheet.swift
+// covers: Sources/Habits/*.swift, Sources/Common/CaptureSheet.swift, Sources/Screens/PhoneLauncher.swift, Sources/Intents/*.swift, Sources/Store/NexusStore.swift, NC/HabitBoard.swift, Sources/Screens/ShutdownSheet.swift, Sources/Screens/PlanTools.swift, Sources/Time/TimeViews.swift, Sources/Common/SayItSheet.swift
 import XCTest
 import UIKit
 
@@ -91,30 +91,44 @@ class HabitsPadTests: XCTestCase {
     }
 
     func testCaptureAnythingSortsAndUndoes() {
+        // one Capture box (Dec 10 2026): the iPhone's + opens it; on the iPad, Go anywhere's Capture
         if phone {
-            let camera = app.buttons["phone-sortit"].firstMatch
-            XCTAssertTrue(camera.waitForExistence(timeout: 8), "no Capture anything button over the +")
-            camera.tap()
+            let add = app.buttons["phone-add"].firstMatch
+            XCTAssertTrue(add.waitForExistence(timeout: 8), "no + on Today")
+            add.tap()
         } else {
-            go("capture anything", "go-sort-it")
+            go("capture", "go-new-task")
         }
-        let words = el("sortit-field")
-        XCTAssertTrue(words.waitForExistence(timeout: 8), "Capture anything didn't open")
+        let words = el("capture-field")
+        XCTAssertTrue(words.waitForExistence(timeout: 8), "the Capture box didn't open")
+        XCTAssertTrue(app.buttons["capture-photo-pick"].firstMatch.exists, "the Capture box has no photo button")
         words.tap()
         words.typeText("physics sheet by friday")
+        XCTAssertTrue(el("capture-sort").waitForExistence(timeout: 5), "the line isn't sorted by Claude by default")
         shot("sortit")
-        app.buttons["sortit-go"].firstMatch.tap()
-        let filed = el("sortit-filed")
-        XCTAssertTrue(filed.waitForExistence(timeout: 15), "nothing was filed")
-        // (the id lands on the List row, whose label is its state, "Selected": the row's words are read as a static text)
+        app.buttons["Add it"].firstMatch.tap()
         let task = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Task: ")).firstMatch
-        XCTAssertTrue(task.waitForExistence(timeout: 10), "the sheet didn't become a task")
+        XCTAssertTrue(task.waitForExistence(timeout: 15), "Claude's sort didn't become a task")
         shot("sortit-filed")
-        let undo = app.buttons["sortit-undo"].firstMatch
-        XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo")
+        // every add's bar shows over the box: where it went, and one Undo for all of it
+        let undo = app.buttons["toast-sort-undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo over the Capture box")
         undo.tap()
-        XCTAssertTrue(el("sortit-undone").waitForExistence(timeout: 8), "Undo didn't take it back")
+        sleep(1)
+        XCTAssertFalse(undo.exists, "Undo didn't go after taking it back")
         shot("sortit-undone")
+        if phone {
+            // the +'s hold menu: Photo opens the same box (on the camera, which the simulator lacks: the box opens as it is)
+            app.buttons["Close"].firstMatch.tap()
+            sleep(1)
+            let add = app.buttons["phone-add"].firstMatch
+            XCTAssertTrue(add.waitForExistence(timeout: 8), "no + after closing the box")
+            add.press(forDuration: 1.2)
+            let photo = app.buttons["phone-sortit"].firstMatch
+            XCTAssertTrue(photo.waitForExistence(timeout: 8), "no Photo in the +'s hold menu")
+            photo.tap()
+            XCTAssertTrue(el("capture-field").waitForExistence(timeout: 8), "Photo didn't open the Capture box")
+        }
     }
 }
 
@@ -175,6 +189,16 @@ extension HabitsPadTests {
         reach(card, inside: "review-sum", "the report card has no Habits and sleep")
         XCTAssertTrue(card.staticTexts["Stretch"].firstMatch.waitForExistence(timeout: 5), "the report card doesn't list the habit")
         shot("report-card")
+        // Time and grade: study time over 4 weeks beside each grade forecast (weekCard payoff, the laptop's 7oijl0)
+        // (it shows once a subject has a forecast: sample data whose mastery gives none leaves it out, so a shot only when there)
+        let pay = el("rc-payoff")
+        if pay.waitForExistence(timeout: 8) {
+            reach(pay, inside: "review-sum", "Time and grade isn't on screen")
+            XCTAssertTrue(pay.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Forecast")).firstMatch.waitForExistence(timeout: 5), "Time and grade shows no forecast")
+            shot("report-card-payoff")
+        } else {
+            print("UINOTE the report card has no Time and grade on this sample data (no forecast)")
+        }
         el("review-done-button").tap()
 
         let undo = app.buttons["checkin-undo"].firstMatch
