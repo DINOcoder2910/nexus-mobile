@@ -264,23 +264,22 @@ final class IdeasTests: XCTestCase {
         shot("ideas-ipad-atlas-runs-light")
     }
 
-    /// Status at the top of Roadmap (RoadmapStatus, AskStatus): the asks as a status reply, one line, open for the sections in a status
-    /// reply's order (the queued one with its run and landing time, waiting on you last); a row goes to its ask in the list.
+    /// Status on a wide iPad (RoadmapStatusCard at the top of the column beside Roadmap, AskStatus): the asks as a status reply, the
+    /// line and every section in a status reply's order (the queued one with its run and landing time, waiting on you last), while
+    /// the list keeps Roadmap on its first screen; a row goes to its ask in the list.
     func testRoadmapStatusIPad() throws {
         guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad only") }
         XCUIDevice.shared.orientation = .landscapeLeft
         launch(["-NexusTestRoadmap"])
         openIdeasFromSidebar(waitFor: "roadmap.line")
-        // (text inside a Button is the button's label)
-        let status = app.buttons["roadmap.status"].firstMatch
-        XCTAssertTrue(status.waitForExistence(timeout: 10), "no Status at the top")
-        XCTAssertTrue(status.label.contains("1 in the ship queue · next lands about today 6:20 PM · 1 landed today · 1 still building · 1 needs you"), "the line: \(status.label)")
-        shot("roadmap-status-ipad-folded-light")
-        status.tap()
-        // (the first screen's sections: rows lower in the List aren't in the tree until scrolled to)
-        for k in ["queued", "landed", "building"] {
-            XCTAssertTrue(app.descendants(matching: .any)["roadmap.status.sec.\(k)"].firstMatch.waitForExistence(timeout: 5), "no \(k) section")
+        let line = app.staticTexts["roadmap.status.line"].firstMatch
+        XCTAssertTrue(line.waitForExistence(timeout: 10), "no Status in the column beside Roadmap")
+        XCTAssertEqual(line.label, "1 in the ship queue · next lands about today 6:20 PM · 1 landed today · 1 still building · 1 needs you")
+        XCTAssertFalse(app.buttons["roadmap.status"].exists, "Status shown twice: in the list too")
+        for k in ["queued", "landed", "building", "nobody", "needs"] {
+            XCTAssertTrue(app.descendants(matching: .any)["roadmap.status.sec.\(k)"].firstMatch.exists, "no \(k) section")
         }
+        // (text inside a Button is the button's label)
         let queued = app.buttons["roadmap.status.row.rq3"].firstMatch
         XCTAssertTrue(queued.label.contains("run 1 of 2 · lands about today 6:20 PM"), "the queued ask's place and time: \(queued.label)")
         shot("roadmap-status-ipad-light")
@@ -293,10 +292,7 @@ final class IdeasTests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         launch(["-NexusTestRoadmap", "-NexusTestDark"])
         openIdeasFromSidebar(waitFor: "roadmap.line")
-        let status = app.buttons["roadmap.status"].firstMatch
-        XCTAssertTrue(status.waitForExistence(timeout: 10), "no Status at the top")
-        status.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["roadmap.status.sec.queued"].firstMatch.waitForExistence(timeout: 5), "Status didn't open")
+        XCTAssertTrue(app.descendants(matching: .any)["roadmap.status.sec.queued"].firstMatch.waitForExistence(timeout: 10), "no Status beside Roadmap")
         shot("roadmap-status-ipad-dark")
     }
 }

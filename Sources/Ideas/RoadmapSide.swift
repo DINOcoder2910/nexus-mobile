@@ -2,7 +2,7 @@ import SwiftUI
 import NexusCore
 
 /// Roadmap's column beside the list on a wide iPad (Dec 10 2026, his "views like Roadmap are cut off to part of the screen, there
-/// is space for a sidebar"): where the asks stand, the questions waiting on him and the areas, each with its count; a tap goes to
+/// is space for a sidebar"): Status (RoadmapStatusCard: the asks read as a status reply), where the asks stand, the questions waiting on him and the areas, each with its count; a tap goes to
 /// the first ask of it in the list (store.ideaFocus, as a nexus://idea link does). The laptop's Roadmap (Ideas.tsx, kit/SideCol.tsx)
 /// has the same cards.
 struct RoadmapSide: View {
@@ -24,6 +24,8 @@ struct RoadmapSide: View {
             VStack(alignment: .leading, spacing: 12) {
                 // (the column's test id on its title: an id on the scroll view would be taken by every row inside it)
                 Text("At a glance").font(.nx(.caption, .semibold)).foregroundStyle(.secondary).accessibilityIdentifier("roadmap.side")
+                // Status first (the list leaves it out on a wide iPad, IdeasView `wide`)
+                RoadmapStatusCard(items: asks) { store.ideaFocus = $0 }
                 card("Where it stands", "flag") {
                     if secs.isEmpty { Text("Nothing asked yet.").font(.nx(.callout)).foregroundStyle(.secondary) }
                     ForEach(secs) { s in

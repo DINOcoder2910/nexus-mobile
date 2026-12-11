@@ -31,11 +31,11 @@ struct IdeasView: View {
                 GeometryReader { g in
                     if g.size.width >= 840 {
                         HStack(spacing: 0) {
-                            list
+                            list(wide: true)
                             Divider()
                             RoadmapSide(asks: Self.found(model.items, find)).frame(width: 300)
                         }
-                    } else { list }
+                    } else { list(wide: false) }
                 }
             }
         }
@@ -67,7 +67,8 @@ struct IdeasView: View {
         return items.filter { keep.contains($0.id) }
     }
 
-    @ViewBuilder private var list: some View {
+    /// `wide`: the column beside the list holds Status (RoadmapSide), so the list leaves it out and Roadmap stays on the first screen
+    @ViewBuilder private func list(wide: Bool) -> some View {
         // Roadmap's open asks stand at the top by where they stand (RoadmapSections), shown once: not again in a topic
         let shown = Self.found(model.items, find)
         // the daily run's suggestions stand on their own (SuggestionsSection) until he takes one: not among the ideas
@@ -106,7 +107,7 @@ struct IdeasView: View {
                 }
                 if let e = model.error { Text(e).font(.nx(.callout)).foregroundStyle(Theme.late) }
             }
-            if find.isEmpty { RoadmapStatus(items: model.items) { store.ideaFocus = $0 } }
+            if find.isEmpty && !wide { RoadmapStatus(items: model.items) { store.ideaFocus = $0 } }
             SuggestionsSection(model: model, items: shown)
             RoadmapSections(model: model, asks: shown)
             if !g.waiting.isEmpty {

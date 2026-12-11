@@ -67,3 +67,45 @@ struct RoadmapStatus: View {
         }
     }
 }
+
+/// Status as the first card of Roadmap's column beside the list on a wide iPad (RoadmapSide): the line and every section, open,
+/// so the list keeps Roadmap's asks on its first screen. A row goes to its ask in the list.
+struct RoadmapStatusCard: View {
+    let items: [Idea]
+    let show: (String) -> Void
+
+    var body: some View {
+        let v = AskStatus.view(items, today: Days.today())
+        if !v.line.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    Circle().fill(RoadmapStatus.tint(v.tone)).frame(width: 8, height: 8)
+                    Text("Status").font(.nx(.subheadline, .semibold))
+                }
+                Text(v.line).font(.nx(.caption)).foregroundStyle(.secondary).accessibilityIdentifier("roadmap.status.line")
+                ForEach(v.sections) { s in
+                    Text(s.title.uppercased()).font(.nx(.caption2, .semibold)).foregroundStyle(.secondary).padding(.top, 4)
+                        .accessibilityIdentifier("roadmap.status.sec.\(s.key)")
+                    ForEach(s.items) { r in
+                        Button { show(r.id) } label: {
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Circle().fill(RoadmapStatus.tint(r.tone)).frame(width: 6, height: 6)
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(r.text).font(.nx(.callout)).lineLimit(2)
+                                    if !r.sub.isEmpty { Text(r.sub).font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(3) }
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("roadmap.status.row.\(r.id)")
+                    }
+                }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(uiColor: .secondarySystemGroupedBackground)))
+        }
+    }
+}
