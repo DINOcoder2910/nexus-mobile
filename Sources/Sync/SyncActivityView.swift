@@ -32,6 +32,9 @@ struct SyncActivityView: View {
 /// The view's sections for one moment's snapshot.
 private struct SyncActivityList: View {
     @Environment(SyncService.self) private var sync
+    @Environment(NexusStore.self) private var store
+    /// Fixed by itself (SyncFixesSection), loaded on the head line, which is always there
+    @State private var fixes: [SyncFixesSection.Fix] = []
     let snap: SyncTransfersSnapshot
     let now: Date
 
@@ -44,6 +47,7 @@ private struct SyncActivityList: View {
                     .font(.nx(.subheadline, .medium))
                     .monospacedDigit()
                     .accessibilityIdentifier("xfer-head")
+                    .task { fixes = await SyncFixesSection.load(folder: store.folder) }
             } header: {
                 SectionTitle(title: "What's moving")
             }
@@ -89,6 +93,8 @@ private struct SyncActivityList: View {
                     SectionTitle(title: "Not synced", count: sync.problems.count)
                 }
             }
+
+            SyncFixesSection(fixes: fixes)
 
             Section {
                 NavigationLink {

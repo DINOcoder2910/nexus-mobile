@@ -168,14 +168,16 @@ class SyncChipChecks: XCTestCase {
             let sample = app.buttons["Try with sample data"]
             if sample.waitForExistence(timeout: 20) { sample.tap() }
             if !pad {
-                let more = app.tabBars.buttons["More"]
-                XCTAssertTrue(more.waitForExistence(timeout: 20), "no More tab")
-                more.tap()
+                let go = app.tabBars.buttons["Go"]
+                XCTAssertTrue(go.waitForExistence(timeout: 20), "no Go tab")
+                go.tap()
             }
             XCTAssertTrue(chip.waitForExistence(timeout: 20), "no sync chip")
+            // the chip opens the sync view (what's moving), which lists Fixed by itself under it
             chip.tap()
+            XCTAssertTrue(app.staticTexts["xfer-head"].waitForExistence(timeout: 15), "the chip didn't open the sync view")
             let fix = app.descendants(matching: .any)["sync-fix"].firstMatch
-            for _ in 0..<8 where !(fix.exists && fix.isHittable) { app.swipeUp() }
+            bring(fix)
             XCTAssertTrue(fix.waitForExistence(timeout: 10), "no Fixed by itself rows")
             XCTAssertTrue(fix.label.contains("item by item"), "the newest fix first, in words: \(fix.label)")
             shot("sync-fixed-\(device)-\(dark ? "dark" : "light")")
