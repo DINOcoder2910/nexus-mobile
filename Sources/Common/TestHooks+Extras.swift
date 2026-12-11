@@ -76,7 +76,13 @@ extension TestHooks {
                 ("tasks", .array([.object([("name", .string("Nexus hub watchdog")), ("state", .string("Ready")), ("lastRun", .string(iso(120))), ("lastResult", .number(0)), ("nextRun", .string(iso(-180)))])])),
                 ("queue", .object([("running", .bool(true)), ("paused", .bool(false)),
                                    ("now", .object([("title", .string("Show what runs on the G14")), ("started", .string(iso(660)))])),
-                                   ("waiting", .array([.string("mhig79"), .string("w9dmk1")])), ("last", .array([.object([("name", .string("a6qrvt")), ("ok", .bool(true)), ("at", .string(iso(2100)))])])),
+                                   ("waiting", .array([.string("mhig79"), .string("w9dmk1")])),
+                                   ("branches", .array([
+                                       .object([("name", .string("c8ghjr")), ("title", .string("Show what runs on the G14")), ("state", .string("running")), ("since", .string(iso(2400))), ("first", .bool(false))]),
+                                       .object([("name", .string("mhig79")), ("title", .string("Econ examples open to full explanations")), ("state", .string("queued")), ("since", .string(iso(1500))), ("first", .bool(true))]),
+                                       .object([("name", .string("w9dmk1")), ("title", .string("GitHub on project pages")), ("state", .string("queued")), ("since", .string(iso(5700))), ("first", .bool(false))]),
+                                       .object([("name", .string("a6qrvt")), ("title", .string("Screens live without a restart")), ("state", .string("failed")), ("since", .string(iso(12000))), ("first", .bool(false)), ("why", .string("clash-code: desktop/src/state.ts"))]),
+                                   ])), ("last", .array([.object([("name", .string("a6qrvt")), ("ok", .bool(true)), ("at", .string(iso(2100)))])])),
                                    ("release", .object([("on", .bool(true)), ("lastVersion", .string("0.20261210.855")), ("lastAt", .string(iso(18000)))])),
                                    ("lastLine", .object([("at", .string(iso(60))), ("line", .string("c8ghjr: screen cases 4 of 9 areas"))]))])),
             ]))])

@@ -69,6 +69,35 @@ public enum G14Status {
         return Row(text: "Last run started with \(gbText) GB free", sub: join([lanesText, when]), tone: freeGB < 3 ? .warn : .quiet)
     }
 
+    /// The ship queue on the G14, one row a branch not yet on main (hub machine.rs `queue.branches`, projectstatus.js `queueItems`):
+    /// what it is, where it stands, how long it has waited. None when the hub doesn't list them.
+    public static func queueRows(_ m: JSONValue?, now: Date = Date()) -> [Row]? {
+        guard let q = m?["queue"], let branches = q["branches"]?.array else { return nil }
+        var out: [Row] = []
+        for b in branches {
+            var waited = ""
+            if let since = date(b["since"]?.string) { waited = dur(now.timeIntervalSince(since)) }
+            let name: String = b["name"]?.string ?? ""
+            let title = short(b["title"]?.string ?? name, 80)
+            switch b["state"]?.string ?? "" {
+            case "running":
+                var since = ""
+                if let st = date(q["now"]?["started"]?.string) { since = "for \(dur(now.timeIntervalSince(st)))" }
+                out.append(Row(text: title, sub: join(["Testing now", since]), tone: .busy))
+            case "duo":
+                out.append(Row(text: title, sub: join(["Being tested on the Duo", waited.isEmpty ? "" : "queued \(waited) ago"]), tone: .busy))
+            case "failed":
+                out.append(Row(text: title, sub: join(["Didn’t ship: back with its thread to fix", short(b["why"]?.string, 90)]), tone: .bad))
+            case "requeued":
+                out.append(Row(text: title, sub: join(["Back in line after a fix", waited.isEmpty ? "" : "waiting \(waited)"]), tone: .quiet))
+            default:
+                let first = b["first"]?.bool == true
+                out.append(Row(text: title, sub: join([first ? "Urgent: goes first" : "Waiting its turn", waited.isEmpty ? "" : "waiting \(waited)"]), tone: first ? .busy : .quiet))
+            }
+        }
+        return out
+    }
+
     /// the hub's `machine` block -> rows (none for a hub too old to have one)
     public static func rows(_ m: JSONValue?, now: Date = Date()) -> [Row] {
         guard let m, m.object != nil else { return [] }

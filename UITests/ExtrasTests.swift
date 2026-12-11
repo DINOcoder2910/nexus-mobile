@@ -183,6 +183,13 @@ class ExtrasTests: XCTestCase {
         XCTAssertTrue(shipping.exists, "no ship queue row")
         app.swipeUp(velocity: .slow)
         shot("g14-\(mode)")
+        let queued = app.descendants(matching: .any).matching(identifier: "g14-queue-row").matching(NSPredicate(format: "label CONTAINS 'Urgent: goes first'")).firstMatch
+        n = 0
+        while !shown(queued) && n < 10 { app.swipeUp(velocity: .slow); n += 1 }
+        XCTAssertTrue(queued.exists, "Ship queue on the G14 has no urgent branch row")
+        let failed = app.descendants(matching: .any).matching(identifier: "g14-queue-row").matching(NSPredicate(format: "label CONTAINS 'back with its thread to fix'")).firstMatch
+        XCTAssertTrue(failed.exists, "no failed branch row")
+        shot("g14-queue-\(mode)")
     }
 }
 

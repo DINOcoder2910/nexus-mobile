@@ -9,7 +9,7 @@ struct SyncSettings: View {
     /// With the Duo shut's rows, loaded here on a row that is always there (a .task on its own empty section would never run)
     @State private var duoJobs: [DuoShutSection.Job] = []
     /// What runs on the G14 (G14Section), looked at once a minute while Settings is open
-    @State private var g14: (rows: [G14Status.Row], at: Date?) = ([], nil)
+    @State private var g14 = G14Section.Look()
 
     var body: some View {
         Section {
@@ -101,7 +101,7 @@ struct SyncSettings: View {
             }
         }
         DuoShutSection(jobs: duoJobs)
-        G14Section(rows: g14.rows, at: g14.at)
+        G14Section(look: g14)
     }
 
     private func firstSync(_ s: FirstSyncSummary) -> some View {
