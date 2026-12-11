@@ -38,6 +38,8 @@ struct ShareInSheet: View {
     @Environment(SyncService.self) private var sync
     @Environment(\.dismiss) private var dismiss
     @State private var done: String?
+    /// the notebook or place list pushed; emptied once one is picked, so the result shows (train 12, Dec 11: it stayed pushed)
+    @State private var path: [String] = []
 
     private struct Loaded: Identifiable {
         let id: UUID
@@ -74,7 +76,7 @@ struct ShareInSheet: View {
         let l: [Loaded] = loaded
         let photo: Loaded? = l.first { $0.image != nil }
         let said: String? = words(l)
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 Section {
                     ForEach(l) { x in row(x) }
@@ -97,15 +99,11 @@ struct ShareInSheet: View {
                             }
                             .accessibilityIdentifier("share-capture")
                         }
-                        NavigationLink {
-                            notebooks(l)
-                        } label: {
+                        NavigationLink(value: "notebook") {
                             choice("Add to a notebook", "a PDF or a photo becomes a board", "rectangle.on.rectangle")
                         }
                         .accessibilityIdentifier("share-notebook")
-                        NavigationLink {
-                            places(l)
-                        } label: {
+                        NavigationLink(value: "place") {
                             choice("Put it in a place", "a class, a project, or Drop", "folder")
                         }
                         .accessibilityIdentifier("share-place")
@@ -115,6 +113,9 @@ struct ShareInSheet: View {
                         }
                     }
                 }
+            }
+            .navigationDestination(for: String.self) { d in
+                if d == "notebook" { notebooks(l) } else { places(l) }
             }
             .navigationTitle("Share to Nexus")
             .navigationBarTitleDisplayMode(.inline)
@@ -207,6 +208,7 @@ struct ShareInSheet: View {
             sync.wake(touched: nil)
         }
         done = r.summary
+        path = []
     }
 
     // MARK: a place
@@ -272,12 +274,14 @@ struct ShareInSheet: View {
         }
         if said.isEmpty { done = failed ?? "Nothing Nexus can keep was shared." }
         else { done = "Put " + said.joined(separator: ", ") + " in \(w.name)." }
+        path = []
     }
 
     private func toDrop(_ l: [Loaded]) {
         let urls: [URL] = l.map(\.item.url)
         let written: [String] = DropView.copyIn(urls, scoped: false, store: store, sync: sync)
         done = written.isEmpty ? "Nothing went to Drop." : (written.count == 1 ? "In Drop: it goes to your other devices." : "\(written.count) files in Drop: they go to your other devices.")
+        path = []
     }
 
     static func clean(_ share: ShareIn) {
