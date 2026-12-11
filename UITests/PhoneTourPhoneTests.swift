@@ -121,7 +121,7 @@ final class PhoneTourPhoneTests: XCTestCase {
         for p in places {
             func open() -> Bool {
                 home(tab)
-                let row = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ OR identifier == %@", "sidebar-" + p, "launch-" + p.lowercased())).firstMatch
+                let row = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == %@ OR identifier == %@", "sidebar-" + p, "sidebar-" + p.lowercased())).firstMatch
                 var tries = 0
                 while !(row.exists && row.isHittable) && tries < 10 {
                     let a = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.72))

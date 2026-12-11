@@ -243,7 +243,7 @@ struct Sidebar: View {
             ForEach(s.groups) { g in
                 let list = s.workstreams(in: g).filter { !$0.finished && layoutModel.layout.show("s:" + $0.id) != .hidden }
                 if !list.isEmpty {
-                    Section(isExpanded: open(g.id, closedAtFirst: !pushes && list.allSatisfy { $0.kind == "school" })) {
+                    Section(isExpanded: open(g.id, closedAtFirst: (!pushes || subjectsTab) && list.allSatisfy { $0.kind == "school" })) {
                         ForEach(list) { w in subject(w) }
                     } header: {
                         Text(g.label).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)

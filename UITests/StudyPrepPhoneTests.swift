@@ -36,7 +36,8 @@ final class StudyPrepPhoneTests: XCTestCase {
     func tap(_ id: String, _ why: String) {
         var e = el(id)
         if !e.waitForExistence(timeout: 8) { e = app.buttons[id].firstMatch }
-        let list = app.collectionViews.firstMatch
+        // (Go, where Study is a tile, is a scroll view, not a list)
+        var list: XCUIElement { app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.scrollViews.firstMatch }
         var tries = 0
         while !e.exists && tries < 4 { list.swipeDown(); sleep(1); tries += 1 }
         tries = 0
@@ -126,8 +127,8 @@ final class StudyPrepPhoneTests: XCTestCase {
         more.tap()
         let row = app.buttons["Settings"].firstMatch
         var n = 0
-        while !(row.exists && row.isHittable) && n < 8 { app.collectionViews.firstMatch.swipeUp(); n += 1 }
-        XCTAssertTrue(row.exists, "no Settings row under More")
+        while !(row.exists && row.isHittable) && n < 8 { (app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app as XCUIElement).swipeUp(); n += 1 }
+        XCTAssertTrue(row.exists, "no Settings tile on Go")
         row.tap()
         sleep(2)
         let picker = el("settings-day-start")

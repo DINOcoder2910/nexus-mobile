@@ -21,13 +21,15 @@ struct PhoneGoTab: View {
                         WhatsNewRow()
                     }
                 }
-                PhoneLauncherGrid(open: open)
+                // Today and the Calendar are tabs of their own: no tile repeats them (Study's tile stays: it opens the Study tab,
+                // and the phone tests reach Study through it)
+                PhoneLauncherGrid(open: open, skip: ["today", "calendar"])
             }
             .padding(.horizontal, 16)
             .padding(.top, 8)
             .padding(.bottom, 96)
         }
-        .background(Theme.page)
+        .background(Kit.page)
         .navigationTitle("Go")
         .refreshable { store.reload() }
         // what More's list read with the folder: the decks (Study's count), the Spanish and English workstreams (Study's links)
