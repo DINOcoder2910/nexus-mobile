@@ -481,6 +481,8 @@ struct RootView: View {
         case "messages": screen = .messages
         // Go and its widget's tiles: nexus://go, capture, add, say, search, a place (NexusCore Launcher.link)
         case let host? where Launcher.link(host) != nil: launch(Launcher.link(host)!)
+        // any screen by its View map name (Shell/ScreenNames.swift; the UI check's WidthTests opens every screen this way)
+        case "screen": if let s = Screen.named(url.lastPathComponent, store) { screen = s }
         case "devices":
             Task { @MainActor in
                 if let words = await DeviceLinkService.shared.open(url) { store.toast = .init(message: words) }

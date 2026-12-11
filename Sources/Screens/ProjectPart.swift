@@ -5,9 +5,15 @@ import NexusCore
 /// desktop/src/screens/Project.tsx): where it stands (stage, goal, the next milestone), the questions its own Claude left for
 /// you, answered here (the answer goes in the question's note and it is ticked, as the laptop does it), and its log, the dated
 /// notes its Claude writes through the Nexus connector (NexusCore Projects). Its link with its own Claude project: ProjectLinkCard.
+///
+/// On the iPad's wide page (Dec 11 2026, his "only using some of it … no ui … in the wasted empty space on the right") it comes in
+/// two parts: `.main` (where it stands and the log) in the left column and `.side` (how it's moving, questions, messages) in the
+/// right one, as the laptop's project page has them; the iPhone's one column shows `.all`.
 struct ProjectPart: View {
+    enum Part { case all, main, side }
     @Environment(NexusStore.self) private var store
     let workstream: Workstream
+    var part: Part = .all
 
     @State private var standing = Projects.Standing()
     @State private var log: [Projects.LogEntry] = []
@@ -30,9 +36,11 @@ struct ProjectPart: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
-            standingCard
-            if isMoneyIdeas { MoneyProjectCard() }
-            let qs = questions
+            if part != .side { standingCard }
+            if isMoneyIdeas && part != .main { MoneyProjectCard() }
+            // the side column's top on a wide iPad; under where it stands on the iPhone and a narrow window
+            if part != .main { pulseCard }
+            let qs = part == .main ? [] : questions
             if !qs.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
                     head("Questions for you", count: qs.count)
@@ -45,9 +53,9 @@ struct ProjectPart: View {
                     .kitSurface()
                 }
             }
-            if !messages.isEmpty { messagesCard }
-            ProjectLinkCard(name: workstream.name, claudeProject: standing.claudeProject)
-            logCard
+            if !messages.isEmpty && part != .main { messagesCard }
+            if part != .side { ProjectLinkCard(name: workstream.name, claudeProject: standing.claudeProject) }
+            if part != .side { logCard }
         }
         .task(id: "\(workstream.id)|\(store.snapshot.loadedAt.timeIntervalSince1970)") { load() }
         .task(id: workstream.id) {
@@ -63,6 +71,79 @@ struct ProjectPart: View {
     /// the Money ideas project (nexus money.rs PROJECT, or its name): its page shows What to do now
     private var isMoneyIdeas: Bool {
         workstream.id == "money-ideas" || workstream.name.lowercased() == "money ideas"
+    }
+
+    /// How it's moving (the laptop's ProjectPulse): its log entries a week over the last 8 weeks, the kinds of entry it has, and its
+    /// numbers (open tasks, questions for you, days since its last entry).
+    private var pulseCard: some View {
+        let weeks = Projects.weeks(log, today: store.today)
+        let most = max(1, weeks.max() ?? 1)
+        let recent = weeks.suffix(2).reduce(0, +)
+        let open = store.planning.openCount(workstream.id)
+        let since = daysSinceLastEntry()
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("How it's moving").font(.nx(.body, .semibold)).foregroundStyle(Kit.ink)
+                Spacer(minLength: 8)
+                Text(recent == 0 ? "Nothing logged in 2 weeks" : "\(recent) \(recent == 1 ? "entry" : "entries") in the last 2 weeks")
+                    .font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(1)
+            }
+            HStack(alignment: .bottom, spacing: 6) {
+                ForEach(Array(weeks.enumerated()), id: \.offset) { _, n in
+                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                        .fill(n > 0 ? Theme.accent.opacity(0.85) : Kit.line)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: barHeight(n, most))
+                }
+            }
+            .frame(height: 64, alignment: .bottom)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Log entries a week, the last 8 weeks: \(weeks.map(String.init).joined(separator: ", "))")
+            HStack { Text("8 weeks ago"); Spacer(); Text("this week") }.font(.nx(.caption2)).foregroundStyle(Kit.muted)
+            let kinds = Projects.kindCounts(log)
+            if !kinds.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) { ForEach(kinds, id: \.kind) { k in Chip(text: "\(Projects.kindName(k.kind)) \(k.count)") } }
+                }
+            }
+            HStack(spacing: 8) {
+                pulseNumber(String(open), open == 1 ? "open task" : "open tasks")
+                pulseNumber(String(questions.count), questions.count == 1 ? "question for you" : "questions for you", warn: !questions.isEmpty)
+                pulseNumber(since.map(String.init) ?? "–", since == 1 ? "day since its last entry" : "days since its last entry")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(16)
+        .kitSurface()
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("project-pulse")
+    }
+
+    /// a week's bar: 3 points for none, else its share of the busiest week's 64, at least 8
+    private func barHeight(_ n: Int, _ most: Int) -> CGFloat {
+        if n == 0 { return 3 }
+        let share: CGFloat = CGFloat(n) / CGFloat(most)
+        let h: CGFloat = 64 * share
+        return max(8, h)
+    }
+
+    private func daysSinceLastEntry() -> Int? {
+        var last: String?
+        for l in log where Days.isIso(l.date) {
+            if last == nil || l.date > (last ?? "") { last = l.date }
+        }
+        guard let d = last else { return nil }
+        return max(0, Days.between(d, store.today))
+    }
+
+    private func pulseNumber(_ n: String, _ words: String, warn: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(n).font(.nx(.title2, .semibold)).foregroundStyle(warn ? Theme.soon : Kit.ink)
+            Text(words).font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(2)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 10).padding(.vertical, 8)
+        .background(Kit.page, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     private func head(_ title: String, count: Int?) -> some View {
@@ -226,7 +307,7 @@ struct ProjectPart: View {
 
     /// A stopped timer asked for a notebook entry on this project: open the sheet with it, once the page has settled.
     private func takeAsk() {
-        guard canLog, let a = NotebookAsk.shared.pending, a.project == workstream.id else { return }
+        guard part != .side, canLog, let a = NotebookAsk.shared.pending, a.project == workstream.id else { return }
         NotebookAsk.shared.pending = nil
         asked = a
         Task { @MainActor in

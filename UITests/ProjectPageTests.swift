@@ -158,6 +158,13 @@ class ProjectPageTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Show the log on the iPhone too?"].firstMatch.waitForExistence(timeout: 5), "the question waits")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "from Nexus Claude")).firstMatch.exists, "with who asked")
         shot("project-page")
+        // the page fills the width (Dec 11 2026): How it's moving sits beside where it stands on a wide window, above it on a narrow one
+        let pulse = el("project-pulse")
+        XCTAssertTrue(pulse.waitForExistence(timeout: 5), "no How it's moving panel")
+        XCTAssertTrue(pulse.label.contains("in the last 2 weeks") || pulse.label.contains("How it's moving"), "the panel: \(pulse.label)")
+        if app.windows.firstMatch.frame.width > 1000 {
+            XCTAssertGreaterThan(pulse.frame.minX, standing.frame.maxX - 1, "the panel is beside the log, using the right side")
+        }
 
         let entry = el("project-log-entry")
         reveal(entry)
@@ -259,6 +266,8 @@ class ProjectPageTests: XCTestCase {
         let hide = app.keyboards.buttons["Hide keyboard"].firstMatch
         if hide.exists && hide.isHittable { hide.tap() }
         let newEntry = el("project-notebook-new")
+        // the page's own scroll (whole-app swipes don't scroll the landscape iPad's page), then swipes as before
+        bringNear(newEntry, at: 0.4)
         reveal(newEntry)
         guard newEntry.exists else { return }
         newEntry.tap()
