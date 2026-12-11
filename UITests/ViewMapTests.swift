@@ -80,12 +80,23 @@ final class ViewMapTests: XCTestCase {
         XCTAssertTrue(el("vm-link").waitForExistence(timeout: 5), "a row opens to where its buttons lead")
         shot("\(pre)viewmap-row")
 
-        // the laptop's map beside this device's
+        // the laptop's map beside this device's. The open row scrolls the device picker off the top (train 12 run 3: the tap
+        // missed it and the find stayed on the iPad's map), so clear the find, scroll back up, then pick Laptop and find Home
+        search.tap()
+        search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5))
         let laptop = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Laptop'")).firstMatch
-        XCTAssertTrue(laptop.waitForExistence(timeout: 5), "the Laptop choice")
+        var ups = 0
+        // the map's own list (the iPad's sidebar is a list too), dragged held from its middle, never a whole-app swipe (ci-lessons Dec 8)
+        let map = app.collectionViews.containing(NSPredicate(format: "identifier BEGINSWITH 'vm-row'")).firstMatch
+        while !(laptop.exists && laptop.isHittable) && ups < 8 {
+            let from = map.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)), to = map.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
+            from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3)
+            ups += 1
+        }
+        XCTAssertTrue(laptop.waitForExistence(timeout: 5) && laptop.isHittable, "the Laptop choice")
         laptop.tap()
         search.tap()
-        search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 5) + "Home")
+        search.typeText("Home")
         XCTAssertTrue(el("vm-row-place/home").waitForExistence(timeout: 5), "the laptop's screens")
         shot("\(pre)viewmap-laptop")
     }
