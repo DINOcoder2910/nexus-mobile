@@ -112,7 +112,7 @@ final class YourDayTests: XCTestCase {
             add.tap()
             let undo = el("confirm-undo")
             XCTAssertTrue(undo.waitForExistence(timeout: 15), "Add on To confirm offers no Undo")
-            // Undo stays 15 s from the add: on a slow simulator the waits below used it all up (train 8 run 5), so keep them short
+            // Undo stays 15 s from the add (45 under -NexusTest since train 12 run 8: a slow simulator used up 15 in trains 8 and 12)
             XCTAssertTrue(el(addSchoology).waitForNonExistence(timeout: 5), "Add left the Schoology row in To confirm")
             shot("your-day-confirm-added-\(mode)")
             undo.tap()
@@ -149,7 +149,8 @@ final class YourDayTests: XCTestCase {
         el("exam-felt-okay").tap()
         let ask = el("finals-ask")
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: ask)
-        waitForExpectations(timeout: 15)
+        // 30: on train 12 run 8's slow simulator each check took ~4 s and the core's examSat queued behind Today's reads
+        waitForExpectations(timeout: 30)
         sidebar("Home")
         XCTAssertTrue(el("paper-day").waitForExistence(timeout: 15), "Home has no paper day card")
         sleep(1)

@@ -226,8 +226,10 @@ final class DayLibrary {
                 for c in v["changes"]?.array ?? [] { if let s = c["change"]?.string { ids.append(s) } }
                 let stamp = UUID()
                 radarAdded = RadarAdded(stamp: stamp, title: title, changes: ids)
+                // 15 s for him; 45 under the UI tests, where a slow simulator spends ~4 s on each check before Undo is pressed
+                let keep: Double = ProcessInfo.processInfo.arguments.contains(where: { $0.hasPrefix("-NexusTest") }) ? 45 : 15
                 Task {
-                    try? await Task.sleep(for: .seconds(15))
+                    try? await Task.sleep(for: .seconds(keep))
                     if self.radarAdded?.stamp == stamp { self.radarAdded = nil }
                 }
             }

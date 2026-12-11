@@ -258,7 +258,8 @@ final class ExtrasPhoneTests: ExtrasTests {
         XCTAssertEqual(app.keyboards.count, 0, "the keyboard came up with Insert's sheet")
         // Insert space: the sheet goes and the pill shows the tool picked
         if up { space.tap() }
-        XCTAssertTrue(gone(sheet), "Insert space didn't close the sheet")
+        // a slow simulator spends ~4 s on one existence check, so 5 s saw the sheet once mid-close (train 12 run 8)
+        XCTAssertTrue(gone(sheet, 12), "Insert space didn't close the sheet")
         XCTAssertTrue(app.buttons["phone-tool-space"].firstMatch.waitForExistence(timeout: 5), "Insert space isn't picked in the pill")
         sleep(1)
         XCTAssertTrue(plus.isHittable, "+ went off the pill's edge with Insert space's button in it")
