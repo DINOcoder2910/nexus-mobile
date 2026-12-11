@@ -385,6 +385,10 @@ struct RootView: View {
             TestHooks.run(store)
             RecordingDemo.atStart(store)
             RecordingService.shared.resume()
+            // papers from photos: how far Claude got, in Running now (Common/PaperJobsWatch.swift; a task of its own, not another
+            // modifier on this long chain)
+            let papers = Task { await PaperJobsWatch.run(store) }
+            defer { papers.cancel() }
             // Another writer (sync, the Files app) can change the folder at any time: look every few seconds while open,
             // and tell the other stores (and sync) what changed.
             while !Task.isCancelled {

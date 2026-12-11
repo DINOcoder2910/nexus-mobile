@@ -20,6 +20,8 @@ enum SortIt {
         var problem: String?
         /// Claude sorted it (false: kept in the Brain only, or not even that)
         var sorted = false
+        /// Claude said they are a paper's photos: they all went to the question bank (`more` with them)
+        var papers = false
         /// each filed part as the backend says it (kind, title, where, item: its plan item), and Claude's plan as filed (Move it)
         var done: [JSONValue] = []
         var plan: JSONValue?
@@ -66,10 +68,11 @@ enum SortIt {
     }
 
     /// File a plan (the backend's captureApply) and say what came of it.
-    static func apply(id: String?, plan: String, folder: URL, recording: String?) async throws -> Outcome {
+    static func apply(id: String?, plan: String, folder: URL, recording: String?, photos: [JSONValue] = []) async throws -> Outcome {
         var a: [(String, JSONValue)] = [("plan", .string(plan))]
         if let id { a.append(("id", .string(id))) }
         if let recording { a.append(("recording", .string(recording))) }
+        if !photos.isEmpty { a.append(("photos", .array(photos))) }
         let args = a
         let r = try await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call("captureApply", args, folder: folder) }.value
         var out = Outcome()
@@ -78,6 +81,7 @@ enum SortIt {
         out.done = r["done"]?.array ?? []
         out.filed = out.done.map(Self.line)
         out.undo = r["undo"]
+        out.papers = out.done.contains { $0["kind"]?.string == "papers" }
         out.rest = r["rest"]?.string ?? ""
         out.plan = r["plan"]
         out.sorted = true
@@ -107,7 +111,9 @@ enum SortIt {
     /// Keep it in the Brain, let Claude sort it, file each part; the photo always stays in the Brain.
     /// The one sorter (Dec 10, flow map pick 7): the Capture box, Say it (SayItSheet) and Siri all come through here. `wait`: how
     /// many seconds Claude gets (Siri's Add to Nexus can't wait three minutes). `demo`: the UI check's plan (-NexusClaudeDemo).
-    static func run(words: String, photo: UIImage?, voice: Bool, folder: URL, recording: String? = nil, wait: Int = 180, demo: String? = nil) async -> Outcome {
+    /// `more`: the photos after the first (a paper's pages): Claude sees the first and knows how many came; they go with it only to
+    /// the question bank (papers from photos), so the caller keeps them elsewhere otherwise.
+    static func run(words: String, photo: UIImage?, more: [UIImage] = [], voice: Bool, folder: URL, recording: String? = nil, wait: Int = 180, demo: String? = nil) async -> Outcome {
         var out = Outcome()
         var keep: [(String, JSONValue)] = [("from", .string(Device.isPhone ? "iphone" : "ipad"))]
         if !words.isEmpty { keep.append(("text", .string(words))) }
@@ -129,8 +135,9 @@ enum SortIt {
         let keptLine = "Kept: \(kept["title"]?.string ?? "in your Brain")"
         do {
             let plan: String
-            if ClaudeDemo.active, let demo { plan = demo } else { plan = try await Self.plan(id: id, words: words, folder: folder, recording: recording, wait: wait) }
-            out = try await apply(id: id, plan: plan, folder: folder, recording: recording)
+            if ClaudeDemo.active, let demo { plan = demo } else { plan = try await Self.plan(id: id, words: words, folder: folder, recording: recording, more: more.count, wait: wait) }
+            let photos: [JSONValue] = more.compactMap { jpeg($0) }.map { .object([("name", .string("Photo")), ("data", .string($0.base64EncodedString()))]) }
+            out = try await apply(id: id, plan: plan, folder: folder, recording: recording, photos: photos)
             if out.filed.isEmpty { out.filed = [keptLine] }
         } catch {
             out.filed = [keptLine]
@@ -140,8 +147,8 @@ enum SortIt {
     }
 
     /// Claude's plan for the kept thing: the backend's captureSort job, asked after every second until it is done.
-    /// `fix`, `did`: Not what I meant (what he says it should be, and what it did the first time).
-    static func plan(id: String, words: String, folder: URL, recording: String? = nil, wait: Int = 180, fix: String? = nil, did: String? = nil) async throws -> String {
+    /// `more`: how many more photos came with it; `fix`, `did`: Not what I meant (what he says it should be, and what it did the first time).
+    static func plan(id: String, words: String, folder: URL, recording: String? = nil, more: Int = 0, wait: Int = 180, fix: String? = nil, did: String? = nil) async throws -> String {
         if ClaudeDemo.active {
             // (sorted again: what he said becomes an idea, so the UI test sees the second sort)
             if let fix {
@@ -156,6 +163,7 @@ enum SortIt {
         var ask: [(String, JSONValue)] = [("id", .string(id))]
         if let recording { ask.append(("recording", .string(recording))) }
         if let fix { ask.append(("fix", .string(fix))); ask.append(("did", .string(did ?? ""))) }
+        if more > 0 { ask.append(("more", .number(Double(more)))) }
         let sortArgs = ask
         let started = try await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call("captureSort", sortArgs, folder: folder) }.value
         guard let job = started["job"] else { return started["text"]?.string ?? "" }
@@ -174,6 +182,7 @@ enum SortIt {
         if line.hasPrefix("Event") { return "calendar" }
         if line.hasPrefix("For Claude") { return "sparkles" }
         if line.hasPrefix("Kept with") { return "waveform" }
+        if line.contains("question bank") { return "graduationcap" }
         if line.hasPrefix("Kept") { return "brain" }
         return "folder"
     }
@@ -191,6 +200,7 @@ enum SortIt {
         case "build": return "For Claude Code: \(title)"
         case "meeting": return "Kept with \(place)"
         case "do": return place.isEmpty ? "Done: \(title)" : "Done: \(title) (\(place))"
+        case "papers": return "\(title) for \(place): Claude sorts them (Running now shows how far)"
         default: return "Kept: \(title)"
         }
     }
