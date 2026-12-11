@@ -1,4 +1,4 @@
-// covers: Sources/Screens/{ViewMapView,ViewMapPicture,GuideView}.swift, Sources/Ideas/AtlasView.swift, Resources/Tools/guide/viewmap*.json, tools/viewmap/**
+// covers: Sources/Screens/{ViewMapView,ViewMapPicture,GuideView}.swift, Sources/Ideas/AtlasView.swift, Resources/Tools/guide/viewmap*.json, tools/viewmap/**, NC/MapStatus.swift
 import XCTest
 
 /// How Nexus works › View map (Dec 10 2026, the laptop's View map tab): every screen with the presses to it and its path, a row
