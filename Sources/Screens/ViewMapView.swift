@@ -178,7 +178,12 @@ struct ViewMapView: View {
     }
 
     var body: some View {
-        Group {
+        // the look, the device and the filter stay pinned above the map, so a row opened far down never scrolls them away
+        // (train 12 runs 3 to 5: the Laptop choice scrolled off with the list and no drag brought it back for the test)
+        VStack(spacing: 0) {
+            controls
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
             if look == "pic" { pictureBody } else { listBody }
         }
         .searchable(text: $find, placement: .navigationBarDrawer(displayMode: .always), prompt: "Find a screen or button")
@@ -199,23 +204,25 @@ struct ViewMapView: View {
         .accessibilityIdentifier("vm-look")
     }
 
+    private var controls: some View {
+        VStack(spacing: 8) {
+            lookPicker
+            Picker("Device", selection: $device) {
+                ForEach(["ipad", "iphone", "laptop"], id: \.self) { d in Text("\(Self.deviceNames[d] ?? d) \(Self.maps[d]?.count ?? 0)").tag(d) }
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("vm-device")
+            Picker("Show", selection: $show) {
+                ForEach(Show.allCases) { s in Text(s.rawValue).tag(s) }
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("vm-show")
+        }
+    }
+
     private var pictureBody: some View {
         let ids: Set<String> = Set(shown.map { $0.id })
         return VStack(alignment: .leading, spacing: 8) {
-            VStack(spacing: 8) {
-                lookPicker
-                Picker("Device", selection: $device) {
-                    ForEach(["ipad", "iphone", "laptop"], id: \.self) { d in Text("\(Self.deviceNames[d] ?? d) \(Self.maps[d]?.count ?? 0)").tag(d) }
-                }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("vm-device")
-                Picker("Show", selection: $show) {
-                    ForEach(Show.allCases) { s in Text(s.rawValue).tag(s) }
-                }
-                .pickerStyle(.segmented)
-                .accessibilityIdentifier("vm-show")
-            }
-            .padding(.horizontal, 14)
             ViewMapPicture(list: list, device: device, match: { s in ids.contains(s.id) }, toList: { id in
                 show = .all
                 find = ""
@@ -225,26 +232,14 @@ struct ViewMapView: View {
             })
             .id(device)
         }
-        .padding(.top, 6)
     }
 
     private var listBody: some View {
         ScrollViewReader { proxy in
             List {
                 Section {
-                    lookPicker
                     Text("Every screen, the presses it takes from the \(device == "iphone" ? "tab bar" : "sidebar"), what is inside it and where its buttons go. Made from Nexus's own code, so new screens show up by themselves.")
                         .font(.nx(.subheadline)).foregroundStyle(.secondary)
-                    Picker("Device", selection: $device) {
-                        ForEach(["ipad", "iphone", "laptop"], id: \.self) { d in Text("\(Self.deviceNames[d] ?? d) \(Self.maps[d]?.count ?? 0)").tag(d) }
-                    }
-                    .pickerStyle(.segmented)
-                    .accessibilityIdentifier("vm-device")
-                    Picker("Show", selection: $show) {
-                        ForEach(Show.allCases) { s in Text(s.rawValue).tag(s) }
-                    }
-                    .pickerStyle(.segmented)
-                    .accessibilityIdentifier("vm-show")
                     Text(summary)
                         .font(.nx(.footnote)).foregroundStyle(.secondary)
                         .accessibilityIdentifier("vm-sum")

@@ -83,25 +83,12 @@ final class ViewMapTests: XCTestCase {
         XCTAssertTrue(el("vm-link").waitForExistence(timeout: 5), "a row opens to where its buttons lead")
         shot("\(pre)viewmap-row")
 
-        // the laptop's map beside this device's. The open row scrolls the device picker off the top (train 12 run 3: the tap
-        // missed it and the find stayed on the iPad's map), so clear the find, scroll back up, then pick Laptop and find Home
+        // the laptop's map beside this device's: the device choice is pinned above the list (train 12 runs 3 to 5 lost it when an
+        // open row scrolled it away), so no scrolling; clear the find whole first
         search.tap()
-        // train 12 run 4: five deletes left part of the word, the find matched nothing and the list had no vm-row to hold:
-        // clear it whole
         let clear = search.buttons["Clear text"].firstMatch
         if clear.exists { clear.tap() } else { search.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 20)) }
         let laptop = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Laptop'")).firstMatch
-        var ups = 0
-        // the map's own list (the iPad's sidebar is a list too), dragged held from its middle, never a whole-app swipe (ci-lessons Dec 8)
-        let rows = app.collectionViews.containing(NSPredicate(format: "identifier BEGINSWITH 'vm-row'")).firstMatch
-        // no row built (an empty find): the right-most list, which is the map's (the sidebar's is on the left)
-        let map = rows.waitForExistence(timeout: 3) ? rows
-            : (app.collectionViews.allElementsBoundByIndex.max(by: { $0.frame.minX < $1.frame.minX }) ?? app.collectionViews.firstMatch)
-        while !(laptop.exists && laptop.isHittable) && ups < 8 {
-            let from = map.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)), to = map.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55))
-            from.press(forDuration: 0.1, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.3)
-            ups += 1
-        }
         XCTAssertTrue(laptop.waitForExistence(timeout: 5) && laptop.isHittable, "the Laptop choice")
         laptop.tap()
         search.tap()
