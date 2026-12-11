@@ -615,7 +615,7 @@ struct UnitDetailView: View {
                     Text("No sheet is linked to this unit yet. Sheets link by their unit folder, the codes in their names and the topics in their titles.")
                         .font(.nx(.callout)).foregroundStyle(.secondary)
                 } else {
-                    ForEach(list) { sh in SheetRow(sheet: sh, root: store.folder, onUnit: nil) { PdfOpen.route($0, root: store.folder, pdf: $pdf, preview: $preview) } }
+                    ForEach(list) { sh in SheetRow(sheet: sh, root: store.folder, onUnit: nil, workstreamId: workstreamId) { PdfOpen.route($0, root: store.folder, pdf: $pdf, preview: $preview) } }
                 }
             } header: {
                 SectionTitle(title: "Sheets", count: list.count)
