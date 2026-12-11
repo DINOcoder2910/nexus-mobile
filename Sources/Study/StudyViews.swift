@@ -50,6 +50,7 @@ struct StudyHome: View {
             Section {
                 ExamsRow()
                 CoursesRow()
+                LibraryRow()
             }
         }
         .listStyle(.insetGrouped)

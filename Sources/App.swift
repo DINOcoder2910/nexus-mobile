@@ -226,6 +226,9 @@ enum Screen: Hashable {
     case history
     /// Money › What to do now: every money stream, its next step, captures to weigh (Sources/Money; backend money.rs)
     case money
+    /// Research library: papers and sources for an IA, the EE or a paper, cited in APA, MLA or BibTeX (Sources/Study/LibraryView.swift;
+    /// backend papers.rs, papers/library.json)
+    case library
     /// A class's Learn (Sources/Learn) at a place: "" the course map, "unit:<code>" a unit's lessons, a lesson's id (Go anywhere's lessons)
     case learn(String, String)
     /// Notifications: the focus mode and the modes, Claude's sweep and what Claude did on its own, with Undo (Sources/Notices)
@@ -737,6 +740,7 @@ struct RootView: View {
         case .notices: return "Notifications (focus modes, Claude's sweep and what Claude did on its own: focus/, claude/did, claude/sweep)"
         case .history: return "History (what you, Claude and Nexus updates changed, with Undo: actions/, claude/duet/)"
         case .money: return "Money (what to do now, every money stream, Money ideas streams.yaml)"
+        case .library: return "Research library (papers and sources, papers/library.json)"
         case .learn(let id, let at): return (store.workstream(id).map { "\($0.name)'s Learn course" } ?? id) + (at.isEmpty ? "" : ", at \(at)")
         case .launcher: return "Go (the launch grid)"
         }
@@ -888,6 +892,7 @@ struct RootView: View {
             case .notices: NoticesScreen()
             case .history: ActionsView()
             case .money: MoneyView()
+            case .library: LibraryView()
             case .learn(let id, let at):
                 if let w = store.workstream(id) { LearnView(workstream: w, at: at) } else { ContentUnavailableView("No such class", systemImage: "graduationcap") }
             case .launcher: PhoneLauncher(open: go)

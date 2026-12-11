@@ -10,7 +10,8 @@ struct SettingsView: View {
     @AppStorage(Days.dayStartKey) private var dayStart = 4
     @State private var find = ""
 
-    /// the words each section answers to, for the find field (as the laptop's Settings find): every word typed must be among them
+    /// the words each section answers to, for the find field (as the laptop's Settings find): every word typed must be among them.
+    /// Each section's words differ, so a section is found by its words in `all`
     private enum W {
         static let folder = "data folder files workstreams tasks sample read"
         static let shortcuts = "shortcuts keys keyboard gestures conflicts"
@@ -33,9 +34,10 @@ struct SettingsView: View {
         static let smarthome = "smart home lights light wipro tuya smart life alexa echo wake-up wake schedule bulb"
         static let all = [actions, smarthome, folder, shortcuts, notes, sync, laptop, calendar, reminders, share, claude, duet, usage, chat, tutor, recordings, live, widgets, about]
     }
+    /// a section shows when every word typed is among its words; with none matching as written, one typo off (SettingsFind)
     private func shows(_ words: String) -> Bool {
-        let q = find.lowercased().split(separator: " ")
-        return q.allSatisfy { words.contains($0) }
+        guard let i = W.all.firstIndex(of: words) else { return true }
+        return SettingsFind.shown(find, W.all)[i]
     }
 
     var body: some View {

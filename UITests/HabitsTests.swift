@@ -189,6 +189,16 @@ extension HabitsPadTests {
         reach(card, inside: "review-sum", "the report card has no Habits and sleep")
         XCTAssertTrue(card.staticTexts["Stretch"].firstMatch.waitForExistence(timeout: 5), "the report card doesn't list the habit")
         shot("report-card")
+        // Time and grade: study time over 4 weeks beside each grade forecast (weekCard payoff, the laptop's 7oijl0)
+        // (it shows once a subject has a forecast: sample data whose mastery gives none leaves it out, so a shot only when there)
+        let pay = el("rc-payoff")
+        if pay.waitForExistence(timeout: 8) {
+            reach(pay, inside: "review-sum", "Time and grade isn't on screen")
+            XCTAssertTrue(pay.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Forecast")).firstMatch.waitForExistence(timeout: 5), "Time and grade shows no forecast")
+            shot("report-card-payoff")
+        } else {
+            print("UINOTE the report card has no Time and grade on this sample data (no forecast)")
+        }
         el("review-done-button").tap()
 
         let undo = app.buttons["checkin-undo"].firstMatch

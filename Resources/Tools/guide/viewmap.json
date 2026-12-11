@@ -578,6 +578,10 @@
       "label": ""
      },
      {
+      "to": "screen/library",
+      "label": ""
+     },
+     {
       "to": "page/SheetsBrowser",
       "label": "Sheets Browser"
      },
@@ -612,6 +616,10 @@
      {
       "to": "screen/studyUnit",
       "label": "forecast-move"
+     },
+     {
+      "to": "page/PaperPage",
+      "label": "Paper"
      },
      {
       "to": "page/ChemToolScreen",
@@ -1882,6 +1890,31 @@
     ],
     "files": [
      "Sources/Money/MoneyView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/library",
+    "label": "Library",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Study",
+     "Library"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/PaperPage",
+      "label": "Paper"
+     }
+    ],
+    "from": [
+     "screen/study"
+    ],
+    "files": [
+     "Sources/Study/LibraryView.swift"
     ],
     "goAnywhere": true
    },
@@ -3175,6 +3208,25 @@
     ],
     "files": [
      "Sources/Study/AllPapersView.swift"
+    ]
+   },
+   {
+    "id": "page/PaperPage",
+    "label": "Study › Paper",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Study",
+     "Paper"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/library",
+     "screen/study"
+    ],
+    "files": [
+     "Sources/Study/LibraryView.swift"
     ]
    },
    {
@@ -5144,6 +5196,10 @@
       "label": ""
      },
      {
+      "to": "screen/library",
+      "label": ""
+     },
+     {
       "to": "page/SheetsBrowser",
       "label": "Sheets Browser"
      },
@@ -5178,6 +5234,10 @@
      {
       "to": "screen/studyUnit",
       "label": "forecast-move"
+     },
+     {
+      "to": "page/PaperPage",
+      "label": "Paper"
      },
      {
       "to": "page/ChemToolScreen",
@@ -6464,6 +6524,31 @@
     ],
     "files": [
      "Sources/Money/MoneyView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/library",
+    "label": "Library",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Library"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/PaperPage",
+      "label": "Paper"
+     }
+    ],
+    "from": [
+     "screen/study"
+    ],
+    "files": [
+     "Sources/Study/LibraryView.swift"
     ],
     "goAnywhere": true
    },
@@ -7765,6 +7850,25 @@
     ],
     "files": [
      "Sources/Study/AllPapersView.swift"
+    ]
+   },
+   {
+    "id": "page/PaperPage",
+    "label": "Study › Paper",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Paper"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/library",
+     "screen/study"
+    ],
+    "files": [
+     "Sources/Study/LibraryView.swift"
     ]
    },
    {
