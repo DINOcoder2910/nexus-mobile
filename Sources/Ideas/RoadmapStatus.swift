@@ -11,48 +11,58 @@ struct RoadmapStatus: View {
     let show: (String) -> Void
     // (folded each time the screen opens: an open Status kept from before would push Roadmap down past the first screen)
     @State private var open = false
+    /// false: its rows go inside Roadmap's own first section, under Roadmap's line (the iPhone, RoadmapSections), so that line stays
+    /// on the first screen; true: a section of its own (when Roadmap has no open asks to head)
+    var ownSection = true
 
     var body: some View {
         let v = AskStatus.view(items, today: Days.today())
         if !v.line.isEmpty {
-            Section {
-                Button { withAnimation(Kit.snap) { open.toggle() } } label: {
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Circle().fill(Self.tint(v.tone)).frame(width: 9, height: 9)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Status").font(.nx(.headline)).foregroundStyle(.primary)
-                            Text(v.line).font(.nx(.callout)).foregroundStyle(.secondary).multilineTextAlignment(.leading)
-                        }
-                        Spacer(minLength: 0)
-                        Image(systemName: open ? "chevron.down" : "chevron.right").font(.nx(.footnote)).foregroundStyle(.tertiary)
-                    }
-                    .contentShape(Rectangle())
+            if ownSection {
+                Section { rows(v) } footer: { if open { Text(Self.from) } }
+            } else {
+                rows(v)
+                if open { Text(Self.from).font(.nx(.footnote)).foregroundStyle(.secondary) }
+            }
+        }
+    }
+
+    static let from = "From Roadmap: the threads and the ship queue keep each ask's step current. No Claude involved."
+
+    @ViewBuilder private func rows(_ v: AskStatus.Reply) -> some View {
+        Button { withAnimation(Kit.snap) { open.toggle() } } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Circle().fill(Self.tint(v.tone)).frame(width: 9, height: 9)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Status").font(.nx(.headline)).foregroundStyle(.primary)
+                    Text(v.line).font(.nx(.callout)).foregroundStyle(.secondary).multilineTextAlignment(.leading)
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("roadmap.status")
-                if open {
-                    ForEach(v.sections) { s in
-                        Text(s.title.uppercased()).font(.nx(.caption, .semibold)).foregroundStyle(.secondary).padding(.top, 4)
-                            .accessibilityIdentifier("roadmap.status.sec.\(s.key)")
-                        ForEach(s.items) { r in
-                            Button { show(r.id) } label: {
-                                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                                    Circle().fill(Self.tint(r.tone)).frame(width: 7, height: 7)
-                                    VStack(alignment: .leading, spacing: 2) {
-                                        Text(r.text).foregroundStyle(.primary)
-                                        if !r.sub.isEmpty { Text(r.sub).font(.nx(.footnote)).foregroundStyle(.secondary) }
-                                    }
-                                    Spacer(minLength: 0)
-                                }
-                                .contentShape(Rectangle())
+                Spacer(minLength: 0)
+                Image(systemName: open ? "chevron.down" : "chevron.right").font(.nx(.footnote)).foregroundStyle(.tertiary)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("roadmap.status")
+        if open {
+            ForEach(v.sections) { s in
+                Text(s.title.uppercased()).font(.nx(.caption, .semibold)).foregroundStyle(.secondary).padding(.top, 4)
+                    .accessibilityIdentifier("roadmap.status.sec.\(s.key)")
+                ForEach(s.items) { r in
+                    Button { show(r.id) } label: {
+                        HStack(alignment: .firstTextBaseline, spacing: 10) {
+                            Circle().fill(Self.tint(r.tone)).frame(width: 7, height: 7)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(r.text).foregroundStyle(.primary)
+                                if !r.sub.isEmpty { Text(r.sub).font(.nx(.footnote)).foregroundStyle(.secondary) }
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("roadmap.status.row.\(r.id)")
+                            Spacer(minLength: 0)
                         }
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("roadmap.status.row.\(r.id)")
                 }
-            } footer: {
-                if open { Text("From Roadmap: the threads and the ship queue keep each ask's step current. No Claude involved.") }
             }
         }
     }

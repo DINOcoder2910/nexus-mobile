@@ -9,6 +9,9 @@ import NexusCore
 struct RoadmapSections: View {
     let model: IdeasModel
     let asks: [Idea]
+    /// Status (the iPhone and a narrow iPad): its row stands under Roadmap's line, in the same section, so the line stays on the
+    /// first screen (train 12: a Status section above it pushed the line off the iPhone's first screen)
+    var status: RoadmapStatus? = nil
     @State private var answers: [String: String] = [:]
     @State private var parkedOpen = false
     @State private var whatsNew = false
@@ -25,9 +28,13 @@ struct RoadmapSections: View {
                     .buttonStyle(.borderless)
                     .accessibilityIdentifier("roadmap-whats-new")
                     .sheet(isPresented: $whatsNew, onDismiss: { WhatsNew.shared.seen() }) { NavigationStack { WhatsNewView(closes: true) } }
+                if let status { status }
             } header: {
                 Label("Roadmap: everything you asked for", systemImage: "map").font(.nx(.headline)).foregroundStyle(.primary)
             }
+        } else if let status {
+            // nothing open to head (only landed today, say): Status stands as a section of its own
+            RoadmapStatus(items: status.items, show: status.show)
         }
         ForEach(secs) { s in
             Section {

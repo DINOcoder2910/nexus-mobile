@@ -325,9 +325,11 @@ final class IdeasPhoneTests: XCTestCase {
         XCTAssertEqual(line.label, "6 open asks: 1 waits on you, 2 with nobody on them, 1 ready to ship")
         let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = "roadmap-phone"; a.lifetime = .keepAlways; add(a)
         print("UISTEP \(Date().timeIntervalSince1970) roadmap-phone")
-        // Status above it, opened: the same sections as the laptop's
+        // Status under Roadmap's line, folded, then opened: the same sections as the laptop's (under, not above: a Status row
+        // above the line pushed the line off the iPhone's first screen, train 12 run 3)
         let status = app.buttons["roadmap.status"].firstMatch
-        XCTAssertTrue(status.waitForExistence(timeout: 5), "no Status at the top")
+        XCTAssertTrue(status.waitForExistence(timeout: 5), "no Status under Roadmap's line")
+        if !status.isHittable { app.collectionViews.firstMatch.swipeUp() }
         status.tap()
         XCTAssertTrue(app.descendants(matching: .any)["roadmap.status.sec.queued"].firstMatch.waitForExistence(timeout: 5), "Status didn't open")
         let s = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); s.name = "roadmap-status-phone"; s.lifetime = .keepAlways; add(s)

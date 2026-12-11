@@ -4,8 +4,8 @@ import NexusCore
 /// The Ideas screen (the sidebar's Ideas row; on the iPhone in More): add an idea (type or dictate), Claude sorts the new ones into
 /// topics, and on each idea Claude or Me. The laptop shows the same file on its Customize screen (nexus docs/guide.md "Ideas").
 /// Its Atlas tab (AtlasView) is the daily run's map of Nexus, findings and ideas for improving it, each one an Add to Ideas away.
-/// At the top, Status (RoadmapStatus: Roadmap read as a status reply) and Roadmap (RoadmapSections): the user's asks by where they
-/// stand, as on the laptop.
+/// At the top, Roadmap (RoadmapSections): the user's asks by where they stand, as on the laptop, with Status (RoadmapStatus: Roadmap
+/// read as a status reply) folded under Roadmap's line; a wide iPad has Status in the column beside instead (RoadmapSide).
 struct IdeasView: View {
     @Environment(NexusStore.self) private var store
     @State private var model = IdeasModel()
@@ -107,9 +107,10 @@ struct IdeasView: View {
                 }
                 if let e = model.error { Text(e).font(.nx(.callout)).foregroundStyle(Theme.late) }
             }
-            if find.isEmpty && !wide { RoadmapStatus(items: model.items) { store.ideaFocus = $0 } }
             SuggestionsSection(model: model, items: shown)
-            RoadmapSections(model: model, asks: shown)
+            // Status under Roadmap's line (a wide iPad has it in the column beside instead, RoadmapSide)
+            RoadmapSections(model: model, asks: shown,
+                            status: find.isEmpty && !wide ? RoadmapStatus(items: model.items, show: { store.ideaFocus = $0 }, ownSection: false) : nil)
             if !g.waiting.isEmpty {
                 Section { ForEach(g.waiting) { x in row(x, repeats: []) } } header: { Text("New · \(g.waiting.count)").foregroundStyle(Theme.accent) }
             }
