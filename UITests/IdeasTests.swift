@@ -320,8 +320,17 @@ final class IdeasPhoneTests: XCTestCase {
         }
         XCTAssertTrue(row.exists, "no Ideas tile on Go")
         row.tap()
+        // Roadmap heads the asks, below the add box, the sort row and Suggested: on the iPhone that can be just past the first
+        // screen, where a List makes no rows (train 12 run 4), so drag the list a little at a time until its line is there
         let line = app.staticTexts["roadmap.line"].firstMatch
-        XCTAssertTrue(line.waitForExistence(timeout: 15), "no Roadmap at the top")
+        let list = app.collectionViews.firstMatch
+        XCTAssertTrue(list.waitForExistence(timeout: 15), "Ideas didn't open")
+        var pulls = 0
+        while !line.waitForExistence(timeout: pulls == 0 ? 8 : 2) && pulls < 5 {
+            list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)))
+            pulls += 1
+        }
+        XCTAssertTrue(line.exists, "no Roadmap at the top")
         XCTAssertEqual(line.label, "6 open asks: 1 waits on you, 2 with nobody on them, 1 ready to ship")
         let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); a.name = "roadmap-phone"; a.lifetime = .keepAlways; add(a)
         print("UISTEP \(Date().timeIntervalSince1970) roadmap-phone")
