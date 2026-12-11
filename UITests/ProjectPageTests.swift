@@ -1,4 +1,4 @@
-// covers: Sources/Screens/{ProjectPart,NotebookEntrySheet}.swift, NC/{Projects,ProjectNotebook}.swift, Sources/Time/TimeTracker.swift, Sources/Common/UndoBar.swift
+// covers: Sources/Screens/{ProjectPart,ProjectLinkCard,NotebookEntrySheet}.swift, NC/{Projects,ProjectNotebook}.swift, Sources/Time/TimeTracker.swift, Sources/Common/UndoBar.swift
 import XCTest
 import UIKit
 
@@ -176,6 +176,22 @@ class ProjectPageTests: XCTestCase {
         } else {
             print("UINOTE no project messages: this core has no projMessages yet")
         }
+
+        // Link it with its own Claude (the laptop's ProjectLink): the words with its name, where they go, Copy
+        let link = el("project-link")
+        reveal(link)
+        XCTAssertTrue(link.exists, "no Link it with its own Claude card")
+        XCTAssertTrue(link.label.contains("Link it with its own Claude"), "not linked yet: \(link.label)")
+        let words = el("project-link-prompt")
+        reveal(words)
+        XCTAssertTrue(words.label.contains("This project is Nexus,"), "the words carry its name: \(words.label.prefix(80))")
+        XCTAssertTrue(el("project-link-where").label.contains("Project instructions"), "where they go")
+        let copy = el("project-link-copy")
+        reveal(copy)
+        shot("project-link")
+        copy.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Copied. Paste it")).firstMatch.waitForExistence(timeout: 5), "the toast says where to paste")
+        shot("project-link-copied")
 
         // answering: the note gets it, the question is ticked and leaves. The sample data can hold other questions (train 1
         // added "Should the iPad keep the laptop's order for Home?"), so ours is answered in its own row: the box under its
