@@ -152,6 +152,13 @@ final class YourDayTests: XCTestCase {
         XCTAssertTrue(el("paper-day").waitForExistence(timeout: 15), "Home has no paper day card")
         sleep(1)
         shot("paper-day-home")
+        // the card opens the exam's task, its room at the top (Dec 11 2026)
+        el("paper-day").tap()
+        XCTAssertTrue(el("panel-exam-room").waitForExistence(timeout: 8), "the exam's task has no room at the top")
+        XCTAssertEqual(el("panel-exam-room").value as? String, "Hall B", "the room on the task")
+        XCTAssertTrue(el("panel-exam-when").exists, "the exam's time on the task")
+        sleep(1)
+        shot("paper-day-task-room")
     }
 
     func testYourDayLight() { run(dark: false) }
