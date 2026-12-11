@@ -197,9 +197,6 @@ struct TasksView: View {
                 seg(shortFirst, "Shortest first") { shortFirst = !shortFirst }.accessibilityIdentifier("tasks-short")
             }
             .padding(3).background(Kit.rests, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            Button { tidy = true } label: { Label("Tidy up", systemImage: "sparkles").font(.nx(.subheadline)) }
-                .buttonStyle(.bordered).tint(Theme.accent)
-                .accessibilityIdentifier("tasks-tidy")
         }
         let findField = HStack(spacing: 6) {
             Image(systemName: "magnifyingglass").font(.system(size: 13)).foregroundStyle(Kit.faint)
@@ -210,9 +207,14 @@ struct TasksView: View {
         .background(Kit.rests, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
         let count = Text(shown == total ? "\(total) task\(total == 1 ? "" : "s")" : "\(shown) of \(total)")
             .font(.nx(.footnote)).foregroundStyle(Kit.faint).fixedSize()
+        // Tidy up sits with Find, not in the switches: there it made the row too wide for a portrait iPad, the switches spilled
+        // past the left edge and a tap on List missed (train 12 run 3, TasksLookTests)
+        let tidyButton = Button { tidy = true } label: { Label("Tidy up", systemImage: "sparkles").font(.nx(.subheadline)) }
+            .buttonStyle(.bordered).tint(Theme.accent).fixedSize()
+            .accessibilityIdentifier("tasks-tidy")
         return ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) { segs; Spacer(minLength: 8); findField.frame(width: 240); count }
-            VStack(alignment: .leading, spacing: 10) { segs; HStack(spacing: 10) { findField; count } }
+            HStack(spacing: 12) { segs; Spacer(minLength: 8); tidyButton; findField.frame(width: 240); count }
+            VStack(alignment: .leading, spacing: 10) { segs; HStack(spacing: 10) { findField; tidyButton; count } }
         }
     }
 
