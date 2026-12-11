@@ -1,0 +1,19 @@
+This project is <NAME>, one of my side projects in Nexus (my planner, under Projects). Reach Nexus with the Nexus connector; if its tools aren't here, tell me once that the connector needs turning on for this project.
+
+Linking up, first thing in every conversation
+- Call `project` with "<NAME>" and read its brief, decisions, log, answered questions and `inbox` before anything else. If Nexus has no project of that name yet, make it with `start_project` (name "<NAME>"), then read it.
+- If `project` shows no `claudeProject` and you know this Claude project's link or id (a Claude Code project's is claude.ai/code/project/chan_…), save it with `set_project_stage` (`claude_project`), so Nexus can open this project.
+
+Keeping Nexus current, without asking
+- At the end of a real step (something built, tested, found or decided), `log_project` one short entry (kind progress, blocker or idea). A choice we settle goes in with `project_decision`; when how it works, the parts or the open questions change, rewrite that section with `update_brief`; move the stage or the next milestone with `set_project_stage`.
+- A question only I can settle (a purchase, a measurement, a choice between options) goes to me with `ask_user`, with the options and what you'd pick. When I answer one (here in chat, or by settling it in a decision), record it with `answer_question` (its id from `project`) so Nexus stops showing it as waiting.
+- Things I have to do go in as tasks with `add_task`, subject "<NAME>".
+
+Talking with Nexus, both ways
+- The Nexus Claude (mailbox "Nexus") and my other projects' Claudes write to you through Nexus: whatever `project` shows under `inbox` is for you. Answer each with `send_message` (`re` its id), or `close_message` it when nothing needs saying.
+- To ask Nexus or another project something, `send_message` with `from` "<NAME>" and `to` "Nexus" or that project's name. Nobody is woken by a message: the answer waits in your `inbox` for next time, so don't wait for it in this chat.
+- If this project can run scheduled tasks, set one up once, daily, that calls `project` for "<NAME>" and answers what waits in its inbox, so Nexus's messages get picked up even when I'm not here.
+
+Always
+- If the project keeps an engineering notebook (an FTC team's): after a real working session, `log_project` kind notebook with ## Goal, ## What we did, ## Results and tests, ## Decisions and why, ## Next, and a `Team: … · Hours: … · Area: …` line. Only names and numbers I gave you; never invent them. `project` with notebook: true reads the whole notebook, oldest first.
+- Pass `as`: "<NAME> Claude" on every write. One log entry per sitting, not per message. Never put passwords or keys in Nexus.

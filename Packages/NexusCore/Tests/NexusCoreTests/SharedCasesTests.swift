@@ -27,7 +27,7 @@ final class SharedCasesTests: XCTestCase {
 
     /// Every rule folder is one this file runs (a new rule needs a runner here and in the laptop's dev/unit-shared.mjs).
     func testTheRules() {
-        XCTAssertEqual(dirs(shared), ["capture", "capture-kind", "capture-project", "day-order-file", "fsrs", "order", "recordings", "repeat", "status", "sync-transfers", "talk", "tutor"])
+        XCTAssertEqual(dirs(shared), ["capture", "capture-kind", "capture-project", "day-order-file", "fsrs", "order", "project-link", "recordings", "repeat", "status", "sync-transfers", "talk", "tutor"])
     }
 
     /// status/cases.json: Roadmap's rows read as a status reply (AskStatus.view; the laptop's askstatus.js). Each case's rows are
@@ -84,6 +84,25 @@ final class SharedCasesTests: XCTestCase {
         for x in c["speakable"]?.array ?? [] {
             let got = try backend.call("talkSpeakable", [("text", .string(x["text"]?.string ?? ""))], folder: root)
             XCTAssertEqual(canon(got["lines"] ?? .null), canon(x["expect"] ?? .null), "speakable")
+        }
+    }
+
+    /// project-link/: the words pasted into a project's own Claude (Projects.linkPrompt; the laptop's backend projects.rs reads
+    /// prompt.txt itself), its name filled in, and where a project's Claude lives.
+    func testProjectLink() throws {
+        let dir = shared.appendingPathComponent("project-link")
+        let words = try String(contentsOf: dir.appendingPathComponent("prompt.txt"), encoding: .utf8)
+        XCTAssertEqual(Projects.linkWords, words, "NexusCore's copy of the link prompt is the laptop's word for word")
+        let c = try cases("project-link")
+        XCTAssertEqual(c["newProject"]?.string, Projects.newProjectURL)
+        let names = c["prompt"]?.array ?? []
+        XCTAssertFalse(names.isEmpty)
+        for x in names {
+            let got = Projects.linkPrompt(x["name"]?.string ?? "")
+            XCTAssertEqual(got, words.replacingOccurrences(of: "<NAME>", with: x["as"]?.string ?? ""), "prompt for \(x["name"]?.string ?? "")")
+        }
+        for x in c["url"]?.array ?? [] {
+            XCTAssertEqual(Projects.claudeProjectURL(x["id"]?.string ?? ""), x["expect"]?.string)
         }
     }
 

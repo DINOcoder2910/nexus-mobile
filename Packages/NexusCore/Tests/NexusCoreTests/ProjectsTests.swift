@@ -9,6 +9,7 @@ final class ProjectsTests: XCTestCase {
         let s = Projects.standing(yaml)
         XCTAssertEqual(s, Projects.Standing(stage: "building", goal: "A box you drop papers into that scans and files them", next: "Feeder prototype", nextDue: "2026-12-13"))
         XCTAssertEqual(Projects.standing("id: x\nname: X\n"), Projects.Standing())
+        XCTAssertEqual(Projects.standing("id: x\nclaude_project: chan_01UFegjjtnBG9v7F7S9nZApE\n").claudeProject, "chan_01UFegjjtnBG9v7F7S9nZApE")
         XCTAssertEqual(Projects.standing("id: ftc\nname: FTC\nteam: Murtaza, Aisha\n").team, "Murtaza, Aisha")
     }
 

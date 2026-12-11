@@ -4,7 +4,7 @@ import NexusCore
 /// A side project's part of its subject page's overview (a workstream of kind `project`), as on the laptop (nexus
 /// desktop/src/screens/Project.tsx): where it stands (stage, goal, the next milestone), the questions its own Claude left for
 /// you, answered here (the answer goes in the question's note and it is ticked, as the laptop does it), and its log, the dated
-/// notes its Claude writes through the Nexus connector (NexusCore Projects).
+/// notes its Claude writes through the Nexus connector (NexusCore Projects). Its link with its own Claude project: ProjectLinkCard.
 struct ProjectPart: View {
     @Environment(NexusStore.self) private var store
     let workstream: Workstream
@@ -46,6 +46,7 @@ struct ProjectPart: View {
                 }
             }
             if !messages.isEmpty { messagesCard }
+            ProjectLinkCard(name: workstream.name, claudeProject: standing.claudeProject)
             logCard
         }
         .task(id: "\(workstream.id)|\(store.snapshot.loadedAt.timeIntervalSince1970)") { load() }
