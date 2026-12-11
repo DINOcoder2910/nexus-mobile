@@ -76,6 +76,8 @@ struct NoticesScreen: View {
                 Text("Claude on the G14 reads new mail and the WhatsApp chats you follow and does what it would have suggested. It never sends anything. Turn it off on the laptop, Notifications › Settings.")
             }
         }
+        // the list by name, for the tests to scroll it (the sidebar's list comes first in the tree on the iPad)
+        .accessibilityIdentifier("notices-list")
         .navigationTitle("Notifications")
         .task(id: store.snapshot.loadedAt) { await load() }
     }
