@@ -58,15 +58,16 @@ struct SayItSheet: View {
                 if let o = outcome {
                     Section {
                         if !o.say.isEmpty { Text(o.say).font(.nx(.callout)).foregroundStyle(Kit.muted) }
+                        // Undo first, over what was filed: under a long list it sat below the sheet's fold (train 12, Dec 11)
+                        if o.undo != nil && undone == nil {
+                            Button { Task { await takeBack() } } label: { Label("Undo all of it", systemImage: "arrow.uturn.backward") }
+                                .accessibilityIdentifier("sayit-undo")
+                        }
                         if undone == nil {
                             ForEach(o.filed, id: \.self) { a in
                                 Label(a, systemImage: SortIt.icon(a))
                                     .accessibilityIdentifier("sayit-added")
                             }
-                        }
-                        if o.undo != nil && undone == nil {
-                            Button { Task { await takeBack() } } label: { Label("Undo all of it", systemImage: "arrow.uturn.backward") }
-                                .accessibilityIdentifier("sayit-undo")
                         }
                         if let undone {
                             Text(undone).font(.nx(.callout)).foregroundStyle(Kit.muted).accessibilityIdentifier("sayit-undone")

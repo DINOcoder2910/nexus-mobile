@@ -37,6 +37,15 @@ class GoAnywherePadTests: XCTestCase {
 
     /// Opens the box (the iPad's magnifier or ⌘K; the iPhone's row on Subjects) and types the words.
     func open(_ words: String, key: Bool = false) {
+        // the box already open (after Clear): type into it; a tap on the button behind it would close it (train 12, Dec 11)
+        if field.exists {
+            if !words.isEmpty {
+                field.tap()
+                field.typeText(words)
+                sleep(1)
+            }
+            return
+        }
         if phone {
             // the iPhone's one box is Go's Find (Dec 10 2026; it was a row on Subjects)
             let tab = app.tabBars.buttons["Go"].firstMatch
