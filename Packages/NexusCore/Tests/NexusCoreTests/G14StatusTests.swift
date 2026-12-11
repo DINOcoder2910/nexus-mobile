@@ -56,6 +56,24 @@ final class G14StatusTests: XCTestCase {
         XCTAssertEqual(row(rows, "Scheduled: Nexus weekly check")?.tone, .warn)
     }
 
+    func testTheShipQueueBranchByBranch() throws {
+        let text = """
+        { "queue": { "running": true, "now": { "title": "Show what runs on the G14", "started": "\(iso(660))" }, "branches": [
+            { "name": "c8ghjr", "title": "Show what runs on the G14", "state": "running", "since": "\(iso(2400))", "first": false },
+            { "name": "mhig79", "title": "Econ examples open to full explanations", "state": "queued", "since": "\(iso(1500))", "first": true },
+            { "name": "w9dmk1", "title": "GitHub on project pages", "state": "queued", "since": "\(iso(5700))", "first": false },
+            { "name": "s7gu6k", "title": "Every action you took, with Undo", "state": "requeued", "since": "\(iso(900))", "first": false },
+            { "name": "a6qrvt", "title": "Screens live without a restart", "state": "failed", "since": "\(iso(12000))", "first": false, "why": "clash-code: desktop/src/state.ts" } ] } }
+        """
+        let rows = try XCTUnwrap(G14Status.queueRows(try JSONValue.parse(text), now: now))
+        XCTAssertEqual(rows.map(\.sub), ["Testing now · for 11 min", "Urgent: goes first · waiting 25 min", "Waiting its turn · waiting 1 h 35 min",
+                                         "Back in line after a fix · waiting 15 min", "Didn’t ship: back with its thread to fix · clash-code: desktop/src/state.ts"])
+        XCTAssertEqual(rows.map(\.tone), [.busy, .busy, .quiet, .quiet, .bad])
+        XCTAssertEqual(rows[1].text, "Econ examples open to full explanations")
+        XCTAssertNil(G14Status.queueRows(try machine(), now: now), "a hub that doesn't list branches: no section")
+        XCTAssertEqual(G14Status.queueRows(try JSONValue.parse(#"{ "queue": { "branches": [] } }"#), now: now), [])
+    }
+
     func testTheQueueStopped_Idle_AndAnOldHub() throws {
         XCTAssertEqual(row(G14Status.rows(try machine(running: false), now: now), "Ship queue")?.text, "Ship queue is not running")
         let idle = try XCTUnwrap(row(G14Status.rows(try machine(current: false), now: now), "Ship queue"))
