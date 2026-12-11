@@ -76,6 +76,11 @@ final class InstallExpiryPadTests: XCTestCase {
         XCTAssertTrue(notNow.waitForExistence(timeout: 5), "the reinstall card has no Not now")
         answerAlert()
         notNow.tap()
+        // a tap while Today is still settling can miss (train 12 run 3): press again once if the card stays
+        if XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: el("install-expiry"))], timeout: 4) != .completed, notNow.exists {
+            print("UINOTE the reinstall card stayed after Not now; pressing it again")
+            notNow.tap()
+        }
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: el("install-expiry"))
         waitForExpectations(timeout: 10)
         sidebar("Today")
@@ -159,6 +164,11 @@ final class InstallExpiryPhoneTests: XCTestCase {
         XCTAssertTrue(notNow.waitForExistence(timeout: 5), "the reinstall card has no Not now")
         answerAlert()
         notNow.tap()
+        // a tap while Today is still settling can miss (train 12 run 3): press again once if the card stays
+        if XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: el("install-expiry"))], timeout: 4) != .completed, notNow.exists {
+            print("UINOTE the reinstall card stayed after Not now; pressing it again")
+            notNow.tap()
+        }
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: el("install-expiry"))
         waitForExpectations(timeout: 10)
 

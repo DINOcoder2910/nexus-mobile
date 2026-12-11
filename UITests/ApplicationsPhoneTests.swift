@@ -27,9 +27,15 @@ final class ApplicationsPhoneTests: XCTestCase {
         let more = app.tabBars.buttons["Go"]
         XCTAssertTrue(more.waitForExistence(timeout: 15), "no Go tab")
         more.tap()
-        let row = app.buttons["Applications"].firstMatch
-        if !row.waitForExistence(timeout: 3) { app.swipeUp() }
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "More has no Applications")
+        // Go's grid makes its tiles as they scroll near: drag up until the Applications tile is there
+        let row = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", "sidebar-Applications", "Applications")).firstMatch
+        _ = app.buttons["launch-search"].waitForExistence(timeout: 10)
+        var swipes = 0
+        while !(row.exists && row.isHittable) && swipes < 8 {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)))
+            swipes += 1
+        }
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "Go has no Applications tile")
         row.tap()
 
         // the tracker

@@ -212,8 +212,16 @@ final class YourDayPhoneTests: XCTestCase {
         let more = app.tabBars.buttons["Go"]
         XCTAssertTrue(more.waitForExistence(timeout: 10), "no Go tab")
         more.tap()
-        let home = app.buttons["Home"].firstMatch
-        XCTAssertTrue(home.waitForExistence(timeout: 10), "More has no Home")
+        // Go's grid makes its tiles as they scroll near (Home is in its last group): drag up until it is there
+        let home = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", "sidebar-Home", "Home")).firstMatch
+        let row = home
+        _ = app.buttons["launch-search"].waitForExistence(timeout: 10)
+        var swipes = 0
+        while !(row.exists && row.isHittable) && swipes < 8 {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)))
+            swipes += 1
+        }
+        XCTAssertTrue(home.waitForExistence(timeout: 5), "Go has no Home tile")
         home.tap()
         let add = el("confirm-add-schoology|chemistry-hl|801")
         XCTAssertTrue(add.waitForExistence(timeout: 15), "the iPhone's Needs you has no To confirm row")
