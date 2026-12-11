@@ -364,17 +364,18 @@ struct EconHome: View {
             }
         } header: { SectionTitle(title: "Find more") }
         .onAppear { if findUnit.isEmpty { findUnit = h.units.first?.code ?? "" } }
-        ForEach(Array(Set(h.examples.compactMap { $0["unit"]?.string })).sorted(), id: \.self) { u in
+        // the few to know (core: true) first, numbered as on the laptop; each opens to its full explanation when tapped
+        let core = h.examples.filter { $0["core"]?.bool == true }
+        if !core.isEmpty {
             Section {
-                ForEach(Array(h.examples.filter { $0["unit"]?.string == u }.enumerated()), id: \.offset) { _, x in
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text([x["title"]?.string, x["country"]?.string, x["year"]?.string].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")).font(.nx(.body, .semibold))
-                        if let w = x["what"]?.string, !w.isEmpty { Text(w).font(.nx(.subheadline)) }
-                        if let n = x["numbers"]?.string, !n.isEmpty { Text(n).font(.nx(.caption)).foregroundStyle(Kit.muted) }
-                    }
-                    .accessibilityIdentifier("econ-example")
-                }
-            } header: { SectionTitle(title: h.unitName(u)) }
+                ForEach(Array(core.enumerated()), id: \.offset) { i, x in EconExampleRow(x: x, n: i + 1, units: h.units, terms: h.terms) }
+            } header: { SectionTitle(title: "The ones to know") }
+        }
+        let rest = h.examples.filter { $0["core"]?.bool != true }
+        ForEach(Array(Set(rest.compactMap { $0["unit"]?.string })).sorted(), id: \.self) { u in
+            Section {
+                ForEach(Array(rest.filter { $0["unit"]?.string == u }.enumerated()), id: \.offset) { _, x in EconExampleRow(x: x, n: 0, units: h.units, terms: h.terms) }
+            } header: { SectionTitle(title: core.isEmpty ? h.unitName(u) : "Extras · \(h.unitName(u))") }
         }
     }
 

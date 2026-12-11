@@ -1,4 +1,4 @@
-// covers: Sources/Study/{EconPaper1,StudyPage,StudyLibrary}.swift, Sources/Shell/{GradesView,SubjectPage}.swift, Sources/Claude/ClaudeDemo.swift, Sources/Common/TestHooks.swift, Resources/Tools/econ/**, NC/SharedBackend.swift, @rustcore
+// covers: Sources/Study/{EconPaper1,EconExampleRow,StudyPage,StudyLibrary}.swift, Sources/Shell/{GradesView,SubjectPage}.swift, Sources/Claude/ClaudeDemo.swift, Sources/Common/TestHooks.swift, Resources/Tools/econ/**, NC/SharedBackend.swift, @rustcore
 import XCTest
 
 /// Economics' Paper 1 prep and a class's Schoology grades on the iPad (Dec 3 2026), as the laptop's Study › Economics and its
@@ -185,11 +185,28 @@ final class EconTests: XCTestCase {
         press("econ-find", "no Find examples")
         XCTAssertTrue(el("econ-found").waitForExistence(timeout: 30), "Claude's example didn't show")
         press("econ-find-keep", "no Keep")
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'RBI holds the repo rate'")).firstMatch.waitForExistence(timeout: 10), "the kept example isn't in the bank")
+        // an example's title is the label of the button that opens it (Dec 10 2026), so it is found among the buttons
+        // the bank is a lazy list under the found card: its rows below the screen aren't in the tree until scrolled to
+        let kept = app.buttons.matching(NSPredicate(format: "label CONTAINS 'RBI holds the repo rate'")).firstMatch
+        var down = 0
+        let home = econList()
+        while !kept.waitForExistence(timeout: 2) && down < 8 && home.exists { home.swipeUp(velocity: .slow); sleep(1); down += 1 }
+        XCTAssertTrue(kept.waitForExistence(timeout: 10), "the kept example isn't in the bank")
         shot("pad-econ-find-examples-\(mode)")
+        // tapped, it opens to its explanation as bullet points with where it sits in the IB course
+        var more = 0
+        while !(kept.isHittable && kept.frame.maxY < app.frame.height * 0.9) && more < 3 && home.exists { home.swipeUp(velocity: .slow); sleep(1); more += 1 }
+        kept.tap()
+        XCTAssertTrue(el("econ-example-full").waitForExistence(timeout: 5), "the example didn't open to its explanation")
+        sleep(1)
+        shot("pad-econ-example-open-\(mode)")
+        kept.tap()
 
-        // the evaluation drill, marked out of 4
-        app.buttons["Evaluation"].firstMatch.tap()
+        // the evaluation drill, marked out of 4 (back up to the tabs first: the bank scrolled them away)
+        let evaluation = app.buttons["Evaluation"].firstMatch
+        var up = 0
+        while !(evaluation.exists && evaluation.isHittable) && up < 10 { home.swipeDown(); sleep(1); up += 1 }
+        evaluation.tap()
         sleep(1)
         shot("pad-econ-evaluation-\(mode)")
         let topic = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'econ-topic-'")).firstMatch
@@ -261,8 +278,8 @@ final class EconTests: XCTestCase {
         XCTAssertTrue(el("gr-fixed").waitForNonExistence(timeout: 10), "Undo left the fix on")
         tap("gr-hide", "no Hide it", in: list)
         XCTAssertTrue(el("gr-hidden").waitForExistence(timeout: 10), "no word of a hidden item")
-        // the list redraws a moment after the note (train 4 run 11): wait for the row to go
-        XCTAssertTrue(app.staticTexts["Unit 3 test (macro)"].firstMatch.waitForNonExistence(timeout: 10), "the hidden item is still listed")
+        // the list redraws a moment after the note (train 4 run 11; train 11 run 2: over 10 s on a Mac running 3 classes at once): wait for the row to go
+        XCTAssertTrue(app.staticTexts["Unit 3 test (macro)"].firstMatch.waitForNonExistence(timeout: 25), "the hidden item is still listed")
         shot("pad-grades-hidden-\(mode)")
         tap("gr-hidden", "no Show for the hidden ones", in: list)
         tap("gr-show", "no Show it again", in: list)
