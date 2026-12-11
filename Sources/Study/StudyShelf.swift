@@ -26,7 +26,9 @@ struct StudyShelfSections: View {
     private var english: Bool { EnglishLibrary.shared.workstream(workstreamId) != nil }
     private var econ: Bool { Econ.has(store, study.workstream) }
     private var maths: Bool { MathsPrepLibrary.isMaths(study.workstream.name) }
-    private var bank: Bool { study.isChemistry || study.isPhysics || maths }
+    /// every subject has the question bank (Dec 12 2026: Economics, English and Spanish too, as the laptop's `hasBank`); each
+    /// subject's papers (1A/1B/2, 1-3, 1-2) come from the laptop core's bankHome `paperNos`
+    private var bank: Bool { true }
 
     /// One tool of the shelf, by the laptop's key (Shelf.tsx `shelfOf`), so a pin made on either device shows on both.
     struct Tool: Hashable { var key: String; var group: String; var title: String; var sub: String }
