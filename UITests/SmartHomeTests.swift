@@ -97,9 +97,13 @@ final class SmartHomeTests: XCTestCase {
         let studyRoom = app.buttons["speakers-toggle-a"].firstMatch
         for _ in 0..<8 where !(studyRoom.exists && studyRoom.isHittable) { app.swipeUp() }
         XCTAssertTrue(studyRoom.isHittable, "no Study Room under Speakers")
+        // the swipes that bring Study Room into reach can take the section's first row (what plays) off the top, and a List
+        // drops rows it scrolled away: back down a little until it is there again
         let now = el("speakers-now")
-        XCTAssertTrue(now.exists && now.label.contains("Khruangbin"), "what plays isn't shown")
+        for _ in 0..<3 where !now.exists { app.swipeDown(velocity: .slow) }
+        XCTAssertTrue(now.waitForExistence(timeout: 5) && now.label.contains("Khruangbin"), "what plays isn't shown")
         shot("smarthome-ipad-speakers-light")
+        for _ in 0..<4 where !studyRoom.isHittable { app.swipeUp(velocity: .slow) }
 
         studyRoom.tap()
         let stateA = app.staticTexts["speakers-state-a"].firstMatch

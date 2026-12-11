@@ -240,6 +240,7 @@ struct ViewMapView: View {
                 Section {
                     Text("Every screen, the presses it takes from the \(device == "iphone" ? "tab bar" : "sidebar"), what is inside it and where its buttons go. Made from Nexus's own code, so new screens show up by themselves.")
                         .font(.nx(.subheadline)).foregroundStyle(.secondary)
+                        .id("vm-top")
                     Text(summary)
                         .font(.nx(.footnote)).foregroundStyle(.secondary)
                         .accessibilityIdentifier("vm-sum")
@@ -258,6 +259,8 @@ struct ViewMapView: View {
                     }
                 }
             }
+            // another device's map starts at its top, not where the last one was scrolled to (train 12 run 8)
+            .onChange(of: device) { _, _ in proxy.scrollTo("vm-top", anchor: .top) }
             .onAppear {
                 guard let id = pendingJump else { return }
                 pendingJump = nil
