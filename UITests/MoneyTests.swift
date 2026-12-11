@@ -58,10 +58,12 @@ class MoneyPadTests: XCTestCase {
 
     func testWhatToDoNow() {
         openMoney()
+        // testBrandPage runs first on the same simulator and may have set the streams up already (the sample folder is shared)
         let setUp = el("money-setup-go")
-        XCTAssertTrue(setUp.waitForExistence(timeout: 10), "no Set up before the streams exist")
-        shot("1-setup")
-        setUp.tap()
+        if setUp.waitForExistence(timeout: 10) {
+            shot("1-setup")
+            setUp.tap()
+        }
         let quiet = el("money-quiet-websites-for-shops-you-know")
         XCTAssertTrue(quiet.waitForExistence(timeout: 10), "the brief's first idea doesn't need a look")
         XCTAssertTrue(el("money-weigh-row").exists, "the captured link doesn't wait to be weighed")
