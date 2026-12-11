@@ -150,7 +150,6 @@ enum SortIt {
         return small.jpegData(compressionQuality: 0.8)
     }
 }
-}
 
 /// Sorting gave up (Claude took too long).
 struct SortFailure: LocalizedError {
