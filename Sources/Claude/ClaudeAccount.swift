@@ -75,10 +75,12 @@ final class ClaudeAccount {
 
     // MARK: spending
 
-    func addSpend(_ usd: Double, usage: ClaudeUsage?) {
+    func addSpend(_ usd: Double, usage: ClaudeUsage?, model: String = "", job: String = "") {
         spend.add(usd: usd, usage: usage)
         Self.saveSpend(spend)
         UsageFile.writeSpend(spend) // (the data folder's usage/<device>.json, for the laptop's and the other device's Usage bars)
+        // and Token use's runs file, by job (plan mode is counted by the hub that ran it, so only the API's calls come here)
+        if let usage { UsageFile.logTokens(model: model, job: job.isEmpty ? "Claude on the iPad" : job, usage: usage, usd: usd) }
     }
     var spendText: String { ClaudeSpend.text(spend.month()) }
 
