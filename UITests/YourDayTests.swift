@@ -1,4 +1,4 @@
-// covers: Sources/Screens/YourDay.swift, Sources/Screens/InviteWait.swift, @today, NC/{SharedBackend,ShutdownCarry}.swift, @rustcore
+// covers: Sources/Screens/YourDay.swift, Sources/Screens/InviteWait.swift, @today, NC/{SharedBackend,ShutdownCarry,ExamRoom}.swift, @rustcore
 import XCTest
 
 /// Your day on the iPad (Dec 4 2026): the morning plan, the evening shutdown and the finals' countdown on Today and Home, Needs

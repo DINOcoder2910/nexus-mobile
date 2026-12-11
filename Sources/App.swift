@@ -365,14 +365,7 @@ struct RootView: View {
         }
         // the reminders follow the calendars too (the files: AppServices.start)
         .onChange(of: calendar.version) { _, _ in reminders.reschedule() }
-        .onChange(of: router.openTask) { _, _ in answerRouter() }
-        .onChange(of: router.addSheet) { _, _ in answerRouter() }
-        .onChange(of: router.ideas) { _, _ in answerRouter() }
-        .onChange(of: router.quick) { _, _ in answerRouter() }
-        .onChange(of: router.go) { _, _ in answerRouter() }
-        .onChange(of: router.photo) { _, _ in answerRouter() }
-        .onChange(of: router.shareIn?.id) { _, _ in answerRouter() }
-        .onChange(of: router.link) { _, _ in answerRouter() }
+        .modifier(RouterAsks(router: router, answer: answerRouter))
         // the quick page (the Action button), over everything; recording shows its bar on every screen
         .fullScreenCover(isPresented: $quickOpen) { QuickPage(close: { quickOpen = false }).environment(store).recordingCovers(pill: false) }
         .recordingCovers(pill: !Device.isPhone && screen != .recordings)
@@ -1107,5 +1100,25 @@ private extension View {
                 }
             }
         }
+    }
+}
+
+/// The window router's asks (WindowRouter: a task to open, the add sheet, Ideas, the quick page, Go, a photo, a share, a link),
+/// each answered by `answer`. Kept out of the window's body, whose chain of modifiers grew past what the type checker can do in
+/// time (iPad train 12 run 2).
+private struct RouterAsks: ViewModifier {
+    let router: WindowRouter
+    let answer: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: router.openTask) { _, _ in answer() }
+            .onChange(of: router.addSheet) { _, _ in answer() }
+            .onChange(of: router.ideas) { _, _ in answer() }
+            .onChange(of: router.quick) { _, _ in answer() }
+            .onChange(of: router.go) { _, _ in answer() }
+            .onChange(of: router.photo) { _, _ in answer() }
+            .onChange(of: router.shareIn?.id) { _, _ in answer() }
+            .onChange(of: router.link) { _, _ in answer() }
     }
 }
