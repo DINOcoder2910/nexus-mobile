@@ -123,9 +123,11 @@ export function mobileMap() {
       for (const r of foot) reach(`screen/${r.screen}`, ['Sidebar foot', r.title], 'Sidebar foot');
       reach('screen/subject', ['Sidebar', 'a class'], 'A class');
     } else {
-      for (const t of tabs) if (t.tab !== 'subjects' && t.tab !== 'more') reach(`screen/${t.tab}`, ['Tab bar', t.title], 'Tab bar');
+      // the iPhone's last tab holds every other place: More, renamed Go in the Dec 10 redesign (its title is read, not assumed)
+      const moreTab = tabs.find((t) => t.tab === 'more' || t.tab === 'go')?.title ?? 'More';
+      for (const t of tabs) if (t.tab !== 'subjects' && t.tab !== 'more' && t.tab !== 'go') reach(`screen/${t.tab}`, ['Tab bar', t.title], 'Tab bar');
       reach('screen/subject', ['Tab bar', 'Subjects', 'a class'], 'A class');
-      for (const r of [...rows, ...moreRows]) if (!padOnly.includes(r.id)) reach(`screen/${r.screen}`, ['Tab bar', 'More', r.title], 'More');
+      for (const r of [...rows, ...moreRows]) if (!padOnly.includes(r.id)) reach(`screen/${r.screen}`, ['Tab bar', moreTab, r.title], moreTab);
     }
     // pages pushed or opened over a screen, and screens linked to: one more press each, from the nearest
     const viewScreen = new Map(); // a View that is a screen of its own -> its id
