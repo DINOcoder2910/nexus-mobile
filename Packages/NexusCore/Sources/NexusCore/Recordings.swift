@@ -346,6 +346,24 @@ public enum Recordings {
 
     // MARK: folders and names
 
+    /// A sound file shared into Nexus (the Phone app's call recording from Notes › Share Audio, a voice memo): what it is called,
+    /// whether it is a call and who with, from its file name. "Call with Maya.m4a" is a call with Maya; a phone number is a call
+    /// with that number; "Phone call…", "Call recording…" a call with nobody known; anything else keeps its own name as a meeting.
+    public static func shared(fileName: String) -> (kind: Kind, title: String, with: String?) {
+        var name = (fileName as NSString).deletingPathExtension.replacingOccurrences(of: "_", with: " ")
+        name = name.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        let low = name.lowercased()
+        for lead in ["phone call with ", "facetime call with ", "call with "] where low.hasPrefix(lead) {
+            let who = String(name.dropFirst(lead.count)).trimmingCharacters(in: .whitespaces)
+            if !who.isEmpty { return (.call, "Call with \(who)", who) }
+        }
+        let digits = name.filter(\.isNumber)
+        if digits.count >= 6, name.allSatisfy({ $0.isNumber || " +-()".contains($0) }) { return (.call, "Call with \(name)", name) }
+        if low.isEmpty || low.contains("call") { return (.call, "Phone call", nil) }
+        if ["audio", "recording", "new recording", "untitled"].contains(low) { return (.meeting, Kind.meeting.word, nil) }
+        return (.meeting, name, nil)
+    }
+
     /// "2026-11-21 1430 Meeting", with " 2", " 3" while `taken` says the name is used.
     public static func folderName(started: Date, kind: Kind, taken: (String) -> Bool = { _ in false }, zone: TimeZone = .current) -> String {
         let f = DateFormatter()

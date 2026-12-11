@@ -404,6 +404,14 @@ struct RootView: View {
     /// A `nexus://` link, from the system (the Live Activity, an alert, a link tapped in another app) or from inside the app
     /// (WindowRouter.link): a place in Nexus opens over whatever is showing, the task panel closing first.
     private func openLink(_ url: URL) {
+        // a sound shared to Nexus (the Phone app's call recording from Notes › Share Audio, a voice memo): into Recordings
+        if url.isFileURL {
+            guard SharedSound.isSound(url) else { return }
+            store.openTaskId = nil
+            screen = .recordings
+            Task { if let path = await RecordingService.shared.importShared(url) { store.recordingOpen = path } }
+            return
+        }
         guard url.scheme == "nexus" else { return }
         let target = NexusLinkTarget.read(url.absoluteString)
         switch target {

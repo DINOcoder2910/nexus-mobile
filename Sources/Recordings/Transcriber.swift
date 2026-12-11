@@ -135,6 +135,8 @@ enum RecordingPrep {
 
     /// The calendar event that was on when the recording started ("Econ IA check-in, 14:00–14:30").
     static func eventAt(_ meta: Recordings.Meta) -> String? {
+        // a call shared in from the Phone app's recording (RecordingService.importShared) says who it was with
+        if let e = meta.raw?["event"]?.string, !e.isEmpty { return e }
         guard let d = meta.startedDate else { return nil }
         let cal = AppServices.calendar
         let day = Recordings.localDay(d)
