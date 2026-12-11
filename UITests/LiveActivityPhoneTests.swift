@@ -36,7 +36,8 @@ final class LiveActivityPhoneTests: XCTestCase {
     /// A row of More (Settings, Recordings), scrolled to.
     func openMoreRow(_ name: String) {
         app.tabBars.buttons["Go"].tap()
-        let row = app.buttons[name].firstMatch
+        // Go's tiles are named sidebar-<lowercase name>; a tile with a count has it in its label
+        let row = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", "sidebar-" + name.lowercased(), name)).firstMatch
         var tries = 0
         while !(row.exists && row.isHittable) && tries < 8 { (app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app as XCUIElement).swipeUp(); tries += 1 }
         XCTAssertTrue(row.waitForExistence(timeout: 10), "More has no \(name)")

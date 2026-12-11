@@ -54,7 +54,7 @@ class RecordingsTests: XCTestCase {
     func openRecordings() {
         if phone { app.tabBars.buttons["Go"].tap() }
         var list: XCUIElement { app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app as XCUIElement }
-        let row = app.buttons["Recordings"].firstMatch
+        let row = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", "sidebar-recordings", "Recordings")).firstMatch
         // the sidebar steps inside a notebook opened before (a board's Record): step back out to the top list first
         let out = app.buttons["notebook-back"].firstMatch
         var outs = 0
