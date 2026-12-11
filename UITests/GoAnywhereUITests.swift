@@ -1,4 +1,4 @@
-// covers: Sources/Search/GoAnywhereSheet.swift, Sources/Claude/ClaudeChatView.swift, NC/LaptopChats.swift, Sources/Search/BoardSearchView.swift, Sources/Shell/Sidebar.swift, Sources/Calendar/CalendarView.swift, Sources/Common/CaptureSheet.swift, Sources/Shortcuts/ShortcutRegistry.swift, Sources/Common/SayItSheet.swift, Sources/Study/ExamsView.swift, Sources/Time/TimeViews.swift, Sources/Screens/YourDay.swift, NC/{GoAnywhere,SayIt}.swift
+// covers: Sources/Search/GoAnywhereSheet.swift, Sources/Claude/ClaudeChatView.swift, NC/LaptopChats.swift, Sources/Search/BoardSearchView.swift, Sources/Shell/Sidebar.swift, Sources/Calendar/CalendarView.swift, Sources/Common/CaptureSheet.swift, Sources/Shortcuts/ShortcutRegistry.swift, Sources/Common/SayItSheet.swift, Sources/Study/ExamsView.swift, Sources/Time/TimeViews.swift, Sources/Screens/YourDay.swift, NC/{GoAnywhere,SayIt,SearchTypes}.swift
 import XCTest
 import UIKit
 
@@ -208,6 +208,30 @@ extension GoAnywherePadTests {
 
 extension GoAnywherePadTests {
     /// Say it from the box's mic: the words are filed by Claude (the demo's two tasks and an idea), what wasn't filed shown back.
+    /// Show (Dec 11, as the laptop's Ctrl K): each type of result switches off and on, kept; "ship que" finds Roadmap (Ideas)
+    func testShowSwitchesTypesOff() {
+        open("")
+        let show = app.buttons["go-types"].firstMatch
+        XCTAssertTrue(show.waitForExistence(timeout: 5), "no Show button in the box")
+        show.tap()
+        let capture = app.buttons["go-type-do"].firstMatch
+        XCTAssertTrue(capture.waitForExistence(timeout: 5), "Show didn't open its switches")
+        XCTAssertEqual(capture.value as? String, "on")
+        shot("types")
+        capture.tap()
+        XCTAssertEqual(app.buttons["go-type-do"].firstMatch.value as? String, "off")
+        field.tap()
+        field.typeText("ship que")
+        sleep(1)
+        XCTAssertTrue(app.buttons["go-p-ideas"].firstMatch.waitForExistence(timeout: 5), "ship queue words don't find Roadmap")
+        XCTAssertFalse(app.buttons["go-capture"].firstMatch.exists, "Capture and Ask is off but Capture still shows")
+        XCTAssertTrue(app.buttons["go-types"].firstMatch.label.contains("1 off"), "the button says one type is off")
+        shot("types-off")
+        let all = app.buttons["go-types-all"].firstMatch
+        if all.waitForExistence(timeout: 3) { all.tap() }
+        XCTAssertTrue(app.buttons["go-capture"].firstMatch.waitForExistence(timeout: 5), "All on brings Capture back")
+    }
+
     func testSayItFilesTasksAndIdeas() {
         open("")
         let mic = app.buttons["go-mic"].firstMatch
