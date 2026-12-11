@@ -82,6 +82,7 @@ struct FlowMapView: View {
                 Section {
                     Text("Every way something new gets into Nexus, what it makes and where it lands. Checked against Nexus's own code, so a new way in can't ship without its row here.")
                         .font(.nx(.subheadline)).foregroundStyle(.secondary)
+                        .id("fm-top")
                 }
                 if show == .all && find.isEmpty {
                     Section {
@@ -106,6 +107,10 @@ struct FlowMapView: View {
             .searchable(text: $find, placement: .navigationBarDrawer(displayMode: .always), prompt: "Find a way in (mail, photo, Inbox…)")
             // the filters stay above the list, so they are still there after Show on the map scrolls to a suggestion's ways
             .safeAreaInset(edge: .top, spacing: 0) { filters }
+            // a new filter or find starts at the top (Show on the map may have scrolled far down)
+            .onChange(of: show) { _, _ in proxy.scrollTo("fm-top", anchor: .top) }
+            .onChange(of: device) { _, _ in proxy.scrollTo("fm-top", anchor: .top) }
+            .onChange(of: find) { _, _ in proxy.scrollTo("fm-top", anchor: .top) }
         }
         .navigationTitle("Flow map")
     }
@@ -144,7 +149,10 @@ struct FlowMapView: View {
                 Spacer()
                 Button("Show on the map") {
                     device = "all"; show = .all; lit = Set(p.ways)
-                    if let first = p.ways.first { withAnimation { proxy.scrollTo(first, anchor: .center) } }
+                    // after the filters' own jump to the top (onChange), so the ways are where it stops
+                    if let first = p.ways.first {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { withAnimation { proxy.scrollTo(first, anchor: .center) } }
+                    }
                 }
                 .font(.nx(.caption, .semibold)).buttonStyle(.borderless)
                 .accessibilityIdentifier("fm-idea-show")

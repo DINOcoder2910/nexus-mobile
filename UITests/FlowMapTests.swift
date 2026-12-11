@@ -76,14 +76,19 @@ class FlowMapTests: XCTestCase {
         XCTAssertTrue(inbox.waitForExistence(timeout: 5), "the To Inbox filter")
         inbox.tap()
         XCTAssertTrue(el("fm-tag-inbox").waitForExistence(timeout: 5), "the ways that can end in the Inbox, tagged")
-        XCTAssertTrue(el("fm-row-share").exists, "Save to Nexus puts a task the words don't place in the Inbox")
         XCTAssertFalse(app.staticTexts["Always to the Inbox"].exists, "no way always ends in the Inbox any more")
         shot("\(pre)flowmap-inbox")
 
-        // a find: this device's +
-        app.buttons["Everything"].firstMatch.tap()
+        // a find inside the filter (rows below the screen's foot aren't in the tree, so find them rather than look)
         let search = app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 5), "the map has a find field")
+        search.tap()
+        search.typeText("Save to Nexus")
+        XCTAssertTrue(el("fm-row-share").waitForExistence(timeout: 5), "Save to Nexus puts a task the words don't place in the Inbox")
+
+        // a find over everything: this device's +
+        search.buttons["Clear text"].firstMatch.tap()
+        app.buttons["Everything"].firstMatch.tap()
         search.tap()
         search.typeText("photo")
         XCTAssertTrue(el("fm-row-phone-plus").waitForExistence(timeout: 5), "the + is found by photo")
