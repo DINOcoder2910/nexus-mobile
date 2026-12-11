@@ -545,6 +545,7 @@ enum TestHooks {
 
     static func dropFiles(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
+        let paperPhotos = ProcessInfo.processInfo.arguments.contains("-NexusTestPaperPhotos")
         let fm = FileManager.default
         let dir = store.folder.appendingPathComponent(DropFolder.folder, isDirectory: true)
         try? fm.removeItem(at: dir)
@@ -568,13 +569,18 @@ enum TestHooks {
             ("Atoms, then O with water, then H with H+, then the charge with electrons." as NSString)
                 .draw(in: CGRect(x: 60, y: 120, width: 475, height: 200), withAttributes: [.font: UIFont.systemFont(ofSize: 15)])
         }
-        let files: [(String, Data, String, Double, Bool)] = [
+        var files: [(String, Data, String, Double, Bool)] = [
             ("IMG_0042.jpg", picture(.systemTeal, .systemIndigo), "Duo", 2, false),
             ("Redox notes.pdf", pdf, "Duo", 50, false),
             ("Essay outline.txt", Data("Intro\nThree points\nConclusion\n".utf8), other, 190, false),
             ("Physics data.csv", Data("t,x\n0,0\n1,4.9\n2,19.6\n".utf8), "G14", 26 * 60, false),
             ("Whiteboard.jpg", picture(.systemOrange, .systemPink), "", 30 * 60, true),
         ]
+        if paperPhotos {
+            // `-NexusTestPaperPhotos` (UITests/PaperPhotosTests): a paper's other pages, sent from Duo with IMG_0042
+            files.append(("Paper page 2.jpg", picture(.systemGray, .systemBlue), "Duo", 3, false))
+            files.append(("Paper markscheme.jpg", picture(.systemGray2, .systemGreen), "Duo", 4, false))
+        }
         let now = Date()
         var items: [DropItem] = []
         for (name, data, from, minutesAgo, here) in files {
@@ -588,6 +594,19 @@ enum TestHooks {
         try? fm.removeItem(at: store.folder.appendingPathComponent(DropFolder.logPath))
         try? DropLog.note(items.reversed(), in: store.folder)
         UserDefaults.standard.removeObject(forKey: "dropSeen")
+        // papers from photos: one job Claude is part way through on the G14 (Running now says how far), none left from before
+        let papers = store.folder.appendingPathComponent(PaperJob.folder, isDirectory: true)
+        try? fm.removeItem(at: papers)
+        UserDefaults.standard.removeObject(forKey: "nexus.paperJobsSeen")
+        if paperPhotos {
+            let job = papers.appendingPathComponent("2026-12-11-sample", isDirectory: true)
+            try? fm.createDirectory(at: job, withIntermediateDirectories: true)
+            let json = #"{"id":"2026-12-11-sample","status":"reading","photos":["01.jpg","02.jpg","03.jpg","04.jpg","05.jpg","06.jpg"],"subject":"chemistry-hl","subjectName":"Chemistry HL","from":"iPhone","added":"\#(DropFolder.stamp(now.addingTimeInterval(-300)))","papers":[{"title":"Moles practice","done":true,"questions":6},{"title":"Redox practice","done":false},{"title":"Energetics practice","done":false}]}"#
+            try? Data(json.utf8).write(to: job.appendingPathComponent("job.json"))
+            SharedBackend.shared.changed([PaperJob.folder + "/2026-12-11-sample/job.json"])
+        }
+        let folder = store.folder
+        Task { @MainActor in await PaperJobsWatch.refresh(folder) }
         store.reload()
     }
 

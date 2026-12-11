@@ -20,12 +20,16 @@ enum SortIt {
         var problem: String?
         /// Claude sorted it (false: kept in the Brain only, or not even that)
         var sorted = false
+        /// Claude said they are a paper's photos: they all went to the question bank (`more` with them)
+        var papers = false
     }
 
     /// Keep it in the Brain, let Claude sort it, file each part; the photo always stays in the Brain.
     /// The one sorter (Dec 10, flow map pick 7): the Capture box, Say it (SayItSheet) and Siri all come through here. `wait`: how
     /// many seconds Claude gets (Siri's Add to Nexus can't wait three minutes). `demo`: the UI check's plan (-NexusClaudeDemo).
-    static func run(words: String, photo: UIImage?, voice: Bool, folder: URL, recording: String? = nil, wait: Int = 180, demo: String? = nil) async -> Outcome {
+    /// `more`: the photos after the first (a paper's pages): Claude sees the first and knows how many came; they go with it only to
+    /// the question bank (papers from photos), so the caller keeps them elsewhere otherwise.
+    static func run(words: String, photo: UIImage?, more: [UIImage] = [], voice: Bool, folder: URL, recording: String? = nil, wait: Int = 180, demo: String? = nil) async -> Outcome {
         var out = Outcome()
         var keep: [(String, JSONValue)] = [("from", .string(Device.isPhone ? "iphone" : "ipad"))]
         if !words.isEmpty { keep.append(("text", .string(words))) }
@@ -47,9 +51,12 @@ enum SortIt {
         let keptLine = "Kept: \(kept["title"]?.string ?? "in your Brain")"
         do {
             let plan: String
-            if ClaudeDemo.active, let demo { plan = demo } else { plan = try await Self.plan(id: id, words: words, folder: folder, recording: recording, wait: wait) }
+            if ClaudeDemo.active, let demo { plan = demo } else { plan = try await Self.plan(id: id, words: words, folder: folder, recording: recording, more: more.count, wait: wait) }
             var apply: [(String, JSONValue)] = [("id", .string(id)), ("plan", .string(plan))]
             if let recording { apply.append(("recording", .string(recording))) }
+            if !more.isEmpty {
+                apply.append(("photos", .array(more.compactMap { jpeg($0) }.map { .object([("name", .string("Photo")), ("data", .string($0.base64EncodedString()))]) })))
+            }
             let args = apply
             let r = try await Task.detached(priority: .userInitiated) {
                 try SharedBackend.shared.call("captureApply", args, folder: folder)
@@ -58,6 +65,7 @@ enum SortIt {
             out.filed = (r["done"]?.array ?? []).map(Self.line)
             if out.filed.isEmpty { out.filed = [keptLine] }
             out.undo = r["undo"]
+            out.papers = (r["done"]?.array ?? []).contains { $0["kind"]?.string == "papers" }
             out.rest = r["rest"]?.string ?? ""
             out.sorted = true
         } catch {
@@ -68,7 +76,7 @@ enum SortIt {
     }
 
     /// Claude's plan for the kept thing: the backend's captureSort job, asked after every second until it is done.
-    static func plan(id: String, words: String, folder: URL, recording: String? = nil, wait: Int = 180) async throws -> String {
+    static func plan(id: String, words: String, folder: URL, recording: String? = nil, more: Int = 0, wait: Int = 180) async throws -> String {
         if ClaudeDemo.active {
             let line = words.isEmpty ? "Worksheet by fri" : words
             let quoted = line.replacingOccurrences(of: "\\", with: "").replacingOccurrences(of: "\"", with: "")
@@ -77,6 +85,7 @@ enum SortIt {
         BackendClaude.install()
         var ask: [(String, JSONValue)] = [("id", .string(id))]
         if let recording { ask.append(("recording", .string(recording))) }
+        if more > 0 { ask.append(("more", .number(Double(more)))) }
         let sortArgs = ask
         let started = try await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call("captureSort", sortArgs, folder: folder) }.value
         guard let job = started["job"] else { return started["text"]?.string ?? "" }
@@ -95,6 +104,7 @@ enum SortIt {
         if line.hasPrefix("Event") { return "calendar" }
         if line.hasPrefix("For Claude") { return "sparkles" }
         if line.hasPrefix("Kept with") { return "waveform" }
+        if line.contains("question bank") { return "graduationcap" }
         if line.hasPrefix("Kept") { return "brain" }
         return "folder"
     }
@@ -111,6 +121,7 @@ enum SortIt {
         case "change": return "For Claude: \(title)"
         case "build": return "For Claude Code: \(title)"
         case "meeting": return "Kept with \(place)"
+        case "papers": return "\(title) for \(place): Claude sorts them (Running now shows how far)"
         default: return "Kept: \(title)"
         }
     }
