@@ -461,6 +461,8 @@ struct RootView: View {
         case "habits": screen = .habits
         case "browser": screen = .browser
         case "messages": screen = .messages
+        // any screen by its View map name (Shell/ScreenNames.swift; the UI check's WidthTests opens every screen this way)
+        case "screen": if let s = Screen.named(url.lastPathComponent, store) { screen = s }
         case "devices":
             Task { @MainActor in
                 if let words = await DeviceLinkService.shared.open(url) { store.toast = .init(message: words) }
