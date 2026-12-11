@@ -88,9 +88,10 @@ class SyncChipChecks: XCTestCase {
             let sample = app.buttons["Try with sample data"]
             if sample.waitForExistence(timeout: 20) { sample.tap() }
             if !pad {
-                let more = app.tabBars.buttons["More"]
-                XCTAssertTrue(more.waitForExistence(timeout: 20), "no More tab")
-                more.tap()
+                // train 12: the iPhone's More tab is Go now; its status block carries the sync chip
+                let go = app.tabBars.buttons["Go"]
+                XCTAssertTrue(go.waitForExistence(timeout: 20), "no Go tab")
+                go.tap()
             }
             XCTAssertTrue(chip.waitForExistence(timeout: 20), "no sync chip")
             chip.tap()
