@@ -31,7 +31,10 @@ final class TutorPanelTests: XCTestCase {
     func openBoard(_ notebook: String) {
         let make = app.buttons["New notebook…"]
         var tries = 0
-        while !make.isHittable && tries < 6 { app.collectionViews.firstMatch.swipeUp(); tries += 1 }
+        // train 12 run 5: with History and Exams added the row sat at y 769-813 of 834, under the sidebar's footer bar, so the
+        // tap went to the footer and no alert came: bring it up off the foot too
+        let foot = app.windows.firstMatch.frame.maxY - 110
+        while (!make.isHittable || make.frame.maxY > foot) && tries < 6 { app.collectionViews.firstMatch.swipeUp(); tries += 1 }
         XCTAssertTrue(make.waitForExistence(timeout: 10), "no New notebook… row")
         make.tap()
         let alert = app.alerts.firstMatch
