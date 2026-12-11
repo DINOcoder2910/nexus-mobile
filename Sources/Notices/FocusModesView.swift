@@ -70,6 +70,13 @@ struct FocusModesView: View {
             }
             Button { editing = true } label: { Label("Edit focus modes", systemImage: "slider.horizontal.3") }
                 .accessibilityIdentifier("focus-edit")
+                // on the row's own button: a sheet hung on a List's Section never presented (train 12 run 4, docs/ci-lessons.md)
+                .sheet(isPresented: $editing) {
+                    FocusModesEditor(modes: modes) { saved in
+                        read(saved)
+                        store.reload()
+                    }
+                }
             if let note { Text(note).font(.nx(.callout)).foregroundStyle(.secondary) }
         } header: {
             Text("Focus")
@@ -77,12 +84,6 @@ struct FocusModesView: View {
             Text("While a mode is on, only what it lets through comes with a sound; the rest comes quietly. The laptop and this device follow the same modes.")
         }
         .task(id: store.snapshot.loadedAt) { await load() }
-        .sheet(isPresented: $editing) {
-            FocusModesEditor(modes: modes) { saved in
-                read(saved)
-                store.reload()
-            }
-        }
     }
 
     private func load() async {

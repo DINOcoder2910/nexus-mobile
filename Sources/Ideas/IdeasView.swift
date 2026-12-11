@@ -94,16 +94,23 @@ struct IdeasView: View {
                 Text("Dump anything here: app ideas, projects, life stuff. Claude sorts new ones into topics a batch at a time and tidies the wording; what you wrote is always kept. On each idea pick Claude or Me. The same list is on the laptop (Customize › Ideas).")
             }
             Section {
-                HStack(spacing: 10) {
-                    if model.sorting { ProgressView().controlSize(.small) }
-                    Text(model.statusLine).font(.nx(.callout)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
-                    Button { model.sort() } label: { Label("Sort now", systemImage: "sparkles") }
-                        .buttonStyle(.bordered).controlSize(.small)
-                        .disabled(model.sorting || g.waiting.isEmpty || model.error != nil)
-                    Button { tidy = true } label: { Label("Tidy up", systemImage: "checklist") }
-                        .buttonStyle(.bordered).controlSize(.small)
-                        .accessibilityIdentifier("ideas-tidy")
-                    ClaudeModeChip(small: true)
+                // the line above its buttons, not beside them: with Sort now, Tidy up and the mode chip in one row the line was
+                // squeezed to a column 81 points wide on the iPhone, 438 points tall (train 12 run 4)
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 10) {
+                        if model.sorting { ProgressView().controlSize(.small) }
+                        Text(model.statusLine).font(.nx(.callout)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    HStack(spacing: 10) {
+                        Button { model.sort() } label: { Label("Sort now", systemImage: "sparkles") }
+                            .buttonStyle(.bordered).controlSize(.small)
+                            .disabled(model.sorting || g.waiting.isEmpty || model.error != nil)
+                        Button { tidy = true } label: { Label("Tidy up", systemImage: "checklist") }
+                            .buttonStyle(.bordered).controlSize(.small)
+                            .accessibilityIdentifier("ideas-tidy")
+                        Spacer(minLength: 0)
+                        ClaudeModeChip(small: true)
+                    }
                 }
                 if let e = model.error { Text(e).font(.nx(.callout)).foregroundStyle(Theme.late) }
             }

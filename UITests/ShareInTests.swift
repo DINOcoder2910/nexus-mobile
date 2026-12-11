@@ -54,9 +54,10 @@ class ShareInTests: XCTestCase {
         XCTAssertTrue(place.waitForExistence(timeout: 5), "no class or project to put it in")
         shot("2-places")
         place.tap()
-        let done = el("share-done")
-        XCTAssertTrue(done.waitForExistence(timeout: 8), "putting it in a place said nothing")
-        XCTAssertTrue(done.label.hasPrefix("Put "), "the place didn't take it: \(done.label)")
+        // (the id lands on the List row, whose label is its state, "Selected": the result's words are read as a static text)
+        XCTAssertTrue(el("share-done").waitForExistence(timeout: 8), "putting it in a place said nothing")
+        let put = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Put ")).firstMatch
+        XCTAssertTrue(put.waitForExistence(timeout: 5), "the place didn't take it")
         shot("3-put-in-place")
 
         // a notebook: the photo becomes a board
@@ -66,9 +67,9 @@ class ShareInTests: XCTestCase {
         XCTAssertTrue(nb.waitForExistence(timeout: 5), "no notebook to pick")
         shot("4-notebooks")
         nb.tap()
-        let saved = el("share-done")
-        XCTAssertTrue(saved.waitForExistence(timeout: 8), "adding to a notebook said nothing")
-        XCTAssertTrue(saved.label.hasPrefix("Saved"), "no board was made: \(saved.label)")
+        XCTAssertTrue(el("share-done").waitForExistence(timeout: 8), "adding to a notebook said nothing")
+        let saved = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Saved")).firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: 5), "no board was made")
 
         // Capture: the one Capture box, with the photo and the link, for a note
         open()
