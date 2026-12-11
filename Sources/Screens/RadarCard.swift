@@ -98,6 +98,8 @@ final class RadarModel {
         let tasks = folder.appendingPathComponent("classes/chemistry-hl/tasks.yaml")
         if let text = try? String(contentsOf: tasks, encoding: .utf8), !text.contains("Chemistry HL final exam") {
             try? (text.hasSuffix("\n") ? text : text + "\n").appending("  - id: smfx\n    title: Chemistry HL final exam\n    due: \(Days.add(today, 4))\n    key: true\n").write(to: tasks, atomically: true, encoding: .utf8)
+            // the open backend read the tasks before this write: tell it, or its matcher never sees the final (train 12 run 3)
+            SharedBackend.shared.changed(["classes/chemistry-hl/tasks.yaml"])
         }
         let f = """
         {"kind":"mail","key":"radar2","label":"Email · Chemistry HL","subject":"chemistry-hl","link":"https://mail.google.com/mail/#all/radar2","upto":1,"suggestions":[{"id":"s1","what":"task","title":"(S) Chem Paper 1 - Final Exam","due":"\(Days.add(today, 4))","time":null,"why":"the exam timetable"}]}
