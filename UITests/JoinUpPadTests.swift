@@ -54,7 +54,9 @@ final class JoinUpPadTests: XCTestCase {
         let row = app.staticTexts["Tasks"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 20), "the sidebar isn't up")
         row.tap()
-        XCTAssertTrue(el("tasks").waitForExistence(timeout: 15), "the Tasks screen isn't up")
+        // a busy Mac can drop this tap (train 12 run 4: Today stayed up, Tasks took 8 s even when the tap took): tap once more
+        if !el("tasks").waitForExistence(timeout: 12) { row.tap() }
+        XCTAssertTrue(el("tasks").waitForExistence(timeout: 20), "the Tasks screen isn't up")
         sleep(2)
     }
 
