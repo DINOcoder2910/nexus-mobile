@@ -21,7 +21,7 @@ struct ViewMapView: View {
         let links: [Link]
         let from: [String]
     }
-    struct Suggestion: Identifiable { let id: String; let title: String; let now: String; let move: String; let why: String; let devices: [String]; let status: String }
+    struct Suggestion: Identifiable { let id: String; let title: String; let now: String; let move: String; let why: String; let devices: [String]; let status: String; let on: [String: Bool] }
     struct MapGroup: Identifiable { let title: String; var list: [MapScreen]; var id: String { title } }
 
     enum Show: String, CaseIterable, Identifiable {
@@ -33,6 +33,9 @@ struct ViewMapView: View {
     @State private var show: Show = .all
     @State private var find = ""
     @State private var open: String?
+    /// List (rows in words) or Picture (the same map as a tree, ViewMapPicture), kept between visits
+    @AppStorage("nexus.viewmap.look") private var look: String = "list"
+    @State private var pendingJump: String?
 
     static let deviceNames: [String: String] = ["laptop": "Laptop", "ipad": "iPad", "iphone": "iPhone"]
     static let order = ["Everywhere", "Sidebar", "Tab bar", "Inbox", "More", "Sidebar foot", "Sidebar, bottom", "A class", "Study tools", "Settings", "No sidebar row", "Opened from a page", "Opened over a page", "Your files"]
@@ -78,10 +81,51 @@ struct ViewMapView: View {
         for p in json("viewmap-laptop")?["proposals"]?.array ?? [] {
             guard let id = p["id"]?.string, let title = p["title"]?.string else { continue }
             out.append(Suggestion(id: id, title: title, now: p["now"]?.string ?? "", move: p["move"]?.string ?? "", why: p["why"]?.string ?? "",
-                                  devices: strings(p["devices"]), status: p["status"]?.string ?? "proposed"))
+                                  devices: strings(p["devices"]), status: p["status"]?.string ?? "proposed", on: landed(p)))
         }
         return out
     }()
+
+    /// where a suggestion's move is in (Dec 11: four sat at "Being built" after they shipped): the laptop's as the laptop's build
+    /// read it (`on`, by nexus tools/viewmap.mjs), the iPad's and iPhone's from this build's own maps (its `landed` screen or path)
+    private static func landed(_ p: JSONValue) -> [String: Bool] {
+        var out: [String: Bool] = [:]
+        if let b = p["on"]?["laptop"]?.bool { out["laptop"] = b }
+        let mobile = json("viewmap")
+        for d in ["ipad", "iphone"] {
+            guard let proof = p["landed"]?[d] else { continue }
+            let screen: String? = proof["screen"]?.string
+            let how: String? = proof["how"]?.string
+            var found: Bool = false
+            for s in screens(mobile?[d]) {
+                let idOK: Bool = screen == nil || s.id == screen
+                let howOK: Bool = how == nil || s.how.joined(separator: " › ") == how
+                if idOK && howOK { found = true; break }
+            }
+            out[d] = found
+        }
+        return out
+    }
+    /// "Done", "On the laptop · iPad in the next update", or the status as written
+    static func statusWords(_ p: Suggestion) -> String {
+        if p.status == "doing" && !p.on.isEmpty {
+            var inn: [String] = []
+            var out: [String] = []
+            for d in p.devices where p.on[d] != nil {
+                if p.on[d] == true { inn.append(deviceNames[d] ?? d) } else { out.append(deviceNames[d] ?? d) }
+            }
+            if !inn.isEmpty && out.isEmpty { return "Done" }
+            if !inn.isEmpty { return "On the \(inn.joined(separator: " and ")) · \(out.joined(separator: " and ")) in the next update" }
+        }
+        switch p.status {
+        case "proposed": return "Waiting on your OK"
+        case "approved": return "OK’d"
+        case "doing": return "Being built"
+        case "done": return "Done"
+        case "declined": return "Not doing"
+        default: return p.status
+        }
+    }
 
     private var list: [MapScreen] { Self.maps[device] ?? [] }
     private var shown: [MapScreen] {
@@ -130,9 +174,56 @@ struct ViewMapView: View {
     }
 
     var body: some View {
+        Group {
+            if look == "pic" { pictureBody } else { listBody }
+        }
+        .searchable(text: $find, placement: .navigationBarDrawer(displayMode: .always), prompt: "Find a screen or button")
+        .navigationTitle("View map")
+    }
+
+    @ViewBuilder private var lookPicker: some View {
+        Picker("Look", selection: $look) {
+            Text("List").tag("list")
+            Text("Picture").tag("pic")
+        }
+        .pickerStyle(.segmented)
+        .accessibilityIdentifier("vm-look")
+    }
+
+    private var pictureBody: some View {
+        let ids: Set<String> = Set(shown.map { $0.id })
+        return VStack(alignment: .leading, spacing: 8) {
+            VStack(spacing: 8) {
+                lookPicker
+                Picker("Device", selection: $device) {
+                    ForEach(["ipad", "iphone", "laptop"], id: \.self) { d in Text("\(Self.deviceNames[d] ?? d) \(Self.maps[d]?.count ?? 0)").tag(d) }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("vm-device")
+                Picker("Show", selection: $show) {
+                    ForEach(Show.allCases) { s in Text(s.rawValue).tag(s) }
+                }
+                .pickerStyle(.segmented)
+                .accessibilityIdentifier("vm-show")
+            }
+            .padding(.horizontal, 14)
+            ViewMapPicture(list: list, device: device, match: { s in ids.contains(s.id) }, toList: { id in
+                show = .all
+                find = ""
+                open = id
+                pendingJump = id
+                look = "list"
+            })
+            .id(device)
+        }
+        .padding(.top, 6)
+    }
+
+    private var listBody: some View {
         ScrollViewReader { proxy in
             List {
                 Section {
+                    lookPicker
                     Text("Every screen, the presses it takes from the \(device == "iphone" ? "tab bar" : "sidebar"), what is inside it and where its buttons go. Made from Nexus's own code, so new screens show up by themselves.")
                         .font(.nx(.subheadline)).foregroundStyle(.secondary)
                     Picker("Device", selection: $device) {
@@ -152,7 +243,7 @@ struct ViewMapView: View {
                 if show == .all && find.isEmpty && !Self.suggestions.isEmpty {
                     Section {
                         ForEach(Self.suggestions) { p in suggestion(p) }
-                    } header: { Text("Where things could move") } footer: { Text("Suggestions from this map, each waiting on your OK.") }
+                    } header: { Text("Where things could move") } footer: { Text("Suggestions from this map. Each says where it stands, and shows Done by itself once its move is in.") }
                 }
                 if groups.isEmpty {
                     Text(find.isEmpty ? "No screen matches." : "No screen matches “\(find)”.").foregroundStyle(.secondary)
@@ -163,9 +254,12 @@ struct ViewMapView: View {
                     }
                 }
             }
-            .searchable(text: $find, placement: .navigationBarDrawer(displayMode: .always), prompt: "Find a screen or button")
+            .onAppear {
+                guard let id = pendingJump else { return }
+                pendingJump = nil
+                DispatchQueue.main.async { withAnimation { proxy.scrollTo(id, anchor: .center) } }
+            }
         }
-        .navigationTitle("View map")
     }
 
     private func suggestion(_ p: Suggestion) -> some View {
@@ -173,7 +267,7 @@ struct ViewMapView: View {
             HStack {
                 Text(p.title).font(.nx(.body, .semibold)).accessibilityIdentifier("vm-idea")
                 Spacer(minLength: 6)
-                Text(p.status == "proposed" ? "Waiting on your OK" : p.status.capitalized).font(.nx(.caption)).foregroundStyle(.secondary)
+                Text(Self.statusWords(p)).font(.nx(.caption)).foregroundStyle(.secondary).accessibilityIdentifier("vm-idea-status")
             }
             Text("**Now** \(p.now)").font(.nx(.footnote))
             Text("**Move** \(p.move)").font(.nx(.footnote)).foregroundStyle(Color.accentColor)
