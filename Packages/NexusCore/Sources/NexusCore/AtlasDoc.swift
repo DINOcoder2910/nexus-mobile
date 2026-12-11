@@ -134,14 +134,21 @@ public enum AtlasDoc {
     /// atlasBetter): the daily run files each as a row with status suggested and ref atlas-<kind>-<words>. When any such row
     /// exists, the open suggested ones replace the file's list; until then the file's list shows.
     public static func better(_ d: Doc, ideas: [Idea], kind: String = "") -> [Improvement] {
-        let rows = ideas.filter { (Roadmap.get($0, "ref") ?? "").hasPrefix("atlas-") }
+        // (AtlasDoc has its own nested Roadmap type: the module's Roadmap rows are NexusCore.Roadmap)
+        func field(_ x: Idea, _ key: String) -> String { NexusCore.Roadmap.get(x, key) ?? "" }
+        let rows: [Idea] = ideas.filter { field($0, "ref").hasPrefix("atlas-") }
         if rows.isEmpty { return better(d, kind: kind) }
-        return rows.filter { Roadmap.get($0, "status") == "suggested" && $0.done == nil && $0.sameAs == nil }.compactMap { x in
-            let ref = Roadmap.get(x, "ref") ?? ""
-            let k = ["polish", "rework", "merge", "integration"].first { ref.hasPrefix("atlas-\($0)-") } ?? "polish"
-            guard kind.isEmpty || k == kind else { return nil }
-            return Improvement(title: x.title ?? x.text, kind: k, why: Roadmap.get(x, "why") ?? x.note ?? "", onRoadmap: true)
+        var out: [Improvement] = []
+        for x in rows {
+            guard field(x, "status") == "suggested", x.done == nil, x.sameAs == nil else { continue }
+            let ref: String = field(x, "ref")
+            let k: String = ["polish", "rework", "merge", "integration"].first { ref.hasPrefix("atlas-\($0)-") } ?? "polish"
+            guard kind.isEmpty || k == kind else { continue }
+            let why: String = field(x, "why").isEmpty ? (x.note ?? "") : field(x, "why")
+            let title: String = x.title ?? x.text
+            out.append(Improvement(title: title, kind: k, why: why, onRoadmap: true))
         }
+        return out
     }
 
     /// what could come next: gaps and missing links (the Atlas's own roadmap list went Dec 11: what's being built is Roadmap's)
