@@ -112,6 +112,18 @@ final class RoadmapTests: XCTestCase {
         XCTAssertEqual(Roadmap.answer(items, "rq1", "  ", today: "2026-12-06", now: nil), items, "nothing typed: nothing")
     }
 
+    /// who added each ask (roadmap.ts addedByClaude): a thread's ref or `from` a Claude is Claude's, the rest his own
+    func testEachAskSaysWhoAddedIt() {
+        let items = Ideas.parse(file).items
+        let by = { (id: String) in items.first { $0.id == id }! }
+        XCTAssertEqual(Roadmap.addedLine(by("rq1")), "Added by you 2026-12-02")
+        XCTAssertTrue(Roadmap.addedByClaude(by("rq6")), "a thread's ref")
+        var duet = by("rq2"); duet.from = "Claude Duet"
+        XCTAssertTrue(Roadmap.addedByClaude(duet))
+        var phone = by("rq2"); phone.from = "iPhone"
+        XCTAssertEqual(Roadmap.addedLine(phone), "Added by you")
+    }
+
     /// a suggestion from the daily run (Dec 10): not an ask until he accepts it; its reason and rule kept; Not now parks it
     func testASuggestionIsNotAnAskUntilAccepted() {
         let text = "ideas:\n  - id: sg1\n    text: Build the iPad half in the same thread\n    status: suggested\n    why: \"two iPad halves were missed\"\n    rule: memory\n"
