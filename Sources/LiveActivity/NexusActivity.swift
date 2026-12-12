@@ -58,8 +58,8 @@ struct NexusActivityAttributes: ActivityAttributes, Hashable {
         var tracked: Double = 0
         var counting: Bool = false
         var stamp: Date = Date()
-        /// The Home Screen glance widget's facts; only the widgets' card carries them (WidgetShare), never the Live Activity, and a
-        /// card written before them still reads (an optional is read only when present).
+        /// The Home Screen glance widget's facts (WidgetShare fills them all). The Live Activity carries only the next exam, for its
+        /// Apple Watch card (Dec 11 2026); a card written before them still reads (an optional is read only when present).
         var glance: Glance? = nil
     }
 
@@ -83,6 +83,15 @@ struct NexusActivityAttributes: ActivityAttributes, Hashable {
             guard let day = f.date(from: d) else { return nil }
             let cal = Calendar.current
             return cal.dateComponents([.day], from: cal.startOfDay(for: now), to: cal.startOfDay(for: day)).day
+        }
+
+        /// The countdown first, so a narrow line cuts the exam's name and never the days: "Today: Chemistry Paper 1",
+        /// "Tomorrow: …", "In 5 days: …", or nil (no exam ahead). The Apple Watch card's line.
+        func examLead(from now: Date) -> String? {
+            guard let e = exam, let n = daysToExam(from: now) else { return nil }
+            if n <= 0 { return "Today: \(e)" }
+            if n == 1 { return "Tomorrow: \(e)" }
+            return "In \(n) days: \(e)"
         }
     }
 
