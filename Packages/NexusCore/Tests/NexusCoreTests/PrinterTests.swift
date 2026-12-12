@@ -3,7 +3,7 @@ import XCTest
 
 final class PrinterTests: XCTestCase {
     func testReadsTheLaptopsLastReport() throws {
-        let text = #"{"at": "2026-12-13T10:02", "state": "RUNNING", "words": "Printing", "job": "Desk hook", "percent": 58, "left": 41, "eta": {"day": "2026-12-13", "time": "10:43"}, "layer": 88, "layers": 150, "nozzle": 220, "nozzleTarget": 220, "bed": 65, "bedTarget": 65, "error": null, "filament": [{"slot": "A1", "type": "PLA", "name": "", "color": "#161616", "remain": 70, "active": true}], "hms": [{"code": "0700_2000_0003_0001", "level": 3, "words": "Check when you can", "link": "https://e.bambulab.com/x"}]}"#
+        let text = ##"{"at": "2026-12-13T10:02", "state": "RUNNING", "words": "Printing", "job": "Desk hook", "percent": 58, "left": 41, "eta": {"day": "2026-12-13", "time": "10:43"}, "layer": 88, "layers": 150, "nozzle": 220, "nozzleTarget": 220, "bed": 65, "bedTarget": 65, "error": null, "filament": [{"slot": "A1", "type": "PLA", "name": "", "color": "#161616", "remain": 70, "active": true}], "hms": [{"code": "0700_2000_0003_0001", "level": 3, "words": "Check when you can", "link": "https://e.bambulab.com/x"}]}"##
         let n = try XCTUnwrap(Printer.now(text))
         XCTAssertTrue(n.busy)
         XCTAssertEqual(n.percent, 58)
