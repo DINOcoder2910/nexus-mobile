@@ -41,7 +41,8 @@ struct SubjectPage: View {
     }
 
     private func tabs(_ w: Workstream) -> [(Tab, String)] {
-        var t: [(Tab, String)] = [(.overview, "Overview"), (.tasks, "Tasks"), (.notebooks, "Notebooks")]
+        // a class's first part is its Home (Study first, then what its teachers sent and its Drive), as on the laptop (Dec 9 2026)
+        var t: [(Tab, String)] = [(.overview, w.kind == "class" ? "Home" : "Overview"), (.tasks, "Tasks"), (.notebooks, "Notebooks")]
         if lib.study(w.id) != nil { t.append((.study, "Study")) }
         if Grades.has(store, w) { t.append((.grades, "Grades")) }
         t.append((.files, "Files"))
@@ -145,16 +146,29 @@ struct SubjectPage: View {
                 // a project's page fills the width (Dec 11 2026): where it stands and its log on the left, how it's moving, its
                 // questions and messages on the right, above the notebooks and decisions (the laptop's project page does the same)
                 HStack(alignment: .top, spacing: 24) {
-                    VStack(alignment: .leading, spacing: 24) { project(w, .main); nextUp(w); studyCard(w); spanishCard(w) }
+                    VStack(alignment: .leading, spacing: 24) {
+                        project(w, .main)
+                        if w.kind == "class" { studyCard(w); nextUp(w); spanishCard(w); TeachersFeed(workstream: w) } else { nextUp(w); studyCard(w); spanishCard(w) }
+                    }
                         .frame(maxWidth: .infinity, alignment: .topLeading)
-                    VStack(alignment: .leading, spacing: 24) { project(w, .side); notebooksCard(w); people(w); PageSources(name: w.name, go: go); DecisionsCard(workstream: w, actions: wsActions); filesCard(w); sitesCard(w) }
+                    VStack(alignment: .leading, spacing: 24) {
+                        project(w, .side); notebooksCard(w); people(w); PageSources(name: w.name, go: go)
+                        if w.kind == "class" { InDrive(workstream: w) }
+                        DecisionsCard(workstream: w, actions: wsActions); filesCard(w); sitesCard(w)
+                    }
                         .frame(maxWidth: .infinity, alignment: .topLeading)
                 }
                 .padding(.horizontal, 28)
                 .padding(.bottom, 28)
             } else {
                 VStack(alignment: .leading, spacing: 22) {
-                    project(w); nextUp(w); people(w); PageSources(name: w.name, go: go); notebooksCard(w); studyCard(w); spanishCard(w); DecisionsCard(workstream: w, actions: wsActions); filesCard(w); sitesCard(w)
+                    project(w)
+                    if w.kind == "class" {
+                        studyCard(w); nextUp(w); spanishCard(w); TeachersFeed(workstream: w); InDrive(workstream: w); PageSources(name: w.name, go: go); notebooksCard(w)
+                    } else {
+                        nextUp(w); people(w); PageSources(name: w.name, go: go); notebooksCard(w); studyCard(w); spanishCard(w)
+                    }
+                    DecisionsCard(workstream: w, actions: wsActions); filesCard(w); sitesCard(w)
                 }
                     .padding(.horizontal, 16)
                     .padding(.bottom, 90)
@@ -244,6 +258,10 @@ struct SubjectPage: View {
                     let due = lib.due(w.id)
                     if due > 0 {
                         Text("\(due) card\(due == 1 ? "" : "s") to review").font(.nx(.subheadline)).foregroundStyle(Theme.accent)
+                    }
+                    // a class's Home starts with studying it (the laptop's Home tools, Dec 9 2026): a block for this class
+                    if w.kind == "class" && !(s.units ?? []).isEmpty {
+                        StartStudyingRow(workstreamId: w.id).buttonStyle(.plain)
                     }
                     // a class's mistakes, opening its own stack (the laptop's At a glance › Mistakes)
                     if let m = mistakes, m.total > 0 {
