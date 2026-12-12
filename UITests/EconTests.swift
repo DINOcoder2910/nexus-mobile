@@ -205,7 +205,16 @@ final class EconTests: XCTestCase {
         let watch = el("econ-example-watch")
         var back = 0 // the core examples sit above the bank's Extras the test scrolled down to
         while !watch.exists && back < 10 { home.swipeDown(); sleep(1); back += 1 }
-        reveal(watch, "no Watch the video on the oil shock example")
+        // the Economics page is a List, with no scroll view for reveal()'s drag (train 12 run 10 stopped there): nudge the list
+        // itself by a short drag, the way that brings the row to the middle
+        XCTAssertTrue(watch.waitForExistence(timeout: 10), "no Watch the video on the oil shock example")
+        var nudge = 0
+        while !(watch.isHittable && watch.frame.minY > 140 && watch.frame.maxY < app.frame.height * 0.9) && nudge < 5 && home.exists {
+            let mid = home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            let dy: CGFloat = watch.frame.minY <= 140 ? 220 : -220
+            mid.press(forDuration: 0.05, thenDragTo: mid.withOffset(CGVector(dx: 0, dy: dy)))
+            sleep(1); nudge += 1
+        }
         shot("pad-econ-example-watch-\(mode)")
 
         // the evaluation drill, marked out of 4 (back up to the tabs first: the bank scrolled them away)
