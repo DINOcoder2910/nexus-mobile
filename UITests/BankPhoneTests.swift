@@ -150,6 +150,11 @@ final class BankPhoneTests: XCTestCase {
         let unit = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Electron configurations'")).firstMatch
         XCTAssertTrue(unit.waitForExistence(timeout: 8) || { app.collectionViews.firstMatch.swipeUp(); return unit.waitForExistence(timeout: 5) }(), "no S1.3 Electron configurations heading")
         shot("phone-bank-by-unit")
+        // Newest added: a heading per day the paper went into the bank (Dec 12)
+        order("Newest added")
+        let byAdded = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Added ' OR label BEGINSWITH 'Day added not known'")).firstMatch
+        XCTAssertTrue(byAdded.waitForExistence(timeout: 8) || { app.collectionViews.firstMatch.swipeUp(); return byAdded.waitForExistence(timeout: 5) }(), "the questions' Newest added shows no day headings")
+        shot("phone-bank-by-added")
         order("Paper order")
         tap("bank-fold-all", "no Show all in full")
         app.collectionViews.firstMatch.swipeDown(velocity: .fast)
