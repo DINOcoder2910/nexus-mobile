@@ -56,8 +56,6 @@ struct GradesView: View {
     @State private var problem: String?
     @State private var open: String?
     @State private var preview: URL?
-    @State private var attachTo: [(String, JSONValue)]?
-    @State private var picking = false
     @State private var showHidden = false
 
     var body: some View {
@@ -77,9 +75,6 @@ struct GradesView: View {
         .task(id: store.snapshot.loadedAt) { await load() } // again after Undo on the bar
         .onAppear { Task { await load() } }
         .quickLookPreview($preview)
-        .fileImporter(isPresented: $picking, allowedContentTypes: [.pdf, .image, .item], allowsMultipleSelection: true) { r in
-            if case .success(let urls) = r, let at = attachTo { Task { await attach(at, urls) } }
-        }
     }
 
     private func load() async {
@@ -195,7 +190,11 @@ struct GradesView: View {
                     } label: { Label((f as NSString).lastPathComponent, systemImage: f.lowercased().hasSuffix(".pdf") ? "doc.richtext" : "photo") }
                     .accessibilityIdentifier("grades-file")
                 }
-                Button { attachTo = at(co, p, i); picking = true } label: { Label("Add a copy", systemImage: "plus") }
+                // UIKit's Files picker (FilePicker.swift): SwiftUI's `.fileImporter` opened empty on the iPad
+                Button {
+                    let to = at(co, p, i)
+                    FilePicker.pick([.pdf, .image, .item]) { urls in if !urls.isEmpty { Task { await attach(to, urls) } } }
+                } label: { Label("Add a copy", systemImage: "plus") }
                     .font(.nx(.callout))
                     .disabled(store.snapshot.readOnlyReason != nil)
                     .accessibilityIdentifier("grades-attach")
