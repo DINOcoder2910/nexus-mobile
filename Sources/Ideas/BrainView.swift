@@ -17,6 +17,8 @@ struct BrainView: View {
     /// a tag picked over the topics ("Claude research"): only its pages, each saying how old its notes are
     @State private var tag: String?
     @State private var stamp: Date?
+    /// Claude's memory topics (claude/memory/): Brain › What Claude knows
+    @State private var knows: [ClaudeMemory.Topic] = []
 
     var body: some View {
         List {
@@ -97,6 +99,22 @@ struct BrainView: View {
         let people = rows.filter { $0.kind == "person" }
         let topics = rows.filter { $0.kind != "person" }
         if let tag { Section("\(tag) · \(rows.count)") { ForEach(rows) { r in topicLink(r) } } } else {
+        if !knows.isEmpty && find.isEmpty {
+            Section("What Claude knows · \(knows.count)") {
+                ForEach(knows) { t in
+                    NavigationLink { ClaudeMemoryView(only: t.name) } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: "sparkles").foregroundStyle(Theme.claude).frame(width: 24)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(t.title)
+                                Text(t.facts.count == 1 ? "1 fact" : "\(t.facts.count) facts").font(.nx(.caption)).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
+                    .accessibilityIdentifier("brain-memory-topic")
+                }
+            }
+        }
         if !people.isEmpty { Section("People · \(people.count)") { ForEach(people) { r in topicLink(r) } } }
         if !topics.isEmpty { Section("Topics · \(topics.count)") { ForEach(topics) { r in topicLink(r) } } }
         }
@@ -144,6 +162,7 @@ struct BrainView: View {
         let root = store.folder
         if Self.testSeed, !Self.seeded { Self.seeded = true; Self.seed(root) }
         stamp = Self.modified(root)
+        knows = ClaudeMemory.topics(in: root)
         var its: [Brain.Item] = []
         let fm = FileManager.default
         for n in (try? fm.contentsOfDirectory(atPath: root.appendingPathComponent(Brain.dir).path)) ?? [] where n.hasSuffix(".md") && !n.hasPrefix(".") && !n.contains("(conflict") {
@@ -171,6 +190,9 @@ struct BrainView: View {
             ("brain/\(Days.add(today, -2)) Bed alarm wake time idea.md", "---\nid: b3\ntitle: Show the bed alarm's wake time on Today\nadded: \"\(Days.add(today, -2))T21:30\"\nfrom: laptop\nkind: note\ntopics: [Bed alarm]\n---\n\nA small line under the day's first block.\n"),
             ("brain/topics/Chemistry.md", "---\nkind: topic\naliases: [chem]\n---\n\n# Chemistry\n\nFinals paper 1 on the 9th. Weakest: redox.\n\n## Log\n- \(today): Filed the redox class and made 6 cards\n- \(Days.add(today, -1)): Planned two revision blocks\n"),
             ("brain/topics/Browser research.md", "---\nkind: topic\ntags: [Claude research]\nupdated: \(Days.add(today, -20))\n---\n\n# Browser research\n\nEngine: WebView2 (checked \(Days.add(today, -20))).\n\n## Log\n- \(Days.add(today, -20)): Merged four passes into one note\n"),
+            // Claude's memory (claude/memory/, claudemem.rs): one topic, as Brain › What Claude knows lists it
+            ("claude/memory/MEMORY.md", "# What Claude remembers\n\n- [School](school.md): School\n"),
+            ("claude/memory/school.md", "# School\n\n- Takes Chemistry HL and Physics HL (\(Days.add(today, -3)))\n- Likes answers short, with the working shown (\(today))\n"),
             ("brain/topics/Money ideas research.md", "---\nkind: topic\ntags: [Claude research, money]\nupdated: \(today)\n---\n\n# Money ideas research\n\nApify tools first (checked \(today)).\n"),
         ]
         for (rel, text) in files { try? FolderAccess.write(root.appendingPathComponent(rel), text) }
