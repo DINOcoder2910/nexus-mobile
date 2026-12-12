@@ -23,6 +23,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDayOrder") { dayOrder(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDayEdges") { dayEdges(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestMaths") { mathsPrep(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestFelt") { feltHard(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBank") { questionBank(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPhysics") { physicsPaper1(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestEcon") { economics(store); return }
@@ -463,6 +464,12 @@ enum TestHooks {
         ]}
         """
         try? FolderAccess.write(store.folder.appendingPathComponent("papers/library.json"), json)
+        // the IA the article is for: its page lists it under Sources (PageSources.swift)
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        try? FileManager.default.createDirectory(at: store.folder.appendingPathComponent("projects/chemistry-ia"), withIntermediateDirectories: true)
+        try? FolderAccess.write(store.folder.appendingPathComponent("projects/chemistry-ia/workstream.yaml"),
+                                "id: chemistry-ia\nname: Chemistry IA\ncolor: teal\nkind: project\nstatus: active\n")
+        store.reload()
     }
 
     static func toConfirm(_ store: NexusStore) {
@@ -804,6 +811,18 @@ enum TestHooks {
 
         """)
         try? FileManager.default.removeItem(at: store.folder.appendingPathComponent(p + "/study/physics-paper1.yaml"))
+        store.reload()
+    }
+
+    /// `-NexusTestFelt`: Chemistry HL's Paper 2 sat two days ago, gone badly, with R3.1 felt hard ("How did it go?"), so the
+    /// mastery map marks R3.1 felt hard (UITests/BankTests testMasteryMarksAUnitThatFeltHard; nexus mastery.rs felt)
+    static func feltHard(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let folder = store.folder
+        let day = Days.add(store.today, -2)
+        guard let set = try? SharedBackend.shared.call("examSet", [("subject", .string("chemistry-hl")), ("date", .string(day)), ("paper", .string("Paper 2")), ("new", .bool(true))], folder: folder),
+              let id = set["id"]?.string else { return }
+        _ = try? SharedBackend.shared.call("examSat", [("id", .string(id)), ("felt", .string("badly")), ("hard", .array([.string("R3.1 Proton transfer reactions")]))], folder: folder)
         store.reload()
     }
 

@@ -24,6 +24,7 @@ enum StudyTools {
         case "enthalpies": return "flame"
         case "acidbase": return "drop"
         case "grapher": return "function"
+        case "cells": return "terminal"
         default: return "atom"
         }
     }
@@ -44,11 +45,12 @@ enum StudyTools {
 /// A row for each tool, opening it on its own screen.
 struct StudyToolRows: View {
     @Environment(NexusStore.self) private var store
-    /// which tools: the chemistry ones (a chemistry subject) or the rest (the grapher, for maths and physics)
+    /// which tools: the chemistry ones (a chemistry subject) or the rest (the grapher, for maths and physics); Cells in both
     var chemistry = true
 
     var body: some View {
-        ForEach(ToolCatalog.tools.filter { ToolCatalog.chemistry.contains($0.name) == chemistry }, id: \.name) { t in
+        // Cells (lab tables with uncertainties, a units calculator) belong to every science's list
+        ForEach(ToolCatalog.tools.filter { ToolCatalog.chemistry.contains($0.name) == chemistry || $0.name == "cells" }, id: \.name) { t in
             let ready = StudyTools.pageURL(t.name, root: store.folder) != nil
             NavigationLink {
                 ChemToolScreen(name: t.name)

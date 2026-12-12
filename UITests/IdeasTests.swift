@@ -1,4 +1,4 @@
-// covers: Sources/Ideas/**, NC/{Ideas,UsageShare,AtlasDoc,Roadmap,AskStatus,BrainShelf}.swift, Sources/Claude/UsageSettings.swift, Sources/Common/Added.swift
+// covers: Sources/Ideas/**, NC/{Ideas,UsageShare,AtlasDoc,Roadmap,AskStatus,BrainShelf,ClaudeMemory}.swift, Sources/Claude/ClaudeMemoryView.swift, Sources/Claude/ClaudeSettings.swift, Sources/Claude/UsageSettings.swift, Sources/Common/Added.swift
 import XCTest
 
 /// Ideas (Sources/Ideas/): the screen from the sidebar on the iPad and from More on the iPhone, on the UI check's ideas
@@ -239,6 +239,39 @@ final class IdeasTests: XCTestCase {
         shot("brain-ipad-done-reading-light")
         undo.tap()
         XCTAssertTrue(done.waitForExistence(timeout: 10), "Undo didn't put it back in Read later")
+    }
+
+    /// Brain › What Claude knows (Dec 12 2026, the laptop's Brain home section and MemoryCard.tsx): Claude's memory topic
+    /// "School" (seeded in claude/memory/) as a Brain page; a fact forgotten with a swipe and put back with Undo.
+    func testBrainClaudeMemoryIPad() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad only") }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        launch(["-NexusTestBrain"])
+        openIdeasFromSidebar()
+        let brain = tab("Brain")
+        XCTAssertTrue(brain.waitForExistence(timeout: 10), "no Brain in Ideas' switch")
+        brain.tap()
+        let show = app.segmentedControls["brain.show"].firstMatch
+        XCTAssertTrue(show.waitForExistence(timeout: 10), "no Kept | People and topics switch")
+        show.buttons["People and topics"].tap()
+        let topic = app.descendants(matching: .any)["brain-memory-topic"].firstMatch
+        var n = 0
+        while !topic.exists && n < 6 { app.swipeUp(); n += 1 }
+        XCTAssertTrue(topic.waitForExistence(timeout: 10), "no What Claude knows topic on the Brain")
+        shot("brain-ipad-claude-knows-light")
+        topic.tap()
+        let fact = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Takes Chemistry HL and Physics HL")).firstMatch
+        XCTAssertTrue(fact.waitForExistence(timeout: 10), "the School topic's fact didn't show")
+        shot("brain-ipad-memory-light")
+        fact.swipeLeft()
+        let forget = app.buttons["Forget"].firstMatch
+        XCTAssertTrue(forget.waitForExistence(timeout: 5), "no Forget on a swipe")
+        forget.tap()
+        let undo = app.buttons["mem-undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 6), "forgetting gave no Undo")
+        XCTAssertTrue(fact.waitForNonExistence(timeout: 5), "the fact is still there after Forget")
+        undo.tap()
+        XCTAssertTrue(fact.waitForExistence(timeout: 8), "Undo didn't bring the fact back")
     }
 
     /// a segment of Ideas' Ideas | Atlas switch (the sidebar also has an "Ideas" button)

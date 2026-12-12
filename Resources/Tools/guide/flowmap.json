@@ -77,6 +77,8 @@
       "code": ["desktop/src/web/Web.tsx::'capture'"] },
     { "id": "keep-buttons", "group": "From mail, chats and files", "devices": ["laptop"], "name": "Keep in Brain buttons", "reach": "Mail, WhatsApp, Messages, Recordings, a web page, Open with Nexus", "makes": "a Brain item", "lands": "Brain", "ai": "Haiku", "undo": true, "inbox": "never",
       "code": ["desktop/src/mail/Mail.tsx::keepInBrain(", "desktop/src/whatsapp/Follow.tsx::keepInBrain(", "desktop/src/messages/Chat.tsx::keepInBrain(", "desktop/src/screens/Recordings.tsx::keepInBrain(", "desktop/src/web/Web.tsx::keepInBrain(", "desktop/src/brain/OpenWith.tsx::keepInBrain("] },
+    { "id": "drive-task", "group": "From mail, chats and files", "devices": ["laptop", "ipad", "iphone"], "name": "In Drive: Make a task from it, Attach to a task", "reach": "a Drive file's + on a class page (In Drive; on the iPad and iPhone its Home)", "makes": "a task in that class with the Drive file as its source, or the file added to one of its tasks", "lands": "the class", "ai": "", "undo": true, "inbox": "never",
+      "code": ["desktop/src/screens/Drive.tsx::'capture'", "Sources/Shell/SubjectHome.swift::Make a task from it"] },
     { "id": "recordings", "group": "From mail, chats and files", "devices": ["laptop", "iphone", "ipad"], "name": "Recordings: File it", "reach": "a recording's review", "makes": "the to-dos you tick, waiting-ons, the summary", "lands": "each to-do's class, else the recording's class, else the Inbox; dates heard: an event on your Google calendar", "ai": "Claude proposes", "undo": true, "inbox": "fallback",
       "code": ["desktop/backend/src/recordings.rs::Op::AddTask", "Sources/Recordings/RecordingFiler.swift::inbox"] },
 
