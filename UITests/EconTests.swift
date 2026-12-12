@@ -296,7 +296,9 @@ final class EconTests: XCTestCase {
             if uf.minY >= 0 && uf.minY < bottom - 12 { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: uf.midX, dy: uf.minY + min(18, uf.height / 2))).tap() } else if undo.isHittable { undo.tap() } else { sleep(2) }
             presses += 1
         } while !el("gr-fixed").waitForNonExistence(timeout: 4) && undo.exists && presses < 3
-        XCTAssertTrue(el("gr-fixed").waitForNonExistence(timeout: 10), "Undo left the fix on")
+        // Undo puts the grades file back and the page reads it again: on a busy CI Mac that read took over 10 s (train 11 run 3 for
+        // Hide; train 12 runs 9 and 11 for the fix, the bar gone and the fix still showing 14 s on)
+        XCTAssertTrue(el("gr-fixed").waitForNonExistence(timeout: 30), "Undo left the fix on")
         tap("gr-hide", "no Hide it", in: list)
         XCTAssertTrue(el("gr-hidden").waitForExistence(timeout: 10), "no word of a hidden item")
         // the list redraws a moment after the note (train 4 run 11; train 11 run 2: over 10 s on a Mac running 3 classes at once): wait for the row to go
