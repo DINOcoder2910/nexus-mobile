@@ -44,10 +44,10 @@ final class TokenUseTests: XCTestCase {
         XCTAssertTrue(link.exists, "Settings › Usage has no Where every token went")
         // isHittable is true for a row cut by the screen's foot, and a tap at its middle then lands off screen (Dec 11, first run):
         // drag it up under the Settings bar first, taking both points from elements
-        let bar = app.navigationBars["Settings"].firstMatch
-        if bar.exists {
+        let settingsBar = app.navigationBars["Settings"].firstMatch
+        if settingsBar.exists {
             link.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-                .press(forDuration: 0.05, thenDragTo: bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 4)))
+                .press(forDuration: 0.05, thenDragTo: settingsBar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 4)))
             sleep(1)
         }
         link.tap()
@@ -66,7 +66,9 @@ final class TokenUseTests: XCTestCase {
         let area = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Building Nexus'")).firstMatch
         for _ in 0..<4 where !(area.exists && area.frame.maxY < app.windows.firstMatch.frame.maxY - 120) {
             let picker = app.buttons["Areas"].firstMatch
-            let from = picker.exists && picker.frame.minY > bar.frame.maxY + 60 ? picker : any.matching(NSPredicate(format: "identifier == 'tokens.source'")).allElementsBoundByIndex.last ?? chats
+            let lastSource: XCUIElement = any.matching(NSPredicate(format: "identifier == 'tokens.source'")).allElementsBoundByIndex.last ?? chats
+            let pickerLow: Bool = picker.exists && picker.frame.minY > bar.frame.maxY + 60
+            let from: XCUIElement = pickerLow ? picker : lastSource
             from.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.05, thenDragTo: bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1.5)))
             sleep(1)
         }
