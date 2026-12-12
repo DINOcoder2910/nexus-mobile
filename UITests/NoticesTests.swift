@@ -65,10 +65,18 @@ class NoticesPadTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Notifications"].waitForExistence(timeout: 15), "Notifications didn't open")
     }
 
+    /// What the focus row says with no mode turned on: Sleep's schedule (23:00-06:30, built in) turns it on at night, and the
+    /// check runs at any hour (train 12 run 9 ran at 01:00 and found "Sleep is on")
+    var idle: String {
+        let c = Calendar.current.dateComponents([.hour, .minute], from: Date())
+        let m = (c.hour ?? 12) * 60 + (c.minute ?? 0)
+        return (m >= 23 * 60 || m < 6 * 60 + 30) ? "Sleep is on" : "No focus mode on"
+    }
+
     func testSweepWhatClaudeDidAndFocusModes() {
         openNotices()
         // the focus modes: none on, the three built in to turn on
-        XCTAssertTrue(app.staticTexts["No focus mode on"].waitForExistence(timeout: 15), "the focus row")
+        XCTAssertTrue(app.staticTexts[idle].waitForExistence(timeout: 15), "the focus row (\(idle))")
         XCTAssertTrue(app.buttons["focus-hour-study"].exists, "Study for an hour")
         // Claude's morning sweep
         let head = el("sweep-headline")
@@ -113,7 +121,9 @@ class NoticesPadTests: XCTestCase {
         let off = app.buttons["focus-off"].firstMatch
         reach(off, down: false)
         app.buttons["focus-off"].tap()
-        XCTAssertTrue(app.staticTexts["No focus mode on"].waitForExistence(timeout: 10), "off again")
+        // at night Turn off may also hold Sleep off until its end: either way no mode the test turned on
+        let offAgain = XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "exists == true"), evaluatedWith: app.staticTexts.matching(NSPredicate(format: "label == %@ OR label == 'No focus mode on'", idle)).firstMatch)], timeout: 10) == .completed
+        XCTAssertTrue(offAgain, "off again (\(idle))")
     }
 }
 
