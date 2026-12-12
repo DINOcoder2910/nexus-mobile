@@ -82,4 +82,13 @@ final class YouTubeTests: XCTestCase {
         XCTAssertEqual(b?.bottom, 150)
         XCTAssertTrue(YouTube.boardMeta(url: "https://www.youtube.com/watch?v=a").contains("\"youtube\": \"https://www.youtube.com/watch?v=a\""))
     }
+
+    func testIsVideo() {
+        XCTAssertTrue(YouTube.isVideo("https://www.youtube.com/watch?v=abc123XYZ&t=30"))
+        XCTAssertTrue(YouTube.isVideo("https://youtu.be/abc123XYZ"))
+        XCTAssertTrue(YouTube.isVideo("https://m.youtube.com/shorts/abc123XYZ"))
+        XCTAssertFalse(YouTube.isVideo("https://www.youtube.com/"))
+        XCTAssertFalse(YouTube.isVideo("https://www.youtube.com/results?search_query=redox"))
+        XCTAssertFalse(YouTube.isVideo("https://example.com/watch?v=abc"))
+    }
 }

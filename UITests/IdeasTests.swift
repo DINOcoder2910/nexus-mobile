@@ -221,6 +221,23 @@ final class IdeasTests: XCTestCase {
         app.descendants(matching: .any)["brain.topic.Browser research"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["brain.page.asof"].firstMatch.waitForExistence(timeout: 10), "the page says how old its notes are")
         shot("brain-ipad-tagged-page-light")
+        // Read later: pages kept with the laptop Browser's Read later; Done reading files one under Web (never deletes), with Undo
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(show.waitForExistence(timeout: 10), "no Brain switch after going back")
+        show.buttons["Read later"].tap()
+        let later = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Equilibrium explained")).firstMatch
+        XCTAssertTrue(later.waitForExistence(timeout: 10), "the page kept to read later isn't listed")
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Ms Rao: the mock covers redox")).firstMatch.exists, "Read later lists a note that isn't to read")
+        shot("brain-ipad-read-later-light")
+        later.tap()
+        let done = app.buttons["brain.done-reading"].firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 10), "no Done reading on a page to read")
+        done.tap()
+        let undo = app.buttons["brain.undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 10), "Done reading gave no Undo")
+        shot("brain-ipad-done-reading-light")
+        undo.tap()
+        XCTAssertTrue(done.waitForExistence(timeout: 10), "Undo didn't put it back in Read later")
     }
 
     /// a segment of Ideas' Ideas | Atlas switch (the sidebar also has an "Ideas" button)

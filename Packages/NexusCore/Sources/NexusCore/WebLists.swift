@@ -239,6 +239,48 @@ public enum WebLists {
         return subjects.first(where: { let n = norm($0.name); return !n.isEmpty && (t.contains(n) || n.contains(t)) })?.id
     }
 
+    /// The spaces as he arranged them on the laptop (Dec 12 2026, its webfiles.rs `nexus-spaces.yaml`: one JSON line a space, in
+    /// his order, `{"id", "name"?, "color"?, "hidden"?}`; an `own-…` id is a space of his own and needs a name).
+    public static let spacesFile = "nexus-spaces.yaml"
+    public struct SpacePref: Equatable, Sendable {
+        public var id: String
+        public var name: String
+        public var color: String
+        public var hidden: Bool
+        public init(id: String, name: String = "", color: String = "", hidden: Bool = false) {
+            self.id = id; self.name = name; self.color = color; self.hidden = hidden
+        }
+    }
+
+    public static func parseSpaces(_ text: String?) -> [SpacePref] {
+        var out: [SpacePref] = []
+        for raw in (text ?? "").split(separator: "\n") {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            guard line.hasPrefix("- {"), let data = String(line.dropFirst(2)).data(using: .utf8),
+                  let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+                  let id = (o["id"] as? String)?.trimmingCharacters(in: .whitespaces), !id.isEmpty,
+                  !out.contains(where: { $0.id == id }) else { continue }
+            let name: String = ((o["name"] as? String) ?? "").trimmingCharacters(in: .whitespaces)
+            if id.hasPrefix("own-") && name.isEmpty { continue }
+            out.append(SpacePref(id: id, name: name, color: (o["color"] as? String) ?? "", hidden: (o["hidden"] as? Bool) ?? false))
+        }
+        return out
+    }
+
+    /// The timetable's spaces (`base`) as he arranged them, as the laptop's spaces.ts `arrange`: his listed ones first in his
+    /// order (a class, a subject or project by id, or his own space), hidden ones left out, then the base ones he hasn't listed.
+    /// Each with the name he gave it ("" = the subject's own).
+    public static func arrange(_ base: [String], _ prefs: [SpacePref], subjects: Set<String>) -> [(id: String, name: String)] {
+        var out: [(id: String, name: String)] = []
+        for p in prefs {
+            let known: Bool = base.contains(p.id) || subjects.contains(p.id) || p.id.hasPrefix("own-")
+            if p.hidden || !known { continue }
+            out.append((id: p.id, name: p.name))
+        }
+        for b in base where !prefs.contains(where: { $0.id == b }) { out.append((id: b, name: "")) }
+        return out
+    }
+
     /// The class spaces, as the laptop's: the timetable's classes in its order, else the Classes group (at most 8).
     public static func spaces(_ timetable: Timetable?, _ subjects: [(id: String, name: String, isClass: Bool)]) -> [String] {
         var out: [String] = []
