@@ -198,6 +198,14 @@ final class LiveActivities {
         s.counting = timer != nil
         // the tracked time counts on from `stamp` only while a timer runs (else a new stamp would update the card for nothing)
         s.stamp = timer != nil ? now : Days.date(v.today) ?? now
+        // the next exam, for the Apple Watch card's countdown (the rest of the glance is the Home Screen widget's)
+        let found = DayGlance.make(store.snapshot, today: store.today, now: now, events: [])
+        if found.exam != nil {
+            var g = NexusActivityAttributes.Glance()
+            g.exam = found.exam
+            g.examDay = found.examDay
+            s.glance = g
+        }
 
         // drawn again when the line under the big row should move on, or the next task's time comes
         var times = next.map { $0.kind == .event && $0.at <= now ? ($0.end ?? $0.at) : $0.at }
@@ -358,7 +366,10 @@ struct LiveActivityPreview: View {
                             .background(LinearGradient(colors: [Color(red: 0.16, green: 0.22, blue: 0.36), Color(red: 0.38, green: 0.22, blue: 0.42)], startPoint: .topLeading, endPoint: .bottomTrailing),
                                         in: RoundedRectangle(cornerRadius: 28, style: .continuous))
                             .environment(\.colorScheme, .dark)
-                        if Device.isPhone { island(x.1) }
+                        if Device.isPhone {
+                            island(x.1)
+                            watch(x.1)
+                        }
                     }
                 }
                 Text(Device.isPhone ? "Hold the Dynamic Island to open it: the card's rows and buttons. Tap the card to open its task, Recordings or Today." : "Tap the card to open its task, Recordings or Today; its buttons work from the Lock Screen.")
@@ -395,6 +406,21 @@ struct LiveActivityPreview: View {
         .frame(maxWidth: .infinity)
     }
 
+    /// On a paired Apple Watch: the Smart Stack's card (the activity's small size), about as big as on a 45 mm watch.
+    private func watch(_ s: NexusLiveState) -> some View {
+        VStack(spacing: 6) {
+            NexusLiveWatchView(state: s)
+                .padding(.horizontal, 10).padding(.vertical, 8)
+                .frame(width: 184)
+                .background(Color(white: 0.16), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .padding(10)
+                .background(Color.black, in: RoundedRectangle(cornerRadius: 40, style: .continuous))
+                .environment(\.colorScheme, .dark)
+            Text("On your Apple Watch").font(.nx(.caption)).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
     /// What shows now, then an example of each other kind.
     private var examples: [(String, NexusLiveState)] {
         let now = Date()
@@ -407,11 +433,18 @@ struct LiveActivityPreview: View {
                                  light: "#B3261E", dark: "#FF8A80",
                                  lines: [.init(kind: .timer, title: "Redox worksheet", at: now.addingTimeInterval(-1520), light: green.light, dark: green.dark)],
                                  done: 3, total: 7, tracked: 8100, counting: true, stamp: now)
-        let next = NexusLiveState(focus: .next, title: "TOK essay draft", detail: "Up next at " + now.addingTimeInterval(900).formatted(date: .omitted, time: .shortened) + " · TOK · 1h",
+        var next = NexusLiveState(focus: .next, title: "TOK essay draft", detail: "Up next at " + now.addingTimeInterval(900).formatted(date: .omitted, time: .shortened) + " · TOK · 1h",
                                   since: now.addingTimeInterval(900), light: amber.light, dark: amber.dark, task: "x", minutes: 60, lines: [cls],
                                   done: 3, total: 7, tracked: 8100, stamp: now)
         timer.lines = [cls]
         rec.lines = rec.lines + [cls]
+        // the next exam (the watch card's countdown)
+        var exam = NexusActivityAttributes.Glance()
+        exam.exam = "Chemistry Paper 1"
+        exam.examDay = Days.iso(now.addingTimeInterval(2 * 86_400))
+        timer.glance = exam
+        rec.glance = exam
+        next.glance = exam
         var out: [(String, NexusLiveState)] = []
         if LiveActivities.on, let found = LiveActivities.state(now: now) { out.append(("Now", found.0)) }
         let others: [(String, NexusLiveState)] = [("While a timer runs", timer), ("While recording", rec), ("When nothing runs", next)]

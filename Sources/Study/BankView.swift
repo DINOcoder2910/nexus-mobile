@@ -38,6 +38,8 @@ struct BankView: View {
     @State private var pf: PaperFilter
     /// the paper whose board is being made (finding a board already holding it reads the subject's boards): "Opening…" on it
     @State private var opening: String?
+    /// The paper whose label is open (SheetLabelView: what it is, in his words).
+    @State private var labelling: String?
     @State private var pOrder: String
     @State private var allPapers = false
     /// the Practice paper sheet (Claude writes a paper on the units picked)
@@ -484,6 +486,17 @@ struct BankView: View {
                 .disabled(!lib.canWrite(store))
                 .accessibilityLabel(p.pinned ? "No longer working on it" : "Working on it")
                 .accessibilityIdentifier("bank-pin")
+                // what it is, in his words (the laptop's About): its name, kind, units, who it's from
+                if !p.isClass, StudyLibrary.shared.study(workstreamId)?.labels.ready == true {
+                    Button { labelling = p.path } label: { Image(systemName: "tag").foregroundStyle(.secondary) }
+                        .buttonStyle(.borderless)
+                        .disabled(!lib.canWrite(store))
+                        .accessibilityLabel("Say what this paper is")
+                        .accessibilityIdentifier("bank-paper-label")
+                        .sheet(isPresented: Binding(get: { labelling == p.path }, set: { if !$0 { labelling = nil } })) {
+                            SheetLabelView(workstreamId: workstreamId, paper: p.path, shown: p.title).environment(store)
+                        }
+                }
             }
             let facts = Self.factsLine(p)
             if !facts.isEmpty { Text(facts).font(.nx(.caption)).foregroundStyle(.secondary) }

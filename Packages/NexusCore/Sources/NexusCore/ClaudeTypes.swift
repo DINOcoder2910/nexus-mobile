@@ -62,10 +62,13 @@ public struct ClaudeRequest: Sendable {
     /// May search and read the web (Applications' school research): API mode adds the server-side web search and fetch tools; plan mode asks
     /// the relay for its web tools.
     public var web = false
+    /// What it is for, as Token use counts it (nexus docs/data-format.md "Token use"): given, or the Swift file that asked, in words.
+    public var job: String
     public init(model: String, system: String, messages: [ClaudeMessage], maxTokens: Int = 2048, effort: String? = nil, cacheSystem: Bool = true, sessionId: String? = nil,
-                web: Bool = false) {
+                web: Bool = false, job: String? = nil, fileID: String = #fileID) {
         self.model = model; self.system = system; self.messages = messages; self.maxTokens = maxTokens
         self.effort = effort; self.cacheSystem = cacheSystem; self.sessionId = sessionId; self.web = web
+        self.job = job ?? TokenUse.jobName(fileID: fileID)
     }
 }
 
@@ -278,6 +281,7 @@ public enum ClaudeWire {
         if let e = r.effort { o.append(("effort", .string(e))) }
         if let s = r.sessionId { o.append(("sessionId", .string(s))) }
         if r.web { o.append(("web", .bool(true))) }
+        o.append(("job", .string(r.job))) // (the hub counts the relay's tokens under it: tokenshare.js)
         return .object(o)
     }
     public enum RelayEvent: Equatable {

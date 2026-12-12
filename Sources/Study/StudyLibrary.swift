@@ -24,8 +24,12 @@ final class StudyLibrary {
         var unitsError: String?
         /// study/sheets.yaml: what an upload kept about each sheet folder.
         var sheetIndex: [String: SheetIndex.Entry] = [:]
-        /// The practice sheets in the sheets folder, with what sheets.yaml adds.
+        /// The practice sheets in the sheets folder, with what sheets.yaml adds and the labels he gave them (SheetLabels).
         var sheets = StudySheets.Model()
+        /// The sheets as the folder and sheets.yaml say, before the labels are laid over them.
+        var plainSheets: [StudySheets.Sheet] = []
+        /// The labels he gave the sheets (questions.yaml, through the backend: read a moment after the folder).
+        var labels = SheetLabels.Book()
         var id: String { workstream.id }
         /// The sheets folder, from the data folder ("classes/chem-hl/files").
         var sheetsRoot: String { workstream.folder + "/" + config.sheets }
@@ -91,6 +95,8 @@ final class StudyLibrary {
             let decks = StudyFolder.deckPaths(root, w).map { StudyFolder.readDeck(root, $0, read: FolderAccess.read) } + Self.quotesDeck(root, w)
             let text = try? FolderAccess.read(root.appendingPathComponent(StudyFolder.reviewPath(w)))
             var s = Study(workstream: w, decks: decks, book: ReviewBook(), lastWritten: text)
+            // the labels last read, laid over at once (read again below)
+            s.labels = study(w.id)?.labels ?? SheetLabels.Book()
             Self.readFolder(root, &s)
             if let text {
                 switch ReviewBook.parse(text) {
@@ -102,6 +108,46 @@ final class StudyLibrary {
         }
         if canWrite(store) { foldConflictCopies(store) }
         stamp = Self.fingerprint(root, ws)
+        readLabels(root)
+    }
+
+    /// The sheets' labels, read through the backend off the main thread, then laid over each subject's sheets.
+    func readLabels(_ root: URL) {
+        let ids = studies.filter { !$0.plainSheets.isEmpty }.map(\.id)
+        guard !ids.isEmpty else { return }
+        Task.detached(priority: .utility) {
+            var got: [String: SheetLabels.Book] = [:]
+            for id in ids { if let b = SheetLabels.read(id, folder: root) { got[id] = b } }
+            await MainActor.run {
+                guard self.folder == root else { return }
+                for (id, b) in got {
+                    guard let i = self.studies.firstIndex(where: { $0.id == id }), self.studies[i].labels != b else { continue }
+                    self.studies[i].labels = b
+                    self.studies[i].sheets.sheets = SheetLabels.apply(self.studies[i].plainSheets, b)
+                }
+            }
+        }
+    }
+
+    /// His label on a sheet (`set`: title, sheetKind, what, units, source; null takes one back), through the laptop's backend
+    /// (bank.rs `bankPaperFacts`), with Undo; the sheets and the bank are read again.
+    func setLabel(_ store: NexusStore, _ id: String, paper: String, _ set: [(String, JSONValue)]) {
+        guard canWrite(store), let w = study(id)?.workstream else { return }
+        let root = store.folder
+        Task { @MainActor in
+            let got = await Task.detached(priority: .userInitiated) {
+                Result { try SharedBackend.shared.call("bankPaperFacts", [("id", .string(id)), ("paper", .string(paper)), ("set", .object(set))], folder: root) }
+            }.value
+            switch got {
+            case .success(let v):
+                store.didWrite(touched: [w.folder + "/" + BankLibrary.questionsFile] + (v["action"] == nil ? [] : [NexusStore.actionsFile]))
+                store.offerUndo(v) { [weak self] in self?.readLabels(root); BankLibrary.shared.refresh(id, store: store) }
+                self.readLabels(root)
+                BankLibrary.shared.refresh(id, store: store)
+            case .failure(let e):
+                self.problem = "Couldn't save what the sheet is: \(e)"
+            }
+        }
     }
 
     /// The hub's conflict copies of a review file: merged in card by card (the newer review of a card wins), then removed.
@@ -141,6 +187,8 @@ final class StudyLibrary {
         }
         let files = sheetFiles(root, s.sheetsRoot)
         s.sheets = StudySheets.withIndex(StudySheets.build(files, root: s.sheetsRoot), root: s.sheetsRoot, index: s.sheetIndex)
+        s.plainSheets = s.sheets.sheets
+        s.sheets.sheets = SheetLabels.apply(s.plainSheets, s.labels)
     }
 
     /// Every file in a sheets folder, from the data folder, in path order (hidden files, sync's own files and conflict copies left out).
@@ -163,7 +211,7 @@ final class StudyLibrary {
         for w in ws {
             parts.append("#" + w.id)
             let dir = root.appendingPathComponent(StudyFolder.studyPath(w))
-            for n in ((try? fm.contentsOfDirectory(atPath: dir.path)) ?? []).sorted() where n.hasPrefix("review") || n.hasPrefix("study.") || n.hasPrefix("units.") || n.hasPrefix("sheets.") {
+            for n in ((try? fm.contentsOfDirectory(atPath: dir.path)) ?? []).sorted() where n.hasPrefix("review") || n.hasPrefix("study.") || n.hasPrefix("units.") || n.hasPrefix("sheets.") || n.hasPrefix("questions.") {
                 stamp(dir.appendingPathComponent(n))
             }
             // the sheets folder's file list (a sheet filed on the laptop, or here)

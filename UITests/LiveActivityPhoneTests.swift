@@ -94,6 +94,7 @@ final class LiveActivityPhoneTests: XCTestCase {
         XCTAssertTrue(app.otherElements["live-preview-lock"].firstMatch.waitForExistence(timeout: 10), "See how it looks didn't open")
         sleep(1)
         shot("live-2-preview")
+        watchCard()
         back()
         back()
 
@@ -216,6 +217,28 @@ final class LiveActivityPhoneTests: XCTestCase {
         } else {
             print("UINOTE the card's Start isn't in the springboard's elements on this simulator")
         }
+    }
+
+    /// The Apple Watch card (Dec 11 2026), on See how it looks: the activity's small size (the Smart Stack's card on a paired watch)
+    /// under each example, with the next exam's countdown. "phone-live-watch" is the picture.
+    func watchCard() {
+        let label = app.staticTexts["On your Apple Watch"].firstMatch
+        XCTAssertTrue(label.waitForExistence(timeout: 10), "See how it looks has no Apple Watch card")
+        // the first example's watch card sits under its Lock Screen card and island: drag it up into view, held from the page's middle;
+        // the preview is a picture (no hit testing), so "on screen" is its frame, not isHittable
+        let page = app.scrollViews.containing(.other, identifier: "live-preview-lock").firstMatch
+        let screen = app.windows.firstMatch.frame.insetBy(dx: 0, dy: 90)
+        var drags = 0
+        while !screen.contains(label.frame) && drags < 4 {
+            let from = page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+            from.press(forDuration: 0.05, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)), withVelocity: .slow, thenHoldForDuration: 0.3)
+            drags += 1
+        }
+        // "In 2 days: …" (a day either side near midnight: the app's day can start after it)
+        let countdown = app.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", ": Chemistry Paper 1")).firstMatch
+        XCTAssertTrue(countdown.exists, "the watch card has no exam countdown")
+        sleep(1)
+        shot("live-watch")
     }
 
     /// Notification Centre (it shows the Lock Screen's Live Activities), pulled down from the top.
