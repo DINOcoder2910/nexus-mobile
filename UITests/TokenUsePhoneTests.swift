@@ -22,19 +22,21 @@ final class TokenUsePhoneTests: XCTestCase {
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.waitForExistence(timeout: 10) { sample.tap() }
-        let more = app.tabBars.buttons["More"].firstMatch
-        XCTAssertTrue(more.waitForExistence(timeout: 15), "no More tab")
-        // (the sample data lands on Today a moment after the tap and takes the app back from More: ParityPhoneTests)
+        // the iPhone's last tab is Go (was More, train 12): its tiles are named sidebar-<lowercase name>
+        let more = app.tabBars.buttons["Go"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 15), "no Go tab")
+        // (the sample data lands on Today a moment after the tap and takes the app back from Go: ParityPhoneTests)
         _ = app.descendants(matching: .any)["today-list"].waitForExistence(timeout: 20)
         sleep(1)
         more.tap()
-        let settings = app.buttons["Settings"].firstMatch
+        let settings = app.buttons.matching(NSPredicate(format: "identifier == 'sidebar-settings' OR label == 'Settings'")).firstMatch
         var tries = 0
-        while !settings.waitForExistence(timeout: 2) && tries < 8 {
-            if !more.isSelected { more.tap() } else { app.swipeUp() }
+        while !(settings.exists && settings.isHittable) && tries < 8 {
+            if !more.isSelected { more.tap() } else { (app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.scrollViews.firstMatch).swipeUp() }
+            sleep(1)
             tries += 1
         }
-        XCTAssertTrue(settings.waitForExistence(timeout: 10), "no Settings in More")
+        XCTAssertTrue(settings.waitForExistence(timeout: 10), "no Settings on Go")
         settings.tap()
         let link = app.buttons["usage.tokens"].firstMatch
         _ = link.waitForExistence(timeout: 10)
