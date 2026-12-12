@@ -273,6 +273,10 @@
       "label": "Practice"
      },
      {
+      "to": "page/SheetLabelView",
+      "label": "Sheet Label"
+     },
+     {
       "to": "page/StudyBlockView",
       "label": "Study Block"
      },
@@ -431,6 +435,10 @@
       "label": "Practice"
      },
      {
+      "to": "page/SheetLabelView",
+      "label": "Sheet Label"
+     },
+     {
       "to": "page/StudyBlockView",
       "label": "Study Block"
      },
@@ -532,6 +540,10 @@
      {
       "to": "page/ClaudeKeyForm",
       "label": "Claude Key Form"
+     },
+     {
+      "to": "page/TokenUseView",
+      "label": "Token Use"
      },
      {
       "to": "page/SyncActivityView",
@@ -696,6 +708,10 @@
      {
       "to": "screen/bank",
       "label": "study-shelf-bank"
+     },
+     {
+      "to": "page/SheetLabelView",
+      "label": "Sheet Label"
      },
      {
       "to": "page/SpanishGuideView",
@@ -1341,6 +1357,10 @@
       "label": "Money"
      },
      {
+      "to": "page/SheetLabelView",
+      "label": "Sheet Label"
+     },
+     {
       "to": "page/StudyBlockView",
       "label": "Study Block"
      },
@@ -1515,6 +1535,10 @@
       "label": "Practice"
      },
      {
+      "to": "page/SheetLabelView",
+      "label": "Sheet Label"
+     },
+     {
       "to": "page/StudyBlockView",
       "label": "Study Block"
      },
@@ -1649,6 +1673,10 @@
      {
       "to": "screen/learn",
       "label": "Learn"
+     },
+     {
+      "to": "page/SheetLabelView",
+      "label": "Sheet Label"
      }
     ],
     "from": [
@@ -1693,6 +1721,10 @@
      {
       "to": "screen/learn",
       "label": "Learn"
+     },
+     {
+      "to": "page/SheetLabelView",
+      "label": "Sheet Label"
      }
     ],
     "from": [
@@ -2383,6 +2415,12 @@
     ],
     "presses": 2,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/SheetLabelView",
+      "label": "Sheet Label"
+     }
+    ],
     "from": [
      "screen/inbox",
      "screen/study",
@@ -2959,6 +2997,31 @@
     ]
    },
    {
+    "id": "page/SheetLabelView",
+    "label": "Sheet Label (over Inbox)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Inbox",
+     "Sheet Label"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/SheetsBrowser",
+     "screen/inbox",
+     "screen/study",
+     "screen/studyPage",
+     "screen/studyTheme",
+     "screen/studyUnit",
+     "screen/subject",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Study/SheetLabelView.swift"
+    ]
+   },
+   {
     "id": "page/StudyBlockView",
     "label": "Inbox › Study Block",
     "group": "Opened from a page",
@@ -3168,6 +3231,30 @@
     ],
     "files": [
      "Sources/Intents/ShareSettings.swift"
+    ]
+   },
+   {
+    "id": "page/TokenUseView",
+    "label": "Settings › Token Use",
+    "group": "Settings",
+    "how": [
+     "Sidebar foot",
+     "Settings",
+     "Token Use"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/TokenJobView",
+      "label": "Token Job"
+     }
+    ],
+    "from": [
+     "screen/settings"
+    ],
+    "files": [
+     "Sources/Claude/TokenUseView.swift"
     ]
    },
    {
@@ -4593,6 +4680,31 @@
     ]
    },
    {
+    "id": "page/TokenJobView",
+    "label": "Settings › Token Use › Token Job",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar foot",
+     "Settings",
+     "Token Use",
+     "Token Job"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/TokenRunView",
+      "label": "Token Run"
+     }
+    ],
+    "from": [
+     "page/TokenUseView"
+    ],
+    "files": [
+     "Sources/Claude/TokenUseView.swift"
+    ]
+   },
+   {
     "id": "page/BookletPane",
     "label": "Booklet Pane (over Inbox › Physics Paper1 › Physics Run)",
     "group": "Opened over a page",
@@ -4610,6 +4722,26 @@
     ],
     "files": [
      "Sources/Study/BookletPane.swift"
+    ]
+   },
+   {
+    "id": "page/TokenRunView",
+    "label": "Settings › Token Use › Token Job › Token Run",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar foot",
+     "Settings",
+     "Token Use",
+     "Token Job",
+     "Token Run"
+    ],
+    "presses": 4,
+    "viaLink": true,
+    "from": [
+     "page/TokenJobView"
+    ],
+    "files": [
+     "Sources/Claude/TokenUseView.swift"
     ]
    }
   ]
@@ -4892,6 +5024,10 @@
       "label": "Practice"
      },
      {
+      "to": "page/SheetLabelView",
+      "label": "Sheet Label"
+     },
+     {
       "to": "page/StudyBlockView",
       "label": "Study Block"
      },
@@ -5051,6 +5187,10 @@
       "label": "Practice"
      },
      {
+      "to": "page/SheetLabelView",
+      "label": "Sheet Label"
+     },
+     {
       "to": "page/StudyBlockView",
       "label": "Study Block"
      },
@@ -5157,6 +5297,10 @@
      {
       "to": "page/ClaudeKeyForm",
       "label": "Claude Key Form"
+     },
+     {
+      "to": "page/TokenUseView",
+      "label": "Token Use"
      },
      {
       "to": "page/SyncActivityView",
@@ -5321,6 +5465,10 @@
      {
       "to": "screen/bank",
       "label": "study-shelf-bank"
+     },
+     {
+      "to": "page/SheetLabelView",
+      "label": "Sheet Label"
      },
      {
       "to": "page/SpanishGuideView",
@@ -5982,6 +6130,10 @@
       "label": "Money"
      },
      {
+      "to": "page/SheetLabelView",
+      "label": "Sheet Label"
+     },
+     {
       "to": "page/StudyBlockView",
       "label": "Study Block"
      },
@@ -6156,6 +6308,10 @@
       "label": "Practice"
      },
      {
+      "to": "page/SheetLabelView",
+      "label": "Sheet Label"
+     },
+     {
       "to": "page/StudyBlockView",
       "label": "Study Block"
      },
@@ -6290,6 +6446,10 @@
      {
       "to": "screen/learn",
       "label": "Learn"
+     },
+     {
+      "to": "page/SheetLabelView",
+      "label": "Sheet Label"
      }
     ],
     "from": [
@@ -6334,6 +6494,10 @@
      {
       "to": "screen/learn",
       "label": "Learn"
+     },
+     {
+      "to": "page/SheetLabelView",
+      "label": "Sheet Label"
      }
     ],
     "from": [
@@ -7027,6 +7191,12 @@
     ],
     "presses": 2,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/SheetLabelView",
+      "label": "Sheet Label"
+     }
+    ],
     "from": [
      "screen/inbox",
      "screen/study",
@@ -7603,6 +7773,31 @@
     ]
    },
    {
+    "id": "page/SheetLabelView",
+    "label": "Sheet Label (over Inbox)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Sheet Label"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/SheetsBrowser",
+     "screen/inbox",
+     "screen/study",
+     "screen/studyPage",
+     "screen/studyTheme",
+     "screen/studyUnit",
+     "screen/subject",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Study/SheetLabelView.swift"
+    ]
+   },
+   {
     "id": "page/StudyBlockView",
     "label": "Inbox › Study Block",
     "group": "Opened from a page",
@@ -7816,6 +8011,31 @@
     ],
     "files": [
      "Sources/Intents/ShareSettings.swift"
+    ]
+   },
+   {
+    "id": "page/TokenUseView",
+    "label": "Settings › Token Use",
+    "group": "Settings",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Settings",
+     "Token Use"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/TokenJobView",
+      "label": "Token Job"
+     }
+    ],
+    "from": [
+     "screen/settings"
+    ],
+    "files": [
+     "Sources/Claude/TokenUseView.swift"
     ]
    },
    {
@@ -9280,6 +9500,32 @@
     ]
    },
    {
+    "id": "page/TokenJobView",
+    "label": "Settings › Token Use › Token Job",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Settings",
+     "Token Use",
+     "Token Job"
+    ],
+    "presses": 4,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/TokenRunView",
+      "label": "Token Run"
+     }
+    ],
+    "from": [
+     "page/TokenUseView"
+    ],
+    "files": [
+     "Sources/Claude/TokenUseView.swift"
+    ]
+   },
+   {
     "id": "page/BookletPane",
     "label": "Booklet Pane (over Inbox › Physics Paper1 › Physics Run)",
     "group": "Opened over a page",
@@ -9297,6 +9543,27 @@
     ],
     "files": [
      "Sources/Study/BookletPane.swift"
+    ]
+   },
+   {
+    "id": "page/TokenRunView",
+    "label": "Settings › Token Use › Token Job › Token Run",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Settings",
+     "Token Use",
+     "Token Job",
+     "Token Run"
+    ],
+    "presses": 5,
+    "viaLink": true,
+    "from": [
+     "page/TokenJobView"
+    ],
+    "files": [
+     "Sources/Claude/TokenUseView.swift"
     ]
    }
   ]
