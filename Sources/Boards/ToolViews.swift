@@ -12,6 +12,8 @@ final class ToolPage: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     private(set) var state: JSONValue?
     var dark = false
     var onState: ((JSONValue) -> Void)?
+    /// the board the card is on: a Cells card's plots are files in its assets/ (the page asks for them with `need`)
+    var board: URL?
     private(set) var loaded: URL?
     private var sentInit = false
 
@@ -113,6 +115,17 @@ final class ToolPage: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
             state = s
             onState?(s)
         case .size: break
+        case .need(let src):
+            guard let board, let url = ToolCatalog.cellPlot(src, board: board) else {
+                web.evaluateJavaScript(ToolCatalog.assetScript(src: src, data: nil, error: "only a plot in this board's assets/"), completionHandler: nil)
+                return
+            }
+            DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+                let data = try? Data(contentsOf: url)
+                DispatchQueue.main.async {
+                    self?.web.evaluateJavaScript(ToolCatalog.assetScript(src: src, data: data, error: data == nil ? "there's no such file in the data folder" : nil), completionHandler: nil)
+                }
+            }
         }
     }
 
@@ -184,7 +197,7 @@ final class ToolCardView: UIView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
     /// `pageURL`: the tool's page in the data folder; `imageURL`: its picture, for a picture card.
-    func update(_ it: BoardItem, offset: CGPoint, pageURL: URL?, imageURL: URL?) {
+    func update(_ it: BoardItem, offset: CGPoint, pageURL: URL?, imageURL: URL?, board: URL? = nil) {
         frame = boardBox(it).offsetBy(dx: offset.x, dy: offset.y)
         let hh = CGFloat(ToolCatalog.headHeight)
         head.frame = CGRect(x: 0, y: 0, width: bounds.width, height: hh)
@@ -223,6 +236,7 @@ final class ToolCardView: UIView {
                 return
             }
             let p = ToolPage(interactive: false)
+            p.board = board
             p.web.frame = body.bounds
             body.addSubview(p.web)
             if p.load(pageURL, state: state) { page = p; shownState = state } else {
@@ -441,6 +455,7 @@ final class ToolPanelController: UIViewController, UITableViewDataSource, UITabl
             return
         }
         let p = ToolPage(interactive: true)
+        p.board = b.boardURL
         p.onState = { [weak self] s in
             guard let self, let id = self.cardId else { return }
             self.board?.keepToolState(id, s)
