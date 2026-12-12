@@ -1,4 +1,4 @@
-// covers: Sources/Common/PdfPage.swift, NC/PdfSharpness.swift, Sources/Boards/BoardImage.swift, @notebooks, @boardbar
+// covers: Sources/Shell/FilePicker.swift, Sources/Shell/NotebookPage.swift, Sources/Common/PdfPage.swift, NC/PdfSharpness.swift, Sources/Boards/BoardImage.swift, @notebooks, @boardbar
 import XCTest
 
 /// The Files picker for a PDF must open and close without freezing the app (Nov 12: pressing a PDF button showed an empty picker
@@ -77,6 +77,25 @@ final class PdfPickerTests: XCTestCase {
         new.tap()
         XCTAssertTrue(app.buttons["Blank board"].firstMatch.waitForExistence(timeout: 10), "the New menu doesn't open after the picker")
         step("New menu works after")
+    }
+
+    /// New › From a PDF… makes a board from the PDF picked in Files (Dec 12: "no way to put PDFs in" on the iPad): the picked
+    /// file comes from -NexusTestPickFile (FilePicker.swift), and its board opens with the PDF on it.
+    func testNotebookFromAPdfMakesABoard() {
+        app.terminate()
+        app.launchArguments = ["-NexusTestPickFile"]
+        app.launch()
+        let sample = app.buttons["Try with sample data"]
+        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        openNotebook("Picked PDFs")
+        let new = app.buttons["New"].firstMatch
+        XCTAssertTrue(new.waitForExistence(timeout: 10))
+        new.tap()
+        app.buttons["From a PDF…"].firstMatch.tap()
+        step("From a PDF picked")
+        let insert = app.buttons["Insert"].firstMatch
+        XCTAssertTrue(insert.waitForExistence(timeout: 20), "the board made from the picked PDF didn't open")
+        step("board from the picked PDF")
     }
 
     func testBoardPdfPrintout() {

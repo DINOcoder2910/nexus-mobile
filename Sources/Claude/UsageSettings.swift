@@ -58,6 +58,8 @@ struct UsageSettings: View {
                 }
             }
             .padding(.vertical, 4)
+            NavigationLink { TokenUseView() } label: { Label("Where every token went", systemImage: "gauge.with.dots.needle.33percent") }
+                .accessibilityIdentifier("usage.tokens")
         } header: {
             Text("Usage")
         } footer: {
@@ -101,6 +103,16 @@ enum UsageFile {
         let url = store.folder.appendingPathComponent(UsageShare.dir).appendingPathComponent(UsageShare.fileName(device: Device.name))
         let text = UsageShare.spendText(device: Device.name, spend: spend, at: Ideas.stamp())
         if let old = try? FolderAccess.read(url), UsageShare.sameNumbers(old, text) { return }
+        do { try FolderAccess.write(url, text); store.didWrite() } catch {}
+    }
+
+    /// One API call into usage/tokens/runs/<device>-nexus-<YYYY-MM>.json (Token use; the laptop's tokens.rs writes the same rows).
+    static func logTokens(model: String, job: String, usage: ClaudeUsage, usd: Double) {
+        let store = AppServices.store
+        guard store.snapshot.isDataFolder, store.snapshot.readOnlyReason == nil else { return }
+        let day = TokenUse.day()
+        let url = store.folder.appendingPathComponent(TokenUse.runsFile(device: Device.name, month: String(day.prefix(7))))
+        guard let text = TokenUse.addCall(try? FolderAccess.read(url), device: Device.name, day: day, job: job, model: model, usage: usage, usd: usd) else { return }
         do { try FolderAccess.write(url, text); store.didWrite() } catch {}
     }
 }

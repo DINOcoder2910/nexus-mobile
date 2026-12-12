@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import PhotosUI
+import UniformTypeIdentifiers
 import NexusCore
 
 /// A notebook's page: the path at the top, the notebooks inside it, then its boards as cards (the board's picture, thumb.png, its name
@@ -14,7 +15,6 @@ struct NotebookPage: View {
     let go: (Screen) -> Void
     @Environment(NexusStore.self) private var store
     @State private var actions = NotebookActions()
-    @State private var pickingPDF = false
     @State private var pickingPhoto = false
     @State private var photo: PhotosPickerItem?
     @State private var sharing: SharedFile?
@@ -62,9 +62,10 @@ struct NotebookPage: View {
             }.value
         }
         .notebookPrompts(actions, store: store)
-        .fileImporter(isPresented: $pickingPDF, allowedContentTypes: [.pdf]) { r in
-            HangWatch.note("notebook: PDF picker answered")
-            if case .success(let url) = r { actions.newBoard(fromPDF: url, in: path, store) }
+        // PDFs dragged in from the Files app beside Nexus: a board each (the way in when the picker opens empty, FilePicker.swift)
+        .onDrop(of: [.pdf], isTargeted: nil) { providers in
+            let (actions, path, store) = (actions, path, store)
+            return FilePicker.dropped(providers) { urls in actions.newBoards(fromPDFs: urls.filter { $0.pathExtension.lowercased() == "pdf" }, in: path, store) }
         }
         .photosPicker(isPresented: $pickingPhoto, selection: $photo, matching: .images)
         .onChange(of: photo) { _, item in
@@ -84,7 +85,7 @@ struct NotebookPage: View {
     private var newMenu: some View {
         Menu {
             Button { actions.ask(.board, in: path) } label: { Label("Blank board", systemImage: "scribble") }
-            Button { HangWatch.note("notebook: From a PDF picker asked"); pickingPDF = true } label: { Label("From a PDF…", systemImage: "doc.richtext") }
+            Button { pickPDFs() } label: { Label("From a PDF…", systemImage: "doc.richtext") }
             Button { pickingPhoto = true } label: { Label("From a photo…", systemImage: "photo") }
             if ScanCamera.isSupported {
                 Button { scan() } label: { Label("From a scan…", systemImage: "doc.viewfinder") }
@@ -92,6 +93,19 @@ struct NotebookPage: View {
             Divider()
             Button { actions.ask(.notebook, in: path) } label: { Label("New notebook", systemImage: "folder.badge.plus") }
         } label: { Label("New", systemImage: "plus") }
+    }
+
+    /// New › From a PDF…: UIKit's Files picker through FilePicker, not SwiftUI's `.fileImporter`. Asked from this menu while it was
+    /// still closing, `.fileImporter` opened an empty sheet or none at all on the iPad (Dec 12: "no way to put PDFs in"), and the
+    /// picked file was read on the main thread while iCloud fetched it. FilePicker waits for the menu to close, hands back local
+    /// copies, and several PDFs at once make a board each.
+    private func pickPDFs() {
+        HangWatch.note("notebook: From a PDF picker asked")
+        let (actions, path, store) = (actions, path, store)
+        FilePicker.pick([.pdf]) { urls in
+            HangWatch.note("notebook: PDF picker answered, \(urls.count) file(s)")
+            actions.newBoards(fromPDFs: urls, in: path, store)
+        }
     }
 
     /// New › From a scan…: the same camera as a board's Scan a handout… (HandoutScan.swift), over whatever is showing.

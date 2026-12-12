@@ -380,7 +380,6 @@ struct OralAddSheet: View {
     @State private var day = Date()
     @State private var file: URL?
     @State private var fileNote = ""
-    @State private var picking = false
     @State private var mic = OralMic()
     @State private var marks: [String: String] = [:]
     @State private var problem: String?
@@ -413,7 +412,15 @@ struct OralAddSheet: View {
                     } else {
                         Button { Task { if let why = await mic.start() { problem = why } } } label: { Label(file == nil ? "Record it now" : "Record it again", systemImage: "mic") }
                             .accessibilityIdentifier("oral-i-record")
-                        Button { picking = true } label: { Label("Choose a file", systemImage: "folder") }
+                        // UIKit's Files picker (FilePicker.swift): SwiftUI's `.fileImporter` opened empty on the iPad; a local copy comes back
+                        Button {
+                            FilePicker.pick([.audio, .movie, .mpeg4Movie, .quickTimeMovie], multiple: false) { urls in
+                                guard let u = urls.first else { return }
+                                file = u
+                                let size = (try? u.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+                                fileNote = "\(u.lastPathComponent) (\(max(1, size / 1_000_000)) MB)"
+                            }
+                        } label: { Label("Choose a file", systemImage: "folder") }
                             .accessibilityIdentifier("oral-i-pick")
                     }
                 } header: { Text("The recording").textCase(nil) } footer: {
@@ -446,13 +453,6 @@ struct OralAddSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { mic.cancel(); dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Add it", action: save).disabled(file == nil || mic.on || saving).accessibilityIdentifier("oral-i-add")
-                }
-            }
-            .fileImporter(isPresented: $picking, allowedContentTypes: [.audio, .movie, .mpeg4Movie, .quickTimeMovie]) { res in
-                if case .success(let u) = res {
-                    file = u
-                    let size = (try? u.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-                    fileNote = "\(u.lastPathComponent) (\(max(1, size / 1_000_000)) MB)"
                 }
             }
             .alert("Add a recording", isPresented: Binding(get: { problem != nil }, set: { if !$0 { problem = nil } })) {

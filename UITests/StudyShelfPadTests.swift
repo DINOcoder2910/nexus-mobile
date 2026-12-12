@@ -121,6 +121,9 @@ final class StudyShelfPadTests: XCTestCase {
             if a.exists && a.isHittable { XCTAssertLessThan(a.frame.minY, el(g).frame.minY, "\(prev) comes before \(g)") }
             prev = g
         }
+        // every subject has the question bank (Dec 12 2026), Spanish too, under Practise
+        reveal("study-shelf-bank", "no Question bank on Spanish's shelf", up: true)
+        shot("pad-shelf-spanish-bank")
         reveal("study-es-types", "Text types is gone going back up", up: true)
         let types = app.navigationBars["Text types"].firstMatch
         tap("study-es-types", "no Text types", until: types)
@@ -133,6 +136,7 @@ final class StudyShelfPadTests: XCTestCase {
         openStudy("study-page-economics-hl")
         reveal("study-econ-terms", "Key terms under Learn")
         reveal("study-econ-diagrams", "Diagrams under Practise")
+        reveal("study-shelf-bank", "no Question bank on Economics' shelf")
         shot("pad-shelf-econ")
         reveal("study-econ", "Paper 1 under Write")
         reveal("study-econ-diagrams", "Diagrams is gone going back up", up: true)

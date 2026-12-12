@@ -56,8 +56,6 @@ struct GradesView: View {
     @State private var problem: String?
     @State private var open: String?
     @State private var preview: URL?
-    @State private var attachTo: [(String, JSONValue)]?
-    @State private var picking = false
     @State private var showHidden = false
 
     var body: some View {
@@ -77,9 +75,6 @@ struct GradesView: View {
         .task(id: store.snapshot.loadedAt) { await load() } // again after Undo on the bar
         .onAppear { Task { await load() } }
         .quickLookPreview($preview)
-        .fileImporter(isPresented: $picking, allowedContentTypes: [.pdf, .image, .item], allowsMultipleSelection: true) { r in
-            if case .success(let urls) = r, let at = attachTo { Task { await attach(at, urls) } }
-        }
     }
 
     private func load() async {
@@ -195,13 +190,32 @@ struct GradesView: View {
                     } label: { Label((f as NSString).lastPathComponent, systemImage: f.lowercased().hasSuffix(".pdf") ? "doc.richtext" : "photo") }
                     .accessibilityIdentifier("grades-file")
                 }
-                Button { attachTo = at(co, p, i); picking = true } label: { Label("Add a copy", systemImage: "plus") }
+                // UIKit's Files picker (FilePicker.swift): SwiftUI's `.fileImporter` opened empty on the iPad
+                Button {
+                    let to = at(co, p, i)
+                    FilePicker.pick([.pdf, .image, .item]) { urls in if !urls.isEmpty { Task { await attach(to, urls) } } }
+                } label: { Label("Add a copy", systemImage: "plus") }
                     .font(.nx(.callout))
                     .disabled(store.snapshot.readOnlyReason != nil)
                     .accessibilityIdentifier("grades-attach")
+                // a copy copied in the Files app (press and hold › Copy), or dragged here from Files: no picker needed (Dec 12)
+                PasteButton(supportedContentTypes: [.pdf, .image, .data]) { providers in
+                    let to = at(co, p, i)
+                    Task { @MainActor in
+                        let urls = await FilePicker.pasted(providers)
+                        if !urls.isEmpty { await attach(to, urls) }
+                    }
+                }
+                .labelStyle(.titleAndIcon)
+                .disabled(store.snapshot.readOnlyReason != nil)
+                .accessibilityIdentifier("grades-paste")
                 wrong(co, p, i)
             }
             .padding(.vertical, 4)
+            .onDrop(of: [.item], isTargeted: nil) { providers in
+                let to = at(co, p, i)
+                return FilePicker.dropped(providers) { urls in if !urls.isEmpty { Task { await attach(to, urls) } } }
+            }
             .accessibilityElement(children: .contain) // its own id, the comment keeps "grades-teacher"
             .accessibilityIdentifier("grades-open")
         }

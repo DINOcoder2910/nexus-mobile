@@ -17,8 +17,8 @@ class BrowserTests: XCTestCase {
         XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
     }
 
-    func launch(dark: Bool) {
-        app.launchArguments = ["-NexusTestBrowser"] + (dark ? ["-NexusTestDark"] : [])
+    func launch(dark: Bool, youtube: Bool = false) {
+        app.launchArguments = ["-NexusTestBrowser"] + (dark ? ["-NexusTestDark"] : []) + (youtube ? ["-NexusTestYouTube"] : [])
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.waitForExistence(timeout: 5) { sample.tap() }
@@ -79,6 +79,12 @@ class BrowserTests: XCTestCase {
         XCTAssertTrue(button("The Physics Classroom").waitForExistence(timeout: 5), "Physics' pinned site isn't there")
         XCTAssertFalse(button("Chemguide").exists, "Chemistry's site shows in Physics")
         shot("browser-space-physics")
+        // a space of his own, from the laptop's nexus-spaces.yaml
+        let own = el("browser-space-own-reading")
+        XCTAssertTrue(own.waitForExistence(timeout: 5), "his own space Reading isn't in the spaces row")
+        own.tap()
+        XCTAssertTrue(app.staticTexts["Pinned to Reading"].waitForExistence(timeout: 5), "his own space isn't named as he named it")
+        shot("browser-space-own")
         // Read later: the words kept, readable here
         el("browser-space-chemistry-hl").tap()
         el("browser-later-row").tap()
@@ -93,6 +99,23 @@ class BrowserTests: XCTestCase {
         star.tap()
         XCTAssertTrue(waitLabel(star, "Remove bookmark"), "the star didn't bookmark the page")
         shot("browser-page")
+        // ⋯ › Translate › Spanish: Google's copy at the page's own address; Show original goes back
+        el("browser-menu").tap()
+        let translate = app.buttons["Translate"].firstMatch
+        XCTAssertTrue(translate.waitForExistence(timeout: 5), "no Translate in ⋯")
+        translate.tap()
+        let spanish = app.buttons["Spanish"].firstMatch
+        XCTAssertTrue(spanish.waitForExistence(timeout: 5), "Translate doesn't list Spanish")
+        spanish.tap()
+        let address = el("browser-address")
+        XCTAssertTrue(waitValue(address, "translate.goog"), "the page didn't go to its translation: \(address.value as? String ?? "")")
+        shot("browser-translated")
+        el("browser-menu").tap()
+        let original = app.buttons["Show original"].firstMatch
+        XCTAssertTrue(original.waitForExistence(timeout: 5), "no Show original on a translated page")
+        original.tap()
+        sleep(2)
+        XCTAssertFalse((address.value as? String ?? "").contains("translate.goog"), "Show original didn't go back to the page")
         el("browser-start").tap()
         XCTAssertTrue(el("browser-start-page").waitForExistence(timeout: 5), "the start page didn't come back")
         XCTAssertTrue(el("browser-folder-Bookmarks").exists, "the Bookmarks folder isn't listed")
@@ -105,6 +128,33 @@ class BrowserTests: XCTestCase {
         let site = el("subject-site")
         XCTAssertTrue(site.waitForExistence(timeout: 15), "Chemistry HL's page doesn't list its pinned sites")
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Chemguide'")).firstMatch.exists, "Chemguide isn't on Chemistry's page")
+    }
+
+    /// A YouTube video opened in the Browser plays with its transcript and description beside it (the laptop's Web tab).
+    func testBrowserVideo() {
+        launch(dark: false, youtube: true)
+        openBrowser()
+        let address = el("browser-address")
+        XCTAssertTrue(address.waitForExistence(timeout: 15), "no address bar")
+        address.tap()
+        address.typeText("https://www.youtube.com/watch?v=abc123XYZ\n")
+        let close = el("browser-video-close")
+        XCTAssertTrue(close.waitForExistence(timeout: 15), "the video didn't open with its pane")
+        XCTAssertTrue(waitLabel(el("yt-title"), "Vectors in 3D", 20), "the video's title isn't beside it")
+        XCTAssertTrue(el("yt-line-2").waitForExistence(timeout: 20), "no transcript beside the video")
+        shot("browser-video")
+        close.tap()
+        XCTAssertTrue(close.waitForNonExistence(timeout: 5), "Back to the page didn't close the video")
+    }
+
+    /// Waits until `e`'s value (a text field's words) holds `text`.
+    func waitValue(_ e: XCUIElement, _ text: String, _ timeout: TimeInterval = 10) -> Bool {
+        let end = Date().addingTimeInterval(timeout)
+        while Date() < end {
+            if e.exists, let v = e.value as? String, v.contains(text) { return true }
+            usleep(250_000)
+        }
+        return false
     }
 
     /// Waits until `e`'s label holds `text`.

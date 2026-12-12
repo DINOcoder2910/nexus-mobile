@@ -1,0 +1,186 @@
+{
+ "month": "2026-12",
+ "jobs": {
+  "building-nexus/fix-safari-export": {
+   "key": "building-nexus/fix-safari-export",
+   "job": "Fix Safari export",
+   "area": "Building Nexus",
+   "kinds": {
+    "coding": 3000000,
+    "code-search": 1900000,
+    "tests": 1000000
+   },
+   "models": {
+    "claude-opus-5-5": {
+     "in": 20000,
+     "out": 90000,
+     "cw": 300000,
+     "cw1h": 0,
+     "cr": 5400000,
+     "usd": 4.46
+    },
+    "claude-haiku-5-5": {
+     "in": 300000,
+     "out": 10000,
+     "cw": 0,
+     "cw1h": 0,
+     "cr": 90000,
+     "usd": 0.04
+    }
+   },
+   "tokens": 6210000,
+   "usd": 1.04,
+   "runs": [
+    {
+     "id": "cc:duo:s1",
+     "file": "duo-cc-2026-12.json",
+     "device": "duo",
+     "day": "2026-12-11",
+     "title": "Fix the Safari export button",
+     "tokens": 5810000,
+     "usd": 1,
+     "turns": 212,
+     "where": "C:\\Users\\alikh\\.claude\\projects\\C--nexus\\s1.jsonl"
+    },
+    {
+     "id": "cc:duo:s1/q1",
+     "file": "duo-cc-2026-12.json",
+     "device": "duo",
+     "day": "2026-12-11",
+     "title": "Helper",
+     "tokens": 400000,
+     "usd": 0.04,
+     "turns": 18,
+     "where": null
+    }
+   ],
+   "asks": [
+    {
+     "id": "iabc",
+     "title": "Fix Safari export"
+    }
+   ],
+   "branches": [
+    "claude/project-thread-abc123"
+   ],
+   "threads": [],
+   "last": "2026-12-11T11:00:00Z",
+   "kind": "coding"
+  },
+  "nexus-s-own-claude/day-brief": {
+   "key": "nexus-s-own-claude/day-brief",
+   "job": "Day brief",
+   "area": "Nexus's own Claude",
+   "kinds": {
+    "writing": 40900
+   },
+   "models": {
+    "claude-haiku-5-5": {
+     "in": 40000,
+     "out": 900,
+     "cw": 0,
+     "cw1h": 0,
+     "cr": 0,
+     "usd": 0.0045
+    }
+   },
+   "tokens": 40900,
+   "usd": 0.0045,
+   "runs": [
+    {
+     "id": "nexus:ipad:2026-12-11:day-brief",
+     "file": "ipad-nexus-2026-12.json",
+     "device": "ipad",
+     "day": "2026-12-11",
+     "title": "Day brief",
+     "tokens": 40900,
+     "usd": 0.0045,
+     "turns": 1,
+     "where": null
+    }
+   ],
+   "asks": [],
+   "branches": [],
+   "threads": [],
+   "last": "2026-12-11",
+   "kind": "writing"
+  },
+  "shipping/ship-queue-run": {
+   "key": "shipping/ship-queue-run",
+   "job": "Ship queue run",
+   "area": "Shipping",
+   "kinds": {
+    "git": 2000000,
+    "tests": 1000000
+   },
+   "models": {
+    "claude-opus-5-5": {
+     "in": 1000,
+     "out": 20000,
+     "cw": 0,
+     "cw1h": 0,
+     "cr": 3000000,
+     "usd": 1.004
+    }
+   },
+   "tokens": 3020000,
+   "usd": 0.6,
+   "runs": [
+    {
+     "id": "cc:g14:q",
+     "file": "lostconnection-cc-2026-12.json",
+     "device": "lostconnection",
+     "day": "2026-12-11",
+     "title": "Ship queue run",
+     "tokens": 3020000,
+     "usd": 0.6,
+     "turns": 90,
+     "where": null
+    }
+   ],
+   "asks": [],
+   "branches": [],
+   "threads": [],
+   "last": "2026-12-11",
+   "kind": "shipping"
+  },
+  "cloud-threads/research-the-admin-api": {
+   "key": "cloud-threads/research-the-admin-api",
+   "job": "Research the Admin API",
+   "area": "Cloud threads",
+   "kinds": {
+    "research": 2035000
+   },
+   "models": {
+    "claude-opus-5-5": {
+     "in": 5000,
+     "out": 30000,
+     "cw": 0,
+     "cw1h": 0,
+     "cr": 2000000,
+     "usd": 2.5
+    }
+   },
+   "tokens": 2035000,
+   "usd": 2.5,
+   "runs": [
+    {
+     "id": "cloud:session_r",
+     "file": "cloud-2026-12.json",
+     "device": "cloud",
+     "day": "2026-12-11",
+     "title": "Research the Admin API",
+     "tokens": 2035000,
+     "usd": 2.5,
+     "turns": 0,
+     "where": "session session_r"
+    }
+   ],
+   "asks": [],
+   "branches": [],
+   "threads": [],
+   "last": "2026-12-11T12:00:00Z",
+   "kind": "research"
+  }
+ }
+}

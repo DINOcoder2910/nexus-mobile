@@ -5,6 +5,7 @@ import WidgetKit
 // The Live Activity extension (project.yml target NexusLiveActivity, bundle app.nexus.mobile.live): it only draws the one activity the
 // app starts (Sources/LiveActivity/LiveActivities.swift). Its views and buttons are shared with the app (Sources/LiveActivity/).
 // NexusMobile-Live.ipa carries it (build.yml): one more App ID under free signing. The Home Screen widgets (NexusHomeWidget.swift) live here too.
+// The same activity shows on a paired Apple Watch (Smart Stack) in its small size: no watch app, no slot of its own.
 
 @main
 struct NexusWidgets: WidgetBundle {
@@ -27,7 +28,7 @@ struct NexusWidgets: WidgetBundle {
 struct NexusLiveWidget: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: NexusActivityAttributes.self) { context in
-            NexusLiveLockView(state: context.state)
+            NexusLiveFamilyView(state: context.state)
                 .widgetURL(NexusLive.url(context.state))
                 .activitySystemActionForegroundColor(.primary)
         } dynamicIsland: { context in
@@ -81,6 +82,23 @@ struct NexusLiveWidget: Widget {
             }
             .widgetURL(NexusLive.url(state))
             .keylineTint(state.focus == .recording ? .red : NexusLive.color(state.dark))
+        }
+        // the small size: the card in Apple Watch's Smart Stack (watchOS 11), which needs no watch app (this target is iOS 18+)
+        .supplementalActivityFamilies([.small])
+    }
+}
+
+/// The Lock Screen card, or on Apple Watch (the small family) the watch's own (NexusLiveWatchView in LiveActivityViews.swift).
+struct NexusLiveFamilyView: View {
+    let state: NexusLiveState
+    @Environment(\.activityFamily) private var family
+
+    var body: some View {
+        switch family {
+        case .small:
+            NexusLiveWatchView(state: state)
+        default:
+            NexusLiveLockView(state: state)
         }
     }
 }

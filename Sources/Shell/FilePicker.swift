@@ -14,7 +14,28 @@ final class FilePicker: NSObject, UIDocumentPickerDelegate {
 
     /// Opens the picker; `done` gets the local copies (none when cancelled), on the main thread.
     static func pick(_ types: [UTType], multiple: Bool = true, done: @escaping ([URL]) -> Void) {
+        // -NexusTestPickFile (UI tests): no picker, a one-page PDF named "Picked paper" comes back as if chosen in Files, so a test
+        // follows what each screen does with a picked file (the simulator's Files has nothing to pick)
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestPickFile") {
+            let url = testPDF()
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(300))
+                done(url.map { [$0] } ?? [])
+            }
+            return
+        }
         present(types, multiple: multiple, done: done, tries: 0)
+    }
+
+    private static func testPDF() -> URL? {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("picked-" + UUID().uuidString, isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let url = dir.appendingPathComponent("Picked paper.pdf")
+        let data = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 595, height: 842)).pdfData { c in
+            c.beginPage()
+            ("Picked paper: question 1" as NSString).draw(at: CGPoint(x: 72, y: 72), withAttributes: [.font: UIFont.systemFont(ofSize: 24)])
+        }
+        return (try? data.write(to: url)) != nil ? url : nil
     }
 
     private static func present(_ types: [UTType], multiple: Bool, done: @escaping ([URL]) -> Void, tries: Int) {
@@ -62,6 +83,35 @@ final class FilePicker: NSObject, UIDocumentPickerDelegate {
         }
         group.notify(queue: .main) { done(urls) }
         return true
+    }
+
+    /// Files pasted with a PasteButton (copied in the Files app: press and hold › Copy), the other way in with no picker: each PDF,
+    /// picture or document written to a temporary folder under the name Files gave it. Words and links are left out.
+    nonisolated static func pasted(_ providers: [NSItemProvider]) async -> [URL] {
+        var out: [URL] = []
+        for (k, p) in providers.enumerated() {
+            guard let t = p.registeredContentTypes.first(where: { isPastedFile($0) }) else { continue }
+            let data: Data? = await withCheckedContinuation { (c: CheckedContinuation<Data?, Never>) in
+                _ = p.loadDataRepresentation(forTypeIdentifier: t.identifier) { d, _ in c.resume(returning: d) }
+            }
+            guard let data else { continue }
+            let ext = t.preferredFilenameExtension ?? "dat"
+            let given = (p.suggestedName ?? "").trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "/", with: "-")
+            let stem = given.isEmpty ? "Pasted \(k + 1)" : given
+            let name = (stem as NSString).pathExtension.isEmpty ? "\(stem).\(ext)" : stem
+            let dir = FileManager.default.temporaryDirectory.appendingPathComponent("pasted-" + UUID().uuidString, isDirectory: true)
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let to = dir.appendingPathComponent(name)
+            if (try? data.write(to: to)) != nil { out.append(to) }
+        }
+        return out
+    }
+
+    /// a pasted file: a PDF, a picture or another document, never words or a link
+    nonisolated static func isPastedFile(_ t: UTType) -> Bool {
+        if t.conforms(to: .pdf) || t.conforms(to: .image) { return true }
+        if t.conforms(to: .text) || t.conforms(to: .url) { return false }
+        return t.conforms(to: .data) && t != .data
     }
 
     /// The screen on top: the key window's root, then whatever it presents (skipping one on its way out).

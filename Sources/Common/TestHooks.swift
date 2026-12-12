@@ -309,6 +309,9 @@ enum TestHooks {
             .init(url: "https://www.ibo.org/", title: "International Baccalaureate", folder: "School", from: "Chrome", at: 1),
         ]
         try? FolderAccess.write(root.appendingPathComponent(WebLists.bookmarksFile), WebLists.bookmarksText(marks))
+        // the spaces as he arranged them on the laptop: a space of his own, after the timetable's classes
+        try? FolderAccess.write(root.appendingPathComponent(WebLists.spacesFile),
+            "format: nexus-spaces/1\nitems:\n- {\"id\":\"physics-hl\"}\n- {\"id\":\"chemistry-hl\"}\n- {\"id\":\"own-reading\",\"name\":\"Reading\"}\n")
         try? FolderAccess.write(root.appendingPathComponent("Read later/Le Chatelier's principle.md"), WebLists.keptText(url: "https://en.wikipedia.org/wiki/Le_Chatelier%27s_principle", title: "Le Chatelier's principle", at: 1_765_000_000_000,
             text: "In chemistry, Le Chatelier's principle is a principle used to predict the effect of a change in conditions on chemical equilibria.\n\nWhen a system at equilibrium is disturbed, the position of equilibrium shifts to counteract the change."))
         try? FolderAccess.write(root.appendingPathComponent("Web highlights/Le Chatelier's principle.md"),
@@ -614,7 +617,12 @@ enum TestHooks {
         if !store.snapshot.isDataFolder { store.makeSample() }
         guard TimeTracker.shared.entries.isEmpty else {
             // an earlier test on this simulator stopped it (LiveActivityPhoneTests stops it from the Lock Screen): it runs again
-            guard TimeTracker.shared.current == nil else { return }
+            if let c = TimeTracker.shared.current {
+                if c.task == "smp8" { return }
+                // another timer an earlier class left running (StudyFriendsTests' 50 minute session "Chemistry unit 8"): the
+                // tests here expect the Redox worksheet, 25 minutes in (train 13: the check-in asked about the session instead)
+                TimeTracker.shared.stop(store: store)
+            }
             let now = Date()
             let url = store.folder.appendingPathComponent(TimeLog.file(device: TimeTracker.device, start: now))
             let e = TimeLog.Entry(task: "smp8", title: "Redox worksheet", start: TimeLog.stamp(now.addingTimeInterval(-25 * 60)))

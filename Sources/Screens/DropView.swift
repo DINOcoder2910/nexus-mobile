@@ -46,7 +46,8 @@ struct DropView: View {
                     .accessibilityIdentifier("drop-files")
                 Button { snapping = true } label: { Label("Take a photo", systemImage: "camera") }
                 // what was copied (a screenshot, a photo, a link, some words): pasted as a file, like Ctrl+V on the laptop's Drop
-                PasteButton(supportedContentTypes: [.image, .url, .plainText]) { providers in
+                // a file copied in the Files app (press and hold › Copy) pastes here too: the way in when Files' picker hangs
+                PasteButton(supportedContentTypes: [.pdf, .image, .url, .plainText, .data]) { providers in
                     Task { await addPasted(providers) }
                 }
                 .labelStyle(.titleAndIcon)
@@ -401,7 +402,10 @@ struct DropView: View {
         for (k, p) in providers.enumerated() {
             let stamp = DropRow.stampName() + (k > 0 ? " \(k + 1)" : "")
             var got: (Data, String)?
-            if let t = p.registeredContentTypes.first(where: { $0.conforms(to: .image) }), let d = await Self.load(p, t) {
+            if let t = p.registeredContentTypes.first(where: { Self.isFile($0) }), let d = await Self.load(p, t) {
+                // a file copied in Files (a PDF, a document): its own name, else a stamped one
+                got = (d, Self.fileName(p.suggestedName, stamp: stamp, type: t))
+            } else if let t = p.registeredContentTypes.first(where: { $0.conforms(to: .image) }), let d = await Self.load(p, t) {
                 got = (d, "Screenshot \(stamp).\(t.preferredFilenameExtension ?? "png")")
             } else if let w = await Self.words(p), let d = w.data(using: .utf8) {
                 // a link or some words: a .txt (UTF-8) every device opens
@@ -414,9 +418,24 @@ struct DropView: View {
             urls.append(tmp)
             names[tmp] = name
         }
-        if urls.isEmpty { store.problem = "Nothing to paste: copy a picture, a link or some words first."; return }
+        if urls.isEmpty { store.problem = "Nothing to paste: copy a file, a picture, a link or some words first."; return }
         add(urls, scoped: false, rename: names)
         for u in urls { try? FileManager.default.removeItem(at: u) }
+    }
+
+    /// a pasted file that is not a picture, a link or words: a PDF, a document, a sound (copied in the Files app)
+    static func isFile(_ t: UTType) -> Bool {
+        if t.conforms(to: .pdf) { return true }
+        if t.conforms(to: .image) || t.conforms(to: .text) || t.conforms(to: .url) { return false }
+        return t.conforms(to: .data) && t != .data
+    }
+
+    /// a pasted file's name: the name Files gave it (with its type's extension when it has none), else "Pasted <stamp>"
+    static func fileName(_ suggested: String?, stamp: String, type t: UTType) -> String {
+        let ext = t.preferredFilenameExtension ?? "dat"
+        let given = (suggested ?? "").trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "/", with: "-")
+        if given.isEmpty { return "Pasted \(stamp).\(ext)" }
+        return (given as NSString).pathExtension.isEmpty ? "\(given).\(ext)" : given
     }
 
     /// the words of a pasted link or text (a URL as its address)

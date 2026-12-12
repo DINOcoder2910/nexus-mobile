@@ -106,6 +106,9 @@ final class BankPhoneTests: XCTestCase {
         sleep(2)
         tap("study-page-chemistry-hl", "no Study page row for Chemistry HL")
         XCTAssertTrue(reachUnits(timeout: 10), "no units on the Study page")
+        // the bank's row is below the units: swipe up to it (tap() looks up first, and its query timed out at the page's top, Dec 8)
+        var toBank = 0
+        while !el("study-bank").exists && toBank < 6 { app.collectionViews.firstMatch.swipeUp(velocity: .slow); sleep(1); toBank += 1 }
 
         tap("study-bank", "no Question bank on the Study page")
         XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 10), "the question bank didn't open")
@@ -114,15 +117,13 @@ final class BankPhoneTests: XCTestCase {
         app.collectionViews.firstMatch.swipeUp(velocity: .slow)
         sleep(1)
         shot("phone-bank-questions")
-        // the questions' Filters sheet (Dec 6): every list open, a quick pick, then Done keeps it with a chip to take it off
-        tap("bank-filters", "no Filters for the questions")
-        tap("bank-opt-quick-left", "the questions' Filters sheet has no Not done yet quick pick")
+        // the questions' filters right on the page (Dec 8, no sheet): a quick pick sets Marked, Clear takes it off
+        tap("bank-f-quick-left", "no Not done yet quick pick on the page")
         sleep(1)
-        shot("phone-bank-filter-sheet")
-        tap("bank-opt-done", "the questions' Filters sheet has no Done")
-        XCTAssertTrue(el("bank-opt-on-mark-none").waitForExistence(timeout: 5), "no Not marked yet chip under Find a question")
+        XCTAssertTrue(el("bank-f-mark").label.contains("Not"), "the Marked pill doesn't say Not marked yet: \(el("bank-f-mark").label)")
+        XCTAssertTrue(el("bank-f-added").exists, "no Added pill on the iPhone")
         shot("phone-bank-filtered")
-        tap("bank-opt-on-clear", "no Clear all under the questions' filters")
+        tap("bank-f-clear", "no Clear beside the questions' filters")
         sleep(1)
 
         // the questions of every paper by question number (every question 1 under one heading), then by unit in the syllabus' order
@@ -149,6 +150,11 @@ final class BankPhoneTests: XCTestCase {
         let unit = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Electron configurations'")).firstMatch
         XCTAssertTrue(unit.waitForExistence(timeout: 8) || { app.collectionViews.firstMatch.swipeUp(); return unit.waitForExistence(timeout: 5) }(), "no S1.3 Electron configurations heading")
         shot("phone-bank-by-unit")
+        // Newest added: a heading per day the paper went into the bank (Dec 12)
+        order("Newest added")
+        let byAdded = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Added ' OR label BEGINSWITH 'Day added not known'")).firstMatch
+        XCTAssertTrue(byAdded.waitForExistence(timeout: 8) || { app.collectionViews.firstMatch.swipeUp(); return byAdded.waitForExistence(timeout: 5) }(), "the questions' Newest added shows no day headings")
+        shot("phone-bank-by-added")
         order("Paper order")
         tap("bank-fold-all", "no Show all in full")
         app.collectionViews.firstMatch.swipeDown(velocity: .fast)
