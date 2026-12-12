@@ -1,0 +1,372 @@
+import Network
+import NexusCore
+import SwiftUI
+import UIKit
+
+/// 3D printer on the iPad and iPhone (Dec 13 2026, Roadmap i8djte2d; the laptop's src/printer/Printer.tsx and PrintArchive.tsx):
+/// the printer live as the laptop last saw it (`printer/now.json`: what it prints, how far, when it's done, layers, temperatures,
+/// the AMS filament, the printer's own HMS messages), its camera live on the home network (this device connects to the printer
+/// itself, with the address and access code typed once here; the code stays in the Keychain), and the Print archive the laptop
+/// files from the printer's microSD card (each print's picture, its project, its timelapses played here as their pictures).
+/// Nexus only reads the printer: nothing here starts, pauses or stops a print.
+struct PrinterScreen: View {
+    @Environment(NexusStore.self) private var store
+    @Environment(\.openURL) private var openURL
+    @State private var now: Printer.Now?
+    @State private var archive: [Printer.Archived] = []
+    @State private var camera = PrinterCamera()
+    @State private var watching = false
+    @State private var setup = false
+    @State private var playing: PlayItem?
+    @AppStorage("printerIP") private var ip = ""
+
+    struct PlayItem: Identifiable { var folder: String; var file: String; var title: String; var id: String { folder + "/" + file } }
+
+    private var root: URL { store.folder }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 22) {
+                Text(lede).font(.nx(.callout)).foregroundStyle(Kit.muted)
+                live
+                if !archive.isEmpty { archiveSection }
+            }
+            .padding(20)
+            .frame(maxWidth: 1100, alignment: .leading)
+        }
+        .accessibilityIdentifier("printer-page")
+        .navigationTitle("3D printer")
+        .task(id: store.snapshot.loadedAt) { read() }
+        .task {
+            // the laptop writes now.json about once a minute while it prints: look again every few seconds
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 5_000_000_000)
+                read()
+            }
+        }
+        .onChange(of: now?.busy ?? false) { _, busy in if busy, canWatch, !camera.running { start() } }
+        .onDisappear { camera.stop() }
+        .sheet(isPresented: $setup) { PrinterCameraSetup(onDone: { setup = false; start() }) }
+        .sheet(item: $playing) { p in TimelapsePlayer(url: root.appendingPathComponent(p.folder).appendingPathComponent(p.file), title: p.title) }
+    }
+
+    private var canWatch: Bool { !ip.isEmpty && !(Keychain.get("printer", service: PrinterCameraSetup.service) ?? "").isEmpty }
+    private func start() {
+        guard canWatch, let code = Keychain.get("printer", service: PrinterCameraSetup.service) else { setup = true; return }
+        watching = true
+        camera.start(ip: ip, code: code)
+    }
+
+    private var lede: String {
+        guard let n = now else { return "Your Bambu printer as the laptop sees it, its camera live on your home network, and every print brought in from its card." }
+        if n.busy { return "\(n.words) \(n.job)\(n.percent.map { ", \($0)%" } ?? "")\(n.eta.map { ", done at \($0)" } ?? "")." }
+        return "The printer: \(n.words.lowercased()). \(archive.isEmpty ? "" : "\(archive.count) print\(archive.count == 1 ? "" : "s") in the archive.")"
+    }
+
+    private func read() {
+        let r = root
+        if let d = try? Data(contentsOf: r.appendingPathComponent("printer/now.json")) { now = Printer.now(String(decoding: d, as: UTF8.self)) }
+        archive = Printer.archive(root: r)
+        if now?.busy == true, canWatch, !camera.running, !watching { start() }
+    }
+
+    // MARK: live
+
+    @ViewBuilder private var live: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            if watching || camera.image != nil {
+                ZStack(alignment: .topLeading) {
+                    if let img = camera.image {
+                        Image(uiImage: img).resizable().aspectRatio(contentMode: .fit).accessibilityIdentifier("printer-camera")
+                    } else {
+                        Rectangle().fill(Kit.hover).aspectRatio(16 / 9, contentMode: .fit)
+                            .overlay(Text(camera.error ?? "Connecting to the camera…").font(.nx(.callout)).foregroundStyle(Kit.muted).padding())
+                    }
+                    if camera.image != nil {
+                        HStack(spacing: 5) { Circle().fill(Color(red: 1, green: 0.35, blue: 0.31)).frame(width: 7, height: 7); Text("Live") }
+                            .font(.nx(.caption, .semibold)).foregroundStyle(.white).padding(.horizontal, 8).padding(.vertical, 3)
+                            .background(.black.opacity(0.55), in: Capsule()).padding(10)
+                    }
+                }
+                .overlay(alignment: .bottomLeading) {
+                    if let n = now, n.busy, let p = n.percent, camera.image != nil {
+                        Text("\(p)%\(n.eta.map { " · done \($0)" } ?? "")").font(.nx(.footnote, .semibold)).monospacedDigit().foregroundStyle(.white)
+                            .padding(.horizontal, 9).padding(.vertical, 3).background(.black.opacity(0.55), in: Capsule()).padding(10)
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: Kit.controlRadius))
+                .frame(maxWidth: 720)
+            }
+            HStack(spacing: 8) {
+                Button { if watching { watching = false; camera.stop() } else { start() } } label: {
+                    Label(watching ? "Hide the camera" : "Watch live", systemImage: "video")
+                }
+                .buttonStyle(.bordered).accessibilityIdentifier("printer-camera-toggle")
+                Button { setup = true } label: { Label("Camera", systemImage: "gearshape") }.buttonStyle(.borderless).accessibilityIdentifier("printer-camera-setup")
+            }
+            if let n = now {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(n.words).font(.nx(.caption, .semibold)).padding(.horizontal, 9).padding(.vertical, 2)
+                        .background(n.busy ? Kit.accentWash : Kit.hover, in: Capsule()).foregroundStyle(n.busy ? Theme.accent : Kit.muted)
+                    Text(n.job.isEmpty ? "Nothing printing" : n.job).font(.nx(.title3, .semibold)).accessibilityIdentifier("printer-job")
+                    Text("as of \(String(n.at.suffix(5)))").font(.nx(.caption)).foregroundStyle(Kit.faint)
+                }
+                if n.busy, let p = n.percent { ProgressView(value: Double(p), total: 100).tint(Theme.accent) }
+                facts(n)
+                if !n.hms.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(n.hms, id: \.code) { h in
+                            Button { if let u = URL(string: h.link) { openURL(u) } } label: {
+                                Label { Text(h.words).font(.nx(.footnote, .semibold)) + Text("  HMS \(h.code)").font(.system(.caption, design: .monospaced)) } icon: { Image(systemName: "exclamationmark.triangle") }
+                            }
+                            .buttonStyle(.plain).padding(.horizontal, 10).padding(.vertical, 4)
+                            .background(h.level <= 2 ? Kit.lateWash : Kit.warnWash, in: Capsule()).foregroundStyle(h.level <= 2 ? Theme.late : Theme.soon)
+                        }
+                        Text("The printer’s own messages. Nexus only shows them; it never pauses or stops a print.").font(.nx(.caption)).foregroundStyle(Kit.muted)
+                            .accessibilityIdentifier("printer-hms")
+                    }
+                }
+                if !n.filament.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(n.filament, id: \.slot) { f in
+                                HStack(spacing: 6) {
+                                    Circle().fill(f.color.isEmpty ? Kit.hover : Color(uiColor: Theme.uiColor(f.color))).frame(width: 13, height: 13).overlay(Circle().stroke(Kit.line))
+                                    Text(f.type).font(.nx(.footnote, .semibold))
+                                    Text("\(f.slot)\(f.remain.map { " · \($0)%" } ?? "")").font(.nx(.caption)).foregroundStyle(Kit.faint)
+                                }
+                                .padding(.horizontal, 9).padding(.vertical, 4)
+                                .background(Kit.rests, in: Capsule()).overlay(Capsule().stroke(f.active ? Theme.accent : .clear, lineWidth: 1.5))
+                            }
+                        }
+                    }
+                }
+            } else {
+                Text("The laptop hasn’t told how the printer is yet (it watches while Nexus runs there).").font(.nx(.callout)).foregroundStyle(Kit.muted)
+            }
+        }
+        .padding(16)
+        .background(Kit.rests, in: RoundedRectangle(cornerRadius: Kit.surfaceRadius))
+    }
+
+    private func facts(_ n: Printer.Now) -> some View {
+        ViewThatFits {
+            HStack(alignment: .top, spacing: 24) { factItems(n) }
+            VStack(alignment: .leading, spacing: 10) { factItems(n) }
+        }
+    }
+    private static func temp(_ v: Double?, _ to: Double?) -> String {
+        guard let v else { return "–" }
+        let now = "\(Int(v.rounded()))°"
+        guard let to, to > 0 else { return now }
+        return now + " / \(Int(to.rounded()))°"
+    }
+    private static func minutes(_ m: Int) -> String { m >= 60 ? "\(m / 60)h \(m % 60)m" : "\(m)m" }
+    @ViewBuilder private func factItems(_ n: Printer.Now) -> some View {
+        if n.busy, let p = n.percent { fact("\(p)%", "done") }
+        if n.busy, let l = n.left { fact(Self.minutes(l), "left" + (n.eta.map { " · done at \($0)" } ?? "")) }
+        if let ls = n.layers, ls > 0 { fact("\(n.layer ?? 0) / \(ls)", "layers") }
+        fact(Self.temp(n.nozzle, n.nozzleTarget), "nozzle")
+        fact(Self.temp(n.bed, n.bedTarget), "bed")
+    }
+    private func fact(_ big: String, _ small: String) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(big).font(.nx(.headline)).monospacedDigit()
+            Text(small).font(.nx(.caption)).foregroundStyle(Kit.faint)
+        }
+    }
+
+    // MARK: the archive
+
+    private var archiveSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Print archive").font(.nx(.title3, .semibold)).accessibilityIdentifier("printer-archive")
+                Text("\(archive.count) print\(archive.count == 1 ? "" : "s") · brought in from the printer’s card on the laptop").font(.nx(.caption)).foregroundStyle(Kit.muted)
+            }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 280), spacing: 10, alignment: .top)], spacing: 10) {
+                ForEach(archive) { a in archiveRow(a) }
+            }
+        }
+    }
+
+    private func archiveRow(_ a: Printer.Archived) -> some View {
+        let last = a.prints.last
+        return HStack(alignment: .top, spacing: 12) {
+            Group {
+                if let p = a.picture, let img = UIImage(contentsOfFile: root.appendingPathComponent(a.id).appendingPathComponent(p).path) {
+                    Image(uiImage: img).resizable().aspectRatio(contentMode: .fill)
+                } else {
+                    Image(systemName: "cube").font(.title2).foregroundStyle(Kit.faint)
+                }
+            }
+            .frame(width: 76, height: 76).background(Kit.hover).clipShape(RoundedRectangle(cornerRadius: Kit.controlRadius))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(a.name).font(.nx(.body, .semibold)).lineLimit(1).accessibilityIdentifier("printer-arch-name")
+                Text(rowWords(a, last)).font(.nx(.caption)).foregroundStyle(Kit.muted)
+                if let pn = a.projectName { Label(pn, systemImage: "folder").font(.nx(.caption)).foregroundStyle(Kit.muted) }
+                HStack(spacing: 6) {
+                    ForEach(a.timelapses, id: \.self) { f in
+                        Button { playing = PlayItem(folder: a.id, file: f, title: "\(a.name) · \(f.replacingOccurrences(of: "Timelapse ", with: "").components(separatedBy: ".").first ?? f)") } label: {
+                            Label(a.timelapses.count > 1 ? String(f.dropFirst(15).prefix(10)) : "Timelapse", systemImage: "play.fill")
+                        }
+                        .buttonStyle(.bordered).controlSize(.small).accessibilityIdentifier("printer-arch-play")
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(10)
+        .background(Kit.rests, in: RoundedRectangle(cornerRadius: Kit.controlRadius))
+    }
+
+    private func rowWords(_ a: Printer.Archived, _ p: Printer.ArchivePrint?) -> String {
+        var w = [String((p?.end ?? p?.start ?? a.day).prefix(10))]
+        if let r = p?.result { w.append(r) }
+        if let m = p?.min, m > 0 { w.append(m >= 60 ? "\(m / 60)h \(m % 60)m" : "\(m)m") }
+        if a.prints.count > 1 { w.append("printed \(a.prints.count) times") }
+        w.append(ByteCountFormatter.string(fromByteCount: Int64(a.size), countStyle: .file))
+        return w.joined(separator: " · ")
+    }
+}
+
+/// The printer's camera: one TLS connection to port 6000 (the printer's own certificate is taken, as the laptop does, since it is
+/// the address typed here), the login, then each picture as it comes (about one a second).
+@Observable final class PrinterCamera {
+    var image: UIImage?
+    var error: String?
+    private(set) var running = false
+    @ObservationIgnored private var conn: NWConnection?
+    @ObservationIgnored private var reader = Printer.CameraReader()
+
+    func start(ip: String, code: String) {
+        stop()
+        let tls = NWProtocolTLS.Options()
+        sec_protocol_options_set_verify_block(tls.securityProtocolOptions, { _, _, done in done(true) }, .global())
+        let c = NWConnection(host: NWEndpoint.Host(ip), port: 6000, using: NWParameters(tls: tls, tcp: NWProtocolTCP.Options()))
+        conn = c
+        reader = Printer.CameraReader()
+        running = true
+        error = nil
+        c.stateUpdateHandler = { [weak self] st in
+            DispatchQueue.main.async {
+                guard let self, self.conn === c else { return }
+                switch st {
+                case .ready:
+                    c.send(content: Printer.cameraLogin(code: code), completion: .contentProcessed { _ in })
+                    self.receive(c)
+                case .waiting(let e), .failed(let e):
+                    self.error = "Can’t reach the printer’s camera at \(ip) (\(e.localizedDescription)). Is this device on the home network, and LAN liveview on (printer: Settings › General)?"
+                default: break
+                }
+            }
+        }
+        c.start(queue: .global(qos: .userInitiated))
+    }
+
+    private func receive(_ c: NWConnection) {
+        c.receive(minimumIncompleteLength: 1, maximumLength: 1 << 16) { [weak self] data, _, done, err in
+            DispatchQueue.main.async {
+                guard let self, self.conn === c else { return }
+                if let data {
+                    for jpg in self.reader.add(data) { if let img = UIImage(data: jpg) { self.image = img; self.error = nil } }
+                }
+                if self.reader.failed { self.error = "The camera sent something that isn’t a picture (check the access code)."; self.stop(); return }
+                if let err { self.error = err.localizedDescription; self.stop(); return }
+                if done { self.error = "The camera closed the connection (check the access code)."; self.stop(); return }
+                self.receive(c)
+            }
+        }
+    }
+
+    func stop() {
+        conn?.cancel()
+        conn = nil
+        running = false
+    }
+}
+
+/// The address and access code for the camera, typed once on this device (the code goes in the Keychain).
+struct PrinterCameraSetup: View {
+    static let service = "app.nexus.mobile.printer"
+    let onDone: () -> Void
+    @AppStorage("printerIP") private var ip = ""
+    @State private var code = ""
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("192.168.1.40", text: $ip).keyboardType(.decimalPad).textInputAutocapitalization(.never).accessibilityIdentifier("printer-ip")
+                } header: { Text("The printer’s address") } footer: { Text("On the printer: Settings › Network (the same as on the laptop).") }
+                Section {
+                    SecureField(Keychain.get("printer", service: Self.service) == nil ? "Access code" : "Saved (type to change)", text: $code).accessibilityIdentifier("printer-code")
+                } header: { Text("Access code") } footer: { Text("On the printer: Settings › Network › Access code. It stays in this device’s Keychain; Nexus only watches the camera.") }
+            }
+            .navigationTitle("Watch the camera here")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Watch") {
+                        if !code.isEmpty { Keychain.set(code.trimmingCharacters(in: .whitespaces), for: "printer", service: Self.service) }
+                        onDone()
+                    }
+                    .disabled(ip.trimmingCharacters(in: .whitespaces).isEmpty || (code.isEmpty && Keychain.get("printer", service: Self.service) == nil))
+                    .accessibilityIdentifier("printer-camera-save")
+                }
+            }
+        }
+    }
+}
+
+/// A timelapse: an MP4 plays as video; the P1S's AVI (Motion JPEG) plays as its pictures, 24 a second, with a slider.
+struct TimelapsePlayer: View {
+    let url: URL
+    let title: String
+    @Environment(\.dismiss) private var dismiss
+    @State private var data: Data?
+    @State private var frames: [Range<Int>] = []
+    @State private var i = 0.0
+    @State private var playing = true
+    @State private var problem: String?
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing: 14) {
+                if let problem { Text(problem).font(.nx(.callout)).foregroundStyle(Kit.muted) }
+                else if let data, !frames.isEmpty, let img = UIImage(data: data.subdata(in: frames[min(Int(i), frames.count - 1)])) {
+                    Image(uiImage: img).resizable().aspectRatio(contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: Kit.controlRadius))
+                        .accessibilityIdentifier("printer-timelapse-frame")
+                    HStack {
+                        Button { playing.toggle() } label: { Image(systemName: playing ? "pause.fill" : "play.fill") }.accessibilityIdentifier("printer-timelapse-toggle")
+                        Slider(value: $i, in: 0...Double(max(frames.count - 1, 1)), step: 1, onEditingChanged: { e in if e { playing = false } })
+                        Text("\(frames.count) pictures").font(.nx(.caption)).foregroundStyle(Kit.muted)
+                    }
+                } else { ProgressView("Reading the timelapse…") }
+            }
+            .padding()
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+        .task {
+            let u = url
+            let r = await Task.detached(priority: .userInitiated) { () -> (Data, [Range<Int>])? in
+                guard let d = try? Data(contentsOf: u, options: .mappedIfSafe) else { return nil }
+                return (d, Printer.mjpegFrames(d))
+            }.value
+            guard let r else { problem = "The timelapse isn’t on this device yet (it syncs from the laptop)."; return }
+            if r.1.isEmpty { problem = "This timelapse isn’t pictures Nexus can show; open it on the laptop."; return }
+            data = r.0
+            frames = r.1
+        }
+        .task(id: playing) {
+            while playing, !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 41_666_667)
+                if !frames.isEmpty { i = (i + 1).truncatingRemainder(dividingBy: Double(frames.count)) }
+            }
+        }
+    }
+}

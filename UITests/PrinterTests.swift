@@ -1,0 +1,91 @@
+// covers: Sources/Printer/*.swift, NC/Printer.swift, NC/Launcher.swift, Sources/Screens/PhoneLauncher.swift, Sources/Search/GoAnywhereSheet.swift
+import XCTest
+import UIKit
+
+/// 3D printer on the iPad and iPhone (Dec 13 2026): the laptop's last report of a print running (how far, when it's done, the
+/// AMS, the printer's own message), the Print archive the laptop filed from the printer's card, a timelapse played as its pictures,
+/// and the camera's setup (address and access code; there is no printer in the simulator, so the camera itself isn't reached).
+/// `-NexusTestPrinter` writes the files. Screenshots are "printer-…" (iPad) and "phone-printer-…" (iPhone) in the ui-check log.
+class PrinterPadTests: XCTestCase {
+    let app = XCUIApplication()
+    var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+    class var forPhone: Bool { false }
+
+    override func setUpWithError() throws {
+        try XCTSkipIf(phone != Self.forPhone, Self.forPhone ? "iPhone only" : "iPad only")
+        continueAfterFailure = true
+        XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
+        app.launchArguments = ["-NexusTestPrinter"]
+        app.launch()
+        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        if ask.waitForExistence(timeout: 3) { ask.buttons.element(boundBy: 0).tap() }
+    }
+
+    func shot(_ name: String) {
+        let full = (phone ? "phone-printer-" : "printer-") + name
+        print("UISTEP \(Date().timeIntervalSince1970) \(full)")
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.name = full
+        a.lifetime = .keepAlways
+        add(a)
+    }
+
+    func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+
+    /// Go anywhere (the iPhone's Find on Go, the iPad's button over the sidebar), the words typed, one row picked.
+    func go(_ words: String, _ id: String) {
+        if phone {
+            let tab = app.tabBars.buttons["Go"].firstMatch
+            if tab.waitForExistence(timeout: 8) { tab.tap(); usleep(400_000); tab.tap() }
+            let row = app.buttons["launch-search"].firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 8), "no Find on Go")
+            row.tap()
+        } else {
+            let button = app.buttons["go-anywhere"].firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: 12), "no Go anywhere button over the sidebar")
+            button.tap()
+        }
+        let field = app.textFields["go-field"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 8), "the box didn't open")
+        field.tap()
+        field.typeText(words)
+        let b = app.buttons[id].firstMatch
+        XCTAssertTrue(b.waitForExistence(timeout: 8), "the box doesn't list " + words)
+        b.tap()
+    }
+
+    func testThePrinterLiveTheArchiveAndATimelapse() {
+        go("printer", "go-p-printer")
+        let job = el("printer-job")
+        XCTAssertTrue(job.waitForExistence(timeout: 10), "the printer page")
+        XCTAssertEqual(job.label, "Desk hook", "what it prints, from the laptop's report")
+        XCTAssertTrue(el("printer-hms").exists, "the printer's own message")
+        XCTAssertTrue(el("printer-arch-name").waitForExistence(timeout: 8), "the Print archive")
+        shot("live")
+        // a timelapse plays here, as its pictures (the second print, Desk hook, has its file here)
+        let play = app.buttons.matching(identifier: "printer-arch-play").element(boundBy: 1)
+        XCTAssertTrue(play.waitForExistence(timeout: 5), "a timelapse to play")
+        let page = el("printer-page")
+        for _ in 0..<4 where !play.isHittable {
+            page.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.6)).press(forDuration: 0.05, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.25)))
+        }
+        play.tap()
+        XCTAssertTrue(el("printer-timelapse-frame").waitForExistence(timeout: 10), "the timelapse plays")
+        XCTAssertTrue(app.staticTexts["16 pictures"].firstMatch.exists, "every picture of it")
+        shot("timelapse")
+        app.buttons["Done"].firstMatch.tap()
+        // the camera: its address and access code, once on this device
+        let watch = el("printer-camera-toggle")
+        for _ in 0..<4 where !watch.isHittable {
+            page.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.3)).press(forDuration: 0.05, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.65)))
+        }
+        watch.tap()
+        XCTAssertTrue(el("printer-ip").waitForExistence(timeout: 5), "the camera asks for the printer's address")
+        shot("camera-setup")
+        app.buttons["Cancel"].firstMatch.tap()
+    }
+}
+
+class PrinterPhoneTests: PrinterPadTests {
+    override class var forPhone: Bool { true }
+}
