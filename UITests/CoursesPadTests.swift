@@ -85,9 +85,16 @@ final class CoursesPadTests: XCTestCase {
         // opened the page with every tool showing and no units built yet)
         let theme5 = el("study-theme-5")
         if problemSets.waitForExistence(timeout: 15) {
-            let page = app.collectionViews.element(boundBy: 1)
+            // drag in the Study page's own column (beside Start studying), not a guessed list: run 4 swiped the sheets column
+            let win = app.windows.firstMatch
+            let anchor = el("start-studying")
+            let x = anchor.exists && win.frame.width > 0 ? anchor.frame.midX / win.frame.width : 0.42
             var n = 0
-            while !(theme5.exists && theme5.isHittable) && n < 10 { page.swipeUp(); sleep(1); n += 1 }
+            while !(theme5.exists && theme5.isHittable) && n < 10 {
+                win.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.8))
+                    .press(forDuration: 0.05, thenDragTo: win.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.3)))
+                sleep(1); n += 1
+            }
         }
         let opened = theme5.waitForExistence(timeout: 15) && problemSets.waitForExistence(timeout: 10)
         if !opened {
