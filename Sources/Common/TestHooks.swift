@@ -614,7 +614,12 @@ enum TestHooks {
         if !store.snapshot.isDataFolder { store.makeSample() }
         guard TimeTracker.shared.entries.isEmpty else {
             // an earlier test on this simulator stopped it (LiveActivityPhoneTests stops it from the Lock Screen): it runs again
-            guard TimeTracker.shared.current == nil else { return }
+            if let c = TimeTracker.shared.current {
+                if c.task == "smp8" { return }
+                // another timer an earlier class left running (StudyFriendsTests' 50 minute session "Chemistry unit 8"): the
+                // tests here expect the Redox worksheet, 25 minutes in (train 13: the check-in asked about the session instead)
+                TimeTracker.shared.stop(store: store)
+            }
             let now = Date()
             let url = store.folder.appendingPathComponent(TimeLog.file(device: TimeTracker.device, start: now))
             let e = TimeLog.Entry(task: "smp8", title: "Redox worksheet", start: TimeLog.stamp(now.addingTimeInterval(-25 * 60)))

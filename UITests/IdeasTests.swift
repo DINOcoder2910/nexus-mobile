@@ -43,12 +43,13 @@ final class IdeasTests: XCTestCase {
         field.tap()
         field.typeText("Make a playlist for the long drive")
         app.buttons["ideas.add"].tap()
-        XCTAssertTrue(app.staticTexts["New · 3"].firstMatch.waitForExistence(timeout: 10), "the idea wasn't added")
-        // every add's bar (Added.swift): where it went, with Undo that takes just it out (one line through ideaAdd, Dec 10)
-        XCTAssertTrue(app.staticTexts["Added “Make a playlist for the long drive” to Ideas"].firstMatch.waitForExistence(timeout: 5), "the bar doesn't say where it went")
-        shot("ideas-ipad-added-light")
+        // every add's bar (Added.swift): where it went, with Undo that takes just it out (one line through ideaAdd, Dec 10).
+        // Looked for first: the bar lasts seconds, and on a slow simulator finding "New · 3" first took 16 s (train 13 run 1)
+        XCTAssertTrue(app.staticTexts["Added “Make a playlist for the long drive” to Ideas"].firstMatch.waitForExistence(timeout: 15), "the bar doesn't say where it went")
         let undoAdd = app.buttons["toast-added-undo"].firstMatch
         XCTAssertTrue(undoAdd.exists, "no Undo on the bar")
+        XCTAssertTrue(app.staticTexts["Make a playlist for the long drive"].firstMatch.exists, "the idea wasn't added")
+        shot("ideas-ipad-added-light")
         undoAdd.tap()
         XCTAssertTrue(app.staticTexts["New · 2"].firstMatch.waitForExistence(timeout: 10), "Undo didn't take the idea out")
         // Settings › Usage
