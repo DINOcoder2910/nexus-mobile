@@ -278,9 +278,15 @@ final class EconTests: XCTestCase {
         if !undo.isHittable { sleep(4) }
         // train 8 run 1: the bar's foot (y 1015) ran past app.frame, so this fell to undo.tap(), which can't scroll a bar into view:
         // tap near its top whenever its top is on screen
+        // train 12 runs 8 and 9: the frame read before the tap was stale (the bar still moving), so the tap missed: read it fresh
+        // and tap again while the bar is still there and the fix still on
         let bottom = max(app.frame.maxY, app.windows.firstMatch.frame.maxY)
-        let uf = undo.frame
-        if uf.minY >= 0 && uf.minY < bottom - 12 { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: uf.midX, dy: uf.minY + min(18, uf.height / 2))).tap() } else { undo.tap() }
+        var presses = 0
+        repeat {
+            let uf = undo.frame
+            if uf.minY >= 0 && uf.minY < bottom - 12 { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: uf.midX, dy: uf.minY + min(18, uf.height / 2))).tap() } else if undo.isHittable { undo.tap() } else { sleep(2) }
+            presses += 1
+        } while !el("gr-fixed").waitForNonExistence(timeout: 4) && undo.exists && presses < 3
         XCTAssertTrue(el("gr-fixed").waitForNonExistence(timeout: 10), "Undo left the fix on")
         tap("gr-hide", "no Hide it", in: list)
         XCTAssertTrue(el("gr-hidden").waitForExistence(timeout: 10), "no word of a hidden item")
