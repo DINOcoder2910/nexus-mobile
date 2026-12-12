@@ -1,0 +1,71 @@
+import XCTest
+@testable import NexusCore
+
+/// Shipping settings and the ship line (ShipControl), the same as the laptop's shipctl.rs and shipwords.ts (nexus
+/// dev/unit-shipping-control.mjs, desktop/tests/claude.mjs "roadmap ships: Shipping").
+final class ShipControlTests: XCTestCase {
+    let now = ISO8601DateFormatter().date(from: "2026-12-12T14:00:00Z")!
+    func iso(_ secondsAgo: Double) -> String { ISO8601DateFormatter().string(from: now.addingTimeInterval(-secondsAgo)) }
+
+    func testNoFileReadsAsNormalAndLight() throws {
+        let c = ShipControl.read(nil)
+        XCTAssertEqual(c.g14Mode, "normal"); XCTAssertEqual(c.high, 90); XCTAssertEqual(c.low, 20)
+        XCTAssertEqual(c.duoMode, "on"); XCTAssertEqual(c.level, 2); XCTAssertTrue(c.sleepAllIn)
+        XCTAssertEqual(ShipControl.read(try JSONValue.parse(#"{"format":"x/1","g14":{"mode":"paused"}}"#)).g14Mode, "normal")
+        let junk = ShipControl.read(try JSONValue.parse(#"{"format":"nexus-shipping/1","g14":{"mode":"turbo","high":50,"low":40},"duo":{"mode":"max","level":9}}"#))
+        XCTAssertEqual(junk.g14Mode, "normal"); XCTAssertEqual(junk.high, 90); XCTAssertEqual(junk.level, 2)
+    }
+
+    func testAChangeKeepsTheRestAndAllInRemembersWhen() throws {
+        let disk = try JSONValue.parse(#"{"format":"nexus-shipping/1","g14":{"mode":"cycle","high":85,"low":25},"duo":{"mode":"on","level":3}}"#)
+        let a = ShipControl.set(disk, duoMode: "all", by: "iPad", now: now)
+        XCTAssertEqual(a.g14Mode, "cycle"); XCTAssertEqual(a.high, 85); XCTAssertEqual(a.level, 3); XCTAssertEqual(a.duoAt, iso(0)); XCTAssertEqual(a.by, "iPad")
+        let b = ShipControl.set(ShipControl.json(a), level: 4, by: "iPad", now: now.addingTimeInterval(300))
+        XCTAssertEqual(b.duoAt, iso(0)); XCTAssertEqual(b.level, 4)
+        XCTAssertEqual(ShipControl.read(ShipControl.json(b)), b)
+        XCTAssertEqual(ShipControl.set(nil, g14Mode: "turbo", by: "iPad").g14Mode, "normal")
+    }
+
+    func queue() throws -> JSONValue {
+        try JSONValue.parse("""
+        { "running": true, "paused": false, "now": { "title": "Show what runs on the G14", "started": "\(iso(660))" },
+          "branches": [
+            { "name": "c8ghjr", "title": "Show what runs on the G14", "state": "running", "since": "\(iso(2400))", "first": false },
+            { "name": "w9dmk1", "title": "GitHub on project pages", "state": "queued", "since": "\(iso(5700))", "first": false },
+            { "name": "s7gu6k", "title": "Every action you took, with Undo", "state": "requeued", "since": "\(iso(900))", "first": false },
+            { "name": "mhig79", "title": "Econ examples open to full explanations", "state": "queued", "since": "\(iso(1500))", "first": true },
+            { "name": "a6qrvt", "title": "Screens live without a restart", "state": "failed", "since": "\(iso(12000))", "first": false }
+          ],
+          "last": [{ "name": "x1+x2", "ok": true, "at": "\(iso(3600))" }, { "name": "old", "ok": true, "at": "\(iso(90000))" }, { "name": "bad", "ok": false, "at": "\(iso(60))" }] }
+        """)
+    }
+
+    func testTheShipLine() throws {
+        let duo = try JSONValue.parse(#"{"format":"nexus-shipping/1","at":"\#(iso(30))","mode":"light","lanes":2,"testing":{"name":"w9dmk1","title":"GitHub on project pages","started":"\#(iso(120))"}}"#)
+        let l = ShipControl.line(try queue(), duo: duo, now: now)
+        XCTAssertEqual(l.testing.map(\.name), ["c8ghjr", "w9dmk1"])
+        XCTAssertEqual(l.testing.map { $0.whereAt ?? "" }, ["G14", "Duo"])
+        XCTAssertEqual(l.waiting.map(\.name), ["mhig79", "s7gu6k"], "urgent first, then oldest")
+        XCTAssertEqual(l.failed.map(\.name), ["a6qrvt"])
+        XCTAssertEqual(l.landed.map(\.name), ["x1", "x2"], "a train's branches, only from the last day, only passes")
+    }
+
+    func testTheMachinesInALine() throws {
+        var c = ShipControl.read(nil)
+        let g14 = try JSONValue.parse(#"{"format":"nexus-shipping/1","at":"\#(iso(60))","mode":"normal","lanes":4,"battery":{"percent":72,"ac":true}}"#)
+        XCTAssertEqual(ShipControl.g14Line(c, word: g14, queue: try queue(), now: now).state, "Testing")
+        XCTAssertTrue(ShipControl.g14Line(c, word: g14, queue: try queue(), now: now).detail.hasPrefix("4 lanes"))
+        let waits = try JSONValue.parse(#"{"format":"nexus-shipping/1","at":"\#(iso(60))","waits":"the battery is at 22% and falling on its charger"}"#)
+        XCTAssertEqual(ShipControl.g14Line(c, word: waits, queue: try JSONValue.parse(#"{"running":true,"branches":[]}"#), now: now), .init(state: "Waiting", tone: .warn, detail: "The battery is at 22% and falling on its charger"))
+        c.g14Mode = "paused"
+        XCTAssertEqual(ShipControl.g14Line(c, word: g14, queue: try queue(), now: now).state, "Paused")
+        c.g14Mode = "cycle"
+        XCTAssertEqual(ShipControl.g14Words(c, word: try JSONValue.parse(#"{"phase":"full"}"#)), "Flat out until 20%, then gentle")
+        c.duoMode = "off"
+        XCTAssertEqual(ShipControl.duoLine(c, word: nil, now: now).state, "Off")
+        c.duoMode = "on"
+        XCTAssertEqual(ShipControl.duoLine(c, word: nil, now: now).state, "Not heard from")
+        let duo = try JSONValue.parse(#"{"format":"nexus-shipping/1","at":"\#(iso(30))","mode":"full","lanes":5,"testing":{"name":"w9dmk1","title":"GitHub on project pages","started":"\#(iso(120))"}}"#)
+        XCTAssertEqual(ShipControl.duoLine(c, word: duo, now: now).state, "Testing, all in")
+    }
+}
