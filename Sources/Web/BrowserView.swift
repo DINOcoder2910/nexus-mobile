@@ -115,6 +115,9 @@ struct BrowserView: View {
     @State private var lists = BrowserLists()
     @State private var typed = ""
     @State private var reading: WebLists.Kept?
+    /// browser round 9: the laptop's open tabs and pages sent here (devices/<slug>.device), read when the folder changes
+    @State private var away = AwayTabs()
+    @State private var allAway = false
     @FocusState private var barFocused: Bool
 
     var body: some View {
@@ -142,12 +145,25 @@ struct BrowserView: View {
             watch(a)
         }
         .onAppear { if !barFocused { typed = model.address } }
+        // the page open here, for the laptop's "On your iPad" (a moment after it settles; written only when it changes)
+        .task(id: model.address + "|" + model.title) {
+            try? await Task.sleep(for: .seconds(1.5))
+            guard !Task.isCancelled else { return }
+            DeviceLinkService.shared.shareTabs(model.address.isEmpty ? [] : [DeviceTab(url: model.address, title: model.title)])
+        }
         .sheet(item: $reading) { k in reader(k) }
     }
 
     private func reload() {
         lists = BrowserLists.read(store.folder)
         if model.space == nil { model.space = nowSpace ?? spaces.first ?? "" }
+        let link = DeviceLinkService.shared
+        away = AwayTabs(laptop: link.laptop(), sent: link.sentHere())
+        // a page sent here in the last ten minutes opens once, saying where it came from
+        if let s = link.takeFreshSend() {
+            open(s.send.url)
+            store.toast = .init(message: "A tab from your \(s.from.device)")
+        }
     }
 
     // MARK: spaces
@@ -232,6 +248,11 @@ struct BrowserView: View {
                 }
             } label: { Label("Translate", systemImage: "character.bubble") }
                 .accessibilityIdentifier("browser-translate")
+            Button {
+                let url = model.address, title = model.title
+                Task { store.toast = .init(message: await DeviceLinkService.shared.sendTab(url: url, title: title)) }
+            } label: { Label("Send to your laptop", systemImage: "laptopcomputer.and.arrow.down") }
+                .accessibilityIdentifier("browser-send-laptop")
             if let u = URL(string: model.address) {
                 ShareLink(item: u) { Label("Share", systemImage: "square.and.arrow.up") }
                 Button { UIApplication.shared.open(u) } label: { Label("Open in Safari", systemImage: "safari") }
@@ -330,6 +351,7 @@ struct BrowserView: View {
             VStack(alignment: .leading, spacing: 22) {
                 spaceRow
                 pinnedGrid
+                if !away.isEmpty { onLaptop }
                 if !lists.kept.isEmpty { readLater }
                 if !lists.bookmarks.isEmpty { bookmarkFolders }
                 if !lists.highlights.isEmpty { highlightList }
@@ -399,6 +421,44 @@ struct BrowserView: View {
                         .accessibilityIdentifier("browser-pinned-\(i)")
                     }
                 }
+            }
+        }
+    }
+
+    /// "On your laptop" (browser round 9, the laptop shows the same as "On your iPad"): a page it sent here first, then the
+    /// tabs open there, three at a time with how many more
+    private var onLaptop: some View {
+        let rows = away.rows
+        let shown = allAway ? rows : Array(rows.prefix(3))
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("On your laptop").font(.headline)
+                if let at = away.laptop?.tabsAt {
+                    Text(DeviceLink.ago(at)).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            ForEach(Array(shown.enumerated()), id: \.offset) { i, r in
+                Button { open(r.url) } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: r.from == nil ? "laptopcomputer" : "paperplane").foregroundStyle(Color.accentColor).frame(width: 22)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(r.title.isEmpty ? WebLists.site(r.url) : r.title).font(.subheadline).lineLimit(1)
+                            Text(r.from.map { "Sent from your \($0) · \(WebLists.site(r.url))" } ?? WebLists.site(r.url))
+                                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(10)
+                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier(r.from == nil ? "browser-laptop-tab-\(i)" : "browser-sent-tab")
+            }
+            if rows.count > 3 {
+                Button(allAway ? "Fewer" : "\(rows.count - 3) more open on your laptop") { allAway.toggle() }
+                    .font(.subheadline).buttonStyle(.borderless)
+                    .accessibilityIdentifier("browser-laptop-more")
             }
         }
     }
@@ -496,4 +556,18 @@ struct BrowserView: View {
             }
         }
     }
+}
+
+/// What other devices have open or sent here, for the Browser's start page (NexusCore DeviceFile, browser round 9).
+struct AwayTabs {
+    var laptop: DeviceInfo?
+    var sent: [(from: DeviceInfo, send: DeviceSend)] = []
+    struct Row { var url: String; var title: String; var from: String? }
+    /// the pages sent here first (by whom), then the laptop's tabs not already among them
+    var rows: [Row] {
+        var out: [Row] = sent.map { Row(url: $0.send.url, title: $0.send.title, from: $0.from.device) }
+        for t in laptop?.tabs ?? [] where !out.contains(where: { $0.url == t.url }) { out.append(Row(url: t.url, title: t.title, from: nil)) }
+        return out
+    }
+    var isEmpty: Bool { sent.isEmpty && (laptop?.tabs.isEmpty ?? true) }
 }

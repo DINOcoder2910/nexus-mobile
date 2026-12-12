@@ -148,6 +148,43 @@ final class DeviceLinkService {
         write { $0["battery"] = DeviceLink.battery(level: level, charging: charging) }
     }
 
+    // MARK: browser round 9 (Dec 12 2026): tabs between devices (the laptop's devices.rs devicesTabs / devicesSend)
+
+    /// what this device's file last said was open in the Browser, so it is written only when that changes
+    @ObservationIgnored private var lastTabs = ""
+
+    /// The page open in the Browser here, for the laptop's "On your iPad" (web pages only; written only when it changes).
+    func shareTabs(_ items: [DeviceTab]) {
+        guard store.snapshot.isDataFolder, store.snapshot.readOnlyReason == nil else { return }
+        let key = items.filter { DeviceLink.webURL($0.url) }.map { $0.url + "\t" + $0.title }.joined(separator: "\n")
+        guard key != lastTabs else { return }
+        lastTabs = key
+        write { $0["tabs"] = DeviceLink.tabs(items) }
+    }
+
+    /// Send to your laptop: the page opens there within a minute or so (sync carries this device's file).
+    @discardableResult
+    func sendTab(url: String, title: String) async -> String {
+        guard let send = DeviceLink.send(url: url, title: title, to: laptop()?.device) else { return said("Only a web page can be sent.") }
+        guard write({ $0["send"] = send }) else { return note ?? "" }
+        await AppServices.sync.backgroundCycle(store)
+        return said(laptop().map { "Sent to your \($0.device)" } ?? Self.noLaptop)
+    }
+
+    /// Pages other devices sent here in the last three days, the newest first ("Sent from your …").
+    func sentHere() -> [(from: DeviceInfo, send: DeviceSend)] { DeviceLink.sentHere(DeviceLink.all(store.folder), me: me) }
+
+    /// A page sent here under ten minutes ago that hasn't opened yet: it opens once (the ids opened are kept on this device).
+    func takeFreshSend() -> (from: DeviceInfo, send: DeviceSend)? {
+        let key = "devices.sentOpened"
+        var opened = UserDefaults.standard.stringArray(forKey: key) ?? []
+        guard let s = sentHere().first(where: { DeviceLink.isWithin($0.send.at, seconds: DeviceLink.sendSeconds) && !opened.contains($0.from.device + "|" + $0.send.id) })
+        else { return nil }
+        opened.append(s.from.device + "|" + s.send.id)
+        UserDefaults.standard.set(Array(opened.suffix(50)), forKey: key)
+        return s
+    }
+
     /// `nexus://devices/send`, `/paste`, `/ring` (the Control Center buttons and Shortcuts open the app with these).
     func open(_ url: URL) async -> String? {
         switch url.lastPathComponent {
@@ -206,7 +243,7 @@ final class DeviceLinkService {
     /// `-NexusTestLaptop` (UITests/LaptopLinkTests): a laptop named Duo as sync would bring it, at 82% and charging, with
     /// "Room 204 at 3:15" copied a minute ago. Nothing reaches a hub (sync is off in the UI check).
     func seedForTest() {
-        guard Self.testing, store.snapshot.isDataFolder, laptop() == nil else { return }
+        guard Self.testing, store.snapshot.isDataFolder, laptop()?.clip?.id != "test1" else { return }
         let now = Date()
         let at = DropFolder.stamp(now.addingTimeInterval(-60))
         let laptop: [String: Any] = [

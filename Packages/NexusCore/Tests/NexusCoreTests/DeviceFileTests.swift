@@ -147,4 +147,33 @@ final class DeviceFileTests: XCTestCase {
         XCTAssertEqual((o["remote"] as? [String: Any])?["to"] as? String, "Duo")
         XCTAssertNil(DeviceLink.remote("shutdown", to: "Duo"), "only the laptop's own actions")
     }
+    /// Browser round 9 (the laptop's devices.rs web_tabs_are_shared_with_the_other_devices_and_a_tab_can_be_sent): each device's
+    /// open web pages in its own file, and a page sent to another device, opened there while fresh and listed for three days.
+    func testTabsAndASentTab() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let mine = DeviceLink.updated(nil, device: "iPad", now: now) { o in
+            o["tabs"] = DeviceLink.tabs([DeviceTab(url: "https://en.wikipedia.org/wiki/Entropy", title: "Entropy"),
+                                         DeviceTab(url: "https://en.wikipedia.org/wiki/Entropy", title: "again"),
+                                         DeviceTab(url: "file:///etc/passwd", title: "no")], now: now)
+            o["send"] = DeviceLink.send(url: "https://chemguide.co.uk/", title: "chemguide", to: "Duo", now: now)
+        }
+        let v = try XCTUnwrap(DeviceInfo.parse(Data(mine.utf8)))
+        XCTAssertEqual(v.tabs.map(\.url), ["https://en.wikipedia.org/wiki/Entropy"], "web pages only, once each")
+        XCTAssertEqual(v.send?.to, "Duo")
+        XCTAssertNil(DeviceLink.send(url: "javascript:alert(1)", title: "", to: nil))
+        // the laptop's file: its tabs, and a page sent to this iPad (any case) or to every device
+        let laptop = DeviceLink.updated(nil, device: "Duo", now: now) { o in
+            o["tabs"] = ["at": DropFolder.stamp(now), "items": [["url": "https://ibo.org/", "title": "IBO"], ["url": "ftp://x", "title": "x"]]]
+            o["send"] = ["id": "s1", "at": DropFolder.stamp(now), "to": "IPAD", "url": "https://ibo.org/", "title": "IBO"]
+        }
+        let duo = try XCTUnwrap(DeviceInfo.parse(Data(laptop.utf8)))
+        XCTAssertEqual(duo.tabs.count, 1)
+        XCTAssertTrue(duo.send!.isFor("iPad"))
+        XCTAssertFalse(duo.send!.isFor("Murtaza's iPhone"))
+        XCTAssertTrue(DeviceSend(id: "x", at: "", to: nil, url: "https://a.b/", title: "").isFor("anyone"))
+        XCTAssertEqual(DeviceLink.sentHere([duo, v], me: "iPad", now: now.addingTimeInterval(3600)).map(\.send.id), ["s1"], "not its own")
+        XCTAssertTrue(DeviceLink.isWithin(duo.send!.at, seconds: DeviceLink.sendSeconds, now: now.addingTimeInterval(9 * 60)))
+        XCTAssertFalse(DeviceLink.isWithin(duo.send!.at, seconds: DeviceLink.sendSeconds, now: now.addingTimeInterval(11 * 60)))
+        XCTAssertTrue(DeviceLink.sentHere([duo], me: "iPad", now: now.addingTimeInterval(4 * 86_400)).isEmpty, "listed three days")
+    }
 }
