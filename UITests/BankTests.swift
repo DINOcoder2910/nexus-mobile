@@ -208,6 +208,29 @@ final class BankTests: XCTestCase {
         for _ in 0..<pastSwipes { app.collectionViews.firstMatch.swipeDown(velocity: .slow) }
         tap("bank-pf-clear", "no Clear beside the papers' filters")
         sleep(1)
+        // the papers' order has Newest added: a heading per day added, newest first (Dec 12: his iPad lacked it, the Dec 8 branch
+        // never rode a train)
+        tap("bank-papers-order", "no order button for the papers")
+        let newest = app.buttons["Newest added"].firstMatch
+        XCTAssertTrue(newest.waitForExistence(timeout: 5), "the papers' order has no Newest added")
+        shot("pad-bank-papers-order-menu")
+        newest.tap()
+        sleep(2)
+        let addedHead = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Added ' OR label BEGINSWITH 'Day added not known'")).firstMatch
+        XCTAssertTrue(el("bank-papers-order").label.contains("Newest added"), "the order button doesn't say Newest added: \(el("bank-papers-order").label)")
+        var headSwipes = 0
+        while !addedHead.waitForExistence(timeout: 4) && headSwipes < 3 { app.collectionViews.firstMatch.swipeUp(velocity: .slow); headSwipes += 1 }
+        XCTAssertTrue(addedHead.exists, "Newest added shows no day headings")
+        shot("pad-bank-papers-newest-added")
+        for _ in 0..<headSwipes { app.collectionViews.firstMatch.swipeDown(velocity: .slow) }
+        sleep(1)
+        tap("bank-papers-order", "no order button for the papers")
+        let folder = app.buttons["Folder"].firstMatch
+        XCTAssertTrue(folder.waitForExistence(timeout: 5), "the papers' order has no Folder")
+        folder.tap()
+        sleep(2)
+        app.collectionViews.firstMatch.swipeDown(velocity: .fast)
+        sleep(1)
 
         // a paper not sorted yet sorts here, and one with no markscheme gets one written here: no laptop needed (Dec 4). Not tapped:
         // both ask Claude.
@@ -280,6 +303,10 @@ final class BankTests: XCTestCase {
         let unit = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Electron configurations'")).firstMatch
         XCTAssertTrue(unit.waitForExistence(timeout: 8) || { app.collectionViews.firstMatch.swipeUp(); return unit.waitForExistence(timeout: 5) }(), "no S1.3 Electron configurations heading")
         shot("pad-bank-by-unit")
+        order("Newest added")
+        let byAdded = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Added ' OR label BEGINSWITH 'Day added not known'")).firstMatch
+        XCTAssertTrue(byAdded.waitForExistence(timeout: 8) || { app.collectionViews.firstMatch.swipeUp(); return byAdded.waitForExistence(timeout: 5) }(), "the questions' Newest added shows no day headings")
+        shot("pad-bank-by-added")
         order("Paper order")
         tap("bank-fold-all", "no Show all in full")
         app.collectionViews.firstMatch.swipeDown(velocity: .fast)
