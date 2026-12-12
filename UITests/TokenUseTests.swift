@@ -57,7 +57,8 @@ final class TokenUseTests: XCTestCase {
         XCTAssertTrue(today.waitForExistence(timeout: 10), "Token use didn't show its totals")
         XCTAssertTrue(any.matching(NSPredicate(format: "label CONTAINS 'Plan this week'")).firstMatch.exists, "the plan's week")
         shot("tokens-ipad-overview-light")
-        // an area opens its jobs, a job its runs, a run its models
+        // an area opens its jobs, a job its runs, a run its models (a LabeledContent row is one element, "Branch, claude/…": match by
+        // what the label holds)
         // the breakdown comes right under the totals (Where it comes from is below it), so the areas are on screen
         let area = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Building Nexus'")).firstMatch
         XCTAssertTrue(area.waitForExistence(timeout: 5), "no Building Nexus area")
@@ -65,13 +66,13 @@ final class TokenUseTests: XCTestCase {
         let job = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Fix Safari export'")).firstMatch
         XCTAssertTrue(job.waitForExistence(timeout: 5), "the area's job isn't listed")
         tapUp(job, bar: "Token use")
-        XCTAssertTrue(app.staticTexts["claude/project-thread-abc123"].firstMatch.waitForExistence(timeout: 10), "the job's branch")
+        XCTAssertTrue(any.matching(NSPredicate(format: "label CONTAINS 'claude/project-thread-abc123'")).firstMatch.waitForExistence(timeout: 10), "the job's branch")
         let run = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Fix the Safari export button'")).firstMatch
         XCTAssertTrue(run.waitForExistence(timeout: 5), "the job's run")
         shot("tokens-ipad-job-light")
         tapUp(run, bar: "Fix Safari export")
-        XCTAssertTrue(app.staticTexts["opus-5-5"].firstMatch.waitForExistence(timeout: 10), "the run's model")
-        XCTAssertTrue(app.staticTexts["212"].firstMatch.exists, "the run's turns")
+        XCTAssertTrue(any.matching(NSPredicate(format: "label BEGINSWITH 'opus-5-5'")).firstMatch.waitForExistence(timeout: 10), "the run's model")
+        XCTAssertTrue(any.matching(NSPredicate(format: "label CONTAINS '212'")).firstMatch.exists, "the run's turns")
         shot("tokens-ipad-run-light")
     }
 }
