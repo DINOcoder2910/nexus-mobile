@@ -52,8 +52,12 @@ final class TalkUITests: XCTestCase {
         XCTAssertTrue(pending.exists || saved.exists, "no change card after go")
         if pending.exists {
             let waits = NSPredicate(format: "label BEGINSWITH 'Claude wants to'")
-            XCTAssertTrue(app.staticTexts.containing(waits).firstMatch.waitForExistence(timeout: 15), "the strip doesn't say what waits")
-            shot("talk-ipad-waiting")
+            // the demo's "accept all" can come while we look (train 14 run 2): a Saved card is past the waiting line, which is fine
+            let said = app.staticTexts.containing(waits).firstMatch
+            var n = 0
+            while !said.exists && !saved.exists && n < 15 { sleep(1); n += 1 }
+            XCTAssertTrue(said.exists || saved.exists, "the strip doesn't say what waits")
+            if said.exists { shot("talk-ipad-waiting") }
         }
         // "Accept all." said: every card accepted
         XCTAssertTrue(app.buttons["change-undo"].firstMatch.waitForExistence(timeout: 20), "accept all didn't accept")
