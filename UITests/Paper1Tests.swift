@@ -118,8 +118,14 @@ final class Paper1Tests: XCTestCase {
             XCTAssertTrue(opt.waitForExistence(timeout: 8), "no answer buttons on question \(i + 1)")
             opt.tap()
             if el("p1-key-B").waitForExistence(timeout: 3) {
-                if !shotNoKey { shot("pad-paper1-nokey"); shotNoKey = true }
-                el("p1-key-B").tap()
+                // the key buttons show while the markscheme is still being read, then go when it gives the key (train 14 run 2
+                // tapped one that had just gone): tap only if it's still asking after a moment and nothing was marked yet
+                sleep(2)
+                let key = el("p1-key-B")
+                if !el("p1-verdict").exists && key.exists && key.isHittable {
+                    if !shotNoKey { shot("pad-paper1-nokey"); shotNoKey = true }
+                    key.tap()
+                }
             }
             let verdict = el("p1-verdict")
             XCTAssertTrue(verdict.waitForExistence(timeout: 8), "question \(i + 1) wasn't marked")
