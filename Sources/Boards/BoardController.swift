@@ -483,7 +483,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
                 let v = (itemViews[it.id] as? ToolCardView) ?? ToolCardView(frame: .zero)
                 if v.superview == nil { imageLayer.addSubview(v); itemViews[it.id] = v }
                 v.update(it, offset: offset, pageURL: ToolCatalog.pageURL(it.src, board: boardURL, root: root),
-                         imageURL: resolve(it.string("image")))
+                         imageURL: resolve(it.string("image")), board: boardURL)
             case "text":
                 let v = (itemViews[it.id] as? TextBlockView) ?? TextBlockView()
                 if v.superview == nil { textLayer.addSubview(v); itemViews[it.id] = v }
