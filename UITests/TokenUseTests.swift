@@ -56,22 +56,10 @@ final class TokenUseTests: XCTestCase {
         let today = any.matching(NSPredicate(format: "identifier == 'tokens.fig.today' OR label BEGINSWITH 'Today,'")).firstMatch
         XCTAssertTrue(today.waitForExistence(timeout: 10), "Token use didn't show its totals")
         XCTAssertTrue(any.matching(NSPredicate(format: "label CONTAINS 'Plan this week'")).firstMatch.exists, "the plan's week")
-        let chats = any.matching(NSPredicate(format: "label CONTAINS 'only the plan %'")).firstMatch
-        XCTAssertTrue(chats.exists, "claude.ai chats are said to show only the plan %")
         shot("tokens-ipad-overview-light")
         // an area opens its jobs, a job its runs, a run its models
-        // the areas sit below the sources, off screen (a List keeps rows off screen out of the tree): drag the sources up under the
-        // bar, then the Areas picker, taking both points from elements
-        let bar = app.navigationBars["Token use"].firstMatch
+        // the breakdown comes right under the totals (Where it comes from is below it), so the areas are on screen
         let area = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Building Nexus'")).firstMatch
-        for _ in 0..<4 where !(area.exists && area.frame.maxY < app.windows.firstMatch.frame.maxY - 120) {
-            let picker = app.buttons["Areas"].firstMatch
-            let lastSource: XCUIElement = any.matching(NSPredicate(format: "identifier == 'tokens.source'")).allElementsBoundByIndex.last ?? chats
-            let pickerLow: Bool = picker.exists && picker.frame.minY > bar.frame.maxY + 60
-            let from: XCUIElement = pickerLow ? picker : lastSource
-            from.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.05, thenDragTo: bar.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1.5)))
-            sleep(1)
-        }
         XCTAssertTrue(area.waitForExistence(timeout: 5), "no Building Nexus area")
         tapUp(area, bar: "Token use")
         let job = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Fix Safari export'")).firstMatch

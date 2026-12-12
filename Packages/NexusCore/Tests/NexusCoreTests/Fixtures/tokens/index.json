@@ -210,8 +210,8 @@
   {
    "src": "api-other",
    "label": "Other programs on your API key",
-   "how": "needs an Admin API key, which needs a Claude Console organization",
-   "can": "not read yet"
+   "how": "none: only Nexus uses your key (Dec 11), so Nexus's own counts cover it; another program on it would need an Admin API key",
+   "can": "none use it"
   },
   {
    "src": "claude-ai",

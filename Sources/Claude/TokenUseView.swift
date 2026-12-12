@@ -35,21 +35,6 @@ struct TokenUseView: View {
                     Text("Tokens of every kind (cached reads too) and what the API would charge for them, also for what your plan covers. As of \(o.asOf).")
                         .accessibilityIdentifier("tokens.lede")
                 }
-                Section("Where it comes from") {
-                    ForEach(o.sources) { s in
-                        VStack(alignment: .leading, spacing: 3) {
-                            HStack {
-                                Text(s.label).font(.nx(.callout))
-                                Spacer()
-                                Text(s.counted ? (s.tokens > 0 ? TokenUse.tokens(s.tokens) : "Counted") : s.can)
-                                    .font(.nx(.caption, .semibold)).foregroundStyle(s.counted ? Theme.accent : .secondary)
-                            }
-                            Text(s.how).font(.nx(.caption)).foregroundStyle(.secondary)
-                        }
-                        .accessibilityElement(children: .combine)
-                        .accessibilityIdentifier("tokens.source")
-                    }
-                }
                 Section {
                     Picker("Show", selection: $view) {
                         ForEach(0..<Self.views.count, id: \.self) { i in Text(Self.views[i].1).tag(Self.views[i].0) }
@@ -76,6 +61,21 @@ struct TokenUseView: View {
                     }
                 } header: {
                     Text("Last 30 days")
+                }
+                Section("Where it comes from") {
+                    ForEach(o.sources) { s in
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack {
+                                Text(s.label).font(.nx(.callout))
+                                Spacer()
+                                Text(s.counted ? (s.tokens > 0 ? TokenUse.tokens(s.tokens) : "Counted") : s.can)
+                                    .font(.nx(.caption, .semibold)).foregroundStyle(s.counted ? Theme.accent : .secondary)
+                            }
+                            Text(s.how).font(.nx(.caption)).foregroundStyle(.secondary)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("tokens.source")
+                    }
                 }
                 if let audit, !audit.findings.isEmpty {
                     Section {
