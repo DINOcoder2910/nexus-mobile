@@ -281,6 +281,46 @@ public enum WebLists {
         return out
     }
 
+    // MARK: translate in place (Dec 12 2026, the laptop's web/store.ts translateUrl/originalUrl)
+
+    /// the languages a page can be turned into, English first (code, name)
+    public static let translateTo: [(String, String)] = [("en", "English"), ("es", "Spanish"), ("hi", "Hindi"), ("ur", "Urdu"), ("ar", "Arabic"),
+                                                         ("fr", "French"), ("de", "German"), ("zh-CN", "Chinese")]
+    static let tr = ".translate.goog"
+
+    /// is this page Google's translation of another (the site's address with .translate.goog after it)?
+    public static func isTranslated(_ u: String) -> Bool { URLComponents(string: u)?.host?.hasSuffix(tr) ?? false }
+
+    /// the page translated where it is: Google's copy at the site's own address on translate.goog (a dash in the host doubles,
+    /// each dot becomes a dash), so its links stay translated too
+    public static func translateURL(_ u: String, to lang: String = "en") -> String {
+        let from: String = isTranslated(u) ? originalURL(u) : u
+        guard let c = URLComponents(string: from), let scheme = c.scheme?.lowercased(), scheme == "http" || scheme == "https",
+              let host = c.host, !host.isEmpty else { return u }
+        var t = URLComponents()
+        t.scheme = "https"
+        t.host = host.replacingOccurrences(of: "-", with: "--").replacingOccurrences(of: ".", with: "-") + tr
+        t.percentEncodedPath = c.percentEncodedPath
+        var q: [URLQueryItem] = (c.queryItems ?? []).filter { !$0.name.hasPrefix("_x_tr_") }
+        q.append(URLQueryItem(name: "_x_tr_sl", value: "auto"))
+        q.append(URLQueryItem(name: "_x_tr_tl", value: lang))
+        q.append(URLQueryItem(name: "_x_tr_hl", value: lang))
+        t.queryItems = q
+        t.percentEncodedFragment = c.percentEncodedFragment
+        return t.string ?? u
+    }
+
+    /// back to the page itself from Google's translation
+    public static func originalURL(_ u: String) -> String {
+        guard var c = URLComponents(string: u), let host = c.host, host.hasSuffix(tr) else { return u }
+        let bare: String = String(host.dropLast(tr.count))
+        c.host = bare.replacingOccurrences(of: "--", with: "\u{0}").replacingOccurrences(of: "-", with: ".").replacingOccurrences(of: "\u{0}", with: "-")
+        c.scheme = "https"
+        let q: [URLQueryItem] = (c.queryItems ?? []).filter { !$0.name.hasPrefix("_x_tr_") }
+        c.queryItems = q.isEmpty ? nil : q
+        return c.string ?? u
+    }
+
     /// The class spaces, as the laptop's: the timetable's classes in its order, else the Classes group (at most 8).
     public static func spaces(_ timetable: Timetable?, _ subjects: [(id: String, name: String, isClass: Bool)]) -> [String] {
         var out: [String] = []

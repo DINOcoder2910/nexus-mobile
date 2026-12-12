@@ -99,6 +99,23 @@ class BrowserTests: XCTestCase {
         star.tap()
         XCTAssertTrue(waitLabel(star, "Remove bookmark"), "the star didn't bookmark the page")
         shot("browser-page")
+        // ⋯ › Translate › Spanish: Google's copy at the page's own address; Show original goes back
+        el("browser-menu").tap()
+        let translate = app.buttons["Translate"].firstMatch
+        XCTAssertTrue(translate.waitForExistence(timeout: 5), "no Translate in ⋯")
+        translate.tap()
+        let spanish = app.buttons["Spanish"].firstMatch
+        XCTAssertTrue(spanish.waitForExistence(timeout: 5), "Translate doesn't list Spanish")
+        spanish.tap()
+        let address = el("browser-address")
+        XCTAssertTrue(waitValue(address, "translate.goog"), "the page didn't go to its translation: \(address.value as? String ?? "")")
+        shot("browser-translated")
+        el("browser-menu").tap()
+        let original = app.buttons["Show original"].firstMatch
+        XCTAssertTrue(original.waitForExistence(timeout: 5), "no Show original on a translated page")
+        original.tap()
+        sleep(2)
+        XCTAssertFalse((address.value as? String ?? "").contains("translate.goog"), "Show original didn't go back to the page")
         el("browser-start").tap()
         XCTAssertTrue(el("browser-start-page").waitForExistence(timeout: 5), "the start page didn't come back")
         XCTAssertTrue(el("browser-folder-Bookmarks").exists, "the Bookmarks folder isn't listed")
@@ -128,6 +145,16 @@ class BrowserTests: XCTestCase {
         shot("browser-video")
         close.tap()
         XCTAssertTrue(close.waitForNonExistence(timeout: 5), "Back to the page didn't close the video")
+    }
+
+    /// Waits until `e`'s value (a text field's words) holds `text`.
+    func waitValue(_ e: XCUIElement, _ text: String, _ timeout: TimeInterval = 10) -> Bool {
+        let end = Date().addingTimeInterval(timeout)
+        while Date() < end {
+            if e.exists, let v = e.value as? String, v.contains(text) { return true }
+            usleep(250_000)
+        }
+        return false
     }
 
     /// Waits until `e`'s label holds `text`.
