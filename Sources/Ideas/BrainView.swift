@@ -23,6 +23,8 @@ struct BrainView: View {
             Section {
                 Picker("Show", selection: $show) {
                     Text("Kept").tag("kept")
+                    // pages kept with the Browser's Read later on the laptop (Dec 12 2026, its Brain filter 'later')
+                    Text("Read later").tag("later")
                     Text("People and topics").tag("topics")
                 }
                 .pickerStyle(.segmented)
@@ -51,10 +53,12 @@ struct BrainView: View {
     }
 
     @ViewBuilder private var keptList: some View {
-        let shown = Brain.found(items, find)
+        let found = Brain.found(items, find)
+        let later: Bool = show == "later"
+        let shown = later ? found.filter { Self.isLater($0) } : found
         let days: [String] = Self.days(shown)
         if loaded && shown.isEmpty {
-            Text(find.isEmpty ? "Nothing kept yet. Keep a note, a link or a photo from the Capture sheet." : "Nothing kept holds “\(find)”.")
+            Text(later ? "Nothing waits to be read. Read later in the laptop's Browser keeps a page here." : find.isEmpty ? "Nothing kept yet. Keep a note, a link or a photo from the Capture sheet." : "Nothing kept holds “\(find)”.")
                 .foregroundStyle(.secondary)
                 .accessibilityIdentifier("brain.none")
         }
@@ -127,6 +131,9 @@ struct BrainView: View {
         return f.joined(separator: " · ")
     }
 
+    /// kept with the Browser's Read later, still to read
+    static func isLater(_ i: Brain.Item) -> Bool { (i.place ?? "").trimmingCharacters(in: .whitespaces).lowercased() == "read later" }
+
     static func days(_ items: [Brain.Item]) -> [String] {
         var out: [String] = []
         for x in items where !out.contains(x.day) { out.append(x.day) }
@@ -169,6 +176,7 @@ struct BrainView: View {
             ("brain/\(today) Ms Rao mock covers redox.md", "---\nid: b1\ntitle: \"Ms Rao: the mock covers redox and organic\"\nadded: \"\(today)T09:10\"\nfrom: iPad\nkind: note\ntopics: [Ms Rao, Chemistry]\nsorted: true\n---\n\nShe said the mock on the 12th covers **redox** and organic. Bring the data booklet.\n"),
             ("brain/\(today) A video on entropy.md", "---\nid: b2\ntitle: A video on entropy\nadded: \"\(today)T18:00\"\nfrom: iPhone\nkind: video\nurl: \"https://youtu.be/dQw4w9WgXcQ\"\ntopics: [chem]\n---\n\nWatch before Thursday's class.\n"),
             ("brain/\(Days.add(today, -2)) Bed alarm wake time idea.md", "---\nid: b3\ntitle: Show the bed alarm's wake time on Today\nadded: \"\(Days.add(today, -2))T21:30\"\nfrom: laptop\nkind: note\ntopics: [Bed alarm]\n---\n\nA small line under the day's first block.\n"),
+            ("brain/\(today) Equilibrium explained.md", "---\nid: b4\ntitle: Equilibrium explained\nadded: \"\(today)T20:00\"\nfrom: laptop\nkind: link\nurl: \"https://www.chemguide.co.uk/physical/equilibria/lechatelier.html\"\nplace: Read later\n---\n\nKept with Read later in the Browser.\n"),
             ("brain/topics/Chemistry.md", "---\nkind: topic\naliases: [chem]\n---\n\n# Chemistry\n\nFinals paper 1 on the 9th. Weakest: redox.\n\n## Log\n- \(today): Filed the redox class and made 6 cards\n- \(Days.add(today, -1)): Planned two revision blocks\n"),
             ("brain/topics/Browser research.md", "---\nkind: topic\ntags: [Claude research]\nupdated: \(Days.add(today, -20))\n---\n\n# Browser research\n\nEngine: WebView2 (checked \(Days.add(today, -20))).\n\n## Log\n- \(Days.add(today, -20)): Merged four passes into one note\n"),
             ("brain/topics/Money ideas research.md", "---\nkind: topic\ntags: [Claude research, money]\nupdated: \(today)\n---\n\n# Money ideas research\n\nApify tools first (checked \(today)).\n"),
@@ -199,6 +207,22 @@ struct BrainItemPage: View {
     let item: Brain.Item
     let pages: [Brain.Page]
     let items: [Brain.Item]
+    @State private var doneReading = false
+
+    /// Done reading (and its Undo): the item's place through the laptop's backend (`brainSet`), never deleted
+    private func setPlace(_ place: String, undo: Bool) {
+        let folder = store.folder
+        let id = item.id
+        doneReading = place != "Read later"
+        Task {
+            _ = try? await Task.detached(priority: .userInitiated, operation: { try SharedBackend.shared.call("brainSet", [("id", .string(id)), ("place", .string(place))], folder: folder) }).value
+            if undo {
+                store.toast = .init(message: "Done reading: it's under Web in your Brain", action: .init(label: "Undo", testId: "brain.undo", run: { setPlace("Read later", undo: false) }))
+            } else {
+                store.toast = .init(message: "Back in Read later")
+            }
+        }
+    }
 
     static func icon(_ kind: String) -> String {
         switch kind {
@@ -224,6 +248,12 @@ struct BrainItemPage: View {
             }
             if let u = item.url, let url = URL(string: u) {
                 Section { Link(destination: url) { Label(u, systemImage: "arrow.up.right.square").lineLimit(1) } }
+            }
+            if BrainView.isLater(item) && !doneReading {
+                Section {
+                    Button { setPlace("Web", undo: true) } label: { Label("Done reading", systemImage: "checkmark.circle") }
+                        .accessibilityIdentifier("brain.done-reading")
+                } footer: { Text("It stays in your Brain, filed under Web.") }
             }
             if !item.topics.isEmpty {
                 Section("People and topics") {

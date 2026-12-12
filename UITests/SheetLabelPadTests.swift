@@ -71,11 +71,16 @@ final class SheetLabelPadTests: XCTestCase {
         name.tap()
         name.typeText("Sumit Sir acids test\n")
         sleep(1)
+        // the From section sits below Units: on a slow or short form it is not built until it is scrolled to (train 13 run 2)
         let someone = el("label-from-new")
-        if someone.waitForExistence(timeout: 5) {
-            someone.tap()
-            someone.typeText("Sumit Sir\n")
+        var swipes = 0
+        while !(someone.exists && someone.isHittable) && swipes < 5 {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)))
+            sleep(1); swipes += 1
         }
+        XCTAssertTrue(someone.waitForExistence(timeout: 5), "no Someone else… box under From")
+        someone.tap()
+        someone.typeText("Sumit Sir\n")
         sleep(2)
         XCTAssertTrue(el("label-from-Sumit Sir").waitForExistence(timeout: 8), "who it's from joins the list, ticked")
         let kind = el("label-kind")

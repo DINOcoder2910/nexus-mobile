@@ -198,9 +198,24 @@ struct GradesView: View {
                     .font(.nx(.callout))
                     .disabled(store.snapshot.readOnlyReason != nil)
                     .accessibilityIdentifier("grades-attach")
+                // a copy copied in the Files app (press and hold › Copy), or dragged here from Files: no picker needed (Dec 12)
+                PasteButton(supportedContentTypes: [.pdf, .image, .data]) { providers in
+                    let to = at(co, p, i)
+                    Task { @MainActor in
+                        let urls = await FilePicker.pasted(providers)
+                        if !urls.isEmpty { await attach(to, urls) }
+                    }
+                }
+                .labelStyle(.titleAndIcon)
+                .disabled(store.snapshot.readOnlyReason != nil)
+                .accessibilityIdentifier("grades-paste")
                 wrong(co, p, i)
             }
             .padding(.vertical, 4)
+            .onDrop(of: [.item], isTargeted: nil) { providers in
+                let to = at(co, p, i)
+                return FilePicker.dropped(providers) { urls in if !urls.isEmpty { Task { await attach(to, urls) } } }
+            }
             .accessibilityElement(children: .contain) // its own id, the comment keeps "grades-teacher"
             .accessibilityIdentifier("grades-open")
         }

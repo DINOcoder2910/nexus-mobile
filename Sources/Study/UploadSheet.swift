@@ -545,11 +545,20 @@ struct UploadSheetView: View {
             Section {
                 Button { chooseFiles() } label: { Label("Choose files", systemImage: "folder") }
                     .accessibilityIdentifier("upload-choose")
+                // a file copied in the Files app (press and hold › Copy): the way in when Files' picker hangs (Dec 12)
+                PasteButton(supportedContentTypes: [.pdf, .image, .data]) { providers in
+                    Task { @MainActor in
+                        let urls = await FilePicker.pasted(providers)
+                        if urls.isEmpty { message = "Nothing to paste: copy a PDF or a photo in the Files app first." } else { addFiles(urls) }
+                    }
+                }
+                .labelStyle(.titleAndIcon)
+                .accessibilityIdentifier("upload-paste")
                 if ScanCamera.isSupported {
                     Button { scan() } label: { Label("Scan pages", systemImage: "doc.viewfinder") }
                 }
             } footer: {
-                Text("A PDF, a photo of a sheet, or a Word file. Claude reads it and says where it goes in \(up.study?.config.sheets ?? "the sheets folder"); you check, and file it.")
+                Text("A PDF, a photo of a sheet, or a Word file: choose it, paste one copied in Files, or drag it here from Files beside Nexus. Claude reads it and says where it goes in \(up.study?.config.sheets ?? "the sheets folder"); you check, and file it.")
             }
         }
         .listStyle(.insetGrouped)

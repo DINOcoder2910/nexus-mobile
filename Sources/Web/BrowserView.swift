@@ -20,6 +20,8 @@ final class BrowserModel {
     var progress = 1.0
     /// the space the start page shows (a workstream id; "" = Everything else)
     var space: String?
+    /// a YouTube video open in the Browser: it shows with its transcript and description beside it (YouTubeView, Dec 12 2026)
+    var video: String?
     @ObservationIgnored private var obs: [NSKeyValueObservation] = []
     @ObservationIgnored private var webView: WKWebView?
 
@@ -67,10 +69,13 @@ struct BrowserLists {
     var bookmarks: [WebLists.Bookmark] = []
     var kept: [WebLists.Kept] = []
     var highlights: [WebLists.Highlight] = []
+    /// the spaces as he arranged them on the laptop (nexus-spaces.yaml)
+    var spacePrefs: [WebLists.SpacePref] = []
 
     static func read(_ root: URL) -> BrowserLists {
         var l = BrowserLists()
         l.bookmarks = WebLists.parseBookmarks(DataFolder.text(root, WebLists.bookmarksFile))
+        l.spacePrefs = WebLists.parseSpaces(DataFolder.text(root, WebLists.spacesFile))
         for (dir, isKept) in [(WebLists.readLaterDir, true), (WebLists.highlightsDir, false)] {
             let names = ((try? FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent(dir).path)) ?? []).filter { $0.hasSuffix(".md") }.sorted()
             for n in names {
@@ -120,6 +125,7 @@ struct BrowserView: View {
             } else { Divider() }
             ZStack {
                 BrowserWeb(web: model.web)
+                if model.video != nil && !model.showStart { videoPane }
                 if model.showStart {
                     start.background(Color(uiColor: .systemGroupedBackground))
                         .transition(.opacity)
@@ -131,7 +137,10 @@ struct BrowserView: View {
         .navigationBarTitleDisplayMode(.inline)
         .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
         .task(id: store.snapshot.loadedAt) { reload() }
-        .onChange(of: model.address) { _, a in if !barFocused { typed = a } }
+        .onChange(of: model.address) { _, a in
+            if !barFocused { typed = a }
+            watch(a)
+        }
         .onAppear { if !barFocused { typed = model.address } }
         .sheet(item: $reading) { k in reader(k) }
     }
@@ -144,9 +153,12 @@ struct BrowserView: View {
     // MARK: spaces
 
     private var subjects: [Workstream] { store.snapshot.workstreams.values.filter { !$0.parked && !$0.finished }.sorted { $0.name < $1.name } }
-    private var spaces: [String] {
-        WebLists.spaces(AppServices.calendar.timetable, subjects.map { (id: $0.id, name: $0.name, isClass: $0.folder.hasPrefix("classes/")) })
+    /// the timetable's classes as he arranged them on the laptop (renamed, moved, hidden; projects and his own spaces added)
+    private var arranged: [(id: String, name: String)] {
+        let base: [String] = WebLists.spaces(AppServices.calendar.timetable, subjects.map { (id: $0.id, name: $0.name, isClass: $0.folder.hasPrefix("classes/")) })
+        return WebLists.arrange(base, lists.spacePrefs, subjects: Set(subjects.map(\.id)))
     }
+    private var spaces: [String] { arranged.map(\.id) }
     /// the class on now, by the timetable
     private var nowSpace: String? {
         guard let tt = AppServices.calendar.timetable else { return nil }
@@ -155,7 +167,11 @@ struct BrowserView: View {
         guard let p = tt.periods(from: store.today, through: store.today).first(where: { $0.slot.start <= now && now < $0.slot.end }) else { return nil }
         return WebLists.subjectOf(p.slot.title, subjects.map { (id: $0.id, name: $0.name) }).flatMap { spaces.contains($0) ? $0 : nil }
     }
-    private func name(_ id: String) -> String { id.isEmpty ? "Everything else" : store.workstream(id)?.name ?? id }
+    private func name(_ id: String) -> String {
+        if id.isEmpty { return "Everything else" }
+        if let n = arranged.first(where: { $0.id == id })?.name, !n.isEmpty { return n }
+        return store.workstream(id)?.name ?? id
+    }
 
     // MARK: the bar
 
@@ -204,6 +220,18 @@ struct BrowserView: View {
                     Button("Unpin", role: .destructive) { pin("") }
                 }
             } label: { Label("Pin to a class", systemImage: "pin") }
+            // translate in place, as the laptop's ⋯ does (Google's copy of the page at its own address; links stay translated)
+            if WebLists.isTranslated(model.address) {
+                Button { open(WebLists.originalURL(model.address)) } label: { Label("Show original", systemImage: "character.bubble") }
+                    .accessibilityIdentifier("browser-original")
+            }
+            Menu {
+                ForEach(WebLists.translateTo.indices, id: \.self) { i in
+                    let lang: (String, String) = WebLists.translateTo[i]
+                    Button(lang.1) { open(WebLists.translateURL(model.address, to: lang.0)) }
+                }
+            } label: { Label("Translate", systemImage: "character.bubble") }
+                .accessibilityIdentifier("browser-translate")
             if let u = URL(string: model.address) {
                 ShareLink(item: u) { Label("Share", systemImage: "square.and.arrow.up") }
                 Button { UIApplication.shared.open(u) } label: { Label("Open in Safari", systemImage: "safari") }
@@ -264,6 +292,36 @@ struct BrowserView: View {
     }
 
     private func open(_ url: String) { if let u = URL(string: url) { typed = url; model.open(u) } }
+
+    // MARK: a YouTube video, with its pane (the laptop's Web tab does the same, so YouTube needn't be a screen of its own)
+
+    private func watch(_ address: String) {
+        guard YouTube.isVideo(address), model.video != address else {
+            if !YouTube.isVideo(address) { model.video = nil }
+            return
+        }
+        model.video = address
+        // the page's own player stops: the video plays in the pane's player
+        model.web.evaluateJavaScript("document.querySelectorAll('video').forEach(function(v){v.pause()})", completionHandler: nil)
+        YouTubeModel.shared.start()
+        YouTubeModel.shared.go(address)
+    }
+
+    private var videoPane: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Label("Video with its transcript", systemImage: "play.rectangle").font(.nx(.footnote, .semibold)).foregroundStyle(.secondary)
+                Spacer()
+                Button("Back to the page") { model.video = nil }
+                    .font(.nx(.footnote, .semibold))
+                    .accessibilityIdentifier("browser-video-close")
+            }
+            .padding(.horizontal, 12).padding(.vertical, 6)
+            Divider()
+            YouTubeView(embedded: true)
+        }
+        .background(Color(uiColor: .systemBackground))
+    }
 
     // MARK: the start page
 

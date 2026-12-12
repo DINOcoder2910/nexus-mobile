@@ -239,6 +239,88 @@ public enum WebLists {
         return subjects.first(where: { let n = norm($0.name); return !n.isEmpty && (t.contains(n) || n.contains(t)) })?.id
     }
 
+    /// The spaces as he arranged them on the laptop (Dec 12 2026, its webfiles.rs `nexus-spaces.yaml`: one JSON line a space, in
+    /// his order, `{"id", "name"?, "color"?, "hidden"?}`; an `own-…` id is a space of his own and needs a name).
+    public static let spacesFile = "nexus-spaces.yaml"
+    public struct SpacePref: Equatable, Sendable {
+        public var id: String
+        public var name: String
+        public var color: String
+        public var hidden: Bool
+        public init(id: String, name: String = "", color: String = "", hidden: Bool = false) {
+            self.id = id; self.name = name; self.color = color; self.hidden = hidden
+        }
+    }
+
+    public static func parseSpaces(_ text: String?) -> [SpacePref] {
+        var out: [SpacePref] = []
+        for raw in (text ?? "").split(separator: "\n") {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            guard line.hasPrefix("- {"), let data = String(line.dropFirst(2)).data(using: .utf8),
+                  let o = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+                  let id = (o["id"] as? String)?.trimmingCharacters(in: .whitespaces), !id.isEmpty,
+                  !out.contains(where: { $0.id == id }) else { continue }
+            let name: String = ((o["name"] as? String) ?? "").trimmingCharacters(in: .whitespaces)
+            if id.hasPrefix("own-") && name.isEmpty { continue }
+            out.append(SpacePref(id: id, name: name, color: (o["color"] as? String) ?? "", hidden: (o["hidden"] as? Bool) ?? false))
+        }
+        return out
+    }
+
+    /// The timetable's spaces (`base`) as he arranged them, as the laptop's spaces.ts `arrange`: his listed ones first in his
+    /// order (a class, a subject or project by id, or his own space), hidden ones left out, then the base ones he hasn't listed.
+    /// Each with the name he gave it ("" = the subject's own).
+    public static func arrange(_ base: [String], _ prefs: [SpacePref], subjects: Set<String>) -> [(id: String, name: String)] {
+        var out: [(id: String, name: String)] = []
+        for p in prefs {
+            let known: Bool = base.contains(p.id) || subjects.contains(p.id) || p.id.hasPrefix("own-")
+            if p.hidden || !known { continue }
+            out.append((id: p.id, name: p.name))
+        }
+        for b in base where !prefs.contains(where: { $0.id == b }) { out.append((id: b, name: "")) }
+        return out
+    }
+
+    // MARK: translate in place (Dec 12 2026, the laptop's web/store.ts translateUrl/originalUrl)
+
+    /// the languages a page can be turned into, English first (code, name)
+    public static let translateTo: [(String, String)] = [("en", "English"), ("es", "Spanish"), ("hi", "Hindi"), ("ur", "Urdu"), ("ar", "Arabic"),
+                                                         ("fr", "French"), ("de", "German"), ("zh-CN", "Chinese")]
+    static let tr = ".translate.goog"
+
+    /// is this page Google's translation of another (the site's address with .translate.goog after it)?
+    public static func isTranslated(_ u: String) -> Bool { URLComponents(string: u)?.host?.hasSuffix(tr) ?? false }
+
+    /// the page translated where it is: Google's copy at the site's own address on translate.goog (a dash in the host doubles,
+    /// each dot becomes a dash), so its links stay translated too
+    public static func translateURL(_ u: String, to lang: String = "en") -> String {
+        let from: String = isTranslated(u) ? originalURL(u) : u
+        guard let c = URLComponents(string: from), let scheme = c.scheme?.lowercased(), scheme == "http" || scheme == "https",
+              let host = c.host, !host.isEmpty else { return u }
+        var t = URLComponents()
+        t.scheme = "https"
+        t.host = host.replacingOccurrences(of: "-", with: "--").replacingOccurrences(of: ".", with: "-") + tr
+        t.percentEncodedPath = c.percentEncodedPath
+        var q: [URLQueryItem] = (c.queryItems ?? []).filter { !$0.name.hasPrefix("_x_tr_") }
+        q.append(URLQueryItem(name: "_x_tr_sl", value: "auto"))
+        q.append(URLQueryItem(name: "_x_tr_tl", value: lang))
+        q.append(URLQueryItem(name: "_x_tr_hl", value: lang))
+        t.queryItems = q
+        t.percentEncodedFragment = c.percentEncodedFragment
+        return t.string ?? u
+    }
+
+    /// back to the page itself from Google's translation
+    public static func originalURL(_ u: String) -> String {
+        guard var c = URLComponents(string: u), let host = c.host, host.hasSuffix(tr) else { return u }
+        let bare: String = String(host.dropLast(tr.count))
+        c.host = bare.replacingOccurrences(of: "--", with: "\u{0}").replacingOccurrences(of: "-", with: ".").replacingOccurrences(of: "\u{0}", with: "-")
+        c.scheme = "https"
+        let q: [URLQueryItem] = (c.queryItems ?? []).filter { !$0.name.hasPrefix("_x_tr_") }
+        c.queryItems = q.isEmpty ? nil : q
+        return c.string ?? u
+    }
+
     /// The class spaces, as the laptop's: the timetable's classes in its order, else the Classes group (at most 8).
     public static func spaces(_ timetable: Timetable?, _ subjects: [(id: String, name: String, isClass: Bool)]) -> [String] {
         var out: [String] = []
