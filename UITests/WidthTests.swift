@@ -30,7 +30,9 @@ class WidthTests: XCTestCase {
         try XCTSkipIf(phone != Self.forPhone, Self.forPhone ? "iPhone only" : "iPad only")
         continueAfterFailure = true
         XCUIDevice.shared.orientation = .landscapeLeft
-        app.launchArguments = ["-NexusTestProject"]
+        // Applications opens on the tab it was last left on, and ApplicationsPadTests leaves Research (one short table, 0.24 on
+        // train 12 run 9): the argument domain pins the Tracker, which was measured full on Dec 11
+        app.launchArguments = ["-NexusTestProject", "-apps.tab", "tracker"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.waitForExistence(timeout: 5) { sample.tap() }
