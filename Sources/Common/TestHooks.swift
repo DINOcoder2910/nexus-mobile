@@ -806,10 +806,6 @@ enum TestHooks {
         store.reload()
     }
 
-    /// `-NexusTestBank`: sample data, then Chemistry HL's question bank as the laptop leaves it (UITests/BankTests, BankPhoneTests): three
-    /// sample papers sorted (`study/questions.yaml`, written fresh at each launch), a mark, Review later, a pin and a bookmark
-    /// (`study/question-marks.yaml`), and the Acids paper's board in a notebook filed under the subject (notebook.json), with
-    /// writing under question 2. The notebook is "Bank check", never a "Chemistry" one (SidebarTreeTests expects none at the top).
     /// `-NexusTestFelt`: Chemistry HL's Paper 2 sat two days ago, gone badly, with R3.1 felt hard ("How did it go?"), so the
     /// mastery map marks R3.1 felt hard (UITests/BankTests testMasteryMarksAUnitThatFeltHard; nexus mastery.rs felt)
     static func feltHard(_ store: NexusStore) {
@@ -822,6 +818,10 @@ enum TestHooks {
         store.reload()
     }
 
+    /// `-NexusTestBank`: sample data, then Chemistry HL's question bank as the laptop leaves it (UITests/BankTests, BankPhoneTests): three
+    /// sample papers sorted (`study/questions.yaml`, written fresh at each launch), a mark, Review later, a pin and a bookmark
+    /// (`study/question-marks.yaml`), and the Acids paper's board in a notebook filed under the subject (notebook.json), with
+    /// writing under question 2. The notebook is "Bank check", never a "Chemistry" one (SidebarTreeTests expects none at the top).
     static func questionBank(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
         let chem = "classes/chemistry-hl", sheets = chem + "/files/Sheets"

@@ -61,7 +61,7 @@ final class SubjectHomeTests: XCTestCase {
         sleep(1)
         shot("pad-subject-home-drive-menu")
         make.tap()
-        XCTAssertTrue(app.staticTexts["Added \"Go through R3.1 Proton transfer slides\" to Chemistry HL"].firstMatch.waitForExistence(timeout: 10),
+        XCTAssertTrue(app.staticTexts["Added “Go through R3.1 Proton transfer slides” to Chemistry HL"].firstMatch.waitForExistence(timeout: 10),
                       "Make a task didn't say it added one")
         shot("pad-subject-home-task-made")
     }

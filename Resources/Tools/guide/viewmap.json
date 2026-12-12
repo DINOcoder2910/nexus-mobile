@@ -55,6 +55,10 @@
      {
       "to": "page/LaptopChatSheet",
       "label": "Laptop Chat"
+     },
+     {
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
      }
     ],
     "files": [
@@ -269,6 +273,10 @@
       "label": "study-shelf-bank"
      },
      {
+      "to": "page/MasteryView",
+      "label": "Mastery"
+     },
+     {
       "to": "page/PracticeView",
       "label": "Practice"
      },
@@ -427,6 +435,10 @@
       "label": "study-shelf-bank"
      },
      {
+      "to": "page/MasteryView",
+      "label": "Mastery"
+     },
+     {
       "to": "page/PracticeView",
       "label": "Practice"
      },
@@ -528,6 +540,10 @@
      {
       "to": "page/ShareHowTo",
       "label": "Share How To"
+     },
+     {
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
      },
      {
       "to": "page/ClaudeKeyForm",
@@ -698,6 +714,10 @@
       "label": "study-shelf-bank"
      },
      {
+      "to": "page/MasteryView",
+      "label": "Mastery"
+     },
+     {
       "to": "page/SpanishGuideView",
       "label": "Spanish Guide"
      },
@@ -736,6 +756,10 @@
      {
       "to": "page/BrainItemPage",
       "label": "Brain Item"
+     },
+     {
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
      },
      {
       "to": "page/BrainTopicPage",
@@ -838,6 +862,10 @@
       "label": ""
      },
      {
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
+     },
+     {
       "to": "page/EarlierConversations",
       "label": "Earlier Conversations"
      },
@@ -925,6 +953,10 @@
      {
       "to": "page/ClaudeKeyForm",
       "label": "Claude Key Form"
+     },
+     {
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
      }
     ],
     "files": [
@@ -1042,6 +1074,10 @@
      {
       "to": "page/ClaudeKeyForm",
       "label": "Claude Key Form"
+     },
+     {
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
      }
     ],
     "from": [
@@ -1253,8 +1289,20 @@
       "label": "Files"
      },
      {
+      "to": "screen/library",
+      "label": "Research library"
+     },
+     {
+      "to": "screen/library",
+      "label": ""
+     },
+     {
       "to": "page/NotebookEntrySheet",
       "label": "Notebook Entry"
+     },
+     {
+      "to": "page/StudyBlockView",
+      "label": "Study Block"
      },
      {
       "to": "screen/notebook",
@@ -1333,16 +1381,16 @@
       "label": "study-shelf-bank"
      },
      {
+      "to": "page/MasteryView",
+      "label": "Mastery"
+     },
+     {
       "to": "page/PracticeView",
       "label": "Practice"
      },
      {
       "to": "screen/money",
       "label": "Money"
-     },
-     {
-      "to": "page/StudyBlockView",
-      "label": "Study Block"
      },
      {
       "to": "page/SpanishGuideView",
@@ -1505,6 +1553,10 @@
      {
       "to": "screen/bank",
       "label": "study-shelf-bank"
+     },
+     {
+      "to": "page/MasteryView",
+      "label": "Mastery"
      },
      {
       "to": "page/DeckView",
@@ -1918,7 +1970,8 @@
      }
     ],
     "from": [
-     "screen/study"
+     "screen/study",
+     "screen/subject"
     ],
     "files": [
      "Sources/Study/LibraryView.swift"
@@ -1952,9 +2005,14 @@
      {
       "to": "page/ClaudeKeyForm",
       "label": "Claude Key Form"
+     },
+     {
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
      }
     ],
     "from": [
+     "page/MasteryView",
      "page/RecordingPage",
      "page/StudyBlockView",
      "screen/bank",
@@ -2175,6 +2233,36 @@
     ]
    },
    {
+    "id": "page/ClaudeMemoryView",
+    "label": "Today › Claude Memory",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Today",
+     "Claude Memory"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/FileAsSheetView",
+     "page/SpanishChatView",
+     "page/SpanishHome",
+     "page/SpanishSessionView",
+     "page/SpanishWriteView",
+     "page/UploadSheetView",
+     "screen/claude",
+     "screen/home",
+     "screen/ideas",
+     "screen/learn",
+     "screen/school",
+     "screen/settings",
+     "screen/today"
+    ],
+    "files": [
+     "Sources/Claude/ClaudeMemoryView.swift"
+    ]
+   },
+   {
     "id": "page/WeeklyReviewSheet",
     "label": "Weekly Review (over Planner)",
     "group": "Opened over a page",
@@ -2320,6 +2408,10 @@
       "label": "Spanish Text Types List"
      },
      {
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
+     },
+     {
       "to": "page/SpanishPaperView",
       "label": "Spanish Paper"
      }
@@ -2434,6 +2526,10 @@
      {
       "to": "page/ClaudeKeyForm",
       "label": "Claude Key Form"
+     },
+     {
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
      }
     ],
     "from": [
@@ -2936,6 +3032,38 @@
     ]
    },
    {
+    "id": "page/MasteryView",
+    "label": "Inbox › Mastery",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Inbox",
+     "Mastery"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "screen/learn",
+      "label": "Learn"
+     },
+     {
+      "to": "page/StudyBlockView",
+      "label": "Study Block"
+     }
+    ],
+    "from": [
+     "screen/inbox",
+     "screen/study",
+     "screen/studyPage",
+     "screen/subject",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Study/MasteryView.swift"
+    ]
+   },
+   {
     "id": "page/PracticeView",
     "label": "Inbox › Practice",
     "group": "Opened from a page",
@@ -2996,6 +3124,7 @@
      }
     ],
     "from": [
+     "page/MasteryView",
      "screen/inbox",
      "screen/launcher",
      "screen/study",
@@ -3725,6 +3854,10 @@
      {
       "to": "page/ClaudeKeyForm",
       "label": "Claude Key Form"
+     },
+     {
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
      }
     ],
     "from": [
@@ -3893,6 +4026,10 @@
      {
       "to": "page/ClaudeKeyForm",
       "label": "Claude Key Form"
+     },
+     {
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
      }
     ],
     "from": [
@@ -3927,6 +4064,10 @@
      {
       "to": "page/ClaudeKeyForm",
       "label": "Claude Key Form"
+     },
+     {
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
      }
     ],
     "from": [
@@ -4564,6 +4705,10 @@
      {
       "to": "page/ClaudeKeyForm",
       "label": "Claude Key Form"
+     },
+     {
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
      }
     ],
     "from": [
@@ -4670,6 +4815,10 @@
      {
       "to": "page/LaptopChatSheet",
       "label": "Laptop Chat"
+     },
+     {
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
      }
     ],
     "files": [
@@ -4888,6 +5037,10 @@
       "label": "study-shelf-bank"
      },
      {
+      "to": "page/MasteryView",
+      "label": "Mastery"
+     },
+     {
       "to": "page/PracticeView",
       "label": "Practice"
      },
@@ -5047,6 +5200,10 @@
       "label": "study-shelf-bank"
      },
      {
+      "to": "page/MasteryView",
+      "label": "Mastery"
+     },
+     {
       "to": "page/PracticeView",
       "label": "Practice"
      },
@@ -5153,6 +5310,10 @@
      {
       "to": "page/ShareHowTo",
       "label": "Share How To"
+     },
+     {
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
      },
      {
       "to": "page/ClaudeKeyForm",
@@ -5323,6 +5484,10 @@
       "label": "study-shelf-bank"
      },
      {
+      "to": "page/MasteryView",
+      "label": "Mastery"
+     },
+     {
       "to": "page/SpanishGuideView",
       "label": "Spanish Guide"
      },
@@ -5362,6 +5527,10 @@
      {
       "to": "page/BrainItemPage",
       "label": "Brain Item"
+     },
+     {
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
      },
      {
       "to": "page/BrainTopicPage",
@@ -5466,6 +5635,10 @@
       "label": ""
      },
      {
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
+     },
+     {
       "to": "page/EarlierConversations",
       "label": "Earlier Conversations"
      },
@@ -5556,6 +5729,10 @@
      {
       "to": "page/ClaudeKeyForm",
       "label": "Claude Key Form"
+     },
+     {
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
      }
     ],
     "files": [
@@ -5676,6 +5853,10 @@
      {
       "to": "page/ClaudeKeyForm",
       "label": "Claude Key Form"
+     },
+     {
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
      }
     ],
     "from": [
@@ -5894,8 +6075,20 @@
       "label": "Files"
      },
      {
+      "to": "screen/library",
+      "label": "Research library"
+     },
+     {
+      "to": "screen/library",
+      "label": ""
+     },
+     {
       "to": "page/NotebookEntrySheet",
       "label": "Notebook Entry"
+     },
+     {
+      "to": "page/StudyBlockView",
+      "label": "Study Block"
      },
      {
       "to": "screen/notebook",
@@ -5974,16 +6167,16 @@
       "label": "study-shelf-bank"
      },
      {
+      "to": "page/MasteryView",
+      "label": "Mastery"
+     },
+     {
       "to": "page/PracticeView",
       "label": "Practice"
      },
      {
       "to": "screen/money",
       "label": "Money"
-     },
-     {
-      "to": "page/StudyBlockView",
-      "label": "Study Block"
      },
      {
       "to": "page/SpanishGuideView",
@@ -6146,6 +6339,10 @@
      {
       "to": "screen/bank",
       "label": "study-shelf-bank"
+     },
+     {
+      "to": "page/MasteryView",
+      "label": "Mastery"
      },
      {
       "to": "page/DeckView",
@@ -6559,7 +6756,8 @@
      }
     ],
     "from": [
-     "screen/study"
+     "screen/study",
+     "screen/subject"
     ],
     "files": [
      "Sources/Study/LibraryView.swift"
@@ -6593,9 +6791,14 @@
      {
       "to": "page/ClaudeKeyForm",
       "label": "Claude Key Form"
+     },
+     {
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
      }
     ],
     "from": [
+     "page/MasteryView",
      "page/RecordingPage",
      "page/StudyBlockView",
      "screen/bank",
@@ -6817,6 +7020,36 @@
     ]
    },
    {
+    "id": "page/ClaudeMemoryView",
+    "label": "Today › Claude Memory",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Today",
+     "Claude Memory"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/FileAsSheetView",
+     "page/SpanishChatView",
+     "page/SpanishHome",
+     "page/SpanishSessionView",
+     "page/SpanishWriteView",
+     "page/UploadSheetView",
+     "screen/claude",
+     "screen/home",
+     "screen/ideas",
+     "screen/learn",
+     "screen/school",
+     "screen/settings",
+     "screen/today"
+    ],
+    "files": [
+     "Sources/Claude/ClaudeMemoryView.swift"
+    ]
+   },
+   {
     "id": "page/WeeklyReviewSheet",
     "label": "Weekly Review (over Planner)",
     "group": "Opened over a page",
@@ -6964,6 +7197,10 @@
       "label": "Spanish Text Types List"
      },
      {
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
+     },
+     {
       "to": "page/SpanishPaperView",
       "label": "Spanish Paper"
      }
@@ -7078,6 +7315,10 @@
      {
       "to": "page/ClaudeKeyForm",
       "label": "Claude Key Form"
+     },
+     {
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
      }
     ],
     "from": [
@@ -7580,6 +7821,38 @@
     ]
    },
    {
+    "id": "page/MasteryView",
+    "label": "Inbox › Mastery",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Mastery"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "screen/learn",
+      "label": "Learn"
+     },
+     {
+      "to": "page/StudyBlockView",
+      "label": "Study Block"
+     }
+    ],
+    "from": [
+     "screen/inbox",
+     "screen/study",
+     "screen/studyPage",
+     "screen/subject",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Study/MasteryView.swift"
+    ]
+   },
+   {
     "id": "page/PracticeView",
     "label": "Inbox › Practice",
     "group": "Opened from a page",
@@ -7640,6 +7913,7 @@
      }
     ],
     "from": [
+     "page/MasteryView",
      "screen/inbox",
      "screen/launcher",
      "screen/study",
@@ -8398,6 +8672,10 @@
      {
       "to": "page/ClaudeKeyForm",
       "label": "Claude Key Form"
+     },
+     {
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
      }
     ],
     "from": [
@@ -8573,6 +8851,10 @@
      {
       "to": "page/ClaudeKeyForm",
       "label": "Claude Key Form"
+     },
+     {
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
      }
     ],
     "from": [
@@ -8608,6 +8890,10 @@
      {
       "to": "page/ClaudeKeyForm",
       "label": "Claude Key Form"
+     },
+     {
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
      }
     ],
     "from": [
@@ -9250,6 +9536,10 @@
      {
       "to": "page/ClaudeKeyForm",
       "label": "Claude Key Form"
+     },
+     {
+      "to": "page/ClaudeMemoryView",
+      "label": "Claude Memory"
      }
     ],
     "from": [

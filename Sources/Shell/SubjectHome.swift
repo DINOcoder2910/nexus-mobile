@@ -164,7 +164,7 @@ struct InDrive: View {
                 if !open.isEmpty {
                     Section("Attach to a task") {
                         ForEach(Array(open)) { t in
-                            Button(t.title) { store.setSource(t, url: f.link, label: f.name); store.toast = .init(message: "Attached \"\(f.name)\"") }
+                            Button(t.title) { attach(f, to: t) }
                                 .accessibilityIdentifier("drive-attach")
                         }
                     }
@@ -180,11 +180,26 @@ struct InDrive: View {
         .accessibilityIdentifier("drive-file")
     }
 
+    /// the file as the task's source, with that change's own Undo on the bar
+    private func attach(_ f: SubjectFeed.DriveFile, to t: NexusTask) {
+        store.setSource(t, url: f.link, label: f.name)
+        if var bar = store.toast, bar.change != nil {
+            bar.message = "Attached “\(f.name)” to “\(t.title)”"
+            store.toast = bar
+        }
+    }
+
     private func makeTask(_ f: SubjectFeed.DriveFile) {
         guard let id = store.add(title: "Go through \(f.name)", workstream: workstream.id),
               let t = store.snapshot.tasks[id] else { return }
+        // the add's own bar (where it went, Open, Undo) stays, its Undo taking the link with the task
+        let added = store.toast
         store.setSource(t, url: f.link, label: f.name)
-        store.toast = .init(message: "Added \"Go through \(f.name)\" to \(workstream.name)")
+        if var bar = added, var c = bar.change, let linked = store.toast?.change, linked.file == c.file {
+            c.after = linked.after
+            bar.change = c
+            store.toast = bar
+        }
     }
 
     /// Drive's modifiedTime ("2026-12-10T08:30:00.000Z") as "3 h" / "2 d"
