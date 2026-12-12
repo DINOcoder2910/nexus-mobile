@@ -1281,6 +1281,22 @@
    "ipadAt": "README.md:8"
   },
   {
+   "id": "project-link-prompt",
+   "name": "Link a project with its own Claude",
+   "area": "Claude",
+   "guide": "Claude",
+   "what": "A side project's page shows the words to paste into its own Claude project, with its name in them, a Copy button and exactly where they go. Pasted there, that Claude keeps the page current, saves its own link and answers what Nexus and the other projects ask it.",
+   "where": "A project's page under Projects: Link it with its own Claude (Its Claude project once linked)",
+   "try": "Open a project under Projects, press Copy, then in claude.ai/code › Projects › New project paste it in the gear › Project settings › General › Project instructions.",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "added": "2026-12-11",
+   "ipadAt": "Sources/Screens/ProjectLinkCard.swift"
+  },
+  {
    "id": "projects-github",
    "name": "GitHub on a project's page",
    "area": "Claude",
@@ -3510,6 +3526,22 @@
     "iphone"
    ],
    "added": "2026-11-21",
+   "ipadAt": "Sources/Study/SheetsBrowser.swift"
+  },
+  {
+   "id": "study-sheet-label",
+   "name": "Say what a sheet is",
+   "area": "Study",
+   "guide": "Study",
+   "what": "Give a practice sheet your own name, kind (worksheet, past paper, test, markscheme, notes…), units, who it's from and a line on it; it shows everywhere in place of what its file name says, and you can change it or take it back any time.",
+   "where": "Practice sheets, a unit's sheets and the Question bank's About: the tag button on a sheet",
+   "try": "Press the tag on a sheet, call it a past paper from your tutor and pick its unit.",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "added": "2026-12-12",
    "ipadAt": "Sources/Study/SheetsBrowser.swift"
   },
   {
@@ -5778,6 +5810,21 @@
    ],
    "added": "2026-12-10",
    "ipadAt": "Sources/Screens/PhoneLauncher.swift"
+  },
+  {
+   "id": "pages-fill-window",
+   "name": "Pages fill the window",
+   "area": "Finding your way",
+   "guide": "Finding your way",
+   "what": "Pages use the whole window: a side column beside the main one with what helps there. Projects show How it's moving (log by week, kinds, open tasks, questions); Settings shows On this page and Where it shows; Roadmap shows where your asks stand; To sort shows where tasks are heading with File all; Mistakes and the Research library show their own summaries. The View map marks every screen Full width or Right side empty.",
+   "where": "A project's page; Settings; Roadmap; To sort; Mistakes; Research library; How Nexus works › View map › Not full width yet",
+   "try": "Open a project from the sidebar and press a kind in How it's moving to filter its log.",
+   "devices": [
+    "laptop",
+    "ipad"
+   ],
+   "added": "2026-12-11",
+   "ipadAt": "Sources/Screens/ProjectPart.swift"
   },
   {
    "id": "papers-from-photos",
