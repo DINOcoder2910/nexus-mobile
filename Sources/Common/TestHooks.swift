@@ -514,6 +514,9 @@ enum TestHooks {
     /// one Chemistry task due today, and the backend's clock at 09:20, in the Chemistry lesson (UITests/SchoolDayTests).
     static func schoolDay(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
+        // BrowserTests' timetable (Chemistry 00:01-23:59 every day) stays in the simulator's sample folder: without this the day
+        // is "in class now until 11:59 PM" (train 14 run 1)
+        try? FileManager.default.removeItem(at: store.folder.appendingPathComponent(Timetable.file))
         let root = store.folder, b = SharedBackend.shared, d = store.today
         let events = "events:\n  - title: Chemistry HL\n    date: \(d)\n    start: \"09:00\"\n    end: \"10:00\"\n    where: Room 204\n"
             + "  - title: Physics HL\n    date: \(d)\n    start: \"11:00\"\n    end: \"12:00\"\n"
@@ -685,6 +688,8 @@ enum TestHooks {
     /// overlap, and a label with room must still show (UITests/TodayEdgesTests).
     static func dayEdges(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
+        // no timetable left by BrowserTests or PlannerLookTests: its classes fill Tomorrow's strip (train 14 run 1)
+        try? FileManager.default.removeItem(at: store.folder.appendingPathComponent(Timetable.file))
         let tomorrow = Days.add(store.today, 1)
         let adds: [(String, String, String, String)] = [
             ("Physics IA lock in", store.today, "21:30", "3h"),
