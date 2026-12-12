@@ -1,4 +1,4 @@
-// covers: Sources/Web/**, NC/WebLists.swift, Sources/Shell/SubjectPage.swift
+// covers: Sources/Web/**, NC/WebLists.swift, Sources/Shell/SubjectPage.swift, Sources/Sync/DeviceLinkService.swift, NC/DeviceFile.swift
 import XCTest
 import UIKit
 
@@ -128,6 +128,34 @@ class BrowserTests: XCTestCase {
         let site = el("subject-site")
         XCTAssertTrue(site.waitForExistence(timeout: 15), "Chemistry HL's page doesn't list its pinned sites")
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Chemguide'")).firstMatch.exists, "Chemguide isn't on Chemistry's page")
+    }
+
+    /// Browser round 9 (Dec 12 2026): the start page shows "On your laptop", the page the laptop sent here first ("Sent from your
+    /// Duo"), then its open tabs three at a time; ⋯ › Send to your laptop sends the open page (TestHooks.browserFiles' Duo).
+    func testOnYourLaptop() {
+        launch(dark: false)
+        openBrowser()
+        XCTAssertTrue(el("browser-start-page").waitForExistence(timeout: 15), "the Browser's start page didn't show")
+        let sent = el("browser-sent-tab")
+        var n = 0
+        while !(sent.exists && sent.isHittable) && el("browser-start-page").isHittable && n < 3 { el("browser-start-page").swipeUp(velocity: .slow); n += 1 }
+        XCTAssertTrue(sent.waitForExistence(timeout: 10), "the page sent from the laptop isn't on the start page")
+        XCTAssertTrue(sent.label.contains("Sent from your Duo"), "the sent page doesn't say where it came from: \(sent.label)")
+        XCTAssertTrue(el("browser-laptop-tab-1").exists && !el("browser-laptop-tab-3").exists, "not three at a time")
+        let more = el("browser-laptop-more")
+        XCTAssertTrue(more.exists && more.label.contains("2 more"), "no count of the laptop's other tabs")
+        shot("browser-on-laptop")
+        more.tap()
+        XCTAssertTrue(el("browser-laptop-tab-4").waitForExistence(timeout: 5), "the laptop's other tabs didn't show")
+        el("browser-laptop-tab-1").tap()
+        XCTAssertTrue(el("browser-star").waitForExistence(timeout: 10), "the laptop's tab didn't open here")
+        el("browser-menu").tap()
+        let send = el("browser-send-laptop")
+        XCTAssertTrue(send.waitForExistence(timeout: 5), "no Send to your laptop in ⋯")
+        shot("browser-send-menu")
+        send.tap()
+        XCTAssertTrue(app.staticTexts["Sent to your Duo"].firstMatch.waitForExistence(timeout: 10), "Send to your laptop didn't say it sent")
+        shot("browser-sent-to-laptop")
     }
 
     /// A YouTube video opened in the Browser plays with its transcript and description beside it (the laptop's Web tab).

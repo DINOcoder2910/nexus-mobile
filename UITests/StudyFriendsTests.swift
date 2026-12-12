@@ -112,7 +112,7 @@ class StudyFriendsTests: XCTestCase {
         launch(["-NexusTestTime", "-NexusTestCheckIn"])
         let ask = app.alerts["Still studying?"].firstMatch
         XCTAssertTrue(ask.waitForExistence(timeout: 30), "the timer asks")
-        XCTAssertTrue(ask.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Stop it at'")).firstMatch.exists, "unanswered for 25 minutes: stop it when it asked")
+        XCTAssertTrue(ask.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Stop it at'")).firstMatch.waitForExistence(timeout: 10), "unanswered for 25 minutes: stop it when it asked")
         shot("friends-6-still-studying")
         ask.buttons["Yes, keep going"].firstMatch.tap()
         XCTAssertTrue(ask.waitForNonExistence(timeout: 5), "yes closes it")

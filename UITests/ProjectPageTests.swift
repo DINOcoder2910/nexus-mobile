@@ -232,7 +232,11 @@ class ProjectPageTests: XCTestCase {
                 sleep(1)
                 focusTries += 1
             }
-            box.typeText("Yes, the last three")
+            let answer = "Yes, the last three"
+            box.typeText(answer)
+            // a slow simulator can drop the tail of the typing (train 14 run 1 kept "Yes, the last"): type what's missing once
+            let typed = (box.value as? String) ?? ""
+            if !typed.contains("last three") && answer.hasPrefix(typed) && !typed.isEmpty { box.typeText(String(answer.dropFirst(typed.count))) }
             XCTAssertTrue(((box.value as? String) ?? "").contains("last three"), "the typed answer isn't in the box: \(box.value ?? "nil")")
             // the Answer beside the box: the row puts both on one line (train 4 run 13 pressed the Answer of the question above,
             // off while its box was empty, so nothing was sent: "2 is not less than 2")

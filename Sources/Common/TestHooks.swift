@@ -317,6 +317,23 @@ enum TestHooks {
             text: "In chemistry, Le Chatelier's principle is a principle used to predict the effect of a change in conditions on chemical equilibria.\n\nWhen a system at equilibrium is disturbed, the position of equilibrium shifts to counteract the change."))
         try? FolderAccess.write(root.appendingPathComponent("Web highlights/Le Chatelier's principle.md"),
             "---\nurl: https://en.wikipedia.org/wiki/Le_Chatelier%27s_principle\ntitle: Le Chatelier's principle\nsubject: chemistry-hl\n---\n# Le Chatelier's principle\n\n- the position of equilibrium shifts to counteract the change <!-- h-1 1765000000000 -->\n")
+        // the laptop "Duo" as sync brings it (browser round 9): four tabs open there, and a page it sent to every device an hour
+        // ago (listed, past the ten minutes in which it would open by itself). Written fresh each launch (LaptopLinkTests writes
+        // its own Duo when its clip isn't there).
+        let hourAgo = DropFolder.stamp(Date().addingTimeInterval(-3600))
+        let duo: [String: Any] = [
+            "version": 1, "device": "Duo", "app": DeviceLink.laptopApp, "at": hourAgo,
+            "tabs": ["at": hourAgo, "items": [
+                ["url": "https://en.wikipedia.org/wiki/Entropy", "title": "Entropy - Wikipedia"],
+                ["url": "https://www.khanacademy.org/science/chemistry", "title": "Chemistry | Khan Academy"],
+                ["url": "https://www.desmos.com/calculator", "title": "Desmos | Graphing Calculator"],
+                ["url": "https://www.physicsclassroom.com/", "title": "The Physics Classroom"],
+            ]],
+            "send": ["id": "s1", "at": hourAgo, "to": NSNull(), "url": "https://www.chemguide.co.uk/physical/equilibria/lechatelier.html", "title": "Le Chatelier's principle"],
+        ]
+        if let d = try? JSONSerialization.data(withJSONObject: duo, options: [.prettyPrinted, .sortedKeys]) {
+            try? FolderAccess.writeData(root.appendingPathComponent(DeviceLink.filePath("Duo")), d)
+        }
         store.reload()
     }
 
@@ -497,6 +514,9 @@ enum TestHooks {
     /// one Chemistry task due today, and the backend's clock at 09:20, in the Chemistry lesson (UITests/SchoolDayTests).
     static func schoolDay(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
+        // BrowserTests' timetable (Chemistry 00:01-23:59 every day) stays in the simulator's sample folder: without this the day
+        // is "in class now until 11:59 PM" (train 14 run 1)
+        try? FileManager.default.removeItem(at: store.folder.appendingPathComponent(Timetable.file))
         let root = store.folder, b = SharedBackend.shared, d = store.today
         let events = "events:\n  - title: Chemistry HL\n    date: \(d)\n    start: \"09:00\"\n    end: \"10:00\"\n    where: Room 204\n"
             + "  - title: Physics HL\n    date: \(d)\n    start: \"11:00\"\n    end: \"12:00\"\n"
@@ -668,6 +688,8 @@ enum TestHooks {
     /// overlap, and a label with room must still show (UITests/TodayEdgesTests).
     static func dayEdges(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
+        // no timetable left by BrowserTests or PlannerLookTests: its classes fill Tomorrow's strip (train 14 run 1)
+        try? FileManager.default.removeItem(at: store.folder.appendingPathComponent(Timetable.file))
         let tomorrow = Days.add(store.today, 1)
         let adds: [(String, String, String, String)] = [
             ("Physics IA lock in", store.today, "21:30", "3h"),

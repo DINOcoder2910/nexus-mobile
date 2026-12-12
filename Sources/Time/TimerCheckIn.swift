@@ -65,6 +65,9 @@ struct TimerCheckIn: ViewModifier {
     }
 
     private func look() {
+        // the timer it asked about has stopped or another took its place: don't ask about a timer no longer running (train 14 run
+        // 1: a test's leftover timer was asked about just before the test's own one replaced it)
+        if let a = asking, a.start != mine?.start { asking = nil }
         guard !Self.off, asking == nil, let e = mine, let at = Self.askAt(e), at <= Date() else { return }
         asking = e
     }

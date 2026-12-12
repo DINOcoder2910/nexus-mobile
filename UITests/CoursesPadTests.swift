@@ -60,7 +60,15 @@ final class CoursesPadTests: XCTestCase {
         // the new subject's Study page: its course units (themes 1 to 5) and the course's own empty-sheets line ("files/Problem sets").
         // Not the bar's title: in the split view's detail column the pushed page's bar can be untitled (run 5, Dec 5).
         let problemSets = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Problem sets'")).firstMatch
-        let opened = el("study-theme-5").waitForExistence(timeout: 15) && problemSets.waitForExistence(timeout: 10)
+        // the units sit under Start studying and the tools in a lazy list: theme 5 is made only once scrolled near (train 14 run 1
+        // opened the page with every tool showing and no units built yet)
+        let theme5 = el("study-theme-5")
+        if problemSets.waitForExistence(timeout: 15) {
+            let page = app.collectionViews.element(boundBy: 1)
+            var n = 0
+            while !(theme5.exists && theme5.isHittable) && n < 10 { page.swipeUp(); sleep(1); n += 1 }
+        }
+        let opened = theme5.waitForExistence(timeout: 15) && problemSets.waitForExistence(timeout: 10)
         if !opened {
             // what the screen shows instead, for the log
             for b in app.navigationBars.allElementsBoundByIndex { print("UISTEP navbar \(b.identifier)") }

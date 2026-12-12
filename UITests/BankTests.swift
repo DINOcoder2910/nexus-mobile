@@ -115,10 +115,12 @@ final class BankTests: XCTestCase {
         tap("study-page-chemistry-hl", "no Study page row for Chemistry HL", in: app.collectionViews.element(boundBy: 1))
         XCTAssertTrue(reachRow("study-mastery", timeout: 30), "no Mastery row in Practise now")
         el("study-mastery").tap()
+        // the map is a lazy list from S1.1 down: R3.1 is made only once it's scrolled near (train 14 run 1 waited at the top)
+        XCTAssertTrue(el("mastery-lede").waitForExistence(timeout: 20), "the mastery map didn't open")
         let unit = el("mastery-R3.1")
-        XCTAssertTrue(unit.waitForExistence(timeout: 20), "the mastery map has no R3.1 row")
         var n = 0
-        while !unit.isHittable && n < 8 { app.swipeUp(); n += 1 }
+        while !(unit.exists && unit.isHittable) && n < 14 { app.swipeUp(); n += 1 }
+        XCTAssertTrue(unit.waitForExistence(timeout: 5), "the mastery map has no R3.1 row")
         XCTAssertTrue(unit.descendants(matching: .any)["mastery-felt"].firstMatch.exists, "R3.1 isn't marked felt hard after Paper 2")
         XCTAssertEqual(unit.descendants(matching: .any)["mastery-level-R3.1"].firstMatch.label, "shaky", "a unit felt hard counts as weak")
         shot("pad-mastery-felt")

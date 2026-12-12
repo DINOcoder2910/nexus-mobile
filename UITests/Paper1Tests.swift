@@ -131,7 +131,12 @@ final class Paper1Tests: XCTestCase {
             if i < 6 {
                 let next = el("p1-next")
                 XCTAssertTrue(next.waitForExistence(timeout: 5), "no Next on question \(i + 1)")
+                // Next moves down when the verdict and the why-row appear, so a tap can land where it was: check the count moved on
+                // (· 7 of 7), tap again if not (train 14 run 1: question 6 tapped twice, the last never reached)
+                let moved = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "\(i + 2) of ")).firstMatch
                 next.tap()
+                if !moved.waitForExistence(timeout: 4) { sleep(1); if next.exists { next.tap() } }
+                XCTAssertTrue(moved.waitForExistence(timeout: 6), "Next didn't move on from question \(i + 1)")
             }
         }
         XCTAssertTrue(shotWrong, "no question was marked wrong")
