@@ -115,6 +115,8 @@ final class IdeasTests: XCTestCase {
         XCTAssertTrue(line.waitForExistence(timeout: 10), "no Roadmap at the top")
         XCTAssertEqual(line.label, "6 open asks: 1 waits on you, 2 with nobody on them, 1 ready to ship")
         XCTAssertTrue(app.staticTexts["Asks you: Should WhatsApp sheets go in the subject's Sheets too?"].firstMatch.exists, "the question waiting on him")
+        // each row says whether he or a Claude added it (Dec 12, Roadmap irmr59cr)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Added by'")).firstMatch.exists, "no Added by on the rows")
         shot("roadmap-ipad-light")
         // a wide iPad: a column beside the list says where the asks stand and what waits on him (Dec 10)
         let side = app.descendants(matching: .any)["roadmap.side"].firstMatch
