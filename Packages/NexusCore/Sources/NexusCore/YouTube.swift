@@ -74,6 +74,14 @@ public enum YouTube {
         return c.url ?? home
     }
 
+    /// Whether a page is one YouTube video (a watch page, a Short, a youtu.be link): the Browser shows it with its pane (Dec 12 2026)
+    public static func isVideo(_ address: String) -> Bool {
+        guard let c = URLComponents(string: address), let host = c.host?.lowercased(), isYouTube(host) else { return false }
+        if host.hasSuffix("youtu.be") { return c.path.count > 1 }
+        if c.path == "/watch" { return !(c.queryItems?.first(where: { $0.name == "v" })?.value ?? "").isEmpty }
+        return c.path.hasPrefix("/shorts/") && c.path.count > 8
+    }
+
     static func isYouTube(_ host: String) -> Bool {
         host == "youtube.com" || host.hasSuffix(".youtube.com") || host == "youtu.be" || host == "youtube-nocookie.com" || host.hasSuffix(".youtube-nocookie.com")
     }

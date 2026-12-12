@@ -327,10 +327,14 @@ struct YouTubeView: View {
     @State private var tab = "transcript"
     @State private var find = ""
     @AppStorage("nexus.ytSaveTo") private var subject = ""
+    /// inside the Browser (a video opened there): no bar of its own, the Browser's title
+    private let embedded: Bool
+
+    init(embedded: Bool = false) { self.embedded = embedded }
 
     var body: some View {
         VStack(spacing: 0) {
-            bar
+            if !embedded { bar }
             if size == .compact {
                 // the iPhone: the page above (its player), the transcript taking the rest
                 GeometryReader { g in
@@ -348,7 +352,7 @@ struct YouTubeView: View {
                 }
             }
         }
-        .navigationTitle("YouTube")
+        .navigationTitle(embedded ? "Browser" : "YouTube")
         .navigationBarTitleDisplayMode(.inline)
         .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
         .onAppear {

@@ -43,4 +43,25 @@ final class WebListsTests: XCTestCase {
         XCTAssertEqual(WebLists.spaces(tt, subs), ["chemistry-hl"])
         XCTAssertEqual(WebLists.spaces(nil, subs), ["physics-hl", "chemistry-hl"])
     }
+
+    func testSpacesAsHeArrangedThem() {
+        let text = """
+        # Nexus Browser spaces in his order
+        format: nexus-spaces/1
+        items:
+        - {"id":"money-ideas","name":"Money ideas"}
+        - {"id":"chemistry-hl","name":"Chem"}
+        - {"id":"own-reading","name":"Reading"}
+        - {"id":"own-x"}
+        - {"id":"physics-hl","hidden":true}
+        - {"id":"gone-project"}
+        - {"id":"chemistry-hl","name":"twice"}
+        """
+        let prefs = WebLists.parseSpaces(text)
+        XCTAssertEqual(prefs.map(\.id), ["money-ideas", "chemistry-hl", "own-reading", "physics-hl", "gone-project"], "own-x has no name; an id twice is kept once")
+        let out = WebLists.arrange(["physics-hl", "chemistry-hl", "maths-aa"], prefs, subjects: ["money-ideas", "chemistry-hl", "physics-hl", "maths-aa"])
+        XCTAssertEqual(out.map(\.id), ["money-ideas", "chemistry-hl", "own-reading", "maths-aa"], "his order, hidden and unknown left out, unlisted classes after")
+        XCTAssertEqual(out.map(\.name), ["Money ideas", "Chem", "Reading", ""])
+        XCTAssertEqual(WebLists.parseSpaces(nil), [])
+    }
 }
