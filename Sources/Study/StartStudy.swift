@@ -62,6 +62,8 @@ struct StudyBlockView: View {
     struct Step: Identifiable, Hashable {
         var kind = "", label = "", sub = "", at = "", unit = "", mark = ""
         var minutes = 0
+        /// a weak unit's lesson opens for revision in this view: "quiz" once the unit is read, else "short" (Dec 11 2026, ihwtli99)
+        var view = ""
         var id: String { "\(kind)|\(at)|\(unit)" }
     }
     struct Block { var id = "", name = "", why = "", minutes = 0, spare = 0; var steps: [Step] = [] }
@@ -82,7 +84,7 @@ struct StudyBlockView: View {
         b.steps = (v["steps"]?.array ?? []).map { s in
             Step(kind: s["kind"]?.string ?? "", label: s["label"]?.string ?? "", sub: s["sub"]?.string ?? "", at: s["at"]?.string ?? "",
                  unit: s["filter"]?["unit"]?.string ?? s["unit"]?.string ?? "", mark: s["filter"]?["mark"]?.string ?? "",
-                 minutes: Int(s["minutes"]?.number ?? 0))
+                 minutes: Int(s["minutes"]?.number ?? 0), view: s["view"]?.string ?? "")
         }
         return b
     }
@@ -167,7 +169,9 @@ struct StudyBlockView: View {
             case let at where at.hasPrefix("maths"): NavigationLink { MathsPrepHome(workstreamId: subject) } label: { label }
             case let at where at.hasPrefix("learn:"):
                 if let w = store.workstream(subject) {
-                    NavigationLink { LearnView(workstream: w, at: String(at.dropFirst(6))) } label: { label }
+                    // "<lesson id>~quiz" / "~short": learn.html's LearnPage opens the lesson in that view for this visit
+                    let lesson: String = s.view.isEmpty ? String(at.dropFirst(6)) : String(at.dropFirst(6)) + "~" + s.view
+                    NavigationLink { LearnView(workstream: w, at: lesson) } label: { label }
                 } else { label }
             default:
                 // cards (due, or held least well) and the rest: Cram has the subject's weakest cards and mistakes
