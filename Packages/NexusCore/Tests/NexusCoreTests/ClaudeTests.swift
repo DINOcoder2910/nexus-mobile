@@ -105,6 +105,8 @@ final class ClaudeTests: XCTestCase {
         XCTAssertEqual(b["model"]?.string, "claude-opus-5-5")
         XCTAssertEqual(b["sessionId"]?.string, "s-1")
         XCTAssertEqual(b["maxTokens"]?.number, 100)
+        XCTAssertEqual(b["job"]?.string, "Claude tests") // (the file that asked, for Token use)
+        XCTAssertEqual(ClaudeWire.relayBody(ClaudeRequest(model: "haiku", system: "", messages: [], job: "Day brief"))["job"]?.string, "Day brief")
         XCTAssertEqual(ClaudeWire.relayEvent(#"{"type":"text","text":"Ho"}"#), .text("Ho"))
         XCTAssertEqual(ClaudeWire.relayEvent(#"{"type":"done","model":"claude-opus-5-5","sessionId":"s-2","by":"Zephyrus Duo 16","usage":{"input_tokens":3,"output_tokens":4}}"#),
                        .done(model: "claude-opus-5-5", sessionId: "s-2", usage: ClaudeUsage(inputTokens: 3, outputTokens: 4), by: "Zephyrus Duo 16"))

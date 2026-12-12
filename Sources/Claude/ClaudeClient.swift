@@ -75,8 +75,8 @@ final class ClaudeClient: @unchecked Sendable {
         if sawUsage {
             reply.usage = usage
             reply.cost = ClaudePrices.cost(model: reply.model, usage: usage)
-            let cost = reply.cost, used = usage
-            await MainActor.run { ClaudeAccount.shared.addSpend(cost, usage: used) }
+            let cost = reply.cost, used = usage, model = reply.model, job = req.job
+            await MainActor.run { ClaudeAccount.shared.addSpend(cost, usage: used, model: model, job: job) }
         }
         if let failed, !reply.stopped { throw ClaudeError(failed) }
         if reply.stopped { reply.stopReason = reply.stopReason ?? "stopped" }
