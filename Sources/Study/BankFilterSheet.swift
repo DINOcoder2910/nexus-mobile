@@ -46,150 +46,206 @@ struct BankFilterPreset: Identifiable {
     var toggle: () -> Void
 }
 
-/// The question bank's filters on the iPad and iPhone, in one sheet (Dec 6 2026, his ask from Dec 2): every list open at once,
-/// each choice a chip you tap on and off (several in a list, the sheet stays open), quick picks at the top, how many match as
-/// you go, and Clear all. The list behind it follows every tap. The same sheet finds papers.
-struct BankFilterSheet: View {
-    var title: String
-    /// "12 questions" / "4 papers": what the filters keep now
-    var countText: String
-    /// "bank-opt" for the questions' sheet, "bank-popt" for the papers'
+/// Added's spans, as the laptop's (bankfilters.tsx ADDED): days back from today (today counts), or days you pick.
+enum BankAdded {
+    static let spans: BankView.Options = [(id: "1", label: "Today"), (id: "3", label: "Last 3 days"), (id: "7", label: "Last week"),
+                                          (id: "14", label: "Last 2 weeks"), (id: "30", label: "Last month"), (id: "custom", label: "Pick the days…")]
+    /// the first day a span keeps
+    static func from(_ pick: String, today: String) -> String { Int(pick).map { Days.add(today, 1 - $0) } ?? "" }
+    /// the filter in words: "Last week", "Dec 1 – Dec 7", "any"
+    static func words(_ pick: String, from: String, to: String) -> String {
+        if let s = spans.first(where: { $0.id == pick && $0.id != "custom" }) { return s.label }
+        if from.isEmpty && to.isEmpty { return "any" }
+        if to.isEmpty { return "since " + Days.label(from) }
+        if from.isEmpty { return "by " + Days.label(to) }
+        return Days.label(from) + " – " + Days.label(to)
+    }
+}
+
+/// The question bank's filters right on the page (Dec 8 2026, his ask: "add it directly … make the ui nice", replacing the
+/// Filters sheet): the quick picks in a row, then every filter as a pill you tap to pick from (several at once; the menu stays
+/// open), Any / All beside a pill with two or more picked (OR / AND, bank.rs `keep`'s `all`), Added (a span, or two days),
+/// and Match all / Match any once two filters are set. The papers use the same bar.
+struct BankFilterBar: View {
+    /// "bank-f" for the questions, "bank-pf" for the papers
     var idPrefix: String
     var presets: [BankFilterPreset] = []
     var lists: [BankFilterList]
-    var anyOn: Bool
+    @Binding var all: String
+    @Binding var match: String
+    @Binding var added: String
+    @Binding var addedFrom: String
+    @Binding var addedTo: String
+    var setCount: Int
     var clear: () -> Void
 
-    @Environment(\.dismiss) private var dismiss
-    @State private var unitFind = ""
-
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    if !presets.isEmpty { quickPicks }
-                    ForEach(lists) { l in section(l) }
+        VStack(alignment: .leading, spacing: 10) {
+            if !presets.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(presets) { p in
+                            Button(action: p.toggle) {
+                                HStack(spacing: 5) {
+                                    Image(systemName: p.isOn ? "checkmark" : p.icon).imageScale(.small)
+                                    Text(p.label).lineLimit(1)
+                                }
+                                .modifier(BankChipLook(on: p.isOn, small: true))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(p.isOn ? .isSelected : [])
+                            .accessibilityIdentifier(idPrefix + "-quick-" + p.id)
+                        }
+                    }
                 }
-                .padding(.horizontal, 18).padding(.vertical, 14)
             }
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Clear all", action: clear)
-                        .disabled(!anyOn)
+            FlowRow(spacing: 8) {
+                ForEach(lists) { l in pill(l) }
+                addedPill
+                if setCount > 1 {
+                    Picker("Match", selection: $match) {
+                        Text("Match all").tag("")
+                        Text("Match any").tag("any")
+                    }
+                    .pickerStyle(.segmented)
+                    .fixedSize()
+                    .accessibilityIdentifier(idPrefix + "-match")
+                }
+                if setCount > 0 {
+                    Button("Clear", action: clear)
+                        .font(.nx(.callout, .medium))
+                        .buttonStyle(.borderless)
+                        .tint(Theme.accent)
+                        .padding(.vertical, 6)
                         .accessibilityIdentifier(idPrefix + "-clear")
                 }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
-                        .fontWeight(.semibold)
-                        .accessibilityIdentifier(idPrefix + "-done")
-                }
             }
-            .safeAreaInset(edge: .bottom) {
-                Button { dismiss() } label: {
-                    Text("Show \(countText)")
-                        .font(.nx(.body, .semibold))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 4)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(Theme.accent)
-                .padding(.horizontal, 18).padding(.vertical, 10)
-                .background(.bar)
-                .accessibilityIdentifier(idPrefix + "-show")
-            }
-        }
-        .presentationDetents([.large])
-        .presentationDragIndicator(.visible)
-    }
-
-    private var quickPicks: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Quick picks").font(.nx(.subheadline, .semibold)).foregroundStyle(.secondary)
-            FlowRow(spacing: 8) {
-                ForEach(presets) { p in
-                    Button(action: p.toggle) {
-                        HStack(spacing: 5) {
-                            Image(systemName: p.isOn ? "checkmark" : p.icon).imageScale(.small)
-                            Text(p.label).lineLimit(1)
-                        }
-                        .modifier(BankChipLook(on: p.isOn))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(p.isOn ? .isSelected : [])
-                    .accessibilityIdentifier(idPrefix + "-quick-" + p.id)
-                }
-            }
-        }
-    }
-
-    private func section(_ l: BankFilterList) -> some View {
-        let picked = l.picked
-        let many = l.key == "unit" && l.options.count > 12
-        let f = unitFind.trimmingCharacters(in: .whitespaces).lowercased()
-        let shown = many && !f.isEmpty ? l.options.filter { $0.label.lowercased().contains(f) || picked.contains($0.id) } : l.options
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(l.title).font(.nx(.subheadline, .semibold)).foregroundStyle(.secondary)
-                if !picked.isEmpty {
-                    Text("\(picked.count) picked").font(.nx(.caption, .medium)).foregroundStyle(Theme.accent)
-                }
-                Spacer(minLength: 8)
-                if !picked.isEmpty {
-                    Button("Any") { l.value.wrappedValue = "" }
-                        .font(.nx(.callout))
-                        .buttonStyle(.borderless)
-                        .accessibilityIdentifier("\(idPrefix)-any-\(l.key)")
-                }
-            }
-            if many {
-                HStack(spacing: 6) {
-                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary).imageScale(.small)
-                    TextField("Find a unit", text: $unitFind)
-                        .textFieldStyle(.plain)
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.never)
-                        .accessibilityIdentifier(idPrefix + "-find-unit")
+            if added == "custom" {
+                HStack(spacing: 10) {
+                    DatePicker("From", selection: day($addedFrom), in: ...Date(), displayedComponents: .date)
+                        .accessibilityIdentifier(idPrefix + "-added-from")
+                    DatePicker("To", selection: day($addedTo), in: ...Date(), displayedComponents: .date)
+                        .accessibilityIdentifier(idPrefix + "-added-to")
                 }
                 .font(.nx(.callout))
-                .padding(.horizontal, 10).padding(.vertical, 6)
-                .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 8))
-            }
-            FlowRow(spacing: 8) {
-                ForEach(shown, id: \.id) { o in
-                    let on = picked.contains(o.id)
-                    Button { l.toggle(o.id) } label: {
-                        HStack(spacing: 5) {
-                            if on { Image(systemName: "checkmark").imageScale(.small) }
-                            Text(Self.short(o.label)).lineLimit(1)
-                        }
-                        .modifier(BankChipLook(on: on))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(o.label)
-                    .accessibilityAddTraits(on ? .isSelected : [])
-                    .accessibilityIdentifier("\(idPrefix)-\(l.key)-\(o.id)")
-                }
+                .fixedSize()
             }
         }
     }
 
-    /// a long unit title cut so its chip fits a line
-    static func short(_ s: String) -> String { s.count > 40 ? String(s.prefix(38)) + "…" : s }
+    /// a YYYY-MM-DD string as a date (today when empty)
+    private func day(_ s: Binding<String>) -> Binding<Date> {
+        Binding(get: { Days.date(s.wrappedValue) ?? Date() }, set: { s.wrappedValue = Days.iso($0) })
+    }
+
+    private func isAll(_ k: String) -> Bool { all.split(separator: "|").contains { $0 == k } }
+    private func flipAll(_ k: String) {
+        var keys = all.split(separator: "|").map(String.init).filter { !$0.isEmpty && $0 != k }
+        if !isAll(k) { keys.append(k) }
+        all = keys.joined(separator: "|")
+    }
+
+    /// one filter: a pill showing what's picked, its menu every choice (ticked when on), and Any / All beside it from two picks
+    private func pill(_ l: BankFilterList) -> some View {
+        let picked = l.picked
+        let words = picked.isEmpty ? "any" : picked.count == 1 ? BankFilterSheetWords.short(l.label(picked[0]), 26) : "\(BankFilterSheetWords.short(l.label(picked[0]), 18)) + \(picked.count - 1)"
+        return HStack(spacing: 0) {
+            Menu {
+                ForEach(l.options, id: \.id) { o in
+                    Button { l.toggle(o.id) } label: {
+                        if picked.contains(o.id) { Label(o.label, systemImage: "checkmark") } else { Text(o.label) }
+                    }
+                    .accessibilityIdentifier("\(idPrefix)-\(l.key)-\(o.id)")
+                }
+                if !picked.isEmpty {
+                    Divider()
+                    Button("Any \(l.title.lowercased())", role: .destructive) { l.value.wrappedValue = "" }
+                        .accessibilityIdentifier("\(idPrefix)-\(l.key)-none")
+                }
+            } label: {
+                HStack(spacing: 5) {
+                    Text("\(l.title): ").foregroundStyle(picked.isEmpty ? .secondary : Theme.accent) + Text(words)
+                    Image(systemName: "chevron.down").imageScale(.small).font(.nx(.caption2, .semibold))
+                }
+                .lineLimit(1)
+                .modifier(BankChipLook(on: !picked.isEmpty, small: true, joined: picked.count > 1))
+            }
+            .menuActionDismissBehavior(.disabled)
+            .accessibilityLabel("\(l.title): \(picked.isEmpty ? "any" : picked.map(l.label).joined(separator: ", "))")
+            .accessibilityIdentifier("\(idPrefix)-\(l.key)")
+            if picked.count > 1 {
+                let on = isAll(l.key)
+                Button { flipAll(l.key) } label: {
+                    Text(on ? "All" : "Any")
+                        .font(.nx(.caption, .bold))
+                        .foregroundStyle(on ? Color.white : Theme.accent)
+                        .padding(.horizontal, 10).padding(.vertical, 8)
+                        .background(on ? Theme.accent : Theme.accent.opacity(0.22), in: UnevenRoundedRectangle(topLeadingRadius: 0, bottomLeadingRadius: 0, bottomTrailingRadius: 16, topTrailingRadius: 16))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(on ? "All of them (AND)" : "Any of them (OR)")
+                .accessibilityValue(on ? "All" : "Any")
+                .accessibilityIdentifier("\(idPrefix)-\(l.key)-anyall")
+            }
+        }
+    }
+
+    /// Added: a span, or two days you pick
+    private var addedPill: some View {
+        let on = !addedFrom.isEmpty || !addedTo.isEmpty
+        return Menu {
+            ForEach(BankAdded.spans, id: \.id) { s in
+                Button {
+                    added = s.id
+                    let today = Days.today()
+                    if s.id == "custom" {
+                        if addedFrom.isEmpty { addedFrom = Days.add(today, -6) }
+                        if addedTo.isEmpty { addedTo = today }
+                    } else { addedFrom = BankAdded.from(s.id, today: today); addedTo = "" }
+                } label: {
+                    if added == s.id { Label(s.label, systemImage: "checkmark") } else { Text(s.label) }
+                }
+                .accessibilityIdentifier("\(idPrefix)-added-\(s.id)")
+            }
+            if on {
+                Divider()
+                Button("Any time", role: .destructive) { added = ""; addedFrom = ""; addedTo = "" }
+                    .accessibilityIdentifier(idPrefix + "-added-none")
+            }
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "calendar").imageScale(.small)
+                Text("Added: ").foregroundStyle(on ? Theme.accent : .secondary) + Text(BankAdded.words(added, from: addedFrom, to: addedTo))
+                Image(systemName: "chevron.down").imageScale(.small).font(.nx(.caption2, .semibold))
+            }
+            .lineLimit(1)
+            .modifier(BankChipLook(on: on, small: true))
+        }
+        .accessibilityIdentifier(idPrefix + "-added")
+    }
+}
+
+/// a long label cut so its chip fits
+enum BankFilterSheetWords {
+    static func short(_ s: String, _ n: Int = 40) -> String { s.count > n ? String(s.prefix(n - 1)) + "…" : s }
 }
 
 /// A filter chip's look: tinted with a check when on, plain when off.
 struct BankChipLook: ViewModifier {
     var on: Bool
+    /// the filter bar's size (a little tighter than a sheet's)
+    var small = false
+    /// joined on its right to an Any / All button
+    var joined = false
     func body(content: Content) -> some View {
-        content
-            .font(.nx(.callout, on ? .semibold : .regular))
+        let shape = UnevenRoundedRectangle(topLeadingRadius: 16, bottomLeadingRadius: 16, bottomTrailingRadius: joined ? 0 : 16, topTrailingRadius: joined ? 0 : 16)
+        return content
+            .font(.nx(small ? .subheadline : .callout, on ? .semibold : .regular))
             .foregroundStyle(on ? Theme.accent : .primary)
-            .padding(.horizontal, 12).padding(.vertical, 7)
-            .background(on ? Theme.accent.opacity(0.15) : Color(uiColor: .tertiarySystemFill), in: Capsule())
-            .overlay(Capsule().strokeBorder(on ? Theme.accent.opacity(0.55) : .clear, lineWidth: 1))
-            .contentShape(Capsule())
+            .padding(.horizontal, small ? 11 : 12).padding(.vertical, 7)
+            .background(on ? Theme.accent.opacity(0.15) : Color(uiColor: .tertiarySystemFill), in: shape)
+            .overlay(shape.strokeBorder(on ? Theme.accent.opacity(0.45) : .clear, lineWidth: 1))
+            .contentShape(shape)
     }
 }
 
@@ -205,7 +261,7 @@ struct BankPickedChips: View {
                 ForEach(l.picked, id: \.self) { v in
                     Button { l.remove(v) } label: {
                         HStack(spacing: 4) {
-                            Text(BankFilterSheet.short(l.single ? "\(l.title): \(l.label(v))" : l.label(v))).lineLimit(1)
+                            Text(BankFilterSheetWords.short(l.single ? "\(l.title): \(l.label(v))" : l.label(v))).lineLimit(1)
                             Image(systemName: "xmark").imageScale(.small)
                         }
                         .font(.nx(.caption, .semibold))
@@ -224,6 +280,73 @@ struct BankPickedChips: View {
                 .buttonStyle(.borderless)
                 .padding(.vertical, 5)
                 .accessibilityIdentifier(idPrefix + "-on-clear")
+        }
+    }
+}
+
+/// A paper's first page, small, on its row in the bank (Dec 8: "sheet preview"), drawn once and kept (BankClip's pictures).
+struct PaperThumb: View {
+    var root: URL
+    var path: String
+    var width: CGFloat = 44
+    @State private var image: UIImage?
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            RoundedRectangle(cornerRadius: 5).fill(Color.white)
+            if let image {
+                Image(uiImage: image).resizable().scaledToFit()
+            } else {
+                VStack(alignment: .leading, spacing: 5) {
+                    ForEach([0.8, 0.6, 0.86, 0.52], id: \.self) { w in Capsule().fill(Color.gray.opacity(0.25)).frame(width: width * 0.8 * w, height: 2) }
+                }
+                .padding(.top, 8)
+            }
+        }
+        .frame(width: width, height: width * 1.3, alignment: .top)
+        .clipShape(RoundedRectangle(cornerRadius: 5))
+        .shadow(color: .black.opacity(0.12), radius: 2, y: 1)
+        .accessibilityElement()
+        .accessibilityLabel("First page")
+        .accessibilityValue(image == nil ? "drawing" : "drawn")
+        .accessibilityIdentifier("bank-paper-thumb")
+        .task(id: path) {
+            image = await BankClip.rememberedPDF("thumb|" + path, root: root, path: path, from: (0, 0), to: (0, 1), width: width * 2)
+        }
+    }
+}
+
+/// Peek: a paper's first two pages, big enough to read, without opening it.
+struct PaperPeek: View {
+    var root: URL
+    var path: String
+    var title: String
+    @State private var image: UIImage?
+    @State private var failed = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                if let image {
+                    Image(uiImage: image).resizable().scaledToFit()
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .shadow(color: .black.opacity(0.12), radius: 3, y: 1)
+                        .padding(14)
+                        .accessibilityIdentifier("bank-paper-peek-pages")
+                } else if failed {
+                    Text("Couldn't read this PDF.").foregroundStyle(.secondary).padding()
+                } else {
+                    ProgressView().padding(40)
+                }
+            }
+            .background(Color(uiColor: .secondarySystemBackground))
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+        }
+        .frame(minWidth: 420, idealWidth: 560, minHeight: 520, idealHeight: 760)
+        .task(id: path) {
+            image = await BankClip.rememberedPDF("peek|" + path, root: root, path: path, from: (0, 0), to: (1, 1), width: 540)
+            failed = image == nil
         }
     }
 }
