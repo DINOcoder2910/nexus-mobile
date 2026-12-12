@@ -155,6 +155,59 @@ public enum DeviceLink {
         if m < 48 * 60 { return "\(Int((Double(m) / 60).rounded())) h ago" }
         return "\(Int((Double(m) / 1440).rounded())) days ago"
     }
+
+    // MARK: browser round 9 (Dec 12 2026, the laptop's devices.rs devicesTabs / devicesSend): tabs between devices
+
+    /// a sent tab opens on its device while this fresh
+    public static let sendSeconds: TimeInterval = 10 * 60
+    /// and stays listed ("Sent from your …") this long
+    public static let sentListSeconds: TimeInterval = 3 * 86_400
+    /// a web page's address: only these are shared or sent
+    public static func webURL(_ u: String) -> Bool { (u.hasPrefix("https://") || u.hasPrefix("http://")) && u.count < 2048 }
+    /// this device's open pages for the file's "tabs" (web pages only, at most 40, titles cut at 200)
+    public static func tabs(_ items: [DeviceTab], now: Date = Date()) -> [String: Any] {
+        var seen = Set<String>()
+        let list: [[String: Any]] = items.filter { webURL($0.url) && seen.insert($0.url).inserted }.prefix(40)
+            .map { ["url": $0.url, "title": String($0.title.prefix(200))] }
+        return ["at": DropFolder.stamp(now), "items": list]
+    }
+    /// a page sent to the device named `to` (nil: every other one), or nil when it isn't a web page
+    public static func send(url: String, title: String, to: String?, now: Date = Date()) -> [String: Any]? {
+        let u = url.trimmingCharacters(in: .whitespaces)
+        guard webURL(u) else { return nil }
+        var target: Any = NSNull()
+        if let t = to?.trimmingCharacters(in: .whitespaces), !t.isEmpty { target = t }
+        return ["id": newId(), "at": DropFolder.stamp(now), "to": target, "url": u, "title": String(title.prefix(200))]
+    }
+    /// The tabs other devices sent here in the last three days, the newest first.
+    public static func sentHere(_ devices: [DeviceInfo], me: String, now: Date = Date()) -> [(from: DeviceInfo, send: DeviceSend)] {
+        devices.filter { $0.device.caseInsensitiveCompare(me) != .orderedSame }
+            .compactMap { d in d.send.map { (from: d, send: $0) } }
+            .filter { $0.send.isFor(me) && isWithin($0.send.at, seconds: sentListSeconds, now: now) }
+            .sorted { $0.send.at > $1.send.at }
+    }
+}
+
+/// A page open on a device (its file's "tabs").
+public struct DeviceTab: Equatable, Sendable {
+    public var url: String
+    public var title: String
+    public init(url: String, title: String) { self.url = url; self.title = title }
+}
+
+/// A page one device sent to another (its file's "send").
+public struct DeviceSend: Equatable, Sendable {
+    public var id: String
+    public var at: String
+    /// the device it is for; nil: every other one
+    public var to: String?
+    public var url: String
+    public var title: String
+    /// whether it is for the device named `me` (its name, any case, or every device)
+    public func isFor(_ me: String) -> Bool {
+        guard let to, !to.trimmingCharacters(in: .whitespaces).isEmpty else { return true }
+        return to.trimmingCharacters(in: .whitespaces).caseInsensitiveCompare(me) == .orderedSame
+    }
 }
 
 public struct DeviceBattery: Equatable, Sendable {
@@ -225,6 +278,11 @@ public struct DeviceInfo: Equatable, Sendable {
     public var build: String?
     public var built: String?
     public var ship: String?
+    /// its open web pages (browser round 9), and when it last said so
+    public var tabs: [DeviceTab] = []
+    public var tabsAt: String?
+    /// the last page it sent to another device
+    public var send: DeviceSend?
 
     public var isLaptop: Bool { app == DeviceLink.laptopApp }
 
@@ -250,6 +308,16 @@ public struct DeviceInfo: Equatable, Sendable {
         v.build = Self.word(o["build"])
         v.built = Self.word(o["built"])
         v.ship = Self.word(o["ship"])
+        if let t = o["tabs"] as? [String: Any] {
+            v.tabsAt = t["at"] as? String
+            v.tabs = ((t["items"] as? [[String: Any]]) ?? []).compactMap { x in
+                guard let u = x["url"] as? String, DeviceLink.webURL(u) else { return nil }
+                return DeviceTab(url: u, title: x["title"] as? String ?? "")
+            }.prefix(40).map { $0 }
+        }
+        if let sd = o["send"] as? [String: Any], let u = sd["url"] as? String, DeviceLink.webURL(u), let at = sd["at"] as? String {
+            v.send = DeviceSend(id: sd["id"] as? String ?? "", at: at, to: sd["to"] as? String, url: u, title: sd["title"] as? String ?? "")
+        }
         return v
     }
 
