@@ -85,6 +85,35 @@ final class FilePicker: NSObject, UIDocumentPickerDelegate {
         return true
     }
 
+    /// Files pasted with a PasteButton (copied in the Files app: press and hold › Copy), the other way in with no picker: each PDF,
+    /// picture or document written to a temporary folder under the name Files gave it. Words and links are left out.
+    nonisolated static func pasted(_ providers: [NSItemProvider]) async -> [URL] {
+        var out: [URL] = []
+        for (k, p) in providers.enumerated() {
+            guard let t = p.registeredContentTypes.first(where: { isPastedFile($0) }) else { continue }
+            let data: Data? = await withCheckedContinuation { (c: CheckedContinuation<Data?, Never>) in
+                _ = p.loadDataRepresentation(forTypeIdentifier: t.identifier) { d, _ in c.resume(returning: d) }
+            }
+            guard let data else { continue }
+            let ext = t.preferredFilenameExtension ?? "dat"
+            let given = (p.suggestedName ?? "").trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "/", with: "-")
+            let stem = given.isEmpty ? "Pasted \(k + 1)" : given
+            let name = (stem as NSString).pathExtension.isEmpty ? "\(stem).\(ext)" : stem
+            let dir = FileManager.default.temporaryDirectory.appendingPathComponent("pasted-" + UUID().uuidString, isDirectory: true)
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let to = dir.appendingPathComponent(name)
+            if (try? data.write(to: to)) != nil { out.append(to) }
+        }
+        return out
+    }
+
+    /// a pasted file: a PDF, a picture or another document, never words or a link
+    nonisolated static func isPastedFile(_ t: UTType) -> Bool {
+        if t.conforms(to: .pdf) || t.conforms(to: .image) { return true }
+        if t.conforms(to: .text) || t.conforms(to: .url) { return false }
+        return t.conforms(to: .data) && t != .data
+    }
+
     /// The screen on top: the key window's root, then whatever it presents (skipping one on its way out).
     static func topController() -> UIViewController? {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
