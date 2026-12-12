@@ -25,4 +25,15 @@ final class PaperCiteTests: XCTestCase {
         XCTAssertEqual(paper().byline, "Smith & Rao · 2021 · Journal of Chemistry")
         XCTAssertEqual(paper().read, "to read", "no reading status = to read")
     }
+
+    /// an IA's or the EE's page lists the papers that are for it (the laptop's PageSources.tsx sourceFor)
+    func testSourceForAPage() {
+        XCTAssertTrue(PaperCite.sourceFor(page: "Chemistry IA", forWhat: "Chemistry IA"))
+        XCTAssertTrue(PaperCite.sourceFor(page: "Physics IA: pendulum damping", forWhat: "physics ia"))
+        XCTAssertTrue(PaperCite.sourceFor(page: "Extended Essay", forWhat: "EE"), "both are the EE")
+        XCTAssertTrue(PaperCite.sourceFor(page: "EE (History)", forWhat: "extended essay"))
+        XCTAssertFalse(PaperCite.sourceFor(page: "Chemistry HL", forWhat: "Chemistry IA"))
+        XCTAssertFalse(PaperCite.sourceFor(page: "Physics IA", forWhat: ""), "a paper for nothing is on no page")
+        XCTAssertFalse(PaperCite.sourceFor(page: "Freelance", forWhat: "Free"), "whole words only")
+    }
 }

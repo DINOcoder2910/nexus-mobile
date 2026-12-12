@@ -460,6 +460,12 @@ enum TestHooks {
         ]}
         """
         try? FolderAccess.write(store.folder.appendingPathComponent("papers/library.json"), json)
+        // the IA the article is for: its page lists it under Sources (PageSources.swift)
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        try? FileManager.default.createDirectory(at: store.folder.appendingPathComponent("projects/chemistry-ia"), withIntermediateDirectories: true)
+        try? FolderAccess.write(store.folder.appendingPathComponent("projects/chemistry-ia/workstream.yaml"),
+                                "id: chemistry-ia\nname: Chemistry IA\ncolor: teal\nkind: project\nstatus: active\n")
+        store.reload()
     }
 
     static func toConfirm(_ store: NexusStore) {

@@ -147,14 +147,14 @@ struct SubjectPage: View {
                 HStack(alignment: .top, spacing: 24) {
                     VStack(alignment: .leading, spacing: 24) { project(w, .main); nextUp(w); studyCard(w); spanishCard(w) }
                         .frame(maxWidth: .infinity, alignment: .topLeading)
-                    VStack(alignment: .leading, spacing: 24) { project(w, .side); notebooksCard(w); people(w); DecisionsCard(workstream: w, actions: wsActions); filesCard(w); sitesCard(w) }
+                    VStack(alignment: .leading, spacing: 24) { project(w, .side); notebooksCard(w); people(w); PageSources(name: w.name, go: go); DecisionsCard(workstream: w, actions: wsActions); filesCard(w); sitesCard(w) }
                         .frame(maxWidth: .infinity, alignment: .topLeading)
                 }
                 .padding(.horizontal, 28)
                 .padding(.bottom, 28)
             } else {
                 VStack(alignment: .leading, spacing: 22) {
-                    project(w); nextUp(w); people(w); notebooksCard(w); studyCard(w); spanishCard(w); DecisionsCard(workstream: w, actions: wsActions); filesCard(w); sitesCard(w)
+                    project(w); nextUp(w); people(w); PageSources(name: w.name, go: go); notebooksCard(w); studyCard(w); spanishCard(w); DecisionsCard(workstream: w, actions: wsActions); filesCard(w); sitesCard(w)
                 }
                     .padding(.horizontal, 16)
                     .padding(.bottom, 90)
