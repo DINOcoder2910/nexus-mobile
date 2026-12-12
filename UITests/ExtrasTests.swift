@@ -1,4 +1,4 @@
-// covers: Sources/Boards/BoardController+{GoogleDocs,Space}.swift, NC/{GoogleDocLink,InsertSpace,TaskActivity}.swift, NC/Resources/activitycore.js, Sources/LiveActivity/WidgetShare.swift, Widgets/NexusHomeWidget.swift, Sources/Common/{TestHooks+Extras,CaptureSheet,TaskActivitySection}.swift, Sources/Tutor/BoardRecorder.swift, Sources/Writing/WritingView.swift, Sources/Sync/HubAsk.swift, @board
+// covers: Sources/Boards/BoardController+{GoogleDocs,Space}.swift, NC/{GoogleDocLink,InsertSpace,TaskActivity}.swift, NC/Resources/activitycore.js, Sources/LiveActivity/WidgetShare.swift, Widgets/NexusHomeWidget.swift, Sources/Common/{TestHooks+Extras,CaptureSheet,TaskActivitySection}.swift, Sources/Screens/G14Section.swift, NC/G14Status.swift, Sources/Tutor/BoardRecorder.swift, Sources/Writing/WritingView.swift, Sources/Sync/HubAsk.swift, @board
 import XCTest
 import UIKit
 
@@ -124,10 +124,10 @@ class ExtrasTests: XCTestCase {
 
     func openSettings() {
         if Self.forPhone {
-            app.tabBars.buttons["More"].tap()
+            app.tabBars.buttons["Go"].tap()
             let row = app.buttons["Settings"].firstMatch
             var n = 0
-            while !(row.exists && row.isHittable) && n < 8 { app.collectionViews.firstMatch.swipeUp(); n += 1 }
+            while !(row.exists && row.isHittable) && n < 8 { (app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app as XCUIElement).swipeUp(); n += 1 }
             row.tap()
         } else {
             let settings = app.buttons["sidebar-Settings"].firstMatch
@@ -164,6 +164,36 @@ class ExtrasTests: XCTestCase {
     func testGoogleDocsDark() { googleDocs(dark: true) }
     func testActivityAndWidgetsLight() { activity(dark: false); widgets(dark: false) }
     func testActivityAndWidgetsDark() { activity(dark: true); widgets(dark: true) }
+    func testWhatRunsOnTheG14() { g14(dark: false); g14(dark: true) }
+
+    /// Settings › Sync › What runs on the G14, from the made-up hub's machine block (TestHooks+Extras "/v2/status")
+    func g14(dark: Bool) {
+        let mode = dark ? "dark" : "light"
+        launch(["-NexusTestExtrasTask"], dark: dark)
+        _ = el("panel-activity-toggle").waitForExistence(timeout: 40)
+        for name in ["Done", "Close"] where app.buttons[name].firstMatch.exists { app.buttons[name].firstMatch.tap(); sleep(1); break }
+        openSettings()
+        let first = app.descendants(matching: .any).matching(identifier: "g14-row").firstMatch
+        var n = 0
+        while !shown(first) && n < 30 { app.swipeUp(velocity: .slow); n += 1 }
+        XCTAssertTrue(first.exists, "Settings › Sync has no What runs on the G14 rows")
+        guard first.exists else { shot("g14-missing-\(mode)"); return }
+        XCTAssertTrue(first.label.contains("Memory: 8.6 of 15.4 GB in use"), "the memory row: \(first.label)")
+        let shipping = app.descendants(matching: .any).matching(identifier: "g14-row").matching(NSPredicate(format: "label CONTAINS 'Shipping: Show what runs on the G14'")).firstMatch
+        XCTAssertTrue(shipping.exists, "no ship queue row")
+        app.swipeUp(velocity: .slow)
+        shot("g14-\(mode)")
+        let queued = app.descendants(matching: .any).matching(identifier: "g14-queue-row").matching(NSPredicate(format: "label CONTAINS 'Urgent: goes first'")).firstMatch
+        n = 0
+        while !shown(queued) && n < 10 { app.swipeUp(velocity: .slow); n += 1 }
+        XCTAssertTrue(queued.exists, "Ship queue on the G14 has no urgent branch row")
+        // the failed branch is the section's last row: rows below the screen aren't in a List's tree until scrolled to
+        let failed = app.descendants(matching: .any).matching(identifier: "g14-queue-row").matching(NSPredicate(format: "label CONTAINS 'back with its thread to fix'")).firstMatch
+        n = 0
+        while !shown(failed) && n < 10 { app.swipeUp(velocity: .slow); n += 1 }
+        XCTAssertTrue(failed.exists, "no failed branch row")
+        shot("g14-queue-\(mode)")
+    }
 }
 
 final class ExtrasPhoneTests: ExtrasTests {
@@ -228,7 +258,8 @@ final class ExtrasPhoneTests: ExtrasTests {
         XCTAssertEqual(app.keyboards.count, 0, "the keyboard came up with Insert's sheet")
         // Insert space: the sheet goes and the pill shows the tool picked
         if up { space.tap() }
-        XCTAssertTrue(gone(sheet), "Insert space didn't close the sheet")
+        // a slow simulator spends ~4 s on one existence check, so 5 s saw the sheet once mid-close (train 12 run 8)
+        XCTAssertTrue(gone(sheet, 12), "Insert space didn't close the sheet")
         XCTAssertTrue(app.buttons["phone-tool-space"].firstMatch.waitForExistence(timeout: 5), "Insert space isn't picked in the pill")
         sleep(1)
         XCTAssertTrue(plus.isHittable, "+ went off the pill's edge with Insert space's button in it")

@@ -2,8 +2,9 @@ import SwiftUI
 import NexusCore
 
 /// "Say it" on the iPad and iPhone (the laptop's dock pill): talk (Apple's speech recognition, on the device when it can) or type a
-/// few things at once, then one call to Claude files them: each task in capture words under its subject, each loose thought into
-/// Ideas, and anything else (a question, a change to what's there) shown back. Rules and prompt: NexusCore SayIt (as the laptop).
+/// few things at once, then the one sorter files them (Dec 10, flow map pick 7: SortIt.run, the backend's captureSort and
+/// captureApply, the same Claude and places as the Add sheet and the laptop): tasks under their class, events, ideas, a project's
+/// log (anything about earning money to Money ideas), notes kept in the Brain, and a change to what's there shown back for Claude.
 /// Opened from Go anywhere (its mic, or "Say it").
 struct SayItSheet: View {
     @Environment(NexusStore.self) private var store
@@ -12,13 +13,11 @@ struct SayItSheet: View {
     @State private var listener: Listener?
     @State private var listening = false
     @State private var working = false
-    @State private var plan: SayIt.Plan?
-    @State private var added: [String] = []
+    @State private var outcome: SortIt.Outcome?
     @State private var problem: String?
-    /// What filing changed, file by file (nil before: the file was made), so one Undo takes it all back.
-    @State private var undo: [FileBefore] = []
     @State private var undone: String?
 
+    /// What a file was before and after (the evening check-in's one Undo, EveningCheckIn.swift).
     struct FileBefore {
         let file: String
         let before: String?
@@ -51,31 +50,34 @@ struct SayItSheet: View {
                             .accessibilityIdentifier("sayit-file")
                     }
                 } footer: {
-                    Text("Claude makes each thing to do a task under its subject and each maybe an idea. Nothing else changes.")
+                    Text("Claude files each thing where it belongs, as the Add sheet does: a task under its class, an event, an idea, a project's log, or kept in your Brain.")
                 }
                 if let problem {
                     Section { Text(problem).foregroundStyle(Theme.late) }
                 }
-                if let plan {
+                if let o = outcome {
                     Section {
-                        if !plan.say.isEmpty { Text(plan.say).font(.nx(.callout)).foregroundStyle(Kit.muted) }
-                        ForEach(added, id: \.self) { a in
-                            Label(a, systemImage: a.hasPrefix("Idea: ") ? "lightbulb" : "checkmark.circle")
-                                .accessibilityIdentifier("sayit-added")
-                        }
-                        if !undo.isEmpty {
-                            Button { takeBack() } label: { Label("Undo all of it", systemImage: "arrow.uturn.backward") }
+                        if !o.say.isEmpty { Text(o.say).font(.nx(.callout)).foregroundStyle(Kit.muted) }
+                        // Undo first, over what was filed: under a long list it sat below the sheet's fold (train 12, Dec 11)
+                        if o.undo != nil && undone == nil {
+                            Button { Task { await takeBack() } } label: { Label("Undo all of it", systemImage: "arrow.uturn.backward") }
                                 .accessibilityIdentifier("sayit-undo")
+                        }
+                        if undone == nil {
+                            ForEach(o.filed, id: \.self) { a in
+                                Label(a, systemImage: SortIt.icon(a))
+                                    .accessibilityIdentifier("sayit-added")
+                            }
                         }
                         if let undone {
                             Text(undone).font(.nx(.callout)).foregroundStyle(Kit.muted).accessibilityIdentifier("sayit-undone")
                         }
-                        if !plan.rest.isEmpty {
+                        if !o.rest.isEmpty {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text("Not filed").font(.nx(.caption, .semibold)).foregroundStyle(Kit.muted)
-                                Text(plan.rest)
+                                Text(o.rest)
                                 Button("Ask Claude about it") {
-                                    let rest = plan.rest
+                                    let rest = o.rest
                                     dismiss()
                                     ClaudeChatSession.open(looking: nil, draft: rest)
                                 }
@@ -88,7 +90,7 @@ struct SayItSheet: View {
             .navigationTitle("Say it")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(added.isEmpty ? "Cancel" : "Done") { stopMic(); dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(outcome == nil ? "Cancel" : "Done") { stopMic(); dismiss() } }
             }
         }
         .onDisappear { stopMic() }
@@ -128,41 +130,12 @@ struct SayItSheet: View {
         typing = false
         working = true
         defer { working = false }
-        let s = store.snapshot
-        var subjects: [(id: String, name: String)] = []
-        for g in s.groups {
-            for w in s.workstreams(in: g) where !w.finished && w.kind != "school" { subjects.append((id: w.id, name: w.name)) }
-        }
-        let prompt = SayIt.prompt(said: words, today: store.today, subjects: subjects)
-        let reply: String
-        do {
-            if ClaudeDemo.active {
-                try? await Task.sleep(for: .milliseconds(500))
-                reply = Self.demoReply
-            } else {
-                reply = try await BackendClaude.ask(system: SayIt.system, content: [.text(prompt)], model: "sonnet", maxTokens: 2048).0
-            }
-        } catch {
-            problem = "Claude couldn't file them: \(error.localizedDescription)"
-            return
-        }
-        guard let p = SayIt.read(reply) else { problem = "Claude's answer couldn't be read. Try again."; return }
-        problem = nil
-        let files = Self.touchable(store.snapshot)
-        let before = files.map { (f: String) -> String? in try? FolderAccess.read(store.folder.appendingPathComponent(f)) }
-        var out: [String] = []
-        for t in p.tasks {
-            if let a = addTask(t) { out.append(a) }
-        }
-        for i in p.ideas where IdeasFile.add(i, store: store) { out.append("Idea: " + i) }
-        added = out
-        plan = p
-        said = ""
+        let o = await SortIt.run(words: words, photo: nil, voice: true, folder: store.folder, demo: Self.demoPlan)
+        store.reload()
+        outcome = o
+        problem = o.problem
         undone = nil
-        undo = zip(files, before).compactMap { f, b in
-            guard let a = try? FolderAccess.read(store.folder.appendingPathComponent(f)), a != b else { return nil }
-            return FileBefore(file: f, before: b, after: a)
-        }
+        if o.sorted { said = "" }
     }
 
     /// The files filing can change: the Inbox, every list of tasks, Ideas.
@@ -170,26 +143,18 @@ struct SayItSheet: View {
         ["inbox.yaml", Ideas.file] + s.workstreams.values.map(\.tasksFile).sorted()
     }
 
-    /// Take back everything Say it filed: each file as it was, unless it changed again since (then it is left, and said so).
-    private func takeBack() {
-        var left: [String] = []
-        let files = undo.map(\.file)
-        for k in undo {
-            let url = store.folder.appendingPathComponent(k.file)
-            guard (try? FolderAccess.read(url)) == k.after else { left.append(k.file); continue }
-            if let b = k.before { try? FolderAccess.write(url, b) } else { try? FileManager.default.removeItem(at: url) }
-        }
-        undo = []
-        added = []
-        undone = left.isEmpty ? "Undone. Nothing Say it filed is left." : "Undone, except \(left.joined(separator: ", ")), which changed since."
+    /// Take back everything Say it filed, through the backend's one Undo (captureUndo).
+    private func takeBack() async {
+        guard let u = outcome?.undo else { return }
+        let folder = store.folder
+        let r = try? await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call("captureUndo", [("undo", u)], folder: folder) }.value
+        let failed = (r?["failed"]?.array ?? []).compactMap(\.string)
+        undone = failed.isEmpty ? "Undone. Nothing Say it filed is left." : "Undone, except \(failed.joined(separator: "; "))."
         store.reload()
-        store.didWrite(listChanged: true, touched: files)
     }
 
-    /// One task as the capture sheet adds it, under the subject Claude named (else where its words land).
-    private func addTask(_ t: SayIt.Todo) -> String? { Self.addTask(t, store: store) }
-
-    /// The same, for the evening check-in (EveningCheckIn.swift), which files what you said you'd do tomorrow.
+    /// One task as the capture sheet adds it, under the subject Claude named (else where its words land): the evening check-in
+    /// (EveningCheckIn.swift) files what you said you'd do tomorrow with it.
     static func addTask(_ t: SayIt.Todo, store: NexusStore) -> String? {
         let s = store.snapshot
         guard s.isDataFolder, s.readOnlyReason == nil else { return nil }
@@ -207,8 +172,8 @@ struct SayItSheet: View {
         return "\(p.title) · \(place)"
     }
 
-    /// The UI check's Claude (-NexusClaudeDemo): two tasks and an idea.
-    static let demoReply = """
-    {"say": "Two tasks and an idea.", "tasks": [{"line": "Physics sheet by fri 45m", "subject": "physics-hl"}, {"line": "Call the dentist", "subject": ""}], "ideas": ["A CAD app for FTC"], "rest": "Move the redox worksheet to Monday"}
+    /// The UI check's Claude (-NexusClaudeDemo), in the one sorter's shape: two tasks, an idea and a change for Claude.
+    static let demoPlan = """
+    {"say": "Two tasks and an idea.", "items": [{"place": "task", "line": "Physics sheet by fri 45m", "subject": "physics-hl"}, {"place": "task", "line": "Call the dentist", "subject": ""}, {"place": "idea", "text": "A CAD app for FTC"}, {"place": "change", "text": "Move the redox worksheet to Monday"}]}
     """
 }

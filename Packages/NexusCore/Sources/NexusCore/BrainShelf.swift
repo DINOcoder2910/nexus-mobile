@@ -32,6 +32,10 @@ public extension Brain {
         public var notes: String
         public var log: [LogLine]
         public var hasPage: Bool
+        /// its tags ("Claude research": the research any Claude did, one page per topic)
+        public var tags: [String] = []
+        /// the day its own notes were last written (brain.rs `updated`), "" when unknown
+        public var updated: String = ""
     }
     struct LogLine: Equatable, Sendable, Identifiable {
         public var day: String
@@ -44,8 +48,17 @@ public extension Brain {
         public var items: Int
         public var last: String
         public var hasPage: Bool
+        public var tags: [String] = []
+        public var updated: String = ""
         public var id: String { name.lowercased() }
     }
+    struct TagCount: Equatable, Sendable, Identifiable {
+        public var name: String
+        public var pages: Int
+        public var id: String { name.lowercased() }
+    }
+    /// notes older than this are stale (brain.rs STALE_DAYS): research goes out of date fast, so the page says to check what's new
+    static let staleDays = 14
 
     /// The front matter (`key: value` lines between two `---`; `[a, b]` a list) and the words under it (brain.rs split_front).
     static func front(_ text: String) -> (values: [String: [String]], body: String) {
@@ -96,7 +109,7 @@ public extension Brain {
         let (notes, log) = splitLog(body)
         let k: String = m["kind"]?.first ?? ""
         let kind: String = k.isEmpty ? "topic" : k
-        return Page(name: name, kind: kind, aliases: m["aliases"] ?? [], notes: notes, log: log, hasPage: true)
+        return Page(name: name, kind: kind, aliases: m["aliases"] ?? [], notes: notes, log: log, hasPage: true, tags: m["tags"] ?? [], updated: m["updated"]?.first ?? "")
     }
 
     /// The page's own notes and its log apart (brain.rs split_log).
@@ -125,7 +138,7 @@ public extension Brain {
 
     /// Every page and every name items are linked to, most recent first (brain.rs topics).
     static func topicRows(items: [Item], pages: [Page]) -> [TopicRow] {
-        var rows: [TopicRow] = pages.map { TopicRow(name: $0.name, kind: $0.kind, items: 0, last: $0.log.first?.day ?? "", hasPage: true) }
+        var rows: [TopicRow] = pages.map { TopicRow(name: $0.name, kind: $0.kind, items: 0, last: max($0.log.first?.day ?? "", $0.updated), hasPage: true, tags: $0.tags, updated: $0.updated) }
         for x in items {
             for t in x.topics {
                 let name = canonical(t, pages: pages)
@@ -136,6 +149,27 @@ public extension Brain {
             }
         }
         return rows.sorted { a, b in a.last != b.last ? a.last > b.last : a.name.lowercased() < b.name.lowercased() }
+    }
+
+    /// Every tag on a page with how many pages carry it, most used first (brain.rs topics_tagged `tags`).
+    static func tagCounts(_ pages: [Page]) -> [TagCount] {
+        var out: [TagCount] = []
+        for t in pages.flatMap(\.tags) {
+            if let i = out.firstIndex(where: { $0.name.lowercased() == t.lowercased() }) { out[i].pages += 1 } else { out.append(TagCount(name: t, pages: 1)) }
+        }
+        return out.sorted { a, b in a.pages != b.pages ? a.pages > b.pages : a.name.lowercased() < b.name.lowercased() }
+    }
+
+    /// Notes written more than two weeks before `today`.
+    static func isStale(_ updated: String, today: String) -> Bool {
+        !updated.isEmpty && Days.isIso(today) && updated < Days.add(today, -staleDays)
+    }
+
+    /// "as of 21 Nov · check what's new": how old a page's notes are ("" when it doesn't say).
+    static func asOf(_ updated: String, today: String) -> String {
+        if updated.isEmpty { return "" }
+        let when = updated == today ? "today" : Days.label(updated)
+        return "as of " + when + (isStale(updated, today: today) ? " · check what's new" : "")
     }
 
     /// A topic's page (empty when it has none yet) and the items linked to it by its name or an alias (brain.rs topic).

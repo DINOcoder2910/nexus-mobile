@@ -52,9 +52,9 @@ class RecordingsTests: XCTestCase {
     }
 
     func openRecordings() {
-        if phone { app.tabBars.buttons["More"].tap() }
-        let list = app.collectionViews.firstMatch
-        let row = app.buttons["Recordings"].firstMatch
+        if phone { app.tabBars.buttons["Go"].tap() }
+        var list: XCUIElement { app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app as XCUIElement }
+        let row = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", "sidebar-recordings", "Recordings")).firstMatch
         // the sidebar steps inside a notebook opened before (a board's Record): step back out to the top list first
         let out = app.buttons["notebook-back"].firstMatch
         var outs = 0
@@ -80,6 +80,9 @@ class RecordingsTests: XCTestCase {
         let lesson = app.buttons["rec-row-Redox: writing half-equations"].firstMatch
         XCTAssertTrue(lesson.waitForExistence(timeout: 15), "the seeded class isn't listed")
         XCTAssertTrue(app.buttons["rec-row-Counsellor letter with Ms Rivera"].firstMatch.exists, "the seeded meeting isn't listed")
+        // a sound from Files, and (iPhone) how a phone call's recording gets here from Notes
+        XCTAssertTrue(app.buttons["rec-add-sound"].firstMatch.exists, "no Add a sound file")
+        if phone { XCTAssertTrue(app.staticTexts["rec-calls-hint"].firstMatch.exists, "no phone calls hint") }
         sleep(1)
         shot("rec-1-list")
 
@@ -112,6 +115,18 @@ class RecordingsTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Summary"].firstMatch.waitForExistence(timeout: 15) || accept.waitForExistence(timeout: 5), "the meeting's review didn't open")
         sleep(1)
         shot("rec-5-meeting-review")
+        // Capture for this meeting (Dec 10 2026): a photo, a scan or a line, sorted by Claude and kept with the meeting's notes
+        let capture = app.buttons["rec-capture"].firstMatch
+        XCTAssertTrue(capture.waitForExistence(timeout: 5), "no Capture on the meeting's page")
+        capture.tap()
+        let field = app.descendants(matching: .any)["capture-field"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "Capture didn't open the one Capture box")
+        field.tap()
+        field.typeText("her checklist for the portfolio")
+        XCTAssertTrue(app.descendants(matching: .any)["capture-meeting"].firstMatch.waitForExistence(timeout: 5), "the box doesn't say it is kept with the meeting")
+        shot("rec-5a-meeting-capture")
+        app.buttons["Cancel"].firstMatch.tap()
+        sleep(1)
         // Waiting on others: what Ms Rivera promised, offered unticked; tick it to wait on her
         let promise = app.buttons["rec-wait-take-0"].firstMatch
         reveal(promise, 12)
@@ -183,7 +198,7 @@ class RecordingsTests: XCTestCase {
         XCTAssertTrue(app.buttons["rec-pill-stop"].firstMatch.waitForExistence(timeout: 10), "no recording pill on Today")
         sleep(1)
         shot("rec-7b-pill")
-        if phone { app.tabBars.buttons["More"].tap() } else { app.buttons["Recordings"].firstMatch.tap() }
+        if phone { app.tabBars.buttons["Go"].tap() } else { app.buttons["Recordings"].firstMatch.tap() }
         XCTAssertTrue(app.buttons["rec-stop"].firstMatch.waitForExistence(timeout: 10), "back on Recordings, no Stop")
         app.buttons["rec-stop"].firstMatch.tap()
         XCTAssertTrue(app.buttons["rec-start-meeting"].firstMatch.waitForExistence(timeout: 10), "recording didn't stop")

@@ -24,16 +24,27 @@ final class ApplicationsPhoneTests: XCTestCase {
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.waitForExistence(timeout: 10) { sample.tap() }
-        let more = app.tabBars.buttons["More"]
-        XCTAssertTrue(more.waitForExistence(timeout: 15), "no More tab")
+        let more = app.tabBars.buttons["Go"]
+        XCTAssertTrue(more.waitForExistence(timeout: 15), "no Go tab")
         more.tap()
-        let row = app.buttons["Applications"].firstMatch
-        if !row.waitForExistence(timeout: 3) { app.swipeUp() }
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "More has no Applications")
+        // Go's grid makes its tiles as they scroll near: drag up until the Applications tile is there
+        let row = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", "sidebar-Applications", "Applications")).firstMatch
+        _ = app.buttons["launch-search"].waitForExistence(timeout: 10)
+        var swipes = 0
+        while !(row.exists && row.isHittable) && swipes < 8 {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)))
+            swipes += 1
+        }
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "Go has no Applications tile")
+        // a tap while the grid still glides from the last drag only stops it (train 12 run 8): let it settle, and tap again if
+        // the tile is still there
+        sleep(1)
         row.tap()
+        let tracker = app.descendants(matching: .any)["apps-tab"]
+        if !tracker.waitForExistence(timeout: 10) && row.exists && row.isHittable { row.tap() }
 
         // the tracker
-        XCTAssertTrue(app.descendants(matching: .any)["apps-tab"].waitForExistence(timeout: 10), "Applications didn't open")
+        XCTAssertTrue(tracker.waitForExistence(timeout: 15), "Applications didn't open")
         sleep(2)
         shot("phone-apps-tracker")
         app.swipeUp()

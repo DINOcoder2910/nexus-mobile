@@ -43,17 +43,19 @@ class YouTubeTests: XCTestCase {
     /// YouTube from the sidebar's foot (the iPad) or More (the iPhone).
     func openYouTube() {
         if phone {
-            let more = app.tabBars.buttons["More"]
-            XCTAssertTrue(more.waitForExistence(timeout: 20), "no More tab")
+            let more = app.tabBars.buttons["Go"]
+            XCTAssertTrue(more.waitForExistence(timeout: 20), "no Go tab")
             more.tap()
         }
         let row = el("sidebar-youtube")
-        XCTAssertTrue(row.waitForExistence(timeout: 15), "no YouTube in the sidebar")
+        // Go's grid builds its tiles only as they scroll near: swipe before asking for it
+        _ = (phone ? app.buttons["launch-search"] : row).waitForExistence(timeout: 15)
         var swipes = 0
-        while !row.isHittable && swipes < 8 {
-            if app.tables.firstMatch.exists { app.tables.firstMatch.swipeUp() } else { app.collectionViews.firstMatch.swipeUp() }
+        while !(row.exists && row.isHittable) && swipes < 8 {
+            if app.tables.firstMatch.exists { app.tables.firstMatch.swipeUp() } else { (app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app as XCUIElement).swipeUp() }
             swipes += 1
         }
+        XCTAssertTrue(row.exists, "no YouTube in the sidebar")
         row.tap()
     }
 

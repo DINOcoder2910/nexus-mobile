@@ -2,7 +2,7 @@ import AppIntents
 import SwiftUI
 import NexusCore
 
-/// Capture anything from the Action button or a Shortcut: Nexus opens on the camera, ready to say or type instead, then Sort it.
+/// Capture anything from the Action button or a Shortcut: Nexus opens the one Capture box on the camera, ready to say or type instead.
 /// (Not in NexusShortcuts' list, which is at the ten an app may name; the Shortcuts app and the Action button still list it.)
 struct CaptureAnythingIntent: AppIntent {
     static let title: LocalizedStringResource = "Capture anything in Nexus"
@@ -11,7 +11,7 @@ struct CaptureAnythingIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        WindowRouter.shared.sortIt = true
+        WindowRouter.shared.photo = true
         return .result()
     }
 }

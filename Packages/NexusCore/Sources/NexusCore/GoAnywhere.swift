@@ -147,4 +147,97 @@ public enum GoAnywhere {
         let tail = end < chars.count ? "…" : ""
         return head + String(chars[from..<end]) + tail
     }
+
+    // MARK: features (a name and Tab)
+
+    /// Nexus's features done right in the box (the laptop's launcher, nexus desktop/src/launcher/scopes.ts `act`): type one's name
+    /// whole and Tab (or tap its row) goes into it, then the box does it there: capture, add a task, tick off today's list, start or
+    /// stop a timer, add an idea.
+    public enum Feature: String, CaseIterable, Sendable {
+        case capture, tasks, today, timer, ideas
+
+        public var name: String {
+            switch self {
+            case .capture: return "Capture"
+            case .tasks: return "Tasks"
+            case .today: return "Today"
+            case .timer: return "Timer"
+            case .ideas: return "Ideas"
+            }
+        }
+        /// other words that name it (the laptop's)
+        public var words: [String] {
+            switch self {
+            case .capture: return ["jot", "quick", "thought", "add"]
+            case .tasks: return ["task", "todo", "to-do"]
+            case .today: return ["day", "plan", "agenda", "tick"]
+            case .timer: return ["focus", "pomodoro", "stopwatch", "track", "time"]
+            case .ideas: return ["idea"]
+            }
+        }
+        /// what its row says before Tab
+        public var verb: String {
+            switch self {
+            case .capture: return "Capture into Nexus"
+            case .tasks: return "Add or find a task"
+            case .today: return "Tick off today's tasks"
+            case .timer: return "Start or stop a timer"
+            case .ideas: return "Add or find an idea"
+            }
+        }
+        /// what the field says inside it
+        public var hint: String {
+            switch self {
+            case .capture: return "A task or a thought"
+            case .tasks: return "A task: “email Ms K fri 30m”, or find one"
+            case .today: return "Today's list: ↩ ticks one off"
+            case .timer: return "What and how long: “physics 25m”, or a task"
+            case .ideas: return "An idea, or find one"
+            }
+        }
+        /// its SF Symbol
+        public var icon: String {
+            switch self {
+            case .capture: return "tray.and.arrow.down"
+            case .tasks: return "checklist"
+            case .today: return "sun.max"
+            case .timer: return "timer"
+            case .ideas: return "lightbulb"
+            }
+        }
+    }
+
+    /// The feature a typed word names: its name or one of its words whole, or the start of its name from three letters
+    /// ("capt" → Capture); the laptop's `scopeFor`.
+    public static func feature(_ word: String) -> Feature? {
+        let w = word.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard w.count >= 2 else { return nil }
+        if let f = Feature.allCases.first(where: { $0.name.lowercased() == w || $0.rawValue == w || $0.words.contains(w) }) { return f }
+        return w.count >= 3 ? Feature.allCases.first { $0.name.lowercased().hasPrefix(w) } : nil
+    }
+
+    static let minuteUnits: Set<String> = ["", "m", "min", "mins", "minute", "minutes"]
+    static let hourUnits: Set<String> = ["h", "hr", "hrs", "hour", "hours"]
+
+    /// A timer's words: "physics 25m", "25 min essay", "1h" → the minutes (1 to 600) and the words left; the laptop's `readTimer`.
+    public static func readTimer(_ s: String) -> (goal: Int?, words: String) {
+        let toks: [String] = s.split(separator: " ", omittingEmptySubsequences: true).map(String.init)
+        func number(_ t: String) -> (Double, String)? {
+            let lead = t.prefix { $0.isNumber || $0 == "." }
+            guard !lead.isEmpty, lead.first != ".", let n = Double(lead) else { return nil }
+            return (n, String(t.dropFirst(lead.count)).lowercased())
+        }
+        for (i, t) in toks.enumerated() {
+            guard let read = number(t) else { continue }
+            let n: Double = read.0
+            var u: String = read.1
+            var used = 1
+            if u.isEmpty, i + 1 < toks.count, minuteUnits.union(hourUnits).contains(toks[i + 1].lowercased()) { u = toks[i + 1].lowercased(); used = 2 }
+            guard minuteUnits.contains(u) || hourUnits.contains(u) else { continue }
+            let goal = Int((hourUnits.contains(u) ? n * 60 : n).rounded())
+            let left: String = (Array(toks[..<i]) + Array(toks[(i + used)...])).joined(separator: " ")
+            return (goal: goal > 0 && goal <= 600 ? goal : nil, words: left)
+        }
+        return (goal: nil, words: toks.joined(separator: " "))
+    }
 }

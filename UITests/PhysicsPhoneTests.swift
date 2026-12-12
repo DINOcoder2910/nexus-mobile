@@ -27,7 +27,8 @@ final class PhysicsPhoneTests: XCTestCase {
     func tap(_ id: String, _ why: String) {
         var e = el(id)
         if !e.waitForExistence(timeout: 8) { e = app.buttons[id].firstMatch }
-        let list = app.collectionViews.firstMatch
+        // (Go, where Study is a tile, is a scroll view, not a list)
+        var list: XCUIElement { app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.scrollViews.firstMatch }
         var tries = 0
         while !e.exists && tries < 4 { list.swipeDown(); sleep(1); tries += 1 }
         tries = 0
@@ -86,8 +87,8 @@ final class PhysicsPhoneTests: XCTestCase {
             if sample.waitForExistence(timeout: 3) { sample.tap() }
         }
         answerAlert()
-        let more = app.tabBars.buttons["More"]
-        XCTAssertTrue(more.waitForExistence(timeout: 15), "no More tab")
+        let more = app.tabBars.buttons["Go"]
+        XCTAssertTrue(more.waitForExistence(timeout: 15), "no Go tab")
         more.tap()
         tap("sidebar-Study", "no Study row")
         sleep(2)

@@ -226,8 +226,10 @@ final class DayLibrary {
                 for c in v["changes"]?.array ?? [] { if let s = c["change"]?.string { ids.append(s) } }
                 let stamp = UUID()
                 radarAdded = RadarAdded(stamp: stamp, title: title, changes: ids)
+                // 15 s for him; 45 under the UI tests, where a slow simulator spends ~4 s on each check before Undo is pressed
+                let keep: Double = ProcessInfo.processInfo.arguments.contains(where: { $0.hasPrefix("-NexusTest") }) ? 45 : 15
                 Task {
-                    try? await Task.sleep(for: .seconds(15))
+                    try? await Task.sleep(for: .seconds(keep))
                     if self.radarAdded?.stamp == stamp { self.radarAdded = nil }
                 }
             }
@@ -304,6 +306,13 @@ extension JSONValue {
 func pre(_ prefix: String, _ v: String?) -> String {
     guard let v else { return "" }
     return prefix + v
+}
+
+/// an exam's room as said: "207" is "room 207", "Hall B" stays (a school invite gives the bare number)
+func roomWords(_ room: String?) -> String? {
+    guard let room, !room.isEmpty else { return nil }
+    let digits: Bool = room.allSatisfy { $0.isNumber }
+    return digits ? "room \(room)" : room
 }
 
 // MARK: words
@@ -462,7 +471,7 @@ struct FinalsStrip: View {
                     }
                     Text("\(r["ws"]?["name"]?.str ?? "") · \(r["paper"]?.str ?? "")")
                         .font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink).lineLimit(2).multilineTextAlignment(.leading)
-                    Text("\(DayWords.day(r["date"]?.str ?? ""))\(pre(" at ", r["time"]?.string))")
+                    Text("\(DayWords.day(r["date"]?.str ?? ""))\(pre(" at ", r["time"]?.string))\(pre(" · ", roomWords(r["room"]?.string)))")
                         .font(.nx(.caption)).foregroundStyle(.secondary)
                     if !practice.isEmpty {
                         Text("Due now: " + practice.joined(separator: ", ")).font(.nx(.caption)).foregroundStyle(store.color(workstream: wsId)).lineLimit(2)
@@ -473,6 +482,7 @@ struct FinalsStrip: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("finals-exam")
+            InviteWaitLine(exam: examId, compact: true).frame(width: 190, alignment: .leading)
             // Plan revision (the laptop's FinalCard): one revision block a day on the free days before it, with Undo
             HStack(spacing: 8) {
                 if let ids = added[examId] {
@@ -569,12 +579,16 @@ struct PaperDayCard: View {
                     Text("Bring: \(bring)").font(.nx(.subheadline)).foregroundStyle(Kit.ink)
                         .accessibilityIdentifier("paper-day-bring")
                 }
+                InviteWaitLine(exam: r["id"]?.string)
             }
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(store.color(workstream: wsId).opacity(0.10), in: RoundedRectangle(cornerRadius: 14))
         .overlay(alignment: .leading) { RoundedRectangle(cornerRadius: 2).fill(store.color(workstream: wsId)).frame(width: 3).padding(.vertical, 12) }
+        .contentShape(Rectangle())
+        // tapped: the exam's task, its room at the top (Dec 11 2026)
+        .onTapGesture { if let id = r["id"]?.string, let t = store.task(id) { store.open(t) } }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("paper-day")
         .onChange(of: now) { shown = Date() }

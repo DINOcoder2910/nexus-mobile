@@ -8,6 +8,9 @@ struct SyncSettings: View {
     @Environment(NexusStore.self) private var store
     /// With the Duo shut's rows, loaded here on a row that is always there (a .task on its own empty section would never run)
     @State private var duoJobs: [DuoShutSection.Job] = []
+    @State private var fixes: [SyncFixesSection.Fix] = []
+    /// What runs on the G14 (G14Section), looked at once a minute while Settings is open
+    @State private var g14 = G14Section.Look()
 
     var body: some View {
         Section {
@@ -19,12 +22,18 @@ struct SyncSettings: View {
                     .autocorrectionDisabled()
                     .multilineTextAlignment(.trailing)
             }
-            .task { duoJobs = await DuoShutSection.load(folder: store.folder) }
+            .task { duoJobs = await DuoShutSection.load(folder: store.folder); fixes = await SyncFixesSection.load(folder: store.folder) }
             LabeledContent("Hub token") {
                 SecureField("Hub token", text: Binding(get: { sync.token }, set: { sync.setToken($0) }), prompt: Text("Paste it here"))
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .multilineTextAlignment(.trailing)
+            }
+            .task {
+                while !Task.isCancelled {
+                    g14 = await G14Section.load()
+                    try? await Task.sleep(for: .seconds(60))
+                }
             }
             LabeledContent("This device's name") {
                 TextField("This device's name", text: Binding(get: { sync.deviceName }, set: { sync.setDeviceName($0) }), prompt: Text(Device.name))
@@ -47,6 +56,7 @@ struct SyncSettings: View {
                     LabeledContent("Hub") { Text("New hub, live changes") }
                 }
                 Button("Sync now") { sync.syncNow() }.disabled(!sync.isSetUp)
+                SyncActivityButton()
             }
         } header: {
             Text("Sync")
@@ -76,9 +86,11 @@ struct SyncSettings: View {
             } header: {
                 SectionTitle(title: "Conflict copies", count: sync.conflictCopies.count)
             } footer: {
-                Text("When the same lines changed on two devices, the hub keeps one version and saves the other beside it with “(conflict …)” in its name. Open both, keep what you want, then delete the copy.")
+                Text("When the same lines changed on two devices, the hub keeps one version and saves the other beside it with “(conflict …)” in its name. The laptop sorts most of these out by itself within a couple of minutes (Fixed by itself, below); any it can’t decide wait in the laptop’s Settings › Sync.")
             }
         }
+
+        SyncFixesSection(fixes: fixes)
 
         if !sync.problems.isEmpty {
             Section {
@@ -93,6 +105,7 @@ struct SyncSettings: View {
             }
         }
         DuoShutSection(jobs: duoJobs)
+        G14Section(look: g14)
     }
 
     private func firstSync(_ s: FirstSyncSummary) -> some View {

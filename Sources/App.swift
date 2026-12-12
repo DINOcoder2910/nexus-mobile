@@ -152,8 +152,12 @@ final class WindowRouter {
     var focusIdeas = false
     /// The quick page is asked for (the Action button's "Open the Nexus quick page").
     var quick = false
-    /// Capture anything is asked for (the "Capture anything in Nexus" shortcut), on the camera.
-    var sortIt = false
+    /// Go (the launch grid) is asked for (the Go control in Control Center or on the Action button, the "Open Nexus Go" shortcut).
+    var go = false
+    /// The Capture box is asked for on the camera (the "Capture anything in Nexus" shortcut).
+    var photo = false
+    /// Share to Nexus handed something over (ShareToNexusIntent): the sheet that asks where it goes.
+    var shareIn: ShareIn?
     /// A `nexus://` link tapped inside the app (a task's From, an event's subject, "Open it" on a reply): opened as the system's
     /// links are (RootView.openLink), without a trip through the system.
     var link: URL?
@@ -217,8 +221,20 @@ enum Screen: Hashable {
     case exams
     /// Habits: a few habits for a healthy day, streaks and goals, sleep beside the hours studied (Sources/Habits; backend habits.rs)
     case habits
+    /// History: every change in one place, what you did on any device, what each Claude did, each Nexus update, with Undo
+    /// (Sources/Screens/ActionsView.swift; was Settings › Actions and Duet changes, Dec 10 2026)
+    case history
+    /// Money › What to do now: every money stream, its next step, captures to weigh (Sources/Money; backend money.rs)
+    case money
+    /// Research library: papers and sources for an IA, the EE or a paper, cited in APA, MLA or BibTeX (Sources/Study/LibraryView.swift;
+    /// backend papers.rs, papers/library.json)
+    case library
     /// A class's Learn (Sources/Learn) at a place: "" the course map, "unit:<code>" a unit's lessons, a lesson's id (Go anywhere's lessons)
     case learn(String, String)
+    /// Notifications: the focus mode and the modes, Claude's sweep and what Claude did on its own, with Undo (Sources/Notices)
+    case notices
+    /// Go: the iPhone's launch grid (Sources/Screens/PhoneLauncher.swift; nexus://go, the Go widget)
+    case launcher
 }
 
 /// The shell: the sidebar on the left (where you go), the screen on the right, and the task panel, add sheet and undo bar over both.
@@ -250,7 +266,7 @@ struct RootView: View {
     @State private var tab: PhoneTab = .today
     @State private var todayPath: [Screen] = []
     @State private var calendarPath: [Screen] = []
-    @State private var inboxPath: [Screen] = []
+    @State private var studyPath: [Screen] = []
     @State private var subjectsPath: [Screen] = []
     @State private var morePath: [Screen] = []
     @State private var quickOpen = false
@@ -261,7 +277,7 @@ struct RootView: View {
         // solving a question full screen: no status bar on the iPad either (its board is in the split view's detail column)
         .statusBarHidden(store.openBoard?.solve == true)
         .background {
-            AppShortcutKeys(enabled: store.openTaskId == nil && store.capture == nil && store.openBoard == nil && !store.goAnywhere && !store.sayIt && store.sortIt == nil,
+            AppShortcutKeys(enabled: store.openTaskId == nil && store.capture == nil && store.openBoard == nil && !store.goAnywhere && !store.sayIt && store.shareIn == nil,
                             canRun: canRunShortcut, perform: runShortcut)
         }
         .sheet(isPresented: Binding(get: { store.openTaskId != nil }, set: { if !$0 { store.openTaskId = nil } })) {
@@ -271,8 +287,8 @@ struct RootView: View {
         // the one box (⌘K, the sidebar's magnifier, the iPhone's Go anywhere row): a place opens as if picked in the sidebar
         .sheet(isPresented: $store.goAnywhere) { GoAnywhereSheet(go: { screen = $0 }, run: { runShortcut($0) }) }
         .sheet(isPresented: $store.sayIt) { SayItSheet() }
-        .sheet(item: $store.sortIt) { start in SortItSheet(camera: start.camera) }
         .sheet(item: $store.feedback) { start in FeedbackSheet(start: start) }
+        .sheet(item: $store.shareIn) { share in ShareInSheet(share: share) }
         .sheet(isPresented: $store.shutDown) { EveningShutdownSheet() }
         .onChange(of: store.openBoard?.id) { old, now in
             // the main window's board, remembered for a launch after iPadOS closed Nexus (LastBoard)
@@ -349,12 +365,7 @@ struct RootView: View {
         }
         // the reminders follow the calendars too (the files: AppServices.start)
         .onChange(of: calendar.version) { _, _ in reminders.reschedule() }
-        .onChange(of: router.openTask) { _, _ in answerRouter() }
-        .onChange(of: router.addSheet) { _, _ in answerRouter() }
-        .onChange(of: router.ideas) { _, _ in answerRouter() }
-        .onChange(of: router.quick) { _, _ in answerRouter() }
-        .onChange(of: router.sortIt) { _, _ in answerRouter() }
-        .onChange(of: router.link) { _, _ in answerRouter() }
+        .modifier(RouterAsks(router: router, answer: answerRouter))
         // the quick page (the Action button), over everything; recording shows its bar on every screen
         .fullScreenCover(isPresented: $quickOpen) { QuickPage(close: { quickOpen = false }).environment(store).recordingCovers(pill: false) }
         .recordingCovers(pill: !Device.isPhone && screen != .recordings)
@@ -374,6 +385,10 @@ struct RootView: View {
             TestHooks.run(store)
             RecordingDemo.atStart(store)
             RecordingService.shared.resume()
+            // papers from photos: how far Claude got, in Running now (Common/PaperJobsWatch.swift; a task of its own, not another
+            // modifier on this long chain)
+            let papers = Task { await PaperJobsWatch.run(store) }
+            defer { papers.cancel() }
             // Another writer (sync, the Files app) can change the folder at any time: look every few seconds while open,
             // and tell the other stores (and sync) what changed.
             while !Task.isCancelled {
@@ -389,6 +404,14 @@ struct RootView: View {
     /// A `nexus://` link, from the system (the Live Activity, an alert, a link tapped in another app) or from inside the app
     /// (WindowRouter.link): a place in Nexus opens over whatever is showing, the task panel closing first.
     private func openLink(_ url: URL) {
+        // a sound shared to Nexus (the Phone app's call recording from Notes › Share Audio, a voice memo): into Recordings
+        if url.isFileURL {
+            guard SharedSound.isSound(url) else { return }
+            store.openTaskId = nil
+            screen = .recordings
+            Task { if let path = await RecordingService.shared.importShared(url) { store.recordingOpen = path } }
+            return
+        }
         guard url.scheme == "nexus" else { return }
         let target = NexusLinkTarget.read(url.absoluteString)
         switch target {
@@ -459,13 +482,33 @@ struct RootView: View {
         case "mail": screen = .mail
         case "youtube": screen = .youtube
         case "habits": screen = .habits
+        case "notices": screen = .notices
+        case "history", "actions": screen = .history
+        case "money": screen = .money
         case "browser": screen = .browser
         case "messages": screen = .messages
+        // Go and its widget's tiles: nexus://go, capture, add, say, search, a place (NexusCore Launcher.link)
+        case let host? where Launcher.link(host) != nil: launch(Launcher.link(host)!)
+        // any screen by its View map name (Shell/ScreenNames.swift; the UI check's WidthTests opens every screen this way)
+        case "screen": if let s = Screen.named(url.lastPathComponent, store) { screen = s }
         case "devices":
             Task { @MainActor in
                 if let words = await DeviceLinkService.shared.open(url) { store.toast = .init(message: words) }
             }
         default: break
+        }
+    }
+
+    /// What a Go link asks for (the Go widget's tiles, nexus://go): a sheet at once, or a screen.
+    private func launch(_ link: Launcher.Link) {
+        let writable = store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil
+        switch link {
+        case .launcher: screen = .launcher
+        case .capture: if writable { store.capture = .init(workstream: nil, parent: nil, plan: nil) }
+        case .task: if writable { store.capture = .init(workstream: nil, parent: nil, plan: nil) }
+        case .sayIt: if writable { store.sayIt = true }
+        case .search: store.goAnywhere = true
+        case .place(let id): if let s = PhoneLauncherGrid.screen(id) { screen = s }
         }
     }
 
@@ -495,7 +538,7 @@ struct RootView: View {
         .overlay(alignment: .bottomTrailing) {
             let top = detailPath.last ?? screen
             if !(store.openBoard != nil && boardShown) && top != .claude && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil {
-                FeedbackButton(size: 44) { store.feedback = .init(screen: (top ?? .today).feedbackName(store)) }
+                FeedbackButton(size: 44) { store.feedback = .init(screen: (top ?? .today).feedbackName(store), shot: FeedbackPictures.screen()) }
                     .padding(.trailing, 20)
                     .padding(.bottom, store.toast == nil ? 20 : 84)
                     .animation(.snappy, value: store.toast == nil)
@@ -701,7 +744,12 @@ struct RootView: View {
         case .courses: return "Courses beyond IB (university courses)"
         case .exams: return "Exams (each subject's finals paper, day and time)"
         case .habits: return "Habits (streaks and goals, sleep beside study, habits/)"
+        case .notices: return "Notifications (focus modes, Claude's sweep and what Claude did on its own: focus/, claude/did, claude/sweep)"
+        case .history: return "History (what you, Claude and Nexus updates changed, with Undo: actions/, claude/duet/)"
+        case .money: return "Money (what to do now, every money stream, Money ideas streams.yaml)"
+        case .library: return "Research library (papers and sources, papers/library.json)"
         case .learn(let id, let at): return (store.workstream(id).map { "\($0.name)'s Learn course" } ?? id) + (at.isEmpty ? "" : ", at \(at)")
+        case .launcher: return "Go (the launch grid)"
         }
     }
 
@@ -726,9 +774,18 @@ struct RootView: View {
             router.quick = false
             quickOpen = true
         }
-        if router.sortIt {
-            router.sortIt = false
-            store.sortIt = .init(camera: true)
+        if router.go {
+            router.go = false
+            screen = .launcher
+        }
+        if let share = router.shareIn {
+            router.shareIn = nil
+            store.capture = nil
+            store.shareIn = share
+        }
+        if router.photo {
+            router.photo = false
+            store.capture = .init(workstream: nil, parent: nil, plan: nil, camera: true)
         }
         if let url = router.link {
             router.link = nil
@@ -810,11 +867,8 @@ struct RootView: View {
             case .calendar: CalendarView()
             case .tasks: TasksView(lens: .all)
             case .someday: TasksView(lens: .someday)
-            case .inbox:
-                VStack(spacing: 0) {
-                    InboxSourcesStrip(go: go)
-                    WorkstreamView(workstreamId: nil)
-                }
+            // To sort (Dec 2026): its To confirm and New in Drop are inside it (ToSortView.swift); the strip of links went
+            case .inbox: WorkstreamView(workstreamId: nil)
             case .workstream(let id): WorkstreamView(workstreamId: id)
             case .boards: BoardsView()
             case .boardSearch: BoardSearchView()
@@ -842,15 +896,23 @@ struct RootView: View {
             case .courses: CoursesView()
             case .exams: ExamsView()
             case .habits: HabitsView()
+            case .notices: NoticesScreen()
+            case .history: ActionsView()
+            case .money: MoneyView()
+            case .library: LibraryView()
             case .learn(let id, let at):
                 if let w = store.workstream(id) { LearnView(workstream: w, at: at) } else { ContentUnavailableView("No such class", systemImage: "graduationcap") }
+            case .launcher: PhoneLauncher(open: go)
             }
         }
     }
 
     // MARK: the iPhone: a tab bar
 
-    enum PhoneTab: Hashable { case today, calendar, inbox, subjects, more }
+    /// Five tabs (Dec 10 2026, "the iPhone app is in shambles, so many menus"): the day, the calendar, Study (one tap, his View map
+    /// pick), his subjects and their notebooks, and Go, a grid with every other place one tap in (Sources/Screens/PhoneLauncher.swift).
+    /// The Inbox is a tile on Go with its count; More's long sidebar list is gone.
+    enum PhoneTab: Hashable { case today, calendar, study, subjects, go }
 
     private var phoneTabs: some View {
         TabView(selection: $tab) {
@@ -860,22 +922,26 @@ struct RootView: View {
             phoneStack(.calendar, $calendarPath) { screenView(.calendar, go: { calendarPath.append($0) }) }
                 .tabItem { Label("Calendar", systemImage: "calendar") }
                 .tag(PhoneTab.calendar)
-            phoneStack(.inbox, $inboxPath) { screenView(.inbox, go: { inboxPath.append($0) }) }
-                .tabItem { Label("Inbox", systemImage: "tray") }
-                .badge(store.snapshot.isDataFolder ? store.planning.openCount(nil) : 0)
-                .tag(PhoneTab.inbox)
-            // the new look's Subjects tab: each subject opens its page; every notebook below them
+            // the decks due, each class's study, the bank, papers and Learn (a study tab only once there are decks)
+            if store.snapshot.isDataFolder && StudyLibrary.shared.hasStudy {
+                phoneStack(.study, $studyPath) { screenView(.study, go: { studyPath.append($0) }) }
+                    .tabItem { Label("Study", systemImage: "rectangle.on.rectangle.angled") }
+                    .badge(StudyLibrary.shared.dueTotal)
+                    .tag(PhoneTab.study)
+            }
+            // each subject opens its page; every notebook below them, and the boards opened lately
             phoneStack(.subjects, $subjectsPath) {
                 Sidebar(selection: .constant(nil), pushes: true, subjectsTab: true, title: "Subjects")
             }
             .tabItem { Label("Subjects", systemImage: "books.vertical") }
             .tag(PhoneTab.subjects)
-            // More is every screen, the ones in the tab bar too (the sidebar as a list)
-            phoneStack(.more, $morePath) {
-                Sidebar(selection: .constant(nil), pushes: true, title: "More")
+            // Go: the big buttons (capture, a task, say it, find) and a tile for every place
+            phoneStack(.go, $morePath) {
+                PhoneGoTab(open: openFromGo)
             }
-            .tabItem { Label("More", systemImage: "ellipsis.circle") }
-            .tag(PhoneTab.more)
+            .tabItem { Label("Go", systemImage: "square.grid.2x2") }
+            .badge(store.snapshot.isDataFolder ? store.planning.openCount(nil) : 0)
+            .tag(PhoneTab.go)
         }
         // Claude opened from a screen (Today's menu, a task, Plan with Claude's result): a sheet over the tabs
         .sheet(isPresented: Binding(get: { ClaudeChatSession.shared.presented != nil }, set: { if !$0 { ClaudeChatSession.shared.presented = nil } })) {
@@ -890,6 +956,17 @@ struct RootView: View {
         }
     }
 
+    /// A tile on Go: Today and the Calendar are tabs of their own, a subject or a notebook opens on Subjects, the rest push on Go.
+    private func openFromGo(_ s: Screen) {
+        switch s {
+        case .today: tab = .today; todayPath = []
+        case .calendar: tab = .calendar; calendarPath = []
+        case .study where StudyLibrary.shared.hasStudy: tab = .study; studyPath = []
+        case .notebook, .boardSearch, .boards, .subject: tab = .subjects; subjectsPath = [s]
+        default: morePath.append(s)
+        }
+    }
+
     /// A tab's stack: its screens push onto it, with the undo bar and the floating + over it (above the tab bar).
     private func phoneStack<Root: View>(_ which: PhoneTab, _ path: Binding<[Screen]>, @ViewBuilder _ root: () -> Root) -> some View {
         let content = root()
@@ -901,21 +978,11 @@ struct RootView: View {
         .overlay(alignment: .bottomTrailing) {
             // the Calendar has its own + (a new event) in its bottom bar; Claude has its box and send button there; Settings has no
             // tasks to add, and the + would cover its last row's value (About › Day starts at); Messages has its own send button there
-            if which != .calendar && path.wrappedValue.last != .claude && path.wrappedValue.last != .settings && path.wrappedValue.last != .messages && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil {
-                VStack(spacing: 12) {
-                // App feedback: a small button above the + (FeedbackSheet)
-                FeedbackButton(size: 40) { store.feedback = .init(screen: path.wrappedValue.last?.feedbackName(store) ?? phoneRootName(which)) }
-                // Capture anything: one press opens the camera; say or type instead, then Sort it (SortItSheet)
-                Button { store.sortIt = .init(camera: true) } label: {
-                    Image(systemName: "camera.viewfinder")
-                        .font(.nx(.title3, .semibold))
-                        .foregroundStyle(Theme.accent)
-                        .frame(width: 46, height: 46)
-                        .background(.regularMaterial, in: Circle())
-                        .shadow(color: .black.opacity(0.15), radius: 6, y: 2)
-                }
-                .accessibilityLabel("Capture anything")
-                .accessibilityIdentifier("phone-sortit")
+            // Go's own first screen has Capture and Photo as big buttons, so no + there either
+            let goRoot = which == .go && path.wrappedValue.isEmpty
+            if which != .calendar && !goRoot && path.wrappedValue.last != .claude && path.wrappedValue.last != .settings && path.wrappedValue.last != .messages && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil {
+                // one button, not three (Dec 10 2026): a tap opens the one Capture box (Claude sorts it); a hold has Photo (the same box
+                // on the camera), Say it, and feedback on this screen (the feedback and camera buttons stood above it on every screen)
                 Button { addFrom(which, path.wrappedValue.last) } label: {
                     Image(systemName: "plus")
                         .font(.nx(.title2, .semibold))
@@ -924,7 +991,16 @@ struct RootView: View {
                         .background(Theme.accent, in: Circle())
                         .shadow(color: .black.opacity(0.2), radius: 8, y: 3)
                 }
-                .accessibilityLabel("Add a task")
+                .accessibilityLabel("Capture")
+                .accessibilityIdentifier("phone-add")
+                .contextMenu {
+                    Button { store.capture = .init(workstream: nil, parent: nil, plan: nil, camera: true) } label: { Label("Photo", systemImage: "camera") }
+                        .accessibilityIdentifier("phone-sortit")
+                    Button { store.sayIt = true } label: { Label("Say it", systemImage: "mic") }
+                    Button { store.feedback = .init(screen: path.wrappedValue.last?.feedbackName(store) ?? phoneRootName(which), shot: FeedbackPictures.screen()) } label: {
+                        Label("Feedback on this screen", systemImage: "bubble.left")
+                    }
+                    .accessibilityIdentifier("feedback-button")
                 }
                 .padding(.trailing, 18)
                 .padding(.bottom, store.toast == nil ? 18 : 84)
@@ -934,7 +1010,9 @@ struct RootView: View {
         // a recording (not on Recordings, which has its own Stop) and the running timer, over every tab (Snap, Stop; the timer's task opens on a tap)
         .overlay(alignment: .bottomLeading) {
             let recording = RecordingService.shared.active.map { !$0.filming } == true && path.wrappedValue.last != .recordings
-            let timing = store.snapshot.isDataFolder && TimeTracker.shared.current != nil
+            // (Go's own first screen shows the timer, with Stop, itself)
+            let showsOwnTimer: Bool = which == .go && path.wrappedValue.isEmpty
+            let timing = store.snapshot.isDataFolder && TimeTracker.shared.current != nil && !showsOwnTimer
             if (recording || timing) && path.wrappedValue.last != .claude {
                 VStack(alignment: .leading, spacing: 8) {
                     if recording { RecordingPill() }
@@ -955,9 +1033,9 @@ struct RootView: View {
         switch which {
         case .today: return "Today"
         case .calendar: return "Calendar"
-        case .inbox: return "Inbox"
+        case .study: return "Study"
         case .subjects: return "Subjects"
-        case .more: return "More"
+        case .go: return "Go"
         }
     }
 
@@ -973,9 +1051,10 @@ struct RootView: View {
         switch s {
         case .today: tab = .today; todayPath = []
         case .calendar: tab = .calendar; calendarPath = []
-        case .inbox: tab = .inbox; inboxPath = []
+        case .study where StudyLibrary.shared.hasStudy: tab = .study; studyPath = []
         case .notebook, .boardSearch, .boards, .subject: tab = .subjects; subjectsPath = [s]
-        default: tab = .more; morePath = [s]
+        case .launcher: tab = .go; morePath = []
+        default: tab = .go; morePath = [s]
         }
     }
 }
@@ -1035,5 +1114,25 @@ private extension View {
                 }
             }
         }
+    }
+}
+
+/// The window router's asks (WindowRouter: a task to open, the add sheet, Ideas, the quick page, Go, a photo, a share, a link),
+/// each answered by `answer`. Kept out of the window's body, whose chain of modifiers grew past what the type checker can do in
+/// time (iPad train 12 run 2).
+private struct RouterAsks: ViewModifier {
+    let router: WindowRouter
+    let answer: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: router.openTask) { _, _ in answer() }
+            .onChange(of: router.addSheet) { _, _ in answer() }
+            .onChange(of: router.ideas) { _, _ in answer() }
+            .onChange(of: router.quick) { _, _ in answer() }
+            .onChange(of: router.go) { _, _ in answer() }
+            .onChange(of: router.photo) { _, _ in answer() }
+            .onChange(of: router.shareIn?.id) { _, _ in answer() }
+            .onChange(of: router.link) { _, _ in answer() }
     }
 }

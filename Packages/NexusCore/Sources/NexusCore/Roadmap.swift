@@ -8,13 +8,14 @@ import Yams
 /// it doesn't change; a change here rewrites only those keys and stamps `edited`, and Shipped ticks the ask done as on the laptop.
 public enum Roadmap {
     /// the keys of an ask, in the order the laptop writes them (ideas.rs ASK_KEYS)
-    public static let keys = ["status", "owner", "next", "waits", "due", "branch", "answer", "answered", "ref"]
-    public static let statuses = ["asked", "building", "built", "waiting", "later", "shipped", "parked"]
+    /// (why, rule: a suggestion's reason and, for a change to how Claude works, the file it changes; Dec 10)
+    public static let keys = ["status", "owner", "next", "waits", "due", "branch", "answer", "answered", "ref", "ship", "why", "rule"]
+    public static let statuses = ["asked", "building", "built", "waiting", "later", "shipped", "parked", "suggested"]
     /// the sections, most pressing first (roadmap.ts ASK_STATUS)
     public static let order = ["waiting", "asked", "building", "built", "later", "parked"]
     public static let word: [String: String] = [
         "waiting": "Waits on you", "asked": "Nobody on it", "building": "Being built", "built": "Built, waits on ship it",
-        "later": "Later", "parked": "Parked", "shipped": "Shipped",
+        "later": "Later", "parked": "Parked", "shipped": "Shipped", "suggested": "Suggested",
     ]
     public static let line: [String: String] = [
         "waiting": "Only you can answer these", "asked": "Asked, and nobody has it yet", "building": "A thread is on it",
@@ -33,7 +34,15 @@ public enum Roadmap {
     }
     public static func status(_ x: Idea) -> String? { get(x, "status").flatMap { statuses.contains($0) ? $0 : nil } }
     /// an open ask: a status, not shipped, not ticked done, not a repeat shown under another idea
-    public static func isAsk(_ x: Idea) -> Bool { guard let s = status(x) else { return false }; return s != "shipped" && x.done == nil && x.sameAs == nil }
+    public static func isAsk(_ x: Idea) -> Bool { guard let s = status(x) else { return false }; return s != "shipped" && s != "suggested" && x.done == nil && x.sameAs == nil }
+    /// a suggestion from the daily self-improvement run (Dec 10, roadmap.ts isSuggested) waiting on his Accept or Not now: shown on
+    /// its own, never among his asks or ideas; Accept makes it an ask, Not now parks it
+    public static func isSuggested(_ x: Idea) -> Bool { status(x) == "suggested" && x.done == nil && x.sameAs == nil }
+    /// where a suggested rule change goes, in his words (the laptop's RunSuggestions.tsx)
+    public static func ruleWord(_ r: String) -> String {
+        ["memory": "Project memory", "nexus CLAUDE.md": "Laptop CLAUDE.md", "nexus-mobile CLAUDE.md": "iPad CLAUDE.md",
+         "project instructions": "Project instructions", "loop": "The daily run's checks"][r] ?? r
+    }
 
     /// where an ask stands today: a later whose day came (or with no day), or a build nobody owns, is nobody's
     public static func standing(_ x: Idea, today: String) -> String {

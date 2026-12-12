@@ -1,4 +1,4 @@
-// covers: Sources/Screens/YourDay.swift, @today, NC/{SharedBackend,ShutdownCarry}.swift, @rustcore
+// covers: Sources/Screens/YourDay.swift, Sources/Screens/InviteWait.swift, @today, NC/{SharedBackend,ShutdownCarry,ExamRoom}.swift, @rustcore
 import XCTest
 
 /// Your day on the iPad (Dec 4 2026): the morning plan, the evening shutdown and the finals' countdown on Today and Home, Needs
@@ -112,7 +112,7 @@ final class YourDayTests: XCTestCase {
             add.tap()
             let undo = el("confirm-undo")
             XCTAssertTrue(undo.waitForExistence(timeout: 15), "Add on To confirm offers no Undo")
-            // Undo stays 15 s from the add: on a slow simulator the waits below used it all up (train 8 run 5), so keep them short
+            // Undo stays 15 s from the add (45 under -NexusTest since train 12 run 8: a slow simulator used up 15 in trains 8 and 12)
             XCTAssertTrue(el(addSchoology).waitForNonExistence(timeout: 5), "Add left the Schoology row in To confirm")
             shot("your-day-confirm-added-\(mode)")
             undo.tap()
@@ -139,6 +139,8 @@ final class YourDayTests: XCTestCase {
         sidebar("Today")
         XCTAssertTrue(el("paper-day").waitForExistence(timeout: 20), "Today has no paper day card")
         XCTAssertTrue(el("paper-day-count").exists, "the paper day card has no countdown")
+        // a school invite on it still waits on his answer (the laptop's invites.rs): said on the card, with Open in Outlook
+        XCTAssertTrue(el("paper-day-invite").waitForExistence(timeout: 5), "the paper day card doesn't say the invite waits")
         XCTAssertTrue(el("exam-note").waitForExistence(timeout: 5), "the ask has no line to type")
         el("exam-note").tap()
         el("exam-note").typeText("Ran out of time on 1B.")
@@ -147,11 +149,19 @@ final class YourDayTests: XCTestCase {
         el("exam-felt-okay").tap()
         let ask = el("finals-ask")
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: ask)
-        waitForExpectations(timeout: 15)
+        // 30: on train 12 run 8's slow simulator each check took ~4 s and the core's examSat queued behind Today's reads
+        waitForExpectations(timeout: 30)
         sidebar("Home")
         XCTAssertTrue(el("paper-day").waitForExistence(timeout: 15), "Home has no paper day card")
         sleep(1)
         shot("paper-day-home")
+        // the card opens the exam's task, its room at the top (Dec 11 2026)
+        el("paper-day").tap()
+        XCTAssertTrue(el("panel-exam-room").waitForExistence(timeout: 8), "the exam's task has no room at the top")
+        XCTAssertEqual(el("panel-exam-room").value as? String, "Hall B", "the room on the task")
+        XCTAssertTrue(el("panel-exam-when").exists, "the exam's time on the task")
+        sleep(1)
+        shot("paper-day-task-room")
     }
 
     func testYourDayLight() { run(dark: false) }
@@ -200,11 +210,19 @@ final class YourDayPhoneTests: XCTestCase {
         // Dec 7: Home's Needs you has To confirm on the iPhone too (the hook's Schoology assignment and WhatsApp deadline)
         app.buttons["Later"].firstMatch.tap()
         sleep(1)
-        let more = app.tabBars.buttons["More"]
-        XCTAssertTrue(more.waitForExistence(timeout: 10), "no More tab")
+        let more = app.tabBars.buttons["Go"]
+        XCTAssertTrue(more.waitForExistence(timeout: 10), "no Go tab")
         more.tap()
-        let home = app.buttons["Home"].firstMatch
-        XCTAssertTrue(home.waitForExistence(timeout: 10), "More has no Home")
+        // Go's grid makes its tiles as they scroll near (Home is in its last group): drag up until it is there
+        let home = app.buttons.matching(NSPredicate(format: "identifier == %@ OR label == %@", "sidebar-Home", "Home")).firstMatch
+        let row = home
+        _ = app.buttons["launch-search"].waitForExistence(timeout: 10)
+        var swipes = 0
+        while !(row.exists && row.isHittable) && swipes < 8 {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)))
+            swipes += 1
+        }
+        XCTAssertTrue(home.waitForExistence(timeout: 5), "Go has no Home tile")
         home.tap()
         let add = el("confirm-add-schoology|chemistry-hl|801")
         XCTAssertTrue(add.waitForExistence(timeout: 15), "the iPhone's Needs you has no To confirm row")

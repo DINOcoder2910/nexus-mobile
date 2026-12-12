@@ -45,6 +45,7 @@ final class ReminderCenter {
         // a tapped notice opens its task in the window in front (an event's: the Calendar); Done ticks it, Snooze tells it again
         delegate.onTap = { id in WindowRouter.shared.openTask = id }
         delegate.onCalendar = { WindowRouter.shared.link = URL(string: "nexus://calendar") }
+        delegate.onNotices = { WindowRouter.shared.link = URL(string: "nexus://notices") }
         delegate.onDone = { [weak self] id in
             guard let store = self?.store, let t = store.task(id), !t.isDone(on: store.today) else { return }
             store.toggleDone(t)
@@ -103,12 +104,15 @@ final class ReminderCenter {
         if let expiry = ThisInstall.expiry {
             list += InstallExpiry.notices(expiry: expiry, now: now, device: Device.name, calendar: c)
         }
-        let key = list.map { "\($0.id)|\($0.day)|\($0.minute)|\($0.title)|\($0.body)" }.joined(separator: "\n")
+        // a focus mode that will be on then and doesn't let it through: it still comes, quietly (no sound, no banner)
+        let held = Self.holds(list, folder: store.folder, calendar: c)
+        let key = list.map { "\($0.id)|\($0.day)|\($0.minute)|\($0.title)|\($0.body)" }.joined(separator: "\n") + "|" + held.joined(separator: ",")
+        tellClaude(store, now: now)
         guard key != lastKey else { return }
         lastKey = key
         Self.removeOurs(center, keep: Set(list.map(\.id)))
         pending = [:]
-        for r in list {
+        for (i, r) in list.enumerated() {
             guard let day = Days.date(r.day) else { continue }
             var when = c.dateComponents([.year, .month, .day], from: day)
             when.hour = r.minute / 60
@@ -121,12 +125,96 @@ final class ReminderCenter {
             if let first = r.taskIds.first { content.userInfo = ["task": first] }
             if r.kind == .event { content.userInfo = ["event": true] }
             if r.kind == .remind || (r.kind == .plan && r.taskIds.count == 1) { content.categoryIdentifier = Self.category }
+            if i < held.count, !held[i].isEmpty {
+                content.interruptionLevel = .passive
+                content.sound = nil
+                content.subtitle = "Waited: \(held[i]) is on"
+            }
             if r.kind == .deadline, let fire = c.date(from: when) { for k in r.keys { pending[k] = fire.timeIntervalSince1970 } }
             let request = UNNotificationRequest(identifier: r.id, content: content,
                                                 trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false))
             center.add(request)
         }
         UserDefaults.standard.set(pending, forKey: "reminders.pending")
+    }
+
+    /// For each notice, the focus mode that will hold it when it comes ("" when none does): the shared backend's `focusHolds`
+    /// (focusmodes.rs). An older library without it holds nothing.
+    static func holds(_ list: [Reminder], folder: URL, calendar c: Calendar) -> [String] {
+        var items: [JSONValue] = []
+        for r in list {
+            var when = Days.date(r.day).map { c.dateComponents([.year, .month, .day], from: $0) } ?? DateComponents()
+            when.hour = r.minute / 60
+            when.minute = r.minute % 60
+            let at: Double = (c.date(from: when)?.timeIntervalSince1970 ?? 0) * 1000
+            items.append(.object([("at", .number(at)), ("kind", .string(r.kind == .install ? "nexus" : r.kind.rawValue)), ("who", .string(""))]))
+        }
+        guard !items.isEmpty, let v = try? SharedBackend.shared.call("focusHolds", [("items", .array(items))], folder: folder) else { return [] }
+        return (v["held"]?.array ?? []).map { $0.string ?? "" }
+    }
+
+    /// What Nexus's own Claude did on its own (claude/did, written on the G14) and its new sweep, told once on this device as they
+    /// arrive by sync, as the laptop tells them (watch.rs `claude_did_notices`): one notice each, or one for three or more; a sweep's
+    /// "Morning sweep: 2 things need you". The first time, what is already there counts as told. A tap opens Notifications.
+    func tellClaude(_ store: NexusStore, now: Date) {
+        let d = UserDefaults.standard
+        var told = Set(d.stringArray(forKey: "reminders.claudeTold") ?? [])
+        let first = d.object(forKey: "reminders.claudeTold") == nil
+        guard let did = try? SharedBackend.shared.call("claudeDid", [("days", .number(1))], folder: store.folder) else { return }
+        let sweep = try? SharedBackend.shared.call("claudeSweep", [], folder: store.folder)
+        let since: Double = (now.timeIntervalSince1970 - 12 * 3600) * 1000
+        var fresh: [JSONValue] = []
+        for l in did["list"]?.array ?? [] {
+            guard let id = l["id"]?.string, !told.contains("cl:" + id) else { continue }
+            told.insert("cl:" + id)
+            if (l["at"]?.number ?? 0) >= since && l["undone"]?.bool != true { fresh.append(l) }
+        }
+        var out: [(String, String, String, String)] = []
+        if fresh.count >= 3 {
+            let words = fresh.prefix(3).compactMap { $0["words"]?.string }.joined(separator: "\n")
+            out.append(("cl:many:\(Int(now.timeIntervalSince1970))", "Claude did \(fresh.count) things on its own", words, "claude"))
+        } else {
+            for l in fresh {
+                let from = l["from"]?.string ?? ""
+                let why = l["why"]?.string ?? ""
+                let id: String = l["id"]?.string ?? ""
+                let words: String = l["words"]?.string ?? "Claude did something"
+                let body: String = why.isEmpty ? from : "\(from)\n\(why)"
+                out.append(("cl:\(id)", words, body, "claude"))
+            }
+        }
+        if let s = sweep?["latest"], s.object != nil, let day = s["day"]?.string, let slot = s["slot"]?.string {
+            let key = "sw:\(day)-\(slot)"
+            if !told.contains(key) {
+                told.insert(key)
+                let n = s["needs"]?.array?.count ?? 0
+                if (s["at"]?.number ?? 0) >= since {
+                    let part = slot < "12:00" ? "Morning" : (slot < "17:00" ? "Afternoon" : "Evening")
+                    let title = n == 0 ? "\(part) sweep: nothing needs you" : "\(part) sweep: \(n) \(n == 1 ? "thing needs" : "things need") you"
+                    out.append((key, title, s["headline"]?.string ?? "", "sweep"))
+                }
+            }
+        }
+        d.set(Array(told.suffix(400)), forKey: "reminders.claudeTold")
+        guard !first, !out.isEmpty else { return }
+        let at: Double = now.timeIntervalSince1970 * 1000
+        let items: [JSONValue] = out.map { .object([("at", .number(at)), ("kind", .string($0.3)), ("who", .string(""))]) }
+        let held = (try? SharedBackend.shared.call("focusHolds", [("items", .array(items))], folder: store.folder))?["held"]?.array ?? []
+        let center = UNUserNotificationCenter.current()
+        for (i, n) in out.enumerated() {
+            let content = UNMutableNotificationContent()
+            content.title = n.1
+            content.body = n.2
+            content.sound = .default
+            content.threadIdentifier = n.3
+            content.userInfo = ["notices": true]
+            if i < held.count, let mode = held[i].string {
+                content.interruptionLevel = .passive
+                content.sound = nil
+                content.subtitle = "Waited: \(mode) is on"
+            }
+            center.add(UNNotificationRequest(identifier: n.0, content: content, trigger: nil))
+        }
     }
 
     /// Removes this center's notices only (`keep`: ids about to be added again, which `add` replaces anyway); a snoozed one stays.
@@ -171,6 +259,7 @@ private final class NoticeDelegate: NSObject, UNUserNotificationCenterDelegate, 
     var onTap: (@MainActor (String) -> Void)?
     var onDone: (@MainActor (String) -> Void)?
     var onCalendar: (@MainActor () -> Void)?
+    var onNotices: (@MainActor () -> Void)?
 
     func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         [.banner, .list, .sound]
@@ -187,6 +276,7 @@ private final class NoticeDelegate: NSObject, UNUserNotificationCenterDelegate, 
             return
         }
         if info["event"] as? Bool == true { await MainActor.run { onCalendar?() }; return }
+        if info["notices"] as? Bool == true { await MainActor.run { onNotices?() }; return }
         guard let id = info["task"] as? String else { return }
         if response.actionIdentifier == Self.done { await MainActor.run { onDone?(id) }; return }
         await MainActor.run { onTap?(id) }

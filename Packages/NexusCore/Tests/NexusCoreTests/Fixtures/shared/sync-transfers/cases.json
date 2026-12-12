@@ -1,0 +1,65 @@
+{
+  "about": "The sync view's tracker (renderer/src/sync/transfers.js, NexusCore SyncTransfers.swift): sizes, speeds and time left in words, and what a run of steps leaves. A run's step is {at (ms), do: setDay|plan|begin|bytes|finish|drop|endCycle|stop|reload|expect, ...}; reload keeps only what toJSON keeps. expect compares the view of snapshot(at): moving paths, waitingCount, left [files, bytes], speed [in, out] (bytes/s or null), eta (s or null), recent 'dir:path:peer:state' newest first, today [[in files, in bytes], [out files, out bytes]].",
+  "size": [[0, "0 B"], [900, "900 B"], [1023, "1023 B"], [1024, "1 KB"], [1536, "1.5 KB"], [10239, "10 KB"], [10240, "10 KB"], [1048575, "1 MB"], [1048576, "1 MB"], [1572864, "1.5 MB"], [123456789, "118 MB"], [5368709120, "5 GB"]],
+  "speed": [[null, ""], [2097152, "2 MB/s"], [1290645, "1.2 MB/s"], [512, "512 B/s"]],
+  "eta": [[null, ""], [0, "a few seconds left"], [9, "a few seconds left"], [10, "under a minute left"], [59, "under a minute left"], [60, "about 1 min left"], [61, "about 2 min left"], [3599, "about 1 h left"], [3600, "about 1 h left"], [5400, "about 1 h 30 min left"]],
+  "runs": [
+    {
+      "about": "two files go up, then two come down; the speed of the way up gives the time left for the way down before it starts",
+      "steps": [
+        { "do": "setDay", "day": "2026-12-10" },
+        { "at": 0, "do": "plan", "dir": "out", "files": [{ "path": "w/t/files/a.pdf", "size": 4000000 }, { "path": "w/t/b.md", "size": 1000 }] },
+        { "at": 0, "do": "begin", "dir": "out", "path": "w/t/files/a.pdf" },
+        { "at": 1000, "do": "bytes", "dir": "out", "path": "w/t/files/a.pdf", "n": 1000000 },
+        { "at": 2000, "do": "bytes", "dir": "out", "path": "w/t/files/a.pdf", "n": 1000000 },
+        { "at": 2000, "do": "expect", "moving": ["w/t/files/a.pdf"], "waitingCount": 1, "left": [2, 2001000], "speed": [null, 1000000], "eta": 3, "recent": [], "today": [[0, 0], [0, 0]] },
+        { "at": 3000, "do": "finish", "dir": "out", "path": "w/t/files/a.pdf", "ok": true },
+        { "at": 3000, "do": "begin", "dir": "out", "path": "w/t/b.md" },
+        { "at": 3100, "do": "finish", "dir": "out", "path": "w/t/b.md", "ok": true },
+        { "at": 3100, "do": "plan", "dir": "in", "files": [{ "path": "Drop/c.png", "size": 3000000, "peer": "iPad" }, { "path": "inbox.yaml", "size": 500, "peer": "Duo" }] },
+        { "at": 3100, "do": "expect", "moving": [], "waitingCount": 2, "left": [2, 3000500], "speed": [null, null], "eta": 3, "recent": ["out:w/t/b.md::done", "out:w/t/files/a.pdf::done"], "today": [[0, 0], [2, 4001000]] },
+        { "at": 3100, "do": "begin", "dir": "in", "path": "Drop/c.png" },
+        { "at": 5100, "do": "finish", "dir": "in", "path": "Drop/c.png", "ok": true },
+        { "do": "drop", "dir": "in", "path": "inbox.yaml" },
+        { "do": "endCycle" },
+        { "at": 5200, "do": "expect", "moving": [], "waitingCount": 0, "left": [0, 0], "speed": [null, null], "eta": null, "recent": ["in:Drop/c.png:iPad:done", "out:w/t/b.md::done", "out:w/t/files/a.pdf::done"], "today": [[1, 3000000], [2, 4001000]] }
+      ]
+    },
+    {
+      "about": "a refused file is listed but not counted; a new day starts today's totals again; what is kept survives a restart",
+      "steps": [
+        { "do": "setDay", "day": "2026-12-10" },
+        { "at": 0, "do": "plan", "dir": "out", "files": [{ "path": "x.md", "size": 100 }] },
+        { "at": 0, "do": "begin", "dir": "out", "path": "x.md" },
+        { "at": 10, "do": "finish", "dir": "out", "path": "x.md", "ok": false, "note": "The hub refused it." },
+        { "at": 10, "do": "expect", "moving": [], "waitingCount": 0, "left": [0, 0], "speed": [null, null], "eta": null, "recent": ["out:x.md::failed"], "today": [[0, 0], [0, 0]] },
+        { "do": "setDay", "day": "2026-12-11" },
+        { "at": 20, "do": "plan", "dir": "in", "files": [{ "path": "y.md", "size": 50, "peer": "G14" }] },
+        { "at": 20, "do": "begin", "dir": "in", "path": "y.md" },
+        { "at": 30, "do": "finish", "dir": "in", "path": "y.md", "ok": true },
+        { "do": "reload" },
+        { "at": 40, "do": "expect", "moving": [], "waitingCount": 0, "left": [0, 0], "speed": [null, null], "eta": null, "recent": ["in:y.md:G14:done", "out:x.md::failed"], "today": [[1, 50], [0, 0]] }
+      ]
+    },
+    {
+      "about": "no speed yet anywhere: no time left; only a deletion to come: a few seconds",
+      "steps": [
+        { "at": 0, "do": "plan", "dir": "out", "files": [{ "path": "big.mov", "size": 5000 }] },
+        { "at": 0, "do": "expect", "moving": [], "waitingCount": 1, "left": [1, 5000], "speed": [null, null], "eta": null, "recent": [], "today": [[0, 0], [0, 0]] },
+        { "do": "endCycle" },
+        { "at": 0, "do": "plan", "dir": "in", "files": [{ "path": "gone.md", "size": 0, "peer": "Duo", "kind": "delete" }] },
+        { "at": 0, "do": "expect", "moving": [], "waitingCount": 1, "left": [1, 0], "speed": [null, null], "eta": 0, "recent": [], "today": [[0, 0], [0, 0]] }
+      ]
+    },
+    {
+      "about": "a file that hasn't moved for seconds has no speed (it waits, it isn't slow); a cycle that breaks off lists it as not arrived",
+      "steps": [
+        { "at": 0, "do": "plan", "dir": "out", "files": [{ "path": "s.bin", "size": 1000 }, { "path": "t.md", "size": 10 }] },
+        { "at": 0, "do": "begin", "dir": "out", "path": "s.bin" },
+        { "at": 5000, "do": "expect", "moving": ["s.bin"], "waitingCount": 1, "left": [2, 1010], "speed": [null, null], "eta": null, "recent": [], "today": [[0, 0], [0, 0]] },
+        { "at": 6000, "do": "stop", "note": "The hub couldn't be reached." },
+        { "at": 6000, "do": "expect", "moving": [], "waitingCount": 0, "left": [0, 0], "speed": [null, null], "eta": null, "recent": ["out:s.bin::failed"], "today": [[0, 0], [0, 0]] }
+      ]
+    }
+  ]
+}

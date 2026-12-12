@@ -92,7 +92,7 @@ final class ClaudeChatPhoneTests: XCTestCase {
 
     func testClaudeInMore() {
         launch()
-        let more = app.tabBars.buttons["More"]
+        let more = app.tabBars.buttons["Go"]
         XCTAssertTrue(more.waitForExistence(timeout: 15))
         var taps = 0
         repeat { more.tap(); sleep(1); taps += 1 } while !more.isSelected && taps < 4

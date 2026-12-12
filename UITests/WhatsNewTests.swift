@@ -34,6 +34,10 @@ class WhatsNewTests: XCTestCase {
         shot(prefix + "row")
         row.tap()
         XCTAssertTrue(el("whatsnew-card").waitForExistence(timeout: 10), "the page has no feature cards")
+        // What you're on: this device's build, and the laptop's ship in a few words
+        XCTAssertTrue(el("whatsnew-on-me").exists, "no What you're on for this device")
+        let ship = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'launch grid and 10 more'")).firstMatch
+        XCTAssertTrue(ship.exists, "the laptop's ship isn't in a few words")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'New since your last update'")).firstMatch.exists,
                       "no New since your last update at the top")
         shot(prefix + "page")

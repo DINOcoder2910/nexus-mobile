@@ -144,4 +144,35 @@ final class StudyShelfPadTests: XCTestCase {
         sleep(1)
         shot("pad-shelf-econ-diagrams")
     }
+
+    /// In a class's exam week its Study opens with every tool out and says why (Roadmap i7bmhnia), and a pinned tool's own pages
+    /// sit as rows under its pin (Roadmap in3ow3t6): the Chemistry lab pinned shows Molecules, VSEPR, Enthalpies, Acids and bases.
+    /// `-NexusTestYourDay` puts Chemistry's paper 3 days away.
+    func testExamWeekAndAPinnedToolsPages() {
+        launch(["-NexusTestYourDay"])
+        openStudy("study-page-chemistry-hl")
+        XCTAssertTrue(el("shelf-examweek").waitForExistence(timeout: 10), "Chemistry's Study doesn't say it's its exam week")
+        XCTAssertTrue((el("shelf-examweek").label).contains("Paper in 3 days"), "the exam week line: \(el("shelf-examweek").label)")
+        shot("pad-study-exam-week")
+        // the lab pinned (found by its name, held, Pin): its four pages under it
+        let find = el("shelf-find")
+        find.tap()
+        find.typeText("lab")
+        let lab = el("found-lab")
+        XCTAssertTrue(lab.waitForExistence(timeout: 5), "Find a tool didn't find the Chemistry lab")
+        lab.press(forDuration: 1.2)
+        let pin = app.buttons["Pin to the top of Study"].firstMatch
+        XCTAssertTrue(pin.waitForExistence(timeout: 5), "no Pin on the held row")
+        pin.tap()
+        XCTAssertTrue(el("pin-lab").waitForExistence(timeout: 5), "the lab isn't pinned")
+        for t in ["molecules", "vsepr", "enthalpies", "acidbase"] {
+            XCTAssertTrue(el("pinsub-lab-\(t)").waitForExistence(timeout: 5), "no \(t) under the pinned lab")
+        }
+        if app.keyboards.firstMatch.exists { app.keyboards.buttons["Return"].firstMatch.tap() }
+        sleep(1)
+        shot("pad-study-pinned-lab-pages")
+        // Fewer tools folds it for this paper and the line goes
+        el("shelf-all").tap()
+        XCTAssertTrue(el("shelf-examweek").waitForNonExistence(timeout: 5), "Fewer tools left the exam week line")
+    }
 }

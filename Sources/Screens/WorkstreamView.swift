@@ -26,7 +26,7 @@ struct WorkstreamView: View {
     }
 
     private var ws: Workstream? { store.workstream(workstreamId) }
-    private var name: String { ws?.name ?? "Inbox" }
+    private var name: String { ws?.name ?? (workstreamId == nil ? "To sort" : "Inbox") }
 
     var body: some View {
         List {
@@ -37,6 +37,7 @@ struct WorkstreamView: View {
                 }
             } else {
                 headerSection
+                if workstreamId == nil { ToSortSections() }
                 tasksSection
                 studySection
                 SpanishWorkstreamSection(workstreamId: workstreamId)
@@ -107,7 +108,7 @@ struct WorkstreamView: View {
                 }
                 Text(facts.joined(separator: " · ")).font(.nx(.subheadline)).foregroundStyle(.secondary)
                 if workstreamId == nil {
-                    Text("Tasks that capture could not place in a subject. File each where its words point, move it to any subject, or tick it off.")
+                    Text("What waits on you to decide: dates to confirm, the tasks Nexus couldn't place (each with its best guess, one tap to file it), and new files in Drop.")
                         .font(.nx(.callout)).foregroundStyle(.secondary)
                 }
             }
@@ -153,7 +154,7 @@ struct WorkstreamView: View {
             Button(action: add) { Label("Add a task", systemImage: "plus") }
                 .disabled(store.snapshot.readOnlyReason != nil)
         } header: {
-            SectionTitle(title: "Tasks", count: tops.count)
+            SectionTitle(title: workstreamId == nil ? "Tasks to place" : "Tasks", count: tops.count)
         }
     }
 
@@ -301,6 +302,11 @@ struct WorkstreamView: View {
     }
 
     private func load() {
+        // the Inbox is To sort: its To confirm, New in Drop and each task's second guess, read with it
+        if workstreamId == nil {
+            ToSortDrops.shared.reload(store)
+            Task { await RadarModel.shared.load(store); await InboxGuesses.shared.load(store) }
+        }
         guard let w = ws else { notes = nil; files = []; return }
         StudyLibrary.shared.refreshIfChanged(store)
         let notesPath = w.folder + "/notes.md"

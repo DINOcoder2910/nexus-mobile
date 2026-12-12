@@ -39,8 +39,8 @@ class MailTests: XCTestCase {
     /// The sidebar's Mail row (under More on the iPhone), opened.
     func openMail() {
         if phone {
-            let more = app.tabBars.buttons["More"]
-            XCTAssertTrue(more.waitForExistence(timeout: 20), "no More tab")
+            let more = app.tabBars.buttons["Go"]
+            XCTAssertTrue(more.waitForExistence(timeout: 20), "no Go tab")
             more.tap()
         }
         var row = app.buttons["sidebar-mail"].firstMatch
@@ -428,8 +428,8 @@ class MailTests: XCTestCase {
     func testHomeNeedsReply() {
         launch()
         if phone {
-            let more = app.tabBars.buttons["More"]
-            XCTAssertTrue(more.waitForExistence(timeout: 20), "no More tab")
+            let more = app.tabBars.buttons["Go"]
+            XCTAssertTrue(more.waitForExistence(timeout: 20), "no Go tab")
             more.tap()
         }
         var home = app.buttons["Home"].firstMatch

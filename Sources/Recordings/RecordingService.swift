@@ -1,7 +1,16 @@
 import AVFoundation
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 import NexusCore
+
+/// Which opened files are sounds for Recordings (project.yml's document types: audio, so Nexus is in Share Audio's list)
+enum SharedSound {
+    static func isSound(_ url: URL) -> Bool {
+        if let t = UTType(filenameExtension: url.pathExtension.lowercased()) { return t.conforms(to: .audio) }
+        return false
+    }
+}
 
 /// Recording a meeting, a class or a filmed class, from any screen (the Recordings screen, the quick page, Siri, the Action button).
 /// One recording at a time, app-wide. The sound (or the film) goes to a temporary file while recording and into the recording's folder
@@ -132,6 +141,46 @@ final class RecordingService: NSObject {
         version += 1
         LiveActivities.refresh()
         if !film && (kind == .lesson || kind == .meeting) { await startListening() }
+    }
+
+    /// A sound file shared into Nexus: the iPhone Phone app's call recording (Notes › Call Recordings › ⋯ › Share Audio › Nexus),
+    /// a voice memo, any audio. It becomes a recording like one made here ("Call with …" from its name, `Recordings.shared`), then
+    /// is turned into words and Claude prepares its summary and tasks. Returns its path, or nil (`problem` says why).
+    @discardableResult
+    func importShared(_ url: URL) async -> String? {
+        guard store.snapshot.isDataFolder, store.snapshot.readOnlyReason == nil else {
+            problem = store.snapshot.readOnlyReason ?? "Set up the Nexus folder first (Settings › Data folder)."
+            return nil
+        }
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        let named = Recordings.shared(fileName: url.lastPathComponent)
+        let started = (try? url.resourceValues(forKeys: [.creationDateKey]))?.creationDate ?? Date()
+        let id = Recordings.newId()
+        let name = Recordings.folderName(started: started, kind: named.kind, taken: { FileManager.default.fileExists(atPath: self.root.appendingPathComponent(Recordings.dir + "/" + $0).path) })
+        let path = Recordings.dir + "/" + name
+        var meta = Recordings.Meta(id: id, kind: named.kind, started: started, device: Device.name)
+        meta.title = named.title
+        var extra = meta.json.setting("from", .string("shared"))
+        if let who = named.with { extra = extra.setting("with", .string(who)).setting("event", .string("Phone call with \(who)")) }
+        meta.raw = extra
+        do {
+            try ensureGitignore()
+            let folder = root.appendingPathComponent(path)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try await Self.exportAudio(from: url, to: folder.appendingPathComponent(Recordings.audioFile))
+            meta.duration = (try? await AVURLAsset(url: folder.appendingPathComponent(Recordings.audioFile)).load(.duration).seconds) ?? 0
+            meta.state = "transcribing"
+            try writeMeta(path, meta)
+        } catch {
+            problem = "That sound couldn't be added: \(error.localizedDescription)"
+            try? FileManager.default.removeItem(at: root.appendingPathComponent(path))
+            return nil
+        }
+        store.didWrite(touched: [path])
+        version += 1
+        Task { await self.process(path) }
+        return path
     }
 
     /// Stops, moves the sound (and film) into the folder, then turns it into words and asks Claude. `waitForWords` false (the Live

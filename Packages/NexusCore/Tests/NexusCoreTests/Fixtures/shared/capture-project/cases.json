@@ -1,0 +1,161 @@
+{
+  "about": "Capture to a project: an idea or a Keep whose words name a project goes to that project's log; one about a talk, a meeting or 'the project' that names none (or two equally) asks which (renderer/src/ideas.js captureProject, NexusCore Ideas.captureProject). Words compare lowercased without accents or punctuation; a name in capitals only as typed; the longest name wins. expect: {project: id or null, ask}.",
+  "projects": [
+    {
+      "id": "paper-sorter",
+      "name": "paper_sorter"
+    },
+    {
+      "id": "paper-binder",
+      "name": "paper_binder"
+    },
+    {
+      "id": "bed-alarm",
+      "name": "bed_alarm"
+    },
+    {
+      "id": "ftc-robot",
+      "name": "FTC robot"
+    },
+    {
+      "id": "sat",
+      "name": "SAT"
+    },
+    {
+      "id": "physics-ia",
+      "name": "Physics IA — torsional pendulum"
+    },
+    {
+      "id": "money-ideas",
+      "name": "Money ideas"
+    }
+  ],
+  "cases": [
+    {
+      "text": "regarding the convo I had w my friend about the paper binder",
+      "expect": {
+        "project": "paper-binder",
+        "ask": false
+      }
+    },
+    {
+      "text": "paper_binder: hinge with a twist lock",
+      "expect": {
+        "project": "paper-binder",
+        "ask": false
+      }
+    },
+    {
+      "text": "PaperBinder hooks sketch",
+      "expect": {
+        "project": "paper-binder",
+        "ask": false
+      }
+    },
+    {
+      "text": "for the bed alarm: try a louder motor",
+      "expect": {
+        "project": "bed-alarm",
+        "ask": false
+      }
+    },
+    {
+      "text": "FTC Robot intake idea",
+      "expect": {
+        "project": "ftc-robot",
+        "ask": false
+      }
+    },
+    {
+      "text": "photo of the paper sorter feeder",
+      "expect": {
+        "project": "paper-sorter",
+        "ask": false
+      }
+    },
+    {
+      "text": "regarding the convo i had w my frined today",
+      "expect": {
+        "project": null,
+        "ask": true
+      }
+    },
+    {
+      "text": "After the talk, I had with my friend about the paper by everything",
+      "expect": {
+        "project": null,
+        "ask": true
+      }
+    },
+    {
+      "text": "After the talk I had with my friend, the photo isn't that good",
+      "expect": {
+        "project": null,
+        "ask": true
+      }
+    },
+    {
+      "text": "talked to Sumit sir about a new idea",
+      "expect": {
+        "project": null,
+        "ask": true
+      }
+    },
+    {
+      "text": "notes from our meeting",
+      "expect": {
+        "project": null,
+        "ask": true
+      }
+    },
+    {
+      "text": "for my project with Zayn",
+      "expect": {
+        "project": null,
+        "ask": true
+      }
+    },
+    {
+      "text": "I sat with Zayn at lunch",
+      "expect": {
+        "project": null,
+        "ask": false
+      }
+    },
+    {
+      "text": "SAT scores come out friday",
+      "expect": {
+        "project": "sat",
+        "ask": false
+      }
+    },
+    {
+      "text": "what if Nexus read my Schoology comments",
+      "expect": {
+        "project": null,
+        "ask": false
+      }
+    },
+    {
+      "text": "a timer that hides WhatsApp",
+      "expect": {
+        "project": null,
+        "ask": false
+      }
+    },
+    {
+      "text": "physics ia torsional pendulum: longer wire",
+      "expect": {
+        "project": "physics-ia",
+        "ask": false
+      }
+    },
+    {
+      "text": "",
+      "expect": {
+        "project": null,
+        "ask": false
+      }
+    }
+  ]
+}

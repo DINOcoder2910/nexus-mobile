@@ -123,6 +123,16 @@ final class SidebarBackTests: XCTestCase {
         shot("nav-folder-\(mode)")
         app.buttons["Collapse Chemistry HL"].firstMatch.tap()
         sleep(1)
+        // the classes sit as close as the places above them (Dec 10: "the classes in the sidebar r still spaced out way tm")
+        let arrows = sidebar.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Expand '")).allElementsBoundByIndex.filter { $0.isHittable }
+        if arrows.count >= 2 {
+            let gap = arrows[1].frame.minY - arrows[0].frame.minY
+            // a place row is the list's own height (44 on the iPad); a class row was taller (its 36-point arrow plus the insets)
+            let today = el("sidebar-Today"), planner = el("sidebar-Planner")
+            let places = today.exists && planner.exists ? abs(planner.frame.minY - today.frame.minY) : 44
+            print("UISTEP class row gap \(gap), place row gap \(places)")
+            XCTAssertLessThanOrEqual(gap, max(places, 44) + 1, "the classes in the sidebar are \(gap) points apart, the places \(places)")
+        }
 
         // 2. The name steps inside; the sidebar's Study is the page's Study tab (the page's header stays)
         let name = sidebar.staticTexts["Chemistry HL"].firstMatch

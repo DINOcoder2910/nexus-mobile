@@ -54,7 +54,7 @@ struct AtlasView: View {
         } header: {
             Text("Needs attention · \(open.count) open, \(AtlasDoc.fixedCount(d)) fixed").accessibilityIdentifier("atlas.findings")
         }
-        let all = AtlasDoc.better(d)
+        let all = AtlasDoc.better(d, ideas: model.items)
         if !all.isEmpty {
             Section {
                 Picker("Kind", selection: $kind) {
@@ -62,25 +62,20 @@ struct AtlasView: View {
                 }
                 .pickerStyle(.segmented)
                 .accessibilityIdentifier("atlas.kinds")
-                ForEach(AtlasDoc.better(d, kind: kind)) { x in
+                ForEach(AtlasDoc.better(d, ideas: model.items, kind: kind)) { x in
                     row(title: x.title, why: x.why + ((x.areas ?? []).isEmpty ? "" : " · " + (x.areas ?? []).joined(separator: ", ")),
                         badge: AtlasDoc.kindLabel(x.kind), badgeColor: x.kind == "merge" ? Theme.accent : x.kind == "integration" ? .orange : x.kind == "rework" ? .purple : .secondary,
-                        chip: x.size, idea: AtlasDoc.ideaText(x.title, x.why))
+                        chip: x.size, idea: AtlasDoc.ideaText(x.title, x.why), onRoadmap: x.onRoadmap == true)
                 }
             } header: {
                 Text("Ways to make it better").accessibilityIdentifier("atlas.better")
             }
         }
-        let now = AtlasDoc.inProgress(d)
-        if !now.isEmpty {
-            Section("In progress · \(now.count)") {
-                ForEach(now) { x in
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack { Text(x.what).font(.nx(.body)); Spacer(); Text(x.state).font(.nx(.caption)).foregroundStyle(.secondary) }
-                        if let w = x.who { Text(w).font(.nx(.caption)).foregroundStyle(.secondary) }
-                    }
-                }
-            }
+        // What's being built and what's next is Roadmap's (Dec 11 2026: the Atlas's own roadmap list went)
+        Section {
+            Label("What's being built and what's next is on Roadmap, where every thread and the ship queue keep it current", systemImage: "map")
+                .font(.nx(.callout)).foregroundStyle(.secondary)
+                .accessibilityIdentifier("atlas.toRoadmap")
         }
         if let runs = d.runs, !runs.isEmpty { runsSections(runs) }
         let next = AtlasDoc.next(d)
@@ -121,7 +116,7 @@ struct AtlasView: View {
         return "Updated " + at.formatted(.relative(presentation: .named)) + ", from the daily run"
     }
 
-    private func row(title: String, why: String, badge: String?, badgeColor: Color, chip: String?, idea: String) -> some View {
+    private func row(title: String, why: String, badge: String?, badgeColor: Color, chip: String?, idea: String, onRoadmap: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 if let b = badge {
@@ -131,7 +126,9 @@ struct AtlasView: View {
                 Text(title).font(.nx(.body)).fontWeight(.medium)
                 Spacer(minLength: 6)
                 if let c = chip, !c.isEmpty { Text(c).font(.nx(.caption)).foregroundStyle(.secondary) }
-                if AtlasDoc.inIdeas(title, model.items) {
+                if onRoadmap {
+                    Label("In Roadmap › Suggestions", systemImage: "checkmark").font(.nx(.caption)).foregroundStyle(Theme.accent).accessibilityIdentifier("atlas.suggested")
+                } else if AtlasDoc.inIdeas(title, model.items) {
                     Label("In Ideas", systemImage: "checkmark").font(.nx(.caption)).foregroundStyle(Theme.accent).accessibilityIdentifier("atlas.inIdeas")
                 } else {
                     Button { _ = model.add(idea) } label: { Label("Add to Ideas", systemImage: "lightbulb") }
@@ -145,7 +142,7 @@ struct AtlasView: View {
     }
 
     static var seeded = false
-    /// The UI check's Atlas (-NexusTestIdeas): a fixed finding, two open ones, three improvements (one shipped), a feature in progress.
+    /// The UI check's Atlas (-NexusTestIdeas): a fixed finding, two open ones, three improvements (one shipped).
     static let seed = """
     {"updated": "2026-12-03T03:16:54.976Z", "summary": "Nexus is one data folder of plain files shared by the laptop app, the iPad and iPhone app, the always-on hub and Claude Duet.",
      "findings": [
@@ -157,7 +154,6 @@ struct AtlasView: View {
       {"title": "One mistakes deck across subjects", "kind": "integration", "why": "Each subject keeps its own redo list.", "areas": ["bank", "review"], "size": "M", "status": "proposed"},
       {"title": "Planner drag", "kind": "polish", "why": "Slow.", "status": "shipped"}],
      "gaps": [{"gap": "A weekly review", "why": "Sunday: what got done, what slipped.", "status": "proposed"}],
-     "roadmap": {"now": [{"what": "Navigation rework", "who": "both apps", "state": "waits ship it"}, {"what": "Audit batch", "state": "shipped"}], "big": []},
      "runs": [{"feature": "Today, tasks and the Planner", "where": "ipad"}, {"feature": "Schoology homework into tasks", "where": "g14"},
               {"feature": "Change Nexus (the in-app door)", "where": "duo", "closed": "no changes to the app", "plan": "later: through the G14"}]}
     """

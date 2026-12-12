@@ -61,7 +61,8 @@ final class StudyPhoneTests: XCTestCase {
         var e = el(id)
         if !e.waitForExistence(timeout: 8) { e = app.buttons[id].firstMatch }
         // a list only keeps the rows on screen: a row that is gone may be above (the page is still scrolled down), so look up first, then down
-        let list = app.collectionViews.firstMatch
+        // (Go, where Study is a tile, is a scroll view, not a list)
+        var list: XCUIElement { app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.scrollViews.firstMatch }
         // slow swipes, back the other way once the row is seen: a fast swipe flew past the units card once the Study page had more
         // tools above it (Dec 2)
         var tries = 0
@@ -87,8 +88,8 @@ final class StudyPhoneTests: XCTestCase {
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.waitForExistence(timeout: 10) { sample.tap() }
-        let more = app.tabBars.buttons["More"]
-        XCTAssertTrue(more.waitForExistence(timeout: 15), "no More tab")
+        let more = app.tabBars.buttons["Go"]
+        XCTAssertTrue(more.waitForExistence(timeout: 15), "no Go tab")
         more.tap()
         tap("sidebar-Study", "no Study row")
         sleep(2)

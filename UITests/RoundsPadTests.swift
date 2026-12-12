@@ -1,4 +1,4 @@
-// covers: Sources/Screens/SettingsView.swift, Sources/Time/TimeViews.swift, Sources/Time/TimeTracker.swift, Sources/Recordings/RecordingsView.swift, Sources/Applications/ApplicationsView.swift, Sources/Screens/FilesView.swift, Sources/Screens/DropView.swift
+// covers: Sources/Screens/SettingsView.swift, NC/SettingsFind.swift, Sources/Time/TimeViews.swift, Sources/Time/TimeTracker.swift, Sources/Recordings/RecordingsView.swift, Sources/Applications/ApplicationsView.swift, Sources/Screens/FilesView.swift, Sources/Screens/DropView.swift
 import XCTest
 
 /// The Dec 4 2026 improvement rounds on the iPad: Settings has a find field that narrows its sections, the Time screen starts a
@@ -48,6 +48,15 @@ final class RoundsPadTests: XCTestCase {
         shot("rounds-settings-find")
         field.typeText("zzz")
         XCTAssertTrue(app.staticTexts["settings-none"].firstMatch.waitForExistence(timeout: 5), "no \"No setting has that.\" for a word no section has")
+        // a typo is forgiven when nothing matches as written (SettingsFind, the laptop's iwm6tf81)
+        field.buttons["Clear text"].firstMatch.tap()
+        // Clear text can leave the field without the keyboard (train 12 run 3: "Neither element nor any descendant has keyboard focus")
+        field.tap()
+        field.typeText("notifcation")
+        sleep(1)
+        XCTAssertFalse(app.staticTexts["settings-none"].firstMatch.exists, "\"notifcation\" found no section")
+        XCTAssertFalse(app.staticTexts["Data folder"].firstMatch.exists, "the data folder section shows for \"notifcation\"")
+        shot("pad-settings-find-typo")
     }
 
     func testTimeScreenStartsATimer() {

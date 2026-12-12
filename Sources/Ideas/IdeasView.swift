@@ -4,7 +4,8 @@ import NexusCore
 /// The Ideas screen (the sidebar's Ideas row; on the iPhone in More): add an idea (type or dictate), Claude sorts the new ones into
 /// topics, and on each idea Claude or Me. The laptop shows the same file on its Customize screen (nexus docs/guide.md "Ideas").
 /// Its Atlas tab (AtlasView) is the daily run's map of Nexus, findings and ideas for improving it, each one an Add to Ideas away.
-/// At the top, Roadmap (RoadmapSections): the user's asks by where they stand, as on the laptop.
+/// At the top, Roadmap (RoadmapSections): the user's asks by where they stand, as on the laptop, with Status (RoadmapStatus: Roadmap
+/// read as a status reply) folded under Roadmap's line; a wide iPad has Status in the column beside instead (RoadmapSide).
 struct IdeasView: View {
     @Environment(NexusStore.self) private var store
     @State private var model = IdeasModel()
@@ -18,12 +19,25 @@ struct IdeasView: View {
     @State private var tab = "ideas"
     /// The idea asked for from elsewhere (the one box, a nexus://idea link): scrolled to and lit for a moment.
     @State private var lit: String?
+    /// Tidy up (TidyView): the review of Roadmap against the feature cards and decisions, as a sheet
+    @State private var tidy = false
 
     var body: some View {
         Group {
             if tab == "atlas" { AtlasView(model: model).navigationTitle("Atlas") }
             else if tab == "brain" { BrainView().navigationTitle("Brain") }
-            else { list }
+            else {
+                // a wide iPad: the list, and a column beside it with where the asks stand (RoadmapSide; Dec 10, "space for a sidebar")
+                GeometryReader { g in
+                    if g.size.width >= 840 {
+                        HStack(spacing: 0) {
+                            list(wide: true)
+                            Divider()
+                            RoadmapSide(asks: Self.found(model.items, find)).frame(width: 300)
+                        }
+                    } else { list(wide: false) }
+                }
+            }
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -53,10 +67,12 @@ struct IdeasView: View {
         return items.filter { keep.contains($0.id) }
     }
 
-    @ViewBuilder private var list: some View {
+    /// `wide`: the column beside the list holds Status (RoadmapSide), so the list leaves it out and Roadmap stays on the first screen
+    @ViewBuilder private func list(wide: Bool) -> some View {
         // Roadmap's open asks stand at the top by where they stand (RoadmapSections), shown once: not again in a topic
         let shown = Self.found(model.items, find)
-        let g = Ideas.group(shown.filter { !Roadmap.isAsk($0) })
+        // the daily run's suggestions stand on their own (SuggestionsSection) until he takes one: not among the ideas
+        let g = Ideas.group(shown.filter { !Roadmap.isAsk($0) && !Roadmap.isSuggested($0) })
         ScrollViewReader { proxy in
         List {
             Section {
@@ -78,17 +94,30 @@ struct IdeasView: View {
                 Text("Dump anything here: app ideas, projects, life stuff. Claude sorts new ones into topics a batch at a time and tidies the wording; what you wrote is always kept. On each idea pick Claude or Me. The same list is on the laptop (Customize › Ideas).")
             }
             Section {
-                HStack(spacing: 10) {
-                    if model.sorting { ProgressView().controlSize(.small) }
-                    Text(model.statusLine).font(.nx(.callout)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
-                    Button { model.sort() } label: { Label("Sort now", systemImage: "sparkles") }
-                        .buttonStyle(.bordered).controlSize(.small)
-                        .disabled(model.sorting || g.waiting.isEmpty || model.error != nil)
-                    ClaudeModeChip(small: true)
+                // the line above its buttons, not beside them: with Sort now, Tidy up and the mode chip in one row the line was
+                // squeezed to a column 81 points wide on the iPhone, 438 points tall (train 12 run 4)
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 10) {
+                        if model.sorting { ProgressView().controlSize(.small) }
+                        Text(model.statusLine).font(.nx(.callout)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    HStack(spacing: 10) {
+                        Button { model.sort() } label: { Label("Sort now", systemImage: "sparkles") }
+                            .buttonStyle(.bordered).controlSize(.small)
+                            .disabled(model.sorting || g.waiting.isEmpty || model.error != nil)
+                        Button { tidy = true } label: { Label("Tidy up", systemImage: "checklist") }
+                            .buttonStyle(.bordered).controlSize(.small)
+                            .accessibilityIdentifier("ideas-tidy")
+                        Spacer(minLength: 0)
+                        ClaudeModeChip(small: true)
+                    }
                 }
                 if let e = model.error { Text(e).font(.nx(.callout)).foregroundStyle(Theme.late) }
             }
-            RoadmapSections(model: model, asks: shown)
+            SuggestionsSection(model: model, items: shown)
+            // Status under Roadmap's line (a wide iPad has it in the column beside instead, RoadmapSide)
+            RoadmapSections(model: model, asks: shown,
+                            status: find.isEmpty && !wide ? RoadmapStatus(items: model.items, show: { store.ideaFocus = $0 }, ownSection: false) : nil)
             if !g.waiting.isEmpty {
                 Section { ForEach(g.waiting) { x in row(x, repeats: []) } } header: { Text("New · \(g.waiting.count)").foregroundStyle(Theme.accent) }
             }
@@ -98,7 +127,7 @@ struct IdeasView: View {
             if !g.done.isEmpty {
                 Section("Done · \(g.done.count)") { ForEach(g.done) { r in row(r.idea, repeats: r.repeats) } }
             }
-            if model.loaded && g.waiting.isEmpty && g.topics.isEmpty && (g.done.isEmpty || find.isEmpty) && !shown.contains(where: Roadmap.isAsk) {
+            if model.loaded && g.waiting.isEmpty && g.topics.isEmpty && (g.done.isEmpty || find.isEmpty) && !shown.contains(where: Roadmap.isAsk) && !shown.contains(where: Roadmap.isSuggested) {
                 Text(!find.isEmpty ? "No idea holds “\(find)”." : model.items.isEmpty ? "Nothing yet. Write down the first idea above." : "Nothing open.")
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("ideas.none")
@@ -107,6 +136,7 @@ struct IdeasView: View {
         .listStyle(.insetGrouped)
         .textCase(nil)
         .navigationTitle("Ideas")
+        .sheet(isPresented: $tidy) { NavigationStack { TidyView(list: "ideas") { model.load() } } }
         .searchable(text: $find, prompt: "Find an idea")
         .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-NexusTestDark") ? .dark : nil)
         .task {

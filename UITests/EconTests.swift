@@ -201,6 +201,21 @@ final class EconTests: XCTestCase {
         sleep(1)
         shot("pad-econ-example-open-\(mode)")
         kept.tap()
+        // a core example whose video is in the clips folder has Watch the video, which plays it in Learn's player
+        let watch = el("econ-example-watch")
+        var back = 0 // the core examples sit above the bank's Extras the test scrolled down to
+        while !watch.exists && back < 10 { home.swipeDown(); sleep(1); back += 1 }
+        // the Economics page is a List, with no scroll view for reveal()'s drag (train 12 run 10 stopped there): nudge the list
+        // itself by a short drag, the way that brings the row to the middle
+        XCTAssertTrue(watch.waitForExistence(timeout: 10), "no Watch the video on the oil shock example")
+        var nudge = 0
+        while !(watch.isHittable && watch.frame.minY > 140 && watch.frame.maxY < app.frame.height * 0.9) && nudge < 5 && home.exists {
+            let mid = home.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            let dy: CGFloat = watch.frame.minY <= 140 ? 220 : -220
+            mid.press(forDuration: 0.05, thenDragTo: mid.withOffset(CGVector(dx: 0, dy: dy)))
+            sleep(1); nudge += 1
+        }
+        shot("pad-econ-example-watch-\(mode)")
 
         // the evaluation drill, marked out of 4 (back up to the tabs first: the bank scrolled them away)
         let evaluation = app.buttons["Evaluation"].firstMatch
@@ -251,31 +266,33 @@ final class EconTests: XCTestCase {
         while !el("gr-fixed").waitForExistence(timeout: 4) && el("gr-fix-save").exists && saves < 3 { el("gr-fix-save").tap(); saves += 1 }
         XCTAssertTrue(el("gr-fixed").waitForExistence(timeout: 10), "the fixed score isn't marked as his")
         XCTAssertTrue(app.staticTexts["7 / 7"].firstMatch.exists, "the fixed score isn't shown in Schoology's place")
-        sleep(1)
         shot("pad-grades-fixed-\(mode)")
-        // the score's keyboard can still be up, over the bar (train 3 run 4: "Failed to scroll to visible" on Undo)
-        let hide = app.keyboards.buttons["Hide keyboard"].firstMatch
-        // a tap at its middle: XCUITest can't "scroll to visible" a keyboard key (train 3 run 6, kAXErrorCannotComplete)
-        if hide.exists { hide.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(1) }
-        // the bar's Undo, in the app's own window: the keyboard's window has an Undo key too (train 8 run 3: firstMatch was that
-        // key, y 930 below an 834-high screen, after the bar had gone)
-        let undo = app.windows.element(boundBy: 0).buttons["Undo"].firstMatch
-        XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo after fixing a score")
-        // train 4 run 14: the bar read y 930 on an 834-high screen (still riding above a keyboard going away): wait for it to land
-        var settle = 0
-        while !(undo.frame.maxY <= app.frame.maxY && undo.isHittable) && settle < 6 {
-            let hideKeys = app.keyboards.buttons["Hide keyboard"].firstMatch
-            if hideKeys.exists { hideKeys.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
-            sleep(1); settle += 1
+        // Undo on the bar, pressed at once (the bar lives 12 s under -NexusTestSlowToast, and on a slow Mac the old dance of Hide
+        // keyboard taps and waits used it all: train 12 runs 9-13). The bar rides above the keyboard, on screen; the keyboard has
+        // an Undo key of its own (train 8 run 3), so take the "Undo" that is on screen and outside the keyboard.
+        let undos = app.buttons.matching(NSPredicate(format: "label == 'Undo'"))
+        func barUndo() -> XCUIElement? {
+            let kb = app.keyboards.firstMatch
+            let kf = kb.exists ? kb.frame : CGRect.null
+            let screen = XCUIApplication(bundleIdentifier: "com.apple.springboard").frame
+            for b in undos.allElementsBoundByIndex where b.exists {
+                let f = b.frame
+                if f.isEmpty || f.intersects(kf) || f.minY < screen.minY || f.maxY > screen.maxY { continue }
+                return b
+            }
+            return nil
         }
-        // train 5 run 1: still y 930 after 6 s on a slow simulator: tap where it sits when it's on screen, else wait once more
-        if !undo.isHittable { sleep(4) }
-        // train 8 run 1: the bar's foot (y 1015) ran past app.frame, so this fell to undo.tap(), which can't scroll a bar into view:
-        // tap near its top whenever its top is on screen
-        let bottom = max(app.frame.maxY, app.windows.firstMatch.frame.maxY)
-        let uf = undo.frame
-        if uf.minY >= 0 && uf.minY < bottom - 12 { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: uf.midX, dy: uf.minY + min(18, uf.height / 2))).tap() } else { undo.tap() }
-        XCTAssertTrue(el("gr-fixed").waitForNonExistence(timeout: 10), "Undo left the fix on")
+        var bar = barUndo()
+        var look = 0
+        while bar == nil && look < 6 { sleep(1); bar = barUndo(); look += 1 }
+        XCTAssertNotNil(bar, "no Undo on the bar after fixing a score")
+        if let b = bar {
+            let f = b.frame
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.midY)).tap()
+        }
+        XCTAssertTrue(el("gr-fixed").waitForNonExistence(timeout: 30), "Undo left the fix on")
+        // then put the keyboard away (return ends the empty score box's editing) so Hide it isn't under it
+        if app.keyboards.count > 0 { app.typeText("\n"); sleep(1) }
         tap("gr-hide", "no Hide it", in: list)
         XCTAssertTrue(el("gr-hidden").waitForExistence(timeout: 10), "no word of a hidden item")
         // the list redraws a moment after the note (train 4 run 11; train 11 run 2: over 10 s on a Mac running 3 classes at once): wait for the row to go

@@ -389,8 +389,8 @@ final class OralPhoneTests: XCTestCase {
     /// Spanish ab initio's Spanish screen, through its Study page.
     func openSpanish(_ more: [String] = []) {
         launch(more)
-        let more = app.tabBars.buttons["More"]
-        XCTAssertTrue(more.waitForExistence(timeout: 15), "no More tab")
+        let more = app.tabBars.buttons["Go"]
+        XCTAssertTrue(more.waitForExistence(timeout: 15), "no Go tab")
         // a tap while the sample data is still landing can be dropped (the app stayed on Today, train 1): tap until it's selected
         var taps = 0
         repeat { more.tap(); sleep(1); taps += 1 } while !more.isSelected && taps < 4

@@ -1,6 +1,8 @@
 import AVFoundation
 import AVKit
 import SwiftUI
+import UIKit
+import UniformTypeIdentifiers
 import NexusCore
 
 /// The Recordings screen: start one, and every recording by state (recording, being worked on, ready to review, filed).
@@ -11,6 +13,7 @@ struct RecordingsView: View {
     @State private var allFiled = false
     /// A recording asked for from elsewhere (the one box, a nexus://recording link): its page, pushed over the list.
     @State private var opened: Opened?
+    @State private var addingSound = false
 
     struct Opened: Hashable, Identifiable {
         let path: String
@@ -31,8 +34,18 @@ struct RecordingsView: View {
             } else {
             Section {
                 RecordButtons(big: false)
+                // a sound from Files (a voice memo, a call recording saved there): made into a recording like one recorded here
+                Button { addingSound = true } label: { Label("Add a sound file", systemImage: "waveform.badge.plus") }
+                    .accessibilityIdentifier("rec-add-sound")
             } footer: {
-                Text("The sound is turned into words on this \(Device.name), then Claude prepares a summary, tasks and dates for you to review. Nothing is filed until you accept it.")
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("The sound is turned into words on this \(Device.name), then Claude prepares a summary, tasks and dates for you to review. Nothing is filed until you accept it.")
+                    // phone calls: iOS lets only the Phone app record them; its recording reaches Nexus through Notes' share sheet
+                    if UIDevice.current.userInterfaceIdiom == .phone {
+                        Text("**Phone calls:** press record in the Phone app during the call (it tells the other person). Then in Notes › Call Recordings, open it and choose ⋯ › Share Audio › Nexus. WhatsApp calls can't be recorded on the iPhone: take them in Nexus on the laptop.")
+                            .accessibilityIdentifier("rec-calls-hint")
+                    }
+                }
             }
             let review = all.filter { $0.status == .review }
             if !review.isEmpty {
@@ -62,6 +75,10 @@ struct RecordingsView: View {
         .searchable(text: $find, prompt: "Find what was said")
         .task { RecordingDemo.seed(store); rec.resume(); rec.changed(); takeOpen() }
         .onChange(of: store.recordingOpen) { _, _ in takeOpen() }
+        .fileImporter(isPresented: $addingSound, allowedContentTypes: [.audio]) { r in
+            guard case .success(let url) = r else { return }
+            Task { if let path = await rec.importShared(url) { store.recordingOpen = path } }
+        }
         .navigationDestination(item: $opened) { o in RecordingPage(path: o.path, startAt: o.at) }
     }
 
@@ -218,6 +235,8 @@ struct RecordingPage: View {
     @State private var meta: Recordings.Meta?
     @State private var transcript: Recordings.Transcript?
     @State private var proposal: Recordings.Proposal?
+    /// when Claude last summed it up (proposal.json's file time): "Summed up 2 h ago" (his Dec 10 ask)
+    @State private var madeAt: Date?
     @State private var filed: Recordings.Filed?
     @State private var covers: ClassCoversSection.Found?
     @State private var player: AVPlayer?
@@ -235,6 +254,8 @@ struct RecordingPage: View {
     @State private var update: JSONValue?
     @State private var filedReading: JSONValue?
     @State private var canUpdate = false
+    /// Capture for this meeting or class (Dec 10 2026): a photo, a scan or a line, sorted by Claude and kept with its notes
+    @State private var capturing: NexusStore.CaptureStart?
 
     private var folder: URL { store.folder.appendingPathComponent(path) }
 
@@ -267,6 +288,16 @@ struct RecordingPage: View {
         }
         .navigationTitle(meta?.title ?? "Recording")
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button {
+                    capturing = .init(workstream: nil, parent: nil, plan: nil, recording: path, recordingTitle: meta?.title ?? "Recording")
+                } label: { Label("Capture", systemImage: "plus.bubble") }
+                    .accessibilityIdentifier("rec-capture")
+            }
+        }
+        // the one Capture box, kept with this meeting (its own sheet: this page can be in a sheet itself)
+        .sheet(item: $capturing, onDismiss: { load() }) { start in CaptureSheet(start: start) }
         .onAppear { load(); if let at = startAt { seek(at) } }
         .task(id: "\(path)|\(meta?.kind == .lesson)") {
             guard meta?.kind == .lesson else { return }
@@ -279,7 +310,7 @@ struct RecordingPage: View {
         }
         .onDisappear { player?.pause() }
         .sheet(item: Binding(get: { dateSheet.map { DateItem(d: $0) } }, set: { dateSheet = $0?.d })) { item in
-            HeardDateSheet(store: calendar.ek, date: item.d) { dateSheet = nil; calendar.reloadCalendars() }.ignoresSafeArea()
+            HeardDateSheet(store: calendar.ek, date: item.d, calendar: calendar.newEventCalendar) { dateSheet = nil; calendar.reloadCalendars() }.ignoresSafeArea()
         }
         .sheet(item: Binding(get: { bigPicture.map { PicItem(p: $0) } }, set: { bigPicture = $0?.p })) { item in
             NavigationStack {
@@ -344,10 +375,12 @@ struct RecordingPage: View {
             } header: {
                 Label("Claude prepared this. Check it, then accept.", systemImage: "sparkles").foregroundStyle(Theme.claude).textCase(nil)
             }
-            Section("Summary") {
+            Section {
                 Text(LocalizedStringKey(p.summary)).fixedSize(horizontal: false, vertical: true)
                 if !p.people.isEmpty { Text("With " + p.people.joined(separator: ", ")).font(.footnote).foregroundStyle(.secondary) }
                 ForEach(p.decisions, id: \.self) { d in Label(d, systemImage: "checkmark.seal") }
+            } header: {
+                HStack { Text("Summary"); Spacer(); if let at = madeAt { MadeAgo(at: at, verb: "Summed up").textCase(nil) } }
             }
             if !p.tasks.isEmpty {
                 Section {
@@ -388,6 +421,7 @@ struct RecordingPage: View {
     private func filedSection(_ p: Recordings.Proposal, _ f: Recordings.Filed) -> some View {
         Section {
             Label("Filed under \(store.workstream(f.subject)?.name ?? "the Inbox")", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.accent)
+            if let at = madeAt { MadeAgo(at: at, verb: "Summed up").font(.footnote).foregroundStyle(.secondary) }
             Text(LocalizedStringKey(p.summary)).fixedSize(horizontal: false, vertical: true)
             ForEach(p.decisions, id: \.self) { d in Label(d, systemImage: "checkmark.seal") }
         } header: { Text("Summary") }
@@ -751,6 +785,7 @@ struct RecordingPage: View {
         // a proposal being edited stays as edited until it is accepted
         if proposal == nil || filed != nil { proposal = json(Recordings.proposalFile).flatMap { Recordings.Proposal(json: $0) } }
         filedReading = filed == nil ? nil : json(Recordings.proposalFile)
+        madeAt = (try? FileManager.default.attributesOfItem(atPath: folder.appendingPathComponent(Recordings.proposalFile).path))?[.modificationDate] as? Date
         update = filed == nil ? nil : json(RecordingUpdate.file)
         if player == nil, let m = meta {
             let media = folder.appendingPathComponent(m.video ?? m.audio)

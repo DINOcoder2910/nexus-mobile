@@ -18,6 +18,8 @@ final class RunningNow {
         var since: Date?
         /// where it is (the page to go back to)
         var screen: Screen
+        /// it ended (papers from photos filed): a tick instead of the dot, shown until tapped (PaperJobsWatch)
+        var done: Bool = false
     }
 
     var runs: [Run] = []
@@ -42,9 +44,9 @@ struct RunningNowRows: View {
 
     var body: some View {
         ForEach(now.runs) { r in
-            Button { selection = r.screen } label: {
+            Button { PaperJobsWatch.opened(r.id); if r.done { now.clear(r.id) }; selection = r.screen } label: {
                 HStack(spacing: 10) {
-                    TimerDot()
+                    if r.done { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent) } else { TimerDot() }
                     VStack(alignment: .leading, spacing: 1) {
                         Text(r.label).lineLimit(1).foregroundStyle(.primary)
                         Text(r.detail).font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(1)

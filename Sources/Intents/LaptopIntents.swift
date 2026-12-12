@@ -43,11 +43,11 @@ struct PasteFromLaptopIntent: AppIntent {
     }
 }
 
-/// Capture, from Control Center, the Lock Screen or the Action button: Nexus opens on the Capture sheet (a task or an idea, a photo).
+/// Capture, from Control Center, the Lock Screen or the Action button: Nexus opens on the one Capture box (Claude sorts it).
 /// Here with the laptop's buttons because the extension builds this file too (its ControlWidget needs the type).
 struct OpenCaptureFromControlIntent: AppIntent {
     static let title: LocalizedStringResource = "Capture in Nexus"
-    static let description = IntentDescription("Opens Nexus on the Capture sheet: type a task or an idea, or add a photo.")
+    static let description = IntentDescription("Opens Nexus on the Capture box: type or add a photo, and Claude sorts it.")
     static let openAppWhenRun = true
     static let isDiscoverable = false
 
@@ -79,5 +79,22 @@ struct RingLaptopFromControlIntent: AppIntent {
         #else
         return .result(dialog: IntentDialog(stringLiteral: "Opening Nexus."))
         #endif
+    }
+}
+
+/// Go, the launch grid: from Control Center, the Lock Screen, the Action button or the Shortcuts app (GoControl).
+struct OpenGoIntent: AppIntent {
+    static let title: LocalizedStringResource = "Open Nexus Go"
+    static let description = IntentDescription("Opens Nexus on Go: capture, a task, say it, find, and a tile for every place.")
+    static let openAppWhenRun = true
+
+    init() {}
+
+    @MainActor
+    func perform() async throws -> some IntentResult {
+        #if !NEXUS_WIDGET
+        WindowRouter.shared.go = true
+        #endif
+        return .result()
     }
 }

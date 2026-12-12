@@ -37,6 +37,8 @@ struct Sidebar: View {
     /// The notebook the sidebar has stepped inside (its row was tapped, its page opened), or "" for the list. Per window. It comes
     /// before a subject: Back from a top notebook returns to the subject the sidebar was inside, if any.
     @State private var inNotebook = ""
+    /// a finals paper in the next 14 days: Exams gets its own row under Calendar (Dec 10, the View map's suggestion he OK'd)
+    @State private var examsSoon = false
     @State private var notebookActions = NotebookActions()
     @State private var wsActions = WorkstreamActions()
     /// The notebook tree's view of the folder, read lazily (NotebookTreeModel).
@@ -91,6 +93,7 @@ struct Sidebar: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !pushes { footer }
         }
+        .task(id: store.today) { await lookForExams() }
         .notebookPrompts(notebookActions, store: store)
         .workstreamPrompts(wsActions, store: store)
         .onAppear {
@@ -179,8 +182,7 @@ struct Sidebar: View {
     private var sections: some View {
         if showsFind {
             Section {
-                // the iPhone's one box (the iPad has ⌘K and the magnifier over the list): anywhere, not only notebooks
-                if subjectsTab { goAnywhereRow }
+                // the iPhone's one box is Go's Find now (Dec 10 2026: two search boxes stood on top of Subjects)
                 findField
             }
         }
@@ -241,7 +243,7 @@ struct Sidebar: View {
             ForEach(s.groups) { g in
                 let list = s.workstreams(in: g).filter { !$0.finished && layoutModel.layout.show("s:" + $0.id) != .hidden }
                 if !list.isEmpty {
-                    Section(isExpanded: open(g.id, closedAtFirst: !pushes && list.allSatisfy { $0.kind == "school" })) {
+                    Section(isExpanded: open(g.id, closedAtFirst: (!pushes || subjectsTab) && list.allSatisfy { $0.kind == "school" })) {
                         ForEach(list) { w in subject(w) }
                     } header: {
                         Text(g.label).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
@@ -270,7 +272,8 @@ struct Sidebar: View {
             }
         }
 
-        if !subjectsTab, s.isDataFolder {
+        // the boards opened lately: the iPad's sidebar and the iPhone's Subjects tab (they were at the foot of More's long list)
+        if s.isDataFolder {
             let pins = Set(pinnedPaths)
             let recent = RecentBoards.list(store.folder).filter { !pins.contains($0) }
             if !recent.isEmpty {
@@ -310,6 +313,7 @@ struct Sidebar: View {
             Section {
                 if s.isDataFolder { row(.time, "Time", "timer", count: nil) }
                 if s.isDataFolder { row(.files(""), "Files", "folder", count: nil) }
+                if s.isDataFolder { row(.history, "History", "clock.arrow.circlepath", count: nil) }
                 row(.settings, "Settings", "gearshape", count: nil)
                 row(.guide, "How Nexus works", "questionmark.circle", count: nil)
             } footer: {
@@ -323,6 +327,21 @@ struct Sidebar: View {
     private var layoutModel: SidebarLayoutModel { SidebarLayoutModel.shared }
 
     /// A place's row, by the laptop's id for it (Edit sidebar's order, More, "when new" use these ids).
+    /// whether a finals paper is 0 to 14 days away (the shared backend's `finals`, as Today's Finals strip reads it)
+    private func lookForExams() async {
+        guard !pushes, store.snapshot.isDataFolder else { examsSoon = false; return }
+        let folder = store.folder
+        let soon: Bool = await Task.detached(priority: .utility) {
+            guard let v = try? SharedBackend.shared.call("finals", folder: folder) else { return false }
+            for r in v["rows"]?.array ?? [] {
+                let d: Double = r["days"]?.number ?? -1
+                if d >= 0 && d <= 14 { return true }
+            }
+            return false
+        }.value
+        examsSoon = soon
+    }
+
     struct PlaceRow { let id: String; let screen: Screen; let title: String; let icon: String; let count: Int?; var ax: String? = nil }
 
     /// Every place the sidebar can show, in the iPad's own order; his order (SidebarLayout.ordered) goes over it.
@@ -336,6 +355,9 @@ struct Sidebar: View {
             .init(id: "tasks", screen: .tasks, title: "Tasks", icon: "checklist", count: nil),
             .init(id: "calendar", screen: .calendar, title: "Calendar", icon: "calendar", count: nil),
         ]
+        if !pushes && examsSoon {
+            out.append(.init(id: "exams", screen: .exams, title: "Exams", icon: "graduationcap", count: nil, ax: "sidebar-exams"))
+        }
         if s.isDataFolder && s.workstreams.values.contains(where: { $0.kind == "school" }) {
             out.append(.init(id: "applications", screen: .applications, title: "Applications", icon: "graduationcap", count: nil))
         }
@@ -360,6 +382,8 @@ struct Sidebar: View {
             if s.isDataFolder {
                 out.append(.init(id: "claude", screen: .claude, title: "Claude", icon: "sparkles", count: ClaudeChatSession.shared.conversation("main").pendingCount, ax: "sidebar-claude"))
                 out.append(.init(id: "habits", screen: .habits, title: "Habits", icon: "leaf", count: nil, ax: "sidebar-habits"))
+                out.append(.init(id: "notices", screen: .notices, title: "Notifications", icon: "bell", count: nil, ax: "sidebar-notices"))
+                out.append(.init(id: "money", screen: .money, title: "Money", icon: "indianrupeesign.circle", count: nil, ax: "sidebar-money"))
             }
         }
         let order = layoutModel.layout.ordered(out.map(\.id))
@@ -436,26 +460,6 @@ struct Sidebar: View {
     }
 
     /// "Find a notebook or board": every notebook and board by its name (and where it sits), as you type.
-    /// The iPhone's Go anywhere: looks like a search field, opens the one box (GoAnywhereSheet).
-    private var goAnywhereRow: some View {
-        Button { store.goAnywhere = true } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").font(.nx(.subheadline)).foregroundStyle(Kit.ink)
-                Text("Go anywhere, capture, ask Claude").font(.nx(.body)).foregroundStyle(Kit.ink)
-                Spacer(minLength: 4)
-                Image(systemName: "sparkles").font(.nx(.caption)).foregroundStyle(Kit.muted)
-            }
-            .padding(.horizontal, 10)
-            .frame(minHeight: 40)
-            .background(Kit.accentWash, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("go-anywhere-row")
-        .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 12))
-        .listRowBackground(Color.clear)
-    }
-
     private var findField: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
@@ -600,7 +604,7 @@ struct Sidebar: View {
                 // no id on the iPad's row: on the row its arrow took the id too (a tap "on the row" opened it), and on the name it
                 // would hide the name from tests that find the row by it; tests tap the name
                 label
-                    .frame(minHeight: 30)
+                    .frame(minHeight: 22)
                     .onTapGesture { openSubject(w) }
             }
             .contextMenu { WorkstreamMenu(workstream: w, actions: wsActions) }
@@ -618,8 +622,9 @@ struct Sidebar: View {
                 .font(.nx(.caption, .semibold))
                 .foregroundStyle(Color.secondary)
                 .rotationEffect(.degrees(open ? 90 : 0))
-                .frame(width: Self.arrowWidth, height: 36)
-                .contentShape(Rectangle())
+                .frame(width: Self.arrowWidth, height: 22)
+                // still a finger's height to hit: the shape reaches past the short frame (Dec 10: 36-point arrows spaced the classes out)
+                .contentShape(Rectangle().inset(by: -7))
         }
         .buttonStyle(.borderless)
         .accessibilityLabel((open ? "Collapse " : "Expand ") + name)
@@ -1007,14 +1012,17 @@ struct Sidebar: View {
         let s = store.snapshot
         var items: [SidebarIcon] = []
         if s.isDataFolder { items.append(.init(screen: .claude, title: "Claude", icon: "sparkles", id: "sidebar-claude")) }
+        if s.isDataFolder { items.append(.init(screen: .notices, title: "Notifications", icon: "bell", id: "sidebar-notices")) }
         items.append(.init(screen: .ideas, title: "Ideas", icon: "lightbulb"))
         items.append(.init(screen: .youtube, title: "YouTube", icon: "play.rectangle", id: "sidebar-youtube"))
         if s.isDataFolder { items.append(.init(screen: .browser, title: "Browser", icon: "globe", id: "sidebar-browser")) }
         if s.isDataFolder {
             items.append(.init(screen: .time, title: "Time", icon: "timer"))
             items.append(.init(screen: .habits, title: "Habits", icon: "leaf", id: "sidebar-habits"))
+            items.append(.init(screen: .money, title: "Money", icon: "indianrupeesign.circle", id: "sidebar-money"))
             items.append(.init(screen: .files(""), title: "Files", icon: "folder"))
         }
+        if s.isDataFolder { items.append(.init(screen: .history, title: "History", icon: "clock.arrow.circlepath", id: "sidebar-history")) }
         items.append(.init(screen: .settings, title: "Settings", icon: "gearshape"))
         items.append(.init(screen: .guide, title: "How Nexus works", icon: "questionmark.circle"))
         let pending = s.isDataFolder ? ClaudeChatSession.shared.conversation("main").pendingCount : 0

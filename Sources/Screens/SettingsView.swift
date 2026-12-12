@@ -10,7 +10,8 @@ struct SettingsView: View {
     @AppStorage(Days.dayStartKey) private var dayStart = 4
     @State private var find = ""
 
-    /// the words each section answers to, for the find field (as the laptop's Settings find): every word typed must be among them
+    /// the words each section answers to, for the find field (as the laptop's Settings find): every word typed must be among them.
+    /// Each section's words differ, so a section is found by its words in `all`
     private enum W {
         static let folder = "data folder files workstreams tasks sample read"
         static let shortcuts = "shortcuts keys keyboard gestures conflicts"
@@ -30,21 +31,23 @@ struct SettingsView: View {
         static let live = "live activity activities lock screen dynamic island timer"
         static let widgets = "widgets home screen"
         static let about = "about version day starts midnight hour install expires reinstall sideloadly"
-        static let all = [actions, folder, shortcuts, notes, sync, laptop, calendar, reminders, share, claude, duet, usage, chat, tutor, recordings, live, widgets, about]
+        static let smarthome = "smart home lights light wipro tuya smart life alexa echo wake-up wake schedule bulb"
+        static let all = [actions, smarthome, folder, shortcuts, notes, sync, laptop, calendar, reminders, share, claude, duet, usage, chat, tutor, recordings, live, widgets, about]
     }
+    /// a section shows when every word typed is among its words; with none matching as written, one typo off (SettingsFind)
     private func shows(_ words: String) -> Bool {
-        let q = find.lowercased().split(separator: " ")
-        return q.allSatisfy { words.contains($0) }
+        guard let i = W.all.firstIndex(of: words) else { return true }
+        return SettingsFind.shown(find, W.all)[i]
     }
 
     var body: some View {
         let s = store.snapshot
         Form {
-            if shows(W.actions) { Section {
-                NavigationLink { ActionsView() } label: { Label("Actions", systemImage: "arrow.uturn.backward.circle") }
-                    .accessibilityIdentifier("settings-actions")
+            if shows(W.smarthome) { Section {
+                NavigationLink { SmartHomeView() } label: { Label("Smart home", systemImage: "lightbulb") }
+                    .accessibilityIdentifier("settings-smarthome")
             } footer: {
-                Text("What you did on any device (a tick, a question's Done or Hard…) and what Claude did, each with Undo.")
+                Text("Your lights on your home Wi-Fi, schedules and the wake-up light, through the G14.")
             } }
 
             if shows(W.folder) { Section {
@@ -99,7 +102,13 @@ struct SettingsView: View {
 
             if shows(W.claude) { ClaudeSettings() }
 
-            if shows(W.duet) { DuetChangesSection() }
+            // What Claude did and your Actions moved out of Settings into History (Dec 10 2026): one line here opens it on Claude
+            if shows(W.duet) || shows(W.actions) { Section {
+                NavigationLink { ActionsView(start: .claude) } label: { Label("What Claude did", systemImage: "clock.arrow.circlepath") }
+                    .accessibilityIdentifier("settings-history")
+            } footer: {
+                Text("Every change a Claude made, beside yours and each Nexus update, is in History (the sidebar; More on the iPhone), each with Undo.")
+            } }
 
             if shows(W.usage) { UsageSettings() }
 

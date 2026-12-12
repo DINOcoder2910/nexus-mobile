@@ -405,13 +405,12 @@ final class BankTests: XCTestCase {
         XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 10), "the question bank didn't open")
         sleep(2)
         solveFromTheList("pad")
-        // Actions (Settings › Actions): the Done and the Hard just pressed, newest first, each with Undo
-        let settings = app.buttons["sidebar-Settings"].firstMatch
-        XCTAssertTrue(settings.waitForExistence(timeout: 20), "no Settings icon at the sidebar's foot")
-        settings.tap()
-        tap("settings-actions", "no Actions in Settings")
+        // History (the sidebar foot's clock): the Done and the Hard just pressed, newest first, each with Undo
+        let history = app.buttons["sidebar-history"].firstMatch
+        XCTAssertTrue(history.waitForExistence(timeout: 20), "no History icon at the sidebar's foot")
+        history.tap()
         let marked = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Marked question 2'")).firstMatch
-        XCTAssertTrue(marked.waitForExistence(timeout: 15), "Actions doesn't list the question's Done and Hard")
+        XCTAssertTrue(marked.waitForExistence(timeout: 15), "History doesn't list the question's Done and Hard")
         sleep(1)
         shot("pad-actions")
     }
@@ -444,7 +443,7 @@ final class BankTests: XCTestCase {
         // the bar says what it did, with Undo (Actions): Undo puts Done back, then Hard again
         let undo = el("toast-undo-action")
         XCTAssertTrue(undo.waitForExistence(timeout: 10), "no Undo on the bar after Hard")
-        shot("\(p)-bank-hard-undo-bar")
+        // press at once: the shot before it used up the bar's 12 s on a slow simulator (train 12 run 9); the bar was shown in train 7
         undo.tap()
         // Undo goes through the core and reloads the list: on a busy CI Mac it came at 9 s (train 9 run 1)
         XCTAssertTrue(waitOn(done, timeout: 20), "Undo didn't put Done back")

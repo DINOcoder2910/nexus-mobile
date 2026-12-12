@@ -19,7 +19,19 @@ struct StudyShelfSections: View {
     @AppStorage("study-alltools") private var kept = false
     @State private var testWhole = true
     private static let testing = ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("-Nexus") }
-    private var whole: Bool { Self.testing ? testWhole : kept }
+    private var whole: Bool { Self.testing ? testWhole : (kept || examOpen) }
+    /// the subject's next paper within 7 days (the backend's `exams`), nil outside an exam week
+    @State private var paper: (date: String, days: Int)?
+    /// In a class's exam week its Study opens with every tool out (the laptop's Shelf.tsx, Roadmap i7bmhnia, Dec 10 2026);
+    /// Fewer tools folds it for that paper only, kept here by subject and the paper's date (the laptop's nexus-study-examfold)
+    @AppStorage("study-examfold") private var foldsRaw = "{}"
+    private var folds: [String: String] { (try? JSONDecoder().decode([String: String].self, from: Data(foldsRaw.utf8))) ?? [:] }
+    private var examOpen: Bool { paper.map { folds[workstreamId] != $0.date } ?? false }
+    private func setFold(_ date: String?) {
+        var f = folds
+        f[workstreamId] = date
+        if let d = try? JSONEncoder().encode(f), let t = String(data: d, encoding: .utf8) { foldsRaw = t }
+    }
 
     private var workstreamId: String { study.workstream.id }
     private var spanish: Bool { SpanishLibrary.shared.workstream(workstreamId) != nil }
@@ -101,7 +113,10 @@ struct StudyShelfSections: View {
         // the launcher (the laptop's Dec 9 Study: Start studying, the pinned tools, Find a tool, All tools)
         Section {
             StartStudyingRow(workstreamId: workstreamId)
-            ForEach(pins, id: \.key) { t in link(t).accessibilityIdentifier("pin-\(t.key)").contextMenu { pinMenu(t.key) } }
+            ForEach(pins, id: \.key) { t in
+                link(t).accessibilityIdentifier("pin-\(t.key)").contextMenu { pinMenu(t.key) }
+                subRows(t)
+            }
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                 TextField("Find a tool", text: $find).textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -111,10 +126,26 @@ struct StudyShelfSections: View {
             if !find.isEmpty && found.isEmpty {
                 Text("No tool here is called that. Go anywhere (⌘K) finds every subject's tools.").font(.nx(.caption)).foregroundStyle(.secondary)
             }
-            Button { if Self.testing { testWhole.toggle() } else { kept.toggle() } } label: {
+            Button {
+                let open = !whole
+                // in an exam week the fold is kept for this paper only; opening again takes it away
+                if let p = paper {
+                    setFold(open ? nil : p.date)
+                    if open && !Self.testing { return }
+                }
+                if Self.testing { testWhole = open } else { kept = open }
+            } label: {
                 Label(whole ? "Fewer tools" : "All tools · \(tools.count)", systemImage: whole ? "chevron.up" : "chevron.down")
             }
             .accessibilityIdentifier("shelf-all")
+            if examOpen, let p = paper {
+                // one element read as its words (a Label's own label is its symbol's name, "Itunes U": train 12 run 3)
+                Label(Self.examWeekLine(p.days), systemImage: "graduationcap")
+                    .font(.nx(.footnote)).foregroundStyle(.secondary)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(Self.examWeekLine(p.days))
+                    .accessibilityIdentifier("shelf-examweek")
+            }
         } header: {
             HStack {
                 SectionTitle(title: "Study")
@@ -126,12 +157,68 @@ struct StudyShelfSections: View {
         .task(id: "\(workstreamId)|\(BankLibrary.shared.version)") {
             mistakes = await MistakesView.read(workstreamId, folder: store.folder)
         }
+        .task(id: "\(workstreamId)|\(store.snapshot.loadedAt)") { paper = await Self.examWeek(workstreamId, folder: store.folder) }
         if whole {
             if learn { group("Learn", "understand it", id: "learn") { learnRows } }
             if practise { group("Practise", "make it stick", id: "practise") { practiseRows } }
             if write { group("Write", "answers, marked", id: "write") { writeRows } }
             group("Exam", "close to the paper", id: "exam") { examRows }
         }
+    }
+
+    /// the subject's next paper in the next 7 days, from the backend's `exams` (as Exams reads it)
+    static func examWeek(_ id: String, folder: URL) async -> (date: String, days: Int)? {
+        let v = try? await Task.detached(priority: .utility) { try SharedBackend.shared.call("exams", [], folder: folder) }.value
+        var row: JSONValue? = nil
+        for x in v?["subjects"]?.array ?? [] where x["id"]?.string == id { row = x }
+        guard let s = row else { return nil }
+        var papers: [JSONValue] = s["exams"]?.array ?? []
+        if let e = s["exam"] { papers.append(e) }
+        var best: (date: String, days: Int)? = nil
+        for e in papers {
+            guard let d = e["date"]?.string, let n = e["days"]?.number else { continue }
+            let days: Int = Int(n)
+            if days < 0 || days > 7 { continue }
+            if let b = best, b.days <= days { continue }
+            best = (d, days)
+        }
+        return best
+    }
+
+    /// "Paper in 3 days: every tool is out until it's over"
+    static func examWeekLine(_ days: Int) -> String {
+        let when: String
+        switch days {
+        case 0: when = "Paper today"
+        case 1: when = "Paper tomorrow"
+        default: when = "Paper in \(days) days"
+        }
+        return "\(when): every tool is out until it's over"
+    }
+
+    /// a pinned tool's own pages, as small rows under its pin (the laptop's links under a pin, Roadmap in3ow3t6): the lab's
+    /// Molecules, VSEPR chart, Enthalpies and Acids and bases; the oral's Speak live, Practice and Listening test
+    @ViewBuilder private func subRows(_ t: Tool) -> some View {
+        switch t.key {
+        case "lab":
+            ForEach(ToolCatalog.tools.filter { ToolCatalog.chemistry.contains($0.name) }, id: \.name) { c in
+                NavigationLink { ChemToolScreen(name: c.name) } label: { sub(c.title) }
+                    .disabled(StudyTools.pageURL(c.name, root: store.folder) == nil)
+                    .accessibilityIdentifier("pinsub-lab-\(c.name)")
+            }
+        case "oral":
+            NavigationLink { OralLivePage(workstreamId: workstreamId) } label: { sub("Speak live") }.accessibilityIdentifier("pinsub-oral-live")
+            NavigationLink { OralPracticePage(workstreamId: workstreamId) } label: { sub("Practice an oral") }.accessibilityIdentifier("pinsub-oral-practice")
+            NavigationLink { OralListeningTest(workstreamId: workstreamId) } label: { sub("Listening test") }.accessibilityIdentifier("pinsub-oral-test")
+        case "english":
+            NavigationLink { EnglishHome(workstreamId: workstreamId, start: .map) } label: { sub("Map") }.accessibilityIdentifier("pinsub-english-map")
+        default:
+            EmptyView()
+        }
+    }
+
+    private func sub(_ title: String) -> some View {
+        Text(title).font(.nx(.subheadline)).foregroundStyle(Theme.accent).padding(.leading, 36)
     }
 
     private func pin(_ t: Tool, on: Bool) {

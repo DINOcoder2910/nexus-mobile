@@ -29,6 +29,11 @@ struct DropView: View {
     @State private var taskText = ""
     /// Keep in your Brain shows when this device's core has the Brain (one older than the laptop's doesn't)
     @State private var canBrain = false
+    /// Question bank…: the photos sent together (a paper's pages and its markscheme) and who they are from, for Claude
+    @State private var banking: [DropRow]?
+    @State private var bankNote = ""
+    /// shows when this device's core has papers from photos (nexus paperphotos.rs)
+    @State private var canBank = false
 
     private var dropURL: URL { store.folder.appendingPathComponent(DropFolder.folder, isDirectory: true) }
 
@@ -85,6 +90,17 @@ struct DropView: View {
         .task {
             let folder = store.folder
             canBrain = await Task.detached(priority: .utility) { SharedBackend.shared.knows("brainCapture", folder: folder) }.value
+            canBank = await Task.detached(priority: .utility) { SharedBackend.shared.knows("paperPhotosAdd", folder: folder) }.value
+        }
+        .alert(banking.map { $0.count == 1 ? "Put this photo in the question bank" : "Put these \($0.count) photos in the question bank" } ?? "",
+               isPresented: Binding(get: { banking != nil }, set: { if !$0 { banking = nil } })) {
+            TextField("Who they're from, which subject", text: $bankNote)
+                .accessibilityIdentifier("drop-bank-note")
+            Button("Sort them") { if let b = banking { toBank(b, bankNote) } }
+                .accessibilityIdentifier("drop-bank-go")
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Claude puts the pages together into papers and markschemes and files each paper's questions. Running now shows how far it got.")
         }
         .alert("Make a task from this file", isPresented: Binding(get: { makingTask != nil }, set: { if !$0 { makingTask = nil } })) {
             TextField("What to do", text: $taskText)
@@ -144,6 +160,14 @@ struct DropView: View {
             if canBrain {
                 Button { keepInBrain(i) } label: { Label("Keep in your Brain", systemImage: "bookmark") }
                     .accessibilityIdentifier("drop-brain")
+            }
+            // a paper's photos (and its markscheme's) into the subject's question bank, as the laptop's Drop
+            if canBank && i.isPaperPhoto {
+                let pics = sentWith(i)
+                Button { bankNote = "from my school teacher"; banking = pics } label: {
+                    Label(pics.count > 1 ? "Question bank (\(pics.count) photos)…" : "Question bank…", systemImage: "graduationcap")
+                }
+                .accessibilityIdentifier("drop-bank")
             }
         }
         Menu {
@@ -225,7 +249,10 @@ struct DropView: View {
                 sync.wake(touched: touched)
                 let title = made["title"]?.string ?? text
                 let place = made["label"]?.string ?? "the Inbox"
-                store.toast = .init(message: "Made “\(title)” in \(place), with \(name)")
+                // where it went, Open, Undo: the task out again and the file back into Drop
+                let back: String = to
+                Added.task(store, id: id, title: title, place: place, words: "Made “\(title)” in \(place), with \(name)",
+                           undoAlso: { moveBack(back, i) }, after: { reload() })
             } catch {
                 store.problem = (error as? SharedBackend.Failure)?.description ?? error.localizedDescription
             }
@@ -250,6 +277,47 @@ struct DropView: View {
                 store.toast = .init(message: "Kept “\(kept["title"]?.string ?? i.name)” in your Brain")
             } catch {
                 moveBack(to, i)
+                store.problem = (error as? SharedBackend.Failure)?.description ?? error.localizedDescription
+            }
+            reload()
+        }
+    }
+
+    /// The photos sent with this one: pictures from the same device that came within 15 minutes of it (PaperJob.sentWith).
+    private func sentWith(_ i: DropRow) -> [DropRow] {
+        PaperJob.sentWith(i, items, path: \.rel, from: { $0.record?.from ?? ($0.record?.here == true ? "here" : "") }, at: \.at, isImage: \.isPaperPhoto)
+    }
+
+    /// Question bank…, as the laptop's Drop: the photos move out of Drop into a job (Capture/papers/<id>/) that the computer
+    /// reading on its own sorts; Running now shows how far it got. Undo puts them back while nobody has started on them.
+    private func toBank(_ pics: [DropRow], _ note: String) {
+        let folder = store.folder
+        let paths: [JSONValue] = pics.map { .string($0.rel) }
+        let words = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        Task {
+            do {
+                let r = try await Task.detached(priority: .userInitiated) {
+                    try SharedBackend.shared.call("paperPhotosAdd", [("paths", .array(paths)), ("move", .bool(true)), ("note", .string(words))], folder: folder)
+                }.value
+                store.didWrite(listChanged: true, touched: pics.map(\.rel))
+                sync.wake(touched: nil)
+                await PaperJobsWatch.refresh(folder)
+                var toast = NexusStore.Toast(message: "\(pics.count == 1 ? "1 photo" : "\(pics.count) photos") for \(r["where"]?.string ?? "the question bank"): Claude sorts them (Running now shows how far)")
+                if let id = r["id"]?.string {
+                    toast.action = .init(label: "Undo", testId: "toast-bank-undo") {
+                        Task {
+                            do {
+                                _ = try await Task.detached { try SharedBackend.shared.call("paperPhotosCancel", [("id", .string(id))], folder: folder) }.value
+                            } catch { store.problem = (error as? SharedBackend.Failure)?.description ?? error.localizedDescription }
+                            store.didWrite(listChanged: true)
+                            sync.wake(touched: nil)
+                            await PaperJobsWatch.refresh(folder)
+                            reload()
+                        }
+                    }
+                }
+                store.toast = toast
+            } catch {
                 store.problem = (error as? SharedBackend.Failure)?.description ?? error.localizedDescription
             }
             reload()
@@ -455,6 +523,8 @@ struct DropRow: Identifiable, Equatable {
     var isFolder: Bool { entry.isFolder }
     var isBoard: Bool { entry.isBoard }
     var isImage: Bool { ["jpg", "jpeg", "png", "heic", "heif", "gif", "webp", "tif", "tiff", "bmp"].contains(entry.ext) }
+    /// a photo the question bank can take (its PDF is made of JPEGs and PNGs; Drop's own photos are JPEGs)
+    var isPaperPhoto: Bool { !isFolder && ["jpg", "jpeg", "png"].contains(entry.ext) }
 
     /// "From Duo", "Sent from here", or "In Drop" (put there by hand, no record).
     var who: String {
@@ -485,7 +555,7 @@ struct DropRow: Identifiable, Equatable {
 }
 
 /// A row: a picture's thumbnail or the file's symbol, its name, who sent it and when, its size.
-private struct DropRowView: View {
+struct DropRowView: View {
     let row: DropRow
     let isNew: Bool
     @State private var thumb: UIImage?

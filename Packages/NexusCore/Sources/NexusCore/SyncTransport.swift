@@ -13,17 +13,35 @@ public struct HubHello: Codable, Equatable, Sendable {
     public var seq: Int
     /// What the hub can do beyond protocol 1 (the Rust hub's `v2`, docs/sync.md "The Rust hub"); nil from the Node hub.
     public var v2: HubV2?
+    /// The devices that have synced, with when each was last heard from (the sync view's other devices).
+    public var devices: [HubDevice] = []
+
+    /// The newest iPad and iPhone build the hub keeps for Sideloadly (nexus ipafetch.js: `ipa.build`, a commit), nil when none.
+    public var newestBuild: String?
 
     enum CodingKeys: String, CodingKey {
-        case hub, protocolVersion = "protocol", folderId, seq, v2
+        case hub, protocolVersion = "protocol", folderId, seq, v2, devices, ipa
     }
+    private struct Ipa: Codable { var build: String? }
 
-    public init(hub: String, protocolVersion: Int, folderId: String, seq: Int, v2: HubV2? = nil) {
+    public init(hub: String, protocolVersion: Int, folderId: String, seq: Int, v2: HubV2? = nil, newestBuild: String? = nil) {
         self.hub = hub
         self.protocolVersion = protocolVersion
         self.folderId = folderId
         self.seq = seq
         self.v2 = v2
+        self.newestBuild = newestBuild
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(hub, forKey: .hub)
+        try c.encode(protocolVersion, forKey: .protocolVersion)
+        try c.encode(folderId, forKey: .folderId)
+        try c.encode(seq, forKey: .seq)
+        try c.encodeIfPresent(v2, forKey: .v2)
+        try c.encode(devices, forKey: .devices)
+        if let b = newestBuild { try c.encode(Ipa(build: b), forKey: .ipa) }
     }
 
     public init(from decoder: Decoder) throws {
@@ -33,10 +51,22 @@ public struct HubHello: Codable, Equatable, Sendable {
         folderId = try c.decode(String.self, forKey: .folderId)
         seq = try c.decode(Int.self, forKey: .seq)
         v2 = try? c.decodeIfPresent(HubV2.self, forKey: .v2) // a v2 this app can't read is no v2: protocol 1 still works
+        devices = (try? c.decodeIfPresent([HubDevice].self, forKey: .devices)) ?? []
+        newestBuild = ((try? c.decodeIfPresent(Ipa.self, forKey: .ipa)) ?? nil)?.build.flatMap { $0.isEmpty ? nil : $0 }
     }
 
     /// The v2 features this hub has (`ops`, `feed`, `ifhash`, `backup`, `activity`).
     public var features: Set<String> { Set(v2?.features ?? []) }
+}
+
+/// One device in `hello.devices`: its name on the hub and when it last synced (ISO 8601).
+public struct HubDevice: Codable, Equatable, Sendable {
+    public var name: String
+    public var lastSeen: String?
+    public init(name: String, lastSeen: String? = nil) {
+        self.name = name
+        self.lastSeen = lastSeen
+    }
 }
 
 /// `hello.v2`: the Rust hub's additions. `features` names them; `hub` says which hub it is.
@@ -252,6 +282,14 @@ public extension SyncTransport {
     }
 }
 
+/// Hands a file's URLSession task to the sync view's tracker as it is made (`urlSession(_:didCreateTask:)`), so the view can read
+/// its bytes sent or received when it looks; nothing is called per chunk.
+final class SyncTaskWatcher: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    let made: @Sendable (URLSessionTask) -> Void
+    init(_ made: @escaping @Sendable (URLSessionTask) -> Void) { self.made = made }
+    func urlSession(_ session: URLSession, didCreateTask task: URLSessionTask) { made(task) }
+}
+
 /// The real hub over HTTP (plain HTTP over Tailscale or the home network).
 public final class HTTPSyncTransport: SyncTransport {
     public let base: URL
@@ -261,13 +299,30 @@ public final class HTTPSyncTransport: SyncTransport {
     /// What this app tells the hub on every request (`X-Nexus-App`, docs/sync.md "When one app is behind"):
     /// `app=nexus-mobile; build=<commit>; features=<board features it knows>`.
     let appInfo: String
+    /// The sync view's tracker (SyncTransfers): told each file's task as it starts, so the view can read how far along it is.
+    let transfers: SyncTransfers?
 
-    public init(base: URL, token: String, device: String, session: URLSession = .shared, appInfo: String = "") {
+    public init(base: URL, token: String, device: String, session: URLSession = .shared, appInfo: String = "", transfers: SyncTransfers? = nil) {
         self.base = base
         self.token = token
         self.device = device
         self.session = session
         self.appInfo = appInfo
+        self.transfers = transfers
+    }
+
+    /// A file's upload (sending) or download: its task handed to the tracker as it is made; nil without a tracker.
+    func watcher(sending: Bool) -> SyncTaskWatcher? {
+        guard let transfers else { return nil }
+        return SyncTaskWatcher { task in
+            let reader: @Sendable () -> Int64
+            if sending {
+                reader = { task.countOfBytesSent }
+            } else {
+                reader = { task.countOfBytesReceived }
+            }
+            transfers.watch(reader)
+        }
     }
 
     /// The `X-Nexus-App` value for this app.
@@ -326,13 +381,13 @@ public final class HTTPSyncTransport: SyncTransport {
         }
     }
 
-    func send(_ r: URLRequest, body: SyncBody? = nil) async throws -> Data {
+    func send(_ r: URLRequest, body: SyncBody? = nil, watch: SyncTaskWatcher? = nil) async throws -> Data {
         do {
             let result: (Data, URLResponse)
             switch body {
             case nil: result = try await session.data(for: r)
-            case .data(let d)?: result = try await session.upload(for: r, from: d)
-            case .file(let u)?: result = try await session.upload(for: r, fromFile: u)
+            case .data(let d)?: result = try await session.upload(for: r, from: d, delegate: watch)
+            case .file(let u)?: result = try await session.upload(for: r, fromFile: u, delegate: watch)
             }
             guard let http = result.1 as? HTTPURLResponse else { throw SyncError.badReply }
             try Self.check(http.statusCode, result.0)
@@ -367,7 +422,7 @@ public final class HTTPSyncTransport: SyncTransport {
     public func download(path: String, to destination: URL) async throws -> String? {
         let r = try request("file", [("path", path)], timeout: 120)
         do {
-            let (tmp, resp) = try await session.download(for: r)
+            let (tmp, resp) = try await session.download(for: r, delegate: watcher(sending: false))
             defer { try? FileManager.default.removeItem(at: tmp) }
             guard let http = resp as? HTTPURLResponse else { throw SyncError.badReply }
             if !(200..<300).contains(http.statusCode) {
@@ -389,7 +444,7 @@ public final class HTTPSyncTransport: SyncTransport {
         r.setValue(hash, forHTTPHeaderField: "X-Nexus-Hash")
         if let op { r.setValue(op, forHTTPHeaderField: "X-Nexus-Op") }
         r.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
-        return try decode(PutResult.self, try await send(r, body: body))
+        return try decode(PutResult.self, try await send(r, body: body, watch: watcher(sending: true)))
     }
 
     // MARK: presence (docs/sync.md "Presence"): where this iPad is working, and where the other devices are

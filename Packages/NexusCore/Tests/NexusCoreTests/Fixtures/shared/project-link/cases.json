@@ -1,0 +1,12 @@
+{
+  "_doc": "The link prompt (prompt.txt beside this file): what he pastes into a side project's own Claude project to link it with Nexus. `prompt`: the project's name (trimmed) takes every <NAME>; `url`: where a linked project's Claude lives; `newProject`: where a new Claude Code project is made. The laptop's backend (projects.rs link_prompt, include_str! of prompt.txt) and NexusCore Projects.linkPrompt (its own copy of the words) give these answers.",
+  "newProject": "https://claude.ai/code/projects/browse",
+  "prompt": [
+    { "name": "paper_sorter", "as": "paper_sorter" },
+    { "name": "  Bed alarm \n", "as": "Bed alarm" }
+  ],
+  "url": [
+    { "id": "chan_01UFegjjtnBG9v7F7S9nZApE", "expect": "https://claude.ai/code/project/chan_01UFegjjtnBG9v7F7S9nZApE" },
+    { "id": "0b7f6c5e-1a2b-4c3d-9e8f-0123456789ab", "expect": "https://claude.ai/project/0b7f6c5e-1a2b-4c3d-9e8f-0123456789ab" }
+  ]
+}

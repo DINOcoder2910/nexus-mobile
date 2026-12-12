@@ -23,12 +23,13 @@ final class PlanHelpersPadTests: XCTestCase {
 
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
 
-    func launch() {
+    func launch(_ args: [String] = []) {
         app = XCUIApplication()
+        app.launchArguments = args
         app.launch()
-        // a cold simulator can drop the first tap (docs/ci-lessons.md, Nov 22)
+        // a cold simulator can drop the first tap (docs/ci-lessons.md, Nov 22); a hook makes the sample itself
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 20) {
+        if sample.waitForExistence(timeout: args.isEmpty ? 20 : 5) {
             sample.tap()
             if sample.waitForExistence(timeout: 3) { sample.tap() }
         }
@@ -71,7 +72,8 @@ final class PlanHelpersPadTests: XCTestCase {
     }
 
     func testInboxFromAndAge() {
-        launch()
+        // the sample's mail slip back in the Inbox: an earlier class on this simulator may have filed it (docs/ci-lessons.md, Dec 11)
+        launch(["-NexusTestInboxSlip"])
         let row = app.staticTexts["Inbox"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 20), "the sidebar isn't up")
         row.tap()

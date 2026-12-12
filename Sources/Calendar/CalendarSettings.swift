@@ -12,6 +12,7 @@ struct CalendarSettings: View {
             if cal.canRead {
                 Toggle("Events on Today and the Planner", isOn: Binding(get: { cal.eventsOnPlan }, set: { cal.eventsOnPlan = $0 }))
                 Toggle("Tasks and deadlines on the Calendar", isOn: Binding(get: { cal.showTasks }, set: { cal.showTasks = $0 }))
+                NewEventsTo()
                 if cal.calendars.isEmpty {
                     Text("No calendars on this \(Device.name) yet.").foregroundStyle(.secondary)
                 }
@@ -48,5 +49,28 @@ struct CalendarSettings: View {
         } footer: {
             Text("Nexus shows the calendars this \(Device.name) already has, and edits them with the system's event sheets. To add your Google calendar or the school's Microsoft 365 one, open the Settings app › Calendar › Accounts (on iOS 18 and later: Apps › Calendar › Calendar Accounts) › Add Account. If the school blocks that, publish your calendar in Outlook on the web and add its ICS link there as a Subscribed Calendar (read only). Events stay in the calendars; nothing is written to the data folder. Study blocks the laptop copies to your calendar are left out here, since their tasks show already.")
         }
+    }
+}
+
+/// Settings › Calendars › New events go to: Automatic (his Google calendar, the one the laptop adds to, so an event made here shows
+/// there too) or a calendar he picks, and a line saying where they go now, warning when the laptop won't see them.
+private struct NewEventsTo: View {
+    @Environment(CalendarStore.self) private var cal
+
+    var body: some View {
+        let choice: CalendarPick.Choice? = cal.newEventChoice
+        let target: EKCalendar? = cal.newEventCalendar
+        let name: String = target?.title ?? ""
+        Picker("New events go to", selection: Binding(get: { cal.newEventsPick ?? "" }, set: { cal.newEventsPick = $0.isEmpty ? nil : $0 })) {
+            Text("Automatic").tag("")
+            ForEach(cal.writableCalendars, id: \.calendarIdentifier) { c in
+                Text("\(c.title) · \(c.source?.title ?? "")").tag(c.calendarIdentifier)
+            }
+        }
+        .accessibilityIdentifier("cal-new-events-to")
+        Text(CalendarPick.note(choice, title: name, device: Device.name))
+            .font(.nx(.caption))
+            .foregroundStyle(choice?.why == .deviceDefault ? Color.orange : Color.secondary)
+            .accessibilityIdentifier("cal-new-events-note")
     }
 }

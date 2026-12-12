@@ -142,10 +142,12 @@ struct SubjectPage: View {
     private func overview(_ w: Workstream) -> some View {
         ScrollView {
             if size == .regular {
+                // a project's page fills the width (Dec 11 2026): where it stands and its log on the left, how it's moving, its
+                // questions and messages on the right, above the notebooks and decisions (the laptop's project page does the same)
                 HStack(alignment: .top, spacing: 24) {
-                    VStack(alignment: .leading, spacing: 24) { project(w); nextUp(w); studyCard(w); spanishCard(w) }
+                    VStack(alignment: .leading, spacing: 24) { project(w, .main); nextUp(w); studyCard(w); spanishCard(w) }
                         .frame(maxWidth: .infinity, alignment: .topLeading)
-                    VStack(alignment: .leading, spacing: 24) { notebooksCard(w); people(w); DecisionsCard(workstream: w, actions: wsActions); filesCard(w); sitesCard(w) }
+                    VStack(alignment: .leading, spacing: 24) { project(w, .side); notebooksCard(w); people(w); DecisionsCard(workstream: w, actions: wsActions); filesCard(w); sitesCard(w) }
                         .frame(maxWidth: .infinity, alignment: .topLeading)
                 }
                 .padding(.horizontal, 28)
@@ -162,8 +164,8 @@ struct SubjectPage: View {
 
     /// A side project's stage, questions for you and log (the laptop's subject page shows them for a project).
     @ViewBuilder
-    private func project(_ w: Workstream) -> some View {
-        if w.kind == "project" { ProjectPart(workstream: w) }
+    private func project(_ w: Workstream, _ part: ProjectPart.Part = .all) -> some View {
+        if w.kind == "project" { ProjectPart(workstream: w, part: part) }
     }
 
     /// A person's card (where things stand: last contact, what they owe you, your Brain's notes) and their sessions (the laptop's

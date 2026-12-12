@@ -92,7 +92,18 @@ final class IdeasModel {
     // MARK: the edits
 
     var now: String { Ideas.stamp() }
+    /// one line on the end of the file through the shared backend (Added.swift: never the list written whole, so a Roadmap change
+    /// from another device can't clash with it), then where it went with Undo; the whole write only when there is no file yet
+    /// (the old To-do list carried over) or the backend here can't add it
     func add(_ text: String) -> Bool {
+        guard loaded, let store else { return false }
+        if let error { store.problem = error; return false }
+        if written != nil, let x = try? Added.line(text, store: store) {
+            load()
+            Added.idea(store, id: x.id, text: x.text) { [weak self] in self?.load() }
+            autoSort()
+            return true
+        }
         let next = Ideas.add(items, text, today: today, now: now, from: Device.name)
         guard next != items else { return false }
         save(next, message: nil)
@@ -208,8 +219,9 @@ final class IdeasModel {
     }
 
     /// -NexusTestRoadmap: Roadmap's asks as the laptop and the threads write them (one waiting on him, one built, one nobody has,
-    /// one being built, a later whose day came, a later still to come, one shipped)
+    /// one being built, a later whose day came, a later still to come, one shipped; with -NexusTestSuggest also two suggestions from the daily run)
     static let roadmapSeed = ProcessInfo.processInfo.arguments.contains("-NexusTestRoadmap")
+    static let suggestSeed = ProcessInfo.processInfo.arguments.contains("-NexusTestSuggest")
     static func roadmapAsks(_ today: String) -> [Idea] {
         func ask(_ id: String, _ title: String, _ keys: [(String, String)], done: String? = nil) -> Idea {
             var x = Idea(id: id, text: title); x.title = title; x.topic = "Nexus"; x.kind = "nexus"; x.added = "2026-12-05"; x.from = "Claude Duet"; x.done = done
@@ -219,11 +231,14 @@ final class IdeasModel {
         return [
             ask("rq1", "Homework radar on the iPad", [("status", "waiting"), ("owner", "Perfect Mail and WhatsApp in Nexus"), ("waits", "Should WhatsApp sheets go in the subject's Sheets too?")]),
             ask("rq2", "Phone as a remote for the laptop", [("status", "asked"), ("next", "Pick it up in the next round")]),
-            ask("rq3", "Wake word and talking over the answer", [("status", "built"), ("owner", "Add Talk to Claude extras"), ("next", "In the next combined ship"), ("branch", "claude/project-thread-8nxob0")]),
+            ask("rq3", "Wake word and talking over the answer", [("status", "built"), ("owner", "Add Talk to Claude extras"), ("next", "In the ship queue: run 1 of 2, lands about today 6:20 PM if its tests pass"), ("branch", "claude/project-thread-8nxob0")]),
             ask("rq4", "Roadmap on iPad and iPhone", [("status", "building"), ("owner", "Build the unstarted Roadmap asks"), ("next", "Screenshots from the iPad train")]),
             ask("rq5", "University bridge courses", [("status", "later"), ("due", "2000-01-01")]),
             ask("rq6", "CAD app to replace Fusion 360", [("status", "later"), ("due", "2999-01-01")]),
             ask("rq7", "Project messages become asks", [("status", "shipped")], done: today),
-        ]
+        ] + (suggestSeed ? [
+            ask("sg1", "Build the iPad half in the same thread", [("status", "suggested"), ("why", "Dec 9-10: two iPad halves were missed until he asked"), ("rule", "memory")]),
+            ask("sg2", "Open Today from what it showed last", [("status", "suggested"), ("why", "Performance: Today's p95 was 900 ms against a 300 ms budget")]),
+        ] : []) + (TidyView.seed ? [ask("rq8", "A phone as a remote for the laptop", [("status", "asked")])] : [])
     }
 }

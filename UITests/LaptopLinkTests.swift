@@ -42,12 +42,12 @@ class LaptopLinkTests: XCTestCase {
 
     func openSettings() {
         if Self.forPhone {
-            let more = app.tabBars.buttons["More"]
-            XCTAssertTrue(more.waitForExistence(timeout: 20), "no More tab")
+            let more = app.tabBars.buttons["Go"]
+            XCTAssertTrue(more.waitForExistence(timeout: 20), "no Go tab")
             more.tap()
             let row = app.buttons["Settings"].firstMatch
             var n = 0
-            while !(row.exists && row.isHittable) && n < 8 { app.collectionViews.firstMatch.swipeUp(); n += 1 }
+            while !(row.exists && row.isHittable) && n < 8 { (app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app as XCUIElement).swipeUp(); n += 1 }
             row.tap()
         } else {
             let settings = app.buttons["sidebar-Settings"].firstMatch
@@ -104,7 +104,12 @@ class LaptopLinkTests: XCTestCase {
         reveal(next)
         XCTAssertTrue(next.waitForExistence(timeout: 10), "no Laptop remote")
         next.tap()
-        // the remote says what it did under its own keys: the Laptop section's note is scrolled away (and not built) by now
+        // the remote says what it did under its own keys: the Laptop section's note is scrolled away (and not built) by now.
+        // The keys were only just revealed, so their note sits below the screen, where a List builds no row (train 12 run 9):
+        // bring it up
+        sleep(1)
+        var lift = 0
+        while !shown(el("laptop-remote-note")) && lift < 4 { app.swipeUp(velocity: .slow); lift += 1 }
         waitNote("Sent to Duo", "the remote's Next wasn't sent", id: "laptop-remote-note")
         shot("remote-\(mode)")
         app.terminate()

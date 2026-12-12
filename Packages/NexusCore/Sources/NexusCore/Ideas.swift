@@ -268,6 +268,64 @@ public enum Ideas {
 
     public struct CaptureKind: Equatable, Sendable { public var kind: String; public var text: String; public var said: Bool }
 
+    // MARK: Capture to a project (the laptop's ideas.js captureProject; shared cases dev/shared/capture-project)
+
+    public struct CaptureProject: Equatable, Sendable {
+        public var project: String?
+        public var ask: Bool
+        public init(project: String?, ask: Bool) { self.project = project; self.ask = ask }
+    }
+
+    /// An idea or a Keep whose words name one of the projects goes to that project's log; one about a talk, a meeting, a
+    /// conversation or "the project" that names none (or two equally) asks which. Words compare lowercased without accents or
+    /// punctuation ("paper_binder" = "paper binder" = "paperbinder"); a name in capitals ("SAT") only as typed, so "I sat with" is
+    /// no match; the longest name that matches wins. `projects`: (id, name) of the open ones.
+    public static func captureProject(_ text: String, projects: [(id: String, name: String)]) -> CaptureProject {
+        let low = words(text, lower: true), cased = words(text, lower: false)
+        guard !low.isEmpty else { return CaptureProject(project: nil, ask: false) }
+        var best: (id: String, size: Int)?
+        var tie = false
+        for p in projects where !p.id.isEmpty {
+            let caps = p.name.contains(where: { $0.isUppercase }) && !p.name.contains(where: { $0.isLowercase })
+            let n = words(p.name, lower: !caps)
+            guard !n.isEmpty else { continue }
+            let hay = caps ? cased : low
+            guard runs(hay, n) || (n.count > 1 && hay.contains(n.joined())) else { continue }
+            let size = n.joined(separator: " ").count
+            if best == nil || size > best!.size { best = (p.id, size); tie = false } else if size == best!.size && p.id != best!.id { tie = true }
+        }
+        if let b = best, !tie { return CaptureProject(project: b.id, ask: false) }
+        return CaptureProject(project: nil, ask: tie || talksAbout(text))
+    }
+
+    /// The words are about a talk, a meeting, a conversation or a project ("the convo I had w my friend", "talked to Sumit sir").
+    public static func talksAbout(_ text: String) -> Bool {
+        let w = words(text, lower: true)
+        for (i, x) in w.enumerated() {
+            if talkOne.contains(x) { return true }
+            guard i > 0 else { continue }
+            if talkVerb.contains(w[i - 1]) && talkWith.contains(x) { return true }
+            if talkThe.contains(w[i - 1]) && talkNoun.contains(x) { return true }
+        }
+        return false
+    }
+    private static let talkOne: Set<String> = ["convo", "convos", "conversation", "conversations", "discussion", "discussed", "brainstorm", "brainstormed", "project"]
+    private static let talkVerb: Set<String> = ["talk", "talked", "chat", "chatted", "spoke", "speaking", "met", "meeting", "call", "called"]
+    private static let talkWith: Set<String> = ["with", "w", "to"]
+    private static let talkThe: Set<String> = ["the", "a", "our", "my", "that"]
+    private static let talkNoun: Set<String> = ["talk", "chat", "call", "meeting"]
+    /// the letters-and-digits words, accents off, lowercased unless asked not to
+    private static func words(_ s: String, lower: Bool) -> [String] {
+        let f = s.folding(options: [.diacriticInsensitive], locale: nil)
+        return (lower ? f.lowercased() : f).split(whereSeparator: { !($0.isLetter || $0.isNumber) }).map(String.init)
+    }
+    /// `needle` appears in `hay` as a run of whole words
+    private static func runs(_ hay: [String], _ needle: [String]) -> Bool {
+        guard !needle.isEmpty, needle.count <= hay.count else { return false }
+        for i in 0...(hay.count - needle.count) where Array(hay[i..<(i + needle.count)]) == needle { return true }
+        return false
+    }
+
     /// A leading "idea:" / "💡" or "task:" / "todo:" says which and is taken off; else a line with a date, time, plan or estimate
     /// (hasFacts) is a task, one that reads like a thought ("what if…", "maybe…", a question) an idea, and anything else a task.
     public static func captureKind(_ text: String, hasFacts: Bool) -> CaptureKind {

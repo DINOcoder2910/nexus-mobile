@@ -48,8 +48,8 @@ class ChecklistLookTests: XCTestCase {
 
     func openTasks() {
         if phone {
-            let more = app.tabBars.buttons["More"]
-            XCTAssertTrue(more.waitForExistence(timeout: 15), "no More tab")
+            let more = app.tabBars.buttons["Go"]
+            XCTAssertTrue(more.waitForExistence(timeout: 15), "no Go tab")
             more.tap()
             let row = app.buttons["Tasks"].firstMatch
             var tries = 0
@@ -60,7 +60,12 @@ class ChecklistLookTests: XCTestCase {
             XCTAssertTrue(row.waitForExistence(timeout: 20), "the sidebar isn't up")
             row.tap()
         }
-        XCTAssertTrue(el("tasks").waitForExistence(timeout: 15), "the Tasks screen isn't up")
+        // a busy Mac can drop the tap (train 12 run 4, JoinUpPad too): press Tasks once more
+        if !el("tasks").waitForExistence(timeout: 12) {
+            let again = el("sidebar-Tasks")
+            if again.exists { again.tap() } else { app.staticTexts["Tasks"].firstMatch.tap() }
+        }
+        XCTAssertTrue(el("tasks").waitForExistence(timeout: 20), "the Tasks screen isn't up")
         sleep(1)
     }
 

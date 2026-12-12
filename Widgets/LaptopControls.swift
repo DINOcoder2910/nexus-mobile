@@ -6,7 +6,7 @@ import WidgetKit
 // Paste from laptop and Ring my laptop. In the Live Activity's extension, so no app ID of their own; each opens Nexus for a
 // moment, where the app does the work (Sources/Intents/LaptopIntents.swift, Sources/Sync/DeviceLinkService.swift).
 
-/// Capture: Nexus opens on the Capture sheet (a task or an idea, a photo); what it adds syncs through the hub like any file.
+/// Capture: Nexus opens on the one Capture box (Claude sorts it); what it adds syncs through the hub like any file.
 @available(iOS 18.0, *)
 struct CaptureControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
@@ -56,5 +56,19 @@ struct RingLaptopControl: ControlWidget {
         }
         .displayName("Ring my laptop")
         .description("Rings your laptop until you press Stop there.")
+    }
+}
+
+/// Go: Nexus opens on its launch grid (Control Center, the Lock Screen, the Action button).
+@available(iOS 18.0, *)
+struct GoControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "app.nexus.mobile.control.go") {
+            ControlWidgetButton(action: OpenGoIntent()) {
+                Label("Nexus Go", systemImage: "square.grid.2x2")
+            }
+        }
+        .displayName("Nexus Go")
+        .description("Opens Nexus on Go: capture, a task, say it, find, and every place.")
     }
 }

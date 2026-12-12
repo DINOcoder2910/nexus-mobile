@@ -290,6 +290,32 @@ class SyncTests: XCTestCase {
         XCTAssertNil(s.bases["old/deep/c.md"])
     }
 
+    /// The sync view's tracker (SyncTransfers): what went up and came down, from which device, how big, counted today.
+    func testTheSyncViewListsWhatMoved() async throws {
+        let c = try await agreed()
+        try put("notes/new.md", "new\n")
+        hub.write("x/y/new.md", "made on the laptop\n")
+        hub.remove("old/deep/c.md")
+        c.transfers.setDay("2026-12-10")
+        _ = synced(try await c.cycle())
+        let v = c.transfers.snapshot(at: SyncTransfers.now())
+        XCTAssertEqual(v.left.files, 0, "nothing left on the way after a cycle")
+        let up = v.recent.first { $0.dir == "out" && $0.path == "notes/new.md" }
+        XCTAssertEqual(up?.state, "done")
+        XCTAssertEqual(up?.size, 4)
+        let down = v.recent.first { $0.dir == "in" && $0.path == "x/y/new.md" }
+        XCTAssertEqual(down?.peer, "Laptop", "who changed it, from the hub's changes")
+        XCTAssertEqual(down?.size, 19)
+        XCTAssertEqual(down?.state, "done")
+        let gone = v.recent.first { $0.dir == "in" && $0.path == "old/deep/c.md" }
+        XCTAssertEqual(gone?.kind, "delete")
+        XCTAssertEqual(v.today.outgoing, SyncSide(files: 1, bytes: 4))
+        XCTAssertEqual(v.today.incoming.files, 2)
+        // kept between runs
+        let again = SyncTransfers(saved: c.transfers.saved())
+        XCTAssertEqual(again.snapshot(at: SyncTransfers.now()).recent.first?.path, v.recent.first?.path)
+    }
+
     func testAFileChangedHereDuringADownloadIsNotOverwritten() async throws {
         let c = try await agreed()
         hub.write("notes/a.md", "A, edited on the laptop\n")

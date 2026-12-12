@@ -18,8 +18,10 @@ public enum Projects {
         public var nextDue: String?
         /// who works on it (`team:`, the engineering notebook's team): a project with a team keeps a notebook from its first entry
         public var team: String?
-        public init(stage: String? = nil, goal: String? = nil, next: String? = nil, nextDue: String? = nil, team: String? = nil) {
-            self.stage = stage; self.goal = goal; self.next = next; self.nextDue = nextDue; self.team = team
+        /// its own Claude project's id (`claude_project:`: a Claude Code project's `chan_…`, or a chat project's UUID), once linked
+        public var claudeProject: String?
+        public init(stage: String? = nil, goal: String? = nil, next: String? = nil, nextDue: String? = nil, team: String? = nil, claudeProject: String? = nil) {
+            self.stage = stage; self.goal = goal; self.next = next; self.nextDue = nextDue; self.team = team; self.claudeProject = claudeProject
         }
     }
 
@@ -44,7 +46,7 @@ public enum Projects {
             let s = (v.string ?? v.number.map(JSONValue.format) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             return s.isEmpty ? nil : s
         }
-        return Standing(stage: get("stage"), goal: get("goal"), next: get("next"), nextDue: get("next_due"), team: get("team"))
+        return Standing(stage: get("stage"), goal: get("goal"), next: get("next"), nextDue: get("next_due"), team: get("team"), claudeProject: get("claude_project"))
     }
 
     /// A dated note's day and title from its file name ("2026-12-04 Feeder test.md"), nil for any other file.
@@ -78,6 +80,29 @@ public enum Projects {
     public static func kindName(_ kind: String) -> String {
         if kind == "notebook" { return "Engineering notebook" }
         return "\(kind.prefix(1).uppercased())\(kind.dropFirst())"
+    }
+
+    /// How a project is moving (the laptop's Project.tsx ProjectPulse, Dec 11 2026): its log entries a week over the last `count`
+    /// weeks, oldest first, the week ending today last. An entry dated after today or before the first week is left out.
+    public static func weeks(_ log: [LogEntry], today: String, count: Int = 8) -> [Int] {
+        var out = Array(repeating: 0, count: count)
+        for l in log where Days.isIso(l.date) {
+            let days = Days.between(l.date, today)
+            let w = days / 7
+            if days >= 0 && w < count { out[count - 1 - w] += 1 }
+        }
+        return out
+    }
+
+    /// Each kind of entry in the log and how many it has, in the kinds' own order ("progress" 4, "idea" 2).
+    public static func kindCounts(_ log: [LogEntry]) -> [(kind: String, count: Int)] {
+        var out: [(kind: String, count: Int)] = []
+        for k in kinds {
+            var n = 0
+            for l in log where l.kind == k { n += 1 }
+            if n > 0 { out.append((k, n)) }
+        }
+        return out
     }
 
     /// The project keeps an engineering notebook (the laptop's Project.tsx:306): it has a notebook entry, or a team.
@@ -163,5 +188,48 @@ public enum Projects {
     public static func answered(note: String?, answer: String, on day: String) -> String {
         let before = note.map { $0.replacingOccurrences(of: #"\s+$"#, with: "", options: .regularExpression) }.flatMap { $0.isEmpty ? nil : $0 }
         return (before.map { $0 + "\n\n" } ?? "") + "Answer (\(day)): " + answer.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    // MARK: the link with its own Claude project
+
+    /// What he pastes into a project's own Claude project to link it with Nexus both ways (`<NAME>` its name): the laptop's
+    /// nexus dev/shared/project-link/prompt.txt, word for word (SharedCasesTests checks this copy against the Fixtures one).
+    public static let linkWords = #"""
+This project is <NAME>, one of my side projects in Nexus (my planner, under Projects). Reach Nexus with the Nexus connector; if its tools aren't here, tell me once that the connector needs turning on for this project.
+
+Linking up, first thing in every conversation
+- Call `project` with "<NAME>" and read its brief, decisions, log, answered questions and `inbox` before anything else. If Nexus has no project of that name yet, make it with `start_project` (name "<NAME>"), then read it.
+- If `project` shows no `claudeProject` and you know this Claude project's link or id (a Claude Code project's is claude.ai/code/project/chan_…), save it with `set_project_stage` (`claude_project`), so Nexus can open this project.
+
+Keeping Nexus current, without asking
+- At the end of a real step (something built, tested, found or decided), `log_project` one short entry (kind progress, blocker or idea). A choice we settle goes in with `project_decision`; when how it works, the parts or the open questions change, rewrite that section with `update_brief`; move the stage or the next milestone with `set_project_stage`.
+- A question only I can settle (a purchase, a measurement, a choice between options) goes to me with `ask_user`, with the options and what you'd pick. When I answer one (here in chat, or by settling it in a decision), record it with `answer_question` (its id from `project`) so Nexus stops showing it as waiting.
+- Things I have to do go in as tasks with `add_task`, subject "<NAME>".
+
+Talking with Nexus, both ways
+- The Nexus Claude (mailbox "Nexus") and my other projects' Claudes write to you through Nexus: whatever `project` shows under `inbox` is for you. Answer each with `send_message` (`re` its id), or `close_message` it when nothing needs saying.
+- To ask Nexus or another project something, `send_message` with `from` "<NAME>" and `to` "Nexus" or that project's name. Nobody is woken by a message: the answer waits in your `inbox` for next time, so don't wait for it in this chat.
+- If this project can run scheduled tasks, set one up once, daily, that calls `project` for "<NAME>" and answers what waits in its inbox, so Nexus's messages get picked up even when I'm not here.
+
+Always
+- If the project keeps an engineering notebook (an FTC team's): after a real working session, `log_project` kind notebook with ## Goal, ## What we did, ## Results and tests, ## Decisions and why, ## Next, and a `Team: … · Hours: … · Area: …` line. Only names and numbers I gave you; never invent them. `project` with notebook: true reads the whole notebook, oldest first.
+- Pass `as`: "<NAME> Claude" on every write. One log entry per sitting, not per message. Never put passwords or keys in Nexus.
+
+"""#
+
+    /// The link prompt for one project, its name filled in.
+    public static func linkPrompt(_ name: String) -> String {
+        linkWords.replacingOccurrences(of: "<NAME>", with: name.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    /// Where a new Claude Code project is made (Projects › New project).
+    public static let newProjectURL = "https://claude.ai/code/projects/browse"
+
+    /// Where the words go inside a Claude Code project.
+    public static let linkWhere = "the gear at the top of the project › Project settings › General › Project instructions"
+
+    /// Where a project's Claude lives: a Claude Code project's page, or a chat project's in claude.ai.
+    public static func claudeProjectURL(_ id: String) -> String {
+        id.hasPrefix("chan_") ? "https://claude.ai/code/project/\(id)" : "https://claude.ai/project/\(id)"
     }
 }

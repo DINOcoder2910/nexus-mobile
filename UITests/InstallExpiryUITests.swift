@@ -76,6 +76,11 @@ final class InstallExpiryPadTests: XCTestCase {
         XCTAssertTrue(notNow.waitForExistence(timeout: 5), "the reinstall card has no Not now")
         answerAlert()
         notNow.tap()
+        // a tap while Today is still settling can miss (train 12 run 3): press again once if the card stays
+        if XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: el("install-expiry"))], timeout: 4) != .completed, notNow.exists {
+            print("UINOTE the reinstall card stayed after Not now; pressing it again")
+            notNow.tap()
+        }
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: el("install-expiry"))
         waitForExpectations(timeout: 10)
         sidebar("Today")
@@ -159,14 +164,19 @@ final class InstallExpiryPhoneTests: XCTestCase {
         XCTAssertTrue(notNow.waitForExistence(timeout: 5), "the reinstall card has no Not now")
         answerAlert()
         notNow.tap()
+        // a tap while Today is still settling can miss (train 12 run 3): press again once if the card stays
+        if XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: el("install-expiry"))], timeout: 4) != .completed, notNow.exists {
+            print("UINOTE the reinstall card stayed after Not now; pressing it again")
+            notNow.tap()
+        }
         expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: el("install-expiry"))
         waitForExpectations(timeout: 10)
 
         // More › Settings: find "install" (About alone), else drag the list up near its left edge until the line shows
-        app.tabBars.buttons["More"].tap()
+        app.tabBars.buttons["Go"].tap()
         let row = app.buttons["Settings"].firstMatch
         var tries = 0
-        while !(row.exists && row.isHittable) && tries < 8 { app.collectionViews.firstMatch.swipeUp(); tries += 1 }
+        while !(row.exists && row.isHittable) && tries < 8 { (app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app as XCUIElement).swipeUp(); tries += 1 }
         XCTAssertTrue(row.waitForExistence(timeout: 10), "More has no Settings")
         row.tap()
         sleep(2)

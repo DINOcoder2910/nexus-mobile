@@ -23,6 +23,8 @@ public enum AtlasDoc {
         public var areas: [String]?
         public var size: String?
         public var status: String?
+        /// a Roadmap row (status suggested), decided in Roadmap › Suggestions
+        public var onRoadmap: Bool?
         public var id: String { title }
     }
     public struct Now: Codable, Hashable, Identifiable, Sendable {
@@ -128,11 +130,30 @@ public enum AtlasDoc {
         return l.hasSuffix("s") ? String(l.dropLast()) : l
     }
 
-    public static func inProgress(_ d: Doc) -> [Now] { (d.roadmap?.now ?? []).filter { !closed($0.state) } }
+    /// The ways to make it better once they live on Roadmap (Dec 11 2026, his pick: one store for suggestions; laptop Atlas.tsx
+    /// atlasBetter): the daily run files each as a row with status suggested and ref atlas-<kind>-<words>. When any such row
+    /// exists, the open suggested ones replace the file's list; until then the file's list shows.
+    public static func better(_ d: Doc, ideas: [Idea], kind: String = "") -> [Improvement] {
+        // (AtlasDoc has its own nested Roadmap type: the module's Roadmap rows are NexusCore.Roadmap)
+        func field(_ x: Idea, _ key: String) -> String { NexusCore.Roadmap.get(x, key) ?? "" }
+        let rows: [Idea] = ideas.filter { field($0, "ref").hasPrefix("atlas-") }
+        if rows.isEmpty { return better(d, kind: kind) }
+        var out: [Improvement] = []
+        for x in rows {
+            guard field(x, "status") == "suggested", x.done == nil, x.sameAs == nil else { continue }
+            let ref: String = field(x, "ref")
+            let k: String = ["polish", "rework", "merge", "integration"].first { ref.hasPrefix("atlas-\($0)-") } ?? "polish"
+            guard kind.isEmpty || k == kind else { continue }
+            let why: String = field(x, "why").isEmpty ? (x.note ?? "") : field(x, "why")
+            let title: String = x.title ?? x.text
+            out.append(Improvement(title: title, kind: k, why: why, onRoadmap: true))
+        }
+        return out
+    }
 
+    /// what could come next: gaps and missing links (the Atlas's own roadmap list went Dec 11: what's being built is Roadmap's)
     public static func next(_ d: Doc) -> [Next] {
-        (d.roadmap?.big ?? []).map { Next(title: $0.title, why: $0.pitch, tag: $0.size ?? "") }
-            + (d.gaps ?? []).filter { !closed($0.status) }.map { Next(title: $0.gap, why: $0.why, tag: "gap") }
+        (d.gaps ?? []).filter { !closed($0.status) }.map { Next(title: $0.gap, why: $0.why, tag: "gap") }
             + (d.connections?.missing ?? []).filter { !closed($0.status) }.map { Next(title: $0.text, why: nil, tag: "link") }
     }
 
