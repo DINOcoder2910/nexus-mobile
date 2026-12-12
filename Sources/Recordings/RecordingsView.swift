@@ -254,6 +254,8 @@ struct RecordingPage: View {
     @State private var update: JSONValue?
     @State private var filedReading: JSONValue?
     @State private var canUpdate = false
+    /// whether the tutor learns from it (nexus nolearn.rs, the `recording` detail's `learn`): this one, and each person in it
+    @State private var learnState: JSONValue?
     /// Capture for this meeting or class (Dec 10 2026): a photo, a scan or a line, sorted by Claude and kept with its notes
     @State private var capturing: NexusStore.CaptureStart?
 
@@ -295,7 +297,30 @@ struct RecordingPage: View {
                 } label: { Label("Capture", systemImage: "plus.bubble") }
                     .accessibilityIdentifier("rec-capture")
             }
+            if let l = learnState, let people = l["people"]?.array {
+                ToolbarItem(placement: .secondaryAction) {
+                    Menu {
+                        Section("The tutor learns from it") {
+                            let mine = l["recording"]?.bool ?? true
+                            Button { flipLearn([("path", .string(path)), ("learn", .bool(!mine))], back: [("path", .string(path)), ("learn", .bool(mine))]) } label: {
+                                Label("Don't learn from this recording", systemImage: mine ? "lock.open" : "checkmark")
+                            }
+                            .accessibilityIdentifier("rec-mi-nolearn")
+                            ForEach(Array(people.enumerated()), id: \.offset) { i, p in
+                                let who = p["name"]?.string ?? ""
+                                let never = p["never"]?.bool ?? false
+                                Button { flipLearn([("person", .string(who)), ("learn", .bool(never))], back: [("person", .string(who)), ("learn", .bool(!never))]) } label: {
+                                    Label("Never learn from \(who)", systemImage: never ? "checkmark" : "person.2")
+                                }
+                                .accessibilityIdentifier("rec-mi-nolearn-p\(i)")
+                            }
+                        }
+                    } label: { Label("The tutor learns from it", systemImage: l["on"]?.bool == false ? "lock" : "graduationcap") }
+                        .accessibilityIdentifier("rec-learn-menu")
+                }
+            }
         }
+        .task(id: "learn|\(path)") { await loadLearn() }
         // the one Capture box, kept with this meeting (its own sheet: this page can be in a sheet itself)
         .sheet(item: $capturing, onDismiss: { load() }) { start in CaptureSheet(start: start) }
         .onAppear { load(); if let at = startAt { seek(at) } }
@@ -817,6 +842,35 @@ struct RecordingPage: View {
 
 /// While recording sound, on every other screen: a floating pill with the time, Snap and Stop, like the running timer's.
 /// (A bar along the top was tried first: the navigation bars don't move for it, so it sat under their buttons.)
+extension RecordingPage {
+    /// the `recording` detail's `learn` (nexus recordings.rs + nolearn.rs); nil when the core has no such part yet
+    func loadLearn() async {
+        let folder = store.folder
+        let p = path
+        let v = try? await Task.detached(priority: .utility, operation: { try SharedBackend.shared.call("recording", [("path", .string(p))], folder: folder) }).value
+        learnState = v?["learn"].flatMap { $0["people"] == nil ? nil : $0 }
+    }
+
+    /// the laptop's learnItems: flip it, then Undo on the toast
+    func flipLearn(_ args: [(String, JSONValue)], back: [(String, JSONValue)]) {
+        let folder = store.folder
+        Task {
+            do {
+                let r = try await Task.detached(priority: .userInitiated, operation: { try SharedBackend.shared.call("recordingLearn", args, folder: folder) }).value
+                await loadLearn()
+                store.toast = .init(message: r["message"]?.string ?? "Saved", action: .init(label: "Undo", testId: "rec-learn-undo", run: {
+                    Task {
+                        _ = try? await Task.detached(priority: .userInitiated, operation: { try SharedBackend.shared.call("recordingLearn", back, folder: folder) }).value
+                        await loadLearn()
+                    }
+                }))
+            } catch {
+                store.toast = .init(message: "Couldn't change it: \(error.localizedDescription)")
+            }
+        }
+    }
+}
+
 struct RecordingPill: View {
     @State private var rec = RecordingService.shared
 
