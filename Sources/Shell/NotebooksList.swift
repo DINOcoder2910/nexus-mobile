@@ -333,15 +333,26 @@ final class NotebookActions {
         return dir + "/" + n
     }
 
-    /// New board from a PDF: the PDF goes beside the board (as on the laptop) and its pages down the board.
-    func newBoard(fromPDF url: URL, in dir: String, _ store: NexusStore) {
-        let access = url.startAccessingSecurityScopedResource()
-        defer { if access { url.stopAccessingSecurityScopedResource() } }
-        do {
-            let data = try Data(contentsOf: url)
-            try newBoard(pdfData: data, named: url.deletingPathExtension().lastPathComponent, in: dir, store)
-        } catch { problem = "Couldn't bring the PDF in: \(error.localizedDescription)" }
+    /// New board from a PDF: the PDF goes beside the board (as on the laptop) and its pages down the board. The file is read away
+    /// from the main thread (a big PDF, or one iCloud still had to fetch, froze the page while it read); several PDFs make a board
+    /// each, and the last one opens.
+    func newBoards(fromPDFs urls: [URL], in dir: String, _ store: NexusStore) {
+        guard !urls.isEmpty else { return }
+        Task { @MainActor in
+            for url in urls {
+                let name = url.deletingPathExtension().lastPathComponent
+                let read = await Task.detached(priority: .userInitiated) { () -> Result<Data, Error> in
+                    let access = url.startAccessingSecurityScopedResource()
+                    defer { if access { url.stopAccessingSecurityScopedResource() } }
+                    return Result { try Data(contentsOf: url) }
+                }.value
+                do { try newBoard(pdfData: read.get(), named: name, in: dir, store) }
+                catch { problem = "Couldn't bring “\(name)” in: \(error.localizedDescription)" }
+            }
+        }
     }
+
+    func newBoard(fromPDF url: URL, in dir: String, _ store: NexusStore) { newBoards(fromPDFs: [url], in: dir, store) }
 
     func newBoard(pdfData data: Data, named name: String, in dir: String, _ store: NexusStore) throws {
         let folder = store.folder.appendingPathComponent(dir, isDirectory: true)

@@ -14,7 +14,28 @@ final class FilePicker: NSObject, UIDocumentPickerDelegate {
 
     /// Opens the picker; `done` gets the local copies (none when cancelled), on the main thread.
     static func pick(_ types: [UTType], multiple: Bool = true, done: @escaping ([URL]) -> Void) {
+        // -NexusTestPickFile (UI tests): no picker, a one-page PDF named "Picked paper" comes back as if chosen in Files, so a test
+        // follows what each screen does with a picked file (the simulator's Files has nothing to pick)
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestPickFile") {
+            let url = testPDF()
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(300))
+                done(url.map { [$0] } ?? [])
+            }
+            return
+        }
         present(types, multiple: multiple, done: done, tries: 0)
+    }
+
+    private static func testPDF() -> URL? {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("picked-" + UUID().uuidString, isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let url = dir.appendingPathComponent("Picked paper.pdf")
+        let data = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 595, height: 842)).pdfData { c in
+            c.beginPage()
+            ("Picked paper: question 1" as NSString).draw(at: CGPoint(x: 72, y: 72), withAttributes: [.font: UIFont.systemFont(ofSize: 24)])
+        }
+        return (try? data.write(to: url)) != nil ? url : nil
     }
 
     private static func present(_ types: [UTType], multiple: Bool, done: @escaping ([URL]) -> Void, tries: Int) {
