@@ -83,7 +83,7 @@ struct SheetsBrowser: View {
     }
 
     private func row(_ s: StudySheets.Sheet) -> some View {
-        SheetRow(sheet: s, root: store.folder, onUnit: { filter.unit = $0 }) { PdfOpen.route($0, root: store.folder, pdf: $pdf, preview: $preview) }
+        SheetRow(sheet: s, root: store.folder, onUnit: { filter.unit = $0 }, workstreamId: workstreamId) { PdfOpen.route($0, root: store.folder, pdf: $pdf, preview: $preview) }
     }
 
     private func countText(_ total: Int, _ shown: Int) -> some View {
@@ -205,7 +205,9 @@ struct SheetsBrowser: View {
     }
 
     private func kindOptions(_ all: [StudySheets.Sheet]) -> [(id: String, label: String)] {
-        [("", "Any kind")] + StudySheets.kinds.filter { k in all.contains { $0.kind == k } }.map { ($0, $0) }
+        // the kinds there are, one picked on a label (a past paper, a markscheme, notes) among them
+        let picked = Array(Set(all.map(\.kind)).subtracting(StudySheets.kinds)).sorted()
+        return [("", "Any kind")] + (StudySheets.kinds + picked).filter { k in all.contains { $0.kind == k } }.map { ($0, $0) }
     }
 
     static let eraOptions: [(id: String, label: String)] = [("", "Any syllabus"), ("2025", "2025 syllabus"), ("pre-2025", "Before 2025"), ("unknown", "Not marked")]
@@ -220,7 +222,11 @@ struct SheetRow: View {
     let sheet: StudySheets.Sheet
     let root: URL
     var onUnit: ((String) -> Void)?
+    /// The subject, for the tag button that says what the sheet is (SheetLabelView); nil: no button.
+    var workstreamId: String? = nil
     let open: (URL) -> Void
+
+    @State private var labelling = false
 
     var body: some View {
         let s = sheet
@@ -228,11 +234,26 @@ struct SheetRow: View {
         let extra = Self.extraDetails(s)
         let files = Self.ordered(s)
         VStack(alignment: .leading, spacing: 6) {
-            Button { openFirst() } label: {
-                Text(s.title).font(.nx(.body, .medium)).foregroundStyle(.primary).multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Button { openFirst() } label: {
+                    Text(s.title).font(.nx(.body, .medium)).foregroundStyle(.primary).multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .buttonStyle(.borderless)
+                // what it is, in his words: its name, kind, units, who it's from (SheetLabels)
+                if let id = workstreamId, let book = StudyLibrary.shared.study(id)?.labels, book.ready {
+                    let mine = book.labels[SheetLabels.paper(of: s)]?.isSet == true
+                    Button { labelling = true } label: {
+                        Image(systemName: mine ? "tag.fill" : "tag").foregroundStyle(mine ? Theme.accent : .secondary)
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel(mine ? "What it is: you labelled it" : "Say what this sheet is")
+                    .accessibilityIdentifier("sheet-label")
+                    .sheet(isPresented: $labelling) {
+                        SheetLabelView(workstreamId: id, paper: SheetLabels.paper(of: s), shown: s.title).environment(store)
+                    }
+                }
             }
-            .buttonStyle(.borderless)
             Text(([s.kind, facts] + (extra.isEmpty ? [] : [extra.joined(separator: ", ")])).filter { !$0.isEmpty }.joined(separator: " · "))
                 .font(.nx(.caption)).foregroundStyle(.secondary)
             FlowRow(spacing: 6) {
