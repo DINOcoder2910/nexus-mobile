@@ -278,9 +278,12 @@ final class EconTests: XCTestCase {
         XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo after fixing a score")
         // train 4 run 14: the bar read y 930 on an 834-high screen (still riding above a keyboard going away): wait for it to land
         var settle = 0
+        // train 12 runs 9-12: Hide keyboard taps left the keyboard up and the bar below the screen for 30 s: the score box still
+        // has the focus, so press its Done (return): an empty box saves nothing and the keyboard goes
+        if app.keyboards.count > 0 { app.typeText("\n"); sleep(1) }
         while !(undo.frame.maxY <= app.frame.maxY && undo.isHittable) && settle < 6 {
             let hideKeys = app.keyboards.buttons["Hide keyboard"].firstMatch
-            if hideKeys.exists { hideKeys.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+            if app.keyboards.count > 0 && settle % 2 == 1 { app.typeText("\n") } else if hideKeys.exists { hideKeys.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
             sleep(1); settle += 1
         }
         // train 5 run 1: still y 930 after 6 s on a slow simulator: tap where it sits when it's on screen, else wait once more
