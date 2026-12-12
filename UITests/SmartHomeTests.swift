@@ -101,7 +101,11 @@ final class SmartHomeTests: XCTestCase {
         // drops rows it scrolled away: back down a little until it is there again
         let now = el("speakers-now")
         for _ in 0..<3 where !now.exists { app.swipeDown(velocity: .slow) }
-        XCTAssertTrue(now.waitForExistence(timeout: 5) && now.label.contains("Khruangbin"), "what plays isn't shown")
+        // run 9: the row was there but its own label didn't carry the words (a List row's id can land on the cell, the text on its
+        // child): look for the words on screen too, and say what the row read
+        let song = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Khruangbin'")).firstMatch
+        XCTAssertTrue(now.waitForExistence(timeout: 5) && (now.label.contains("Khruangbin") || song.exists),
+                      "what plays isn't shown (the row reads: \(now.exists ? now.label : "nothing"))")
         shot("smarthome-ipad-speakers-light")
         for _ in 0..<4 where !studyRoom.isHittable { app.swipeUp(velocity: .slow) }
 

@@ -100,7 +100,8 @@ class SyncChipChecks: XCTestCase {
             let headWords = head.label
             XCTAssertTrue(headWords.hasPrefix("4 files, "), "the total left: \(headWords)")
             XCTAssertTrue(headWords.contains("MB/s"), "the speed: \(headWords)")
-            XCTAssertTrue(headWords.contains("min left"), "the time left: \(headWords)")
+            // the demo film keeps coming at 5 MB/s, so a slow simulator reaches the view with under a minute left (train 12 run 9)
+            XCTAssertTrue(headWords.contains("min left") || headWords.contains("minute left"), "the time left: \(headWords)")
             let inWords = app.staticTexts["xfer-lane-in"].label
             let outWords = app.staticTexts["xfer-lane-out"].label
             XCTAssertTrue(inWords.hasPrefix("3 files"), "three coming down: \(inWords)")
