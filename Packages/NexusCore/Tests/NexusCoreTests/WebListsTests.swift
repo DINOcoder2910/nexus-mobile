@@ -44,6 +44,16 @@ final class WebListsTests: XCTestCase {
         XCTAssertEqual(WebLists.spaces(nil, subs), ["physics-hl", "chemistry-hl"])
     }
 
+    func testTranslateInPlace() {
+        let t = WebLists.translateURL("https://www.my-site.es/a/b?q=1#top", to: "en")
+        XCTAssertEqual(t, "https://www-my--site-es.translate.goog/a/b?q=1&_x_tr_sl=auto&_x_tr_tl=en&_x_tr_hl=en#top")
+        XCTAssertTrue(WebLists.isTranslated(t))
+        XCTAssertEqual(WebLists.originalURL(t), "https://www.my-site.es/a/b?q=1#top")
+        XCTAssertEqual(WebLists.translateURL(t, to: "es"), "https://www-my--site-es.translate.goog/a/b?q=1&_x_tr_sl=auto&_x_tr_tl=es&_x_tr_hl=es#top", "a translated page turns into another language")
+        XCTAssertEqual(WebLists.originalURL("https://example.com/"), "https://example.com/")
+        XCTAssertEqual(WebLists.translateURL("about:blank"), "about:blank")
+    }
+
     func testSpacesAsHeArrangedThem() {
         let text = """
         # Nexus Browser spaces in his order

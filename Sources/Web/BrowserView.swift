@@ -220,6 +220,18 @@ struct BrowserView: View {
                     Button("Unpin", role: .destructive) { pin("") }
                 }
             } label: { Label("Pin to a class", systemImage: "pin") }
+            // translate in place, as the laptop's ⋯ does (Google's copy of the page at its own address; links stay translated)
+            if WebLists.isTranslated(model.address) {
+                Button { open(WebLists.originalURL(model.address)) } label: { Label("Show original", systemImage: "character.bubble") }
+                    .accessibilityIdentifier("browser-original")
+            }
+            Menu {
+                ForEach(WebLists.translateTo.indices, id: \.self) { i in
+                    let lang: (String, String) = WebLists.translateTo[i]
+                    Button(lang.1) { open(WebLists.translateURL(model.address, to: lang.0)) }
+                }
+            } label: { Label("Translate", systemImage: "character.bubble") }
+                .accessibilityIdentifier("browser-translate")
             if let u = URL(string: model.address) {
                 ShareLink(item: u) { Label("Share", systemImage: "square.and.arrow.up") }
                 Button { UIApplication.shared.open(u) } label: { Label("Open in Safari", systemImage: "safari") }
