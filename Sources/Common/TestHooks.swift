@@ -23,6 +23,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDayOrder") { dayOrder(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDayEdges") { dayEdges(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestMaths") { mathsPrep(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestFelt") { feltHard(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBank") { questionBank(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPhysics") { physicsPaper1(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestEcon") { economics(store); return }
@@ -809,6 +810,18 @@ enum TestHooks {
     /// sample papers sorted (`study/questions.yaml`, written fresh at each launch), a mark, Review later, a pin and a bookmark
     /// (`study/question-marks.yaml`), and the Acids paper's board in a notebook filed under the subject (notebook.json), with
     /// writing under question 2. The notebook is "Bank check", never a "Chemistry" one (SidebarTreeTests expects none at the top).
+    /// `-NexusTestFelt`: Chemistry HL's Paper 2 sat two days ago, gone badly, with R3.1 felt hard ("How did it go?"), so the
+    /// mastery map marks R3.1 felt hard (UITests/BankTests testMasteryMarksAUnitThatFeltHard; nexus mastery.rs felt)
+    static func feltHard(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let folder = store.folder
+        let day = Days.add(store.today, -2)
+        guard let set = try? SharedBackend.shared.call("examSet", [("subject", .string("chemistry-hl")), ("date", .string(day)), ("paper", .string("Paper 2")), ("new", .bool(true))], folder: folder),
+              let id = set["id"]?.string else { return }
+        _ = try? SharedBackend.shared.call("examSat", [("id", .string(id)), ("felt", .string("badly")), ("hard", .array([.string("R3.1 Proton transfer reactions")]))], folder: folder)
+        store.reload()
+    }
+
     static func questionBank(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
         let chem = "classes/chemistry-hl", sheets = chem + "/files/Sheets"
