@@ -1,4 +1,4 @@
-// covers: Sources/Boards/BoardController+{GoogleDocs,Space}.swift, NC/{GoogleDocLink,InsertSpace,TaskActivity}.swift, NC/Resources/activitycore.js, Sources/LiveActivity/WidgetShare.swift, Widgets/NexusHomeWidget.swift, Sources/Common/{TestHooks+Extras,CaptureSheet,TaskActivitySection}.swift, Sources/Screens/G14Section.swift, NC/G14Status.swift, Sources/Tutor/BoardRecorder.swift, Sources/Writing/WritingView.swift, Sources/Sync/HubAsk.swift, @board
+// covers: Sources/Boards/BoardController+{GoogleDocs,Space}.swift, NC/{GoogleDocLink,InsertSpace,TaskActivity}.swift, NC/Resources/activitycore.js, Sources/LiveActivity/WidgetShare.swift, Widgets/NexusHomeWidget.swift, Sources/Common/{TestHooks+Extras,CaptureSheet,TaskActivitySection}.swift, Sources/Screens/{G14Section,ShipLineSection}.swift, NC/{G14Status,ShipControl}.swift, Sources/Tutor/BoardRecorder.swift, Sources/Writing/WritingView.swift, Sources/Sync/HubAsk.swift, @board
 import XCTest
 import UIKit
 
@@ -183,15 +183,29 @@ class ExtrasTests: XCTestCase {
         XCTAssertTrue(shipping.exists, "no ship queue row")
         app.swipeUp(velocity: .slow)
         shot("g14-\(mode)")
-        let queued = app.descendants(matching: .any).matching(identifier: "g14-queue-row").matching(NSPredicate(format: "label CONTAINS 'Urgent: goes first'")).firstMatch
+        // Shipping (ShipLineSection): where ships run and how hard, then the four lanes; it replaced the "Ship queue on the G14" list
+        let g14 = app.descendants(matching: .any).matching(identifier: "shipline-g14-state").firstMatch
         n = 0
-        while !shown(queued) && n < 10 { app.swipeUp(velocity: .slow); n += 1 }
-        XCTAssertTrue(queued.exists, "Ship queue on the G14 has no urgent branch row")
-        // the failed branch is the section's last row: rows below the screen aren't in a List's tree until scrolled to
-        let failed = app.descendants(matching: .any).matching(identifier: "g14-queue-row").matching(NSPredicate(format: "label CONTAINS 'back with its thread to fix'")).firstMatch
+        while !shown(g14) && n < 10 { app.swipeUp(velocity: .slow); n += 1 }
+        XCTAssertTrue(g14.exists, "Settings › Sync has no Shipping section")
+        XCTAssertTrue(g14.label.contains("Testing"), "the G14 is testing c8ghjr: \(g14.label)")
+        let bat = el("shipline-battery")
+        XCTAssertTrue(bat.exists && bat.label.contains("72"), "the G14's battery: \(bat.label)")
+        XCTAssertTrue(el("shipline-g14-what").label.contains("Flat out until 20%"), "the cycle's words: \(el("shipline-g14-what").label)")
+        let duo = el("shipline-duo-state")
+        XCTAssertTrue(duo.label.contains("Testing") && duo.label.contains("GitHub on project pages"), "the Duo testing w9dmk1: \(duo.label)")
+        shot("g14-shipping-\(mode)")
+        // the G14 to Full power: the words follow and the file says so
+        app.segmentedControls.matching(identifier: "shipline-g14-mode").buttons["Full"].firstMatch.tap()
+        let fullWords = app.descendants(matching: .any).matching(identifier: "shipline-g14-what").matching(NSPredicate(format: "label CONTAINS 'no battery waits'")).firstMatch
+        XCTAssertTrue(fullWords.waitForExistence(timeout: 5), "Full power's words: \(el("shipline-g14-what").label)")
+        let queued = app.descendants(matching: .any).matching(identifier: "shipline-chip").matching(NSPredicate(format: "label CONTAINS 'Urgent: goes first'")).firstMatch
         n = 0
-        while !shown(failed) && n < 10 { app.swipeUp(velocity: .slow); n += 1 }
-        XCTAssertTrue(failed.exists, "no failed branch row")
+        while !shown(queued) && n < 6 { app.swipeUp(velocity: .slow); n += 1 }
+        XCTAssertTrue(queued.exists, "Shipping has no urgent branch in Waiting")
+        // Didn't ship is the third lane: past the screen's edge on an iPhone, but in the tree (the lanes aren't lazy)
+        let failed = app.descendants(matching: .any).matching(identifier: "shipline-chip").matching(NSPredicate(format: "label CONTAINS 'back with its thread to fix'")).firstMatch
+        XCTAssertTrue(failed.exists, "no failed branch in Didn’t ship")
         shot("g14-queue-\(mode)")
     }
 }

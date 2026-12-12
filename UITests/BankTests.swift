@@ -1,4 +1,4 @@
-// covers: Sources/Screens/ActionsView.swift, Sources/Store/NexusStore+Actions.swift, Sources/Study/{BankLibrary,BankQuestionView,BankView,PracticePaperSheet,BankFilterSheet,BankQuestionCard,BookletPane,StudyPage,PractiseNow,CramView}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap,Sheets,Sitting}.swift, Sources/Boards/SideBySide.swift, NC/MarkschemeAt.swift, NC/PaperSitting.swift, NC/{SharedBackend,Booklets,Paper}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
+// covers: Sources/Screens/ActionsView.swift, Sources/Store/NexusStore+Actions.swift, Sources/Study/{BankLibrary,BankQuestionView,BankView,PracticePaperSheet,BankFilterSheet,BankQuestionCard,BookletPane,StudyPage,PractiseNow,CramView,MasteryView}.swift, NC/MasteryMap.swift, Sources/Boards/BoardController+{Question,Booklet,Snap,Sheets,Sitting}.swift, Sources/Boards/SideBySide.swift, NC/MarkschemeAt.swift, NC/PaperSitting.swift, NC/{SharedBackend,Booklets,Paper}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
 import XCTest
 
 /// The question bank on the iPad (Nov 23 2026), as on the laptop: Study's Question bank (the papers, Working on, the questions with their
@@ -101,6 +101,27 @@ final class BankTests: XCTestCase {
             sample.tap()
             if sample.waitForExistence(timeout: 3) { sample.tap() }
         }
+    }
+
+    /// Study › Practise now › Mastery (Dec 12 2026, the laptop's Mastery.tsx): every unit in a row, and R3.1, felt hard in the
+    /// Paper 2 sat two days ago (-NexusTestFelt), marked felt hard and shaky (nexus mastery.rs felt).
+    func testMasteryMarksAUnitThatFeltHard() {
+        app.launchArguments = ["-NexusTestFelt", "-NexusTestBank", "-NexusTestNavTrace"]
+        app.launch()
+        let sample = app.buttons["Try with sample data"]
+        if sample.waitForExistence(timeout: 20) { sample.tap() }
+        tap("sidebar-Study", "no Study row")
+        sleep(2)
+        tap("study-page-chemistry-hl", "no Study page row for Chemistry HL", in: app.collectionViews.element(boundBy: 1))
+        XCTAssertTrue(reachRow("study-mastery", timeout: 30), "no Mastery row in Practise now")
+        el("study-mastery").tap()
+        let unit = el("mastery-R3.1")
+        XCTAssertTrue(unit.waitForExistence(timeout: 20), "the mastery map has no R3.1 row")
+        var n = 0
+        while !unit.isHittable && n < 8 { app.swipeUp(); n += 1 }
+        XCTAssertTrue(unit.descendants(matching: .any)["mastery-felt"].firstMatch.exists, "R3.1 isn't marked felt hard after Paper 2")
+        XCTAssertEqual(unit.descendants(matching: .any)["mastery-level-R3.1"].firstMatch.label, "shaky", "a unit felt hard counts as weak")
+        shot("pad-mastery-felt")
     }
 
     func testQuestionBankOnTheIPad() {

@@ -481,6 +481,34 @@ final class MailFake {
             return .object(o)
         // Applications' admissions mail (the G14's admitmail.rs through the hub): three schools' email, one asking for a task
         case "admissionsMail", "admissionsDay", "admissionsMailRead", "admissionsMailAdd", "admissionsMailDismiss": return admissions(cmd, a)
+        // a class's Home (the G14's subjectfeed.rs and drive.rs through the hub): Chemistry's teacher mail, school mail and class
+        // chat; its Drive files and folder. Other classes have nothing, and Drive is connected.
+        case "subjectFeed":
+            let now = Date().timeIntervalSince1970 * 1000
+            guard arg("id").hasPrefix("chem") else { return .object([("items", .array([]))]) }
+            let rows: [Fields] = [
+                [("kind", .string("gmail")), ("id", .string("t3")), ("from", .string("Ms Rao")), ("title", .string("Redox practice set")),
+                 ("text", .string("The redox set is attached. Due Thursday.")), ("at", .number(now - 50 * 60_000)), ("unread", .bool(true))],
+                [("kind", .string("whatsapp")), ("id", .string("Chem class:1")), ("from", .string("Sumit Sir")), ("title", .string("Chem class")),
+                 ("text", .string("Bring the titration readings tomorrow")), ("at", .number(now - 5 * 3_600_000))],
+                [("kind", .string("school")), ("id", .string("s1")), ("from", .string("Chemistry HL")), ("title", .string("Unit test on R3.1")),
+                 ("text", .string("The unit test is on Monday, period 3.")), ("when", .string("Dec 10")), ("unread", .bool(false))],
+            ]
+            return .object([("items", .array(rows.map { .object($0) }))])
+        case "driveFiles":
+            guard arg("id").hasPrefix("chem") else { return .object([("connected", .bool(true)), ("files", .array([])), ("folders", .array([])), ("total", .number(0))]) }
+            let iso = ISO8601DateFormatter()
+            let ago = { (h: Double) in JSONValue.string(iso.string(from: Date().addingTimeInterval(-h * 3600))) }
+            let files: [Fields] = [
+                [("id", .string("d1")), ("name", .string("R3.1 Proton transfer slides")), ("kind", .string("slides")), ("modified", ago(20)),
+                 ("link", .string("https://docs.google.com/presentation/d/d1")), ("owner", .string("Ms Rao")), ("why", .string("in Chemistry HL 2026"))],
+                [("id", .string("d2")), ("name", .string("Titration lab data")), ("kind", .string("sheet")), ("modified", ago(50)),
+                 ("link", .string("https://docs.google.com/spreadsheets/d/d2")), ("owner", .string("you")), ("why", .string("its name"))],
+                [("id", .string("d3")), ("name", .string("Redox practice set.pdf")), ("kind", .string("pdf")), ("modified", ago(80)),
+                 ("link", .string("https://drive.google.com/file/d/d3")), ("owner", .string("Ms Rao")), ("why", .string("unit R3.2"))],
+            ]
+            let folder: Fields = [("id", .string("f1")), ("name", .string("Chemistry HL 2026")), ("link", .string("https://drive.google.com/drive/folders/f1"))]
+            return .object([("connected", .bool(true)), ("files", .array(files.map { .object($0) })), ("folders", .array([.object(folder)])), ("total", .number(3))])
         default: throw MailError(words: "Not here: \(cmd)")
         }
     }
