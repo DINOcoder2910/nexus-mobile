@@ -45,6 +45,14 @@ final class CoursesPadTests: XCTestCase {
         // "Try with sample data" isn't found behind it: answer the ask, then take the sample data
         let sample = app.buttons["Try with sample data"]
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        // the ask comes a few seconds after the first launch; after answering it the app stayed untappable to XCTest (run 3), so
+        // answer it and start the app again
+        if ask.waitForExistence(timeout: 8) {
+            ask.buttons.element(boundBy: 0).tap()
+            sleep(1)
+            app.terminate()
+            app.launch()
+        }
         var waited = 0
         while waited < 40 && !el("sidebar-Study").exists {
             if ask.exists { ask.buttons.element(boundBy: 0).tap(); sleep(1) }
@@ -59,7 +67,11 @@ final class CoursesPadTests: XCTestCase {
 
     func testStartACourseAndLearnAUnit() {
         launch()
-        reach("sidebar-Study", "no Study row")
+        // train 14 runs 2-3: the Study row was on screen but not "hittable" to XCTest after the notifications ask was answered,
+        // so reach() swiped the sidebar away from it; tap it where it is
+        let study = app.buttons["sidebar-Study"].firstMatch
+        XCTAssertTrue(study.waitForExistence(timeout: 20), "no Study row")
+        if study.isHittable { study.tap() } else { study.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
         sleep(2)
         reach("study-courses", "no Courses beyond IB row at the foot of Study", in: app.collectionViews.element(boundBy: 1))
         XCTAssertTrue(el("course-calculus").waitForExistence(timeout: 15), "the courses didn't load")
