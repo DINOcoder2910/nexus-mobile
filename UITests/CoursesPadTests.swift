@@ -41,10 +41,19 @@ final class CoursesPadTests: XCTestCase {
         app.launchArguments = ["-NexusTestPaper1"]
         app.launch()
         // a cold simulator can drop the first tap (docs/ci-lessons.md, Nov 22)
+        // first on a fresh simulator (train 14 run 2) the notifications ask can sit over the app until something is tapped, and
+        // "Try with sample data" isn't found behind it: answer the ask, then take the sample data
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 20) {
-            sample.tap()
-            if sample.waitForExistence(timeout: 3) { sample.tap() }
+        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        var waited = 0
+        while waited < 40 && !el("sidebar-Study").exists {
+            if ask.exists { ask.buttons.element(boundBy: 0).tap(); sleep(1) }
+            if sample.exists {
+                sample.tap()
+                if sample.waitForExistence(timeout: 3) { sample.tap() }
+                break
+            }
+            sleep(1); waited += 1
         }
     }
 
