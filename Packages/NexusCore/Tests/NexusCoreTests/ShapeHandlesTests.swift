@@ -36,7 +36,13 @@ final class ShapeHandlesTests: XCTestCase {
     }
 
     func testHandInkHasNone() {
-        let wavy = (0..<50).map { i in SIMD2(120 + Double(i) * 9, 200 + sin(Double(i) / 4) * 14) }
+        // typed step by step: as one expression the compiler gave up type-checking it (train 15 run 1)
+        let wavy: [SIMD2<Double>] = (0..<50).map { (i: Int) -> SIMD2<Double> in
+            let d = Double(i)
+            let x: Double = 120 + d * 9
+            let y: Double = 200 + sin(d / 4) * 14
+            return SIMD2<Double>(x, y)
+        }
         XCTAssertNil(ShapeHandles.of(wavy))
     }
 
