@@ -10,6 +10,9 @@ public enum Printer {
     /// a message the printer itself shows (its HMS code, as Bambu's wiki names it)
     public struct Hms: Equatable { public var code: String; public var level: Int; public var words: String; public var link: String }
 
+    /// what watching for problems spotted in this print (only when he turned it on; the laptop spots, every device shows)
+    public struct Problem: Equatable { public var title: String; public var words: String; public var when: String }
+
     public struct Now: Equatable {
         public var at: String
         public var state: String
@@ -27,6 +30,9 @@ public enum Printer {
         public var error: String?
         public var filament: [Spool]
         public var hms: [Hms]
+        /// watching for problems is on (`printer/settings.json`)
+        public var spot: Bool
+        public var problems: [Problem]
         /// printing, getting ready or paused
         public var busy: Bool { ["RUNNING", "PREPARE", "PAUSE", "SLICING"].contains(state) }
     }
@@ -41,10 +47,13 @@ public enum Printer {
         let hms = (v["hms"]?.array ?? []).map { h in
             Hms(code: h["code"]?.string ?? "", level: Int(h["level"]?.number ?? 4), words: h["words"]?.string ?? "", link: h["link"]?.string ?? "")
         }
+        let problems = (v["problems"]?.array ?? []).map { p in
+            Problem(title: p["title"]?.string ?? "", words: p["words"]?.string ?? "", when: p["when"]?.string ?? "")
+        }
         return Now(at: v["at"]?.string ?? "", state: v["state"]?.string ?? "", words: v["words"]?.string ?? "", job: v["job"]?.string ?? "",
                    percent: i("percent"), left: i("left"), eta: v["eta"]?["time"]?.string, layer: i("layer"), layers: i("layers"),
                    nozzle: n("nozzle"), nozzleTarget: n("nozzleTarget"), bed: n("bed"), bedTarget: n("bedTarget"), error: v["error"]?.string,
-                   filament: fil, hms: hms)
+                   filament: fil, hms: hms, spot: v["spot"]?.bool == true, problems: problems)
     }
 
     public struct ArchiveFile: Equatable { public var file: String; public var kind: String; public var size: Int }
@@ -90,6 +99,13 @@ public enum Printer {
     // MARK: the camera
 
     /// the camera's login: four little-endian words (0x40, 0x3000, 0, 0), then "bblp" and the access code, each in 32 bytes
+    /// watching for problems: on when `printer/settings.json` says {"spot": true} (one switch for every device)
+    public static func spotOn(_ text: String?) -> Bool {
+        guard let text, let v = try? JSONValue.parse(text) else { return false }
+        return v["spot"]?.bool == true
+    }
+    public static func spotSettings(_ on: Bool) -> String { on ? "{\"spot\": true}" : "{\"spot\": false}" }
+
     public static func cameraLogin(code: String) -> Data {
         var d = Data()
         for w: UInt32 in [0x40, 0x3000, 0, 0] { withUnsafeBytes(of: w.littleEndian) { d.append(contentsOf: $0) } }

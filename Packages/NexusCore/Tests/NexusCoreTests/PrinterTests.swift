@@ -10,7 +10,19 @@ final class PrinterTests: XCTestCase {
         XCTAssertEqual(n.eta, "10:43")
         XCTAssertEqual(n.filament.first?.slot, "A1")
         XCTAssertEqual(n.hms.first?.code, "0700_2000_0003_0001")
+        XCTAssertFalse(n.spot, "watching for problems is off until he turns it on")
+        XCTAssertTrue(n.problems.isEmpty)
         XCTAssertNil(Printer.now("{}"))
+    }
+
+    func testWatchingForProblemsIsOneSwitchInTheDataFolder() throws {
+        XCTAssertFalse(Printer.spotOn(nil), "no file: off")
+        XCTAssertTrue(Printer.spotOn(Printer.spotSettings(true)))
+        XCTAssertFalse(Printer.spotOn(Printer.spotSettings(false)))
+        let text = ##"{"at": "2026-12-13T10:02", "state": "PAUSE", "words": "Paused", "job": "Desk hook", "spot": true, "problems": [{"title": "Print paused", "words": "The printer paused Desk hook.", "when": "2026-12-13T10:05"}]}"##
+        let n = try XCTUnwrap(Printer.now(text))
+        XCTAssertTrue(n.spot)
+        XCTAssertEqual(n.problems.first?.title, "Print paused")
     }
 
     func testReadsTheArchiveNewestFirst() throws {

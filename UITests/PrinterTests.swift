@@ -84,6 +84,28 @@ class PrinterPadTests: XCTestCase {
         shot("camera-setup")
         app.buttons["Cancel"].firstMatch.tap()
     }
+
+    /// watching for problems: off until he turns it on; then what the laptop spotted shows here
+    func testWatchForProblemsIsOffUntilTurnedOn() {
+        go("printer", "go-p-printer")
+        XCTAssertTrue(el("printer-job").waitForExistence(timeout: 10), "the printer page")
+        let toggle = app.switches["printer-spot"].firstMatch
+        let page = el("printer-page")
+        for _ in 0..<5 where !toggle.isHittable {
+            page.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.7)).press(forDuration: 0.05, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.35)))
+        }
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5), "no Watch my prints for problems")
+        XCTAssertEqual(toggle.value as? String, "0", "watching starts off")
+        XCTAssertFalse(el("printer-problem").exists, "nothing spotted is shown while it is off")
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        let on = NSPredicate(format: "value == '1'")
+        expectation(for: on, evaluatedWith: toggle)
+        waitForExpectations(timeout: 5)
+        XCTAssertTrue(el("printer-problem").waitForExistence(timeout: 5), "what the laptop spotted")
+        XCTAssertTrue(el("printer-problem").label.contains("Print not moving"), "the stalled print: " + el("printer-problem").label)
+        shot("spot")
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+    }
 }
 
 class PrinterPhoneTests: PrinterPadTests {

@@ -576,7 +576,9 @@ enum TestHooks {
             try? FileManager.default.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? FolderAccess.writeData(u, d)
         }
-        put("printer/now.json", Data(##"{"at": "\##(store.today)T10:02", "state": "RUNNING", "words": "Printing", "job": "Desk hook", "percent": 58, "left": 41, "eta": {"day": "\##(store.today)", "time": "10:43"}, "layer": 88, "layers": 150, "nozzle": 220, "nozzleTarget": 220, "bed": 65, "bedTarget": 65, "error": null, "filament": [{"slot": "A1", "type": "PLA", "name": "", "color": "#161616", "remain": 70, "active": true}, {"slot": "A2", "type": "PETG HF", "name": "", "color": "#F2F2F2", "remain": 90, "active": false}], "hms": [{"code": "0700_2000_0003_0001", "level": 3, "words": "Check when you can", "link": "https://e.bambulab.com/index.php?e=0700200000030001&s=device_hms&lang=en"}]}"##.utf8))
+        put("printer/now.json", Data(##"{"at": "\##(store.today)T10:02", "state": "RUNNING", "words": "Printing", "job": "Desk hook", "percent": 58, "left": 41, "eta": {"day": "\##(store.today)", "time": "10:43"}, "layer": 88, "layers": 150, "nozzle": 220, "nozzleTarget": 220, "bed": 65, "bedTarget": 65, "error": null, "filament": [{"slot": "A1", "type": "PLA", "name": "", "color": "#161616", "remain": 70, "active": true}, {"slot": "A2", "type": "PETG HF", "name": "", "color": "#F2F2F2", "remain": 90, "active": false}], "hms": [{"code": "0700_2000_0003_0001", "level": 3, "words": "Check when you can", "link": "https://e.bambulab.com/index.php?e=0700200000030001&s=device_hms&lang=en"}], "spot": false, "problems": [{"title": "Print not moving", "words": "Desk hook has been on layer 88 for 30 minutes. It may be stuck or printing into the air.", "when": "\##(store.today)T10:01"}]}"##.utf8))
+        // watching for problems starts off on every launch (the simulator keeps files other tests wrote)
+        put("printer/settings.json", Data(Printer.spotSettings(false).utf8))
         let hook = "printer/archive/2026-12-10 Desk hook"
         put("\(hook)/Timelapse 2026-12-10 1602.avi", avi)
         put("\(hook)/Timelapse 2026-12-10 1602.jpg", frames[15])

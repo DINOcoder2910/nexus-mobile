@@ -18,6 +18,7 @@ struct PrinterScreen: View {
     @State private var watching = false
     @State private var setup = false
     @State private var playing: PlayItem?
+    @State private var spot = false
     @AppStorage("printerIP") private var ip = ""
 
     struct PlayItem: Identifiable { var folder: String; var file: String; var title: String; var id: String { folder + "/" + file } }
@@ -57,6 +58,12 @@ struct PrinterScreen: View {
         camera.start(ip: ip, code: code)
     }
 
+    /// one switch for every device: the laptop reads printer/settings.json before it spots anything
+    private func setSpot(_ on: Bool) {
+        spot = on
+        try? FolderAccess.writeData(root.appendingPathComponent("printer/settings.json"), Data(Printer.spotSettings(on).utf8))
+    }
+
     private var lede: String {
         guard let n = now else { return "Your Bambu printer as the laptop sees it, its camera live on your home network, and every print brought in from its card." }
         if n.busy { return "\(n.words) \(n.job)\(n.percent.map { ", \($0)%" } ?? "")\(n.eta.map { ", done at \($0)" } ?? "")." }
@@ -66,6 +73,7 @@ struct PrinterScreen: View {
     private func read() {
         let r = root
         if let d = try? Data(contentsOf: r.appendingPathComponent("printer/now.json")) { now = Printer.now(String(decoding: d, as: UTF8.self)) }
+        spot = Printer.spotOn((try? Data(contentsOf: r.appendingPathComponent("printer/settings.json"))).map { String(decoding: $0, as: UTF8.self) })
         archive = Printer.archive(root: r)
         if now?.busy == true, canWatch, !camera.running, !watching { start() }
     }
@@ -113,6 +121,20 @@ struct PrinterScreen: View {
                 }
                 if n.busy, let p = n.percent { ProgressView(value: Double(p), total: 100).tint(Theme.accent) }
                 facts(n)
+                if spot, !n.problems.isEmpty {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ForEach(Array(n.problems.enumerated()), id: \.offset) { _, p in
+                            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.late)
+                                Text(p.title).font(.nx(.footnote, .semibold)) + Text("  \(p.words)").font(.nx(.footnote))
+                            }
+                            .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                            .background(Kit.lateWash, in: RoundedRectangle(cornerRadius: 10))
+                            .accessibilityElement(children: .ignore).accessibilityLabel("\(p.title). \(p.words)")
+                            .accessibilityIdentifier("printer-problem")
+                        }
+                    }
+                }
                 if !n.hms.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
                         ForEach(n.hms, id: \.code) { h in
@@ -144,6 +166,15 @@ struct PrinterScreen: View {
             } else {
                 Text("The laptop hasn’t told how the printer is yet (it watches while Nexus runs there).").font(.nx(.callout)).foregroundStyle(Kit.muted)
             }
+            Toggle(isOn: Binding(get: { spot }, set: { setSpot($0) })) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Watch my prints for problems").font(.nx(.callout, .semibold))
+                    Text("A notice on your phone and laptop when a print pauses, stops moving, runs too hot or cold, or the printer reports a problem. The laptop watches; Nexus never pauses or changes a print.")
+                        .font(.nx(.caption)).foregroundStyle(Kit.muted)
+                }
+            }
+            .tint(Theme.accent)
+            .accessibilityIdentifier("printer-spot")
         }
         .padding(16)
         .background(Kit.rests, in: RoundedRectangle(cornerRadius: Kit.surfaceRadius))
