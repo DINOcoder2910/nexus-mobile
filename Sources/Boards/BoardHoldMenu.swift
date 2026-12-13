@@ -136,6 +136,11 @@ extension BoardController: UIEditMenuInteractionDelegate {
         default:
             if !readOnly { out.append(delete) }
         }
+        if !readOnly, ["text", "image", "shape"].contains(it.type) {
+            let dup = UIAction(title: "Duplicate", image: UIImage(systemName: "plus.square.on.square")) { [weak self] _ in self?.duplicateItem(id) }
+            dup.accessibilityIdentifier = "hold-duplicate"
+            out.insert(dup, at: max(0, out.count - 1)) // above Delete
+        }
         return out
     }
 

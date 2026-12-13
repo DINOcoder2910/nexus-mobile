@@ -18,7 +18,7 @@ class BrowserTests: XCTestCase {
     }
 
     func launch(dark: Bool, youtube: Bool = false) {
-        app.launchArguments = ["-NexusTestBrowser"] + (dark ? ["-NexusTestDark"] : []) + (youtube ? ["-NexusTestYouTube"] : [])
+        app.launchArguments = ["-NexusTestBrowser", "-NexusTestMail"] + (dark ? ["-NexusTestDark"] : []) + (youtube ? ["-NexusTestYouTube"] : [])
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.waitForExistence(timeout: 5) { sample.tap() }
