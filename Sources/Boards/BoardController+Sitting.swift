@@ -3,9 +3,12 @@ import UIKit
 import NexusCore
 
 /// Sit it on a paper's board, as on the laptop (nexus desktop/src/board/sitting.tsx): a Sit it button in the top row (a paper
-/// whose subject has a question bank) starts a clock at the time on its cover, the Markscheme button waits until Finish, then
-/// Mark it goes question by question (the board at the question, its answer beside it) and the score shows at the top. The
-/// sitting and the marks are the subject's `study/question-marks.yaml` (backend bank.rs bankSit / bankScore / bankSitting).
+/// whose subject has a question bank) starts a clock at the time on its cover, the Markscheme button stays open to him (his Dec 13
+/// ask: no lock), then Mark it goes question by question (the board at the question, its answer beside it) and the score shows.
+/// The clock is a panel (his Dec 13 ask: "not a small popup that resets when I close it"): dragged anywhere on the board (kept on
+/// this device), Hide shrinks it to the time alone (the clock runs on), Edit changes the time left or allowed and restarts it, and
+/// Stop is in Edit and asks first. The sitting and the marks are the subject's `study/question-marks.yaml` (backend bank.rs
+/// bankSit / bankScore / bankSitting).
 extension BoardController {
     /// The Sit it button (nil while a sitting's strip is up, or when the paper isn't in a subject's bank).
     func sitBarButton(_ pdf: String) -> UIButton? {
@@ -14,12 +17,9 @@ extension BoardController {
         let again = info.clock?.done == true
         let b = extraButton("timer", again ? "Sit it again" : "Sit it") { [weak self] in self?.startSitting() }
         b.accessibilityIdentifier = "sit-it"
-        b.toolTip = "Do this paper as in the exam: timed, the markscheme shut until you finish, then mark it"
+        b.toolTip = "Do this paper as in the exam: timed, then mark it question by question"
         return b
     }
-
-    /// While the clock runs the markscheme stays shut.
-    var sittingLocksMarkscheme: Bool { sit?.info?.clock.map { !$0.done } ?? false }
 
     /// This board's sitting, made once for its paper (its subject found as Mark as question finds it).
     func sitModel(_ pdf: String) -> SitModel? {
@@ -60,11 +60,35 @@ extension BoardController {
             addChild(host)
             view.addSubview(host.view)
             host.didMove(toParent: self)
+            host.view.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(sitPanned(_:))))
             sitHost = host
         }
         let size = host.sizeThatFits(in: CGSize(width: min(view.bounds.width - 24, 760), height: 200))
-        host.view.frame = CGRect(x: (view.bounds.width - size.width) / 2, y: topInset + 8, width: size.width, height: size.height)
+        let room = sitRoom(size)
+        var at = CGPoint(x: (view.bounds.width - size.width) / 2, y: topInset + 8) // top centre until he drags it
+        if let p = UserDefaults.standard.array(forKey: SitModel.posKey) as? [Double], p.count == 2 {
+            at = CGPoint(x: room.minX + CGFloat(min(1, max(0, p[0]))) * room.width, y: room.minY + CGFloat(min(1, max(0, p[1]))) * room.height)
+        }
+        host.view.frame = CGRect(origin: at, size: size)
         view.bringSubviewToFront(host.view)
+    }
+
+    /// Where the panel's top-left corner can go: on the board, under its top row.
+    func sitRoom(_ size: CGSize) -> CGRect {
+        CGRect(x: 8, y: topInset + 8, width: max(0, view.bounds.width - 16 - size.width), height: max(0, view.bounds.height - topInset - 16 - size.height))
+    }
+
+    /// The panel dragged: it follows the finger inside the board, and its place is kept on this device (as a share of the room,
+    /// so it stays on the board when the window changes size).
+    @objc func sitPanned(_ g: UIPanGestureRecognizer) {
+        guard let v = g.view else { return }
+        let t = g.translation(in: view)
+        g.setTranslation(.zero, in: view)
+        let room = sitRoom(v.bounds.size)
+        let x = min(room.maxX, max(room.minX, v.frame.minX + t.x)), y = min(room.maxY, max(room.minY, v.frame.minY + t.y))
+        v.frame.origin = CGPoint(x: x, y: y)
+        let fx = room.width > 0 ? (x - room.minX) / room.width : 0.5, fy = room.height > 0 ? (y - room.minY) / room.height : 0
+        UserDefaults.standard.set([Double(fx), Double(fy)], forKey: SitModel.posKey)
     }
 
     /// The board at a question: its printout's page, that far down, a little above it.
@@ -98,6 +122,10 @@ final class SitModel {
     var of = ""
     var busy = false
     private var awayN = 0
+    /// the panel's place on the board ([x, y], a share of the room) and whether it is hidden to the time alone: this device's
+    static let posKey = "nexus.sit.pos"
+    static let smallKey = "nexus.sit.small"
+    var small = UserDefaults.standard.bool(forKey: SitModel.smallKey)
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var map: JSONValue??
 
@@ -177,6 +205,31 @@ final class SitModel {
         board?.layOutSitStrip()
     }
 
+    /// Hide: the time alone (the clock runs on); shown again by its arrow.
+    func setSmall(_ v: Bool) {
+        small = v
+        UserDefaults.standard.set(v, forKey: SitModel.smallKey)
+        changed()
+    }
+
+    /// Edit: 5 minutes more or less (the time allowed moves, so the time left does).
+    func nudge(_ d: Int) async {
+        guard let c = clock else { return }
+        await step("time", minutes: max(1, c.minutes + d))
+    }
+
+    /// Edit: the minutes left typed (used + left = allowed).
+    func setLeft(_ minutes: Double) async {
+        guard minutes >= 0 else { return }
+        await step("time", minutes: max(1, Int((used / 60).rounded(.up)) + Int(minutes.rounded())))
+    }
+
+    /// Edit: the clock again from the time allowed (what is written on the board stays).
+    func restart() async {
+        guard let c = clock else { return }
+        await step("start", minutes: c.minutes)
+    }
+
     func finish() async {
         await step("finish")
         if info?.questions.isEmpty == false { await open(0) }
@@ -248,9 +301,47 @@ struct SitStripView: View {
     private func clock(_ c: PaperSitting.Clock) -> some View {
         let up = model.left <= 0
         return HStack(spacing: 10) {
+            Image(systemName: "line.3.horizontal").foregroundStyle(.tertiary)
+                .accessibilityLabel("Drag to move it").accessibilityIdentifier("sit-grip")
             Image(systemName: "timer").foregroundStyle(up ? Color.red : Color.secondary)
             Text(up ? "Time is up" : PaperSitting.hms(model.left)).monospacedDigit().bold().foregroundStyle(up ? Color.red : Color.primary)
                 .accessibilityIdentifier("sit-left")
+            if model.small {
+                if !c.running && !up { Text("Paused").foregroundStyle(.secondary) }
+                Button { model.setSmall(false) } label: { Image(systemName: "chevron.down") }
+                    .foregroundStyle(.secondary).accessibilityLabel("Show the clock's buttons").accessibilityIdentifier("sit-show")
+            } else {
+                full(c, up: up)
+            }
+        }
+        .alert("Time left", isPresented: $askLeft) {
+            TextField("Minutes", text: $typed).keyboardType(.numberPad)
+            Button("Set") { if let m = Double(typed.trimmingCharacters(in: .whitespaces)) { Task { await model.setLeft(m) } } }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("Minutes left on the clock") }
+        .alert("Time allowed", isPresented: $askAllowed) {
+            TextField("Minutes", text: $typed).keyboardType(.numberPad)
+            Button("Set") { if let m = Int(typed.trimmingCharacters(in: .whitespaces)), m > 0 { Task { await model.step("time", minutes: m) } } }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("Minutes for this paper") }
+        .alert("Restart the clock?", isPresented: $askRestart) {
+            Button("Restart") { Task { await model.restart() } }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("It starts again from \(PaperSitting.hm(Double(c.minutes) * 60)). What you wrote on the board stays.") }
+        .alert("Stop this sitting?", isPresented: $askStop) {
+            Button("Stop it", role: .destructive) { Task { await model.step("clear") } }
+            Button("Keep it", role: .cancel) {}
+        } message: { Text("The clock goes and nothing is marked. What you wrote on the board stays.") }
+    }
+
+    @State private var askLeft = false
+    @State private var askAllowed = false
+    @State private var askRestart = false
+    @State private var askStop = false
+    @State private var typed = ""
+
+    /// The clock's buttons (not hidden): the time allowed, Pause or Go on, Edit, Finish, Hide.
+    @ViewBuilder private func full(_ c: PaperSitting.Clock, up: Bool) -> some View {
             Menu {
                 ForEach([30, 45, 60, 75, 90, 120, 150], id: \.self) { m in
                     Button("\(PaperSitting.hm(Double(m) * 60))") { Task { await model.step("time", minutes: m) } }
@@ -263,11 +354,20 @@ struct SitStripView: View {
             } else {
                 Button("Go on") { Task { await model.step("resume") } }.accessibilityIdentifier("sit-resume")
             }
+            Menu {
+                Button { Task { await model.nudge(5) } } label: { Label("5 minutes more", systemImage: "plus") }
+                Button { Task { await model.nudge(-5) } } label: { Label("5 minutes less", systemImage: "minus") }
+                Button { typed = "\(max(0, Int((model.left / 60).rounded())))"; askLeft = true } label: { Label("Time left…", systemImage: "timer") }
+                Button { typed = "\(c.minutes)"; askAllowed = true } label: { Label("Time allowed…", systemImage: "clock") }
+                Divider()
+                Button { askRestart = true } label: { Label("Restart the clock", systemImage: "arrow.counterclockwise") }
+                Button(role: .destructive) { askStop = true } label: { Label("Stop sitting…", systemImage: "stop") }
+            } label: { Label("Edit", systemImage: "pencil") }
+                .accessibilityIdentifier("sit-edit")
             Button("Finish") { Task { await model.finish() } }.buttonStyle(.borderedProminent).controlSize(.small)
                 .accessibilityIdentifier("sit-finish")
-            Button { Task { await model.step("clear") } } label: { Image(systemName: "xmark") }
-                .foregroundStyle(.secondary).accessibilityLabel("Stop this sitting").accessibilityIdentifier("sit-stop")
-        }
+            Button { model.setSmall(true) } label: { Image(systemName: "minus") }
+                .foregroundStyle(.secondary).accessibilityLabel("Hide it to the time alone").accessibilityIdentifier("sit-hide")
     }
 
     private func mark(_ k: Int, _ q: PaperSitting.Question) -> some View {

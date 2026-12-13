@@ -30,11 +30,6 @@ extension BoardController {
         let b = extraButton("rectangle.split.2x1", on ? "Hide the markscheme" : "Markscheme", tinted: on) { [weak self] in self?.toggleMarkscheme(ms) }
         b.accessibilityIdentifier = "board-ms"
         b.toolTip = "The markscheme beside it"
-        if sittingLocksMarkscheme {
-            b.isEnabled = false
-            b.accessibilityLabel = "The markscheme waits until you finish (Sit it)"
-            b.toolTip = b.accessibilityLabel
-        }
         return (sitB.map { [$0] } ?? []) + [b]
     }
 
@@ -47,7 +42,6 @@ extension BoardController {
     /// The markscheme beside the board, at the answer to the question in view (the laptop's backend finds the paper's questions
     /// and their answers, `sheetMap`); at its start when that isn't found. Pressed again, it closes.
     func toggleMarkscheme(_ ms: String) {
-        if sittingLocksMarkscheme { toast("The markscheme waits until you finish", hold: 2); return }
         if showingInSide(ms) { split?.closeSide(); refreshExtraButtons(); return }
         guard let pdf = paperOfBoard, let id = pdfs.first(where: { BoardLinks.resolve(path, $0.value.item.src ?? "") == pdf })?.key,
               let at = MarkschemeAt.spot(pdfs[id]?.segments ?? [], visible: visibleBoard) else {
@@ -89,7 +83,7 @@ extension BoardController {
     /// The board scrolled to another question while its markscheme is open beside it: the markscheme follows, to that answer
     /// (the laptop's "This question", without the press).
     func markschemeFollow() {
-        guard !sittingLocksMarkscheme, let pdf = paperOfBoard, let ms = markschemeOf(pdf), showingInSide(ms),
+        guard let pdf = paperOfBoard, let ms = markschemeOf(pdf), showingInSide(ms),
               let id = pdfs.first(where: { BoardLinks.resolve(path, $0.value.item.src ?? "") == pdf })?.key,
               let at = MarkschemeAt.spot(pdfs[id]?.segments ?? [], visible: visibleBoard) else { return }
         Task { [weak self] in
