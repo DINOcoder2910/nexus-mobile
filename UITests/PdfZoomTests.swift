@@ -108,6 +108,17 @@ final class PdfZoomTests: XCTestCase {
         app.buttons["board-blank-writing"].firstMatch.tap()
         sleep(1)
         XCTAssertFalse(app.descendants(matching: .any)["blank-cover"].firstMatch.exists, "Show writing takes the cover away")
+        // touch and hold the blank: Duplicate (as the laptop's Ctrl+D) makes a second one beside it
+        win.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: 0.40)).press(forDuration: 1.2)
+        let dup = app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Duplicate' OR identifier == 'hold-duplicate'")).firstMatch
+        XCTAssertTrue(dup.waitForExistence(timeout: 5), "holding a blank offers Duplicate")
+        dup.tap()
+        sleep(1)
+        shot("board-duplicate")
+        app.buttons["board-blank-writing"].firstMatch.tap()
+        sleep(1)
+        XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "blank-cover").count, 2, "Duplicate made a second blank")
+        app.buttons["board-blank-writing"].firstMatch.tap()
     }
 
     /// Invert PDF pages on a dark board, as on the laptop (Dec 13 toolbar parity).

@@ -247,6 +247,22 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
         }
     }
 
+    /// Duplicate (as the laptop's Ctrl+D): a copy of a text box, picture or shape just below and to the right, its words with it,
+    /// one Undo step; the copy is selected. A picture's copy shows the same file (Delete never removes a file).
+    func duplicateItem(_ id: String) {
+        guard !readOnly, let it = content.items.first(where: { $0.id == id }), ["text", "image", "shape"].contains(it.type) else { return }
+        let newId: String = BoardFormat.newId(taken: allIds)
+        let x: Double = it.x + 24
+        let y: Double = it.y + 24
+        guard let copy = BoardItem(it.json.setting("id", .string(newId)).setting("x", .number(x)).setting("y", .number(y))) else { return }
+        changeItems("Duplicate") { c in
+            c.items.append(copy)
+            if let words = c.texts[id] { c.texts[newId] = words }
+        }
+        selected = newId
+        if it.isBlank { refreshExtraButtons() }
+    }
+
     @objc func editSelected() {
         if let id = selected, let it = content.items.first(where: { $0.id == id }) { edit(it) }
     }
