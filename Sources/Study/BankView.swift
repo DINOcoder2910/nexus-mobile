@@ -67,6 +67,10 @@ struct BankView: View {
     /// back to them, and Back goes one page at a time (Dec 2 2026); on the iPhone (and outside a screen) as pages of their own.
     private var pages: ((Screen) -> Void)? { Device.isPhone ? nil : pushPage }
     private func show(_ t: BankTarget) {
+        // a small "Opening…" sign until the question is in (BankQuestionView), and a second press meanwhile pushes nothing more
+        // (each press used to push the question again)
+        let label = (t.q.first?.isNumber == true ? "Q" : "") + t.q + " · " + BoardOpening.name(t.paper)
+        guard BoardOpening.shared.start(BoardOpening.questionKey(t.paper, t.q), label) else { return }
         if let go = pages { go(.bankQuestion(workstreamId, t.paper, t.q)) } else { open = t }
     }
     private func showPaper(_ p: String) {

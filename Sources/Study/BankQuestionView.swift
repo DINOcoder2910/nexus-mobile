@@ -93,6 +93,8 @@ struct BankQuestionView: View {
             guard !Task.isCancelled, got == nil || got?.q == q else { return }
             detail = got
             loaded = true
+            // it is in: the "Opening…" sign for it goes (BankView's show, OpeningSign.swift)
+            BoardOpening.shared.done(BoardOpening.questionKey(paper, q))
         }
         .task { hasBooklet = !BookletShelf.list(store, first: workstreamId).isEmpty }
         .task(id: "\(q)|\(placeKey(d))") { renderClip(d) }

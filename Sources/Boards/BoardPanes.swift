@@ -30,6 +30,8 @@ struct BoardPanes: View {
         // solving a question: the whole screen is the board (no status bar, the home bar fades)
         .statusBarHidden(main.solve)
         .persistentSystemOverlays(main.solve ? .hidden : .automatic)
+        // the "Opening…" sign over the board until it has been read (OpeningSign.swift)
+        .overlay(alignment: .top) { OpeningSign() }
     }
 }
 

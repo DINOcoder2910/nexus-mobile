@@ -376,6 +376,8 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         rebuildItems()
         dirty = false
         if !replay { log.loaded(content, board: boardURL) }
+        // it is in: the "Opening…" sign for it goes (OpeningSign.swift)
+        if !replay { BoardOpening.shared.done(BoardOpening.boardKey(path)) }
         // every tile's text made now, away from the Pencil, so the first save after opening a full board is as quick as the rest
         if !replay, loadProblem == nil, content.readOnly == nil {
             let c = content
