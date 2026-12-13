@@ -1,4 +1,4 @@
-// covers: Sources/Screens/ActionsView.swift, Sources/Store/NexusStore+Actions.swift, Sources/Study/{BankLibrary,BankQuestionView,BankView,PracticePaperSheet,BankFilterSheet,BankQuestionCard,BookletPane,StudyPage,PractiseNow,CramView}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap,Sheets,Sitting}.swift, Sources/Boards/SideBySide.swift, NC/MarkschemeAt.swift, NC/PaperSitting.swift, NC/{SharedBackend,Booklets,Paper}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
+// covers: Sources/Screens/ActionsView.swift, Sources/Store/NexusStore+Actions.swift, Sources/Study/{BankLibrary,BankQuestionView,BankView,PracticePaperSheet,BankFilterSheet,BankAllFilters,BankQuestionCard,BookletPane,StudyPage,PractiseNow,CramView}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap,Sheets,Sitting}.swift, Sources/Boards/SideBySide.swift, NC/MarkschemeAt.swift, NC/PaperSitting.swift, NC/{SharedBackend,Booklets,Paper}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
 import XCTest
 
 /// The question bank on the iPad (Nov 23 2026), as on the laptop: Study's Question bank (the papers, Working on, the questions with their
@@ -254,7 +254,7 @@ final class BankTests: XCTestCase {
         XCTAssertTrue(el("bank-f-pace").exists, "no Timed pill (the laptop's More filters) on the page")
         shot("pad-bank-filter-review")
         tap("bank-f-unit", "no Unit pill")
-        let unitPicks = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'bank-f-unit-' AND NOT identifier ENDSWITH '-none' AND NOT identifier ENDSWITH '-anyall'"))
+        let unitPicks = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'bank-f-unit-' AND NOT identifier ENDSWITH '-none' AND NOT identifier ENDSWITH '-anyall' AND NOT identifier ENDSWITH '-selectall' AND NOT identifier ENDSWITH '-except' AND NOT identifier ENDSWITH '-join'"))
         XCTAssertTrue(unitPicks.firstMatch.waitForExistence(timeout: 5), "the Unit pill's menu has no units")
         unitPicks.element(boundBy: 0).tap()
         sleep(1)
@@ -267,8 +267,35 @@ final class BankTests: XCTestCase {
         anyAll.tap()
         sleep(1)
         XCTAssertEqual(el("bank-f-unit-anyall").value as? String, "All", "Any / All didn't switch to All (AND)")
-        XCTAssertTrue(el("bank-f-match").exists, "two filters set, but no Match all / Match any")
+        // And / Or per filter (Dec 14, in place of one Match all / Match any): each set filter has its own, starting on And
+        let unitJoin = el("bank-f-unit-join")
+        XCTAssertTrue(unitJoin.waitForExistence(timeout: 5), "two filters set, but no And / Or before the Unit pill")
+        XCTAssertEqual(unitJoin.value as? String, "And", "a filter starts on And")
+        XCTAssertTrue(el("bank-f-mark-join").exists, "no And / Or before the Marked pill")
+        unitJoin.tap()
+        sleep(1)
+        XCTAssertEqual(el("bank-f-unit-join").value as? String, "Or", "And / Or didn't switch to Or")
         shot("pad-bank-filters-any-all")
+        // All filters (Dec 14): the big sheet back beside the pills; Source opens down to its folders and single papers, Marks
+        // to its numbers, and a filter can be All except these
+        tap("bank-f-all", "no All filters beside the pills")
+        XCTAssertTrue(el("bank-fm-show").waitForExistence(timeout: 5), "All filters has no Show button")
+        tap("bank-fm-tab-origin", "All filters has no Source")
+        let opens = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'bank-fm-origin-open-'"))
+        if opens.firstMatch.waitForExistence(timeout: 5) { opens.firstMatch.tap(); sleep(1) }
+        shot("pad-bank-all-filters-source")
+        tap("bank-fm-tab-marks", "All filters has no Marks")
+        tap("bank-fm-marks-open-3-4", "Marks 3-4 doesn't open down")
+        XCTAssertTrue(el("bank-fm-marks-3").waitForExistence(timeout: 5), "3-4 marks has no 3 marks inside it")
+        tap("bank-fm-marks-3-4", "no 3-4 marks to tick")
+        let except = app.buttons["All except these"].firstMatch
+        XCTAssertTrue(except.waitForExistence(timeout: 5), "a filter picked has no All except these")
+        except.tap()
+        sleep(1)
+        shot("pad-bank-all-filters-except")
+        tap("bank-fm-done", "All filters has no Done")
+        sleep(1)
+        XCTAssertTrue(el("bank-f-chip-marks").waitForExistence(timeout: 5), "the marks picked in All filters show no chip by the pills")
         tap("bank-f-added", "no Added pill")
         tap("bank-f-added-7", "Added has no Last week")
         sleep(1)

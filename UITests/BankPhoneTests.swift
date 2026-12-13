@@ -1,4 +1,4 @@
-// covers: Sources/Study/{BankLibrary,BankQuestionView,BankView,BankFilterSheet,BankQuestionCard,BookletPane,StudyPage}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap}.swift, NC/{SharedBackend,Booklets,Paper}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
+// covers: Sources/Study/{BankLibrary,BankQuestionView,BankView,BankFilterSheet,BankAllFilters,BankQuestionCard,BookletPane,StudyPage}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap}.swift, NC/{SharedBackend,Booklets,Paper}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
 import XCTest
 
 /// The question bank on the iPhone (Nov 23 2026): the same as BankTests on the iPad, laid out for the phone (the markscheme in a sheet,
@@ -123,6 +123,12 @@ final class BankPhoneTests: XCTestCase {
         XCTAssertTrue(el("bank-f-mark").label.contains("Not"), "the Marked pill doesn't say Not marked yet: \(el("bank-f-mark").label)")
         XCTAssertTrue(el("bank-f-added").exists, "no Added pill on the iPhone")
         shot("phone-bank-filtered")
+        // All filters (Dec 14): every filter in one sheet, each opening down (the iPhone shows them one under another)
+        tap("bank-f-all", "no All filters on the iPhone")
+        XCTAssertTrue(el("bank-fm-show").waitForExistence(timeout: 5), "All filters has no Show button")
+        shot("phone-bank-all-filters")
+        tap("bank-fm-done", "All filters has no Done")
+        sleep(1)
         tap("bank-f-clear", "no Clear beside the questions' filters")
         sleep(1)
 
