@@ -1,4 +1,4 @@
-// covers: Sources/Web/**, NC/WebLists.swift, Sources/Shell/SubjectPage.swift, Sources/Sync/DeviceLinkService.swift, NC/DeviceFile.swift
+// covers: Sources/Web/**, NC/WebLists.swift, Sources/Shell/SubjectPage.swift, Sources/Sync/DeviceLinkService.swift, NC/DeviceFile.swift, NC/EconBooks.swift
 import XCTest
 import UIKit
 
