@@ -107,7 +107,7 @@ public enum ShipControl {
     }
 
     /// the four lanes from the hub's `machine.queue` and the Duo's word
-    public static func line(_ q: JSONValue?, duo: JSONValue?, now: Date = Date()) -> Line {
+    public static func line(_ q: JSONValue?, duo: JSONValue?, g14: JSONValue? = nil, now: Date = Date()) -> Line {
         var out = Line()
         var seen = Set<String>()
         let duoTesting = duo?["testing"]?["name"]?.string
@@ -123,6 +123,20 @@ public enum ShipControl {
                 if duoTesting == name { c.whereAt = "Duo"; c.since = G14Status.date(duo?["testing"]?["started"]?.string) ?? c.since; out.testing.append(c) } else { out.waiting.append(c) }
             }
             seen.insert(name)
+        }
+        // what each machine says it is testing, as a card even when the hub's list lacks it (his Dec 13 ask: the Duo's test was
+        // only words under the Duo while Testing said nothing)
+        if let t = duo?["testing"], let name = t["name"]?.string, !name.isEmpty, fresh(duo, 3 * 3600, now), !seen.contains(name) {
+            let title = (t["title"]?.string ?? "").trimmingCharacters(in: .whitespaces)
+            out.testing.append(Chip(name: name, title: title.isEmpty ? nameWord(name) : title, whereAt: "Duo", since: G14Status.date(t["started"]?.string)))
+            seen.insert(name)
+        }
+        let running = q?["now"] ?? (fresh(g14, 3600, now) ? g14?["running"] : nil)
+        let names = (running?["names"]?.array ?? []).compactMap { $0.string }.filter { !$0.isEmpty && !seen.contains($0) }
+        for n in names {
+            let title = names.count == 1 ? (running?["title"]?.string ?? "").trimmingCharacters(in: .whitespaces) : ""
+            out.testing.append(Chip(name: n, title: title.isEmpty ? nameWord(n) : title, whereAt: "G14", since: G14Status.date(running?["started"]?.string)))
+            seen.insert(n)
         }
         out.waiting.sort { a, b in a.first != b.first ? a.first : (a.since ?? .distantFuture) < (b.since ?? .distantFuture) }
         for h in (q?["last"]?.array ?? []).reversed() {
@@ -169,10 +183,9 @@ public enum ShipControl {
         guard fresh(w, 3 * 3600, now), let w else { return MachineLine(state: "Not heard from", tone: .quiet, detail: "The Duo tester writes here once it runs this version") }
         let full = w["mode"]?.string == "full"
         if let t = w["testing"], t.object != nil {
-            let name = t["title"]?.string ?? nameWord(t["name"]?.string ?? "")
             let lanes = (w["lanes"]?.number).map { "\(Int($0)) lane\(Int($0) == 1 ? "" : "s")" } ?? ""
             let since = G14Status.date(t["started"]?.string).map { "for \(G14Status.dur(now.timeIntervalSince($0)))" } ?? ""
-            return MachineLine(state: full ? "Testing, all in" : "Testing", tone: .busy, detail: [name, lanes, since].filter { !$0.isEmpty }.joined(separator: " · "))
+            return MachineLine(state: full ? "Testing, all in" : "Testing", tone: .busy, detail: [lanes, since].filter { !$0.isEmpty }.joined(separator: " · "))
         }
         if let wt = w["waits"]?.string, !wt.isEmpty, wt != "Off" { return MachineLine(state: "Waiting", tone: .warn, detail: wt.prefix(1).uppercased() + wt.dropFirst()) }
         return MachineLine(state: full ? "All in, ready" : "Ready", tone: .ok, detail: w["why"]?.string.flatMap { $0.isEmpty ? nil : $0 } ?? "Takes a branch when two or more wait")

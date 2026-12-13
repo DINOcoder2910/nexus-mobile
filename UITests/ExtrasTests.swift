@@ -193,7 +193,9 @@ class ExtrasTests: XCTestCase {
         XCTAssertTrue(bat.exists && bat.label.contains("72"), "the G14's battery: \(bat.label)")
         XCTAssertTrue(el("shipline-g14-what").label.contains("Flat out until 20%"), "the cycle's words: \(el("shipline-g14-what").label)")
         let duo = el("shipline-duo-state")
-        XCTAssertTrue(duo.label.contains("Testing") && duo.label.contains("GitHub on project pages"), "the Duo testing w9dmk1: \(duo.label)")
+        XCTAssertTrue(duo.label.contains("Testing") && !duo.label.contains("GitHub on project pages"), "the Duo testing, its branch a card instead: \(duo.label)")
+        let duoCard = app.descendants(matching: .any).matching(identifier: "shipline-chip").matching(NSPredicate(format: "label CONTAINS 'GitHub on project pages' AND label CONTAINS 'on the Duo'")).firstMatch
+        XCTAssertTrue(duoCard.exists, "the Duo's branch is a card in Testing")
         shot("g14-shipping-\(mode)")
         // the G14 to Full power: the words follow and the file says so
         app.segmentedControls.matching(identifier: "shipline-g14-mode").buttons["Full"].firstMatch.tap()
