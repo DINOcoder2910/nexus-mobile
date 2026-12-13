@@ -5344,7 +5344,7 @@
    "name": "Sit a past paper on its board",
    "area": "Notebooks and boards",
    "guide": "Notebooks and boards",
-   "what": "A timed sitting on a paper's board: the clock runs from the cover time, the markscheme stays shut until you finish, then Mark it scores each question.",
+   "what": "A timed sitting on a paper's board: the clock runs from the cover time in a panel you can drag, hide and edit (time left, time allowed, restart), the markscheme open throughout, then Mark it scores each question.",
    "where": "A past paper's board › Sit it",
    "try": "Open a past paper's board, press Sit it, write an answer, then Finish and Mark it.",
    "devices": [
