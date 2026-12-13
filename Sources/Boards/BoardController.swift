@@ -155,6 +155,9 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     // turning and sizing the lassoed ink (BoardController+Tidy.swift)
     let turnGrip = LassoGrip(.turn), sizeGrip = LassoGrip(.size)
     var gripDrag: GripDrag?
+    // dragging a lassoed shape by its points (BoardController+Points.swift)
+    var pointGrips: [PointGrip] = []
+    var pointDrag: PointDrag?
     var copyBanner: UIView?
     let pickRing = CAShapeLayer()
     let undoToast = UndoToast()
