@@ -60,12 +60,17 @@ class PrinterPadTests: XCTestCase {
         XCTAssertTrue(job.waitForExistence(timeout: 10), "the printer page")
         XCTAssertEqual(job.label, "Desk hook", "what it prints, from the laptop's report")
         XCTAssertTrue(el("printer-hms").exists, "the printer's own message")
-        XCTAssertTrue(el("printer-arch-name").waitForExistence(timeout: 8), "the Print archive")
         shot("live")
+        // the Print archive sits below the live card (a lazy grid: on the iPhone it is only in the tree once scrolled to)
+        let page = el("printer-page")
+        let name = el("printer-arch-name")
+        for _ in 0..<6 where !(name.exists && name.isHittable) {
+            page.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.7)).press(forDuration: 0.05, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.3)))
+        }
+        XCTAssertTrue(name.waitForExistence(timeout: 8), "the Print archive")
         // a timelapse plays here, as its pictures (the second print, Desk hook, has its file here)
         let play = app.buttons.matching(identifier: "printer-arch-play").element(boundBy: 1)
         XCTAssertTrue(play.waitForExistence(timeout: 5), "a timelapse to play")
-        let page = el("printer-page")
         for _ in 0..<4 where !play.isHittable {
             page.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.6)).press(forDuration: 0.05, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.25)))
         }
