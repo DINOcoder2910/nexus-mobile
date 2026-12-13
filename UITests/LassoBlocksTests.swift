@@ -34,12 +34,6 @@ final class LassoBlocksTests: XCTestCase {
         }
     }
 
-    /// The board's canvas: the biggest scroll view.
-    func board() -> XCUIElement {
-        let all = app.scrollViews.allElementsBoundByIndex.filter { $0.exists && !$0.frame.isEmpty }
-        return all.max(by: { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }) ?? app.windows.firstMatch
-    }
-
     /// The sidebar floats over the board in landscape: put it away with the board bar's Sidebar button (as InkTidyTests).
     func hideSidebar() {
         let width = app.windows.firstMatch.frame.width
@@ -82,11 +76,18 @@ final class LassoBlocksTests: XCTestCase {
         XCTAssertTrue(app.buttons["Insert"].firstMatch.waitForExistence(timeout: 15), "the board didn't open")
     }
 
-    /// A Select drag over the board from `a` to `b` (normalised): with -NexusTestLassoBox its box is the loop.
-    func lasso(_ a: CGVector, _ b: CGVector) {
-        board().coordinate(withNormalizedOffset: a).press(forDuration: 0.1, thenDragTo: board().coordinate(withNormalizedOffset: b),
-                                                          withVelocity: XCUIGestureVelocity(400), thenHoldForDuration: 0)
-        sleep(1)
+    /// A Select drag over the whole board in view (with -NexusTestLassoBox its box is the loop). It starts under the board's bar,
+    /// found by the Select row's note: train 15 run 1 started it at 12% down, on the bar (with its tool row open), so no loop was drawn.
+    func lassoAll() {
+        let win = app.windows.firstMatch.frame
+        let hint = app.staticTexts["lasso-hint"].firstMatch
+        let top = max(win.height * 0.2, (hint.exists ? hint.frame.maxY : 0) + 50)
+        print("UISTEP lasso from y \(Int(top)) (note at \(hint.exists ? "\(hint.frame)" : "none"))")
+        let origin = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
+        origin.withOffset(CGVector(dx: win.width * 0.08, dy: top))
+            .press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: win.width * 0.92, dy: win.height - 40)),
+                   withVelocity: XCUIGestureVelocity(400), thenHoldForDuration: 0)
+        sleep(2)
     }
 
     /// Waits for the Undo note to start with `words`.
@@ -128,9 +129,10 @@ final class LassoBlocksTests: XCTestCase {
         // Select, and a loop round the whole view: the tutor's blocks are picked with its ink
         tap(until: { self.button("Select").exists }) { self.button("Draw") }
         tap(until: { self.button("Select").isSelected }) { self.button("Select") }
-        lasso(CGVector(dx: 0.03, dy: 0.12), CGVector(dx: 0.97, dy: 0.96))
+        shot("lasso-blocks-answer")
+        lassoAll()
         let picked = app.staticTexts.matching(NSPredicate(format: "label CONTAINS ' block' AND label CONTAINS 'picked'")).firstMatch
-        XCTAssertTrue(picked.waitForExistence(timeout: 6), "the lasso should hold the tutor's blocks: \(app.staticTexts["lasso-hint"].firstMatch.label)")
+        XCTAssertTrue(picked.waitForExistence(timeout: 10), "the lasso should hold the tutor's blocks: \(app.staticTexts["lasso-hint"].firstMatch.label)")
         print("UISTEP picked: \(picked.label)")
         let mover = app.buttons["lasso-move"].firstMatch
         XCTAssertTrue(mover.waitForExistence(timeout: 5), "no box to drag round what is picked")
@@ -152,7 +154,7 @@ final class LassoBlocksTests: XCTestCase {
         // Undo in the note puts it all back: the same loop finds it where it was
         app.buttons["undo-toast-undo"].firstMatch.tap()
         sleep(1)
-        lasso(CGVector(dx: 0.03, dy: 0.12), CGVector(dx: 0.97, dy: 0.96))
+        lassoAll()
         XCTAssertTrue(app.buttons["lasso-move"].firstMatch.waitForExistence(timeout: 6), "nothing picked after Undo")
         let f2 = app.buttons["lasso-move"].firstMatch.frame
         XCTAssertEqual(f2.minX, f0.minX, accuracy: 4, "Undo should put the blocks and ink back: \(f0) -> \(f2)")
