@@ -182,6 +182,8 @@ public struct BoardItem: Equatable, Identifiable {
     public var tileKey: String { BoardFormat.tileKey(x, y) }
     /// Made by a newer Nexus: a type this app doesn't draw. Kept and written back unchanged.
     public var isForeign: Bool { !BoardFormat.itemTypes.contains(type) }
+    /// A blank-out: a white rectangle shape marked `blank` (nexus canvas.ts addBlank), to write over part of a sheet.
+    public var isBlank: Bool { type == "shape" && json["blank"]?.bool == true }
     public func number(_ k: String) -> Double? { json[k]?.number }
     public func string(_ k: String) -> String? { json[k]?.string }
 

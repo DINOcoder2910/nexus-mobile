@@ -158,6 +158,8 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     // dragging a lassoed shape by its points (BoardController+Points.swift)
     var pointGrips: [PointGrip] = []
     var pointDrag: PointDrag?
+    // the covers over blanks while their writing is hidden (BoardController+Blank.swift)
+    var blankCovers: [UIView] = []
     var copyBanner: UIView?
     let pickRing = CAShapeLayer()
     let undoToast = UndoToast()
@@ -487,6 +489,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
                 v.update(it, offset: offset, url: resolve(it.src))
             case "shape":
                 let v = (itemViews[it.id] as? ShapeItemView) ?? ShapeItemView(frame: .zero)
+                v.overrideUserInterfaceStyle = it.isBlank ? .light : .unspecified // a blank is white, as the sheet under it
                 if v.superview == nil { shapeLayer.addSubview(v); itemViews[it.id] = v }
                 v.update(it, offset: offset)
             case "tool":
@@ -518,6 +521,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         }
         for it in content.items where it.type == "mark" { placeMark(it) }
         markTextOnPages()
+        placeBlankCovers()
         showSelection()
         updateContentSize()
         syncWorld()

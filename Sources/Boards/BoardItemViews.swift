@@ -85,13 +85,15 @@ final class ShapeItemView: UIView {
             let c = InkConvert.color(hex)
             return (dark ? PKInkingTool.convertColor(c, from: .light, to: .dark) : c).cgColor
         }
-        let stroke = shown(it.string("color") ?? "#1B1B1BFF")
+        // a blank-out: white, edged faintly so it can be found (as on the laptop)
+        let stroke = it.isBlank ? UIColor(white: 0.8, alpha: 1).cgColor : shown(it.string("color") ?? "#1B1B1BFF")
         let fill: CGColor = it.string("fill").map(shown) ?? UIColor.clear.cgColor
         body.frame = bounds
         head.frame = bounds
         body.strokeColor = stroke
         head.strokeColor = stroke
-        body.lineWidth = sw
+        body.lineDashPattern = it.isBlank ? [5, 4] : nil
+        body.lineWidth = it.isBlank ? 1 : sw
         head.lineWidth = sw
         let path: UIBezierPath
         head.path = nil

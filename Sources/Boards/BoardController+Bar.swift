@@ -331,7 +331,7 @@ extension BoardController: UIPencilInteractionDelegate, UIColorPickerViewControl
         tools.tintColor = toolPanel != nil ? .tintColor : .label
         tools.accessibilityLabel = "Tools"
         tools.toolTip = "Tools"
-        return [tools] + boardExtraButtons() + sheetBarButtons() + readingBarButtons() + bookletBarButtons() + linkBarButtons()
+        return [tools] + boardExtraButtons() + sheetBarButtons() + readingBarButtons() + bookletBarButtons() + blankBarButtons() + linkBarButtons()
     }
 
     var pageLabel: String { currentPage.isEmpty ? "" : currentPage }

@@ -292,6 +292,8 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
         out.append(InsertChoice(title: "Mark as question", symbol: "questionmark.circle") { [weak self] in self?.markQuestion() })
         // picture cards (BoardController+PictureCards.swift): the next drag boxes what the cards are about
         out.append(InsertChoice(title: "Picture cards", symbol: "rectangle.on.rectangle.angled") { [weak self] in self?.pictureCards() })
+        // blank out (BoardController+Blank.swift): the next drag whites out part of a sheet, to write over
+        out.append(InsertChoice(title: "Blank out", symbol: "eraser") { [weak self] in self?.blankOut() })
         for (title, symbol, kind) in [("Rectangle", "rectangle", "rect"), ("Ellipse", "circle", "ellipse"),
                                       ("Line", "line.diagonal", "line"), ("Arrow", "arrow.up.right", "arrow")] {
             out.append(InsertChoice(title: title, symbol: symbol, shape: true) { [weak self] in self?.insertShape(kind) })
