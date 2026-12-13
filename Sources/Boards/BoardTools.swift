@@ -259,6 +259,12 @@ final class BoardTools {
         set { d.set(newValue.rawValue, forKey: "board.dark") }
     }
 
+    /// On a dark board, PDF pages inverted too (dark pages, the ink on them light), as the laptop's Background menu has it (Dec 13).
+    var invertPdf: Bool {
+        get { d.bool(forKey: "board.invertPdf") }
+        set { d.set(newValue, forKey: "board.invertPdf") }
+    }
+
     var hintShown: Bool {
         get { d.bool(forKey: "board.hintShown") }
         set { d.set(newValue, forKey: "board.hintShown") }

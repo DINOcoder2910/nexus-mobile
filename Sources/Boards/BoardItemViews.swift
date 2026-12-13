@@ -85,13 +85,15 @@ final class ShapeItemView: UIView {
             let c = InkConvert.color(hex)
             return (dark ? PKInkingTool.convertColor(c, from: .light, to: .dark) : c).cgColor
         }
-        let stroke = shown(it.string("color") ?? "#1B1B1BFF")
+        // a blank-out: white, edged faintly so it can be found (as on the laptop)
+        let stroke = it.isBlank ? UIColor(white: 0.8, alpha: 1).cgColor : shown(it.string("color") ?? "#1B1B1BFF")
         let fill: CGColor = it.string("fill").map(shown) ?? UIColor.clear.cgColor
         body.frame = bounds
         head.frame = bounds
         body.strokeColor = stroke
         head.strokeColor = stroke
-        body.lineWidth = sw
+        body.lineDashPattern = it.isBlank ? [5, 4] : nil
+        body.lineWidth = it.isBlank ? 1 : sw
         head.lineWidth = sw
         let path: UIBezierPath
         head.path = nil
@@ -223,6 +225,8 @@ final class PdfPrintout {
     private var last: (visible: CGRect, zoom: CGFloat, screenScale: CGFloat)?
     private var memoryWatch: NSObjectProtocol?
     private var dim = false
+    /// dark board with Invert PDF pages: each page drawn inverted (BoardTools.invertPdf)
+    private(set) var invert = false
     private static let queue = DispatchQueue(label: "app.nexus.pdf-render", qos: .userInitiated)
 
     init?(item: BoardItem, url: URL) {
@@ -291,6 +295,16 @@ final class PdfPrintout {
         for v in views { v.shade.alpha = on ? 0.15 : 0 }
     }
 
+    /// Invert PDF pages on a dark board: every page drawn again, inverted (or back to white)
+    func setInvert(_ on: Bool) {
+        guard invert != on else { return }
+        invert = on
+        for v in views { v.clip.backgroundColor = on ? .black : .white }
+        for i in 0..<rendered.count { free(i) }
+        dropCloseUps()
+        if let last { _ = refresh(visible: last.visible, zoom: last.zoom, screenScale: last.screenScale) }
+    }
+
     /// Puts the page pieces in `container` (canvas units: board + offset).
     func place(in container: UIView, offset: CGPoint) {
         if views.count != segments.count { dropCloseUps() }
@@ -303,7 +317,7 @@ final class PdfPrintout {
             f.layer.shadowOffset = CGSize(width: 0, height: 2)
             let clip = UIView()
             clip.clipsToBounds = true
-            clip.backgroundColor = .white
+            clip.backgroundColor = invert ? .black : .white
             let v = UIImageView()
             v.contentMode = .scaleToFill
             clip.addSubview(v)
@@ -388,9 +402,9 @@ final class PdfPrintout {
         pending.insert(i)
         let frame = boardSize(i), size = pageSize(i)
         let target = CGSize(width: max(1, (frame.width * scale).rounded()), height: max(1, (frame.height * scale).rounded()))
-        let gen = generation[i], doc = self.doc
+        let gen = generation[i], doc = self.doc, inv = invert
         PdfPrintout.queue.async { [weak self] in
-            let image = PdfPrintout.draw(doc, page: i, pageSize: size, target: target, pageRect: CGRect(origin: .zero, size: target))
+            let image = PdfPrintout.draw(doc, page: i, pageSize: size, target: target, pageRect: CGRect(origin: .zero, size: target), invert: inv)
             DispatchQueue.main.async {
                 guard let self, i < self.generation.count, self.generation[i] == gen else { return }
                 self.pending.remove(i)
@@ -414,7 +428,7 @@ final class PdfPrintout {
 
     /// Draws a page so that the whole page lands on `pageRect` (pixels) of a `target`-sized picture (only the part inside is kept);
     /// nil when there wasn't memory for it.
-    private static func draw(_ doc: PDFDocument, page i: Int, pageSize: CGSize, target: CGSize, pageRect: CGRect) -> UIImage? {
+    private static func draw(_ doc: PDFDocument, page i: Int, pageSize: CGSize, target: CGSize, pageRect: CGRect, invert: Bool = false) -> UIImage? {
         autoreleasepool { () -> UIImage? in
             guard let page = doc.page(at: i) else { return nil }
             let format = UIGraphicsImageRendererFormat()
@@ -424,9 +438,15 @@ final class PdfPrintout {
                 UIColor.white.setFill()
                 ctx.fill(CGRect(origin: .zero, size: target))
                 let cg = ctx.cgContext
+                cg.saveGState()
                 cg.translateBy(x: pageRect.minX, y: pageRect.maxY)
                 cg.scaleBy(x: pageRect.width / pageSize.width, y: -pageRect.height / pageSize.height)
                 page.draw(with: .mediaBox, to: cg)
+                cg.restoreGState()
+                if invert {
+                    // white minus each colour: a dark page, its print light (Invert PDF pages on a dark board)
+                    ctx.fill(CGRect(origin: .zero, size: target), blendMode: .difference)
+                }
             }
             guard let cg = image.cgImage, cg.width > 0, cg.height > 0 else { return nil }
             return image
@@ -475,9 +495,9 @@ final class PdfPrintout {
         let ph = pageHeight(s)
         let page = CGRect(x: CGFloat(s.x), y: CGFloat(s.y) - CGFloat(s.top) * ph, width: CGFloat(s.w), height: ph) // the whole page on the board
         let pageRect = CGRect(x: (page.minX - rect.minX) * kx, y: (page.minY - rect.minY) * ky, width: page.width * kx, height: page.height * ky)
-        let size = pageSize(s.page), doc = self.doc
+        let size = pageSize(s.page), doc = self.doc, inv = invert
         PdfPrintout.queue.async { [weak self] in
-            let image = PdfPrintout.draw(doc, page: s.page, pageSize: size, target: target, pageRect: pageRect)
+            let image = PdfPrintout.draw(doc, page: s.page, pageSize: size, target: target, pageRect: pageRect, invert: inv)
             DispatchQueue.main.async {
                 guard let self, self.closeUpGen == gen, si < self.views.count, si < self.segments.count, self.segments[si] == s, let image else { return }
                 let v: UIImageView

@@ -104,12 +104,34 @@ extension BoardController {
             canvas.overrideUserInterfaceStyle = style
             paperView.dark = dark
             view.backgroundColor = PaperView.back(dark)
-            for p in pdfs.values { p.setDim(dark) }
+            applyPdfInvert()
             rebuildItems()
             for v in itemViews.values { v.setNeedsDisplay() }
         }
         applyTool()
         bar.dark = dark
+    }
+
+    /// PDF pages on a dark board: a light shade over white pages, or drawn inverted when Invert PDF pages is on (as on the laptop).
+    var pdfsInverted: Bool { paperView.dark && BoardTools.shared.invertPdf }
+    func applyPdfInvert() {
+        let inv = pdfsInverted
+        for p in pdfs.values { p.setDim(paperView.dark && !inv); p.setInvert(inv) }
+        markTextOnPages()
+    }
+
+    /// On a dark board, a typed block that is mostly over a PDF page keeps its light look, dark words on the white page, as on the
+    /// laptop (Dec 13: typed text turned white on a white PDF page and couldn't be read). Inverted pages are dark, so not then.
+    func markTextOnPages() {
+        let pages: [CGRect] = boardIsDark && !pdfsInverted ? pdfs.values.flatMap(\.frames) : []
+        for v in itemViews.values {
+            guard let t = v as? TextBlockView else { continue }
+            let r = t.frame.offsetBy(dx: -offset.x, dy: -offset.y)
+            var over: CGFloat = 0
+            for p in pages { let i = r.intersection(p); if !i.isNull { over += i.width * i.height } }
+            let style: UIUserInterfaceStyle = over / max(1, r.width * r.height) > 0.5 ? .light : .unspecified
+            if t.overrideUserInterfaceStyle != style { t.overrideUserInterfaceStyle = style }
+        }
     }
 
     /// Watch the iPad's light / dark setting (the board itself is overridden, so its own traits don't change).

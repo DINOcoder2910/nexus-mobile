@@ -112,7 +112,7 @@ extension BoardController: UIEditMenuInteractionDelegate {
                 out.append(UIAction(title: chip ? "Unfold" : "Fold into a chip", image: UIImage(systemName: chip ? "rectangle.expand.vertical" : "rectangle.compress.vertical")) { [weak self] _ in
                     self?.setBlockField(id, "chip", chip ? nil : .bool(true))
                 })
-                out.append(UIAction(title: "Cover with revision tape", image: UIImage(systemName: "rectangle.dashed")) { [weak self] _ in self?.tapeBlock(id) })
+                out.append(UIAction(title: "Cover with revision tape", image: UIImage(systemName: "bookmark")) { [weak self] _ in self?.tapeBlock(id) })
                 out.append(UIAction(title: "Make room", image: UIImage(systemName: "arrow.down.to.line")) { [weak self] _ in self?.makeRoom(id) })
                 out.append(UIMenu(title: "", options: .displayInline, children: [delete]))
             }

@@ -171,6 +171,7 @@ extension BoardController {
 
     /// The grips go round what is lassoed (Select tool), and away when nothing is.
     func placeLassoGrips() {
+        defer { placePointGrips() }
         guard isViewLoaded, gripDrag == nil, moverDrag == nil else { return }
         placeLassoMover() // the box that drags blocks and ink together (BoardController+Lasso.swift)
         // (ink only: blocks don't turn, as on the laptop)
@@ -199,7 +200,9 @@ extension BoardController {
         }
         ensureLassoTap()
         turnGrip.center = CGPoint(x: r.midX, y: r.minY - 24)
-        sizeGrip.center = CGPoint(x: r.maxX + 6, y: r.maxY + 6)
+        // (a shape with dots on its points: the size grip sits further out, clear of its corner dot)
+        let out: CGFloat = p.indices.count == 1 && pickedShape() != nil ? 24 : 6
+        sizeGrip.center = CGPoint(x: r.maxX + out, y: r.maxY + out)
         for g in [turnGrip, sizeGrip] {
             view.bringSubviewToFront(g)
             g.isHidden = false
