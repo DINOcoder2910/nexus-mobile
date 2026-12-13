@@ -1,4 +1,4 @@
-// covers: Sources/Web/**, NC/WebLists.swift, Sources/Shell/SubjectPage.swift, Sources/Sync/DeviceLinkService.swift, NC/DeviceFile.swift
+// covers: Sources/Web/**, NC/WebLists.swift, Sources/Shell/SubjectPage.swift, Sources/Sync/DeviceLinkService.swift, NC/DeviceFile.swift, NC/EconBooks.swift
 import XCTest
 import UIKit
 
@@ -74,6 +74,32 @@ class BrowserTests: XCTestCase {
         XCTAssertTrue(el("browser-later-row").exists, "Read later isn't on the start page")
         shot("browser-start-\(tag)")
         if dark { return }
+        // the class's coursebook: Textbook lists its chapters (TestHooks.browserFiles' chapter PDF)
+        let book = el("browser-textbook")
+        XCTAssertTrue(book.waitForExistence(timeout: 10), "no Textbook in the class's space")
+        book.tap()
+        XCTAssertTrue(app.buttons["Ch 8 Overall economic activity"].firstMatch.waitForExistence(timeout: 5), "Textbook doesn't list the chapters")
+        XCTAssertTrue(app.buttons["Ch 9 Aggregate demand and aggregate supply"].firstMatch.exists, "a PDF's second chapter isn't listed")
+        shot("browser-textbook")
+        app.buttons["Ch 8 Overall economic activity"].firstMatch.tap()
+        let close = el("pdf-close")
+        XCTAssertTrue(close.waitForExistence(timeout: 10), "the chapter didn't open in the PDF viewer")
+        XCTAssertTrue(el("pdf-name").exists, "the PDF viewer has no name")
+        shot("browser-textbook-open")
+        close.tap()
+        XCTAssertTrue(el("browser-start-page").waitForExistence(timeout: 10), "the PDF didn't close back to the Browser")
+        // the teacher's unit guides beside it (the hub's driveGuides; MailService's pretend answer), one opening in the tab
+        let guides = el("browser-unit-guides")
+        XCTAssertTrue(guides.waitForExistence(timeout: 10), "no Unit guides in the class's space")
+        guides.tap()
+        XCTAssertTrue(app.buttons["Unit 3 · Micro 2.5-6"].firstMatch.waitForExistence(timeout: 5), "Unit guides doesn't list the guides")
+        XCTAssertTrue(app.buttons["Unit 9 · Employment and Inflation"].firstMatch.exists, "the second guide isn't listed")
+        shot("browser-unit-guides")
+        app.buttons["Unit 9 · Employment and Inflation"].firstMatch.tap()
+        let guideBar = el("browser-address")
+        XCTAssertTrue(waitValue(guideBar, "docs.google.com/document/d/g9"), "the guide didn't open in the tab: \(guideBar.value as? String ?? "")")
+        el("browser-start").tap()
+        XCTAssertTrue(el("browser-start-page").waitForExistence(timeout: 10), "the start page didn't come back after a guide")
         // another space has its own sites
         el("browser-space-physics-hl").tap()
         XCTAssertTrue(button("The Physics Classroom").waitForExistence(timeout: 5), "Physics' pinned site isn't there")

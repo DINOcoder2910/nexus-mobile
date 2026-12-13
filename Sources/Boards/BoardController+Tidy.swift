@@ -171,8 +171,11 @@ extension BoardController {
 
     /// The grips go round what is lassoed (Select tool), and away when nothing is.
     func placeLassoGrips() {
-        guard isViewLoaded, gripDrag == nil else { return }
-        guard !readOnly, let p = currentLassoPick() else {
+        defer { placePointGrips() }
+        guard isViewLoaded, gripDrag == nil, moverDrag == nil else { return }
+        placeLassoMover() // the box that drags blocks and ink together (BoardController+Lasso.swift)
+        // (ink only: blocks don't turn, as on the laptop)
+        guard !readOnly, let p = currentLassoPick(), p.items.isEmpty, !p.indices.isEmpty else {
             turnGrip.isHidden = true
             sizeGrip.isHidden = true
             return
@@ -195,30 +198,35 @@ extension BoardController {
                 g.addGestureRecognizer(pan)
             }
         }
-        if !(canvas.gestureRecognizers ?? []).contains(where: { $0.name == "lassoTap" }) {
-            // a tap away from what is lassoed lets it go (PencilKit drops its lasso then too), so the grips go with it
-            let tap = UITapGestureRecognizer(target: self, action: #selector(lassoTapped(_:)))
-            tap.name = "lassoTap"
-            tap.allowedTouchTypes = BoardController.anyTouch
-            tap.cancelsTouchesInView = false
-            tap.delegate = self
-            canvas.addGestureRecognizer(tap)
-        }
+        ensureLassoTap()
         turnGrip.center = CGPoint(x: r.midX, y: r.minY - 24)
-        sizeGrip.center = CGPoint(x: r.maxX + 6, y: r.maxY + 6)
+        // (a shape with dots on its points: the size grip sits further out, clear of its corner dot)
+        let out: CGFloat = p.indices.count == 1 && pickedShape() != nil ? 24 : 6
+        sizeGrip.center = CGPoint(x: r.maxX + out, y: r.maxY + out)
         for g in [turnGrip, sizeGrip] {
             view.bringSubviewToFront(g)
             g.isHidden = false
         }
     }
 
+    /// A tap away from what is lassoed lets it go (PencilKit drops its lasso then too), so the grips and the box go with it.
+    func ensureLassoTap() {
+        guard !(canvas.gestureRecognizers ?? []).contains(where: { $0.name == "lassoTap" }) else { return }
+        let tap = UITapGestureRecognizer(target: self, action: #selector(lassoTapped(_:)))
+        tap.name = "lassoTap"
+        tap.allowedTouchTypes = BoardController.anyTouch
+        tap.cancelsTouchesInView = false
+        tap.delegate = self
+        canvas.addGestureRecognizer(tap)
+    }
+
     @objc func lassoTapped(_ g: UITapGestureRecognizer) {
         let at = drawingPoint(g)
         // PencilKit settles its own lasso after the tap: look a moment later
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
-            guard let self, let p = self.lassoPick, self.gripDrag == nil else { return }
+            guard let self, let p = self.lassoPick, self.gripDrag == nil, self.moverDrag == nil else { return }
             let reach = 12 / max(self.canvas.zoomScale, 0.1)
-            let box = self.pickedBox(p.indices, in: self.canvas.drawing.strokes).insetBy(dx: -reach, dy: -reach)
+            let box = self.pickBox(p).insetBy(dx: -reach, dy: -reach)
             let away = box.isNull || !box.contains(CGPoint(x: at.x, y: at.y))
             if (!p.ours && !self.canvasHasSelection) || (p.ours && away) {
                 self.clearLassoPick()

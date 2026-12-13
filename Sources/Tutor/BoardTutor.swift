@@ -545,7 +545,7 @@ extension BoardController {
     /// The tutor button for the bar: hold to ask out loud, tap to open the panel (and type).
     func tutorButton() -> UIButton {
         var c = UIButton.Configuration.plain()
-        c.image = UIImage(systemName: "graduationcap", withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .regular))
+        c.image = UIImage(systemName: "sparkles", withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .regular))
         c.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 9, bottom: 8, trailing: 9)
         c.cornerStyle = .medium
         let b = TutorHoldButton(configuration: c)

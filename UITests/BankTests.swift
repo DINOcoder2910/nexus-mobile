@@ -411,9 +411,34 @@ final class BankTests: XCTestCase {
         if el("sit-it").waitForExistence(timeout: 5) {
             el("sit-it").tap()
             XCTAssertTrue(el("sit-left").waitForExistence(timeout: 10), "Sit it shows no clock")
-            if el("board-ms").exists { XCTAssertFalse(el("board-ms").isEnabled, "the markscheme stays shut while the clock runs") }
+            if el("board-ms").exists { XCTAssertTrue(el("board-ms").isEnabled, "the markscheme stays open while the clock runs (his Dec 13 ask)") }
             XCTAssertFalse(el("sit-it").exists, "Sit it stays in the bar while sitting")
+            XCTAssertFalse(el("sit-stop").exists, "Stop is in Edit, not on the clock")
             shot("pad-sit-clock")
+            // the panel: dragged, it moves; Hide leaves the time alone (the sitting runs on), its arrow brings it back
+            let panel = el("sit-grip")
+            let before = panel.frame
+            panel.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                .press(forDuration: 0.1, thenDragTo: panel.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: -150, dy: 220)))
+            sleep(1)
+            XCTAssertGreaterThan(el("sit-grip").frame.minY, before.minY + 100, "the clock's panel doesn't follow a drag")
+            tap("sit-hide", "no Hide on the clock")
+            XCTAssertTrue(el("sit-show").waitForExistence(timeout: 5), "Hide doesn't leave the time alone")
+            XCTAssertFalse(el("sit-finish").exists, "Hide keeps the buttons")
+            XCTAssertTrue(el("sit-left").exists, "the time goes when hidden")
+            shot("pad-sit-hidden")
+            tap("sit-show", "no arrow to show it again")
+            XCTAssertTrue(el("sit-finish").waitForExistence(timeout: 5), "the buttons don't come back")
+            // Edit: Stop asks first, and Keep it keeps the sitting
+            tap("sit-edit", "no Edit on the clock")
+            shot("pad-sit-edit")
+            let stop = app.buttons["Stop sitting…"]
+            if stop.waitForExistence(timeout: 5) {
+                stop.tap()
+                XCTAssertTrue(app.alerts["Stop this sitting?"].waitForExistence(timeout: 5), "Stop doesn't ask first")
+                app.alerts.buttons["Keep it"].tap()
+                XCTAssertTrue(el("sit-finish").waitForExistence(timeout: 5), "Keep it ended the sitting")
+            }
             el("sit-pause").tap()
             XCTAssertTrue(el("sit-resume").waitForExistence(timeout: 5), "Pause doesn't stop the clock")
             el("sit-resume").tap()

@@ -1938,6 +1938,27 @@
     "goAnywhere": true
    },
    {
+    "id": "screen/printer",
+    "label": "Printer",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/PrinterCameraSetup",
+      "label": "Printer Camera Setup"
+     },
+     {
+      "to": "page/TimelapsePlayer",
+      "label": "Timelapse Player"
+     }
+    ],
+    "files": [
+     "Sources/Printer/PrinterScreen.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
     "id": "screen/history",
     "label": "History",
     "group": "Sidebar foot",
@@ -4325,6 +4346,32 @@
     ],
     "files": [
      "Sources/Spanish/OralViews.swift"
+    ]
+   },
+   {
+    "id": "page/PrinterCameraSetup",
+    "label": "Printer Camera Setup (over Printer)",
+    "group": "Opened over a page",
+    "how": null,
+    "presses": null,
+    "from": [
+     "screen/printer"
+    ],
+    "files": [
+     "Sources/Printer/PrinterScreen.swift"
+    ]
+   },
+   {
+    "id": "page/TimelapsePlayer",
+    "label": "Timelapse Player (over Printer)",
+    "group": "Opened over a page",
+    "how": null,
+    "presses": null,
+    "from": [
+     "screen/printer"
+    ],
+    "files": [
+     "Sources/Printer/PrinterScreen.swift"
     ]
    },
    {
@@ -6854,6 +6901,27 @@
     "goAnywhere": true
    },
    {
+    "id": "screen/printer",
+    "label": "Printer",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/PrinterCameraSetup",
+      "label": "Printer Camera Setup"
+     },
+     {
+      "to": "page/TimelapsePlayer",
+      "label": "Timelapse Player"
+     }
+    ],
+    "files": [
+     "Sources/Printer/PrinterScreen.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
     "id": "screen/history",
     "label": "History",
     "group": "Go",
@@ -9287,6 +9355,32 @@
     ],
     "files": [
      "Sources/Spanish/OralViews.swift"
+    ]
+   },
+   {
+    "id": "page/PrinterCameraSetup",
+    "label": "Printer Camera Setup (over Printer)",
+    "group": "Opened over a page",
+    "how": null,
+    "presses": null,
+    "from": [
+     "screen/printer"
+    ],
+    "files": [
+     "Sources/Printer/PrinterScreen.swift"
+    ]
+   },
+   {
+    "id": "page/TimelapsePlayer",
+    "label": "Timelapse Player (over Printer)",
+    "group": "Opened over a page",
+    "how": null,
+    "presses": null,
+    "from": [
+     "screen/printer"
+    ],
+    "files": [
+     "Sources/Printer/PrinterScreen.swift"
     ]
    },
    {

@@ -1,4 +1,4 @@
-// covers: Sources/Common/PdfPage.swift, NC/PdfSharpness.swift, @board
+// covers: Sources/Common/PdfPage.swift, Sources/Boards/BoardTheme.swift, Sources/Boards/BoardController+Blank.swift, NC/PdfSharpness.swift, Sources/Boards/BoardController+Reading.swift, Sources/Study/ReadingPane.swift, @board
 import XCTest
 
 /// Zoomed far into a PDF printout, the page must stay drawn, and stay drawn when zoomed back out (Nov 13 2026: on the iPad a page
@@ -64,5 +64,67 @@ final class PdfZoomTests: XCTestCase {
         sleep(4)
         XCTAssertLessThanOrEqual(zoom(), 110, "didn't zoom back out")
         shot("zoom-4 back out at \(zoom())%")
+    }
+
+    /// Smart reading on a board with a PDF printed on it, as on the laptop's board (Dec 13): the bar's Syllabus puts the pane beside
+    /// the board for the page in view.
+    func testSmartReadingBesideTheBoard() {
+        let insert = app.buttons["Insert"].firstMatch
+        XCTAssertTrue(insert.waitForExistence(timeout: 30), "the PDF board didn't open")
+        sleep(3)
+        if app.staticTexts["Planner"].firstMatch.isHittable {
+            let side = app.buttons["Sidebar"].firstMatch
+            if side.exists { side.tap(); sleep(2) }
+        }
+        let syllabus = app.buttons["board-reading"].firstMatch
+        XCTAssertTrue(syllabus.waitForExistence(timeout: 10), "the PDF board's bar has no Syllabus")
+        syllabus.tap()
+        let pane = app.descendants(matching: .any)["reading-pane"].firstMatch
+        XCTAssertTrue(pane.waitForExistence(timeout: 15), "smart reading didn't open beside the board")
+        XCTAssertTrue(app.staticTexts["reading-page"].firstMatch.label.hasPrefix("page "), "it names the page in view")
+        sleep(2)
+        shot("board-reading")
+    }
+
+    /// Blank out over the PDF page, then Hide writing covers it and Show writing takes the cover away (as on the laptop, Dec 13).
+    func testBlankOutAndHideWriting() {
+        let insert = app.buttons["Insert"].firstMatch
+        XCTAssertTrue(insert.waitForExistence(timeout: 30), "the PDF board didn't open")
+        sleep(3)
+        insert.tap()
+        let item = app.buttons["Blank out"].firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 5), "Insert has no Blank out")
+        item.tap()
+        sleep(1)
+        let win = app.windows.firstMatch
+        let from = win.coordinate(withNormalizedOffset: CGVector(dx: 0.40, dy: 0.35))
+        from.press(forDuration: 0.1, thenDragTo: win.coordinate(withNormalizedOffset: CGVector(dx: 0.60, dy: 0.45)), withVelocity: XCUIGestureVelocity(300), thenHoldForDuration: 0.1)
+        let hide = app.buttons["board-blank-writing"].firstMatch
+        XCTAssertTrue(hide.waitForExistence(timeout: 10), "no Hide writing once the board has a blank")
+        shot("board-blank")
+        hide.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["blank-cover"].firstMatch.waitForExistence(timeout: 5), "Hide writing puts a cover over the blank")
+        shot("board-blank-hidden")
+        app.buttons["board-blank-writing"].firstMatch.tap()
+        sleep(1)
+        XCTAssertFalse(app.descendants(matching: .any)["blank-cover"].firstMatch.exists, "Show writing takes the cover away")
+    }
+
+    /// Invert PDF pages on a dark board, as on the laptop (Dec 13 toolbar parity).
+    func testInvertPdfPagesOnADarkBoard() {
+        XCTAssertTrue(app.buttons["Insert"].firstMatch.waitForExistence(timeout: 30), "the PDF board didn't open")
+        sleep(3)
+        func menu() { let m = app.buttons["Board menu"].firstMatch; XCTAssertTrue(m.waitForExistence(timeout: 10), "no Board menu"); m.tap() }
+        menu()
+        let always = app.buttons["Always dark"].firstMatch
+        XCTAssertTrue(always.waitForExistence(timeout: 5), "the board menu has no Always dark")
+        always.tap(); sleep(1)
+        menu()
+        let invert = app.buttons["board-invert-pdf"].firstMatch
+        XCTAssertTrue(invert.waitForExistence(timeout: 5), "the board menu has no Invert PDF pages")
+        invert.tap(); sleep(3)
+        shot("board-invert-pdf")
+        menu(); app.buttons["board-invert-pdf"].firstMatch.tap(); sleep(1)
+        menu(); app.buttons["Follow iPad"].firstMatch.tap()
     }
 }

@@ -20,6 +20,9 @@ struct LassoPick {
     var ours: Bool
     /// Each picked stroke's bounds then: when they change, PencilKit moved what it lassoed.
     var boxes: [CGRect]
+    /// The typed blocks, the tutor's writing, pictures and cards the lasso holds too (their ids). PencilKit's lasso only takes ink,
+    /// so with any of these the pick is the board's own (`ours`): its box drags them all, one step of Undo (BoardController+Lasso.swift).
+    var items: [String] = []
 }
 
 extension BoardController {
@@ -63,19 +66,23 @@ extension BoardController {
         }
     }
 
-    /// The strokes a finished lasso holds (or, when the gesture moved what was lassoed, the same ones where they are now).
+    /// The strokes a finished lasso holds (or, when the gesture moved what was lassoed, the same ones where they are now), and the
+    /// blocks, the tutor's writing, pictures and cards inside it (Dec 13: PencilKit's lasso takes ink only, so they were left behind).
     func pickLassoed(_ trace: [CGPoint], moved: Bool) {
         defer { bar.refresh() }
         if TestHooks.isLassoBoxRun, let f = trace.first, let l = trace.last {
             let box = CGRect(x: min(f.x, l.x), y: min(f.y, l.y), width: abs(l.x - f.x), height: abs(l.y - f.y))
             let s = canvas.drawing.strokes
             let picked = s.indices.filter { i in strokePoints(s[i]).allSatisfy { box.contains(CGPoint(x: $0.x, y: $0.y)) } }
-            lassoPick = picked.isEmpty ? nil : LassoPick(indices: picked, count: s.count, ours: true, boxes: picked.map { s[$0].renderBounds })
+            let corners = [CGPoint(x: box.minX, y: box.minY), CGPoint(x: box.maxX, y: box.minY), CGPoint(x: box.maxX, y: box.maxY), CGPoint(x: box.minX, y: box.maxY)]
+            let items = box.width > 4 && box.height > 4 ? lassoedItems(corners.map { SIMD2<Double>(Double($0.x), Double($0.y)) }) : []
+            if !items.isEmpty { dropCanvasLasso() }
+            lassoPick = picked.isEmpty && items.isEmpty ? nil : LassoPick(indices: picked, count: s.count, ours: true, boxes: picked.map { s[$0].renderBounds }, items: items)
             showPickBox()
             return
         }
-        guard canvasHasSelection else { lassoPick = nil; return }
-        if var p = lassoPick, p.count == canvas.drawing.strokes.count {
+        let held = canvasHasSelection
+        if held, var p = lassoPick, p.items.isEmpty, p.count == canvas.drawing.strokes.count {
             // the gesture dragged what was lassoed (PencilKit moved it): the same strokes stay picked, where they are now
             let s = canvas.drawing.strokes
             let now = p.indices.map { s.indices.contains($0) ? s[$0].renderBounds : .null }
@@ -88,6 +95,8 @@ extension BoardController {
         }
         guard trace.count >= 3 else { lassoPick = nil; return }
         let poly = trace.map { SIMD2<Double>(Double($0.x), Double($0.y)) }
+        let items = lassoedItems(poly)
+        guard held || !items.isEmpty else { lassoPick = nil; return }
         var box = CGRect.null
         for q in trace { box = box.union(CGRect(x: q.x, y: q.y, width: 0.1, height: 0.1)) }
         let strokes = canvas.drawing.strokes
@@ -95,7 +104,14 @@ extension BoardController {
         for (i, k) in strokes.enumerated() where k.renderBounds.intersects(box) {
             if PenExtras.lassoed(strokePoints(k), by: poly) { picked.append(i) }
         }
-        lassoPick = picked.isEmpty ? nil : LassoPick(indices: picked, count: strokes.count, ours: false, boxes: picked.map { strokes[$0].renderBounds })
+        if items.isEmpty {
+            lassoPick = picked.isEmpty ? nil : LassoPick(indices: picked, count: strokes.count, ours: false, boxes: picked.map { strokes[$0].renderBounds })
+            return
+        }
+        // blocks too: PencilKit's own lasso would move only the ink, so the board holds the pick itself (its box, dragged as one)
+        dropCanvasLasso()
+        lassoPick = LassoPick(indices: picked, count: strokes.count, ours: true, boxes: picked.map { strokes[$0].renderBounds }, items: items)
+        showPickBox()
     }
 
     /// The drawing changed: a lassoed stroke moved keeps the pick (the same places), anything else ends it.
@@ -185,7 +201,7 @@ extension BoardController {
         setDrawingQuietly(PKDrawing(strokes: strokes), undoTo: before, name: "Change ink")
         strokeCount = canvas.drawing.strokes.count
         changed()
-        lassoPick = LassoPick(indices: p.indices, count: strokes.count, ours: true, boxes: p.indices.map { strokes.indices.contains($0) ? strokes[$0].renderBounds : .null })
+        lassoPick = LassoPick(indices: p.indices, count: strokes.count, ours: true, boxes: p.indices.map { strokes.indices.contains($0) ? strokes[$0].renderBounds : .null }, items: p.items)
         showPickBox()
         bar.refresh()
         let words = PenExtras.restyleText(count: p.indices.count, color: color, width: shownWidth)
@@ -199,9 +215,7 @@ extension BoardController {
     /// The board's own dashed box round the picked strokes (after a restyle PencilKit's lasso is gone).
     func showPickBox() {
         guard let p = lassoPick else { hidePickBox(); return }
-        let s = canvas.drawing.strokes
-        var box = CGRect.null
-        for i in p.indices where s.indices.contains(i) { box = box.union(s[i].renderBounds) }
+        let box = pickBox(p)
         guard !box.isNull else { hidePickBox(); return }
         let z = max(canvas.zoomScale, 0.1)
         pickRing.path = UIBezierPath(rect: box.insetBy(dx: -8 / z, dy: -8 / z)).cgPath

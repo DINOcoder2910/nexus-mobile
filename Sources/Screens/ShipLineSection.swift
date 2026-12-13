@@ -152,7 +152,7 @@ struct ShipLineSection: View {
     // MARK: the lanes
 
     private var lanes: some View {
-        let line = ShipControl.line(queue, duo: duoWord)
+        let line = ShipControl.line(queue, duo: duoWord, g14: g14Word)
         return ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .top, spacing: 10) {
                 lane("Waiting", "waiting", line.waiting, .secondary, empty: "Nothing waiting")

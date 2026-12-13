@@ -50,6 +50,17 @@ final class ShipControlTests: XCTestCase {
         XCTAssertEqual(l.landed.map(\.name), ["x1", "x2"], "a train's branches, only from the last day, only passes")
     }
 
+    func testWhatAMachineTestsIsACardEvenWhenTheHubDoesNotListIt() throws {
+        let duo = try JSONValue.parse(#"{"format":"nexus-shipping/1","at":"\#(iso(30))","mode":"light","lanes":2,"testing":{"name":"zz91kq","title":"Spanish verbs drill","started":"\#(iso(120))"}}"#)
+        let g14 = try JSONValue.parse(#"{"format":"nexus-shipping/1","at":"\#(iso(30))","running":{"names":["c8ghjr"],"title":"Show what runs on the G14","started":"\#(iso(600))"}}"#)
+        let l = ShipControl.line(nil, duo: duo, g14: g14, now: now)
+        XCTAssertEqual(l.testing.map(\.title), ["Spanish verbs drill", "Show what runs on the G14"])
+        XCTAssertEqual(l.testing.map { $0.whereAt ?? "" }, ["Duo", "G14"])
+        let line = ShipControl.duoLine(ShipControl.read(nil), word: duo, now: now)
+        XCTAssertEqual(line.state, "Testing")
+        XCTAssertFalse(line.detail.contains("Spanish"), "the branch is a card, not repeated under the Duo: \(line.detail)")
+    }
+
     func testTheMachinesInALine() throws {
         var c = ShipControl.read(nil)
         let g14 = try JSONValue.parse(#"{"format":"nexus-shipping/1","at":"\#(iso(60))","mode":"normal","lanes":4,"battery":{"percent":72,"ac":true}}"#)

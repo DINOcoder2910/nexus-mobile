@@ -293,7 +293,12 @@ extension BoardController: UIPencilInteractionDelegate, UIColorPickerViewControl
             }
         }
         // the three dark-board choices at the top, one tap each (not a submenu)
-        var items: [UIMenuElement] = [UIMenu(title: "Dark board", options: .displayInline, children: dark)]
+        let invert = UIAction(title: "Invert PDF pages", subtitle: "On a dark board: dark pages, light ink", image: UIImage(systemName: "circle.lefthalf.filled"), state: tools.invertPdf ? .on : .off) { [weak self] _ in
+            tools.invertPdf.toggle()
+            self?.applyPdfInvert()
+        }
+        invert.accessibilityIdentifier = "board-invert-pdf"
+        var items: [UIMenuElement] = [UIMenu(title: "Dark board", options: .displayInline, children: dark + [invert])]
         if !Device.isPhone { // on an iPhone the finger always draws
             items.append(UIAction(title: "Fingers draw too", image: UIImage(systemName: "hand.draw"), state: tools.fingersDraw ? .on : .off) { [weak self] _ in
                 tools.fingersDraw.toggle()
@@ -320,13 +325,13 @@ extension BoardController: UIPencilInteractionDelegate, UIColorPickerViewControl
     /// Buttons other parts of the app put in the top row, before the board menu.
     func extraBarButtons() -> [UIButton] {
         var c = UIButton.Configuration.plain()
-        c.image = UIImage(systemName: "square.grid.2x2", withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .regular))
+        c.image = UIImage(systemName: "flask", withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .regular))
         c.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 9, bottom: 8, trailing: 9)
         let tools = UIButton(configuration: c, primaryAction: UIAction { [weak self] _ in self?.toggleToolPanel() })
         tools.tintColor = toolPanel != nil ? .tintColor : .label
         tools.accessibilityLabel = "Tools"
         tools.toolTip = "Tools"
-        return [tools] + boardExtraButtons() + sheetBarButtons() + bookletBarButtons() + linkBarButtons()
+        return [tools] + boardExtraButtons() + sheetBarButtons() + readingBarButtons() + bookletBarButtons() + blankBarButtons() + linkBarButtons()
     }
 
     var pageLabel: String { currentPage.isEmpty ? "" : currentPage }
