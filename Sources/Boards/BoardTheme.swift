@@ -112,6 +112,20 @@ extension BoardController {
         bar.dark = dark
     }
 
+    /// On a dark board, a typed block that is mostly over a PDF page keeps its light look, dark words on the white page, as on the
+    /// laptop (Dec 13: typed text turned white on a white PDF page and couldn't be read).
+    func markTextOnPages() {
+        let pages: [CGRect] = boardIsDark ? pdfs.values.flatMap(\.frames) : []
+        for v in itemViews.values {
+            guard let t = v as? TextBlockView else { continue }
+            let r = t.frame.offsetBy(dx: -offset.x, dy: -offset.y)
+            var over: CGFloat = 0
+            for p in pages { let i = r.intersection(p); if !i.isNull { over += i.width * i.height } }
+            let style: UIUserInterfaceStyle = over / max(1, r.width * r.height) > 0.5 ? .light : .unspecified
+            if t.overrideUserInterfaceStyle != style { t.overrideUserInterfaceStyle = style }
+        }
+    }
+
     /// Watch the iPad's light / dark setting (the board itself is overridden, so its own traits don't change).
     func watchSystemStyle() {
         guard themeWatch == nil, let scene = view.window?.windowScene else { return }

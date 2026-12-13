@@ -80,6 +80,10 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     let pad: CGFloat = 1200
     let edge: CGFloat = 300
     var shifting = false
+    /// A stroke landed while two fingers were zooming: the board grows and its size is set once the zoom ends (Dec 13: changing the
+    /// scroll view's size or offset mid-pinch made ink, pages and text scale out of step while writing and zooming at once).
+    var growAfterZoom = false
+    var zoomingNow: Bool { canvas.isZooming || canvas.isZoomBouncing || canvas.pinchGestureRecognizer?.state == .changed || canvas.pinchGestureRecognizer?.state == .began }
     var didFirstLayout = false
     /// Where showStart put a question asked for (`focus`), at what width: while the view is still as it put it, a new width (the
     /// sidebar going, a turn) fits the question to it again, instead of leaving it where the old width had it.
@@ -507,6 +511,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
             }
         }
         for it in content.items where it.type == "mark" { placeMark(it) }
+        markTextOnPages()
         showSelection()
         updateContentSize()
         syncWorld()
@@ -576,6 +581,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { markschemeFollow() }
     func scrollViewDidZoom(_ scrollView: UIScrollView) { syncWorld(); showSelection() }
     func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) {
+        if growAfterZoom { growAfterZoom = false; growIfNeeded() }
         updateContentSize()
         syncWorld()
         sharpenText()
@@ -629,8 +635,10 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         lassoDrawingChanged()
         recordingDrawingChanged()
         if selected != nil { selected = nil }
-        growIfNeeded()
-        updateContentSize()
+        if zoomingNow { growAfterZoom = true } else {
+            growIfNeeded()
+            updateContentSize()
+        }
         changed()
     }
 
