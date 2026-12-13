@@ -1,4 +1,4 @@
-// covers: Sources/Common/PdfPage.swift, NC/PdfSharpness.swift, @board
+// covers: Sources/Common/PdfPage.swift, NC/PdfSharpness.swift, Sources/Boards/BoardController+Reading.swift, Sources/Study/ReadingPane.swift, @board
 import XCTest
 
 /// Zoomed far into a PDF printout, the page must stay drawn, and stay drawn when zoomed back out (Nov 13 2026: on the iPad a page
@@ -64,5 +64,25 @@ final class PdfZoomTests: XCTestCase {
         sleep(4)
         XCTAssertLessThanOrEqual(zoom(), 110, "didn't zoom back out")
         shot("zoom-4 back out at \(zoom())%")
+    }
+
+    /// Smart reading on a board with a PDF printed on it, as on the laptop's board (Dec 13): the bar's Syllabus puts the pane beside
+    /// the board for the page in view.
+    func testSmartReadingBesideTheBoard() {
+        let insert = app.buttons["Insert"].firstMatch
+        XCTAssertTrue(insert.waitForExistence(timeout: 30), "the PDF board didn't open")
+        sleep(3)
+        if app.staticTexts["Planner"].firstMatch.isHittable {
+            let side = app.buttons["Sidebar"].firstMatch
+            if side.exists { side.tap(); sleep(2) }
+        }
+        let syllabus = app.buttons["board-reading"].firstMatch
+        XCTAssertTrue(syllabus.waitForExistence(timeout: 10), "the PDF board's bar has no Syllabus")
+        syllabus.tap()
+        let pane = app.descendants(matching: .any)["reading-pane"].firstMatch
+        XCTAssertTrue(pane.waitForExistence(timeout: 15), "smart reading didn't open beside the board")
+        XCTAssertTrue(app.staticTexts["reading-page"].firstMatch.label.hasPrefix("page "), "it names the page in view")
+        sleep(2)
+        shot("board-reading")
     }
 }

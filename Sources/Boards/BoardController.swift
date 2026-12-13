@@ -83,6 +83,8 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     /// A stroke landed while two fingers were zooming: the board grows and its size is set once the zoom ends (Dec 13: changing the
     /// scroll view's size or offset mid-pinch made ink, pages and text scale out of step while writing and zooming at once).
     var growAfterZoom = false
+    /// the page smart reading follows beside the board (BoardController+Reading.swift)
+    var readingFollow: ReadingFollow?
     var zoomingNow: Bool { canvas.isZooming || canvas.isZoomBouncing || canvas.pinchGestureRecognizer?.state == .changed || canvas.pinchGestureRecognizer?.state == .began }
     var didFirstLayout = false
     /// Where showStart put a question asked for (`focus`), at what width: while the view is still as it put it, a new width (the
@@ -574,6 +576,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         paintLinks()
         if spaceLive != nil { placeSpaceInk() }
         placeLassoGrips()
+        readingFollowView()
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) { syncWorld() }
