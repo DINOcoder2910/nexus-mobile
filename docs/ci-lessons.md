@@ -8,6 +8,7 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 
 - A message or Undo that appears after an action (a note, an error) is in sight of that action or in a pinned bar (`safeAreaInset`), never in a List row that may be scrolled off screen: off-screen rows aren't in the tree (SmartHomeTests, train 12).
 - A test that reads a `Label(text, systemImage:)`'s `.label` gives it `.accessibilityElement(children: .ignore).accessibilityLabel(text)` first: XCUITest otherwise reads the symbol's name ("Itunes U" for graduationcap, StudyShelf exam week line, train 12 run 3).
+- A test asserts on a List row only after it has scrolled that row into view, even a row just below the one it checked (train 15 run 1: ExtrasPhoneTests looked for the Duo's Testing card in Shipping's lanes row before scrolling to it).
 - Test data a launch argument adds replaces what is in the data folder, never only fills in when it is empty: the simulator keeps files other UI test classes wrote (a Duo device file from LaptopLinkTests).
 - Colours and sizes come from `Kit` (`Kit.page`, `Kit.rests`, `Kit.ink`, `Kit.muted`, `Kit.faint`, `Kit.accentWash`, `Kit.surfaceRadius`); `Theme` has `accent` and the helpers. Grep `static let <name>` before using `Theme.<name>`.
 - A row (an HStack or VStack) with its own `.accessibilityIdentifier` that holds a button or a field with theirs gets `.accessibilityElement(children: .contain)` first, or its id is taken by everything inside it (Home's project questions, Econ's Keep: no `…-answer-…` or `…-keep` to find).
