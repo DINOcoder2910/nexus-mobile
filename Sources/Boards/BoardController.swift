@@ -149,6 +149,9 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     // turning and sizing the lassoed ink (BoardController+Tidy.swift)
     let turnGrip = LassoGrip(.turn), sizeGrip = LassoGrip(.size)
     var gripDrag: GripDrag?
+    // moving lassoed blocks and the tutor's writing with the ink (BoardController+Lasso.swift)
+    let lassoMover = LassoMover()
+    var moverDrag: MoverDrag?
     var copyBanner: UIView?
     let pickRing = CAShapeLayer()
     let undoToast = UndoToast()

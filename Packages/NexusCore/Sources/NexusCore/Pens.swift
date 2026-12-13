@@ -214,6 +214,30 @@ public enum PenExtras {
         return n * 2 >= points.count
     }
 
+    /// Whether a lasso holds a block, picture or card drawn over `box` (x, y, width, height): its middle is inside the loop, as the
+    /// laptop judges items by their drawn box (desktop/src/board/canvas.ts lassoDrag). A text block's or the tutor's box is its words'.
+    public static func lassoed(box: (x: Double, y: Double, w: Double, h: Double), by poly: [SIMD2<Double>]) -> Bool {
+        guard poly.count >= 3, box.w.isFinite, box.h.isFinite else { return false }
+        return inside(SIMD2(box.x + box.w / 2, box.y + box.h / 2), poly)
+    }
+
+    /// The Select row's note for what a lasso holds: "2 strokes and 1 block picked" (nil when it holds nothing).
+    public static func pickedText(strokes: Int, items: Int) -> String? {
+        func n(_ k: Int, _ one: String) -> String { "\(k) \(one)\(k == 1 ? "" : "s")" }
+        switch (strokes > 0, items > 0) {
+        case (true, true): return n(strokes, "stroke") + " and " + n(items, "block") + " picked"
+        case (true, false): return n(strokes, "stroke") + " picked"
+        case (false, true): return n(items, "block") + " picked"
+        default: return nil
+        }
+    }
+
+    /// The note after moving or deleting what a lasso held: "Moved 2 strokes and 1 block".
+    public static func lassoText(_ verb: String, strokes: Int, items: Int) -> String {
+        let what = pickedText(strokes: strokes, items: items).map { String($0.dropLast(" picked".count)) } ?? "nothing"
+        return verb + " " + what
+    }
+
     /// The note after restyling: "Changed 4 strokes to blue, 5 px" (what changed: a colour, a width or both).
     public static func restyleText(count: Int, color: String?, width: Double?) -> String {
         let what = [color.map(colorName), width.map(widthText)].compactMap { $0 }.joined(separator: ", ")

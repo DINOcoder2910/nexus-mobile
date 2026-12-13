@@ -435,7 +435,13 @@ final class BoardBar: UIView {
                 rowStack.addArrangedSubview(dot)
             }
             rowStack.addArrangedSubview(divider())
-            let n = b.lassoedCount
+            let n = b.lassoedCount, m = b.lassoedItemCount
+            if m > 0, !b.readOnly {
+                // blocks and the tutor's writing in the pick: the board holds it, so its Delete is here (PencilKit's menu is gone)
+                let delete = textButton("Delete", "trash") { [weak b] in b?.deleteLassoed() }
+                delete.accessibilityIdentifier = "lasso-delete"
+                rowStack.addArrangedSubview(delete)
+            }
             if n > 0, !b.readOnly {
                 // with the Select tool a touch and hold on ink is PencilKit's (its colour menu), so attaching lives here
                 let attached = b.lassoedMark() != nil
@@ -445,8 +451,14 @@ final class BoardBar: UIView {
                 attach.accessibilityIdentifier = "lasso-attach"
                 rowStack.addArrangedSubview(attach)
             }
-            let hint = label(n > 0 ? "\(n) stroke\(n == 1 ? "" : "s") picked: tap a colour or size to change them, or attach them to the words beside them." :
-                                     "Circle ink to move it, change its colour or size, or attach it to the words beside it.")
+            let picked = PenExtras.pickedText(strokes: n, items: m) ?? ""
+            var words = "Circle ink, typed words or the tutor's writing to move them; ink also changes colour or size, or attaches to the words beside it."
+            if m > 0 {
+                words = picked + ": drag the box to move them together, or Delete." + (n > 0 ? " A colour or size changes the ink." : "")
+            } else if n > 0 {
+                words = picked + ": tap a colour or size to change them, or attach them to the words beside them."
+            }
+            let hint = label(words)
             hint.accessibilityIdentifier = "lasso-hint"
             rowStack.addArrangedSubview(hint)
         } else if t == .hand {
