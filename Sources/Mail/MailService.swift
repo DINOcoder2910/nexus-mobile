@@ -509,6 +509,14 @@ final class MailFake {
             ]
             let folder: Fields = [("id", .string("f1")), ("name", .string("Chemistry HL 2026")), ("link", .string("https://drive.google.com/drive/folders/f1"))]
             return .object([("connected", .bool(true)), ("files", .array(files.map { .object($0) })), ("folders", .array([.object(folder)])), ("total", .number(3))])
+        // a class's unit guides (the G14's drive.rs driveGuides through the hub): the class with the coursebook in TestHooks has two
+        case "driveGuides":
+            guard arg("id").hasPrefix("chem") else { return .object([("connected", .bool(true)), ("guides", .array([]))]) }
+            let rows: [Fields] = [
+                [("unit", .number(3)), ("name", .string("Unit 3 Guide Micro 2.5-6")), ("title", .string("Micro 2.5-6")), ("link", .string("https://docs.google.com/document/d/g3"))],
+                [("unit", .number(9)), ("name", .string("Unit 9 Guide- Employment and Inflation")), ("title", .string("Employment and Inflation")), ("link", .string("https://docs.google.com/document/d/g9"))],
+            ]
+            return .object([("connected", .bool(true)), ("guides", .array(rows.map { .object($0) }))])
         default: throw MailError(words: "Not here: \(cmd)")
         }
     }

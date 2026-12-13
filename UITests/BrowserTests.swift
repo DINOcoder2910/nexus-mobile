@@ -88,6 +88,18 @@ class BrowserTests: XCTestCase {
         shot("browser-textbook-open")
         close.tap()
         XCTAssertTrue(el("browser-start-page").waitForExistence(timeout: 10), "the PDF didn't close back to the Browser")
+        // the teacher's unit guides beside it (the hub's driveGuides; MailService's pretend answer), one opening in the tab
+        let guides = el("browser-unit-guides")
+        XCTAssertTrue(guides.waitForExistence(timeout: 10), "no Unit guides in the class's space")
+        guides.tap()
+        XCTAssertTrue(app.buttons["Unit 3 · Micro 2.5-6"].firstMatch.waitForExistence(timeout: 5), "Unit guides doesn't list the guides")
+        XCTAssertTrue(app.buttons["Unit 9 · Employment and Inflation"].firstMatch.exists, "the second guide isn't listed")
+        shot("browser-unit-guides")
+        app.buttons["Unit 9 · Employment and Inflation"].firstMatch.tap()
+        let guideBar = el("browser-address")
+        XCTAssertTrue(waitValue(guideBar, "docs.google.com/document/d/g9"), "the guide didn't open in the tab: \(guideBar.value as? String ?? "")")
+        el("browser-start").tap()
+        XCTAssertTrue(el("browser-start-page").waitForExistence(timeout: 10), "the start page didn't come back after a guide")
         // another space has its own sites
         el("browser-space-physics-hl").tap()
         XCTAssertTrue(button("The Physics Classroom").waitForExistence(timeout: 5), "Physics' pinned site isn't there")

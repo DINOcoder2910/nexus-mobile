@@ -121,6 +121,8 @@ struct BrowserView: View {
     /// the coursebook's chapters in the space's class (EconBooks: Economics), and the chapter PDF opened from Textbook
     @State private var textbook: [EconBooks.Chapter] = []
     @State private var pdf: PdfOpen?
+    /// the class's unit guides from his school Drive (the G14's drive.rs driveGuides through the hub), each opening here
+    @State private var guides: [UnitGuide] = []
     @FocusState private var barFocused: Bool
 
     var body: some View {
@@ -162,11 +164,17 @@ struct BrowserView: View {
     /// the space's coursebook chapters, read off the main thread
     private func readTextbook() {
         let sp = model.space ?? ""
-        guard !sp.isEmpty, let w = store.workstream(sp) else { textbook = []; return }
+        guard !sp.isEmpty, let w = store.workstream(sp) else { textbook = []; guides = []; return }
         let root = store.folder, folder = w.folder
         Task {
             let chs = await Task.detached(priority: .utility) { EconBooks.chapters(EconBooks.books(root: root, folder: folder)) }.value
             if (model.space ?? "") == sp { textbook = chs }
+        }
+        // the laptop's Unit guides in a class space (Dec 13 2026): one menu instead of a pinned page per unit
+        Task {
+            let v = try? await MailService.shared.call("driveGuides", [("id", .string(sp))])
+            let got = UnitGuide.list(v)
+            if (model.space ?? "") == sp { guides = got }
         }
     }
 
@@ -427,6 +435,18 @@ struct BrowserView: View {
                         .font(.subheadline)
                         .accessibilityIdentifier("browser-textbook")
                 }
+                // the teacher's unit guides, by unit, each opening in this tab (the laptop's Unit guides beside Textbook)
+                if !guides.isEmpty {
+                    Menu {
+                        Section("Open a unit guide") {
+                            ForEach(guides, id: \.link) { g in
+                                Button(g.label) { open(g.link) }
+                            }
+                        }
+                    } label: { Label("Unit guides", systemImage: "list.bullet") }
+                        .font(.subheadline)
+                        .accessibilityIdentifier("browser-unit-guides")
+                }
             }
             if pinnedHere.isEmpty {
                 Text("Nothing pinned here yet: open a page, then ⋯ › Pin to a class.").font(.callout).foregroundStyle(.secondary)
@@ -601,4 +621,19 @@ struct AwayTabs {
         return out
     }
     var isEmpty: Bool { sent.isEmpty && (laptop?.tabs.isEmpty ?? true) }
+}
+
+/// One of a class's unit guides as the laptop's drive.rs `driveGuides` lists them ({guides: [{unit, name, title, link}]}),
+/// by unit: "Unit 9 · Employment and Inflation"
+struct UnitGuide: Equatable {
+    let unit: Int
+    let title: String
+    let link: String
+    var label: String { title.isEmpty ? "Unit \(unit)" : "Unit \(unit) · \(title)" }
+    static func list(_ v: JSONValue?) -> [UnitGuide] {
+        (v?["guides"]?.array ?? []).compactMap { g in
+            guard let link = g["link"]?.string, !link.isEmpty, let u = g["unit"]?.number else { return nil }
+            return UnitGuide(unit: Int(u), title: g["title"]?.string ?? "", link: link)
+        }
+    }
 }
