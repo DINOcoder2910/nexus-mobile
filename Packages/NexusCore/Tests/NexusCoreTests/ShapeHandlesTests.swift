@@ -36,7 +36,13 @@ final class ShapeHandlesTests: XCTestCase {
     }
 
     func testHandInkHasNone() {
-        let wavy = (0..<50).map { i in SIMD2(120 + Double(i) * 9, 200 + sin(Double(i) / 4) * 14) }
+        var wavy: [SIMD2<Double>] = []
+        for i in 0..<50 {
+            let t: Double = Double(i)
+            let x: Double = 120 + t * 9
+            let y: Double = 200 + sin(t / 4) * 14
+            wavy.append(SIMD2<Double>(x, y))
+        }
         XCTAssertNil(ShapeHandles.of(wavy))
     }
 
