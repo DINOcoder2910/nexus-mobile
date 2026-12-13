@@ -289,6 +289,8 @@ struct SitStripView: View {
                 if !c.done { clock(c) } else if let k = model.marking, let q = model.info?.questions[safe: k] { mark(k, q) } else { score(c) }
             }
         }
+        .lineLimit(1)
+        .fixedSize(horizontal: true, vertical: false) // its whole width: the Edit menu's label and Finish were cut to "E…" and "Fin…"
         .font(.subheadline)
         .padding(.horizontal, 12)
         .padding(.vertical, 7)
