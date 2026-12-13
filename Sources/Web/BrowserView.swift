@@ -118,6 +118,9 @@ struct BrowserView: View {
     /// browser round 9: the laptop's open tabs and pages sent here (devices/<slug>.device), read when the folder changes
     @State private var away = AwayTabs()
     @State private var allAway = false
+    /// the coursebook's chapters in the space's class (EconBooks: Economics), and the chapter PDF opened from Textbook
+    @State private var textbook: [EconBooks.Chapter] = []
+    @State private var pdf: PdfOpen?
     @FocusState private var barFocused: Bool
 
     var body: some View {
@@ -152,6 +155,19 @@ struct BrowserView: View {
             DeviceLinkService.shared.shareTabs(model.address.isEmpty ? [] : [DeviceTab(url: model.address, title: model.title)])
         }
         .sheet(item: $reading) { k in reader(k) }
+        .pdfPage($pdf)
+        .task(id: "\(model.space ?? "")|\(store.snapshot.loadedAt)") { readTextbook() }
+    }
+
+    /// the space's coursebook chapters, read off the main thread
+    private func readTextbook() {
+        let sp = model.space ?? ""
+        guard !sp.isEmpty, let w = store.workstream(sp) else { textbook = []; return }
+        let root = store.folder, folder = w.folder
+        Task {
+            let chs = await Task.detached(priority: .utility) { EconBooks.chapters(EconBooks.books(root: root, folder: folder)) }.value
+            if (model.space ?? "") == sp { textbook = chs }
+        }
     }
 
     private func reload() {
@@ -395,8 +411,23 @@ struct BrowserView: View {
 
     private var pinnedGrid: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text((model.space ?? "").isEmpty ? "Sites" : "Pinned to \(name(model.space ?? ""))").font(.headline)
-                .accessibilityIdentifier("browser-start-page")
+            HStack(alignment: .firstTextBaseline) {
+                Text((model.space ?? "").isEmpty ? "Sites" : "Pinned to \(name(model.space ?? ""))").font(.headline)
+                    .accessibilityIdentifier("browser-start-page")
+                Spacer()
+                // the class's coursebook, any chapter opening in Nexus's PDF viewer (the laptop's Textbook in a class space)
+                if !textbook.isEmpty {
+                    Menu {
+                        Section("Open the coursebook at") {
+                            ForEach(textbook, id: \.ch) { c in
+                                Button(c.label) { pdf = PdfOpen(path: c.path) }
+                            }
+                        }
+                    } label: { Label("Textbook", systemImage: "book") }
+                        .font(.subheadline)
+                        .accessibilityIdentifier("browser-textbook")
+                }
+            }
             if pinnedHere.isEmpty {
                 Text("Nothing pinned here yet: open a page, then ⋯ › Pin to a class.").font(.callout).foregroundStyle(.secondary)
             } else {

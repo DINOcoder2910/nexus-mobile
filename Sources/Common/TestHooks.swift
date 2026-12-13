@@ -317,6 +317,9 @@ enum TestHooks {
             text: "In chemistry, Le Chatelier's principle is a principle used to predict the effect of a change in conditions on chemical equilibria.\n\nWhen a system at equilibrium is disturbed, the position of equilibrium shifts to counteract the change."))
         try? FolderAccess.write(root.appendingPathComponent("Web highlights/Le Chatelier's principle.md"),
             "---\nurl: https://en.wikipedia.org/wiki/Le_Chatelier%27s_principle\ntitle: Le Chatelier's principle\nsubject: chemistry-hl\n---\n# Le Chatelier's principle\n\n- the position of equilibrium shifts to counteract the change <!-- h-1 1765000000000 -->\n")
+        // the coursebook's chapter PDFs in the class on now, with an Economics study (the Browser's Textbook; EconBooks)
+        try? FolderAccess.write(root.appendingPathComponent("classes/chemistry-hl/study/econ/questions.yaml"), "questions: []\n")
+        try? FolderAccess.write(root.appendingPathComponent("classes/chemistry-hl/files/Coursebook/Ch 08-09 Market failure, 246-296 - Cambridge IB Econ HL Textbook.pdf"), "%PDF-1.4\n%%EOF\n")
         // the laptop "Duo" as sync brings it (browser round 9): four tabs open there, and a page it sent to every device an hour
         // ago (listed, past the ten minutes in which it would open by itself). Written fresh each launch (LaptopLinkTests writes
         // its own Duo when its clip isn't there).
