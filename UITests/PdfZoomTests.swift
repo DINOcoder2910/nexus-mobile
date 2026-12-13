@@ -1,4 +1,4 @@
-// covers: Sources/Common/PdfPage.swift, NC/PdfSharpness.swift, Sources/Boards/BoardController+Reading.swift, Sources/Study/ReadingPane.swift, @board
+// covers: Sources/Common/PdfPage.swift, Sources/Boards/BoardTheme.swift, NC/PdfSharpness.swift, Sources/Boards/BoardController+Reading.swift, Sources/Study/ReadingPane.swift, @board
 import XCTest
 
 /// Zoomed far into a PDF printout, the page must stay drawn, and stay drawn when zoomed back out (Nov 13 2026: on the iPad a page
@@ -84,5 +84,23 @@ final class PdfZoomTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["reading-page"].firstMatch.label.hasPrefix("page "), "it names the page in view")
         sleep(2)
         shot("board-reading")
+    }
+
+    /// Invert PDF pages on a dark board, as on the laptop (Dec 13 toolbar parity).
+    func testInvertPdfPagesOnADarkBoard() {
+        XCTAssertTrue(app.buttons["Insert"].firstMatch.waitForExistence(timeout: 30), "the PDF board didn't open")
+        sleep(3)
+        func menu() { let m = app.buttons["Board menu"].firstMatch; XCTAssertTrue(m.waitForExistence(timeout: 10), "no Board menu"); m.tap() }
+        menu()
+        let always = app.buttons["Always dark"].firstMatch
+        XCTAssertTrue(always.waitForExistence(timeout: 5), "the board menu has no Always dark")
+        always.tap(); sleep(1)
+        menu()
+        let invert = app.buttons["board-invert-pdf"].firstMatch
+        XCTAssertTrue(invert.waitForExistence(timeout: 5), "the board menu has no Invert PDF pages")
+        invert.tap(); sleep(3)
+        shot("board-invert-pdf")
+        menu(); app.buttons["board-invert-pdf"].firstMatch.tap(); sleep(1)
+        menu(); app.buttons["Follow iPad"].firstMatch.tap()
     }
 }

@@ -473,7 +473,8 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
                     if p.item.src == it.src { p.update(it) } else { p.remove(); pdfs[it.id] = nil }
                 }
                 if pdfs[it.id] == nil, let url = resolve(it.src), let p = PdfPrintout(item: it, url: url) {
-                    p.setDim(paperView.dark)
+                    p.setDim(paperView.dark && !pdfsInverted)
+                    p.setInvert(pdfsInverted)
                     pdfs[it.id] = p
                 }
                 pdfs[it.id]?.place(in: pdfLayer, offset: offset)

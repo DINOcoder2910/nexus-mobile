@@ -104,7 +104,7 @@ extension BoardController {
             canvas.overrideUserInterfaceStyle = style
             paperView.dark = dark
             view.backgroundColor = PaperView.back(dark)
-            for p in pdfs.values { p.setDim(dark) }
+            applyPdfInvert()
             rebuildItems()
             for v in itemViews.values { v.setNeedsDisplay() }
         }
@@ -112,10 +112,18 @@ extension BoardController {
         bar.dark = dark
     }
 
+    /// PDF pages on a dark board: a light shade over white pages, or drawn inverted when Invert PDF pages is on (as on the laptop).
+    var pdfsInverted: Bool { paperView.dark && BoardTools.shared.invertPdf }
+    func applyPdfInvert() {
+        let inv = pdfsInverted
+        for p in pdfs.values { p.setDim(paperView.dark && !inv); p.setInvert(inv) }
+        markTextOnPages()
+    }
+
     /// On a dark board, a typed block that is mostly over a PDF page keeps its light look, dark words on the white page, as on the
-    /// laptop (Dec 13: typed text turned white on a white PDF page and couldn't be read).
+    /// laptop (Dec 13: typed text turned white on a white PDF page and couldn't be read). Inverted pages are dark, so not then.
     func markTextOnPages() {
-        let pages: [CGRect] = boardIsDark ? pdfs.values.flatMap(\.frames) : []
+        let pages: [CGRect] = boardIsDark && !pdfsInverted ? pdfs.values.flatMap(\.frames) : []
         for v in itemViews.values {
             guard let t = v as? TextBlockView else { continue }
             let r = t.frame.offsetBy(dx: -offset.x, dy: -offset.y)
