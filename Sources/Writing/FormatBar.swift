@@ -76,6 +76,27 @@ final class FormatBar: UIInputView {
         return b
     }
 
+    /// H₂O: chemistry as you type on or off on this iPad (lit when on), as on the laptop's text bar.
+    private lazy var chemButton: UIButton = {
+        var config = UIButton.Configuration.plain()
+        config.attributedTitle = AttributedString("H₂O", attributes: AttributeContainer([.font: UIFont.systemFont(ofSize: 14, weight: .semibold)]))
+        config.contentInsets = NSDirectionalEdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8)
+        let b = UIButton(configuration: config)
+        b.changesSelectionAsPrimaryAction = false
+        b.accessibilityLabel = "Chemistry as you type"
+        b.accessibilityIdentifier = "format-chemauto"
+        b.toolTip = "Chemistry as you type: H2O, SO42- and Fe3+ written properly when a word ends"
+        b.configurationUpdateHandler = { b in
+            var c = b.configuration
+            c?.background.backgroundColor = b.isSelected ? UIColor.tintColor.withAlphaComponent(0.16) : .clear
+            c?.background.cornerRadius = 7
+            b.configuration = c
+        }
+        b.addAction(UIAction { [weak self] _ in self?.session?.perform("chemauto") }, for: .touchUpInside)
+        b.isSelected = WritingSession.chemAuto
+        return b
+    }()
+
     /// Link: the selection or the word at the caret, else it asks for the address (⌘K keeps typing `[]()`).
     private func linkButton() -> UIButton {
         let b = button("link", "Link")
@@ -138,6 +159,9 @@ final class FormatBar: UIInputView {
             button("underline", "Underline", action: "underline"),
             button("strikethrough", "Strikethrough", action: "strike"),
             button("highlighter", "Highlight", menu: highlightMenu()),
+            button("textformat.superscript", "Superscript", action: "sup"),
+            button("textformat.subscript", "Subscript", action: "sub"),
+            chemButton,
             button("chevron.left.forwardslash.chevron.right", "Code", action: "code"),
             divider(),
             button("list.bullet", "Bulleted list", action: "bullets"),
@@ -192,6 +216,8 @@ final class FormatBar: UIInputView {
             countLabel.textColor = .secondaryLabel
         }
         countLabel.text = label
+        chemButton.isSelected = WritingSession.chemAuto
+        chemButton.accessibilityValue = WritingSession.chemAuto ? "on" : "off"
         let spanish = s.isSpanish
         if accentStack.isHidden == spanish { accentStack.isHidden = !spanish }
     }
