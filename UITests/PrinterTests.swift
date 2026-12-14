@@ -102,14 +102,21 @@ class PrinterPadTests: XCTestCase {
         XCTAssertTrue(toggle.waitForExistence(timeout: 5), "no Watch my prints for problems")
         XCTAssertEqual(toggle.value as? String, "0", "watching starts off")
         XCTAssertFalse(el("printer-problem").exists, "nothing spotted is shown while it is off")
-        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
-        let on = NSPredicate(format: "value == '1'")
-        expectation(for: on, evaluatedWith: toggle)
-        waitForExpectations(timeout: 5)
-        XCTAssertTrue(el("printer-problem").waitForExistence(timeout: 5), "what the laptop spotted")
+        // the switch itself sits at the row's right end (a wide row on the iPad): press there, once the page has stopped moving,
+        // and again if a slow simulator lost the tap
+        XCTAssertTrue(toggle.isHittable, "the switch isn't on screen")
+        usleep(600_000)
+        let knob = toggle.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: -30, dy: 0))
+        for _ in 0..<3 where (toggle.value as? String) != "1" {
+            knob.tap()
+            let deadline = Date().addingTimeInterval(10)
+            while (toggle.value as? String) != "1" && Date() < deadline { usleep(300_000) }
+        }
+        XCTAssertEqual(toggle.value as? String, "1", "the switch didn't turn on")
+        XCTAssertTrue(el("printer-problem").waitForExistence(timeout: 15), "what the laptop spotted")
         XCTAssertTrue(el("printer-problem").label.contains("Print not moving"), "the stalled print: " + el("printer-problem").label)
         shot("spot")
-        toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        knob.tap()
     }
 }
 

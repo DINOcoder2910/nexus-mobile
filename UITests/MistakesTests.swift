@@ -38,10 +38,17 @@ class MistakesTests: XCTestCase {
     /// beside it, so "the last list" scrolled the wrong one, train 4 run 9) until the row is on screen.
     func reach(_ e: XCUIElement) -> Bool {
         var n = 0
+        // the Study page's list, found while its Learn group is on screen: once swiped away, "containing shelf-learn" matches
+        // nothing (a lazy list drops it) and the last list was another column (iPad train 14+15 run 2): keep swiping where it is
+        let page = app.collectionViews.containing(.any, identifier: "shelf-learn").firstMatch
+        let at: CGRect? = page.exists ? page.frame : nil
         while !(e.exists && e.isHittable) && n < 12 {
-            let page = app.collectionViews.containing(.any, identifier: "shelf-learn").firstMatch
-            let list = page.exists ? page : (app.collectionViews.allElementsBoundByIndex.last ?? app.collectionViews.firstMatch)
-            list.swipeUp(velocity: .slow)
+            if page.exists { page.swipeUp(velocity: .slow) }
+            else if let f = at {
+                let w = app.windows.firstMatch.coordinate(withNormalizedOffset: .zero)
+                w.withOffset(CGVector(dx: f.midX, dy: f.minY + f.height * 0.75))
+                    .press(forDuration: 0.05, thenDragTo: w.withOffset(CGVector(dx: f.midX, dy: f.minY + f.height * 0.3)))
+            } else { (app.collectionViews.allElementsBoundByIndex.last ?? app.collectionViews.firstMatch).swipeUp(velocity: .slow) }
             n += 1
         }
         return e.exists && e.isHittable
