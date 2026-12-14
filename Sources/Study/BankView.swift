@@ -422,6 +422,22 @@ struct BankView: View {
             .accessibilityLabel("Sort all \(todo.count) papers not sorted yet")
             .accessibilityIdentifier("bank-sort-all")
         }
+        if lib.sortingAll == nil && lib.canLinkRepeats(store) {
+            if let l = lib.linking {
+                Text(l).font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(1)
+                    .accessibilityIdentifier("bank-link-repeats-progress")
+            } else {
+                Button { lib.linkRepeats(store, workstreamId) } label: {
+                    Label("Link repeats", systemImage: "link").lineLimit(1)
+                }
+                .font(.nx(.callout))
+                .buttonStyle(.bordered)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Link repeats")
+                .accessibilityAddTraits(.isButton)
+                .accessibilityIdentifier("bank-link-repeats")
+            }
+        }
     }
 
     /// a choice list without its first "any" line

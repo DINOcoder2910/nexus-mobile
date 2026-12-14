@@ -530,6 +530,14 @@ final class BankTests: XCTestCase {
         tap("study-page-chemistry-hl", "no Study page row for Chemistry HL", in: app.collectionViews.element(boundBy: 1))
         XCTAssertTrue(reachRow("practise-review", timeout: 30), "no Review later row in Practise now")
         tap("practise-review", "no Review later row")
+        // Link repeats, on a core that has it (rebuilt from nexus after Dec 14): it looks through the bank and says what it found
+        let linkBtn = el("bank-link-repeats")
+        if linkBtn.waitForExistence(timeout: 5) {
+            linkBtn.tap()
+            let said = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'in your bank twice'")).firstMatch
+            XCTAssertTrue(said.waitForExistence(timeout: 30), "Link repeats said nothing")
+            shot("pad-bank-link-repeats")
+        }
         tap("bank-q-2", "the bank didn't list the Review later question")
         let facts = el("bq-facts")
         XCTAssertTrue(facts.waitForExistence(timeout: 15), "the question's page didn't open")

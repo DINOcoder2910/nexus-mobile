@@ -367,6 +367,41 @@ final class BankLibrary {
         }
     }
 
+    /// Link repeats (Dec 14, the laptop's bank.rs `bankLinkRepeats`, repeats.rs): every question in the bank twice is linked to the
+    /// first, on this device with no Claude, so the lists show it once; one Undo in History. `linking`: what it says meanwhile.
+    private(set) var linking: String?
+    @ObservationIgnored private var linkKnown: Bool?
+    /// whether this device's core has Link repeats (an older one doesn't: no button then)
+    func canLinkRepeats(_ store: NexusStore) -> Bool {
+        if let k = linkKnown { return k }
+        let k = SharedBackend.shared.knows("bankLinkRepeats", folder: store.folder)
+        linkKnown = k
+        return k
+    }
+    func linkRepeats(_ store: NexusStore, _ id: String) {
+        guard canWrite(store), linking == nil else { return }
+        linking = "Looking for questions in your bank twice…"
+        let folder = store.folder
+        Task.detached(priority: .userInitiated) {
+            let got = try? await Self.job("bankLinkRepeats", [("id", .string(id))], folder: folder) { text in
+                Task { @MainActor in if self.linking != nil { self.linking = text } }
+            }
+            await MainActor.run {
+                self.linking = nil
+                let n = Int(got?["links"]?.number ?? 0)
+                if got == nil {
+                    store.toast = .init(message: "Couldn't look for repeats.")
+                } else if n == 0 {
+                    store.toast = .init(message: "No question is in your bank twice.")
+                } else {
+                    store.toast = .init(message: "\(n) question\(n == 1 ? " was" : "s were") in your bank twice: linked to the first, so each shows once, with every tag and its markscheme. Undo is in History.")
+                }
+                if let w = store.snapshot.workstreams[id] { store.didWrite(touched: [w.folder + "/" + Self.questionsFile]) } else { store.didWrite() }
+                self.refresh(id, store: store)
+            }
+        }
+    }
+
     /// Sort all (Dec 8): every paper not sorted yet, one after another, each as Sort it does; Stop ends it after the one sorting.
     private(set) var sortingAll: (done: Int, of: Int)?
     func sortAll(_ store: NexusStore, _ id: String, papers: [String]) {
