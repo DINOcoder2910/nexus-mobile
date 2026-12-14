@@ -582,6 +582,39 @@ final class BankTests: XCTestCase {
         shot("pad-actions")
     }
 
+    /// A repeat (Dec 14, bank sort's repeats): a sheet's question already in the bank says so on its page instead of who sorted it,
+    /// and one tap opens the question it repeats (whose markscheme it uses). The sample's Energetics Q2 (Review later) repeats the
+    /// Atomic structure test's Q2.
+    func testARepeatShowsTheQuestionItRepeats() {
+        launch()
+        tap("sidebar-Study", "no Study row")
+        sleep(2)
+        tap("study-page-chemistry-hl", "no Study page row for Chemistry HL", in: app.collectionViews.element(boundBy: 1))
+        XCTAssertTrue(reachRow("practise-review", timeout: 30), "no Review later row in Practise now")
+        tap("practise-review", "no Review later row")
+        // Link repeats, on a core that has it (rebuilt from nexus after Dec 14): it looks through the bank and says what it found
+        let linkBtn = el("bank-link-repeats")
+        if linkBtn.waitForExistence(timeout: 5) {
+            linkBtn.tap()
+            let said = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'in your bank twice'")).firstMatch
+            XCTAssertTrue(said.waitForExistence(timeout: 30), "Link repeats said nothing")
+            shot("pad-bank-link-repeats")
+        }
+        tap("bank-q-2", "the bank didn't list the Review later question")
+        let facts = el("bq-facts")
+        XCTAssertTrue(facts.waitForExistence(timeout: 15), "the question's page didn't open")
+        XCTAssertTrue(facts.label.contains("already in your bank"), "the repeat's page doesn't say it's already in the bank: \(facts.label)")
+        let same = el("bq-same")
+        XCTAssertTrue(same.waitForExistence(timeout: 5), "no link to the question it repeats")
+        XCTAssertTrue(same.label.contains("Atomic structure test"), "the link doesn't name the paper: \(same.label)")
+        sleep(1)
+        shot("pad-bank-repeat")
+        same.tap()
+        let pred = NSPredicate(format: "label CONTAINS 'decision model'")
+        let other = app.descendants(matching: .any).matching(identifier: "bq-facts").matching(pred).firstMatch
+        XCTAssertTrue(other.waitForExistence(timeout: 15), "the link didn't open the Atomic structure test's question")
+    }
+
     /// Solving from the list (Murtaza, Dec 1): every question of the filter in full, Done and Hard on each, Show markschemes, Collapse
     /// all, and a question's picture opens its board, which comes back to the list.
     func solveFromTheList(_ p: String) {

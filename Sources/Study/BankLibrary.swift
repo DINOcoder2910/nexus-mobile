@@ -390,7 +390,44 @@ final class BankLibrary {
         run(store, id, paper: paper, cmd: "bankSort", start: "Sorting…", file: Self.questionsFile, failed: "Couldn't sort it") { v in
             if v["already"]?.bool == true { return "Already sorted." }
             let n = Int(v["questions"]?.number ?? 0)
+            let r = Int(v["repeats"]?.number ?? 0)
             return "Sorted \(n) question\(n == 1 ? "" : "s")" + (v["by"]?.string == "claude" ? " with Claude." : ".")
+                + (r == 0 ? "" : " \(r) \(r == 1 ? "was" : "were") already in your bank: linked, with \(r == 1 ? "its" : "their") tags and markscheme.")
+        }
+    }
+
+    /// Link repeats (Dec 14, the laptop's bank.rs `bankLinkRepeats`, repeats.rs): every question in the bank twice is linked to the
+    /// first, on this device with no Claude, so the lists show it once; one Undo in History. `linking`: what it says meanwhile.
+    private(set) var linking: String?
+    @ObservationIgnored private var linkKnown: Bool?
+    /// whether this device's core has Link repeats (an older one doesn't: no button then)
+    func canLinkRepeats(_ store: NexusStore) -> Bool {
+        if let k = linkKnown { return k }
+        let k = SharedBackend.shared.knows("bankLinkRepeats", folder: store.folder)
+        linkKnown = k
+        return k
+    }
+    func linkRepeats(_ store: NexusStore, _ id: String) {
+        guard canWrite(store), linking == nil else { return }
+        linking = "Looking for questions in your bank twice…"
+        let folder = store.folder
+        Task.detached(priority: .userInitiated) {
+            let got = try? await Self.job("bankLinkRepeats", [("id", .string(id))], folder: folder) { text in
+                Task { @MainActor in if self.linking != nil { self.linking = text } }
+            }
+            await MainActor.run {
+                self.linking = nil
+                let n = Int(got?["links"]?.number ?? 0)
+                if got == nil {
+                    store.toast = .init(message: "Couldn't look for repeats.")
+                } else if n == 0 {
+                    store.toast = .init(message: "No question is in your bank twice.")
+                } else {
+                    store.toast = .init(message: "\(n) question\(n == 1 ? " was" : "s were") in your bank twice: linked to the first, so each shows once, with every tag and its markscheme. Undo is in History.")
+                }
+                if let w = store.snapshot.workstreams[id] { store.didWrite(touched: [w.folder + "/" + Self.questionsFile]) } else { store.didWrite() }
+                self.refresh(id, store: store)
+            }
         }
     }
 
@@ -646,6 +683,11 @@ struct BankRow: Identifiable, Equatable {
     var by: String { sort["by"]?.string ?? "none" }
     var label: String? { sort["label"]?.string }
     var fixed: [String] { sort["fixed"]?.array?.compactMap(\.string) ?? [] }
+    /// the question already in the bank that this one repeats (bank sort's repeats, `by: repeat`): its paper and number
+    var same: (paper: String, q: String)? {
+        guard let p = sort["same"]?["paper"]?.string, let q = sort["same"]?["q"]?.string else { return nil }
+        return (p, q)
+    }
 
     /// "R1.2 · Short answer · 3 marks · Calculate · medium"
     var meta: String {
