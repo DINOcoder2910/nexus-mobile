@@ -64,7 +64,10 @@ final class NexusStore {
             guard !keepingBoard, let now = openBoard, now.id != oldValue?.id else { return }
             BoardOpening.shared.pdfFound()
             let key = BoardOpening.boardKey(now.path)
-            if let was = oldValue, was.path == now.path, BoardOpening.shared.isOpening(key) {
+            // (only a press asking for the very same thing: the same board somewhere else, at a question to solve, recording or with
+            // the tutor, still goes, as the long-PDF test's board re-aimed at page 20 while opening; TutorPanelTests, Dec 14)
+            if let was = oldValue, was.path == now.path, was.focus == now.focus, was.focusEnd == nil, now.focusEnd == nil,
+               was.solve == now.solve, was.record == now.record, was.tutor == now.tutor, BoardOpening.shared.isOpening(key) {
                 keepingBoard = true
                 openBoard = was
                 keepingBoard = false
