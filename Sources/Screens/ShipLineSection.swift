@@ -59,13 +59,14 @@ struct ShipLineSection: View {
         let b = g14Word?["battery"]
         if let p = b?["percent"]?.number {
             let pct = max(0, min(100, p))
+            let top = ShipControl.cycleTop(control, word: g14Word)
             HStack(spacing: 8) {
                 GeometryReader { g in
                     ZStack(alignment: .leading) {
                         Capsule().fill(Color.secondary.opacity(0.15))
                         if control.g14Mode == "cycle" {
                             Rectangle().fill(Color.accentColor.opacity(0.18))
-                                .frame(width: part(g.size.width, control.high - control.low))
+                                .frame(width: part(g.size.width, top - control.low))
                                 .offset(x: part(g.size.width, control.low))
                         }
                         Capsule().fill(pct < 25 ? Color.red : pct < 50 ? Color.orange : Color.green)
@@ -74,13 +75,20 @@ struct ShipLineSection: View {
                 }
                 .frame(height: 8)
                 .clipShape(Capsule())
-                Text("\(Int(pct))% · \(b?["ac"]?.bool == true ? "plugged in" : "on battery")")
+                Text(batteryWords(b, pct))
                     .font(.nx(.caption)).foregroundStyle(.secondary).monospacedDigit()
             }
             .accessibilityElement(children: .combine)
-            .accessibilityLabel("G14 battery \(Int(pct)) percent, \(b?["ac"]?.bool == true ? "plugged in" : "on battery")")
+            .accessibilityLabel("G14 battery \(batteryWords(b, pct))")
             .accessibilityIdentifier("shipline-battery")
         }
+    }
+
+    /// "72% · plugged in", and the G14's charge limit when it has one ("· charges to 60%")
+    private func batteryWords(_ b: JSONValue?, _ pct: Double) -> String {
+        var out = "\(Int(pct))% · \(b?["ac"]?.bool == true ? "plugged in" : "on battery")"
+        if let cap = b?["cap"]?.number, cap < 100 { out += " · charges to \(Int(cap))%" }
+        return out
     }
 
     /// pct of a width (a function: arithmetic in a builder times the type checker out)
