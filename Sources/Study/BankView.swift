@@ -95,7 +95,9 @@ struct BankView: View {
 
     private var listKey: String { workstreamId + "|" + (paper ?? "") }
 
-    var body: some View {
+    // the list and its own modifiers; body adds the page destinations, the board pass and the alert (train 16: one chain was too long
+    // for the type checker once Make a test, All filters and Link repeats met)
+    @ViewBuilder private var listBody: some View {
         let b = lib.bank(workstreamId)
         ScrollViewReader { proxy in
             List {
@@ -150,6 +152,10 @@ struct BankView: View {
                 .accessibilityIdentifier("bank-order")
             }
         }
+    }
+
+    var body: some View {
+        listBody
         // only where a question and a paper open as pages of their own (see StudyPage.pageDestinations)
         .pageDestinations(pages == nil) { page in
             page
@@ -158,14 +164,21 @@ struct BankView: View {
         }
         .navigationDestination(item: $openTest) { key in MathsPrepPaperView(workstreamId: workstreamId, paper: key) }
         // every paper is a board (Dec 14 2026): those without one get theirs, once a run (two small files each, no PDF read)
-        .task(id: workstreamId) {
-            guard paper == nil, !Self.boarded.contains(workstreamId), MathsPrepLibrary.shared.canWrite(store) else { return }
-            Self.boarded.insert(workstreamId)
-            MathsPrepLibrary.shared.change(store, workstreamId, "bankBoards", [], file: "")
-        }
-        .alert("Question bank", isPresented: Binding(get: { lib.problem != nil }, set: { if !$0 { lib.problem = nil } })) {
+        .task(id: workstreamId) { boardPapers() }
+        .alert("Question bank", isPresented: problemShown) {
             Button("OK", role: .cancel) {}
         } message: { Text(lib.problem ?? "") }
+    }
+
+    private var problemShown: Binding<Bool> {
+        Binding(get: { lib.problem != nil }, set: { if !$0 { lib.problem = nil } })
+    }
+
+    /// every paper is a board: those without one get theirs, once a run
+    private func boardPapers() {
+        guard paper == nil, !Self.boarded.contains(workstreamId), MathsPrepLibrary.shared.canWrite(store) else { return }
+        Self.boarded.insert(workstreamId)
+        MathsPrepLibrary.shared.change(store, workstreamId, "bankBoards", [], file: "")
     }
 
     /// Back from a board opened from this list: at its question again, at once.
