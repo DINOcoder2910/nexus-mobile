@@ -41,6 +41,9 @@ struct GoAnywhereSheet: View {
     /// `search`, run by the shared backend, a moment after typing stops.
     @State private var inside: [Inside] = []
     @State private var insideFor = ""
+    /// what is linked to the hub the words name, in the time range they name (the laptop's Ctrl K "Linked to …", Dec 14)
+    @State private var linked: Linked?
+    @State private var linkedFor = ""
     @State private var mailFor = ""
     @FocusState private var focused: Bool
     /// What was opened from here lately, newest first ("id|id"): shown before anything is typed.
@@ -149,6 +152,7 @@ struct GoAnywhereSheet: View {
         }
         .task(id: query) { await searchMail() }
         .task(id: "in:" + query) { await searchInside() }
+        .task(id: "lk:" + query) { await searchLinked() }
         .onChange(of: query) { _, _ in hi = 0 }
     }
 
@@ -341,6 +345,7 @@ struct GoAnywhereSheet: View {
     }
 
     private func testId(_ it: Item) -> String {
+        if it.id.hasPrefix("lk:") { return "go-linked" }
         switch it.act {
         case .day: return "go-day"
         case .capture: return "go-capture"
@@ -533,7 +538,12 @@ struct GoAnywhereSheet: View {
             out.append(Item(id: "d:" + iso, title: "\(GoAnywhere.dayTitle(iso, today: store.today)) in the Calendar", sub: "opens the Calendar on that day",
                             icon: "calendar", head: "Day", act: .day(iso)))
         }
+        // a time range read in the words puts what is linked first (nothing else answers "last week"); a hub with words after the places
+        let lk: [Item] = linkedFor == q ? (linked?.rows ?? []) : []
+        let lkFirst = linkedFor == q && linked?.ranged == true
+        if lkFirst { out.append(contentsOf: lk) }
         out.append(contentsOf: GoAnywhere.best(all, q, limit: 24) { it in it.also.map { "\(it.title) \($0)" } ?? it.title })
+        if !lkFirst { out.append(contentsOf: lk) }
         let found = NotebookFind.search(q, in: boards, recent: RecentBoards.list(store.folder), limit: 8)
         for (k, e) in found.enumerated() {
             let board = e.kind == .board
@@ -709,6 +719,96 @@ struct GoAnywhereSheet: View {
             }
             return out
         }
+    }
+
+    /// The backend's `searchLinked` (nexus desktop/backend linkfind.rs, Dec 14 2026, Roadmap iotf2pqg): the hub the words name
+    /// ("econ", "Mr Lopez") and the time range ("last week", "since Dec 1"), and what is linked to it then, newest first. Shown for
+    /// a range, or a hub with more words ("econ decisions"); a subject's name alone stays its place.
+    struct Linked {
+        var rows: [Item]
+        var ranged: Bool
+
+        static func read(_ v: JSONValue, today: String) -> Linked? {
+            let hub: String? = v["hub"]?["title"]?.string
+            let when: String? = v["when"]?["label"]?.string
+            let words: Int = (v["words"]?.array?.count ?? 0) + (v["kinds"]?.array?.count ?? 0)
+            let items: [JSONValue] = v["items"]?.array ?? []
+            guard !items.isEmpty, when != nil || (hub != nil && words > 0) else { return nil }
+            let total: Int = Int(v["total"]?.number ?? Double(items.count))
+            var head: String
+            switch (hub, when) {
+            case let (h?, w?): head = "Linked to \(h) · \(w)"
+            case let (h?, nil): head = "Linked to \(h)"
+            case let (nil, w?): head = w.prefix(1).uppercased() + w.dropFirst()
+            default: head = ""
+            }
+            if total > items.count { head += " · \(items.count) of \(total)" }
+            let said: [String: String] = ["decided": "Decided", "done": "Done", "recorded": "Recorded", "kept": "Kept", "noted": "Noted", "added": "Added",
+                                          "changed": "Changed", "linked": "Linked", "due": "Due", "planned": "Planned"]
+            var rows: [Item] = []
+            for (k, x) in items.enumerated() {
+                guard let key = x["key"]?.string, let kind = x["kind"]?.string else { continue }
+                let day: String = x["day"]?.string ?? ""
+                let what: String = x["what"]?.string ?? ""
+                var parts: [String] = ["\(said[what] ?? what) \(GoAnywhere.dayTitle(day, today: today))"]
+                if let s = x["subject"]?["name"]?.string, s != hub { parts.append(s) }
+                if let via = x["via"]?.string, kind != "decision", kind != "log", via != "part of", !via.isEmpty { parts.append(via) }
+                rows.append(Item(id: "lk:" + key, title: x["title"]?.string ?? key, sub: parts.joined(separator: " · "), icon: icon(kind),
+                                 head: k == 0 ? head : nil, act: act(kind: kind, key: key, open: x["open"])))
+            }
+            return Linked(rows: rows, ranged: when != nil)
+        }
+
+        static func icon(_ kind: String) -> String {
+            switch kind {
+            case "decision": return "checkmark.seal"
+            case "log": return "clock.arrow.circlepath"
+            case "task", "exam": return "circle"
+            case "board": return "scribble.variable"
+            case "recording": return "waveform"
+            case "idea": return "lightbulb"
+            case "pdf": return "doc.richtext"
+            case "lesson": return "graduationcap"
+            case "brain": return "sparkles"
+            case "mail": return "envelope"
+            default: return "doc.text"
+            }
+        }
+
+        /// where a row opens: the thing itself, a decision its subject's page, a Brain log line the Brain
+        static func act(kind: String, key: String, open: JSONValue?) -> Act {
+            let path: String = open?["path"]?.string ?? ""
+            let id: String = open?["id"]?.string ?? ""
+            switch open?["kind"]?.string ?? "" {
+            case "task": return .task(id)
+            case "board": return .board(path)
+            case "recording": return .recording(path, nil)
+            case "idea": return .idea(id)
+            case "mail": return .mail(id.replacingOccurrences(of: "gmail/", with: ""))
+            case "subject": return .screen(.subject(id))
+            case "brain": return .screen(.ideas)
+            case "lesson":
+                let parts = key.components(separatedBy: "/")
+                if parts.count > 1, parts[0] == "file:classes", !id.isEmpty { return .screen(.learn(parts[1], id)) }
+                return .file(path)
+            default: return path.isEmpty ? .screen(.ideas) : .file(path)
+            }
+        }
+    }
+
+    private func searchLinked() async {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard q.count >= 4, GoAnywhere.verb(q).verb == .none else { return }
+        try? await Task.sleep(for: .milliseconds(250))
+        if Task.isCancelled { return }
+        let root = store.folder
+        let today = store.today
+        let v: JSONValue? = await Task.detached(priority: .userInitiated) {
+            try? SharedBackend.shared.call("searchLinked", [("q", .string(q)), ("limit", .number(8))], folder: root)
+        }.value
+        if Task.isCancelled { return }
+        linked = v.flatMap { Linked.read($0, today: today) }
+        linkedFor = q
     }
 
     /// The words inside notes, boards, recordings, ideas and tasks, as the laptop's Ctrl K finds them (its `search`, without PDFs).
