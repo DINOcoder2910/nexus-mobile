@@ -653,14 +653,27 @@ struct TimeView: View {
             Text(shown > today ? "That day is still to come." : "Nothing tracked that day.").font(.nx(.callout)).foregroundStyle(.secondary)
         }
         ForEach(list) { e in
-            Button { sheet = .change(e) } label: { SessionLine(entry: e, showDay: false) }
-                .buttonStyle(.plain)
-                .padding(.vertical, size == .regular ? 4 : 0)
-                .swipeActions { Button(role: .destructive) { tracker.remove(e, store: store) } label: { Label("Remove", systemImage: "trash") } }
-                .contextMenu {
-                    Button { sheet = .change(e) } label: { Label("Change its times", systemImage: "clock") }
-                    Button(role: .destructive) { tracker.remove(e, store: store) } label: { Label("Remove", systemImage: "trash") }
+            let canResume = tracker.canResume(e, store: store)
+            HStack(spacing: 10) {
+                Button { sheet = .change(e) } label: { SessionLine(entry: e, showDay: false) }
+                    .buttonStyle(.plain)
+                // Resume: the same task or subject timed again from now (the laptop's Time screen has it too)
+                if canResume {
+                    Button { tracker.resume(e, store: store) } label: {
+                        HStack(spacing: 4) { Image(systemName: "play.fill").imageScale(.small); Text("Resume") }.font(.nx(.caption)).lineLimit(1).fixedSize()
+                    }
+                    .buttonStyle(.bordered).controlSize(.small).tint(Theme.accent)
+                    .accessibilityLabel("Resume \(tracker.title(e, in: store.snapshot))")
+                    .accessibilityIdentifier("session-resume")
                 }
+            }
+            .padding(.vertical, size == .regular ? 4 : 0)
+            .swipeActions { Button(role: .destructive) { tracker.remove(e, store: store) } label: { Label("Remove", systemImage: "trash") } }
+            .contextMenu {
+                if canResume { Button { tracker.resume(e, store: store) } label: { Label("Resume", systemImage: "play") } }
+                Button { sheet = .change(e) } label: { Label("Change its times", systemImage: "clock") }
+                Button(role: .destructive) { tracker.remove(e, store: store) } label: { Label("Remove", systemImage: "trash") }
+            }
         }
     }
 
