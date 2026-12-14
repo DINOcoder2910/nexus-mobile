@@ -241,7 +241,9 @@ struct BankAllFilters: View {
     var clear: () -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.horizontalSizeClass) private var size
+    /// one scroll on the iPhone, two panes on the iPad (by the device: a sheet on the iPad is compact too, so the size class
+    /// never gave the iPad its panes; CI train run, Dec 14)
+    private var narrow: Bool { Device.isPhone }
     @State private var at: String = ""
     @State private var find = ""
 
@@ -251,7 +253,7 @@ struct BankAllFilters: View {
     var body: some View {
         NavigationStack {
             Group {
-                if size == .compact {
+                if narrow {
                     ScrollView { VStack(alignment: .leading, spacing: 16) { quickPicks; ForEach(sections) { s in pane(s) }; addedPane }.padding(16) }
                 } else {
                     HStack(alignment: .top, spacing: 0) {
@@ -285,6 +287,7 @@ struct BankAllFilters: View {
         }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
+        .modifier(BankAllFiltersSize())
         .onChange(of: at) { _, _ in find = "" }
     }
 
@@ -366,7 +369,7 @@ struct BankAllFilters: View {
     }
 
     @ViewBuilder private var addedPane: some View {
-        if size == .compact { addedNav }
+        if narrow { addedNav }
     }
 
     private func pane(_ s: BankMenuSection) -> some View {
@@ -376,7 +379,7 @@ struct BankAllFilters: View {
             HStack(spacing: 8) {
                 Text(s.title).font(.nx(.headline))
                 if !s.picked.isEmpty { Text("\(s.picked.count) picked").font(.nx(.caption, .medium)).foregroundStyle(Theme.accent) }
-                if size == .compact { join(s.key, s.title) }
+                if narrow { join(s.key, s.title) }
                 Spacer(minLength: 8)
                 if s.anyAll && s.picked.count > 1 {
                     Picker("Any or all", selection: Binding(get: { isAll ? "all" : "any" }, set: { v in if (v == "all") != isAll { all = BankTrees.flip(all, s.key) } })) {
@@ -406,7 +409,7 @@ struct BankAllFilters: View {
                 }
             }
             if !s.hint.isEmpty { Text(s.hint).font(.nx(.caption)).foregroundStyle(.secondary) }
-            if many && size != .compact {
+            if many && !narrow {
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass").foregroundStyle(.secondary).imageScale(.small)
                     TextField("Find in \(s.title.lowercased())", text: $find).textFieldStyle(.plain).autocorrectionDisabled().textInputAutocapitalization(.never)
@@ -416,8 +419,19 @@ struct BankAllFilters: View {
                 .padding(.horizontal, 10).padding(.vertical, 7)
                 .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 9))
             }
-            BankTreeList(nodes: s.nodes, value: s.value, idPrefix: "\(idPrefix)-\(s.key)", find: size == .compact ? "" : find)
+            BankTreeList(nodes: s.nodes, value: s.value, idPrefix: "\(idPrefix)-\(s.key)", find: narrow ? "" : find)
                 .id(s.key)
+        }
+    }
+}
+
+/// All filters on the iPad: a page-sized sheet (iPadOS 18), wide enough for its two panes; the iPhone's stays as it is.
+private struct BankAllFiltersSize: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *), !Device.isPhone {
+            content.presentationSizing(.page)
+        } else {
+            content
         }
     }
 }
