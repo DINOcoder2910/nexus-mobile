@@ -142,6 +142,29 @@ final class BankLibrary {
         }
     }
 
+    /// One place of the big filter's Source (bank.rs `source_tree`): its folders and exam years, each with its papers
+    /// (`p:<path>`) or exam papers (`t:<tag>`, with the papers whose questions carry it).
+    struct SourcePlace: Equatable {
+        struct Item: Equatable { var id: String; var label: String; var sub: String; var n: Int; var papers: [String] }
+        struct Group: Equatable { var key: String; var label: String; var exam: Bool; var items: [Item] }
+        var key: String
+        var label: String
+        var n: Int
+        var groups: [Group]
+        init(_ v: JSONValue) {
+            key = v["key"]?.string ?? ""
+            label = v["label"]?.string ?? ""
+            n = Int(v["n"]?.number ?? 0)
+            groups = (v["groups"]?.array ?? []).map { g in
+                Group(key: g["key"]?.string ?? "", label: g["label"]?.string ?? "", exam: g["exam"]?.bool == true,
+                      items: (g["items"]?.array ?? []).map { i in
+                          Item(id: i["id"]?.string ?? "", label: i["label"]?.string ?? "", sub: i["sub"]?.string ?? "", n: Int(i["n"]?.number ?? 0),
+                               papers: i["papers"]?.array?.compactMap(\.string) ?? [])
+                      })
+            }
+        }
+    }
+
     struct Bank {
         var id: String
         var papers: [Paper] = []
@@ -154,6 +177,10 @@ final class BankLibrary {
         /// the paper numbers its questions are from ("1", "2", ...) and the subject's kind ("maths", "chemistry", ...)
         var paperNos: [String] = []
         var subject = ""
+        /// the big filter's Source drill-down (bank.rs `source_tree`: place › folder or exam year › paper or exam paper) and the
+        /// units' themes; a core from before Dec 14 has neither, and the sheet then shows the places alone
+        var sources: [SourcePlace] = []
+        var themes: [(code: String, title: String)] = []
         /// the problem reading it, when the backend gave one
         var problem: String?
     }
@@ -221,6 +248,8 @@ final class BankLibrary {
                     b.kinds = v["kinds"]?.array?.map(Choice.init) ?? []
                     b.paperNos = v["paperNos"]?.array?.compactMap(\.string) ?? []
                     b.subject = v["subject"]?.string ?? ""
+                    b.sources = v["sources"]?.array?.map(SourcePlace.init) ?? []
+                    b.themes = v["themes"]?.array?.map { (code: $0["code"]?.string ?? "", title: $0["title"]?.string ?? "") } ?? []
                     b.problem = nil
                 case .failure(let e):
                     b.problem = "\(e)"
@@ -465,16 +494,30 @@ struct BankFilter: Equatable, Hashable {
     var added = "", addedFrom = "", addedTo = ""
     /// the pick lists on All (AND) instead of Any ("unit|origin"), and "any" to keep what passes any one filter (bank.rs `keep`)
     var all = "", match = ""
+    /// the big filter (Dec 14): single papers and exam papers as the source (`p:<path>`, `t:<tag>`), marks ("3", "3-4", "7+"),
+    /// and the filters that are Or ("unit|mark"; the rest must pass: bank.rs `joined`)
+    var src = "", marks = "", or = ""
+    /// the filters on Except: everything but what's picked ("unit|origin"; his Dec 14 "everything except these units")
+    var not = ""
     var any: Bool { !"\(find)\(picked)".isEmpty }
     /// every pick list's value together (empty when nothing is picked but maybe the words)
-    var picked: String { "\(unit)\(type)\(command)\(mark)\(written)\(difficulty)\(origin)\(level)\(paperNo)\(worked)\(gdc)\(pace)\(markedBefore)\(addedFrom)\(addedTo)" }
-    /// how many filters are set (Match all / any shows from two)
-    var setCount: Int { [unit, type, command, mark, written, difficulty, origin, level, paperNo, worked, gdc, pace, markedBefore, addedFrom + addedTo].filter { !$0.isEmpty }.count }
+    var picked: String { "\(unit)\(type)\(command)\(mark)\(written)\(difficulty)\(origin)\(src)\(marks)\(level)\(paperNo)\(worked)\(gdc)\(pace)\(markedBefore)\(addedFrom)\(addedTo)" }
+    /// the filters set, by the key And / Or goes on (Source's places and single papers are one filter, Added's days one)
+    var setKeys: [String] {
+        [("unit", unit), ("type", type), ("command", command), ("mark", mark), ("written", written), ("difficulty", difficulty), ("origin", origin + src),
+         ("marks", marks), ("level", level), ("paperNo", paperNo), ("worked", worked), ("gdc", gdc), ("pace", pace), ("markedBefore", markedBefore),
+         ("added", addedFrom + addedTo)].filter { !$0.1.isEmpty }.map(\.0)
+    }
+    /// how many filters are set (And / Or shows from two)
+    var setCount: Int { setKeys.count }
+    /// the Or filters, Match any from before meaning every one
+    var orKeys: String { match == "any" ? setKeys.joined(separator: "|") : or }
     var json: [(String, JSONValue)] {
         let all: [(String, String)] = [("find", find), ("unit", unit), ("type", type), ("command", command), ("mark", mark), ("written", written),
                                        ("difficulty", difficulty), ("origin", origin), ("level", level), ("paper", paper), ("paperNo", paperNo),
                                        ("worked", worked), ("gdc", gdc), ("pace", pace), ("markedBefore", markedBefore),
-                                       ("addedFrom", addedFrom), ("addedTo", addedTo), ("all", self.all), ("match", match)]
+                                       ("addedFrom", addedFrom), ("addedTo", addedTo), ("all", self.all), ("match", match),
+                                       ("src", src), ("marks", marks), ("or", or), ("not", not)]
         return all.filter { !$0.1.isEmpty }.map { ($0.0, .string($0.1)) }
     }
 }
@@ -485,25 +528,41 @@ struct PaperFilter: Equatable, Hashable {
     var find = "", origin = "", kind = "", unit = "", level = "", ms = "", era = ""
     /// Added, Any / All per list and Match any, as BankFilter's
     var added = "", addedFrom = "", addedTo = "", all = "", match = ""
-    var any: Bool { !(find + origin + kind + unit + level + ms + era + addedFrom + addedTo).isEmpty }
-    var setCount: Int { [origin, kind, unit, level, ms, era, addedFrom + addedTo].filter { !$0.isEmpty }.count }
+    /// single papers and exam papers as the source, and the Or filters (as BankFilter's)
+    var src = "", or = "", not = ""
+    var any: Bool { !(find + origin + src + kind + unit + level + ms + era + addedFrom + addedTo).isEmpty }
+    var setKeys: [String] {
+        [("origin", origin + src), ("kind", kind), ("unit", unit), ("level", level), ("ms", ms), ("era", era), ("added", addedFrom + addedTo)].filter { !$0.1.isEmpty }.map(\.0)
+    }
+    var setCount: Int { setKeys.count }
+    var orKeys: String { match == "any" ? setKeys.joined(separator: "|") : or }
 
     /// a unit code and a code a paper covers are the same unit, or one is inside the other ("R3.2" and "R3.2.1")
     static func sameUnit(_ u: String, _ c: String) -> Bool { c == u || c.hasPrefix(u + ".") || u.hasPrefix(c + ".") }
 
-    func keeps(_ p: BankLibrary.Paper) -> Bool {
+    func keeps(_ p: BankLibrary.Paper, exam: [String: [String]] = [:]) -> Bool {
         let f = find.trimmingCharacters(in: .whitespaces).lowercased()
         if !f.isEmpty && !"\(p.title) \(p.whereOn ?? "") \(p.unit ?? "")".lowercased().contains(f) { return false }
         // each list's choices joined by "|": a paper passes a list when it matches any of them (all of them on All), and the
         // filters set when it passes all of them (any one on Match any), as the laptop's Bank.tsx `keepPaper`
         let allOf = all.split(separator: "|").map(String.init)
-        var got: [Bool] = []
+        var got: [(String, Bool)] = []
         func list(_ k: String, _ v: String, _ ok: (String) -> Bool) {
             guard !v.isEmpty else { return }
             let picks = v.split(separator: "|").map(String.init)
-            got.append(allOf.contains(k) ? picks.allSatisfy(ok) : picks.contains(where: ok))
+            got.append((k, allOf.contains(k) ? picks.allSatisfy(ok) : picks.contains(where: ok)))
         }
-        list("origin", origin) { p.origin.contains($0) }
+        if src.isEmpty {
+            list("origin", origin) { p.origin.contains($0) }
+        } else {
+            // the places picked or a single paper (p:) or exam paper (t:), any one
+            let picks = origin.split(separator: "|").map { "o:\($0)" } + src.split(separator: "|").map(String.init)
+            got.append(("origin", picks.contains { x in
+                if x.hasPrefix("o:") { return p.origin.contains(String(x.dropFirst(2))) }
+                if x.hasPrefix("p:") { return String(x.dropFirst(2)) == p.path }
+                return x.hasPrefix("t:") && (exam[x]?.contains(p.path) ?? false)
+            }))
+        }
         list("kind", kind) { p.kind == $0 }
         list("unit", unit) { u in p.covers.contains { Self.sameUnit(u, $0) } }
         list("level", level) { (p.level ?? "").contains($0) }
@@ -511,9 +570,15 @@ struct PaperFilter: Equatable, Hashable {
         list("era", era) { $0 == "unknown" ? p.era == nil : p.era == $0 }
         if !addedFrom.isEmpty || !addedTo.isEmpty {
             let a = p.added ?? ""
-            got.append(!a.isEmpty && (addedFrom.isEmpty || a >= addedFrom) && (addedTo.isEmpty || a <= addedTo))
+            got.append(("added", !a.isEmpty && (addedFrom.isEmpty || a >= addedFrom) && (addedTo.isEmpty || a <= addedTo)))
         }
-        return match == "any" ? got.isEmpty || got.contains(true) : !got.contains(false)
+        // every And filter must pass, and one of the Or ones (bank.rs `joined`)
+        // a filter on Except keeps what it would have left out
+        let nots = Set(not.split(separator: "|").map(String.init))
+        got = got.map { ($0.0, nots.contains($0.0) ? !$0.1 : $0.1) }
+        let ors = Set(orKeys.split(separator: "|").map(String.init))
+        let orGot = got.filter { ors.contains($0.0) }.map(\.1)
+        return got.filter { !ors.contains($0.0) }.allSatisfy(\.1) && (orGot.isEmpty || orGot.contains(true))
     }
 }
 

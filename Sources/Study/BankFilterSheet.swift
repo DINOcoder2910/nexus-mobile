@@ -76,8 +76,17 @@ struct BankFilterBar: View {
     @Binding var added: String
     @Binding var addedFrom: String
     @Binding var addedTo: String
-    var setCount: Int
+    /// the Or filters (Dec 14: And / Or chosen per filter, in place of one Match all / any), and the filters set by their keys
+    @Binding var or: String
+    /// the filters on Except (everything but what's picked)
+    @Binding var not: String
+    var setKeys: [String]
+    /// single papers, exam papers and marks picked in All filters: a chip each after the pills
+    var chips: [BankBarChip] = []
+    /// opens All filters (the big sheet)
+    var openAll: (() -> Void)?
     var clear: () -> Void
+    private var setCount: Int { setKeys.count }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -101,15 +110,33 @@ struct BankFilterBar: View {
             }
             FlowRow(spacing: 8) {
                 ForEach(lists) { l in pill(l) }
-                addedPill
-                if setCount > 1 {
-                    Picker("Match", selection: $match) {
-                        Text("Match all").tag("")
-                        Text("Match any").tag("any")
+                HStack(spacing: 0) {
+                    if setCount > 1 && (!addedFrom.isEmpty || !addedTo.isEmpty) { joinButton("added", "Added") }
+                    addedPill
+                }
+                ForEach(chips) { c in
+                    Button(action: c.remove) {
+                        HStack(spacing: 4) {
+                            Text(BankFilterSheetWords.short(c.label, 34)).lineLimit(1)
+                            Image(systemName: "xmark").imageScale(.small)
+                        }
+                        .modifier(BankChipLook(on: true, small: true))
                     }
-                    .pickerStyle(.segmented)
-                    .fixedSize()
-                    .accessibilityIdentifier(idPrefix + "-match")
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Take off \(c.label)")
+                    .accessibilityIdentifier("\(idPrefix)-chip-\(c.id)")
+                }
+                if let openAll {
+                    Button(action: openAll) {
+                        HStack(spacing: 5) {
+                            Image(systemName: "line.3.horizontal.decrease.circle").imageScale(.small)
+                            Text("All filters")
+                            if setCount > 0 { Text("\(setCount)").font(.nx(.caption, .bold)).foregroundStyle(.white).padding(.horizontal, 6).padding(.vertical, 1).background(Theme.accent, in: Capsule()) }
+                        }
+                        .modifier(BankChipLook(on: false, small: true))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier(idPrefix + "-all")
                 }
                 if setCount > 0 {
                     Button("Clear", action: clear)
@@ -138,6 +165,26 @@ struct BankFilterBar: View {
         Binding(get: { Days.date(s.wrappedValue) ?? Date() }, set: { s.wrappedValue = Days.iso($0) })
     }
 
+    /// And / Or before a filter that's set, once two are set: Or puts it among the filters any one of which is enough
+    private func joinButton(_ k: String, _ title: String) -> some View {
+        let ors = match == "any" ? setKeys : or.split(separator: "|").map(String.init)
+        let on = ors.contains(k)
+        return Button {
+            or = BankTrees.flip(ors.joined(separator: "|"), k)
+            match = ""
+        } label: {
+            Text(on ? "OR" : "AND")
+                .font(.nx(.caption2, .bold))
+                .foregroundStyle(on ? Theme.accent : .secondary)
+                .padding(.horizontal, 8).padding(.vertical, 9)
+                .background(on ? Theme.accent.opacity(0.22) : Color(uiColor: .tertiarySystemFill), in: UnevenRoundedRectangle(topLeadingRadius: 16, bottomLeadingRadius: 16, bottomTrailingRadius: 0, topTrailingRadius: 0))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(on ? "\(title): Or, any one of the Or filters is enough" : "\(title): And, it must pass")
+        .accessibilityValue(on ? "Or" : "And")
+        .accessibilityIdentifier("\(idPrefix)-\(k)-join")
+    }
+
     private func isAll(_ k: String) -> Bool { all.split(separator: "|").contains { $0 == k } }
     private func flipAll(_ k: String) {
         var keys = all.split(separator: "|").map(String.init).filter { !$0.isEmpty && $0 != k }
@@ -149,8 +196,21 @@ struct BankFilterBar: View {
     private func pill(_ l: BankFilterList) -> some View {
         let picked = l.picked
         let words = picked.isEmpty ? "any" : picked.count == 1 ? BankFilterSheetWords.short(l.label(picked[0]), 26) : "\(BankFilterSheetWords.short(l.label(picked[0]), 18)) + \(picked.count - 1)"
+        let isNot = not.split(separator: "|").contains { $0 == l.key }
         return HStack(spacing: 0) {
+            if setCount > 1 && !picked.isEmpty { joinButton(l.key, l.title) }
             Menu {
+                if !l.single && l.options.count > 2 && picked.count < l.options.count {
+                    Button { l.value.wrappedValue = l.options.map(\.id).joined(separator: "|") } label: { Label("Select all", systemImage: "checklist") }
+                        .accessibilityIdentifier("\(idPrefix)-\(l.key)-selectall")
+                }
+                if !l.single && !picked.isEmpty {
+                    Button { not = BankTrees.flip(not, l.key) } label: {
+                        Label(isNot ? "Only these instead" : "All except these", systemImage: "arrow.left.arrow.right")
+                    }
+                    .accessibilityIdentifier("\(idPrefix)-\(l.key)-except")
+                }
+                if !l.single && (l.options.count > 2 || !picked.isEmpty) { Divider() }
                 ForEach(l.options, id: \.id) { o in
                     Button { l.toggle(o.id) } label: {
                         if picked.contains(o.id) { Label(o.label, systemImage: "checkmark") } else { Text(o.label) }
@@ -159,16 +219,16 @@ struct BankFilterBar: View {
                 }
                 if !picked.isEmpty {
                     Divider()
-                    Button("Any \(l.title.lowercased())", role: .destructive) { l.value.wrappedValue = "" }
+                    Button("Any \(l.title.lowercased())", role: .destructive) { l.value.wrappedValue = ""; if isNot { not = BankTrees.flip(not, l.key) } }
                         .accessibilityIdentifier("\(idPrefix)-\(l.key)-none")
                 }
             } label: {
                 HStack(spacing: 5) {
-                    Text("\(l.title): ").foregroundStyle(picked.isEmpty ? .secondary : Theme.accent) + Text(words)
+                    Text(isNot ? "\(l.title), all except: " : "\(l.title): ").foregroundStyle(picked.isEmpty ? .secondary : Theme.accent) + Text(words)
                     Image(systemName: "chevron.down").imageScale(.small).font(.nx(.caption2, .semibold))
                 }
                 .lineLimit(1)
-                .modifier(BankChipLook(on: !picked.isEmpty, small: true, joined: picked.count > 1))
+                .modifier(BankChipLook(on: !picked.isEmpty, small: true, joined: picked.count > 1, joinedLeft: setCount > 1 && !picked.isEmpty))
             }
             .menuActionDismissBehavior(.disabled)
             .accessibilityLabel("\(l.title): \(picked.isEmpty ? "any" : picked.map(l.label).joined(separator: ", "))")
@@ -237,8 +297,11 @@ struct BankChipLook: ViewModifier {
     var small = false
     /// joined on its right to an Any / All button
     var joined = false
+    /// joined on its left to an And / Or button
+    var joinedLeft = false
     func body(content: Content) -> some View {
-        let shape = UnevenRoundedRectangle(topLeadingRadius: 16, bottomLeadingRadius: 16, bottomTrailingRadius: joined ? 0 : 16, topTrailingRadius: joined ? 0 : 16)
+        let l: CGFloat = joinedLeft ? 0 : 16, r: CGFloat = joined ? 0 : 16
+        let shape = UnevenRoundedRectangle(topLeadingRadius: l, bottomLeadingRadius: l, bottomTrailingRadius: r, topTrailingRadius: r)
         return content
             .font(.nx(small ? .subheadline : .callout, on ? .semibold : .regular))
             .foregroundStyle(on ? Theme.accent : .primary)
