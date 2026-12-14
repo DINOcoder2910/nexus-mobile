@@ -96,6 +96,45 @@
    "added": "2026-12-10"
   },
   {
+   "id": "made-stamps",
+   "name": "When Claude made it",
+   "area": "Claude",
+   "guide": "Claude",
+   "what": "Everything Claude writes on its own says when it was made: the day brief, a recording's summary, the mail Claude read and a followed WhatsApp chat's note show \"Made 2 h ago\" (or Written, Summed up), with the exact day and time on hover, so an old one is never taken for today's.",
+   "where": "Beside the day brief on Home, a recording's Summary, a mail's Claude line, a followed chat's note",
+   "try": "Hover over \"Written … ago\" beside Home's day brief to see the exact time; the refresh button beside it writes it again.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-10"
+  },
+  {
+   "id": "wide-pages",
+   "name": "Pages that use the whole width",
+   "area": "Finding your way",
+   "guide": "Customize",
+   "what": "On a wide window pages no longer sit in a narrow column: Roadmap, the Inbox, the evening shutdown, the weekly review and Mistakes keep a column beside their rows (where things stand, what waits elsewhere, tomorrow, next week, by subject), and Customize, Learn's map, Courses and My voice use the full width.",
+   "where": "Roadmap, Inbox, Evening shutdown, Weekly review, Mistakes",
+   "try": "Open Roadmap on a wide window and press \"Waiting on your answer\" in the column on the right.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-10"
+  },
+  {
+   "id": "nav-back-forward",
+   "name": "Back and Forward",
+   "area": "Finding your way",
+   "guide": "Tabs and the path bar",
+   "what": "Back and Forward arrows at the start of the tab bar, the mouse's side buttons and Alt+Left / Alt+Right go through the pages of a tab one at a time; going up to a page you just came from steps back instead of piling up, and the Calendar, Planner and Settings come back on the week or section you left.",
+   "where": "The ‹ › arrows at the top left of each tab bar",
+   "try": "Open a lesson from Learn, then press the ‹ arrow (or your mouse's back button); right-click it to jump several pages back.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-10"
+  },
+  {
    "id": "nav-edit-sidebar",
    "name": "Edit the sidebar",
    "area": "Finding your way",
@@ -130,6 +169,26 @@
     "at": "map"
    },
    "ipadAt": "Sources/Screens/ViewMapView.swift"
+  },
+  {
+   "id": "view-map-picture",
+   "name": "View map as a picture",
+   "area": "Finding your way",
+   "guide": "Finding your way",
+   "what": "The View map drawn as a tree: the sidebar on the left, each press one column to the right, a line from each screen to what it opens, deep screens in amber and Settings with a ⚙. Pick a box and its way in lights up, with dashed lines to where its buttons lead. Suggestions say by themselves when their move has landed on each device.",
+   "where": "How Nexus works (F1) › View map › Picture; iPad and iPhone: How Nexus works › View map › Picture",
+   "try": "Switch to Picture and look for the amber boxes far to the right: those are the screens behind the most presses.",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "added": "2026-12-11",
+   "open": {
+    "kind": "guide",
+    "at": "map"
+   },
+   "ipadAt": "Sources/Screens/ViewMapPicture.swift"
   },
   {
    "id": "flow-map",
@@ -219,7 +278,7 @@
    "name": "Subject pages",
    "area": "Finding your way",
    "guide": "Finding your way",
-   "what": "Each subject has a page with At a glance (its exam papers, grade, recordings), its Notes (notes.md first, dated notes newest first, its Learn notes, New note; Learn's own lesson files left out) and tabs for Tasks, Notebooks, Study, Bank, Grades and Files.",
+   "what": "A class opens on Home: its tools in one row first (Learn, Practise, Write, Exam), then its next tasks, mail and chats, notes, files and Drive. Each subject has a page with At a glance (its exam papers, grade, recordings), its Notes (notes.md first, dated notes newest first, its Learn notes, New note; Learn's own lesson files left out) and tabs for Tasks, Notebooks, Study, Bank, Grades and Files. A notebook named like the class shows on its page even if it was never filed there, and Study's own files stay under Files › Study's files.",
    "where": "Click a subject's name in the sidebar",
    "try": "Open a subject and read At a glance for its next exam and latest grade.",
    "devices": [
@@ -229,6 +288,28 @@
    ],
    "added": "2026-12-04",
    "ipadAt": "Sources/Shell/SubjectPage.swift"
+  },
+  {
+   "id": "nav-class-drive",
+   "name": "In Drive on class pages",
+   "area": "Finding your way",
+   "guide": "Finding your way",
+   "what": "Connect your school Google Drive once (read only) and each class page lists its Drive files: the teachers' slides and unit guides, your class folder, files with its unit codes. Open one in the browser, make a task from it, or attach it to a task.",
+   "where": "A class page's Overview and Files tab; Settings › Google Drive",
+   "try": "Open Settings › Google Drive, connect your school account, then open Chemistry.",
+   "devices": ["laptop"],
+   "added": "2026-12-09"
+  },
+  {
+   "id": "nav-class-feed",
+   "name": "From your teachers",
+   "area": "Finding your way",
+   "guide": "Finding your way",
+   "what": "A class's Overview shows its newest Gmail, school mail and followed WhatsApp messages from the last 30 days, found by its teachers' addresses and chats (Who) or the class's name, each opening where it lives. Read only.",
+   "where": "A class page's Overview",
+   "try": "Open Chemistry and press Who to add your chem tutor's chat.",
+   "devices": ["laptop"],
+   "added": "2026-12-09"
   },
   {
    "id": "nav-fold-sidebar",
@@ -1281,6 +1362,22 @@
    "ipadAt": "README.md:8"
   },
   {
+   "id": "project-link-prompt",
+   "name": "Link a project with its own Claude",
+   "area": "Claude",
+   "guide": "Claude",
+   "what": "A side project's page shows the words to paste into its own Claude project, with its name in them, a Copy button and exactly where they go. Pasted there, that Claude keeps the page current, saves its own link and answers what Nexus and the other projects ask it.",
+   "where": "A project's page under Projects: Link it with its own Claude (Its Claude project once linked)",
+   "try": "Open a project under Projects, press Copy, then in claude.ai/code › Projects › New project paste it in the gear › Project settings › General › Project instructions.",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "added": "2026-12-11",
+   "ipadAt": "Sources/Screens/ProjectLinkCard.swift"
+  },
+  {
    "id": "projects-github",
    "name": "GitHub on a project's page",
    "area": "Claude",
@@ -1857,6 +1954,27 @@
     "laptop"
    ],
    "added": "2026-12-07",
+   "open": {
+    "kind": "place",
+    "place": "ideas",
+    "at": "ships"
+   }
+  },
+  {
+   "id": "ship-control",
+   "name": "Shipping: where ships run and how hard",
+   "area": "Customize",
+   "guide": "Customize",
+   "what": "The G14 and the Duo at the top of Ships, each with what it is doing and its settings: the G14 Normal, Battery cycle (charge to 90%, flat out to 20%, gentle back up), Full power (on the Duo's charger) or Paused; the Duo Off, a level from Gentle to Heavy, or All in (other apps closed while you're away), and all in while you sleep. Beneath, the ship line: waiting, testing on which machine, didn't ship, landed today.",
+   "where": "Roadmap › Ships, at the top; Status's ship queue row opens it; on the iPad and iPhone Settings › Sync",
+   "ipadAt": "Sources/Screens/ShipLineSection.swift",
+   "try": "Open Roadmap › Ships, set the G14 to Battery cycle or Full power and the Duo to Busy, and watch the ship line.",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "added": "2026-12-12",
    "open": {
     "kind": "place",
     "place": "ideas",
@@ -3510,6 +3628,22 @@
     "iphone"
    ],
    "added": "2026-11-21",
+   "ipadAt": "Sources/Study/SheetsBrowser.swift"
+  },
+  {
+   "id": "study-sheet-label",
+   "name": "Say what a sheet is",
+   "area": "Study",
+   "guide": "Study",
+   "what": "Give a practice sheet your own name, kind (worksheet, past paper, test, markscheme, notes…), units, who it's from and a line on it; it shows everywhere in place of what its file name says, and you can change it or take it back any time.",
+   "where": "Practice sheets, a unit's sheets and the Question bank's About: the tag button on a sheet",
+   "try": "Press the tag on a sheet, call it a past paper from your tutor and pick its unit.",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "added": "2026-12-12",
    "ipadAt": "Sources/Study/SheetsBrowser.swift"
   },
   {
@@ -5210,7 +5344,7 @@
    "name": "Sit a past paper on its board",
    "area": "Notebooks and boards",
    "guide": "Notebooks and boards",
-   "what": "A timed sitting on a paper's board: the clock runs from the cover time, the markscheme stays shut until you finish, then Mark it scores each question.",
+   "what": "A timed sitting on a paper's board: the clock runs from the cover time in a panel you can drag, hide and edit (time left, time allowed, restart), the markscheme open throughout, then Mark it scores each question.",
    "where": "A past paper's board › Sit it",
    "try": "Open a past paper's board, press Sit it, write an answer, then Finish and Mark it.",
    "devices": [
@@ -5451,6 +5585,21 @@
    }
   },
   {
+   "id": "smart-home",
+   "name": "Smart home",
+   "area": "Smart home",
+   "guide": "Smart home",
+   "what": "Your lights straight on your home Wi-Fi (no cloud, no Wipro app): on, off, brightness and shade, schedules, and a wake-up light that comes up slowly before the bed alarm's wake time. Alexa is an extra for your Echo. Runs on the hub; Claude can use it too.",
+   "where": "Smart home (Ctrl K); iPad and iPhone: Settings › Smart home",
+   "try": "Open Smart home, add your lights from Smart Life once, then turn on Wake-up light for the bedroom light.",
+   "devices": ["laptop", "ipad", "iphone"],
+   "ipadAt": "Sources/Screens/SmartHomeView.swift",
+   "added": "2026-12-10",
+   "open": {
+    "kind": "smarthome"
+   }
+  },
+  {
    "id": "history-one",
    "name": "One history of changes",
    "area": "History and Undo",
@@ -5467,6 +5616,61 @@
    "added": "2026-12-10",
    "open": {
     "kind": "actions"
+   }
+  },
+  {
+   "id": "study-music",
+   "name": "Study music",
+   "area": "Habits",
+   "guide": "Study music",
+   "what": "Starting a study timer plays your Spotify study playlist and stopping it pauses; the report card shows which music you study longest with.",
+   "where": "Settings › Study music; the Weekly review's report card",
+   "try": "In Settings › Study music, turn on Play my study playlist, paste a playlist link and press Try it.",
+   "devices": ["laptop"],
+   "added": "2026-12-09"
+  },
+  {
+   "id": "printer",
+   "name": "3D printer",
+   "area": "Habits",
+   "guide": "3D printer",
+   "what": "Your Bambu printer live (what it prints, how far, when it's done, the AMS filament, the camera), a queue of what to print next for each of your projects (FTC robot, paper_sorter, …) that ticks itself and logs on the project, and a notice here and on your phone when a print finishes or fails.",
+   "where": "3D printer (Ctrl K)",
+   "try": "Open 3D printer, connect it with its address, serial and access code, and add a part for FTC robot to To print next; or open a project and Queue a 3D print for this project.",
+   "devices": ["laptop"],
+   "added": "2026-12-09",
+   "open": {
+    "kind": "printer"
+   }
+  },
+  {
+   "id": "printer-archive",
+   "name": "Print archive and live camera",
+   "area": "Habits",
+   "guide": "3D printer",
+   "what": "Put the printer's microSD card in the laptop and Nexus files every print and its timelapse into the Print archive (linked to the print and its project), checks each copy and clears the card, with Undo; timelapses play in Nexus, the camera is live while a print runs, and (when you turn it on) Nexus tells you when a print pauses, stalls or runs too hot or cold, on the iPad and iPhone too.",
+   "where": "3D printer (Ctrl K): the card, Print archive, the live camera; iPad and iPhone: 3D printer",
+   "try": "Put the printer's card in the laptop, open 3D printer and press Bring them into Nexus, then play a timelapse in the Print archive.",
+   "devices": ["laptop", "ipad", "iphone"],
+   "ipadAt": "README.md",
+   "added": "2026-12-13",
+   "open": {
+    "kind": "printer"
+   }
+  },
+  {
+   "id": "speakers",
+   "name": "Speakers",
+   "area": "Smart home",
+   "guide": "Smart home",
+   "what": "Your HomePod Cast app inside Nexus: the laptop's sound, or just Spotify's, on your HomePods and other AirPlay speakers and on Bluetooth ones like an Echo, each with its own volume. Finds them fast, keeps trying one that drops, says what is playing; the iPad, iPhone and Claude can switch them too.",
+   "where": "Smart home › Speakers (Ctrl K), the launcher's Speakers; iPad and iPhone: Settings › Smart home",
+   "try": "Open Smart home, press Study Room, then pick Spotify under Plays.",
+   "devices": ["laptop", "ipad", "iphone"],
+   "ipadAt": "Sources/Screens/SmartHomeView.swift",
+   "added": "2026-12-11",
+   "open": {
+    "kind": "smarthome"
    }
   },
   {
@@ -5632,6 +5836,20 @@
    }
   },
   {
+   "id": "second-screen",
+   "name": "Second screen",
+   "area": "Capture, plan, do",
+   "guide": "The Second screen",
+   "what": "One calm page on your monitor or the Duo's lower screen that follows what you do: the day, the study timer as a ring (flashcards only on a break), a paper's clock and pace while you sit it, or a call with its buttons, last times and notes; your focus mode and notification cards sit beside it.",
+   "where": "Ctrl K › Second screen, or Settings › Notifications and capture › Second screen",
+   "try": "Start a 50 minute focus on a task, then press Ctrl K › Second screen: the ring counts down there; press Break for a flashcard.",
+   "devices": ["laptop"],
+   "added": "2026-12-11",
+   "open": {
+    "kind": "second"
+   }
+  },
+  {
    "id": "tutor-backup",
    "name": "Backup tutor on this computer",
    "area": "The tutor",
@@ -5778,6 +5996,37 @@
    ],
    "added": "2026-12-10",
    "ipadAt": "Sources/Screens/PhoneLauncher.swift"
+  },
+  {
+   "id": "token-use",
+   "name": "Token use: where every token went",
+   "area": "Claude",
+   "guide": "Claude",
+   "what": "Every token Claude spent for you (Claude Code on the laptop and G14, Nexus's own Claude, the cloud threads and scheduled runs), from today's total down to areas, named jobs with their Roadmap asks, kinds of work, models and single runs, plus a weekly audit of where to save. Says plainly what can't be counted (claude.ai chats show only the plan's %).",
+   "where": "Settings › Claude › Usage › Where every token went; Ctrl K Token use",
+   "try": "Open Token use, click the biggest area, then its top job and one of its runs.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-11",
+   "open": {
+    "kind": "tokens"
+   }
+  },
+  {
+   "id": "pages-fill-window",
+   "name": "Pages fill the window",
+   "area": "Finding your way",
+   "guide": "Finding your way",
+   "what": "Pages use the whole window: a side column beside the main one with what helps there. Projects show How it's moving (log by week, kinds, open tasks, questions); Settings shows On this page and Where it shows; Roadmap shows where your asks stand; To sort shows where tasks are heading with File all; Mistakes and the Research library show their own summaries. The View map marks every screen Full width or Right side empty.",
+   "where": "A project's page; Settings; Roadmap; To sort; Mistakes; Research library; How Nexus works › View map › Not full width yet",
+   "try": "Open a project from the sidebar and press a kind in How it's moving to filter its log.",
+   "devices": [
+    "laptop",
+    "ipad"
+   ],
+   "added": "2026-12-11",
+   "ipadAt": "Sources/Screens/ProjectPart.swift"
   },
   {
    "id": "papers-from-photos",

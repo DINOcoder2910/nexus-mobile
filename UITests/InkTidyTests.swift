@@ -1,4 +1,4 @@
-// covers: Sources/Boards/BoardController+Tidy.swift, NC/InkTidy.swift, @board
+// covers: Sources/Boards/BoardController+Tidy.swift, Sources/Boards/BoardController+Points.swift, NC/InkTidy.swift, NC/ShapeHandles.swift, @board
 import XCTest
 
 /// Pencil tidying on the iPad board (Sources/Boards/BoardController+Tidy.swift), as on the laptop: a scratch-out with the pen takes
@@ -150,6 +150,36 @@ final class InkTidyTests: XCTestCase {
         print("UISTEP size: \(toast.label)")
         XCTAssertTrue(toast.label.hasPrefix("Made 1 stroke"), toast.label)
         shot("tidy-sized")
+        app.terminate()
+    }
+
+    /// A line from Shapes, lassoed on its own, has a dot at each end; dragging one moves that end (one Undo step), as on the laptop.
+    func testShapePointsDrag() {
+        app.launchArguments = ["-NexusTestPdfBoard", "-NexusTestLassoBox", "-board.fingersDraw", "YES", "-board.dark", "never"]
+        app.launch()
+        XCTAssertTrue(app.buttons["Insert"].firstMatch.waitForExistence(timeout: 30), "the board didn't open")
+        sleep(3)
+        hideSidebar()
+        tap(until: { self.button("New page").exists }) { self.button("Insert") }
+        let blank = button("New page")
+        XCTAssertTrue(blank.waitForExistence(timeout: 5), "no New page in Insert")
+        blank.tap()
+        sleep(3)
+        tap(until: { self.button("Select").exists }) { self.button("Draw") }
+        tap(until: { self.button("Shapes").isSelected }) { self.button("Shapes") }
+        drag(CGVector(dx: 0.40, dy: 0.55), CGVector(dx: 0.62, dy: 0.55))
+        sleep(1)
+        tap(until: { self.button("Select").isSelected }) { self.button("Select") }
+        drag(CGVector(dx: 0.36, dy: 0.50), CGVector(dx: 0.66, dy: 0.60))
+        let dots = app.buttons.matching(identifier: "lasso-point")
+        XCTAssertTrue(dots.firstMatch.waitForExistence(timeout: 5), "no dots on the lassoed line: \(pickedNote())")
+        XCTAssertEqual(dots.count, 2, "a line has a dot at each end")
+        shot("shape-points")
+        let end = dots.element(boundBy: 1).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        end.press(forDuration: 0.2, thenDragTo: end.withOffset(CGVector(dx: 0, dy: 120)), withVelocity: XCUIGestureVelocity(200), thenHoldForDuration: 0.2)
+        let toast = app.staticTexts["undo-toast-words"].firstMatch
+        XCTAssertTrue(note(toast, "Moved a point"), "no note after dragging the point")
+        shot("shape-point-moved")
         app.terminate()
     }
 }

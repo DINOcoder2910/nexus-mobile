@@ -26,6 +26,9 @@ public enum ToolCatalog {
         Tool(name: "enthalpies", title: "Enthalpies", desc: "Born–Haber cycles, every enthalpy term, which method to use", w: 820, h: 620),
         Tool(name: "acidbase", title: "Acids and bases", desc: "pH with the ICE table, titration curves, buffers, salts, oxides and hydrides, Brønsted–Lowry and Lewis", w: 980, h: 720),
         Tool(name: "grapher", title: "Grapher", desc: "A graphing calculator: y = x², functions, circles, regions, sums; points, lines and planes in 3D, with the working", w: 900, h: 600),
+        // a card of cells (Dec 9 2026, nexus desktop/src/cells/tool.ts): a calculator that keeps units, typed maths and lab tables
+        // with uncertainties work here; its Python cells run on the laptop, and the iPad shows their last run and its plots
+        Tool(name: "cells", title: "Cells", desc: "A calculator that keeps units, typed maths, lab tables with ± uncertainties; Python runs on the laptop", w: 680, h: 560),
     ]
     /// The chemistry tools (a chemistry subject's Study › Tools); the rest (the grapher) are for maths and physics.
     public static let chemistry: Set<String> = ["molecules", "vsepr", "enthalpies", "acidbase"]
@@ -114,6 +117,26 @@ public enum ToolCatalog {
         case ready
         case state(JSONValue)
         case size(Double)
+        /// a file the page asks for (a Cells card's plot in its board's assets/), answered with `asset`
+        case need(String)
+    }
+
+    /// The board file a Cells card may have (nexus desktop/src/board/toolcards.ts cellPlotPath): only a .png in its board's
+    /// assets/, never a path out of it. Nil for anything else.
+    public static func cellPlot(_ src: String, board: URL) -> URL? {
+        guard src.range(of: #"^assets/[^/\\]+\.png$"#, options: [.regularExpression, .caseInsensitive]) != nil, !src.contains("..") else { return nil }
+        return board.appendingPathComponent(src)
+    }
+
+    /// The script that answers a page's `need`: the file's bytes as an ArrayBuffer (as the laptop's postMessage sends them), or
+    /// why it can't have them.
+    public static func assetScript(src: String, data: Data?, error: String? = nil) -> String {
+        let s = JSONValue.string(src).text
+        if let data {
+            return "(function(){var b=atob('\(data.base64EncodedString())');var u=new Uint8Array(b.length);for(var i=0;i<b.length;i++)u[i]=b.charCodeAt(i);"
+                + "window.postMessage({nexus:'tool',type:'asset',src:\(s),data:u.buffer},'*');})(); true;"
+        }
+        return "window.postMessage({nexus:'tool',type:'asset',src:\(s),error:\(JSONValue.string(error ?? "it can't be read").text)},'*'); true;"
     }
 
     /// A message from a tool page (the JSON text the iPad's web view passes on), checked as the laptop's `toolMessage`.
@@ -125,6 +148,9 @@ public enum ToolCatalog {
         case "size":
             guard let h = d["h"]?.number, h.isFinite else { return nil }
             return .size(max(80, min(4000, h.rounded())))
+        case "need":
+            guard let src = d["src"]?.string, !src.isEmpty else { return nil }
+            return .need(src)
         default: return nil
         }
     }

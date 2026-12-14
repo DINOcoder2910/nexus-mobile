@@ -1,4 +1,4 @@
-// covers: Sources/Web/**, NC/WebLists.swift, Sources/Shell/SubjectPage.swift
+// covers: Sources/Web/**, NC/WebLists.swift, Sources/Shell/SubjectPage.swift, Sources/Sync/DeviceLinkService.swift, NC/DeviceFile.swift, NC/EconBooks.swift
 import XCTest
 import UIKit
 
@@ -18,7 +18,7 @@ class BrowserTests: XCTestCase {
     }
 
     func launch(dark: Bool, youtube: Bool = false) {
-        app.launchArguments = ["-NexusTestBrowser"] + (dark ? ["-NexusTestDark"] : []) + (youtube ? ["-NexusTestYouTube"] : [])
+        app.launchArguments = ["-NexusTestBrowser", "-NexusTestMail"] + (dark ? ["-NexusTestDark"] : []) + (youtube ? ["-NexusTestYouTube"] : [])
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.waitForExistence(timeout: 5) { sample.tap() }
@@ -74,6 +74,32 @@ class BrowserTests: XCTestCase {
         XCTAssertTrue(el("browser-later-row").exists, "Read later isn't on the start page")
         shot("browser-start-\(tag)")
         if dark { return }
+        // the class's coursebook: Textbook lists its chapters (TestHooks.browserFiles' chapter PDF)
+        let book = el("browser-textbook")
+        XCTAssertTrue(book.waitForExistence(timeout: 10), "no Textbook in the class's space")
+        book.tap()
+        XCTAssertTrue(app.buttons["Ch 8 Overall economic activity"].firstMatch.waitForExistence(timeout: 5), "Textbook doesn't list the chapters")
+        XCTAssertTrue(app.buttons["Ch 9 Aggregate demand and aggregate supply"].firstMatch.exists, "a PDF's second chapter isn't listed")
+        shot("browser-textbook")
+        app.buttons["Ch 8 Overall economic activity"].firstMatch.tap()
+        let close = el("pdf-close")
+        XCTAssertTrue(close.waitForExistence(timeout: 10), "the chapter didn't open in the PDF viewer")
+        XCTAssertTrue(el("pdf-name").exists, "the PDF viewer has no name")
+        shot("browser-textbook-open")
+        close.tap()
+        XCTAssertTrue(el("browser-start-page").waitForExistence(timeout: 10), "the PDF didn't close back to the Browser")
+        // the teacher's unit guides beside it (the hub's driveGuides; MailService's pretend answer), one opening in the tab
+        let guides = el("browser-unit-guides")
+        XCTAssertTrue(guides.waitForExistence(timeout: 10), "no Unit guides in the class's space")
+        guides.tap()
+        XCTAssertTrue(app.buttons["Unit 3 · Micro 2.5-6"].firstMatch.waitForExistence(timeout: 5), "Unit guides doesn't list the guides")
+        XCTAssertTrue(app.buttons["Unit 9 · Employment and Inflation"].firstMatch.exists, "the second guide isn't listed")
+        shot("browser-unit-guides")
+        app.buttons["Unit 9 · Employment and Inflation"].firstMatch.tap()
+        let guideBar = el("browser-address")
+        XCTAssertTrue(waitValue(guideBar, "docs.google.com/document/d/g9"), "the guide didn't open in the tab: \(guideBar.value as? String ?? "")")
+        el("browser-start").tap()
+        XCTAssertTrue(el("browser-start-page").waitForExistence(timeout: 10), "the start page didn't come back after a guide")
         // another space has its own sites
         el("browser-space-physics-hl").tap()
         XCTAssertTrue(button("The Physics Classroom").waitForExistence(timeout: 5), "Physics' pinned site isn't there")
@@ -128,6 +154,34 @@ class BrowserTests: XCTestCase {
         let site = el("subject-site")
         XCTAssertTrue(site.waitForExistence(timeout: 15), "Chemistry HL's page doesn't list its pinned sites")
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Chemguide'")).firstMatch.exists, "Chemguide isn't on Chemistry's page")
+    }
+
+    /// Browser round 9 (Dec 12 2026): the start page shows "On your laptop", the page the laptop sent here first ("Sent from your
+    /// Duo"), then its open tabs three at a time; ⋯ › Send to your laptop sends the open page (TestHooks.browserFiles' Duo).
+    func testOnYourLaptop() {
+        launch(dark: false)
+        openBrowser()
+        XCTAssertTrue(el("browser-start-page").waitForExistence(timeout: 15), "the Browser's start page didn't show")
+        let sent = el("browser-sent-tab")
+        var n = 0
+        while !(sent.exists && sent.isHittable) && el("browser-start-page").isHittable && n < 3 { el("browser-start-page").swipeUp(velocity: .slow); n += 1 }
+        XCTAssertTrue(sent.waitForExistence(timeout: 10), "the page sent from the laptop isn't on the start page")
+        XCTAssertTrue(sent.label.contains("Sent from your Duo"), "the sent page doesn't say where it came from: \(sent.label)")
+        XCTAssertTrue(el("browser-laptop-tab-1").exists && !el("browser-laptop-tab-3").exists, "not three at a time")
+        let more = el("browser-laptop-more")
+        XCTAssertTrue(more.exists && more.label.contains("2 more"), "no count of the laptop's other tabs")
+        shot("browser-on-laptop")
+        more.tap()
+        XCTAssertTrue(el("browser-laptop-tab-4").waitForExistence(timeout: 5), "the laptop's other tabs didn't show")
+        el("browser-laptop-tab-1").tap()
+        XCTAssertTrue(el("browser-star").waitForExistence(timeout: 10), "the laptop's tab didn't open here")
+        el("browser-menu").tap()
+        let send = el("browser-send-laptop")
+        XCTAssertTrue(send.waitForExistence(timeout: 5), "no Send to your laptop in ⋯")
+        shot("browser-send-menu")
+        send.tap()
+        XCTAssertTrue(app.staticTexts["Sent to your Duo"].firstMatch.waitForExistence(timeout: 10), "Send to your laptop didn't say it sent")
+        shot("browser-sent-to-laptop")
     }
 
     /// A YouTube video opened in the Browser plays with its transcript and description beside it (the laptop's Web tab).

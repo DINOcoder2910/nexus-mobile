@@ -1,4 +1,4 @@
-// covers: Sources/Study/LibraryView.swift, NC/PaperCite.swift, Sources/Study/StudyViews.swift
+// covers: Sources/Study/LibraryView.swift, NC/PaperCite.swift, Sources/Study/StudyViews.swift, Sources/Study/PageSources.swift
 import XCTest
 import UIKit
 
@@ -33,6 +33,49 @@ class LibraryPadTests: XCTestCase {
     }
 
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+
+    func openGo(_ words: String, row id: String) {
+        if phone {
+            let tab = app.tabBars.buttons["Subjects"].firstMatch
+            if tab.waitForExistence(timeout: 5) { tab.tap() }
+            let row = app.buttons["go-anywhere-row"].firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 8), "no Go anywhere row on Subjects")
+            row.tap()
+        } else {
+            let button = app.buttons["go-anywhere"].firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: 8), "no Go anywhere button over the sidebar")
+            button.tap()
+        }
+        let field = app.textFields["go-field"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 8), "Go anywhere didn't open")
+        field.tap()
+        field.typeText(words)
+        let row = app.buttons[id].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 8), "Go anywhere doesn't list \(id)")
+        row.tap()
+    }
+
+    /// An IA's page lists the library papers that are for it (Dec 12 2026, the laptop's PageSources.tsx): the seeded article is
+    /// "for" Chemistry IA, so the Chemistry IA project's page has Sources with it, its reading status a tap away.
+    func testIAPageListsItsSources() {
+        openGo("chemistry ia", row: "go-s-chemistry-ia")
+        let sources = el("page-sources")
+        for _ in 0..<6 where !sources.exists { app.swipeUp(); sleep(1) }
+        XCTAssertTrue(sources.waitForExistence(timeout: 10), "the IA's page has no Sources")
+        XCTAssertTrue(el("page-source").exists, "Sources lists no paper")
+        let count = app.staticTexts["page-sources-count"].firstMatch
+        XCTAssertTrue(count.exists && count.label == "0 of 1 read", "Sources doesn't say 0 of 1 read: \(count.exists ? count.label : "none")")
+        shot("ia-sources")
+        let read = app.buttons["page-source-read"].firstMatch
+        XCTAssertTrue(read.exists, "no reading status on the source")
+        read.tap()
+        XCTAssertTrue(app.buttons["page-source-read"].firstMatch.label == "Reading" || app.staticTexts["Reading"].waitForExistence(timeout: 6),
+                      "a tap didn't move it to Reading")
+        // and back to To read for the next run (the folder is shared): reading → read → to read
+        app.buttons["page-source-read"].firstMatch.tap()
+        sleep(1)
+        app.buttons["page-source-read"].firstMatch.tap()
+    }
 
     func openLibrary() {
         if phone {

@@ -74,6 +74,23 @@ final class ToolTests: XCTestCase {
         XCTAssertNil(ToolCatalog.message("{\"type\":\"ready\"}"))
         XCTAssertNil(ToolCatalog.message("{\"nexus\":\"tool\",\"type\":\"init\"}"))
         XCTAssertNil(ToolCatalog.message("not json"))
+        XCTAssertEqual(ToolCatalog.message("{\"nexus\":\"tool\",\"type\":\"need\",\"src\":\"assets/plot.png\"}"), .need("assets/plot.png"))
+        XCTAssertNil(ToolCatalog.message("{\"nexus\":\"tool\",\"type\":\"need\"}"))
+    }
+
+    /// A Cells card (Dec 12 2026, the laptop's cells tool): offered on the iPad, and only its board's assets/ plots handed to it
+    func testCellsCardAndItsPlots() {
+        XCTAssertEqual(ToolCatalog.tool(named: "cells")?.title, "Cells")
+        XCTAssertFalse(ToolCatalog.runsOnLaptop("nexus:tool/cells"), "a Cells card's calculator and maths run here")
+        let board = URL(fileURLWithPath: "/data/Chemistry/Lab.board")
+        XCTAssertEqual(ToolCatalog.cellPlot("assets/plot.png", board: board)?.path, "/data/Chemistry/Lab.board/assets/plot.png")
+        XCTAssertNil(ToolCatalog.cellPlot("assets/../../secret.png", board: board))
+        XCTAssertNil(ToolCatalog.cellPlot("assets/sub/plot.png", board: board))
+        XCTAssertNil(ToolCatalog.cellPlot("plot.png", board: board))
+        XCTAssertNil(ToolCatalog.cellPlot("assets/model.glb", board: board))
+        let js = ToolCatalog.assetScript(src: "assets/plot.png", data: Data([1, 2, 3]))
+        XCTAssertTrue(js.contains("atob('AQID')") && js.contains("src:\"assets/plot.png\"") && js.contains("data:u.buffer"), js)
+        XCTAssertTrue(ToolCatalog.assetScript(src: "x", data: nil, error: "no").contains("error:\"no\""))
     }
 
     func testInitScript() {

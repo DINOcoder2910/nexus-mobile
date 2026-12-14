@@ -48,6 +48,20 @@ public struct LibraryPaper: Identifiable, Equatable, Sendable {
 public enum PaperCite {
     public static let reads = ["to read", "reading", "read"]
 
+    static func words(_ x: String) -> String {
+        x.lowercased().replacingOccurrences(of: "[^a-z0-9]+", with: " ", options: .regularExpression).trimmingCharacters(in: .whitespaces)
+    }
+    static func isEE(_ w: String) -> Bool {
+        " \(w) ".contains(" ee ") || " \(w) ".contains(" extended essay ")
+    }
+    /// Is a paper "for" this page (an IA's or the EE's page lists its sources; nexus desktop/src/screens/PageSources.tsx
+    /// sourceFor): the page's name holds what it's for, or the other way, or both are the EE.
+    public static func sourceFor(page: String, forWhat: String) -> Bool {
+        let a = words(page), b = words(forWhat)
+        if a.isEmpty || b.isEmpty { return false }
+        return " \(a) ".contains(" \(b) ") || " \(b) ".contains(" \(a) ") || (isEE(a) && isEE(b))
+    }
+
     static func end(_ s: String) -> String {
         guard let c = s.last else { return s }
         return ".?!".contains(c) ? s : s + "."

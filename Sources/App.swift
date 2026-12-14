@@ -221,6 +221,9 @@ enum Screen: Hashable {
     case exams
     /// Habits: a few habits for a healthy day, streaks and goals, sleep beside the hours studied (Sources/Habits; backend habits.rs)
     case habits
+    /// 3D printer: the printer live as the laptop sees it, its camera live on the home network, the Print archive from its card
+    /// (Sources/Printer/PrinterScreen.swift; nexus printer.rs + printercard.rs)
+    case printer
     /// History: every change in one place, what you did on any device, what each Claude did, each Nexus update, with Undo
     /// (Sources/Screens/ActionsView.swift; was Settings › Actions and Duet changes, Dec 10 2026)
     case history
@@ -482,6 +485,7 @@ struct RootView: View {
         case "mail": screen = .mail
         case "youtube": screen = .youtube
         case "habits": screen = .habits
+        case "printer": screen = .printer
         case "notices": screen = .notices
         case "history", "actions": screen = .history
         case "money": screen = .money
@@ -744,6 +748,7 @@ struct RootView: View {
         case .courses: return "Courses beyond IB (university courses)"
         case .exams: return "Exams (each subject's finals paper, day and time)"
         case .habits: return "Habits (streaks and goals, sleep beside study, habits/)"
+        case .printer: return "3D printer (live, its camera, the Print archive: printer/)"
         case .notices: return "Notifications (focus modes, Claude's sweep and what Claude did on its own: focus/, claude/did, claude/sweep)"
         case .history: return "History (what you, Claude and Nexus updates changed, with Undo: actions/, claude/duet/)"
         case .money: return "Money (what to do now, every money stream, Money ideas streams.yaml)"
@@ -896,6 +901,7 @@ struct RootView: View {
             case .courses: CoursesView()
             case .exams: ExamsView()
             case .habits: HabitsView()
+            case .printer: PrinterScreen()
             case .notices: NoticesScreen()
             case .history: ActionsView()
             case .money: MoneyView()

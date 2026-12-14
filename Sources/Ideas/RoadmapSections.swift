@@ -133,6 +133,7 @@ struct RoadmapSections: View {
         if stands == "later", let d = Roadmap.get(x, "due") { f.append("Back \(Days.label(d))") }
         if Roadmap.status(x) == "later", stands == "asked", let d = Roadmap.get(x, "due") { f.append("Was later, back since \(Days.label(d))") }
         if let b = Roadmap.get(x, "branch") { f.append(b) }
+        f.append(Roadmap.addedLine(x)) // he or a Claude (the laptop's ask-who)
         return f.joined(separator: " · ")
     }
 

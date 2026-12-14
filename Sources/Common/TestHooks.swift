@@ -23,11 +23,13 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDayOrder") { dayOrder(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDayEdges") { dayEdges(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestMaths") { mathsPrep(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestFelt") { feltHard(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBank") { questionBank(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPhysics") { physicsPaper1(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestEcon") { economics(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPaper1") { paper1(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDrop") { dropFiles(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestPrinter") { printerFiles(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestProjectTimer") { projectTimer(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestProject") { sideProject(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestYourDay") { yourDay(store); return }
@@ -316,6 +318,26 @@ enum TestHooks {
             text: "In chemistry, Le Chatelier's principle is a principle used to predict the effect of a change in conditions on chemical equilibria.\n\nWhen a system at equilibrium is disturbed, the position of equilibrium shifts to counteract the change."))
         try? FolderAccess.write(root.appendingPathComponent("Web highlights/Le Chatelier's principle.md"),
             "---\nurl: https://en.wikipedia.org/wiki/Le_Chatelier%27s_principle\ntitle: Le Chatelier's principle\nsubject: chemistry-hl\n---\n# Le Chatelier's principle\n\n- the position of equilibrium shifts to counteract the change <!-- h-1 1765000000000 -->\n")
+        // the coursebook's chapter PDFs in the class on now, with an Economics study (the Browser's Textbook; EconBooks)
+        try? FolderAccess.write(root.appendingPathComponent("classes/chemistry-hl/study/econ/questions.yaml"), "questions: []\n")
+        try? FolderAccess.write(root.appendingPathComponent("classes/chemistry-hl/files/Coursebook/Ch 08-09 Market failure, 246-296 - Cambridge IB Econ HL Textbook.pdf"), "%PDF-1.4\n%%EOF\n")
+        // the laptop "Duo" as sync brings it (browser round 9): four tabs open there, and a page it sent to every device an hour
+        // ago (listed, past the ten minutes in which it would open by itself). Written fresh each launch (LaptopLinkTests writes
+        // its own Duo when its clip isn't there).
+        let hourAgo = DropFolder.stamp(Date().addingTimeInterval(-3600))
+        let duo: [String: Any] = [
+            "version": 1, "device": "Duo", "app": DeviceLink.laptopApp, "at": hourAgo,
+            "tabs": ["at": hourAgo, "items": [
+                ["url": "https://en.wikipedia.org/wiki/Entropy", "title": "Entropy - Wikipedia"],
+                ["url": "https://www.khanacademy.org/science/chemistry", "title": "Chemistry | Khan Academy"],
+                ["url": "https://www.desmos.com/calculator", "title": "Desmos | Graphing Calculator"],
+                ["url": "https://www.physicsclassroom.com/", "title": "The Physics Classroom"],
+            ]],
+            "send": ["id": "s1", "at": hourAgo, "to": NSNull(), "url": "https://www.chemguide.co.uk/physical/equilibria/lechatelier.html", "title": "Le Chatelier's principle"],
+        ]
+        if let d = try? JSONSerialization.data(withJSONObject: duo, options: [.prettyPrinted, .sortedKeys]) {
+            try? FolderAccess.writeData(root.appendingPathComponent(DeviceLink.filePath("Duo")), d)
+        }
         store.reload()
     }
 
@@ -463,6 +485,12 @@ enum TestHooks {
         ]}
         """
         try? FolderAccess.write(store.folder.appendingPathComponent("papers/library.json"), json)
+        // the IA the article is for: its page lists it under Sources (PageSources.swift)
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        try? FileManager.default.createDirectory(at: store.folder.appendingPathComponent("projects/chemistry-ia"), withIntermediateDirectories: true)
+        try? FolderAccess.write(store.folder.appendingPathComponent("projects/chemistry-ia/workstream.yaml"),
+                                "id: chemistry-ia\nname: Chemistry IA\ncolor: teal\nkind: project\nstatus: active\n")
+        store.reload()
     }
 
     static func toConfirm(_ store: NexusStore) {
@@ -490,6 +518,9 @@ enum TestHooks {
     /// one Chemistry task due today, and the backend's clock at 09:20, in the Chemistry lesson (UITests/SchoolDayTests).
     static func schoolDay(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
+        // BrowserTests' timetable (Chemistry 00:01-23:59 every day) stays in the simulator's sample folder: without this the day
+        // is "in class now until 11:59 PM" (train 14 run 1)
+        try? FileManager.default.removeItem(at: store.folder.appendingPathComponent(Timetable.file))
         let root = store.folder, b = SharedBackend.shared, d = store.today
         let events = "events:\n  - title: Chemistry HL\n    date: \(d)\n    start: \"09:00\"\n    end: \"10:00\"\n    where: Room 204\n"
             + "  - title: Physics HL\n    date: \(d)\n    start: \"11:00\"\n    end: \"12:00\"\n"
@@ -545,6 +576,48 @@ enum TestHooks {
 
     /// With `-NexusTestSchoolDay`: a one-second 160×90 H.264 clip (blue), the R3.2 lesson's explainer video for Watch.
     static let schoolDayClip = "AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAM5bW9vdgAAAGxtdmhkAAAAAAAAAAAAAAAAAAAD6AAAA+gAAQAAAQAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAmN0cmFrAAAAXHRraGQAAAADAAAAAAAAAAAAAAABAAAAAAAAA+gAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAABAAAAAAKAAAABaAAAAAAAkZWR0cwAAABxlbHN0AAAAAAAAAAEAAAPoAAAAAAABAAAAAAHbbWRpYQAAACBtZGhkAAAAAAAAAAAAAAAAAAAoAAAAKABVxAAAAAAALWhkbHIAAAAAAAAAAHZpZGUAAAAAAAAAAAAAAABWaWRlb0hhbmRsZXIAAAABhm1pbmYAAAAUdm1oZAAAAAEAAAAAAAAAAAAAACRkaW5mAAAAHGRyZWYAAAAAAAAAAQAAAAx1cmwgAAAAAQAAAUZzdGJsAAAAunN0c2QAAAAAAAAAAQAAAKphdmMxAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAKAAWgBIAAAASAAAAAAAAAABFUxhdmM2MC4zMS4xMDIgbGlieDI2NAAAAAAAAAAAAAAAGP//AAAAMGF2Y0MBQsAK/+EAGGdCwArZAo35MBEAAAMAAQAAAwAKDxImSAEABWjLg8sgAAAAEHBhc3AAAAABAAAAAQAAABRidHJ0AAAAAAAAFyAAABcgAAAAGHN0dHMAAAAAAAAAAQAAAAUAAAgAAAAAFHN0c3MAAAAAAAAAAQAAAAEAAAAcc3RzYwAAAAAAAAABAAAAAQAAAAUAAAABAAAAKHN0c3oAAAAAAAAAAAAAAAUAAAK6AAAACwAAAAsAAAAKAAAACgAAABRzdGNvAAAAAAAAAAEAAANpAAAAYnVkdGEAAABabWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAbWRpcmFwcGwAAAAAAAAAAAAAAAAtaWxzdAAAACWpdG9vAAAAHWRhdGEAAAABAAAAAExhdmY2MC4xNi4xMDAAAAAIZnJlZQAAAuxtZGF0AAACcAYF//9s3EXpvebZSLeWLNgg2SPu73gyNjQgLSBjb3JlIDE2NCByMzEwOCAzMWUxOWY5IC0gSC4yNjQvTVBFRy00IEFWQyBjb2RlYyAtIENvcHlsZWZ0IDIwMDMtMjAyMyAtIGh0dHA6Ly93d3cudmlkZW9sYW4ub3JnL3gyNjQuaHRtbCAtIG9wdGlvbnM6IGNhYmFjPTAgcmVmPTMgZGVibG9jaz0xOjA6MCBhbmFseXNlPTB4MToweDExMSBtZT1oZXggc3VibWU9NyBwc3k9MSBwc3lfcmQ9MS4wMDowLjAwIG1peGVkX3JlZj0xIG1lX3JhbmdlPTE2IGNocm9tYV9tZT0xIHRyZWxsaXM9MSA4eDhkY3Q9MCBjcW09MCBkZWFkem9uZT0yMSwxMSBmYXN0X3Bza2lwPTEgY2hyb21hX3FwX29mZnNldD0tMiB0aHJlYWRzPTMgbG9va2FoZWFkX3RocmVhZHM9MSBzbGljZWRfdGhyZWFkcz0wIG5yPTAgZGVjaW1hdGU9MSBpbnRlcmxhY2VkPTAgYmx1cmF5X2NvbXBhdD0wIGNvbnN0cmFpbmVkX2ludHJhPTAgYmZyYW1lcz0wIHdlaWdodHA9MCBrZXlpbnQ9MjUwIGtleWludF9taW49NSBzY2VuZWN1dD00MCBpbnRyYV9yZWZyZXNoPTAgcmNfbG9va2FoZWFkPTQwIHJjPWNyZiBtYnRyZWU9MSBjcmY9MjMuMCBxY29tcD0wLjYwIHFwbWluPTAgcXBtYXg9NjkgcXBzdGVwPTQgaXBfcmF0aW89MS40MCBhcT0xOjEuMDAAgAAAAEJliIQEfEYoAAkvxwABHWjgACMTJycnJycnJycnXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXgAAAAHQZo4CPg9gAAAAAdBmlQCPg9gAAAABkGaYBDwewAAAAZBmoA/wew="
+
+    /// `-NexusTestPrinter` (UITests/PrinterTests): sample data, the laptop's last report of a print running (with a printer
+    /// message and the AMS), and two prints in the Print archive, one with a Motion JPEG timelapse to play (the P1S's AVI)
+    static func printerFiles(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let root = store.folder
+        func scene(_ h: CGFloat) -> Data {
+            UIGraphicsImageRenderer(size: CGSize(width: 640, height: 360)).jpegData(withCompressionQuality: 0.8) { c in
+                UIColor(white: 0.13, alpha: 1).setFill(); c.fill(CGRect(x: 0, y: 0, width: 640, height: 360))
+                UIColor(white: 0.28, alpha: 1).setFill(); c.fill(CGRect(x: 90, y: 298, width: 460, height: 26))
+                UIColor(red: 0.91, green: 0.89, blue: 0.84, alpha: 1).setFill()
+                UIBezierPath(roundedRect: CGRect(x: 250, y: 298 - h, width: 140, height: h), cornerRadius: 4).fill()
+                UIColor(white: 0.38, alpha: 1).setFill(); c.fill(CGRect(x: 300 + h.truncatingRemainder(dividingBy: 40), y: 254 - h, width: 38, height: 44))
+            }
+        }
+        func chunk(_ id: String, _ body: Data) -> Data {
+            var d = Data(id.utf8)
+            withUnsafeBytes(of: UInt32(body.count).littleEndian) { d.append(contentsOf: $0) }
+            d.append(body)
+            if body.count & 1 == 1 { d.append(0) }
+            return d
+        }
+        let frames = (0..<16).map { scene(CGFloat(4 + $0 * 9)) }
+        let movi = Data("movi".utf8) + frames.map { chunk("00dc", $0) }.reduce(Data(), +)
+        let avi = chunk("RIFF", Data("AVI ".utf8) + chunk("LIST", Data("hdrl".utf8) + chunk("avih", Data(count: 56))) + chunk("LIST", movi) + chunk("idx1", Data()))
+        func put(_ rel: String, _ d: Data) {
+            let u = root.appendingPathComponent(rel)
+            try? FileManager.default.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? FolderAccess.writeData(u, d)
+        }
+        put("printer/now.json", Data(##"{"at": "\##(store.today)T10:02", "state": "RUNNING", "words": "Printing", "job": "Desk hook", "percent": 58, "left": 41, "eta": {"day": "\##(store.today)", "time": "10:43"}, "layer": 88, "layers": 150, "nozzle": 220, "nozzleTarget": 220, "bed": 65, "bedTarget": 65, "error": null, "filament": [{"slot": "A1", "type": "PLA", "name": "", "color": "#161616", "remain": 70, "active": true}, {"slot": "A2", "type": "PETG HF", "name": "", "color": "#F2F2F2", "remain": 90, "active": false}], "hms": [{"code": "0700_2000_0003_0001", "level": 3, "words": "Check when you can", "link": "https://e.bambulab.com/index.php?e=0700200000030001&s=device_hms&lang=en"}], "spot": false, "problems": [{"title": "Print not moving", "words": "Desk hook has been on layer 88 for 30 minutes. It may be stuck or printing into the air.", "when": "\##(store.today)T10:01"}]}"##.utf8))
+        // watching for problems starts off on every launch (the simulator keeps files other tests wrote)
+        put("printer/settings.json", Data(Printer.spotSettings(false).utf8))
+        let hook = "printer/archive/2026-12-10 Desk hook"
+        put("\(hook)/Timelapse 2026-12-10 1602.avi", avi)
+        put("\(hook)/Timelapse 2026-12-10 1602.jpg", frames[15])
+        put("\(hook)/print.json", Data(#"{"format": "nexus-print-archive/1", "name": "Desk hook", "day": "2026-12-10", "picture": "Timelapse 2026-12-10 1602.jpg", "files": [{"file": "Desk hook.gcode.3mf", "kind": "model", "size": 1843200}, {"file": "Timelapse 2026-12-10 1602.avi", "kind": "timelapse", "size": 4200000}, {"file": "Timelapse 2026-12-10 1602.jpg", "kind": "timelapse-picture", "size": 40000}], "prints": [{"start": "2026-12-10T16:02", "end": "2026-12-10T17:40", "result": "finished", "min": 98, "timelapse": "Timelapse 2026-12-10 1602.avi"}]}"#.utf8))
+        let clip = "printer/archive/2026-12-11 Cable clip"
+        put("\(clip)/picture.jpg", frames[5])
+        put("\(clip)/print.json", Data(#"{"format": "nexus-print-archive/1", "name": "Cable clip", "day": "2026-12-11", "picture": "picture.jpg", "project": "ftc-robot", "projectName": "FTC robot", "files": [{"file": "Cable clip.gcode.3mf", "kind": "model", "size": 640000}, {"file": "Timelapse 2026-12-11 0930.avi", "kind": "timelapse", "size": 1500000}], "prints": [{"start": "2026-12-11T09:30", "end": "2026-12-11T10:05", "result": "finished", "min": 35, "timelapse": "Timelapse 2026-12-11 0930.avi"}]}"#.utf8))
+        store.reload()
+    }
 
     static func dropFiles(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
@@ -661,6 +734,8 @@ enum TestHooks {
     /// overlap, and a label with room must still show (UITests/TodayEdgesTests).
     static func dayEdges(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
+        // no timetable left by BrowserTests or PlannerLookTests: its classes fill Tomorrow's strip (train 14 run 1)
+        try? FileManager.default.removeItem(at: store.folder.appendingPathComponent(Timetable.file))
         let tomorrow = Days.add(store.today, 1)
         let adds: [(String, String, String, String)] = [
             ("Physics IA lock in", store.today, "21:30", "3h"),
@@ -804,6 +879,18 @@ enum TestHooks {
 
         """)
         try? FileManager.default.removeItem(at: store.folder.appendingPathComponent(p + "/study/physics-paper1.yaml"))
+        store.reload()
+    }
+
+    /// `-NexusTestFelt`: Chemistry HL's Paper 2 sat two days ago, gone badly, with R3.1 felt hard ("How did it go?"), so the
+    /// mastery map marks R3.1 felt hard (UITests/BankTests testMasteryMarksAUnitThatFeltHard; nexus mastery.rs felt)
+    static func feltHard(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let folder = store.folder
+        let day = Days.add(store.today, -2)
+        guard let set = try? SharedBackend.shared.call("examSet", [("subject", .string("chemistry-hl")), ("date", .string(day)), ("paper", .string("Paper 2")), ("new", .bool(true))], folder: folder),
+              let id = set["id"]?.string else { return }
+        _ = try? SharedBackend.shared.call("examSat", [("id", .string(id)), ("felt", .string("badly")), ("hard", .array([.string("R3.1 Proton transfer reactions")]))], folder: folder)
         store.reload()
     }
 

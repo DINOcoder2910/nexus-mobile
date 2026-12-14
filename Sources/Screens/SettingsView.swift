@@ -21,7 +21,7 @@ struct SettingsView: View {
         static let calendar = "calendar events google outlook"
         static let reminders = "reminders notifications alerts nudges"
         static let share = "share sheet send"
-        static let claude = "claude ai model key api"
+        static let claude = "claude ai model key api memory remembers remember forget facts"
         static let duet = "claude duet changes undo changed"
         static let actions = "actions undo history what i did done hard ticked"
         static let usage = "usage tokens cost spend limit"

@@ -215,6 +215,17 @@ final class StudyPadTests: XCTestCase {
             back()
         }
 
+        // Cells (Dec 12 2026, the laptop's board Cells card): its page, with the calculator and maths cells that run here
+        do {
+            let mid = CGPoint(x: app.frame.width * 0.4, y: app.frame.height * 0.5)
+            let page = app.collectionViews.allElementsBoundByIndex.lastIndex(where: { $0.frame.contains(mid) }).map { app.collectionViews.element(boundBy: $0) }
+            tap("study-tool-cells", "no Cells row", in: page ?? app.collectionViews.firstMatch)
+            XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 30), "the Cells page didn't open")
+            sleep(4)
+            shot("pad-study-cells")
+            back()
+        }
+
         tap("study-upload", "no Upload a sheet button")
         let sort = el("upload-sort")
         XCTAssertTrue(sort.waitForExistence(timeout: 10), "the upload doesn't ask what the file is")

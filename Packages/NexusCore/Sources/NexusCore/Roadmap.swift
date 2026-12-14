@@ -33,6 +33,12 @@ public enum Roadmap {
         return t.isEmpty ? nil : t
     }
     public static func status(_ x: Idea) -> String? { get(x, "status").flatMap { statuses.contains($0) ? $0 : nil } }
+    /// who added it (roadmap.ts addedByClaude): a Claude (a thread's ref, or `from` a Claude: Duet, the panel) or the user himself
+    public static func addedByClaude(_ x: Idea) -> Bool {
+        get(x, "ref") != nil || (x.from ?? "").range(of: "claude|duet|panel", options: [.regularExpression, .caseInsensitive]) != nil
+    }
+    /// the row's "added by" words, with the day it was added
+    public static func addedLine(_ x: Idea) -> String { (addedByClaude(x) ? "Added by Claude" : "Added by you") + (x.added.map { " \($0)" } ?? "") }
     /// an open ask: a status, not shipped, not ticked done, not a repeat shown under another idea
     public static func isAsk(_ x: Idea) -> Bool { guard let s = status(x) else { return false }; return s != "shipped" && s != "suggested" && x.done == nil && x.sameAs == nil }
     /// a suggestion from the daily self-improvement run (Dec 10, roadmap.ts isSuggested) waiting on his Accept or Not now: shown on

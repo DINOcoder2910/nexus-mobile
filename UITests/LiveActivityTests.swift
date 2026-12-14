@@ -94,7 +94,9 @@ final class LiveActivityTests: XCTestCase {
                 // tapped at the place it was: the card can change between the look and the tap (as LiveActivityPhoneTests)
                 if stop.exists {
                     let f = stop.frame
-                    springboard.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.midY)).tap()
+                    // the card can be mid-change and report an infinite frame: tap the element then
+                    if f.isEmpty || f.isInfinite || f.isNull { if stop.isHittable { stop.tap() } }
+                    else { springboard.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.midY)).tap() }
                 }
                 presses += 1
                 sleep(4)

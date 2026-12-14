@@ -53,6 +53,22 @@ final class PenExtrasTests: XCTestCase {
         XCTAssertFalse(PenExtras.lassoed(inside, by: [[0, 0], [1, 1]]), "two points aren't a lasso")
     }
 
+    /// Dec 13 (his slipped ask): the lasso takes typed blocks and what the tutor writes, judged by the middle of their drawn box
+    /// as on the laptop, and the Select row says what it holds.
+    func testALassoHoldsBlocksByTheirMiddle() {
+        let square: [SIMD2<Double>] = [[0, 0], [100, 0], [100, 100], [0, 100]]
+        XCTAssertTrue(PenExtras.lassoed(box: (x: 20, y: 30, w: 60, h: 20), by: square))
+        XCTAssertTrue(PenExtras.lassoed(box: (x: 40, y: 40, w: 100, h: 10), by: square), "a block half out but its middle in counts")
+        XCTAssertFalse(PenExtras.lassoed(box: (x: 80, y: 40, w: 100, h: 10), by: square), "its middle is outside the loop")
+        XCTAssertFalse(PenExtras.lassoed(box: (x: 20, y: 30, w: 60, h: 20), by: [[0, 0], [1, 1]]))
+        XCTAssertEqual(PenExtras.pickedText(strokes: 1, items: 0), "1 stroke picked", "ink alone reads as before")
+        XCTAssertEqual(PenExtras.pickedText(strokes: 3, items: 2), "3 strokes and 2 blocks picked")
+        XCTAssertEqual(PenExtras.pickedText(strokes: 0, items: 1), "1 block picked")
+        XCTAssertNil(PenExtras.pickedText(strokes: 0, items: 0))
+        XCTAssertEqual(PenExtras.lassoText("Moved", strokes: 2, items: 1), "Moved 2 strokes and 1 block")
+        XCTAssertEqual(PenExtras.lassoText("Deleted", strokes: 0, items: 3), "Deleted 3 blocks")
+    }
+
     func testASizeSetOnTheIPadReachesTheLaptopInItsUnits() {
         let own: [Double] = [2.4, 3, 4, 6, 8, 12]
         // the pencil's Extra bold made 18 on the iPad (1.5 times its own) is the laptop's 6 made 1.5 times

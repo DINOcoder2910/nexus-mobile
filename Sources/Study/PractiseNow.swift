@@ -101,14 +101,30 @@ struct PractiseNowSection: View {
         Group {
             if !rows.isEmpty {
                 Section {
+                    mastery
                     ForEach(rows) { r in row(r) }
                 } header: {
                     SectionTitle(title: "Practise now")
                 } footer: {
                     Text("Most pressing first.")
                 }
+            } else if StudyLibrary.shared.study(workstreamId)?.units?.isEmpty == false {
+                Section { mastery } header: { SectionTitle(title: "Practise now") }
             }
         }
+    }
+
+    /// Mastery (the laptop's Practise now head): where each unit stands, units that felt hard in a paper marked
+    private var mastery: some View {
+        NavigationLink { MasteryView(workstreamId: workstreamId, openBank: openBank) } label: {
+            Label {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Mastery")
+                    Text("Where each unit stands: lessons, checks, bank questions and cards, joined up").font(.nx(.caption)).foregroundStyle(.secondary)
+                }
+            } icon: { Image(systemName: "square.grid.3x3.topleft.filled") }
+        }
+        .accessibilityIdentifier("study-mastery")
     }
 
     @ViewBuilder

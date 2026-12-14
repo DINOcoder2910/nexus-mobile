@@ -76,6 +76,13 @@ final class BlockTextView: UITextView {
 /// One block being typed in, over the board: the text view sits over the block in screen space and draws its words at the board's
 /// zoom (so they stay sharp), styled live. Every change goes straight into the board's content and is saved with it.
 final class WritingSession: NSObject, UITextViewDelegate, UIGestureRecognizerDelegate {
+    /// Chemistry as you type (H2O -> H₂O when a word ends) on this iPad: the bar's H₂O button (the laptop's text bar has the same);
+    /// a block's own Options › Chemistry subscripts still turns it off for that block. Off, x² and x₂ write charges by hand (Dec 13).
+    static let chemKey = "nexus.board.chemAuto"
+    static var chemAuto: Bool {
+        get { UserDefaults.standard.object(forKey: chemKey) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: chemKey) }
+    }
     weak var board: BoardController?
     let id: String
     let textView: BlockTextView
@@ -206,7 +213,7 @@ final class WritingSession: NSObject, UITextViewDelegate, UIGestureRecognizerDel
     func restyle() {
         if let r = rich {
             r.setLook(richLook())
-            r.setOpts(chem: look.chem && !practicing, review: look.review, locked: board?.blockLocked(id) ?? false)
+            r.setOpts(chem: look.chem && WritingSession.chemAuto && !practicing, review: look.review, locked: board?.blockLocked(id) ?? false)
             if fullscreen, let b = board { r.setMarked(b.markedRanges(id)) }
             spanishSend()
             bar.refresh()
@@ -360,7 +367,7 @@ final class WritingSession: NSObject, UITextViewDelegate, UIGestureRecognizerDel
         if applying { return }
         board?.tellTyping(id)
         edited()
-        if look.chem, !practicing, let caret = lastTyped {
+        if look.chem, WritingSession.chemAuto, !practicing, let caret = lastTyped {
             lastTyped = nil
             // a moment later, so undo takes the formula back on its own
             DispatchQueue.main.async { [weak self] in self?.convertChemistry(caret: caret) }
@@ -549,6 +556,7 @@ final class WritingSession: NSObject, UITextViewDelegate, UIGestureRecognizerDel
     // MARK: the bar's and the keys' actions
 
     func perform(_ action: String) {
+        if action == "chemauto" { WritingSession.chemAuto.toggle(); restyle(); bar.refresh(); return }
         if let r = rich, performRich(action, r) { return }
         let t = text
         let sel = textView.selectedRange
@@ -557,6 +565,8 @@ final class WritingSession: NSObject, UITextViewDelegate, UIGestureRecognizerDel
         case "italic": apply(MarkdownEdit.wrap(t, sel, "*"))
         case "underline": apply(MarkdownEdit.wrap(t, sel, "<u>", "</u>"))
         case "strike": apply(MarkdownEdit.wrap(t, sel, "~~"))
+        case "sup": apply(MarkdownEdit.wrap(t, sel, "<sup>", "</sup>"))
+        case "sub": apply(MarkdownEdit.wrap(t, sel, "<sub>", "</sub>"))
         case "highlight": apply(MarkdownEdit.highlight(t, sel, color: "yellow"))
         case "code": apply(MarkdownEdit.wrap(t, sel, "`"))
         case "title": apply(MarkdownEdit.setStyle(t, sel, .title))
@@ -769,7 +779,7 @@ extension WritingSession {
     func openRich(caret: Any) {
         guard let r = rich, let b = board else { return }
         r.open(md: richText, jsonl: key == id ? b.content.docsOnDisk[id] : nil, look: richLook(), caret: caret,
-               chem: look.chem && !practicing, review: look.review, locked: b.blockLocked(id), lang: item?.string("lang"),
+               chem: look.chem && WritingSession.chemAuto && !practicing, review: look.review, locked: b.blockLocked(id), lang: item?.string("lang"),
                marked: fullscreen ? b.markedRanges(id) : [], spanish: spanishList())
         sentSpanish = spanishList()
     }

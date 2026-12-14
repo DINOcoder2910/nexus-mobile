@@ -24,6 +24,9 @@ struct ClaudeSettings: View {
                 Button("Add your API key…") { addingKey = true }
             }
             LabeledContent("Spent with the key", value: account.spendText)
+            // what every Claude remembers about you (claude/memory/): see, change, forget, add (ClaudeMemoryView)
+            NavigationLink { ClaudeMemoryView() } label: { Label("What Claude remembers", systemImage: "sparkles") }
+                .accessibilityIdentifier("set-claude-memory-row")
             if let note = account.notice { Text(note).font(.nx(.callout)).foregroundStyle(.secondary) }
         } header: {
             Text("Claude")

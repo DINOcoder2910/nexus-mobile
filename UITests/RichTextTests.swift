@@ -83,6 +83,19 @@ final class RichTextTests: XCTestCase {
         app.typeText("bold from the bar")
         bold.tap()
         app.typeText(" and back.")
+        // x² and x₂ by hand, and chemistry as you type switched off and on again (the laptop's text bar has the same, Dec 13)
+        let sup = app.buttons["Superscript"].firstMatch, sub = app.buttons["Subscript"].firstMatch
+        XCTAssertTrue(sup.exists && sub.exists, "x² and x₂ on the format bar")
+        app.typeText(" SO")
+        sub.tap(); app.typeText("4"); sub.tap()
+        sup.tap(); app.typeText("2-"); sup.tap()
+        let chem = app.buttons["format-chemauto"].firstMatch
+        XCTAssertTrue(chem.exists, "the H₂O switch on the format bar")
+        XCTAssertEqual(chem.value as? String, "on", "chemistry as you type starts on")
+        chem.tap()
+        XCTAssertEqual(chem.value as? String, "off", "the H₂O switch turns it off")
+        chem.tap()
+        XCTAssertEqual(chem.value as? String, "on", "and on again")
         sleep(1)
         step("typed on the board")
         // closed: drawn by the board itself; it should sit where the editor had it

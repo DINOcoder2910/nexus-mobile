@@ -247,6 +247,22 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
         }
     }
 
+    /// Duplicate (as the laptop's Ctrl+D): a copy of a text box, picture or shape just below and to the right, its words with it,
+    /// one Undo step; the copy is selected. A picture's copy shows the same file (Delete never removes a file).
+    func duplicateItem(_ id: String) {
+        guard !readOnly, let it = content.items.first(where: { $0.id == id }), ["text", "image", "shape"].contains(it.type) else { return }
+        let newId: String = BoardFormat.newId(taken: allIds)
+        let x: Double = it.x + 24
+        let y: Double = it.y + 24
+        guard let copy = BoardItem(it.json.setting("id", .string(newId)).setting("x", .number(x)).setting("y", .number(y))) else { return }
+        changeItems("Duplicate") { c in
+            c.items.append(copy)
+            if let words = c.texts[id] { c.texts[newId] = words }
+        }
+        selected = newId
+        if it.isBlank { refreshExtraButtons() }
+    }
+
     @objc func editSelected() {
         if let id = selected, let it = content.items.first(where: { $0.id == id }) { edit(it) }
     }
@@ -289,9 +305,11 @@ extension BoardController: PHPickerViewControllerDelegate, UIDocumentPickerDeleg
             out.append(InsertChoice(title: "Scan a handout…", symbol: "doc.viewfinder") { [weak self] in self?.scanHandout() })
         }
         // the question bank (BoardController+Question.swift): the next drag boxes a question into the subject's bank
-        out.append(InsertChoice(title: "Mark as question", symbol: "list.number") { [weak self] in self?.markQuestion() })
+        out.append(InsertChoice(title: "Mark as question", symbol: "questionmark.circle") { [weak self] in self?.markQuestion() })
         // picture cards (BoardController+PictureCards.swift): the next drag boxes what the cards are about
         out.append(InsertChoice(title: "Picture cards", symbol: "rectangle.on.rectangle.angled") { [weak self] in self?.pictureCards() })
+        // blank out (BoardController+Blank.swift): the next drag whites out part of a sheet, to write over
+        out.append(InsertChoice(title: "Blank out", symbol: "eraser") { [weak self] in self?.blankOut() })
         for (title, symbol, kind) in [("Rectangle", "rectangle", "rect"), ("Ellipse", "circle", "ellipse"),
                                       ("Line", "line.diagonal", "line"), ("Arrow", "arrow.up.right", "arrow")] {
             out.append(InsertChoice(title: title, symbol: symbol, shape: true) { [weak self] in self?.insertShape(kind) })

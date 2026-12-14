@@ -115,6 +115,14 @@ struct BrowserView: View {
     @State private var lists = BrowserLists()
     @State private var typed = ""
     @State private var reading: WebLists.Kept?
+    /// browser round 9: the laptop's open tabs and pages sent here (devices/<slug>.device), read when the folder changes
+    @State private var away = AwayTabs()
+    @State private var allAway = false
+    /// the coursebook's chapters in the space's class (EconBooks: Economics), and the chapter PDF opened from Textbook
+    @State private var textbook: [EconBooks.Chapter] = []
+    @State private var pdf: PdfOpen?
+    /// the class's unit guides from his school Drive (the G14's drive.rs driveGuides through the hub), each opening here
+    @State private var guides: [UnitGuide] = []
     @FocusState private var barFocused: Bool
 
     var body: some View {
@@ -142,12 +150,44 @@ struct BrowserView: View {
             watch(a)
         }
         .onAppear { if !barFocused { typed = model.address } }
+        // the page open here, for the laptop's "On your iPad" (a moment after it settles; written only when it changes)
+        .task(id: model.address + "|" + model.title) {
+            try? await Task.sleep(for: .seconds(1.5))
+            guard !Task.isCancelled else { return }
+            DeviceLinkService.shared.shareTabs(model.address.isEmpty ? [] : [DeviceTab(url: model.address, title: model.title)])
+        }
         .sheet(item: $reading) { k in reader(k) }
+        .pdfPage($pdf)
+        .task(id: "\(model.space ?? "")|\(store.snapshot.loadedAt)") { readTextbook() }
+    }
+
+    /// the space's coursebook chapters, read off the main thread
+    private func readTextbook() {
+        let sp = model.space ?? ""
+        guard !sp.isEmpty, let w = store.workstream(sp) else { textbook = []; guides = []; return }
+        let root = store.folder, folder = w.folder
+        Task {
+            let chs = await Task.detached(priority: .utility) { EconBooks.chapters(EconBooks.books(root: root, folder: folder)) }.value
+            if (model.space ?? "") == sp { textbook = chs }
+        }
+        // the laptop's Unit guides in a class space (Dec 13 2026): one menu instead of a pinned page per unit
+        Task {
+            let v = try? await MailService.shared.call("driveGuides", [("id", .string(sp))])
+            let got = UnitGuide.list(v)
+            if (model.space ?? "") == sp { guides = got }
+        }
     }
 
     private func reload() {
         lists = BrowserLists.read(store.folder)
         if model.space == nil { model.space = nowSpace ?? spaces.first ?? "" }
+        let link = DeviceLinkService.shared
+        away = AwayTabs(laptop: link.laptop(), sent: link.sentHere())
+        // a page sent here in the last ten minutes opens once, saying where it came from
+        if let s = link.takeFreshSend() {
+            open(s.send.url)
+            store.toast = .init(message: "A tab from your \(s.from.device)")
+        }
     }
 
     // MARK: spaces
@@ -232,6 +272,11 @@ struct BrowserView: View {
                 }
             } label: { Label("Translate", systemImage: "character.bubble") }
                 .accessibilityIdentifier("browser-translate")
+            Button {
+                let url = model.address, title = model.title
+                Task { store.toast = .init(message: await DeviceLinkService.shared.sendTab(url: url, title: title)) }
+            } label: { Label("Send to your laptop", systemImage: "laptopcomputer.and.arrow.down") }
+                .accessibilityIdentifier("browser-send-laptop")
             if let u = URL(string: model.address) {
                 ShareLink(item: u) { Label("Share", systemImage: "square.and.arrow.up") }
                 Button { UIApplication.shared.open(u) } label: { Label("Open in Safari", systemImage: "safari") }
@@ -330,6 +375,7 @@ struct BrowserView: View {
             VStack(alignment: .leading, spacing: 22) {
                 spaceRow
                 pinnedGrid
+                if !away.isEmpty { onLaptop }
                 if !lists.kept.isEmpty { readLater }
                 if !lists.bookmarks.isEmpty { bookmarkFolders }
                 if !lists.highlights.isEmpty { highlightList }
@@ -373,8 +419,35 @@ struct BrowserView: View {
 
     private var pinnedGrid: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text((model.space ?? "").isEmpty ? "Sites" : "Pinned to \(name(model.space ?? ""))").font(.headline)
-                .accessibilityIdentifier("browser-start-page")
+            HStack(alignment: .firstTextBaseline) {
+                Text((model.space ?? "").isEmpty ? "Sites" : "Pinned to \(name(model.space ?? ""))").font(.headline)
+                    .accessibilityIdentifier("browser-start-page")
+                Spacer()
+                // the class's coursebook, any chapter opening in Nexus's PDF viewer (the laptop's Textbook in a class space)
+                if !textbook.isEmpty {
+                    Menu {
+                        Section("Open the coursebook at") {
+                            ForEach(textbook, id: \.ch) { c in
+                                Button(c.label) { pdf = PdfOpen(path: c.path) }
+                            }
+                        }
+                    } label: { Label("Textbook", systemImage: "book") }
+                        .font(.subheadline)
+                        .accessibilityIdentifier("browser-textbook")
+                }
+                // the teacher's unit guides, by unit, each opening in this tab (the laptop's Unit guides beside Textbook)
+                if !guides.isEmpty {
+                    Menu {
+                        Section("Open a unit guide") {
+                            ForEach(guides, id: \.link) { g in
+                                Button(g.label) { open(g.link) }
+                            }
+                        }
+                    } label: { Label("Unit guides", systemImage: "list.bullet") }
+                        .font(.subheadline)
+                        .accessibilityIdentifier("browser-unit-guides")
+                }
+            }
             if pinnedHere.isEmpty {
                 Text("Nothing pinned here yet: open a page, then ⋯ › Pin to a class.").font(.callout).foregroundStyle(.secondary)
             } else {
@@ -399,6 +472,44 @@ struct BrowserView: View {
                         .accessibilityIdentifier("browser-pinned-\(i)")
                     }
                 }
+            }
+        }
+    }
+
+    /// "On your laptop" (browser round 9, the laptop shows the same as "On your iPad"): a page it sent here first, then the
+    /// tabs open there, three at a time with how many more
+    private var onLaptop: some View {
+        let rows = away.rows
+        let shown = allAway ? rows : Array(rows.prefix(3))
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("On your laptop").font(.headline)
+                if let at = away.laptop?.tabsAt {
+                    Text(DeviceLink.ago(at)).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            ForEach(Array(shown.enumerated()), id: \.offset) { i, r in
+                Button { open(r.url) } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: r.from == nil ? "laptopcomputer" : "paperplane").foregroundStyle(Color.accentColor).frame(width: 22)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(r.title.isEmpty ? WebLists.site(r.url) : r.title).font(.subheadline).lineLimit(1)
+                            Text(r.from.map { "Sent from your \($0) · \(WebLists.site(r.url))" } ?? WebLists.site(r.url))
+                                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(10)
+                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier(r.from == nil ? "browser-laptop-tab-\(i)" : "browser-sent-tab")
+            }
+            if rows.count > 3 {
+                Button(allAway ? "Fewer" : "\(rows.count - 3) more open on your laptop") { allAway.toggle() }
+                    .font(.subheadline).buttonStyle(.borderless)
+                    .accessibilityIdentifier("browser-laptop-more")
             }
         }
     }
@@ -494,6 +605,35 @@ struct BrowserView: View {
                     Button("Done reading") { doneReading(k); reading = nil }.accessibilityIdentifier("browser-reader-done")
                 }
             }
+        }
+    }
+}
+
+/// What other devices have open or sent here, for the Browser's start page (NexusCore DeviceFile, browser round 9).
+struct AwayTabs {
+    var laptop: DeviceInfo?
+    var sent: [(from: DeviceInfo, send: DeviceSend)] = []
+    struct Row { var url: String; var title: String; var from: String? }
+    /// the pages sent here first (by whom), then the laptop's tabs not already among them
+    var rows: [Row] {
+        var out: [Row] = sent.map { Row(url: $0.send.url, title: $0.send.title, from: $0.from.device) }
+        for t in laptop?.tabs ?? [] where !out.contains(where: { $0.url == t.url }) { out.append(Row(url: t.url, title: t.title, from: nil)) }
+        return out
+    }
+    var isEmpty: Bool { sent.isEmpty && (laptop?.tabs.isEmpty ?? true) }
+}
+
+/// One of a class's unit guides as the laptop's drive.rs `driveGuides` lists them ({guides: [{unit, name, title, link}]}),
+/// by unit: "Unit 9 · Employment and Inflation"
+struct UnitGuide: Equatable {
+    let unit: Int
+    let title: String
+    let link: String
+    var label: String { title.isEmpty ? "Unit \(unit)" : "Unit \(unit) · \(title)" }
+    static func list(_ v: JSONValue?) -> [UnitGuide] {
+        (v?["guides"]?.array ?? []).compactMap { g in
+            guard let link = g["link"]?.string, !link.isEmpty, let u = g["unit"]?.number else { return nil }
+            return UnitGuide(unit: Int(u), title: g["title"]?.string ?? "", link: link)
         }
     }
 }
