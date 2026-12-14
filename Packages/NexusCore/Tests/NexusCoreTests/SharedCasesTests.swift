@@ -27,7 +27,29 @@ final class SharedCasesTests: XCTestCase {
 
     /// Every rule folder is one this file runs (a new rule needs a runner here and in the laptop's dev/unit-shared.mjs).
     func testTheRules() {
-        XCTAssertEqual(dirs(shared), ["capture", "capture-kind", "capture-project", "day-order-file", "fsrs", "order", "parts", "project-link", "recordings", "repeat", "sometime", "status", "sync-transfers", "talk", "tutor"])
+        XCTAssertEqual(dirs(shared), ["capture", "capture-kind", "capture-project", "day-order-file", "fsrs", "memory-evidence", "order", "parts", "project-link", "recordings", "repeat", "sometime", "status", "sync-transfers", "talk", "tutor"])
+    }
+
+    /// memory-evidence/cases.json `parse`: a topic file of Claude's memory read as its facts, each with the lines indented under it
+    /// and its sources, where it came from and each time it was seen again (ClaudeMemory.facts; the laptop's backend claudemem.rs).
+    /// `source` (the line remember writes) is the backend's alone: the iPad remembers through it.
+    func testMemoryEvidence() throws {
+        let c = try cases("memory-evidence")
+        let all = c["parse"]?.array ?? []
+        XCTAssertFalse(all.isEmpty)
+        for x in all {
+            let about = x["about"]?.string ?? ""
+            let (title, facts) = ClaudeMemory.facts(x["text"]?.string ?? "")
+            XCTAssertEqual(title, x["expect"]?["title"]?.string, about)
+            let want: [ClaudeMemory.Fact] = (x["expect"]?["facts"]?.array ?? []).map { f in
+                ClaudeMemory.Fact(at: Int(f["at"]?.number ?? -1), text: f["text"]?.string ?? "", day: f["day"]?.string,
+                                  upto: Int(f["upto"]?.number ?? -1),
+                                  sources: (f["sources"]?.array ?? []).map { s in
+                                      ClaudeMemory.Source(kind: s["kind"]?.string ?? "", title: s["title"]?.string ?? "", ref: s["ref"]?.string, day: s["day"]?.string ?? "")
+                                  })
+            }
+            XCTAssertEqual(facts, want, about)
+        }
     }
 
     /// status/cases.json: Roadmap's rows read as a status reply (AskStatus.view; the laptop's askstatus.js). Each case's rows are

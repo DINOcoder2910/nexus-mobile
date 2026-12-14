@@ -20,6 +20,17 @@ final class ClaudeMemoryTests: XCTestCase {
         XCTAssertEqual(ClaudeMemory.lineSet(text, at: 99, to: nil), text, "a line that isn't there changes nothing")
     }
 
+    /// where a fact came from (Dec 14 2026): forgetting it takes its source lines too; changing it keeps them under it
+    func testSourcesGoWithTheirFact() {
+        let t = "# Study\n\n- Revises chemistry at night (2026-12-02)\n  - mail: [Re: revision plan](https://mail.google.com/x) (2026-12-02)\n  - told: In the Claude panel (2026-12-11)\n- Likes short answers\n"
+        let f = ClaudeMemory.facts(t).facts
+        XCTAssertEqual(f.map(\.seen), [2, 0])
+        XCTAssertEqual(f[0].sources.last, ClaudeMemory.Source(kind: "told", title: "In the Claude panel", ref: nil, day: "2026-12-11"))
+        XCTAssertEqual(ClaudeMemory.without(t, at: f[0].at, upto: f[0].upto), "# Study\n\n- Likes short answers\n")
+        let changed = ClaudeMemory.lineSet(t, at: f[0].at, to: ClaudeMemory.line("Revises chemistry after 9 PM", day: "2026-12-15"))
+        XCTAssertEqual(ClaudeMemory.facts(changed).facts[0].sources.count, 2, "a change keeps its sources")
+    }
+
     func testTopicsLeaveOutTheIndexAndTheLog() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("mem-\(UUID().uuidString)")
         let dir = root.appendingPathComponent(ClaudeMemory.dir)

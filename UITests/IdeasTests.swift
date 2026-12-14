@@ -285,6 +285,18 @@ final class IdeasTests: XCTestCase {
         topic.tap()
         let fact = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Takes Chemistry HL and Physics HL")).firstMatch
         XCTAssertTrue(fact.waitForExistence(timeout: 10), "the School topic's fact didn't show")
+        // where each fact came from (Dec 14 2026): its chip says how often it was seen and opens its sources
+        let seen = app.buttons.matching(identifier: "mem-seen").matching(NSPredicate(format: "label == %@", "seen 3 times")).firstMatch
+        XCTAssertTrue(seen.waitForExistence(timeout: 5), "no seen 3 times chip beside the fact")
+        XCTAssertTrue(app.buttons.matching(identifier: "mem-seen").matching(NSPredicate(format: "label == %@", "from a Claude chat")).firstMatch.exists, "the one-source chip names where")
+        seen.tap()
+        let source = app.descendants(matching: .any).matching(identifier: "mem-source")
+        XCTAssertTrue(source.firstMatch.waitForExistence(timeout: 5), "the chip didn't open its sources")
+        XCTAssertEqual(source.count, 3, "its three sources")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Seen 3 times, first")).firstMatch.exists, "no summary line")
+        shot("brain-ipad-memory-sources-light")
+        seen.tap()
+        XCTAssertTrue(source.firstMatch.waitForNonExistence(timeout: 5), "a second tap closes them")
         shot("brain-ipad-memory-light")
         fact.swipeLeft()
         let forget = app.buttons["Forget"].firstMatch
