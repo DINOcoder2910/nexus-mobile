@@ -48,7 +48,7 @@ final class BrowserModel {
         address = url.absoluteString
         if Self.test {
             let name = url.host ?? "page"
-            web.loadHTMLString("<html><head><title>Test page on \(name)</title><meta name=viewport content='width=device-width'></head><body style='font:20px -apple-system;padding:24px'><h1>A page on \(name)</h1><p>Le Chatelier's principle: a system at equilibrium shifts to undo a change.</p></body></html>", baseURL: url)
+            web.loadHTMLString("<html><head><title>Test page on \(name)</title><meta name=viewport content='width=device-width'></head><body style='font:20px -apple-system;padding:24px'><h1>A page on \(name)</h1><p>Le Chatelier's principle: a system at equilibrium shifts to undo a change.</p>\(Self.testArticle)</body></html>", baseURL: url)
         } else {
             web.load(URLRequest(url: url))
         }
@@ -56,12 +56,17 @@ final class BrowserModel {
 
     func go(_ typed: String) { if let u = WebLists.target(typed) { open(u) } }
 
-    /// the page's words, for Read later (its main text as the page shows it)
+    /// the page's words, for Reader and Read later: its main column as the laptop's Reader keeps it (headings, list items, quotes,
+    /// pictures; ReaderText.articleJS), else its text as the page shows it
     func pageWords() async -> String {
-        let js = "(function(){var m=document.querySelector('article')||document.querySelector('main')||document.body;return m?m.innerText:''})()"
-        let v = try? await web.evaluateJavaScript(js)
+        let v = try? await web.evaluateJavaScript(ReaderText.articleJS)
         return String((v as? String ?? "").prefix(200_000))
     }
+
+    /// the test page's sections (Reader's Contents, where he stopped, Listen)
+    static let testArticle = "<h2>Statement</h2>" + (1...4).map { "<p>When a system at equilibrium is disturbed (part \($0)), the position of equilibrium shifts to counteract the change, so that a new equilibrium is reached.</p>" }.joined()
+        + "<ul><li>Concentration</li><li>Pressure</li></ul><blockquote>If a system at equilibrium is disturbed, it adjusts.</blockquote><h2>Effect of pressure</h2>"
+        + (1...10).map { "<p>Raising the pressure (part \($0)) shifts the equilibrium towards the side with fewer moles of gas, so the system lowers the pressure again; lowering it does the opposite.</p>" }.joined()
 }
 
 /// The lists as the data folder has them now.
@@ -114,7 +119,7 @@ struct BrowserView: View {
     @State private var model = BrowserModel.shared
     @State private var lists = BrowserLists()
     @State private var typed = ""
-    @State private var reading: WebLists.Kept?
+    @State private var reading: ReaderDoc?
     /// browser round 9: the laptop's open tabs and pages sent here (devices/<slug>.device), read when the folder changes
     @State private var away = AwayTabs()
     @State private var allAway = false
@@ -156,7 +161,11 @@ struct BrowserView: View {
             guard !Task.isCancelled else { return }
             DeviceLinkService.shared.shareTabs(model.address.isEmpty ? [] : [DeviceTab(url: model.address, title: model.title)])
         }
-        .sheet(item: $reading) { k in reader(k) }
+        .fullScreenCover(item: $reading) { d in
+            let openIt: (() -> Void)? = d.kept == nil ? nil : { reading = nil; open(d.url) }
+            let done: (() -> Void)? = d.kept.map { k -> () -> Void in { doneReading(k); reading = nil } }
+            ReaderView(doc: d, onOpen: openIt, onDone: done, onClose: { reading = nil })
+        }
         .pdfPage($pdf)
         .task(id: "\(model.space ?? "")|\(store.snapshot.loadedAt)") { readTextbook() }
     }
@@ -241,6 +250,9 @@ struct BrowserView: View {
             .padding(.horizontal, 10).padding(.vertical, 7)
             .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
             if !model.showStart && !model.address.isEmpty {
+                // Reader: the page's words alone (an open book, as on the laptop; flashcards are the stacked cards)
+                Button { Task { await openReader() } } label: { Image(systemName: "book") }
+                    .accessibilityLabel("Reader").accessibilityIdentifier("browser-reader-btn")
                 Button { setBookmark(!bookmarked) } label: { Image(systemName: bookmarked ? "star.fill" : "star") }
                     .accessibilityLabel(bookmarked ? "Remove bookmark" : "Bookmark").accessibilityIdentifier("browser-star")
                 pageMenu
@@ -322,6 +334,11 @@ struct BrowserView: View {
             lists = BrowserLists.read(root)
             store.toast = .init(message: "Kept to read later, words and all")
         } catch { store.toast = .init(message: "Couldn't keep it: \(error.localizedDescription)") }
+    }
+
+    private func openReader() async {
+        let words = await model.pageWords()
+        reading = ReaderDoc(title: model.title, url: model.address, text: words)
     }
 
     private func doneReading(_ k: WebLists.Kept) {
@@ -518,7 +535,7 @@ struct BrowserView: View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Read later").font(.headline)
             ForEach(lists.kept.prefix(8)) { k in
-                Button { reading = k } label: {
+                Button { reading = ReaderDoc(title: k.title, url: k.url, text: k.text, kept: k) } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(k.title.isEmpty ? WebLists.site(k.url) : k.title).font(.subheadline).lineLimit(1)
                         Text("\(WebLists.site(k.url)) · \(minutes(k.text)) min read")
@@ -578,32 +595,6 @@ struct BrowserView: View {
                     .background(Color.yellow.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
                 }
                 .buttonStyle(.plain)
-            }
-        }
-    }
-
-    private func reader(_ k: WebLists.Kept) -> some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text(k.title.isEmpty ? WebLists.site(k.url) : k.title).font(.title2.weight(.semibold))
-                        .accessibilityIdentifier("browser-reader")
-                    Text(WebLists.site(k.url)).font(.caption).foregroundStyle(.secondary)
-                    Text(k.text.isEmpty ? "No words were kept for this page: open it to read." : k.text)
-                        .font(.system(.body, design: .serif)).lineSpacing(5).textSelection(.enabled)
-                }
-                .padding(20)
-                .frame(maxWidth: 700, alignment: .leading)
-                .frame(maxWidth: .infinity)
-            }
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Close") { reading = nil } }
-                ToolbarItem(placement: .primaryAction) {
-                    Button("Open page") { reading = nil; open(k.url) }.accessibilityIdentifier("browser-reader-open")
-                }
-                ToolbarItem(placement: .bottomBar) {
-                    Button("Done reading") { doneReading(k); reading = nil }.accessibilityIdentifier("browser-reader-done")
-                }
             }
         }
     }
