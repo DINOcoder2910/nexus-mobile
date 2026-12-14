@@ -87,10 +87,11 @@ final class LassoBlocksTests: XCTestCase {
         let top = at ?? max(win.height * 0.2, (hint.exists ? hint.frame.maxY : 0) + 50)
         print("UISTEP lasso from y \(Int(top)) (note at \(hint.exists ? "\(hint.frame)" : "none"))")
         let origin = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
-        // (from 40 pt in: the demo's answer starts about 30 pt from the left, and a loop through its blocks picked them by how wide the
-        // maths had drawn so far, train 15 run 3; the green start flag at 10-25 pt stays out of the way)
-        origin.withOffset(CGVector(dx: max(40, win.width * 0.035), dy: top))
-            .press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: win.width * 0.92, dy: win.height - 40)),
+        // drawn up from the lower right to 14 pt from the left edge (the box is the same either way): the answer's green box round
+        // x = 4 is the tutor's ink, 30 pt in, and a stroke is picked only whole inside the box (train 15 run 4 left it behind).
+        // It ends over the green start flag rather than starting on it; it starts above the tutor's pill.
+        origin.withOffset(CGVector(dx: win.width * 0.7, dy: win.height * 0.85))
+            .press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: 14, dy: top)),
                    withVelocity: XCUIGestureVelocity(400), thenHoldForDuration: 0)
         sleep(2)
         return top
@@ -155,6 +156,7 @@ final class LassoBlocksTests: XCTestCase {
         XCTAssertTrue(note("Moved"), "no note after the move")
         let words = app.staticTexts["undo-toast-words"].firstMatch.label
         XCTAssertTrue(words.contains("block"), "the blocks should move with the ink: \(words)")
+        XCTAssertTrue(words.contains("stroke"), "the tutor's ink should move with its blocks: \(words)")
         let f1 = app.buttons["lasso-move"].firstMatch.frame
         XCTAssertGreaterThan(f1.minX, f0.minX + 80, "the picked box didn't move right: \(f0) -> \(f1)")
         XCTAssertGreaterThan(f1.minY, f0.minY + 40, "the picked box didn't move down: \(f0) -> \(f1)")
