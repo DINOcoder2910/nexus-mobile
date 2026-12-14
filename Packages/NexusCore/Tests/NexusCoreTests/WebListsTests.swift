@@ -74,4 +74,21 @@ final class WebListsTests: XCTestCase {
         XCTAssertEqual(out.map(\.name), ["Money ideas", "Chem", "Reading", ""])
         XCTAssertEqual(WebLists.parseSpaces(nil), [])
     }
+    // (Dec 14 2026) the laptop's folders of pinned sites: Dia's Not School folders, nested ones together
+    func testPinFolders() {
+        let B = WebLists.Bookmark.init(url:title:folder:subject:from:at:)
+        let pins = [B("https://a.test/", "Coursera", "other › Projects › Coursera", "s", "", 0),
+                    B("https://deepl.com/", "DeepL", "", "s", "", 0),
+                    B("https://b.test/", "Audio", "other › Projects › AudioProject", "s", "", 0),
+                    B("https://c.test/", "Notes", "other", "s", "", 0),
+                    B("https://cam.test/", "Cambridge", "College Stuff › Cambridge Engineering", "s", "", 0),
+                    B("https://d.test/", "Arduino", "other › Projects › Coursera", "s", "", 0),
+                    B("https://later.test/", "Later", "Read later", "s", "", 0)]
+        let r = WebLists.pinFolders(pins)
+        XCTAssertEqual(r.loose.map(\.title), ["DeepL", "Later"], "loose ones, Read later among them")
+        XCTAssertEqual(r.folders.map(\.name), ["other", "College Stuff"], "top folders in the order their first site comes")
+        XCTAssertEqual(r.folders[0].items.map(\.path), ["", "Projects › Coursera", "Projects › Coursera", "Projects › AudioProject"], "its own sites first, then each inner folder together")
+        XCTAssertEqual(r.folders[0].items.map(\.bookmark.title), ["Notes", "Coursera", "Arduino", "Audio"])
+        XCTAssertEqual(r.folders[1].items.map(\.path), ["Cambridge Engineering"])
+    }
 }

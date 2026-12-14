@@ -306,6 +306,8 @@ enum TestHooks {
         let marks: [WebLists.Bookmark] = [
             .init(url: "https://www.rsc.org/periodic-table", title: "Periodic table · RSC", subject: "chemistry-hl", at: 5),
             .init(url: "https://www.chemguide.co.uk/", title: "Chemguide", subject: "chemistry-hl", at: 4),
+            // (a folder of pinned sites, inside another: the laptop's Dec 14 folders)
+            .init(url: "https://chemcollective.org/vlabs", title: "Virtual labs", folder: "Lab work › Practicals", subject: "chemistry-hl", at: 4),
             .init(url: "https://www.physicsclassroom.com/", title: "The Physics Classroom", subject: "physics-hl", at: 3),
             .init(url: "https://www.wikipedia.org/", title: "Wikipedia", at: 2),
             .init(url: "https://www.ibo.org/", title: "International Baccalaureate", folder: "School", from: "Chrome", at: 1),

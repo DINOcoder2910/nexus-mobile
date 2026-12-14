@@ -115,6 +115,8 @@ struct BrowserView: View {
     @State private var lists = BrowserLists()
     @State private var typed = ""
     @State private var reading: WebLists.Kept?
+    /// the folders of pinned sites he opened (Dec 14 2026)
+    @State private var openFolders: Set<String> = []
     /// browser round 9: the laptop's open tabs and pages sent here (devices/<slug>.device), read when the folder changes
     @State private var away = AwayTabs()
     @State private var allAway = false
@@ -451,29 +453,58 @@ struct BrowserView: View {
             if pinnedHere.isEmpty {
                 Text("Nothing pinned here yet: open a page, then ⋯ › Pin to a class.").font(.callout).foregroundStyle(.secondary)
             } else {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
-                    ForEach(Array(pinnedHere.enumerated()), id: \.element.url) { i, b in
-                        Button { open(b.url) } label: {
-                            HStack(spacing: 8) {
-                                Text(String(WebLists.site(b.url).prefix(1)).uppercased())
-                                    .font(.headline).frame(width: 30, height: 30)
-                                    .background(Color.accentColor.opacity(0.15), in: RoundedRectangle(cornerRadius: 7))
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(b.name).font(.subheadline).lineLimit(1)
-                                    Text(WebLists.site(b.url)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                                }
-                                Spacer(minLength: 0)
-                            }
-                            .padding(10)
-                            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
-                            .contentShape(Rectangle())
+                // (Dec 14 2026) the laptop's folders of pinned sites: loose ones as tiles, each folder folded until tapped open
+                let groups = (model.space ?? "").isEmpty ? (loose: pinnedHere, folders: [WebLists.PinFolder]()) : WebLists.pinFolders(pinnedHere)
+                if !groups.loose.isEmpty {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
+                        ForEach(Array(groups.loose.enumerated()), id: \.element.url) { i, b in
+                            pinTile(b).accessibilityIdentifier("browser-pinned-\(i)")
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("browser-pinned-\(i)")
                     }
+                }
+                ForEach(groups.folders) { f in
+                    DisclosureGroup(isExpanded: Binding(get: { openFolders.contains(f.name) }, set: { on in if on { openFolders.insert(f.name) } else { openFolders.remove(f.name) } })) {
+                        let paths = f.items.reduce(into: [String]()) { o, x in if !o.contains(x.path) { o.append(x.path) } }
+                        VStack(alignment: .leading, spacing: 8) {
+                            ForEach(paths, id: \.self) { p in
+                                if !p.isEmpty { HStack(spacing: 4) { Image(systemName: "folder"); Text(p) }.font(.caption).foregroundStyle(.secondary) }
+                                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
+                                    ForEach(f.items.filter { $0.path == p }.map(\.bookmark)) { b in pinTile(b) }
+                                }
+                            }
+                        }
+                        .padding(.top, 6)
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: "folder").foregroundStyle(.secondary)
+                            Text(f.name).font(.subheadline.weight(.semibold))
+                            Text("\(f.items.count)").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("browser-pin-folder-\(f.name)")
                 }
             }
         }
+    }
+
+    private func pinTile(_ b: WebLists.Bookmark) -> some View {
+        Button { open(b.url) } label: {
+            HStack(spacing: 8) {
+                Text(String(WebLists.site(b.url).prefix(1)).uppercased())
+                    .font(.headline).frame(width: 30, height: 30)
+                    .background(Color.accentColor.opacity(0.15), in: RoundedRectangle(cornerRadius: 7))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(b.name).font(.subheadline).lineLimit(1)
+                    Text(WebLists.site(b.url)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(10)
+            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     /// "On your laptop" (browser round 9, the laptop shows the same as "On your iPad"): a page it sent here first, then the

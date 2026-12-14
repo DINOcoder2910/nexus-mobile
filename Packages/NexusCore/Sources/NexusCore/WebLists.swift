@@ -103,6 +103,38 @@ public enum WebLists {
         return v
     }
 
+    /// a space's pinned sites by folder (Dec 14 2026, the laptop's folders of pinned sites): the loose ones, then each top folder
+    /// in the order its first site comes, its sites with the path inside it ("" in the folder itself, "Coursera › Arduino" deeper).
+    /// "Outer › Inner" is a folder inside a folder; Read later is a list of its own, never a folder here.
+    public struct PinFolder: Equatable, Sendable, Identifiable {
+        public var name: String
+        public var items: [(path: String, bookmark: Bookmark)]
+        public var id: String { name }
+        public static func == (a: PinFolder, b: PinFolder) -> Bool { a.name == b.name && a.items.map(\.path) == b.items.map(\.path) && a.items.map(\.bookmark) == b.items.map(\.bookmark) }
+    }
+    public static let folderSep = " › "
+    public static func pinFolders(_ pins: [Bookmark]) -> (loose: [Bookmark], folders: [PinFolder]) {
+        var loose: [Bookmark] = []
+        var folders: [PinFolder] = []
+        for b in pins {
+            let f = b.folder == "Read later" ? "" : b.folder
+            if f.isEmpty { loose.append(b); continue }
+            let parts = f.components(separatedBy: folderSep)
+            let top = parts[0]
+            let rest = parts.dropFirst().joined(separator: folderSep)
+            if let i = folders.firstIndex(where: { $0.name == top }) { folders[i].items.append((rest, b)) }
+            else { folders.append(PinFolder(name: top, items: [(rest, b)])) }
+        }
+        // (inside a folder: its own sites first, then each folder inside it together)
+        for i in folders.indices {
+            let all = folders[i].items
+            var order: [String] = all.contains { $0.path.isEmpty } ? [""] : []
+            for x in all where !order.contains(x.path) { order.append(x.path) }
+            folders[i].items = order.flatMap { p in all.filter { $0.path == p } }
+        }
+        return (loose, folders)
+    }
+
     // MARK: Read later and highlights (markdown files, front matter first)
 
     public struct Kept: Equatable, Sendable, Identifiable {
