@@ -87,7 +87,9 @@ final class LassoBlocksTests: XCTestCase {
         let top = at ?? max(win.height * 0.2, (hint.exists ? hint.frame.maxY : 0) + 50)
         print("UISTEP lasso from y \(Int(top)) (note at \(hint.exists ? "\(hint.frame)" : "none"))")
         let origin = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
-        origin.withOffset(CGVector(dx: win.width * 0.08, dy: top))
+        // (from 40 pt in: the demo's answer starts about 30 pt from the left, and a loop through its blocks picked them by how wide the
+        // maths had drawn so far, train 15 run 3; the green start flag at 10-25 pt stays out of the way)
+        origin.withOffset(CGVector(dx: max(40, win.width * 0.035), dy: top))
             .press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: win.width * 0.92, dy: win.height - 40)),
                    withVelocity: XCUIGestureVelocity(400), thenHoldForDuration: 0)
         sleep(2)
@@ -137,8 +139,10 @@ final class LassoBlocksTests: XCTestCase {
         let loopTop = lassoAll()
         let picked = app.staticTexts.matching(NSPredicate(format: "label CONTAINS ' block' AND label CONTAINS 'picked'")).firstMatch
         XCTAssertTrue(picked.waitForExistence(timeout: 10), "the lasso should hold the tutor's blocks: \(app.staticTexts["lasso-hint"].firstMatch.label)")
+        // the note and the box once the answer's maths has settled (run 3 read "2 blocks" a moment before the box held 3)
+        sleep(2)
         print("UISTEP picked: \(picked.label)")
-        let firstPick = picked.label
+        let firstPick = app.staticTexts["lasso-hint"].firstMatch.label
         let mover = app.buttons["lasso-move"].firstMatch
         XCTAssertTrue(mover.waitForExistence(timeout: 5), "no box to drag round what is picked")
         XCTAssertTrue(app.buttons["lasso-delete"].firstMatch.exists, "no Delete in the Select row")
@@ -147,12 +151,12 @@ final class LassoBlocksTests: XCTestCase {
 
         // drag the box: blocks and ink move together, one note with Undo
         let from = mover.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-        from.press(forDuration: 0.3, thenDragTo: from.withOffset(CGVector(dx: -120, dy: 90)), withVelocity: XCUIGestureVelocity(300), thenHoldForDuration: 0.2)
+        from.press(forDuration: 0.3, thenDragTo: from.withOffset(CGVector(dx: 160, dy: 90)), withVelocity: XCUIGestureVelocity(300), thenHoldForDuration: 0.2)
         XCTAssertTrue(note("Moved"), "no note after the move")
         let words = app.staticTexts["undo-toast-words"].firstMatch.label
         XCTAssertTrue(words.contains("block"), "the blocks should move with the ink: \(words)")
         let f1 = app.buttons["lasso-move"].firstMatch.frame
-        XCTAssertLessThan(f1.minX, f0.minX - 60, "the picked box didn't move left: \(f0) -> \(f1)")
+        XCTAssertGreaterThan(f1.minX, f0.minX + 80, "the picked box didn't move right: \(f0) -> \(f1)")
         XCTAssertGreaterThan(f1.minY, f0.minY + 40, "the picked box didn't move down: \(f0) -> \(f1)")
         shot("lasso-blocks-moved")
 
@@ -162,7 +166,9 @@ final class LassoBlocksTests: XCTestCase {
         lassoAll(top: loopTop)
         XCTAssertTrue(app.buttons["lasso-move"].firstMatch.waitForExistence(timeout: 6), "nothing picked after Undo")
         let again = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'picked'")).firstMatch
+        sleep(1)
         print("UISTEP picked after Undo: \(again.exists ? again.label : "none")")
+        XCTAssertEqual(app.staticTexts["lasso-hint"].firstMatch.label, firstPick, "the same loop after Undo should pick the same things")
         let f2 = app.buttons["lasso-move"].firstMatch.frame
         XCTAssertEqual(f2.minX, f0.minX, accuracy: 4, "Undo should put the blocks and ink back: \(f0) -> \(f2), \(firstPick) -> \(again.label)")
         XCTAssertEqual(f2.minY, f0.minY, accuracy: 4, "Undo should put the blocks and ink back: \(f0) -> \(f2), \(firstPick) -> \(again.label)")
