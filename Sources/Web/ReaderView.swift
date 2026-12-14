@@ -31,7 +31,9 @@ struct ReaderView: View {
     /// the block at the top of the view: the last one whose top edge is above the view's top
     @State private var top = 0
     @State private var atEnd = false
-    @State private var resumed = false
+    /// opened where he stopped: the block it opened at, while he is still there (the note sits over the column, since the
+    /// jump scrolls the column's own top out of sight)
+    @State private var resumedAt: Int?
     @State private var speech = ReaderSpeech()
     /// the iPhone (compact): Listen and the page's buttons go in the bottom bar, where the top bar has no room for them
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -66,18 +68,6 @@ struct ReaderView: View {
                     LazyVStack(alignment: .leading, spacing: 14) {
                         Text("\(WebLists.site(doc.url)) · \(ReaderText.minutes(words: ReaderText.words(blocks))) min read")
                             .font(.footnote).foregroundStyle(faint)
-                        if resumed {
-                            Button {
-                                resumed = false
-                                withAnimation { proxy.scrollTo(-1, anchor: .top) }
-                                keep(nil)
-                            } label: {
-                                (Text("Picked up where you stopped · ").foregroundStyle(faint) + Text("From the start").foregroundStyle(Color.accentColor))
-                                    .font(.footnote)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("reader-resume")
-                        }
                         Text(ReaderText.bareTitle(doc.title.isEmpty ? WebLists.site(doc.url) : doc.title, site: WebLists.site(doc.url)))
                             .font(font(1.45, weight: .semibold)).foregroundStyle(ink)
                             .accessibilityIdentifier("browser-reader")
@@ -110,6 +100,24 @@ struct ReaderView: View {
                     }
                     .frame(height: 2)
                     .allowsHitTesting(false)
+                }
+                .overlay(alignment: .top) {
+                    if let at = resumedAt, abs(top - at) < 3 {
+                        Button {
+                            resumedAt = nil
+                            withAnimation { proxy.scrollTo(-1, anchor: .top) }
+                            keep(nil)
+                        } label: {
+                            (Text("Picked up where you stopped · ").foregroundStyle(faint) + Text("From the start").foregroundStyle(Color.accentColor))
+                                .font(.footnote)
+                                .padding(.horizontal, 12).padding(.vertical, 6)
+                                .background(paper.opacity(0.95), in: Capsule())
+                                .shadow(color: .black.opacity(0.08), radius: 6, y: 2)
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.top, 10)
+                        .accessibilityIdentifier("reader-resume")
+                    }
                 }
                 .overlay(alignment: .bottomTrailing) {
                     Text(ReaderText.left(blocks, top: top, atEnd: atEnd))
@@ -236,7 +244,7 @@ struct ReaderView: View {
         blocks = ReaderText.blocks(doc.text)
         guard let at = (UserDefaults.standard.dictionary(forKey: Self.atKey)?[doc.url] as? [String: Any])?["i"] as? Int,
               at > 0, at < blocks.count else { return }
-        resumed = true
+        resumedAt = at
         top = at
         DispatchQueue.main.async { proxy.scrollTo(at, anchor: .top) }
     }
