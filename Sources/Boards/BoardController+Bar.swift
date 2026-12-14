@@ -299,6 +299,7 @@ extension BoardController: UIPencilInteractionDelegate, UIColorPickerViewControl
         }
         invert.accessibilityIdentifier = "board-invert-pdf"
         var items: [UIMenuElement] = [UIMenu(title: "Dark board", options: .displayInline, children: dark + [invert])]
+        items += blankMenuItems()
         if !Device.isPhone { // on an iPhone the finger always draws
             items.append(UIAction(title: "Fingers draw too", image: UIImage(systemName: "hand.draw"), state: tools.fingersDraw ? .on : .off) { [weak self] _ in
                 tools.fingersDraw.toggle()
@@ -331,7 +332,7 @@ extension BoardController: UIPencilInteractionDelegate, UIColorPickerViewControl
         tools.tintColor = toolPanel != nil ? .tintColor : .label
         tools.accessibilityLabel = "Tools"
         tools.toolTip = "Tools"
-        return [tools] + boardExtraButtons() + sheetBarButtons() + readingBarButtons() + bookletBarButtons() + blankBarButtons() + linkBarButtons()
+        return [tools] + boardExtraButtons() + sheetBarButtons() + readingBarButtons() + bookletBarButtons() + linkBarButtons()
     }
 
     var pageLabel: String { currentPage.isEmpty ? "" : currentPage }
