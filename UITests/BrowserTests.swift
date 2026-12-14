@@ -53,7 +53,10 @@ class BrowserTests: XCTestCase {
         _ = row.waitForExistence(timeout: phone ? 4 : 15)
         var swipes = 0
         while !(row.exists && row.isHittable) && swipes < 8 {
-            if app.tables.firstMatch.exists { app.tables.firstMatch.swipeUp() } else { app.collectionViews.firstMatch.swipeUp() }
+            // (the iPhone's Go is a grid in a scroll view, no table or collection view: Browser sits below the fold since the 3D printer tile)
+            if app.tables.firstMatch.exists { app.tables.firstMatch.swipeUp() }
+            else if app.collectionViews.firstMatch.exists { app.collectionViews.firstMatch.swipeUp() }
+            else { app.swipeUp() }
             swipes += 1
         }
         XCTAssertTrue(row.exists, "no Browser in the sidebar")
