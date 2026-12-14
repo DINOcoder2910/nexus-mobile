@@ -1,7 +1,7 @@
 import SwiftUI
 import NexusCore
 
-/// One question to do again (the laptop's RedoPage, Maths.tsx): a clean picture of it from the paper, the markscheme when you want
+/// One question to do again, from any subject's tests (the laptop's RedoPage, Tests.tsx): a clean picture of it from the paper, the markscheme when you want
 /// it, then your marks. Full marks takes it off the list; anything less brings it back in three days. Saving goes on to the next
 /// one that is ready.
 struct MathsPrepRedoView: View {
@@ -49,7 +49,7 @@ struct MathsPrepRedoView: View {
         .navigationTitle(r.map { "Redo \(BankRow.qName($0.key))" } ?? "Redo")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: lib.version) {
-            if case .success(let v) = await MathsPrepLibrary.read("mathsPrepHome", workstreamId, folder: store.folder) { home = MathsPrepHomeData(v) }
+            if case .success(let v) = await MathsPrepLibrary.read("testsHome", workstreamId, folder: store.folder) { home = MathsPrepHomeData(v) }
         }
         .task(id: redoId + "|" + (r.map { "\($0.from?.page ?? -1) \($0.from?.y ?? 0)" } ?? "")) { await draw(r) }
     }
@@ -143,7 +143,8 @@ struct MathsPrepRedoView: View {
 
     private func save(_ r: MathsPrepRedo, _ h: MathsPrepHomeData) {
         guard let g = got else { return }
-        lib.change(store, workstreamId, "mathsPrepRedo", [("q", .string(r.id)), ("got", .number(Double(g))), ("of", .number(Double(r.of)))]) { v in
+        lib.change(store, workstreamId, "testsRedo", [("q", .string(r.id)), ("got", .number(Double(g))), ("of", .number(Double(r.of)))],
+                   file: MathsPrepLibrary.testsFile(store, workstreamId)) { v in
             guard v != nil else { return }
             saved = g >= r.of ? "Full marks: it is off your list." : "\(g) of \(r.of): it comes back in three days."
             got = nil

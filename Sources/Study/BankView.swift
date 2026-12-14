@@ -42,8 +42,12 @@ struct BankView: View {
     @State private var labelling: String?
     @State private var pOrder: String
     @State private var allPapers = false
-    /// the Practice paper sheet (Claude writes a paper on the units picked)
-    @State private var practice = false
+    /// Make a test (TestMakerView: the papers, units and so many of each kind; Claude's own new questions are its last choice),
+    /// and the test made, opened
+    @State private var making = false
+    @State private var openTest: String?
+    /// the subjects whose papers were all made boards this run (bankBoards: every paper is a board, Dec 14 2026)
+    nonisolated(unsafe) private static var boarded: Set<String> = []
     /// the paper whose first pages show (Peek)
     @State private var peek: String?
     /// the filter sheets: the questions' and the papers'
@@ -146,6 +150,13 @@ struct BankView: View {
                 .navigationDestination(item: $open) { t in BankQuestionView(workstreamId: workstreamId, paper: t.paper, q: t.q) }
                 .navigationDestination(item: $openPaper) { p in BankView(workstreamId: workstreamId, paper: p) }
         }
+        .navigationDestination(item: $openTest) { key in MathsPrepPaperView(workstreamId: workstreamId, paper: key) }
+        // every paper is a board (Dec 14 2026): those without one get theirs, once a run (two small files each, no PDF read)
+        .task(id: workstreamId) {
+            guard paper == nil, !Self.boarded.contains(workstreamId), MathsPrepLibrary.shared.canWrite(store) else { return }
+            Self.boarded.insert(workstreamId)
+            MathsPrepLibrary.shared.change(store, workstreamId, "bankBoards", [], file: "")
+        }
         .alert("Question bank", isPresented: Binding(get: { lib.problem != nil }, set: { if !$0 { lib.problem = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(lib.problem ?? "") }
@@ -173,13 +184,22 @@ struct BankView: View {
                 Label(problem, systemImage: "exclamationmark.triangle")
                     .font(.nx(.callout)).foregroundStyle(Theme.late)
             }
-            if paper == nil && !b.units.isEmpty {
-                Button { practice = true } label: {
-                    Label("A practice paper from Claude", systemImage: "doc.badge.plus").font(.nx(.callout, .medium))
+            if !b.papers.isEmpty {
+                Button { making = true } label: {
+                    Label(paper == nil ? "Make a test" : "Make a test from this paper", systemImage: "doc.badge.plus").font(.nx(.callout, .medium))
                 }
                 .tint(Theme.accent)
-                .accessibilityIdentifier("bank-practice-paper")
-                .sheet(isPresented: $practice) { PracticePaperSheet(workstreamId: workstreamId, units: b.units) }
+                .accessibilityIdentifier("bank-make-test")
+                .sheet(isPresented: $making) {
+                    TestMakerView(workstreamId: workstreamId, start: paper.map { [$0] } ?? []) { key in openTest = key }
+                }
+                if paper == nil {
+                    // the tests made from this bank (any subject's; Maths' are its practice papers), with what's to redo
+                    NavigationLink { MathsPrepHome(workstreamId: workstreamId) } label: {
+                        Label("Tests made from these papers", systemImage: "list.bullet.rectangle").font(.nx(.callout, .medium))
+                    }
+                    .accessibilityIdentifier("bank-tests")
+                }
             }
         }
         if paper == nil {

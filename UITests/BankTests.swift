@@ -1,4 +1,4 @@
-// covers: Sources/Screens/ActionsView.swift, Sources/Store/NexusStore+Actions.swift, Sources/Study/{BankLibrary,BankQuestionView,BankView,PracticePaperSheet,BankFilterSheet,BankQuestionCard,BookletPane,StudyPage,PractiseNow,CramView,MasteryView}.swift, NC/MasteryMap.swift, Sources/Boards/BoardController+{Question,Booklet,Snap,Sheets,Sitting}.swift, Sources/Boards/SideBySide.swift, NC/MarkschemeAt.swift, NC/PaperSitting.swift, NC/{SharedBackend,Booklets,Paper}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
+// covers: Sources/Screens/ActionsView.swift, Sources/Store/NexusStore+Actions.swift, Sources/Study/Tests/**, Sources/Study/Maths/MathsPrep{Home,PaperView,Library}.swift, Sources/Study/{BankLibrary,BankQuestionView,BankView,PracticePaperSheet,BankFilterSheet,BankQuestionCard,BookletPane,StudyPage,PractiseNow,CramView,MasteryView}.swift, NC/MasteryMap.swift, Sources/Boards/BoardController+{Question,Booklet,Snap,Sheets,Sitting}.swift, Sources/Boards/SideBySide.swift, NC/MarkschemeAt.swift, NC/PaperSitting.swift, NC/{SharedBackend,Booklets,Paper}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
 import XCTest
 
 /// The question bank on the iPad (Nov 23 2026), as on the laptop: Study's Question bank (the papers, Working on, the questions with their
@@ -183,13 +183,37 @@ final class BankTests: XCTestCase {
         XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 10), "the question bank didn't open")
         sleep(2)
         shot("pad-bank")
-        // a practice paper from Claude (the laptop's Practice paper): its units and marks; not written here (it asks Claude)
-        tap("bank-practice-paper", "no practice paper from Claude in the bank")
+        // Make a test (Dec 14 2026): the papers, units and how many of each kind, each saying how many are free; Claude's own new
+        // questions are its last choice (the Practice paper sheet: its units and marks; not written here, it asks Claude)
+        tap("bank-make-test", "no Make a test in the bank")
+        XCTAssertTrue(el("tm-make").waitForExistence(timeout: 10), "the Make a test sheet didn't open")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'tm-kind-'")).firstMatch.waitForExistence(timeout: 10),
+                      "Make a test has no count for any kind of question")
+        sleep(1)
+        shot("pad-bank-test-maker")
+        tap("tm-claude-new", "no Or new questions written by Claude", in: app.collectionViews.firstMatch)
         XCTAssertTrue(el("practice-write").waitForExistence(timeout: 5), "the Practice paper sheet didn't open")
         XCTAssertTrue(el("practice-marks").exists, "the Practice paper sheet has no marks")
         shot("pad-bank-practice-paper")
         tap("practice-cancel", "no Cancel on the Practice paper sheet")
-        XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 5), "Cancel didn't close the Practice paper sheet")
+        XCTAssertTrue(el("tm-make").waitForExistence(timeout: 5), "Cancel didn't go back to Make a test")
+        // made at once (no note to Claude): it opens at its start, its source and the papers it came from on it
+        el("tm-make").tap()
+        XCTAssertTrue(el("mp-start").waitForExistence(timeout: 15), "the test didn't open at its start")
+        XCTAssertTrue(el("test-source").waitForExistence(timeout: 5), "the test doesn't say where it's from")
+        sleep(2)
+        shot("pad-bank-test-intro")
+        let backTo = app.navigationBars.buttons.element(boundBy: 0)
+        if backTo.waitForExistence(timeout: 5) { backTo.tap() }
+        XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 10), "Back didn't return to the question bank")
+        // the tests made from this bank, findable: Generated from past papers, with the papers used
+        tap("bank-tests", "no Tests in the bank")
+        XCTAssertTrue(el("mp-paper").waitForExistence(timeout: 10), "the test made isn't under Tests")
+        sleep(1)
+        shot("pad-bank-tests")
+        let backAgain = app.navigationBars.buttons.element(boundBy: 0)
+        if backAgain.waitForExistence(timeout: 5) { backAgain.tap() }
+        XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 10), "Back didn't return to the question bank from Tests")
         // the card's own id doesn't come through a List row on the iPad (a9e4986), so look for its section's title and its Go on chip
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Working on'")).firstMatch.exists,
                       "no Working on (the pinned Acids paper)")
