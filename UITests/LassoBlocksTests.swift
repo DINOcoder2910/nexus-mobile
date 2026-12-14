@@ -78,16 +78,20 @@ final class LassoBlocksTests: XCTestCase {
 
     /// A Select drag over the whole board in view (with -NexusTestLassoBox its box is the loop). It starts under the board's bar,
     /// found by the Select row's note: train 15 run 1 started it at 12% down, on the bar (with its tool row open), so no loop was drawn.
-    func lassoAll() {
+    /// The loop again after Undo is the same loop (`top` from the first): the note's words change with what is picked, so its
+    /// height does too, and a loop starting higher could take in a block the first one left out (train 15 run 2).
+    @discardableResult
+    func lassoAll(top at: CGFloat? = nil) -> CGFloat {
         let win = app.windows.firstMatch.frame
         let hint = app.staticTexts["lasso-hint"].firstMatch
-        let top = max(win.height * 0.2, (hint.exists ? hint.frame.maxY : 0) + 50)
+        let top = at ?? max(win.height * 0.2, (hint.exists ? hint.frame.maxY : 0) + 50)
         print("UISTEP lasso from y \(Int(top)) (note at \(hint.exists ? "\(hint.frame)" : "none"))")
         let origin = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
         origin.withOffset(CGVector(dx: win.width * 0.08, dy: top))
             .press(forDuration: 0.1, thenDragTo: origin.withOffset(CGVector(dx: win.width * 0.92, dy: win.height - 40)),
                    withVelocity: XCUIGestureVelocity(400), thenHoldForDuration: 0)
         sleep(2)
+        return top
     }
 
     /// Waits for the Undo note to start with `words`.
@@ -130,10 +134,11 @@ final class LassoBlocksTests: XCTestCase {
         tap(until: { self.button("Select").exists }) { self.button("Draw") }
         tap(until: { self.button("Select").isSelected }) { self.button("Select") }
         shot("lasso-blocks-answer")
-        lassoAll()
+        let loopTop = lassoAll()
         let picked = app.staticTexts.matching(NSPredicate(format: "label CONTAINS ' block' AND label CONTAINS 'picked'")).firstMatch
         XCTAssertTrue(picked.waitForExistence(timeout: 10), "the lasso should hold the tutor's blocks: \(app.staticTexts["lasso-hint"].firstMatch.label)")
         print("UISTEP picked: \(picked.label)")
+        let firstPick = picked.label
         let mover = app.buttons["lasso-move"].firstMatch
         XCTAssertTrue(mover.waitForExistence(timeout: 5), "no box to drag round what is picked")
         XCTAssertTrue(app.buttons["lasso-delete"].firstMatch.exists, "no Delete in the Select row")
@@ -154,11 +159,13 @@ final class LassoBlocksTests: XCTestCase {
         // Undo in the note puts it all back: the same loop finds it where it was
         app.buttons["undo-toast-undo"].firstMatch.tap()
         sleep(1)
-        lassoAll()
+        lassoAll(top: loopTop)
         XCTAssertTrue(app.buttons["lasso-move"].firstMatch.waitForExistence(timeout: 6), "nothing picked after Undo")
+        let again = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'picked'")).firstMatch
+        print("UISTEP picked after Undo: \(again.exists ? again.label : "none")")
         let f2 = app.buttons["lasso-move"].firstMatch.frame
-        XCTAssertEqual(f2.minX, f0.minX, accuracy: 4, "Undo should put the blocks and ink back: \(f0) -> \(f2)")
-        XCTAssertEqual(f2.minY, f0.minY, accuracy: 4, "Undo should put the blocks and ink back: \(f0) -> \(f2)")
+        XCTAssertEqual(f2.minX, f0.minX, accuracy: 4, "Undo should put the blocks and ink back: \(f0) -> \(f2), \(firstPick) -> \(again.label)")
+        XCTAssertEqual(f2.minY, f0.minY, accuracy: 4, "Undo should put the blocks and ink back: \(f0) -> \(f2), \(firstPick) -> \(again.label)")
         shot("lasso-blocks-undone")
 
         // Delete in the row takes them, Undo brings them back

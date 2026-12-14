@@ -207,14 +207,28 @@ extension BoardController {
             moving.contains(it.id) ? it.with("x", .number(it.x + mx)).with("y", .number(it.y + my)) : it
         }
         redrawStrokes()
-        registerBoardUndo(strokes: beforeStrokes, items: beforeItems, "Move")
         rebuildItems()
+        // moved near the board's top or left edge, the board grows first: growIfNeeded drops every Undo step and puts the ink's
+        // back on the next turn of the run loop, so the move's own step goes in after those, on top (else Undo lost the move)
+        let was = offset
+        growIfNeeded()
+        if offset == was {
+            registerBoardUndo(strokes: beforeStrokes, items: beforeItems, "Move")
+        } else {
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let um = self.canvas.undoManager, um.groupingLevel == 0 else { return }
+                um.groupsByEvent = false
+                um.beginUndoGrouping()
+                self.registerBoardUndo(strokes: beforeStrokes, items: beforeItems, "Move")
+                um.endUndoGrouping()
+                um.groupsByEvent = true
+            }
+        }
         // the same strokes stay picked where they are now (the drawing was made again from the files)
         syncStrokes()
         let now = ledger.lastIds, strokes = canvas.drawing.strokes
         let indices = now.indices.filter { movedIds.contains(now[$0]) && strokes.indices.contains($0) }
         lassoPick = LassoPick(indices: indices, count: strokes.count, ours: true, boxes: indices.map { strokes[$0].renderBounds }, items: d.items)
-        growIfNeeded()
         updateContentSize()
         changed()
         showPickBox()
