@@ -74,6 +74,13 @@ class BrowserTests: XCTestCase {
         XCTAssertTrue(el("browser-later-row").exists, "Read later isn't on the start page")
         shot("browser-start-\(tag)")
         if dark { return }
+        // (Dec 14 2026) a folder of pinned sites, folded until tapped, its inner folder named over its sites
+        XCTAssertTrue(el("browser-pin-folder-Lab work").waitForExistence(timeout: 5), "the pinned sites' folder isn't there")
+        XCTAssertFalse(button("Virtual labs").exists, "a folder starts folded")
+        el("browser-pin-folder-Lab work").tap()
+        XCTAssertTrue(button("Virtual labs").waitForExistence(timeout: 5), "the folder didn't open")
+        XCTAssertTrue(app.staticTexts["Practicals"].firstMatch.exists, "the folder inside it isn't named")
+        shot("browser-pin-folders")
         // the class's coursebook: Textbook lists its chapters (TestHooks.browserFiles' chapter PDF)
         let book = el("browser-textbook")
         XCTAssertTrue(book.waitForExistence(timeout: 10), "no Textbook in the class's space")
