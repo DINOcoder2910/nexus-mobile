@@ -28,14 +28,13 @@ struct ReaderView: View {
     @AppStorage("nexus.reader.width") private var width = "medium"
     @AppStorage("nexus.reader.rate") private var rate: Double = 1
     @State private var blocks: [ReaderText.Block] = []
-    /// the block at the top of the view, and each shown block's bottom edge (not watched: read when it changes)
+    /// the block at the top of the view: the last one whose top edge is above the view's top
     @State private var top = 0
-    @State private var edges = Edges()
     @State private var atEnd = false
     @State private var resumed = false
     @State private var speech = ReaderSpeech()
-
-    final class Edges { var bottom: [Int: CGFloat] = [:] }
+    /// the iPhone (compact): Listen and the page's buttons go in the bottom bar, where the top bar has no room for them
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     private static let atKey = "nexus.reader.at"
     private var heads: [ReaderText.Block] { blocks.filter { $0.kind == .heading } }
@@ -91,8 +90,7 @@ struct ReaderView: View {
                                 .id(b.id)
                                 .padding(.horizontal, 6).padding(.vertical, 2)
                                 .background(speech.current == b.id ? Color.accentColor.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 6))
-                                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("reader")).maxY } action: { seen(b.id, $0) }
-                                .onDisappear { edges.bottom[b.id] = nil }
+                                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .named("reader")).minY } action: { seen(b.id, $0) }
                         }
                         Color.clear.frame(height: 40)
                             .onAppear { atEnd = true }
@@ -199,22 +197,36 @@ struct ReaderView: View {
                 .pickerStyle(.inline)
             } label: { Label("Look", systemImage: "textformat.size") }
                 .accessibilityIdentifier("reader-look")
-            Button {
-                if speech.talking { speech.stop() } else { speech.speak(blocks, from: top, rate: rate) }
-            } label: { Label(speech.talking ? "Stop" : "Listen", systemImage: speech.talking ? "stop.fill" : "speaker.wave.2") }
-                .accessibilityIdentifier("reader-listen")
-            if speech.talking {
-                Button("\(rate.formatted())×") {
-                    let all: [Double] = [1, 1.25, 1.5, 1.75, 2]
-                    rate = all[((all.firstIndex(of: rate) ?? 0) + 1) % all.count]
-                    speech.speak(blocks, from: speech.current ?? top, rate: rate)
-                }
-                .accessibilityIdentifier("reader-rate")
+            if sizeClass != .compact {
+                listen
+                if let onOpen { Button("Open page") { onOpen() }.accessibilityIdentifier("browser-reader-open") }
             }
-            if let onOpen { Button("Open page") { onOpen() }.accessibilityIdentifier("browser-reader-open") }
         }
-        if let onDone {
+        if sizeClass == .compact {
+            ToolbarItemGroup(placement: .bottomBar) {
+                listen
+                Spacer()
+                if let onOpen { Button("Open page") { onOpen() }.accessibilityIdentifier("browser-reader-open") }
+                if let onDone { Button("Done reading") { onDone() }.accessibilityIdentifier("browser-reader-done") }
+            }
+        } else if let onDone {
             ToolbarItem(placement: .bottomBar) { Button("Done reading") { onDone() }.accessibilityIdentifier("browser-reader-done") }
+        }
+    }
+
+    /// Listen, and its speed while it reads
+    @ViewBuilder private var listen: some View {
+        Button {
+            if speech.talking { speech.stop() } else { speech.speak(blocks, from: top, rate: rate) }
+        } label: { Label(speech.talking ? "Stop" : "Listen", systemImage: speech.talking ? "stop.fill" : "speaker.wave.2") }
+            .accessibilityIdentifier("reader-listen")
+        if speech.talking {
+            Button("\(rate.formatted())×") {
+                let all: [Double] = [1, 1.25, 1.5, 1.75, 2]
+                rate = all[((all.firstIndex(of: rate) ?? 0) + 1) % all.count]
+                speech.speak(blocks, from: speech.current ?? top, rate: rate)
+            }
+            .accessibilityIdentifier("reader-rate")
         }
     }
 
@@ -229,9 +241,12 @@ struct ReaderView: View {
         DispatchQueue.main.async { proxy.scrollTo(at, anchor: .top) }
     }
 
-    private func seen(_ id: Int, _ bottom: CGFloat) {
-        edges.bottom[id] = bottom
-        let t = edges.bottom.filter { $0.value > 4 }.keys.min() ?? top
+    /// A block's top edge moved. Each report alone says where the top is (a block above the line is at or before it, one below
+    /// the line is after it), so nothing is kept per block: the lazy column drops blocks it jumped past without telling (Dec 14:
+    /// on the iPhone, Contents' jump left the old blocks' edges behind and the top stuck at 0%).
+    private func seen(_ id: Int, _ minY: CGFloat) {
+        var t = top
+        if minY <= 4 { if id > t { t = id } } else if id <= t { t = max(0, id - 1) }
         guard t != top else { return }
         top = t
         keep(t > 0 ? t : nil)
