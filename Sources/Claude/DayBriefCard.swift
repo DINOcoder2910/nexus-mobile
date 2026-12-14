@@ -117,12 +117,7 @@ struct DayBriefCard: View {
     private var litSurface: some View {
         let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
         return shape
-            .fill(LinearGradient(colors: [Theme.claudeTint, Color(uiColor: .secondarySystemGroupedBackground), Kit.accentWash.opacity(0.7)],
-                                 startPoint: .topLeading, endPoint: .bottomTrailing))
-            .overlay(alignment: .topTrailing) {
-                Circle().fill(RadialGradient(colors: [Theme.claude.opacity(0.16), .clear], center: .center, startRadius: 0, endRadius: 120))
-                    .frame(width: 240, height: 240).offset(x: 70, y: -90).allowsHitTesting(false)
-            }
+            .fill(Kit.rests)  // solid, with Claude's edge: no gradient or halo (design.md, Dec 14)
             .overlay(alignment: .leading) { Rectangle().fill(Theme.claude).frame(width: 3) }
             .clipShape(shape)
     }

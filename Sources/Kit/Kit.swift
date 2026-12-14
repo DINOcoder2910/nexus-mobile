@@ -22,8 +22,8 @@ enum Kit {
     // MARK: words
 
     static let ink = Theme.dynamic(light: "#1C1C1A", dark: "#ECECE8")
-    static let muted = Theme.dynamic(light: "#6B6B66", dark: "#A9A9A3")
-    static let faint = Theme.dynamic(light: "#9A9A94", dark: "#7A7A75")
+    static let muted = Theme.dynamic(light: "#5F5F58", dark: "#A9A9A3")
+    static let faint = Theme.dynamic(light: "#6C6C65", dark: "#8B8B85")  // 4.5:1 on rests, like the laptop (Dec 14)
 
     // MARK: colour's washes (a chip's or a done unit's background)
 
