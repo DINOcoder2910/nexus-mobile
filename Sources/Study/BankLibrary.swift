@@ -361,7 +361,9 @@ final class BankLibrary {
         run(store, id, paper: paper, cmd: "bankSort", start: "Sorting…", file: Self.questionsFile, failed: "Couldn't sort it") { v in
             if v["already"]?.bool == true { return "Already sorted." }
             let n = Int(v["questions"]?.number ?? 0)
+            let r = Int(v["repeats"]?.number ?? 0)
             return "Sorted \(n) question\(n == 1 ? "" : "s")" + (v["by"]?.string == "claude" ? " with Claude." : ".")
+                + (r == 0 ? "" : " \(r) \(r == 1 ? "was" : "were") already in your bank: linked, with \(r == 1 ? "its" : "their") tags and markscheme.")
         }
     }
 
@@ -581,6 +583,11 @@ struct BankRow: Identifiable, Equatable {
     var by: String { sort["by"]?.string ?? "none" }
     var label: String? { sort["label"]?.string }
     var fixed: [String] { sort["fixed"]?.array?.compactMap(\.string) ?? [] }
+    /// the question already in the bank that this one repeats (bank sort's repeats, `by: repeat`): its paper and number
+    var same: (paper: String, q: String)? {
+        guard let p = sort["same"]?["paper"]?.string, let q = sort["same"]?["q"]?.string else { return nil }
+        return (p, q)
+    }
 
     /// "R1.2 · Short answer · 3 marks · Calculate · medium"
     var meta: String {
