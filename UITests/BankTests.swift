@@ -65,6 +65,14 @@ final class BankTests: XCTestCase {
     }
 
     /// Taps what has this identifier (or label), scrolling the list it is in until it can be tapped.
+    /// A button in a sheet (All filters): pressed straight. `tap` swipes the list until it is hittable, and a swipe in a sheet
+    /// can pull the sheet down (Dec 14: "All filters has no Source").
+    func sheetTap(_ id: String, _ why: String) {
+        let e = el(id)
+        XCTAssertTrue(e.waitForExistence(timeout: 8), why)
+        e.tap()
+    }
+
     func tap(_ id: String, _ why: String, in list: XCUIElement? = nil) {
         let e = el(id)
         _ = e.waitForExistence(timeout: 8)
@@ -280,20 +288,20 @@ final class BankTests: XCTestCase {
         // to its numbers, and a filter can be All except these
         tap("bank-f-all", "no All filters beside the pills")
         XCTAssertTrue(el("bank-fm-show").waitForExistence(timeout: 5), "All filters has no Show button")
-        tap("bank-fm-tab-origin", "All filters has no Source")
+        sheetTap("bank-fm-tab-origin", "All filters has no Source")
         let opens = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'bank-fm-origin-open-'"))
         if opens.firstMatch.waitForExistence(timeout: 5) { opens.firstMatch.tap(); sleep(1) }
         shot("pad-bank-all-filters-source")
-        tap("bank-fm-tab-marks", "All filters has no Marks")
-        tap("bank-fm-marks-open-3-4", "Marks 3-4 doesn't open down")
+        sheetTap("bank-fm-tab-marks", "All filters has no Marks")
+        sheetTap("bank-fm-marks-open-3-4", "Marks 3-4 doesn't open down")
         XCTAssertTrue(el("bank-fm-marks-3").waitForExistence(timeout: 5), "3-4 marks has no 3 marks inside it")
-        tap("bank-fm-marks-3-4", "no 3-4 marks to tick")
+        sheetTap("bank-fm-marks-3-4", "no 3-4 marks to tick")
         let except = app.buttons["All except these"].firstMatch
         XCTAssertTrue(except.waitForExistence(timeout: 5), "a filter picked has no All except these")
         except.tap()
         sleep(1)
         shot("pad-bank-all-filters-except")
-        tap("bank-fm-done", "All filters has no Done")
+        sheetTap("bank-fm-done", "All filters has no Done")
         sleep(1)
         XCTAssertTrue(el("bank-f-chip-marks").waitForExistence(timeout: 5), "the marks picked in All filters show no chip by the pills")
         tap("bank-f-added", "no Added pill")
