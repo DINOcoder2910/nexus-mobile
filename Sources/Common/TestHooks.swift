@@ -306,6 +306,8 @@ enum TestHooks {
         let marks: [WebLists.Bookmark] = [
             .init(url: "https://www.rsc.org/periodic-table", title: "Periodic table · RSC", subject: "chemistry-hl", at: 5),
             .init(url: "https://www.chemguide.co.uk/", title: "Chemguide", subject: "chemistry-hl", at: 4),
+            // (a folder of pinned sites, inside another: the laptop's Dec 14 folders)
+            .init(url: "https://chemcollective.org/vlabs", title: "Virtual labs", folder: "Lab work › Practicals", subject: "chemistry-hl", at: 4),
             .init(url: "https://www.physicsclassroom.com/", title: "The Physics Classroom", subject: "physics-hl", at: 3),
             .init(url: "https://www.wikipedia.org/", title: "Wikipedia", at: 2),
             .init(url: "https://www.ibo.org/", title: "International Baccalaureate", folder: "School", from: "Chrome", at: 1),
@@ -895,7 +897,8 @@ enum TestHooks {
     }
 
     /// `-NexusTestBank`: sample data, then Chemistry HL's question bank as the laptop leaves it (UITests/BankTests, BankPhoneTests): three
-    /// sample papers sorted (`study/questions.yaml`, written fresh at each launch), a mark, Review later, a pin and a bookmark
+    /// sample papers sorted (`study/questions.yaml`, written fresh at each launch; the Energetics test's question 2 a repeat of the
+    /// Atomic structure test's, as bank sort's repeats write it), a mark, Review later, a pin and a bookmark
     /// (`study/question-marks.yaml`), and the Acids paper's board in a notebook filed under the subject (notebook.json), with
     /// writing under question 2. The notebook is "Bank check", never a "Chemistry" one (SidebarTreeTests expects none at the top).
     static func questionBank(_ store: NexusStore) {
@@ -926,7 +929,7 @@ enum TestHooks {
             facts: {"level":"HL","sorted":"2026-11-22","by":"decider"}
             questions:
               "1": {"topics":["R1.1"],"type":"short","difficulty":3.5,"marks":2,"command":"define","sure":0.9,"by":"decider","from":\(one),"to":\(two)}
-              "2": {"topics":["R1.2"],"type":"data","difficulty":7.0,"marks":4,"command":"draw","sure":0.86,"by":"decider","from":\(two),"to":\(end)}
+              "2": {"topics":["R1.2"],"type":"data","difficulty":7.0,"marks":4,"command":"draw","by":"repeat","same":{"paper":\(j(atomic)),"q":"2"},"from":\(two),"to":\(end)}
             mine:
               "2": {"type":"structured"}
 

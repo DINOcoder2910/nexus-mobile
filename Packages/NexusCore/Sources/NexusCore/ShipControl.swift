@@ -164,13 +164,21 @@ public enum ShipControl {
         return MachineLine(state: "Ready", tone: .ok, detail: any ? "Starts the next run soon" : "Nothing waiting")
     }
 
+    /// the cycle's top as the G14 runs it: under a charge limit (ASUS Battery Care, `battery.cap` in g14.json) it is the limit less 3,
+    /// the same as nexus tools/shipping-control.mjs g14Plan and shipwords.ts cycleTop (Dec 14: the words said 90% under a 60% limit)
+    public static func cycleTop(_ c: Control, word w: JSONValue?) -> Int {
+        guard let cap = w?["battery"]?["cap"]?.number, cap.isFinite, cap < 100 else { return c.high }
+        return max(c.low + 5, min(c.high, Int(cap) - 3))
+    }
+
     /// the cycle (or the mode) in words
     public static func g14Words(_ c: Control, word w: JSONValue?) -> String {
         switch c.g14Mode {
         case "cycle":
+            let top = cycleTop(c, word: w)
             if w?["phase"]?.string == "full" { return "Flat out until \(c.low)%, then gentle" }
-            if w?["phase"]?.string == "charge" { return "Gentle (1 lane) until it’s back at \(c.high)%" }
-            return "Charges to \(c.high)%, flat out down to \(c.low)%, then gentle until it’s back at \(c.high)%"
+            if w?["phase"]?.string == "charge" { return "Gentle (1 lane) until it’s back at \(top)%" }
+            return "Charges to \(top)%, flat out down to \(c.low)%, then gentle until it’s back at \(top)%"
         case "full": return "On a charger that keeps up (the Duo’s): no battery waits"
         case "paused": return "Nothing starts; a run going finishes"
         default: return "As fast as memory allows; waits if its battery falls under half"

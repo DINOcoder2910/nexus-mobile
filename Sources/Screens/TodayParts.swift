@@ -822,11 +822,7 @@ struct TomorrowCard: View {
             }
             .padding(.horizontal, 20).padding(.top, 18).padding(.bottom, 16)
             .background {
-                ZStack {
-                    Kit.rests
-                    LinearGradient(stops: [.init(color: Theme.claude.opacity(0.09), location: 0), .init(color: .clear, location: 0.55)],
-                                   startPoint: .topLeading, endPoint: .bottomTrailing)
-                }
+                Kit.rests
                 .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
             }
             .accessibilityElement(children: .contain)

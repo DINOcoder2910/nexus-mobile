@@ -17,6 +17,10 @@ final class MathsPrepLibrary {
     var returnTo: (workstream: String, paper: String)?
 
     static let papersFile = "study/maths/papers.yaml"
+    /// every other subject's practice tests (the bank's Tests, backend banktests.rs); Maths' tests are its practice papers' file
+    static let testsFile = "study/tests.yaml"
+    /// the tests file of a subject, for sync to send what a change wrote
+    static func testsFile(_ store: NexusStore, _ id: String) -> String { isMaths(store.snapshot.workstreams[id]?.name ?? "") ? papersFile : testsFile }
     static let drillFile = "study/maths/drill.yaml"
 
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
@@ -50,7 +54,8 @@ final class MathsPrepLibrary {
 
     /// One change through the backend, off the main thread (a long read on another thread holds the backend, and the app must not
     /// stop answering while it waits: Dec 4), then sync is told (the file it wrote), the screens read again and `done` gets the
-    /// answer (nil when it couldn't be made, with `problem` saying why).
+    /// answer (nil when it couldn't be made, with `problem` saying why). `file` "": the whole subject folder (bankBoards writes a
+    /// board beside each paper, wherever its sheets are).
     func change(_ store: NexusStore, _ id: String, _ cmd: String, _ args: [(String, JSONValue)], file: String = papersFile,
                 done: ((JSONValue?) -> Void)? = nil) {
         guard canWrite(store) else { problem = "This folder is read-only here."; done?(nil); return }
@@ -63,7 +68,7 @@ final class MathsPrepLibrary {
             }.value
             switch got {
             case .success(let v):
-                if let w = store.snapshot.workstreams[id] { store.didWrite(touched: [w.folder + "/" + file]) } else { store.didWrite() }
+                if let w = store.snapshot.workstreams[id] { store.didWrite(touched: [file.isEmpty ? w.folder : w.folder + "/" + file]) } else { store.didWrite() }
                 self.problem = nil
                 self.version += 1
                 done?(v)
@@ -72,6 +77,11 @@ final class MathsPrepLibrary {
                 done?(nil)
             }
         }
+    }
+
+    /// A JSON object of strings as a dictionary (a test's sections, its papers' titles).
+    static func strings(_ v: JSONValue?) -> [String: String] {
+        (v?.object ?? []).reduce(into: [String: String]()) { d, kv in if let x = kv.1.string { d[kv.0] = x } }
     }
 
     /// Now in milliseconds, as the laptop's screens send it.
@@ -136,10 +146,21 @@ struct MathsPrepRow: Identifiable {
     var got: Int
     var of: Int
     var marked: Int
+    /// a test's source ("Generated from past papers"), the papers its questions came from, its units and kinds (testsHome)
+    var source = "Generated from past papers"
+    var paperNames: [String] = []
+    var units: [String] = []
+    var kinds: [(kind: String, n: Int)] = []
+    var sections: [String: String] = [:]
 
     init(_ v: JSONValue) {
         id = v["id"]?.string ?? ""
         made = v["made"]?.string ?? ""
+        source = v["source"]?.string ?? "Generated from past papers"
+        paperNames = v["paperNames"]?.array?.compactMap(\.string) ?? []
+        units = v["units"]?.array?.compactMap(\.string) ?? []
+        kinds = v["kinds"]?.object?.map { (kind: $0.0, n: Int($0.1.number ?? 0)) } ?? []
+        sections = MathsPrepLibrary.strings(v["sections"])
         title = v["title"]?.string ?? "Practice paper"
         minutes = Int(v["minutes"]?.number ?? 0)
         marks = Int(v["marks"]?.number ?? 0)
@@ -154,6 +175,11 @@ struct MathsPrepRow: Identifiable {
     }
 
     var done: Bool { ended && marked >= questions }
+
+    /// "5 multiple choice, 2 Paper 2": how many of each kind, by its section's name
+    var kindWords: String {
+        kinds.map { k in "\(k.n) " + (sections[k.kind].map { $0.replacingOccurrences(of: #" \(.*\)$"#, with: "", options: .regularExpression).lowercased() } ?? (k.kind.isEmpty ? "other" : "Section \(k.kind)")) }.joined(separator: ", ")
+    }
 
     /// "not started", "clock running", "paused, 41:20 left", "3 of 12 marked", "71 of 98 · 72%"
     var state: String {
@@ -216,11 +242,24 @@ struct MathsPrepPaper {
     var got: Int
     var of: Int
     var markedCount: Int
+    /// a test's own (banktests.rs): its sections' names by kind, your instructions, the marks line on or off, where it is from
+    var sections: [String: String] = [:]
+    var instructions = ""
+    var showMarks = true
+    var source = "Generated from past papers"
+    var paperTitles: [String: String] = [:]
+    var subject = ""
 
     init(_ v: JSONValue) {
         id = v["id"]?.string ?? ""
         title = v["title"]?.string ?? "Practice paper"
         calc = v["calc"]?.string ?? ""
+        sections = MathsPrepLibrary.strings(v["sections"])
+        instructions = v["instructions"]?.string ?? ""
+        showMarks = v["showMarks"]?.bool ?? true
+        source = v["source"]?.string ?? "Generated from past papers"
+        paperTitles = MathsPrepLibrary.strings(v["paperTitles"])
+        subject = v["subject"]?.string ?? ""
         minutes = Int(v["minutes"]?.number ?? 0)
         marks = Int(v["marks"]?.number ?? 0)
         questions = v["questions"]?.array?.map(MathsPrepQuestion.init) ?? []
@@ -232,6 +271,13 @@ struct MathsPrepPaper {
         of = Int(v["of"]?.number ?? 0)
         markedCount = Int(v["markedCount"]?.number ?? 0)
     }
+
+    /// The sections in the order the questions ask them.
+    var sectionKeys: [String] { questions.reduce(into: [String]()) { if !$0.contains($1.section) { $0.append($1.section) } } }
+    /// A section's name: the test's own (its paper kind), else Maths' Section A and B.
+    func sectionName(_ s: String) -> String { sections[s] ?? (s.isEmpty ? "Questions" : "Section \(s)") }
+    /// The marks line at the top (off when the test was made without it).
+    var marksLine: String { "Total \(marks) marks in \(minutes) minutes. Each question's marks are in brackets." }
 
     /// Seconds left on the clock at `now` (below 0 once over).
     func left(at now: Date) -> Int {
@@ -272,7 +318,7 @@ struct MathsPrepRedo: Identifiable {
     }
 }
 
-/// Practice papers' home (`mathsPrepHome`).
+/// Practice papers' home (`mathsPrepHome`), or any subject's tests (`testsHome`: the list comes as `tests`).
 struct MathsPrepHomeData {
     var sl: Bool
     var today: String
@@ -286,7 +332,7 @@ struct MathsPrepHomeData {
     init(_ v: JSONValue) {
         sl = v["sl"]?.bool ?? false
         today = v["today"]?.string ?? Days.today()
-        papers = v["papers"]?.array?.map(MathsPrepRow.init) ?? []
+        papers = (v["tests"] ?? v["papers"])?.array?.map(MathsPrepRow.init) ?? []
         redo = v["redo"]?.array?.map(MathsPrepRedo.init) ?? []
         topics = v["results"]?["topics"]?.array?.map { t in
             (n: Int(t["n"]?.number ?? 0), name: t["name"]?.string ?? "", got: Int(t["got"]?.number ?? 0), of: Int(t["of"]?.number ?? 0))

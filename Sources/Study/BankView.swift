@@ -42,11 +42,17 @@ struct BankView: View {
     @State private var labelling: String?
     @State private var pOrder: String
     @State private var allPapers = false
-    /// the Practice paper sheet (Claude writes a paper on the units picked)
-    @State private var practice = false
+    /// Make a test (TestMakerView: the papers, units and so many of each kind; Claude's own new questions are its last choice),
+    /// and the test made, opened
+    @State private var making = false
+    @State private var openTest: String?
+    /// the subjects whose papers were all made boards this run (bankBoards: every paper is a board, Dec 14 2026)
+    nonisolated(unsafe) private static var boarded: Set<String> = []
     /// the paper whose first pages show (Peek)
     @State private var peek: String?
-    /// the filter sheets: the questions' and the papers'
+    /// the big filter sheets (All filters, Dec 14): the questions' and the papers'
+    @State private var bigQ = false
+    @State private var bigP = false
 
     private var lib: BankLibrary { BankLibrary.shared }
     /// Each subject's order of the questions, kept while the app runs (opening a question or a paper and coming back keeps it).
@@ -65,6 +71,10 @@ struct BankView: View {
     /// back to them, and Back goes one page at a time (Dec 2 2026); on the iPhone (and outside a screen) as pages of their own.
     private var pages: ((Screen) -> Void)? { Device.isPhone ? nil : pushPage }
     private func show(_ t: BankTarget) {
+        // a small "Opening…" sign until the question is in (BankQuestionView), and a second press meanwhile pushes nothing more
+        // (each press used to push the question again)
+        let label = (t.q.first?.isNumber == true ? "Q" : "") + t.q + " · " + BoardOpening.name(t.paper)
+        guard BoardOpening.shared.start(BoardOpening.questionKey(t.paper, t.q), label) else { return }
         if let go = pages { go(.bankQuestion(workstreamId, t.paper, t.q)) } else { open = t }
     }
     private func showPaper(_ p: String) {
@@ -146,6 +156,13 @@ struct BankView: View {
                 .navigationDestination(item: $open) { t in BankQuestionView(workstreamId: workstreamId, paper: t.paper, q: t.q) }
                 .navigationDestination(item: $openPaper) { p in BankView(workstreamId: workstreamId, paper: p) }
         }
+        .navigationDestination(item: $openTest) { key in MathsPrepPaperView(workstreamId: workstreamId, paper: key) }
+        // every paper is a board (Dec 14 2026): those without one get theirs, once a run (two small files each, no PDF read)
+        .task(id: workstreamId) {
+            guard paper == nil, !Self.boarded.contains(workstreamId), MathsPrepLibrary.shared.canWrite(store) else { return }
+            Self.boarded.insert(workstreamId)
+            MathsPrepLibrary.shared.change(store, workstreamId, "bankBoards", [], file: "")
+        }
         .alert("Question bank", isPresented: Binding(get: { lib.problem != nil }, set: { if !$0 { lib.problem = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(lib.problem ?? "") }
@@ -161,7 +178,8 @@ struct BankView: View {
     @ViewBuilder
     private func content(_ b: BankLibrary.Bank) -> some View {
         let shown = paper.map { p in b.papers.filter { $0.path == p } } ?? b.papers.filter { !$0.hidden }
-        let papers = paper == nil ? shown.filter(pf.keeps) : shown
+        let exam = BankTrees.examPapers(b)
+        let papers = paper == nil ? shown.filter { pf.keeps($0, exam: exam) } : shown
         let total = b.papers.reduce(0) { $0 + $1.questions }, sortedN = b.papers.filter(\.sorted).count
         let groups = Self.groups(rows, order, units: b.units, origins: b.origins)
         Section {
@@ -173,13 +191,22 @@ struct BankView: View {
                 Label(problem, systemImage: "exclamationmark.triangle")
                     .font(.nx(.callout)).foregroundStyle(Theme.late)
             }
-            if paper == nil && !b.units.isEmpty {
-                Button { practice = true } label: {
-                    Label("A practice paper from Claude", systemImage: "doc.badge.plus").font(.nx(.callout, .medium))
+            if !b.papers.isEmpty {
+                Button { making = true } label: {
+                    Label(paper == nil ? "Make a test" : "Make a test from this paper", systemImage: "doc.badge.plus").font(.nx(.callout, .medium))
                 }
                 .tint(Theme.accent)
-                .accessibilityIdentifier("bank-practice-paper")
-                .sheet(isPresented: $practice) { PracticePaperSheet(workstreamId: workstreamId, units: b.units) }
+                .accessibilityIdentifier("bank-make-test")
+                .sheet(isPresented: $making) {
+                    TestMakerView(workstreamId: workstreamId, start: paper.map { [$0] } ?? []) { key in openTest = key }
+                }
+                if paper == nil {
+                    // the tests made from this bank (any subject's; Maths' are its practice papers), with what's to redo
+                    NavigationLink { MathsPrepHome(workstreamId: workstreamId) } label: {
+                        Label("Tests made from these papers", systemImage: "list.bullet.rectangle").font(.nx(.callout, .medium))
+                    }
+                    .accessibilityIdentifier("bank-tests")
+                }
             }
         }
         if paper == nil {
@@ -364,7 +391,14 @@ struct BankView: View {
                 .accessibilityIdentifier("bank-papers-order")
             }
             BankFilterBar(idPrefix: "bank-pf", presets: paperPresets(b), lists: lists, all: $pf.all, match: $pf.match, added: $pf.added,
-                          addedFrom: $pf.addedFrom, addedTo: $pf.addedTo, setCount: pf.setCount) { pf = PaperFilter(find: pf.find) }
+                          addedFrom: $pf.addedFrom, addedTo: $pf.addedTo, or: $pf.or, not: $pf.not, setKeys: pf.setKeys,
+                          chips: srcChips(b, $pf.src), openAll: { bigP = true }) { pf = PaperFilter(find: pf.find) }
+                .sheet(isPresented: $bigP) {
+                    BankAllFilters(title: "All filters: papers", countText: Self.plural(matched, "paper"), idPrefix: "bank-pfm", presets: paperPresets(b),
+                                   sections: paperSections(b), all: $pf.all, or: $pf.or, match: $pf.match, not: $pf.not,
+                                   addedWords: pf.addedFrom.isEmpty && pf.addedTo.isEmpty ? "" : BankAdded.words(pf.added, from: pf.addedFrom, to: pf.addedTo),
+                                   clearAdded: { pf.added = ""; pf.addedFrom = ""; pf.addedTo = "" }, setKeys: pf.setKeys) { pf = PaperFilter(find: pf.find) }
+                }
             let picked = b.origins.first { $0.key == pf.origin }
             Text((picked.map { "\($0.label): \($0.hint). " } ?? "") + (pf.any ? "\(Self.plural(matched, "paper")) of \(all). " : "")
                  + "Where a paper is from is read off its folder and name; if one is wrong, set it on the laptop with the paper's tag button.")
@@ -421,6 +455,22 @@ struct BankView: View {
             .tint(Theme.accent)
             .accessibilityLabel("Sort all \(todo.count) papers not sorted yet")
             .accessibilityIdentifier("bank-sort-all")
+        }
+        if lib.sortingAll == nil && lib.canLinkRepeats(store) {
+            if let l = lib.linking {
+                Text(l).font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(1)
+                    .accessibilityIdentifier("bank-link-repeats-progress")
+            } else {
+                Button { lib.linkRepeats(store, workstreamId) } label: {
+                    Label("Link repeats", systemImage: "link").lineLimit(1)
+                }
+                .font(.nx(.callout))
+                .buttonStyle(.bordered)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Link repeats")
+                .accessibilityAddTraits(.isButton)
+                .accessibilityIdentifier("bank-link-repeats")
+            }
         }
     }
 
@@ -606,10 +656,75 @@ struct BankView: View {
                 if paper == nil { sortAllButton(b) }
             }
             BankFilterBar(idPrefix: "bank-f", presets: questionPresets(), lists: questionLists(b), all: $filter.all, match: $filter.match,
-                          added: $filter.added, addedFrom: $filter.addedFrom, addedTo: $filter.addedTo, setCount: filter.setCount) {
+                          added: $filter.added, addedFrom: $filter.addedFrom, addedTo: $filter.addedTo, or: $filter.or, not: $filter.not, setKeys: filter.setKeys,
+                          chips: srcChips(b, $filter.src) + marksChips(), openAll: { bigQ = true }) {
                 filter = BankFilter(find: filter.find)
             }
+            .sheet(isPresented: $bigQ) {
+                BankAllFilters(title: "All filters: questions", countText: Self.plural(rows.count, "question"), idPrefix: "bank-fm", presets: questionPresets(),
+                               sections: questionSections(b), all: $filter.all, or: $filter.or, match: $filter.match, not: $filter.not,
+                               addedWords: filter.addedFrom.isEmpty && filter.addedTo.isEmpty ? "" : BankAdded.words(filter.added, from: filter.addedFrom, to: filter.addedTo),
+                               clearAdded: { filter.added = ""; filter.addedFrom = ""; filter.addedTo = "" }, setKeys: filter.setKeys) {
+                    filter = BankFilter(find: filter.find)
+                }
+            }
         }
+    }
+
+    /// a chip for each single paper or exam paper picked in All filters (the Source pill shows the places)
+    private func srcChips(_ b: BankLibrary.Bank, _ src: Binding<String>) -> [BankBarChip] {
+        src.wrappedValue.split(separator: "|").map(String.init).map { x in
+            BankBarChip(id: "src-\(x.hashValue)", label: BankTrees.srcWords(b, x)) { src.wrappedValue = BankTrees.flip(src.wrappedValue, x) }
+        }
+    }
+    private func marksChips() -> [BankBarChip] {
+        filter.marks.isEmpty ? [] : [BankBarChip(id: "marks", label: filter.marks.replacingOccurrences(of: "-", with: "–").replacingOccurrences(of: "|", with: ", ") + " marks") { filter.marks = "" }]
+    }
+
+    /// Source in the big sheet: the places (the pill's) and single papers and exam papers, as one list
+    private func srcBinding(_ origin: Binding<String>, _ src: Binding<String>) -> Binding<String> {
+        Binding(get: { BankTrees.srcValue(origin.wrappedValue, src.wrappedValue) },
+                set: { v in let x = BankTrees.fromSrc(v); origin.wrappedValue = x.origin; src.wrappedValue = x.src })
+    }
+    private static let srcHint = "Where its paper is from. Open a place to pick a folder (a tutor's, a topic's), one paper, or one exam paper such as May 2025 TZ1 HL Paper 1B."
+
+    /// The questions' filters in All filters, each a list you open down where it has one.
+    private func questionSections(_ b: BankLibrary.Bank) -> [BankMenuSection] {
+        let src = srcBinding($filter.origin, $filter.src)
+        var out = [
+            BankMenuSection(key: "origin", title: "Source", nodes: BankTrees.source(b), value: src, hint: Self.srcHint,
+                            words: src.wrappedValue.split(separator: "|").map { x in x.hasPrefix("o:") ? b.origins.first { "o:\($0.key)" == x }?.label ?? String(x) : BankTrees.srcWords(b, String(x)) }.joined(separator: ", ")),
+            BankMenuSection(key: "unit", title: "Unit", nodes: BankTrees.units(b), value: $filter.unit, anyAll: true, hint: "Open a theme to pick its subtopics one by one, or tick the theme for all of them.",
+                            words: filter.unit.replacingOccurrences(of: "|", with: ", ")),
+            BankMenuSection(key: "marks", title: "Marks", nodes: BankTrees.marks, value: $filter.marks, words: filter.marks.replacingOccurrences(of: "|", with: ", ")),
+            BankMenuSection(key: "mark", title: "Marked", nodes: BankTrees.flat(Self.anyless(Self.markOptions)), value: $filter.mark),
+            BankMenuSection(key: "paperNo", title: "Paper", nodes: BankTrees.papers(b.paperNos), value: $filter.paperNo),
+            BankMenuSection(key: "type", title: "Type", nodes: BankTrees.flat(Self.anyless(Self.typeOptions(b))), value: $filter.type),
+            BankMenuSection(key: "command", title: "Command term", nodes: BankTrees.commands(b.commands), value: $filter.command),
+            BankMenuSection(key: "difficulty", title: "Difficulty", nodes: BankTrees.flat(Self.anyless(Self.difficultyOptions)), value: $filter.difficulty),
+            BankMenuSection(key: "level", title: "Level", nodes: BankTrees.flat(Self.anyless(Self.levelOptions)), value: $filter.level),
+            BankMenuSection(key: "written", title: "Written", nodes: BankTrees.flat(Self.anyless(Self.writtenOptions)), value: $filter.written),
+            BankMenuSection(key: "pace", title: "Timed", nodes: BankTrees.flat(Self.paceOptions), value: $filter.pace),
+            BankMenuSection(key: "worked", title: "Worked example", nodes: [BankTreeNode(id: "yes", label: "Worked examples"), BankTreeNode(id: "no", label: "Not worked examples")], value: $filter.worked),
+        ]
+        if b.subject == "maths" {
+            out.append(BankMenuSection(key: "gdc", title: "Calculator", nodes: [BankTreeNode(id: "C", label: "Calculator"), BankTreeNode(id: "N", label: "No calculator")], value: $filter.gdc))
+        }
+        return out.filter { !$0.nodes.isEmpty }
+    }
+
+    /// The papers' filters in All filters.
+    private func paperSections(_ b: BankLibrary.Bank) -> [BankMenuSection] {
+        let src = srcBinding($pf.origin, $pf.src)
+        return [
+            BankMenuSection(key: "origin", title: "Source", nodes: BankTrees.source(b), value: src, hint: Self.srcHint,
+                            words: src.wrappedValue.split(separator: "|").map { x in x.hasPrefix("o:") ? b.origins.first { "o:\($0.key)" == x }?.label ?? String(x) : BankTrees.srcWords(b, String(x)) }.joined(separator: ", ")),
+            BankMenuSection(key: "kind", title: "What it is", nodes: b.kinds.map { BankTreeNode(id: $0.key, label: $0.label, n: $0.n) }, value: $pf.kind),
+            BankMenuSection(key: "unit", title: "Unit", nodes: BankTrees.units(b), value: $pf.unit, anyAll: true, words: pf.unit.replacingOccurrences(of: "|", with: ", ")),
+            BankMenuSection(key: "level", title: "Level", nodes: BankTrees.flat(Self.anyless(Self.levelOptions)), value: $pf.level),
+            BankMenuSection(key: "ms", title: "Markscheme", nodes: BankTrees.flat(Self.anyless(Self.msOptions)), value: $pf.ms),
+            BankMenuSection(key: "era", title: "Syllabus", nodes: BankTrees.flat(Self.anyless(Self.eraOptions)), value: $pf.era),
+        ].filter { !$0.nodes.isEmpty }
     }
 
     /// The questions' pick lists, in the order he reaches for them: unit and how it went first, then what kind of question.

@@ -155,6 +155,22 @@ final class TimeTracker {
         if FocusMode.counts(goal: goal) { FocusMode.runShortcut(on: true) }
     }
 
+    /// Resume on a session: its task, or its subject and words, timed again from now (a new session on the same thing, so its
+    /// time adds up), as the laptop's `timeContinue {device, task, start}`. A session on a task that is gone can't be resumed.
+    func resume(_ e: TimeLog.Entry, store: NexusStore) {
+        if let t = store.task(e.task) { start(t, store: store); return }
+        guard e.task.hasPrefix(Self.study) else { return }
+        let subject = String(e.task.dropFirst(Self.study.count))
+        start(title: e.title, goal: nil, subject: subject.isEmpty ? nil : subject, store: store)
+    }
+
+    /// Resume is offered on a stopped session whose task (or subject words) can be timed, and not while that same thing runs.
+    func canResume(_ e: TimeLog.Entry, store: NexusStore) -> Bool {
+        let onTask = store.task(e.task) != nil
+        guard !e.running, onTask || e.task.hasPrefix(Self.study) else { return false }
+        return !running.contains { $0.task == e.task && (onTask || $0.title == e.title) }
+    }
+
     /// Stops every timer that runs (Undo on the bar: it runs on).
     func stop(store: NexusStore) {
         let list = running

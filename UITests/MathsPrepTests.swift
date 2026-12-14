@@ -1,4 +1,4 @@
-// covers: Sources/Study/Maths/**, Sources/Study/StudyPage.swift, Sources/Common/RunningNow.swift, Sources/Study/BookletPane.swift, Sources/Study/BankQuestionView.swift, NC/SharedBackend.swift
+// covers: Sources/Study/Maths/**, Sources/Study/Tests/**, Sources/Study/StudyPage.swift, Sources/Common/RunningNow.swift, Sources/Study/BookletPane.swift, Sources/Study/BankQuestionView.swift, NC/SharedBackend.swift
 import XCTest
 
 /// Maths' practice papers and the no-calculator drill on the iPad (Dec 2 2026), as on the laptop: Study › Practice papers for Math AA
@@ -99,9 +99,12 @@ final class MathsPrepTests: XCTestCase {
         app.collectionViews.firstMatch.swipeDown(velocity: .fast)
         sleep(1)
 
-        // make a full paper with no calculator: what it holds, then the clock
-        tap("mp-len-full", "no Full paper")
-        tap("mp-make-go", "no Make the paper")
+        // make a test: Paper 1 (no calculator) questions, as many as are free (up to five), then the clock
+        tap("mp-make", "no Make a test")
+        XCTAssertTrue(el("tm-make").waitForExistence(timeout: 10), "the Make a test sheet didn't open")
+        XCTAssertTrue(el("tm-kind-1").waitForExistence(timeout: 10), "Make a test has no Paper 1 (no calculator) count")
+        shot("pad-maths-test-maker")
+        el("tm-make").tap()
         XCTAssertTrue(el("mp-start").waitForExistence(timeout: 10), "the new paper didn't open at its start")
         sleep(1)
         shot("pad-maths-paper-intro")

@@ -118,7 +118,21 @@ class TimeTrackingTests: XCTestCase {
             session.tap()
             sleep(1)
             shot("time-6-session")
+            if app.buttons["Cancel"].firstMatch.exists { app.buttons["Cancel"].firstMatch.tap(); sleep(1) }
         }
+
+        // Resume on a session of the day: the Redox worksheet (stopped when Q1–5 started) is timed again, a new session on it;
+        // Resume leaves the sessions of what now runs and comes onto Q1–5's
+        let resume = app.buttons["Resume Redox worksheet"].firstMatch
+        var down = 0
+        while !(resume.exists && resume.isHittable) && down < 5 { app.swipeUp(velocity: .slow); sleep(1); down += 1 }
+        XCTAssertTrue(resume.isHittable, "no Resume on the stopped Redox session")
+        shot("time-7-resume")
+        if resume.isHittable { resume.tap() }
+        sleep(2)
+        XCTAssertFalse(app.buttons["Resume Redox worksheet"].firstMatch.exists, "Resume still offered on what now runs")
+        XCTAssertTrue(app.buttons["Resume Q1–5"].firstMatch.waitForExistence(timeout: 5), "Q1–5 stopped, so it can be resumed")
+        shot("time-8-resumed")
     }
 
     /// A focus: the running timer made a 25-minute focus (a countdown), the Focus setup page, then Stop and what was done.

@@ -1087,6 +1087,22 @@
    "ipadAt": "Sources/Screens/FilesView.swift"
   },
   {
+   "id": "files-zip",
+   "name": "Zip files open like folders",
+   "area": "Files and notes",
+   "guide": "Files and notes",
+   "what": "A .zip shows what is inside (folders, files, sizes) without unpacking; Unpack here makes it a folder beside it with Undo, and a double-click on a file in it unpacks and opens that file.",
+   "where": "Click a .zip in Files",
+   "try": "Open a zip of past papers in Files and double-click a paper inside it.",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "added": "2026-12-14",
+   "ipadAt": "Sources/Screens/FilesView.swift"
+  },
+  {
    "id": "files-notes-code",
    "name": "Notes and code colours",
    "area": "Files and notes",
@@ -3696,6 +3712,22 @@
    "ipadAt": "Sources/Study/BankView.swift"
   },
   {
+   "id": "study-bank-all-filters",
+   "name": "Bank All filters: single papers, except, And / Or",
+   "area": "Study",
+   "guide": "Study",
+   "what": "Every question bank filter in one window, each opening down: Source to a tutor's folder, one paper or one exam paper (May 2025 TZ1 HL Paper 1B), Unit to subtopics, Marks to single numbers; Select all, All except these, and And or Or for each filter.",
+   "where": "Question bank, All filters (beside More filters on Questions, beside Filter on Papers); the list button beside Source and Unit; iPad and iPhone: All filters beside the pills",
+   "try": "Open All filters, open Source to one exam paper and tick it, then on Marks tick 1-2 and switch to All except these.",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "added": "2026-12-14",
+   "ipadAt": "Sources/Study/BankAllFilters.swift"
+  },
+  {
    "id": "study-make-cards-didnt-know",
    "name": "Make cards of it",
    "area": "Study",
@@ -4358,6 +4390,151 @@
     "laptop"
    ],
    "added": "2026-12-08",
+   "open": {
+    "kind": "web"
+   }
+  },
+  {
+   "id": "browser-best-dec11",
+   "name": "Browser: answers, bangs, previews, folders, hide the bars",
+   "area": "Web and the browser",
+   "guide": "Web and the browser",
+   "what": "The address bar answers sums, conversions and the time somewhere; !bangs and your own search engines search any site; HTTPS-only and ask-where-to-save; a whole-page screenshot and a QR code of the page. The Nexus Browser shows tab previews, folders inside folders, Clear with Undo, copy a space's tabs as links, a muted site stays muted and Hide the bars (Ctrl Shift B) gives the page the whole window. Ctrl Tab's switcher works in Nexus's own tabs too.",
+   "where": "A Web tab's address bar and ⋯ › This page…; Settings › Browser; the Nexus Browser's side bar and a tab's right-click",
+   "try": "Type 5 km in miles in the address bar, then open the Nexus Browser and press Ctrl Shift B.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-11",
+   "open": {
+    "kind": "web"
+   }
+  },
+  {
+   "id": "browser-spaces-dec11",
+   "name": "Browser: spaces you arrange, YouTube in any tab, the textbook",
+   "area": "Web and the browser",
+   "guide": "Web and the browser",
+   "what": "Rename, recolour, reorder and hide the browser's spaces, add a project (Money ideas, the robot) or a space of your own, or tell Claude how to arrange them. A YouTube video in any Web tab has the Video pane beside it (transcript, chapters, Snap to a board), so YouTube is no longer a separate screen. Economics' space has a Textbook button that opens any chapter from your coursebook PDFs.",
+   "where": "The space menu's Edit spaces…, the tab list's pencil, Settings › Browser › Spaces; a YouTube video in a Web tab",
+   "try": "Open the Nexus Browser, pick Edit spaces… from the space menu and add Money ideas.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-11",
+   "open": {
+    "kind": "web"
+   }
+  },
+  {
+   "id": "browser-claude-drives",
+   "name": "Claude uses web pages for you",
+   "area": "Web and the browser",
+   "guide": "Web and the browser",
+   "what": "Ask Claude to do something on the page you have open (fill a form, find a file on Schoology) or to sort and close your Web tabs: it clicks, types and scrolls itself, showing each step, asks on a card before anything that sends, buys, posts or deletes, and never types a password.",
+   "where": "A Web tab's Ask Claude › Do something on this page… or Sort or close my tabs…",
+   "try": "Open a page with a search box, pick Ask Claude › Do something on this page… and ask it to search for equilibrium.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-12",
+   "open": {
+    "kind": "web"
+   }
+  },
+  {
+   "id": "browser-later-today-brain",
+   "name": "Browser: tabs back later on Today, Read later in the Brain, downloads to the iPad",
+   "area": "Web and the browser",
+   "guide": "Web and the browser",
+   "what": "Tabs you put off with Bring back later show on Today when they come back today (open one there). Pages you keep with Read later are links in your Brain under a Read later filter. A download can be sent to your iPad and iPhone from the downloads menu.",
+   "where": "Today › Also up next; Brain › Read later; a Web tab's downloads button",
+   "try": "In the Nexus Browser, right-click a tab › Bring back later… › In an hour, then look at Today.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-12",
+   "open": {
+    "kind": "place",
+    "place": "today"
+   }
+  },
+  {
+   "id": "browser-round6-dec12",
+   "name": "Browser: link rules, password checkup, one media control, search what pages said",
+   "area": "Web and the browser",
+   "guide": "Web and the browser",
+   "what": "A site you pick always opens in its space. Passwords makes strong ones and checks yours for weak, reused and leaked ones. Everything playing has one pause/play list in the side bar. History finds pages by what they said.",
+   "where": "A tab's right-click in the Nexus Browser; Passwords (Ctrl H › Passwords); the side bar's foot; History's search",
+   "try": "Open Passwords and press Checkup.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-12",
+   "open": {
+    "kind": "web"
+   }
+  },
+  {
+   "id": "browser-look-dec12",
+   "name": "Browser: suggestions with site icons, a tidier Passwords page, pop-ups that close",
+   "area": "Web and the browser",
+   "guide": "Web and the browser",
+   "what": "As you type in the address bar or Ctrl T, each suggestion shows its site's icon, one row per page and a clean address. Passwords are grouped by site or by account, with Add a Google account. Sign-in pop-ups close when they're done.",
+   "where": "The address bar and Ctrl T; the browser's Passwords page",
+   "try": "In the Browser window, type a few letters of a site you've visited.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-12",
+   "open": {
+    "kind": "web"
+   }
+  },
+  {
+   "id": "browser-round9-dec12",
+   "name": "Browser: alt account tabs, send a tab to your iPad, your iPad's tabs on the start page",
+   "area": "Web and the browser",
+   "guide": "Web and the browser",
+   "what": "Open a page or a new tab in your alt account, kept apart from your own sign-ins. Send the page you're on to your iPad or iPhone from ⋯, and a new tab's start page shows what's open on your iPad and anything it sent you.",
+   "where": "⋯ › This page… on a Web tab; the Nexus Browser's tab menu; a new tab's start page",
+   "try": "On a Web tab, ⋯ › This page… › Send to your iPad.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-12",
+   "open": {
+    "kind": "web"
+   }
+  },
+  {
+   "id": "browser-round8-dec12",
+   "name": "Browser: mouse gestures, extensions only on the sites you pick",
+   "area": "Web and the browser",
+   "guide": "Web and the browser",
+   "what": "Hold the right button and draw on a page to go back, forward, reload, open or close a tab. Each extension can be limited to the sites you name.",
+   "where": "Any page in a Web tab; Settings › Browser",
+   "try": "On a page, hold the right button and draw left.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-12",
+   "open": {
+    "kind": "web"
+   }
+  },
+  {
+   "id": "browser-round7-dec12",
+   "name": "Browser: change any shortcut, hide a part of a site, translate in place",
+   "area": "Web and the browser",
+   "guide": "Web and the browser",
+   "what": "Move any of the browser's keys to the ones you want. Point at a part of a page (a cookie wall, a banner) to hide it on that site for good. Translate a page where it is, to English or another language.",
+   "where": "Keyboard shortcuts (Ctrl /); ⋯ › This page… on any page",
+   "try": "Press Ctrl /, then Change beside History.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-12",
    "open": {
     "kind": "web"
    }

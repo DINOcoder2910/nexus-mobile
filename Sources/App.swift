@@ -560,7 +560,8 @@ struct RootView: View {
                     .animation(.snappy, value: store.toast == nil)
             }
         }
-        .overlay(alignment: .bottom) { UndoBar().animation(.snappy, value: store.toast) }
+        // (the "Opening…" sign at the top, OpeningSign.swift, rides in the same overlay: no new modifier in this long chain)
+        .overlay(alignment: .bottom) { ZStack(alignment: .bottom) { OpeningSign(); UndoBar().animation(.snappy, value: store.toast) } }
         // what a page in the path opens (PagePushes): an observed value read in the detail column didn't wake RootView (Dec 2)
         .onReceive(NotificationCenter.default.publisher(for: PagePushes.name)) { n in
             if let s = n.userInfo?["screen"] as? Screen { openOnTop(s) }
@@ -1031,7 +1032,8 @@ struct RootView: View {
                 .animation(.snappy, value: recording)
             }
         }
-        .overlay(alignment: .bottom) { UndoBar().animation(.snappy, value: store.toast) }
+        // (the "Opening…" sign at the top, OpeningSign.swift, rides in the same overlay: no new modifier in this long chain)
+        .overlay(alignment: .bottom) { ZStack(alignment: .bottom) { OpeningSign(); UndoBar().animation(.snappy, value: store.toast) } }
     }
 
     /// A tab's first screen (for app feedback's screen name).
