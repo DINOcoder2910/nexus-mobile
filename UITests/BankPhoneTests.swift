@@ -127,7 +127,11 @@ final class BankPhoneTests: XCTestCase {
         tap("bank-f-all", "no All filters on the iPhone")
         XCTAssertTrue(el("bank-fm-show").waitForExistence(timeout: 5), "All filters has no Show button")
         shot("phone-bank-all-filters")
-        tap("bank-fm-done", "All filters has no Done")
+        // (pressed straight: `tap` scrolls the list behind until the element sits below the top bar, and those swipes can pull the
+        // sheet down; Done lives in the sheet's own bar)
+        let fmDone = el("bank-fm-done")
+        XCTAssertTrue(fmDone.waitForExistence(timeout: 8), "All filters has no Done")
+        fmDone.tap()
         sleep(1)
         tap("bank-f-clear", "no Clear beside the questions' filters")
         sleep(1)
