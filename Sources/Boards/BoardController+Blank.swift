@@ -51,17 +51,18 @@ extension BoardController {
         return id
     }
 
-    /// Hide writing / Show writing, once the board has a blank.
-    func blankBarButtons() -> [UIButton] {
+    /// Hide writing / Show writing, once the board has a blank: in the Board menu (⋯), not the bar, so an 11-inch iPad's bar
+    /// keeps its zoom pill and Board menu (Dec 13: a bar button there pushed them off, PdfZoomTests in iPad train 14+15).
+    func blankMenuItems() -> [UIMenuElement] {
         guard content.items.contains(where: \.isBlank) else { return [] }
-        let hidden = blankHidden
-        let b = extraButton(hidden ? "eye" : "eye.slash", hidden ? "Show writing" : "Hide writing", tinted: hidden) { [weak self] in
+        let hidden: Bool = blankHidden
+        let a = UIAction(title: hidden ? "Show writing" : "Hide writing", subtitle: "What is written on this board's blanks",
+                         image: UIImage(systemName: hidden ? "eye" : "eye.slash")) { [weak self] _ in
             guard let self else { return }
             self.setBlankHidden(!self.blankHidden)
         }
-        b.accessibilityIdentifier = "board-blank-writing"
-        b.toolTip = "Hide or show what is written on this board's blanks"
-        return [b]
+        a.accessibilityIdentifier = "board-blank-writing"
+        return [a]
     }
 
     /// While hidden, a cover over each blank, above the ink (in the world over the canvas, drawing units).

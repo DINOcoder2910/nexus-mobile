@@ -99,14 +99,21 @@ final class PdfZoomTests: XCTestCase {
         let win = app.windows.firstMatch
         let from = win.coordinate(withNormalizedOffset: CGVector(dx: 0.40, dy: 0.35))
         from.press(forDuration: 0.1, thenDragTo: win.coordinate(withNormalizedOffset: CGVector(dx: 0.60, dy: 0.45)), withVelocity: XCUIGestureVelocity(300), thenHoldForDuration: 0.1)
-        let hide = app.buttons["board-blank-writing"].firstMatch
-        XCTAssertTrue(hide.waitForExistence(timeout: 10), "no Hide writing once the board has a blank")
+        // Hide writing / Show writing: in the Board menu once the board has a blank (the bar stays as it was)
+        func menu() { let m = app.buttons["Board menu"].firstMatch; XCTAssertTrue(m.waitForExistence(timeout: 10), "no Board menu with a blank on the board"); m.tap() }
+        func toggle() {
+            menu()
+            let t = app.descendants(matching: .any)["board-blank-writing"].firstMatch
+            XCTAssertTrue(t.waitForExistence(timeout: 10), "the Board menu has no Hide writing once the board has a blank")
+            t.tap()
+            sleep(1)
+        }
+        sleep(1)
         shot("board-blank")
-        hide.tap()
+        toggle()
         XCTAssertTrue(app.descendants(matching: .any)["blank-cover"].firstMatch.waitForExistence(timeout: 5), "Hide writing puts a cover over the blank")
         shot("board-blank-hidden")
-        app.buttons["board-blank-writing"].firstMatch.tap()
-        sleep(1)
+        toggle()
         XCTAssertFalse(app.descendants(matching: .any)["blank-cover"].firstMatch.exists, "Show writing takes the cover away")
         // touch and hold the blank: Duplicate (as the laptop's Ctrl+D) makes a second one beside it
         win.coordinate(withNormalizedOffset: CGVector(dx: 0.50, dy: 0.40)).press(forDuration: 1.2)
@@ -115,10 +122,12 @@ final class PdfZoomTests: XCTestCase {
         dup.tap()
         sleep(1)
         shot("board-duplicate")
-        app.buttons["board-blank-writing"].firstMatch.tap()
-        sleep(1)
+        toggle()
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "blank-cover").count, 2, "Duplicate made a second blank")
-        app.buttons["board-blank-writing"].firstMatch.tap()
+        toggle()
+        // the PDF board is shared with the next tests on this simulator: Undo both blanks away
+        let undo = app.buttons["Undo"].firstMatch
+        for _ in 0..<2 where undo.waitForExistence(timeout: 3) { undo.tap(); sleep(1) }
     }
 
     /// Invert PDF pages on a dark board, as on the laptop (Dec 13 toolbar parity).
