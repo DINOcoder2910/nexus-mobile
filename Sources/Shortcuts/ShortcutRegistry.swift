@@ -44,6 +44,7 @@ enum ShortcutRegistry {
         key("app.someday", "Go to Someday", "Go to", ["Cmd+6"]),
         key("app.settings", "Open Settings", "Go to", ["Cmd+,"]),
         key("app.sidebar", "Show or hide the sidebar", "Go to", ["Cmd+Ctrl+S"]),
+        key("app.drawer", "Show or hide the drawer: Now, Today and Up next from the left edge", "Go to", ["Cmd+\\"]),
 
         key("app.goAnywhere", "Go anywhere: places, boards, tasks, a day; capture or ask Claude", "Add and find", ["Cmd+K"]),
         key("app.newTask", "New task", "Add and find", ["Cmd+N"]),
