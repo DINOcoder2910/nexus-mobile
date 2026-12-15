@@ -67,8 +67,9 @@ final class NexusTabsTests: XCTestCase {
         XCTAssertTrue(el("browser-star").waitForExistence(timeout: 10), "the pinned site didn't open in the tab")
         shot("tabs-web")
 
+        // + puts the new tab right after the current one, so Tasks is tab-2 now
         // Tasks beside the web page (the tab's hold menu), then on its own again
-        el("tab-1").press(forDuration: 1.2)
+        el("tab-2").press(forDuration: 1.2)
         let beside = app.buttons["Show beside this tab"].firstMatch
         XCTAssertTrue(beside.waitForExistence(timeout: 5), "no Show beside this tab on a tab's hold menu")
         beside.tap()
@@ -86,8 +87,8 @@ final class NexusTabsTests: XCTestCase {
         el("tabs-unfold").tap()
         XCTAssertTrue(el("tab-0").waitForExistence(timeout: 5), "the row didn't come back")
 
-        // ✕ closes the web tab: the tab before it shows
-        el("tab-2-close").tap()
+        // ✕ closes the web tab (tab-1): the tab after it shows
+        el("tab-1-close").tap()
         XCTAssertTrue(el("tab-2").waitForNonExistence(timeout: 5), "the web tab didn't close")
         XCTAssertTrue(el("tasks-find").waitForExistence(timeout: 10), "closing didn't show the tab beside it")
         shot("tabs-closed")
