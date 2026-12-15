@@ -178,6 +178,8 @@ extension GoAnywherePadTests {
         sleep(1)
         XCTAssertTrue(app.buttons["go-fx-task"].firstMatch.waitForExistence(timeout: 5), "no Add the task in Capture")
         XCTAssertTrue(app.buttons["go-fx-idea"].firstMatch.exists, "no Add to Ideas in Capture")
+        // (Dec 15) the line's day and length lit under the field as it is typed, the capture box's reading
+        XCTAssertTrue(app.descendants(matching: .any)["go-lit"].firstMatch.waitForExistence(timeout: 5), "the line's day and length aren't lit")
         shot("fx-capture")
         pick("go-fx-task", "Add the task")
 
@@ -203,6 +205,29 @@ extension GoAnywherePadTests {
         XCTAssertTrue(field.exists, "the box closed after a tick")
         XCTAssertEqual(app.buttons.matching(identifier: "go-fx-tick").count, n - 1, "the ticked task is still on the list")
         shot("fx-today-ticked")
+
+        // Capture's Claude chip (Dec 15, as the laptop's Alt+Space): "claude" at the end of the line, then its chip (Tab with a
+        // keyboard). Only its words go to Claude, after the task the line makes; nothing is sent here (tests never call Claude)
+        app.buttons["go-feature"].firstMatch.tap() // out of Today
+        sleep(1)
+        into("capture")
+        field.typeText("physics summie tomorrow claude")
+        let offer = app.buttons["go-claude-tab"].firstMatch
+        XCTAssertTrue(offer.waitForExistence(timeout: 5), "no Claude chip offered after “claude”")
+        offer.tap()
+        let words = app.textFields["go-claude-field"].firstMatch
+        XCTAssertTrue(words.waitForExistence(timeout: 5), "no field for Claude's words")
+        XCTAssertEqual(field.value as? String, "physics summie tomorrow", "the word claude stayed in the line")
+        words.tap()
+        words.typeText("add a subtask check doppler effect with Khan Academy links")
+        sleep(1)
+        let task = app.buttons["go-fx-task"].firstMatch
+        XCTAssertTrue(task.waitForExistence(timeout: 5) && task.label.contains("then Claude"), "the task row doesn't say Claude comes after: " + task.label)
+        XCTAssertTrue(app.descendants(matching: .any)["go-lit"].firstMatch.exists, "the line isn't lit with the chip")
+        shot("fx-capture-claude")
+        XCTAssertTrue(app.buttons["go-claude-chip"].firstMatch.exists, "no Claude chip")
+        app.buttons["go-claude-chip"].firstMatch.tap()
+        XCTAssertFalse(words.waitForExistence(timeout: 2), "a tap on the chip doesn't take it off")
     }
 }
 

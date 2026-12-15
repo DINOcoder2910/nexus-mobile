@@ -91,6 +91,37 @@ class HabitsPadTests: XCTestCase {
         shot("sleep")
     }
 
+    /// The Claude field (Dec 15, the laptop's): "claude" at the end of the line, then its chip (or Tab), opens a field for Claude;
+    /// only the line is sorted, and Claude gets those words with the task it made
+    func testCaptureClaudeField() {
+        if phone {
+            let add = app.buttons["phone-add"].firstMatch
+            XCTAssertTrue(add.waitForExistence(timeout: 8), "no + on Today")
+            add.tap()
+        } else {
+            go("capture", "go-new-task")
+        }
+        let words = el("capture-field")
+        XCTAssertTrue(words.waitForExistence(timeout: 8), "the Capture box didn't open")
+        words.tap()
+        words.typeText("physics summie tomo claude")
+        let chip = app.buttons["capture-claude-tab"].firstMatch
+        XCTAssertTrue(chip.waitForExistence(timeout: 5), "“claude” at the end doesn't offer the Claude field")
+        chip.tap()
+        let ask = el("capture-ask-field")
+        XCTAssertTrue(ask.waitForExistence(timeout: 5), "no Claude field")
+        XCTAssertFalse(((words.value as? String) ?? "").lowercased().contains("claude"), "the word stayed in the line")
+        ask.tap()
+        ask.typeText("add a subtask check doppler effect with Khan Academy links")
+        shot("capture-claude-field")
+        app.buttons["Add it"].firstMatch.tap()
+        let task = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Task: ")).firstMatch
+        XCTAssertTrue(task.waitForExistence(timeout: 15), "the line wasn't sorted into a task")
+        let told = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "check doppler effect")).firstMatch
+        XCTAssertTrue(told.waitForExistence(timeout: 10), "Claude wasn't given the words")
+        shot("capture-claude-sent")
+    }
+
     func testCaptureAnythingSortsAndUndoes() {
         // one Capture box (Dec 10 2026): the iPhone's + opens it; on the iPad, Go anywhere's Capture
         if phone {
