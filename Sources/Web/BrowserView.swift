@@ -32,6 +32,12 @@ final class BrowserModel {
         let w = WKWebView(frame: .zero, configuration: config)
         w.allowsBackForwardNavigationGestures = true
         w.isInspectable = Self.test
+        // (Dec 15 2026) ⌘F and ⋯ › Find on page: the system's own find bar
+        w.isFindInteractionEnabled = true
+        // pull the page down to reload it, as Safari does
+        let pull = UIRefreshControl()
+        pull.addAction(UIAction { [weak w, weak pull] _ in w?.reload(); pull?.endRefreshing() }, for: .valueChanged)
+        w.scrollView.refreshControl = pull
         obs = [
             w.observe(\.url, options: [.new]) { w, _ in MainActor.assumeIsolated { BrowserModel.shared.address = w.url?.absoluteString ?? "" } },
             w.observe(\.title, options: [.new]) { w, _ in MainActor.assumeIsolated { BrowserModel.shared.title = w.title ?? "" } },
@@ -116,6 +122,7 @@ private struct BrowserWeb: UIViewRepresentable {
 
 struct BrowserView: View {
     @Environment(NexusStore.self) private var store
+    @Environment(\.horizontalSizeClass) private var size
     @State private var model = BrowserModel.shared
     @State private var lists = BrowserLists()
     @State private var typed = ""
@@ -125,6 +132,11 @@ struct BrowserView: View {
     /// browser round 9: the laptop's open tabs and pages sent here (devices/<slug>.device), read when the folder changes
     @State private var away = AwayTabs()
     @State private var allAway = false
+    /// (Dec 15 2026) laptop tabs closed from here: gone from the lists at once, until the laptop's own list comes back without them
+    @State private var closing: Set<String> = []
+    @State private var laptopList = false
+    /// what the last close said, in the list itself (the toast sits behind the popover)
+    @State private var closedNote: String?
     /// the coursebook's chapters in the space's class (EconBooks: Economics), and the chapter PDF opened from Textbook
     @State private var textbook: [EconBooks.Chapter] = []
     @State private var pdf: PdfOpen?
@@ -193,7 +205,9 @@ struct BrowserView: View {
         lists = BrowserLists.read(store.folder)
         if model.space == nil { model.space = nowSpace ?? spaces.first ?? "" }
         let link = DeviceLinkService.shared
-        away = AwayTabs(laptop: link.laptop(), sent: link.sentHere())
+        let next = AwayTabs(laptop: link.laptop(), sent: link.sentHere())
+        if next.laptop?.tabsAt != away.laptop?.tabsAt { closing = [] }
+        away = next
         // a page sent here in the last ten minutes opens once, saying where it came from
         if let s = link.takeFreshSend() {
             open(s.send.url)
@@ -236,6 +250,8 @@ struct BrowserView: View {
                 .disabled(!model.canForward).accessibilityLabel("Forward")
             Button { model.showStart.toggle() } label: { Image(systemName: model.showStart ? "square.grid.2x2.fill" : "square.grid.2x2") }
                 .disabled(model.address.isEmpty).accessibilityLabel("Start page").accessibilityIdentifier("browser-start")
+            // (on the iPhone only beside the start page: the address needs the room while a page is open)
+            if !laptopTabs.isEmpty && (size == .regular || model.showStart) { laptopButton }
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                 TextField("Search Google or type an address", text: $typed)
@@ -261,11 +277,101 @@ struct BrowserView: View {
             }
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
+        .background { keys }
+    }
+
+    /// (Dec 15 2026) the keys a browser has: ⌘L the address, ⌘R reload, ⌘[ and ⌘] back and forward (⌘F is the find bar's own)
+    private var keys: some View {
+        ZStack {
+            Button("Address") { barFocused = true }.keyboardShortcut("l")
+            Button("Reload") { if !model.showStart { model.web.reload() } }.keyboardShortcut("r")
+            Button("Back") { if model.canBack { model.web.goBack(); model.showStart = false } }.keyboardShortcut("[")
+            Button("Forward") { if model.canForward { model.web.goForward(); model.showStart = false } }.keyboardShortcut("]")
+        }
+        .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
+    }
+
+    /// (Dec 15 2026) the laptop's open tabs from any page, not only the start page: open one here or close it there
+    private var laptopButton: some View {
+        Button { closedNote = nil; laptopList = true } label: {
+            HStack(spacing: 3) {
+                Image(systemName: "laptopcomputer")
+                Text("\(laptopTabs.count)").font(.caption.weight(.semibold)).monospacedDigit()
+            }
+        }
+        .accessibilityLabel("Tabs on your laptop").accessibilityIdentifier("browser-laptop-tabs")
+        .popover(isPresented: $laptopList) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("Open on your \(away.laptop?.device ?? "laptop")").font(.headline)
+                        if let at = away.laptop?.tabsAt { Text(DeviceLink.ago(at)).font(.caption).foregroundStyle(.secondary) }
+                    }
+                    ForEach(Array(laptopTabs.enumerated()), id: \.element.url) { i, r in
+                        awayRow(r, id: "browser-laptop-list-\(i)") { laptopList = false }
+                    }
+                    if laptopTabs.isEmpty { Text("Nothing open there now.").font(.callout).foregroundStyle(.secondary) }
+                    if let n = closedNote { Text(n).font(.footnote).foregroundStyle(.secondary) }
+                }
+                .padding(14)
+            }
+            .frame(minWidth: 360, idealWidth: 420, minHeight: 200, idealHeight: 440)
+            .presentationCompactAdaptation(.sheet)
+            .presentationDetents([.medium, .large])
+        }
+    }
+
+    /// the laptop's tabs, less the ones closed from here a moment ago
+    private var laptopTabs: [AwayTabs.Row] { away.rows.filter { $0.from == nil && !closing.contains($0.url) } }
+
+    private func closeOnLaptop(_ url: String) {
+        closing.insert(url)
+        Task {
+            let words = await DeviceLinkService.shared.closeLaptopTab(url: url)
+            if laptopList { closedNote = words } else { store.toast = .init(message: words) }
+        }
+    }
+
+    /// one page open on the laptop or sent from it: tap opens it here; ✕ closes the laptop's tab there
+    private func awayRow(_ r: AwayTabs.Row, id: String, opened: @escaping () -> Void = {}) -> some View {
+        HStack(spacing: 0) {
+            Button { opened(); open(r.url) } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: r.from == nil ? "laptopcomputer" : "paperplane").foregroundStyle(Color.accentColor).frame(width: 22)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(r.title.isEmpty ? WebLists.site(r.url) : r.title).font(.subheadline).lineLimit(1)
+                        Text(r.from.map { "Sent from your \($0) · \(WebLists.site(r.url))" } ?? WebLists.site(r.url))
+                            .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(10)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier(id)
+            if r.from == nil {
+                Button { closeOnLaptop(r.url) } label: {
+                    Image(systemName: "xmark").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
+                        .frame(width: 40, height: 40).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close on your laptop")
+                .accessibilityIdentifier(id + "-close")
+            }
+        }
+        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+        .contextMenu {
+            Button { opened(); open(r.url) } label: { Label("Open here", systemImage: "arrow.up.forward.square") }
+            if r.from == nil { Button(role: .destructive) { closeOnLaptop(r.url) } label: { Label("Close on your laptop", systemImage: "xmark") } }
+        }
     }
 
     private var pageMenu: some View {
         Menu {
             Button { Task { await keep() } } label: { Label("Read later", systemImage: "text.badge.plus") }
+            Button { model.web.findInteraction?.presentFindNavigator(showingReplace: false) } label: { Label("Find on page", systemImage: "text.magnifyingglass") }
+                .accessibilityIdentifier("browser-find")
             Menu {
                 ForEach(spaces, id: \.self) { id in
                     Button(name(id)) { pin(id) }
@@ -394,7 +500,7 @@ struct BrowserView: View {
             VStack(alignment: .leading, spacing: 22) {
                 spaceRow
                 pinnedGrid
-                if !away.isEmpty { onLaptop }
+                if !away.rows.filter({ !closing.contains($0.url) }).isEmpty { onLaptop }
                 if !lists.kept.isEmpty { readLater }
                 if !lists.bookmarks.isEmpty { bookmarkFolders }
                 if !lists.highlights.isEmpty { highlightList }
@@ -527,7 +633,7 @@ struct BrowserView: View {
     /// "On your laptop" (browser round 9, the laptop shows the same as "On your iPad"): a page it sent here first, then the
     /// tabs open there, three at a time with how many more
     private var onLaptop: some View {
-        let rows = away.rows
+        let rows = away.rows.filter { !closing.contains($0.url) }
         let shown = allAway ? rows : Array(rows.prefix(3))
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
@@ -537,22 +643,7 @@ struct BrowserView: View {
                 }
             }
             ForEach(Array(shown.enumerated()), id: \.offset) { i, r in
-                Button { open(r.url) } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: r.from == nil ? "laptopcomputer" : "paperplane").foregroundStyle(Color.accentColor).frame(width: 22)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(r.title.isEmpty ? WebLists.site(r.url) : r.title).font(.subheadline).lineLimit(1)
-                            Text(r.from.map { "Sent from your \($0) · \(WebLists.site(r.url))" } ?? WebLists.site(r.url))
-                                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .padding(10)
-                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier(r.from == nil ? "browser-laptop-tab-\(i)" : "browser-sent-tab")
+                awayRow(r, id: r.from == nil ? "browser-laptop-tab-\(i)" : "browser-sent-tab")
             }
             if rows.count > 3 {
                 Button(allAway ? "Fewer" : "\(rows.count - 3) more open on your laptop") { allAway.toggle() }
