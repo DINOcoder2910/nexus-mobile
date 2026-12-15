@@ -8,7 +8,7 @@ import NexusCore
 /// With a keyboard: ↑ ↓ move, ↩ opens, esc closes.
 /// A feature's name typed whole (capture, tasks, today, timer, ideas: NexusCore GoAnywhere.Feature) lights up with Tab: Tab (or a tap
 /// on its row) goes into it, and the box does it right there, the laptop's Alt+Space launcher way (add the task as the capture box
-/// reads it, tick today's tasks off, start or stop a timer, add an idea). Backspace on an empty field, or esc, comes back out.
+/// reads it, tick today's tasks off, start or stop a timer, add an idea); Capture opens the capture sheet itself (Dec 15). Backspace on an empty field, or esc, comes back out.
 struct GoAnywhereSheet: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -887,6 +887,13 @@ struct GoAnywhereSheet: View {
     // MARK: a feature, done right here
 
     private func enter(_ f: GoAnywhere.Feature) {
+        // Capture is the capture sheet itself, which reads dates, times and where a line goes the usual way, not a box in here
+        // (the laptop's Alt+Space since Dec 15, his ask "open the normal capture")
+        if case .capture = f {
+            dismiss()
+            afterClose { store.capture = .init(workstream: nil, parent: nil, plan: nil) }
+            return
+        }
         feature = f
         query = ""
         did = nil

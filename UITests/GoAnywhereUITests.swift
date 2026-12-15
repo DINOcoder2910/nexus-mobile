@@ -167,18 +167,15 @@ extension GoAnywherePadTests {
         XCTAssertTrue(app.buttons["go-feature"].firstMatch.waitForExistence(timeout: 5), "not inside " + name)
     }
 
-    /// The laptop launcher's way (Dec 10): capture adds the task as the capture box reads it, a timer starts on a class by a few
-    /// letters and its minutes, today's list ticks off one after another without the box closing.
+    /// The laptop launcher's way (Dec 10): Tasks adds the task as the capture box reads it, a timer starts on a class by a few
+    /// letters and its minutes, today's list ticks off one after another without the box closing; Capture (Dec 15) opens the capture
+    /// sheet itself, which reads dates and times the usual way.
     func testFeaturesRightInTheBox() {
-        open("capture")
-        if !phone { shot("tab-capture") }
-        app.buttons["Clear"].firstMatch.tap()
-        into("capture")
+        into("tasks")
         field.typeText("read chapter 7 tomorrow 30m")
         sleep(1)
-        XCTAssertTrue(app.buttons["go-fx-task"].firstMatch.waitForExistence(timeout: 5), "no Add the task in Capture")
-        XCTAssertTrue(app.buttons["go-fx-idea"].firstMatch.exists, "no Add to Ideas in Capture")
-        shot("fx-capture")
+        XCTAssertTrue(app.buttons["go-fx-task"].firstMatch.waitForExistence(timeout: 5), "no Add the task in Tasks")
+        shot("fx-task")
         pick("go-fx-task", "Add the task")
 
         into("timer")
@@ -203,6 +200,17 @@ extension GoAnywherePadTests {
         XCTAssertTrue(field.exists, "the box closed after a tick")
         XCTAssertEqual(app.buttons.matching(identifier: "go-fx-tick").count, n - 1, "the ticked task is still on the list")
         shot("fx-today-ticked")
+
+        // Capture: Tab (or its row) opens the capture sheet, not a box in here
+        app.buttons["go-feature"].firstMatch.tap() // out of Today
+        sleep(1)
+        open("capture")
+        if !phone { shot("tab-capture") }
+        if !phone, app.descendants(matching: .any)["go-tabto"].firstMatch.waitForExistence(timeout: 5) { field.typeKey(.tab, modifierFlags: []) }
+        else { app.buttons["go-tab-capture"].firstMatch.tap() }
+        XCTAssertTrue(app.textFields["capture-field"].firstMatch.waitForExistence(timeout: 8) || app.textViews["capture-field"].firstMatch.exists, "Capture didn't open the capture sheet")
+        XCTAssertFalse(app.buttons["go-feature"].firstMatch.exists, "a Capture box was left in Go anywhere")
+        shot("capture-sheet")
     }
 }
 
