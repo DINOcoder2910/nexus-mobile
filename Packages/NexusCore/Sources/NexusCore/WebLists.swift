@@ -23,9 +23,15 @@ public enum WebLists {
         public var from: String
         /// ms since 1970
         public var at: Int64
+        /// (kept as the laptop wrote them, Dec 15 2026) an icon at the top of its Browser side bar (true), taken off the top
+        /// (false) or never set (nil), and the spaces that icon shows in (empty: every space). The iPad doesn't show them yet; it
+        /// writes them back so saving a bookmark here never loses his top icons.
+        public var top: Bool?
+        public var spaces: [String]
         public var id: String { url }
-        public init(url: String, title: String, folder: String = "", subject: String = "", from: String = "", at: Int64 = 0) {
+        public init(url: String, title: String, folder: String = "", subject: String = "", from: String = "", at: Int64 = 0, top: Bool? = nil, spaces: [String] = []) {
             self.url = url; self.title = title; self.folder = folder; self.subject = subject; self.from = from; self.at = at
+            self.top = top; self.spaces = spaces
         }
         /// what to show for it: its title, else its site
         public var name: String { title.isEmpty || title == url ? WebLists.site(url) : title }
@@ -43,7 +49,9 @@ public enum WebLists {
                   let url = o["url"] as? String, !url.isEmpty else { continue }
             let at = (o["at"] as? NSNumber)?.int64Value ?? 0
             out.append(Bookmark(url: url, title: o["title"] as? String ?? "", folder: o["folder"] as? String ?? "",
-                                subject: o["subject"] as? String ?? "", from: o["from"] as? String ?? "", at: at))
+                                subject: o["subject"] as? String ?? "", from: o["from"] as? String ?? "", at: at,
+                                top: (o["top"] as? Bool) ?? (o["top"] as? NSNumber)?.boolValue,
+                                spaces: (o["spaces"] as? [Any])?.compactMap { $0 as? String } ?? []))
         }
         return out
     }
@@ -60,6 +68,8 @@ public enum WebLists {
             if !b.subject.isEmpty { parts.append("\"subject\":\(json(oneLine(b.subject)))") }
             if !b.from.isEmpty { parts.append("\"from\":\(json(oneLine(b.from)))") }
             parts.append("\"at\":\(max(0, b.at))")
+            if let top = b.top { parts.append("\"top\":\(top)") }
+            if !b.spaces.isEmpty { parts.append("\"spaces\":[" + b.spaces.map { json(oneLine($0)) }.joined(separator: ",") + "]") }
             t += "- {" + parts.joined(separator: ",") + "}\n"
         }
         return t
