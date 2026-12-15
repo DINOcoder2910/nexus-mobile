@@ -199,9 +199,10 @@ struct RecordButtons: View {
 
     private func running(_ a: RecordingService.Active, words: Bool) -> some View {
         HStack {
-            Circle().fill(.red).frame(width: 10, height: 10)
+            Circle().fill(rec.quiet >= RecordingChip.quietAfter ? Color.secondary : Color.red).frame(width: 10, height: 10)
             Text("\(a.meta.kind.word) · \(Recordings.clock(rec.elapsed))").monospacedDigit().lineLimit(1).fixedSize()
                 .font(big ? .title3.weight(.semibold) : .body.weight(.semibold))
+            RecLevel()
             Spacer(minLength: 8)
             Button { rec.notesOpen = true } label: {
                 let n = rec.notes.isEmpty ? "Notes" : "Notes \(rec.notes.count)"
@@ -880,11 +881,14 @@ struct RecordingPill: View {
     var body: some View {
         if let a = rec.active, !a.filming {
             HStack(spacing: 10) {
-                Circle().fill(.red).frame(width: 10, height: 10)
+                // grey when the microphone has heard nothing for a minute (RecordingChip.swift)
+                Circle().fill(rec.quiet >= RecordingChip.quietAfter ? Color.secondary : Color.red).frame(width: 10, height: 10)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Recording \(a.meta.kind.word.lowercased())").font(.subheadline.weight(.semibold)).lineLimit(1)
                     Text(Recordings.clock(rec.elapsed) + (a.meta.pins.isEmpty ? "" : " · \(a.meta.pins.count) pinned")).font(.caption).monospacedDigit().foregroundStyle(.secondary)
                 }
+                RecLevel(compact: true)
+                RecMarkButton(round: true)
                 Button { rec.notesOpen = true } label: {
                     Image(systemName: "square.and.pencil").font(.subheadline).frame(width: 34, height: 34).background(.thinMaterial, in: Circle())
                 }

@@ -230,6 +230,57 @@ class RecordingsTests: XCTestCase {
         XCTAssertTrue(app.buttons["rec-start-class"].firstMatch.waitForExistence(timeout: 10), "recording didn't stop")
     }
 
+    /// The recording chip's half here (Dec 15): the card shows a live level; on another screen the pill has the level and Mark,
+    /// which pins the moment, listed with the notes (each stamped to the second) in the Notes sheet.
+    func testRecordingChip() {
+        launch()
+        openRecordings()
+        let start = app.buttons["rec-start-meeting"].firstMatch
+        reveal(start)
+        start.tap()
+        XCTAssertTrue(app.buttons["rec-stop"].firstMatch.waitForExistence(timeout: 10), "recording didn't start")
+        XCTAssertTrue(app.descendants(matching: .any)["rec-level"].firstMatch.waitForExistence(timeout: 5), "no live level on the recording card")
+        if phone { app.tabBars.buttons["Today"].tap() } else { app.buttons["Today"].firstMatch.tap() }
+        let mark = app.buttons["rec-pill-mark"].firstMatch
+        XCTAssertTrue(mark.waitForExistence(timeout: 10), "no Mark on the recording pill")
+        XCTAssertTrue(app.otherElements["rec-pill"].descendants(matching: .any)["rec-level"].firstMatch.exists, "no live level on the pill")
+        sleep(2)
+        shot("rec-chip-1-pill")
+        mark.tap()
+        let pinned = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "1 pinned")).firstMatch
+        XCTAssertTrue(pinned.waitForExistence(timeout: 5), "Mark didn't pin the moment")
+        shot("rec-chip-2-marked")
+        app.buttons["rec-pill-notes"].firstMatch.tap()
+        let field = app.textFields["rec-note-field"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "no Notes sheet")
+        field.tap()
+        field.typeText("ask why E is half m omega squared x0 squared")
+        app.buttons["rec-note-add"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["rec-note-mark"].firstMatch.waitForExistence(timeout: 5), "the mark isn't listed with the notes")
+        XCTAssertTrue(app.descendants(matching: .any)["rec-note"].firstMatch.exists, "the note isn't listed")
+        shot("rec-chip-3-notes")
+        app.buttons["Done"].firstMatch.tap()
+        app.buttons["rec-pill-stop"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["rec-pill-stop"].firstMatch.waitForNonExistence(timeout: 10), "recording didn't stop")
+    }
+
+    /// A microphone that hears nothing for a minute: the pill goes grey and says so.
+    func testRecordingChipSilent() {
+        launch(["-NexusTestSilentMic"])
+        openRecordings()
+        let start = app.buttons["rec-start-meeting"].firstMatch
+        reveal(start)
+        start.tap()
+        XCTAssertTrue(app.buttons["rec-stop"].firstMatch.waitForExistence(timeout: 10), "recording didn't start")
+        if phone { app.tabBars.buttons["Today"].tap() } else { app.buttons["Today"].firstMatch.tap() }
+        XCTAssertTrue(app.buttons["rec-pill-stop"].firstMatch.waitForExistence(timeout: 10), "no recording pill")
+        let silent = app.staticTexts["rec-silent"].firstMatch
+        XCTAssertTrue(silent.waitForExistence(timeout: 5), "no No sound warning")
+        XCTAssertTrue(silent.label.hasPrefix("No sound for 1 min"), "says: \(silent.label)")
+        shot("rec-chip-4-silent")
+        app.buttons["rec-pill-stop"].firstMatch.tap()
+    }
+
     /// A recorded class on Accept (as the laptop's, Dec 2): its flashcards ticked on the review, then a page in the subject's
     /// notebook under Classes and the cards in its "From classes" deck, listed on the filed page.
     func testClassPage() {
