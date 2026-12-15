@@ -9,6 +9,9 @@ import NexusCore
 /// A feature's name typed whole (capture, tasks, today, timer, ideas: NexusCore GoAnywhere.Feature) lights up with Tab: Tab (or a tap
 /// on its row) goes into it, and the box does it right there, the laptop's Alt+Space launcher way (add the task as the capture box
 /// reads it, tick today's tasks off, start or stop a timer, add an idea). Backspace on an empty field, or esc, comes back out.
+/// In Capture and Tasks the line's dates, times and lengths are lit under the field as it is typed (the capture box's reading), and
+/// "claude" then Tab (or its chip) adds a Claude chip: its words go to Claude with the task the line makes. Without the chip nothing
+/// here uses Claude (his Dec 15 ask, as the laptop's Alt+Space).
 struct GoAnywhereSheet: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.dismiss) private var dismiss
@@ -43,6 +46,9 @@ struct GoAnywhereSheet: View {
     @State private var insideFor = ""
     @State private var mailFor = ""
     @FocusState private var focused: Bool
+    /// the Claude chip in Capture and Tasks (nil: none): what Claude should do with what the line makes
+    @State private var claudeAsk: String?
+    @FocusState private var askFocused: Bool
     /// What was opened from here lately, newest first ("id|id"): shown before anything is typed.
     @AppStorage("goAnywhereRecent") private var recentRaw = ""
     /// the types switched off in Show (NexusCore SearchTypes, the laptop's Ctrl K Show strip), kept on this device
@@ -74,6 +80,8 @@ struct GoAnywhereSheet: View {
         case enterFeature(GoAnywhere.Feature)
         case addTask(String)
         case addIdea(String)
+        /// the Claude chip's words with no line: to Claude alone
+        case claudeDo(String)
         case tick(String)
         case startTimer(String, Int?, String?)
         case startTaskTimer(String, Int?)
@@ -97,6 +105,7 @@ struct GoAnywhereSheet: View {
         let shown: [Item] = items
         VStack(spacing: 0) {
             field(shown)
+            if let l = litLine { l }
             if showTypes { typeStrip }
             Divider()
             ScrollViewReader { proxy in
@@ -186,18 +195,67 @@ struct GoAnywhereSheet: View {
                     if feature != nil && !query.isEmpty { query = "" } else if feature != nil { leaveFeature() } else { dismiss() }
                     return .handled
                 }
-                // a feature's name, then Tab: into it
+                // a feature's name, then Tab: into it; "claude" at the end of a Capture or Tasks line, then Tab: the Claude chip
                 .onKeyPress(.tab) {
+                    if claudeTab { openAsk(); return .handled }
+                    if claudeAsk != nil { askFocused = true; return .handled }
                     guard feature == nil, let f = GoAnywhere.feature(query) else { return .ignored }
                     enter(f)
                     return .handled
                 }
                 .onKeyPress(.delete) {
                     guard feature != nil, query.isEmpty else { return .ignored }
-                    leaveFeature()
+                    if claudeAsk != nil { claudeAsk = nil } else { leaveFeature() }
                     return .handled
                 }
                 .accessibilityIdentifier("go-field")
+            if claudeAsk != nil {
+                Button { claudeAsk = nil; focused = true } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: "sparkles").font(.nx(.caption))
+                        Text("Claude").font(.nx(.subheadline)).fontWeight(.semibold)
+                    }
+                    .foregroundStyle(Theme.accent)
+                    .padding(.horizontal, 10).padding(.vertical, 4)
+                    .background(Kit.accentWash, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Remove Claude")
+                .accessibilityIdentifier("go-claude-chip")
+                TextField("What Claude should do with it", text: Binding(get: { claudeAsk ?? "" }, set: { claudeAsk = $0 }))
+                    .font(.nx(.title3))
+                    .autocorrectionDisabled()
+                    .submitLabel(.go)
+                    .focused($askFocused)
+                    .onSubmit { if hi < shown.count { run(shown[hi]) } }
+                    .onKeyPress(.delete) {
+                        guard (claudeAsk ?? "").isEmpty else { return .ignored }
+                        claudeAsk = nil; focused = true
+                        return .handled
+                    }
+                    .onKeyPress(.tab) { focused = true; return .handled }
+                    .accessibilityIdentifier("go-claude-field")
+            }
+            if claudeTab {
+                Button(action: openAsk) {
+                    HStack(spacing: 5) {
+                        if !Device.isPhone {
+                            Text("Tab").font(.nx(.caption)).fontWeight(.semibold)
+                                .foregroundStyle(Color.white)
+                                .padding(.horizontal, 6).padding(.vertical, 1)
+                                .background(Theme.accent, in: Capsule())
+                        }
+                        Image(systemName: "sparkles").font(.nx(.caption))
+                        Text("Claude").font(.nx(.subheadline)).fontWeight(.semibold)
+                    }
+                    .foregroundStyle(Theme.accent)
+                    .padding(.leading, 4).padding(.trailing, 10).padding(.vertical, 4)
+                    .background(Kit.accentWash, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Claude does more with it")
+                .accessibilityIdentifier("go-claude-tab")
+            }
             // the feature a typed name would Tab into, lit at the end of the field
             if feature == nil, !Device.isPhone, let f = GoAnywhere.feature(query) {
                 HStack(spacing: 5) {
@@ -361,6 +419,7 @@ struct GoAnywhereSheet: View {
         case .enterFeature(let f): return "go-tab-" + f.rawValue
         case .addTask: return "go-fx-task"
         case .addIdea: return "go-fx-idea"
+        case .claudeDo: return "go-fx-claude"
         case .tick: return "go-fx-tick"
         case .startTimer, .startTaskTimer: return "go-fx-start"
         case .stopTimer: return "go-fx-stop"
@@ -826,6 +885,9 @@ struct GoAnywhereSheet: View {
         }
         remember(it)
         let act = it.act
+        // the Claude chip's words (Capture and Tasks), taken before the sheet closes
+        let asked: String? = parses ? claudeAsk.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 } : nil
+        claudeAsk = nil
         if it.id == "p:whats-new" { WhatsNew.shared.pending = true }
         dismiss()
         switch act {
@@ -871,11 +933,15 @@ struct GoAnywhereSheet: View {
         case .laptopChat(let id):
             ClaudeChatSession.shared.laptopOpen = id
             go(.claude)
-        case .addTask(let line): addTask(line)
+        case .addTask(let line):
+            let made: String? = addTask(line)
+            if let a = asked { handToClaude(a, made: made) }
         case .addIdea(let text):
             let said = Ideas.captureKind(text, hasFacts: false)
             let words: String = said.kind == "idea" ? said.text : text
-            _ = IdeasFile.add(words, store: store, undo: "Added “\(words)” to Ideas")
+            let ok: Bool = IdeasFile.add(words, store: store, undo: "Added “\(words)” to Ideas")
+            if let a = asked { handToClaude(a, made: ok ? "the idea “\(words)” (in Ideas)" : nil) }
+        case .claudeDo(let words): handToClaude(words, made: nil)
         case .startTimer(let title, let goal, let subject): TimeTracker.shared.start(title: title, goal: goal, subject: subject, store: store)
         case .startTaskTimer(let id, let goal):
             if let t = store.task(id) { TimeTracker.shared.start(t, goal: goal, store: store) }
@@ -888,6 +954,7 @@ struct GoAnywhereSheet: View {
 
     private func enter(_ f: GoAnywhere.Feature) {
         feature = f
+        claudeAsk = nil
         query = ""
         did = nil
         hi = 0
@@ -896,9 +963,59 @@ struct GoAnywhereSheet: View {
 
     private func leaveFeature() {
         feature = nil
+        claudeAsk = nil
         query = ""
         did = nil
         hi = 0
+    }
+
+    /// Capture and Tasks read the line the capture box's way
+    private var parses: Bool { feature == .capture || feature == .tasks }
+
+    /// "claude" at the end of a Capture or Tasks line: Tab (or the chip) makes it the Claude chip
+    private var claudeTab: Bool {
+        parses && claudeAsk == nil && query.range(of: #"(^|\s)claude\s*$"#, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
+    private func openAsk() {
+        query = query.replacingOccurrences(of: #"\s*claude\s*$"#, with: "", options: [.regularExpression, .caseInsensitive])
+        if claudeAsk == nil { claudeAsk = "" }
+        askFocused = true
+    }
+
+    /// The line with what the capture box reads lit (dates and times amber, lengths and the rest on a tone, a dropped time struck
+    /// through), under the field as it is typed: the capture sheet's own colours
+    private var litLine: AnyView? {
+        guard parses, !query.trimmingCharacters(in: .whitespaces).isEmpty, store.snapshot.isDataFolder else { return nil }
+        let p = CaptureParse.parseLine(query, in: store.snapshot, today: store.today, plan: nil, commands: false)
+        guard p.kind == .task, !p.spans.isEmpty else { return nil }
+        let chars = Array(query)
+        var spans = p.spans.filter { $0.start >= 0 && $0.end <= chars.count && $0.start < $0.end }.sorted { $0.start < $1.start }
+        spans = spans.reduce(into: []) { out, s in if let l = out.last, s.start < l.end { return }; out.append(s) }
+        var out = Text("")
+        var at = 0
+        for s in spans {
+            if s.start > at { out = out + Text(String(chars[at..<s.start])).foregroundColor(Kit.ink) }
+            let w = String(chars[s.start..<s.end])
+            switch s.kind {
+            case .due, .plan, .time: out = out + Text(w).foregroundColor(Theme.soon).fontWeight(.medium)
+            case .dropped: out = out + Text(w).foregroundColor(Kit.faint).strikethrough()
+            case .ws: out = out + Text(w).foregroundColor(Theme.accent).fontWeight(.medium)
+            case .key: out = out + Text(w).foregroundColor(Theme.key).fontWeight(.semibold)
+            case .sub: out = out + Text(w).foregroundColor(Kit.faint)
+            default: out = out + Text(w).foregroundColor(Kit.muted).fontWeight(.medium)
+            }
+            at = s.end
+        }
+        if at < chars.count { out = out + Text(String(chars[at...])).foregroundColor(Kit.ink) }
+        return AnyView(
+            out.font(.nx(.callout)).lineLimit(2)
+                .padding(.horizontal, 10).padding(.vertical, 6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Kit.rests, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .padding(.horizontal, 14).padding(.bottom, 8)
+                .accessibilityIdentifier("go-lit")
+        )
     }
 
     /// The line read the way the capture box reads it (NexusCore CaptureParse), and where it would land.
@@ -909,17 +1026,26 @@ struct GoAnywhereSheet: View {
         return (p, CaptureParse.land(p, in: store.snapshot))
     }
 
-    /// A task from the line, as the capture box adds it (its subtasks too); the bar says where it went, with Undo.
-    private func addTask(_ q: String) {
-        guard let read = taskLine(q) else { return }
+    /// A task from the line, as the capture box adds it (its subtasks too); the bar says where it went, with Undo. What it made, for
+    /// the Claude chip: "the task “…” (id …, in …)"
+    @discardableResult
+    private func addTask(_ q: String) -> String? {
+        guard let read = taskLine(q) else { return nil }
         let p: CaptureParsed = read.0
         let l: CaptureLanding = read.1
         guard let id = store.add(title: p.title, workstream: l.workstream?.id, due: p.facts.due, plan: p.facts.planEntries, key: p.facts.key,
-                                 est: p.facts.est, extras: p.facts) else { return }
+                                 est: p.facts.est, extras: p.facts) else { return nil }
         for sub in p.subtasksToAdd {
             _ = store.add(title: sub.title, workstream: l.workstream?.id, parent: store.task(id), due: sub.facts.due, plan: sub.facts.planEntries,
                           key: sub.facts.key, est: sub.facts.est, extras: sub.facts)
         }
+        return "the task “\(p.title)” (id \(id), in \(l.workstream?.name ?? "Inbox"))"
+    }
+
+    /// The Claude chip's words, and what "it" and "here" are (the laptop's askLine, nexus sortit.ts), to Nexus's Claude at once
+    private func handToClaude(_ words: String, made: String?) {
+        let line: String = made.map { "\(words)\n(“It” and “here” mean what the same capture just made: \($0).)" } ?? words
+        afterClose { ClaudeChatSession.ask(words, prompt: line) }
     }
 
     private func featureItems(_ f: GoAnywhere.Feature, _ q: String) -> [Item] {
@@ -1004,6 +1130,20 @@ struct GoAnywhereSheet: View {
                 out.append(Item(id: "i:" + x.id, title: x.title ?? x.text, sub: x.topic.map { "Idea · \($0)" } ?? "Idea", icon: "lightbulb", act: .idea(x.id)))
             }
             if q.isEmpty { out.append(Item(id: "fx:open", title: "Open Ideas", sub: "Nexus", icon: "lightbulb", act: .screen(.ideas))) }
+        }
+        // with the Claude chip: what the line makes (a task, or an idea), then Claude; with no line, the words go to Claude alone
+        if parses, let a = claudeAsk {
+            let words: String = a.trimmingCharacters(in: .whitespacesAndNewlines)
+            let then: String = words.isEmpty ? "then Claude, with what you type after the chip" : "then Claude: “\(words.count > 50 ? String(words.prefix(49)) + "…" : words)”"
+            out = out.filter { $0.id == "fx:task" || $0.id == "fx:idea" }.map { (x: Item) -> Item in
+                var y: Item = x
+                let was: String = x.sub ?? ""
+                y.sub = was.isEmpty ? then : was + " · " + then
+                return y
+            }
+            if q.isEmpty, !words.isEmpty {
+                out.append(Item(id: "fx:claude", title: "Have Claude do it: “\(words)”", sub: "Nexus’s Claude: each change shows, with Undo", icon: "sparkles", act: .claudeDo(words)))
+            }
         }
         if let did, !out.isEmpty { out[0].head = did }
         if out.isEmpty { out.append(Item(id: "fx:hint", title: f.hint, icon: f.icon, act: .enterFeature(f))) }
