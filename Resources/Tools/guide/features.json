@@ -297,8 +297,13 @@
    "what": "Connect your school Google Drive once (read only) and each class page lists its Drive files: the teachers' slides and unit guides, your class folder, files with its unit codes. Open one in the browser, make a task from it, or attach it to a task.",
    "where": "A class page's Overview and Files tab; Settings › Google Drive",
    "try": "Open Settings › Google Drive, connect your school account, then open Chemistry.",
-   "devices": ["laptop"],
-   "added": "2026-12-09"
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "added": "2026-12-09",
+   "ipadAt": "Sources/Shell/SubjectHome.swift"
   },
   {
    "id": "nav-class-feed",
@@ -308,8 +313,13 @@
    "what": "A class's Overview shows its newest Gmail, school mail and followed WhatsApp messages from the last 30 days, found by its teachers' addresses and chats (Who) or the class's name, each opening where it lives. Read only.",
    "where": "A class page's Overview",
    "try": "Open Chemistry and press Who to add your chem tutor's chat.",
-   "devices": ["laptop"],
-   "added": "2026-12-09"
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "added": "2026-12-09",
+   "ipadAt": "Sources/Shell/SubjectHome.swift"
   },
   {
    "id": "nav-fold-sidebar",
@@ -828,6 +838,26 @@
    "ipadAt": "Sources/Time/TimeTracker.swift"
   },
   {
+   "id": "time-resume",
+   "name": "Resume a session",
+   "area": "Capture, plan, do",
+   "guide": "Track your time",
+   "what": "Resume on any stopped session of the day times the same task, or subject and words, again from now, so its time adds up.",
+   "where": "Time screen, the day's sessions",
+   "try": "Stop a timer, then press Resume on its session.",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "added": "2026-12-14",
+   "open": {
+    "kind": "place",
+    "place": "time"
+   },
+   "ipadAt": "Sources/Time/TimeTracker.swift"
+  },
+  {
    "id": "time-focus",
    "name": "Focus sessions",
    "area": "Capture, plan, do",
@@ -1133,6 +1163,40 @@
    }
   },
   {
+   "id": "whatsapp-downloads",
+   "name": "Downloads in one place",
+   "area": "Claude",
+   "guide": "Claude",
+   "what": "Every WhatsApp download (yours or Claude's) goes to Downloads in your Nexus folder; the band says what it is, its size, who downloaded it and where it went, unzips a .zip, and Claude lists the newest with the connector's downloads.",
+   "where": "WhatsApp › the band under its bar, and the download arrow",
+   "try": "Download a file in a WhatsApp chat, read the band, then press the download arrow and Open Downloads in File Explorer.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-13",
+   "open": {
+    "kind": "place",
+    "place": "whatsapp"
+   }
+  },
+  {
+   "id": "whatsapp-focus-mute",
+   "name": "WhatsApp's beep obeys focus modes",
+   "area": "Claude",
+   "guide": "Claude",
+   "what": "While a focus mode, the timer or an exam holds WhatsApp's pop-ups, WhatsApp's own message sound is muted too; calls still ring, and it plays while you're looking at WhatsApp.",
+   "where": "WhatsApp, with a focus mode on",
+   "try": "Turn on a focus mode that holds WhatsApp and have someone message you: no beep.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-13",
+   "open": {
+    "kind": "place",
+    "place": "whatsapp"
+   }
+  },
+  {
    "id": "whatsapp-flags",
    "name": "Flag WhatsApp messages for later",
    "area": "Claude",
@@ -1305,7 +1369,11 @@
    "what": "Give a Brain topic page tags (Claude research is where every Claude keeps the research it did, one page per topic). Tags show as chips above the topics and list only their pages. Each page says how old its notes are, and after two weeks it says check what's new.",
    "where": "Brain: the tag chips above the topics; the tags box under a topic page's name",
    "try": "Open the Brain, press Claude research, then open a page and look at as of beside Notes.",
-   "devices": ["laptop", "ipad", "iphone"],
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
    "added": "2026-12-11",
    "ipadAt": "Sources/Ideas/BrainView.swift"
   },
@@ -1321,6 +1389,23 @@
     "laptop"
    ],
    "added": "2026-12-07"
+  },
+  {
+   "id": "brain-map",
+   "name": "Brain map (everything linked in one picture)",
+   "area": "Claude",
+   "guide": "Claude",
+   "what": "One picture of everything Nexus has linked: subjects with their units around them, each thing beside its unit, people, topics, projects and colleges in their own groups, and what nothing links to yet at the foot. It keeps its shape between visits; links are coloured by type, busier hubs are bigger, names come in as you zoom in, and pointing at a dot shows its card.",
+   "where": "Brain: Map at the top; Show on the map on a hub's page",
+   "try": "Open the Brain, press Map, scroll in on Chemistry until its units' names show, then point at one to see what is linked to it.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-15",
+   "open": {
+    "kind": "place",
+    "place": "brain"
+   }
   },
   {
    "id": "claude-writing-voice",
@@ -2779,7 +2864,7 @@
    "area": "Notebooks and boards",
    "guide": "Notebooks and boards",
    "what": "Pin a comment to selected words or a spot; if the words go, the comment stays as a faint ghost. Marks from the iPad show too.",
-   "where": "On a board: Ctrl+Alt+M, or Comment in the text bar; the board's ⋯ lists them",
+   "where": "On a board: Ctrl+Alt+M, or Comment in the text bar; the list button beside View › Comments lists them on the laptop, ⋯ › All comments on the iPad",
    "try": "Select some words and press Ctrl+Alt+M.",
    "devices": [
     "laptop",
@@ -2871,6 +2956,51 @@
    "ipadAt": "Sources/Boards/Tape.swift"
   },
   {
+   "id": "nb-blank-out",
+   "name": "Blank out",
+   "area": "Notebooks and boards",
+   "guide": "Notebooks and boards",
+   "what": "Whites out part of a printed sheet so you can write over it; Hide writing makes each blank clean again to retry it.",
+   "where": "On a board: Insert › Blank out; Hide writing / Show writing at the top once there is one (on the iPad in the board menu ⋯)",
+   "try": "Blank out a worked answer on a past paper, write your own, then press Hide writing and try it again.",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "added": "2026-12-13",
+   "ipadAt": "Sources/Boards/BoardController+Bar.swift"
+  },
+  {
+   "id": "nb-pop-out-part",
+   "name": "Window onto part of a board",
+   "area": "Notebooks and boards",
+   "guide": "Notebooks and boards",
+   "what": "A small window onto another part of the same board, to write in or zoom into while the question stays in view.",
+   "where": "On a board: View › Pop out › Part of this board…",
+   "try": "Pop out the question's diagram, zoom it with +, and write your answer on the page.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-13"
+  },
+  {
+   "id": "nb-shape-points",
+   "name": "Drag a shape by its points",
+   "area": "Notebooks and boards",
+   "guide": "Notebooks and boards",
+   "what": "A line, arrow, box or oval picked on its own has a dot on each point: drag a line's end or a box's corner and it is drawn again through it.",
+   "where": "On a board: Select (lasso) one shape",
+   "try": "Draw a line with Shapes, lasso it and drag one end.",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "added": "2026-12-13",
+   "ipadAt": "Sources/Boards/BoardController+Tidy.swift"
+  },
+  {
    "id": "nb-flashcard-task",
    "name": "Flashcard and task from a line",
    "area": "Notebooks and boards",
@@ -2932,9 +3062,12 @@
    "where": "A board's Insert › Cells",
    "try": "In the Calc cell type F = 5 kN, A = 20 mm^2, F / A in MPa; then add a Python cell and plot something with matplotlib.",
    "devices": [
-    "laptop"
+    "laptop",
+    "ipad",
+    "iphone"
    ],
-   "added": "2026-12-09"
+   "added": "2026-12-09",
+   "ipadAt": "Sources/Study/StudyTools.swift"
   },
   {
    "id": "nb-lab-table",
@@ -3759,7 +3892,7 @@
    "area": "Study",
    "guide": "Study",
    "what": "Claude writes a new paper with markscheme on chosen units at 20, 40 or 60 marks, saved as a PDF; any paper can get a generated markscheme.",
-   "where": "Question bank, Practice paper (beside Filter); Generate markscheme on a paper",
+   "where": "Question bank › Tests › Make a test, Or new questions written by Claude; Generate markscheme on a paper",
    "try": "Make a 20-mark practice paper on one unit.",
    "devices": [
     "laptop"
@@ -3786,9 +3919,9 @@
    "name": "Maths practice papers",
    "area": "Study",
    "guide": "Study",
-   "what": "Make a timed paper from your bank (full, Section A or B, half or quick), write on boards, mark yourself and redo lost marks later.",
+   "what": "Maths' tests from your bank (Make a test: Paper 1, 2, 3 and units), written on boards, marked yourself, lost marks redone later, results by topic.",
    "where": "A maths class's Study tab, Practice papers",
-   "try": "Make a Quick set, start the clock and finish it.",
+   "try": "Make a test of five Paper 1 questions, start the clock and finish it.",
    "devices": [
     "laptop",
     "ipad",
@@ -3796,6 +3929,52 @@
    ],
    "added": "2026-12-02",
    "ipadAt": "README.md:32"
+  },
+  {
+   "id": "study-practice-tests",
+   "name": "Practice tests from past papers",
+   "area": "Study",
+   "guide": "Study",
+   "what": "Pick papers, units and how many of each paper kind, tell Claude how to pick, write your own instructions, switch the marks line off; you write on each question's own board, and tests are listed with source Generated from past papers.",
+   "where": "Question bank › Tests › Make a test (every subject)",
+   "try": "Make a test of 5 multiple choice and 2 Paper 2 questions from two papers, with the marks line off.",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "added": "2026-12-14",
+   "star": true,
+   "ipadAt": "Sources/Study/Tests/TestMakerView.swift"
+  },
+  {
+   "id": "study-test-pdf",
+   "name": "A test as a PDF to send",
+   "area": "Study",
+   "guide": "Study",
+   "what": "PDF to send on a test: its questions cut out of their papers and numbered 1, 2, 3 under a cover (sections, marks, time, your instructions), and its markscheme as a second PDF (multiple-choice letters, then each question's markscheme), for a friend.",
+   "where": "Question bank › Tests › a test › PDF to send",
+   "try": "Make a test of 10 multiple choice and 1 data-based question, press PDF to send and open the two PDFs in Downloads.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-15"
+  },
+  {
+   "id": "study-papers-are-boards",
+   "name": "Every paper is a board",
+   "area": "Study",
+   "guide": "Study",
+   "what": "Every paper in the question bank gets its board at once, and a paper opened from Practice sheets opens on its board.",
+   "where": "Question bank (as it opens); Practice sheets, a paper's button",
+   "try": "Open a paper from Practice sheets: it opens on its board.",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "added": "2026-12-14",
+   "ipadAt": "Sources/Study/BankView.swift"
   },
   {
    "id": "study-no-calculator-drill",
@@ -4200,9 +4379,28 @@
    "where": "Settings › Claude › What Claude remembers; Brain › What Claude knows",
    "try": "Open Settings › Claude, scroll to What Claude remembers and press New topic.",
    "devices": [
-    "laptop"
+    "laptop",
+    "ipad",
+    "iphone"
    ],
-   "added": "2026-12-09"
+   "added": "2026-12-09",
+   "ipadAt": "Sources/Claude/ClaudeMemoryView.swift"
+  },
+  {
+   "id": "claude-memory-sources",
+   "name": "Where Claude's knowledge came from",
+   "area": "Claude",
+   "guide": "Claude",
+   "what": "Every fact Claude keeps about you says where it learned it (an email, a chat, a message, a recording, a note, a web page, or you telling it) and how often it has seen it again, so you can judge it: open the chip beside a fact for every source, newest last, each going back to where it was.",
+   "where": "Settings › Claude › What Claude remembers; Brain › What Claude knows",
+   "try": "Open Settings › Claude, scroll to What Claude remembers and click the seen 3 times chip beside a fact.",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "ipadAt": "Sources/Claude/ClaudeMemoryView.swift",
+   "added": "2026-12-15"
   },
   {
    "id": "income-edit-plan",
@@ -4427,6 +4625,22 @@
    }
   },
   {
+   "id": "browser-unit-guides",
+   "name": "Browser: Unit guides in a class's space",
+   "area": "Web and the browser",
+   "guide": "Web and the browser",
+   "what": "One Unit guides button beside Textbook in a class's space (Economics) lists your teacher's unit guides from your school Drive by unit and opens the one you pick in a Web tab, instead of a pinned page per unit.",
+   "where": "A class's space in the Nexus Browser's side bar and in the Web tabs' list (needs Settings › Drive signed in to your school account)",
+   "try": "Open the Nexus Browser in Economics' space and press Unit guides.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-13",
+   "open": {
+    "kind": "web"
+   }
+  },
+  {
    "id": "browser-claude-drives",
    "name": "Claude uses web pages for you",
    "area": "Web and the browser",
@@ -4628,9 +4842,12 @@
    "where": "A subject's Study, Practise now's head: Mastery",
    "try": "Open Chemistry's Study, press Mastery to see your weakest units, then Start studying.",
    "devices": [
-    "laptop"
+    "laptop",
+    "ipad",
+    "iphone"
    ],
    "added": "2026-12-06",
+   "ipadAt": "Sources/Study/MasteryView.swift",
    "star": true
   },
   {
@@ -5674,9 +5891,12 @@
    "where": "A person's page (Brain or People) › Remember",
    "try": "Open your tutor's page from Ctrl K and switch on Never learn from them.",
    "devices": [
-    "laptop"
+    "laptop",
+    "ipad",
+    "iphone"
    ],
-   "added": "2026-12-10"
+   "added": "2026-12-10",
+   "ipadAt": "Sources/Shell/PersonCard.swift"
   },
   {
    "id": "storage-cleanup",
@@ -5685,7 +5905,7 @@
    "guide": "Storage clean-up",
    "what": "See what fills your computer, sorted by how safe it is to clear; ticked things wait in a holding folder with Undo until you delete them for good. When the data folder's drive has under 10 GB free, Home's Needs you says \"N GB free: Clean up\" and opens it.",
    "where": "Ctrl K › Storage clean-up; Home's Needs you when the drive is short of room",
-   "try": "Press Scan, open Safe to clear, tick your temp files and press Move to holding.",
+   "try": "Press Scan, open Safe to clear, tick your temp files and press Delete these.",
    "devices": [
     "laptop"
    ],
@@ -5695,13 +5915,45 @@
    }
   },
   {
+   "id": "storage-delete-uninstall",
+   "name": "Delete and uninstall from Storage clean-up",
+   "area": "Storage clean-up",
+   "guide": "Storage clean-up",
+   "what": "Delete anything you find in Storage clean-up straight from the map, its side panel or any list (it waits in the holding folder, with Undo), and uninstall an installed app with its own uninstaller, from the Installed apps list or from its folder on the map.",
+   "where": "Storage clean-up: the map's side panel, the lists' bin buttons, Installed apps",
+   "try": "Scan, click a big folder on the map, press Delete, then Undo in the message. Then find an app you don't use in Installed apps.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-13",
+   "open": {
+    "kind": "storage"
+   }
+  },
+  {
+   "id": "storage-claude-picks",
+   "name": "Claude's picks in Storage clean-up",
+   "area": "Storage clean-up",
+   "guide": "Storage clean-up",
+   "what": "Claude picks what is worth clearing from the scan and shows each as a card (name, folder, why, size, how safe) with its own Delete; Not now only hides them until you ask again.",
+   "where": "Storage clean-up › Ask Claude what to clear",
+   "try": "After a scan, press Ask Claude what to clear, delete one pick, press Undo, then Not now and Show.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-13",
+   "open": {
+    "kind": "storage"
+   }
+  },
+  {
    "id": "storage-whatsapp",
    "name": "Old WhatsApp downloads in clean-up",
    "area": "Storage clean-up",
    "guide": "Storage clean-up",
-   "what": "Storage clean-up lists files you downloaded in WhatsApp in Nexus a month ago or more as one group; Move to holding keeps them in Nexus's folder until you empty it, with Undo.",
+   "what": "Storage clean-up lists files you downloaded in WhatsApp in Nexus a month ago or more as one group; Delete keeps them in Nexus's folder until you empty it, with Undo.",
    "where": "Storage clean-up › Your call › Old WhatsApp downloads",
-   "try": "Scan, open Old WhatsApp downloads, tick one and Move to holding, then Undo.",
+   "try": "Scan, open Old WhatsApp downloads, press Delete on one, then Undo.",
    "devices": [
     "laptop"
    ],
@@ -5769,7 +6021,11 @@
    "what": "Your lights straight on your home Wi-Fi (no cloud, no Wipro app): on, off, brightness and shade, schedules, and a wake-up light that comes up slowly before the bed alarm's wake time. Alexa is an extra for your Echo. Runs on the hub; Claude can use it too.",
    "where": "Smart home (Ctrl K); iPad and iPhone: Settings › Smart home",
    "try": "Open Smart home, add your lights from Smart Life once, then turn on Wake-up light for the bedroom light.",
-   "devices": ["laptop", "ipad", "iphone"],
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
    "ipadAt": "Sources/Screens/SmartHomeView.swift",
    "added": "2026-12-10",
    "open": {
@@ -5803,7 +6059,9 @@
    "what": "Starting a study timer plays your Spotify study playlist and stopping it pauses; the report card shows which music you study longest with.",
    "where": "Settings › Study music; the Weekly review's report card",
    "try": "In Settings › Study music, turn on Play my study playlist, paste a playlist link and press Try it.",
-   "devices": ["laptop"],
+   "devices": [
+    "laptop"
+   ],
    "added": "2026-12-09"
   },
   {
@@ -5814,7 +6072,9 @@
    "what": "Your Bambu printer live (what it prints, how far, when it's done, the AMS filament, the camera), a queue of what to print next for each of your projects (FTC robot, paper_sorter, …) that ticks itself and logs on the project, and a notice here and on your phone when a print finishes or fails.",
    "where": "3D printer (Ctrl K)",
    "try": "Open 3D printer, connect it with its address, serial and access code, and add a part for FTC robot to To print next; or open a project and Queue a 3D print for this project.",
-   "devices": ["laptop"],
+   "devices": [
+    "laptop"
+   ],
    "added": "2026-12-09",
    "open": {
     "kind": "printer"
@@ -5828,7 +6088,11 @@
    "what": "Put the printer's microSD card in the laptop and Nexus files every print and its timelapse into the Print archive (linked to the print and its project), checks each copy and clears the card, with Undo; timelapses play in Nexus, the camera is live while a print runs, and (when you turn it on) Nexus tells you when a print pauses, stalls or runs too hot or cold, on the iPad and iPhone too.",
    "where": "3D printer (Ctrl K): the card, Print archive, the live camera; iPad and iPhone: 3D printer",
    "try": "Put the printer's card in the laptop, open 3D printer and press Bring them into Nexus, then play a timelapse in the Print archive.",
-   "devices": ["laptop", "ipad", "iphone"],
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
    "ipadAt": "README.md",
    "added": "2026-12-13",
    "open": {
@@ -5843,7 +6107,11 @@
    "what": "Your HomePod Cast app inside Nexus: the laptop's sound, or just Spotify's, on your HomePods and other AirPlay speakers and on Bluetooth ones like an Echo, each with its own volume. Finds them fast, keeps trying one that drops, says what is playing; the iPad, iPhone and Claude can switch them too.",
    "where": "Smart home › Speakers (Ctrl K), the launcher's Speakers; iPad and iPhone: Settings › Smart home",
    "try": "Open Smart home, press Study Room, then pick Spotify under Plays.",
-   "devices": ["laptop", "ipad", "iphone"],
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
    "ipadAt": "Sources/Screens/SmartHomeView.swift",
    "added": "2026-12-11",
    "open": {
@@ -5977,7 +6245,11 @@
    "what": "Capture changes what's already there too: tick a task or move its day, set an exam or say how it went, log a habit or sleep, add flashcards, a decision, money earned, a day off, each with Undo and in History. The Filed card says where each part went, with Move beside it and Not what I meant to sort it again your way.",
    "where": "Capture (N), Alt Space, Say it, the Brain's Keep box; the Capture box on the iPhone and iPad",
    "try": "Capture 'finished the redox worksheet, went to the gym', then press Move on a part.",
-   "devices": ["laptop", "ipad", "iphone"],
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
    "ipadAt": "Sources/Common/CaptureSheet.swift",
    "added": "2026-12-11"
   },
@@ -6020,11 +6292,26 @@
    "what": "One calm page on your monitor or the Duo's lower screen that follows what you do: the day, the study timer as a ring (flashcards only on a break), a paper's clock and pace while you sit it, or a call with its buttons, last times and notes; your focus mode and notification cards sit beside it.",
    "where": "Ctrl K › Second screen, or Settings › Notifications and capture › Second screen",
    "try": "Start a 50 minute focus on a task, then press Ctrl K › Second screen: the ring counts down there; press Break for a flashcard.",
-   "devices": ["laptop"],
+   "devices": [
+    "laptop"
+   ],
    "added": "2026-12-11",
    "open": {
     "kind": "second"
    }
+  },
+  {
+   "id": "tray-menu",
+   "name": "Tray menu",
+   "area": "Capture, plan, do",
+   "guide": "The tray menu",
+   "what": "Right-click Nexus's tray icon for a small menu over any app: focus modes on and off, the timer (start, pause, resume), Quick capture, what's next with the exam countdown, sync and update status with Restart, Today, WhatsApp and your last board, and Mute, Video and Hang up during a call. The icon gets a red dot while time is tracked.",
+   "where": "The Nexus icon in the taskbar's corner (right click)",
+   "try": "Right-click the Nexus tray icon, press a subject under Start a timer, then look at the icon: it has a red dot until you stop.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-13"
   },
   {
    "id": "tutor-backup",
@@ -6226,6 +6513,22 @@
    "ipadAt": "Sources/Screens/DropView.swift"
   },
   {
+   "id": "bank-repeats",
+   "name": "Repeated questions linked when a sheet is sorted",
+   "area": "Study",
+   "guide": "Study",
+   "what": "When a new sheet repeats a question already in your bank (it names the same exam question, or has the same words), sorting links it instead of sorting it again: the new copy gets the old one's unit, type and marks, the old one keeps all its tags and gets the sheet's, and a sheet with no markscheme opens the old question's. Changed numbers count as a new question. It runs on your computer, without Claude.",
+   "where": "Question bank › a paper's Sort its questions (also Get new sheets, Papers from photos, Sort all), and Papers › Link repeats for the whole bank; the question's page says \"already in your bank as …\"",
+   "try": "Sort a tutor sheet that copies a past-paper question, then open that question: its line says already in your bank as the past paper's question, and Markscheme opens the past paper's.",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "added": "2026-12-14",
+   "ipadAt": "Sources/Study/BankQuestionView.swift"
+  },
+  {
    "id": "android",
    "name": "Nexus on Android",
    "area": "Android",
@@ -6259,6 +6562,57 @@
    }
   },
   {
+   "id": "search-types",
+   "name": "Choose what search shows",
+   "area": "Finding your way",
+   "guide": "Finding your way",
+   "what": "Show beside the search box switches each type of result on or off (tasks, notes, boards, mail, messages, Claude chats, apps and the web, repo docs …), remembered. Repo docs, the Nexus code's own docs, start off; turned on, they are found by path or words and open read only at the lines found.",
+   "where": "Ctrl K and Search everything › Show (iPad and iPhone: ⌘K › Show)",
+   "try": "Press Ctrl K, press Show, turn on Repo docs and type viewmap proposals.",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "added": "2026-12-11",
+   "ipadAt": "Sources/Search/GoAnywhereSheet.swift"
+  },
+  {
+   "id": "web-fill-menu",
+   "name": "Nexus fills your sign-ins",
+   "area": "Study",
+   "guide": "Web and the browser",
+   "what": "Click a sign-in box on any page and Nexus shows its own menu of your saved accounts for that site under it (the site icon and its school, home or alt tag); pick one and both boxes fill. A new or changed password is offered to save. Every saved password fills in every space, kept by Nexus alone on this laptop.",
+   "where": "Any Web tab or the Nexus Browser: a sign-in box",
+   "try": "Open a site you have a saved password for, click its user name box and pick your account.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-14",
+   "open": {
+    "kind": "web"
+   }
+  },
+  {
+   "id": "web-pin-folders",
+   "name": "Folders of pinned sites",
+   "area": "Study",
+   "guide": "Web and the browser",
+   "what": "A space's pinned sites sit in folders (nested too), folded until you open them, with the folders your old browser had; put a pin in a folder, drag it out, rename a folder or open all its sites. Edit spaces now orders spaces by dragging them.",
+   "where": "Nexus Browser side bar › Pinned; the space menu › Edit spaces…",
+   "try": "In the Nexus Browser, click a folder under Pinned to open it, then right-click a pin › Put in a folder….",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "ipadAt": "Sources/Web/BrowserView.swift",
+   "added": "2026-12-14",
+   "open": {
+    "kind": "web"
+   }
+  },
+  {
    "id": "snip-to-board",
    "name": "Snip anything to a live board",
    "area": "Notebooks and boards",
@@ -6266,7 +6620,11 @@
    "what": "Ctrl+Alt+S anywhere clips part of the screen into a board of its own that opens on the laptop and the iPad at once, to write on together; then copy it as a picture, save a PNG, send it, add it to a board, move it to a subject or let Nexus's sorter file it.",
    "where": "Ctrl+Alt+S over any app (Settings › Notifications and capture); Ctrl K › Snip the screen to a board; a snip's bar; the Snips notebook",
    "try": "Press Ctrl+Alt+S, drag a box over a question, write on it on the iPad, then press Copy as picture on the laptop and paste it into a chat.",
-   "devices": ["laptop", "ipad", "iphone"],
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
    "ipadAt": "Sources/Boards/SnipBar.swift",
    "added": "2026-12-15"
   }
