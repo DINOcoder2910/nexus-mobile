@@ -354,6 +354,8 @@ final class SyncService {
                     NotificationCenter.default.post(name: LivePresence.pulled, object: r.pulled) // an open board reads them now
                 }
                 droppedIn(r.dropped)
+                // a snip made on the laptop (Ctrl+Alt+S) opens here by itself (SnipArrival.swift)
+                if let store, !r.pulled.isEmpty { SnipArrival.handle(r.pulled, store) }
                 return .longPoll
             case .notADataFolder:
                 status = .notDataFolder
