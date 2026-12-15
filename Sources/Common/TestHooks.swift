@@ -7,6 +7,11 @@ enum TestHooks {
     /// `-NexusTestPdfBoard`: sample data, then a notebook "PDF zoom" with a board made from a 3-page PDF of fine print, opened
     /// (UITests/PdfZoomTests: zoomed-in pages must stay drawn).
     static func run(_ store: NexusStore) {
+        // `-NexusTestLivePaper`: a paper's clock running (as Sit it sets it), 45 minutes left (LiveActivityPhoneTests.testLivePaper)
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestLivePaper") {
+            LiveActivities.paper = .init(key: "test", name: "Chemistry paper 2", end: Date().addingTimeInterval(45 * 60))
+            LiveActivities.refresh()
+        }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestShareIn") { WindowRouter.shared.shareIn = shareInSample() }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoBankCheck") { noBankCheck(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestInboxSlip") { inboxSlip(store) }

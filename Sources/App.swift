@@ -580,6 +580,8 @@ struct RootView: View {
         }
         // (the "Opening…" sign at the top, OpeningSign.swift, rides in the same overlay: no new modifier in this long chain)
         .overlay(alignment: .bottom) { ZStack(alignment: .bottom) { OpeningSign(); UndoBar().animation(.snappy, value: store.toast) } }
+        // the drawer on the left edge (Shell/DrawerPanel.swift; the laptop's edge drawer, Dec 15)
+        .modifier(DrawerEdge(board: store.openBoard != nil))
         // what a page in the path opens (PagePushes): an observed value read in the detail column didn't wake RootView (Dec 2)
         .onReceive(NotificationCenter.default.publisher(for: PagePushes.name)) { n in
             if let s = n.userInfo?["screen"] as? Screen { openOnTop(s) }
@@ -979,6 +981,7 @@ struct RootView: View {
         case "app.someday": go(.someday)
         case "app.settings": go(.settings)
         case "app.sidebar": columns = columns == .detailOnly ? .all : .detailOnly
+        case "app.drawer": DrawerState.shared.toggle()
         case "app.newTask":
             if case .workstream(let w) = screen { store.capture = .init(workstream: w, parent: nil, plan: nil) }
             else if case .school(let w) = screen { store.capture = .init(workstream: w, parent: nil, plan: nil) }

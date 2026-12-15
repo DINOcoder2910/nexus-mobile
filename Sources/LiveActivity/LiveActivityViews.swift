@@ -29,6 +29,31 @@ struct NexusLiveIcon: View {
         case .recording: return state.filming ? "video.fill" : "mic.fill"
         case .next: return "arrow.forward"
         case .clear: return "checkmark"
+        case .paper: return "doc.text.fill"
+        }
+    }
+}
+
+/// The Dynamic Island's small badge, as the laptop island's chip: a ring filling in the subject's colour for a timer with a goal
+/// (drawn by the system, no updates), else the round badge.
+struct NexusLiveChipBadge: View {
+    let state: NexusLiveState
+    var size: CGFloat = 22
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        if state.focus == .timer && state.minutes > 0 {
+            ProgressView(timerInterval: NexusLive.goalRange(state.since, minutes: state.minutes), countsDown: false) {
+                EmptyView()
+            } currentValueLabel: {
+                EmptyView()
+            }
+            .progressViewStyle(.circular)
+            .tint(NexusLive.tint(state, scheme))
+            .frame(width: size, height: size)
+            .accessibilityHidden(true)
+        } else {
+            NexusLiveIcon(state: state, size: size)
         }
     }
 }
@@ -124,7 +149,7 @@ struct NexusLiveButtons: View {
                     NexusLiveButton(intent: StartTaskLiveIntent(task: state.task), label: "Start", icon: "play.fill", spoken: "Start the timer on it",
                                     style: .go(NexusLive.tint(state, scheme)))
                 }
-            case .clear:
+            case .clear, .paper:
                 EmptyView()
             }
         }
@@ -374,7 +399,7 @@ struct NexusLiveWatchButtons: View {
                     Button(intent: StartTaskLiveIntent(task: state.task)) { dot("play.fill", NexusLive.tint(state, scheme), .white) }
                         .buttonStyle(.plain).accessibilityLabel("Start the timer on it")
                 }
-            case .clear:
+            case .clear, .paper:
                 EmptyView()
             }
         }
