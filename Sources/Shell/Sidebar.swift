@@ -234,7 +234,7 @@ struct Sidebar: View {
             // under More (the improvements plan's navigation, Dec 2026)
             Section {
                 ForEach(placeRows.filter(isShown), id: \.id) { r in
-                    placeRow(r).contextMenu { showMenu(r.id) }
+                    placeRow(r).contextMenu { NewTabItem(screen: r.screen); showMenu(r.id) }
                 }
             }
         }
@@ -300,7 +300,7 @@ struct Sidebar: View {
             let rows = placeRows.filter { !isShown($0) }
             let subs = s.groups.flatMap { s.workstreams(in: $0) }.filter { !$0.finished && layoutModel.layout.show("s:" + $0.id) == .hidden }
             Section(isExpanded: open(Self.moreSection, closedAtFirst: true)) {
-                ForEach(rows, id: \.id) { r in placeRow(r).contextMenu { showMenu(r.id) } }
+                ForEach(rows, id: \.id) { r in placeRow(r).contextMenu { NewTabItem(screen: r.screen); showMenu(r.id) } }
                 ForEach(subs) { w in subject(w) }
                 Button { layoutModel.editing = true } label: { Label("Edit sidebar…", systemImage: "slider.horizontal.3").foregroundStyle(.primary) }
                     .accessibilityIdentifier("sidebar-edit")
@@ -587,7 +587,7 @@ struct Sidebar: View {
         .contentShape(Rectangle())
         if pushes {
             NavigationLink(value: school ? Screen.school(w.id) : Screen.subject(w.id)) { label }
-                .contextMenu { WorkstreamMenu(workstream: w, actions: wsActions) }
+                .contextMenu { NewTabItem(screen: school ? .school(w.id) : .subject(w.id)); WorkstreamMenu(workstream: w, actions: wsActions) }
                 .accessibilityIdentifier("subject-" + w.id)
         } else {
             // The row isn't one of the list's picks: in a picked row the list took taps meant for the arrow too, so opening the folder
@@ -607,7 +607,7 @@ struct Sidebar: View {
                     .frame(minHeight: 22)
                     .onTapGesture { openSubject(w) }
             }
-            .contextMenu { WorkstreamMenu(workstream: w, actions: wsActions) }
+            .contextMenu { NewTabItem(screen: school ? .school(w.id) : .subject(w.id)); WorkstreamMenu(workstream: w, actions: wsActions) }
             .listRowBackground(rowLight(lit))
             if open { subjectParts(w, indent: 1) }
         }
@@ -1099,6 +1099,7 @@ struct Sidebar: View {
             Label(title, systemImage: icon)
                 .badge(count ?? 0)
         }
+        .contextMenu { NewTabItem(screen: screen) }
         .accessibilityIdentifier("sidebar-" + title)
     }
 
@@ -1108,7 +1109,9 @@ struct Sidebar: View {
         if pushes {
             NavigationLink(value: screen, label: label)
         } else {
+            // (Dec 15 2026) dragged onto the tab row: a new tab there
             NavigationLink(value: SidebarItem.screen(screen), label: label)
+                .tabDraggable(screen)
         }
     }
 

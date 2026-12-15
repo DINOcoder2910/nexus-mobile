@@ -1,0 +1,95 @@
+// covers: Sources/Shell/NexusTabs.swift, Sources/Shell/Sidebar.swift, Sources/Web/**
+import XCTest
+import UIKit
+
+/// Tabs for all of Nexus on the iPad (Dec 15 2026, his pick "F"): one tab to start (Today); hold a sidebar row › Open in new tab
+/// puts a tab behind; picking it shows its place and the sidebar follows; + is a new web tab whose start page opens any place in
+/// Nexus too; a tab's hold menu shows it beside the one you're on; the row folds to a handle and back; ✕ closes a tab. Screenshots
+/// "tabs-…" are in ui-check's log.
+final class NexusTabsTests: XCTestCase {
+    let app = XCUIApplication()
+
+    override func setUpWithError() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .phone, "iPad only")
+        continueAfterFailure = false
+        XCUIDevice.shared.orientation = .landscapeLeft
+        app.launchArguments = ["-NexusTestBrowser", "-NexusTestMail"]
+        app.launch()
+        let sample = app.buttons["Try with sample data"]
+        if sample.waitForExistence(timeout: 5) { sample.tap() }
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let ask = springboard.alerts.firstMatch
+        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        XCTAssertTrue(el("today-list").waitForExistence(timeout: 20), "sample data didn't open on Today")
+    }
+
+    func el(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
+
+    func shot(_ name: String) {
+        print("UISTEP \(Date().timeIntervalSince1970) \(name)")
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.name = name
+        a.lifetime = .keepAlways
+        add(a)
+    }
+
+    func testTabsForAllOfNexus() {
+        // (a row folded by an earlier run comes back)
+        if el("tabs-unfold").waitForExistence(timeout: 3) { el("tabs-unfold").tap() }
+        XCTAssertTrue(el("tab-0").waitForExistence(timeout: 10), "no tab row above Today")
+        XCTAssertFalse(el("tab-1").exists, "more than one tab at the start")
+        shot("tabs-one")
+
+        // hold Tasks in the sidebar › Open in new tab: a tab behind, Today still showing
+        let tasks = el("sidebar-Tasks")
+        XCTAssertTrue(tasks.waitForExistence(timeout: 10), "no Tasks in the sidebar")
+        tasks.press(forDuration: 1.2)
+        let item = app.buttons["Open in new tab"].firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 5), "no Open in new tab on Tasks' hold menu")
+        item.tap()
+        XCTAssertTrue(el("tab-1").waitForExistence(timeout: 5), "Open in new tab made no tab")
+        XCTAssertTrue(el("today-list").exists, "the new tab came in front")
+
+        // the new tab shows Tasks, and back on the first tab Today is there again
+        el("tab-1").tap()
+        XCTAssertTrue(el("tasks-find").waitForExistence(timeout: 10), "the Tasks tab didn't show Tasks")
+        shot("tabs-two-tasks")
+        el("tab-0").tap()
+        XCTAssertTrue(el("today-list").waitForExistence(timeout: 10), "the first tab didn't show Today again")
+
+        // + is a new web tab: its start page opens a page, or any place in Nexus
+        el("tabs-add").tap()
+        XCTAssertTrue(el("tab-2").waitForExistence(timeout: 5), "+ made no tab")
+        XCTAssertTrue(el("browser-go-anywhere").waitForExistence(timeout: 10), "the new tab isn't the start page")
+        let pin = el("browser-pinned-0")
+        XCTAssertTrue(pin.waitForExistence(timeout: 10), "no pinned site on the new tab's start page")
+        pin.tap()
+        XCTAssertTrue(el("browser-star").waitForExistence(timeout: 10), "the pinned site didn't open in the tab")
+        shot("tabs-web")
+
+        // Tasks beside the web page (the tab's hold menu), then on its own again
+        el("tab-1").press(forDuration: 1.2)
+        let beside = app.buttons["Show beside this tab"].firstMatch
+        XCTAssertTrue(beside.waitForExistence(timeout: 5), "no Show beside this tab on a tab's hold menu")
+        beside.tap()
+        XCTAssertTrue(el("tabs-beside-close").waitForExistence(timeout: 5), "the tab didn't show beside")
+        XCTAssertTrue(el("tasks-find").waitForExistence(timeout: 10) && el("browser-star").exists, "not both pages side by side")
+        shot("tabs-beside")
+        el("tabs-beside-close").tap()
+        XCTAssertTrue(el("tabs-beside-close").waitForNonExistence(timeout: 5), "the tab beside didn't go")
+
+        // the row folds to a handle and comes back
+        el("tabs-fold").tap()
+        XCTAssertTrue(el("tabs-unfold").waitForExistence(timeout: 5), "the row didn't fold")
+        XCTAssertFalse(el("tab-0").exists, "the tabs still show folded")
+        shot("tabs-folded")
+        el("tabs-unfold").tap()
+        XCTAssertTrue(el("tab-0").waitForExistence(timeout: 5), "the row didn't come back")
+
+        // ✕ closes the web tab: the tab before it shows
+        el("tab-2-close").tap()
+        XCTAssertTrue(el("tab-2").waitForNonExistence(timeout: 5), "the web tab didn't close")
+        XCTAssertTrue(el("tasks-find").waitForExistence(timeout: 10), "closing didn't show the tab beside it")
+        shot("tabs-closed")
+    }
+}

@@ -9,8 +9,63 @@ import NexusCore
 /// `-NexusTestBrowser` opens a small page for any address instead of the web (TestHooks.browserFiles).
 @MainActor @Observable
 final class BrowserModel {
+    /// the page of a window without tabs (the iPhone)
     static let shared = BrowserModel()
     static let test = ProcessInfo.processInfo.arguments.contains("-NexusTestBrowser")
+
+    // MARK: one page per tab (the iPad's tabs, NexusTabs.swift, Dec 15 2026)
+
+    private static var byTab: [UUID: BrowserModel] = [:]
+    /// the tabs whose page is loaded, the one used last at the end: past `awakeMax` the oldest sleeps (its page goes and loads
+    /// again when its tab is looked at), so many web tabs don't slow the iPad
+    private static var awake: [UUID] = []
+    static let awakeMax = 4
+    /// a tab's page (nil: the window has no tabs, `shared`)
+    static func page(_ tab: UUID?) -> BrowserModel {
+        guard let tab else { return shared }
+        if let m = byTab[tab] { return m }
+        let m = BrowserModel()
+        m.tab = tab
+        byTab[tab] = m
+        return m
+    }
+    /// the page of a tab if it has one (its title for the tab row)
+    static func peek(_ tab: UUID) -> BrowserModel? { byTab[tab] }
+    /// a closed tab's page goes
+    static func drop(_ tab: UUID) {
+        byTab[tab]?.sleep()
+        byTab[tab] = nil
+        awake.removeAll { $0 == tab }
+        DeviceLinkService.shared.shareTabs(openPages())
+    }
+    /// every tab's page, for the laptop's "On your iPad" (pages, not start pages)
+    static func openPages() -> [DeviceTab] {
+        ([shared] + byTab.values).filter { !$0.showStart && !$0.address.isEmpty }.map { DeviceTab(url: $0.address, title: $0.title) }
+    }
+    /// this page was used: it is the newest awake one, and the oldest past awakeMax sleeps
+    private func touch() {
+        guard let tab else { return }
+        if Self.awake.last == tab { return }
+        Self.awake.removeAll { $0 == tab }
+        Self.awake.append(tab)
+        while Self.awake.count > Self.awakeMax {
+            let old = Self.awake.removeFirst()
+            Self.byTab[old]?.sleep()
+        }
+    }
+    /// the page goes from memory; its address stays, and it loads again when it is shown
+    func sleep() {
+        guard let w = webView else { return }
+        resumeURL = w.url ?? URL(string: address)
+        w.stopLoading()
+        w.removeFromSuperview()
+        obs = []
+        webView = nil
+        Self.awake.removeAll { $0 == tab }
+    }
+    @ObservationIgnored var tab: UUID?
+    @ObservationIgnored private var resumeURL: URL?
+    @ObservationIgnored private var ui: WebTabsDelegate?
 
     var showStart = true
     var address = ""
@@ -26,7 +81,7 @@ final class BrowserModel {
     @ObservationIgnored private var webView: WKWebView?
 
     var web: WKWebView {
-        if let webView { return webView }
+        if let webView { touch(); return webView }
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
         let w = WKWebView(frame: .zero, configuration: config)
@@ -38,14 +93,26 @@ final class BrowserModel {
         let pull = UIRefreshControl()
         pull.addAction(UIAction { [weak w, weak pull] _ in w?.reload(); pull?.endRefreshing() }, for: .valueChanged)
         w.scrollView.refreshControl = pull
+        // a link that opens a new window, and a link's hold menu: a new tab (where there are tabs)
+        let ui = WebTabsDelegate(tab: tab)
+        self.ui = ui
+        w.uiDelegate = ui
+        let key = tab
         obs = [
-            w.observe(\.url, options: [.new]) { w, _ in MainActor.assumeIsolated { BrowserModel.shared.address = w.url?.absoluteString ?? "" } },
-            w.observe(\.title, options: [.new]) { w, _ in MainActor.assumeIsolated { BrowserModel.shared.title = w.title ?? "" } },
-            w.observe(\.canGoBack, options: [.new]) { w, _ in MainActor.assumeIsolated { BrowserModel.shared.canBack = w.canGoBack } },
-            w.observe(\.canGoForward, options: [.new]) { w, _ in MainActor.assumeIsolated { BrowserModel.shared.canForward = w.canGoForward } },
-            w.observe(\.estimatedProgress, options: [.new]) { w, _ in MainActor.assumeIsolated { BrowserModel.shared.progress = w.estimatedProgress } },
+            w.observe(\.url, options: [.new]) { w, _ in MainActor.assumeIsolated { BrowserModel.page(key).address = w.url?.absoluteString ?? "" } },
+            w.observe(\.title, options: [.new]) { w, _ in MainActor.assumeIsolated { BrowserModel.page(key).title = w.title ?? "" } },
+            w.observe(\.canGoBack, options: [.new]) { w, _ in MainActor.assumeIsolated { BrowserModel.page(key).canBack = w.canGoBack } },
+            w.observe(\.canGoForward, options: [.new]) { w, _ in MainActor.assumeIsolated { BrowserModel.page(key).canForward = w.canGoForward } },
+            w.observe(\.estimatedProgress, options: [.new]) { w, _ in MainActor.assumeIsolated { BrowserModel.page(key).progress = w.estimatedProgress } },
         ]
         webView = w
+        touch()
+        // a page that slept loads again where it was
+        if let u = resumeURL {
+            resumeURL = nil
+            // (after this view update: loading changes what the bar shows)
+            if !showStart { DispatchQueue.main.async { [weak self] in self?.open(u) } }
+        }
         return w
     }
 
@@ -120,10 +187,20 @@ private struct BrowserWeb: UIViewRepresentable {
     }
 }
 
+/// The Browser screen: the page of the tab it shows in (each of the iPad's tabs has its own; `model` for a tab shown beside)
 struct BrowserView: View {
+    var model: BrowserModel? = nil
+    @Environment(\.browserTab) private var tab
+    var body: some View {
+        let m = model ?? BrowserModel.page(tab)
+        BrowserPage(model: m).id(ObjectIdentifier(m))
+    }
+}
+
+struct BrowserPage: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.horizontalSizeClass) private var size
-    @State private var model = BrowserModel.shared
+    let model: BrowserModel
     @State private var lists = BrowserLists()
     @State private var typed = ""
     @State private var reading: ReaderDoc?
@@ -173,7 +250,7 @@ struct BrowserView: View {
         .task(id: model.address + "|" + model.title) {
             try? await Task.sleep(for: .seconds(1.5))
             guard !Task.isCancelled else { return }
-            DeviceLinkService.shared.shareTabs(model.address.isEmpty ? [] : [DeviceTab(url: model.address, title: model.title)])
+            DeviceLinkService.shared.shareTabs(BrowserModel.openPages())
         }
         .fullScreenCover(item: $reading) { d in
             let openIt: (() -> Void)? = d.kept == nil ? nil : { reading = nil; open(d.url) }
@@ -498,6 +575,15 @@ struct BrowserView: View {
     private var start: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
+                // a new tab is for any place, not only the web (the iPad's tabs): the one box for Nexus (⌘K)
+                Button { store.goAnywhere = true } label: {
+                    Label("Open a place in Nexus…", systemImage: "square.grid.2x2")
+                        .font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 12).padding(.vertical, 9)
+                        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("browser-go-anywhere")
                 spaceRow
                 pinnedGrid
                 if !away.rows.filter({ !closing.contains($0.url) }).isEmpty { onLaptop }
