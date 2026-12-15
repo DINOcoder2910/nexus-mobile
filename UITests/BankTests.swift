@@ -195,8 +195,10 @@ final class BankTests: XCTestCase {
         // questions are its last choice (the Practice paper sheet: its units and marks; not written here, it asks Claude)
         tap("bank-make-test", "no Make a test in the bank")
         XCTAssertTrue(el("tm-make").waitForExistence(timeout: 10), "the Make a test sheet didn't open")
-        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'tm-kind-'")).firstMatch.waitForExistence(timeout: 10),
-                      "Make a test has no count for any kind of question")
+        // the kinds sit under the papers and units: with every paper a board (train 16) they can start below the sheet's fold
+        let kind = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'tm-kind-'")).firstMatch
+        for _ in 0..<5 where !kind.waitForExistence(timeout: 3) { app.collectionViews.firstMatch.swipeUp() }
+        XCTAssertTrue(kind.waitForExistence(timeout: 5), "Make a test has no count for any kind of question")
         sleep(1)
         shot("pad-bank-test-maker")
         tap("tm-claude-new", "no Or new questions written by Claude", in: app.collectionViews.firstMatch)

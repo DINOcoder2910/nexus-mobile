@@ -45,7 +45,9 @@ class WidthTests: XCTestCase {
             let open = springboard.buttons["Open"].firstMatch
             if open.waitForExistence(timeout: 2) { open.tap() }
             sleep(2)
-            let fill = try measure()
+            var fill = try measure()
+            // a screen still reading (train 16: Learn was blank at 2 s while the backend was busy) is measured once more
+            if Self.full.contains(name) && fill < 0.25 { sleep(5); fill = try measure() }
             let device = phone ? "iphone" : "ipad"
             print("UISTEP width {\"device\":\"\(device)\",\"id\":\"screen/\(name)\",\"fill\":\(Self.rounded(fill))}")
             if Self.full.contains(name) && fill < 0.25 { narrow.append("\(name) \(Self.rounded(fill))") }
