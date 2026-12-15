@@ -54,6 +54,7 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 - A change to a NexusCore list or order (views, rows, menus): grep `Packages/NexusCore/Tests` for the old list and update it; a NexusCore failure ends that Mac shard before its UI tests.
 - A file that starts using a NexusCore type (`JSONValue`, …) has `import NexusCore`.
 - Push in batches; a new UITests file starts with a `// covers:` line (README, "Building").
+- A new file under `Packages/NexusCore/Sources` goes into the `// covers:` line of the UI tests that use it (`NC/<Name>.swift`) in the same push: `python3 tools/ui-pick/pick.py --base origin/main --out /tmp/picked` must not say "every test" (Dec 15: PdfSpan.swift made a 3-Mac, ~3.5 h run of every test; cancelled).
 - Need dark-look screenshots from a branch (for a ship it)? Put `[ui-dark]` in the push message: a branch push runs only the Light half of each Light/Dark pair (since Dec 4 2026). A push that changes only `Packages/NexusCore/Rust/`: run `sh tools/rust-core/test.sh ../nexus` first, since the Mac no longer runs the NexusCore tests for it.
 - After `tools/rust-core/copy.sh`: `git checkout origin/main -- Packages/NexusCore/Tests/NexusCoreTests/Fixtures/shared` unless the branch adds that rule's Swift runner (it happened on PR #104, #89 and again #125).
 - After "Try with sample data", wait for the screen it lands on (Today's `today-list`) before tapping a tab.
