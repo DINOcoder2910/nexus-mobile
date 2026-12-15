@@ -37,12 +37,16 @@ enum BoardExport {
     static func draw(_ b: BoardController, _ rect: CGRect, in cg: CGContext, k: CGFloat, page: CGRect) {
         UIColor.white.setFill()
         cg.fill(page)
-        // printouts
+        // printouts, part by part: a page Insert space opened is two parts with room between them, each its slice of the page at
+        // the page's own shape (drawing the page into its whole frame stretched it over the room: the question bank's pictures)
         for p in b.pdfs.values {
-            for (i, f) in p.frames.enumerated() where f.intersects(rect) {
-                guard let pg = p.doc.page(at: i) else { continue }
+            for s in p.segments where PdfPrintout.rect(s).intersects(rect) {
+                guard let pg = p.doc.page(at: s.page) else { continue }
                 let size = PdfPrintout.displaySize(pg)
+                let part = PdfPrintout.rect(s), w = s.wholePage
+                let f = CGRect(x: w.x, y: w.y, width: w.w, height: w.h)
                 cg.saveGState()
+                cg.clip(to: CGRect(x: (part.minX - rect.minX) * k, y: (part.minY - rect.minY) * k, width: part.width * k, height: part.height * k))
                 cg.translateBy(x: (f.minX - rect.minX) * k, y: (f.maxY - rect.minY) * k)
                 cg.scaleBy(x: f.width * k / size.width, y: -f.height * k / size.height)
                 pg.transform(cg, for: .mediaBox)

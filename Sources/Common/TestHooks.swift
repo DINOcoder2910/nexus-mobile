@@ -967,12 +967,19 @@ enum TestHooks {
         let rel = nb + "/Papers/08 Reactivity 3 — Acids and bases/Acids paper 2.board"
         let board = store.folder.appendingPathComponent(rel, isDirectory: true)
         try? FolderAccess.write(store.folder.appendingPathComponent(nb + "/notebook.json"), #"{"format":"nexus-notebook/1","subject":"chemistry-hl"}"# + "\n")
-        guard !FileManager.default.fileExists(atPath: board.appendingPathComponent("board.json").path) else { store.didWrite(listChanged: true); return }
+        // `-NexusTestBankSpace`: room opened by Insert space inside question 2 (page 1 at 0.3, under its handwriting), so its picture
+        // shows the room with the page unstretched (BoardExport.draw). The board is written again whenever that differs from what is
+        // there, so the room never reaches the other bank tests on the same simulator.
+        let room = ProcessInfo.processInfo.arguments.contains("-NexusTestBankSpace")
+        let had = (try? BoardFiles.load(board))?.items.first { $0.id == "pdf1" }
+        if let had, (had.json["space"] != nil) == room { store.didWrite(listChanged: true); return }
         try? FolderAccess.write(board.appendingPathComponent("board.json"), BoardFormat.boardJSON())
         var c = BoardContent()
-        c.items = [BoardItem(id: "pdf1", type: "pdf", x: 0, y: 0, fields: [
+        var fields: [(String, JSONValue)] = [
             ("src", .string(BoardLinks.rel(from: rel, to: acids))), ("w", .number(BoardFormat.pdfWidth)), ("gap", .number(BoardFormat.pdfGap)),
-        ])]
+        ]
+        if room, let space = try? JSONValue.parse(#"[{"page":1,"at":0.3,"gap":360}]"#) { fields.append(("space", space)) }
+        c.items = [BoardItem(id: "pdf1", type: "pdf", x: 0, y: 0, fields: fields)]
         // three lines of handwriting under question 2 (page y 0.15 to 0.25 of an 820-wide page)
         for (k, y) in [205.0, 245.0, 285.0].enumerated() {
             var pts: [[Double]] = []
