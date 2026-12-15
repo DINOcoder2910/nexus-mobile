@@ -70,10 +70,11 @@ final class WriteOnItPadTests: XCTestCase {
         openAcidsSheet()
         shot("write-sheet-row")
 
-        // the sheet's title opens its paper on the PDF page
-        // the sheet's title ("Acids", from its folder "Acids — Paper 2 structured…"), else the row's first button
+        // the row's Paper opens its paper on the PDF page (its title opens the paper's board since every paper is a board,
+        // Dec 14 2026: train 16 run 3); without a Paper chip (one file), the title
+        let paperChip = app.buttons["Open Paper"].firstMatch
         let title = labelled("Acids")
-        (title.waitForExistence(timeout: 8) ? title : el("study-sheet").buttons.firstMatch).tap()
+        (paperChip.waitForExistence(timeout: 8) ? paperChip : title).tap()
         XCTAssertTrue(el("pdf-name").waitForExistence(timeout: 30), "the sheet's PDF page didn't open")
         XCTAssertTrue(el("pdf-subject").waitForExistence(timeout: 10), "the PDF page doesn't name its subject")
         XCTAssertTrue(el("pdf-related-cards").exists, "the subject's cards for the sheet's unit aren't there")
