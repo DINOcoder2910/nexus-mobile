@@ -39,7 +39,8 @@ final class RecordingService: NSObject {
     private(set) var quiet: Double = 0
     static let bars = 7
     /// below this (dB) the microphone hears nothing at all: a quiet room is well above it
-    static let silentDB: Float = -70 being worked on is doing now ("Turning into words…"), by path.
+    static let silentDB: Float = -70
+    /// What each recording being worked on is doing now ("Turning into words…"), by path.
     private(set) var working: [String: String] = [:]
     /// Why the last step failed, by path (shown on its page with Try again).
     private(set) var problems: [String: String] = [:]
