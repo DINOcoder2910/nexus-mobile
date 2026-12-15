@@ -69,7 +69,9 @@ final class BankTests: XCTestCase {
     /// can pull the sheet down (Dec 14: "All filters has no Source").
     func sheetTap(_ id: String, _ why: String) {
         let e = el(id)
-        XCTAssertTrue(e.waitForExistence(timeout: 8), why)
+        // 20 s: on a slow simulator, with the bank's paper boards being made one by one behind it, the sheet's sections
+        // came after its Show button (train 16 run 7)
+        XCTAssertTrue(e.waitForExistence(timeout: 20), why)
         e.tap()
     }
 
