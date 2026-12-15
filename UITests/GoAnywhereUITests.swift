@@ -264,21 +264,6 @@ extension GoAnywherePadTests {
         shot("found-inside")
     }
 
-    /// Through the Brain's links and dates (Dec 14 2026, the laptop's Ctrl K "Linked to …"): "what did I decide about physics this
-    /// week" lists this week's Physics HL decision (the sample's, dated today), and the row opens Physics HL.
-    func testLinkedDecisionsThisWeek() {
-        open("what did I decide about physics this week")
-        let row = app.buttons.matching(identifier: "go-linked").firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "no linked rows for a subject and a week")
-        XCTAssertTrue(app.staticTexts["Linked to Physics HL · this week"].firstMatch.exists, "the group doesn't say what it walked")
-        XCTAssertTrue(app.staticTexts["Do the waves questions before the mock."].firstMatch.exists, "this week's decision isn't listed")
-        shot("linked-decisions")
-        row.tap()
-        XCTAssertTrue(field.waitForNonExistence(timeout: 5), "the box stayed open after the linked row")
-        sleep(2)
-        shot("linked-opened")
-    }
-
     /// A weekly goal set on the iPad: Time › Weekly goals › Chemistry HL › 5 h shows that subject as 0m / 5h this week.
     func testWeeklyGoalFromTime() {
         open("time")

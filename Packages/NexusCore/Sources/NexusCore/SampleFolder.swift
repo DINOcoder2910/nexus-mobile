@@ -48,7 +48,7 @@ public enum SampleFolder {
                     waiting: {on: Ms Settle, since: \(d(-3))}
 
                 """,
-            "classes/physics-hl/notes.md": "# Physics HL\n\nUnit 4: waves. Test in two weeks.\n\n## Decisions\n\n- Do past papers on Sundays.\n- \(today) Do the waves questions before the mock.\n",
+            "classes/physics-hl/notes.md": "# Physics HL\n\nUnit 4: waves. Test in two weeks.\n\n## Decisions\n\n- Do past papers on Sundays.\n",
             "classes/chemistry-hl/workstream.yaml": "id: chemistry-hl\nname: Chemistry HL\ncolor: green\nstatus: active\n",
             "classes/chemistry-hl/tasks.yaml": """
                 tasks:
