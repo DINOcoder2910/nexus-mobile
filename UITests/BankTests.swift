@@ -551,6 +551,12 @@ final class BankTests: XCTestCase {
         let pred = NSPredicate(format: "label CONTAINS 'decision model'")
         let other = app.descendants(matching: .any).matching(identifier: "bq-facts").matching(pred).firstMatch
         XCTAssertTrue(other.waitForExistence(timeout: 15), "the link didn't open the Atomic structure test's question")
+        // one mark per question (a core rebuilt after Dec 15): the copy's Review later shows here, with where the working is
+        let via = el("bq-via")
+        if via.waitForExistence(timeout: 5) {
+            XCTAssertTrue(via.label.contains("Energetics test"), "the shared mark doesn't say where it was given: \(via.label)")
+            shot("pad-bank-shared-mark")
+        }
     }
 
     /// Solving from the list (Murtaza, Dec 1): every question of the filter in full, Done and Hard on each, Show markschemes, Collapse

@@ -125,6 +125,21 @@ struct BankQuestionView: View {
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("bq-facts")
+                if let via = d.markVia, let m = mark, let cut = via.range(of: "#", options: .backwards) {
+                    // marked on another copy of this question: the mark is shared, the working is there
+                    let vp = String(via[..<cut.lowerBound]), vq = String(via[cut.upperBound...])
+                    let where_ = ((vp as NSString).lastPathComponent as NSString).deletingPathExtension + " " + BankRow.qName(vq)
+                    let said = "\(BankRow.markWord[m] ?? m) on \(where_): your working is there"
+                    NavigationLink {
+                        BankQuestionView(workstreamId: workstreamId, paper: vp, q: vq)
+                    } label: {
+                        Label(said, systemImage: "checkmark.circle").font(.nx(.callout))
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(said)
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityIdentifier("bq-via")
+                }
                 if let same = r.same {
                     // a repeat (bank sort's repeats): one tap to the question it repeats, whose markscheme this one uses
                     let name = "Already in your bank as " + ((same.paper as NSString).lastPathComponent as NSString).deletingPathExtension + " " + BankRow.qName(same.q)
