@@ -31,6 +31,8 @@ final class NexusStore {
     var capture: CaptureStart?
     /// The one box (⌘K on the iPad, Go anywhere on the iPhone's Subjects tab; GoAnywhereSheet) is open.
     var goAnywhere = false
+    /// words the box opens on (the edit menu's Look up in Nexus), taken once
+    var goAnywhereText: String?
     /// A day the Calendar opens on next (the one box's "Fri 12 Dec in the Calendar"); the Calendar takes it and clears it.
     var calendarDay: String?
     /// Words Search boards starts with next (the one box's last row); Search boards takes them and clears them.

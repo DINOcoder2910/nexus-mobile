@@ -31,6 +31,16 @@ final class LiveActivities {
     /// Swiped off the Lock Screen while showing this (`signature`): not put back until something else is on.
     @ObservationIgnored private var dismissed: String?
 
+    /// A paper's clock running on this device (Sit it on a board, SitModel.load): its name and when its time is up.
+    struct Paper: Equatable {
+        var key: String
+        var name: String
+        var end: Date
+    }
+    static var paper: Paper?
+    /// A class or call this close (seconds) takes the big row, counting down, as the laptop island's Next up chip does (Dec 15).
+    static let soonWindow: Double = 10 * 60
+
     /// Settings › Lock Screen › Live Activity (on unless turned off).
     static var on: Bool { UserDefaults.standard.object(forKey: settingKey) as? Bool ?? true }
     /// Settings › Lock Screen › Show my day: the card stays while nothing runs (the next task, the day's ticks).
@@ -61,7 +71,7 @@ final class LiveActivities {
 
     /// What it is about, for "swiped off": a new timer, recording or next task is something else.
     private static func signature(_ s: NexusLiveState) -> String {
-        let timed = s.focus == .timer || s.focus == .recording || (s.focus == .next && s.timed)
+        let timed = s.focus == .timer || s.focus == .recording || s.focus == .paper || (s.focus == .next && s.timed)
         return "\(s.focus.rawValue)|\(s.task)|\(timed ? "\(s.since.timeIntervalSince1970)" : "")"
     }
 
@@ -118,6 +128,7 @@ final class LiveActivities {
         case .recording: head = "Recording: "
         case .next: head = "Next up: "
         case .clear: head = "Day: "
+        case .paper: head = "Paper: "
         }
         var out = [head + s.title]
         for l in s.lines where l.kind == .timer || l.kind == .recording { out.append((l.kind == .timer ? "Timer: " : "Recording: ") + l.title) }
@@ -143,7 +154,10 @@ final class LiveActivities {
         let v = TodayPlan.day(store.planning, now: mins, events: { d in TodayEvents.spans(cal, d).map { TodayPlan.Span($0.start, $0.end) } })
         let timer = tracker.current
         let rec = RecordingService.shared.active
-        guard timer != nil || rec != nil || day || always else { return nil }
+        // a paper's clock: until a quarter of an hour after its time is up (it shows the time over, as the laptop does)
+        let paper = Self.paper.flatMap { $0.end > now.addingTimeInterval(-15 * 60) ? $0 : nil }
+        let soon = Self.soon(cal, day: v.today, now: now)
+        guard timer != nil || rec != nil || paper != nil || soon != nil || day || always else { return nil }
 
         var s: NexusLiveState
         var lines: [NexusLiveLine] = []
@@ -152,8 +166,19 @@ final class LiveActivities {
             if let e = timer, let t = timerState(e, store: store) {
                 lines.append(.init(kind: .timer, title: t.title, at: t.since, light: t.light, dark: t.dark))
             }
+        } else if let p = paper {
+            s = .init(focus: .paper, title: p.name, detail: "Paper · time up at " + p.end.formatted(date: .omitted, time: .shortened),
+                      since: p.end, light: "#B4690E", dark: "#F0A04B")
+            if let e = timer, let t = timerState(e, store: store) {
+                lines.append(.init(kind: .timer, title: t.title, at: t.since, light: t.light, dark: t.dark))
+            }
         } else if let e = timer, let t = timerState(e, store: store) {
             s = t
+        } else if let e = soon {
+            // a class or call in the next ten minutes: its countdown, before the task up next
+            let h = hex(e.color)
+            s = .init(focus: .next, title: e.title, detail: "Starts at " + e.start.formatted(date: .omitted, time: .shortened),
+                      since: e.start, timed: true, light: h, dark: h)
         } else if let n = v.next {
             let hex = hex(of: n, store: store)
             let m = TodayPlan.minutes(n)
@@ -176,7 +201,9 @@ final class LiveActivities {
         var next: [NexusLiveLine] = []
         if cal.eventsOnPlan {
             var seen = Set<String>()
-            for e in cal.events(on: v.today) where !e.allDay && e.end > now && seen.insert("\(e.title)|\(e.start)").inserted {
+            // (the one already in the big row isn't repeated under it)
+            for e in cal.events(on: v.today) where !e.allDay && e.end > now && !(s.task.isEmpty && s.focus == .next && e.start == s.since && e.title == s.title)
+                && seen.insert("\(e.title)|\(e.start)").inserted {
                 let h = hex(e.color)
                 next.append(.init(kind: .event, title: e.title, at: e.start, end: e.end, light: h, dark: h))
             }
@@ -210,7 +237,17 @@ final class LiveActivities {
         // drawn again when the line under the big row should move on, or the next task's time comes
         var times = next.map { $0.kind == .event && $0.at <= now ? ($0.end ?? $0.at) : $0.at }
         if s.focus == .next && s.timed && s.since > now { times.append(s.since) }
+        // ten minutes before a class or call, when it takes the big row
+        for l in next where l.kind == .event { times.append(l.at.addingTimeInterval(-Self.soonWindow)) }
+        if s.focus == .paper { times.append(s.since) }
         return (s, times.filter { $0 > now }.min())
+    }
+
+    /// The calendar's next timed event that starts within `soonWindow` (a class, a call), when the calendar shows on the plan.
+    static func soon(_ cal: CalendarStore, day: String, now: Date) -> CalEvent? {
+        guard cal.eventsOnPlan else { return nil }
+        let until = now.addingTimeInterval(soonWindow)
+        return cal.events(on: day).filter { !$0.allDay && $0.start > now && $0.start <= until }.min { $0.start < $1.start }
     }
 
     static func timerState(_ e: TimeLog.Entry, store: NexusStore) -> NexusLiveState? {
@@ -344,7 +381,7 @@ struct LiveActivitySettings: View {
                     }
                 }
             } header: { Text("Lock Screen") } footer: {
-                Text("\(Device.isPhone ? "One Nexus card on the Lock Screen and in the Dynamic Island" : "One Nexus card on the Lock Screen"): a recording or the running timer (with Stop and the tick), else the task up next (with Start), what comes after it, and today's ticks and time tracked. It starts while Nexus is open on this \(Device.isPhone ? "iPhone" : "iPad"); a timer started on the laptop shows the next time you open Nexus here.")
+                Text("\(Device.isPhone ? "One Nexus card on the Lock Screen and in the Dynamic Island" : "One Nexus card on the Lock Screen"): a recording, a paper's clock (Sit it) or the running timer (with Stop and the tick), else a class or call starting in the next 10 minutes, else the task up next (with Start), what comes after it, and today's ticks and time tracked. It starts while Nexus is open on this \(Device.isPhone ? "iPhone" : "iPad"); a timer started on the laptop shows the next time you open Nexus here.")
             }
             .onAppear { live.apply() }
         }

@@ -1674,7 +1674,8 @@
     ],
     "files": [
      "Sources/Study/StudyPage.swift"
-    ]
+    ],
+    "goAnywhere": true
    },
    {
     "id": "screen/oralPage",
@@ -6762,7 +6763,8 @@
     ],
     "files": [
      "Sources/Study/StudyPage.swift"
-    ]
+    ],
+    "goAnywhere": true
    },
    {
     "id": "screen/oralPage",

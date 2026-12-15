@@ -12,7 +12,8 @@ import SwiftUI
 struct NexusActivityAttributes: ActivityAttributes, Hashable {
     /// What the big row is about.
     enum Focus: String, Codable, Hashable {
-        case timer, recording, next, clear
+        // paper: a past paper's clock running (Sit it), counting down to its end like the laptop island's paper chip (Dec 15)
+        case timer, recording, next, clear, paper
     }
 
     /// A line under the big row: the other thing that runs (a timer under a recording), or what comes next.
@@ -114,11 +115,11 @@ extension NexusActivityAttributes.ContentState {
         }
     }
 
-    /// The next task's countdown is still to come.
-    func ahead(_ now: Date) -> Bool { focus == .next && timed && since > now }
+    /// The next task's countdown (or a paper's time left) is still to come.
+    func ahead(_ now: Date) -> Bool { ((focus == .next && timed) || focus == .paper) && since > now }
 
     /// The clock counts (up for a timer or a recording, down to the next task).
-    func clocks(_ now: Date) -> Bool { focus == .timer || focus == .recording || ahead(now) }
+    func clocks(_ now: Date) -> Bool { focus == .timer || focus == .recording || focus == .paper || ahead(now) }
 }
 
 enum NexusLive {
@@ -132,7 +133,7 @@ enum NexusLive {
         switch s.focus {
         case .recording: return recordingsURL
         case .timer, .next: return s.task.isEmpty ? todayURL : taskURL(s.task)
-        case .clear: return todayURL
+        case .clear, .paper: return todayURL
         }
     }
 
@@ -160,6 +161,11 @@ enum NexusLive {
     }
 
     /// Counting down to `at`.
+    /// A timer's goal as a range for the ring: from its start to start + minutes.
+    static func goalRange(_ since: Date, minutes: Int) -> ClosedRange<Date> {
+        since...since.addingTimeInterval(Double(max(1, minutes)) * 60)
+    }
+
     static func countdownRange(_ at: Date) -> ClosedRange<Date> {
         let now = Date()
         return now...max(at, now)

@@ -112,6 +112,9 @@ enum AppServices {
 enum WindowStart: Hashable, Codable {
     case plain(UUID)
     case board(String)
+    /// a tab opened in a window of its own (its place, or a web page's address; NexusTabs.swift, Dec 15 2026)
+    case screen(Screen)
+    case web(String)
 
     /// A plain window asked for again gets a new id, so it is a new window.
     var fresh: WindowStart {
@@ -181,7 +184,7 @@ struct WindowRoot: View {
 }
 
 /// Where the sidebar can take you.
-enum Screen: Hashable {
+enum Screen: Hashable, Codable {
     case today, planner, calendar, tasks, someday, inbox, workstream(String), boards, boardSearch, settings, study, ideas, time
     /// Home (the laptop's first screen) and How Nexus works.
     case home, guide
@@ -273,6 +276,10 @@ struct RootView: View {
     @State private var subjectsPath: [Screen] = []
     @State private var morePath: [Screen] = []
     @State private var quickOpen = false
+    /// The iPad's tabs (NexusTabs.swift, Dec 15 2026), and the tab whose place is being picked (its pages and board follow it).
+    @State private var tabs = NavTabs()
+    @State private var pendingTab: NavTab?
+    @Environment(\.openWindow) private var openWindow
 
     var body: some View {
         @Bindable var store = store
@@ -334,6 +341,9 @@ struct RootView: View {
             NavTrace.note("screen -> \(String(describing: now))")
             guard let now else { return }
             if !Device.isPhone && ClaudeChatSession.shared.presented == "main" { ClaudeChatSession.shared.conversation("main").looking = lookingName(now) }
+            // a tab picked: its own pages and board, not a fresh start
+            if let t = pendingTab, t.screen == now { pendingTab = nil; applyTab(t); return }
+            pendingTab = nil
             store.openBoard = nil
             detailPath = []
             pathUnderBoard = []
@@ -382,6 +392,11 @@ struct RootView: View {
             AppServices.start()
             if router.front == nil { router.front = windowId }
             if case .board(let path)? = start { store.openBoard = .init(path: path) }
+            else if case .screen(let s)? = start { screen = s }
+            else if case .web(let url)? = start {
+                if let u = URL(string: url) { BrowserModel.page(tabs.active).open(u) }
+                screen = .browser
+            }
             else if start == nil, store.openBoard == nil, let path = LastBoard.toReopen(store.folder) { store.openBoard = .init(path: path) }
             answerRouter()
             InkBoardMove.runIfNeeded(store)
@@ -527,15 +542,18 @@ struct RootView: View {
             Sidebar(selection: $screen)
                 .navigationSplitViewColumnWidth(min: 240, ideal: 280, max: 340)
         } detail: {
-            // An open board takes the detail column, beside the sidebar (its bar shows and hides the sidebar). Closing it comes back
-            // to the very page it was opened from (a Study unit, a question, a subject's tab), not to the screen's first page (Dec 1
-            // 2026: Back "went all the way back"): the pages are the stack's path, put aside while the board shows (pathUnderBoard)
-            // and given back after, so the stack opens on them again. (Pages pushed in the column cover anything put in their place.)
-            if let target = store.openBoard, boardShown {
-                BoardPanes(main: target, columns: $columns).id(target.id)
-            } else {
-                detailStack
-                    .onAppear { restoreUnderBoard() }
+            // the tabs above whatever is open (Dec 15 2026), and a second tab beside it when asked
+            VStack(spacing: 0) {
+                tabRow
+                GeometryReader { geo in
+                    HStack(spacing: 0) {
+                        mainColumn
+                        if let b = tabs.tab(tabs.beside) {
+                            besideDivider(geo.size.width)
+                            besidePane(b).frame(width: max(280, geo.size.width * tabs.besideShare))
+                        }
+                    }
+                }
             }
         }
         // App feedback (FeedbackSheet): a small round button at the bottom right of every screen but a board and Claude
@@ -562,6 +580,8 @@ struct RootView: View {
         }
         // (the "Opening…" sign at the top, OpeningSign.swift, rides in the same overlay: no new modifier in this long chain)
         .overlay(alignment: .bottom) { ZStack(alignment: .bottom) { OpeningSign(); UndoBar().animation(.snappy, value: store.toast) } }
+        // the drawer on the left edge (Shell/DrawerPanel.swift; the laptop's edge drawer, Dec 15)
+        .modifier(DrawerEdge(board: store.openBoard != nil))
         // what a page in the path opens (PagePushes): an observed value read in the detail column didn't wake RootView (Dec 2)
         .onReceive(NotificationCenter.default.publisher(for: PagePushes.name)) { n in
             if let s = n.userInfo?["screen"] as? Screen { openOnTop(s) }
@@ -577,6 +597,8 @@ struct RootView: View {
         // the sidebar's rows and a workstream just made pick a screen; the one showing, picked again, goes back to its first page
         .environment(\.selectScreen, { s in
             NavTrace.note("selectScreen \(s) on \(String(describing: screen))")
+            // the sidebar's Browser: a new web tab, leaving the tab you're on as it is (Dec 15 2026)
+            if s == .browser, screen != .browser { openTab(.browser, front: true); return }
             if s == screen { toFirstPage() } else { screen = s }
         })
         .environment(\.screenAgain, {
@@ -585,6 +607,144 @@ struct RootView: View {
             store.openBoard = nil
             if !detailPath.isEmpty { detailPath = [] }
         })
+        .modifier(TabsAround(active: tabs.active, open: { s in openTab(s, front: false) }, openWeb: openWebTab))
+    }
+
+    /// The tabs' part of the window, in a modifier of its own (the split view's chain is long enough already).
+    private struct TabsAround: ViewModifier {
+        let active: UUID
+        let open: (Screen) -> Void
+        let openWeb: (Notification) -> Void
+        func body(content: Content) -> some View {
+            content
+                .environment(\.openInNewTab, open)
+                .environment(\.browserTab, active)
+                .onReceive(NotificationCenter.default.publisher(for: NavTabs.openWeb), perform: openWeb)
+        }
+    }
+
+    /// a web page's link that opens a new window (in front), or its hold menu's Open in new tab (behind): a tab of this window's
+    private func openWebTab(_ n: Notification) {
+        guard let u = n.userInfo?["url"] as? URL, let from = n.userInfo?["from"] as? UUID, tabs.index(from) != nil else { return }
+        keepTab()
+        let t = tabs.add(.browser, after: from)
+        BrowserModel.page(t.id).open(u)
+        if n.userInfo?["front"] as? Bool == true { showTab(t.id) } else { store.toast = .init(message: "Opened in a new tab") }
+    }
+
+    // MARK: tabs (the iPad; NexusTabs.swift)
+
+    /// An open board takes the detail column, beside the sidebar (its bar shows and hides the sidebar). Closing it comes back to the
+    /// very page it was opened from (a Study unit, a question, a subject's tab), not to the screen's first page (Dec 1 2026: Back
+    /// "went all the way back"): the pages are the stack's path, put aside while the board shows (pathUnderBoard) and given back
+    /// after, so the stack opens on them again. (Pages pushed in the column cover anything put in their place.)
+    @ViewBuilder
+    private var mainColumn: some View {
+        if let target = store.openBoard, boardShown {
+            BoardPanes(main: target, columns: $columns).id(target.id)
+        } else {
+            detailStack
+                .onAppear { restoreUnderBoard() }
+        }
+    }
+
+    private var tabRow: some View {
+        TabRow(tabs: tabs, current: liveTab, pick: { showTab($0) }, close: { closeTab($0) },
+               add: { openTab(.browser, front: true) },
+               besideIt: { id in withAnimation(.snappy) { tabs.beside = id } },
+               window: { t in openTabWindow(t) },
+               open: { s in openTab(s, front: true) })
+    }
+
+    /// the tab you're on, as it is now
+    private var liveTab: NavTab {
+        var t = tabs.tab(tabs.active) ?? NavTab(screen: .today)
+        t.screen = screen ?? t.screen
+        t.path = store.openBoard != nil ? pathUnderBoard : detailPath
+        t.board = store.openBoard?.path
+        return t
+    }
+
+    /// the tab you're on, kept as it is before another shows
+    private func keepTab() {
+        if let i = tabs.index(tabs.active) { tabs.list[i] = liveTab }
+    }
+
+    private func openTab(_ s: Screen, front: Bool) {
+        keepTab()
+        let t = tabs.add(s)
+        if front { showTab(t.id) }
+        else { store.toast = .init(message: "Opened in a new tab") }
+    }
+
+    private func showTab(_ id: UUID) {
+        guard id != tabs.active, let t = tabs.tab(id) else { return }
+        NavTrace.note("tab \(t.top)")
+        keepTab()
+        tabs.active = id
+        if tabs.beside == id { tabs.beside = nil }
+        if t.screen != screen { pendingTab = t; screen = t.screen } else { applyTab(t) }
+    }
+
+    /// a tab's pages and board back in the column (the place is already picked), as after a board closes (restoreUnderBoard)
+    private func applyTab(_ t: NavTab) {
+        var quiet = Transaction()
+        quiet.disablesAnimations = true
+        withTransaction(quiet) {
+            detailPath = []
+            pathUnderBoard = t.path
+            detailRound += 1
+            store.openBoard = t.board.map { NexusStore.BoardTarget(path: $0) }
+        }
+        if t.board == nil { restoreUnderBoard() }
+    }
+
+    private func closeTab(_ id: UUID) {
+        if id == tabs.active {
+            guard let next = tabs.neighbour(id) else { return }
+            showTab(next)
+        }
+        if tabs.beside == id { tabs.beside = nil }
+        tabs.list.removeAll { $0.id == id }
+        BrowserModel.drop(id)
+    }
+
+    /// a tab in a window of its own (iPadOS moves and sizes it): its place, or its web page
+    private func openTabWindow(_ t: NavTab) {
+        let tab = t.id == tabs.active ? liveTab : t
+        if let b = tab.board { openWindow(value: WindowStart.board(b)) }
+        else if tab.top == .browser, let m = BrowserModel.peek(tab.id), !m.showStart, !m.address.isEmpty { openWindow(value: WindowStart.web(m.address)) }
+        else { openWindow(value: WindowStart.screen(tab.top)) }
+        if tabs.list.count > 1 { closeTab(tab.id) }
+    }
+
+    /// the line between the two tabs: drag it to share the width
+    private func besideDivider(_ width: CGFloat) -> some View {
+        Rectangle().fill(Kit.rests).frame(width: 8)
+            .overlay(Capsule().fill(Kit.faint).frame(width: 4, height: 44))
+            .contentShape(Rectangle())
+            .gesture(DragGesture().onChanged { v in
+                let share = tabs.besideShare - v.translation.width / max(width, 1)
+                tabs.besideShare = min(0.7, max(0.3, share))
+            })
+            .accessibilityLabel("Share the width").accessibilityIdentifier("tabs-beside-divider")
+    }
+
+    /// the tab shown beside: its top page (a web page with its own page), with ✕ to stop
+    private func besidePane(_ t: NavTab) -> some View {
+        NavigationStack {
+            Group {
+                if t.top == .browser { BrowserView(model: BrowserModel.page(t.id)) }
+                else { screenView(t.top, go: openOnTop) }
+            }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { withAnimation(.snappy) { tabs.beside = nil } } label: { Image(systemName: "xmark") }
+                        .accessibilityLabel("Stop showing beside").accessibilityIdentifier("tabs-beside-close")
+                }
+            }
+        }
+        .id(t.id)
     }
 
     /// The screen and the pages opened from it, with Back between them.
@@ -821,6 +981,7 @@ struct RootView: View {
         case "app.someday": go(.someday)
         case "app.settings": go(.settings)
         case "app.sidebar": columns = columns == .detailOnly ? .all : .detailOnly
+        case "app.drawer": DrawerState.shared.toggle()
         case "app.newTask":
             if case .workstream(let w) = screen { store.capture = .init(workstream: w, parent: nil, plan: nil) }
             else if case .school(let w) = screen { store.capture = .init(workstream: w, parent: nil, plan: nil) }

@@ -587,6 +587,14 @@ public enum BoardFiles {
         public var page: Int // from 0
         public var x, y, w, h: Double
         public var top, bottom: Double
+
+        /// The whole page this part is cut from, where it would sit for this part to show in place: a part is drawn as its slice of
+        /// the page at the page's own shape, clipped to the part. Drawing the page into its frame (`pdfFrames`, which spans the
+        /// room Insert space opened) stretched the question bank's picture of a question by the room (Murtaza, Dec 15 2026).
+        public var wholePage: (x: Double, y: Double, w: Double, h: Double) {
+            let full = bottom > top ? h / (bottom - top) : h
+            return (x, y - top * full, w, full)
+        }
     }
 
     /// Room in a printout (the pdf item's `space`, nexus docs/data-format.md "Space in a PDF"), cleaned: pages from 1, `at` 0...1,

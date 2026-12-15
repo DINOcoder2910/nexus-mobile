@@ -6,6 +6,8 @@ import NexusCore
 @MainActor
 enum RecordingDemo {
     static var on: Bool { ProcessInfo.processInfo.arguments.contains("-NexusTestRecordings") }
+    /// the stand-in microphone hears nothing (the pill's "No sound" warning, RecordingChip.swift)
+    static var silent: Bool { ProcessInfo.processInfo.arguments.contains("-NexusTestSilentMic") }
 
     static let transcript = Recordings.Transcript(language: "en-US", engine: "demo", segments: [
         .init(start: 2, end: 9, text: "Thanks for coming in. So you wanted to talk about the counsellor letter?", speaker: "S1"),

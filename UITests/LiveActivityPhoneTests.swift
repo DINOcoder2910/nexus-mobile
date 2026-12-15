@@ -247,4 +247,28 @@ final class LiveActivityPhoneTests: XCTestCase {
         top.press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.75)))
         sleep(3)
     }
+
+    /// A paper's clock (Sit it) takes the card's big row, counting down to its end like the laptop island's paper chip, with the
+    /// timer on the line under it (Dec 15, the island's iPhone half).
+    func testLivePaper() {
+        app.terminate()
+        app.launchArguments = ["-NexusTestTime", "-NexusTestRecordings", "-NexusTestLivePaper"]
+        app.launch()
+        let sample = app.buttons["Try with sample data"]
+        if sample.waitForExistence(timeout: 5) { sample.tap() }
+        XCTAssertTrue(app.buttons["Stop the timer"].firstMatch.waitForExistence(timeout: 20), "no running timer in the app")
+        sleep(3)
+        openMoreRow("Settings")
+        let status = liveStatus()
+        XCTAssertTrue(status.waitForExistence(timeout: 10), "Settings has no Lock Screen section")
+        XCTAssertTrue(waitLabel(status, contains: "Paper: Chemistry paper 2"), "the paper's clock isn't the card's big row (\(status.label))")
+        XCTAssertTrue(status.label.contains("Timer: Redox worksheet"), "the timer isn't on the line under the paper (\(status.label))")
+        shot("live-paper-settings")
+        // the card itself, on the Lock Screen (pulled down from the top)
+        let top = springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.003))
+        top.press(forDuration: 0.1, thenDragTo: springboard.coordinate(withNormalizedOffset: CGVector(dx: 0.25, dy: 0.75)))
+        sleep(3)
+        shot("live-paper-lock")
+        XCUIDevice.shared.press(.home)
+    }
 }

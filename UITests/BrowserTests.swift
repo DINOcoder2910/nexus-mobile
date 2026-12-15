@@ -245,6 +245,32 @@ class BrowserTests: XCTestCase {
         shot("browser-sent-to-laptop")
     }
 
+    /// (Dec 15 2026) The laptop's tabs from the bar: the list opens from any page, a tab opens here, ✕ closes it on the laptop
+    /// (gone from the list at once, "Closed on your Duo"); ⋯ › Find on page brings the find bar.
+    func testLaptopTabsFromTheBar() {
+        launch(dark: false)
+        openBrowser()
+        XCTAssertTrue(el("browser-start-page").waitForExistence(timeout: 15), "the Browser's start page didn't show")
+        let list = el("browser-laptop-tabs")
+        XCTAssertTrue(list.waitForExistence(timeout: 10), "no laptop tabs button in the bar")
+        list.tap()
+        XCTAssertTrue(el("browser-laptop-list-3").waitForExistence(timeout: 5), "the laptop's four tabs aren't listed")
+        shot("browser-laptop-tabs")
+        el("browser-laptop-list-0-close").tap()
+        XCTAssertTrue(app.staticTexts["Closed on your Duo"].firstMatch.waitForExistence(timeout: 10), "closing didn't say it closed on the laptop")
+        XCTAssertFalse(el("browser-laptop-list-3").exists, "the closed tab is still listed")
+        shot("browser-laptop-tab-closed")
+        el("browser-laptop-list-0").tap()
+        XCTAssertTrue(el("browser-star").waitForExistence(timeout: 10), "the laptop's tab didn't open here")
+        el("browser-menu").tap()
+        let find = el("browser-find")
+        XCTAssertTrue(find.waitForExistence(timeout: 5), "no Find on page in ⋯")
+        find.tap()
+        XCTAssertTrue(app.textFields.matching(NSPredicate(format: "placeholderValue CONTAINS[c] 'find' OR label CONTAINS[c] 'find'")).firstMatch.waitForExistence(timeout: 5)
+            || app.searchFields.firstMatch.waitForExistence(timeout: 2), "the find bar didn't open")
+        shot("browser-find")
+    }
+
     /// A YouTube video opened in the Browser plays with its transcript and description beside it (the laptop's Web tab).
     func testBrowserVideo() {
         launch(dark: false, youtube: true)
