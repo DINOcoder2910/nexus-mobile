@@ -56,6 +56,24 @@ struct TestMakerView: View {
         }
     }
 
+    /// A unit's own name, never a stand-in that only repeats its number ("1.12 Unit 1.12", Dec 15).
+    static func realTitle(_ code: String, _ t: String) -> String {
+        let x = t.trimmingCharacters(in: .whitespaces)
+        return x.isEmpty || x == code || x.lowercased() == "unit \(code)".lowercased() ? "" : x
+    }
+
+    /// The units the questions ask, by their names, in syllabus order: themes as the units list has them (Chemistry's S before
+    /// R), each theme's units by number (1.2 before 1.12).
+    static func shownUnits(_ p: Pool) -> [(code: String, title: String)] {
+        let used = p.units.filter { u in p.questions.contains { q in unitOk(q.t, [u.code]) } }
+        let theme = { (c: String) in String(c.split(separator: ".").first ?? "") }
+        let order = used.map { theme($0.code) }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+        return used.map { (code: $0.code, title: realTitle($0.code, $0.title)) }.sorted { a, b in
+            let ta = order.firstIndex(of: theme(a.code)) ?? 0, tb = order.firstIndex(of: theme(b.code)) ?? 0
+            return ta != tb ? ta < tb : a.code.compare(b.code, options: .numeric) == .orderedAscending
+        }
+    }
+
     /// (free, all) of each kind for the papers and units picked.
     private func have(_ p: Pool) -> [String: (free: Int, all: Int)] {
         var h: [String: (free: Int, all: Int)] = [:]
@@ -138,8 +156,8 @@ struct TestMakerView: View {
                 Section {
                     FlowRow(spacing: 6) {
                         chip("Every unit", on: units.isEmpty, id: "tm-units-all") { units = [] }
-                        ForEach(p.units, id: \.code) { u in
-                            chip("\(u.code) \(u.title)", on: units.contains(u.code), id: "tm-unit-\(u.code)") {
+                        ForEach(Self.shownUnits(p), id: \.code) { u in
+                            chip(u.title.isEmpty ? u.code : "\(u.code) \(u.title)", on: units.contains(u.code), id: "tm-unit-\(u.code)") {
                                 if units.contains(u.code) { units.remove(u.code) } else { units.insert(u.code) }
                             }
                         }
