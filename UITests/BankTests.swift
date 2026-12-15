@@ -514,10 +514,17 @@ final class BankTests: XCTestCase {
         XCTAssertTrue(reachUnits(timeout: 10), "no units on the Study page")
         tap("study-bank", "no Question bank on the Study page", in: app.collectionViews.firstMatch)
         XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 10), "the question bank didn't open")
+        sleep(2)
+        // the list builds only the rows near the screen: tap() scrolls to question 2 (run 49518227992 waited without scrolling).
+        // Its board opens with the page in two parts and the room between; closing it comes back to its picture in the list
         let clip = el("bank-card-clip-2")
-        XCTAssertTrue(clip.waitForExistence(timeout: 20), "the questions aren't shown in full")
-        var n = 0
-        while !clip.isHittable && n < 6 { app.collectionViews.firstMatch.swipeUp(); n += 1 }
+        tap("bank-card-clip-2", "the questions aren't shown in full")
+        let close = app.buttons["Close the board"].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 30), "tapping the question didn't open its board")
+        sleep(3)
+        shot("pad-bank-space-board")
+        close.tap()
+        XCTAssertTrue(clip.waitForExistence(timeout: 20), "closing the board didn't come back to the questions list")
         sleep(3)
         shot("pad-bank-space-list")
     }
