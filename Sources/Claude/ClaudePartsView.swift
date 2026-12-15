@@ -222,6 +222,9 @@ private struct PartChart: View {
         }
         .chartForegroundStyleScale(domain: names, range: Self.colours(names.count))
         .chartLegend(names.count > 1 ? .visible : .hidden)
+        // one element for the chart: Swift Charts' own tree (an element per mark) made the UI test's queries time out on CI
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(names.joined(separator: ", ") + " chart")
         .frame(height: 160)
         .padding(10)
         .background(Kit.rests, in: RoundedRectangle(cornerRadius: Kit.controlRadius))

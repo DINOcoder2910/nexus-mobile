@@ -93,7 +93,8 @@ final class ClaudeChatUITests: XCTestCase {
         sleep(1)
         shot("claude-ipad-parts")
         app.buttons["Plan next week"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'when you open Plan with Claude'")).firstMatch.waitForExistence(timeout: 30), "the choice wasn't sent")
+        // the demo's answer, found by its whole label (a CONTAINS query over every text timed out on CI, Dec 15)
+        XCTAssertTrue(app.staticTexts["I'll plan next week around Chemistry when you open Plan with Claude on Today."].waitForExistence(timeout: 30), "the choice wasn't sent")
         shot("claude-ipad-parts-chosen")
     }
 
@@ -116,7 +117,17 @@ final class ClaudeChatUITests: XCTestCase {
         sleep(1)
         shot("claude-ipad-mode-settings")
         // Dec 15: Answers with Nexus parts (on unless turned off); photographed when Settings › Claude shows it without scrolling
-        if app.switches["pref-claudeParts"].firstMatch.waitForExistence(timeout: 3) { shot("claude-ipad-parts-switch") }
+        let partsSwitch = app.switches["pref-claudeParts"].firstMatch
+        if partsSwitch.waitForExistence(timeout: 3) {
+            // it sits under the fold of Settings › Claude: drag the form up from the section's header (a point taken from an element)
+            let header = app.staticTexts["Claude chat"].firstMatch
+            for _ in 0..<3 where !partsSwitch.isHittable && header.exists {
+                let from = header.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                from.press(forDuration: 0.1, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -260)))
+            }
+            sleep(1)
+            shot("claude-ipad-parts-switch")
+        }
         done.tap()
     }
 
