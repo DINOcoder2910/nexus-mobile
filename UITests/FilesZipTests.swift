@@ -11,7 +11,7 @@ final class FilesZipTests: XCTestCase {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom != .pad, "iPad only")
         continueAfterFailure = true
         XCUIDevice.shared.orientation = .landscapeLeft
-        app.launchArguments = ["-NexusTestZip"]
+        app.launchArguments = ["-NexusTestZip", "-NexusTestSlowToast"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.waitForExistence(timeout: 10) { sample.tap() }
