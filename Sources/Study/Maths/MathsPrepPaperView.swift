@@ -20,6 +20,9 @@ struct MathsPrepPaperView: View {
     @State private var book = false
     @State private var sure = false
     @State private var throwAway = false
+    /// "PDF to send": the test and its markscheme being made, then shared
+    @State private var making: String?
+    @State private var shared: SharedFiles?
 
     private var lib: MathsPrepLibrary { MathsPrepLibrary.shared }
 
@@ -58,6 +61,7 @@ struct MathsPrepPaperView: View {
         } message: {
             Text("The clock stops and the markscheme shows beside each question.")
         }
+        .sheet(item: $shared) { ShareFiles(urls: $0.urls) }
         .alert("Throw this paper away?", isPresented: $throwAway) {
             Button("Keep it", role: .cancel) {}
             Button("Throw it away", role: .destructive) {
@@ -72,6 +76,35 @@ struct MathsPrepPaperView: View {
     }
 
     private var file: String { MathsPrepLibrary.testsFile(store, workstreamId) }
+
+    /// the test and its markscheme as two PDFs (the laptop's backend draws them, as on the laptop), into the share sheet
+    private func sendPdf() {
+        let folder = store.folder, id = workstreamId, key = paper
+        making = "Making the PDFs…"
+        Task { @MainActor in
+            let got: Result<[URL], Error> = await Task.detached(priority: .userInitiated) {
+                do {
+                    let v = try await SharedBackend.shared.job("testsPdf", [("id", .string(id)), ("paper", .string(key)), ("to", .string("chat"))], folder: folder)
+                    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("test-pdf-\(UUID().uuidString)")
+                    try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+                    var urls: [URL] = []
+                    for f in v["files"]?.array ?? [] {
+                        guard let name = f["name"]?.string, let b64 = f["data"]?.string, let data = Data(base64Encoded: b64) else { continue }
+                        let url = dir.appendingPathComponent((name as NSString).lastPathComponent)
+                        try data.write(to: url)
+                        urls.append(url)
+                    }
+                    return .success(urls)
+                } catch { return .failure(error) }
+            }.value
+            making = nil
+            switch got {
+            case .success(let urls) where !urls.isEmpty: shared = SharedFiles(urls: urls)
+            case .success: store.toast = .init(message: "The PDFs came back empty.")
+            case .failure(let e): store.toast = .init(message: "The PDFs couldn't be made: \(e)")
+            }
+        }
+    }
     /// the subjects whose missing paper boards a test made (or tried to) while the app runs
     nonisolated(unsafe) private static var boardsTried: Set<String> = []
 
@@ -132,6 +165,8 @@ struct MathsPrepPaperView: View {
                     Text("\(p.markedCount) of \(p.questions.count) marked · took \(MathsPrepLibrary.clock(p.used))")
                         .font(.nx(.callout)).foregroundStyle(.secondary)
                         .accessibilityIdentifier("mp-marked")
+                    Button { sendPdf() } label: { Label(making ?? "PDF to send", systemImage: "doc.richtext") }
+                        .disabled(making != nil).accessibilityIdentifier("mp-send-pdf")
                 }
                 Button { go(-1) } label: { Label("The previous question", systemImage: "chevron.up") }
                     .disabled(i <= 0).keyboardShortcut("k", modifiers: []).accessibilityIdentifier("mp-prev")
@@ -180,8 +215,18 @@ struct MathsPrepPaperView: View {
                 .disabled(!lib.canWrite(store))
                 .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
                 .accessibilityIdentifier("mp-start")
+                Button { sendPdf() } label: {
+                    HStack {
+                        Label(making ?? "PDF to send", systemImage: "doc.richtext")
+                        if making != nil { Spacer(); ProgressView() }
+                    }
+                }
+                .disabled(making != nil)
+                .accessibilityIdentifier("mp-send-pdf")
                 Button(role: .destructive) { throwAway = true } label: { Label("Throw it away", systemImage: "trash") }
                     .accessibilityIdentifier("mp-remove")
+            } footer: {
+                Text("PDF to send makes the test as a PDF, with its markscheme as a second one, for a friend or to print.")
             }
         }
         .listStyle(.insetGrouped)
@@ -608,4 +653,17 @@ struct MathsPrepResults: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("mp-results-paper")
     }
+}
+
+/// files to hand to the share sheet (a test's PDFs)
+struct SharedFiles: Identifiable {
+    let id = UUID()
+    let urls: [URL]
+}
+
+/// the share sheet for several files at once (AirDrop, Messages, WhatsApp, Files…)
+struct ShareFiles: UIViewControllerRepresentable {
+    let urls: [URL]
+    func makeUIViewController(context: Context) -> UIActivityViewController { UIActivityViewController(activityItems: urls, applicationActivities: nil) }
+    func updateUIViewController(_ vc: UIActivityViewController, context: Context) {}
 }
