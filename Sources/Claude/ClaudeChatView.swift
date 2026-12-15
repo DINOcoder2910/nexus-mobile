@@ -146,6 +146,12 @@ struct ClaudeChatView: View {
         }
     }
 
+    /// a choice pressed on Claude's last reply is sent as the user's words; older replies' choices, and any while Claude works, do nothing
+    private func chooser(_ item: ChatItem, _ c: ClaudeConversation) -> ((String) -> Void)? {
+        guard !c.busy, let last = c.items.last, last.id == item.id else { return nil }
+        return { (o: String) in c.send(o) }
+    }
+
     @ViewBuilder
     private func row(_ item: ChatItem, _ c: ClaudeConversation) -> some View {
         switch item.kind {
@@ -158,9 +164,8 @@ struct ClaudeChatView: View {
                     .textSelection(.enabled)
             }
         case .claude:
-            Text(Self.markdown(item.text))
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            // words, and Nexus's parts where Claude wrote a ```ui block (ClaudePartsView); a choice on the last reply is sent as yours
+            ClaudeReplyView(text: item.text, onChoose: chooser(item, c))
         case .lookup:
             Label(item.text, systemImage: "doc.text.magnifyingglass")
                 .font(.nx(.caption))
@@ -185,7 +190,7 @@ struct ClaudeChatView: View {
     private func working(_ c: ClaudeConversation) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             let words = ClaudeChat.words(c.streaming)
-            if !words.isEmpty { Text(Self.markdown(words)).frame(maxWidth: .infinity, alignment: .leading) }
+            if !words.isEmpty { ClaudeReplyView(text: words) }
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
                 Text(c.status ?? "Thinking").font(.nx(.callout)).foregroundStyle(.secondary)

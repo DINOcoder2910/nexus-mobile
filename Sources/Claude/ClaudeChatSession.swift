@@ -151,7 +151,8 @@ final class ClaudeConversation {
         let store = AppServices.store
         let ws = ClaudeChat.Workspace(root: store.folder, read: FolderAccess.read)
         let rules = (try? FolderAccess.read(store.folder.appendingPathComponent(ClaudeRules.file))).flatMap { $0.isEmpty ? nil : $0 }
-        let system = ClaudeChat.system(rules: rules, device: Device.name)
+        // Settings › Claude chat › Answers with Nexus parts (on unless turned off): the ```ui words in the prompt
+        let system = ClaudeChat.system(rules: rules, device: Device.name, parts: UserDefaults.standard.object(forKey: "claude.parts") as? Bool ?? true)
         let historyBefore = history.count - 1
         var retriedEdits = false
         for round in 0..<6 {
