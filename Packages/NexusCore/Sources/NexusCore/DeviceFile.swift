@@ -179,6 +179,21 @@ public enum DeviceLink {
         if let t = to?.trimmingCharacters(in: .whitespaces), !t.isEmpty { target = t }
         return ["id": newId(), "at": DropFolder.stamp(now), "to": target, "url": u, "title": String(title.prefix(200))]
     }
+    /// (Dec 15 2026) a laptop tab closed from here stays asked for this long: a laptop asleep longer doesn't close it on waking
+    public static let closeSeconds: TimeInterval = 120
+    /// The file's "close" with `url` added: tabs to close on the device named `to` (the laptop's devicesPoll closes each once, by
+    /// its id). The ones asked in the last two minutes stay beside it, so closing three in a row closes all three.
+    /// `{ "to": "Duo", "items": [{ "id", "at", "url" }] }`; nil when it isn't a web page.
+    public static func close(_ old: Any?, url: String, to: String?, now: Date = Date()) -> [String: Any]? {
+        guard webURL(url) else { return nil }
+        let before = ((old as? [String: Any])?["items"] as? [[String: Any]]) ?? []
+        var items = before.filter { ($0["at"] as? String).map { isWithin($0, seconds: closeSeconds, now: now) } ?? false }.suffix(39).map { $0 }
+        items.append(["id": newId(), "at": DropFolder.stamp(now), "url": url])
+        var target: Any = NSNull()
+        if let t = to?.trimmingCharacters(in: .whitespaces), !t.isEmpty { target = t }
+        return ["to": target, "items": items]
+    }
+
     /// The tabs other devices sent here in the last three days, the newest first.
     public static func sentHere(_ devices: [DeviceInfo], me: String, now: Date = Date()) -> [(from: DeviceInfo, send: DeviceSend)] {
         devices.filter { $0.device.caseInsensitiveCompare(me) != .orderedSame }
