@@ -40,6 +40,8 @@ struct GoAnywhereSheet: View {
     /// What holds the words inside it (notes, boards' writing, what was said in recordings, ideas, task notes): the laptop's
     /// `search`, run by the shared backend, a moment after typing stops.
     @State private var inside: [Inside] = []
+    /// the flashcards that say the words (the laptop's Lens and Alt+Space: backend `lens`), for `insideFor`
+    @State private var cards: [LensCard] = []
     @State private var insideFor = ""
     @State private var mailFor = ""
     @FocusState private var focused: Bool
@@ -127,7 +129,11 @@ struct GoAnywhereSheet: View {
         .background(Kit.paper)
         .presentationDetents([.large])
         .presentationDragIndicator(Device.isPhone ? .visible : .hidden)
-        .onAppear { focused = true }
+        .onAppear {
+            focused = true
+            // "Look up in Nexus" on chosen words opens the box on them
+            if let t = store.goAnywhereText { query = t; store.goAnywhereText = nil }
+        }
         .task {
             let root = store.folder
             let entries: [NotebookFind.Entry] = await Task.detached(priority: .userInitiated) { NotebookScan.read(root).findEntries }.value
@@ -575,6 +581,10 @@ struct GoAnywhereSheet: View {
         for (k, f) in more.prefix(6).enumerated() {
             out.append(Item(id: "in:" + f.kind + ":" + f.key, title: f.title, sub: f.sub, icon: f.icon, head: k == 0 ? "Found inside" : nil, act: f.act))
         }
+        for (k, c) in (insideFor == q ? cards : []).enumerated() {
+            out.append(Item(id: "fc:" + c.id, title: c.front, sub: c.sub, icon: "rectangle.on.rectangle.angled", dot: store.color(workstream: c.subjectId),
+                            head: k == 0 ? "Flashcards" : nil, act: .screen(.studyPage(c.subjectId))))
+        }
         out.append(contentsOf: claudeChats(q))
         if q.count >= 3 {
             let paragraphs: [(section: String, text: String)] = GuideView.parts.map { (section: $0.title, text: $0.text) }
@@ -723,8 +733,14 @@ struct GoAnywhereSheet: View {
             guard let v = try? SharedBackend.shared.call("search", [("q", .string(q)), ("limit", .number(4)), ("kinds", .array(kinds))], folder: root) else { return [] }
             return Inside.read(v)
         }.value
+        // the flashcards that say them (a backend from before Lens answers nothing, and none show)
+        let said: [LensCard] = await Task.detached(priority: .userInitiated) {
+            guard let v = try? SharedBackend.shared.call("lens", [("q", .string(q))], folder: root) else { return [] }
+            return LensCard.read(v)
+        }.value
         if Task.isCancelled { return }
         inside = found
+        cards = said
         insideFor = q
     }
 

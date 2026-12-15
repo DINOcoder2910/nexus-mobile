@@ -478,7 +478,7 @@ final class WritingSession: NSObject, UITextViewDelegate, UIGestureRecognizerDel
         return UIMenu(children: suggestedActions + [UIMenu(options: .displayInline, children: extra)])
     }
 
-    /// The edit menu's own rows for the words at `range` (markdown): Comment, Read aloud, Make a flashcard, Add a Nexus task.
+    /// The edit menu's own rows for the words at `range` (markdown): Comment, Read aloud, Look up in Nexus, Make a flashcard, Add a Nexus task.
     func menuRows(_ range: NSRange) -> [UIMenuElement]? {
         guard let b = board else { return nil }
         let id = self.id
@@ -490,6 +490,12 @@ final class WritingSession: NSObject, UITextViewDelegate, UIGestureRecognizerDel
             extra.append(UIAction(title: "Read aloud", image: UIImage(systemName: "speaker.wave.2")) { [weak b] _ in
                 b?.showReadBar()
                 ReadAloud.shared.read(said)
+            })
+            // the laptop's Lens, here: what Nexus has on these words (notes, flashcards, boards), in the one box
+            extra.append(UIAction(title: "Look up in Nexus", image: UIImage(systemName: "text.magnifyingglass")) { [weak b] _ in
+                guard let store = b?.store else { return }
+                store.goAnywhereText = String(said.prefix(80))
+                store.goAnywhere = true
             })
         }
         extra.append(UIAction(title: "Make a flashcard", image: UIImage(systemName: "rectangle.on.rectangle.angled")) { [weak b] _ in
