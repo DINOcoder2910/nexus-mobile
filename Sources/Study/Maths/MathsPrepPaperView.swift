@@ -167,6 +167,8 @@ struct MathsPrepPaperView: View {
                     Chip(text: p.source, color: Theme.accent).accessibilityIdentifier("test-source")
                     ForEach(papers, id: \.self) { x in Chip(text: p.paperTitles[x] ?? MathsPrepLibrary.nameOf(x), color: Kit.muted) }
                 }
+                // its chips stay elements of their own (a List row of plain text can be read as one, hiding test-source)
+                .accessibilityElement(children: .contain)
             } footer: {
                 Text("Write each answer on the question itself, here or full screen: it is the question's own board, so your working stays on its paper too. The booklet is one tap away. The markscheme stays hidden until you finish; then you mark each question against it."
                      + (p.showMarks && p.questions.contains(where: \.guessed) ? " A question marked ≈ had no marks printed: its marks are a guess until you mark it." : ""))
