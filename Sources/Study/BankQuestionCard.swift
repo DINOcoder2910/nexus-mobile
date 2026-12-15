@@ -202,8 +202,23 @@ extension BankClip {
         if let i = pictures.firstIndex(where: { $0.key == key }) { return pictures[i].image }
         guard let image = make() else { return nil }
         pictures.append((key, image))
-        if pictures.count > 60 { pictures.removeFirst() }
+        // the last few dozen, and no more than about 250 MB of them all (tall pictures add up fast: Dec 15 2026)
+        while pictures.count > 60 || (pictures.count > 1 && keptBytes() > keepBytes) { pictures.removeFirst() }
         return image
+    }
+
+    /// how many bytes the kept pictures may take together
+    static let keepBytes: Int = 250_000_000
+
+    /// what the kept pictures take (width x height x 4 at their scale)
+    @MainActor private static func keptBytes() -> Int {
+        var n: Int = 0
+        for p in pictures {
+            let w: Int = Int(p.image.size.width * p.image.scale)
+            let h: Int = Int(p.image.size.height * p.image.scale)
+            n += w * h * 4
+        }
+        return n
     }
 
     /// Forget the list's pictures (a board was written on).
@@ -232,25 +247,25 @@ extension BankClip {
     }
 
     /// Part of a PDF as a picture: from a place on one page to a place on the same or a later page (each page's part under the
-    /// last), `width` points wide. A question's place in its paper before any board has it, and a markscheme's part.
+    /// last), `width` points wide. A question's place in its paper before any board has it, and a markscheme's part. At most a
+    /// few pages (PdfSpan: a textbook question sorted over most of the book made a picture of gigabytes and the app was ended,
+    /// Dec 15 2026); a cut one ends with a line saying the rest is on its board.
     static func pdf(root: URL, path: String, from: (page: Int, y: Double), to: (page: Int, y: Double), width: CGFloat) -> UIImage? {
         guard let doc = PDFDocument(url: root.appendingPathComponent(path)), doc.pageCount > 0 else { return nil }
-        // a part ending at a page's very top ends on the page before
-        let last = min(doc.pageCount - 1, to.y <= 0.002 && to.page > from.page ? to.page - 1 : to.page)
-        guard from.page < doc.pageCount, from.page <= last else { return nil }
+        let span = PdfSpan.parts(pageCount: doc.pageCount, aspect: { i in
+            guard let box = doc.page(at: i)?.bounds(for: .mediaBox), box.width > 0, box.height > 0 else { return nil }
+            return Double(box.height / box.width)
+        }, from: from, to: to, width: Double(width))
         var parts: [(page: PDFPage, box: CGRect, a: Double, b: Double)] = []
-        for i in from.page...last {
-            guard let page = doc.page(at: i) else { continue }
-            let box = page.bounds(for: .mediaBox)
-            guard box.width > 0, box.height > 0 else { continue }
-            let a = i == from.page ? max(0, from.y - 0.01) : 0
-            let b = i == to.page ? min(1, to.y) : 1
-            if b - a > 0.003 { parts.append((page, box, a, b)) }
+        for p in span.parts {
+            guard let page = doc.page(at: p.page) else { continue }
+            parts.append((page, page.bounds(for: .mediaBox), p.top, p.bottom))
         }
         guard !parts.isEmpty else { return nil }
-        let gap: CGFloat = 10
+        let gap = CGFloat(PdfSpan.gap)
+        let more: CGFloat = span.cut ? 44 : 0
         let heights = parts.map { CGFloat($0.b - $0.a) * $0.box.height * (width / $0.box.width) }
-        let total = heights.reduce(0, +) + gap * CGFloat(parts.count - 1)
+        let total = heights.reduce(0, +) + gap * CGFloat(parts.count - 1) + more
         let format = UIGraphicsImageRendererFormat()
         format.scale = 2
         let full = UIGraphicsImageRenderer(size: CGSize(width: width, height: max(1, total)), format: format).image { ctx in
@@ -269,6 +284,11 @@ extension BankClip {
                 p.page.draw(with: .mediaBox, to: cg)
                 cg.restoreGState()
                 y += h + gap
+            }
+            if span.cut {
+                let words = NSAttributedString(string: "The rest of it is on its board: open it to see all of it.", attributes: [
+                    .font: UIFont.italicSystemFont(ofSize: 22), .foregroundColor: UIColor.darkGray])
+                words.draw(at: CGPoint(x: 16, y: total - more + 8))
             }
         }
         return trimBottom(full)
