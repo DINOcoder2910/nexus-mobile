@@ -60,6 +60,12 @@ final class PaperTests: XCTestCase {
         XCTAssertEqual(seg.count, 4)
         XCTAssertEqual(seg[1], BoardFiles.PdfSegment(page: 1, x: 0, y: 110, w: 100, h: 25, top: 0, bottom: 0.25))
         XCTAssertEqual(seg[2], BoardFiles.PdfSegment(page: 1, x: 0, y: 175, w: 100, h: 75, top: 0.25, bottom: 1))
+        // each part shows its slice of the page at the page's own shape (100 by 100), never the page stretched over the room:
+        // the upper part's page starts at it, the lower part's a quarter page above it
+        let upper = seg[1].wholePage, lower = seg[2].wholePage
+        XCTAssertEqual([upper.x, upper.y, upper.w, upper.h], [0, 110, 100, 100])
+        XCTAssertEqual([lower.x, lower.y, lower.w, lower.h], [0, 150, 100, 100])
+        XCTAssertEqual(seg[0].wholePage.h, 100)
         f = BoardFiles.pdfFrames(it, sizes: sizes)
         XCTAssertEqual(f[1].y, 110)
         XCTAssertEqual(f[1].h, 140)

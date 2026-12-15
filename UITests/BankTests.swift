@@ -1,4 +1,4 @@
-// covers: Sources/Screens/ActionsView.swift, Sources/Shell/OpeningSign.swift, Sources/Store/NexusStore+Actions.swift, Sources/Study/Tests/**, Sources/Study/Maths/MathsPrep{Home,PaperView,Library}.swift, Sources/Study/{BankLibrary,BankQuestionView,BankView,PracticePaperSheet,BankFilterSheet,BankAllFilters,BankQuestionCard,BookletPane,StudyPage,PractiseNow,CramView,MasteryView}.swift, NC/MasteryMap.swift, Sources/Boards/BoardController+{Question,Booklet,Snap,Sheets,Sitting}.swift, Sources/Boards/SideBySide.swift, NC/MarkschemeAt.swift, NC/PaperSitting.swift, NC/{SharedBackend,Booklets,Paper,PdfSpan}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
+// covers: Sources/Screens/ActionsView.swift, Sources/Shell/OpeningSign.swift, Sources/Store/NexusStore+Actions.swift, Sources/Study/Tests/**, Sources/Study/Maths/MathsPrep{Home,PaperView,Library}.swift, Sources/Study/{BankLibrary,BankQuestionView,BankView,PracticePaperSheet,BankFilterSheet,BankAllFilters,BankQuestionCard,BookletPane,StudyPage,PractiseNow,CramView,MasteryView}.swift, NC/MasteryMap.swift, Sources/Boards/BoardController+{Question,Booklet,Snap,Sheets,Sitting}.swift, Sources/Boards/SideBySide.swift, Sources/Boards/BoardExport.swift, NC/MarkschemeAt.swift, NC/PaperSitting.swift, NC/{SharedBackend,Booklets,Paper,PdfSpan}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
 import XCTest
 
 /// The question bank on the iPad (Nov 23 2026), as on the laptop: Study's Question bank (the papers, Working on, the questions with their
@@ -567,6 +567,35 @@ final class BankTests: XCTestCase {
         shot("pad-bank-solve-booklet")
         back.tap()
         XCTAssertTrue(el("bq-count").waitForExistence(timeout: 15), "closing the full screen board didn't come back to the question")
+    }
+
+    /// Insert space inside a question (Murtaza, Dec 15 2026): the room opened on the paper shows in the question's picture as
+    /// blank room under its words, the page itself at its own shape, never the whole page stretched over the room
+    /// (BoardExport.draw drew each page into its frame, which spans the room). `-NexusTestBankSpace` opens 360 of room in question 2.
+    func testRoomInAQuestionKeepsThePageItsShape() {
+        app.launchArguments = ["-NexusTestBank", "-NexusTestBankSpace", "-NexusTestNavTrace"]
+        app.launch()
+        let sample = app.buttons["Try with sample data"]
+        if sample.waitForExistence(timeout: 20) { sample.tap() }
+        tap("sidebar-Study", "no Study row")
+        sleep(2)
+        tap("study-page-chemistry-hl", "no Study page row for Chemistry HL", in: app.collectionViews.element(boundBy: 1))
+        XCTAssertTrue(reachUnits(timeout: 10), "no units on the Study page")
+        tap("study-bank", "no Question bank on the Study page", in: app.collectionViews.firstMatch)
+        XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 10), "the question bank didn't open")
+        sleep(2)
+        // the list builds only the rows near the screen: tap() scrolls to question 2 (run 49518227992 waited without scrolling).
+        // Its board opens with the page in two parts and the room between; closing it comes back to its picture in the list
+        let clip = el("bank-card-clip-2")
+        tap("bank-card-clip-2", "the questions aren't shown in full")
+        let close = app.buttons["Close the board"].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 30), "tapping the question didn't open its board")
+        sleep(3)
+        shot("pad-bank-space-board")
+        close.tap()
+        XCTAssertTrue(clip.waitForExistence(timeout: 20), "closing the board didn't come back to the questions list")
+        sleep(3)
+        shot("pad-bank-space-list")
     }
 
     func testSolvingFromTheListOnTheIPad() {
