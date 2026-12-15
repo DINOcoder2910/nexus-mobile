@@ -125,6 +125,9 @@ final class BankLibrary {
         var markscheme: Spot?
         /// the paper's questions, in its order (J and K)
         var order: [String]
+        /// a question in the bank twice has one mark: the "<paper>#<q>" of the copy it was given on, where the working is
+        /// (bank.rs `read_marks`); nil when it was given here
+        var markVia: String? = nil
         var label: String? { row.label }
     }
 
@@ -300,7 +303,7 @@ final class BankLibrary {
             return Spot(path: path, q: m["q"]?.string, page: Int(m["page"]?.number ?? 0), y: m["y"]?.number ?? 0, to: Self.pageSpot(m["to"]))
         }
         return Question(paper: paper, q: q, row: row, facts: facts, place: place, mark: v["mark"]?.string, markedAt: v["markedAt"]?.string,
-                        why: v["why"]?.string, markscheme: ms, order: v["order"]?.array?.compactMap(\.string) ?? [q])
+                        why: v["why"]?.string, markscheme: ms, order: v["order"]?.array?.compactMap(\.string) ?? [q], markVia: v["markVia"]?.string)
     }
 
     // MARK: writing
