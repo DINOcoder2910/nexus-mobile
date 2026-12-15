@@ -25,12 +25,15 @@ struct FilesView: View {
     @State private var makingFolder = false
     @State private var showHidden = false
     @State private var zip: FileEntry?
+    /// a row to scroll to (its rel): the folder an unpack made
+    @State private var reveal: String?
 
     private var folder: URL { path.isEmpty ? store.folder : store.folder.appendingPathComponent(path, isDirectory: true) }
     private var title: String { path.isEmpty ? "Files" : (path as NSString).lastPathComponent }
     private var wide: Bool { sizeClass == .regular }
 
     var body: some View {
+        ScrollViewReader { proxy in
         List {
             if entries.isEmpty {
                 Text("This folder is empty.").foregroundStyle(.secondary)
@@ -52,6 +55,13 @@ struct FilesView: View {
             }
         }
         .listStyle(.insetGrouped)
+        // after Unpack here: the folder made comes into view (folders are listed first, so it can sit far above the zip)
+        .onChange(of: reveal) { _, rel in
+            guard let rel else { return }
+            withAnimation { proxy.scrollTo(rel, anchor: .center) }
+            reveal = nil
+        }
+        }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(path.isEmpty ? .automatic : .inline)
         .toolbar {
@@ -100,6 +110,7 @@ struct FilesView: View {
     private func unpacked(_ folder: String, open: String?) {
         store.didWrite(listChanged: true, touched: [folder])
         reload()
+        reveal = folder
         let name = (folder as NSString).lastPathComponent
         store.toast = .init(message: "Unpacked into “\(name)”", action: .init(label: "Undo", testId: "zip-undo") {
             do { try toBin(folder); store.toast = .init(message: "Undone: unpack") } catch { store.problem = "Couldn't undo it: \(error.localizedDescription)" }
