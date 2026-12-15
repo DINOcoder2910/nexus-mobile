@@ -6257,6 +6257,18 @@
     "kind": "place",
     "place": "home"
    }
+  },
+  {
+   "id": "snip-to-board",
+   "name": "Snip anything to a live board",
+   "area": "Notebooks and boards",
+   "guide": "Notebooks and boards",
+   "what": "Ctrl+Alt+S anywhere clips part of the screen into a board of its own that opens on the laptop and the iPad at once, to write on together; then copy it as a picture, save a PNG, send it, add it to a board, move it to a subject or let Nexus's sorter file it.",
+   "where": "Ctrl+Alt+S over any app (Settings › Notifications and capture); Ctrl K › Snip the screen to a board; a snip's bar; the Snips notebook",
+   "try": "Press Ctrl+Alt+S, drag a box over a question, write on it on the iPad, then press Copy as picture on the laptop and paste it into a chat.",
+   "devices": ["laptop", "ipad", "iphone"],
+   "ipadAt": "Sources/Boards/SnipBar.swift",
+   "added": "2026-12-15"
   }
  ]
 }

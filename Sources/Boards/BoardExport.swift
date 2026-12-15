@@ -54,6 +54,9 @@ enum BoardExport {
                 cg.restoreGState()
             }
         }
+        // pictures read now: the board reads them in the background, so a board just made for the export may not have them yet
+        // (a snip is one picture; Share as PDF left pictures out when they came in late)
+        loadPictures(b, in: b.world)
         // images, shapes, text (the board's own views, printouts hidden)
         let hidPdf = b.pdfLayer.isHidden, hidSel = b.selection.isHidden
         b.pdfLayer.isHidden = true
@@ -69,6 +72,37 @@ enum BoardExport {
         let inkRect = rect.offsetBy(dx: b.offset.x, dy: b.offset.y)
         if !b.canvas.drawing.strokes.isEmpty, b.canvas.drawing.bounds.intersects(inkRect) {
             b.canvas.drawing.image(from: inkRect, scale: 2).draw(in: page)
+        }
+    }
+
+    /// Every picture on the board that has not come in yet, read at once.
+    static func loadPictures(_ b: BoardController, in v: UIView) {
+        for s in v.subviews {
+            if let iv = s as? ImageItemView {
+                if iv.image == nil, let url = b.resolve(iv.src), let img = UIImage(contentsOfFile: url.path) {
+                    iv.image = img
+                    iv.backgroundColor = .clear
+                }
+            } else { loadPictures(b, in: s) }
+        }
+    }
+
+    /// The whole board as one picture (a snip's Share and Copy, SnipBar.swift): what is on it with a margin, on white, `scale`
+    /// pixels per unit (no side over 4096). Nil when the board is empty.
+    static func png(root: URL, path: String, scale: CGFloat = 2) -> UIImage? {
+        let b = BoardController(root: root, path: path, focus: nil)
+        b.replay = true // read-only, nothing logged
+        b.view.frame = CGRect(x: 0, y: 0, width: 1024, height: 768)
+        b.view.layoutIfNeeded()
+        b.poll?.invalidate()
+        guard let box = b.contentBounds() else { return nil }
+        let rect = box.insetBy(dx: -16, dy: -16)
+        let k = min(scale, 4096 / max(rect.width, rect.height, 1))
+        let size = CGSize(width: (rect.width * k).rounded(), height: (rect.height * k).rounded())
+        let f = UIGraphicsImageRendererFormat()
+        f.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: f).image { ctx in
+            draw(b, rect, in: ctx.cgContext, k: k, page: CGRect(origin: .zero, size: size))
         }
     }
 }
