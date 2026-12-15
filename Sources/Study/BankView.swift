@@ -46,7 +46,7 @@ struct BankView: View {
     /// and the test made, opened
     @State private var making = false
     @State private var openTest: String?
-    /// the subjects whose papers were all made boards this run (bankBoards: every paper is a board, Dec 14 2026)
+    /// the subjects whose papers were all made boards this run (makeBoards: every paper is a board, Dec 14 2026)
     nonisolated(unsafe) private static var boarded: Set<String> = []
     /// the paper whose first pages show (Peek)
     @State private var peek: String?
@@ -163,8 +163,10 @@ struct BankView: View {
                 .navigationDestination(item: $openPaper) { p in BankView(workstreamId: workstreamId, paper: p) }
         }
         .navigationDestination(item: $openTest) { key in MathsPrepPaperView(workstreamId: workstreamId, paper: key) }
-        // every paper is a board (Dec 14 2026): those without one get theirs, once a run (two small files each, no PDF read)
-        .task(id: workstreamId) { boardPapers() }
+        // every paper is a board (Dec 14 2026): those without one get theirs, once a run. One paper a call with a pause between,
+        // after the bank's own reads: the backend answers one call at a time, so one long call held every other screen (Dec 15,
+        // train 16: Learn stayed blank behind it)
+        .task(id: workstreamId) { await boardPapers() }
         .alert("Question bank", isPresented: problemShown) {
             Button("OK", role: .cancel) {}
         } message: { Text(lib.problem ?? "") }
@@ -174,11 +176,36 @@ struct BankView: View {
         Binding(get: { lib.problem != nil }, set: { if !$0 { lib.problem = nil } })
     }
 
-    /// every paper is a board: those without one get theirs, once a run
-    private func boardPapers() {
-        guard paper == nil, !Self.boarded.contains(workstreamId), MathsPrepLibrary.shared.canWrite(store) else { return }
-        Self.boarded.insert(workstreamId)
-        MathsPrepLibrary.shared.change(store, workstreamId, "bankBoards", [], file: "")
+    /// every paper is a board: those without one get theirs, once a run, after the bank's own reads (makeBoards)
+    private func boardPapers() async {
+        guard paper == nil, !Self.boarded.contains(workstreamId) else { return }
+        try? await Task.sleep(for: .seconds(3))
+        guard !Task.isCancelled, let b = lib.bank(workstreamId) else { return }
+        let todo = b.papers.filter { $0.isPdf && $0.boards.isEmpty && !$0.isClass && !$0.hidden }.map(\.path)
+        if await Self.makeBoards(todo, store: store, workstreamId: workstreamId) {
+            Self.boarded.insert(workstreamId)
+            lib.refresh(workstreamId, store: store)
+        }
+    }
+
+    /// Makes the boards of these papers, one backend call each with a pause between, so other screens' calls go in between;
+    /// stops when the task is cancelled (the next open goes on). True when every one was tried.
+    static func makeBoards(_ pdfs: [String], store: NexusStore, workstreamId: String) async -> Bool {
+        guard MathsPrepLibrary.shared.canWrite(store) else { return false }
+        let folder = store.folder
+        var made = 0
+        for pdf in pdfs {
+            if Task.isCancelled { break }
+            let got = await Task.detached(priority: .utility) {
+                try? SharedBackend.shared.call("writeOnIt", [("pdf", .string(pdf))], folder: folder)
+            }.value
+            if got?["made"]?.bool == true { made += 1 }
+            try? await Task.sleep(for: .milliseconds(250))
+        }
+        if made > 0 {
+            if let w = store.snapshot.workstreams[workstreamId] { store.didWrite(touched: [w.folder]) } else { store.didWrite() }
+        }
+        return !Task.isCancelled
     }
 
     /// Back from a board opened from this list: at its question again, at once.

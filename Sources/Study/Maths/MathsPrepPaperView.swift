@@ -80,10 +80,11 @@ struct MathsPrepPaperView: View {
         case .success(let v):
             let got = MathsPrepPaper(v)
             p = got; failed = nil
-            // a question whose paper has no board yet: the subject's papers get theirs now (one call), then it reads again
-            if got.questions.contains(where: { $0.place == nil && $0.isPdf }), !Self.boardsTried.contains(workstreamId), lib.canWrite(store) {
-                Self.boardsTried.insert(workstreamId)
-                lib.change(store, workstreamId, "bankBoards", [], file: "")
+            // a question whose paper has no board yet: those papers get theirs now (one call each), then it reads again
+            let need = got.questions.filter { $0.place == nil && $0.isPdf }.map(\.paper)
+            if !need.isEmpty, !Self.boardsTried.contains(paper), lib.canWrite(store) {
+                Self.boardsTried.insert(paper)
+                if await BankView.makeBoards(Array(Set(need)).sorted(), store: store, workstreamId: workstreamId) { lib.version += 1 }
             }
         case .failure(let e): failed = "\(e)"
         }
