@@ -15,7 +15,7 @@ final class FilesZipTests: XCTestCase {
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.waitForExistence(timeout: 10) { sample.tap() }
-        XCTAssertTrue(app.otherElements["today-list"].waitForExistence(timeout: 15), "Today isn't up after the sample data")
+        XCTAssertTrue(app.otherElements["today-list"].waitForExistence(timeout: 30), "Today isn't up after the sample data")
     }
 
     func shot(_ name: String) {

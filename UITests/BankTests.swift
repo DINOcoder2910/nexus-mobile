@@ -210,7 +210,10 @@ final class BankTests: XCTestCase {
         // made at once (no note to Claude): it opens at its start, its source and the papers it came from on it
         el("tm-make").tap()
         XCTAssertTrue(el("mp-start").waitForExistence(timeout: 15), "the test didn't open at its start")
-        XCTAssertTrue(el("test-source").waitForExistence(timeout: 5), "the test doesn't say where it's from")
+        // the source chip sits under the sections and instructions: on a slow simulator the start can be up before it is made
+        let source = el("test-source")
+        for _ in 0..<4 where !source.waitForExistence(timeout: 3) { app.swipeUp() }
+        XCTAssertTrue(source.waitForExistence(timeout: 5), "the test doesn't say where it's from")
         sleep(2)
         shot("pad-bank-test-intro")
         let backTo = app.navigationBars.buttons.element(boundBy: 0)
