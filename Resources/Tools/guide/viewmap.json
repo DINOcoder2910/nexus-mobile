@@ -1451,6 +1451,7 @@
     ],
     "from": [
      "screen/home",
+     "screen/second",
      "screen/today"
     ],
     "files": [
@@ -1854,6 +1855,7 @@
      "page/StudyBlockView",
      "screen/home",
      "screen/inbox",
+     "screen/second",
      "screen/study",
      "screen/studyPage",
      "screen/studyTheme",
@@ -2118,6 +2120,47 @@
     ]
    },
    {
+    "id": "screen/second",
+    "label": "Second",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/LessonPlayerView",
+      "label": "Lesson Player"
+     },
+     {
+      "to": "page/ExamsSheet",
+      "label": "Exams"
+     },
+     {
+      "to": "screen/subject",
+      "label": ""
+     },
+     {
+      "to": "page/ShutdownSheet",
+      "label": "Shutdown"
+     },
+     {
+      "to": "screen/bank",
+      "label": "Bank"
+     },
+     {
+      "to": "page/EarlierConversations",
+      "label": "Earlier Conversations"
+     },
+     {
+      "to": "page/LaptopChatSheet",
+      "label": "Laptop Chat"
+     }
+    ],
+    "files": [
+     "Sources/Screens/SecondScreenView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
     "id": "page/EveningShutdownSheet",
     "label": "Evening Shutdown (over Today)",
     "group": "Opened over a page",
@@ -2149,6 +2192,7 @@
     "viaLink": true,
     "from": [
      "screen/home",
+     "screen/second",
      "screen/today"
     ],
     "files": [
@@ -2171,6 +2215,7 @@
      "page/EconHome",
      "screen/home",
      "screen/learn",
+     "screen/second",
      "screen/studyTheme",
      "screen/studyUnit",
      "screen/today"
@@ -2197,6 +2242,7 @@
      }
     ],
     "from": [
+     "screen/second",
      "screen/today"
     ],
     "files": [
@@ -2256,6 +2302,7 @@
      "screen/home",
      "screen/learn",
      "screen/school",
+     "screen/second",
      "screen/today"
     ],
     "files": [
@@ -2279,6 +2326,7 @@
      "screen/home",
      "screen/learn",
      "screen/school",
+     "screen/second",
      "screen/today"
     ],
     "files": [
@@ -6416,6 +6464,7 @@
     ],
     "from": [
      "screen/home",
+     "screen/second",
      "screen/today"
     ],
     "files": [
@@ -6819,6 +6868,7 @@
      "page/StudyBlockView",
      "screen/home",
      "screen/inbox",
+     "screen/second",
      "screen/study",
      "screen/studyPage",
      "screen/studyTheme",
@@ -7084,6 +7134,47 @@
     ]
    },
    {
+    "id": "screen/second",
+    "label": "Second",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/LessonPlayerView",
+      "label": "Lesson Player"
+     },
+     {
+      "to": "page/ExamsSheet",
+      "label": "Exams"
+     },
+     {
+      "to": "screen/subject",
+      "label": ""
+     },
+     {
+      "to": "page/ShutdownSheet",
+      "label": "Shutdown"
+     },
+     {
+      "to": "screen/bank",
+      "label": "Bank"
+     },
+     {
+      "to": "page/EarlierConversations",
+      "label": "Earlier Conversations"
+     },
+     {
+      "to": "page/LaptopChatSheet",
+      "label": "Laptop Chat"
+     }
+    ],
+    "files": [
+     "Sources/Screens/SecondScreenView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
     "id": "page/EveningShutdownSheet",
     "label": "Evening Shutdown (over Today)",
     "group": "Opened over a page",
@@ -7115,6 +7206,7 @@
     "viaLink": true,
     "from": [
      "screen/home",
+     "screen/second",
      "screen/today"
     ],
     "files": [
@@ -7137,6 +7229,7 @@
      "page/EconHome",
      "screen/home",
      "screen/learn",
+     "screen/second",
      "screen/studyTheme",
      "screen/studyUnit",
      "screen/today"
@@ -7163,6 +7256,7 @@
      }
     ],
     "from": [
+     "screen/second",
      "screen/today"
     ],
     "files": [
@@ -7222,6 +7316,7 @@
      "screen/home",
      "screen/learn",
      "screen/school",
+     "screen/second",
      "screen/today"
     ],
     "files": [
@@ -7245,6 +7340,7 @@
      "screen/home",
      "screen/learn",
      "screen/school",
+     "screen/second",
      "screen/today"
     ],
     "files": [

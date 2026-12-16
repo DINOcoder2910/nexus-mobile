@@ -238,6 +238,8 @@ enum Screen: Hashable {
     case notices
     /// Go: the iPhone's launch grid (Sources/Screens/PhoneLauncher.swift; nexus://go, the Go widget)
     case launcher
+    /// The Second screen: the laptop's calm page for a device propped beside it (Sources/Screens/SecondScreenView.swift)
+    case second
 }
 
 /// The shell: the sidebar on the left (where you go), the screen on the right, and the task panel, add sheet and undo bar over both.
@@ -755,6 +757,7 @@ struct RootView: View {
         case .library: return "Research library (papers and sources, papers/library.json)"
         case .learn(let id, let at): return (store.workstream(id).map { "\($0.name)'s Learn course" } ?? id) + (at.isEmpty ? "" : ", at \(at)")
         case .launcher: return "Go (the launch grid)"
+        case .second: return "the Second screen (the day or the running timer, propped beside the laptop)"
         }
     }
 
@@ -909,6 +912,7 @@ struct RootView: View {
             case .learn(let id, let at):
                 if let w = store.workstream(id) { LearnView(workstream: w, at: at) } else { ContentUnavailableView("No such class", systemImage: "graduationcap") }
             case .launcher: PhoneLauncher(open: go)
+            case .second: SecondScreenView(go: go)
             }
         }
     }
