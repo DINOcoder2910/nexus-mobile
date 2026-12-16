@@ -120,6 +120,26 @@ struct BankView: View {
             BankClip.forgetPictures()
             if lib.returnTo?.target.list == true { lib.returnTo = nil; lib.lastAt = nil }
         }
+        // the All filters sheets hang here, off the List: a sheet on a List row is dropped when the row is rebuilt (a filter
+        // change reloads the rows just as All filters is pressed), so the press opened nothing (Dec 16)
+        .sheet(isPresented: $bigQ) {
+            if let b = lib.bank(workstreamId) {
+                BankAllFilters(title: "All filters: questions", countText: Self.plural(rows.count, "question"), idPrefix: "bank-fm", presets: questionPresets(),
+                               sections: questionSections(b), all: $filter.all, or: $filter.or, match: $filter.match, not: $filter.not,
+                               addedWords: filter.addedFrom.isEmpty && filter.addedTo.isEmpty ? "" : BankAdded.words(filter.added, from: filter.addedFrom, to: filter.addedTo),
+                               clearAdded: { filter.added = ""; filter.addedFrom = ""; filter.addedTo = "" }, setKeys: filter.setKeys) {
+                    filter = BankFilter(find: filter.find)
+                }
+            }
+        }
+        .sheet(isPresented: $bigP) {
+            if let b = lib.bank(workstreamId) {
+                BankAllFilters(title: "All filters: papers", countText: Self.plural(paperMatches(b), "paper"), idPrefix: "bank-pfm", presets: paperPresets(b),
+                               sections: paperSections(b), all: $pf.all, or: $pf.or, match: $pf.match, not: $pf.not,
+                               addedWords: pf.addedFrom.isEmpty && pf.addedTo.isEmpty ? "" : BankAdded.words(pf.added, from: pf.addedFrom, to: pf.addedTo),
+                               clearAdded: { pf.added = ""; pf.addedFrom = ""; pf.addedTo = "" }, setKeys: pf.setKeys) { pf = PaperFilter(find: pf.find) }
+            }
+        }
         .navigationTitle(paper.flatMap { p in b?.papers.first { $0.path == p }?.title } ?? "Question bank")
         .navigationBarTitleDisplayMode(.inline)
         .studyRefresh(store)
@@ -162,6 +182,12 @@ struct BankView: View {
         guard let at = lib.lastAt, ids.contains(at) else { return }
         lib.lastAt = nil
         DispatchQueue.main.async { proxy.scrollTo(at, anchor: .top) }
+    }
+
+    /// how many papers the papers' filters keep (the count on their All filters sheet)
+    private func paperMatches(_ b: BankLibrary.Bank) -> Int {
+        let exam = BankTrees.examPapers(b)
+        return b.papers.filter { !$0.hidden && pf.keeps($0, exam: exam) }.count
     }
 
     @ViewBuilder
@@ -373,12 +399,6 @@ struct BankView: View {
             BankFilterBar(idPrefix: "bank-pf", presets: paperPresets(b), lists: lists, all: $pf.all, match: $pf.match, added: $pf.added,
                           addedFrom: $pf.addedFrom, addedTo: $pf.addedTo, or: $pf.or, not: $pf.not, setKeys: pf.setKeys,
                           chips: srcChips(b, $pf.src), openAll: { bigP = true }) { pf = PaperFilter(find: pf.find) }
-                .sheet(isPresented: $bigP) {
-                    BankAllFilters(title: "All filters: papers", countText: Self.plural(matched, "paper"), idPrefix: "bank-pfm", presets: paperPresets(b),
-                                   sections: paperSections(b), all: $pf.all, or: $pf.or, match: $pf.match, not: $pf.not,
-                                   addedWords: pf.addedFrom.isEmpty && pf.addedTo.isEmpty ? "" : BankAdded.words(pf.added, from: pf.addedFrom, to: pf.addedTo),
-                                   clearAdded: { pf.added = ""; pf.addedFrom = ""; pf.addedTo = "" }, setKeys: pf.setKeys) { pf = PaperFilter(find: pf.find) }
-                }
             let picked = b.origins.first { $0.key == pf.origin }
             Text((picked.map { "\($0.label): \($0.hint). " } ?? "") + (pf.any ? "\(Self.plural(matched, "paper")) of \(all). " : "")
                  + "Where a paper is from is read off its folder and name; if one is wrong, set it on the laptop with the paper's tag button.")
@@ -623,14 +643,6 @@ struct BankView: View {
                           added: $filter.added, addedFrom: $filter.addedFrom, addedTo: $filter.addedTo, or: $filter.or, not: $filter.not, setKeys: filter.setKeys,
                           chips: srcChips(b, $filter.src) + marksChips(), openAll: { bigQ = true }) {
                 filter = BankFilter(find: filter.find)
-            }
-            .sheet(isPresented: $bigQ) {
-                BankAllFilters(title: "All filters: questions", countText: Self.plural(rows.count, "question"), idPrefix: "bank-fm", presets: questionPresets(),
-                               sections: questionSections(b), all: $filter.all, or: $filter.or, match: $filter.match, not: $filter.not,
-                               addedWords: filter.addedFrom.isEmpty && filter.addedTo.isEmpty ? "" : BankAdded.words(filter.added, from: filter.addedFrom, to: filter.addedTo),
-                               clearAdded: { filter.added = ""; filter.addedFrom = ""; filter.addedTo = "" }, setKeys: filter.setKeys) {
-                    filter = BankFilter(find: filter.find)
-                }
             }
         }
     }
