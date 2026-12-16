@@ -122,6 +122,7 @@ struct GoAnywhereSheet: View {
             if let l = litLine { l }
             if showTypes { typeStrip }
             Divider()
+            HStack(spacing: 0) {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 2) {
@@ -145,10 +146,18 @@ struct GoAnywhereSheet: View {
                     if now < shown.count { proxy.scrollTo(shown[now].id) }
                 }
             }
+            // the iPad: the row the arrows are on, read beside the list (GoPreview; the laptop's Search side column, Dec 16 2026)
+            if !Device.isPhone {
+                Divider()
+                GoPreview(item: hi < shown.count ? shown[hi] : nil, query: query, open: { run($0) })
+                    .frame(width: 340)
+            }
+            }
             if !Device.isPhone { footer }
         }
         .background(Kit.paper)
         .presentationDetents([.large])
+        .goWideOnPad()
         .presentationDragIndicator(Device.isPhone ? .visible : .hidden)
         .onAppear {
             focused = true
@@ -1351,5 +1360,12 @@ struct GoAnywhereSheet: View {
             try? await Task.sleep(for: .milliseconds(450))
             f()
         }
+    }
+}
+
+extension View {
+    /// On the iPad the box opens as a page-sized sheet (iOS 18), so the list keeps its width beside the preview.
+    @ViewBuilder func goWideOnPad() -> some View {
+        if #available(iOS 18.0, *), !Device.isPhone { self.presentationSizing(.page) } else { self }
     }
 }

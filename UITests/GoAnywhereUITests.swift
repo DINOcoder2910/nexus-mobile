@@ -1,4 +1,4 @@
-// covers: Sources/Search/GoAnywhereSheet.swift, Sources/Claude/ClaudeChatView.swift, NC/LaptopChats.swift, Sources/Search/BoardSearchView.swift, Sources/Shell/Sidebar.swift, Sources/Calendar/CalendarView.swift, Sources/Common/CaptureSheet.swift, Sources/Shortcuts/ShortcutRegistry.swift, Sources/Common/SayItSheet.swift, Sources/Study/ExamsView.swift, Sources/Time/TimeViews.swift, Sources/Screens/YourDay.swift, NC/{GoAnywhere, SayIt, SearchTypes, LensCards}.swift, Sources/Search/MeaningSearch.swift, Sources/Search/FoundPicture.swift, NC/PictureFound.swift, SearchTypes}.swift
+// covers: Sources/Search/GoAnywhereSheet.swift, Sources/Claude/ClaudeChatView.swift, NC/LaptopChats.swift, Sources/Search/BoardSearchView.swift, Sources/Shell/Sidebar.swift, Sources/Calendar/CalendarView.swift, Sources/Common/CaptureSheet.swift, Sources/Shortcuts/ShortcutRegistry.swift, Sources/Common/SayItSheet.swift, Sources/Study/ExamsView.swift, Sources/Time/TimeViews.swift, Sources/Screens/YourDay.swift, NC/{GoAnywhere, SayIt, SearchTypes, LensCards}.swift, Sources/Search/MeaningSearch.swift, Sources/Search/FoundPicture.swift, NC/PictureFound.swift, SearchTypes}.swift, Sources/Search/GoPreview.swift
 import XCTest
 import UIKit
 
@@ -319,6 +319,15 @@ extension GoAnywherePadTests {
         let hit = app.buttons["go-file"].firstMatch
         XCTAssertTrue(hit.waitForExistence(timeout: 10), "the box didn't find the words inside Physics HL's notes")
         shot("found-inside")
+        // the iPad reads the row the arrows are on beside the list (Dec 16 2026): down to the note, its lines with the words
+        guard !phone else { return }
+        let preview = app.descendants(matching: .any)["go-preview"].firstMatch
+        XCTAssertTrue(preview.waitForExistence(timeout: 5), "no preview beside the box's list")
+        let lines = app.descendants(matching: .any)["go-preview-lines"].firstMatch
+        var downs = 0
+        while !lines.waitForExistence(timeout: 1) && downs < 12 { app.typeKey(.downArrow, modifierFlags: []); downs += 1 }
+        XCTAssertTrue(lines.exists, "the note's lines with the words aren't read beside the list")
+        shot("preview-note")
     }
 
     /// Lens's iPad half (Dec 15 2026): the flashcards that say the words (the shared backend's `lens`), here the sample Chemistry
