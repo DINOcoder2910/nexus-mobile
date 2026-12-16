@@ -22,6 +22,9 @@ struct NotebookPage: View {
     /// When each board here was last edited (board.json, tiles, text), for Recent.
     @State private var edits: [String: Date] = [:]
     @State private var query = ""
+    /// what only the G14's search by meaning found on this notebook's boards, for `meantFor` (MeaningSearch)
+    @State private var meant: [MeaningSearch.Board] = []
+    @State private var meantFor = ""
     @State private var indexAsked = false
 
     var body: some View {
@@ -35,6 +38,7 @@ struct NotebookPage: View {
                     let q = query.trimmingCharacters(in: .whitespaces)
                     if q.isEmpty { content(nb, color: rootColor) } else { found(q) }
                 }
+                .task(id: query) { await askMeaning() }
                 .background(Color(uiColor: .systemGroupedBackground))
             } else {
                 ContentUnavailableView("This notebook isn't there any more", systemImage: "book.closed")
@@ -200,8 +204,9 @@ struct NotebookPage: View {
         let words = q.split(whereSeparator: { $0.isWhitespace }).map(String.init)
         let inside: String = path + "/"
         let groups = BoardSearchView.grouped(index.search(q).filter { $0.boardPath.hasPrefix(inside) })
+        let byMeaning = meantFor == q ? meant.filter { m in !groups.contains { $0.hits.first?.boardPath == m.path } } : []
         VStack(alignment: .leading, spacing: 18) {
-            if groups.isEmpty {
+            if groups.isEmpty && byMeaning.isEmpty {
                 Text(index.isIndexing ? "Still reading the handwriting: “\(q)” may turn up." : "Nothing in this notebook has “\(q)” on it.")
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("nb-find-none")
@@ -228,9 +233,43 @@ struct NotebookPage: View {
                     }
                 }
             }
+            if !byMeaning.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Found by meaning").font(.nx(.headline))
+                    ForEach(byMeaning, id: \.path) { m in
+                        Button { store.openBoard = .init(path: m.path, focus: nil) } label: {
+                            HStack(spacing: 10) {
+                                Image(systemName: "sparkle.magnifyingglass").foregroundStyle(.secondary).frame(width: 20)
+                                Text(m.title).foregroundStyle(.primary)
+                                Text("by meaning").font(.nx(.caption)).foregroundStyle(.secondary)
+                                Spacer(minLength: 0)
+                            }
+                            .padding(12)
+                            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+                            .contentShape(RoundedRectangle(cornerRadius: 10))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("nb-find-meaning")
+                        .accessibilityLabel("\(m.title), by meaning")
+                    }
+                }
+            }
         }
         .padding(24)
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Find in this notebook asks the G14's search by meaning too (as the laptop's folder Find, Dec 16-17 2026), a moment after
+    /// typing stops: a board whose words don't hold the question but whose meaning does.
+    private func askMeaning() async {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        guard q.count >= 3 else { meant = []; meantFor = ""; return }
+        try? await Task.sleep(for: .milliseconds(300))
+        if Task.isCancelled { return }
+        let v = await MeaningSearch.ask(q, limit: 8, kinds: ["board", "pdf"])
+        if Task.isCancelled { return }
+        meant = MeaningSearch.boards(v, in: path)
+        meantFor = q
     }
 
     /// Notebooks › School › Chem: each part but the last opens that notebook.

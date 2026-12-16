@@ -1,4 +1,4 @@
-// covers: Sources/Shell/NotebookPage.swift
+// covers: Sources/Shell/NotebookPage.swift, Sources/Search/MeaningSearch.swift
 import XCTest
 
 /// A notebook's page (Dec 5 2026, as the laptop's): In order | Recent above its boards (Recent: the last edited first) and
@@ -86,4 +86,27 @@ final class NotebookPageTests: XCTestCase {
 
     func testNotebookPageLight() { run(dark: false) }
     func testNotebookPageDark() { run(dark: true) }
+
+    /// Find in this notebook asks the G14's search by meaning too (Dec 17 2026, as the laptop's folder Find; `-NexusTestMeaning`:
+    /// a made-up hub answers /v1/search with a PDF on Spanish's Vocab board): words no board holds find Vocab, said "by meaning".
+    func testFindByMeaning() {
+        app.launchArguments = ["-NexusTestNestedNotebooks", "-NexusTestMeaning"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Today"].firstMatch.waitForExistence(timeout: 20), "the sidebar isn't up")
+        sleep(2)
+        let spanish = sidebar.staticTexts["Spanish"].firstMatch
+        reach(spanish, "the Spanish notebook")
+        spanish.tap()
+        XCTAssertTrue(card("Vocab").waitForExistence(timeout: 30), "Spanish's page doesn't show Vocab's card")
+        let field = app.searchFields["Find in this notebook"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "no Find in this notebook")
+        field.tap()
+        field.typeText("words for things in my house")
+        let meant = app.buttons["nb-find-meaning"].firstMatch
+        XCTAssertTrue(meant.waitForExistence(timeout: 15), "Find in this notebook didn't show what the meaning found")
+        XCTAssertTrue(meant.label.contains("Vocab"), "the Vocab board, by meaning: \(meant.label)")
+        XCTAssertFalse(app.staticTexts["nb-find-none"].exists, "it still says nothing was found")
+        sleep(1)
+        shot("notebook-find-by-meaning")
+    }
 }

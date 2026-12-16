@@ -78,6 +78,9 @@ extension TestHooks {
             return .object([("query", .string("")), ("meaning", .bool(true)), ("reranked", .bool(false)), ("results", .array([
                 .object([("path", .string("classes/physics-hl/notes.md")), ("anchor", .string("")), ("kind", .string("note")), ("title", .string("notes")),
                          ("place", .string("Physics HL")), ("snippet", .string("Do past papers on Sundays.")), ("found", .array([.string("meaning")]))]),
+                // Find in this notebook (NotebookPage): a PDF on Spanish's Vocab board, found by meaning
+                .object([("path", .string("notebooks/Spanish/Vocab.board/files/la-casa.pdf")), ("anchor", .string("")), ("kind", .string("pdf")), ("title", .string("la-casa")),
+                         ("place", .string("Spanish › Vocab")), ("snippet", .string("la cocina, el salón, el dormitorio")), ("found", .array([.string("meaning")]))]),
                 .object([("path", .string("projects/money-ideas/notes.md")), ("anchor", .string("")), ("kind", .string("note")), ("title", .string("notes")),
                          ("place", .string("Money ideas")), ("snippet", .string("")), ("found", .array([.string("words")]))]),
             ]))])
