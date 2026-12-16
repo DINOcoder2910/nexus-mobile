@@ -128,8 +128,16 @@ struct BankView: View {
         }
         // the All filters sheets hang here, off the List: a sheet on a List row is dropped when the row is rebuilt (a filter
         // change reloads the rows just as All filters is pressed), so the press opened nothing (Dec 16)
-        .sheet(isPresented: $bigQ) { questionFiltersSheet }
-        .sheet(isPresented: $bigP) { paperFiltersSheet }
+        .sheet(isPresented: $bigQ) {
+            BankAllFilters(title: "All filters: questions", countText: Self.plural(rows.count, "question"), idPrefix: "bank-fm", presets: questionPresets(),
+                           sections: qSheetSections(), all: $filter.all, or: $filter.or, match: $filter.match, not: $filter.not,
+                           addedWords: qAddedWords, clearAdded: clearQAdded, setKeys: filter.setKeys) { filter = BankFilter(find: filter.find) }
+        }
+        .sheet(isPresented: $bigP) {
+            BankAllFilters(title: "All filters: papers", countText: Self.plural(pSheetCount(), "paper"), idPrefix: "bank-pfm", presets: pSheetPresets(),
+                           sections: pSheetSections(), all: $pf.all, or: $pf.or, match: $pf.match, not: $pf.not,
+                           addedWords: pAddedWords, clearAdded: clearPAdded, setKeys: pf.setKeys) { pf = PaperFilter(find: pf.find) }
+        }
         .navigationTitle(paper.flatMap { p in b?.papers.first { $0.path == p }?.title } ?? "Question bank")
         .navigationBarTitleDisplayMode(.inline)
         .studyRefresh(store)
@@ -219,26 +227,19 @@ struct BankView: View {
         DispatchQueue.main.async { proxy.scrollTo(at, anchor: .top) }
     }
 
-    // the All filters sheets, as their own views so listBody's chain stays short for the type checker (train 16 run 1)
-    @ViewBuilder private var questionFiltersSheet: some View {
-        if let b = lib.bank(workstreamId) {
-            BankAllFilters(title: "All filters: questions", countText: Self.plural(rows.count, "question"), idPrefix: "bank-fm", presets: questionPresets(),
-                           sections: questionSections(b), all: $filter.all, or: $filter.or, match: $filter.match, not: $filter.not,
-                           addedWords: filter.addedFrom.isEmpty && filter.addedTo.isEmpty ? "" : BankAdded.words(filter.added, from: filter.addedFrom, to: filter.addedTo),
-                           clearAdded: { filter.added = ""; filter.addedFrom = ""; filter.addedTo = "" }, setKeys: filter.setKeys) {
-                filter = BankFilter(find: filter.find)
-            }
-        }
+    // the All filters sheets' parts, each its own small piece so listBody's chain stays short for the type checker (train 16 run 1)
+    private func qSheetSections() -> [BankMenuSection] { lib.bank(workstreamId).map { questionSections($0) } ?? [] }
+    private var qAddedWords: String {
+        filter.addedFrom.isEmpty && filter.addedTo.isEmpty ? "" : BankAdded.words(filter.added, from: filter.addedFrom, to: filter.addedTo)
     }
-
-    @ViewBuilder private var paperFiltersSheet: some View {
-        if let b = lib.bank(workstreamId) {
-            BankAllFilters(title: "All filters: papers", countText: Self.plural(paperMatches(b), "paper"), idPrefix: "bank-pfm", presets: paperPresets(b),
-                           sections: paperSections(b), all: $pf.all, or: $pf.or, match: $pf.match, not: $pf.not,
-                           addedWords: pf.addedFrom.isEmpty && pf.addedTo.isEmpty ? "" : BankAdded.words(pf.added, from: pf.addedFrom, to: pf.addedTo),
-                           clearAdded: { pf.added = ""; pf.addedFrom = ""; pf.addedTo = "" }, setKeys: pf.setKeys) { pf = PaperFilter(find: pf.find) }
-        }
+    private func clearQAdded() { filter.added = ""; filter.addedFrom = ""; filter.addedTo = "" }
+    private func pSheetCount() -> Int { lib.bank(workstreamId).map { paperMatches($0) } ?? 0 }
+    private func pSheetPresets() -> [BankFilterPreset] { lib.bank(workstreamId).map { paperPresets($0) } ?? [] }
+    private func pSheetSections() -> [BankMenuSection] { lib.bank(workstreamId).map { paperSections($0) } ?? [] }
+    private var pAddedWords: String {
+        pf.addedFrom.isEmpty && pf.addedTo.isEmpty ? "" : BankAdded.words(pf.added, from: pf.addedFrom, to: pf.addedTo)
     }
+    private func clearPAdded() { pf.added = ""; pf.addedFrom = ""; pf.addedTo = "" }
 
     /// how many papers the papers' filters keep (the count on their All filters sheet)
     private func paperMatches(_ b: BankLibrary.Bank) -> Int {
