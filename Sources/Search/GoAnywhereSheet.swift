@@ -226,9 +226,11 @@ struct GoAnywhereSheet: View {
                     .background(Kit.accentWash, in: Capsule())
                 }
                 .buttonStyle(.plain)
+                .fixedSize()
+                .layoutPriority(1)
                 .accessibilityLabel("Remove Claude")
                 .accessibilityIdentifier("go-claude-chip")
-                TextField("What Claude should do with it", text: Binding(get: { claudeAsk ?? "" }, set: { claudeAsk = $0 }))
+                TextField("What Claude should do with it", text: Binding(get: { claudeAsk ?? "" }, set: { if claudeAsk != nil { claudeAsk = $0 } }))
                     .font(.nx(.title3))
                     .autocorrectionDisabled()
                     .submitLabel(.go)

@@ -331,7 +331,7 @@ struct CaptureSheet: View {
     private var askBar: some View {
         HStack(spacing: 8) {
             Label("Claude", systemImage: "sparkles").font(.nx(.subheadline, .semibold)).foregroundStyle(Theme.claude)
-            TextField("What Claude should do with it: “a subtask check doppler effect with Khan Academy links”", text: Binding(get: { claudeAsk ?? "" }, set: { claudeAsk = $0 }), axis: .vertical)
+            TextField("What Claude should do with it: “a subtask check doppler effect with Khan Academy links”", text: Binding(get: { claudeAsk ?? "" }, set: { if claudeAsk != nil { claudeAsk = $0 } }), axis: .vertical)
                 .font(.nx(size: 16))
                 .lineLimit(1...3)
                 .focused($askFocused)
