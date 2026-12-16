@@ -342,7 +342,9 @@ final class BankTests: XCTestCase {
         // to its numbers, and a filter can be All except these
         tap("bank-f-all", "no All filters beside the pills")
         // 20 s for every wait in the All filters sheet: on a slow simulator the bank's papers are still being made into boards
-        // behind it, and each wait came up short in turn (train 16 runs 7 and 9)
+        // behind it, and each wait came up short in turn (train 16 runs 7 and 9). The press can land while the Any / All menu
+        // above is still closing and only finish closing it (train 16+17 run 3: no sheet in 20 s): one more press then.
+        if !el("bank-fm-show").waitForExistence(timeout: 8) { tap("bank-f-all", "no All filters beside the pills") }
         XCTAssertTrue(el("bank-fm-show").waitForExistence(timeout: 20), "All filters has no Show button")
         sheetTap("bank-fm-tab-origin", "All filters has no Source")
         let opens = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'bank-fm-origin-open-'"))
