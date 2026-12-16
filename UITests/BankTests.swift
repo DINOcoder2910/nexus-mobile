@@ -207,7 +207,11 @@ final class BankTests: XCTestCase {
         XCTAssertTrue(kind.waitForExistence(timeout: 5), "Make a test has no count for any kind of question")
         sleep(1)
         shot("pad-bank-test-maker")
-        tap("tm-claude-new", "no Or new questions written by Claude", in: sheetList)
+        // only up: a swipe down on a sheet already at its top pulls the sheet away (run 8 lost "tm-list" that way)
+        let claudeNew = el("tm-claude-new")
+        for _ in 0..<8 where !(claudeNew.exists && claudeNew.isHittable) { sheetList.swipeUp(); sleep(1) }
+        XCTAssertTrue(claudeNew.waitForExistence(timeout: 5), "no Or new questions written by Claude")
+        claudeNew.tap()
         XCTAssertTrue(el("practice-write").waitForExistence(timeout: 5), "the Practice paper sheet didn't open")
         XCTAssertTrue(el("practice-marks").exists, "the Practice paper sheet has no marks")
         shot("pad-bank-practice-paper")
