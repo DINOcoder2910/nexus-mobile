@@ -48,7 +48,9 @@ extension BoardController {
     func copySnip() {
         guard let img = snipPicture() else { return }
         UIPasteboard.general.image = img
-        toast("Copied as a picture")
+        // 3 s, as the bank's note: 1.4 s was gone before a cold CI simulator came back from the menu's tap (train 16+17).
+        // UI checks (-NexusTestSlowToast) keep it 12 s, as the Undo bar.
+        toast("Copied as a picture", hold: ProcessInfo.processInfo.arguments.contains("-NexusTestSlowToast") ? 12 : 3)
     }
 
     /// The notebooks to move it to: the ones moved into lately first, then every top-level notebook (Snips itself left out).
