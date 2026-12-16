@@ -183,6 +183,20 @@ extension GoAnywherePadTests {
         shot("fx-capture")
         pick("go-fx-task", "Add the task")
 
+        // a line that starts with a place goes there (the laptop's captureAim, Dec 16): Columbia's first prompt, kept in the Brain
+        into("capture")
+        field.typeText("columbia P1 idea the core seminar I sat in on")
+        sleep(2)
+        let aim = app.buttons["go-fx-aim"].firstMatch
+        XCTAssertTrue(aim.waitForExistence(timeout: 5), "“columbia P1 idea” isn't read as a place")
+        XCTAssertTrue(aim.label.contains("Columbia › P1 Why Columbia"), "the place isn't Columbia's first prompt: " + aim.label)
+        XCTAssertFalse(app.buttons["go-fx-task"].firstMatch.exists, "a place line still offers a task")
+        shot("fx-capture-aim")
+        pick("go-fx-aim", "File it in Columbia")
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Kept in Columbia")).firstMatch.waitForExistence(timeout: 5),
+                      "no bar saying where it was kept")
+        shot("fx-capture-aim-kept")
+
         into("timer")
         field.typeText("chem 25m")
         sleep(1)

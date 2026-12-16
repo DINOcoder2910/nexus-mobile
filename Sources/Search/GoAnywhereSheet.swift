@@ -47,6 +47,9 @@ struct GoAnywhereSheet: View {
     @State private var cards: [LensCard] = []
     @State private var insideFor = ""
     @State private var mailFor = ""
+    /// Capture's place prefix ("columbia P1 idea …"): the laptop's `captureAim`, read by the shared backend for the line in the box
+    @State private var aim: AimRead?
+    @State private var aimFor = ""
     @FocusState private var focused: Bool
     /// the Claude chip in Capture and Tasks (nil: none): what Claude should do with what the line makes
     @State private var claudeAsk: String?
@@ -89,6 +92,8 @@ struct GoAnywhereSheet: View {
         case addIdea(String)
         /// the Claude chip's words with no line: to Claude alone
         case claudeDo(String)
+        /// keep the line in the Brain at the place its first words name (the laptop's `captureAimFile`)
+        case fileAim(String)
         case tick(String)
         case startTimer(String, Int?, String?)
         case startTaskTimer(String, Int?)
@@ -169,6 +174,7 @@ struct GoAnywhereSheet: View {
         }
         .task(id: query) { await searchMail() }
         .task(id: "in:" + query) { await searchInside() }
+        .task(id: "aim:" + query) { await readAim() }
         .onChange(of: query) { _, _ in hi = 0 }
     }
 
@@ -457,6 +463,7 @@ struct GoAnywhereSheet: View {
         case .addTask: return "go-fx-task"
         case .addIdea: return "go-fx-idea"
         case .claudeDo: return "go-fx-claude"
+        case .fileAim: return "go-fx-aim"
         case .tick: return "go-fx-tick"
         case .startTimer, .startTaskTimer: return "go-fx-start"
         case .stopTimer: return "go-fx-stop"
@@ -984,6 +991,7 @@ struct GoAnywhereSheet: View {
         case .addTask(let line):
             let made: String? = addTask(line)
             if let a = asked { handToClaude(a, made: made) }
+        case .fileAim(let line): fileAim(line)
         case .addIdea(let text):
             let said = Ideas.captureKind(text, hasFacts: false)
             let words: String = said.kind == "idea" ? said.text : text
@@ -1075,6 +1083,58 @@ struct GoAnywhereSheet: View {
         )
     }
 
+    /// What `captureAim` read from a line: where it goes (its label, "Columbia › P1 Why Columbia"), what it is, and the words after.
+    struct AimRead {
+        let label: String
+        let hub: String
+        let what: String
+        let essays: Bool
+        let rest: String
+        static func read(_ v: JSONValue?) -> AimRead? {
+            guard let v, let label = v["label"]?.string, let hub = v["hub"]?["name"]?.string else { return nil }
+            return AimRead(label: label, hub: hub, what: v["what"]?.string ?? "idea", essays: v["essays"]?.bool ?? false,
+                           rest: v["rest"]?.string ?? "")
+        }
+    }
+
+    /// The place a Capture line starts with, read by the laptop's own backend (aim.rs) a moment after typing stops; nothing on a
+    /// core without it (the call fails and the rows stay task and idea).
+    private func readAim() async {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard feature == .capture, q.count >= 5, store.snapshot.isDataFolder else { aim = nil; aimFor = ""; return }
+        try? await Task.sleep(for: .milliseconds(120))
+        if Task.isCancelled { return }
+        let root = store.folder
+        let found: AimRead? = await Task.detached(priority: .userInitiated) {
+            AimRead.read(try? SharedBackend.shared.call("captureAim", [("text", .string(q))], folder: root))
+        }.value
+        if Task.isCancelled { return }
+        aim = found
+        aimFor = q
+    }
+
+    /// Keeps the line in the Brain at its place (topics, place, the prompt it names), as the laptop's Capture does; Undo takes it out.
+    private func fileAim(_ q: String) {
+        let root = store.folder
+        let args: [(String, JSONValue)] = [("text", .string(q)), ("from", .string(SharedBackend.device ?? "ipad"))]
+        do {
+            let r = try SharedBackend.shared.call("captureAimFile", args, folder: root)
+            let id: String? = r["item"]?["id"]?.string
+            let label: String = r["aim"]?["label"]?.string ?? "your Brain"
+            store.reload()
+            var bar = NexusStore.Toast(message: "Kept in \(label)")
+            if let id {
+                bar.action = NexusStore.ToastAction(label: "Undo", testId: "toast-undo-action") { [store] in
+                    _ = try? SharedBackend.shared.call("brainRemove", [("id", .string(id))], folder: root)
+                    store.reload()
+                }
+            }
+            store.toast = bar
+        } catch {
+            store.toast = .init(message: (error as? SharedBackend.Failure)?.description ?? "Couldn't keep that in your Brain")
+        }
+    }
+
     /// The line read the way the capture box reads it (NexusCore CaptureParse), and where it would land.
     private func taskLine(_ q: String) -> (CaptureParsed, CaptureLanding)? {
         guard store.snapshot.isDataFolder, !q.isEmpty else { return nil }
@@ -1120,6 +1180,14 @@ struct GoAnywhereSheet: View {
         }
         switch f {
         case .capture:
+            // a line that starts with a place ("columbia P1 idea", "essay idea", "columbia sources") goes there and nowhere else
+            if writable, let a = aim, aimFor == q {
+                let rest = a.rest.isEmpty ? "…" : a.rest
+                let linked = a.essays && a.hub != "Essays" ? "\(a.hub) and Essays" : a.hub
+                out.append(Item(id: "fx:aim", title: "File “\(rest)” in \(a.label)", sub: "kept in your Brain as \(a.what == "source" ? "a source" : a.what == "quote" ? "a quote" : a.what == "note" ? "a note" : "an idea"), linked to \(linked)",
+                                icon: "tray.and.arrow.down", act: .fileAim(q)))
+                break
+            }
             var dated = false
             if let read = taskLine(q) {
                 let facts: CaptureFacts = read.0.facts
