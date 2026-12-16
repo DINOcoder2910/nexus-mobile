@@ -107,6 +107,22 @@ final class WebListsTests: XCTestCase {
         XCTAssertEqual(out.map(\.id), ["money-ideas", "chemistry-hl", "own-reading", "maths-aa"], "his order, hidden and unknown left out, unlisted classes after")
         XCTAssertEqual(out.map(\.name), ["Money ideas", "Chem", "Reading", ""])
         XCTAssertEqual(WebLists.parseSpaces(nil), [])
+        // (Dec 16 2026) a space's icon and new tab background, as Edit spaces writes them; an unknown background is dropped
+        let iw = WebLists.parseSpaces("- {\"id\":\"maths\",\"icon\":\"📐\",\"wall\":\"sea\"}\n- {\"id\":\"econ\",\"wall\":\"url(x)\"}")
+        XCTAssertEqual(iw.map(\.icon), ["📐", ""])
+        XCTAssertEqual(iw.map(\.wall), ["sea", ""])
+    }
+    // (Dec 16 2026) Copy link takes trackers off, Markdown links, unread counts from a page's title (the laptop's tabbits.ts)
+    func testCleanLinksAndUnread() {
+        XCTAssertEqual(WebLists.cleanURL("https://example.com/?id=7&utm_source=x&fbclid=y"), "https://example.com/?id=7")
+        XCTAssertEqual(WebLists.cleanURL("https://youtu.be/abc?si=zz"), "https://youtu.be/abc")
+        XCTAssertEqual(WebLists.cleanURL("https://example.com/?si=keep"), "https://example.com/?si=keep", "si means something elsewhere")
+        XCTAssertEqual(WebLists.cleanURL("https://example.com/a#b"), "https://example.com/a#b")
+        XCTAssertEqual(WebLists.markdownLink(title: "Example Domain", url: "https://example.com/?id=7&gclid=1"), "[Example Domain](https://example.com/?id=7)")
+        XCTAssertEqual(WebLists.unread("(3) Inbox"), "3")
+        XCTAssertEqual(WebLists.unread("Inbox (12) - me - Gmail"), "12")
+        XCTAssertEqual(WebLists.unread("(12345) WhatsApp"), "999+")
+        XCTAssertEqual(WebLists.unread("Plain page"), "")
     }
     // (Dec 14 2026) the laptop's folders of pinned sites: Dia's Not School folders, nested ones together
     func testPinFolders() {

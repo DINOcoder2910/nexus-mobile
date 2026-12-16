@@ -483,7 +483,20 @@ struct BrowserPage: View {
                 Task { store.toast = .init(message: await DeviceLinkService.shared.sendTab(url: url, title: title)) }
             } label: { Label("Send to your laptop", systemImage: "laptopcomputer.and.arrow.down") }
                 .accessibilityIdentifier("browser-send-laptop")
-            if let u = URL(string: model.address) {
+            // (Dec 16 2026, the laptop's Copy link and Copy as Markdown link) trackers taken off
+            if !model.address.isEmpty {
+                Button {
+                    UIPasteboard.general.string = WebLists.cleanURL(model.address)
+                    store.toast = .init(message: "Link copied, trackers taken off")
+                } label: { Label("Copy link", systemImage: "link") }
+                    .accessibilityIdentifier("browser-copy-link")
+                Button {
+                    UIPasteboard.general.string = WebLists.markdownLink(title: model.title, url: model.address)
+                    store.toast = .init(message: "Markdown link copied")
+                } label: { Label("Copy as Markdown link", systemImage: "text.badge.checkmark") }
+                    .accessibilityIdentifier("browser-copy-md")
+            }
+            if let u = URL(string: WebLists.cleanURL(model.address)) {
                 ShareLink(item: u) { Label("Share", systemImage: "square.and.arrow.up") }
                 Button { UIApplication.shared.open(u) } label: { Label("Open in Safari", systemImage: "safari") }
             }
@@ -608,6 +621,28 @@ struct BrowserPage: View {
             .frame(maxWidth: 860, alignment: .leading)
             .frame(maxWidth: .infinity)
         }
+        .background(wallBackground.ignoresSafeArea())
+    }
+
+    /// his settings for a space (icon, new tab background) from the laptop's Edit spaces
+    private func pref(_ id: String) -> WebLists.SpacePref? { lists.spacePrefs.first { $0.id == id } }
+
+    /// (Dec 16 2026) the space's new tab background, the laptop's web.css .wall-<id>: plain gradients drawn once, nothing to load
+    @ViewBuilder private var wallBackground: some View {
+        switch pref(model.space ?? "")?.wall ?? "" {
+        case "tint": LinearGradient(colors: [Color.accentColor.opacity(0.2), .clear, Color.accentColor.opacity(0.12)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        case "dusk": LinearGradient(colors: [hex(0xf59e0b).opacity(0.2), hex(0xec4899).opacity(0.16), hex(0x6366f1).opacity(0.18)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        case "sea": LinearGradient(colors: [hex(0x06b6d4).opacity(0.18), hex(0x3b82f6).opacity(0.16), hex(0x1e3a8a).opacity(0.14)], startPoint: .top, endPoint: .bottom)
+        case "forest": LinearGradient(colors: [hex(0x84cc16).opacity(0.14), hex(0x10b981).opacity(0.16), hex(0x065f46).opacity(0.16)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        case "sand": LinearGradient(colors: [hex(0xfde68a).opacity(0.3), hex(0xf5d0a9).opacity(0.24), hex(0xd6b48a).opacity(0.18)], startPoint: .top, endPoint: .bottom)
+        default: Color.clear
+        }
+    }
+    private func hex(_ v: UInt32) -> Color {
+        let r: Double = Double((v >> 16) & 255) / 255
+        let g: Double = Double((v >> 8) & 255) / 255
+        let b: Double = Double(v & 255) / 255
+        return Color(red: r, green: g, blue: b)
     }
 
     private var spaceRow: some View {
@@ -618,6 +653,7 @@ struct BrowserPage: View {
                     Button { model.space = id } label: {
                         HStack(spacing: 6) {
                             if id == nowSpace { Circle().fill(Color.green).frame(width: 7, height: 7) }
+                            if let ic = pref(id)?.icon, !ic.isEmpty { Text(ic).font(.subheadline) }
                             Text(name(id)).font(.subheadline.weight(on ? .semibold : .regular))
                         }
                         .padding(.horizontal, 12).padding(.vertical, 7)

@@ -312,9 +312,54 @@ public enum WebLists {
         public var name: String
         public var color: String
         public var hidden: Bool
-        public init(id: String, name: String = "", color: String = "", hidden: Bool = false) {
-            self.id = id; self.name = name; self.color = color; self.hidden = hidden
+        /// (Dec 16 2026) an emoji for the space, and its new tab background (tint, dusk, sea, forest, sand; "" none)
+        public var icon: String
+        public var wall: String
+        public init(id: String, name: String = "", color: String = "", hidden: Bool = false, icon: String = "", wall: String = "") {
+            self.id = id; self.name = name; self.color = color; self.hidden = hidden; self.icon = icon; self.wall = wall
         }
+    }
+
+    /// the new tab backgrounds the laptop's Edit spaces offers (its SpacesEdit.tsx WALLS)
+    public static let walls: Set<String> = ["tint", "dusk", "sea", "forest", "sand"]
+
+    /// a link without its trackers (Dec 16 2026, the laptop's web/tabbits.ts `cleanUrl`): utm_*, fbclid, gclid and the like,
+    /// and `si` on YouTube and Spotify; anything else is kept as it was
+    public static func cleanURL(_ url: String) -> String {
+        guard var c = URLComponents(string: url), let items = c.queryItems, !items.isEmpty else { return url }
+        let host: String = (c.host ?? "").lowercased()
+        let siSite: Bool = ["youtube.com", "youtu.be", "spotify.com"].contains { host == $0 || host.hasSuffix("." + $0) }
+        let drop: Set<String> = ["fbclid", "gclid", "dclid", "gbraid", "wbraid", "msclkid", "mc_eid", "mc_cid", "igshid", "igsh", "yclid",
+                                 "_hsenc", "_hsmi", "mkt_tok", "srsltid", "ref_src", "ref_url", "trk", "trkcampaign"]
+        let kept = items.filter { q in
+            let k = q.name.lowercased()
+            return !(k.hasPrefix("utm_") || drop.contains(k) || (siSite && k == "si"))
+        }
+        if kept.count == items.count { return url }
+        c.queryItems = kept.isEmpty ? nil : kept
+        return c.string ?? url
+    }
+
+    /// `[title](link)` for notes and chats, the link without trackers (the laptop's tabbits.ts `mdLink`)
+    public static func markdownLink(title: String, url: String) -> String {
+        let t = (title.isEmpty ? url : title).replacingOccurrences(of: "[", with: "\\[").replacingOccurrences(of: "]", with: "\\]")
+            .trimmingCharacters(in: .whitespaces)
+        return "[\(t)](\(cleanURL(url).replacingOccurrences(of: ")", with: "%29")))"
+    }
+
+    /// how many unread a page says it has in its title ("(3) Inbox", "Inbox (12) - … - Gmail"); "" when none, "999+" past three digits
+    /// (the laptop's tabbits.ts `unreadOf`)
+    public static func unread(_ title: String) -> String {
+        let pats = [#"^\((\d{1,5}\+?)\)\s"#, #"^(?:[Ii]nbox|[Pp]rimary) \((\d{1,5}\+?)\)"#]
+        for p in pats {
+            guard let re = try? NSRegularExpression(pattern: p),
+                  let m = re.firstMatch(in: title, range: NSRange(title.startIndex..., in: title)),
+                  let r = Range(m.range(at: 1), in: title) else { continue }
+            let n = String(title[r])
+            if n == "0" { return "" }
+            return n.count > 3 ? "999+" : n
+        }
+        return ""
     }
 
     public static func parseSpaces(_ text: String?) -> [SpacePref] {
@@ -327,7 +372,10 @@ public enum WebLists {
                   !out.contains(where: { $0.id == id }) else { continue }
             let name: String = ((o["name"] as? String) ?? "").trimmingCharacters(in: .whitespaces)
             if id.hasPrefix("own-") && name.isEmpty { continue }
-            out.append(SpacePref(id: id, name: name, color: (o["color"] as? String) ?? "", hidden: (o["hidden"] as? Bool) ?? false))
+            let icon: String = String(((o["icon"] as? String) ?? "").trimmingCharacters(in: .whitespaces).prefix(8))
+            let wall: String = (o["wall"] as? String).flatMap { walls.contains($0) ? $0 : nil } ?? ""
+            out.append(SpacePref(id: id, name: name, color: (o["color"] as? String) ?? "", hidden: (o["hidden"] as? Bool) ?? false,
+                                 icon: icon, wall: wall))
         }
         return out
     }
