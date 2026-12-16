@@ -62,7 +62,7 @@ final class StudyPhoneTests: XCTestCase {
         if !e.waitForExistence(timeout: 8) { e = app.buttons[id].firstMatch }
         // a list only keeps the rows on screen: a row that is gone may be above (the page is still scrolled down), so look up first, then down
         // (Go, where Study is a tile, is a scroll view, not a list)
-        var list: XCUIElement { app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.scrollViews.firstMatch }
+        var list: XCUIElement { app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch }
         // slow swipes, back the other way once the row is seen: a fast swipe flew past the units card once the Study page had more
         // tools above it (Dec 2)
         var tries = 0

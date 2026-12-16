@@ -26,7 +26,7 @@ final class EconPhoneTests: XCTestCase {
         var e = el(id)
         if !e.waitForExistence(timeout: 8) { e = app.buttons[id].firstMatch }
         // (Go, where Study is a tile, is a scroll view, not a list)
-        var list: XCUIElement { app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.scrollViews.firstMatch }
+        var list: XCUIElement { app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch }
         var tries = 0
         while !e.exists && tries < 4 { list.swipeDown(); sleep(1); tries += 1 }
         tries = 0
@@ -59,7 +59,7 @@ final class EconPhoneTests: XCTestCase {
     func scrollPage() {
         let named = app.scrollViews["econ-page"].firstMatch
         if !named.exists { print("UIDEBUG no econ-page scroll view:\n\(app.debugDescription)") }
-        let page = named.exists ? named : app.scrollViews.firstMatch
+        let page = named.exists ? named : app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch
         let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         var area = page.frame.intersection(board.frame).insetBy(dx: 30, dy: 12)
         if app.keyboards.count > 0 {

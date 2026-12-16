@@ -67,7 +67,7 @@ class PlannerLookTests: XCTestCase {
         shot("look-planner-\(mode)")
         let bank = el("bank")
         var tries = 0
-        while !(bank.exists && el("bank-card").isHittable) && tries < 10 { app.scrollViews.firstMatch.swipeUp(velocity: .slow); tries += 1 }
+        while !(bank.exists && el("bank-card").isHittable) && tries < 10 { app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch.swipeUp(velocity: .slow); tries += 1 }
         XCTAssertTrue(el("bank-card").exists, "no task in the bank")
         shot("look-planner-bank-\(mode)")
     }
@@ -122,7 +122,7 @@ class PlannerLookTests: XCTestCase {
         XCTAssertTrue(toggle.waitForExistence(timeout: 5), "no Task bank button")
         let noDate = el("bank-filter-No date"), all = el("bank-filter-All")
         var tries = 0
-        while !(all.exists && all.isHittable) && tries < 10 { app.scrollViews.firstMatch.swipeUp(velocity: .slow); tries += 1 }
+        while !(all.exists && all.isHittable) && tries < 10 { app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch.swipeUp(velocity: .slow); tries += 1 }
         sleep(2)   // a tap on a scroll view still gliding only stops it
         // the iPhone's filters scroll sideways and No date starts past the edge: bring it fully in before pressing it
         if phone { slideFilters(by: -250) }
@@ -137,12 +137,12 @@ class PlannerLookTests: XCTestCase {
         // Columbia below the fold): scroll it in, then back so the filters are on screen again
         let columbia = el("bank").staticTexts["Columbia short answers"]
         var ups = 0
-        while !columbia.waitForExistence(timeout: ups == 0 ? 5 : 2) && ups < 4 { app.scrollViews.firstMatch.swipeUp(velocity: .slow); ups += 1 }
+        while !columbia.waitForExistence(timeout: ups == 0 ? 5 : 2) && ups < 4 { app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch.swipeUp(velocity: .slow); ups += 1 }
         XCTAssertTrue(columbia.exists, "No date lost a task without one")
-        for _ in 0..<ups { app.scrollViews.firstMatch.swipeDown(velocity: .slow) }
+        for _ in 0..<ups { app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch.swipeDown(velocity: .slow) }
         if ups > 0 {
             tries = 0
-            while !(all.exists && all.isHittable) && tries < 6 { app.scrollViews.firstMatch.swipeUp(velocity: .slow); tries += 1 }
+            while !(all.exists && all.isHittable) && tries < 6 { app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch.swipeUp(velocity: .slow); tries += 1 }
             sleep(2)
         }
         if phone { slideFilters(by: 250) }
@@ -151,7 +151,7 @@ class PlannerLookTests: XCTestCase {
         XCTAssertTrue(all.isSelected, "All didn't turn back on")
         // back to the top, and hide the bank
         tries = 0
-        while !toggle.isHittable && tries < 10 { app.scrollViews.firstMatch.swipeDown(velocity: .fast); tries += 1 }
+        while !toggle.isHittable && tries < 10 { app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch.swipeDown(velocity: .fast); tries += 1 }
         toggle.tap()
         sleep(1)
         XCTAssertFalse(el("bank").exists, "the bank button didn't hide the bank")

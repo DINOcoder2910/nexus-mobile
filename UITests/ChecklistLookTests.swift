@@ -91,7 +91,7 @@ class ChecklistLookTests: XCTestCase {
         let oral = el("study-oral")
         var tries = 0
         _ = oral.waitForExistence(timeout: 15)
-        while !(oral.exists && oral.isHittable) && tries < 4 { app.scrollViews.firstMatch.swipeUp(velocity: .slow); tries += 1 }
+        while !(oral.exists && oral.isHittable) && tries < 4 { app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch.swipeUp(velocity: .slow); tries += 1 }
         XCTAssertTrue(oral.exists, "no Oral practice in From Study")
         XCTAssertTrue(oral.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "3 days ago")).firstMatch.exists, "the oral card doesn't say when the last one was")
         shot("look-today-oral-\(mode)")

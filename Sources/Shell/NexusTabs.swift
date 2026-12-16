@@ -167,6 +167,8 @@ struct TabRow: View {
                     }
                     .padding(.horizontal, 2)
                 }
+                // its own id: UI tests that scroll "the page" (app.scrollViews) skip this row, the first scroll view on every screen
+                .accessibilityIdentifier("tabs-row")
                 .onChange(of: tabs.active) { _, now in reader.scrollTo(now) }
             }
             Button(action: add) { Image(systemName: "plus").frame(width: 32, height: 30).contentShape(Rectangle()) }

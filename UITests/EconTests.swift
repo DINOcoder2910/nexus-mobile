@@ -67,7 +67,7 @@ final class EconTests: XCTestCase {
     func scrollPage() {
         let named = app.scrollViews["econ-page"].firstMatch
         if !named.exists { print("UIDEBUG no econ-page scroll view:\n\(app.debugDescription)") }
-        let page = named.exists ? named : app.scrollViews.firstMatch
+        let page = named.exists ? named : app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch
         let board = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         var area = page.frame.intersection(board.frame).insetBy(dx: 30, dy: 12)
         if app.keyboards.count > 0 {
