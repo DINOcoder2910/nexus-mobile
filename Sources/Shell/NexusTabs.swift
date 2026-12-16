@@ -110,6 +110,10 @@ struct TabRow: View {
     let open: (Screen) -> Void
     @Environment(NexusStore.self) private var store
     @Environment(\.supportsMultipleWindows) private var multiple
+    /// (Dec 16 2026, his "select tabs and delete and move them together"; the laptop Browser's Ctrl/Shift pick) Select mode, from
+    /// a tab's hold menu: tapping a tab picks it, and Close closes the picked ones at once (one tab always stays)
+    @State private var picking = false
+    @State private var picked: Set<UUID> = []
 
     var body: some View {
         Group {
@@ -169,24 +173,62 @@ struct TabRow: View {
                 }
                 .onChange(of: tabs.active) { _, now in reader.scrollTo(now) }
             }
-            Button(action: add) { Image(systemName: "plus").frame(width: 32, height: 30).contentShape(Rectangle()) }
-                .buttonStyle(.plain).foregroundStyle(Theme.accent)
-                .accessibilityLabel("New tab").accessibilityIdentifier("tabs-add")
-            Button { tabs.shown = false } label: { Image(systemName: "chevron.up").frame(width: 30, height: 30).contentShape(Rectangle()) }
-                .buttonStyle(.plain).foregroundStyle(Kit.muted)
-                .accessibilityLabel("Hide the tabs").accessibilityIdentifier("tabs-fold")
+            if picking { pickBar } else {
+                Button(action: add) { Image(systemName: "plus").frame(width: 32, height: 30).contentShape(Rectangle()) }
+                    .buttonStyle(.plain).foregroundStyle(Theme.accent)
+                    .accessibilityLabel("New tab").accessibilityIdentifier("tabs-add")
+                Button { tabs.shown = false } label: { Image(systemName: "chevron.up").frame(width: 30, height: 30).contentShape(Rectangle()) }
+                    .buttonStyle(.plain).foregroundStyle(Kit.muted)
+                    .accessibilityLabel("Hide the tabs").accessibilityIdentifier("tabs-fold")
+            }
         }
         .padding(.horizontal, 8).padding(.vertical, 4)
         .background(Kit.rests)
     }
 
+    /// Select mode's end of the row: how many are picked, Close them, Done
+    private var pickBar: some View {
+        let canClose = !picked.isEmpty && picked.count < tabs.list.count
+        return HStack(spacing: 10) {
+            Text("\(picked.count) picked").font(.nx(.caption, .semibold)).foregroundStyle(Kit.muted).lineLimit(1)
+                .accessibilityIdentifier("tabs-picked-count")
+            Button { closePicked() } label: {
+                Label("Close", systemImage: "xmark").font(.nx(.footnote, .semibold)).frame(height: 30).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).foregroundStyle(canClose ? Kit.ink : Kit.faint).disabled(!canClose)
+            .accessibilityIdentifier("tabs-close-picked")
+            Button { picking = false; picked = [] } label: {
+                Text("Done").font(.nx(.footnote, .semibold)).frame(height: 30).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).foregroundStyle(Theme.accent).keyboardShortcut(.cancelAction)
+            .accessibilityIdentifier("tabs-select-done")
+        }
+    }
+
+    private func closePicked() {
+        let ids = tabs.list.map(\.id).filter { picked.contains($0) }
+        picking = false
+        picked = []
+        guard ids.count < tabs.list.count else { return }
+        for id in ids { close(id) }
+    }
+
+    private func toggle(_ id: UUID) {
+        if picked.contains(id) { picked.remove(id) } else { picked.insert(id) }
+    }
+
     private func chip(_ t: NavTab, index: Int) -> some View {
         let on = t.id == tabs.active
         let next = t.id == tabs.beside
+        let mark = picked.contains(t.id)
         return HStack(spacing: 0) {
-            Button { pick(t.id) } label: {
+            Button { if picking { toggle(t.id) } else { pick(t.id) } } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: NavTabs.icon(t)).font(.caption).foregroundStyle(on ? Theme.accent : Kit.muted)
+                    if picking {
+                        Image(systemName: mark ? "checkmark.circle.fill" : "circle").font(.caption).foregroundStyle(mark ? Theme.accent : Kit.faint)
+                    } else {
+                        Image(systemName: NavTabs.icon(t)).font(.caption).foregroundStyle(on ? Theme.accent : Kit.muted)
+                    }
                     Text(NavTabs.title(t, store)).font(.nx(.footnote, on ? .semibold : .regular)).lineLimit(1)
                         .foregroundStyle(on ? Kit.ink : Kit.muted)
                     if next { Image(systemName: "rectangle.split.2x1").font(.caption2).foregroundStyle(Kit.muted) }
@@ -197,7 +239,7 @@ struct TabRow: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("tab-\(index)")
             .accessibilityAddTraits(on ? .isSelected : [])
-            if tabs.list.count > 1 {
+            if tabs.list.count > 1 && !picking {
                 Button { close(t.id) } label: {
                     Image(systemName: "xmark").font(.caption2.weight(.semibold)).foregroundStyle(Kit.faint)
                         .frame(width: 26, height: 28).contentShape(Rectangle())
@@ -221,6 +263,7 @@ struct TabRow: View {
                 Button { window(t) } label: { Label("Open in a new window", systemImage: "macwindow.badge.plus") }
             }
             if tabs.list.count > 1 {
+                Button { picking = true; picked = [t.id] } label: { Label("Select tabs", systemImage: "checkmark.circle") }
                 Button(role: .destructive) { close(t.id) } label: { Label("Close tab", systemImage: "xmark") }
                 Button(role: .destructive) { for o in tabs.list where o.id != t.id { close(o.id) } } label: { Label("Close the other tabs", systemImage: "xmark.square") }
             }
