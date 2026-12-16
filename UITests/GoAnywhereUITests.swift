@@ -227,7 +227,7 @@ extension GoAnywherePadTests {
         shot("fx-capture-claude")
         XCTAssertTrue(app.buttons["go-claude-chip"].firstMatch.exists, "no Claude chip")
         app.buttons["go-claude-chip"].firstMatch.tap()
-        XCTAssertFalse(words.waitForExistence(timeout: 2), "a tap on the chip doesn't take it off")
+        XCTAssertTrue(words.waitForNonExistence(timeout: 5), "a tap on the chip doesn't take it off")
     }
 }
 
