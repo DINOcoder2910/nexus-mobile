@@ -100,6 +100,22 @@ final class NexusTabsTests: XCTestCase {
         XCTAssertTrue(el("tab-1").waitForExistence(timeout: 20), "the tabs didn't come back after the app was closed")
         XCTAssertTrue(el("tasks-find").waitForExistence(timeout: 10), "the tab you were on didn't show again")
         shot("tabs-kept")
+
+        // (Dec 16 2026) Select mode: hold a tab › Select tabs, tap another, Close closes both at once; the tab not picked stays
+        el("tabs-add").tap()
+        XCTAssertTrue(el("tab-2").waitForExistence(timeout: 5), "+ made no third tab")
+        el("tab-1").press(forDuration: 1.2)
+        let selectTabs = app.buttons["Select tabs"].firstMatch
+        XCTAssertTrue(selectTabs.waitForExistence(timeout: 5), "no Select tabs on a tab's hold menu")
+        selectTabs.tap()
+        XCTAssertTrue(el("tabs-close-picked").waitForExistence(timeout: 5), "Select mode shows no Close")
+        el("tab-2").tap()
+        XCTAssertEqual(el("tabs-picked-count").label, "2 picked", "tapping a tab in Select mode didn't pick it")
+        shot("tabs-picked")
+        el("tabs-close-picked").tap()
+        XCTAssertTrue(el("tab-1").waitForNonExistence(timeout: 5), "the picked tabs didn't close")
+        XCTAssertTrue(el("tab-0").exists, "the tab not picked went too")
+        XCTAssertTrue(el("tabs-add").waitForExistence(timeout: 5), "Select mode didn't end after Close")
     }
 
     /// (Dec 17 2026) a link in the tab beside opens there, with Back, and the tab you're on stays as it was
