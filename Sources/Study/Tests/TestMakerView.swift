@@ -212,6 +212,7 @@ struct TestMakerView: View {
                 }
             }
         }
+        .accessibilityIdentifier("tm-list")  // UI checks scroll this list, not the Study page under the sheet
     }
 
     private func check(_ t: String, on: Bool) -> some View {
