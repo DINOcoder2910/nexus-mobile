@@ -28,10 +28,19 @@ public enum WebLists {
         /// writes them back so saving a bookmark here never loses his top icons.
         public var top: Bool?
         public var spaces: [String]
+        /// (Dec 16 2026) his place in a Read later page, from any device: how far through (0-1) and the minutes left
+        public var read: Double?
+        public var left: Int?
         public var id: String { url }
         public init(url: String, title: String, folder: String = "", subject: String = "", from: String = "", at: Int64 = 0, top: Bool? = nil, spaces: [String] = []) {
             self.url = url; self.title = title; self.folder = folder; self.subject = subject; self.from = from; self.at = at
             self.top = top; self.spaces = spaces
+        }
+        /// "6 min left" (or "40% read") when a device kept his place in it
+        public var placeWords: String? {
+            guard let r = read, r > 0 else { return nil }
+            if let l = left, l > 0 { return "\(l) min left" }
+            return "\(Int((r * 100).rounded()))% read"
         }
         /// what to show for it: its title, else its site
         public var name: String { title.isEmpty || title == url ? WebLists.site(url) : title }
@@ -52,6 +61,7 @@ public enum WebLists {
                                 subject: o["subject"] as? String ?? "", from: o["from"] as? String ?? "", at: at,
                                 top: (o["top"] as? Bool) ?? (o["top"] as? NSNumber)?.boolValue,
                                 spaces: (o["spaces"] as? [Any])?.compactMap { $0 as? String } ?? []))
+            if let r = (o["read"] as? NSNumber)?.doubleValue { out[out.count - 1].read = r; out[out.count - 1].left = (o["left"] as? NSNumber)?.intValue ?? 0 }
         }
         return out
     }
@@ -70,9 +80,22 @@ public enum WebLists {
             parts.append("\"at\":\(max(0, b.at))")
             if let top = b.top { parts.append("\"top\":\(top)") }
             if !b.spaces.isEmpty { parts.append("\"spaces\":[" + b.spaces.map { json(oneLine($0)) }.joined(separator: ",") + "]") }
+            if let r = b.read { parts.append("\"read\":\(num(r)),\"left\":\(max(0, b.left ?? 0))") }
             t += "- {" + parts.joined(separator: ",") + "}\n"
         }
         return t
+    }
+
+    /// A number as serde_json writes an f64 (0.5, 0.43, 1.0)
+    static func num(_ d: Double) -> String { d == d.rounded() ? String(format: "%.1f", d) : "\(d)" }
+
+    /// his place in a Read later page (0-1 and the minutes left) on its line; at the start or the end, taken off (the laptop's
+    /// webBookmark `read`)
+    public static func placed(_ items: [Bookmark], url: String, read: Double, left: Int) -> [Bookmark] {
+        var v = items
+        guard let i = v.firstIndex(where: { $0.url == url }) else { return v }
+        if read >= 0.02 && read < 0.995 { v[i].read = (read * 100).rounded() / 100; v[i].left = left } else { v[i].read = nil; v[i].left = nil }
+        return v
     }
 
     /// A string as serde_json writes it (no `\/`, other characters as they are).

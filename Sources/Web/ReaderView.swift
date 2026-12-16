@@ -21,6 +21,10 @@ struct ReaderView: View {
     var onOpen: (() -> Void)?
     var onDone: (() -> Void)?
     var onClose: () -> Void
+    /// (Dec 16 2026) a Read later page: the place a device kept on its bookmark line (0-1), and where a new one goes when he
+    /// closes Reader (so the laptop and the start page pick up there too)
+    var place: Double? = nil
+    var onPlace: ((Double, Int) -> Void)? = nil
 
     @AppStorage("nexus.reader.size") private var size: Double = 19
     @AppStorage("nexus.reader.theme") private var theme = "page"
@@ -129,6 +133,11 @@ struct ReaderView: View {
                         .accessibilityIdentifier("reader-left")
                 }
                 .onAppear { start(proxy) }
+                .onDisappear {
+                    guard let onPlace else { return }
+                    let p = ReaderText.place(blocks, top: top, atEnd: atEnd)
+                    if abs(p.read - (place ?? 0)) >= 0.02 { onPlace(p.read, p.left) }
+                }
                 .onChange(of: speech.current) { _, id in
                     // (the part being read is kept in view, a quarter of the way down)
                     guard let id else { return }
@@ -242,8 +251,10 @@ struct ReaderView: View {
 
     private func start(_ proxy: ScrollViewProxy) {
         blocks = ReaderText.blocks(doc.text)
-        guard let at = (UserDefaults.standard.dictionary(forKey: Self.atKey)?[doc.url] as? [String: Any])?["i"] as? Int,
-              at > 0, at < blocks.count else { return }
+        let here = (UserDefaults.standard.dictionary(forKey: Self.atKey)?[doc.url] as? [String: Any])?["i"] as? Int
+        // (no place on this device: as far through as another device kept it)
+        let there = place.flatMap { $0 > 0.02 ? ReaderText.block(at: $0, blocks) : nil }
+        guard let at = here ?? there, at > 0, at < blocks.count else { return }
         resumedAt = at
         top = at
         DispatchQueue.main.async { proxy.scrollTo(at, anchor: .top) }
