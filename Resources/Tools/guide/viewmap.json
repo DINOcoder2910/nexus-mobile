@@ -301,10 +301,6 @@
       "label": "Test Maker"
      },
      {
-      "to": "page/BankAllFilters",
-      "label": "Bank All Filters"
-     },
-     {
       "to": "screen/bankQuestion",
       "label": ""
      }
@@ -469,10 +465,6 @@
      {
       "to": "page/TestMakerView",
       "label": "Test Maker"
-     },
-     {
-      "to": "page/BankAllFilters",
-      "label": "Bank All Filters"
      },
      {
       "to": "screen/bankQuestion",
@@ -752,10 +744,6 @@
      {
       "to": "page/TestMakerView",
       "label": "Test Maker"
-     },
-     {
-      "to": "page/BankAllFilters",
-      "label": "Bank All Filters"
      },
      {
       "to": "screen/bankQuestion",
@@ -1447,10 +1435,6 @@
       "label": "Test Maker"
      },
      {
-      "to": "page/BankAllFilters",
-      "label": "Bank All Filters"
-     },
-     {
       "to": "screen/bankQuestion",
       "label": ""
      },
@@ -1631,10 +1615,6 @@
      {
       "to": "page/TestMakerView",
       "label": "Test Maker"
-     },
-     {
-      "to": "page/BankAllFilters",
-      "label": "Bank All Filters"
      },
      {
       "to": "screen/bankQuestion",
@@ -1878,10 +1858,6 @@
      {
       "to": "page/TestMakerView",
       "label": "Test Maker"
-     },
-     {
-      "to": "page/BankAllFilters",
-      "label": "Bank All Filters"
      },
      {
       "to": "screen/bankQuestion",
@@ -3360,29 +3336,6 @@
     ],
     "files": [
      "Sources/Study/Tests/TestMakerView.swift"
-    ]
-   },
-   {
-    "id": "page/BankAllFilters",
-    "label": "Bank All Filters (over Inbox)",
-    "group": "Opened over a page",
-    "how": [
-     "Sidebar",
-     "Inbox",
-     "Bank All Filters"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "screen/bank",
-     "screen/inbox",
-     "screen/study",
-     "screen/studyPage",
-     "screen/subject",
-     "screen/workstream"
-    ],
-    "files": [
-     "Sources/Study/BankAllFilters.swift"
     ]
    },
    {
@@ -5368,10 +5321,6 @@
       "label": "Test Maker"
      },
      {
-      "to": "page/BankAllFilters",
-      "label": "Bank All Filters"
-     },
-     {
       "to": "screen/bankQuestion",
       "label": ""
      }
@@ -5537,10 +5486,6 @@
      {
       "to": "page/TestMakerView",
       "label": "Test Maker"
-     },
-     {
-      "to": "page/BankAllFilters",
-      "label": "Bank All Filters"
      },
      {
       "to": "screen/bankQuestion",
@@ -5825,10 +5770,6 @@
      {
       "to": "page/TestMakerView",
       "label": "Test Maker"
-     },
-     {
-      "to": "page/BankAllFilters",
-      "label": "Bank All Filters"
      },
      {
       "to": "screen/bankQuestion",
@@ -6536,10 +6477,6 @@
       "label": "Test Maker"
      },
      {
-      "to": "page/BankAllFilters",
-      "label": "Bank All Filters"
-     },
-     {
       "to": "screen/bankQuestion",
       "label": ""
      },
@@ -6720,10 +6657,6 @@
      {
       "to": "page/TestMakerView",
       "label": "Test Maker"
-     },
-     {
-      "to": "page/BankAllFilters",
-      "label": "Bank All Filters"
      },
      {
       "to": "screen/bankQuestion",
@@ -6967,10 +6900,6 @@
      {
       "to": "page/TestMakerView",
       "label": "Test Maker"
-     },
-     {
-      "to": "page/BankAllFilters",
-      "label": "Bank All Filters"
      },
      {
       "to": "screen/bankQuestion",
@@ -8452,29 +8381,6 @@
     ],
     "files": [
      "Sources/Study/Tests/TestMakerView.swift"
-    ]
-   },
-   {
-    "id": "page/BankAllFilters",
-    "label": "Bank All Filters (over Inbox)",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Study",
-     "Bank All Filters"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "screen/bank",
-     "screen/inbox",
-     "screen/study",
-     "screen/studyPage",
-     "screen/subject",
-     "screen/workstream"
-    ],
-    "files": [
-     "Sources/Study/BankAllFilters.swift"
     ]
    },
    {
