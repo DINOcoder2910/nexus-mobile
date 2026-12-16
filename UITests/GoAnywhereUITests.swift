@@ -290,6 +290,20 @@ extension GoAnywherePadTests {
         shot("found-inside")
     }
 
+    /// Lens's iPad half (Dec 15 2026): the flashcards that say the words (the shared backend's `lens`), here the sample Chemistry
+    /// HL deck's "hydrofluoric acid, HF" card, under Flashcards; a pick opens the subject's Study page.
+    func testLensFlashcards() {
+        open("hydrofluoric")
+        let card = app.buttons["go-fc-acids-hf"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10), "no Flashcards row for the sample deck's HF card (a core without `lens`?)")
+        let named = phone ? "phone-lens-go-cards" : "lens-go-cards"
+        print("UISTEP \(Date().timeIntervalSince1970) \(named)")
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.name = named
+        a.lifetime = .keepAlways
+        add(a)
+    }
+
     /// A weekly goal set on the iPad: Time › Weekly goals › Chemistry HL › 5 h shows that subject as 0m / 5h this week.
     func testWeeklyGoalFromTime() {
         open("time")
