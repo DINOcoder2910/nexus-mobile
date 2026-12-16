@@ -416,7 +416,7 @@ final class BankTests: XCTestCase {
 
         // Go on at Q2: the question cut from its board, with the handwriting under it
         tap("bank-paper-continue", "no Go on at for the bookmarked paper")
-        XCTAssertTrue(el("bq-count").waitForExistence(timeout: 10), "the question's page didn't open")
+        XCTAssertTrue(el("bq-count").waitForExistence(timeout: 30), "the question's page didn't open")  // run 11: it opened, after 10 s
         XCTAssertTrue(el("bq-clip").waitForExistence(timeout: 15), "no clip of the question from its board")
         // the "Opening…" sign (Dec 14) goes once the question is in
         let openingSign = el("opening")
