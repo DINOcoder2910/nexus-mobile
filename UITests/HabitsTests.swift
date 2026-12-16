@@ -192,7 +192,7 @@ extension HabitsPadTests {
         let sv = app.scrollViews.containing(.any, identifier: inside).firstMatch
         var swipes = 0
         while !(e.waitForExistence(timeout: 2) && e.isHittable) && swipes < 10 {
-            (sv.exists ? sv : app.scrollViews.firstMatch).swipeUp(velocity: .slow)
+            (sv.exists ? sv : app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch).swipeUp(velocity: .slow)
             swipes += 1
         }
         XCTAssertTrue(e.exists && e.isHittable, why)

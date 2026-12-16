@@ -35,7 +35,7 @@ class TodayEdgesTests: XCTestCase {
     /// Swipes Today up until `e` is on screen.
     func reach(_ e: XCUIElement, _ what: String) {
         var swipes = 0
-        while !(e.exists && e.isHittable) && swipes < 8 { app.scrollViews.firstMatch.swipeUp(velocity: .slow); swipes += 1 }
+        while !(e.exists && e.isHittable) && swipes < 8 { app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch.swipeUp(velocity: .slow); swipes += 1 }
         XCTAssertTrue(e.exists, "can't reach " + what)
     }
 

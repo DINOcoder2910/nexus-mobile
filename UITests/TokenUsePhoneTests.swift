@@ -32,7 +32,7 @@ final class TokenUsePhoneTests: XCTestCase {
         let settings = app.buttons.matching(NSPredicate(format: "identifier == 'sidebar-settings' OR label == 'Settings'")).firstMatch
         var tries = 0
         while !(settings.exists && settings.isHittable) && tries < 8 {
-            if !more.isSelected { more.tap() } else { (app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.scrollViews.firstMatch).swipeUp() }
+            if !more.isSelected { more.tap() } else { (app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch).swipeUp() }
             sleep(1)
             tries += 1
         }

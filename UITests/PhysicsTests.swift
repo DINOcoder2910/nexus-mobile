@@ -51,7 +51,7 @@ final class PhysicsTests: XCTestCase {
         if !e.waitForExistence(timeout: 10) { e = app.buttons[id].firstMatch }
         XCTAssertTrue(e.waitForExistence(timeout: 5), why)
         var tries = 0
-        while !e.isHittable && tries < 4 { app.scrollViews.firstMatch.swipeUp(velocity: .slow); sleep(1); tries += 1 }
+        while !e.isHittable && tries < 4 { app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch.swipeUp(velocity: .slow); sleep(1); tries += 1 }
         e.tap()
     }
 

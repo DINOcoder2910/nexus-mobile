@@ -28,7 +28,7 @@ final class PhysicsPhoneTests: XCTestCase {
         var e = el(id)
         if !e.waitForExistence(timeout: 8) { e = app.buttons[id].firstMatch }
         // (Go, where Study is a tile, is a scroll view, not a list)
-        var list: XCUIElement { app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.scrollViews.firstMatch }
+        var list: XCUIElement { app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch }
         var tries = 0
         while !e.exists && tries < 4 { list.swipeDown(); sleep(1); tries += 1 }
         tries = 0
@@ -64,7 +64,7 @@ final class PhysicsPhoneTests: XCTestCase {
         if !e.waitForExistence(timeout: 10) { e = app.buttons[id].firstMatch }
         XCTAssertTrue(e.waitForExistence(timeout: 5), why)
         var tries = 0
-        while !(e.isHittable && e.frame.maxY < app.frame.height * 0.85) && tries < 5 { app.scrollViews.firstMatch.swipeUp(velocity: .slow); sleep(1); tries += 1 }
+        while !(e.isHittable && e.frame.maxY < app.frame.height * 0.85) && tries < 5 { app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch.swipeUp(velocity: .slow); sleep(1); tries += 1 }
         e.tap()
     }
 

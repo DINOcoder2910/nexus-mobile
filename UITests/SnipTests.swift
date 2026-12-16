@@ -40,7 +40,7 @@ final class SnipTests: XCTestCase {
     }
 
     func testSnipFromTheLaptopOpensWithItsMenu() {
-        app.launchArguments = ["-NexusTestSnip", "-board.dark", "never"]
+        app.launchArguments = ["-NexusTestSnip", "-NexusTestSlowToast", "-board.dark", "never"]
         app.launch()
         let snip = app.buttons["board-snip"].firstMatch
         XCTAssertTrue(snip.waitForExistence(timeout: 30), "the snip from the laptop didn't open by itself")
@@ -59,7 +59,7 @@ final class SnipTests: XCTestCase {
 
         // Copy as picture: the board's picture onto the pasteboard
         row("Copy as picture").tap()
-        let toast = app.staticTexts["board-toast"].firstMatch
+        let toast = app.descendants(matching: .any)["board-toast"].firstMatch
         XCTAssertTrue(toast.waitForExistence(timeout: 10), "no note after Copy")
         XCTAssertTrue(toast.label.hasPrefix("Copied as a picture"), "the note says \(toast.label)")
 
