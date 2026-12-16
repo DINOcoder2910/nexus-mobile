@@ -40,5 +40,26 @@ class Plan(unittest.TestCase):
         self.assertEqual(plan(runs), ([], None))
 
 
+class Deadline(unittest.TestCase):
+    # Dec 16 22:35Z: make-room ran into the job's 35-min cap after mac had passed; the run ended "cancelled", the release "failed"
+    def test_ends_before_the_jobs_cap_and_re_runs_stop_at_the_deadline(self):
+        import make_room
+        self.assertLess(make_room.DEADLINE, 35 * 60)
+        self.assertLessEqual(make_room.GIVE_UP, make_room.DEADLINE)
+        calls = []
+        real_gh, real_sleep = make_room.gh, make_room.time.sleep
+        make_room.gh = lambda *a, **k: calls.append(a) or {"status": "in_progress"}
+        make_room.time.sleep = lambda s: None
+        try:
+            make_room.rerun("o/r", 1, until=0)  # already past the deadline: no waiting, straight to the re-run ask
+        finally:
+            make_room.gh, make_room.time.sleep = real_gh, real_sleep
+        self.assertEqual(calls, [("repos/o/r/actions/runs/1/rerun",)])
+
+    def test_a_gh_call_that_hangs_is_an_error_not_a_hang(self):
+        import make_room
+        self.assertTrue(0 < make_room.GH_TIMEOUT <= 120)
+
+
 if __name__ == "__main__":
     unittest.main()
