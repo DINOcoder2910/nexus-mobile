@@ -1095,7 +1095,7 @@ struct RootView: View {
             case .courses: CoursesView()
             case .exams: ExamsView()
             case .habits: HabitsView()
-            case .printer: PrinterScreen()
+            case .printer: SmartHomeView(printer: true)
             case .notices: NoticesScreen()
             case .history: ActionsView()
             case .money: MoneyView()
