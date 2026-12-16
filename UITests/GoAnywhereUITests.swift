@@ -224,11 +224,20 @@ extension GoAnywherePadTests {
         let task = app.buttons["go-fx-task"].firstMatch
         XCTAssertTrue(task.waitForExistence(timeout: 5) && task.label.contains("then Claude"), "the task row doesn't say Claude comes after: " + task.label)
         XCTAssertTrue(app.descendants(matching: .any)["go-lit"].firstMatch.exists, "the line isn't lit with the chip")
+        // the line goes on after the chip (Dec 16): those words are the task's too
+        let after = app.textFields["go-claude-after"].firstMatch
+        XCTAssertTrue(after.waitForExistence(timeout: 5), "no field after the chip")
+        after.tap()
+        after.typeText("revision 30m")
+        var joined = false
+        for _ in 0..<10 where !joined { joined = app.buttons["go-fx-task"].firstMatch.label.contains("revision"); if !joined { usleep(500_000) } }
+        XCTAssertTrue(joined, "the words after the chip aren't in the task: " + app.buttons["go-fx-task"].firstMatch.label)
         shot("fx-capture-claude")
         XCTAssertTrue(app.buttons["go-claude-chip"].firstMatch.exists, "no Claude chip")
         app.buttons["go-claude-chip"].firstMatch.tap()
         // waitForNonExistence: waitForExistence answers at once while the field is still fading out (train 16+17 run 3)
         XCTAssertTrue(words.waitForNonExistence(timeout: 5), "a tap on the chip doesn't take it off")
+        XCTAssertEqual(field.value as? String, "physics summie tomorrow revision 30m", "the words after the chip didn't join the line")
     }
 }
 

@@ -51,6 +51,11 @@ struct GoAnywhereSheet: View {
     /// the Claude chip in Capture and Tasks (nil: none): what Claude should do with what the line makes
     @State private var claudeAsk: String?
     @FocusState private var askFocused: Bool
+    /// the line goes on after the chip (his Dec 16 picture, "write stuff before and after"): its words are the line's too
+    @State private var claudeAfter = ""
+    @FocusState private var afterFocused: Bool
+    /// the whole line: before the chip, then after it
+    private var line: String { claudeAsk != nil && !claudeAfter.isEmpty ? query + " " + claudeAfter : query }
     /// What was opened from here lately, newest first ("id|id"): shown before anything is typed.
     @AppStorage("goAnywhereRecent") private var recentRaw = ""
     /// the types switched off in Show (NexusCore SearchTypes, the laptop's Ctrl K Show strip), kept on this device
@@ -191,7 +196,7 @@ struct GoAnywhereSheet: View {
             TextField(feature?.hint ?? "Go anywhere, capture, or ask Claude", text: $query)
                 .font(.nx(.title3))
                 // (beside the Claude field: the line keeps room for its words, the two fields share the rest)
-                .frame(minWidth: claudeAsk != nil ? 170 : nil)
+                .frame(minWidth: claudeAsk != nil ? 120 : nil)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.go)
@@ -215,39 +220,58 @@ struct GoAnywhereSheet: View {
                 }
                 .onKeyPress(.delete) {
                     guard feature != nil, query.isEmpty else { return .ignored }
-                    if claudeAsk != nil { claudeAsk = nil } else { leaveFeature() }
+                    if claudeAsk != nil { dropAsk() } else { leaveFeature() }
                     return .handled
                 }
                 .accessibilityIdentifier("go-field")
             if claudeAsk != nil {
-                Button { claudeAsk = nil; focused = true } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "sparkles").font(.nx(.caption))
-                        Text("Claude").font(.nx(.subheadline)).fontWeight(.semibold)
+                // the chip in the line, its words typed inside it (a tap on its name takes it off)
+                HStack(spacing: 6) {
+                    Button { dropAsk(); focused = true } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "sparkles").font(.nx(.caption))
+                            Text("Claude").font(.nx(.subheadline)).fontWeight(.semibold)
+                        }
+                        .foregroundStyle(Theme.accent)
                     }
-                    .foregroundStyle(Theme.accent)
-                    .padding(.horizontal, 10).padding(.vertical, 4)
-                    .background(Kit.accentWash, in: Capsule())
+                    .buttonStyle(.plain)
+                    .fixedSize()
+                    .accessibilityLabel("Remove Claude")
+                    .accessibilityIdentifier("go-claude-chip")
+                    TextField("What Claude should do", text: Binding(get: { claudeAsk ?? "" }, set: { if claudeAsk != nil { claudeAsk = $0 } }))
+                        .font(.nx(.body))
+                        .frame(minWidth: 110)
+                        .autocorrectionDisabled()
+                        .submitLabel(.go)
+                        .focused($askFocused)
+                        .onSubmit { if hi < shown.count { run(shown[hi]) } }
+                        .onKeyPress(.delete) {
+                            guard (claudeAsk ?? "").isEmpty else { return .ignored }
+                            dropAsk(); focused = true
+                            return .handled
+                        }
+                        .onKeyPress(.tab) { afterFocused = true; return .handled }
+                        .accessibilityIdentifier("go-claude-field")
                 }
-                .buttonStyle(.plain)
-                .fixedSize()
+                .padding(.leading, 10).padding(.trailing, 12).padding(.vertical, 5)
+                .background(Kit.accentWash, in: Capsule())
                 .layoutPriority(1)
-                .accessibilityLabel("Remove Claude")
-                .accessibilityIdentifier("go-claude-chip")
-                TextField("What Claude should do with it", text: Binding(get: { claudeAsk ?? "" }, set: { if claudeAsk != nil { claudeAsk = $0 } }))
+                // the line goes on after the chip
+                TextField("", text: $claudeAfter)
                     .font(.nx(.title3))
-                    .frame(minWidth: 140)
+                    .frame(minWidth: 80)
+                    .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .submitLabel(.go)
-                    .focused($askFocused)
+                    .focused($afterFocused)
                     .onSubmit { if hi < shown.count { run(shown[hi]) } }
                     .onKeyPress(.delete) {
-                        guard (claudeAsk ?? "").isEmpty else { return .ignored }
-                        claudeAsk = nil; focused = true
+                        guard claudeAfter.isEmpty else { return .ignored }
+                        askFocused = true
                         return .handled
                     }
                     .onKeyPress(.tab) { focused = true; return .handled }
-                    .accessibilityIdentifier("go-claude-field")
+                    .accessibilityIdentifier("go-claude-after")
             }
             if claudeTab {
                 Button(action: openAsk) {
@@ -572,7 +596,7 @@ struct GoAnywhereSheet: View {
     /// What shows: with nothing typed, what was opened lately and then every place and subject; with words, the laptop's order:
     /// the day, the best places and subjects, notebooks and boards, tasks, the guide, then Capture, Ask and Search boards.
     private var items: [Item] {
-        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let q = (feature != nil ? line : query).trimmingCharacters(in: .whitespacesAndNewlines)
         if let f = feature { return featureItems(f, q) }
         let all = everything
         if q.isEmpty {
@@ -911,6 +935,7 @@ struct GoAnywhereSheet: View {
         // the Claude chip's words (Capture and Tasks), taken before the sheet closes
         let asked: String? = parses ? claudeAsk.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 } : nil
         claudeAsk = nil
+        claudeAfter = ""
         if it.id == "p:whats-new" { WhatsNew.shared.pending = true }
         dismiss()
         switch act {
@@ -978,6 +1003,7 @@ struct GoAnywhereSheet: View {
     private func enter(_ f: GoAnywhere.Feature) {
         feature = f
         claudeAsk = nil
+        claudeAfter = ""
         query = ""
         did = nil
         hi = 0
@@ -987,6 +1013,7 @@ struct GoAnywhereSheet: View {
     private func leaveFeature() {
         feature = nil
         claudeAsk = nil
+        claudeAfter = ""
         query = ""
         did = nil
         hi = 0
@@ -1000,6 +1027,13 @@ struct GoAnywhereSheet: View {
         parses && claudeAsk == nil && query.range(of: #"(^|\s)claude\s*$"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
+    /// the chip taken off: the words after it join the line where they were
+    private func dropAsk() {
+        if !claudeAfter.isEmpty { query = query + " " + claudeAfter }
+        claudeAfter = ""
+        claudeAsk = nil
+    }
+
     private func openAsk() {
         query = query.replacingOccurrences(of: #"\s*claude\s*$"#, with: "", options: [.regularExpression, .caseInsensitive])
         if claudeAsk == nil { claudeAsk = "" }
@@ -1009,10 +1043,10 @@ struct GoAnywhereSheet: View {
     /// The line with what the capture box reads lit (dates and times amber, lengths and the rest on a tone, a dropped time struck
     /// through), under the field as it is typed: the capture sheet's own colours
     private var litLine: AnyView? {
-        guard parses, !query.trimmingCharacters(in: .whitespaces).isEmpty, store.snapshot.isDataFolder else { return nil }
-        let p = CaptureParse.parseLine(query, in: store.snapshot, today: store.today, plan: nil, commands: false)
+        guard parses, !line.trimmingCharacters(in: .whitespaces).isEmpty, store.snapshot.isDataFolder else { return nil }
+        let p = CaptureParse.parseLine(line, in: store.snapshot, today: store.today, plan: nil, commands: false)
         guard p.kind == .task, !p.spans.isEmpty else { return nil }
-        let chars = Array(query)
+        let chars = Array(line)
         var spans = p.spans.filter { $0.start >= 0 && $0.end <= chars.count && $0.start < $0.end }.sorted { $0.start < $1.start }
         spans = spans.reduce(into: []) { out, s in if let l = out.last, s.start < l.end { return }; out.append(s) }
         var out = Text("")
