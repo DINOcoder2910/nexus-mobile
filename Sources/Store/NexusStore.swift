@@ -56,8 +56,27 @@ final class NexusStore {
     /// Called after every read of the folder (the shared store: reminders and Spotlight follow it).
     @ObservationIgnored var onReload: (() -> Void)?
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
-    /// The board open over everything (full screen), and where to look first.
-    var openBoard: BoardTarget?
+    /// The board open over everything (full screen), and where to look first. A board on its way shows the "Opening…" sign
+    /// (OpeningSign.swift) until its controller has read it, and a second press on the same board meanwhile keeps the one on its
+    /// way (each press used to open it again once they loaded).
+    var openBoard: BoardTarget? {
+        didSet {
+            guard !keepingBoard, let now = openBoard, now.id != oldValue?.id else { return }
+            BoardOpening.shared.pdfFound()
+            let key = BoardOpening.boardKey(now.path)
+            // (only a press asking for the very same thing: the same board somewhere else, at a question to solve, recording or with
+            // the tutor, still goes, as the long-PDF test's board re-aimed at page 20 while opening; TutorPanelTests, Dec 14)
+            if let was = oldValue, was.path == now.path, was.focus == now.focus, was.focusEnd == nil, now.focusEnd == nil,
+               was.solve == now.solve, was.record == now.record, was.tutor == now.tutor, BoardOpening.shared.isOpening(key) {
+                keepingBoard = true
+                openBoard = was
+                keepingBoard = false
+                return
+            }
+            if oldValue?.path != now.path { BoardOpening.shared.start(key, BoardOpening.name(now.path)) }
+        }
+    }
+    @ObservationIgnored private var keepingBoard = false
     /// Goes up when a notebook, section or board was made, renamed or removed, so the lists read the folder again.
     var notebooksVersion = 0
 

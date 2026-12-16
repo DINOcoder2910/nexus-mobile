@@ -176,4 +176,23 @@ final class DeviceFileTests: XCTestCase {
         XCTAssertFalse(DeviceLink.isWithin(duo.send!.at, seconds: DeviceLink.sendSeconds, now: now.addingTimeInterval(11 * 60)))
         XCTAssertTrue(DeviceLink.sentHere([duo], me: "iPad", now: now.addingTimeInterval(4 * 86_400)).isEmpty, "listed three days")
     }
+
+    /// (Dec 15 2026) closing the laptop's tabs from the iPad: the ones closed in the last two minutes go together, each with its id
+    func testClosingTheLaptopsTabs() throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let one = try XCTUnwrap(DeviceLink.close(nil, url: "https://ibo.org/", to: "Duo", now: now))
+        let two = try XCTUnwrap(DeviceLink.close(one, url: "https://chemguide.co.uk/", to: "Duo", now: now.addingTimeInterval(30)))
+        let items = try XCTUnwrap(two["items"] as? [[String: Any]])
+        XCTAssertEqual(items.compactMap { $0["url"] as? String }, ["https://ibo.org/", "https://chemguide.co.uk/"])
+        XCTAssertNotEqual(items[0]["id"] as? String, items[1]["id"] as? String)
+        XCTAssertEqual(two["to"] as? String, "Duo")
+        let later = try XCTUnwrap(DeviceLink.close(two, url: "https://a.b/", to: nil, now: now.addingTimeInterval(200)))
+        XCTAssertEqual((later["items"] as? [[String: Any]])?.compactMap { $0["url"] as? String }, ["https://a.b/"], "older asks dropped")
+        XCTAssertTrue(later["to"] is NSNull)
+        XCTAssertNil(DeviceLink.close(nil, url: "javascript:alert(1)", to: "Duo"))
+        // it survives the file round trip
+        let text = DeviceLink.updated(nil, device: "iPad", now: now) { $0["close"] = two }
+        let back = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any])
+        XCTAssertEqual(((back["close"] as? [String: Any])?["items"] as? [Any])?.count, 2)
+    }
 }

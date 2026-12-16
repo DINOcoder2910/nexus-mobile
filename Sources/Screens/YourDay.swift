@@ -116,6 +116,12 @@ final class DayLibrary {
             schoolTomorrow = got["schoolTomorrow"]
             radar = got["radar"]?["items"]?.array ?? []
             radarToday = got["radar"]?["today"]?.string
+            // radar.rs links a row that clearly is a task he has as it reads, and says so once: when this read did it, Home's
+            // RadarCard says it, or the link is never said (train 16: this read beat the card's own after the seed)
+            if let r = got["radar"] {
+                let l = RadarModel.parseLinked(r)
+                if !l.isEmpty { RadarModel.shared.linked += l }
+            }
             loaded = true
         } while again
         draftIfDue(store)

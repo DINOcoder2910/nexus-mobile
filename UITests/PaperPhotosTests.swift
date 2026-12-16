@@ -26,7 +26,7 @@ class PaperPhotosTests: DropTests {
     }
 
     func testPapersFromPhotos() throws {
-        launch(["-NexusTestPaperPhotos"])
+        launch(["-NexusTestPaperPhotos", "-NexusTestSlowToast"])
         showRunning()
         let sorting = running("1 of 3 papers sorted")
         XCTAssertTrue(sorting.waitForExistence(timeout: 20), "Running now doesn't say how far Claude got with the papers")

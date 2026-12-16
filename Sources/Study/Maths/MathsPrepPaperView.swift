@@ -1,7 +1,9 @@
 import SwiftUI
 import NexusCore
 
-/// One practice paper, as the laptop's PaperPage (Maths.tsx): before it starts, what it holds and Start the clock; while it is sat,
+/// One practice test (every subject's, the bank's Tests; Maths' practice papers are its tests), as the laptop's TestPage (Tests.tsx):
+/// your instructions and the marks line (when on) at its top; each question is its place on its own paper's board, so writing on
+/// the test lands on that paper (a paper with no board yet gets it as the test opens: every paper is a board). Before it starts, what it holds and Start the clock; while it is sat,
 /// the clock (pause, go on, finish), the questions down the side by section with their marks, each question on its own board
 /// (tap the picture or Write on it; Solve full screen, F) and the formula booklet beside it (D); once finished, the markscheme beside
 /// each question and a button per mark, then the score by topic. J and K go to the next and the previous question.
@@ -59,7 +61,7 @@ struct MathsPrepPaperView: View {
         .alert("Throw this paper away?", isPresented: $throwAway) {
             Button("Keep it", role: .cancel) {}
             Button("Throw it away", role: .destructive) {
-                lib.change(store, workstreamId, "mathsPrepRemove", [("paper", .string(paper))]) { v in
+                lib.change(store, workstreamId, "testsRemove", [("paper", .string(paper))], file: file) { v in
                     if v != nil { dismiss() }
                 }
             }
@@ -69,16 +71,29 @@ struct MathsPrepPaperView: View {
         }
     }
 
+    private var file: String { MathsPrepLibrary.testsFile(store, workstreamId) }
+    /// the subjects whose missing paper boards a test made (or tried to) while the app runs
+    nonisolated(unsafe) private static var boardsTried: Set<String> = []
+
     private func load() async {
-        switch await MathsPrepLibrary.read("mathsPrepPaper", workstreamId, [("paper", .string(paper))], folder: store.folder) {
-        case .success(let v): p = MathsPrepPaper(v); failed = nil
+        switch await MathsPrepLibrary.read("testsPaper", workstreamId, [("paper", .string(paper))], folder: store.folder) {
+        case .success(let v):
+            let got = MathsPrepPaper(v)
+            p = got; failed = nil
+            // a question whose paper has no board yet: those papers get theirs now (one call each), then it reads again
+            let need = got.questions.filter { $0.place == nil && $0.isPdf }.map(\.paper)
+            if !need.isEmpty, !Self.boardsTried.contains(paper), lib.canWrite(store) {
+                Self.boardsTried.insert(paper)
+                if await BankView.makeBoards(Array(Set(need)).sorted(), store: store, workstreamId: workstreamId) { lib.version += 1 }
+            }
         case .failure(let e): failed = "\(e)"
         }
     }
 
     private func clock(_ what: String) {
-        lib.change(store, workstreamId, "mathsPrepClock", [("paper", .string(paper)), ("do", .string(what)), ("at", .number(MathsPrepLibrary.nowMs))])
+        lib.change(store, workstreamId, "testsClock", [("paper", .string(paper)), ("do", .string(what)), ("at", .number(MathsPrepLibrary.nowMs))], file: file)
     }
+    private var bookName: String { p?.subject == "maths" || MathsPrepLibrary.isMaths(store.snapshot.workstreams[workstreamId]?.name ?? "") ? "Formula booklet" : "Data booklet" }
 
     private func go(_ d: Int) {
         guard let n = p?.questions.count, n > 0 else { return }
@@ -129,24 +144,34 @@ struct MathsPrepPaperView: View {
     // MARK: before the clock starts
 
     private func intro(_ p: MathsPrepPaper) -> some View {
-        let a = p.questions.filter { $0.section == "A" }, b = p.questions.filter { $0.section == "B" }
-        let calc = p.calc == "N" ? "no calculator" : p.calc == "C" ? "calculator" : "calculator or not"
+        let calc = p.calc == "N" ? "no calculator" : p.calc == "C" ? "calculator" : ""
+        let facts = [p.showMarks ? "\(p.marks) marks" : "", "\(p.minutes) minutes", MathsPrepLibrary.plural(p.questions.count, "question"), calc].filter { !$0.isEmpty }
+        let papers = p.questions.reduce(into: [String]()) { if !$0.contains($1.paper) { $0.append($1.paper) } }
         return List {
             Section {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(p.title).font(.nx(size: 20, .semibold, display: true))
-                    Text(["\(p.marks) marks", "\(p.minutes) minutes", MathsPrepLibrary.plural(p.questions.count, "question"), calc].joined(separator: " · "))
+                    Text(facts.joined(separator: " · "))
                         .font(.nx(.callout)).foregroundStyle(.secondary)
                 }
                 .padding(.vertical, 4)
-                HStack(alignment: .top, spacing: 28) {
-                    if !a.isEmpty { sectionFacts("Section A", MathsPrepLibrary.plural(a.count, "short question"), a.reduce(0) { $0 + $1.marks }) }
-                    if !b.isEmpty { sectionFacts("Section B", MathsPrepLibrary.plural(b.count, "long question"), b.reduce(0) { $0 + $1.marks }) }
+                FlowRow(spacing: 28) {
+                    ForEach(p.sectionKeys, id: \.self) { k in
+                        let list = p.questions.filter { $0.section == k }
+                        sectionFacts(p.sectionName(k), MathsPrepLibrary.plural(list.count, "question"), p.showMarks ? list.reduce(0) { $0 + $1.marks } : nil)
+                    }
                 }
                 .padding(.vertical, 4)
+                instructions(p)
+                FlowRow(spacing: 6) {
+                    Chip(text: p.source, color: Theme.accent).accessibilityIdentifier("test-source")
+                    ForEach(papers, id: \.self) { x in Chip(text: p.paperTitles[x] ?? MathsPrepLibrary.nameOf(x), color: Kit.muted) }
+                }
+                // its chips stay elements of their own (a List row of plain text can be read as one, hiding test-source)
+                .accessibilityElement(children: .contain)
             } footer: {
-                Text("Write each answer on the question's own board, here or full screen. The formula booklet is one tap away. The markscheme stays hidden until you finish; then you mark each question against it."
-                     + (p.questions.contains(where: \.guessed) ? " A question marked ≈ had no marks printed: its marks are a guess until you mark it." : ""))
+                Text("Write each answer on the question itself, here or full screen: it is the question's own board, so your working stays on its paper too. The booklet is one tap away. The markscheme stays hidden until you finish; then you mark each question against it."
+                     + (p.showMarks && p.questions.contains(where: \.guessed) ? " A question marked ≈ had no marks printed: its marks are a guess until you mark it." : ""))
             }
             .accessibilityIdentifier("mp-intro")
             Section {
@@ -164,10 +189,27 @@ struct MathsPrepPaperView: View {
         .listStyle(.insetGrouped)
     }
 
-    private func sectionFacts(_ title: String, _ what: String, _ marks: Int) -> some View {
+    private func sectionFacts(_ title: String, _ what: String, _ marks: Int?) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(title).font(.nx(.callout, .semibold))
-            Text("\(what), \(marks) marks").font(.nx(.caption)).foregroundStyle(.secondary)
+            Text(marks.map { "\(what), \($0) marks" } ?? what).font(.nx(.caption)).foregroundStyle(.secondary)
+        }
+        .accessibilityIdentifier("test-sec")
+    }
+
+    /// Your instructions and the marks line (when on), at the top of the test.
+    @ViewBuilder
+    private func instructions(_ p: MathsPrepPaper) -> some View {
+        if !p.instructions.isEmpty || p.showMarks {
+            VStack(alignment: .leading, spacing: 4) {
+                if !p.instructions.isEmpty { Text(p.instructions).font(.nx(.callout)).accessibilityIdentifier("test-own-instructions") }
+                if p.showMarks { Text(p.marksLine).font(.nx(.footnote)).foregroundStyle(.secondary).accessibilityIdentifier("test-marks-line") }
+            }
+            .padding(.vertical, 8).padding(.horizontal, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Kit.hover, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("test-instructions")
         }
     }
 
@@ -208,11 +250,11 @@ struct MathsPrepPaperView: View {
     private func rail(_ p: MathsPrepPaper) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                ForEach(["A", "B"], id: \.self) { s in
+                ForEach(p.sectionKeys, id: \.self) { s in
                     let list = p.questions.filter { $0.section == s }
                     if !list.isEmpty {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("SECTION \(s)").font(.nx(size: 11, .semibold)).kerning(0.6).foregroundStyle(Kit.faint).padding(.horizontal, 6).padding(.bottom, 4)
+                            Text(p.sectionName(s).uppercased()).font(.nx(size: 11, .semibold)).kerning(0.6).foregroundStyle(Kit.faint).padding(.horizontal, 6).padding(.bottom, 4)
                             ForEach(list) { x in railRow(p, x) }
                         }
                     }
@@ -234,7 +276,7 @@ struct MathsPrepPaperView: View {
                     .frame(minWidth: 26, minHeight: 26)
                     .foregroundStyle(on ? Kit.page : Kit.ink)
                     .background(on ? Theme.accent : Kit.hover, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-                Text("[\(x.guessed ? "≈" : "")\(x.marks)]").font(.nx(.caption)).foregroundStyle(Kit.faint)
+                if p.showMarks { Text("[\(x.guessed ? "≈" : "")\(x.marks)]").font(.nx(.caption)).foregroundStyle(Kit.faint) }
                 Spacer(minLength: 2)
                 if let m = x.mark {
                     Text("\(m.got)/\(m.of)").font(.nx(.caption, .semibold)).monospacedDigit().foregroundStyle(m.got >= m.of ? Theme.accent : Theme.late)
@@ -247,7 +289,7 @@ struct MathsPrepPaperView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Question \(x.n), \(x.marks) marks" + (x.mark.map { ", \($0.got) of \($0.of)" } ?? (x.strokes > 0 ? ", written on" : "")))
+        .accessibilityLabel("Question \(x.n)" + (p.showMarks ? ", \(x.marks) marks" : "") + (x.mark.map { ", \($0.got) of \($0.of)" } ?? (x.strokes > 0 ? ", written on" : "")))
         .accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityIdentifier("mp-rq")
     }
@@ -274,12 +316,14 @@ struct MathsPrepPaperView: View {
 
     private func main(_ p: MathsPrepPaper, _ q: MathsPrepQuestion) -> some View {
         let marking = p.ended
-        var meta: [String] = ["Section \(q.section)", (q.guessed ? "≈ " : "") + MathsPrepLibrary.plural(q.marks, "mark")]
+        var meta: [String] = [p.sectionName(q.section)]
+        if p.showMarks || marking { meta.append((q.guessed ? "≈ " : "") + MathsPrepLibrary.plural(q.marks, "mark")) }
         meta += Array(q.topics.prefix(2))
         if marking { meta.append("from \(q.title ?? MathsPrepLibrary.nameOf(q.paper)), \(BankRow.qName(q.key))") }
         return ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 if marking && p.markedCount >= p.questions.count { MathsPrepResults(p: p) }
+                if !marking && i == 0 { instructions(p) }
                 VStack(alignment: .leading, spacing: 3) {
                     Text("Question \(q.n)").font(.nx(size: 19, .semibold, display: true))
                     Text(meta.joined(separator: " · ")).font(.nx(.callout)).foregroundStyle(.secondary)
@@ -292,7 +336,7 @@ struct MathsPrepPaperView: View {
                     MathsMarkBox(q: q) { got, of in
                         var args: [(String, JSONValue)] = [("paper", .string(paper)), ("n", .number(Double(q.n))), ("of", .number(Double(of)))]
                         args.append(("got", got.map { .number(Double($0)) } ?? .null))
-                        lib.change(store, workstreamId, "mathsPrepMark", args)
+                        lib.change(store, workstreamId, "testsMark", args, file: file)
                     }
                     .id("mark\(q.n)")
                     // below full marks: why, kept on the bank's mark (Cram counts it)
@@ -311,7 +355,7 @@ struct MathsPrepPaperView: View {
                                 .keyboardShortcut("f", modifiers: [])
                                 .accessibilityIdentifier("mp-solve")
                         }
-                        Button { book.toggle() } label: { Label(book ? "Hide the formula booklet" : "Formula booklet", systemImage: "book.pages") }
+                        Button { book.toggle() } label: { Label(book ? "Hide the \(bookName.lowercased())" : bookName, systemImage: "book.pages") }
                             .buttonStyle(.bordered)
                             .keyboardShortcut("d", modifiers: [])
                             .accessibilityIdentifier("mp-booklet")
@@ -509,16 +553,35 @@ struct MathsMsPart: View {
     }
 }
 
-/// A marked paper's score, its time and how each topic went.
+/// A marked paper's score, its time and how each topic went (Maths' five topics; any other subject's units, weakest first).
 struct MathsPrepResults: View {
     let p: MathsPrepPaper
 
-    var body: some View {
-        var per = Array(repeating: (got: 0, of: 0), count: 6)
-        for q in p.questions {
-            let t = MathsPrepLibrary.topicOf(q.topics.first ?? "")
-            if let m = q.mark, t >= 1, t <= 5 { per[t].got += m.got; per[t].of += m.of }
+    /// (name, got, of) for each topic or unit the marked questions ask.
+    private var rows: [(String, Int, Int)] {
+        if MathsPrepLibrary.isMaths(p.subject) || p.subject.isEmpty {
+            var per = Array(repeating: (got: 0, of: 0), count: 6)
+            for q in p.questions {
+                let t = MathsPrepLibrary.topicOf(q.topics.first ?? "")
+                if let m = q.mark, t >= 1, t <= 5 { per[t].got += m.got; per[t].of += m.of }
+            }
+            return (1..<6).filter { per[$0].of > 0 }.map { ("\($0)  \(MathsPrepLibrary.topicShort[$0 - 1])", per[$0].got, per[$0].of) }
         }
+        var order: [String] = []
+        var per: [String: (Int, Int)] = [:]
+        for q in p.questions {
+            guard let m = q.mark else { continue }
+            let u = q.topics.first ?? "No unit"
+            if per[u] == nil { order.append(u) }
+            let x = per[u] ?? (0, 0)
+            per[u] = (x.0 + m.got, x.1 + m.of)
+        }
+        return order.map { ($0, per[$0]!.0, per[$0]!.1) }
+            .sorted { MathsPrepLibrary.pct($0.1, $0.2) < MathsPrepLibrary.pct($1.1, $1.2) }
+            .prefix(8).map { $0 }
+    }
+
+    var body: some View {
         let lost = p.questions.filter { ($0.mark?.got ?? 0) < ($0.mark?.of ?? 0) }.count
         return VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline, spacing: 12) {
@@ -527,19 +590,16 @@ struct MathsPrepResults: View {
                     .accessibilityIdentifier("mp-score")
                 Text("\(MathsPrepLibrary.pct(p.got, p.of))% · \(MathsPrepLibrary.clock(p.used)) of \(p.minutes) min").font(.nx(.callout)).foregroundStyle(.secondary)
             }
-            ForEach(1..<6) { t in
-                if per[t].of > 0 {
-                    HStack(spacing: 10) {
-                        Text("\(t)").font(.nx(.caption, .semibold)).foregroundStyle(.secondary).frame(width: 16)
-                        // the name gives way before the bar does (the paper's column is narrow beside the markscheme)
-                        Text(MathsPrepLibrary.topicShort[t - 1]).font(.nx(.callout)).lineLimit(1).minimumScaleFactor(0.8)
-                            .frame(minWidth: 96, maxWidth: 150, alignment: .leading)
-                        MathsBar(got: Double(per[t].got), of: Double(per[t].of))
-                            .frame(minWidth: 56)
-                            .layoutPriority(1)
-                        Text("\(MathsPrepLibrary.pct(per[t].got, per[t].of))%").font(.nx(.callout, .semibold)).monospacedDigit().frame(width: 44, alignment: .trailing)
-                        Text("\(per[t].got)/\(per[t].of)").font(.nx(.caption)).foregroundStyle(Kit.faint).monospacedDigit().frame(width: 50, alignment: .trailing)
-                    }
+            ForEach(rows, id: \.0) { r in
+                HStack(spacing: 10) {
+                    // the name gives way before the bar does (the paper's column is narrow beside the markscheme)
+                    Text(r.0).font(.nx(.callout)).lineLimit(1).minimumScaleFactor(0.8)
+                        .frame(minWidth: 96, maxWidth: 170, alignment: .leading)
+                    MathsBar(got: Double(r.1), of: Double(r.2))
+                        .frame(minWidth: 56)
+                        .layoutPriority(1)
+                    Text("\(MathsPrepLibrary.pct(r.1, r.2))%").font(.nx(.callout, .semibold)).monospacedDigit().frame(width: 44, alignment: .trailing)
+                    Text("\(r.1)/\(r.2)").font(.nx(.caption)).foregroundStyle(Kit.faint).monospacedDigit().frame(width: 50, alignment: .trailing)
                 }
             }
             Text(lost > 0 ? "\(MathsPrepLibrary.plural(lost, "question")) lost marks: they come back under To redo in three days." : "Full marks on every question.")

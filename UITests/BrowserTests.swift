@@ -1,4 +1,4 @@
-// covers: Sources/Web/**, NC/WebLists.swift, Sources/Shell/SubjectPage.swift, Sources/Sync/DeviceLinkService.swift, NC/DeviceFile.swift, NC/EconBooks.swift
+// covers: Sources/Web/**, NC/WebLists.swift, NC/ReaderText.swift, Sources/Shell/SubjectPage.swift, Sources/Sync/DeviceLinkService.swift, NC/DeviceFile.swift, NC/EconBooks.swift
 import XCTest
 import UIKit
 
@@ -53,7 +53,10 @@ class BrowserTests: XCTestCase {
         _ = row.waitForExistence(timeout: phone ? 4 : 15)
         var swipes = 0
         while !(row.exists && row.isHittable) && swipes < 8 {
-            if app.tables.firstMatch.exists { app.tables.firstMatch.swipeUp() } else { app.collectionViews.firstMatch.swipeUp() }
+            // (the iPhone's Go is a grid in a scroll view, no table or collection view: Browser sits below the fold since the 3D printer tile)
+            if app.tables.firstMatch.exists { app.tables.firstMatch.swipeUp() }
+            else if app.collectionViews.firstMatch.exists { app.collectionViews.firstMatch.swipeUp() }
+            else { app.swipeUp() }
             swipes += 1
         }
         XCTAssertTrue(row.exists, "no Browser in the sidebar")
@@ -132,6 +135,7 @@ class BrowserTests: XCTestCase {
         star.tap()
         XCTAssertTrue(waitLabel(star, "Remove bookmark"), "the star didn't bookmark the page")
         shot("browser-page")
+        reader()
         // ⋯ › Translate › Spanish: Google's copy at the page's own address; Show original goes back
         el("browser-menu").tap()
         let translate = app.buttons["Translate"].firstMatch
@@ -163,6 +167,56 @@ class BrowserTests: XCTestCase {
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label CONTAINS 'Chemguide'")).firstMatch.exists, "Chemguide isn't on Chemistry's page")
     }
 
+    /// Reader on the page (Dec 14 2026, the laptop's Reader round after Readwise Reader): the page's words alone (BrowserModel's
+    /// test page), Contents going to a heading, how far through, the Look menu, Listen marking the part it reads at a speed that is
+    /// kept, and opening again where he stopped (From the start goes back).
+    func reader() {
+        let open = el("browser-reader-btn")
+        XCTAssertTrue(open.exists, "no Reader button on the page")
+        open.tap()
+        XCTAssertTrue(el("browser-reader").waitForExistence(timeout: 10), "Reader didn't open on the page")
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Raising the pressure (part 1)'")).firstMatch.waitForExistence(timeout: 5), "Reader doesn't show the page's words")
+        let left = el("reader-left")
+        XCTAssertTrue(waitLabel(left, "min left"), "no minutes left: \(left.label)")
+        shot("browser-reader")
+        el("reader-contents").tap()
+        let part = app.buttons["Effect of pressure"].firstMatch
+        XCTAssertTrue(part.waitForExistence(timeout: 5), "Contents doesn't list the page's headings")
+        shot("browser-reader-contents")
+        part.tap()
+        let end = Date().addingTimeInterval(8)
+        while Date() < end && left.label.hasPrefix("0%") { usleep(250_000) }
+        XCTAssertFalse(left.label.hasPrefix("0%"), "Contents didn't go to the heading: \(left.label)")
+        el("reader-look").tap()
+        let sepia = app.buttons["Sepia"].firstMatch
+        XCTAssertTrue(sepia.waitForExistence(timeout: 5), "the Look menu has no Sepia")
+        shot("browser-reader-look")
+        sepia.tap()
+        el("reader-listen").tap()
+        XCTAssertTrue(waitLabel(el("reader-listen"), "Stop"), "Listen didn't start")
+        let rate = el("reader-rate")
+        XCTAssertTrue(rate.waitForExistence(timeout: 5), "no speed while it reads")
+        rate.tap()
+        XCTAssertTrue(waitLabel(rate, "1.25"), "the speed didn't step up: \(rate.label)")
+        shot("browser-reader-listen")
+        el("reader-listen").tap()
+        XCTAssertTrue(waitLabel(el("reader-listen"), "Listen"), "Stop didn't stop it")
+        // the look back to the app's, then again: where he stopped
+        el("reader-look").tap()
+        let app0 = app.buttons["Like the app"].firstMatch
+        XCTAssertTrue(app0.waitForExistence(timeout: 5), "the Look menu has no Like the app")
+        app0.tap()
+        el("reader-close").tap()
+        XCTAssertTrue(open.waitForExistence(timeout: 10), "Back to the page didn't close Reader")
+        open.tap()
+        let resume = el("reader-resume")
+        XCTAssertTrue(resume.waitForExistence(timeout: 10), "Reader didn't open where he stopped")
+        shot("browser-reader-resume")
+        resume.tap()
+        el("reader-close").tap()
+        XCTAssertTrue(open.waitForExistence(timeout: 10), "Reader didn't close")
+    }
+
     /// Browser round 9 (Dec 12 2026): the start page shows "On your laptop", the page the laptop sent here first ("Sent from your
     /// Duo"), then its open tabs three at a time; ⋯ › Send to your laptop sends the open page (TestHooks.browserFiles' Duo).
     func testOnYourLaptop() {
@@ -189,6 +243,32 @@ class BrowserTests: XCTestCase {
         send.tap()
         XCTAssertTrue(app.staticTexts["Sent to your Duo"].firstMatch.waitForExistence(timeout: 10), "Send to your laptop didn't say it sent")
         shot("browser-sent-to-laptop")
+    }
+
+    /// (Dec 15 2026) The laptop's tabs from the bar: the list opens from any page, a tab opens here, ✕ closes it on the laptop
+    /// (gone from the list at once, "Closed on your Duo"); ⋯ › Find on page brings the find bar.
+    func testLaptopTabsFromTheBar() {
+        launch(dark: false)
+        openBrowser()
+        XCTAssertTrue(el("browser-start-page").waitForExistence(timeout: 15), "the Browser's start page didn't show")
+        let list = el("browser-laptop-tabs")
+        XCTAssertTrue(list.waitForExistence(timeout: 10), "no laptop tabs button in the bar")
+        list.tap()
+        XCTAssertTrue(el("browser-laptop-list-3").waitForExistence(timeout: 5), "the laptop's four tabs aren't listed")
+        shot("browser-laptop-tabs")
+        el("browser-laptop-list-0-close").tap()
+        XCTAssertTrue(app.staticTexts["Closed on your Duo"].firstMatch.waitForExistence(timeout: 10), "closing didn't say it closed on the laptop")
+        XCTAssertFalse(el("browser-laptop-list-3").exists, "the closed tab is still listed")
+        shot("browser-laptop-tab-closed")
+        el("browser-laptop-list-0").tap()
+        XCTAssertTrue(el("browser-star").waitForExistence(timeout: 10), "the laptop's tab didn't open here")
+        el("browser-menu").tap()
+        let find = el("browser-find")
+        XCTAssertTrue(find.waitForExistence(timeout: 5), "no Find on page in ⋯")
+        find.tap()
+        XCTAssertTrue(app.textFields.matching(NSPredicate(format: "placeholderValue CONTAINS[c] 'find' OR label CONTAINS[c] 'find'")).firstMatch.waitForExistence(timeout: 5)
+            || app.searchFields.firstMatch.waitForExistence(timeout: 2), "the find bar didn't open")
+        shot("browser-find")
     }
 
     /// A YouTube video opened in the Browser plays with its transcript and description beside it (the laptop's Web tab).

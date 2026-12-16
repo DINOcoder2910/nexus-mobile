@@ -1,4 +1,4 @@
-// covers: Sources/Screens/ActionsView.swift, Sources/Store/NexusStore+Actions.swift, Sources/Study/{BankLibrary,BankQuestionView,BankView,PracticePaperSheet,BankFilterSheet,BankQuestionCard,BookletPane,StudyPage,PractiseNow,CramView,MasteryView}.swift, NC/MasteryMap.swift, Sources/Boards/BoardController+{Question,Booklet,Snap,Sheets,Sitting}.swift, Sources/Boards/SideBySide.swift, NC/MarkschemeAt.swift, NC/PaperSitting.swift, NC/{SharedBackend,Booklets,Paper}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
+// covers: Sources/Screens/ActionsView.swift, Sources/Shell/OpeningSign.swift, Sources/Store/NexusStore+Actions.swift, Sources/Study/Tests/**, Sources/Study/Maths/MathsPrep{Home,PaperView,Library}.swift, Sources/Study/{BankLibrary,BankQuestionView,BankView,PracticePaperSheet,BankFilterSheet,BankAllFilters,BankQuestionCard,BookletPane,StudyPage,PractiseNow,CramView,MasteryView}.swift, NC/MasteryMap.swift, Sources/Boards/BoardController+{Question,Booklet,Snap,Sheets,Sitting}.swift, Sources/Boards/SideBySide.swift, NC/MarkschemeAt.swift, NC/PaperSitting.swift, NC/{SharedBackend,Booklets,Paper}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
 import XCTest
 
 /// The question bank on the iPad (Nov 23 2026), as on the laptop: Study's Question bank (the papers, Working on, the questions with their
@@ -65,6 +65,14 @@ final class BankTests: XCTestCase {
     }
 
     /// Taps what has this identifier (or label), scrolling the list it is in until it can be tapped.
+    /// A button in a sheet (All filters): pressed straight. `tap` swipes the list until it is hittable, and a swipe in a sheet
+    /// can pull the sheet down (Dec 14: "All filters has no Source").
+    func sheetTap(_ id: String, _ why: String) {
+        let e = el(id)
+        XCTAssertTrue(e.waitForExistence(timeout: 8), why)
+        e.tap()
+    }
+
     func tap(_ id: String, _ why: String, in list: XCUIElement? = nil) {
         let e = el(id)
         _ = e.waitForExistence(timeout: 8)
@@ -183,13 +191,42 @@ final class BankTests: XCTestCase {
         XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 10), "the question bank didn't open")
         sleep(2)
         shot("pad-bank")
-        // a practice paper from Claude (the laptop's Practice paper): its units and marks; not written here (it asks Claude)
-        tap("bank-practice-paper", "no practice paper from Claude in the bank")
+        // Make a test (Dec 14 2026): the papers, units and how many of each kind, each saying how many are free; Claude's own new
+        // questions are its last choice (the Practice paper sheet: its units and marks; not written here, it asks Claude)
+        tap("bank-make-test", "no Make a test in the bank")
+        XCTAssertTrue(el("tm-make").waitForExistence(timeout: 10), "the Make a test sheet didn't open")
+        // the kinds sit under the papers and units: with every paper a board (train 16) they can start below the sheet's fold
+        let kind = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'tm-kind-'")).firstMatch
+        for _ in 0..<5 where !kind.waitForExistence(timeout: 3) { app.collectionViews.firstMatch.swipeUp() }
+        XCTAssertTrue(kind.waitForExistence(timeout: 5), "Make a test has no count for any kind of question")
+        sleep(1)
+        shot("pad-bank-test-maker")
+        tap("tm-claude-new", "no Or new questions written by Claude", in: app.collectionViews.firstMatch)
         XCTAssertTrue(el("practice-write").waitForExistence(timeout: 5), "the Practice paper sheet didn't open")
         XCTAssertTrue(el("practice-marks").exists, "the Practice paper sheet has no marks")
         shot("pad-bank-practice-paper")
         tap("practice-cancel", "no Cancel on the Practice paper sheet")
-        XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 5), "Cancel didn't close the Practice paper sheet")
+        XCTAssertTrue(el("tm-make").waitForExistence(timeout: 5), "Cancel didn't go back to Make a test")
+        // made at once (no note to Claude): it opens at its start, its source and the papers it came from on it
+        el("tm-make").tap()
+        XCTAssertTrue(el("mp-start").waitForExistence(timeout: 15), "the test didn't open at its start")
+        // the source chip sits under the sections and instructions: on a slow simulator the start can be up before it is made
+        let source = el("test-source")
+        for _ in 0..<4 where !source.waitForExistence(timeout: 3) { app.swipeUp() }
+        XCTAssertTrue(source.waitForExistence(timeout: 5), "the test doesn't say where it's from")
+        sleep(2)
+        shot("pad-bank-test-intro")
+        let backTo = app.navigationBars.buttons.element(boundBy: 0)
+        if backTo.waitForExistence(timeout: 5) { backTo.tap() }
+        XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 10), "Back didn't return to the question bank")
+        // the tests made from this bank, findable: Generated from past papers, with the papers used
+        tap("bank-tests", "no Tests in the bank")
+        XCTAssertTrue(el("mp-paper").waitForExistence(timeout: 10), "the test made isn't under Tests")
+        sleep(1)
+        shot("pad-bank-tests")
+        let backAgain = app.navigationBars.buttons.element(boundBy: 0)
+        if backAgain.waitForExistence(timeout: 5) { backAgain.tap() }
+        XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 10), "Back didn't return to the question bank from Tests")
         // the card's own id doesn't come through a List row on the iPad (a9e4986), so look for its section's title and its Go on chip
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Working on'")).firstMatch.exists,
                       "no Working on (the pinned Acids paper)")
@@ -277,7 +314,7 @@ final class BankTests: XCTestCase {
         XCTAssertTrue(el("bank-f-pace").exists, "no Timed pill (the laptop's More filters) on the page")
         shot("pad-bank-filter-review")
         tap("bank-f-unit", "no Unit pill")
-        let unitPicks = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'bank-f-unit-' AND NOT identifier ENDSWITH '-none' AND NOT identifier ENDSWITH '-anyall'"))
+        let unitPicks = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'bank-f-unit-' AND NOT identifier ENDSWITH '-none' AND NOT identifier ENDSWITH '-anyall' AND NOT identifier ENDSWITH '-selectall' AND NOT identifier ENDSWITH '-except' AND NOT identifier ENDSWITH '-join'"))
         XCTAssertTrue(unitPicks.firstMatch.waitForExistence(timeout: 5), "the Unit pill's menu has no units")
         unitPicks.element(boundBy: 0).tap()
         sleep(1)
@@ -290,8 +327,35 @@ final class BankTests: XCTestCase {
         anyAll.tap()
         sleep(1)
         XCTAssertEqual(el("bank-f-unit-anyall").value as? String, "All", "Any / All didn't switch to All (AND)")
-        XCTAssertTrue(el("bank-f-match").exists, "two filters set, but no Match all / Match any")
+        // And / Or per filter (Dec 14, in place of one Match all / Match any): each set filter has its own, starting on And
+        let unitJoin = el("bank-f-unit-join")
+        XCTAssertTrue(unitJoin.waitForExistence(timeout: 5), "two filters set, but no And / Or before the Unit pill")
+        XCTAssertEqual(unitJoin.value as? String, "And", "a filter starts on And")
+        XCTAssertTrue(el("bank-f-mark-join").exists, "no And / Or before the Marked pill")
+        unitJoin.tap()
+        sleep(1)
+        XCTAssertEqual(el("bank-f-unit-join").value as? String, "Or", "And / Or didn't switch to Or")
         shot("pad-bank-filters-any-all")
+        // All filters (Dec 14): the big sheet back beside the pills; Source opens down to its folders and single papers, Marks
+        // to its numbers, and a filter can be All except these
+        tap("bank-f-all", "no All filters beside the pills")
+        XCTAssertTrue(el("bank-fm-show").waitForExistence(timeout: 5), "All filters has no Show button")
+        sheetTap("bank-fm-tab-origin", "All filters has no Source")
+        let opens = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'bank-fm-origin-open-'"))
+        if opens.firstMatch.waitForExistence(timeout: 5) { opens.firstMatch.tap(); sleep(1) }
+        shot("pad-bank-all-filters-source")
+        sheetTap("bank-fm-tab-marks", "All filters has no Marks")
+        sheetTap("bank-fm-marks-open-3-4", "Marks 3-4 doesn't open down")
+        XCTAssertTrue(el("bank-fm-marks-3").waitForExistence(timeout: 5), "3-4 marks has no 3 marks inside it")
+        sheetTap("bank-fm-marks-3-4", "no 3-4 marks to tick")
+        let except = app.buttons["All except these"].firstMatch
+        XCTAssertTrue(except.waitForExistence(timeout: 5), "a filter picked has no All except these")
+        except.tap()
+        sleep(1)
+        shot("pad-bank-all-filters-except")
+        sheetTap("bank-fm-done", "All filters has no Done")
+        sleep(1)
+        XCTAssertTrue(el("bank-f-chip-marks").waitForExistence(timeout: 5), "the marks picked in All filters show no chip by the pills")
         tap("bank-f-added", "no Added pill")
         tap("bank-f-added-7", "Added has no Last week")
         sleep(1)
@@ -340,6 +404,9 @@ final class BankTests: XCTestCase {
         tap("bank-paper-continue", "no Go on at for the bookmarked paper")
         XCTAssertTrue(el("bq-count").waitForExistence(timeout: 10), "the question's page didn't open")
         XCTAssertTrue(el("bq-clip").waitForExistence(timeout: 15), "no clip of the question from its board")
+        // the "Opening…" sign (Dec 14) goes once the question is in
+        let openingSign = el("opening")
+        XCTAssertTrue(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: openingSign)], timeout: 8) == .completed, "the Opening sign stayed after the question was in")
         sleep(3)
         shot("pad-bank-question")
 
@@ -518,6 +585,39 @@ final class BankTests: XCTestCase {
         XCTAssertTrue(marked.waitForExistence(timeout: 15), "History doesn't list the question's Done and Hard")
         sleep(1)
         shot("pad-actions")
+    }
+
+    /// A repeat (Dec 14, bank sort's repeats): a sheet's question already in the bank says so on its page instead of who sorted it,
+    /// and one tap opens the question it repeats (whose markscheme it uses). The sample's Energetics Q2 (Review later) repeats the
+    /// Atomic structure test's Q2.
+    func testARepeatShowsTheQuestionItRepeats() {
+        launch()
+        tap("sidebar-Study", "no Study row")
+        sleep(2)
+        tap("study-page-chemistry-hl", "no Study page row for Chemistry HL", in: app.collectionViews.element(boundBy: 1))
+        XCTAssertTrue(reachRow("practise-review", timeout: 30), "no Review later row in Practise now")
+        tap("practise-review", "no Review later row")
+        // Link repeats, on a core that has it (rebuilt from nexus after Dec 14): it looks through the bank and says what it found
+        let linkBtn = el("bank-link-repeats")
+        if linkBtn.waitForExistence(timeout: 5) {
+            linkBtn.tap()
+            let said = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'in your bank twice'")).firstMatch
+            XCTAssertTrue(said.waitForExistence(timeout: 30), "Link repeats said nothing")
+            shot("pad-bank-link-repeats")
+        }
+        tap("bank-q-2", "the bank didn't list the Review later question")
+        let facts = el("bq-facts")
+        XCTAssertTrue(facts.waitForExistence(timeout: 15), "the question's page didn't open")
+        XCTAssertTrue(facts.label.contains("already in your bank"), "the repeat's page doesn't say it's already in the bank: \(facts.label)")
+        let same = el("bq-same")
+        XCTAssertTrue(same.waitForExistence(timeout: 5), "no link to the question it repeats")
+        XCTAssertTrue(same.label.contains("Atomic structure test"), "the link doesn't name the paper: \(same.label)")
+        sleep(1)
+        shot("pad-bank-repeat")
+        same.tap()
+        let pred = NSPredicate(format: "label CONTAINS 'decision model'")
+        let other = app.descendants(matching: .any).matching(identifier: "bq-facts").matching(pred).firstMatch
+        XCTAssertTrue(other.waitForExistence(timeout: 15), "the link didn't open the Atomic structure test's question")
     }
 
     /// Solving from the list (Murtaza, Dec 1): every question of the filter in full, Done and Hard on each, Show markschemes, Collapse

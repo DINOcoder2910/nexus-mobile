@@ -61,6 +61,16 @@ final class ShipControlTests: XCTestCase {
         XCTAssertFalse(line.detail.contains("Spanish"), "the branch is a card, not repeated under the Duo: \(line.detail)")
     }
 
+    func testTheCycleTopsOutUnderTheChargeLimit() throws {
+        var c = ShipControl.read(nil)
+        c.g14Mode = "cycle"
+        let capped = try JSONValue.parse(#"{"phase":"charge","battery":{"percent":55,"ac":true,"cap":60}}"#)
+        XCTAssertEqual(ShipControl.cycleTop(c, word: capped), 57)
+        XCTAssertEqual(ShipControl.g14Words(c, word: capped), "Gentle (1 lane) until it’s back at 57%")
+        XCTAssertEqual(ShipControl.cycleTop(c, word: try JSONValue.parse(#"{"battery":{"percent":55,"ac":true}}"#)), 90, "no limit: the set top")
+        XCTAssertEqual(ShipControl.cycleTop(c, word: try JSONValue.parse(#"{"battery":{"percent":20,"ac":true,"cap":22}}"#)), 25, "never under the bottom + 5")
+    }
+
     func testTheMachinesInALine() throws {
         var c = ShipControl.read(nil)
         let g14 = try JSONValue.parse(#"{"format":"nexus-shipping/1","at":"\#(iso(60))","mode":"normal","lanes":4,"battery":{"percent":72,"ac":true}}"#)
