@@ -135,6 +135,18 @@ class TimeTrackingTests: XCTestCase {
         XCTAssertTrue(app.buttons["focus-off"].firstMatch.waitForExistence(timeout: 5), "the timer didn't become a focus")
         XCTAssertTrue(app.staticTexts["Focus · 25 min"].firstMatch.exists, "no focus length shown")
         shot("time-7-focus")
+        // the timer turned the Study focus mode on (Dec 16 2026, his ask: the timer only turns Study on): the row under it says so;
+        // Turn Study off holds it off for this timer, Turn Study on brings it back
+        let studyState = app.descendants(matching: .any)["time-study-state"].firstMatch
+        XCTAssertTrue(studyState.waitForExistence(timeout: 5), "no Study row under the timer")
+        let studyToggle = app.buttons["time-study-toggle"].firstMatch
+        XCTAssertTrue(waitLabel(studyToggle, "Turn Study off"), "Study isn't on with the timer: \(studyState.label)")
+        XCTAssertTrue(studyState.label.contains("Study is on"), "the row: \(studyState.label)")
+        studyToggle.tap()
+        XCTAssertTrue(waitLabel(studyToggle, "Turn Study on"), "Study didn't turn off: \(studyState.label)")
+        shot("time-7b-study-off")
+        studyToggle.tap()
+        XCTAssertTrue(waitLabel(studyToggle, "Turn Study off"), "Study didn't come back on: \(studyState.label)")
         let link = app.buttons["focus-setup-link"].firstMatch
         var swipes = 0
         while !(link.exists && link.isHittable) && swipes < 4 { app.swipeUp(); swipes += 1 }
@@ -193,6 +205,12 @@ class TimeTrackingTests: XCTestCase {
         if open.waitForExistence(timeout: 3) { open.tap() }
         XCTAssertTrue(app.staticTexts["time-hero"].firstMatch.waitForExistence(timeout: 10), "nexus://time didn't open the Time screen")
         shot("time-12-from-ping")
+    }
+
+    /// whether the element's label becomes `label` within a few seconds (the Study row reads the backend off the main thread)
+    func waitLabel(_ e: XCUIElement, _ label: String) -> Bool {
+        let p = NSPredicate(format: "label == %@", label)
+        return XCTWaiter().wait(for: [expectation(for: p, evaluatedWith: e)], timeout: 8) == .completed
     }
 }
 
