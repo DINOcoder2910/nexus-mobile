@@ -693,6 +693,25 @@ struct GoAnywhereSheet: View {
             }
         }
 
+        /// The G14's answer (hub /v1/search): only what its meaning found (the words' half is the backend's own search), keyed as
+        /// the laptop keys them (meaning.rs: a task by its id, an idea by file#id, the rest by path).
+        static func meant(_ v: JSONValue) -> [Inside] {
+            var out: [Inside] = []
+            for x in v["results"]?.array ?? [] {
+                let found: [JSONValue] = x["found"]?.array ?? []
+                guard found.contains(where: { $0.string == "meaning" }), let path = x["path"]?.string, !path.contains("..") else { continue }
+                let kind: String = x["kind"]?.string ?? "note"
+                let anchor: String = x["anchor"]?.string ?? ""
+                let key: String = kind == "task" ? anchor : (kind == "idea" ? path + "#" + anchor : path)
+                if key.isEmpty { continue }
+                var parts: [String] = []
+                if let place = x["place"]?.string, !place.isEmpty { parts.append(place) }
+                parts.append("by meaning")
+                out.append(Inside(kind: kind == "pdf" ? "file" : kind, key: key, title: x["title"]?.string ?? key, sub: parts.joined(separator: " · "), at: nil))
+            }
+            return out
+        }
+
         /// The backend's answer: each item with the words around the hit as its second line.
         static func read(_ v: JSONValue) -> [Inside] {
             var out: [Inside] = []
@@ -726,6 +745,22 @@ struct GoAnywhereSheet: View {
         if Task.isCancelled { return }
         inside = found
         insideFor = q
+        // then what only its meaning finds, asked of the G14 through the hub (Dec 16 2026, as the laptop's Ctrl K): a question in
+        // his own words that no note holds every word of. With no hub or the G14 away nothing more shows: words only.
+        let meant: [Inside] = await meaning(q)
+        if Task.isCancelled || insideFor != q || meant.isEmpty { return }
+        let have = Set(found.map { $0.kind + ":" + $0.key })
+        let extra: [Inside] = Array(meant.filter { !have.contains($0.kind + ":" + $0.key) }.prefix(3))
+        inside = found + extra
+    }
+
+    /// The G14's search by meaning (hub /v1/search, nexus-search): only what its meaning found, each row saying "by meaning".
+    private func meaning(_ q: String) async -> [Inside] {
+        guard HubAsk.hub != nil else { return [] }
+        let kinds: [JSONValue] = ["note", "board", "recording", "idea", "task", "pdf"].map { .string($0) }
+        let body: JSONValue = .object([("q", .string(q)), ("limit", .number(4)), ("mode", .string("both")), ("kind", .array(kinds))])
+        guard let v = try? await HubAsk.call("POST", "/v1/search", body: body, timeout: 3.5) else { return [] }
+        return Inside.meant(v)
     }
 
     // MARK: files

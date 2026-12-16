@@ -264,6 +264,24 @@ extension GoAnywherePadTests {
         shot("found-inside")
     }
 
+    /// Search by meaning (Dec 16 2026, as the laptop's Ctrl K): a question in his own words that no note holds every word of
+    /// finds Physics HL's notes through the G14 (`-NexusTestMeaning`: a made-up hub answers /v1/search), the row saying
+    /// "by meaning"; the G14's loose one-word hit (Money ideas) is left out.
+    func testFoundByMeaning() {
+        app.terminate()
+        app.launchArguments = ["-NexusClaudeDemo", "-NexusTestMeaning"]
+        app.launch()
+        let sampleAgain = app.buttons["Try with sample data"]
+        if sampleAgain.waitForExistence(timeout: 10) { sampleAgain.tap() }
+        XCTAssertTrue(app.descendants(matching: .any)["today-list"].firstMatch.waitForExistence(timeout: 20), "Today isn't up after the relaunch")
+        open("when should i practise exam questions")
+        let byMeaning = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "by meaning")).firstMatch
+        XCTAssertTrue(byMeaning.waitForExistence(timeout: 10), "the notes found by meaning, said so on the row")
+        XCTAssertTrue(byMeaning.label.contains("Physics HL"), "Physics HL's notes: \(byMeaning.label)")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Money ideas · by meaning")).firstMatch.exists, "a loose one-word hit from the G14 is not added")
+        shot("found-by-meaning")
+    }
+
     /// A weekly goal set on the iPad: Time › Weekly goals › Chemistry HL › 5 h shows that subject as 0m / 5h this week.
     func testWeeklyGoalFromTime() {
         open("time")
