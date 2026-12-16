@@ -1,4 +1,4 @@
-// covers: Sources/Spanish/**, Sources/Writing/{SpanishTools,BoardSpanish}.swift, NC/Spanish*.swift, Sources/Study/StudyPage.swift, Sources/Shell/{SubjectPage,WorkstreamActions}.swift
+// covers: Sources/Spanish/**, Sources/Writing/{SpanishTools,BoardSpanish}.swift, NC/Spanish*.swift, Sources/Claude/{MarkdownView,ClaudePartsView}.swift, NC/{MarkdownBlocks,ClaudeParts}.swift, Sources/Study/StudyPage.swift, Sources/Shell/{SubjectPage,WorkstreamActions}.swift
 import XCTest
 
 /// Spanish on the iPad, through every part with the demo (-NexusSpanishDemo: a Spanish workstream in the sample data, canned answers in
@@ -290,6 +290,35 @@ final class SpanishPadTests: XCTestCase {
 
     /// With my tutor: a session from a prompt's page (the draft carried over), Done, her note on words of the piece, Claude's turn,
     /// Mark it with her notes, and the session in Writing's list.
+    /// The tutor's reply reads as a page (Dec 16 2026, his "the tables aren't formatted, it's so cramped"): a heading, a table drawn as
+    /// a table (no pipes), steps and a quote, and a quick question as Choices that send the answer when pressed.
+    func testTheTutorsReplyAsAPageOnTheIPad() {
+        openSpanish()
+        let chat = el("spanish-new-chat")
+        var lift = 0
+        while !(chat.exists && chat.isHittable) && lift < 8 { app.swipeUp(velocity: .slow); lift += 1; sleep(1) }
+        XCTAssertTrue(chat.exists, "no New chat")
+        chat.tap()
+        type("spanish-chat-input", "Give me structures for all three units.")
+        let send = app.buttons["Send"].firstMatch
+        XCTAssertTrue(send.waitForExistence(timeout: 5), "no Send")
+        send.tap()
+        let table = el("md-table")
+        if !table.waitForExistence(timeout: 25) { shot("pad-tutor-zz-no-table") }
+        XCTAssertTrue(table.exists, "the tutor's table isn't drawn as a table")
+        let choice = app.buttons["Si tuviera tiempo, viajaría"].firstMatch
+        XCTAssertTrue(choice.waitForExistence(timeout: 20), "no choices from the tutor")
+        XCTAssertFalse(text("| Structure").exists, "pipes left in the tutor's words")
+        XCTAssertTrue(text("Six structures").exists, "no heading")
+        hideKeyboard()
+        sleep(1)
+        shot("pad-tutor-page")
+        choice.tap()
+        XCTAssertTrue(text("Exacto").waitForExistence(timeout: 20), "the choice wasn't sent as the answer")
+        sleep(1)
+        shot("pad-tutor-choice")
+    }
+
     func testATutorSessionOnTheIPad() {
         openSpanish()
         let prompt = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'spanish-prompt-2'")).firstMatch

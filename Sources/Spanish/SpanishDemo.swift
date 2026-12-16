@@ -214,6 +214,11 @@ enum SpanishDemo {
         let reply: String
         if text.hasPrefix("My answer:") {
             reply = "¡Muy bien! **Fui** is exactly right for a trip that is over: the preterite tells a finished event.\n\nOne more, a little harder: use two verbs in the past.\n\n```check\n¿Qué hiciste allí? Escribe dos frases.\n```"
+        } else if text.contains("structures for all three units") {
+            // a reply the way a real one reads (Dec 16 2026): a heading, a table right under a sentence, steps, a quote, Choices
+            reply = "## Six structures\nHere are structures that work in all three units. Learn the **bold** parts as set phrases.\n| Structure | Trabajo | Viajes |\n|---|---|---|\n| **Si tuviera la oportunidad,** + conditional (*if I had the chance*) | trabajaría en un hospital | viajaría a Perú |\n| **Espero que** + subjunctive | el trabajo **sea** interesante | **tengas** un buen viaje |\n| **Llevo** + time + *-ando/-iendo* | dos años trabajando aquí | una semana viajando |\n\nHow to form the present subjunctive:\n1. Take the *yo* form.\n2. Drop the **-o**.\n3. Swap the vowel: -ar takes **e**, -er/-ir take **a**.\n\n> Si tuviera la oportunidad, **visitaría** México.\n\n```ui\nroot = Stack([h, c])\nh = Heading(\"Which one is right?\")\nc = Choices([\"Si tuviera tiempo, viajaría\", \"Si tuviera tiempo, viajo\"])\n```"
+        } else if text.hasPrefix("Si tuviera tiempo, viajaría") {
+            reply = "¡Exacto! *Si tuviera* takes the conditional: **viajaría**."
         } else if text.hasPrefix("Here are some sentences") {
             reply = "Across these, the pattern is the **past tense with ayer** and **accents on the preterite**: *compré*, *comí*. The stress falls on the last syllable, so it needs the accent.\n\n```card\n{\"front\": \"la camiseta\", \"back\": \"the T-shirt\", \"deck\": \"es-nucleo\", \"tags\": [\"pos::sustantivo\"]}\n```\n\nLet's practise it:\n\n```check\n¿Adónde fuiste el verano pasado?\n```"
         } else {
