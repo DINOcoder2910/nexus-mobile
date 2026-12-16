@@ -23,6 +23,19 @@ final class BrainShelfTests: XCTestCase {
         XCTAssertEqual(all.map(\.id), ["f00", "a1b2c3d4e5", "brain/2026-12-01 Loose thought.md"], "newest first; an id-less one by its path")
         XCTAssertEqual(Brain.found(all, "REDOX").map(\.id), ["a1b2c3d4e5"])
         XCTAssertEqual(Brain.found(all, "youtu").map(\.id), ["f00"], "the link counts")
+        // best first: "chem" is in a's topics (4) and f00's topics (4); "entropy" is in f00's title (6)
+        XCTAssertEqual(Brain.best(all, "chem").map(\.id), ["f00", "a1b2c3d4e5"], "equal scores: newest first")
+        XCTAssertEqual(Brain.best(all, "mock redox").map(\.id), ["a1b2c3d4e5"], "words in any order")
+        let w = Brain.parseItem(path: "brain/2026-12-07 Words.md", text: "---\nid: w1\ntitle: Notes\nadded: \"2026-12-07T10:00\"\n---\n\nentropy again\n")
+        XCTAssertEqual(Brain.best(all + [w], "entropy").map(\.id), ["f00", "w1"], "a title match beats a newer words-only match")
+    }
+
+    func testPagesFound() {
+        let items = [Brain.parseItem(path: "brain/a.md", text: one), Brain.parseItem(path: "brain/b.md", text: two)]
+        let p = Brain.parsePage(name: "Chemistry", text: page)
+        XCTAssertEqual(Brain.pagesFound(items: items, pages: [p], "chem hl").map(\.name), ["Chemistry"], "by an alias")
+        XCTAssertEqual(Brain.pagesFound(items: items, pages: [p], "rao").map(\.name), ["Ms Rao"])
+        XCTAssertTrue(Brain.pagesFound(items: items, pages: [p], "").isEmpty)
     }
 
     func testTopicsAndPages() {

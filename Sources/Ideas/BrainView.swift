@@ -64,11 +64,29 @@ struct BrainView: View {
                 .foregroundStyle(.secondary)
                 .accessibilityIdentifier("brain.none")
         }
-        ForEach(days, id: \.self) { d in
-            Section(Days.label(d)) {
-                ForEach(shown.filter { $0.day == d }) { x in
-                    NavigationLink { BrainItemPage(item: x, pages: pages, items: items) } label: { BrainRow(item: x) }
+        if find.trimmingCharacters(in: .whitespaces).isEmpty {
+            ForEach(days, id: \.self) { d in
+                Section(Days.label(d)) {
+                    ForEach(shown.filter { $0.day == d }) { x in
+                        NavigationLink { BrainItemPage(item: x, pages: pages, items: items) } label: { BrainRow(item: x) }
+                    }
                 }
+            }
+        } else {
+            // finding (Dec 16, his "the search is not good"): the people and topics the words name first, then everything kept that
+            // holds every word, best match first (its title, then its topics), as the laptop's Brain find lists them
+            let named = Brain.pagesFound(items: items, pages: pages, find)
+            if !named.isEmpty {
+                Section("People and topics") { ForEach(named.prefix(6)) { r in topicLink(r) } }
+                    .accessibilityIdentifier("brain.found.pages")
+            }
+            if !shown.isEmpty {
+                Section("Kept · \(shown.count)") {
+                    ForEach(Brain.best(shown, find)) { x in
+                        NavigationLink { BrainItemPage(item: x, pages: pages, items: items) } label: { BrainRow(item: x) }
+                    }
+                }
+                .accessibilityIdentifier("brain.found.kept")
             }
         }
     }
