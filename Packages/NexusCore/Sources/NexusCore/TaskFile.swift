@@ -77,6 +77,9 @@ public enum TaskFile {
                 // a school's decision step (`step: loci`), read from the task's own keys as the core kept them
                 t.step = word(raw["step"])
                 t.remind = remindEntries(raw["remind"])
+                if let e = raw["event"], e.object != nil, let day = word(e["day"]), Days.isIso(day) {
+                    t.event = TaskEventLink(id: word(e["id"]), title: word(e["title"]) ?? "", day: day, start: word(e["start"]))
+                }
                 t.order = out.count
                 let index = out.count
                 out.append(t)

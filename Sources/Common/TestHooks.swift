@@ -22,6 +22,7 @@ enum TestHooks {
         if extras || extrasTask { runExtras(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPerson") { person(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSchoolMail") { schoolMailTask(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestEventLink") { eventLinkedTask(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDueFromOthers") { dueFromOthers(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBigBoard") { bigBoard(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestLinksBoard") { linksBoard(store); return }
@@ -421,6 +422,20 @@ enum TestHooks {
         let source: JSONValue = .object([("url", .string("nexus://schoolmail/AAMkTripForm42")), ("label", .string("School mail · Trip form"))])
         SharedBackend.shared.changed(nil)
         _ = try? SharedBackend.shared.call("taskEdit", [("id", .string(id)), ("set", .object([("source", source)]))], folder: store.folder)
+        store.reload()
+        store.toast = nil
+    }
+
+    /// `-NexusTestEventLink`: sample data, then a Chemistry task linked to a calendar event (`event:`, the laptop's evlinks.rs), set
+    /// through the core's taskEventLink (UITests/JoinUpPadTests testEventLink)
+    static func eventLinkedTask(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let title = "Past paper 1 for the mock"
+        guard !store.snapshot.tasks.values.contains(where: { $0.title == title }), let id = store.add(title: title, workstream: "chemistry-hl") else { return }
+        let day = Days.iso(Date().addingTimeInterval(3 * 86400))
+        let event: JSONValue = .object([("id", .string("mock42@google.com")), ("title", .string("Chemistry mock exam")), ("day", .string(day)), ("start", .string("09:00"))])
+        SharedBackend.shared.changed(nil)
+        _ = try? SharedBackend.shared.call("taskEventLink", [("id", .string(id)), ("event", event)], folder: store.folder)
         store.reload()
         store.toast = nil
     }

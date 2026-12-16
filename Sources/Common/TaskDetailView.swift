@@ -95,6 +95,7 @@ struct TaskDetailView: View {
                     row("Deadline", icon: "calendar") { deadline(t) }
                     row("Planned", icon: "calendar.day.timeline.left") { planned(t) }
                     row("Sometime", icon: "calendar") { sometime(t) }
+                    row("Event", icon: "calendar.badge.clock") { TaskEventRow(task: t) }
                     row("Estimate", icon: "clock") { estimate(t) }
                     row("Repeats", icon: "arrow.clockwise") { repeats(t) }
                     row("Waiting on", icon: "questionmark.circle") { waiting(t) }

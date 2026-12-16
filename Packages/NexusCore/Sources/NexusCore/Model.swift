@@ -65,6 +65,16 @@ public struct Repeat: Hashable {
 }
 
 /// A task at any depth. Its workstream is the file it is in.
+/// A task's link to a calendar event (`event:` in its file): the calendar's own id for it (Google's on the laptop, the iCalendar UID
+/// here; the backend's evlinks.rs takes either), its title and day, and its start when timed.
+public struct TaskEventLink: Hashable, Sendable {
+    public var id: String?
+    public var title: String
+    public var day: String
+    public var start: String?
+    public init(id: String?, title: String, day: String, start: String?) { self.id = id; self.title = title; self.day = day; self.start = start }
+}
+
 public struct NexusTask: Identifiable, Hashable {
     /// The task's id from the file. A task without one gets "?<file>#<n>" here and can't be edited until the laptop gives it one.
     public var id: String
@@ -98,6 +108,9 @@ public struct NexusTask: Identifiable, Hashable {
     public var step: String?
     /// The task's own reminders (`remind: ['2026-12-04 18:00']`, the laptop's task panel "Remind me"): told at their time on every device.
     public var remind: [String] = []
+    /// The calendar event it is linked to (`event: {id, title, day, start}`, the laptop's evlinks.rs): an exam, a meeting. Both stay;
+    /// the event's sheet lists the task.
+    public var event: TaskEventLink?
     public var added: String?
     public var children: [String] = []
     public var parent: String?
