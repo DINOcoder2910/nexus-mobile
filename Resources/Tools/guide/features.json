@@ -524,7 +524,7 @@
    "name": "Do it from the launcher (name + Tab)",
    "area": "Capture, plan, do",
    "guide": "Capture: type it the way you would say it",
-   "what": "Type a feature's name and press Tab to do it right in the launcher: capture a task, idea or photo, add a task, tick off today's tasks, start or stop a timer, add an idea, keep something in your Brain, send to your iPad, switch the lights.",
+   "what": "Type a feature's name and press Tab to do it right in the launcher: capture a task, idea or photo (its days, times and lengths light up as you type; claude then Tab adds a Claude chip whose words go to Claude with the task), add a task, tick off today's tasks, start or stop a timer, add an idea, keep something in your Brain, send to your iPad, switch the lights.",
    "where": "Alt+Space, then a feature's name and Tab (⌘K on the iPad)",
    "try": "Press Alt+Space, type timer, press Tab, then type physics 25m and Enter.",
    "devices": [
@@ -3861,6 +3861,22 @@
    "ipadAt": "Sources/Study/BankAllFilters.swift"
   },
   {
+   "id": "opening-sign",
+   "name": "Opening… sign",
+   "area": "Finding your way",
+   "guide": "Finding your way",
+   "what": "A small Opening … sign at the top while a board, a PDF's board or a bank question opens, and pressing it again meanwhile opens nothing more (it used to open once per press).",
+   "where": "Top of the window, whenever a board or a bank question is opening; iPad and iPhone too",
+   "try": "Open a question in the question bank and press it twice: the sign shows, and it opens once.",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "added": "2026-12-14",
+   "ipadAt": "Sources/Shell/OpeningSign.swift"
+  },
+  {
    "id": "study-make-cards-didnt-know",
    "name": "Make cards of it",
    "area": "Study",
@@ -4717,6 +4733,38 @@
     "laptop"
    ],
    "added": "2026-12-12",
+   "open": {
+    "kind": "web"
+   }
+  },
+  {
+   "id": "browser-ctrlk-settings",
+   "name": "Browser: Ctrl K commands and its own Settings page",
+   "area": "Web and the browser",
+   "guide": "Web and the browser",
+   "what": "Ctrl K in the Nexus Browser runs any browser command by its name: a space's name goes there, settings, new tab, folder Physics puts the tab in a new folder, and everything a tab's right-click offers. The browser has its own Settings page, in sections with a find box: appearance (its own light or dark), search, spaces, tabs, passwords, privacy, downloads, keys and extensions.",
+   "where": "Nexus Browser (Ctrl K); Settings on the browser's own pages (⋯ › Settings); Nexus Settings › Browser opens it",
+   "try": "In the Nexus Browser, press Ctrl K and type settings.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-15",
+   "open": {
+    "kind": "web"
+   }
+  },
+  {
+   "id": "browser-bar-launcher",
+   "name": "Browser: the Ctrl T bar's launcher tricks",
+   "area": "Web and the browser",
+   "guide": "Web and the browser",
+   "what": "The browser's Ctrl T bar does what Alt Space does, and stays a search bar: youtube + Tab searches YouTube (any site Alt Space knows), sums and conversions answer at the top, y = x^2 graphs in the bar, claude + Tab asks Claude inline, Nexus features (task, timer, lights…) with Tab, > lists the browser's commands, and : or ; lists what you copied or your snippets.",
+   "where": "Nexus Browser and Web tabs (Ctrl T)",
+   "try": "In the Nexus Browser, press Ctrl T, type youtube, press Tab and type what to search.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-15",
    "open": {
     "kind": "web"
    }
@@ -6285,6 +6333,23 @@
    }
   },
   {
+   "id": "island-drawer",
+   "name": "Island and edge drawer",
+   "area": "Capture, plan, do",
+   "guide": "The island and the edge drawer",
+   "what": "A notch at the top middle of your screen over every app: a line at rest, a chip for the timer, a class in 10 minutes, a recording, a paper or a notification; rest the pointer on it for a card with what's on now and its buttons (a recording's Mark, Note, Transcript and Suggestions), Up next and today's tasks to tick. Keep it a line keeps it a thin coloured line. A line on the left edge slides out a drawer with Now, Today and Up next.",
+   "where": "Top middle and left edge of the main screen; Settings › Notifications and capture › The island and the drawer",
+   "try": "Start a timer, then rest the pointer on the chip at the top of the screen; press ▬ Line, then push the pointer against the left edge.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-15",
+   "open": {
+    "kind": "place",
+    "place": "settings"
+   }
+  },
+  {
    "id": "second-screen",
    "name": "Second screen",
    "area": "Capture, plan, do",
@@ -6613,6 +6678,88 @@
    }
   },
   {
+   "id": "lens",
+   "name": "Lens: what Nexus knows about selected words",
+   "area": "Capture, plan, do",
+   "guide": "Capture: type it the way you would say it",
+   "what": "Select words in any app and press Ctrl twice: a card shows your notes, boards, flashcards and the PDFs and past papers that say them, with Save to keep them in your Brain. No Claude, so it is instant; type claude and Tab to have Nexus's Claude do something with them (flashcards, a note, a task), with Undo",
+   "where": "Ctrl twice over any app (Settings › Notifications and capture changes the key)",
+   "try": "Select a term on a web page, like Le Chatelier's principle, and press Ctrl twice.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-16"
+  },
+  {
+   "id": "recording-chip",
+   "name": "Recording chip",
+   "area": "Claude",
+   "guide": "Voice and dictation",
+   "what": "While a class or a call records and Nexus isn't in front, a small chip over every app shows the time and a live level, with Mark (the moment goes into the summary), Note (one line stamped to the second; Ctrl+Alt+J from any app) and Stop. It goes grey and says No sound when the microphone hears nothing for a minute.",
+   "where": "Top of the screen while recording; the iPad and iPhone recording pill; Settings › Recordings to switch it off",
+   "try": "Start a recording on Recordings, switch to another app, then press Mark and Note on the chip.",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "ipadAt": "Sources/Recordings/RecordingsView.swift",
+   "added": "2026-12-15",
+   "open": {
+    "kind": "place",
+    "place": "recordings"
+   }
+  },
+  {
+   "id": "claude-parts",
+   "name": "Claude answers with Nexus parts",
+   "area": "Claude",
+   "guide": "Claude",
+   "what": "Claude's answers in the panel can show tables, bar and line charts, key numbers, progress, your own tasks (press one to open it) and buttons to pick a reply, drawn in Nexus's look while Claude writes, instead of only words. Nothing changes without Accept. One switch turns it off. In claude.ai chats with the Nexus connector, Claude can show the same parts too.",
+   "where": "The Claude panel; Settings › Claude › Answers with Nexus parts",
+   "try": "Ask Claude in the panel \"How did my study time go this week?\"",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-15",
+   "open": {
+    "kind": "place",
+    "place": "settings"
+   }
+  },
+  {
+   "id": "web-ipad-closes-laptop-tabs",
+   "name": "The laptop's tabs on the iPad",
+   "area": "Study",
+   "guide": "Web and the browser",
+   "what": "The iPad's Browser bar lists the tabs open on your laptop: open one on the iPad, or press ✕ to close it on the laptop. Find on page, pull to reload and ⌘L/⌘R/⌘[/⌘] on the iPad too.",
+   "where": "iPad Browser: the laptop button on the bar",
+   "try": "Open a page on the laptop, then on the iPad press the laptop button and ✕ beside it.",
+   "devices": [
+    "laptop",
+    "ipad"
+   ],
+   "ipadAt": "Sources/Web/BrowserView.swift",
+   "added": "2026-12-15",
+   "open": {
+    "kind": "web"
+   }
+  },
+  {
+   "id": "ipad-nexus-tabs",
+   "name": "Tabs on the iPad",
+   "area": "Study",
+   "guide": "Web and the browser",
+   "what": "A slim row of tabs above every iPad screen, for any place in Nexus and web pages; it folds to a handle. Hold a sidebar row for Open in new tab, show a tab beside the one you're on, or open it in its own window.",
+   "where": "iPad: the row above the page; + or ⌘T for a new tab",
+   "try": "On the iPad, hold Tasks in the sidebar › Open in new tab, then switch between the tabs.",
+   "devices": [
+    "ipad"
+   ],
+   "ipadAt": "Sources/Shell/NexusTabs.swift",
+   "added": "2026-12-15"
+  },
+  {
    "id": "snip-to-board",
    "name": "Snip anything to a live board",
    "area": "Notebooks and boards",
@@ -6627,6 +6774,38 @@
    ],
    "ipadAt": "Sources/Boards/SnipBar.swift",
    "added": "2026-12-15"
+  },
+  {
+   "id": "web-pin-tabs",
+   "name": "Pinned sites are tabs, and drag to make folders",
+   "area": "Study",
+   "guide": "Web and the browser",
+   "what": "A pinned site opens in its own place as a real tab (close it, come back to it, back to the pinned page); drop a tab or pin on the middle of another to make a folder; dragging works in spaces with no pins yet; a ring shows while a page loads.",
+   "where": "Nexus Browser side bar",
+   "try": "In the Nexus Browser, click a pinned site, then drag a tab onto the middle of another tab.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-15",
+   "open": {
+    "kind": "web"
+   }
+  },
+  {
+   "id": "web-browser-picks-dec15",
+   "name": "Zoom pill, sleeping tabs, Ctrl Tab pictures and more",
+   "area": "Study",
+   "guide": "Web and the browser",
+   "what": "The bar's zoom button with − / + / 100%; put tabs to sleep (faded, wake where they were); Ctrl Tab shows page pictures; a dot on a tab that changed; pause on a playing tab; drag the top icons into order; wheel over the space dots; drop a link on the tab list; drag a tab out to its own window (Full window makes it a full one); Ctrl N or a tab's Move to a new window for another full Browser window.",
+   "where": "Nexus Browser: the address bar, the side bar and its space menu",
+   "try": "Click the 100% in the address bar, or the space name › Put tabs to sleep.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-15",
+   "open": {
+    "kind": "web"
+   }
   }
  ]
 }
