@@ -103,7 +103,7 @@ final class RichTextTests: XCTestCase {
         sleep(2)
         step("closed on the board")
         dumpBlock("closed")
-        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.18)).tap()
+        onBoard(0.3, 0.18).tap()
         XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 10), "the block didn't open again")
         sleep(2)
         step("reopened on the board")
@@ -119,13 +119,22 @@ final class RichTextTests: XCTestCase {
         sleep(2)
         step("whole block closed")
         dumpBlock("whole")
-        app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.38)).tap()
+        onBoard(0.3, 0.38).tap()
         XCTAssertTrue(app.webViews.firstMatch.waitForExistence(timeout: 10), "the block didn't open at its title")
         sleep(2)
         step("whole block reopened")
     }
 
     /// Where the closed block draws each line (TextBlockView's debug label), into the log.
+    /// A spot on the board, as a share of the window. The iPad's tab row (NexusTabs.swift, Dec 15 2026) sits above the board and
+    /// moves it down by the row's height (its buttons plus 8 pt of padding), so the spot moves down with it.
+    func onBoard(_ dx: CGFloat, _ dy: CGFloat) -> XCUICoordinate {
+        let w = app.windows.firstMatch
+        let add = app.buttons["tabs-add"].firstMatch
+        let shift = add.exists && w.frame.height > 0 ? (add.frame.height + 8) / w.frame.height : 0
+        return w.coordinate(withNormalizedOffset: CGVector(dx: dx, dy: dy + shift))
+    }
+
     func dumpBlock(_ name: String) {
         let d = app.descendants(matching: .any)["blockdump"].firstMatch
         if d.waitForExistence(timeout: 3) { print("UISTEP BLOCKDUMP \(name) \(d.label)") } else { print("UISTEP BLOCKDUMP \(name) none") }
