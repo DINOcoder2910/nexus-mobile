@@ -39,6 +39,22 @@ final class WebListsTests: XCTestCase {
         XCTAssertTrue(WebLists.bookmarksText(pin).contains("\"top\":false"))
     }
 
+    /// (Dec 16 2026) his place in a Read later page rides on its line, written as the laptop writes it, and goes when done
+    func testReadLaterPlaceOnTheLine() {
+        let laptop = WebLists.head
+            + "- {\"url\":\"https://a.org/\",\"title\":\"A\",\"folder\":\"Read later\",\"at\":3,\"read\":0.43,\"left\":6}\n"
+        let items = WebLists.parseBookmarks(laptop)
+        XCTAssertEqual(items[0].read, 0.43)
+        XCTAssertEqual(items[0].placeWords, "6 min left")
+        XCTAssertEqual(WebLists.bookmarksText(items), laptop)
+        let half = WebLists.placed(items, url: "https://a.org/", read: 0.5, left: 3)
+        XCTAssertTrue(WebLists.bookmarksText(half).contains("\"read\":0.5,\"left\":3"))
+        XCTAssertNil(WebLists.placed(items, url: "https://a.org/", read: 1, left: 0)[0].read)
+        let blocks = ReaderText.blocks("One two three four.\n\nFive six seven eight.")
+        XCTAssertEqual(ReaderText.block(at: 0.5, blocks), 1)
+        XCTAssertEqual(ReaderText.place(blocks, top: 1, atEnd: false).read, 0.5)
+    }
+
     func testReadLaterAndHighlights() {
         let t = WebLists.keptText(url: "https://example.com/a", title: "A page", at: 5, text: "Its words.\n\n")
         XCTAssertEqual(t, "---\nurl: https://example.com/a\ntitle: A page\nat: 5\n---\nIts words.\n")

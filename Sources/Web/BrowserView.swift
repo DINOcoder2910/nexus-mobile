@@ -255,7 +255,9 @@ struct BrowserPage: View {
         .fullScreenCover(item: $reading) { d in
             let openIt: (() -> Void)? = d.kept == nil ? nil : { reading = nil; open(d.url) }
             let done: (() -> Void)? = d.kept.map { k -> () -> Void in { doneReading(k); reading = nil } }
-            ReaderView(doc: d, onOpen: openIt, onDone: done, onClose: { reading = nil })
+            let mark = lists.bookmarks.first { $0.url == d.url && $0.folder == WebLists.readLaterDir }
+            ReaderView(doc: d, onOpen: openIt, onDone: done, onClose: { reading = nil }, place: mark?.read,
+                       onPlace: mark == nil ? nil : { read, left in savePlace(d.url, read, left) })
         }
         .pdfPage($pdf)
         .task(id: "\(model.space ?? "")|\(store.snapshot.loadedAt)") { readTextbook() }
@@ -720,6 +722,18 @@ struct BrowserPage: View {
         }
     }
 
+    /// his place in a Read later page, on its bookmark line (quietly: no toast for a place)
+    private func savePlace(_ url: String, _ read: Double, _ left: Int) {
+        guard store.snapshot.readOnlyReason == nil else { return }
+        let items = WebLists.placed(lists.bookmarks, url: url, read: read, left: left)
+        guard items != lists.bookmarks else { return }
+        do {
+            try FolderAccess.write(store.folder.appendingPathComponent(WebLists.bookmarksFile), WebLists.bookmarksText(items))
+            store.didWrite(touched: [WebLists.bookmarksFile])
+            lists.bookmarks = items
+        } catch {}
+    }
+
     private func unpinTile(_ b: WebLists.Bookmark) {
         let was = lists.bookmarks
         saveBookmarks(WebLists.pinned(was, url: b.url, title: b.name, subject: "", now: nowMs), "Taken off the pins")
@@ -757,7 +771,7 @@ struct BrowserPage: View {
                 Button { reading = ReaderDoc(title: k.title, url: k.url, text: k.text, kept: k) } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(k.title.isEmpty ? WebLists.site(k.url) : k.title).font(.subheadline).lineLimit(1)
-                        Text("\(WebLists.site(k.url)) · \(minutes(k.text)) min read")
+                        Text("\(WebLists.site(k.url)) · \(lists.bookmarks.first { $0.url == k.url }?.placeWords ?? "\(minutes(k.text)) min read")")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
