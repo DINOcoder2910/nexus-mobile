@@ -298,6 +298,8 @@ public struct DeviceInfo: Equatable, Sendable {
     public var tabsAt: String?
     /// the last page it sent to another device
     public var send: DeviceSend?
+    /// a laptop's live remote: where it listens on Tailscale, and this start's key (Dec 17 2026; PadRemote.swift)
+    public var pad: DevicePad?
 
     public var isLaptop: Bool { app == DeviceLink.laptopApp }
 
@@ -333,6 +335,7 @@ public struct DeviceInfo: Equatable, Sendable {
         if let sd = o["send"] as? [String: Any], let u = sd["url"] as? String, DeviceLink.webURL(u), let at = sd["at"] as? String {
             v.send = DeviceSend(id: sd["id"] as? String ?? "", at: at, to: sd["to"] as? String, url: u, title: sd["title"] as? String ?? "")
         }
+        v.pad = DevicePad.parse(o["pad"])
         return v
     }
 
