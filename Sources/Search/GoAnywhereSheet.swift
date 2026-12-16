@@ -183,11 +183,15 @@ struct GoAnywhereSheet: View {
                     .background(Kit.accentWash, in: Capsule())
                 }
                 .buttonStyle(.plain)
+                .fixedSize()
+                .layoutPriority(1)
                 .accessibilityLabel("Leave \(f.name)")
                 .accessibilityIdentifier("go-feature")
             }
             TextField(feature?.hint ?? "Go anywhere, capture, or ask Claude", text: $query)
                 .font(.nx(.title3))
+                // (beside the Claude field: the line keeps room for its words, the two fields share the rest)
+                .frame(minWidth: claudeAsk != nil ? 170 : nil)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.go)
@@ -232,6 +236,7 @@ struct GoAnywhereSheet: View {
                 .accessibilityIdentifier("go-claude-chip")
                 TextField("What Claude should do with it", text: Binding(get: { claudeAsk ?? "" }, set: { if claudeAsk != nil { claudeAsk = $0 } }))
                     .font(.nx(.title3))
+                    .frame(minWidth: 140)
                     .autocorrectionDisabled()
                     .submitLabel(.go)
                     .focused($askFocused)
