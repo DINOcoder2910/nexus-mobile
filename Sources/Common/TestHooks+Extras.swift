@@ -7,6 +7,8 @@ import NexusCore
 /// Both make the hub's answers up (HubAsk.test), so nothing reaches a network.
 extension TestHooks {
     nonisolated static var extras: Bool { ProcessInfo.processInfo.arguments.contains("-NexusTestExtras") }
+    /// `-NexusTestMeaning`: a made-up hub answers the G14's search by meaning (GoAnywhereUITests), nothing reaches a network
+    nonisolated static var meaningDemo: Bool { ProcessInfo.processInfo.arguments.contains("-NexusTestMeaning") }
     nonisolated static var extrasTask: Bool { ProcessInfo.processInfo.arguments.contains("-NexusTestExtrasTask") }
 
     static func runExtras(_ store: NexusStore) {
@@ -70,6 +72,15 @@ extension TestHooks {
         func iso(_ ago: Double) -> String { ISO8601DateFormatter().string(from: now.addingTimeInterval(-ago)) }
         let path = query.first { $0.0 == "path" }?.1 ?? googleTestPath
         switch route {
+        case "/v1/search":
+            // the G14's search by meaning: Physics HL's notes for a question none of its words are in, and one loose word hit,
+            // which the app leaves out (its own search is the words' half)
+            return .object([("query", .string("")), ("meaning", .bool(true)), ("reranked", .bool(false)), ("results", .array([
+                .object([("path", .string("classes/physics-hl/notes.md")), ("anchor", .string("")), ("kind", .string("note")), ("title", .string("notes")),
+                         ("place", .string("Physics HL")), ("snippet", .string("Do past papers on Sundays.")), ("found", .array([.string("meaning")]))]),
+                .object([("path", .string("projects/money-ideas/notes.md")), ("anchor", .string("")), ("kind", .string("note")), ("title", .string("notes")),
+                         ("place", .string("Money ideas")), ("snippet", .string("")), ("found", .array([.string("words")]))]),
+            ]))])
         case "/v2/status":
             // what runs on the G14 (G14Section), as the hub's machine.rs says it
             func role(_ k: String, _ l: String, _ c: Double, _ mb: Double, _ ago: Double?, _ exp: Bool = false) -> JSONValue {
