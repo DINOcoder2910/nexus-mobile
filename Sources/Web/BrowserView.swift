@@ -721,6 +721,17 @@ struct BrowserPage: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        // (Dec 16 2026, the laptop's × on a pin with no tab open) hold a pinned site to take it off the pins; Undo puts it back
+        .contextMenu {
+            Button(role: .destructive) { unpinTile(b) } label: { Label("Take off the pins", systemImage: "pin.slash") }
+        }
+    }
+
+    private func unpinTile(_ b: WebLists.Bookmark) {
+        let was = lists.bookmarks
+        saveBookmarks(WebLists.pinned(was, url: b.url, title: b.name, subject: "", now: nowMs), "Taken off the pins")
+        guard store.snapshot.readOnlyReason == nil else { return }
+        store.toast?.action = NexusStore.ToastAction(label: "Undo", testId: "toast-undo-action") { saveBookmarks(was, "Pinned again") }
     }
 
     /// "On your laptop" (browser round 9, the laptop shows the same as "On your iPad"): a page it sent here first, then the
