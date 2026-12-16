@@ -869,10 +869,7 @@ struct GoAnywhereSheet: View {
 
     /// The G14's search by meaning (hub /v1/search, nexus-search): only what its meaning found, each row saying "by meaning".
     private func meaning(_ q: String) async -> [Inside] {
-        guard HubAsk.hub != nil else { return [] }
-        let kinds: [JSONValue] = ["note", "board", "recording", "idea", "task", "pdf"].map { .string($0) }
-        let body: JSONValue = .object([("q", .string(q)), ("limit", .number(4)), ("mode", .string("both")), ("kind", .array(kinds))])
-        guard let v = try? await HubAsk.call("POST", "/v1/search", body: body, timeout: 3.5) else { return [] }
+        guard let v = await MeaningSearch.ask(q) else { return [] }
         return Inside.meant(v)
     }
 
