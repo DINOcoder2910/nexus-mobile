@@ -516,7 +516,10 @@ final class BankTests: XCTestCase {
             let stop = app.buttons["Stop sitting…"]
             if stop.waitForExistence(timeout: 5) {
                 stop.tap()
-                XCTAssertTrue(app.alerts["Stop this sitting?"].waitForExistence(timeout: 5), "Stop doesn't ask first")
+                // train 16+17 run 9: the menu was still opening and the first tap was lost (the menu still listed Stop)
+                let ask = app.alerts["Stop this sitting?"]
+                if !ask.waitForExistence(timeout: 5) && stop.exists { stop.tap() }
+                XCTAssertTrue(ask.waitForExistence(timeout: 10), "Stop doesn't ask first")
                 app.alerts.buttons["Keep it"].tap()
                 XCTAssertTrue(el("sit-finish").waitForExistence(timeout: 5), "Keep it ended the sitting")
             }
