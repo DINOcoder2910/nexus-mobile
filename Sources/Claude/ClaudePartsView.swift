@@ -10,6 +10,8 @@ struct ClaudeReplyView: View {
     let text: String
     /// a choice pressed: sent as the user's reply (nil while Claude is busy, or on an older reply)
     var onChoose: ((String) -> Void)? = nil
+    /// the room between paragraphs and parts (the Spanish tutor's reply reads as a page: more)
+    var spacing: CGFloat = 10
     @AppStorage("claude.parts") private var partsOn = true
 
     var body: some View {
@@ -17,7 +19,7 @@ struct ClaudeReplyView: View {
         if !segs.contains(where: { if case .ui = $0 { return true }; return false }) {
             words(text)
         } else {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: spacing) {
                 ForEach(Array(segs.enumerated()), id: \.offset) { _, s in
                     switch s {
                     case .text(let t): words(t.trimmingCharacters(in: .newlines))
@@ -41,11 +43,8 @@ struct ClaudeReplyView: View {
         }
     }
 
-    private func words(_ t: String) -> some View {
-        Text(ClaudeChatView.markdown(t))
-            .textSelection(.enabled)
-            .frame(maxWidth: .infinity, alignment: .leading)
-    }
+    // words as a page: tables, headings, lists and quotes drawn as such (MarkdownView), not one run of text with pipes in it
+    private func words(_ t: String) -> some View { MarkdownView(text: t, spacing: spacing) }
 }
 
 private struct PartView: View {
