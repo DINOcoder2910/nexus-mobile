@@ -1090,10 +1090,21 @@ struct GoAnywhereSheet: View {
         let what: String
         let essays: Bool
         let rest: String
+        /// "Read later" or "Research library": the places that aren't a hub (aim.rs `system`), else nil
+        let target: String?
+        let forHub: Bool
         static func read(_ v: JSONValue?) -> AimRead? {
             guard let v, let label = v["label"]?.string, let hub = v["hub"]?["name"]?.string else { return nil }
             return AimRead(label: label, hub: hub, what: v["what"]?.string ?? "idea", essays: v["essays"]?.bool ?? false,
-                           rest: v["rest"]?.string ?? "")
+                           rest: v["rest"]?.string ?? "", target: v["target"]?.string, forHub: v["hub"]?["ws"]?.string != nil)
+        }
+        /// where it goes, in a few words (the laptop's aimWhere)
+        var where: String {
+            if target == "Read later" { return "in your Brain’s and the Browser’s Read later" }
+            if target == "Research library" { return forHub ? "in your Research library, for \(hub)" : "in your Research library" }
+            let an: String = what == "source" ? "a source" : what == "quote" ? "a quote" : what == "note" ? "a note" : "an idea"
+            let linked: String = essays && hub != "Essays" ? "\(hub) and Essays" : hub
+            return "kept in your Brain as \(an), linked to \(linked)"
         }
     }
 
@@ -1123,11 +1134,14 @@ struct GoAnywhereSheet: View {
             let label: String = r["aim"]?["label"]?.string ?? "your Brain"
             store.reload()
             var bar = NexusStore.Toast(message: "Kept in \(label)")
-            if let id {
-                bar.action = NexusStore.ToastAction(label: "Undo", testId: "toast-undo-action") { [store] in
-                    _ = try? SharedBackend.shared.call("brainRemove", [("id", .string(id))], folder: root)
-                    store.reload()
-                }
+            // its own undo calls (brainRemove, paperSet remove, the Read later bookmark off), run by captureUndo; an older core: the item
+            var older: [JSONValue] = []
+            if let id { older.append(JSONValue.array([JSONValue.string("brainRemove"), JSONValue.object([("id", JSONValue.string(id))])])) }
+            let calls: JSONValue = r["undo"] ?? JSONValue.array(older)
+            bar.action = NexusStore.ToastAction(label: "Undo", testId: "toast-undo-action") { [store] in
+                let undo: JSONValue = .array([.object([("kind", .string("calls")), ("calls", calls)])])
+                _ = try? SharedBackend.shared.call("captureUndo", [("undo", undo)], folder: root)
+                store.reload()
             }
             store.toast = bar
         } catch {
@@ -1183,9 +1197,7 @@ struct GoAnywhereSheet: View {
             // a line that starts with a place ("columbia P1 idea", "essay idea", "columbia sources") goes there and nowhere else
             if writable, let a = aim, aimFor == q {
                 let rest = a.rest.isEmpty ? "…" : a.rest
-                let linked = a.essays && a.hub != "Essays" ? "\(a.hub) and Essays" : a.hub
-                out.append(Item(id: "fx:aim", title: "File “\(rest)” in \(a.label)", sub: "kept in your Brain as \(a.what == "source" ? "a source" : a.what == "quote" ? "a quote" : a.what == "note" ? "a note" : "an idea"), linked to \(linked)",
-                                icon: "tray.and.arrow.down", act: .fileAim(q)))
+                out.append(Item(id: "fx:aim", title: "File “\(rest)” in \(a.label)", sub: a.where, icon: a.target == "Research library" ? "books.vertical" : "tray.and.arrow.down", act: .fileAim(q)))
                 break
             }
             var dated = false

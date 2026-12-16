@@ -197,6 +197,14 @@ extension GoAnywherePadTests {
                       "no bar saying where it was kept")
         shot("fx-capture-aim-kept")
 
+        // "read later" is a place too (the Brain's and the Browser's Read later)
+        into("capture")
+        field.typeText("read later https://example.com/long-read")
+        sleep(2)
+        let later = app.buttons["go-fx-aim"].firstMatch
+        XCTAssertTrue(later.waitForExistence(timeout: 5) && later.label.contains("Read later"), "“read later” isn't read as Read later")
+        shot("fx-capture-later")
+
         into("timer")
         field.typeText("chem 25m")
         sleep(1)
