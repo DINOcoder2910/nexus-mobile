@@ -130,6 +130,12 @@ public struct TaskEditor {
         try field(t, "someday", on ? "true" : nil, in: s, message: on ? "Someday: \(t.text)" : "Back from Someday: \(t.text)")
     }
 
+    /// a week or a month instead of a day (`sometime: week 2026-12-14` / `month 2026-12`, Sometime.swift); nil takes it off
+    public func setSometime(_ t: NexusTask, _ value: String?, in s: Snapshot) throws -> Change {
+        let words = value.flatMap { Sometime.info($0, today: Days.today()) }.map { "\($0.label): \(t.text)" } ?? "No week or month: \(t.text)"
+        return try field(t, "sometime", value, in: s, message: words)
+    }
+
     public func setTitle(_ t: NexusTask, _ title: String, in s: Snapshot) throws -> Change {
         let clean = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { throw Failure.wouldBreak("a task needs a title") }

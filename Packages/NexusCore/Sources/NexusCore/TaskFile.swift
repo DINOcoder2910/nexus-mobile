@@ -65,6 +65,8 @@ public enum TaskFile {
                 t.ownSomeday = c["ownSomeday"]?.bool == true
                 t.someday = c["someday"]?.bool == true || (parent?.someday ?? false)
                 t.tags = strings(c["tags"])
+                // a week or a month instead of a day, kept by the core as an extra key (Sometime.swift)
+                t.sometime = raw["sometime"].flatMap { word($0) }.flatMap { Sometime.read($0) == nil ? nil : $0 }
                 t.note = word(c["note"])
                 t.email = word(c["email"])
                 if let s = raw["source"], s.object != nil {

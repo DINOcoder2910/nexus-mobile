@@ -27,7 +27,7 @@ final class SharedCasesTests: XCTestCase {
 
     /// Every rule folder is one this file runs (a new rule needs a runner here and in the laptop's dev/unit-shared.mjs).
     func testTheRules() {
-        XCTAssertEqual(dirs(shared), ["capture", "capture-kind", "capture-project", "day-order-file", "fsrs", "order", "project-link", "recordings", "repeat", "status", "sync-transfers", "talk", "tutor"])
+        XCTAssertEqual(dirs(shared), ["capture", "capture-kind", "capture-project", "day-order-file", "fsrs", "order", "project-link", "recordings", "repeat", "sometime", "status", "sync-transfers", "talk", "tutor"])
     }
 
     /// status/cases.json: Roadmap's rows read as a status reply (AskStatus.view; the laptop's askstatus.js). Each case's rows are
@@ -340,6 +340,24 @@ final class SharedCasesTests: XCTestCase {
                     XCTFail("unknown step \(s["do"] ?? "")")
                 }
             }
+        }
+    }
+
+    /// sometime/cases.json: a week or a month planned instead of a day (Sometime.swift; the laptop's core sometime.rs).
+    func testSometime() throws {
+        let c = try cases("sometime")
+        let today = c["today"]?.string ?? ""
+        for x in c["choice"]?.array ?? [] {
+            XCTAssertEqual(Sometime.choice(x["word"]?.string ?? "", today: today), x["expect"]?.string, "choice: \(x["word"]?.string ?? "")")
+        }
+        for x in c["info"]?.array ?? [] {
+            let got = Sometime.info(x["value"]?.string ?? "", today: today)
+            let e = x["expect"]
+            if e?.string == nil, e?.array == nil, e?["value"]?.string == nil { XCTAssertNil(got, "info: \(x["value"]?.string ?? "")"); continue }
+            XCTAssertEqual(got.map { [$0.value, $0.kind, $0.from, $0.to, $0.label, $0.state] }, ["value", "kind", "from", "to", "label", "state"].map { e?[$0]?.string ?? "" }, "info: \(x["value"]?.string ?? "")")
+        }
+        for x in c["due"]?.array ?? [] {
+            XCTAssertEqual(Sometime.due(x["value"]?.string ?? "", today: today, plan: (x["plan"]?.array ?? []).compactMap(\.string)), x["expect"]?.bool, x["about"]?.string ?? "")
         }
     }
 

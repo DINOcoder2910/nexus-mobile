@@ -94,6 +94,7 @@ struct TaskDetailView: View {
                 VStack(spacing: 0) {
                     row("Deadline", icon: "calendar") { deadline(t) }
                     row("Planned", icon: "calendar.day.timeline.left") { planned(t) }
+                    row("Sometime", icon: "calendar") { sometime(t) }
                     row("Estimate", icon: "clock") { estimate(t) }
                     row("Repeats", icon: "arrow.clockwise") { repeats(t) }
                     row("Waiting on", icon: "questionmark.circle") { waiting(t) }
@@ -330,6 +331,21 @@ struct TaskDetailView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+
+    /// a week or a month instead of a day (Sometime.swift): it waits in Today's This week fold until it gets a day
+    private func sometime(_ t: NexusTask) -> some View {
+        let choices = Sometime.choices(today: store.today)
+        return FlowRow(spacing: 4) {
+            ForEach(choices, id: \.value) { c in
+                option(c.label, on: t.sometime == c.value) { store.setSometime(t, t.sometime == c.value ? nil : c.value) }
+            }
+            if let v = t.sometime, !choices.contains(where: { $0.value == v }), let i = Sometime.info(v, today: store.today) {
+                option(i.label, on: true) { store.setSometime(t, nil) }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("panel-sometime")
     }
 
     private func estimate(_ t: NexusTask) -> some View {

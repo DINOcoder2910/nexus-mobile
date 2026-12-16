@@ -338,6 +338,7 @@ final class NexusStore {
     func setDue(_ t: NexusTask, _ day: String?) { perform { try $0.setDue(t, day, in: $1) } }
     func setKey(_ t: NexusTask, _ on: Bool) { perform { try $0.setKey(t, on, in: $1) } }
     func setSomeday(_ t: NexusTask, _ on: Bool) { perform { try $0.setSomeday(t, on, in: $1) } }
+    func setSometime(_ t: NexusTask, _ value: String?) { perform { try $0.setSometime(t, value, in: $1) } }
     func setTitle(_ t: NexusTask, _ title: String) { perform { try $0.setTitle(t, title, in: $1) } }
     func setEstimate(_ t: NexusTask, _ est: String?) { perform { try $0.setEstimate(t, est, in: $1) } }
     func setWaiting(_ t: NexusTask, on who: String?, since: String?) { perform { try $0.setWaiting(t, on: who, since: since, in: $1) } }
@@ -365,7 +366,7 @@ final class NexusStore {
         let file = parent?.file ?? self.workstream(workstream)?.tasksFile ?? "inbox.yaml"
         do {
             var (c, id) = try editor.add(title: title, to: file, parent: parent, due: due, plan: plan, key: key, est: est, in: snapshot, today: today)
-            if let x = extras, x.every != nil || x.waiting != nil || !x.tags.isEmpty {
+            if let x = extras, x.every != nil || x.waiting != nil || !x.tags.isEmpty || x.sometime != nil {
                 let s = DataFolder.load(folder)
                 if let t = s.tasks[id] {
                     do {
@@ -374,6 +375,7 @@ final class NexusStore {
                         }
                         if let w = x.waiting { c.after = try editor.setWaiting(t, on: w.on, since: w.since, in: s).after }
                         if !x.tags.isEmpty { c.after = try editor.setTags(t, x.tags, in: s).after }
+                        if let v = x.sometime { c.after = try editor.setSometime(t, v, in: s).after }
                     } catch {
                         problem = "Added, but couldn't write all of it: \(error)"
                     }

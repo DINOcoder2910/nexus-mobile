@@ -85,6 +85,8 @@ public struct NexusTask: Identifiable, Hashable {
     /// Its own flag or a parked parent's.
     public var someday = false
     public var ownSomeday = false
+    /// Planned for a week or a month instead of a day (`sometime: week 2026-12-14` / `month 2026-12`; Sometime.swift).
+    public var sometime: String?
     public var tags: [String] = []
     public var note: String?
     public var email: String?

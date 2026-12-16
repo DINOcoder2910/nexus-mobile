@@ -24,7 +24,9 @@ public enum TaskLenses {
             case .all: return open(t) && top(t)
             case .deadlines: return open(t) && hard(t) != nil
             case .waiting: return open(t) && t.waitingOn != nil
-            case .noDate: return open(t) && top(t) && hard(t) == nil && t.waitingOn == nil && t.every == nil && t.everyRaw == nil
+            case .noDate: return open(t) && top(t) && hard(t) == nil && t.waitingOn == nil && t.every == nil && t.everyRaw == nil && t.sometime == nil
+            // planned for a week or a month, not a day (Sometime.swift)
+            case .sometime: return open(t) && t.sometime != nil
             case .slipped: return open(t) && t.every == nil && t.everyRaw == nil && t.waitingOn == nil && (hard(t).map { $0 < today } ?? false) && !future(t)
             case .done:
                 guard t.done, !parkedWs(t), !t.someday, let d = t.doneOn.map({ String($0.prefix(10)) }), Days.isIso(d) else { return false }
@@ -32,7 +34,7 @@ public enum TaskLenses {
                 return n >= 0 && n < doneDays
             case .someday: return !t.done && t.someday && (t.ownSomeday || top(t))
             case .quiet:
-                guard open(t), top(t), t.waitingOn == nil, t.every == nil, t.everyRaw == nil, !future(t) else { return false }
+                guard open(t), top(t), t.waitingOn == nil, t.every == nil, t.everyRaw == nil, t.sometime == nil, !future(t) else { return false }
                 guard let a = t.added.map({ String($0.prefix(10)) }), Days.isIso(a), Days.between(a, today) >= quietDays else { return false }
                 guard let d = hard(t) else { return true }
                 let away: Int = Days.between(today, d)
@@ -69,6 +71,12 @@ public enum TaskLenses {
                 return nil
             case .noDate:
                 return nil
+            case .sometime:
+                // the soonest week or month first (a week before the month it starts in), then by name
+                let x = a.sometime.flatMap(Sometime.read), y = b.sometime.flatMap(Sometime.read)
+                if x?.from != y?.from { return (x?.from ?? "~") < (y?.from ?? "~") }
+                if x?.week != y?.week { return x?.week == true }
+                return sameTitle(a, b) ? nil : title(a, b)
             case .quiet:
                 if (a.added ?? "") != (b.added ?? "") { return (a.added ?? "") < (b.added ?? "") }
                 return sameTitle(a, b) ? nil : title(a, b)
