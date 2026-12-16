@@ -11,8 +11,27 @@ struct ToSortSections: View {
     @Environment(\.pushPage) private var push
     @State private var radar = RadarModel.shared
     @State private var drops = ToSortDrops.shared
+    @State private var guesses = InboxGuesses.shared
 
     var body: some View {
+        // senders whose emails made two or more of the tasks below (the laptop's InboxSenders, Dec 16 2026): one press takes them
+        // away and Claude never makes tasks from that sender again (mailStop; Undo: mailUnstop)
+        if !guesses.senders.isEmpty {
+            Section {
+                ForEach(guesses.senders, id: \.name) { x in
+                    HStack(spacing: 10) {
+                        Image(systemName: "envelope").foregroundStyle(Kit.muted)
+                        Text("**\(x.n) tasks** came from \(x.name)'s emails").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+                        Spacer(minLength: 8)
+                        Button("Remove them and stop these") { guesses.stop(x, store) }
+                            .buttonStyle(.bordered).controlSize(.small)
+                            .accessibilityIdentifier("tosort-sender-stop-\(x.name)")
+                    }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("tosort-sender-\(x.name)")
+                }
+            }
+        }
         if !radar.items.isEmpty {
             Section {
                 ForEach(radar.items) { i in confirmRow(i) }
@@ -83,7 +102,37 @@ final class ToSortDrops {
 final class InboxGuesses {
     static let shared = InboxGuesses()
     struct Like: Equatable { let ws: String; let example: String? }
+    struct Sender: Equatable { let name: String; let n: Int; let task: String }
     var like: [String: Like] = [:]
+    var senders: [Sender] = []
+    /// -NexusTestMailSenders: three Inbox tasks Claude made from one sender's emails and one from another, as watch.rs leaves them
+    static let seed = ProcessInfo.processInfo.arguments.contains("-NexusTestMailSenders")
+    private var seeded = false
+
+    nonisolated static func parseSenders(_ v: JSONValue) -> [Sender] {
+        (v["senders"]?.array ?? []).compactMap { x in
+            guard let name = x["name"]?.string, let task = x["task"]?.string else { return nil }
+            return Sender(name: name, n: Int(x["n"]?.number ?? 0), task: task)
+        }
+    }
+
+    /// Stop tasks from a sender: its Inbox tasks go and its mail is never read on its own again; Undo brings both back
+    func stop(_ x: Sender, _ store: NexusStore) {
+        let folder = store.folder
+        do {
+            let r = try SharedBackend.shared.call("mailStop", [("task", .string(x.task))], folder: folder)
+            senders.removeAll { $0.name == x.name }
+            store.didWrite(listChanged: true)
+            let n = Int(r["n"]?.number ?? 0)
+            store.toast = .init(message: "Removed \(n) tasks from \(x.name)'s emails; no more tasks from them", action: .init(label: "Undo", testId: "tosort-sender-undo") {
+                _ = try? SharedBackend.shared.call("mailUnstop", [("sender", r["sender"] ?? .null), ("deleted", r["deleted"] ?? .array([]))], folder: folder)
+                store.didWrite(listChanged: true)
+                Task { await InboxGuesses.shared.load(store) }
+            })
+        } catch {
+            store.toast = .init(message: (error as? SharedBackend.Failure)?.description ?? error.localizedDescription)
+        }
+    }
 
     nonisolated static func parse(_ v: JSONValue) -> [String: Like] {
         var out: [String: Like] = [:]
@@ -96,9 +145,22 @@ final class InboxGuesses {
 
     func load(_ store: NexusStore) async {
         let folder = store.folder
-        let found: [String: Like] = (try? await Task.detached(priority: .utility) { () throws -> [String: Like] in
-            InboxGuesses.parse(try SharedBackend.shared.call("inbox", [], folder: folder))
-        }.value) ?? [:]
-        if found != like { like = found }
+        if Self.seed && !seeded {
+            seeded = true
+            let task = { (title: String, who: String) in
+                _ = try? SharedBackend.shared.call("duetDo", [("action", .string("add")), ("by", .string("laptop")), ("args", .object([("title", .string(title)), ("subject", .string("Inbox")),
+                    ("source", .object([("url", .string("https://mail.google.com/mail/#all/\(title.count)")), ("label", .string("Email · \(who): Run failed, 14 Dec"))]))]))], folder: folder)
+            }
+            for t in ["Check failed UI check run", "Look into failed simulator run", "Check why the UI check failed"] { task(t, "Build bot") }
+            task("Cancel Liven before it renews", "Liven")
+            store.didWrite(listChanged: true)
+        }
+        let found: ([String: Like], [Sender])? = try? await Task.detached(priority: .utility) { () throws -> ([String: Like], [Sender]) in
+            let v = try SharedBackend.shared.call("inbox", [], folder: folder)
+            return (InboxGuesses.parse(v), InboxGuesses.parseSenders(v))
+        }.value
+        guard let found else { return }
+        if found.0 != like { like = found.0 }
+        if found.1 != senders { senders = found.1 }
     }
 }
