@@ -60,6 +60,12 @@ final class LearnPadTests: XCTestCase {
         sleep(1)
     }
 
+    /// Study's Learn: pinned at the top ("pin-learn") or its own row lower down ("study-learn"). With the tab row (train 17) the page
+    /// is 34 pt shorter and the lower row can sit past the List's lazy edge, so either one proves the crumb landed on Study.
+    func studyLearn() -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN {'study-learn', 'pin-learn'}")).firstMatch
+    }
+
     func testEconomicsCourseOnTheIPad() {
         launch(["-NexusTestEcon", "-NexusClaudeDemo"])
         openStudy("study-page-economics-hl")
@@ -119,7 +125,7 @@ final class LearnPadTests: XCTestCase {
         let crumb = webButton("· Study")
         while !crumb.isHittable && n < 16 { app.webViews.firstMatch.swipeDown(); n += 1 }
         crumb.tap()
-        XCTAssertTrue(el("study-learn").waitForExistence(timeout: 10), "the crumb didn't go back to Study")
+        XCTAssertTrue(studyLearn().waitForExistence(timeout: 10), "the crumb didn't go back to Study")
     }
 
     /// Study › Learn › Workbench opens the laptop's Economics workbench in the same page; a case works there
@@ -175,7 +181,7 @@ final class LearnPadTests: XCTestCase {
         let crumb = webButton("· Study")
         while !crumb.isHittable && n < 8 { app.webViews.firstMatch.swipeDown(); n += 1 }
         crumb.tap()
-        XCTAssertTrue(el("study-learn").waitForExistence(timeout: 15), "the crumb didn't go to the subject's Study")
+        XCTAssertTrue(studyLearn().waitForExistence(timeout: 15), "the crumb didn't go to the subject's Study")
 
         // 2. the subject's page: Learn in its bar, on any part
         let button = el("subject-page-learn")
