@@ -240,6 +240,7 @@ extension Screen {
         case .bankQuestion(let w, _, _), .bank(let w, _): return ws(w) + " › Question bank"
         case .learn(let w, _): return ws(w) + " › Learn"
         case .launcher: return "Go"
+        case .second: return "Second screen"
         // (screens other branches add, until they name themselves here)
         default: return "Nexus"
         }
