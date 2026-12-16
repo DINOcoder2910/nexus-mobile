@@ -91,6 +91,8 @@ struct GoAnywhereSheet: View {
         let act: Act
         /// other words the box finds it by, not shown ("ship queue" for Roadmap)
         var also: String? = nil
+        /// a picture found by what is in it: its data-folder path, shown small in place of the icon
+        var pic: String? = nil
     }
 
     var body: some View {
@@ -315,6 +317,8 @@ struct GoAnywhereSheet: View {
                 Group {
                     if let dot = it.dot {
                         Circle().fill(dot).frame(width: 10, height: 10)
+                    } else if let pic = it.pic {
+                        FoundPicture(path: pic, root: store.folder)
                     } else {
                         Image(systemName: it.icon ?? "circle").font(.nx(.body)).foregroundStyle(lit ? Kit.ink : Kit.muted)
                     }
@@ -573,7 +577,7 @@ struct GoAnywhereSheet: View {
         let shownIds = Set(out.map(\.id))
         let more: [Inside] = (insideFor == q ? inside : []).filter { !shownIds.contains($0.shownId) }
         for (k, f) in more.prefix(6).enumerated() {
-            out.append(Item(id: "in:" + f.kind + ":" + f.key, title: f.title, sub: f.sub, icon: f.icon, head: k == 0 ? "Found inside" : nil, act: f.act))
+            out.append(Item(id: "in:" + f.kind + ":" + f.key, title: f.title, sub: f.sub, icon: f.icon, head: k == 0 ? "Found inside" : nil, act: f.act, pic: f.picture?.file))
         }
         out.append(contentsOf: claudeChats(q))
         if q.count >= 3 {
@@ -662,6 +666,8 @@ struct GoAnywhereSheet: View {
         let title: String
         let sub: String
         let at: String?
+        /// a picture found by what is in it (Dec 17 2026): the row shows it, small, and opens what it belongs to
+        var picture: PictureFound? = nil
 
         /// The id this thing has when it is found by its name (so it shows once).
         var shownId: String {
@@ -680,10 +686,18 @@ struct GoAnywhereSheet: View {
             case "board": return "scribble.variable"
             case "recording": return "waveform"
             case "idea": return "lightbulb"
+            case "picture": return "photo"
             default: return "doc.text"
             }
         }
         var act: Act {
+            if let p = picture {
+                switch p.opens {
+                case .file(let f): return .file(f)
+                case .board(let b): return .board(b)
+                case .recording(let r, let at): return .recording(r, at)
+                }
+            }
             switch kind {
             case "task": return .task(key)
             case "board": return .board(key)
@@ -710,6 +724,14 @@ struct GoAnywhereSheet: View {
                 out.append(Inside(kind: kind == "pdf" ? "file" : kind, key: key, title: x["title"]?.string ?? key, sub: parts.joined(separator: " · "), at: nil))
             }
             return out
+        }
+
+        /// The pictures in the G14's answer, each with the class it was taken in or where it is in its recording.
+        static func pictures(_ v: JSONValue) -> [Inside] {
+            PictureFound.read(v).map { p in
+                let sub = [p.line, p.place].filter { !$0.isEmpty }.joined(separator: " · ")
+                return Inside(kind: "picture", key: p.file, title: p.title, sub: sub, at: nil, picture: p)
+            }
         }
 
         /// The backend's answer: each item with the words around the hit as its second line.
@@ -750,14 +772,18 @@ struct GoAnywhereSheet: View {
         let meant: [Inside] = await meaning(q)
         if Task.isCancelled || insideFor != q || meant.isEmpty { return }
         let have = Set(found.map { $0.kind + ":" + $0.key })
-        let extra: [Inside] = Array(meant.filter { !have.contains($0.kind + ":" + $0.key) }.prefix(3))
+        let fresh = meant.filter { !have.contains($0.kind + ":" + $0.key) }
+        // up to 3 things that mean it, then up to 2 pictures (so pictures never push the notes out, nor the other way)
+        let extra: [Inside] = Array(fresh.filter { $0.picture == nil }.prefix(3)) + Array(fresh.filter { $0.picture != nil }.prefix(2))
         inside = found + extra
     }
 
-    /// The G14's search by meaning (hub /v1/search, nexus-search): only what its meaning found, each row saying "by meaning".
+    /// The G14's search by meaning (hub /v1/search, nexus-search): only what its meaning found, each row saying "by meaning",
+    /// and the pictures found by what is in them (unless Pictures is switched off in Show)
     private func meaning(_ q: String) async -> [Inside] {
-        guard let v = await MeaningSearch.ask(q) else { return [] }
-        return Inside.meant(v)
+        let pictures = !SearchTypes.off(offRaw).contains("picture")
+        guard let v = await MeaningSearch.ask(q, pictures: pictures) else { return [] }
+        return Inside.meant(v) + (pictures ? Inside.pictures(v) : [])
     }
 
     // MARK: files

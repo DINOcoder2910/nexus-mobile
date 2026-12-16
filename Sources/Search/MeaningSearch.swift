@@ -8,10 +8,13 @@ enum MeaningSearch {
     /// A board that only the meaning found: its data-folder path ("notebooks/Chem/R3/Lesson 1.board") and its name.
     struct Board: Hashable { let path: String; let title: String }
 
-    /// The hub's answer for the words, or nil. `kinds` narrows it (note, board, recording, idea, task, pdf).
-    static func ask(_ q: String, limit: Int = 4, kinds: [String] = ["note", "board", "recording", "idea", "task", "pdf"]) async -> JSONValue? {
+    /// The hub's answer for the words, or nil. `kinds` narrows it (note, board, recording, idea, task, pdf). `pictures`: also the
+    /// pictures found by what is in them (Dec 17 2026, Roadmap i6517sg3), in the answer's `pictures`.
+    static func ask(_ q: String, limit: Int = 4, kinds: [String] = ["note", "board", "recording", "idea", "task", "pdf"], pictures: Bool = false) async -> JSONValue? {
         guard HubAsk.hub != nil, q.trimmingCharacters(in: .whitespaces).count >= 3 else { return nil }
-        let body: JSONValue = .object([("q", .string(q)), ("limit", .number(Double(limit))), ("mode", .string("both")), ("kind", .array(kinds.map { .string($0) }))])
+        var fields: [(String, JSONValue)] = [("q", .string(q)), ("limit", .number(Double(limit))), ("mode", .string("both")), ("kind", .array(kinds.map { .string($0) }))]
+        if pictures { fields.append(("pictures", .bool(true))) }
+        let body: JSONValue = .object(fields)
         return try? await HubAsk.call("POST", "/v1/search", body: body, timeout: 3.5)
     }
 

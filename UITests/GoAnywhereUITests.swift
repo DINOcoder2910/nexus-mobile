@@ -1,4 +1,4 @@
-// covers: Sources/Search/GoAnywhereSheet.swift, Sources/Claude/ClaudeChatView.swift, NC/LaptopChats.swift, Sources/Search/BoardSearchView.swift, Sources/Shell/Sidebar.swift, Sources/Calendar/CalendarView.swift, Sources/Common/CaptureSheet.swift, Sources/Shortcuts/ShortcutRegistry.swift, Sources/Common/SayItSheet.swift, Sources/Study/ExamsView.swift, Sources/Time/TimeViews.swift, Sources/Screens/YourDay.swift, NC/{GoAnywhere,SayIt,SearchTypes}.swift
+// covers: Sources/Search/GoAnywhereSheet.swift, Sources/Search/MeaningSearch.swift, Sources/Search/FoundPicture.swift, NC/PictureFound.swift, Sources/Claude/ClaudeChatView.swift, NC/LaptopChats.swift, Sources/Search/BoardSearchView.swift, Sources/Shell/Sidebar.swift, Sources/Calendar/CalendarView.swift, Sources/Common/CaptureSheet.swift, Sources/Shortcuts/ShortcutRegistry.swift, Sources/Common/SayItSheet.swift, Sources/Study/ExamsView.swift, Sources/Time/TimeViews.swift, Sources/Screens/YourDay.swift, NC/{GoAnywhere,SayIt,SearchTypes}.swift
 import XCTest
 import UIKit
 
@@ -280,6 +280,25 @@ extension GoAnywherePadTests {
         XCTAssertTrue(byMeaning.label.contains("Physics HL"), "Physics HL's notes: \(byMeaning.label)")
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Money ideas · by meaning")).firstMatch.exists, "a loose one-word hit from the G14 is not added")
         shot("found-by-meaning")
+    }
+
+    /// Pictures found by what is in them (Dec 17 2026, Roadmap i6517sg3): the made-up G14 finds a photo taken in Chemistry and a
+    /// slide a class recording took; each row shows the picture, small, and says the class it was taken in or where it is in the
+    /// recording.
+    func testFindsPicturesByWhatIsInThem() {
+        app.terminate()
+        app.launchArguments = ["-NexusClaudeDemo", "-NexusTestMeaning"]
+        app.launch()
+        let sampleAgain = app.buttons["Try with sample data"]
+        if sampleAgain.waitForExistence(timeout: 10) { sampleAgain.tap() }
+        XCTAssertTrue(app.descendants(matching: .any)["today-list"].firstMatch.waitForExistence(timeout: 20), "Today isn't up after the relaunch")
+        open("pink flask")
+        let photo = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Taken in Chemistry HL, 16 Dec 2026, 10:20")).firstMatch
+        XCTAssertTrue(photo.waitForExistence(timeout: 10), "the photo, with the class it was taken in")
+        let slide = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "At 12:34 in the recording")).firstMatch
+        XCTAssertTrue(slide.exists, "the recording's slide, with where it is in the recording")
+        XCTAssertTrue(app.descendants(matching: .any)["found-pic"].firstMatch.exists, "each shows its picture")
+        shot("found-pictures")
     }
 
     /// A weekly goal set on the iPad: Time › Weekly goals › Chemistry HL › 5 h shows that subject as 0m / 5h this week.
