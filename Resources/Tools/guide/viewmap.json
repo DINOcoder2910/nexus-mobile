@@ -297,6 +297,10 @@
       "label": "Spanish Prompt"
      },
      {
+      "to": "page/BankAllFilters",
+      "label": "Bank All Filters"
+     },
+     {
       "to": "page/TestMakerView",
       "label": "Test Maker"
      },
@@ -461,6 +465,10 @@
      {
       "to": "page/SpanishPromptSheet",
       "label": "Spanish Prompt"
+     },
+     {
+      "to": "page/BankAllFilters",
+      "label": "Bank All Filters"
      },
      {
       "to": "page/TestMakerView",
@@ -740,6 +748,10 @@
      {
       "to": "page/SpanishPromptSheet",
       "label": "Spanish Prompt"
+     },
+     {
+      "to": "page/BankAllFilters",
+      "label": "Bank All Filters"
      },
      {
       "to": "page/TestMakerView",
@@ -1431,6 +1443,10 @@
       "label": "Spanish Prompt"
      },
      {
+      "to": "page/BankAllFilters",
+      "label": "Bank All Filters"
+     },
+     {
       "to": "page/TestMakerView",
       "label": "Test Maker"
      },
@@ -1611,6 +1627,10 @@
      {
       "to": "page/SpanishPromptSheet",
       "label": "Spanish Prompt"
+     },
+     {
+      "to": "page/BankAllFilters",
+      "label": "Bank All Filters"
      },
      {
       "to": "page/TestMakerView",
@@ -1854,6 +1874,10 @@
      {
       "to": "page/MathsPrepPaperView",
       "label": "Maths Prep Paper"
+     },
+     {
+      "to": "page/BankAllFilters",
+      "label": "Bank All Filters"
      },
      {
       "to": "page/TestMakerView",
@@ -3306,6 +3330,29 @@
     ],
     "files": [
      "Sources/Spanish/SpanishWriting.swift"
+    ]
+   },
+   {
+    "id": "page/BankAllFilters",
+    "label": "Bank All Filters (over Inbox)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Inbox",
+     "Bank All Filters"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/bank",
+     "screen/inbox",
+     "screen/study",
+     "screen/studyPage",
+     "screen/subject",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Study/BankAllFilters.swift"
     ]
    },
    {
@@ -5317,6 +5364,10 @@
       "label": "Spanish Prompt"
      },
      {
+      "to": "page/BankAllFilters",
+      "label": "Bank All Filters"
+     },
+     {
       "to": "page/TestMakerView",
       "label": "Test Maker"
      },
@@ -5482,6 +5533,10 @@
      {
       "to": "page/SpanishPromptSheet",
       "label": "Spanish Prompt"
+     },
+     {
+      "to": "page/BankAllFilters",
+      "label": "Bank All Filters"
      },
      {
       "to": "page/TestMakerView",
@@ -5766,6 +5821,10 @@
      {
       "to": "page/SpanishPromptSheet",
       "label": "Spanish Prompt"
+     },
+     {
+      "to": "page/BankAllFilters",
+      "label": "Bank All Filters"
      },
      {
       "to": "page/TestMakerView",
@@ -6473,6 +6532,10 @@
       "label": "Spanish Prompt"
      },
      {
+      "to": "page/BankAllFilters",
+      "label": "Bank All Filters"
+     },
+     {
       "to": "page/TestMakerView",
       "label": "Test Maker"
      },
@@ -6653,6 +6716,10 @@
      {
       "to": "page/SpanishPromptSheet",
       "label": "Spanish Prompt"
+     },
+     {
+      "to": "page/BankAllFilters",
+      "label": "Bank All Filters"
      },
      {
       "to": "page/TestMakerView",
@@ -6896,6 +6963,10 @@
      {
       "to": "page/MathsPrepPaperView",
       "label": "Maths Prep Paper"
+     },
+     {
+      "to": "page/BankAllFilters",
+      "label": "Bank All Filters"
      },
      {
       "to": "page/TestMakerView",
@@ -8351,6 +8422,29 @@
     ],
     "files": [
      "Sources/Spanish/SpanishWriting.swift"
+    ]
+   },
+   {
+    "id": "page/BankAllFilters",
+    "label": "Bank All Filters (over Inbox)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Bank All Filters"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/bank",
+     "screen/inbox",
+     "screen/study",
+     "screen/studyPage",
+     "screen/subject",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Study/BankAllFilters.swift"
     ]
    },
    {
