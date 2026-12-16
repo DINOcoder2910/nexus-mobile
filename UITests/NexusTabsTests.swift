@@ -63,6 +63,15 @@ final class NexusTabsTests: XCTestCase {
         XCTAssertTrue(el("browser-go-anywhere").waitForExistence(timeout: 10), "the new tab isn't the start page")
         let pin = el("browser-pinned-0")
         XCTAssertTrue(pin.waitForExistence(timeout: 10), "no pinned site on the new tab's start page")
+        // (Dec 16) held: Take off the pins, and Undo puts it back
+        pin.press(forDuration: 1.2)
+        let off = app.buttons["Take off the pins"].firstMatch
+        XCTAssertTrue(off.waitForExistence(timeout: 5), "no Take off the pins on a pinned site's hold menu")
+        off.tap()
+        let undo = el("toast-undo-action")
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo after taking a pin off")
+        undo.tap()
+        XCTAssertTrue(pin.waitForExistence(timeout: 10), "Undo didn't put the pin back")
         pin.tap()
         XCTAssertTrue(el("browser-star").waitForExistence(timeout: 10), "the pinned site didn't open in the tab")
         shot("tabs-web")
