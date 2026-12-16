@@ -208,7 +208,7 @@ class WorkstreamsAndPlannerTests: XCTestCase {
     }
 
     func testWorkstreamEdits() {
-        launch(["-NexusTestPerson"])
+        launch(["-NexusTestPerson", "-NexusTestSlowToast"])  // the Undo bar stays 12 s: a slow Mac reached Undo after it went (train 16+17)
         openSubject("Nexus", id: "nexus")
         // the menu as it opens
         el("ws-menu").tap()
