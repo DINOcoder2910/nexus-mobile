@@ -1,0 +1,68 @@
+name: Phone helper (WebDriverAgent)
+
+# Builds WebDriverAgent, the small XCTest app that lets a computer tap, type and take screenshots on a real iPhone or iPad, as
+# unsigned .ipa files for Sideloadly to sign with his free Apple ID. There is no Mac at home, so this is the one step that needs
+# one. The G14 then runs it with go-ios and Claude drives the phone through mobile-mcp (tools/wda/README.md). Roadmap ijh2x430,
+# Dec 17 2026. One Mac job, only when this file or tools/wda/ changes, or by Run workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      wda_ref: { description: "appium/WebDriverAgent tag or branch (empty: its default branch)", required: false, default: "" }
+  push:
+    branches: ["claude/**"]
+    paths: ["tools/wda/**", ".github/workflows/wda.yml"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wda-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    env:
+      # a bundle id of our own: Apple won't register com.facebook.* for a free account (Sideloadly may still add its own suffix)
+      BUNDLE: app.nexus.phonehelper
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get WebDriverAgent
+        run: |
+          REF="${{ github.event.inputs.wda_ref }}"
+          if [ -n "$REF" ]; then git clone --depth 1 --branch "$REF" https://github.com/appium/WebDriverAgent.git wda
+          else git clone --depth 1 https://github.com/appium/WebDriverAgent.git wda; fi
+          echo "WDA_COMMIT=$(git -C wda rev-parse --short HEAD)" >> "$GITHUB_ENV"
+          xcodebuild -version
+      - name: Build for a real device, unsigned
+        run: |
+          cd wda
+          xcodebuild build-for-testing \
+            -project WebDriverAgent.xcodeproj -scheme WebDriverAgentRunner \
+            -destination generic/platform=iOS -derivedDataPath ../dd \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE" > ../build.log 2>&1 || { grep -n -E "error:|BUILD FAILED" ../build.log | head -40; exit 1; }
+      - name: Pack the .ipa files
+        run: |
+          APP=$(find dd/Build/Products -maxdepth 2 -name "WebDriverAgentRunner-Runner.app" -type d | head -1)
+          test -n "$APP" || { echo "no runner app"; find dd/Build/Products -maxdepth 3; exit 1; }
+          /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist"
+          mkdir -p out
+          # 1) as Xcode built it (go-ios runwda's usual input)
+          rm -rf Payload && mkdir Payload && cp -R "$APP" Payload/ && zip -qry out/PhoneHelper.ipa Payload
+          # 2) without the bundled XCTest frameworks, so the device's own are used (Appium's "preinstalled WDA" advice)
+          rm -rf Payload/WebDriverAgentRunner-Runner.app/Frameworks/XC* && zip -qry out/PhoneHelper-lean.ipa Payload
+          ls -la out
+          echo "WebDriverAgent $WDA_COMMIT, $(xcodebuild -version | head -1), bundle $BUNDLE" > out/PhoneHelper.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhoneHelper
+          path: out/*
+      - name: Publish to the phone-helper release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view phone-helper >/dev/null 2>&1 || gh release create phone-helper --prerelease --title "Phone helper (WebDriverAgent)" \
+            --notes "Unsigned WebDriverAgent for Claude to use the iPhone from the G14. Sign with Sideloadly. See tools/wda/README.md."
+          gh release upload phone-helper out/PhoneHelper.ipa out/PhoneHelper-lean.ipa out/PhoneHelper.txt --clobber
