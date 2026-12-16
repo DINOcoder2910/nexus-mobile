@@ -214,9 +214,22 @@ struct TasksView: View {
         let tidyButton = Button { tidy = true } label: { Label("Tidy up", systemImage: "sparkles").font(.nx(.subheadline)) }
             .buttonStyle(.bordered).tint(Theme.accent).fixedSize()
             .accessibilityIdentifier("tasks-tidy")
+        // Views: this lens, these filters and this look under a name, shared with the laptop (TaskViewsMenu, views/tasks.json)
+        let viewsMenu = TaskViewsMenu(current: { name in
+            TaskView(name: name, lens: lens, view: view, group: group, ws: subjects.sorted(), tags: tags.sorted(), short: shortFirst)
+        }, apply: { v in
+            withAnimation(Kit.snap) {
+                lens = v.lens
+                view = v.view
+                group = v.group
+                subjects = Set(v.ws)
+                tags = Set(v.tags)
+                shortFirst = v.short
+            }
+        })
         return ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) { segs; Spacer(minLength: 8); tidyButton; findField.frame(width: 240); count }
-            VStack(alignment: .leading, spacing: 10) { segs; HStack(spacing: 10) { findField; tidyButton; count } }
+            HStack(spacing: 12) { segs; Spacer(minLength: 8); viewsMenu; tidyButton; findField.frame(width: 240); count }
+            VStack(alignment: .leading, spacing: 10) { segs; HStack(spacing: 10) { findField; viewsMenu; tidyButton; count } }
         }
     }
 

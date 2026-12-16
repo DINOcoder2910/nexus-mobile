@@ -1,11 +1,12 @@
-// covers: @tasks, @today, Sources/Common/TaskDetailView.swift, Sources/Screens/{TodayView,TasksView}.swift, Packages/NexusCore/Sources/NexusCore/{Sometime,TodayPlan,TaskLenses}.swift
+// covers: @tasks, @today, Sources/Common/TaskDetailView.swift, Sources/Screens/{TodayView,TasksView,TaskViewsMenu}.swift, Packages/NexusCore/Sources/NexusCore/{Sometime,TodayPlan,TaskLenses,TaskViews}.swift
 import XCTest
 import UIKit
 
 /// Plan for a week or a month with no day (Dec 17 2026, the laptop's Sometime): a task captured with no date gets "This week" in
 /// its panel, shows on Tasks' Sometime lens, waits in Today's "This week" fold, and the fold's Today plans it today (it leaves the
 /// fold). Screenshots "sometime-…" ("phone-sometime-…" on the iPhone, `SometimePhoneTests`) are printed in the UI check log.
-/// The capture line has no date words, so it doesn't lean on the Rust core's capture reading this week.
+/// The capture line has no date words, so it doesn't lean on the Rust core's capture reading this week. `testViewsShared`: Tasks'
+/// Views saves the lens under a name in the data folder (the laptop's views/tasks.json, backend taskViews) and brings it back.
 class SometimeTests: XCTestCase {
     var app = XCUIApplication()
     var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
@@ -132,6 +133,47 @@ class SometimeTests: XCTestCase {
             .containing(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
         XCTAssertFalse(still.exists, "planned today, it is still in the This week fold")
         shot("sometime-today-planned")
+    }
+
+    /// Views (Dec 17 2026): Slipped saved as a view, back to All, the view brings Slipped back; Forget takes it off again
+    func testViewsShared() {
+        openTasks()
+        let name = "Catch up \(Int(Date().timeIntervalSince1970) % 100000)"
+        let slipped = el("lens-Slipped")
+        XCTAssertTrue(slipped.waitForExistence(timeout: 5), "no Slipped lens")
+        slipped.tap()
+        sleep(1)
+        let menu = el("tasks-views")
+        XCTAssertTrue(menu.waitForExistence(timeout: 8), "no Views menu (the core needs taskViews: nexus taskviews.rs)")
+        menu.tap()
+        let save = app.buttons["Save this view…"].firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 4), "Views has no Save this view")
+        save.tap()
+        let field = app.alerts["Name this view"].textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 4), "no name box")
+        field.typeText(name)
+        app.alerts["Name this view"].buttons["Save"].tap()
+        sleep(1)
+        el("lens-All").tap()
+        sleep(1)
+        menu.tap()
+        let saved = app.buttons[name].firstMatch
+        XCTAssertTrue(saved.waitForExistence(timeout: 4), "the saved view isn't in Views")
+        shot("views-menu")
+        saved.tap()
+        sleep(1)
+        XCTAssertTrue(el("lens-Slipped").isSelected, "the view didn't bring Slipped back")
+        shot("views-applied")
+        menu.tap()
+        let forget = app.buttons["Forget"].firstMatch
+        XCTAssertTrue(forget.waitForExistence(timeout: 4), "no Forget")
+        forget.tap()
+        let gone = app.buttons[name].firstMatch
+        XCTAssertTrue(gone.waitForExistence(timeout: 4), "Forget doesn't list the view")
+        gone.tap()
+        sleep(1)
+        menu.tap()
+        XCTAssertFalse(app.buttons[name].firstMatch.waitForExistence(timeout: 2), "Forget left it in Views")
     }
 }
 
