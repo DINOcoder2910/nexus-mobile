@@ -212,6 +212,10 @@ struct BrowserPage: View {
     @State private var openFolders: Set<String> = []
     /// the pin folder a dragged folder is over
     @State private var folderDrop: String?
+    /// (Dec 17 2026, the polish pass) a pin being renamed (its hold menu's Rename…), the name typed, and the space chip a pin is over
+    @State private var renaming: WebLists.Bookmark?
+    @State private var newName = ""
+    @State private var spaceDrop: String?
     /// browser round 9: the laptop's open tabs and pages sent here (devices/<slug>.device), read when the folder changes
     @State private var away = AwayTabs()
     @State private var allAway = false
@@ -237,11 +241,10 @@ struct BrowserPage: View {
                 BrowserWeb(web: model.web)
                 if model.video != nil && !model.showStart { videoPane }
                 if model.showStart {
+                    // (Dec 17 2026, his "speed beats polish": no fade, the start page is there at once, as on the laptop)
                     start.background(Color(uiColor: .systemGroupedBackground))
-                        .transition(.opacity)
                 }
             }
-            .animation(.easeOut(duration: 0.12), value: model.showStart)
         }
         .navigationTitle("Browser")
         .navigationBarTitleDisplayMode(.inline)
@@ -267,6 +270,11 @@ struct BrowserPage: View {
         }
         .pdfPage($pdf)
         .task(id: "\(model.space ?? "")|\(store.snapshot.loadedAt)") { readTextbook() }
+        .alert("Rename the pin", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField("Name", text: $newName).accessibilityIdentifier("browser-pin-name")
+            Button("Cancel", role: .cancel) { renaming = nil }
+            Button("Rename") { renamePin() }.accessibilityIdentifier("browser-pin-rename-ok")
+        }
     }
 
     /// the space's coursebook chapters, read off the main thread
@@ -659,6 +667,13 @@ struct BrowserPage: View {
                         .background(on ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.1), in: Capsule())
                     }
                     .buttonStyle(.plain)
+                    // (Dec 17 2026, the laptop's pin dropped on a space's dot) a pinned site dragged onto another class's chip is pinned there
+                    .overlay(Capsule().stroke(Color.accentColor, lineWidth: spaceDrop == id ? 2 : 0))
+                    .dropDestination(for: String.self) { items, _ in
+                        guard !id.isEmpty, id != (model.space ?? ""), let u = items.compactMap(Self.draggedPin).first else { return false }
+                        movePin(u, to: id)
+                        return true
+                    } isTargeted: { on in spaceDrop = on ? id : (spaceDrop == id ? nil : spaceDrop) }
                     .accessibilityIdentifier("browser-space-" + (id.isEmpty ? "else" : id))
                     .accessibilityAddTraits(on ? .isSelected : [])
                 }
@@ -871,10 +886,43 @@ struct BrowserPage: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        // (Dec 16 2026, the laptop's × on a pin with no tab open) hold a pinned site to take it off the pins; Undo puts it back
+        .draggable(Self.pinDrag + b.url)
+        // (Dec 16 2026, the laptop's × on a pin with no tab open) hold a pinned site to take it off the pins; Undo puts it back.
+        // (Dec 17 2026, the polish pass: the laptop pin's right-click) also Copy link, Rename… and Move to another class's space
         .contextMenu {
+            Button { open(b.url) } label: { Label("Open", systemImage: "globe") }
+            Button { UIPasteboard.general.string = WebLists.cleanURL(b.url); store.toast = .init(message: "Link copied") } label: { Label("Copy link", systemImage: "link") }
+                .accessibilityIdentifier("browser-pin-copy")
+            Button { newName = b.name; renaming = b } label: { Label("Rename…", systemImage: "pencil") }
+                .accessibilityIdentifier("browser-pin-rename")
+            let others = spaces.filter { !$0.isEmpty && $0 != (model.space ?? "") && $0 != b.subject }
+            if !others.isEmpty && !b.subject.isEmpty {
+                Menu {
+                    ForEach(others, id: \.self) { sp in Button(name(sp)) { movePin(b.url, to: sp) } }
+                } label: { Label("Move to", systemImage: "arrow.right.square") }
+            }
+            Divider()
             Button(role: .destructive) { unpinTile(b) } label: { Label("Take off the pins", systemImage: "pin.slash") }
         }
+    }
+
+    static let pinDrag = "nexus-pin:"
+    static func draggedPin(_ s: String) -> String? { s.hasPrefix(pinDrag) ? String(s.dropFirst(pinDrag.count)) : nil }
+
+    /// a pin to another class's space (dropped on its chip, or its hold menu's Move to); Undo puts it back
+    private func movePin(_ url: String, to sp: String) {
+        let was = lists.bookmarks
+        guard let b = was.first(where: { $0.url == url }) else { return }
+        saveBookmarks(WebLists.pinned(was, url: url, title: b.title, subject: sp, now: nowMs), "Pinned to \(name(sp)) now")
+        guard store.snapshot.readOnlyReason == nil else { return }
+        store.toast?.action = NexusStore.ToastAction(label: "Undo", testId: "toast-undo-action") { saveBookmarks(was, "Back where it was") }
+    }
+
+    private func renamePin() {
+        guard let b = renaming else { return }
+        renaming = nil
+        let items = WebLists.renamed(lists.bookmarks, url: b.url, title: newName)
+        if items != lists.bookmarks { saveBookmarks(items, "Renamed") }
     }
 
     /// his place in a Read later page, on its bookmark line (quietly: no toast for a place)

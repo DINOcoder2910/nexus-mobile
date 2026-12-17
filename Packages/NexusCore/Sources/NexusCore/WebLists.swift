@@ -130,6 +130,13 @@ public enum WebLists {
         return v
     }
 
+    /// (Dec 17 2026, the laptop's pin Rename…: its webBookmarkEdit `title`) a bookmark's name changed; an empty name changes nothing
+    public static func renamed(_ items: [Bookmark], url: String, title: String) -> [Bookmark] {
+        let t = oneLine(title)
+        guard !t.isEmpty else { return items }
+        return items.map { b in var b = b; if b.url == url { b.title = t }; return b }
+    }
+
     public static func pinned(_ items: [Bookmark], url: String, title: String, subject: String, now: Int64) -> [Bookmark] {
         var v = toggled(items, url: url, title: title, on: true, now: now)
         if let i = v.firstIndex(where: { $0.url == url }) { v[i].subject = subject }
