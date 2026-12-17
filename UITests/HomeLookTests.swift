@@ -61,6 +61,8 @@ final class HomeLookTests: XCTestCase {
         XCTAssertTrue(linked.waitForExistence(timeout: 10), "the linked final isn't said on Home")
         XCTAssertFalse(app.descendants(matching: .any)["home-radar-mail|radar2|s1"].exists, "the final is asked although it is a task he has")
         XCTAssertTrue(app.buttons["home-radar-link-mail|radar1|s1"].firstMatch.exists, "no Link to on the worksheet")
+        // a step of the lab report he has: Add puts it inside that task (Dec 17)
+        XCTAssertTrue(app.descendants(matching: .any)["home-radar-under-mail|radar2|s2"].firstMatch.exists, "no Goes inside on the lab report's graphs")
         let add = app.buttons["home-radar-add-mail|radar1|s1"].firstMatch
         for _ in 0..<6 where !add.isHittable { app.swipeUp(); sleep(1) }
         for _ in 0..<6 where !add.isHittable { app.swipeDown(); sleep(1) }

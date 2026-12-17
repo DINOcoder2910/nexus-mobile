@@ -21,8 +21,10 @@ final class RadarModel {
             let also: [String] = (x["also"]?.array ?? []).compactMap { $0.string }
             // a task he has that may be this one: "Link to …" (a clear one is linked before it reaches the list)
             let maybe = x["fit"]?.string == "maybe" ? x["match"]?["title"]?.string : nil
+            // a step of a task he has (an essay prompt, Dec 17 2026): Add puts it inside that task
+            let under = x["fit"]?.string == "part" ? x["match"]?["title"]?.string : nil
             out.append(RadarCard.Item(id: id, from: x["from"]?.string ?? "", title: x["title"]?.string ?? "", due: x["due"]?.string ?? "",
-                                      time: x["time"]?.string, label: x["label"]?.string ?? "", why: x["why"]?.string ?? "", also: also, maybe: maybe))
+                                      time: x["time"]?.string, label: x["label"]?.string ?? "", why: x["why"]?.string ?? "", also: also, maybe: maybe, under: under))
         }
         return out
     }
@@ -72,7 +74,7 @@ final class RadarModel {
             let r = try SharedBackend.shared.call(add ? "radarAdd" : "radarDismiss", [("id", .string(item.id))], folder: store.folder)
             items = RadarModel.parse(r)
             if add { store.didWrite(listChanged: true) }
-            store.toast = .init(message: add ? "Added “\(item.title)” to your tasks" : "Let “\(item.title)” go")
+            store.toast = .init(message: add ? (item.under.map { "Added “\(item.title)” inside “\($0)”" } ?? "Added “\(item.title)” to your tasks") : "Let “\(item.title)” go")
         } catch {
             store.toast = .init(message: (error as? SharedBackend.Failure)?.description ?? error.localizedDescription)
         }
@@ -97,12 +99,14 @@ final class RadarModel {
         // one thing, one task: a mail naming the chemistry final he already has a starred task for, on its day (linked, not asked)
         let tasks = folder.appendingPathComponent("classes/chemistry-hl/tasks.yaml")
         if let text = try? String(contentsOf: tasks, encoding: .utf8), !text.contains("Chemistry HL final exam") {
-            try? (text.hasSuffix("\n") ? text : text + "\n").appending("  - id: smfx\n    title: Chemistry HL final exam\n    due: \(Days.add(today, 4))\n    key: true\n").write(to: tasks, atomically: true, encoding: .utf8)
+            // and a lab report the mail's graphs are a step of (Goes inside “Redox lab report” as a step, Dec 17)
+            try? (text.hasSuffix("\n") ? text : text + "\n").appending("  - id: smfx\n    title: Chemistry HL final exam\n    due: \(Days.add(today, 4))\n    key: true\n"
+                + "  - id: smlr\n    title: Redox lab report\n    due: \(Days.add(today, 6))\n").write(to: tasks, atomically: true, encoding: .utf8)
             // the open backend read the tasks before this write: tell it, or its matcher never sees the final (train 12 run 3)
             SharedBackend.shared.changed(["classes/chemistry-hl/tasks.yaml"])
         }
         let f = """
-        {"kind":"mail","key":"radar2","label":"Email · Chemistry HL","subject":"chemistry-hl","link":"https://mail.google.com/mail/#all/radar2","upto":1,"suggestions":[{"id":"s1","what":"task","title":"(S) Chem Paper 1 - Final Exam","due":"\(Days.add(today, 4))","time":null,"why":"the exam timetable"}]}
+        {"kind":"mail","key":"radar2","label":"Email · Chemistry HL","subject":"chemistry-hl","link":"https://mail.google.com/mail/#all/radar2","upto":1,"suggestions":[{"id":"s1","what":"task","title":"(S) Chem Paper 1 - Final Exam","due":"\(Days.add(today, 4))","time":null,"why":"the exam timetable"},{"id":"s2","what":"task","title":"Redox lab report graphs with error bars","due":"\(Days.add(today, 3))","time":null,"why":"graphs first"}]}
         """
         try? f.write(to: dir.appendingPathComponent("mail-radar2.json"), atomically: true, encoding: .utf8)
     }
@@ -116,6 +120,8 @@ struct RadarCard: View {
         var id: String; var from: String; var title: String; var due: String; var time: String?; var label: String; var why: String; var also: [String]
         /// the title of a task he has that may be this one (Link to)
         var maybe: String? = nil
+        /// the title of the task it is a step of: Add makes it that task's subtask (the laptop's To confirm "Goes inside …")
+        var under: String? = nil
     }
     struct Linked: Equatable { var title: String; var taskTitle: String; var change: String?; var from: String }
 
@@ -154,6 +160,10 @@ struct RadarCard: View {
                     Button { model.link(i, store) } label: { Label("Link to “\(m)”", systemImage: "link").lineLimit(1) }
                         .font(.nx(.caption, .semibold)).buttonStyle(.bordered).tint(Theme.accent)
                         .accessibilityIdentifier("home-radar-link-\(i.id)")
+                }
+                if let u = i.under {
+                    Label("Goes inside “\(u)” as a step", systemImage: "link").font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(2)
+                        .accessibilityIdentifier("home-radar-under-\(i.id)")
                 }
             }
             Spacer(minLength: 6)
