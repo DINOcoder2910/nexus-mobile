@@ -33,6 +33,13 @@ final class RecordingService: NSObject {
 
     private(set) var active: Active?
     private(set) var elapsed: Double = 0
+    /// The microphone's last few levels (0 to 1, newest last), drawn as the pill's live bars so you can see it's hearing
+    private(set) var levels: [Double] = Array(repeating: 0, count: RecordingService.bars)
+    /// Seconds the microphone has heard nothing at all: after a minute the pill goes grey and says so (RecordingChip.swift)
+    private(set) var quiet: Double = 0
+    static let bars = 7
+    /// below this (dB) the microphone hears nothing at all: a quiet room is well above it
+    static let silentDB: Float = -70
     /// What each recording being worked on is doing now ("Turning into words…"), by path.
     private(set) var working: [String: String] = [:]
     /// Why the last step failed, by path (shown on its page with Try again).
@@ -123,6 +130,8 @@ final class RecordingService: NSObject {
                     AVFormatIDKey: Int(kAudioFormatLinearPCM), AVSampleRateKey: 16_000, AVNumberOfChannelsKey: 1, AVLinearPCMBitDepthKey: 16,
                     AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false,
                 ])
+                // the pill's live level and its "no sound" warning (the recording chip, Dec 15)
+                r.isMeteringEnabled = true
                 guard r.record() else { throw RecError("the microphone didn't start") }
                 recorder = r
                 watchInterruptions()
@@ -490,7 +499,8 @@ final class RecordingService: NSObject {
     func addNote(_ text: String, task: Bool = false) {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let a = active, !t.isEmpty else { return }
-        notes.append(.init(at: (elapsed * 10).rounded() / 10, text: t, task: task))
+        // stamped to the second it was typed (the recording chip, as the laptop's)
+        notes.append(.init(at: elapsed.rounded(.down), text: t, task: task))
         try? FolderAccess.write(root.appendingPathComponent(a.path + "/" + Recordings.notesFile), Recordings.notesMarkdown(notes, kind: a.meta.kind))
         store.didWrite(touched: [a.path])
     }
@@ -634,11 +644,29 @@ final class RecordingService: NSObject {
         }
     }
 
+    /// one look at the microphone (every half second): the level for the bars, and how long it has heard nothing.
+    /// A film has no level here (the camera's own session records), nor does the demo's stand-in (a made-up level for its pictures).
+    private func meter() {
+        var db: Float
+        if let r = recorder {
+            r.updateMeters()
+            db = r.averagePower(forChannel: 0)
+        } else if RecordingDemo.on {
+            db = RecordingDemo.silent ? -160 : Float(-30 + 18 * sin(elapsed * 2.3) * cos(elapsed * 0.9))
+        } else { return }
+        let v = Double(max(0, min(1, pow(10, db / 40))))
+        levels = Array((levels + [v]).suffix(Self.bars))
+        quiet = db < Self.silentDB ? quiet + 0.5 : 0
+    }
+
     private func startTicking() {
+        levels = Array(repeating: 0, count: Self.bars)
+        quiet = RecordingDemo.on && RecordingDemo.silent ? 75 : 0
         tick = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 guard let self, let a = self.active else { return }
                 self.elapsed = self.recorder?.currentTime ?? Date().timeIntervalSince(a.began)
+                self.meter()
             }
         }
     }

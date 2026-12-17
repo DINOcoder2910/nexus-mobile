@@ -1,4 +1,4 @@
-// covers: Sources/Study/{BankLibrary,BankQuestionView,BankView,BankFilterSheet,BankQuestionCard,BookletPane,StudyPage}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap}.swift, NC/{SharedBackend,Booklets,Paper}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
+// covers: Sources/Study/{BankLibrary,BankQuestionView,BankView,BankFilterSheet,BankAllFilters,BankQuestionCard,BookletPane,StudyPage}.swift, Sources/Boards/BoardController+{Question,Booklet,Snap}.swift, NC/{SharedBackend,Booklets,Paper,PdfSpan}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
 import XCTest
 
 /// The question bank on the iPhone (Nov 23 2026): the same as BankTests on the iPad, laid out for the phone (the markscheme in a sheet,
@@ -69,7 +69,7 @@ final class BankPhoneTests: XCTestCase {
         if !e.waitForExistence(timeout: 8) { e = app.buttons[id].firstMatch }
         // a list only keeps the rows on screen: a row that is gone may be above (the page is still scrolled down), so look up first, then down
         // (Go, where Study is a tile, is a scroll view, not a list)
-        var list: XCUIElement { app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.scrollViews.firstMatch }
+        var list: XCUIElement { app.collectionViews.firstMatch.exists ? app.collectionViews.firstMatch : app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch }
         var tries = 0
         // with every markscheme shown the list is long and Hide markschemes is at its top: a tap on the status bar scrolls
         // the list to its top first, then up to 12 fast swipes (8 weren't always enough, Dec 4)
@@ -123,6 +123,16 @@ final class BankPhoneTests: XCTestCase {
         XCTAssertTrue(el("bank-f-mark").label.contains("Not"), "the Marked pill doesn't say Not marked yet: \(el("bank-f-mark").label)")
         XCTAssertTrue(el("bank-f-added").exists, "no Added pill on the iPhone")
         shot("phone-bank-filtered")
+        // All filters (Dec 14): every filter in one sheet, each opening down (the iPhone shows them one under another)
+        tap("bank-f-all", "no All filters on the iPhone")
+        XCTAssertTrue(el("bank-fm-show").waitForExistence(timeout: 5), "All filters has no Show button")
+        shot("phone-bank-all-filters")
+        // (pressed straight: `tap` scrolls the list behind until the element sits below the top bar, and those swipes can pull the
+        // sheet down; Done lives in the sheet's own bar)
+        let fmDone = el("bank-fm-done")
+        XCTAssertTrue(fmDone.waitForExistence(timeout: 8), "All filters has no Done")
+        fmDone.tap()
+        sleep(1)
         tap("bank-f-clear", "no Clear beside the questions' filters")
         sleep(1)
 

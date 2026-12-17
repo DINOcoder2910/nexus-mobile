@@ -171,6 +171,19 @@ final class DeviceLinkService {
         return said(laptop().map { "Sent to your \($0.device)" } ?? Self.noLaptop)
     }
 
+    /// (Dec 15 2026) Close a tab open on the laptop: it closes there in a second or two while both are online (its devicesPoll
+    /// reads this file only when it changed, so nothing new runs on either side until he taps).
+    @discardableResult
+    func closeLaptopTab(url: String) async -> String {
+        guard let lap = laptop() else { return said(Self.noLaptop) }
+        let rel = DeviceLink.filePath(me)
+        let old = (try? Data(contentsOf: store.folder.appendingPathComponent(rel))).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
+        guard let close = DeviceLink.close(old?["close"], url: url, to: lap.device) else { return said("Only a web page can be closed from here.") }
+        guard write({ $0["close"] = close }) else { return note ?? "" }
+        await AppServices.sync.backgroundCycle(store)
+        return said("Closed on your \(lap.device)")
+    }
+
     /// Pages other devices sent here in the last three days, the newest first ("Sent from your …").
     func sentHere() -> [(from: DeviceInfo, send: DeviceSend)] { DeviceLink.sentHere(DeviceLink.all(store.folder), me: me) }
 

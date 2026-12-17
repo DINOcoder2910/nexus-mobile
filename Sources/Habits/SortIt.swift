@@ -67,9 +67,18 @@ enum SortIt {
         return plan.setting("items", .array(items))
     }
 
+    /// The Claude field's words and what "it" and "here" are, as captureApply words them (nexus sortit.rs)
+    static func askLine(_ ask: String, _ done: [JSONValue]) -> String {
+        let made: [String] = done.filter { ["task", "idea"].contains($0["kind"]?.string ?? "") }.map {
+            "the \($0["kind"]?.string ?? "") “\($0["title"]?.string ?? "")” (id \($0["id"]?.string ?? ""), in \($0["where"]?.string ?? ""))"
+        }
+        return made.isEmpty ? ask : "\(ask)\n(“It” and “here” mean what the same capture just made: \(made.joined(separator: "; ")).)"
+    }
+
     /// File a plan (the backend's captureApply) and say what came of it.
-    static func apply(id: String?, plan: String, folder: URL, recording: String?, photos: [JSONValue] = []) async throws -> Outcome {
+    static func apply(id: String?, plan: String, folder: URL, recording: String?, photos: [JSONValue] = [], ask: String = "") async throws -> Outcome {
         var a: [(String, JSONValue)] = [("plan", .string(plan))]
+        if !ask.isEmpty { a.append(("ask", .string(ask))) }
         if let id { a.append(("id", .string(id))) }
         if let recording { a.append(("recording", .string(recording))) }
         if !photos.isEmpty { a.append(("photos", .array(photos))) }
@@ -113,7 +122,8 @@ enum SortIt {
     /// many seconds Claude gets (Siri's Add to Nexus can't wait three minutes). `demo`: the UI check's plan (-NexusClaudeDemo).
     /// `more`: the photos after the first (a paper's pages): Claude sees the first and knows how many came; they go with it only to
     /// the question bank (papers from photos), so the caller keeps them elsewhere otherwise.
-    static func run(words: String, photo: UIImage?, more: [UIImage] = [], voice: Bool, folder: URL, recording: String? = nil, wait: Int = 180, demo: String? = nil) async -> Outcome {
+    /// `ask`: the Capture box's Claude field, his words for Claude about what this capture makes (never sorted; captureApply `ask`)
+    static func run(words: String, photo: UIImage?, more: [UIImage] = [], voice: Bool, folder: URL, recording: String? = nil, wait: Int = 180, demo: String? = nil, ask: String = "") async -> Outcome {
         var out = Outcome()
         var keep: [(String, JSONValue)] = [("from", .string(Device.isPhone ? "iphone" : "ipad"))]
         if !words.isEmpty { keep.append(("text", .string(words))) }
@@ -137,7 +147,7 @@ enum SortIt {
             let plan: String
             if ClaudeDemo.active, let demo { plan = demo } else { plan = try await Self.plan(id: id, words: words, folder: folder, recording: recording, more: more.count, wait: wait) }
             let photos: [JSONValue] = more.compactMap { jpeg($0) }.map { .object([("name", .string("Photo")), ("data", .string($0.base64EncodedString()))]) }
-            out = try await apply(id: id, plan: plan, folder: folder, recording: recording, photos: photos)
+            out = try await apply(id: id, plan: plan, folder: folder, recording: recording, photos: photos, ask: ask)
             if out.filed.isEmpty { out.filed = [keptLine] }
         } catch {
             out.filed = [keptLine]

@@ -4,7 +4,7 @@ import NexusCore
 /// Notes while recording (RecordingService `notes`): a line typed at any moment of a class or a meeting, from the pill, the
 /// recording card or a board's bar. A note can be a task (Claude makes it a task when it prepares the recording). They are kept
 /// beside the recording as they are typed (notes.md) and in live.json at Stop, as the laptop keeps them, and Claude reads them
-/// with the words.
+/// with the words. The moments marked with Mark are listed above them (the recording chip, Dec 15).
 struct RecordingNotesSheet: View {
     @State private var rec = RecordingService.shared
     @State private var text = ""
@@ -15,12 +15,22 @@ struct RecordingNotesSheet: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                if rec.notes.isEmpty {
+                if rec.notes.isEmpty && marks.isEmpty {
                     ContentUnavailableView("Nothing written yet", systemImage: "square.and.pencil",
                                            description: Text("Type what you want to remember, ask or do. Each note keeps its moment in the recording, and Claude reads them with the words."))
                         .frame(maxHeight: .infinity)
                 } else {
                     List {
+                        // the moments marked with Mark (the pill, the card), above the notes
+                        ForEach(marks, id: \.at) { p in
+                            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                                Text(Recordings.clock(p.at)).font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 52, alignment: .leading)
+                                Image(systemName: "flag.fill").foregroundStyle(.orange)
+                                Text("Marked").foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("rec-note-mark")
+                        }
                         ForEach(rec.notes) { n in
                             HStack(alignment: .firstTextBaseline, spacing: 10) {
                                 Text(Recordings.clock(n.at)).font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 52, alignment: .leading)
@@ -66,6 +76,9 @@ struct RecordingNotesSheet: View {
         }
         .presentationDetents([.medium, .large])
     }
+
+    /// the moments you marked in this recording (Mark, the bar's Important)
+    private var marks: [Recordings.Pin] { (rec.active?.meta.pins ?? []).filter { $0.by == "you" } }
 
     private var title: String {
         guard let a = rec.active else { return "Notes" }

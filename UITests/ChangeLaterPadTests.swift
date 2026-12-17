@@ -42,7 +42,7 @@ final class ChangeLaterPadTests: XCTestCase {
     func reach(_ e: XCUIElement, _ why: String) {
         XCTAssertTrue(e.waitForExistence(timeout: 8), why)
         let panels = app.scrollViews.containing(.any, identifier: "panel-title").allElementsBoundByIndex
-        let panel = panels.last ?? app.scrollViews.firstMatch
+        let panel = panels.last ?? app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch
         var swipes = 0
         while !(e.isHittable && e.frame.maxY < app.frame.height * 0.8) && swipes < 8 { panel.swipeUp(velocity: .slow); sleep(1); swipes += 1 }
         XCTAssertTrue(e.isHittable, why)

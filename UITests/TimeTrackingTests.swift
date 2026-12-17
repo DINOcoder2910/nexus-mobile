@@ -64,7 +64,7 @@ class TimeTrackingTests: XCTestCase {
         if lab.waitForExistence(timeout: 5) {
             // the iPhone's first row can sit under the tab bar and the timer pill: bring it up into the clear first
             var up = 0
-            while lab.frame.maxY > app.frame.height * 0.7 && up < 4 { app.scrollViews.firstMatch.swipeUp(velocity: .slow); sleep(1); up += 1 }
+            while lab.frame.maxY > app.frame.height * 0.7 && up < 4 { app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch.swipeUp(velocity: .slow); sleep(1); up += 1 }
             lab.press(forDuration: 1.2)
             sleep(1)
             XCTAssertTrue(app.buttons["Start timer"].firstMatch.waitForExistence(timeout: 5), "no Start timer in the menu")
@@ -118,7 +118,21 @@ class TimeTrackingTests: XCTestCase {
             session.tap()
             sleep(1)
             shot("time-6-session")
+            if app.buttons["Cancel"].firstMatch.exists { app.buttons["Cancel"].firstMatch.tap(); sleep(1) }
         }
+
+        // Resume on a session of the day: the Redox worksheet (stopped when Q1–5 started) is timed again, a new session on it;
+        // Resume leaves the sessions of what now runs and comes onto Q1–5's
+        let resume = app.buttons["Resume Redox worksheet"].firstMatch
+        var down = 0
+        while !(resume.exists && resume.isHittable) && down < 5 { app.swipeUp(velocity: .slow); sleep(1); down += 1 }
+        XCTAssertTrue(resume.isHittable, "no Resume on the stopped Redox session")
+        shot("time-7-resume")
+        if resume.isHittable { resume.tap() }
+        sleep(2)
+        XCTAssertFalse(app.buttons["Resume Redox worksheet"].firstMatch.exists, "Resume still offered on what now runs")
+        XCTAssertTrue(app.buttons["Resume Q1–5"].firstMatch.waitForExistence(timeout: 5), "Q1–5 stopped, so it can be resumed")
+        shot("time-8-resumed")
     }
 
     /// A focus: the running timer made a 25-minute focus (a countdown), the Focus setup page, then Stop and what was done.

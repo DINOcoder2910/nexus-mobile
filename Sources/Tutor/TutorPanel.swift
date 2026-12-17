@@ -13,7 +13,6 @@ import NexusCore
 /// The tutor's own blue, the same in light and dark (white words sit on it).
 enum TutorStyle {
     static let brand = Color(red: 0.231, green: 0.357, blue: 0.859)
-    static let brand2 = Color(red: 0.42, green: 0.33, blue: 0.90)
     static let turn = Color.blue
 }
 
@@ -608,7 +607,7 @@ struct TutorAvatar: View {
 
     var body: some View {
         ZStack {
-            Circle().fill(LinearGradient(colors: [TutorStyle.brand, TutorStyle.brand2], startPoint: .topLeading, endPoint: .bottomTrailing))
+            Circle().fill(TutorStyle.brand)
             Image(systemName: "graduationcap.fill").font(.system(size: size * 0.44, weight: .semibold)).foregroundStyle(.white)
         }
         .frame(width: size, height: size)

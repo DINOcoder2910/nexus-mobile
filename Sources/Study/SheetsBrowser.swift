@@ -324,7 +324,9 @@ struct SheetRow: View {
         sheet.files.first { $0.role == "paper" && $0.path.lowercased().hasSuffix(".pdf") }?.path
     }
 
+    /// The sheet opened: its paper on its board (every paper is a board, Dec 14 2026), else its first file.
     private func openFirst() {
+        if let paper = paperPDF, store.madeBoard(pdf: paper) != nil || store.snapshot.readOnlyReason == nil { store.writeOn(pdf: paper); return }
         guard let f = sheet.files.first(where: { $0.role == "paper" }) ?? sheet.files.first else { return }
         open(root.appendingPathComponent(f.path))
     }

@@ -1,4 +1,4 @@
-// covers: Sources/Search/GoAnywhereSheet.swift, Sources/Claude/ClaudeChatView.swift, NC/LaptopChats.swift, Sources/Search/BoardSearchView.swift, Sources/Shell/Sidebar.swift, Sources/Calendar/CalendarView.swift, Sources/Common/CaptureSheet.swift, Sources/Shortcuts/ShortcutRegistry.swift, Sources/Common/SayItSheet.swift, Sources/Study/ExamsView.swift, Sources/Time/TimeViews.swift, Sources/Screens/YourDay.swift, NC/{GoAnywhere,SayIt,SearchTypes}.swift
+// covers: Sources/Search/GoAnywhereSheet.swift, Sources/Claude/ClaudeChatView.swift, NC/LaptopChats.swift, Sources/Search/BoardSearchView.swift, Sources/Shell/Sidebar.swift, Sources/Calendar/CalendarView.swift, Sources/Common/CaptureSheet.swift, Sources/Shortcuts/ShortcutRegistry.swift, Sources/Common/SayItSheet.swift, Sources/Study/ExamsView.swift, Sources/Time/TimeViews.swift, Sources/Screens/YourDay.swift, NC/{GoAnywhere,SayIt,SearchTypes,LensCards}.swift
 import XCTest
 import UIKit
 
@@ -178,6 +178,8 @@ extension GoAnywherePadTests {
         sleep(1)
         XCTAssertTrue(app.buttons["go-fx-task"].firstMatch.waitForExistence(timeout: 5), "no Add the task in Capture")
         XCTAssertTrue(app.buttons["go-fx-idea"].firstMatch.exists, "no Add to Ideas in Capture")
+        // (Dec 15) the line's day and length lit under the field as it is typed, the capture box's reading
+        XCTAssertTrue(app.descendants(matching: .any)["go-lit"].firstMatch.waitForExistence(timeout: 5), "the line's day and length aren't lit")
         shot("fx-capture")
         pick("go-fx-task", "Add the task")
 
@@ -203,6 +205,30 @@ extension GoAnywherePadTests {
         XCTAssertTrue(field.exists, "the box closed after a tick")
         XCTAssertEqual(app.buttons.matching(identifier: "go-fx-tick").count, n - 1, "the ticked task is still on the list")
         shot("fx-today-ticked")
+
+        // Capture's Claude chip (Dec 15, as the laptop's Alt+Space): "claude" at the end of the line, then its chip (Tab with a
+        // keyboard). Only its words go to Claude, after the task the line makes; nothing is sent here (tests never call Claude)
+        app.buttons["go-feature"].firstMatch.tap() // out of Today
+        sleep(1)
+        into("capture")
+        field.typeText("physics summie tomorrow claude")
+        let offer = app.buttons["go-claude-tab"].firstMatch
+        XCTAssertTrue(offer.waitForExistence(timeout: 5), "no Claude chip offered after “claude”")
+        offer.tap()
+        let words = app.textFields["go-claude-field"].firstMatch
+        XCTAssertTrue(words.waitForExistence(timeout: 5), "no field for Claude's words")
+        XCTAssertEqual(field.value as? String, "physics summie tomorrow", "the word claude stayed in the line")
+        words.tap()
+        words.typeText("add a subtask check doppler effect with Khan Academy links")
+        sleep(1)
+        let task = app.buttons["go-fx-task"].firstMatch
+        XCTAssertTrue(task.waitForExistence(timeout: 5) && task.label.contains("then Claude"), "the task row doesn't say Claude comes after: " + task.label)
+        XCTAssertTrue(app.descendants(matching: .any)["go-lit"].firstMatch.exists, "the line isn't lit with the chip")
+        shot("fx-capture-claude")
+        XCTAssertTrue(app.buttons["go-claude-chip"].firstMatch.exists, "no Claude chip")
+        app.buttons["go-claude-chip"].firstMatch.tap()
+        // waitForNonExistence: waitForExistence answers at once while the field is still fading out (train 16+17 run 3)
+        XCTAssertTrue(words.waitForNonExistence(timeout: 5), "a tap on the chip doesn't take it off")
     }
 }
 
@@ -262,6 +288,20 @@ extension GoAnywherePadTests {
         let hit = app.buttons["go-file"].firstMatch
         XCTAssertTrue(hit.waitForExistence(timeout: 10), "the box didn't find the words inside Physics HL's notes")
         shot("found-inside")
+    }
+
+    /// Lens's iPad half (Dec 15 2026): the flashcards that say the words (the shared backend's `lens`), here the sample Chemistry
+    /// HL deck's "hydrofluoric acid, HF" card, under Flashcards; a pick opens the subject's Study page.
+    func testLensFlashcards() {
+        open("hydrofluoric")
+        let card = app.buttons["go-fc-acids-hf"].firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 10), "no Flashcards row for the sample deck's HF card (a core without `lens`?)")
+        let named = phone ? "phone-lens-go-cards" : "lens-go-cards"
+        print("UISTEP \(Date().timeIntervalSince1970) \(named)")
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.name = named
+        a.lifetime = .keepAlways
+        add(a)
     }
 
     /// A weekly goal set on the iPad: Time › Weekly goals › Chemistry HL › 5 h shows that subject as 0m / 5h this week.

@@ -297,8 +297,12 @@
       "label": "Spanish Prompt"
      },
      {
-      "to": "page/PracticePaperSheet",
-      "label": "Practice Paper"
+      "to": "page/BankAllFilters",
+      "label": "Bank All Filters"
+     },
+     {
+      "to": "page/TestMakerView",
+      "label": "Test Maker"
      },
      {
       "to": "screen/bankQuestion",
@@ -463,8 +467,12 @@
       "label": "Spanish Prompt"
      },
      {
-      "to": "page/PracticePaperSheet",
-      "label": "Practice Paper"
+      "to": "page/BankAllFilters",
+      "label": "Bank All Filters"
+     },
+     {
+      "to": "page/TestMakerView",
+      "label": "Test Maker"
      },
      {
       "to": "screen/bankQuestion",
@@ -742,8 +750,12 @@
       "label": "Spanish Prompt"
      },
      {
-      "to": "page/PracticePaperSheet",
-      "label": "Practice Paper"
+      "to": "page/BankAllFilters",
+      "label": "Bank All Filters"
+     },
+     {
+      "to": "page/TestMakerView",
+      "label": "Test Maker"
      },
      {
       "to": "screen/bankQuestion",
@@ -940,6 +952,12 @@
      "Files"
     ],
     "presses": 1,
+    "links": [
+     {
+      "to": "page/ZipView",
+      "label": "Zip"
+     }
+    ],
     "from": [
      "screen/subject"
     ],
@@ -1305,6 +1323,10 @@
       "label": "Files"
      },
      {
+      "to": "page/ZipView",
+      "label": "Zip"
+     },
+     {
       "to": "screen/library",
       "label": "Research library"
      },
@@ -1421,8 +1443,12 @@
       "label": "Spanish Prompt"
      },
      {
-      "to": "page/PracticePaperSheet",
-      "label": "Practice Paper"
+      "to": "page/BankAllFilters",
+      "label": "Bank All Filters"
+     },
+     {
+      "to": "page/TestMakerView",
+      "label": "Test Maker"
      },
      {
       "to": "screen/bankQuestion",
@@ -1603,8 +1629,12 @@
       "label": "Spanish Prompt"
      },
      {
-      "to": "page/PracticePaperSheet",
-      "label": "Practice Paper"
+      "to": "page/BankAllFilters",
+      "label": "Bank All Filters"
+     },
+     {
+      "to": "page/TestMakerView",
+      "label": "Test Maker"
      },
      {
       "to": "screen/bankQuestion",
@@ -1644,7 +1674,8 @@
     ],
     "files": [
      "Sources/Study/StudyPage.swift"
-    ]
+    ],
+    "goAnywhere": true
    },
    {
     "id": "screen/oralPage",
@@ -1806,6 +1837,7 @@
     "from": [
      "page/MistakesGo",
      "page/MistakesView",
+     "page/MistakesWalk",
      "page/Physics1BView",
      "page/RecordingPage",
      "screen/bank",
@@ -1832,12 +1864,24 @@
     "viaLink": true,
     "links": [
      {
+      "to": "page/MathsPrepHome",
+      "label": "Maths Prep Home"
+     },
+     {
       "to": "screen/bankQuestion",
       "label": "Bank Question"
      },
      {
-      "to": "page/PracticePaperSheet",
-      "label": "Practice Paper"
+      "to": "page/MathsPrepPaperView",
+      "label": "Maths Prep Paper"
+     },
+     {
+      "to": "page/BankAllFilters",
+      "label": "Bank All Filters"
+     },
+     {
+      "to": "page/TestMakerView",
+      "label": "Test Maker"
      },
      {
       "to": "screen/bankQuestion",
@@ -2560,6 +2604,7 @@
     "viaLink": true,
     "from": [
      "page/MathsPrepHome",
+     "screen/bank",
      "screen/inbox",
      "screen/study",
      "screen/studyPage",
@@ -2924,11 +2969,16 @@
      {
       "to": "page/MathsDrillView",
       "label": "Maths Drill"
+     },
+     {
+      "to": "page/TestMakerView",
+      "label": "Test Maker"
      }
     ],
     "from": [
      "page/CramView",
      "page/StudyBlockView",
+     "screen/bank",
      "screen/inbox",
      "screen/study",
      "screen/studyPage",
@@ -3283,13 +3333,13 @@
     ]
    },
    {
-    "id": "page/PracticePaperSheet",
-    "label": "Practice Paper (over Inbox)",
+    "id": "page/BankAllFilters",
+    "label": "Bank All Filters (over Inbox)",
     "group": "Opened over a page",
     "how": [
      "Sidebar",
      "Inbox",
-     "Practice Paper"
+     "Bank All Filters"
     ],
     "presses": 2,
     "viaLink": true,
@@ -3302,7 +3352,37 @@
      "screen/workstream"
     ],
     "files": [
-     "Sources/Study/PracticePaperSheet.swift"
+     "Sources/Study/BankAllFilters.swift"
+    ]
+   },
+   {
+    "id": "page/TestMakerView",
+    "label": "Test Maker (over Inbox)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Inbox",
+     "Test Maker"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/PracticePaperSheet",
+      "label": "Practice Paper"
+     }
+    ],
+    "from": [
+     "page/MathsPrepHome",
+     "screen/bank",
+     "screen/inbox",
+     "screen/study",
+     "screen/studyPage",
+     "screen/subject",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Study/Tests/TestMakerView.swift"
     ]
    },
    {
@@ -3686,6 +3766,25 @@
     ],
     "files": [
      "Sources/Screens/GuideView.swift"
+    ]
+   },
+   {
+    "id": "page/ZipView",
+    "label": "Zip (over Files)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar foot",
+     "Files",
+     "Zip"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/files",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Screens/ZipView.swift"
     ]
    },
    {
@@ -4778,6 +4877,12 @@
     ],
     "presses": 3,
     "viaLink": true,
+    "links": [
+     {
+      "to": "screen/bankQuestion",
+      "label": "Bank Question"
+     }
+    ],
     "from": [
      "page/MistakesGo",
      "page/MistakesView"
@@ -4850,6 +4955,25 @@
     ],
     "files": [
      "Sources/Spanish/SpanishChatView.swift"
+    ]
+   },
+   {
+    "id": "page/PracticePaperSheet",
+    "label": "Practice Paper (over Test Maker (over Inbox))",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Inbox",
+     "Test Maker",
+     "Practice Paper"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/TestMakerView"
+    ],
+    "files": [
+     "Sources/Study/PracticePaperSheet.swift"
     ]
    },
    {
@@ -5240,8 +5364,12 @@
       "label": "Spanish Prompt"
      },
      {
-      "to": "page/PracticePaperSheet",
-      "label": "Practice Paper"
+      "to": "page/BankAllFilters",
+      "label": "Bank All Filters"
+     },
+     {
+      "to": "page/TestMakerView",
+      "label": "Test Maker"
      },
      {
       "to": "screen/bankQuestion",
@@ -5407,8 +5535,12 @@
       "label": "Spanish Prompt"
      },
      {
-      "to": "page/PracticePaperSheet",
-      "label": "Practice Paper"
+      "to": "page/BankAllFilters",
+      "label": "Bank All Filters"
+     },
+     {
+      "to": "page/TestMakerView",
+      "label": "Test Maker"
      },
      {
       "to": "screen/bankQuestion",
@@ -5691,8 +5823,12 @@
       "label": "Spanish Prompt"
      },
      {
-      "to": "page/PracticePaperSheet",
-      "label": "Practice Paper"
+      "to": "page/BankAllFilters",
+      "label": "Bank All Filters"
+     },
+     {
+      "to": "page/TestMakerView",
+      "label": "Test Maker"
      },
      {
       "to": "screen/bankQuestion",
@@ -5894,6 +6030,12 @@
      "Files"
     ],
     "presses": 2,
+    "links": [
+     {
+      "to": "page/ZipView",
+      "label": "Zip"
+     }
+    ],
     "from": [
      "screen/subject"
     ],
@@ -6270,6 +6412,10 @@
       "label": "Files"
      },
      {
+      "to": "page/ZipView",
+      "label": "Zip"
+     },
+     {
       "to": "screen/library",
       "label": "Research library"
      },
@@ -6386,8 +6532,12 @@
       "label": "Spanish Prompt"
      },
      {
-      "to": "page/PracticePaperSheet",
-      "label": "Practice Paper"
+      "to": "page/BankAllFilters",
+      "label": "Bank All Filters"
+     },
+     {
+      "to": "page/TestMakerView",
+      "label": "Test Maker"
      },
      {
       "to": "screen/bankQuestion",
@@ -6568,8 +6718,12 @@
       "label": "Spanish Prompt"
      },
      {
-      "to": "page/PracticePaperSheet",
-      "label": "Practice Paper"
+      "to": "page/BankAllFilters",
+      "label": "Bank All Filters"
+     },
+     {
+      "to": "page/TestMakerView",
+      "label": "Test Maker"
      },
      {
       "to": "screen/bankQuestion",
@@ -6609,7 +6763,8 @@
     ],
     "files": [
      "Sources/Study/StudyPage.swift"
-    ]
+    ],
+    "goAnywhere": true
    },
    {
     "id": "screen/oralPage",
@@ -6771,6 +6926,7 @@
     "from": [
      "page/MistakesGo",
      "page/MistakesView",
+     "page/MistakesWalk",
      "page/Physics1BView",
      "page/RecordingPage",
      "screen/bank",
@@ -6797,12 +6953,24 @@
     "viaLink": true,
     "links": [
      {
+      "to": "page/MathsPrepHome",
+      "label": "Maths Prep Home"
+     },
+     {
       "to": "screen/bankQuestion",
       "label": "Bank Question"
      },
      {
-      "to": "page/PracticePaperSheet",
-      "label": "Practice Paper"
+      "to": "page/MathsPrepPaperView",
+      "label": "Maths Prep Paper"
+     },
+     {
+      "to": "page/BankAllFilters",
+      "label": "Bank All Filters"
+     },
+     {
+      "to": "page/TestMakerView",
+      "label": "Test Maker"
      },
      {
       "to": "screen/bankQuestion",
@@ -7528,6 +7696,7 @@
     "viaLink": true,
     "from": [
      "page/MathsPrepHome",
+     "screen/bank",
      "screen/inbox",
      "screen/study",
      "screen/studyPage",
@@ -7892,11 +8061,16 @@
      {
       "to": "page/MathsDrillView",
       "label": "Maths Drill"
+     },
+     {
+      "to": "page/TestMakerView",
+      "label": "Test Maker"
      }
     ],
     "from": [
      "page/CramView",
      "page/StudyBlockView",
+     "screen/bank",
      "screen/inbox",
      "screen/study",
      "screen/studyPage",
@@ -8251,13 +8425,13 @@
     ]
    },
    {
-    "id": "page/PracticePaperSheet",
-    "label": "Practice Paper (over Inbox)",
+    "id": "page/BankAllFilters",
+    "label": "Bank All Filters (over Inbox)",
     "group": "Opened over a page",
     "how": [
      "Tab bar",
      "Study",
-     "Practice Paper"
+     "Bank All Filters"
     ],
     "presses": 2,
     "viaLink": true,
@@ -8270,7 +8444,37 @@
      "screen/workstream"
     ],
     "files": [
-     "Sources/Study/PracticePaperSheet.swift"
+     "Sources/Study/BankAllFilters.swift"
+    ]
+   },
+   {
+    "id": "page/TestMakerView",
+    "label": "Test Maker (over Inbox)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Test Maker"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/PracticePaperSheet",
+      "label": "Practice Paper"
+     }
+    ],
+    "from": [
+     "page/MathsPrepHome",
+     "screen/bank",
+     "screen/inbox",
+     "screen/study",
+     "screen/studyPage",
+     "screen/subject",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Study/Tests/TestMakerView.swift"
     ]
    },
    {
@@ -8671,6 +8875,26 @@
     ],
     "files": [
      "Sources/Screens/GuideView.swift"
+    ]
+   },
+   {
+    "id": "page/ZipView",
+    "label": "Zip (over Files)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Files",
+     "Zip"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/files",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Screens/ZipView.swift"
     ]
    },
    {
@@ -9789,6 +10013,12 @@
     ],
     "presses": 3,
     "viaLink": true,
+    "links": [
+     {
+      "to": "screen/bankQuestion",
+      "label": "Bank Question"
+     }
+    ],
     "from": [
      "page/MistakesGo",
      "page/MistakesView"
@@ -9861,6 +10091,25 @@
     ],
     "files": [
      "Sources/Spanish/SpanishChatView.swift"
+    ]
+   },
+   {
+    "id": "page/PracticePaperSheet",
+    "label": "Practice Paper (over Test Maker (over Inbox))",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Test Maker",
+     "Practice Paper"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/TestMakerView"
+    ],
+    "files": [
+     "Sources/Study/PracticePaperSheet.swift"
     ]
    },
    {

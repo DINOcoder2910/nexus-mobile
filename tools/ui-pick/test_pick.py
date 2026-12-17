@@ -108,7 +108,8 @@ class TheRules(unittest.TestCase):
         text = pick.read(os.path.join(ROOT, 'Sources/Common/TestHooks.swift'))
         blocks = {name: (s, e) for s, e, name in pick.hook_blocks(text)}
         s, e = blocks['questionBank']
-        self.assertEqual(pick.hook_args_for_lines(text, [e - 2]), {'-NexusTestBank'})
+        # the bank's set-up names more than one argument since Dec 15 (-NexusTestBankSpace): a line in it runs the tests of them all
+        self.assertIn('-NexusTestBank', pick.hook_args_for_lines(text, [e - 2]))
         line = next(n for n, l in enumerate(text.split('\n'), 1) if '"-NexusTestDrop"' in l and n < blocks['run'][1])
         self.assertEqual(pick.hook_args_for_lines(text, [line]), {'-NexusTestDrop'})
         # a line of the launch dispatcher that names no argument could change any set-up

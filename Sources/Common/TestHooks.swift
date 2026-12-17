@@ -7,6 +7,11 @@ enum TestHooks {
     /// `-NexusTestPdfBoard`: sample data, then a notebook "PDF zoom" with a board made from a 3-page PDF of fine print, opened
     /// (UITests/PdfZoomTests: zoomed-in pages must stay drawn).
     static func run(_ store: NexusStore) {
+        // `-NexusTestLivePaper`: a paper's clock running (as Sit it sets it), 45 minutes left (LiveActivityPhoneTests.testLivePaper)
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestLivePaper") {
+            LiveActivities.paper = .init(key: "test", name: "Chemistry paper 2", end: Date().addingTimeInterval(45 * 60))
+            LiveActivities.refresh()
+        }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestShareIn") { WindowRouter.shared.shareIn = shareInSample() }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoBankCheck") { noBankCheck(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestInboxSlip") { inboxSlip(store) }
@@ -38,6 +43,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBrowser") { browserFiles(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestLongPdf") { longPdf(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestLibrary") { library(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestSnip") { snip(store); return }
         guard ProcessInfo.processInfo.arguments.contains("-NexusTestPdfBoard") else { return }
         if !store.snapshot.isDataFolder { store.makeSample() }
         sharedPens(store)
@@ -234,6 +240,30 @@ enum TestHooks {
 
     /// `-NexusTestLinksBoard`: sample data, then a board "Redox" with three typed blocks and two links, opened
     /// (UITests/LinksTests: the links' look, light and dark, and the Links list).
+    /// `-NexusTestSnip` (UITests/SnipTests): a snip as the laptop's Ctrl+Alt+S makes it (notebooks/Snips, a picture of a question on
+    /// a board of its own, made now), then its files "come in" from the hub: SnipArrival opens it by itself.
+    static func snip(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        UserDefaults.standard.removeObject(forKey: SnipArrival.key)
+        let rel = Snips.folder + "/Snip 2026-12-15 19.24.board"
+        let board = store.folder.appendingPathComponent(rel, isDirectory: true)
+        try? FileManager.default.removeItem(at: board)
+        try? FileManager.default.createDirectory(at: board.appendingPathComponent("assets"), withIntermediateDirectories: true)
+        let pic = UIGraphicsImageRenderer(size: CGSize(width: 600, height: 300)).pngData { c in
+            UIColor.white.setFill()
+            c.fill(CGRect(x: 0, y: 0, width: 600, height: 300))
+            let a: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 26), .foregroundColor: UIColor.black]
+            ("3. Find the pH of 0.010 mol dm⁻³ HCl." as NSString).draw(at: CGPoint(x: 24, y: 60), withAttributes: a)
+            ("[2 marks]" as NSString).draw(at: CGPoint(x: 460, y: 240), withAttributes: a)
+        }
+        try? FolderAccess.writeData(board.appendingPathComponent("assets/snip.png"), pic)
+        try? FolderAccess.write(board.appendingPathComponent("board.json"), BoardFormat.boardJSON())
+        guard var c = try? BoardFiles.load(board) else { return }
+        c.items.append(BoardItem(id: "snip1i", type: "image", x: 0, y: 0, fields: [("src", .string("assets/snip.png")), ("w", .number(400)), ("h", .number(200))]))
+        _ = try? BoardFiles.save(c, to: board, write: { u, t in try FolderAccess.write(u, t) })
+        SnipArrival.handle([rel + "/board.json", rel + "/assets/snip.png"], store)
+    }
+
     static func linksBoard(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
         let dir = "notebooks/Bridge check" // not a name another UI test looks for (SidebarTreeTests expects no top-level Chemistry)
@@ -306,6 +336,8 @@ enum TestHooks {
         let marks: [WebLists.Bookmark] = [
             .init(url: "https://www.rsc.org/periodic-table", title: "Periodic table · RSC", subject: "chemistry-hl", at: 5),
             .init(url: "https://www.chemguide.co.uk/", title: "Chemguide", subject: "chemistry-hl", at: 4),
+            // (a folder of pinned sites, inside another: the laptop's Dec 14 folders)
+            .init(url: "https://chemcollective.org/vlabs", title: "Virtual labs", folder: "Lab work › Practicals", subject: "chemistry-hl", at: 4),
             .init(url: "https://www.physicsclassroom.com/", title: "The Physics Classroom", subject: "physics-hl", at: 3),
             .init(url: "https://www.wikipedia.org/", title: "Wikipedia", at: 2),
             .init(url: "https://www.ibo.org/", title: "International Baccalaureate", folder: "School", from: "Chrome", at: 1),
@@ -895,7 +927,8 @@ enum TestHooks {
     }
 
     /// `-NexusTestBank`: sample data, then Chemistry HL's question bank as the laptop leaves it (UITests/BankTests, BankPhoneTests): three
-    /// sample papers sorted (`study/questions.yaml`, written fresh at each launch), a mark, Review later, a pin and a bookmark
+    /// sample papers sorted (`study/questions.yaml`, written fresh at each launch; the Energetics test's question 2 a repeat of the
+    /// Atomic structure test's, as bank sort's repeats write it), a mark, Review later, a pin and a bookmark
     /// (`study/question-marks.yaml`), and the Acids paper's board in a notebook filed under the subject (notebook.json), with
     /// writing under question 2. The notebook is "Bank check", never a "Chemistry" one (SidebarTreeTests expects none at the top).
     static func questionBank(_ store: NexusStore) {
@@ -926,7 +959,7 @@ enum TestHooks {
             facts: {"level":"HL","sorted":"2026-11-22","by":"decider"}
             questions:
               "1": {"topics":["R1.1"],"type":"short","difficulty":3.5,"marks":2,"command":"define","sure":0.9,"by":"decider","from":\(one),"to":\(two)}
-              "2": {"topics":["R1.2"],"type":"data","difficulty":7.0,"marks":4,"command":"draw","sure":0.86,"by":"decider","from":\(two),"to":\(end)}
+              "2": {"topics":["R1.2"],"type":"data","difficulty":7.0,"marks":4,"command":"draw","by":"repeat","same":{"paper":\(j(atomic)),"q":"2"},"from":\(two),"to":\(end)}
             mine:
               "2": {"type":"structured"}
 
@@ -967,12 +1000,19 @@ enum TestHooks {
         let rel = nb + "/Papers/08 Reactivity 3 — Acids and bases/Acids paper 2.board"
         let board = store.folder.appendingPathComponent(rel, isDirectory: true)
         try? FolderAccess.write(store.folder.appendingPathComponent(nb + "/notebook.json"), #"{"format":"nexus-notebook/1","subject":"chemistry-hl"}"# + "\n")
-        guard !FileManager.default.fileExists(atPath: board.appendingPathComponent("board.json").path) else { store.didWrite(listChanged: true); return }
+        // `-NexusTestBankSpace`: room opened by Insert space inside question 2 (page 1 at 0.3, under its handwriting), so its picture
+        // shows the room with the page unstretched (BoardExport.draw). The board is written again whenever that differs from what is
+        // there, so the room never reaches the other bank tests on the same simulator.
+        let room = ProcessInfo.processInfo.arguments.contains("-NexusTestBankSpace")
+        let had = (try? BoardFiles.load(board))?.items.first { $0.id == "pdf1" }
+        if let had, (had.json["space"] != nil) == room { store.didWrite(listChanged: true); return }
         try? FolderAccess.write(board.appendingPathComponent("board.json"), BoardFormat.boardJSON())
         var c = BoardContent()
-        c.items = [BoardItem(id: "pdf1", type: "pdf", x: 0, y: 0, fields: [
+        var fields: [(String, JSONValue)] = [
             ("src", .string(BoardLinks.rel(from: rel, to: acids))), ("w", .number(BoardFormat.pdfWidth)), ("gap", .number(BoardFormat.pdfGap)),
-        ])]
+        ]
+        if room, let space = try? JSONValue.parse(#"[{"page":1,"at":0.3,"gap":360}]"#) { fields.append(("space", space)) }
+        c.items = [BoardItem(id: "pdf1", type: "pdf", x: 0, y: 0, fields: fields)]
         // three lines of handwriting under question 2 (page y 0.15 to 0.25 of an 820-wide page)
         for (k, y) in [205.0, 245.0, 285.0].enumerated() {
             var pts: [[Double]] = []

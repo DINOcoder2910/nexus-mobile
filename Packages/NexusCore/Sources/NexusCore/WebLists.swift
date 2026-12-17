@@ -23,9 +23,15 @@ public enum WebLists {
         public var from: String
         /// ms since 1970
         public var at: Int64
+        /// (kept as the laptop wrote them, Dec 15 2026) an icon at the top of its Browser side bar (true), taken off the top
+        /// (false) or never set (nil), and the spaces that icon shows in (empty: every space). The iPad doesn't show them yet; it
+        /// writes them back so saving a bookmark here never loses his top icons.
+        public var top: Bool?
+        public var spaces: [String]
         public var id: String { url }
-        public init(url: String, title: String, folder: String = "", subject: String = "", from: String = "", at: Int64 = 0) {
+        public init(url: String, title: String, folder: String = "", subject: String = "", from: String = "", at: Int64 = 0, top: Bool? = nil, spaces: [String] = []) {
             self.url = url; self.title = title; self.folder = folder; self.subject = subject; self.from = from; self.at = at
+            self.top = top; self.spaces = spaces
         }
         /// what to show for it: its title, else its site
         public var name: String { title.isEmpty || title == url ? WebLists.site(url) : title }
@@ -43,7 +49,9 @@ public enum WebLists {
                   let url = o["url"] as? String, !url.isEmpty else { continue }
             let at = (o["at"] as? NSNumber)?.int64Value ?? 0
             out.append(Bookmark(url: url, title: o["title"] as? String ?? "", folder: o["folder"] as? String ?? "",
-                                subject: o["subject"] as? String ?? "", from: o["from"] as? String ?? "", at: at))
+                                subject: o["subject"] as? String ?? "", from: o["from"] as? String ?? "", at: at,
+                                top: (o["top"] as? Bool) ?? (o["top"] as? NSNumber)?.boolValue,
+                                spaces: (o["spaces"] as? [Any])?.compactMap { $0 as? String } ?? []))
         }
         return out
     }
@@ -60,6 +68,8 @@ public enum WebLists {
             if !b.subject.isEmpty { parts.append("\"subject\":\(json(oneLine(b.subject)))") }
             if !b.from.isEmpty { parts.append("\"from\":\(json(oneLine(b.from)))") }
             parts.append("\"at\":\(max(0, b.at))")
+            if let top = b.top { parts.append("\"top\":\(top)") }
+            if !b.spaces.isEmpty { parts.append("\"spaces\":[" + b.spaces.map { json(oneLine($0)) }.joined(separator: ",") + "]") }
             t += "- {" + parts.joined(separator: ",") + "}\n"
         }
         return t
@@ -101,6 +111,38 @@ public enum WebLists {
         var v = toggled(items, url: url, title: title, on: true, now: now)
         if let i = v.firstIndex(where: { $0.url == url }) { v[i].subject = subject }
         return v
+    }
+
+    /// a space's pinned sites by folder (Dec 14 2026, the laptop's folders of pinned sites): the loose ones, then each top folder
+    /// in the order its first site comes, its sites with the path inside it ("" in the folder itself, "Coursera › Arduino" deeper).
+    /// "Outer › Inner" is a folder inside a folder; Read later is a list of its own, never a folder here.
+    public struct PinFolder: Equatable, Sendable, Identifiable {
+        public var name: String
+        public var items: [(path: String, bookmark: Bookmark)]
+        public var id: String { name }
+        public static func == (a: PinFolder, b: PinFolder) -> Bool { a.name == b.name && a.items.map(\.path) == b.items.map(\.path) && a.items.map(\.bookmark) == b.items.map(\.bookmark) }
+    }
+    public static let folderSep = " › "
+    public static func pinFolders(_ pins: [Bookmark]) -> (loose: [Bookmark], folders: [PinFolder]) {
+        var loose: [Bookmark] = []
+        var folders: [PinFolder] = []
+        for b in pins {
+            let f = b.folder == "Read later" ? "" : b.folder
+            if f.isEmpty { loose.append(b); continue }
+            let parts = f.components(separatedBy: folderSep)
+            let top = parts[0]
+            let rest = parts.dropFirst().joined(separator: folderSep)
+            if let i = folders.firstIndex(where: { $0.name == top }) { folders[i].items.append((rest, b)) }
+            else { folders.append(PinFolder(name: top, items: [(rest, b)])) }
+        }
+        // (inside a folder: its own sites first, then each folder inside it together)
+        for i in folders.indices {
+            let all = folders[i].items
+            var order: [String] = all.contains { $0.path.isEmpty } ? [""] : []
+            for x in all where !order.contains(x.path) { order.append(x.path) }
+            folders[i].items = order.flatMap { p in all.filter { $0.path == p } }
+        }
+        return (loose, folders)
     }
 
     // MARK: Read later and highlights (markdown files, front matter first)

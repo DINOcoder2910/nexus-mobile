@@ -44,7 +44,7 @@ final class JoinUpPadTests: XCTestCase {
     func reach(_ e: XCUIElement, _ why: String) {
         var swipes = 0
         while !(e.waitForExistence(timeout: 2) && e.isHittable) && swipes < 10 {
-            app.scrollViews.firstMatch.swipeUp(velocity: .slow)
+            app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch.swipeUp(velocity: .slow)
             swipes += 1
         }
         XCTAssertTrue(e.exists && e.isHittable, why)

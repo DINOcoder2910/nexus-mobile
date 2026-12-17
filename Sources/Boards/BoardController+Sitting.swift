@@ -168,6 +168,22 @@ final class SitModel {
         info = PaperSitting(v)
         tick()
         changed()
+        livePaper()
+    }
+
+    /// The Live Activity shows the paper's time left while its clock runs (the laptop island's paper chip, Dec 15).
+    private func livePaper() {
+        let key = id + "|" + paper
+        if let c = clock, c.running, !c.done {
+            let name = (paper as NSString).lastPathComponent.replacingOccurrences(of: ".pdf", with: "", options: .caseInsensitive)
+                .replacingOccurrences(of: "_", with: " ")
+            LiveActivities.paper = .init(key: key, name: name, end: readAt.addingTimeInterval(c.left))
+        } else if LiveActivities.paper?.key == key {
+            LiveActivities.paper = nil
+        } else {
+            return
+        }
+        LiveActivities.refresh()
     }
 
     private func wrote() {

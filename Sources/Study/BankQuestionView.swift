@@ -93,6 +93,8 @@ struct BankQuestionView: View {
             guard !Task.isCancelled, got == nil || got?.q == q else { return }
             detail = got
             loaded = true
+            // it is in: the "Opening…" sign for it goes (BankView's show, OpeningSign.swift)
+            BoardOpening.shared.done(BoardOpening.questionKey(paper, q))
         }
         .task { hasBooklet = !BookletShelf.list(store, first: workstreamId).isEmpty }
         .task(id: "\(q)|\(placeKey(d))") { renderClip(d) }
@@ -125,6 +127,19 @@ struct BankQuestionView: View {
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("bq-facts")
+                if let same = r.same {
+                    // a repeat (bank sort's repeats): one tap to the question it repeats, whose markscheme this one uses
+                    let name = "Already in your bank as " + ((same.paper as NSString).lastPathComponent as NSString).deletingPathExtension + " " + BankRow.qName(same.q)
+                    NavigationLink {
+                        BankQuestionView(workstreamId: workstreamId, paper: same.paper, q: same.q)
+                    } label: {
+                        Label(name, systemImage: "link").font(.nx(.callout))
+                    }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(name)
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityIdentifier("bq-same")
+                }
                 if facts["kind"]?.string == "class" {
                     Button { store.openBoard = .init(path: paper, focus: nil) } label: {
                         Label {
@@ -251,6 +266,7 @@ struct BankQuestionView: View {
     }
 
     static func sortedBy(_ r: BankRow) -> String {
+        if r.by == "repeat" { return "Not sorted again: the same question is already in your bank" + (r.fixed.isEmpty ? "" : ", changed by you") }
         let by = ["decider": "the decision model", "claude": "Claude", "decider+claude": "the decision model and Claude", "none": "nobody yet"][r.by] ?? r.by
         var s = "Sorted by \(by)"
         if let sure = r.sure, r.by != "claude" { s += " (\(Int((sure * 100).rounded()))% sure)" }

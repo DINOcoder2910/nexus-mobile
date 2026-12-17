@@ -24,12 +24,16 @@ struct FilesView: View {
     @State private var deleting: FileEntry?
     @State private var makingFolder = false
     @State private var showHidden = false
+    @State private var zip: FileEntry?
+    /// a row to scroll to (its rel): the folder an unpack made
+    @State private var reveal: String?
 
     private var folder: URL { path.isEmpty ? store.folder : store.folder.appendingPathComponent(path, isDirectory: true) }
     private var title: String { path.isEmpty ? "Files" : (path as NSString).lastPathComponent }
     private var wide: Bool { sizeClass == .regular }
 
     var body: some View {
+        ScrollViewReader { proxy in
         List {
             if entries.isEmpty {
                 Text("This folder is empty.").foregroundStyle(.secondary)
@@ -51,6 +55,13 @@ struct FilesView: View {
             }
         }
         .listStyle(.insetGrouped)
+        // after Unpack here: the folder made comes into view (folders are listed first, so it can sit far above the zip)
+        .onChange(of: reveal) { _, rel in
+            guard let rel else { return }
+            withAnimation { proxy.scrollTo(rel, anchor: .center) }
+            reveal = nil
+        }
+        }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(path.isEmpty ? .automatic : .inline)
         .toolbar {
@@ -89,6 +100,37 @@ struct FilesView: View {
         } message: {
             Text("It goes to the bin in this \(Device.name)'s Nexus folder (.trash), and away from your other devices when they sync.")
         }
+        // a .zip opens as what it holds (ZipView.swift)
+        .sheet(item: $zip) { e in
+            NavigationStack { ZipView(url: e.url, rel: e.rel) { folder, open in unpacked(folder, open: open) } }
+        }
+    }
+
+    /// after Unpack here (or a tapped file in a zip): say where it went with Undo (to the bin), then open the file
+    private func unpacked(_ folder: String, open: String?) {
+        store.didWrite(listChanged: true, touched: [folder])
+        reload()
+        reveal = folder
+        let name = (folder as NSString).lastPathComponent
+        store.toast = .init(message: "Unpacked into “\(name)”", action: .init(label: "Undo", testId: "zip-undo") {
+            do { try toBin(folder); store.toast = .init(message: "Undone: unpack") } catch { store.problem = "Couldn't undo it: \(error.localizedDescription)" }
+        })
+        guard let open else { return }
+        let url = store.folder.appendingPathComponent(open)
+        // after the sheet has gone, or the preview has nothing to sit on
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+            if PdfOpen.isPDF(url) { pdf = PdfOpen(path: open) } else { preview = url }
+        }
+    }
+
+    /// into the bin of this device's Nexus folder (.trash/<time>/<path>), as Delete does
+    private func toBin(_ rel: String) throws {
+        let stamp = Date().formatted(.iso8601.year().month().day().time(includingFractionalSeconds: false)).replacingOccurrences(of: ":", with: "")
+        let bin = store.folder.appendingPathComponent(".trash/\(stamp)", isDirectory: true).appendingPathComponent(rel)
+        try FileManager.default.createDirectory(at: bin.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.moveItem(at: store.folder.appendingPathComponent(rel), to: bin)
+        store.didWrite(listChanged: true, touched: [rel])
+        reload()
     }
 
     // MARK: a row
@@ -136,7 +178,14 @@ struct FilesView: View {
 
     // MARK: doing things
 
-    private func reload() { entries = FileEntry.list(folder, rel: path, showHidden: showHidden) }
+    private func reload() {
+        // UITests/FilesZipTests: a zip of past papers at the top of Files
+        let testZip = store.folder.appendingPathComponent("Past papers.zip")
+        if path.isEmpty, ProcessInfo.processInfo.arguments.contains("-NexusTestZip"), !FileManager.default.fileExists(atPath: testZip.path) {
+            try? ZipFile.sample.write(to: testZip)
+        }
+        entries = FileEntry.list(folder, rel: path, showHidden: showHidden)
+    }
 
     private func takeFile() {
         guard let rel = store.fileOpen else { return }
@@ -150,6 +199,7 @@ struct FilesView: View {
         if e.isFolder { return } // its row is a link
         // a PDF opens on its page (Write on it, its markscheme, what it goes with), anything else in Quick Look
         if PdfOpen.isPDF(e.url) { pdf = PdfOpen(path: e.rel); return }
+        if e.ext == "zip" { zip = e; return }
         preview = e.url
     }
 

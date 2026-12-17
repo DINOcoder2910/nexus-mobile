@@ -55,6 +55,8 @@ extension NexusStore {
 
     /// Write on it: find the PDF's board (looking through the subject's boards off the main thread), make it the first time, open it.
     func writeOn(pdf path: String) {
+        // a second press while its board is being found or made does nothing; the "Opening…" sign says it is coming
+        guard BoardOpening.shared.start(BoardOpening.pdfKey(path), BoardOpening.name(path)) else { return }
         let s = writeSubjects(), root = folder
         if let b = madeBoard(pdf: path, s), WriteOnIt.papersBoard(path, s) == b { openWritten(b); return }
         DispatchQueue.global(qos: .userInitiated).async {
@@ -68,7 +70,7 @@ extension NexusStore {
 
     private func makeBoard(pdf path: String, _ s: WriteOnIt.Subjects) {
         let name = (path as NSString).lastPathComponent
-        guard FileManager.default.fileExists(atPath: folder.appendingPathComponent(path).path) else { problem = "There's no PDF at \(path)"; return }
+        guard FileManager.default.fileExists(atPath: folder.appendingPathComponent(path).path) else { problem = "There's no PDF at \(path)"; BoardOpening.shared.done(BoardOpening.pdfKey(path)); return }
         let (rel, subject) = WriteOnIt.newBoard(path, s)
         let board = folder.appendingPathComponent(rel, isDirectory: true)
         do {
@@ -85,6 +87,7 @@ extension NexusStore {
             boardsChanged(listChanged: true)
         } catch {
             problem = "Couldn't make a board for \(name): \(error.localizedDescription)"
+            BoardOpening.shared.done(BoardOpening.pdfKey(path))
             return
         }
         openWritten(rel)

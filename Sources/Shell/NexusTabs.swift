@@ -1,0 +1,293 @@
+import SwiftUI
+import WebKit
+import NexusCore
+
+// Tabs for all of Nexus on the iPad (Dec 15 2026, his pick "F" in "Improve the iPad browser and tabs"): like the laptop's tabs, one
+// slim row above whatever is open (a place, the pages opened on it, a board, a web page), folding away to a small handle. A tab is
+// where its window was: the sidebar's place, the pages on top of it and the board, so the sidebar follows the tab you're on. A web
+// page is a tab like any other, each with its own page (BrowserModel.page), the oldest asleep past four. Hold or drag a sidebar
+// row for a new tab; ⋯ on a tab shows it beside the one you're on or opens it in a window of its own. The iPhone has none of this.
+
+/// One tab: the screen picked in the sidebar, the pages opened on it and a board open over them.
+struct NavTab: Identifiable, Equatable {
+    var id = UUID()
+    var screen: Screen
+    var path: [Screen] = []
+    var board: String? = nil
+    /// the page the tab shows on top
+    var top: Screen { path.last ?? screen }
+}
+
+/// A window's tabs.
+@MainActor @Observable
+final class NavTabs {
+    var list: [NavTab]
+    var active: UUID
+    /// a second tab shown beside the one you're on (split), and its share of the width
+    var beside: UUID?
+    var besideShare: CGFloat = 0.5
+    /// the row shown, or folded to its handle (kept on this iPad)
+    var shown: Bool {
+        didSet { UserDefaults.standard.set(shown, forKey: Self.shownKey) }
+    }
+    static let shownKey = "nexusTabs.shown"
+    /// a link on a web page that opens a new window, or its hold menu's Open in new tab (WebTabsDelegate)
+    static let openWeb = Notification.Name("NexusOpenWebTab")
+
+    init(first: Screen = .today) {
+        let t = NavTab(screen: first)
+        list = [t]
+        active = t.id
+        shown = UserDefaults.standard.object(forKey: Self.shownKey) as? Bool ?? true
+    }
+
+    func index(_ id: UUID) -> Int? { list.firstIndex { $0.id == id } }
+    func tab(_ id: UUID?) -> NavTab? { id.flatMap { i in list.first { $0.id == i } } }
+
+    /// a new tab after the one you're on (not shown yet)
+    @discardableResult
+    func add(_ screen: Screen, after: UUID? = nil) -> NavTab {
+        let t = NavTab(screen: screen)
+        let at = index(after ?? active).map { $0 + 1 } ?? list.count
+        list.insert(t, at: at)
+        return t
+    }
+
+    /// the tab to show when `id` closes: the one after it, else the one before
+    func neighbour(_ id: UUID) -> UUID? {
+        guard let i = index(id), list.count > 1 else { return nil }
+        return i + 1 < list.count ? list[i + 1].id : list[i - 1].id
+    }
+
+    static func icon(_ t: NavTab) -> String {
+        if t.board != nil { return "scribble.variable" }
+        switch t.top {
+        case .browser, .youtube: return "globe"
+        case .today, .home: return "sun.max"
+        case .tasks, .someday, .inbox: return "checklist"
+        case .calendar, .planner: return "calendar"
+        case .subject, .workstream, .studyPage, .studyTheme, .studyUnit, .bank, .bankQuestion, .learn: return "book"
+        case .notebook, .boards, .boardSearch: return "books.vertical"
+        case .mail: return "envelope"
+        case .files: return "folder"
+        case .settings: return "gearshape"
+        default: return "square.on.square"
+        }
+    }
+
+    static func title(_ t: NavTab, _ store: NexusStore) -> String {
+        if let b = t.board { return ((b as NSString).lastPathComponent as NSString).deletingPathExtension }
+        if t.top == .browser {
+            guard let m = BrowserModel.peek(t.id), !m.showStart, !m.address.isEmpty else { return "New tab" }
+            return m.title.isEmpty ? WebLists.site(m.address) : m.title
+        }
+        return t.top.feedbackName(store)
+    }
+
+    // MARK: a sidebar row dragged onto the row: its place, as text
+
+    static let dragPrefix = "nexus-tab:"
+    static func dragText(_ s: Screen) -> String {
+        let data = (try? JSONEncoder().encode(s)) ?? Data()
+        return dragPrefix + data.base64EncodedString()
+    }
+    static func dropped(_ text: String) -> Screen? {
+        guard text.hasPrefix(dragPrefix), let data = Data(base64Encoded: String(text.dropFirst(dragPrefix.count))) else { return nil }
+        return try? JSONDecoder().decode(Screen.self, from: data)
+    }
+}
+
+/// The row of tabs above the screen (folded: a small handle with how many there are).
+struct TabRow: View {
+    let tabs: NavTabs
+    /// the tab you're on as it is now (its saved copy is from when you last left it)
+    let current: NavTab
+    let pick: (UUID) -> Void
+    let close: (UUID) -> Void
+    let add: () -> Void
+    let besideIt: (UUID?) -> Void
+    let window: (NavTab) -> Void
+    let open: (Screen) -> Void
+    @Environment(NexusStore.self) private var store
+    @Environment(\.supportsMultipleWindows) private var multiple
+
+    var body: some View {
+        Group {
+            if tabs.shown { row } else { handle }
+        }
+        .background { keys }
+        .dropDestination(for: String.self) { items, _ in
+            let screens = items.compactMap(NavTabs.dropped)
+            for s in screens { open(s) }
+            return !screens.isEmpty
+        }
+    }
+
+    /// ⌘T a new tab, ⌘⇧] and ⌘⇧[ the next and the one before (as in Safari)
+    private var keys: some View {
+        ZStack {
+            Button("New tab", action: add).keyboardShortcut("t")
+            Button("Next tab") { step(1) }.keyboardShortcut("]", modifiers: [.command, .shift])
+            Button("Tab before") { step(-1) }.keyboardShortcut("[", modifiers: [.command, .shift])
+        }
+        .frame(width: 0, height: 0).opacity(0).accessibilityHidden(true)
+    }
+
+    private func step(_ by: Int) {
+        guard let i = tabs.index(tabs.active), tabs.list.count > 1 else { return }
+        let n = tabs.list.count
+        pick(tabs.list[((i + by) % n + n) % n].id)
+    }
+
+    private var handle: some View {
+        Button { tabs.shown = true } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "chevron.down")
+                Text(tabs.list.count == 1 ? "1 tab" : "\(tabs.list.count) tabs")
+            }
+            .font(.nx(.caption2, .semibold)).foregroundStyle(Kit.muted)
+            .padding(.horizontal, 10).padding(.vertical, 2)
+            .background(Kit.rests, in: Capsule())
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 2)
+        .accessibilityLabel("Show the tabs")
+        .accessibilityIdentifier("tabs-unfold")
+    }
+
+    private var row: some View {
+        HStack(spacing: 6) {
+            ScrollViewReader { reader in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 4) {
+                        ForEach(Array(tabs.list.enumerated()), id: \.element.id) { i, t in
+                            chip(t.id == tabs.active ? current : t, index: i).id(t.id)
+                        }
+                    }
+                    .padding(.horizontal, 2)
+                }
+                // its own id: UI tests that scroll "the page" (app.scrollViews) skip this row, the first scroll view on every screen
+                .accessibilityIdentifier("tabs-row")
+                .onChange(of: tabs.active) { _, now in reader.scrollTo(now) }
+            }
+            Button(action: add) { Image(systemName: "plus").frame(width: 32, height: 30).contentShape(Rectangle()) }
+                .buttonStyle(.plain).foregroundStyle(Theme.accent)
+                .accessibilityLabel("New tab").accessibilityIdentifier("tabs-add")
+            Button { tabs.shown = false } label: { Image(systemName: "chevron.up").frame(width: 30, height: 30).contentShape(Rectangle()) }
+                .buttonStyle(.plain).foregroundStyle(Kit.muted)
+                .accessibilityLabel("Hide the tabs").accessibilityIdentifier("tabs-fold")
+        }
+        .padding(.horizontal, 8).padding(.vertical, 4)
+        .background(Kit.rests)
+    }
+
+    private func chip(_ t: NavTab, index: Int) -> some View {
+        let on = t.id == tabs.active
+        let next = t.id == tabs.beside
+        return HStack(spacing: 0) {
+            Button { pick(t.id) } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: NavTabs.icon(t)).font(.caption).foregroundStyle(on ? Theme.accent : Kit.muted)
+                    Text(NavTabs.title(t, store)).font(.nx(.footnote, on ? .semibold : .regular)).lineLimit(1)
+                        .foregroundStyle(on ? Kit.ink : Kit.muted)
+                    if next { Image(systemName: "rectangle.split.2x1").font(.caption2).foregroundStyle(Kit.muted) }
+                }
+                .padding(.leading, 10).padding(.trailing, tabs.list.count > 1 ? 2 : 10).padding(.vertical, 6)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("tab-\(index)")
+            .accessibilityAddTraits(on ? .isSelected : [])
+            if tabs.list.count > 1 {
+                Button { close(t.id) } label: {
+                    Image(systemName: "xmark").font(.caption2.weight(.semibold)).foregroundStyle(Kit.faint)
+                        .frame(width: 26, height: 28).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Close tab").accessibilityIdentifier("tab-\(index)-close")
+            }
+        }
+        .frame(maxWidth: 230)
+        .background(on ? Kit.page : Color.clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .shadow(color: on ? .black.opacity(0.08) : .clear, radius: 2, y: 1)
+        .contextMenu {
+            if !on {
+                if next {
+                    Button { besideIt(nil) } label: { Label("Stop showing beside", systemImage: "rectangle") }
+                } else if t.board == nil {
+                    Button { besideIt(t.id) } label: { Label("Show beside this tab", systemImage: "rectangle.split.2x1") }
+                }
+            }
+            if multiple {
+                Button { window(t) } label: { Label("Open in a new window", systemImage: "macwindow.badge.plus") }
+            }
+            if tabs.list.count > 1 {
+                Button(role: .destructive) { close(t.id) } label: { Label("Close tab", systemImage: "xmark") }
+                Button(role: .destructive) { for o in tabs.list where o.id != t.id { close(o.id) } } label: { Label("Close the other tabs", systemImage: "xmark.square") }
+            }
+        }
+    }
+}
+
+/// A web page's links that open a new window, and a link's hold menu (Open in new tab first, then the system's own lines).
+final class WebTabsDelegate: NSObject, WKUIDelegate {
+    let tab: UUID?
+    init(tab: UUID?) { self.tab = tab }
+
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        guard let u = navigationAction.request.url else { return nil }
+        if let tab {
+            NotificationCenter.default.post(name: NavTabs.openWeb, object: nil, userInfo: ["url": u, "from": tab, "front": true])
+        } else {
+            // no tabs here (the iPhone): the page opens in place
+            webView.load(URLRequest(url: u))
+        }
+        return nil
+    }
+
+    func webView(_ webView: WKWebView, contextMenuConfigurationForElement elementInfo: WKContextMenuElementInfo, completionHandler: @escaping (UIContextMenuConfiguration?) -> Void) {
+        let tab = self.tab
+        let link = elementInfo.linkURL
+        completionHandler(UIContextMenuConfiguration(identifier: nil, previewProvider: nil) { suggested in
+            guard let tab, let link else { return UIMenu(children: suggested) }
+            let newTab = UIAction(title: "Open in new tab", image: UIImage(systemName: "plus.square.on.square")) { _ in
+                NotificationCenter.default.post(name: NavTabs.openWeb, object: nil, userInfo: ["url": link, "from": tab, "front": false])
+            }
+            return UIMenu(children: [newTab] + suggested)
+        })
+    }
+}
+
+/// The tab a Browser screen shows in (its own page), and how a sidebar row or a page opens a place in a new tab; nil without tabs.
+private struct BrowserTabKey: EnvironmentKey { static let defaultValue: UUID? = nil }
+private struct OpenInNewTabKey: EnvironmentKey { static let defaultValue: ((Screen) -> Void)? = nil }
+extension EnvironmentValues {
+    var browserTab: UUID? {
+        get { self[BrowserTabKey.self] }
+        set { self[BrowserTabKey.self] = newValue }
+    }
+    var openInNewTab: ((Screen) -> Void)? {
+        get { self[OpenInNewTabKey.self] }
+        set { self[OpenInNewTabKey.self] = newValue }
+    }
+}
+
+/// A sidebar row: hold it for Open in new tab, or drag it onto the tab row (only where there are tabs).
+struct NewTabItem: View {
+    let screen: Screen
+    @Environment(\.openInNewTab) private var openInNewTab
+    var body: some View {
+        if let openInNewTab {
+            Button { openInNewTab(screen) } label: { Label("Open in new tab", systemImage: "plus.square.on.square") }
+            Divider()
+        }
+    }
+}
+
+extension View {
+    /// a sidebar row that can be dragged onto the tab row for a new tab (the iPad)
+    func tabDraggable(_ screen: Screen) -> some View {
+        draggable(NavTabs.dragText(screen))
+    }
+}

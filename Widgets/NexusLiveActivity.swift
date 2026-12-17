@@ -66,7 +66,7 @@ struct NexusLiveWidget: Widget {
                     .padding(.horizontal, 4)
                 }
             } compactLeading: {
-                NexusLiveIcon(state: state, size: 22)
+                NexusLiveChipBadge(state: state, size: 22)
             } compactTrailing: {
                 if state.clocks(Date()) {
                     NexusLiveClock(state: state)
@@ -78,7 +78,7 @@ struct NexusLiveWidget: Widget {
                         .font(.system(size: 14, weight: .semibold)).monospacedDigit()
                 }
             } minimal: {
-                NexusLiveIcon(state: state, size: 22)
+                NexusLiveChipBadge(state: state, size: 22)
             }
             .widgetURL(NexusLive.url(state))
             .keylineTint(state.focus == .recording ? .red : NexusLive.color(state.dark))

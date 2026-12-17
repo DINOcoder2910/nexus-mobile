@@ -11,6 +11,8 @@ struct SubjectPage: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.horizontalSizeClass) private var size
     @Environment(\.selectScreen) private var selectScreen
+    /// the tab this page is in, whose Browser page Sites opens (the iPad's tabs; nil on the iPhone)
+    @Environment(\.browserTab) private var browserTab
     /// Which part shows, kept per subject (SubjectNav): the sidebar's parts inside the subject pick it too, and it stays when a
     /// page opened from it closes or a board over it closes.
     private var tab: Binding<Tab> {
@@ -363,10 +365,10 @@ struct SubjectPage: View {
         let sites = WebLists.parseBookmarks(DataFolder.text(store.folder, WebLists.bookmarksFile)).filter { $0.subject == w.id }
         if !sites.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
-                cardHead("Sites", link: "Browser") { BrowserModel.shared.space = w.id; BrowserModel.shared.showStart = true; go(.browser) }
+                cardHead("Sites", link: "Browser") { BrowserModel.page(browserTab).space = w.id; BrowserModel.page(browserTab).showStart = true; go(.browser) }
                 ForEach(sites.prefix(6)) { b in
                     Button {
-                        if let u = URL(string: b.url) { BrowserModel.shared.open(u); go(.browser) }
+                        if let u = URL(string: b.url) { BrowserModel.page(browserTab).open(u); go(.browser) }
                     } label: {
                         HStack(spacing: 12) {
                             Image(systemName: "globe").font(.system(size: 16)).foregroundStyle(Kit.muted)

@@ -31,6 +31,10 @@ struct CaptureSheet: View {
     @State private var pickingDue = false
     @State private var pickingPlan = false
     @FocusState private var focused: Bool
+    // the Claude field ("claude" then Tab, or its chip; the laptop's Capture since Dec 15): what Claude should do with what the line
+    // makes. Only the line is sorted; these words go to Claude with the task it made (captureApply `ask`)
+    @State private var claudeAsk: String?
+    @FocusState private var askFocused: Bool
     // Task or Idea: picked with the switch, else the line's own reading (Ideas.captureKind); a photo makes it an idea
     @State private var kindPick: String?
     @State private var photoItems: [PhotosPickerItem] = []
@@ -306,7 +310,47 @@ struct CaptureSheet: View {
     // MARK: the line, and what was read
 
     /// The line at the bottom, as the laptop's capture bar: a plus, the words, and the round Add.
+    /// "claude" at the end of the line: Tab (or the chip) opens the Claude field
+    private var claudeTab: Bool {
+        parent == nil && claudeAsk == nil && title.range(of: #"(^|\s)claude\s*$"#, options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
+    private func openAsk() {
+        title = title.replacingOccurrences(of: #"\s*claude\s*$"#, with: "", options: [.regularExpression, .caseInsensitive])
+        if claudeAsk == nil { claudeAsk = "" }
+        askFocused = true
+    }
+
     private var inputBar: some View {
+        VStack(spacing: 0) {
+            if claudeAsk != nil { askBar }
+            lineBar
+        }
+    }
+
+    private var askBar: some View {
+        HStack(spacing: 8) {
+            Label("Claude", systemImage: "sparkles").font(.nx(.subheadline, .semibold)).foregroundStyle(Theme.claude)
+            TextField("What Claude should do with it: “a subtask check doppler effect with Khan Academy links”", text: Binding(get: { claudeAsk ?? "" }, set: { if claudeAsk != nil { claudeAsk = $0 } }), axis: .vertical)
+                .font(.nx(size: 16))
+                .lineLimit(1...3)
+                .focused($askFocused)
+                .autocorrectionDisabled()
+                .submitLabel(.done)
+                .onSubmit(addIt)
+                .accessibilityIdentifier("capture-ask-field")
+            Button { claudeAsk = nil; focused = true } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Kit.faint) }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("Close the Claude field")
+                .accessibilityIdentifier("capture-ask-close")
+        }
+        .padding(.horizontal, 14).padding(.vertical, 9)
+        .background(Kit.page, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.claude.opacity(0.45), lineWidth: 1.5))
+        .padding(.horizontal, 16).padding(.top, 6)
+    }
+
+    private var lineBar: some View {
         HStack(alignment: .bottom, spacing: 10) {
             if canIdea {
                 Menu {
@@ -337,8 +381,20 @@ struct CaptureSheet: View {
                 .autocorrectionDisabled()
                 .submitLabel(.done)
                 .onSubmit(addIt)
+                .onKeyPress(.tab) { if claudeTab { openAsk(); return .handled }; return .ignored }
                 .padding(.vertical, 7)
                 .accessibilityIdentifier("capture-field")
+            if claudeTab {
+                Button(action: openAsk) {
+                    Label("Claude", systemImage: "sparkles").font(.nx(.caption, .semibold)).foregroundStyle(Theme.claude)
+                        .padding(.horizontal, 9).padding(.vertical, 5)
+                        .background(Theme.claudeTint, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .padding(.bottom, 7)
+                .accessibilityLabel("Words for Claude")
+                .accessibilityIdentifier("capture-claude-tab")
+            }
             Button(action: addIt) {
                 Image(systemName: "arrow.up").font(.system(size: 16, weight: .bold)).foregroundStyle(.white)
                     .frame(width: 38, height: 38)
@@ -746,9 +802,13 @@ struct CaptureSheet: View {
         let extra: [UIImage] = pic == nil ? [] : more
         let folder: URL = store.folder
         let asTask: Bool = pic == nil && guess.kind == "task" && parsed.kind == .task && parsed.ok
+        let said: String = (claudeAsk ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         saving = true
         Task { @MainActor in
-            let r: SortIt.Outcome = await SortIt.run(words: words, photo: pic, more: extra, voice: false, folder: folder, recording: start.recording)
+            let r: SortIt.Outcome = await SortIt.run(words: words, photo: pic, more: extra, voice: false, folder: folder, recording: start.recording, ask: said)
+            // the Claude field's words, with the task the line made (the backend words it), go to Claude at once
+            // (a core older than the field gives no rest for it: worded here then)
+            if r.sorted, !said.isEmpty { claudeAsk = nil; ClaudeChatSession.ask(r.rest.contains(said) ? r.rest : SortIt.askLine(said, r.done)) }
             store.reload()
             saving = false
             // the photos after the first went with it only to the question bank: elsewhere they wait in Drop
@@ -938,6 +998,9 @@ struct CaptureSheet: View {
             if sid != nil { subs += 1 }
         }
         added.append(subs == 0 ? p.title : subs == 1 ? "\(p.title) (+1 subtask)" : "\(p.title) (+\(subs) subtasks)")
+        // the Claude field with a task added as typed: Claude gets the words and which task it is
+        let said: String = (claudeAsk ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if !said.isEmpty { claudeAsk = nil; ClaudeChatSession.ask("\(said)\n(“It” and “here” mean what the same capture just made: the task “\(p.title)” (id \(id)).)") }
         title = ""
         due = nil; duePicked = false
         key = false; keyPicked = false
