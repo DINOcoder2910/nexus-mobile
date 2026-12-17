@@ -356,6 +356,10 @@ struct RootView: View {
         .timerCheckIn()
         .onChange(of: phase) { _, now in
             HangWatch.note("window phase: \(now)")
+            // the tabs kept while the app is away, dropped as it comes back (NavTabs.Kept)
+            if !Device.isPhone {
+                if now == .background { tabs.keep(liveTab) } else if now == .active { NavTabs.forget() }
+            }
             if now == .active {
                 router.front = windowId
                 store.reloadIfChanged()
@@ -397,6 +401,8 @@ struct RootView: View {
                 if let u = URL(string: url) { BrowserModel.page(tabs.active).open(u) }
                 screen = .browser
             }
+            // the iPad's tabs as they were when iPadOS closed the app (Dec 17 2026), the one you were on with its pages and board
+            else if start == nil, !Device.isPhone, let kept = NavTabs.claimKept() { bringBackTabs(kept) }
             else if start == nil, store.openBoard == nil, let path = LastBoard.toReopen(store.folder) { store.openBoard = .init(path: path) }
             answerRouter()
             InkBoardMove.runIfNeeded(store)
@@ -653,7 +659,9 @@ struct RootView: View {
                add: { openTab(.browser, front: true) },
                besideIt: { id in withAnimation(.snappy) { tabs.beside = id } },
                window: { t in openTabWindow(t) },
-               open: { s in openTab(s, front: true) })
+               open: { s in openTab(s, front: true) },
+               writing: store.openBoard != nil)
+            .onChange(of: store.openBoard?.path) { _, _ in tabs.peek = false }
     }
 
     /// the tab you're on, as it is now
@@ -683,6 +691,15 @@ struct RootView: View {
         keepTab()
         tabs.active = id
         if tabs.beside == id { tabs.beside = nil }
+        if t.screen != screen { pendingTab = t; screen = t.screen } else { applyTab(t) }
+    }
+
+    /// the tabs kept from the last run (NavTabs.Kept): each web tab's page loads when it shows, the one you were on shows now
+    private func bringBackTabs(_ kept: NavTabs.Kept) {
+        tabs.list = kept.list
+        for t in kept.list { if let w = t.web, let u = URL(string: w) { BrowserModel.page(t.id).restore(u) } }
+        guard let t = tabs.tab(kept.active) else { return }
+        tabs.active = t.id
         if t.screen != screen { pendingTab = t; screen = t.screen } else { applyTab(t) }
     }
 
@@ -730,13 +747,15 @@ struct RootView: View {
             .accessibilityLabel("Share the width").accessibilityIdentifier("tabs-beside-divider")
     }
 
-    /// the tab shown beside: its top page (a web page with its own page), with ✕ to stop
+    /// the tab shown beside: its place and the pages opened on it, a web page with its own page, with ✕ to stop. Its links open
+    /// in it, with Back, not in the tab you're on (Dec 17 2026).
     private func besidePane(_ t: NavTab) -> some View {
-        NavigationStack {
-            Group {
-                if t.top == .browser { BrowserView(model: BrowserModel.page(t.id)) }
-                else { screenView(t.top, go: openOnTop) }
-            }
+        let id = t.id
+        let go: (Screen) -> Void = { s in besideGo(id, s) }
+        let path = Binding<[Screen]>(get: { tabs.tab(id)?.path ?? [] }, set: { p in if let i = tabs.index(id) { tabs.list[i].path = p } })
+        return NavigationStack(path: path) {
+            screenView(t.screen, go: go)
+            .navigationDestination(for: Screen.self) { s in screenView(s, go: go) }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { withAnimation(.snappy) { tabs.beside = nil } } label: { Image(systemName: "xmark") }
@@ -744,7 +763,17 @@ struct RootView: View {
                 }
             }
         }
+        // its web pages are its own (BrowserView reads the tab from here)
+        .environment(\.browserTab, id)
         .id(t.id)
+    }
+
+    /// a link in the tab beside: on top of its pages there (a page already among them goes back to it; its own place, to the start)
+    private func besideGo(_ id: UUID, _ s: Screen) {
+        guard let i = tabs.index(id) else { return }
+        var p = tabs.list[i].path
+        if s == tabs.list[i].screen { p = [] } else if let k = p.lastIndex(of: s) { p.removeSubrange((k + 1)...) } else { p.append(s) }
+        tabs.list[i].path = p
     }
 
     /// The screen and the pages opened from it, with Back between them.
