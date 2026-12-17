@@ -9,11 +9,13 @@ import NexusCore
 // row for a new tab; ⋯ on a tab shows it beside the one you're on or opens it in a window of its own. The iPhone has none of this.
 
 /// One tab: the screen picked in the sidebar, the pages opened on it and a board open over them.
-struct NavTab: Identifiable, Equatable {
+struct NavTab: Identifiable, Equatable, Codable {
     var id = UUID()
     var screen: Screen
     var path: [Screen] = []
     var board: String? = nil
+    /// a web tab's address, kept with the tabs while the app is away (Dec 17 2026)
+    var web: String? = nil
     /// the page the tab shows on top
     var top: Screen { path.last ?? screen }
 }
@@ -26,6 +28,8 @@ final class NavTabs {
     /// a second tab shown beside the one you're on (split), and its share of the width
     var beside: UUID?
     var besideShare: CGFloat = 0.5
+    /// the row shown for now over a board, where it folds by itself (Dec 17 2026: it took room from writing)
+    var peek = false
     /// the row shown, or folded to its handle (kept on this iPad)
     var shown: Bool {
         didSet { UserDefaults.standard.set(shown, forKey: Self.shownKey) }
@@ -39,6 +43,41 @@ final class NavTabs {
         list = [t]
         active = t.id
         shown = UserDefaults.standard.object(forKey: Self.shownKey) as? Bool ?? true
+    }
+
+    // MARK: kept while iPadOS has the app away (Dec 17 2026)
+    // Written as the window goes to the background, taken back at the next launch, dropped as the app comes back on its own: so
+    // the tabs come back after iPadOS closes the app (or he swipes it away), and a launch from a running app (UI tests) starts
+    // fresh. One tab is nothing to bring back (the app starts on Today anyway).
+
+    struct Kept: Codable { var list: [NavTab]; var active: UUID }
+    static let keptKey = "nexusTabs.kept"
+    /// what the last run left, read once as the app starts (before the window's first phase change drops it)
+    static let atLaunch: Kept? = {
+        let d = UserDefaults.standard.data(forKey: keptKey)
+        UserDefaults.standard.removeObject(forKey: keptKey)
+        guard let d, let k = try? JSONDecoder().decode(Kept.self, from: d), k.list.count > 1, k.list.contains(where: { $0.id == k.active }) else { return nil }
+        return k
+    }()
+    private static var claimed = false
+    /// the kept tabs, for the first window that asks
+    static func claimKept() -> Kept? {
+        guard !claimed else { return nil }
+        claimed = true
+        return atLaunch
+    }
+    /// the tabs as they are (the one you're on as it is now), with each web tab's address
+    func keep(_ live: NavTab) {
+        var l = list.map { $0.id == live.id ? live : $0 }
+        for i in l.indices where l[i].top == .browser {
+            if let m = BrowserModel.peek(l[i].id), !m.showStart, !m.address.isEmpty { l[i].web = m.address } else { l[i].web = nil }
+        }
+        guard l.count > 1, let d = try? JSONEncoder().encode(Kept(list: l, active: active)) else { Self.forget(); return }
+        UserDefaults.standard.set(d, forKey: Self.keptKey)
+    }
+    static func forget() {
+        _ = atLaunch
+        UserDefaults.standard.removeObject(forKey: keptKey)
     }
 
     func index(_ id: UUID) -> Int? { list.firstIndex { $0.id == id } }
@@ -108,12 +147,14 @@ struct TabRow: View {
     let besideIt: (UUID?) -> Void
     let window: (NavTab) -> Void
     let open: (Screen) -> Void
+    /// a board is open: the row folds to its handle by itself (tabs.peek shows it until the board closes)
+    var writing = false
     @Environment(NexusStore.self) private var store
     @Environment(\.supportsMultipleWindows) private var multiple
 
     var body: some View {
         Group {
-            if tabs.shown { row } else { handle }
+            if writing ? tabs.peek : tabs.shown { row } else { handle }
         }
         .background { keys }
         .dropDestination(for: String.self) { items, _ in
@@ -140,7 +181,7 @@ struct TabRow: View {
     }
 
     private var handle: some View {
-        Button { tabs.shown = true } label: {
+        Button { if writing { tabs.peek = true } else { tabs.shown = true } } label: {
             HStack(spacing: 4) {
                 Image(systemName: "chevron.down")
                 Text(tabs.list.count == 1 ? "1 tab" : "\(tabs.list.count) tabs")
@@ -148,10 +189,11 @@ struct TabRow: View {
             .font(.nx(.caption2, .semibold)).foregroundStyle(Kit.muted)
             .padding(.horizontal, 10).padding(.vertical, 2)
             .background(Kit.rests, in: Capsule())
+            // the whole strip, one fixed height (the board under it moves by exactly this: UITests/RichTextTests onBoard)
+            .frame(maxWidth: .infinity, minHeight: 22, maxHeight: 22)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 2)
         .accessibilityLabel("Show the tabs")
         .accessibilityIdentifier("tabs-unfold")
     }
@@ -174,7 +216,7 @@ struct TabRow: View {
             Button(action: add) { Image(systemName: "plus").frame(width: 32, height: 30).contentShape(Rectangle()) }
                 .buttonStyle(.plain).foregroundStyle(Theme.accent)
                 .accessibilityLabel("New tab").accessibilityIdentifier("tabs-add")
-            Button { tabs.shown = false } label: { Image(systemName: "chevron.up").frame(width: 30, height: 30).contentShape(Rectangle()) }
+            Button { if writing { tabs.peek = false } else { tabs.shown = false } } label: { Image(systemName: "chevron.up").frame(width: 30, height: 30).contentShape(Rectangle()) }
                 .buttonStyle(.plain).foregroundStyle(Kit.muted)
                 .accessibilityLabel("Hide the tabs").accessibilityIdentifier("tabs-fold")
         }

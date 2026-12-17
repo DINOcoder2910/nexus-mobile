@@ -92,5 +92,56 @@ final class NexusTabsTests: XCTestCase {
         XCTAssertTrue(el("tab-2").waitForNonExistence(timeout: 5), "the web tab didn't close")
         XCTAssertTrue(el("tasks-find").waitForExistence(timeout: 10), "closing didn't show the tab beside it")
         shot("tabs-closed")
+
+        // (Dec 17 2026) the tabs come back after iPadOS closes the app: away to the Home Screen, then a fresh launch
+        XCUIDevice.shared.press(.home)
+        sleep(3)
+        app.launch()
+        XCTAssertTrue(el("tab-1").waitForExistence(timeout: 20), "the tabs didn't come back after the app was closed")
+        XCTAssertTrue(el("tasks-find").waitForExistence(timeout: 10), "the tab you were on didn't show again")
+        shot("tabs-kept")
+    }
+
+    /// (Dec 17 2026) a link in the tab beside opens there, with Back, and the tab you're on stays as it was
+    func testALinkBesideOpensBeside() {
+        app.launchArguments = ["-NexusTestEcon"]
+        app.launch()
+        XCTAssertTrue(el("today-list").waitForExistence(timeout: 30), "didn't open on Today")
+        if el("tabs-unfold").waitForExistence(timeout: 3) { el("tabs-unfold").tap() }
+        let sidebar = app.collectionViews["Sidebar"].exists ? app.collectionViews["Sidebar"] : app.collectionViews.firstMatch
+        let econ = sidebar.staticTexts["Economics HL"].firstMatch
+        var swipes = 0
+        while !(econ.exists && econ.isHittable) && swipes < 10 { sidebar.swipeUp(velocity: .slow); swipes += 1 }
+        XCTAssertTrue(econ.isHittable, "can't reach Economics HL in the sidebar")
+        econ.press(forDuration: 1.2)
+        let newTab = app.buttons["Open in new tab"].firstMatch
+        XCTAssertTrue(newTab.waitForExistence(timeout: 5), "no Open in new tab on the subject's hold menu")
+        newTab.tap()
+        XCTAssertTrue(el("tab-1").waitForExistence(timeout: 5), "no tab for Economics HL")
+        el("tab-1").press(forDuration: 1.2)
+        let beside = app.buttons["Show beside this tab"].firstMatch
+        XCTAssertTrue(beside.waitForExistence(timeout: 5), "no Show beside this tab")
+        beside.tap()
+        XCTAssertTrue(el("tabs-beside-close").waitForExistence(timeout: 5), "the subject didn't show beside")
+        let learn = el("subject-page-learn")
+        XCTAssertTrue(learn.waitForExistence(timeout: 10), "no Learn on the subject's page beside")
+        learn.tap()
+        XCTAssertTrue(el("learn-web").waitForExistence(timeout: 15), "Learn didn't open in the tab beside")
+        XCTAssertTrue(el("today-list").exists, "the link changed the tab you're on")
+        shot("tabs-beside-link")
+    }
+
+    /// (Dec 17 2026) over a board the row folds by itself to its handle; the handle shows it until the board closes
+    func testTheRowFoldsOnABoard() {
+        app.launchArguments = ["-NexusTestPdfBoard"]
+        app.launch()
+        XCTAssertTrue(el("board-title").waitForExistence(timeout: 30), "the board didn't open")
+        XCTAssertTrue(el("tabs-unfold").waitForExistence(timeout: 5), "the row didn't fold on the board")
+        XCTAssertFalse(el("tab-0").exists, "the tabs still show over the board")
+        shot("tabs-on-a-board")
+        el("tabs-unfold").tap()
+        XCTAssertTrue(el("tab-0").waitForExistence(timeout: 5), "the handle didn't show the tabs")
+        el("tabs-fold").tap()
+        XCTAssertTrue(el("tabs-unfold").waitForExistence(timeout: 5), "the row didn't fold again")
     }
 }

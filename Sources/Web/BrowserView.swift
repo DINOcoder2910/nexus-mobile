@@ -116,6 +116,13 @@ final class BrowserModel {
         return w
     }
 
+    /// a tab's page brought back after the app was closed (NavTabs.Kept): it loads when the tab is shown
+    func restore(_ url: URL) {
+        showStart = false
+        address = url.absoluteString
+        if webView == nil { resumeURL = url } else { open(url) }
+    }
+
     func open(_ url: URL) {
         showStart = false
         address = url.absoluteString
