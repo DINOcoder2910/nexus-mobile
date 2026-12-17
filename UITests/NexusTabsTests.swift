@@ -96,10 +96,10 @@ final class NexusTabsTests: XCTestCase {
         el("tabs-unfold").tap()
         XCTAssertTrue(el("tab-0").waitForExistence(timeout: 5), "the row didn't come back")
 
-        // ✕ closes the web tab (tab-1): the tab after it shows
+        // ✕ closes the web tab (tab-1): the tab he was on before it (Today) shows, not the next one in the row (Dec 17 2026)
         el("tab-1-close").tap()
         XCTAssertTrue(el("tab-2").waitForNonExistence(timeout: 5), "the web tab didn't close")
-        XCTAssertTrue(el("tasks-find").waitForExistence(timeout: 10), "closing didn't show the tab beside it")
+        XCTAssertTrue(el("today-list").waitForExistence(timeout: 10), "closing didn't go back to Today, the tab before it")
         shot("tabs-closed")
 
         // (Dec 16 2026) Select mode: hold a tab › Select tabs, tap another, Close closes both at once; the tab not picked stays
