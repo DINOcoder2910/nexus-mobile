@@ -139,7 +139,8 @@ final class WebListsTests: XCTestCase {
     }
     // (Dec 14 2026) the laptop's folders of pinned sites: Dia's Not School folders, nested ones together
     func testPinFolders() {
-        let B = WebLists.Bookmark.init(url:title:folder:subject:from:at:)
+        // (a closure: the init has more defaulted arguments than these six since `top` and `spaces`, so its reference doesn't type)
+        let B = { (u: String, t: String, f: String, s: String, fr: String, a: Int64) in WebLists.Bookmark(url: u, title: t, folder: f, subject: s, from: fr, at: a) }
         let pins = [B("https://a.test/", "Coursera", "other › Projects › Coursera", "s", "", 0),
                     B("https://deepl.com/", "DeepL", "", "s", "", 0),
                     B("https://b.test/", "Audio", "other › Projects › AudioProject", "s", "", 0),
