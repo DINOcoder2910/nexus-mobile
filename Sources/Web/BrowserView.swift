@@ -219,6 +219,9 @@ struct BrowserPage: View {
     @State private var pdf: PdfOpen?
     /// the class's unit guides from his school Drive (the G14's drive.rs driveGuides through the hub), each opening here
     @State private var guides: [UnitGuide] = []
+    /// (Dec 17 2026, the laptop's Add to this page) the pieces he put on the start page: Nexus's (the class now or next,
+    /// today's tasks, deadlines) and the browser's (the laptop's tabs, Read later); kept on this device
+    @AppStorage("browser-start-pieces") private var piecesRaw = "laptop,later"
     @FocusState private var barFocused: Bool
 
     var body: some View {
@@ -600,21 +603,95 @@ struct BrowserPage: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("browser-go-anywhere")
                 spaceRow
+                // (Dec 17 2026) his day from Nexus, read from what the app already holds: no extra reads, nothing on a timer
+                if pieces.contains("next") { ClassCard(whereShown: "browser") }
+                if pieces.contains("tasks") { tasksPiece }
+                if pieces.contains("deadlines") { deadlinesPiece }
                 pinnedGrid
-                if !away.rows.filter({ !closing.contains($0.url) }).isEmpty { onLaptop }
-                if !lists.kept.isEmpty { readLater }
+                if pieces.contains("laptop"), !away.rows.filter({ !closing.contains($0.url) }).isEmpty { onLaptop }
+                if pieces.contains("later"), !lists.kept.isEmpty { readLater }
                 if !lists.bookmarks.isEmpty { bookmarkFolders }
                 if !lists.highlights.isEmpty { highlightList }
                 if lists.bookmarks.isEmpty && lists.kept.isEmpty {
                     Text("Bookmarks, the sites pinned to each class and pages kept to read later show here, the same as in the laptop's Nexus Browser.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
+                addMenu
             }
             .padding(16)
             .frame(maxWidth: 860, alignment: .leading)
             .frame(maxWidth: .infinity)
+            // (the class card reads the school day Today and Home keep; read once here when neither has yet)
+            .task(id: pieces.contains("next")) { if pieces.contains("next"), DayLibrary.shared.school == nil { await DayLibrary.shared.load(store) } }
         }
         .background(wallBackground.ignoresSafeArea())
+    }
+
+    private struct Piece: Hashable { let id: String; let name: String; let nexus: Bool }
+    private static let pieceNames: [Piece] = [
+        Piece(id: "next", name: "Class now or next", nexus: true), Piece(id: "tasks", name: "Today's tasks", nexus: true),
+        Piece(id: "deadlines", name: "Deadlines coming up", nexus: true),
+        Piece(id: "laptop", name: "On your laptop", nexus: false), Piece(id: "later", name: "Read later", nexus: false),
+    ]
+    private var pieces: Set<String> { Set(piecesRaw.split(separator: ",").map(String.init)) }
+    private func setPiece(_ id: String, _ on: Bool) {
+        var l = pieces
+        if on { l.insert(id) } else { l.remove(id) }
+        piecesRaw = l.sorted().joined(separator: ",")
+    }
+
+    /// "Add to this page": each piece with a tick; the space's background is set in the laptop's Edit spaces (it syncs here)
+    private var addMenu: some View {
+        Menu {
+            Section("From Nexus") {
+                ForEach(Self.pieceNames.filter { $0.nexus }, id: \.id) { p in
+                    Toggle(p.name, isOn: Binding(get: { pieces.contains(p.id) }, set: { setPiece(p.id, $0) }))
+                }
+            }
+            Section("From the browser") {
+                ForEach(Self.pieceNames.filter { !$0.nexus }, id: \.id) { p in
+                    Toggle(p.name, isOn: Binding(get: { pieces.contains(p.id) }, set: { setPiece(p.id, $0) }))
+                }
+            }
+        } label: { Label("Add to this page", systemImage: "plus") }
+            .font(.subheadline)
+            .frame(maxWidth: .infinity)
+            .accessibilityIdentifier("browser-add-piece")
+    }
+
+    private func pieceHead(_ title: String, _ id: String) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title).font(.headline)
+            Spacer()
+            Button { setPiece(id, false) } label: { Image(systemName: "xmark").font(.caption) }
+                .buttonStyle(.plain).foregroundStyle(.secondary)
+                .accessibilityLabel("Take off this page")
+                .accessibilityIdentifier("browser-piece-off-" + id)
+        }
+    }
+
+    /// today's plan with the real task rows (tick, open, the menu), as Today shows them
+    private var tasksPiece: some View {
+        let left = store.planning.todayPlan.filter { !$0.done }
+        return VStack(alignment: .leading, spacing: 6) {
+            pieceHead("Today · \(left.count) left", "tasks")
+            if left.isEmpty { Text("Nothing left today.").font(.callout).foregroundStyle(.secondary) }
+            ForEach(left.prefix(5)) { t in TaskRow(task: t, day: store.today, compact: true) }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("browser-piece-tasks")
+    }
+
+    private var deadlinesPiece: some View {
+        let p = store.planning
+        let keys = p.keyDates.filter { ($0.due ?? "") >= p.today }
+        return VStack(alignment: .leading, spacing: 6) {
+            pieceHead("Deadlines coming up", "deadlines")
+            if keys.isEmpty { Text("No deadlines coming up.").font(.callout).foregroundStyle(.secondary) }
+            ForEach(keys.prefix(4)) { t in TaskRow(task: t, compact: true) }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("browser-piece-deadlines")
     }
 
     /// his settings for a space (icon, new tab background) from the laptop's Edit spaces
