@@ -75,6 +75,7 @@ public enum TaskFile {
                 // a school's decision step (`step: loci`), read from the task's own keys as the core kept them
                 t.step = word(raw["step"])
                 t.remind = remindEntries(raw["remind"])
+                t.board = word(raw["board"]).flatMap { $0.hasSuffix(".board") && !$0.contains("..") ? $0 : nil }
                 t.order = out.count
                 let index = out.count
                 out.append(t)

@@ -597,6 +597,8 @@ struct TaskDetailView: View {
     private func notes(_ t: NexusTask, editable: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Notes").font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink)
+            // the task's notes board (TaskNotesBoard.swift), the same one the laptop's task panel shows; the text note beside it
+            if editable || t.board != nil { TaskNotesBoardCard(task: t) }
             TextEditor(text: $noteText)
                 .font(.nx(.body))
                 .scrollContentBackground(.hidden)
@@ -605,7 +607,7 @@ struct TaskDetailView: View {
                 .background(Kit.rests, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay(alignment: .topLeading) {
                     if noteText.isEmpty {
-                        Text("Anything worth remembering: links, what the teacher said, page numbers.")
+                        Text(t.board == nil ? "Anything worth remembering: links, what the teacher said, page numbers." : "A quick line: it goes onto the board when the laptop next opens this task.")
                             .font(.nx(.body)).foregroundStyle(Kit.faint).padding(.horizontal, 15).padding(.vertical, 18).allowsHitTesting(false)
                     }
                 }

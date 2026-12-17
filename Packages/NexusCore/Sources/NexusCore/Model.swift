@@ -96,6 +96,9 @@ public struct NexusTask: Identifiable, Hashable {
     public var step: String?
     /// The task's own reminders (`remind: ['2026-12-04 18:00']`, the laptop's task panel "Remind me"): told at their time on every device.
     public var remind: [String] = []
+    /// Its notes board (`board: notebooks/<Subject>/Task notes/<title>.board`, the laptop's tasks.rs taskBoard, Dec 17): a task's
+    /// notes are a board; a text `note` goes onto it the next time the laptop opens the task.
+    public var board: String?
     public var added: String?
     public var children: [String] = []
     public var parent: String?
