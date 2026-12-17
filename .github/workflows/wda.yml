@@ -41,13 +41,16 @@ jobs:
           xcodebuild build-for-testing \
             -project WebDriverAgent.xcodeproj -scheme WebDriverAgentRunner \
             -destination generic/platform=iOS -derivedDataPath ../dd \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" DEBUG_INFORMATION_FORMAT=dwarf \
             PRODUCT_BUNDLE_IDENTIFIER="$BUNDLE" > ../build.log 2>&1 || { grep -n -E "error:|BUILD FAILED" ../build.log | head -40; exit 1; }
       - name: Pack the .ipa files
         run: |
           APP=$(find dd/Build/Products -maxdepth 2 -name "WebDriverAgentRunner-Runner.app" -type d | head -1)
           test -n "$APP" || { echo "no runner app"; find dd/Build/Products -maxdepth 3; exit 1; }
           /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist"
+          # Sideloadly fails on a .dSYM inside the app ("macho sign/edit failed (-40)" on its DWARF file, Dec 17): no dSYMs in the .ipa
+          find "$APP" -name "*.dSYM" -prune -exec rm -rf {} +
+          test -z "$(find "$APP" -name "*.dSYM")"
           mkdir -p out
           # 1) as Xcode built it (go-ios runwda's usual input)
           rm -rf Payload && mkdir Payload && cp -R "$APP" Payload/ && zip -qry out/PhoneHelper.ipa Payload
