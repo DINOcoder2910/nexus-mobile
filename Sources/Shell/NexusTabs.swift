@@ -24,7 +24,11 @@ struct NavTab: Identifiable, Equatable, Codable {
 @MainActor @Observable
 final class NavTabs {
     var list: [NavTab]
-    var active: UUID
+    var active: UUID {
+        didSet { used.removeAll { $0 == active }; used.insert(active, at: 0) }
+    }
+    /// (Dec 17 2026, his "closing a tab doesnt take me to the last open one") the tabs in the order he last looked at them
+    @ObservationIgnored var used: [UUID] = []
     /// a second tab shown beside the one you're on (split), and its share of the width
     var beside: UUID?
     var besideShare: CGFloat = 0.5
@@ -105,8 +109,10 @@ final class NavTabs {
     }
 
     /// the tab to show when `id` closes: the one after it, else the one before
+    /// the tab to show when `id` closes: the one he was on before it, else the next one (the one before at the end)
     func neighbour(_ id: UUID) -> UUID? {
         guard let i = index(id), list.count > 1 else { return nil }
+        if let last = used.first(where: { u in u != id && list.contains { $0.id == u } }) { return last }
         return i + 1 < list.count ? list[i + 1].id : list[i - 1].id
     }
 
