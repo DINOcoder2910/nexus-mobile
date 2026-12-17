@@ -394,6 +394,26 @@ final class NexusStore {
         }
     }
 
+    /// `add` for a task that came from somewhere else (a message's task card), one thing, one task (TaskPlace, Dec 17 2026): a task
+    /// he already has for it gets "Also from <from>" in its note instead of a second task; a step of a task he has (an essay prompt)
+    /// goes inside it with its day. Returns the task's id (the one made, or the one he had).
+    @discardableResult
+    func addPlaced(title: String, workstream: String?, due: String? = nil, from: String) -> String? {
+        let place = TaskPlace.find(title: title, due: due, subject: workstream, folder: folder)
+        if case .same(let id, let have) = place, let t = snapshot.tasks[id] {
+            if let n = TaskPlace.linkedNote(t.note, from: from, title: title, note: nil) {
+                perform { e, s in var c = try e.setNote(t, n, in: s); c.message = "Already a task: “\(have)”, noted there"; return c }
+            } else {
+                toast = Toast(message: "Already a task: “\(have)”")
+            }
+            return id
+        }
+        if case .under(let id, _) = place, let parent = snapshot.tasks[id] {
+            return add(title: title, workstream: parent.workstream, parent: parent, due: due)
+        }
+        return add(title: title, workstream: workstream, due: due)
+    }
+
     /// What a text save that didn't write the file says to the editor: `kept` when the words are safe in a conflict copy.
     struct TextSaveNote { let message: String; let kept: Bool }
 

@@ -17,17 +17,36 @@ enum RecordingFiler {
         var filedCards = 0
         var added: [(id: String, file: String)] = []
         var waits = 0
+        var linked = 0, inside = 0
         let ws = store.workstream(p.subject)
         let file = ws?.tasksFile ?? "inbox.yaml"
         do {
             for t in p.tasks where t.take {
+                // one thing, one task (TaskPlace, Dec 17 2026): a to-do he already has a task for is linked into it (what was said
+                // kept in its note), a step of a task he has (an essay prompt) goes inside it with its own day, the rest is new
+                if !changes.isEmpty { SharedBackend.shared.changed(changes.map(\.file)) }
+                let place = TaskPlace.find(title: t.title, due: t.due, subject: ws?.id, folder: root)
                 let s = DataFolder.load(root)
-                let (c, id) = try editor.add(title: t.title, to: file, due: t.due, in: s, today: store.today)
+                let note = Recordings.taskNote(t, title: p.title, path: path)
+                if case .same(let have, _) = place, let task = s.tasks[have] {
+                    if let n = TaskPlace.linkedNote(task.note, from: "the recording “\(p.title)”", title: t.title, note: note) {
+                        changes.append(try editor.setNote(task, n, in: s))
+                    }
+                    let fresh = DataFolder.load(root)
+                    if let d = t.due, task.due == nil, let ft = fresh.tasks[have] { changes.append(try editor.setDue(ft, d, in: fresh)) }
+                    linked += 1
+                    continue
+                }
+                var parent: NexusTask?
+                if case .under(let pid, _) = place { parent = s.tasks[pid] }
+                let into = parent?.file ?? file
+                let (c, id) = try editor.add(title: t.title, to: into, parent: parent, due: t.due, in: s, today: store.today)
                 changes.append(c)
-                added.append((id: id, file: file))
+                added.append((id: id, file: into))
+                if parent != nil { inside += 1 }
                 let fresh = DataFolder.load(root)
                 if let task = fresh.tasks[id] {
-                    changes.append(try editor.setNote(task, Recordings.taskNote(t, title: p.title, path: path), in: fresh))
+                    changes.append(try editor.setNote(task, note, in: fresh))
                 }
             }
             guard var meta = RecordingService.shared.readMeta(path) else { throw RecError("its recording.json can't be read") }
@@ -136,9 +155,11 @@ enum RecordingFiler {
         }
         var head = merged[0]
         head.also = Array(merged.dropFirst())
-        let mine: Int = added.count - waits
+        let mine: Int = added.count - waits - inside
         var said: [String] = []
         if mine > 0 { said.append("\(mine) task\(mine == 1 ? "" : "s") in \(ws?.name ?? "the Inbox")") }
+        if inside > 0 { said.append("\(inside) inside tasks you have") }
+        if linked > 0 { said.append("\(linked) already a task") }
         if let w = Recordings.waitingWords(p.waiting), waits > 0 { said.append(w) }
         if filedCards > 0 { said.append("\(filedCards) flashcard\(filedCards == 1 ? "" : "s")") }
         head.message = "Filed “\(p.title)”" + (said.isEmpty ? "" : ": " + said.joined(separator: ", "))

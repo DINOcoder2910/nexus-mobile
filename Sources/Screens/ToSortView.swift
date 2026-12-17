@@ -45,6 +45,11 @@ struct ToSortSections: View {
                 Text(i.title).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
                 Text(when).font(.nx(.caption, .semibold)).foregroundStyle(Theme.accent)
                 Text(places).font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(2)
+                // a step of a task he has (Dec 17): Make a task puts it inside that task
+                if let u = i.under {
+                    Label("Goes inside “\(u)” as a step", systemImage: "link").font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(2)
+                        .accessibilityIdentifier("tosort-confirm-under-\(i.id)")
+                }
             }
             HStack(spacing: 8) {
                 Button("Make a task") { radar.settle(i, add: true, store) }
