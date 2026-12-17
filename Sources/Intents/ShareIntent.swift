@@ -26,9 +26,61 @@ struct SaveToNexusIntent: AppIntent {
         AppServices.start()
         let store = AppServices.store
         store.reloadIfChanged()
-        let r = ShareSave.save(items.map { ($0.filename, $0.type?.identifier, $0.data) }, notebook: notebook, store: store)
-        if r.anything { await AppServices.sync.backgroundCycle(store) }
-        return .result(dialog: IntentDialog(stringLiteral: r.summary))
+        // sounds and films go to Recordings (read from their file, not into memory: an hour's voice memo is hundreds of MB)
+        let isSound = { (f: IntentFile) in Shared.isSound(typeId: f.type?.identifier, name: f.filename) }
+        let sounds = await ShareSounds.add(items.filter(isSound).map { ShareSounds.file(url: $0.fileURL, name: $0.filename, data: { $0.data }) })
+        let rest = items.filter { !isSound($0) }
+        let r = rest.isEmpty ? nil : ShareSave.save(rest.map { ($0.filename, $0.type?.identifier, $0.data) }, notebook: notebook, store: store)
+        if r?.anything == true || !sounds.added.isEmpty { await AppServices.sync.backgroundCycle(store) }
+        // what each part did (the other things' "nothing kept" only when no sound was added either)
+        let said = [sounds.summary, (r?.anything == true || sounds.summary == nil) ? r?.summary : nil].compactMap { $0 }
+        return .result(dialog: IntentDialog(stringLiteral: said.isEmpty ? "Nothing Nexus can keep was shared." : said.joined(separator: " ")))
+    }
+}
+
+/// Sounds and films shared in (a Voice Memos recording, the Phone app's call recording, a screen recording): each becomes a
+/// recording in Recordings (RecordingService.importShared), written down on this device and read by Claude. One made at the same
+/// time as another recording (the laptop's call of the same meeting) is said, so Recordings can join them into one.
+@MainActor
+enum ShareSounds {
+    struct Result {
+        var added: [String] = []
+        var paths: [String] = []
+        var problem: String?
+        /// the recordings made at the same time as what was added (their titles)
+        var sameTime: [String] = []
+
+        var summary: String? {
+            if added.isEmpty { return problem }
+            var s = added.count == 1 ? "Added “\(added[0])” to Recordings: Nexus writes it down now." : "Added \(added.count) recordings to Recordings: Nexus writes them down now."
+            if let t = sameTime.first { s += " It was recorded at the same time as “\(t)”: open it in Recordings to join them into one meeting." }
+            return s
+        }
+    }
+
+    /// a shared thing as a file to read: its own file when the share gave one, else its bytes written to the caches
+    static func file(url: URL?, name: String, data: () -> Data) -> URL? {
+        if let url, FileManager.default.fileExists(atPath: url.path) { return url }
+        let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("Shared-sound", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let to = dir.appendingPathComponent(name.isEmpty ? "Recording.m4a" : name)
+        try? FileManager.default.removeItem(at: to)
+        return (try? data().write(to: to)) != nil ? to : nil
+    }
+
+    static func add(_ files: [URL?]) async -> Result {
+        var r = Result()
+        let rec = RecordingService.shared
+        for case let url? in files {
+            if let path = await rec.importShared(url) {
+                r.paths.append(path)
+                let all = Recordings.list(AppServices.store.folder)
+                r.added.append(all.first { $0.path == path }?.meta.title ?? (url.deletingPathExtension().lastPathComponent))
+                for e in Recordings.sameTime(as: path, in: all) where !r.sameTime.contains(e.meta.title) { r.sameTime.append(e.meta.title) }
+            } else { r.problem = rec.problem ?? "That sound couldn't be added." }
+            if url.path.contains("/Shared-sound/") { try? FileManager.default.removeItem(at: url) }
+        }
+        return r
     }
 }
 
@@ -126,7 +178,8 @@ enum ShareSave {
                     // a link keeps where it came from: the task's From opens the page again (the laptop's `source:`)
                     if case .link(let u) = kind, let task = store.task(id) { store.setSource(task, url: u, label: Shared.linkLabel(u)) }
                     r.tasks.append(t.title)
-                case .unknown:
+                case .unknown, .sound:
+                    // (a sound goes to Recordings before this: ShareSounds)
                     r.skipped += 1
                 }
             } catch {

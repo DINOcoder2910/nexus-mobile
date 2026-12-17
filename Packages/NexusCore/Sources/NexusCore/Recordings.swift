@@ -1078,6 +1078,23 @@ public enum Recordings {
         return f.string(from: d)
     }
 
+    /// One meeting recorded on two devices (the phone's voice memo beside the laptop's call): they ran together for a minute or
+    /// more, or the shorter one mostly inside the other. The laptop's rule (nexus core joined.rs `same_time`), which Recordings
+    /// offers to join by (`recordingJoin`).
+    public static func sameTime(_ a: Meta, _ b: Meta) -> Bool {
+        guard let sa = date(a.started), let sb = date(b.started) else { return false }
+        let ea = sa.addingTimeInterval(a.duration), eb = sb.addingTimeInterval(b.duration)
+        let overlap = min(ea, eb).timeIntervalSince(max(sa, sb))
+        let shorter = min(a.duration, b.duration)
+        return overlap >= 60 || (shorter > 0 && overlap >= shorter * 0.8)
+    }
+
+    /// The other recordings made at the same time as `path` (not ones still recording).
+    public static func sameTime(as path: String, in entries: [Entry]) -> [Entry] {
+        guard let me = entries.first(where: { $0.path == path }) else { return [] }
+        return entries.filter { $0.path != path && $0.status != .recording && sameTime(me.meta, $0.meta) }
+    }
+
     static func date(_ iso: String) -> Date? {
         let f = ISO8601DateFormatter()
         f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]

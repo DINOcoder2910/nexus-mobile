@@ -18,6 +18,14 @@ final class RecordingsTests: XCTestCase {
         XCTAssertEqual(Recordings.shared(fileName: "New Recording.m4a").title, "Meeting")
     }
 
+    // Dec 17: the advisor call on the laptop and the voice memo on the phone are the same meeting (the laptop's rule, joined.rs)
+    func testSameMeetingOnTwoDevices() {
+        func m(_ at: TimeInterval, _ d: Double) -> Recordings.Meta { var x = Recordings.Meta(id: "a", kind: .meeting, started: Date(timeIntervalSince1970: at), device: "d"); x.duration = d; return x }
+        XCTAssertTrue(Recordings.sameTime(m(0, 3600), m(3480, 600)), "two minutes together")
+        XCTAssertFalse(Recordings.sameTime(m(0, 3600), m(3570, 600)), "30 s is the next meeting")
+        XCTAssertTrue(Recordings.sameTime(m(0, 3600), m(1200, 40)), "a 40 s clip inside it")
+    }
+
     func testFolderNamesAndPictures() {
         let d = Date(timeIntervalSince1970: 1_795_000_000) // 2026-11-18 11:06 UTC
         XCTAssertEqual(Recordings.folderName(started: d, kind: .meeting, zone: utc), "2026-11-18 1106 Meeting")
