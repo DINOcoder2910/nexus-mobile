@@ -21,6 +21,19 @@ final class WebListsTests: XCTestCase {
         XCTAssertEqual(WebLists.json("a\u{01}\tb"), "\"a\\u0001\\tb\"")
     }
 
+    /// (Dec 17 2026, the browser polish pass) a pin renamed keeps everything else; one moved to another space is that space's pin
+    func testPinRenamedAndMoved() {
+        let items = [WebLists.Bookmark(url: "https://www.desmos.com/", title: "Desmos", at: 1)]
+        let pinned = WebLists.pinned(items, url: "https://www.desmos.com/", title: "Desmos", subject: "maths", now: 2)
+        let named = WebLists.renamed(pinned, url: "https://www.desmos.com/", title: "  Graphs \n")
+        XCTAssertEqual(named.first?.title, "Graphs")
+        XCTAssertEqual(named.first?.subject, "maths")
+        XCTAssertEqual(WebLists.renamed(named, url: "https://www.desmos.com/", title: "  "), named)
+        let moved = WebLists.pinned(named, url: "https://www.desmos.com/", title: "Graphs", subject: "chemistry", now: 3)
+        XCTAssertEqual(moved.map(\.subject), ["chemistry"])
+        XCTAssertEqual(moved.count, 1)
+    }
+
     /// (Dec 15 2026) the laptop's top icons (`top`, `spaces`) and an icon taken off the top (`top: false`) survive the iPad
     /// saving the file: a bookmark starred or pinned here used to drop them, and his top icons went
     func testTopIconsSurviveTheIPadSaving() {

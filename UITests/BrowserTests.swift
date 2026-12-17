@@ -103,6 +103,27 @@ class BrowserTests: XCTestCase {
         XCTAssertTrue(el("browser-pin-folder-Lab work").waitForExistence(timeout: 5), "Undo didn't pin Lab work again")
     }
 
+    /// (Dec 17 2026, the browser polish pass: the laptop pin's right-click) a pinned site's hold menu has Copy link, Rename… and
+    /// Move to; Rename… names it
+    func testPinHoldMenu() {
+        launch(dark: false)
+        openBrowser()
+        let pin = el("browser-pinned-0")
+        XCTAssertTrue(pin.waitForExistence(timeout: 15), "no pinned site on the start page")
+        pin.press(forDuration: 1.2)
+        let rename = app.buttons["Rename…"].firstMatch
+        XCTAssertTrue(rename.waitForExistence(timeout: 5), "no Rename… on a pinned site's hold menu")
+        XCTAssertTrue(app.buttons["Copy link"].firstMatch.exists, "no Copy link on a pinned site's hold menu")
+        shot("browser-pin-menu")
+        rename.tap()
+        let field = app.textFields["browser-pin-name"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "Rename… asked no name")
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap() // the caret after the old name, so the deletes take all of it
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 60) + "Polished pin")
+        app.buttons["Rename"].firstMatch.tap()
+        XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Polished pin")).firstMatch.waitForExistence(timeout: 5), "the pin didn't take its new name")
+    }
+
     func flow(dark: Bool) {
         let tag = dark ? "dark" : "light"
         launch(dark: dark)
