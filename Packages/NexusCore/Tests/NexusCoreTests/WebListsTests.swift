@@ -142,4 +142,38 @@ final class WebListsTests: XCTestCase {
         XCTAssertEqual(r.folders[0].items.map(\.bookmark.title), ["Notes", "Coursera", "Arduino", "Audio"])
         XCTAssertEqual(r.folders[1].items.map(\.path), ["Cambridge Engineering"])
     }
+
+    /// (Dec 17 2026) pin folders move as a whole: before another, inside another, out to the top; and come off the pins
+    func testPinFolderMoves() {
+        let S = "physics"
+        let pins = [WebLists.Bookmark(url: "d", title: "DeepL", subject: S),
+                    WebLists.Bookmark(url: "u1", title: "CNNs", folder: "Uni", subject: S),
+                    WebLists.Bookmark(url: "u2", title: "Arduino", folder: "Uni › Labs", subject: S),
+                    WebLists.Bookmark(url: "x", title: "Other space", folder: "Uni", subject: "chemistry"),
+                    WebLists.Bookmark(url: "p", title: "PhET", folder: "Sims", subject: S)]
+        // Sims before Uni
+        let a = WebLists.movedFolder(pins, subject: S, folder: "Sims", to: "", before: "u1")
+        XCTAssertEqual(a.map(\.url), ["d", "p", "u1", "u2", "x"])
+        XCTAssertEqual(WebLists.pinFolders(a.filter { $0.subject == S }).folders.map(\.name), ["Sims", "Uni"])
+        // Uni inside Sims, its own inner folder with it; another space's Uni untouched
+        let b = WebLists.movedFolder(pins, subject: S, folder: "Uni", to: "Sims", before: nil)
+        XCTAssertEqual(b.first { $0.url == "u2" }?.folder, "Sims › Uni › Labs")
+        XCTAssertEqual(b.first { $0.url == "x" }?.folder, "Uni")
+        XCTAssertEqual(b.map(\.url), ["d", "x", "p", "u1", "u2"])
+        // Labs out to the top
+        XCTAssertEqual(WebLists.movedFolder(pins, subject: S, folder: "Uni › Labs", to: "", before: nil).first { $0.url == "u2" }?.folder, "Labs")
+        // never into itself
+        XCTAssertEqual(WebLists.movedFolder(pins, subject: S, folder: "Uni", to: "Uni › Labs", before: nil), pins)
+        // off the pins: still bookmarks in their folder, not put at the top
+        let c = WebLists.unpinnedFolder(pins, subject: S, folder: "Uni")
+        XCTAssertEqual(c.filter { $0.subject == S }.map(\.url), ["d", "p"])
+        XCTAssertEqual(c.first { $0.url == "u2" }?.folder, "Uni › Labs")
+        XCTAssertEqual(c.first { $0.url == "u1" }?.top, false)
+    }
+
+    /// (Dec 17 2026) repeat tabs: the same page with a #part, a last slash or trackers is a repeat; the first one stays
+    func testRepeatTabs() {
+        XCTAssertEqual(WebLists.repeats(["https://example.com/", "https://example.com/#top", "https://example.com/?utm_source=x", "https://www.wikipedia.org/", "https://Example.com"]), [1, 2, 4])
+        XCTAssertEqual(WebLists.repeats(["https://a.org/x", "https://a.org/y"]), [])
+    }
 }

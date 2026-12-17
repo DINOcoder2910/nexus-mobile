@@ -168,6 +168,30 @@ public enum WebLists {
         return (loose, folders)
     }
 
+    /// (Dec 17 2026, his "I can't drag around folders within pin or move them out of pin"; the laptop's BrowserSide moveFolder) a
+    /// space's pin folder `f` and all it holds, moved inside `to` ("" for the top of the pins, out of any folder), just before the
+    /// bookmark `before` (nil or one not found: the end). The order is the bookmarks file's, so the folder shows where its first
+    /// site now sits. Unchanged when `to` is the folder itself or inside it, or `before` is one of its own sites.
+    public static func movedFolder(_ items: [Bookmark], subject: String, folder f: String, to: String, before: String?) -> [Bookmark] {
+        guard !f.isEmpty, to != f, !to.hasPrefix(f + folderSep) else { return items }
+        let isIn = { (b: Bookmark) in b.subject == subject && (b.folder == f || b.folder.hasPrefix(f + folderSep)) }
+        let name = f.components(separatedBy: folderSep).last ?? f
+        let nf = (to.isEmpty ? "" : to + folderSep) + name
+        let moving = items.filter(isIn).map { b -> Bookmark in var c = b; c.folder = nf + String(b.folder.dropFirst(f.count)); return c }
+        guard !moving.isEmpty, !moving.contains(where: { $0.url == before }) else { return items }
+        let rest = items.filter { !isIn($0) }
+        let i = before.flatMap { u in rest.firstIndex { $0.url == u } } ?? rest.count
+        return Array(rest[..<i]) + moving + Array(rest[i...])
+    }
+
+    /// a space's pin folder taken off the pins (the laptop drags one below its line): its sites stay bookmarks, in their folder
+    public static func unpinnedFolder(_ items: [Bookmark], subject: String, folder f: String) -> [Bookmark] {
+        items.map { b in
+            guard b.subject == subject, b.folder == f || b.folder.hasPrefix(f + folderSep) else { return b }
+            var c = b; c.subject = ""; if c.top == nil { c.top = false }; return c
+        }
+    }
+
     // MARK: Read later and highlights (markdown files, front matter first)
 
     public struct Kept: Equatable, Sendable, Identifiable {
@@ -325,6 +349,21 @@ public enum WebLists {
 
     /// a link without its trackers (Dec 16 2026, the laptop's web/tabbits.ts `cleanUrl`): utm_*, fbclid, gclid and the like,
     /// and `si` on YouTube and Spotify; anything else is kept as it was
+    /// (Dec 17 2026, the laptop's sameAddress) two tabs on the same page: the same address once trackers, the #part and a last
+    /// slash are left out, letters case aside
+    public static func sameAddress(_ url: String) -> String {
+        var u = cleanURL(url)
+        if let h = u.firstIndex(of: "#") { u = String(u[..<h]) }
+        if u.hasSuffix("/") { u.removeLast() }
+        return u.lowercased()
+    }
+
+    /// the ones among `urls` (in order, the one to keep first) that show a page an earlier one already shows: their indexes
+    public static func repeats(_ urls: [String]) -> [Int] {
+        var seen = Set<String>()
+        return urls.indices.filter { !seen.insert(sameAddress(urls[$0])).inserted }
+    }
+
     public static func cleanURL(_ url: String) -> String {
         guard var c = URLComponents(string: url), let items = c.queryItems, !items.isEmpty else { return url }
         let host: String = (c.host ?? "").lowercased()

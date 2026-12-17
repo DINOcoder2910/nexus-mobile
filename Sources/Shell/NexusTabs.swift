@@ -37,6 +37,9 @@ final class NavTabs {
     static let shownKey = "nexusTabs.shown"
     /// a link on a web page that opens a new window, or its hold menu's Open in new tab (WebTabsDelegate)
     static let openWeb = Notification.Name("NexusOpenWebTab")
+    /// (Dec 17 2026, his "close folder and all of the tabs inside the folder close") a pin folder's hold menu: the web tabs on its
+    /// sites (userInfo "sites": Set<String>) close
+    static let closeSites = Notification.Name("NexusCloseWebSites")
 
     init(first: Screen = .today) {
         let t = NavTab(screen: first)
@@ -90,6 +93,15 @@ final class NavTabs {
         let at = index(after ?? active).map { $0 + 1 } ?? list.count
         list.insert(t, at: at)
         return t
+    }
+
+    /// web tabs showing a page another web tab already shows (`keep`, then the others in order, stay first)
+    func repeats(keep: UUID) -> [UUID] {
+        let web = (list.filter { $0.id == keep } + list.filter { $0.id != keep }).compactMap { t -> (UUID, String)? in
+            guard t.board == nil, t.top == .browser, let m = BrowserModel.peek(t.id), !m.showStart, !m.address.isEmpty else { return nil }
+            return (t.id, m.address)
+        }
+        return WebLists.repeats(web.map(\.1)).map { web[$0].0 }
     }
 
     /// the tab to show when `id` closes: the one after it, else the one before
@@ -166,6 +178,19 @@ struct TabRow: View {
             for s in screens { open(s) }
             return !screens.isEmpty
         }
+        .onReceive(NotificationCenter.default.publisher(for: NavTabs.closeSites)) { n in closeSites(n) }
+    }
+
+    /// a pin folder's web tabs (its hold menu's Close its open tabs), closed at once; one tab always stays
+    private func closeSites(_ n: Notification) {
+        guard let sites = n.userInfo?["sites"] as? Set<String> else { return }
+        var ids: [UUID] = []
+        for t in tabs.list where t.board == nil && t.top == .browser {
+            guard let m = BrowserModel.peek(t.id), !m.showStart, !m.address.isEmpty, sites.contains(WebLists.site(m.address)) else { continue }
+            ids.append(t.id)
+        }
+        for id in ids where tabs.list.count > 1 { close(id) }
+        if !ids.isEmpty { store.toast = .init(message: "Closed \(ids.count) tab\(ids.count == 1 ? "" : "s")") }
     }
 
     /// ⌘T a new tab, ⌘⇧] and ⌘⇧[ the next and the one before (as in Safari)
@@ -310,6 +335,13 @@ struct TabRow: View {
                 Button { picking = true; picked = [t.id] } label: { Label("Select tabs", systemImage: "checkmark.circle") }
                 Button(role: .destructive) { close(t.id) } label: { Label("Close tab", systemImage: "xmark") }
                 Button(role: .destructive) { for o in tabs.list where o.id != t.id { close(o.id) } } label: { Label("Close the other tabs", systemImage: "xmark.square") }
+                // (Dec 17 2026, his "so many duplicate tabs"; the laptop Browser's Close repeat tabs) web tabs on a page another
+                // tab already shows close, the one you're on staying
+                let dupes = tabs.repeats(keep: tabs.active)
+                if !dupes.isEmpty {
+                    Button(role: .destructive) { for id in dupes { close(id) } } label: { Label("Close \(dupes.count) repeat tab\(dupes.count == 1 ? "" : "s")", systemImage: "square.on.square.dashed") }
+                        .accessibilityIdentifier("tabs-close-repeats")
+                }
             }
         }
     }
