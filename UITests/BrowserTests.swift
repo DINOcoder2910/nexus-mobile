@@ -66,24 +66,24 @@ class BrowserTests: XCTestCase {
     func testBrowser() { flow(dark: false) }
     func testBrowserDark() { flow(dark: true) }
 
-    /// (Dec 17 2026, his "I can't drag around folders within pin or move them out of pin") a pin folder's hold menu moves it up,
+    /// (Dec 17 2026, his "I can't drag around folders within pin or move them out of pin") a pin folder's ⋯ menu moves it up,
     /// puts it inside another folder and takes it off the pins (Undo puts it back); the same moves are drags on the folder's name
     func testPinFolderMoves() {
         launch(dark: false)
         openBrowser()
         XCTAssertTrue(app.staticTexts["Pinned to Chemistry HL"].waitForExistence(timeout: 15), "the class on now isn't the space shown")
-        let lab = el("browser-pin-folder-Lab work").buttons.firstMatch, rev = el("browser-pin-folder-Revision").buttons.firstMatch
+        let lab = el("browser-pinf-head-Lab work"), rev = el("browser-pinf-head-Revision")
         XCTAssertTrue(rev.waitForExistence(timeout: 5) && lab.exists, "the two pin folders aren't there")
         XCTAssertLessThan(lab.frame.minY, rev.frame.minY, "Lab work comes first in the file")
-        rev.press(forDuration: 1.2)
-        XCTAssertTrue(el("browser-pinf-up").waitForExistence(timeout: 5), "the folder's hold menu has no Move up")
-        XCTAssertTrue(el("browser-pinf-unpin").exists, "the folder's hold menu has no Take off the pins")
+        el("browser-pinf-menu-Revision").tap()
+        XCTAssertTrue(el("browser-pinf-up").waitForExistence(timeout: 5), "the folder's ⋯ menu has no Move up")
+        XCTAssertTrue(el("browser-pinf-unpin").exists, "the folder's ⋯ menu has no Take off the pins")
         shot("browser-pinf-menu")
         el("browser-pinf-up").tap()
         let movedUp = NSPredicate { _, _ in rev.frame.minY < lab.frame.minY }
         XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: movedUp, evaluatedWith: nil)], timeout: 5), .completed, "Revision didn't move above Lab work")
         // inside Lab work
-        rev.press(forDuration: 1.2)
+        el("browser-pinf-menu-Revision").tap()
         XCTAssertTrue(el("browser-pinf-inside").waitForExistence(timeout: 5), "no Put inside…")
         el("browser-pinf-inside").tap()
         let into = el("browser-pinf-into-Lab work")
@@ -93,7 +93,7 @@ class BrowserTests: XCTestCase {
         XCTAssertFalse(el("browser-pin-folder-Revision").exists, "Revision is still a folder of its own")
         shot("browser-pinf-inside")
         // Lab work off the pins, Undo puts it back
-        lab.press(forDuration: 1.2)
+        el("browser-pinf-menu-Lab work").tap()
         XCTAssertTrue(el("browser-pinf-unpin").waitForExistence(timeout: 5), "no Take off the pins")
         el("browser-pinf-unpin").tap()
         XCTAssertTrue(el("browser-pin-folder-Lab work").waitForNonExistence(timeout: 5), "Lab work is still pinned")
@@ -117,7 +117,7 @@ class BrowserTests: XCTestCase {
         // (Dec 14 2026) a folder of pinned sites, folded until tapped, its inner folder named over its sites
         XCTAssertTrue(el("browser-pin-folder-Lab work").waitForExistence(timeout: 5), "the pinned sites' folder isn't there")
         XCTAssertFalse(button("Virtual labs").exists, "a folder starts folded")
-        el("browser-pin-folder-Lab work").tap()
+        el("browser-pinf-head-Lab work").tap()
         XCTAssertTrue(button("Virtual labs").waitForExistence(timeout: 5), "the folder didn't open")
         XCTAssertTrue(app.staticTexts["Practicals"].firstMatch.exists, "the folder inside it isn't named")
         shot("browser-pin-folders")
