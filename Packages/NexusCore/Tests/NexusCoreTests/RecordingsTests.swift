@@ -19,6 +19,20 @@ final class RecordingsTests: XCTestCase {
     }
 
     // Dec 17: the advisor call on the laptop and the voice memo on the phone are the same meeting (the laptop's rule, joined.rs)
+    /// a joined meeting's words heard only on another device keep its name, and never run into the lead's own words
+    func testWordsHeardOnAnotherDevice() throws {
+        let t = Recordings.Transcript(language: "en-US", engine: "x", segments: [
+            .init(start: 0, end: 2, text: "Start with Columbia.", speaker: "S1"),
+            .init(start: 2.5, end: 4, text: "The why essay is due Friday.", speaker: "S1", from: "Laptop"),
+        ])
+        let p = t.paragraphs()
+        XCTAssertEqual(p.count, 2)
+        XCTAssertNil(p[0].from)
+        XCTAssertEqual(p[1].from, "Laptop")
+        let back = try XCTUnwrap(Recordings.Transcript(json: try JSONValue.parse(t.json.pretty)))
+        XCTAssertEqual(back.segments[1].from, "Laptop", "kept when written again")
+    }
+
     func testSameMeetingOnTwoDevices() {
         func m(_ at: TimeInterval, _ d: Double) -> Recordings.Meta { var x = Recordings.Meta(id: "a", kind: .meeting, started: Date(timeIntervalSince1970: at), device: "d"); x.duration = d; return x }
         XCTAssertTrue(Recordings.sameTime(m(0, 3600), m(3480, 600)), "two minutes together")

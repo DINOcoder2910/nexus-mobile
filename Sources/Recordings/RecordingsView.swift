@@ -287,6 +287,7 @@ struct RecordingPage: View {
                 if m.kind == .lesson, transcript != nil { ClassCoversSection(path: path, found: $covers) }
                 if !m.pins.isEmpty || !(proposal?.moments.isEmpty ?? true) { momentsSection(m) }
                 if !m.pictures.isEmpty { picturesSection(m) }
+                if rec.working[path] == nil, m.state != "recording" { SameMeetingSection(path: path, meta: m) { load() } }
                 if let t = transcript { transcriptSection(t) }
             } else {
                 Text("This recording can't be read.").foregroundStyle(.secondary)
@@ -795,6 +796,7 @@ struct RecordingPage: View {
                         VStack(alignment: .leading, spacing: 2) {
                             if let s = p.speaker { Text(proposal?.speakers[s] ?? s).font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
                             Text(p.text).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
+                            if let f = p.from { Text("heard on \(f)").font(.caption2).foregroundStyle(.secondary).accessibilityIdentifier("rec-para-from") }
                         }
                     }
                 }

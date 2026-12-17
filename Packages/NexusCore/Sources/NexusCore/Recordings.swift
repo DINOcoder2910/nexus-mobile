@@ -435,8 +435,10 @@ public enum Recordings {
         public var end: Double
         public var text: String
         public var speaker: String?
-        public init(start: Double, end: Double, text: String, speaker: String? = nil) {
-            self.start = start; self.end = end; self.text = text; self.speaker = speaker
+        /// The device that heard it, on a meeting joined from several devices when the one that plays missed it (nexus core joined.rs).
+        public var from: String?
+        public init(start: Double, end: Double, text: String, speaker: String? = nil, from: String? = nil) {
+            self.start = start; self.end = end; self.text = text; self.speaker = speaker; self.from = from
         }
     }
 
@@ -452,7 +454,7 @@ public enum Recordings {
             engine = v["engine"]?.string ?? ""
             segments = (v["segments"]?.array ?? []).compactMap { s in
                 guard let t = s["text"]?.string else { return nil }
-                return Segment(start: s["start"]?.number ?? 0, end: s["end"]?.number ?? 0, text: t, speaker: s["speaker"]?.string)
+                return Segment(start: s["start"]?.number ?? 0, end: s["end"]?.number ?? 0, text: t, speaker: s["speaker"]?.string, from: s["from"]?.string)
             }
         }
 
@@ -461,6 +463,7 @@ public enum Recordings {
                      ("segments", .array(segments.map { s in
                         var e: [(String, JSONValue)] = [("start", .number(Recordings.r1(s.start))), ("end", .number(Recordings.r1(s.end))), ("text", .string(s.text))]
                         if let sp = s.speaker { e.append(("speaker", .string(sp))) }
+                        if let f = s.from { e.append(("from", .string(f))) }
                         return .object(e)
                      }))])
         }
@@ -473,13 +476,13 @@ public enum Recordings {
             for s in segments {
                 let t = s.text.trimmingCharacters(in: .whitespacesAndNewlines)
                 if t.isEmpty { continue }
-                if var last = out.last, s.start - last.end < gap, last.speaker == s.speaker,
+                if var last = out.last, s.start - last.end < gap, last.speaker == s.speaker, last.from == s.from,
                    last.text.split(separator: " ").count < maxWords {
                     last.text += " " + t
                     last.end = max(last.end, s.end)
                     out[out.count - 1] = last
                 } else {
-                    out.append(Segment(start: s.start, end: s.end, text: t, speaker: s.speaker))
+                    out.append(Segment(start: s.start, end: s.end, text: t, speaker: s.speaker, from: s.from))
                 }
             }
             return out
