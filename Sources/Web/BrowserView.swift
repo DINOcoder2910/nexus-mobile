@@ -722,47 +722,69 @@ struct BrowserPage: View {
                     }
                 }
                 ForEach(groups.folders) { f in
-                    DisclosureGroup(isExpanded: Binding(get: { openFolders.contains(f.name) }, set: { on in if on { openFolders.insert(f.name) } else { openFolders.remove(f.name) } })) {
-                        let paths = f.items.reduce(into: [String]()) { o, x in if !o.contains(x.path) { o.append(x.path) } }
-                        VStack(alignment: .leading, spacing: 8) {
-                            ForEach(paths, id: \.self) { p in
-                                if !p.isEmpty {
-                                    let full = f.name + WebLists.folderSep + p
-                                    HStack(spacing: 4) { Image(systemName: "folder"); Text(p) }.font(.caption).foregroundStyle(.secondary)
-                                        .draggable(Self.folderDrag + full)
-                                        .contextMenu {
-                                            Button { moveFolder(full, to: "", before: nil) } label: { Label("Take out of \(f.name)", systemImage: "folder.badge.minus") }
-                                        }
-                                        .accessibilityIdentifier("browser-pin-subfolder-\(full)")
-                                }
-                                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
-                                    ForEach(f.items.filter { $0.path == p }.map(\.bookmark)) { b in pinTile(b) }
-                                }
-                            }
-                        }
-                        .padding(.top, 6)
-                    } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: "folder").foregroundStyle(.secondary)
-                            Text(f.name).font(.subheadline.weight(.semibold))
-                            Text("\(f.items.count)").font(.caption).foregroundStyle(.secondary)
-                        }
-                        .background(folderDrop == f.name ? Color.accentColor.opacity(0.15) : .clear, in: RoundedRectangle(cornerRadius: 6))
-                        // (Dec 17 2026, his "I can't drag around folders within pin or move them out of pin") a folder drags: onto
-                        // another folder it goes before it, onto the heading out of its folder; its hold menu moves, closes and unpins
-                        .draggable(Self.folderDrag + f.name)
-                        .dropDestination(for: String.self) { items, _ in
-                            guard let from = items.compactMap(Self.draggedFolder).first, from != f.name else { return false }
-                            moveFolder(from, to: "", before: firstOf(f.name))
-                            return true
-                        } isTargeted: { on in folderDrop = on ? f.name : (folderDrop == f.name ? nil : folderDrop) }
-                        .contextMenu { folderMenu(f, all: groups.folders) }
-                    }
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("browser-pin-folder-\(f.name)")
+                    folderBlock(f, all: groups.folders)
                 }
             }
         }
+    }
+
+    /// a folder of pinned sites: its name (tap: open or fold), ⋯ with what it can do (the same in its hold menu), its sites when open.
+    /// (Dec 17 2026: a DisclosureGroup's label took no hold menu, so the head is drawn here; his "I can't drag around folders within
+    /// pin or move them out of pin": the name drags onto another folder, before it, or onto the heading, out of its folder)
+    private func folderBlock(_ f: WebLists.PinFolder, all: [WebLists.PinFolder]) -> some View {
+        let isOpen = openFolders.contains(f.name)
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 4) {
+                Button { if isOpen { openFolders.remove(f.name) } else { openFolders.insert(f.name) } } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: isOpen ? "chevron.down" : "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 14)
+                        Image(systemName: "folder").foregroundStyle(.secondary)
+                        Text(f.name).font(.subheadline.weight(.semibold))
+                        Text("\(f.items.count)").font(.caption).foregroundStyle(.secondary)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.vertical, 6)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("browser-pinf-head-\(f.name)")
+                Menu { folderMenu(f, all: all) } label: {
+                    Image(systemName: "ellipsis.circle").foregroundStyle(.secondary).frame(width: 32, height: 32).contentShape(Rectangle())
+                }
+                .accessibilityLabel("More for \(f.name)")
+                .accessibilityIdentifier("browser-pinf-menu-\(f.name)")
+            }
+            .background(folderDrop == f.name ? Color.accentColor.opacity(0.15) : .clear, in: RoundedRectangle(cornerRadius: 6))
+            .draggable(Self.folderDrag + f.name)
+            .dropDestination(for: String.self) { items, _ in
+                guard let from = items.compactMap(Self.draggedFolder).first, from != f.name else { return false }
+                moveFolder(from, to: "", before: firstOf(f.name))
+                return true
+            } isTargeted: { on in folderDrop = on ? f.name : (folderDrop == f.name ? nil : folderDrop) }
+            .contextMenu { folderMenu(f, all: all) }
+            if isOpen {
+                let paths = f.items.reduce(into: [String]()) { o, x in if !o.contains(x.path) { o.append(x.path) } }
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(paths, id: \.self) { p in
+                        if !p.isEmpty {
+                            let full = f.name + WebLists.folderSep + p
+                            HStack(spacing: 4) { Image(systemName: "folder"); Text(p) }.font(.caption).foregroundStyle(.secondary)
+                                .draggable(Self.folderDrag + full)
+                                .contextMenu {
+                                    Button { moveFolder(full, to: "", before: nil) } label: { Label("Take out of \(f.name)", systemImage: "folder.badge.minus") }
+                                }
+                                .accessibilityIdentifier("browser-pin-subfolder-\(full)")
+                        }
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
+                            ForEach(f.items.filter { $0.path == p }.map(\.bookmark)) { b in pinTile(b) }
+                        }
+                    }
+                }
+                .padding(.top, 6)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("browser-pin-folder-\(f.name)")
     }
 
     // MARK: pin folders moved, closed, unpinned (Dec 17 2026, the laptop's BrowserSide does the same by dragging)
