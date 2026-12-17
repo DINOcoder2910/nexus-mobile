@@ -127,7 +127,9 @@ final class NexusTabsTests: XCTestCase {
         XCTAssertTrue(learn.waitForExistence(timeout: 10), "no Learn on the subject's page beside")
         learn.tap()
         XCTAssertTrue(el("learn-web").waitForExistence(timeout: 15), "Learn didn't open in the tab beside")
-        XCTAssertTrue(el("today-list").exists, "the link changed the tab you're on")
+        // (Today's list sits below a narrower column's lazy edge: its summary line at the top stands for it)
+        XCTAssertTrue(el("today-sum").exists, "the link changed the tab you're on")
+        XCTAssertTrue(el("tab-0").label.contains("Today"), "the tab you're on isn't Today any more")
         shot("tabs-beside-link")
     }
 
