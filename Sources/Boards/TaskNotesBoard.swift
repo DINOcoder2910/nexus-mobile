@@ -7,7 +7,6 @@ import NexusCore
 /// shows the board as a card that opens it full screen with every board tool; the text note stays beside it and moves onto the
 /// board the next time the laptop opens the task.
 extension NexusStore {
-    func setBoard(_ t: NexusTask, _ board: String?) { perform { try $0.setBoard(t, board, in: $1) } }
 
     /// The task's notes board while its folder is there.
     func notesBoard(_ t: NexusTask) -> String? {
