@@ -308,6 +308,8 @@ enum TestHooks {
             .init(url: "https://www.chemguide.co.uk/", title: "Chemguide", subject: "chemistry-hl", at: 4),
             // (a folder of pinned sites, inside another: the laptop's Dec 14 folders)
             .init(url: "https://chemcollective.org/vlabs", title: "Virtual labs", folder: "Lab work › Practicals", subject: "chemistry-hl", at: 4),
+            // (a second folder: folders move, nest and come off the pins, Dec 17 2026)
+            .init(url: "https://www.savemyexams.com/", title: "Save My Exams", folder: "Revision", subject: "chemistry-hl", at: 4),
             .init(url: "https://www.physicsclassroom.com/", title: "The Physics Classroom", subject: "physics-hl", at: 3),
             .init(url: "https://www.wikipedia.org/", title: "Wikipedia", at: 2),
             .init(url: "https://www.ibo.org/", title: "International Baccalaureate", folder: "School", from: "Chrome", at: 1),

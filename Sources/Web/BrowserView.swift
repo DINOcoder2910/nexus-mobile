@@ -38,6 +38,10 @@ final class BrowserModel {
         awake.removeAll { $0 == tab }
         DeviceLinkService.shared.shareTabs(openPages())
     }
+    /// how many tabs show a page of one of `sites` (a pin folder's, to close them at once)
+    static func openTabs(sites: Set<String>) -> Int {
+        byTab.values.filter { !$0.showStart && !$0.address.isEmpty && sites.contains(WebLists.site($0.address)) }.count
+    }
     /// every tab's page, for the laptop's "On your iPad" (pages, not start pages)
     static func openPages() -> [DeviceTab] {
         ([shared] + byTab.values).filter { !$0.showStart && !$0.address.isEmpty }.map { DeviceTab(url: $0.address, title: $0.title) }
@@ -206,6 +210,8 @@ struct BrowserPage: View {
     @State private var reading: ReaderDoc?
     /// the folders of pinned sites he opened (Dec 14 2026)
     @State private var openFolders: Set<String> = []
+    /// the pin folder a dragged folder is over
+    @State private var folderDrop: String?
     /// browser round 9: the laptop's open tabs and pages sent here (devices/<slug>.device), read when the folder changes
     @State private var away = AwayTabs()
     @State private var allAway = false
@@ -671,6 +677,12 @@ struct BrowserPage: View {
             HStack(alignment: .firstTextBaseline) {
                 Text((model.space ?? "").isEmpty ? "Sites" : "Pinned to \(name(model.space ?? ""))").font(.headline)
                     .accessibilityIdentifier("browser-start-page")
+                    // (Dec 17 2026) a pin folder dropped here comes out of the folder it was in, first among the pins
+                    .dropDestination(for: String.self) { items, _ in
+                        guard let f = items.compactMap(Self.draggedFolder).first, !(model.space ?? "").isEmpty else { return false }
+                        moveFolder(f, to: "", before: pinnedHere.first(where: { !Self.isIn($0, f) })?.url)
+                        return true
+                    }
                 Spacer()
                 // the class's coursebook, any chapter opening in Nexus's PDF viewer (the laptop's Textbook in a class space)
                 if !textbook.isEmpty {
@@ -714,7 +726,15 @@ struct BrowserPage: View {
                         let paths = f.items.reduce(into: [String]()) { o, x in if !o.contains(x.path) { o.append(x.path) } }
                         VStack(alignment: .leading, spacing: 8) {
                             ForEach(paths, id: \.self) { p in
-                                if !p.isEmpty { HStack(spacing: 4) { Image(systemName: "folder"); Text(p) }.font(.caption).foregroundStyle(.secondary) }
+                                if !p.isEmpty {
+                                    let full = f.name + WebLists.folderSep + p
+                                    HStack(spacing: 4) { Image(systemName: "folder"); Text(p) }.font(.caption).foregroundStyle(.secondary)
+                                        .draggable(Self.folderDrag + full)
+                                        .contextMenu {
+                                            Button { moveFolder(full, to: "", before: nil) } label: { Label("Take out of \(f.name)", systemImage: "folder.badge.minus") }
+                                        }
+                                        .accessibilityIdentifier("browser-pin-subfolder-\(full)")
+                                }
                                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
                                     ForEach(f.items.filter { $0.path == p }.map(\.bookmark)) { b in pinTile(b) }
                                 }
@@ -727,12 +747,89 @@ struct BrowserPage: View {
                             Text(f.name).font(.subheadline.weight(.semibold))
                             Text("\(f.items.count)").font(.caption).foregroundStyle(.secondary)
                         }
+                        .background(folderDrop == f.name ? Color.accentColor.opacity(0.15) : .clear, in: RoundedRectangle(cornerRadius: 6))
+                        // (Dec 17 2026, his "I can't drag around folders within pin or move them out of pin") a folder drags: onto
+                        // another folder it goes before it, onto the heading out of its folder; its hold menu moves, closes and unpins
+                        .draggable(Self.folderDrag + f.name)
+                        .dropDestination(for: String.self) { items, _ in
+                            guard let from = items.compactMap(Self.draggedFolder).first, from != f.name else { return false }
+                            moveFolder(from, to: "", before: firstOf(f.name))
+                            return true
+                        } isTargeted: { on in folderDrop = on ? f.name : (folderDrop == f.name ? nil : folderDrop) }
+                        .contextMenu { folderMenu(f, all: groups.folders) }
                     }
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("browser-pin-folder-\(f.name)")
                 }
             }
         }
+    }
+
+    // MARK: pin folders moved, closed, unpinned (Dec 17 2026, the laptop's BrowserSide does the same by dragging)
+
+    static let folderDrag = "nexus-pinfolder:"
+    static func draggedFolder(_ s: String) -> String? { s.hasPrefix(folderDrag) ? String(s.dropFirst(folderDrag.count)) : nil }
+    static func isIn(_ b: WebLists.Bookmark, _ f: String) -> Bool { b.folder == f || b.folder.hasPrefix(f + WebLists.folderSep) }
+
+    @ViewBuilder
+    private func folderMenu(_ f: WebLists.PinFolder, all: [WebLists.PinFolder]) -> some View {
+        let sites = Set(pinnedHere.filter { Self.isIn($0, f.name) }.map { WebLists.site($0.url) })
+        let live = BrowserModel.openTabs(sites: sites)
+        if live > 0 {
+            Button(role: .destructive) { NotificationCenter.default.post(name: NavTabs.closeSites, object: nil, userInfo: ["sites": sites]) } label: {
+                Label("Close its \(live) open tab\(live == 1 ? "" : "s")", systemImage: "xmark")
+            }
+            .accessibilityIdentifier("browser-pinf-closetabs")
+        }
+        let i = all.firstIndex { $0.name == f.name } ?? 0
+        if i > 0 {
+            Button { moveFolder(f.name, to: "", before: firstOf(all[i - 1].name)) } label: { Label("Move up", systemImage: "arrow.up") }
+                .accessibilityIdentifier("browser-pinf-up")
+        }
+        if i + 1 < all.count {
+            Button { moveFolder(f.name, to: "", before: afterNext(i, all)) } label: { Label("Move down", systemImage: "arrow.down") }
+                .accessibilityIdentifier("browser-pinf-down")
+        }
+        if all.count > 1 {
+            Menu {
+                ForEach(all.filter { $0.name != f.name }) { o in
+                    Button(o.name) { moveFolder(f.name, to: o.name, before: nil) }
+                        .accessibilityIdentifier("browser-pinf-into-\(o.name)")
+                }
+            } label: { Label("Put inside…", systemImage: "folder.badge.plus") }
+            .accessibilityIdentifier("browser-pinf-inside")
+        }
+        Button(role: .destructive) { unpinFolder(f.name) } label: { Label("Take off the pins", systemImage: "pin.slash") }
+            .accessibilityIdentifier("browser-pinf-unpin")
+    }
+
+    /// where a folder moved down one goes: before the folder after the next (the end when there is none)
+    private func afterNext(_ i: Int, _ all: [WebLists.PinFolder]) -> String? {
+        let k: Int = i + 2
+        return k < all.count ? firstOf(all[k].name) : nil
+    }
+
+    /// the first of this space's pins in folder `f` (the bookmarks file's order)
+    private func firstOf(_ f: String) -> String? { pinnedHere.first(where: { Self.isIn($0, f) })?.url }
+
+    private func moveFolder(_ f: String, to: String, before: String?) {
+        let sp = model.space ?? ""
+        guard !sp.isEmpty else { return }
+        let items = WebLists.movedFolder(lists.bookmarks, subject: sp, folder: f, to: to, before: before)
+        guard items != lists.bookmarks else { return }
+        let name = f.components(separatedBy: WebLists.folderSep).last ?? f
+        saveBookmarks(items, to.isEmpty ? "Moved \(name)" : "Moved \(name) into \(to)")
+        if !to.isEmpty { openFolders.insert(to.components(separatedBy: WebLists.folderSep)[0]) }
+    }
+
+    /// the folder's sites off the pins (they stay bookmarks, in their folder); Undo pins them back
+    private func unpinFolder(_ f: String) {
+        let sp = model.space ?? ""
+        guard !sp.isEmpty else { return }
+        let was = lists.bookmarks
+        saveBookmarks(WebLists.unpinnedFolder(was, subject: sp, folder: f), "\(f) taken off the pins")
+        guard store.snapshot.readOnlyReason == nil else { return }
+        store.toast?.action = NexusStore.ToastAction(label: "Undo", testId: "toast-undo-action") { saveBookmarks(was, "Pinned again") }
     }
 
     private func pinTile(_ b: WebLists.Bookmark) -> some View {
