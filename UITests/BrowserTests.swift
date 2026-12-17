@@ -280,6 +280,30 @@ class BrowserTests: XCTestCase {
 
     /// Browser round 9 (Dec 12 2026): the start page shows "On your laptop", the page the laptop sent here first ("Sent from your
     /// Duo"), then its open tabs three at a time; ⋯ › Send to your laptop sends the open page (TestHooks.browserFiles' Duo).
+    /// (Dec 17 2026) Add to this page puts today's tasks and deadlines on the start page (the real task rows), × takes one off
+    func testStartPieces() {
+        launch(dark: false)
+        openBrowser()
+        XCTAssertTrue(el("browser-start-page").waitForExistence(timeout: 15), "the Browser's start page didn't show")
+        let add = el("browser-add-piece")
+        for name in ["Today's tasks", "Deadlines coming up"] {
+            var swipes = 0
+            while !(add.exists && add.isHittable) && swipes < 8 { app.swipeUp(); swipes += 1 }
+            XCTAssertTrue(add.waitForExistence(timeout: 5), "no Add to this page")
+            add.tap()
+            let item = app.buttons[name].firstMatch
+            XCTAssertTrue(item.waitForExistence(timeout: 5), "\(name) isn't in the menu")
+            item.tap()
+        }
+        var ups = 0
+        while !el("browser-piece-tasks").exists && ups < 8 { app.swipeDown(); ups += 1 }
+        XCTAssertTrue(el("browser-piece-tasks").waitForExistence(timeout: 5), "today's tasks aren't on the page")
+        XCTAssertTrue(el("browser-piece-deadlines").exists, "the deadlines aren't on the page")
+        shot("browser-start-pieces")
+        el("browser-piece-off-deadlines").tap()
+        XCTAssertTrue(el("browser-piece-deadlines").waitForNonExistence(timeout: 5), "× didn't take the deadlines off")
+    }
+
     func testOnYourLaptop() {
         launch(dark: false)
         openBrowser()
