@@ -116,11 +116,14 @@ class BrowserTests: XCTestCase {
         XCTAssertTrue(app.buttons["Copy link"].firstMatch.exists, "no Copy link on a pinned site's hold menu")
         shot("browser-pin-menu")
         rename.tap()
-        let field = app.textFields["browser-pin-name"].firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 5), "Rename… asked no name")
+        // (a SwiftUI .alert is a UIAlertController: its field and buttons don't carry the ids given in SwiftUI, so look in the alert)
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), "Rename… asked no name")
+        let field = alert.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "the rename box has no field")
         field.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap() // the caret after the old name, so the deletes take all of it
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 60) + "Polished pin")
-        app.buttons["Rename"].firstMatch.tap()
+        alert.buttons["Rename"].tap()
         XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Polished pin")).firstMatch.waitForExistence(timeout: 5), "the pin didn't take its new name")
     }
 
