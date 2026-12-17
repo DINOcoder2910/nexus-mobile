@@ -111,6 +111,9 @@ public struct NexusTask: Identifiable, Hashable {
     /// The calendar event it is linked to (`event: {id, title, day, start}`, the laptop's evlinks.rs): an exam, a meeting. Both stay;
     /// the event's sheet lists the task.
     public var event: TaskEventLink?
+    /// Its notes board (`board: notebooks/<Subject>/Task notes/<title>.board`, the laptop's tasks.rs taskBoard, Dec 17): a task's
+    /// notes are a board; a text `note` goes onto it the next time the laptop opens the task.
+    public var board: String?
     public var added: String?
     public var children: [String] = []
     public var parent: String?

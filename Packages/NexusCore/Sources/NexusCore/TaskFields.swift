@@ -98,6 +98,11 @@ extension TaskEditor {
         return try field(t, "source", YamlEdit.flowMap(pairs), in: s, message: "Link: \(t.text)")
     }
 
+    /// Its notes board (`board:`, a board's path in the data folder, as the laptop's taskBoard writes it); nil removes it.
+    public func setBoard(_ t: NexusTask, _ board: String?, in s: Snapshot) throws -> Change {
+        try field(t, "board", board.map { YamlEdit.scalar($0) }, in: s, message: "Notes board: \(t.text)")
+    }
+
     /// The task's note, a block of text under `note: |`; empty removes it.
     public func setNote(_ t: NexusTask, _ note: String?, in s: Snapshot) throws -> Change {
         let text = note?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""

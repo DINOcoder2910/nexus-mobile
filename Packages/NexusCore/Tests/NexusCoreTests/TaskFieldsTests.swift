@@ -30,6 +30,23 @@ final class TaskFieldsTests: XCTestCase {
         XCTAssertEqual(s.problems, [])
     }
 
+    /// a task's notes board (`board:`, the laptop's taskBoard): written, read back, taken off; a path that climbs out is not read
+    func testTheNotesBoard() throws {
+        let e = TaskEditor(root: dir)
+        var s = reload()
+        let c = try e.setBoard(s.tasks["lab4"]!, "notebooks/Chemistry HL/Task notes/Lab write-up.board", in: s)
+        XCTAssertTrue(c.after.contains("board: notebooks/Chemistry HL/Task notes/Lab write-up.board"), c.after)
+        s = reload()
+        XCTAssertEqual(s.tasks["lab4"]?.board, "notebooks/Chemistry HL/Task notes/Lab write-up.board")
+        _ = try e.setBoard(s.tasks["lab4"]!, "../elsewhere.board", in: s)
+        s = reload()
+        XCTAssertNil(s.tasks["lab4"]?.board)
+        _ = try e.setBoard(s.tasks["lab4"]!, nil, in: s)
+        s = reload()
+        XCTAssertNil(s.tasks["lab4"]?.board)
+        XCTAssertEqual(s.problems, [])
+    }
+
     func testRepeats() throws {
         let e = TaskEditor(root: dir)
         var s = reload()

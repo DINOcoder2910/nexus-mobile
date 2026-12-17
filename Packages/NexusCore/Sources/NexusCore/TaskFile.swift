@@ -80,6 +80,7 @@ public enum TaskFile {
                 if let e = raw["event"], e.object != nil, let day = word(e["day"]), Days.isIso(day) {
                     t.event = TaskEventLink(id: word(e["id"]), title: word(e["title"]) ?? "", day: day, start: word(e["start"]))
                 }
+                t.board = word(raw["board"]).flatMap { $0.hasSuffix(".board") && !$0.contains("..") ? $0 : nil }
                 t.order = out.count
                 let index = out.count
                 out.append(t)
