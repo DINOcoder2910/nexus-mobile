@@ -154,7 +154,10 @@ final class NexusTabsTests: XCTestCase {
         learn.tap()
         XCTAssertTrue(el("learn-web").waitForExistence(timeout: 15), "Learn didn't open in the tab beside")
         // (Today's list sits below a narrower column's lazy edge: its summary line at the top stands for it)
-        XCTAssertTrue(el("tab-0").label.contains("Today"), "the tab you're on isn't Today any more")
+        // (the row may be folded to its handle or still settling beside a web view: unfold it, wait for it, and say what is there)
+        if !el("tab-0").waitForExistence(timeout: 5), el("tabs-unfold").exists { el("tabs-unfold").tap() }
+        XCTAssertTrue(el("tab-0").waitForExistence(timeout: 10), "the tab row left the tree after Learn opened beside (handle: \(el("tabs-unfold").exists), tab-1: \(el("tab-1").exists), close: \(el("tabs-beside-close").exists))")
+        XCTAssertTrue(el("tab-0").label.contains("Today"), "the tab you're on isn't Today any more: \(el("tab-0").label)")
         // (Today's own parts aren't always in the tree beside a web view: any of them stands for it)
         let todayStill = ["today-sum", "today-list", "plan-with-claude", "today-add"].contains { el($0).waitForExistence(timeout: 5) }
         XCTAssertTrue(todayStill, "the link changed the tab you're on")

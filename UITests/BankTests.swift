@@ -655,13 +655,23 @@ final class BankTests: XCTestCase {
         let linkBtn = el("bank-link-repeats")
         if linkBtn.waitForExistence(timeout: 5) {
             linkBtn.tap()
-            let said = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'in your bank twice' AND NOT (label BEGINSWITH 'Looking')")).firstMatch // (the progress line "Looking for questions in your bank twice…" has the words too)
+            let said = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'in your bank twice' AND NOT (label BEGINSWITH 'Looking')")).firstMatch // (the progress line "Looking for questions in your bank twice…" has the words too)
             XCTAssertTrue(said.waitForExistence(timeout: 30), "Link repeats said nothing")
             shot("pad-bank-link-repeats")
         }
         tap("bank-q-2", "the bank didn't list the Review later question")
         let facts = el("bq-facts")
         XCTAssertTrue(facts.waitForExistence(timeout: 15), "the question's page didn't open")
+        if !facts.label.contains("already in your bank") {
+            // a core that shows each question once (rebuilt after Dec 15) lists the repeat as the question it repeats: that page is
+            // the first one's, with the copy's mark and where it was given (train 18 run 5: S1.3 "Sorted by the decision model")
+            XCTAssertTrue(facts.label.contains("decision model"), "the page says neither it's a repeat nor the sorted original: \(facts.label)")
+            let via = el("bq-via")
+            XCTAssertTrue(via.waitForExistence(timeout: 10), "the first one's page doesn't say where the copy's mark was given")
+            XCTAssertTrue(via.label.contains("Energetics test"), "the shared mark doesn't say where it was given: \(via.label)")
+            shot("pad-bank-shared-mark")
+            return
+        }
         XCTAssertTrue(facts.label.contains("already in your bank"), "the repeat's page doesn't say it's already in the bank: \(facts.label)")
         let same = el("bq-same")
         XCTAssertTrue(same.waitForExistence(timeout: 5), "no link to the question it repeats")
@@ -732,7 +742,10 @@ final class BankTests: XCTestCase {
         XCTAssertFalse(el("bank-card-clip-2").exists, "Collapse all left the questions in full")
         shot("\(p)-bank-list-collapsed")
         tap("bank-fold-all", "no Show all in full")
-        XCTAssertTrue(el("bank-card-clip-2").waitForExistence(timeout: 10), "Show all in full didn't bring the questions back")
+        // the list keeps the scroll place it had folded, so question 2 may be built off screen: look back up the list for it
+        var back = 0
+        while !el("bank-card-clip-2").waitForExistence(timeout: 5) && back < 4 { app.swipeDown(); back += 1 }
+        XCTAssertTrue(el("bank-card-clip-2").exists, "Show all in full didn't bring the questions back (the toggle reads \(el("bank-fold-all").label))")
     }
 
     func waitOn(_ e: XCUIElement, timeout: TimeInterval = 8) -> Bool {

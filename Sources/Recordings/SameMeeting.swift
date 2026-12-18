@@ -7,6 +7,7 @@ import NexusCore
 /// core joined.rs): the one that heard the most plays, the others fill what it missed, and each is kept whole in its `sources/`.
 struct SameMeetingSection: View {
     @Environment(NexusStore.self) private var store
+    @Environment(\.dismiss) private var dismiss
     let path: String
     let meta: Recordings.Meta
     /// the page reads its files again
@@ -80,7 +81,13 @@ struct SameMeetingSection: View {
                     }
                 }))
                 // the one that plays may be another recording: open it (this one now lives inside it)
-                if lead != path { store.recordingOpen = lead }
+                // (back to the list first: the list's own destination doesn't open over a page pushed from a row, so the joined page
+                // never showed its devices, CI train 18 run 5)
+                if lead != path {
+                    dismiss()
+                    try? await Task.sleep(nanoseconds: 700_000_000)
+                    store.recordingOpen = lead
+                }
             } catch {
                 store.toast = .init(message: "Couldn't join them: \(error.localizedDescription)")
             }
