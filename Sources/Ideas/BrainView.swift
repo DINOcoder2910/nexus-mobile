@@ -78,7 +78,6 @@ struct BrainView: View {
             let named = Brain.pagesFound(items: items, pages: pages, find)
             if !named.isEmpty {
                 Section("People and topics") { ForEach(named.prefix(6)) { r in topicLink(r) } }
-                    .accessibilityIdentifier("brain.found.pages")
             }
             if !shown.isEmpty {
                 Section("Kept · \(shown.count)") {
@@ -86,7 +85,6 @@ struct BrainView: View {
                         NavigationLink { BrainItemPage(item: x, pages: pages, items: items) } label: { BrainRow(item: x) }
                     }
                 }
-                .accessibilityIdentifier("brain.found.kept")
             }
         }
     }

@@ -40,7 +40,8 @@ struct PrinterScreen: View {
         Group {
             if embedded {
                 content
-                    .padding(.vertical, 6)
+                    .padding(.top, 6)
+                    .padding(.bottom, 56) // the archive's last Timelapse button scrolls clear of the screen's foot (a button in the bottom 30 pt isn't hittable)
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("printer-page")
             } else {

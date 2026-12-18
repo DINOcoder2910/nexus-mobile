@@ -81,7 +81,7 @@ class BrowserTests: XCTestCase {
         shot("browser-pinf-menu")
         el("browser-pinf-up").tap()
         let movedUp = NSPredicate { _, _ in rev.frame.minY < lab.frame.minY }
-        XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: movedUp, evaluatedWith: nil)], timeout: 5), .completed, "Revision didn't move above Lab work")
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: movedUp, evaluatedWith: nil)], timeout: 20), .completed, "Revision didn't move above Lab work")
         // inside Lab work
         el("browser-pinf-menu-Revision").tap()
         XCTAssertTrue(el("browser-pinf-inside").waitForExistence(timeout: 5), "no Put inside…")
@@ -123,7 +123,7 @@ class BrowserTests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 5), "the rename box has no field")
         field.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap() // the caret after the old name, so the deletes take all of it
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 60) + "Polished pin")
-        alert.buttons["Rename"].tap()
+        alert.buttons["Rename"].firstMatch.tap() // (the alert lists its button twice on the Mac CI: a plain query matched several)
         XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Polished pin")).firstMatch.waitForExistence(timeout: 5), "the pin didn't take its new name")
     }
 

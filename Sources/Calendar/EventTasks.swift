@@ -65,12 +65,14 @@ struct TaskEventRow: View {
     private func relink(_ link: JSONValue?, said: String, back: TaskEventLink?) {
         do {
             _ = try SharedBackend.shared.call("taskEventLink", [("id", .string(task.id)), ("event", link ?? .null)], folder: store.folder)
+            store.reload() // the panel reads the task from the snapshot: without this it keeps showing the old link
             store.didWrite(listChanged: true, touched: [task.file])
             var toast = NexusStore.Toast(message: said)
             if let back {
                 let id = task.id, file = task.file, folder = store.folder, v = value(back)
                 toast.action = .init(label: "Undo", testId: "toast-undo-event") {
                     _ = try? SharedBackend.shared.call("taskEventLink", [("id", .string(id)), ("event", v)], folder: folder)
+                    store.reload()
                     store.didWrite(listChanged: true, touched: [file])
                 }
             }
