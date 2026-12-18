@@ -1165,7 +1165,7 @@ struct GoAnywhereSheet: View {
                 return y
             }
             if q.isEmpty, !words.isEmpty {
-                out.append(Item(id: "fx:claude", title: "Have Claude do it: “\(words)”", sub: "Nexus’s Claude: each change shows, with Undo", icon: "sparkles", act: .claudeDo(words)))
+                out.append(Item(id: "fx:claude", title: "Do it in Nexus: “\(words)”", sub: "Nexus’s Claude: each change shows, with Undo", icon: "sparkles", act: .claudeDo(words)))
             }
         }
         if let did, !out.isEmpty { out[0].head = did }
