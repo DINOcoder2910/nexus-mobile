@@ -229,9 +229,13 @@ struct RecordButtons: View {
 
 /// One recording: play it, read it, and review what Claude prepared (or see what was filed).
 struct RecordingPage: View {
-    let path: String
+    /// the recording it opened on; `moved` is where a Join into one took it (the one that plays: Dec 18 2026, CI train 18 run 6)
+    let first: String
     /// where to play from when it opens (a search found the words said there)
     var startAt: Double? = nil
+    @State private var moved: String?
+    private var path: String { moved ?? first }
+    init(path: String, startAt: Double? = nil) { self.first = path; self.startAt = startAt }
     @Environment(NexusStore.self) private var store
     @Environment(CalendarStore.self) private var calendar
     @Environment(\.dismiss) private var dismiss
@@ -287,7 +291,7 @@ struct RecordingPage: View {
                 if m.kind == .lesson, transcript != nil { ClassCoversSection(path: path, found: $covers) }
                 if !m.pins.isEmpty || !(proposal?.moments.isEmpty ?? true) { momentsSection(m) }
                 if !m.pictures.isEmpty { picturesSection(m) }
-                if rec.working[path] == nil, m.state != "recording" { SameMeetingSection(path: path, meta: m) { load() } }
+                if rec.working[path] == nil, m.state != "recording" { SameMeetingSection(path: path, meta: m, follow: { lead in moved = lead; meta = nil; transcript = nil; proposal = nil; filed = nil; player = nil; load() }) { load() } }
                 if let t = transcript { transcriptSection(t) }
             } else {
                 Text("This recording can't be read.").foregroundStyle(.secondary)

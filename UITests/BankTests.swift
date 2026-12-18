@@ -24,6 +24,17 @@ final class BankTests: XCTestCase {
 
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
 
+    /// (train 18 run 6) the navigation bars' first button was a hidden one (tap hit point {-1, -1}, nothing happened): tap the
+    /// hittable BackButton, and again once if the page we want hasn't come
+    func goBack(until id: String) {
+        for _ in 0..<2 {
+            _ = app.buttons["BackButton"].firstMatch.waitForExistence(timeout: 5)
+            let back = app.buttons.matching(identifier: "BackButton").allElementsBoundByIndex.first { $0.isHittable }
+            if let back { back.tap() } else { app.navigationBars.buttons.element(boundBy: 0).tap() }
+            if el(id).waitForExistence(timeout: 6) { return }
+        }
+    }
+
     /// Study's units, below the subject's tools (StudyShelf.swift)
     func reachUnits(timeout: TimeInterval = 10) -> Bool { reachRow("study-theme-R1", timeout: timeout) }
 
@@ -234,16 +245,14 @@ final class BankTests: XCTestCase {
         shot("pad-bank-test-pdf-share")
         if app.buttons["Close"].exists { app.buttons["Close"].tap() } else { shareSheet.swipeDown(velocity: .fast) }
         XCTAssertTrue(el("mp-start").waitForExistence(timeout: 10), "the share sheet didn't close back to the test")
-        let backTo = app.navigationBars.buttons.element(boundBy: 0)
-        if backTo.waitForExistence(timeout: 5) { backTo.tap() }
+        goBack(until: "bank-lede")
         XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 10), "Back didn't return to the question bank")
         // the tests made from this bank, findable: Generated from past papers, with the papers used
         tap("bank-tests", "no Tests in the bank")
         XCTAssertTrue(el("mp-paper").waitForExistence(timeout: 10), "the test made isn't under Tests")
         sleep(1)
         shot("pad-bank-tests")
-        let backAgain = app.navigationBars.buttons.element(boundBy: 0)
-        if backAgain.waitForExistence(timeout: 5) { backAgain.tap() }
+        goBack(until: "bank-lede")
         XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 10), "Back didn't return to the question bank from Tests")
         // the card's own id doesn't come through a List row on the iPad (a9e4986), so look for its section's title and its Go on chip
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Working on'")).firstMatch.exists,
