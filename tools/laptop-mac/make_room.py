@@ -20,6 +20,10 @@ UI_WORKFLOW = "ui-check.yml"
 FIRST_WAIT = 45        # a Mac may be free anyway
 STEP_WAIT = 40         # after a cancel: the Mac winds down and goes to the next queued job
 GIVE_UP = 25 * 60
+# the job's own cap is 35 min (laptop-mac.yml): everything, re-runs included, ends before it, or the run ends "cancelled" and the
+# nexus release called a good Mac build failed (Dec 16 22:35Z: no line printed, 35 min, the release failed though mac passed)
+DEADLINE = 30 * 60
+GH_TIMEOUT = 60
 
 
 def is_mac(job):
@@ -49,7 +53,10 @@ def plan(runs, keep=frozenset()):
 
 def gh(*args, method=None):
     cmd = ["gh", "api"] + (["-X", method] if method else []) + list(args)
-    out = subprocess.run(cmd, capture_output=True, text=True)
+    try:
+        out = subprocess.run(cmd, capture_output=True, text=True, timeout=GH_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"gh api {' '.join(args)}: no answer in {GH_TIMEOUT} s")
     if out.returncode != 0:
         raise RuntimeError(f"gh api {' '.join(args)}: {out.stderr.strip()[:300]}")
     return json.loads(out.stdout) if out.stdout.strip() else {}
@@ -70,6 +77,14 @@ def mac_job_waits(repo, run_id):
     return any(j.get("status") in ("queued", "waiting", "pending") for j in macs)
 
 
+def mac_job_waits_safe(repo, run_id):
+    try:
+        return mac_job_waits(repo, run_id)
+    except RuntimeError as e:
+        print(f"::warning::{e}", flush=True)
+        return True
+
+
 def cancel(repo, r, cancelled):
     try:
         gh(f"repos/{repo}/actions/runs/{r['id']}/cancel", method="POST")
@@ -79,10 +94,15 @@ def cancel(repo, r, cancelled):
         print(f"::warning::could not cancel run {r['id']}: {e}")
 
 
-def rerun(repo, run_id):
+def rerun(repo, run_id, until=None):
     for _ in range(12):
-        if gh(f"repos/{repo}/actions/runs/{run_id}").get("status") == "completed":
+        if until is not None and time.time() > until:
             break
+        try:
+            if gh(f"repos/{repo}/actions/runs/{run_id}").get("status") == "completed":
+                break
+        except RuntimeError:
+            pass
         time.sleep(10)
     try:
         gh(f"repos/{repo}/actions/runs/{run_id}/rerun", method="POST")
@@ -98,8 +118,13 @@ def main():
     time.sleep(FIRST_WAIT)
     cancelled = []
     keep = frozenset(p["head"]["ref"] for p in gh(f"repos/{repo}/pulls?state=open&base=main&per_page=100"))
-    while mac_job_waits(repo, me) and time.time() - start < GIVE_UP:
-        waiting, holder = plan(ui_runs(repo), keep)
+    while time.time() - start < GIVE_UP and mac_job_waits_safe(repo, me):
+        try:
+            waiting, holder = plan(ui_runs(repo), keep)
+        except RuntimeError as e:
+            print(f"::warning::{e}", flush=True)
+            time.sleep(STEP_WAIT)
+            continue
         for r in waiting:
             cancel(repo, r, cancelled)
         if waiting:
@@ -110,10 +135,15 @@ def main():
             cancel(repo, holder, cancelled)
         time.sleep(STEP_WAIT)
     waited = round((time.time() - start) / 60, 1)
-    print(f"the release's Mac build {'still waits' if mac_job_waits(repo, me) else 'has a Mac'} after {waited} min; "
+    print(f"the release's Mac build {'still waits' if mac_job_waits_safe(repo, me) else 'has a Mac'} after {waited} min; "
           f"{len(cancelled)} UI check run(s) made room")
     for run_id in cancelled:
-        rerun(repo, run_id)
+        if time.time() - start > DEADLINE:
+            print(f"::warning::out of time: UI check run {run_id} was cancelled for the release and not re-run: "
+                  f"re-run it from https://github.com/{repo}/actions/runs/{run_id}", flush=True)
+            continue
+        rerun(repo, run_id, until=start + DEADLINE)
+    return 0
 
 
 if __name__ == "__main__":

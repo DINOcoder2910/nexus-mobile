@@ -1,11 +1,11 @@
-// covers: Sources/Printer/*.swift, NC/Printer.swift, NC/Launcher.swift, Sources/Screens/PhoneLauncher.swift, Sources/Search/GoAnywhereSheet.swift
+// covers: Sources/Printer/*.swift, Sources/Screens/SmartHomeView.swift, NC/Printer.swift, NC/Launcher.swift, Sources/Screens/PhoneLauncher.swift, Sources/Search/GoAnywhereSheet.swift
 import XCTest
 import UIKit
 
 /// 3D printer on the iPad and iPhone (Dec 13 2026): the laptop's last report of a print running (how far, when it's done, the
 /// AMS, the printer's own message), the Print archive the laptop filed from the printer's card, a timelapse played as its pictures,
 /// and the camera's setup (address and access code; there is no printer in the simulator, so the camera itself isn't reached).
-/// `-NexusTestPrinter` writes the files. Screenshots are "printer-…" (iPad) and "phone-printer-…" (iPhone) in the ui-check log.
+/// Dec 16: the printer is a section of Smart home, and its place opens Smart home there. `-NexusTestPrinter` writes the files. Screenshots are "printer-…" (iPad) and "phone-printer-…" (iPhone) in the ui-check log.
 class PrinterPadTests: XCTestCase {
     let app = XCUIApplication()
     var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
@@ -54,25 +54,34 @@ class PrinterPadTests: XCTestCase {
         b.tap()
     }
 
+    /// drags Smart home's list, where the printer is a section (one row taller than the screen): points from its navigation bar,
+    /// which stays on screen and is turned with it (never `app.coordinate`, docs/ci-lessons.md)
+    func dragList(up: Bool) {
+        let bar = app.navigationBars["Smart home"].firstMatch
+        let low = bar.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 1)).withOffset(CGVector(dx: 0, dy: 420))
+        let high = bar.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 1)).withOffset(CGVector(dx: 0, dy: 120))
+        if up { low.press(forDuration: 0.05, thenDragTo: high) } else { high.press(forDuration: 0.05, thenDragTo: low) }
+    }
+
     func testThePrinterLiveTheArchiveAndATimelapse() {
         go("printer", "go-p-printer")
         let job = el("printer-job")
         XCTAssertTrue(job.waitForExistence(timeout: 10), "the printer page")
         XCTAssertEqual(job.label, "Desk hook", "what it prints, from the laptop's report")
+        XCTAssertTrue(app.navigationBars["Smart home"].waitForExistence(timeout: 5), "the printer opens as a section of Smart home")
         XCTAssertTrue(el("printer-hms").exists, "the printer's own message")
         shot("live")
         // the Print archive sits below the live card (a lazy grid: on the iPhone it is only in the tree once scrolled to)
-        let page = el("printer-page")
         let name = el("printer-arch-name")
         for _ in 0..<6 where !(name.exists && name.isHittable) {
-            page.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.7)).press(forDuration: 0.05, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.3)))
+            dragList(up: true)
         }
         XCTAssertTrue(name.waitForExistence(timeout: 8), "the Print archive")
         // a timelapse plays here, as its pictures (the second print, Desk hook, has its file here)
         let play = app.buttons.matching(identifier: "printer-arch-play").element(boundBy: 1)
         XCTAssertTrue(play.waitForExistence(timeout: 5), "a timelapse to play")
         for _ in 0..<4 where !play.isHittable {
-            page.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.6)).press(forDuration: 0.05, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.25)))
+            dragList(up: true)
         }
         play.tap()
         XCTAssertTrue(el("printer-timelapse-frame").waitForExistence(timeout: 10), "the timelapse plays")
@@ -82,7 +91,7 @@ class PrinterPadTests: XCTestCase {
         // the camera: its address and access code, once on this device
         let watch = el("printer-camera-toggle")
         for _ in 0..<4 where !watch.isHittable {
-            page.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.3)).press(forDuration: 0.05, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.65)))
+            dragList(up: false)
         }
         watch.tap()
         XCTAssertTrue(el("printer-ip").waitForExistence(timeout: 5), "the camera asks for the printer's address")
@@ -95,9 +104,8 @@ class PrinterPadTests: XCTestCase {
         go("printer", "go-p-printer")
         XCTAssertTrue(el("printer-job").waitForExistence(timeout: 10), "the printer page")
         let toggle = app.switches["printer-spot"].firstMatch
-        let page = el("printer-page")
         for _ in 0..<5 where !toggle.isHittable {
-            page.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.7)).press(forDuration: 0.05, thenDragTo: page.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.35)))
+            dragList(up: true)
         }
         XCTAssertTrue(toggle.waitForExistence(timeout: 5), "no Watch my prints for problems")
         XCTAssertEqual(toggle.value as? String, "0", "watching starts off")

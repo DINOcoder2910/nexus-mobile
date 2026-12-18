@@ -52,6 +52,8 @@ struct ShareInSheet: View {
     private var loaded: [Loaded] {
         var out: [Loaded] = []
         for it in share.items {
+            // a sound or a film stays in its file (an hour's voice memo is hundreds of MB): it goes to Recordings from there
+            if Shared.isSound(typeId: it.type, name: it.name) { out.append(Loaded(id: it.id, item: it, data: Data(), kind: .sound, image: nil)); continue }
             guard let data = try? Data(contentsOf: it.url) else { continue }
             let kind: Shared.Kind = Shared.kind(typeId: it.type, name: it.name, data: data)
             let image: UIImage? = kind == .image ? UIImage(data: data) : nil
@@ -88,6 +90,12 @@ struct ShareInSheet: View {
                     }
                 } else if !l.isEmpty && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil {
                     Section {
+                        if l.contains(where: { $0.kind == .sound }) {
+                            Button { Task { await toRecordings(l) } } label: {
+                                choice("Add to Recordings", "Nexus writes it down and Claude reads it; join it with the same meeting from another device", "waveform")
+                            }
+                            .accessibilityIdentifier("share-recordings")
+                        }
                         if photo != nil || said != nil {
                             Button {
                                 let start = NexusStore.CaptureStart(workstream: nil, parent: nil, plan: nil, text: said.map { $0 + " " },
@@ -157,6 +165,7 @@ struct ShareInSheet: View {
         case .image: return "photo"
         case .link: return "link"
         case .text: return "text.alignleft"
+        case .sound: return "waveform"
         default: return "doc"
         }
     }
@@ -166,6 +175,19 @@ struct ShareInSheet: View {
         case .link(let u): return u
         case .text(let t): return t
         default: return name
+        }
+    }
+
+    // MARK: Recordings
+
+    /// each sound or film becomes a recording (ShareSounds, as Save to Nexus does); the first opens in Recordings
+    private func toRecordings(_ l: [Loaded]) async {
+        let r = await ShareSounds.add(l.filter { $0.kind == .sound }.map { Optional($0.item.url) })
+        if !r.paths.isEmpty { sync.wake(touched: r.paths) }
+        done = r.summary ?? "Nothing went to Recordings."
+        if let first = r.paths.first {
+            dismiss()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { store.recordingOpen = first }
         }
     }
 
@@ -261,7 +283,8 @@ struct ShareInSheet: View {
                 let stem: String = (x.item.name as NSString).deletingPathExtension
                 let name: String = BoardFormat.freeName(stem, taken: taken, suffix: ext.isEmpty ? "" : "." + ext)
                 do {
-                    try FolderAccess.writeData(dir.appendingPathComponent(name), x.data)
+                    if x.kind == .sound { try FolderAccess.writeData(dir.appendingPathComponent(name), Data(contentsOf: x.item.url, options: .mappedIfSafe)) }
+                    else { try FolderAccess.writeData(dir.appendingPathComponent(name), x.data) }
                     taken.insert(name)
                     touched.append(rel + "/" + name)
                     said.append("“\(name)”")

@@ -38,7 +38,7 @@ jobs:
       - name: Free a Mac for the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 tools/laptop-mac/make_room.py
+        run: python3 -u tools/laptop-mac/make_room.py
 
   mac:
     runs-on: macos-15

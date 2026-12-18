@@ -63,6 +63,15 @@ final class NexusTabsTests: XCTestCase {
         XCTAssertTrue(el("browser-go-anywhere").waitForExistence(timeout: 10), "the new tab isn't the start page")
         let pin = el("browser-pinned-0")
         XCTAssertTrue(pin.waitForExistence(timeout: 10), "no pinned site on the new tab's start page")
+        // (Dec 16) held: Take off the pins, and Undo puts it back
+        pin.press(forDuration: 1.2)
+        let off = app.buttons["Take off the pins"].firstMatch
+        XCTAssertTrue(off.waitForExistence(timeout: 5), "no Take off the pins on a pinned site's hold menu")
+        off.tap()
+        let undo = el("toast-undo-action")
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo after taking a pin off")
+        undo.tap()
+        XCTAssertTrue(pin.waitForExistence(timeout: 10), "Undo didn't put the pin back")
         pin.tap()
         XCTAssertTrue(el("browser-star").waitForExistence(timeout: 10), "the pinned site didn't open in the tab")
         shot("tabs-web")
@@ -87,10 +96,79 @@ final class NexusTabsTests: XCTestCase {
         el("tabs-unfold").tap()
         XCTAssertTrue(el("tab-0").waitForExistence(timeout: 5), "the row didn't come back")
 
-        // ✕ closes the web tab (tab-1): the tab after it shows
+        // ✕ closes the web tab (tab-1): the tab he was on before it (Today) shows, not the next one in the row (Dec 17 2026)
         el("tab-1-close").tap()
         XCTAssertTrue(el("tab-2").waitForNonExistence(timeout: 5), "the web tab didn't close")
-        XCTAssertTrue(el("tasks-find").waitForExistence(timeout: 10), "closing didn't show the tab beside it")
+        XCTAssertTrue(el("today-list").waitForExistence(timeout: 10), "closing didn't go back to Today, the tab before it")
         shot("tabs-closed")
+
+        // (Dec 17 2026) the tabs come back after iPadOS closes the app: away to the Home Screen, then a fresh launch
+        XCUIDevice.shared.press(.home)
+        sleep(3)
+        app.launch()
+        XCTAssertTrue(el("tab-1").waitForExistence(timeout: 20), "the tabs didn't come back after the app was closed")
+        XCTAssertTrue(el("tasks-find").waitForExistence(timeout: 10), "the tab you were on didn't show again")
+        shot("tabs-kept")
+
+        // (Dec 16 2026) Select mode: hold a tab › Select tabs, tap another, Close closes both at once; the tab not picked stays
+        el("tabs-add").tap()
+        XCTAssertTrue(el("tab-2").waitForExistence(timeout: 5), "+ made no third tab")
+        el("tab-1").press(forDuration: 1.2)
+        let selectTabs = app.buttons["Select tabs"].firstMatch
+        XCTAssertTrue(selectTabs.waitForExistence(timeout: 5), "no Select tabs on a tab's hold menu")
+        selectTabs.tap()
+        XCTAssertTrue(el("tabs-close-picked").waitForExistence(timeout: 5), "Select mode shows no Close")
+        el("tab-2").tap()
+        XCTAssertEqual(el("tabs-picked-count").label, "2 picked", "tapping a tab in Select mode didn't pick it")
+        shot("tabs-picked")
+        el("tabs-close-picked").tap()
+        XCTAssertTrue(el("tab-1").waitForNonExistence(timeout: 5), "the picked tabs didn't close")
+        XCTAssertTrue(el("tab-0").exists, "the tab not picked went too")
+        XCTAssertTrue(el("tabs-add").waitForExistence(timeout: 5), "Select mode didn't end after Close")
+    }
+
+    /// (Dec 17 2026) a link in the tab beside opens there, with Back, and the tab you're on stays as it was
+    func testALinkBesideOpensBeside() {
+        app.launchArguments = ["-NexusTestEcon"]
+        app.launch()
+        XCTAssertTrue(el("today-list").waitForExistence(timeout: 30), "didn't open on Today")
+        if el("tabs-unfold").waitForExistence(timeout: 3) { el("tabs-unfold").tap() }
+        let sidebar = app.collectionViews["Sidebar"].exists ? app.collectionViews["Sidebar"] : app.collectionViews.firstMatch
+        let econ = sidebar.staticTexts["Economics HL"].firstMatch
+        var swipes = 0
+        while !(econ.exists && econ.isHittable) && swipes < 10 { sidebar.swipeUp(velocity: .slow); swipes += 1 }
+        XCTAssertTrue(econ.isHittable, "can't reach Economics HL in the sidebar")
+        econ.press(forDuration: 1.2)
+        let newTab = app.buttons["Open in new tab"].firstMatch
+        XCTAssertTrue(newTab.waitForExistence(timeout: 5), "no Open in new tab on the subject's hold menu")
+        newTab.tap()
+        XCTAssertTrue(el("tab-1").waitForExistence(timeout: 5), "no tab for Economics HL")
+        el("tab-1").press(forDuration: 1.2)
+        let beside = app.buttons["Show beside this tab"].firstMatch
+        XCTAssertTrue(beside.waitForExistence(timeout: 5), "no Show beside this tab")
+        beside.tap()
+        XCTAssertTrue(el("tabs-beside-close").waitForExistence(timeout: 5), "the subject didn't show beside")
+        let learn = el("subject-page-learn")
+        XCTAssertTrue(learn.waitForExistence(timeout: 10), "no Learn on the subject's page beside")
+        learn.tap()
+        XCTAssertTrue(el("learn-web").waitForExistence(timeout: 15), "Learn didn't open in the tab beside")
+        // (Today's list sits below a narrower column's lazy edge: its summary line at the top stands for it)
+        XCTAssertTrue(el("today-sum").exists, "the link changed the tab you're on")
+        XCTAssertTrue(el("tab-0").label.contains("Today"), "the tab you're on isn't Today any more")
+        shot("tabs-beside-link")
+    }
+
+    /// (Dec 17 2026) over a board the row folds by itself to its handle; the handle shows it until the board closes
+    func testTheRowFoldsOnABoard() {
+        app.launchArguments = ["-NexusTestPdfBoard"]
+        app.launch()
+        XCTAssertTrue(el("board-title").waitForExistence(timeout: 30), "the board didn't open")
+        XCTAssertTrue(el("tabs-unfold").waitForExistence(timeout: 5), "the row didn't fold on the board")
+        XCTAssertFalse(el("tab-0").exists, "the tabs still show over the board")
+        shot("tabs-on-a-board")
+        el("tabs-unfold").tap()
+        XCTAssertTrue(el("tab-0").waitForExistence(timeout: 5), "the handle didn't show the tabs")
+        el("tabs-fold").tap()
+        XCTAssertTrue(el("tabs-unfold").waitForExistence(timeout: 5), "the row didn't fold again")
     }
 }

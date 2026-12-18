@@ -55,7 +55,7 @@
    "name": "Focus modes",
    "area": "Claude",
    "guide": "Claude",
-   "what": "Rule-based modes (Study, Exam paper, Sleep and your own) that say which notifications, people and apps get through, turned on by hand, on a schedule, while you study or around an exam paper.",
+   "what": "Rule-based modes (Study, Exam paper, Sleep and your own) that say which notifications, people and apps get through, turned on by hand, on a schedule or around an exam paper; any timer turns Study on, and Turn Study off on the Time screen keeps it off until that timer stops.",
    "where": "Focus in the sidebar; Settings › Focus modes (iPad: Notifications › Focus)",
    "try": "Turn Study on for an hour from the sidebar's Focus row.",
    "devices": [
@@ -297,11 +297,7 @@
    "what": "Connect your school Google Drive once (read only) and each class page lists its Drive files: the teachers' slides and unit guides, your class folder, files with its unit codes. Open one in the browser, make a task from it, or attach it to a task.",
    "where": "A class page's Overview and Files tab; Settings › Google Drive",
    "try": "Open Settings › Google Drive, connect your school account, then open Chemistry.",
-   "devices": [
-    "laptop",
-    "ipad",
-    "iphone"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-12-09",
    "ipadAt": "Sources/Shell/SubjectHome.swift"
   },
@@ -313,11 +309,7 @@
    "what": "A class's Overview shows its newest Gmail, school mail and followed WhatsApp messages from the last 30 days, found by its teachers' addresses and chats (Who) or the class's name, each opening where it lives. Read only.",
    "where": "A class page's Overview",
    "try": "Open Chemistry and press Who to add your chem tutor's chat.",
-   "devices": [
-    "laptop",
-    "ipad",
-    "iphone"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-12-09",
    "ipadAt": "Sources/Shell/SubjectHome.swift"
   },
@@ -485,6 +477,21 @@
    "ipadAt": "Sources/Common/CaptureSheet.swift"
   },
   {
+   "id": "capture-to-place",
+   "name": "Capture straight to a place",
+   "area": "Capture, plan, do",
+   "guide": "Capture: type it the way you would say it",
+   "what": "Start a line with where it goes ('columbia P1 idea', 'essay idea', 'columbia sources') and it lights up and files into your Brain linked to that college, prompt or page, with no Claude; optionally as a bullet under that prompt in its Google Doc. 'read later <link>' keeps a page in Read later, 'research <DOI or PDF>' adds it to the Research library. Clip any web page into the same box.",
+   "where": "Capture in the dock, Alt+Space › capture, ⌘K Capture on the iPad; Alt+Shift+N in Chrome/Dia; ⋯ › Clip to a place… in the Nexus Browser",
+   "try": "Press Alt+Space, type capture, Tab, then: columbia P1 idea the core curriculum seminar I sat in on, and press Enter.",
+   "devices": [
+    "laptop",
+    "ipad"
+   ],
+   "added": "2026-12-16",
+   "ipadAt": "Sources/Search/GoAnywhereSheet.swift"
+  },
+  {
    "id": "capture-quick-global",
    "name": "Quick capture anywhere",
    "area": "Capture, plan, do",
@@ -524,7 +531,7 @@
    "name": "Do it from the launcher (name + Tab)",
    "area": "Capture, plan, do",
    "guide": "Capture: type it the way you would say it",
-   "what": "Type a feature's name and press Tab to do it right in the launcher: capture a task, idea or photo (its days, times and lengths light up as you type; claude then Tab adds a Claude chip whose words go to Claude with the task), add a task, tick off today's tasks, start or stop a timer, add an idea, keep something in your Brain, send to your iPad, switch the lights.",
+   "what": "Type a feature's name and press Tab to do it right in the launcher: capture a task, idea or photo (its days, times and lengths light up as you type; claude then Tab puts a Claude chip in the line: its words go to Claude with the task, and Tab goes on writing the line after it), add a task, tick off today's tasks, start or stop a timer, add an idea, keep something in your Brain, send to your iPad, switch the lights.",
    "where": "Alt+Space, then a feature's name and Tab (⌘K on the iPad)",
    "try": "Press Alt+Space, type timer, press Tab, then type physics 25m and Enter.",
    "devices": [
@@ -672,6 +679,26 @@
    ],
    "added": "2026-12-10",
    "ipadAt": "Sources/Screens/ToSortView.swift",
+   "open": {
+    "kind": "place",
+    "place": "inbox"
+   }
+  },
+  {
+   "id": "inbox-stop-sender",
+   "name": "Stop tasks from a sender",
+   "area": "Capture, plan, do",
+   "guide": "Finding your way",
+   "what": "When one sender's emails made several Inbox tasks, one press removes them and Claude never makes tasks from that sender again (Undo brings both back); any email task's menu has Stop tasks from … too. Claude also skips machine mail like GitHub's build reports, only makes a task when an email asks you to act, and never makes the same task twice from one sender.",
+   "where": "Inbox (To sort)",
+   "try": "Open the Inbox and press Remove them and stop these on the line above the tasks, or Stop tasks from … in a task's ⋯ menu.",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "ipadAt": "Sources/Screens/ToSortView.swift",
+   "added": "2026-12-17",
    "open": {
     "kind": "place",
     "place": "inbox"
@@ -1040,6 +1067,54 @@
    "ipadAt": "README.md:20"
   },
   {
+   "id": "saved-views-sync",
+   "name": "Saved views on every device",
+   "area": "Capture, plan, do",
+   "guide": "Plan: put tasks on days",
+   "what": "Tasks' Views keeps a lens, subjects, tags and look under a name in the data folder, so the laptop, iPad and iPhone share the same views.",
+   "where": "Tasks › Views",
+   "try": "On the laptop pick Slipped, open Views, save it as Catch up; open Tasks › Views on the iPad.",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "ipadAt": "Sources/Screens/TaskViewsMenu.swift",
+   "added": "2026-12-17"
+  },
+  {
+   "id": "plan-week-month",
+   "name": "Plan for a week or a month",
+   "area": "Capture, plan, do",
+   "guide": "Plan: put tasks on days",
+   "what": "Put a task on This week, Next week, This month or Next month instead of a day. It waits in Today's This week fold and first in the Planner bank until you give it a day; Tasks › Sometime lists them all.",
+   "where": "Task panel › Sometime; capture: \"this week\", \"next month\", \"sometime next week\"",
+   "try": "Capture \"revise moles this week\", then open Today's This week fold and press Today.",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "ipadAt": "Packages/NexusCore/Sources/NexusCore/Sometime.swift",
+   "added": "2026-12-17"
+  },
+  {
+   "id": "waits-answered",
+   "name": "Waits that get an answer update themselves",
+   "area": "Deadline, plan and key",
+   "guide": "Deadline, plan and key",
+   "what": "When someone you are waiting on writes in a WhatsApp chat you follow (or by email), the task leaves Waiting on and is yours again, with who replied and their words in its note, told once on each device, with Undo.",
+   "where": "Notifications › Done by Claude on its own; the task's note",
+   "try": "Set a task waiting on a person whose WhatsApp chat you follow; when they write, open Notifications.",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "added": "2026-12-17",
+   "ipadAt": "Sources/Notices/NoticesScreen.swift"
+  },
+  {
    "id": "task-panel",
    "name": "Task panel",
    "area": "Opening a task",
@@ -1054,6 +1129,22 @@
    ],
    "added": "2026-11-21",
    "ipadAt": "README.md:36"
+  },
+  {
+   "id": "task-notes-board",
+   "name": "Task notes are a board",
+   "area": "Opening a task",
+   "guide": "Opening a task",
+   "what": "A task's notes are its own board, right in the task panel: typed blocks with Markdown, pictures pasted or dropped, pens and the highlighter, and the whole board one click away. Kept in the subject's notebook › Task notes; an older text note moves onto it.",
+   "where": "Task panel, Notes",
+   "try": "Open a task, click its Notes, type a line, then paste a screenshot onto it.",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "ipadAt": "Sources/Common/TaskDetailView.swift",
+   "added": "2026-12-17"
   },
   {
    "id": "task-where-from",
@@ -1157,6 +1248,23 @@
     "laptop"
    ],
    "added": "2026-11-21",
+   "open": {
+    "kind": "place",
+    "place": "whatsapp"
+   }
+  },
+  {
+   "id": "whatsapp-claude-sends",
+   "name": "Claude sends WhatsApp replies",
+   "area": "Claude",
+   "guide": "Claude",
+   "what": "Ask Claude to reply and the laptop's WhatsApp types it and presses Send, only in chats you set to send (after a delay you can cancel, or at once), only as a reply, within limits a person keeps; every reply sent has Undo.",
+   "where": "WhatsApp › a chat's ⋯ › Claude's replies here, and Settings › WhatsApp › Claude sends replies",
+   "try": "Turn it on in Settings › WhatsApp, set a friend's chat to Send after 30 s, then ask Claude to reply to them and watch the card count down.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-16",
    "open": {
     "kind": "place",
     "place": "whatsapp"
@@ -1369,11 +1477,7 @@
    "what": "Give a Brain topic page tags (Claude research is where every Claude keeps the research it did, one page per topic). Tags show as chips above the topics and list only their pages. Each page says how old its notes are, and after two weeks it says check what's new.",
    "where": "Brain: the tag chips above the topics; the tags box under a topic page's name",
    "try": "Open the Brain, press Claude research, then open a page and look at as of beside Notes.",
-   "devices": [
-    "laptop",
-    "ipad",
-    "iphone"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "added": "2026-12-11",
    "ipadAt": "Sources/Ideas/BrainView.swift"
   },
@@ -1389,6 +1493,22 @@
     "laptop"
    ],
    "added": "2026-12-07"
+  },
+  {
+   "id": "brain-find",
+   "name": "Brain: a calm list and a better find",
+   "area": "Claude",
+   "guide": "Claude",
+   "what": "The Brain's list sits under day headings, its side list tells same-named hubs apart by subject (each subject's Paper 1) and folds long groups, and the tidy-up is one quiet line. Find in your Brain takes words in any order, best match first, through everything kept, with the pages the words name and what is linked to a hub in the time they name (\"econ last week\"), as Ctrl K does.",
+   "where": "Brain: the find box over the list; Ideas › Brain's find on the iPad and iPhone",
+   "try": "Open the Brain and type \"essay final\": the kept essays come first, words in any order. Then type \"econ last week\".",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "added": "2026-12-16",
+   "ipadAt": "Sources/Ideas/BrainView.swift"
   },
   {
    "id": "brain-map",
@@ -1764,6 +1884,22 @@
    "added": "2026-12-09"
   },
   {
+   "id": "meeting-many-devices",
+   "name": "One meeting from several devices, joined into one",
+   "area": "Claude",
+   "guide": "Voice and dictation",
+   "what": "Record a meeting on the phone, laptop and iPad at once and join them: the recording that heard the most plays, the others fill what it missed. Voice Memos shares straight into Recordings. Claude knows the live meeting when you ask it mid-call.",
+   "where": "Recordings › a recording › Recorded at the same time on … › Join into one; Share › Nexus on the iPhone and iPad; Claude's panel and the launcher's Claude chip during a call",
+   "try": "Record a call on the phone and the laptop, open either in Recordings and press Join into one.",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "added": "2026-12-17",
+   "ipadAt": "Sources/Intents/ShareIntent.swift"
+  },
+  {
    "id": "live-suggestions-switch",
    "name": "Live words and suggestions on/off, Plan · API · Local",
    "area": "Claude",
@@ -1803,11 +1939,30 @@
    "added": "2026-12-09"
   },
   {
+   "id": "search-side-preview",
+   "name": "Search reads the result you're on",
+   "area": "Finding your way",
+   "guide": "Finding your way",
+   "what": "Search everything uses the whole window: the result the arrows are on is read beside the list (a note's lines with your words and the note itself, a task as its own row to tick or open, what links to it), and the searches you made lately come back with nothing typed.",
+   "where": "Search (Ctrl+Shift+F), right side",
+   "try": "Search a word, press Down a few times and read each note beside the list without opening it.",
+   "devices": [
+    "laptop",
+    "ipad"
+   ],
+   "ipadAt": "Sources/Search/GoPreview.swift",
+   "added": "2026-12-16",
+   "open": {
+    "kind": "search",
+    "q": ""
+   }
+  },
+  {
    "id": "search-ask-notes",
    "name": "Ask Claude about your notes",
    "area": "Claude",
    "guide": "Finding your way",
-   "what": "Ask a question in Search and Claude answers from your notes and boards, numbering each fact by the note it came from.",
+   "what": "Ask a question in Search and Claude answers from your notes and boards, numbering each fact by the note it came from. Since Dec 16 it looks by meaning and by what is linked to the subject and time you name too, not only by your words.",
    "where": "Search (Ctrl+Shift+F) › Ask Claude",
    "try": "Type a question ending in ? about a class, press Enter, then click a number to open its note.",
    "devices": [
@@ -1818,6 +1973,36 @@
     "kind": "search",
     "q": ""
    }
+  },
+  {
+   "id": "meaning-search",
+   "name": "Search by meaning",
+   "area": "Finding your way",
+   "guide": "Finding your way",
+   "what": "A question in your own words finds the notes, boards, PDFs, tasks and recordings that mean it, even without every word in them, marked by meaning. The G14 does it; with the G14 away, search finds by words only and says so. The Claude panel and Search's Ask look the same way before they answer, and the notes Claude cites show as chips under the answer.",
+   "where": "Ctrl K, Search everything (Ctrl+Shift+F), Alt+Space, Lens (Ctrl twice), the Browser's Ctrl K, a folder's Find; the Claude panel (Settings › Claude › Look in my notes first)",
+   "try": "Press Ctrl K and type how did my readings turn out that week.",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "ipadAt": "Sources/Search/MeaningSearch.swift",
+   "added": "2026-12-16",
+   "open": { "kind": "search", "q": "" }
+  },
+  {
+   "id": "picture-search",
+   "name": "Find pictures by what's in them",
+   "area": "Finding your way",
+   "guide": "Finding your way",
+   "what": "Type what a picture shows and search finds it: photos, pictures on boards and the board and slide pictures your recordings took, each shown small. A photo says the class it was taken in; a recording's picture plays the recording from that moment. The G14 reads the pictures.",
+   "where": "Ctrl K, Search everything (Pictures), Alt+Space, a folder's Find; ⌘K on the iPad and iPhone; Claude through the Nexus connector",
+   "try": "Press Ctrl K and type titration curve.",
+   "devices": ["laptop", "ipad", "iphone"],
+   "added": "2026-12-17",
+   "ipadAt": "Sources/Search/FoundPicture.swift",
+   "open": { "kind": "search", "q": "" }
   },
   {
    "id": "voice-recording-search",
@@ -2066,10 +2251,10 @@
    "name": "Shipping: where ships run and how hard",
    "area": "Customize",
    "guide": "Customize",
-   "what": "The G14 and the Duo at the top of Ships, each with what it is doing and its settings: the G14 Normal, Battery cycle (charge to 90%, flat out to 20%, gentle back up), Full power (on the Duo's charger) or Paused; the Duo Off, a level from Gentle to Heavy, or All in (other apps closed while you're away), and all in while you sleep. Beneath, the ship line: waiting, testing on which machine, didn't ship, landed today.",
+   "what": "The G14 and the Duo at the top of Ships, each with what it is doing and its settings: the G14 Normal, Battery cycle (charge to 90%, flat out to 20%, gentle back up), Full power (on the Duo's charger) or Paused; the Duo Off, 1 to 8 lanes (each with about the memory it uses), or All in (other apps closed while you're away), and all in while you sleep. Beneath, the ship line: waiting, testing on which machine, didn't ship, landed today.",
    "where": "Roadmap › Ships, at the top; Status's ship queue row opens it; on the iPad and iPhone Settings › Sync",
    "ipadAt": "Sources/Screens/ShipLineSection.swift",
-   "try": "Open Roadmap › Ships, set the G14 to Battery cycle or Full power and the Duo to Busy, and watch the ship line.",
+   "try": "Open Roadmap › Ships, set the G14 to Battery cycle or Full power and the Duo to 6 lanes, and watch the ship line.",
    "devices": [
     "laptop",
     "ipad",
@@ -3972,8 +4157,11 @@
    "where": "Question bank › Tests › a test › PDF to send",
    "try": "Make a test of 10 multiple choice and 1 data-based question, press PDF to send and open the two PDFs in Downloads.",
    "devices": [
-    "laptop"
+    "laptop",
+    "ipad",
+    "iphone"
    ],
+   "ipadAt": "Sources/Study/Tests/TestMakerView.swift",
    "added": "2026-12-15"
   },
   {
@@ -4102,7 +4290,7 @@
    "name": "Spanish tutor chat",
    "area": "Study",
    "guide": "Spanish",
-   "what": "A chat with Claude that explains in English, checks what you write and, on End chat, proposes updates to your profile you can undo.",
+   "what": "A chat with Claude that explains in English, checks what you write and, on End chat, proposes updates to your profile you can undo. Its answers read like a page: tables, headings and lists drawn as such, and quick parts such as answers to press.",
    "where": "Spanish Study tab, Tutor",
    "try": "Ask the tutor to teach you the imperative, then End chat and review the profile changes.",
    "devices": [
@@ -5113,6 +5301,25 @@
    "ipadAt": "Sources/Sync/DeviceLinkService.swift"
   },
   {
+   "id": "phone-live-remote",
+   "name": "iPad and iPhone as a live remote",
+   "area": "Backup",
+   "guide": "Backup",
+   "what": "Work the laptop from the iPad or iPhone with no wait: a touchpad, typing, keys and shortcuts, play and volume, Nexus's places and your open windows, over Tailscale.",
+   "where": "On the iPad or iPhone: Settings › Laptop › Open Remote; on the laptop Settings › Phone and iPad",
+   "try": "Open Remote on the iPad, drag a finger on the touchpad and watch the pointer move here.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-17",
+   "open": {
+    "kind": "place",
+    "place": "settings",
+    "at": "phone"
+   },
+   "ipadAt": "Sources/Sync/LaptopRemote.swift"
+  },
+  {
    "id": "sync-whats-moving",
    "name": "What's moving (the sync view)",
    "area": "Backup",
@@ -5979,6 +6186,22 @@
    }
   },
   {
+   "id": "storage-free-space",
+   "name": "Free space now: one-press clean-up",
+   "area": "Storage clean-up",
+   "guide": "Storage clean-up",
+   "what": "Free space for real in one press: Clear safe junk (temp files and caches) at once, clear build leftovers or empty the Recycle Bin and the holding folder after one question, Clear a whole group from its row, and Delete for good beside Delete for anything ticked.",
+   "where": "Storage clean-up: Free space now under the drive's sizes, the Clear button on each group, the ticked bar",
+   "try": "Scan, then press Clear on Safe junk and watch the drive's free space go up.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-16",
+   "open": {
+    "kind": "storage"
+   }
+  },
+  {
    "id": "storage-claude-picks",
    "name": "Claude's picks in Storage clean-up",
    "area": "Storage clean-up",
@@ -6069,11 +6292,7 @@
    "what": "Your lights straight on your home Wi-Fi (no cloud, no Wipro app): on, off, brightness and shade, schedules, and a wake-up light that comes up slowly before the bed alarm's wake time. Alexa is an extra for your Echo. Runs on the hub; Claude can use it too.",
    "where": "Smart home (Ctrl K); iPad and iPhone: Settings › Smart home",
    "try": "Open Smart home, add your lights from Smart Life once, then turn on Wake-up light for the bedroom light.",
-   "devices": [
-    "laptop",
-    "ipad",
-    "iphone"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "ipadAt": "Sources/Screens/SmartHomeView.swift",
    "added": "2026-12-10",
    "open": {
@@ -6107,9 +6326,7 @@
    "what": "Starting a study timer plays your Spotify study playlist and stopping it pauses; the report card shows which music you study longest with.",
    "where": "Settings › Study music; the Weekly review's report card",
    "try": "In Settings › Study music, turn on Play my study playlist, paste a playlist link and press Try it.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-09"
   },
   {
@@ -6118,11 +6335,14 @@
    "area": "Habits",
    "guide": "3D printer",
    "what": "Your Bambu printer live (what it prints, how far, when it's done, the AMS filament, the camera), a queue of what to print next for each of your projects (FTC robot, paper_sorter, …) that ticks itself and logs on the project, and a notice here and on your phone when a print finishes or fails.",
-   "where": "3D printer (Ctrl K)",
+   "where": "Smart home › 3D printer (Ctrl K 3D printer)",
    "try": "Open 3D printer, connect it with its address, serial and access code, and add a part for FTC robot to To print next; or open a project and Queue a 3D print for this project.",
    "devices": [
-    "laptop"
+    "laptop",
+    "ipad",
+    "iphone"
    ],
+   "ipadAt": "Sources/Printer/PrinterScreen.swift",
    "added": "2026-12-09",
    "open": {
     "kind": "printer"
@@ -6134,13 +6354,9 @@
    "area": "Habits",
    "guide": "3D printer",
    "what": "Put the printer's microSD card in the laptop and Nexus files every print and its timelapse into the Print archive (linked to the print and its project), checks each copy and clears the card, with Undo; timelapses play in Nexus, the camera is live while a print runs, and (when you turn it on) Nexus tells you when a print pauses, stalls or runs too hot or cold, on the iPad and iPhone too.",
-   "where": "3D printer (Ctrl K): the card, Print archive, the live camera; iPad and iPhone: 3D printer",
+   "where": "Smart home › 3D printer (Ctrl K 3D printer): the card, Print archive, the live camera; iPad and iPhone: 3D printer",
    "try": "Put the printer's card in the laptop, open 3D printer and press Bring them into Nexus, then play a timelapse in the Print archive.",
-   "devices": [
-    "laptop",
-    "ipad",
-    "iphone"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "ipadAt": "README.md",
    "added": "2026-12-13",
    "open": {
@@ -6155,13 +6371,23 @@
    "what": "Your HomePod Cast app inside Nexus: the laptop's sound, or just Spotify's, on your HomePods and other AirPlay speakers and on Bluetooth ones like an Echo, each with its own volume. Finds them fast, keeps trying one that drops, says what is playing; the iPad, iPhone and Claude can switch them too.",
    "where": "Smart home › Speakers (Ctrl K), the launcher's Speakers; iPad and iPhone: Settings › Smart home",
    "try": "Open Smart home, press Study Room, then pick Spotify under Plays.",
-   "devices": [
-    "laptop",
-    "ipad",
-    "iphone"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "ipadAt": "Sources/Screens/SmartHomeView.swift",
    "added": "2026-12-11",
+   "open": {
+    "kind": "smarthome"
+   }
+  },
+  {
+   "id": "study-music-speakers",
+   "name": "Study music on your speakers",
+   "area": "Smart home",
+   "guide": "Study music",
+   "what": "Pick your HomePods (or any of your speakers) for study music: starting a study timer plays your Spotify study playlist on them, and stopping it stops the ones it turned on.",
+   "where": "Smart home › Speakers › Study music; Settings › Study music › Plays on",
+   "try": "Open Smart home, press Study Room beside Study music, then start a study timer.",
+   "devices": ["laptop"],
+   "added": "2026-12-16",
    "open": {
     "kind": "smarthome"
    }
@@ -6293,11 +6519,7 @@
    "what": "Capture changes what's already there too: tick a task or move its day, set an exam or say how it went, log a habit or sleep, add flashcards, a decision, money earned, a day off, each with Undo and in History. The Filed card says where each part went, with Move beside it and Not what I meant to sort it again your way.",
    "where": "Capture (N), Alt Space, Say it, the Brain's Keep box; the Capture box on the iPhone and iPad",
    "try": "Capture 'finished the redox worksheet, went to the gym', then press Move on a part.",
-   "devices": [
-    "laptop",
-    "ipad",
-    "iphone"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "ipadAt": "Sources/Common/CaptureSheet.swift",
    "added": "2026-12-11"
   },
@@ -6337,12 +6559,10 @@
    "name": "Island and edge drawer",
    "area": "Capture, plan, do",
    "guide": "The island and the edge drawer",
-   "what": "A notch at the top middle of your screen over every app: a line at rest, a chip for the timer, a class in 10 minutes, a recording, a paper or a notification; rest the pointer on it for a card with what's on now and its buttons (a recording's Mark, Note, Transcript and Suggestions), Up next and today's tasks to tick. Keep it a line keeps it a thin coloured line. A line on the left edge slides out a drawer with Now, Today and Up next.",
+   "what": "A notch at the top middle of your screen over every app: a small chip at rest with the time and tasks left, a chip for the timer, a class in 10 minutes, a recording, a paper or a notification; rest the pointer on it for a card with what's on now and its buttons (a recording's Mark, Note, Transcript and Suggestions), Up next and today's tasks to tick. Keep it a line keeps it a thin coloured line. A line on the left edge slides out a drawer with Today's own list and parts (tick with Undo, click to open, timer, Tonight, add with the Capture box, Slipped, Tomorrow), Next up and key dates.",
    "where": "Top middle and left edge of the main screen; Settings › Notifications and capture › The island and the drawer",
    "try": "Start a timer, then rest the pointer on the chip at the top of the screen; press ▬ Line, then push the pointer against the left edge.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-15",
    "open": {
     "kind": "place",
@@ -6354,12 +6574,15 @@
    "name": "Second screen",
    "area": "Capture, plan, do",
    "guide": "The Second screen",
-   "what": "One calm page on your monitor or the Duo's lower screen that follows what you do: the day, the study timer as a ring (flashcards only on a break), a paper's clock and pace while you sit it, or a call with its buttons, last times and notes; your focus mode and notification cards sit beside it.",
+   "what": "One calm page on your monitor or the Duo's lower screen that follows what you do: the day, the study timer as a ring (flashcards only on a break), a paper's clock and pace while you sit it, or a call with its buttons, last times and notes; your focus mode and notification cards sit beside it. The day is Today's own list there: tick with Undo, start a timer, Tonight or +1h, open the task panel, add a task, Next up's Start and Write on it, Slipped and Tomorrow, and N for Capture.",
    "where": "Ctrl K › Second screen, or Settings › Notifications and capture › Second screen",
    "try": "Start a 50 minute focus on a task, then press Ctrl K › Second screen: the ring counts down there; press Break for a flashcard.",
    "devices": [
-    "laptop"
+    "laptop",
+    "ipad",
+    "iphone"
    ],
+   "ipadAt": "Sources/Screens/SecondScreenView.swift",
    "added": "2026-12-11",
    "open": {
     "kind": "second"
@@ -6373,9 +6596,7 @@
    "what": "Right-click Nexus's tray icon for a small menu over any app: focus modes on and off, the timer (start, pause, resume), Quick capture, what's next with the exam countdown, sync and update status with Restart, Today, WhatsApp and your last board, and Mute, Video and Hang up during a call. The icon gets a red dot while time is tracked.",
    "where": "The Nexus icon in the taskbar's corner (right click)",
    "try": "Right-click the Nexus tray icon, press a subject under Start a timer, then look at the icon: it has a red dot until you stop.",
-   "devices": [
-    "laptop"
-   ],
+   "devices": ["laptop"],
    "added": "2026-12-13"
   },
   {
@@ -6678,6 +6899,22 @@
    }
   },
   {
+   "id": "linked-search",
+   "name": "Search through links and dates",
+   "area": "Finding your way",
+   "guide": "Finding your way",
+   "what": "Ctrl K reads a time range and the subject, unit, person or topic you name, and lists what is linked to it in that range, newest first: \"what did I decide about Econ last week\" shows that week's Economics decisions; \"econ notes\" its notes; \"Mr Lopez since November\" what involves him. Claude's Nexus connector search does the same.",
+   "where": "Ctrl K (laptop); Go anywhere on the iPad and iPhone; the Nexus connector's search",
+   "try": "Press Ctrl K and type: what did I decide about chem this week",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "ipadAt": "Sources/Search/GoAnywhereSheet.swift",
+   "added": "2026-12-14"
+  },
+  {
    "id": "lens",
    "name": "Lens: what Nexus knows about selected words",
    "area": "Capture, plan, do",
@@ -6696,7 +6933,7 @@
    "area": "Claude",
    "guide": "Voice and dictation",
    "what": "While a class or a call records and Nexus isn't in front, a small chip over every app shows the time and a live level, with Mark (the moment goes into the summary), Note (one line stamped to the second; Ctrl+Alt+J from any app) and Stop. It goes grey and says No sound when the microphone hears nothing for a minute.",
-   "where": "Top of the screen while recording; the iPad and iPhone recording pill; Settings › Recordings to switch it off",
+   "where": "Top of the screen while recording; the iPad and iPhone recording pill; Settings \u203a Recordings to switch it off",
    "try": "Start a recording on Recordings, switch to another app, then press Mark and Note on the chip.",
    "devices": [
     "laptop",
@@ -6719,13 +6956,13 @@
    "where": "The Claude panel; Settings › Claude › Answers with Nexus parts",
    "try": "Ask Claude in the panel \"How did my study time go this week?\"",
    "devices": [
-    "laptop"
+    "laptop",
+    "ipad",
+    "iphone"
    ],
+   "ipadAt": "Sources/Claude/ClaudePartsView.swift",
    "added": "2026-12-15",
-   "open": {
-    "kind": "place",
-    "place": "settings"
-   }
+   "open": { "kind": "place", "place": "settings" }
   },
   {
    "id": "web-ipad-closes-laptop-tabs",
@@ -6760,6 +6997,17 @@
    "added": "2026-12-15"
   },
   {
+   "id": "screenshots",
+   "name": "Screenshots instead of the Snipping Tool",
+   "area": "Notebooks and boards",
+   "guide": "Notebooks and boards",
+   "what": "Win+Shift+S opens Nexus's own screenshot bar (rectangle, window, full screen, freeform, scrolling, a delay) and Win+Shift+R records the screen; the shot is copied, saved and slides into the corner to mark up, pin, drag or send, with the words in it read for a task, a link, a subject or Quick redact.",
+   "where": "Win+Shift+S and Win+Shift+R over any app; Ctrl K › Take a screenshot; Alt+Space › shots + Tab; Settings › Notifications and capture › Screenshots",
+   "try": "Press Win+Shift+S, click Window and click a browser, then click the picture in the corner, draw an arrow and press the Task chip for the date it shows.",
+   "devices": ["laptop"],
+   "added": "2026-12-16"
+  },
+  {
    "id": "snip-to-board",
    "name": "Snip anything to a live board",
    "area": "Notebooks and boards",
@@ -6767,11 +7015,7 @@
    "what": "Ctrl+Alt+S anywhere clips part of the screen into a board of its own that opens on the laptop and the iPad at once, to write on together; then copy it as a picture, save a PNG, send it, add it to a board, move it to a subject or let Nexus's sorter file it.",
    "where": "Ctrl+Alt+S over any app (Settings › Notifications and capture); Ctrl K › Snip the screen to a board; a snip's bar; the Snips notebook",
    "try": "Press Ctrl+Alt+S, drag a box over a question, write on it on the iPad, then press Copy as picture on the laptop and paste it into a chat.",
-   "devices": [
-    "laptop",
-    "ipad",
-    "iphone"
-   ],
+   "devices": ["laptop", "ipad", "iphone"],
    "ipadAt": "Sources/Boards/SnipBar.swift",
    "added": "2026-12-15"
   },
@@ -6803,6 +7047,262 @@
     "laptop"
    ],
    "added": "2026-12-15",
+   "open": {
+    "kind": "web"
+   }
+  },
+  {
+   "id": "web-browser-pick-tabs",
+   "name": "Pick several tabs at once",
+   "area": "Study",
+   "guide": "Web and the browser",
+   "what": "Ctrl+click or Shift+click tabs in the Nexus Browser's side bar to pick several; their right-click (or the strip that says how many) closes, folders, puts to sleep, tiles, copies or moves them all; dragging one takes them all; Ctrl W closes them, Esc unpicks.",
+   "where": "Nexus Browser: the side bar's tabs",
+   "try": "Ctrl+click two tabs, then right-click one of them.",
+   "devices": [
+    "laptop",
+    "ipad"
+   ],
+   "ipadAt": "Sources/Shell/NexusTabs.swift",
+   "added": "2026-12-16",
+   "open": {
+    "kind": "web"
+   }
+  },
+  {
+   "id": "default-camera",
+   "name": "Default camera",
+   "area": "Messages",
+   "guide": "Voice and dictation",
+   "what": "Pick the camera Nexus uses everywhere: Messages calls and study rooms, a recording's Camera, and video in web pages (the Nexus Browser, WhatsApp calls). Show the camera previews it; one that isn't plugged in stays chosen and comes back when it is.",
+   "where": "Settings › Voice and camera › Camera (also in Call settings)",
+   "try": "Settings › Voice and camera: pick your camera, then Show the camera.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-16",
+   "open": {
+    "kind": "place",
+    "place": "settings",
+    "at": "voice"
+   }
+  },
+  {
+   "id": "right-click-anywhere",
+   "name": "Right-click anywhere",
+   "area": "Finding your way",
+   "guide": "Tabs and the path bar",
+   "what": "Right-click anything in Nexus for its own menu, never Windows' Back / Refresh / Print one: a task anywhere gets Open, Done, Plan for today or tomorrow, Take off today, Not now, Move to a subject and Copy its name (with Undo); selected words get Copy, Search Nexus, Search the web and Capture as a task; a link gets Open, Open in my browser and Copy link; then Back, Capture, Ctrl K and Change this. Text boxes keep Windows' menu for spelling.",
+   "where": "Anywhere in the laptop app",
+   "try": "Right-click a task in Home's Inbox and pick Move to…",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-17"
+  },
+  {
+   "id": "google-docs-extension",
+   "name": "Nexus for Google Docs",
+   "area": "Study",
+   "guide": "Web and the browser",
+   "what": "Nexus's own Google Docs extension: dark mode in Nexus colours (or white pages), focus mode, Docs' nudges hidden, and Ctrl+Shift+P for every Docs command, each of which can take a key of yours.",
+   "where": "Google Docs in Chrome, Dia or the Nexus Browser (Settings › Browser › Extensions › Nexus for Google Docs › Add)",
+   "try": "Open a Google Doc and press Ctrl+Shift+P, type word count, press Tab, then press Ctrl+Alt+U.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-16",
+   "open": {
+    "kind": "web"
+   }
+  },
+  {
+   "id": "google-docs-writing-tools",
+   "name": "Writing tools in Google Docs",
+   "area": "Study",
+   "guide": "Web and the browser",
+   "what": "In Docs: an IB word count with a goal (EE, TOK, IA, Econ commentary rules), writing time into Nexus, Send to Nexus as a task or Brain note, jump to a heading, every open comment in one list, Spanish accent keys, text shortcuts, the typing line kept mid-screen and plain paste by default. Sheets and Slides get the dark mode and command bar.",
+   "where": "Google Docs, Sheets and Slides with Nexus for Google Docs (Chrome, Dia or the Nexus Browser)",
+   "try": "Open an essay in Docs, click the word count bottom left and pick Extended Essay; then select a sentence and press Ctrl+Alt+T.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-16"
+  },
+  {
+   "id": "web-browser-pins-like-tabs",
+   "name": "Pinned sites close, unpin and reorder like tabs",
+   "area": "Study",
+   "guide": "Web and the browser",
+   "what": "In the Nexus Browser a pin's × closes its tab, and on a pin with no tab open it takes the pin off (Undo); tabs and pins dropped into Pinned land where you drop them; a folder forms only when you hold one tab over another for a second; a pin that went elsewhere has a button to pin the page it's on.",
+   "where": "Nexus Browser: the side bar's Pinned sites",
+   "try": "Press × on a pinned site twice, then press Undo.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-16",
+   "open": {
+    "kind": "web"
+   }
+  },
+  {
+   "id": "web-browser-media-everywhere",
+   "name": "One media control for everything playing",
+   "area": "Study",
+   "guide": "Web and the browser",
+   "what": "The Nexus Browser's side bar foot lists everything playing: its own tabs, other Browser windows' and Nexus's Web tabs, and other apps like Spotify, each with play/pause (and previous/next for apps); click a tab's name to go to it.",
+   "where": "Nexus Browser: the side bar's foot, while anything plays",
+   "try": "Play music in Spotify, then press pause at the foot of the Browser's side bar.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-16",
+   "open": {
+    "kind": "web"
+   }
+  },
+  {
+   "id": "web-read-later-place",
+   "name": "Read later keeps your place on every device",
+   "area": "Study",
+   "guide": "Web and the browser",
+   "what": "Reader keeps how far you got in a Read later page on its bookmark, so the laptop and the iPad open it where you stopped and the start pages show the minutes left.",
+   "where": "Web tabs and Nexus Browser: Read later on the start page; iPad and iPhone: Browser › Read later",
+   "try": "Read half of a Read later page in Reader, then open it on the iPad.",
+   "ipadAt": "Sources/Web/ReaderView.swift",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "added": "2026-12-16",
+   "open": {
+    "kind": "web"
+   }
+  },
+  {
+   "id": "web-browser-clean-links",
+   "name": "Copied links without trackers, and as Markdown",
+   "area": "Study",
+   "guide": "Web and the browser",
+   "what": "Copy link takes trackers off (utm_, fbclid, gclid, YouTube's si) and says so; Copy as Markdown link gives [title](link) for a note.",
+   "where": "Nexus Browser: right-click a tab; iPad and iPhone: Browser › the page's ⋯ menu",
+   "try": "Right-click a tab opened from a newsletter link and press Copy as Markdown link.",
+   "ipadAt": "Sources/Web/BrowserView.swift",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "added": "2026-12-16",
+   "open": {
+    "kind": "web"
+   }
+  },
+  {
+   "id": "web-browser-tab-tricks",
+   "name": "Unread counts, keep awake, Save as PDF, Back closes a link's tab",
+   "area": "Study",
+   "guide": "Web and the browser",
+   "what": "Pinned sites show their unread count as a badge; a site kept awake never sleeps; Save as PDF puts the page in Downloads; Back on a tab a link opened closes it and returns to where it came from; Shift+click a link peeks, Alt+click opens it beside.",
+   "where": "Nexus Browser: the side bar's pins, right-click a tab, any link",
+   "try": "Pin Gmail, then right-click its tab and press Keep mail.google.com awake.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-16",
+   "open": {
+    "kind": "web"
+   }
+  },
+  {
+   "id": "web-browser-bar-your-day",
+   "name": "Your day in the Ctrl T bar",
+   "area": "Study",
+   "guide": "Web and the browser",
+   "what": "With nothing typed, the Ctrl T bar shows the class or event now and next (a class opens its space, a meeting link joins) and this space's task from today's plan.",
+   "where": "Nexus Browser: Ctrl T",
+   "try": "Press Ctrl T in the Browser during a school day.",
+   "devices": [
+    "laptop"
+   ],
+   "added": "2026-12-16",
+   "open": {
+    "kind": "web"
+   }
+  },
+  {
+   "id": "web-browser-space-look",
+   "name": "A space's icon and new tab background",
+   "area": "Study",
+   "guide": "Web and the browser",
+   "what": "Edit spaces gives each space an emoji icon (on its dot and in the switcher) and a new tab background: its colour, Dusk, Sea, Forest or Sand. Plain gradients, nothing to load.",
+   "where": "Nexus Browser: Edit spaces › click a space's letter; iPad and iPhone: Browser's start page",
+   "try": "Give Maths a 📐 and the Sea background, then open a new tab there.",
+   "ipadAt": "Sources/Web/BrowserView.swift",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "added": "2026-12-16",
+   "open": {
+    "kind": "web"
+   }
+  },
+  {
+   "id": "event-task-links",
+   "name": "Tasks and events, linked",
+   "area": "Calendars",
+   "guide": "Calendars",
+   "what": "An event's card lists the tasks for it and adds more (an exam's revision, a meeting's prep), each linked and due on its day; a task's panel shows the event it is linked to, or makes one from the task with Add to calendar…. Neither replaces the other. Prepare for it, Block it and school exam invites link theirs by themselves.",
+   "where": "Calendar: an event's card, Tasks for it; any task's panel, Event",
+   "try": "Click an event on the Calendar and type a task under Tasks for it, then open that task: its Event row opens the event again.",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "ipadAt": "Sources/Calendar/EventTasks.swift",
+   "added": "2026-12-17",
+   "open": {
+    "kind": "place",
+    "place": "calendar"
+   }
+  },
+  {
+   "id": "web-pin-folders-move",
+   "name": "Pin folders close their tabs and drag anywhere",
+   "area": "Study",
+   "guide": "Web and the browser",
+   "what": "A pinned folder's × (or middle click) closes every open tab in it, the pins staying. Drag a folder beside a pin or another folder, hold it over a folder to put it inside, onto Pinned to take it out of its folder, or below the line to make its sites a folder of tabs (Undo pins them back). On the iPad and iPhone a folder's hold menu does the same.",
+   "where": "Nexus Browser: a class space's Pinned folders; iPad and iPhone: Browser, a folder's name",
+   "try": "Open two sites of a pinned folder, then press the × on the folder's name.",
+   "ipadAt": "Sources/Web/BrowserView.swift",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "added": "2026-12-17",
+   "open": {
+    "kind": "web"
+   }
+  },
+  {
+   "id": "web-close-repeat-tabs",
+   "name": "Close repeat tabs",
+   "area": "Study",
+   "guide": "Web and the browser",
+   "what": "Closes the tabs showing a page another tab already shows (trackers, the #part and a last slash aside), keeping the one in front, with Undo. The icons at the top now show only the sites you put there.",
+   "where": "Nexus Browser: click the space's name, or Ctrl K \"repeat\"; iPad: hold a tab",
+   "try": "Open the same page in two tabs, then click the space's name › Close 1 repeat tab.",
+   "ipadAt": "Sources/Shell/NexusTabs.swift",
+   "devices": [
+    "laptop",
+    "ipad"
+   ],
+   "added": "2026-12-17",
    "open": {
     "kind": "web"
    }

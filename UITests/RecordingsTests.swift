@@ -457,6 +457,37 @@ class RecordingsTests: XCTestCase {
         XCTAssertFalse(task.waitForExistence(timeout: 3), "the card is still there after Use")
         shot("rec-read-again-used")
     }
+
+    /// One meeting on the iPhone and the laptop: the laptop's offers Join into one, the phone's leads (it heard the most), the
+    /// laptop's stretch shows "heard on Laptop", and Split them again puts both back (nexus recordingJoin, core joined.rs).
+    func testSameMeeting() {
+        launch(["-NexusTestSameMeeting"])
+        openRecordings()
+        let row = app.buttons["rec-row-Essay meeting (laptop)"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 15), "the laptop's recording isn't listed")
+        reveal(row, 10)
+        row.tap()
+        let join = app.buttons["rec-join"].firstMatch
+        reveal(join, 10)
+        XCTAssertTrue(join.waitForExistence(timeout: 10), "no Join into one on a recording made at the same time as another")
+        shot("rec-same-offer")
+        join.tap()
+        let lead = app.descendants(matching: .any)["rec-source-lead"].firstMatch
+        reveal(lead, 10)
+        XCTAssertTrue(lead.waitForExistence(timeout: 15), "the joined meeting doesn't list its devices")
+        let from = app.descendants(matching: .any)["rec-para-from"].firstMatch
+        reveal(from, 10)
+        XCTAssertTrue(from.exists, "the laptop's stretch isn't marked as heard on it")
+        shot("rec-same-joined")
+        let split = app.buttons["rec-unjoin"].firstMatch
+        reveal(split, 10)
+        split.tap()
+        // the join opened the phone's page over the laptop's: back out to the list
+        let again = app.buttons["rec-row-Essay meeting (laptop)"].firstMatch
+        var backs = 0
+        while !again.waitForExistence(timeout: 3) && backs < 3 { app.navigationBars.buttons.element(boundBy: 0).tap(); backs += 1 }
+        XCTAssertTrue(again.waitForExistence(timeout: 10), "split back: the laptop's is its own again")
+    }
 }
 
 final class RecordingsPhoneTests: RecordingsTests {

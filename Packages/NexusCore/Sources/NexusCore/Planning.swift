@@ -106,7 +106,7 @@ public struct Planning {
     // MARK: Tasks lenses
 
     public enum Lens: String, CaseIterable, Identifiable {
-        case all = "All", deadlines = "Deadlines", waiting = "Waiting on", noDate = "No date", slipped = "Slipped", quiet = "Untouched", done = "Done", someday = "Someday"
+        case all = "All", deadlines = "Deadlines", waiting = "Waiting on", noDate = "No date", slipped = "Slipped", quiet = "Untouched", done = "Done", sometime = "Sometime", someday = "Someday"
         public var id: String { rawValue }
     }
 
@@ -115,7 +115,8 @@ public struct Planning {
         case .all: return open.filter { $0.parent == nil || (s.tasks[$0.parent!]?.done ?? true) }
         case .deadlines: return open.filter { $0.due != nil }.sorted { ($0.key ? 0 : 1, $0.due!, $0.order) < ($1.key ? 0 : 1, $1.due!, $1.order) }
         case .waiting: return open.filter { $0.waitingOn != nil }.sorted { ($0.waitingSince ?? "9", $0.order) < ($1.waitingSince ?? "9", $1.order) }
-        case .noDate: return open.filter { $0.due == nil && $0.plan.isEmpty && $0.every == nil && $0.waitingOn == nil && $0.children.isEmpty }
+        case .noDate: return open.filter { $0.due == nil && $0.plan.isEmpty && $0.every == nil && $0.waitingOn == nil && $0.children.isEmpty && $0.sometime == nil }
+        case .sometime: return TaskLenses.rows(self, .sometime)
         case .slipped: return slipped
         case .quiet: return TaskLenses.rows(self, .quiet)
         case .done:

@@ -12,6 +12,8 @@ struct TodayView: View {
     @Environment(CalendarStore.self) private var cal
     @State private var eventSheet: EventSheet?
     @State private var adding = ""
+    /// Today's This week fold, closed until opened
+    @State private var sometimeOpen = false
     @FocusState private var addFocused: Bool
     /// every subject's practice due, the laptop's one list (`practiceDue`); nil until read
     @State private var practice: [String: PracticeDue]?
@@ -257,6 +259,7 @@ struct TodayView: View {
             Rectangle().fill(Kit.line).frame(height: 1)
             addRow(v)
             if !v.dueFromOthers.isEmpty { dueFromOthers(v.dueFromOthers) }
+            if !v.sometime.isEmpty { thisWeek(v) }
             ForEach(v.done) { t in
                 Rectangle().fill(Kit.line).frame(height: 1)
                 TodayRow(task: t, v: v, suggestion: nil)
@@ -269,6 +272,63 @@ struct TodayView: View {
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("today-list")
+    }
+
+    /// Planned for this week or this month, no day yet (TodayPlan.Day.sometime; the laptop's Today.tsx ThisWeek): a quiet fold
+    /// under the list, closed until opened, each row with Today and Tomorrow; last week's or month's say so in amber.
+    private func thisWeek(_ v: TodayPlan.Day) -> some View {
+        let weeks = v.sometime.filter { $0.sometime.flatMap(Sometime.read)?.week == true }.count
+        let head = weeks == v.sometime.count ? "This week" : weeks > 0 ? "This week and month" : "This month"
+        return VStack(alignment: .leading, spacing: 0) {
+            Rectangle().fill(Kit.line).frame(height: 1)
+            Button {
+                withAnimation(.easeOut(duration: 0.15)) { sometimeOpen.toggle() }
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: sometimeOpen ? "chevron.down" : "chevron.right").font(.nx(.caption))
+                    Text("\(head): \(v.sometime.count) with no day yet").font(.nx(.footnote))
+                }
+                .foregroundStyle(Kit.muted)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("sometime-toggle")
+            if sometimeOpen {
+                ForEach(v.sometime) { t in
+                    let st = t.sometime.flatMap { Sometime.info($0, today: v.today) }
+                    HStack(spacing: 8) {
+                        Button { store.open(t) } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(t.title).font(.nx(.callout)).foregroundStyle(Kit.ink).lineLimit(1)
+                                spanLine(t, st).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(1)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .buttonStyle(.plain)
+                        Button("Today") { store.plan(t, on: v.today) }.buttonStyle(KitButtonStyle(kind: .plain, small: true)).accessibilityIdentifier("sometime-today")
+                        if !t.plannedDays.contains(Days.add(v.today, 1)) {
+                            Button("Tomorrow") { store.plan(t, on: Days.add(v.today, 1)) }.buttonStyle(KitButtonStyle(kind: .plain, small: true))
+                        }
+                    }
+                    .padding(.leading, 34).padding(.trailing, 12).padding(.vertical, 6)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("sometime-row")
+                }
+            }
+        }
+        .padding(.bottom, 6)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("sometime")
+    }
+
+    /// "Physics · this week", the span in amber once it has passed (kept out of the fold's builder for the type checker)
+    private func spanLine(_ t: NexusTask, _ st: Sometime.Info?) -> Text {
+        let passed: Bool = st?.state == "passed"
+        let span: String = (st?.label ?? "").lowercased()
+        let head: Text = Text(store.workstreamName(t) + " · ")
+        return head + Text(span).foregroundColor(passed ? Theme.soon : Kit.muted)
     }
 
     /// Promises due today that someone else owes him (NexusCore Planning.dueFromOthers, the laptop's Today.tsx DueFromOthers):

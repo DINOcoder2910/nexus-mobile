@@ -226,6 +226,14 @@ final class BankTests: XCTestCase {
         XCTAssertTrue(source.waitForExistence(timeout: 5), "the test doesn't say where it's from")
         sleep(2)
         shot("pad-bank-test-intro")
+        // PDF to send: the test and its markscheme drawn as two PDFs, handed to the share sheet (AirDrop, Messages, Files…)
+        tap("mp-send-pdf", "no PDF to send on the test")
+        let shareSheet = app.otherElements["ActivityListView"]
+        XCTAssertTrue(shareSheet.waitForExistence(timeout: 30), "PDF to send didn't open the share sheet with the PDFs")
+        sleep(1)
+        shot("pad-bank-test-pdf-share")
+        if app.buttons["Close"].exists { app.buttons["Close"].tap() } else { shareSheet.swipeDown(velocity: .fast) }
+        XCTAssertTrue(el("mp-start").waitForExistence(timeout: 10), "the share sheet didn't close back to the test")
         let backTo = app.navigationBars.buttons.element(boundBy: 0)
         if backTo.waitForExistence(timeout: 5) { backTo.tap() }
         XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 10), "Back didn't return to the question bank")
@@ -664,6 +672,12 @@ final class BankTests: XCTestCase {
         let pred = NSPredicate(format: "label CONTAINS 'decision model'")
         let other = app.descendants(matching: .any).matching(identifier: "bq-facts").matching(pred).firstMatch
         XCTAssertTrue(other.waitForExistence(timeout: 15), "the link didn't open the Atomic structure test's question")
+        // one mark per question (a core rebuilt after Dec 15): the copy's Review later shows here, with where the working is
+        let via = el("bq-via")
+        if via.waitForExistence(timeout: 5) {
+            XCTAssertTrue(via.label.contains("Energetics test"), "the shared mark doesn't say where it was given: \(via.label)")
+            shot("pad-bank-shared-mark")
+        }
     }
 
     /// Solving from the list (Murtaza, Dec 1): every question of the filter in full, Done and Hard on each, Show markschemes, Collapse

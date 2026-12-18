@@ -38,6 +38,8 @@ public struct CaptureFacts: Equatable {
     public var waiting: CaptureWaiting?
     public var every: CaptureRepeat?
     public var tags: [String] = []
+    /// a week or a month instead of a day: "this week" is `week 2026-12-14` (Sometime.swift; the core reads it)
+    public var sometime: String?
     public init() {}
 
     public var planEntries: [PlanEntry] { plan.compactMap { PlanEntry($0) } }
@@ -213,6 +215,7 @@ public enum CaptureParse {
         if let w = v?["waiting"], let on = w["on"]?.string { f.waiting = CaptureWaiting(on: on, since: w["since"]?.string ?? "") }
         if let e = v?["every"], let freq = e["freq"]?.string { f.every = CaptureRepeat(freq: freq, on: e["on"]?.string) }
         f.tags = (v?["tags"]?.array ?? []).compactMap(\.string)
+        f.sometime = v?["sometime"]?.string
         return f
     }
 
@@ -482,6 +485,7 @@ extension CaptureParse {
             let parts = pl.split(separator: " ").map(String.init)
             out.append(CaptureChip(kind: .plan, text: "on " + dayWords(parts.first ?? pl, today: today) + (parts.count > 1 ? " " + parts[1] : "")))
         }
+        if let v = f.sometime, let i = Sometime.info(v, today: today) { out.append(CaptureChip(kind: .plan, text: i.label.lowercased())) }
         if let est = f.est { out.append(CaptureChip(kind: .est, text: est)) }
         if f.key { out.append(CaptureChip(kind: .key, text: "★ key date")) }
         if let e = f.every {

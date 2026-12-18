@@ -94,6 +94,8 @@ struct TaskDetailView: View {
                 VStack(spacing: 0) {
                     row("Deadline", icon: "calendar") { deadline(t) }
                     row("Planned", icon: "calendar.day.timeline.left") { planned(t) }
+                    row("Sometime", icon: "calendar") { sometime(t) }
+                    row("Event", icon: "calendar.badge.clock") { TaskEventRow(task: t) }
                     row("Estimate", icon: "clock") { estimate(t) }
                     row("Repeats", icon: "arrow.clockwise") { repeats(t) }
                     row("Waiting on", icon: "questionmark.circle") { waiting(t) }
@@ -330,6 +332,21 @@ struct TaskDetailView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+
+    /// a week or a month instead of a day (Sometime.swift): it waits in Today's This week fold until it gets a day
+    private func sometime(_ t: NexusTask) -> some View {
+        let choices = Sometime.choices(today: store.today)
+        return FlowRow(spacing: 4) {
+            ForEach(choices, id: \.value) { c in
+                option(c.label, on: t.sometime == c.value) { store.setSometime(t, t.sometime == c.value ? nil : c.value) }
+            }
+            if let v = t.sometime, !choices.contains(where: { $0.value == v }), let i = Sometime.info(v, today: store.today) {
+                option(i.label, on: true) { store.setSometime(t, nil) }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("panel-sometime")
     }
 
     private func estimate(_ t: NexusTask) -> some View {
@@ -597,6 +614,8 @@ struct TaskDetailView: View {
     private func notes(_ t: NexusTask, editable: Bool) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Notes").font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink)
+            // the task's notes board (TaskNotesBoard.swift), the same one the laptop's task panel shows; the text note beside it
+            if editable || t.board != nil { TaskNotesBoardCard(task: t) }
             TextEditor(text: $noteText)
                 .font(.nx(.body))
                 .scrollContentBackground(.hidden)
@@ -605,7 +624,7 @@ struct TaskDetailView: View {
                 .background(Kit.rests, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay(alignment: .topLeading) {
                     if noteText.isEmpty {
-                        Text("Anything worth remembering: links, what the teacher said, page numbers.")
+                        Text(t.board == nil ? "Anything worth remembering: links, what the teacher said, page numbers." : "A quick line: it goes onto the board when the laptop next opens this task.")
                             .font(.nx(.body)).foregroundStyle(Kit.faint).padding(.horizontal, 15).padding(.vertical, 18).allowsHitTesting(false)
                     }
                 }

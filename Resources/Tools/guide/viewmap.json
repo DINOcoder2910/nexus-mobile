@@ -538,7 +538,7 @@
     ],
     "links": [
      {
-      "to": "page/SmartHomeView",
+      "to": "screen/printer",
       "label": "Smart Home"
      },
      {
@@ -1216,6 +1216,16 @@
      "Browser"
     ],
     "presses": 1,
+    "links": [
+     {
+      "to": "page/LessonPlayerView",
+      "label": "Lesson Player"
+     },
+     {
+      "to": "screen/bank",
+      "label": "Bank"
+     }
+    ],
     "from": [
      "screen/subject"
     ],
@@ -1477,6 +1487,7 @@
     ],
     "from": [
      "screen/home",
+     "screen/second",
      "screen/today"
     ],
     "files": [
@@ -1896,8 +1907,10 @@
      "page/AllPapersView",
      "page/RecordingPage",
      "page/StudyBlockView",
+     "screen/browser",
      "screen/home",
      "screen/inbox",
+     "screen/second",
      "screen/study",
      "screen/studyPage",
      "screen/studyTheme",
@@ -1985,8 +1998,13 @@
     "id": "screen/printer",
     "label": "Printer",
     "group": "Opened from a page",
-    "how": null,
-    "presses": null,
+    "how": [
+     "Sidebar foot",
+     "Settings",
+     "Smart Home"
+    ],
+    "presses": 2,
+    "viaLink": true,
     "links": [
      {
       "to": "page/PrinterCameraSetup",
@@ -1997,8 +2015,11 @@
       "label": "Timelapse Player"
      }
     ],
+    "from": [
+     "screen/settings"
+    ],
     "files": [
-     "Sources/Printer/PrinterScreen.swift"
+     "Sources/Screens/SmartHomeView.swift"
     ],
     "goAnywhere": true
    },
@@ -2162,6 +2183,47 @@
     ]
    },
    {
+    "id": "screen/second",
+    "label": "Second",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/LessonPlayerView",
+      "label": "Lesson Player"
+     },
+     {
+      "to": "page/ExamsSheet",
+      "label": "Exams"
+     },
+     {
+      "to": "screen/subject",
+      "label": ""
+     },
+     {
+      "to": "page/ShutdownSheet",
+      "label": "Shutdown"
+     },
+     {
+      "to": "screen/bank",
+      "label": "Bank"
+     },
+     {
+      "to": "page/EarlierConversations",
+      "label": "Earlier Conversations"
+     },
+     {
+      "to": "page/LaptopChatSheet",
+      "label": "Laptop Chat"
+     }
+    ],
+    "files": [
+     "Sources/Screens/SecondScreenView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
     "id": "page/EveningShutdownSheet",
     "label": "Evening Shutdown (over Today)",
     "group": "Opened over a page",
@@ -2193,6 +2255,7 @@
     "viaLink": true,
     "from": [
      "screen/home",
+     "screen/second",
      "screen/today"
     ],
     "files": [
@@ -2213,8 +2276,10 @@
     "from": [
      "page/ChemLabView",
      "page/EconHome",
+     "screen/browser",
      "screen/home",
      "screen/learn",
+     "screen/second",
      "screen/studyTheme",
      "screen/studyUnit",
      "screen/today"
@@ -2241,6 +2306,7 @@
      }
     ],
     "from": [
+     "screen/second",
      "screen/today"
     ],
     "files": [
@@ -2300,6 +2366,7 @@
      "screen/home",
      "screen/learn",
      "screen/school",
+     "screen/second",
      "screen/today"
     ],
     "files": [
@@ -2323,6 +2390,7 @@
      "screen/home",
      "screen/learn",
      "screen/school",
+     "screen/second",
      "screen/today"
     ],
     "files": [
@@ -3386,24 +3454,6 @@
     ]
    },
    {
-    "id": "page/SmartHomeView",
-    "label": "Settings › Smart Home",
-    "group": "Settings",
-    "how": [
-     "Sidebar foot",
-     "Settings",
-     "Smart Home"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "screen/settings"
-    ],
-    "files": [
-     "Sources/Screens/SmartHomeView.swift"
-    ]
-   },
-   {
     "id": "page/ShortcutsView",
     "label": "Settings › Shortcuts",
     "group": "Settings",
@@ -4451,8 +4501,14 @@
     "id": "page/PrinterCameraSetup",
     "label": "Printer Camera Setup (over Printer)",
     "group": "Opened over a page",
-    "how": null,
-    "presses": null,
+    "how": [
+     "Sidebar foot",
+     "Settings",
+     "Smart Home",
+     "Printer Camera Setup"
+    ],
+    "presses": 3,
+    "viaLink": true,
     "from": [
      "screen/printer"
     ],
@@ -4464,8 +4520,14 @@
     "id": "page/TimelapsePlayer",
     "label": "Timelapse Player (over Printer)",
     "group": "Opened over a page",
-    "how": null,
-    "presses": null,
+    "how": [
+     "Sidebar foot",
+     "Settings",
+     "Smart Home",
+     "Timelapse Player"
+    ],
+    "presses": 3,
+    "viaLink": true,
     "from": [
      "screen/printer"
     ],
@@ -5611,7 +5673,7 @@
     ],
     "links": [
      {
-      "to": "page/SmartHomeView",
+      "to": "screen/printer",
       "label": "Smart Home"
      },
      {
@@ -6303,6 +6365,16 @@
      "Browser"
     ],
     "presses": 2,
+    "links": [
+     {
+      "to": "page/LessonPlayerView",
+      "label": "Lesson Player"
+     },
+     {
+      "to": "screen/bank",
+      "label": "Bank"
+     }
+    ],
     "from": [
      "screen/subject"
     ],
@@ -6566,6 +6638,7 @@
     ],
     "from": [
      "screen/home",
+     "screen/second",
      "screen/today"
     ],
     "files": [
@@ -6985,8 +7058,10 @@
      "page/AllPapersView",
      "page/RecordingPage",
      "page/StudyBlockView",
+     "screen/browser",
      "screen/home",
      "screen/inbox",
+     "screen/second",
      "screen/study",
      "screen/studyPage",
      "screen/studyTheme",
@@ -7072,8 +7147,14 @@
     "id": "screen/printer",
     "label": "Printer",
     "group": "Opened from a page",
-    "how": null,
-    "presses": null,
+    "how": [
+     "Tab bar",
+     "Go",
+     "Settings",
+     "Smart Home"
+    ],
+    "presses": 3,
+    "viaLink": true,
     "links": [
      {
       "to": "page/PrinterCameraSetup",
@@ -7084,8 +7165,11 @@
       "label": "Timelapse Player"
      }
     ],
+    "from": [
+     "screen/settings"
+    ],
     "files": [
-     "Sources/Printer/PrinterScreen.swift"
+     "Sources/Screens/SmartHomeView.swift"
     ],
     "goAnywhere": true
    },
@@ -7252,6 +7336,47 @@
     ]
    },
    {
+    "id": "screen/second",
+    "label": "Second",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/LessonPlayerView",
+      "label": "Lesson Player"
+     },
+     {
+      "to": "page/ExamsSheet",
+      "label": "Exams"
+     },
+     {
+      "to": "screen/subject",
+      "label": ""
+     },
+     {
+      "to": "page/ShutdownSheet",
+      "label": "Shutdown"
+     },
+     {
+      "to": "screen/bank",
+      "label": "Bank"
+     },
+     {
+      "to": "page/EarlierConversations",
+      "label": "Earlier Conversations"
+     },
+     {
+      "to": "page/LaptopChatSheet",
+      "label": "Laptop Chat"
+     }
+    ],
+    "files": [
+     "Sources/Screens/SecondScreenView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
     "id": "page/EveningShutdownSheet",
     "label": "Evening Shutdown (over Today)",
     "group": "Opened over a page",
@@ -7283,6 +7408,7 @@
     "viaLink": true,
     "from": [
      "screen/home",
+     "screen/second",
      "screen/today"
     ],
     "files": [
@@ -7303,8 +7429,10 @@
     "from": [
      "page/ChemLabView",
      "page/EconHome",
+     "screen/browser",
      "screen/home",
      "screen/learn",
+     "screen/second",
      "screen/studyTheme",
      "screen/studyUnit",
      "screen/today"
@@ -7331,6 +7459,7 @@
      }
     ],
     "from": [
+     "screen/second",
      "screen/today"
     ],
     "files": [
@@ -7390,6 +7519,7 @@
      "screen/home",
      "screen/learn",
      "screen/school",
+     "screen/second",
      "screen/today"
     ],
     "files": [
@@ -7413,6 +7543,7 @@
      "screen/home",
      "screen/learn",
      "screen/school",
+     "screen/second",
      "screen/today"
     ],
     "files": [
@@ -8475,25 +8606,6 @@
     ],
     "files": [
      "Sources/Study/Tests/TestMakerView.swift"
-    ]
-   },
-   {
-    "id": "page/SmartHomeView",
-    "label": "Settings › Smart Home",
-    "group": "Settings",
-    "how": [
-     "Tab bar",
-     "Go",
-     "Settings",
-     "Smart Home"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "screen/settings"
-    ],
-    "files": [
-     "Sources/Screens/SmartHomeView.swift"
     ]
    },
    {
@@ -9585,8 +9697,15 @@
     "id": "page/PrinterCameraSetup",
     "label": "Printer Camera Setup (over Printer)",
     "group": "Opened over a page",
-    "how": null,
-    "presses": null,
+    "how": [
+     "Tab bar",
+     "Go",
+     "Settings",
+     "Smart Home",
+     "Printer Camera Setup"
+    ],
+    "presses": 4,
+    "viaLink": true,
     "from": [
      "screen/printer"
     ],
@@ -9598,8 +9717,15 @@
     "id": "page/TimelapsePlayer",
     "label": "Timelapse Player (over Printer)",
     "group": "Opened over a page",
-    "how": null,
-    "presses": null,
+    "how": [
+     "Tab bar",
+     "Go",
+     "Settings",
+     "Smart Home",
+     "Timelapse Player"
+    ],
+    "presses": 4,
+    "viaLink": true,
     "from": [
      "screen/printer"
     ],

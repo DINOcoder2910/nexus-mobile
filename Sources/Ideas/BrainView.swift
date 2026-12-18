@@ -64,11 +64,29 @@ struct BrainView: View {
                 .foregroundStyle(.secondary)
                 .accessibilityIdentifier("brain.none")
         }
-        ForEach(days, id: \.self) { d in
-            Section(Days.label(d)) {
-                ForEach(shown.filter { $0.day == d }) { x in
-                    NavigationLink { BrainItemPage(item: x, pages: pages, items: items) } label: { BrainRow(item: x) }
+        if find.trimmingCharacters(in: .whitespaces).isEmpty {
+            ForEach(days, id: \.self) { d in
+                Section(Days.label(d)) {
+                    ForEach(shown.filter { $0.day == d }) { x in
+                        NavigationLink { BrainItemPage(item: x, pages: pages, items: items) } label: { BrainRow(item: x) }
+                    }
                 }
+            }
+        } else {
+            // finding (Dec 16, his "the search is not good"): the people and topics the words name first, then everything kept that
+            // holds every word, best match first (its title, then its topics), as the laptop's Brain find lists them
+            let named = Brain.pagesFound(items: items, pages: pages, find)
+            if !named.isEmpty {
+                Section("People and topics") { ForEach(named.prefix(6)) { r in topicLink(r) } }
+                    .accessibilityIdentifier("brain.found.pages")
+            }
+            if !shown.isEmpty {
+                Section("Kept · \(shown.count)") {
+                    ForEach(Brain.best(shown, find)) { x in
+                        NavigationLink { BrainItemPage(item: x, pages: pages, items: items) } label: { BrainRow(item: x) }
+                    }
+                }
+                .accessibilityIdentifier("brain.found.kept")
             }
         }
     }
@@ -200,7 +218,8 @@ struct BrainView: View {
             ("brain/topics/Browser research.md", "---\nkind: topic\ntags: [Claude research]\nupdated: \(Days.add(today, -20))\n---\n\n# Browser research\n\nEngine: WebView2 (checked \(Days.add(today, -20))).\n\n## Log\n- \(Days.add(today, -20)): Merged four passes into one note\n"),
             // Claude's memory (claude/memory/, claudemem.rs): one topic, as Brain › What Claude knows lists it
             ("claude/memory/MEMORY.md", "# What Claude remembers\n\n- [School](school.md): School\n"),
-            ("claude/memory/school.md", "# School\n\n- Takes Chemistry HL and Physics HL (\(Days.add(today, -3)))\n- Likes answers short, with the working shown (\(today))\n"),
+            // with where each fact came from (Dec 14 2026): the first seen three times, the second from a Claude chat
+            ("claude/memory/school.md", "# School\n\n- Takes Chemistry HL and Physics HL (\(Days.add(today, -3)))\n  - mail: [Your IB subjects confirmed](https://mail.google.com/mail/u/0/#all/18c9) (\(Days.add(today, -3)))\n  - recording: Chem class with Sumit Sir (\(Days.add(today, -2)))\n  - told: In the Claude panel (\(today))\n- Likes answers short, with the working shown (\(today))\n  - chat: [Plan my finals week](nexus://claude/c1765100000000) (\(today))\n"),
             ("brain/topics/Money ideas research.md", "---\nkind: topic\ntags: [Claude research, money]\nupdated: \(today)\n---\n\n# Money ideas research\n\nApify tools first (checked \(today)).\n"),
         ]
         for (rel, text) in files { try? FolderAccess.write(root.appendingPathComponent(rel), text) }

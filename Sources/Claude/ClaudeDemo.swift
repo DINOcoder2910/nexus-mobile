@@ -32,9 +32,26 @@ enum ClaudeDemo {
         if last.contains("(Nexus Econ grade)") { return econGrade }
         if last.contains("(Nexus Econ drill)") { return econDrill }
         if last.contains("(Nexus Econ examples)") { return econExamples }
+        // Claude's answers with Nexus parts (Dec 15 2026): told about ```ui blocks it answers with one; off, in words
+        if last.contains("How did my week go") { return req.system.contains("```ui") ? weekParts : "A steady week: 11.5 hours, most of it Chemistry. Shall I plan next week?" }
+        if last.contains("Plan next week") && !last.contains("<result") { return "I'll plan next week around Chemistry when you open Plan with Claude on Today." }
         if let inbox = result("read inbox.yaml", in: last) { return fileInbox(inbox) }
         return "I'll look at your Inbox first.\n<read path=\"inbox.yaml\"/>"
     }
+
+    static let weekParts = """
+    A steady week. Chemistry took the most time.
+    ```ui
+    root = Stack([h, nums, t, c, tasks, pick])
+    h = Heading("This week")
+    nums = Row([Stat("Studied", "11.5 h", "2 h more than last week"), Progress("Tasks done", 9, 12)])
+    t = Table(["Subject", "Hours", "Tasks done"], [["Chemistry", 4.5, 3], ["Maths", 3, 4], ["Physics", 2.5, 1], ["English", 1.5, 1]])
+    c = Chart("bar", ["Mon", "Tue", "Wed", "Thu", "Fri"], [Series("Hours", [2, 1.5, 3, 2.5, 2.5])])
+    tasks = Tasks([Task("Redox worksheet")])
+    pick = Choices(["Plan next week", "Leave it"])
+    ```
+    Shall I plan next week around Chemistry?
+    """
 
     static let brief = "Redox worksheet and the physics questions make up your day, with the Physics HW sheet due in two days. Reading 4.2 on waves slipped from two days ago; I can place it this afternoon with you. Ms Settle has had the lab report for three days."
 

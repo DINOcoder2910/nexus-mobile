@@ -1,4 +1,4 @@
-// covers: Sources/Screens/{ToSortView,WorkstreamView,InboxFiling,RadarCard,DropView}.swift, Sources/App.swift
+// covers: Sources/Screens/{ToSortView,WorkstreamView,InboxFiling,RadarCard,DropView}.swift, Sources/App.swift, NC/TaskPlace.swift
 import XCTest
 import UIKit
 
@@ -81,6 +81,48 @@ class ToSortTests: XCTestCase {
         waitForExpectations(timeout: 10)
         sleep(1)
         shot("tosort-2")
+    }
+
+    /// Stop tasks from a sender (Dec 16 2026): three Inbox tasks one sender's emails made sit under one line; its button takes them
+    /// away (and stops that sender), Undo brings them back. The other sender's one task has no line.
+    func testStopSender() {
+        app.launchArguments = ["-NexusTestMailSenders"]
+        app.launch()
+        let sample = app.buttons["Try with sample data"]
+        if sample.waitForExistence(timeout: 5) { sample.tap() }
+        let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
+        let ask = springboard.alerts.firstMatch
+        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        if phone {
+            let tab = app.tabBars.buttons["Inbox"]
+            XCTAssertTrue(tab.waitForExistence(timeout: 20), "no Inbox tab")
+            tab.tap()
+        } else {
+            let inbox = el("sidebar-Inbox")
+            XCTAssertTrue(inbox.waitForExistence(timeout: 20), "no Inbox in the sidebar")
+            let list = app.collectionViews.firstMatch
+            var swipes = 0
+            while !(inbox.exists && inbox.isHittable) && swipes < 8 { list.swipeUp(velocity: .slow); swipes += 1 }
+            inbox.tap()
+        }
+        let line = el("tosort-sender-Build bot")
+        XCTAssertTrue(line.waitForExistence(timeout: 20), "no line for the sender with three tasks")
+        XCTAssertFalse(el("tosort-sender-Liven").exists, "a sender with one task got a line")
+        sleep(1)
+        shot("tosort-sender")
+        app.buttons["tosort-sender-stop-Build bot"].firstMatch.tap()
+        // the Undo bar is short-lived: tap it first (ci-lessons, Dec 12), then check what it brought back
+        let undo = app.buttons["tosort-sender-undo"].firstMatch
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo")
+        XCTAssertFalse(el("tosort-sender-Build bot").exists, "the line stayed after Remove")
+        shot("tosort-sender-done")
+        undo.tap()
+        XCTAssertTrue(el("tosort-sender-Build bot").waitForExistence(timeout: 10), "Undo didn't bring the tasks back")
+        // leave the sample Inbox as other classes expect it: the three go again
+        app.buttons["tosort-sender-stop-Build bot"].firstMatch.tap()
+        let gone = NSPredicate(format: "exists == false")
+        expectation(for: gone, evaluatedWith: el("tosort-sender-Build bot"))
+        waitForExpectations(timeout: 10)
     }
 }
 

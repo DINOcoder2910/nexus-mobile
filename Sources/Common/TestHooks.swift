@@ -15,12 +15,14 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestShareIn") { WindowRouter.shared.shareIn = shareInSample() }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoBankCheck") { noBankCheck(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestInboxSlip") { inboxSlip(store) }
+        if meaningDemo { meaningPictures(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestExpiryDays") { installExpiry(store) }
         nestedNotebooks(store)
         manyNotebooks(store)
         if extras || extrasTask { runExtras(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPerson") { person(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSchoolMail") { schoolMailTask(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestEventLink") { eventLinkedTask(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDueFromOthers") { dueFromOthers(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBigBoard") { bigBoard(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestLinksBoard") { linksBoard(store); return }
@@ -338,6 +340,8 @@ enum TestHooks {
             .init(url: "https://www.chemguide.co.uk/", title: "Chemguide", subject: "chemistry-hl", at: 4),
             // (a folder of pinned sites, inside another: the laptop's Dec 14 folders)
             .init(url: "https://chemcollective.org/vlabs", title: "Virtual labs", folder: "Lab work › Practicals", subject: "chemistry-hl", at: 4),
+            // (a second folder: folders move, nest and come off the pins, Dec 17 2026)
+            .init(url: "https://www.savemyexams.com/", title: "Save My Exams", folder: "Revision", subject: "chemistry-hl", at: 4),
             .init(url: "https://www.physicsclassroom.com/", title: "The Physics Classroom", subject: "physics-hl", at: 3),
             .init(url: "https://www.wikipedia.org/", title: "Wikipedia", at: 2),
             .init(url: "https://www.ibo.org/", title: "International Baccalaureate", folder: "School", from: "Chrome", at: 1),
@@ -418,6 +422,20 @@ enum TestHooks {
         let source: JSONValue = .object([("url", .string("nexus://schoolmail/AAMkTripForm42")), ("label", .string("School mail · Trip form"))])
         SharedBackend.shared.changed(nil)
         _ = try? SharedBackend.shared.call("taskEdit", [("id", .string(id)), ("set", .object([("source", source)]))], folder: store.folder)
+        store.reload()
+        store.toast = nil
+    }
+
+    /// `-NexusTestEventLink`: sample data, then a Chemistry task linked to a calendar event (`event:`, the laptop's evlinks.rs), set
+    /// through the core's taskEventLink (UITests/JoinUpPadTests testEventLink)
+    static func eventLinkedTask(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let title = "Past paper 1 for the mock"
+        guard !store.snapshot.tasks.values.contains(where: { $0.title == title }), let id = store.add(title: title, workstream: "chemistry-hl") else { return }
+        let day = Days.iso(Date().addingTimeInterval(3 * 86400))
+        let event: JSONValue = .object([("id", .string("mock42@google.com")), ("title", .string("Chemistry mock exam")), ("day", .string(day)), ("start", .string("09:00"))])
+        SharedBackend.shared.changed(nil)
+        _ = try? SharedBackend.shared.call("taskEventLink", [("id", .string(id)), ("event", event)], folder: store.folder)
         store.reload()
         store.toast = nil
     }

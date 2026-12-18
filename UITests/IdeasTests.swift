@@ -243,6 +243,27 @@ final class IdeasTests: XCTestCase {
         XCTAssertTrue(done.waitForExistence(timeout: 10), "Undo didn't put it back in Read later")
     }
 
+    /// Brain's find (Dec 16, his "the search is not good"): "chem" lists the Chemistry page first, then what was kept, best match
+    /// first: the note and the video (both about chem), not the bed-alarm idea.
+    func testBrainFindIPad() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad only") }
+        XCUIDevice.shared.orientation = .landscapeLeft
+        launch(["-NexusTestBrain"])
+        openIdeasFromSidebar()
+        let brain = tab("Brain")
+        XCTAssertTrue(brain.waitForExistence(timeout: 10), "no Brain in Ideas' switch")
+        brain.tap()
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "no find field")
+        field.tap()
+        field.typeText("chem")
+        XCTAssertTrue(app.descendants(matching: .any)["brain.topic.Chemistry"].firstMatch.waitForExistence(timeout: 10), "the Chemistry page isn't offered")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Ms Rao: the mock covers redox")).firstMatch.waitForExistence(timeout: 10), "the note about Chemistry isn't found")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "A video on entropy")).firstMatch.exists, "the video about chem isn't found")
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "bed alarm")).firstMatch.exists, "something without the word was found")
+        shot("brain-ipad-find-light")
+    }
+
     /// Brain › What Claude knows (Dec 12 2026, the laptop's Brain home section and MemoryCard.tsx): Claude's memory topic
     /// "School" (seeded in claude/memory/) as a Brain page; a fact forgotten with a swipe and put back with Undo.
     func testBrainClaudeMemoryIPad() throws {
@@ -264,6 +285,20 @@ final class IdeasTests: XCTestCase {
         topic.tap()
         let fact = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Takes Chemistry HL and Physics HL")).firstMatch
         XCTAssertTrue(fact.waitForExistence(timeout: 10), "the School topic's fact didn't show")
+        // where each fact came from (Dec 14 2026): its chip says how often it was seen and opens its sources. The topic's Section
+        // carries `mem-topic`, which every row inside it takes as its id, so the chips and sources are found by their words.
+        let seen = app.buttons["seen 3 times"].firstMatch
+        XCTAssertTrue(seen.waitForExistence(timeout: 5), "no seen 3 times chip beside the fact")
+        XCTAssertTrue(app.buttons["from a Claude chat"].firstMatch.exists, "the one-source chip names where")
+        seen.tap()
+        let summary = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Seen 3 times, first")).firstMatch
+        XCTAssertTrue(summary.waitForExistence(timeout: 5), "the chip didn't open its sources")
+        let any = app.descendants(matching: .any)
+        XCTAssertTrue(any.matching(NSPredicate(format: "label CONTAINS %@", "first · ")).firstMatch.exists, "no first source")
+        XCTAssertTrue(any.matching(NSPredicate(format: "label CONTAINS %@", "seen again · ")).firstMatch.exists, "no seen-again source")
+        shot("brain-ipad-memory-sources-light")
+        seen.tap()
+        XCTAssertTrue(summary.waitForNonExistence(timeout: 5), "a second tap closes them")
         shot("brain-ipad-memory-light")
         fact.swipeLeft()
         let forget = app.buttons["Forget"].firstMatch

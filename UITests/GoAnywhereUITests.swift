@@ -1,4 +1,4 @@
-// covers: Sources/Search/GoAnywhereSheet.swift, Sources/Claude/ClaudeChatView.swift, NC/LaptopChats.swift, Sources/Search/BoardSearchView.swift, Sources/Shell/Sidebar.swift, Sources/Calendar/CalendarView.swift, Sources/Common/CaptureSheet.swift, Sources/Shortcuts/ShortcutRegistry.swift, Sources/Common/SayItSheet.swift, Sources/Study/ExamsView.swift, Sources/Time/TimeViews.swift, Sources/Screens/YourDay.swift, NC/{GoAnywhere,SayIt,SearchTypes,LensCards}.swift
+// covers: Sources/Search/GoAnywhereSheet.swift, Sources/Claude/ClaudeChatView.swift, NC/LaptopChats.swift, Sources/Search/BoardSearchView.swift, Sources/Shell/Sidebar.swift, Sources/Calendar/CalendarView.swift, Sources/Common/CaptureSheet.swift, Sources/Shortcuts/ShortcutRegistry.swift, Sources/Common/SayItSheet.swift, Sources/Study/ExamsView.swift, Sources/Time/TimeViews.swift, Sources/Screens/YourDay.swift, NC/{GoAnywhere,SayIt,SearchTypes,LensCards}.swift, Sources/Search/MeaningSearch.swift, Sources/Search/FoundPicture.swift, NC/PictureFound.swift, Sources/Search/GoPreview.swift
 import XCTest
 import UIKit
 
@@ -183,6 +183,28 @@ extension GoAnywherePadTests {
         shot("fx-capture")
         pick("go-fx-task", "Add the task")
 
+        // a line that starts with a place goes there (the laptop's captureAim, Dec 16): Columbia's first prompt, kept in the Brain
+        into("capture")
+        field.typeText("columbia P1 idea the core seminar I sat in on")
+        sleep(2)
+        let aim = app.buttons["go-fx-aim"].firstMatch
+        XCTAssertTrue(aim.waitForExistence(timeout: 5), "“columbia P1 idea” isn't read as a place")
+        XCTAssertTrue(aim.label.contains("Columbia › P1 Why Columbia"), "the place isn't Columbia's first prompt: " + aim.label)
+        XCTAssertFalse(app.buttons["go-fx-task"].firstMatch.exists, "a place line still offers a task")
+        shot("fx-capture-aim")
+        pick("go-fx-aim", "File it in Columbia")
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Kept in Columbia")).firstMatch.waitForExistence(timeout: 5),
+                      "no bar saying where it was kept")
+        shot("fx-capture-aim-kept")
+
+        // "read later" is a place too (the Brain's and the Browser's Read later)
+        into("capture")
+        field.typeText("read later https://example.com/long-read")
+        sleep(2)
+        let later = app.buttons["go-fx-aim"].firstMatch
+        XCTAssertTrue(later.waitForExistence(timeout: 5) && later.label.contains("Read later"), "“read later” isn't read as Read later")
+        shot("fx-capture-later")
+
         into("timer")
         field.typeText("chem 25m")
         sleep(1)
@@ -224,11 +246,20 @@ extension GoAnywherePadTests {
         let task = app.buttons["go-fx-task"].firstMatch
         XCTAssertTrue(task.waitForExistence(timeout: 5) && task.label.contains("then Claude"), "the task row doesn't say Claude comes after: " + task.label)
         XCTAssertTrue(app.descendants(matching: .any)["go-lit"].firstMatch.exists, "the line isn't lit with the chip")
+        // the line goes on after the chip (Dec 16): those words are the task's too
+        let after = app.textFields["go-claude-after"].firstMatch
+        XCTAssertTrue(after.waitForExistence(timeout: 5), "no field after the chip")
+        after.tap()
+        after.typeText("revision 30m")
+        var joined = false
+        for _ in 0..<10 where !joined { joined = app.buttons["go-fx-task"].firstMatch.label.contains("revision"); if !joined { usleep(500_000) } }
+        XCTAssertTrue(joined, "the words after the chip aren't in the task: " + app.buttons["go-fx-task"].firstMatch.label)
         shot("fx-capture-claude")
         XCTAssertTrue(app.buttons["go-claude-chip"].firstMatch.exists, "no Claude chip")
         app.buttons["go-claude-chip"].firstMatch.tap()
         // waitForNonExistence: waitForExistence answers at once while the field is still fading out (train 16+17 run 3)
         XCTAssertTrue(words.waitForNonExistence(timeout: 5), "a tap on the chip doesn't take it off")
+        XCTAssertEqual(field.value as? String, "physics summie tomorrow revision 30m", "the words after the chip didn't join the line")
     }
 }
 
@@ -288,6 +319,15 @@ extension GoAnywherePadTests {
         let hit = app.buttons["go-file"].firstMatch
         XCTAssertTrue(hit.waitForExistence(timeout: 10), "the box didn't find the words inside Physics HL's notes")
         shot("found-inside")
+        // the iPad reads the row the arrows are on beside the list (Dec 16 2026): down to the note, its lines with the words
+        guard !phone else { return }
+        let preview = app.descendants(matching: .any)["go-preview"].firstMatch
+        XCTAssertTrue(preview.waitForExistence(timeout: 5), "no preview beside the box's list")
+        let lines = app.descendants(matching: .any)["go-preview-lines"].firstMatch
+        var downs = 0
+        while !lines.waitForExistence(timeout: 1) && downs < 12 { app.typeKey(.downArrow, modifierFlags: []); downs += 1 }
+        XCTAssertTrue(lines.exists, "the note's lines with the words aren't read beside the list")
+        shot("preview-note")
     }
 
     /// Lens's iPad half (Dec 15 2026): the flashcards that say the words (the shared backend's `lens`), here the sample Chemistry
@@ -302,6 +342,58 @@ extension GoAnywherePadTests {
         a.name = named
         a.lifetime = .keepAlways
         add(a)
+    }
+
+    /// Search by meaning (Dec 16 2026, as the laptop's Ctrl K): a question in his own words that no note holds every word of
+    /// finds Physics HL's notes through the G14 (`-NexusTestMeaning`: a made-up hub answers /v1/search), the row saying
+    /// "by meaning"; the G14's loose one-word hit (Money ideas) is left out.
+    func testFoundByMeaning() {
+        app.terminate()
+        app.launchArguments = ["-NexusClaudeDemo", "-NexusTestMeaning"]
+        app.launch()
+        let sampleAgain = app.buttons["Try with sample data"]
+        if sampleAgain.waitForExistence(timeout: 10) { sampleAgain.tap() }
+        XCTAssertTrue(app.descendants(matching: .any)["today-list"].firstMatch.waitForExistence(timeout: 20), "Today isn't up after the relaunch")
+        open("when should i practise exam questions")
+        let byMeaning = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "by meaning")).firstMatch
+        XCTAssertTrue(byMeaning.waitForExistence(timeout: 10), "the notes found by meaning, said so on the row")
+        XCTAssertTrue(byMeaning.label.contains("Physics HL"), "Physics HL's notes: \(byMeaning.label)")
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Money ideas · by meaning")).firstMatch.exists, "a loose one-word hit from the G14 is not added")
+        shot("found-by-meaning")
+    }
+
+    /// Pictures found by what is in them (Dec 17 2026, Roadmap i6517sg3): the made-up G14 finds a photo taken in Chemistry and a
+    /// slide a class recording took; each row shows the picture, small, and says the class it was taken in or where it is in the
+    /// recording.
+    func testFindsPicturesByWhatIsInThem() {
+        app.terminate()
+        app.launchArguments = ["-NexusClaudeDemo", "-NexusTestMeaning"]
+        app.launch()
+        let sampleAgain = app.buttons["Try with sample data"]
+        if sampleAgain.waitForExistence(timeout: 10) { sampleAgain.tap() }
+        XCTAssertTrue(app.descendants(matching: .any)["today-list"].firstMatch.waitForExistence(timeout: 20), "Today isn't up after the relaunch")
+        open("pink flask")
+        let photo = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Taken in Chemistry HL, 16 Dec 2026, 10:20")).firstMatch
+        XCTAssertTrue(photo.waitForExistence(timeout: 10), "the photo, with the class it was taken in")
+        let slide = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "At 12:34 in the recording")).firstMatch
+        XCTAssertTrue(slide.exists, "the recording's slide, with where it is in the recording")
+        XCTAssertTrue(app.descendants(matching: .any)["found-pic"].firstMatch.exists, "each shows its picture")
+        shot("found-pictures")
+    }
+
+    /// Through the Brain's links and dates (Dec 14 2026, the laptop's Ctrl K "Linked to …"): "what did I decide about physics this
+    /// week" lists this week's Physics HL decision (the sample's, dated today), and the row opens Physics HL.
+    func testLinkedDecisionsThisWeek() {
+        open("what did I decide about physics this week")
+        let row = app.buttons.matching(identifier: "go-linked").firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "no linked rows for a subject and a week")
+        XCTAssertTrue(app.staticTexts["Linked to Physics HL · this week"].firstMatch.exists, "the group doesn't say what it walked")
+        XCTAssertTrue(app.staticTexts["Do the waves questions before the mock."].firstMatch.exists, "this week's decision isn't listed")
+        shot("linked-decisions")
+        row.tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 5), "the box stayed open after the linked row")
+        sleep(2)
+        shot("linked-opened")
     }
 
     /// A weekly goal set on the iPad: Time › Weekly goals › Chemistry HL › 5 h shows that subject as 0m / 5h this week.
