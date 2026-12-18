@@ -204,6 +204,8 @@ extension GoAnywherePadTests {
         let later = app.buttons["go-fx-aim"].firstMatch
         XCTAssertTrue(later.waitForExistence(timeout: 5) && later.label.contains("Read later"), "“read later” isn't read as Read later")
         shot("fx-capture-later")
+        // file it (closes the box): left open, the next into() types into the Capture feature still on, so "timer" isn't lit for Tab
+        pick("go-fx-aim", "File it in Read later")
 
         into("timer")
         field.typeText("chem 25m")

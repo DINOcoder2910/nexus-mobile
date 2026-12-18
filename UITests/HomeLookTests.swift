@@ -76,6 +76,9 @@ final class HomeLookTests: XCTestCase {
         let dismiss = app.buttons["home-radar-dismiss-whatsapp|maths|w1"].firstMatch
         XCTAssertTrue(dismiss.waitForExistence(timeout: 5), "no Dismiss on the test")
         dismiss.tap()
+        // the lab report's graphs (Goes inside, Dec 17) are the card's last item: it goes when that one is let go too
+        let lastOne = app.buttons["home-radar-dismiss-mail|radar2|s2"].firstMatch
+        if lastOne.waitForExistence(timeout: 5) { lastOne.tap() }
         XCTAssertTrue(card.waitForNonExistence(timeout: 10), "To confirm stays with nothing in it")
     }
 

@@ -106,7 +106,16 @@ class SometimeTests: XCTestCase {
         let lens = el("lens-Sometime")
         XCTAssertTrue(lens.waitForExistence(timeout: 5), "no Sometime lens")
         var drags = 0
-        while !lens.isHittable && drags < 3 { el("lens-All").swipeLeft(); drags += 1 }
+        // swipe the strip by a lens that is on screen: lens-All can already be scrolled out of it (train 18 run 1: "visible frame is empty")
+        while !lens.isHittable && drags < 6 {
+            var grip: XCUIElement?
+            for name in ["All", "Deadlines", "Waiting on", "No date", "Slipped", "Untouched", "Done"] where grip == nil {
+                let b = el("lens-" + name)
+                if b.exists && b.isHittable { grip = b }
+            }
+            grip?.swipeLeft(velocity: .slow)
+            drags += 1
+        }
         lens.tap()
         sleep(1)
         XCTAssertTrue(app.staticTexts[title].firstMatch.waitForExistence(timeout: 5), "the Sometime lens doesn't list it")

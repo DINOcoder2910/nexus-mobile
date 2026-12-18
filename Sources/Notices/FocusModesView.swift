@@ -258,6 +258,7 @@ struct TimerStudyRow: View {
     let key: String
     @State private var nowId = ""
     @State private var nowName = ""
+    @State private var nowWhy = ""
     @State private var note: String?
 
     var body: some View {
@@ -273,7 +274,8 @@ struct TimerStudyRow: View {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("time-study-state")
             Spacer(minLength: 0)
-            if nowId.isEmpty || nowId == "study" {
+            // a mode that is only on by its weekly schedule (Sleep at night) doesn't hide the toggle: Study comes first when it is on again
+            if nowId.isEmpty || nowId == "study" || nowWhy == "schedule" {
                 Button(nowId == "study" ? "Turn Study off" : "Turn Study on") { toggle() }
                 .buttonStyle(.bordered)
                 .accessibilityIdentifier("time-study-toggle")
@@ -298,6 +300,7 @@ struct TimerStudyRow: View {
             }.value
             nowId = v["now"]?["id"]?.string ?? ""
             nowName = v["now"]?["name"]?.string ?? ""
+            nowWhy = v["now"]?["why"]?.string ?? ""
             note = nil
             if cmd != nil { store.didWrite() }
         } catch {

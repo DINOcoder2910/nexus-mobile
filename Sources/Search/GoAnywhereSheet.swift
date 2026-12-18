@@ -657,7 +657,8 @@ struct GoAnywhereSheet: View {
         }
         // a time range read in the words puts what is linked first (nothing else answers "last week"); a hub with words after the places
         let lk: [Item] = linkedFor == q ? (linked?.rows ?? []) : []
-        let lkFirst = linkedFor == q && linked?.ranged == true
+        // (a bare day, "today", is a range too, but its place and its Calendar day come first: nine linked rows above Today hid it)
+        let lkFirst = linkedFor == q && linked?.ranged == true && GoAnywhere.day(q, today: store.today) == nil
         if lkFirst { out.append(contentsOf: lk) }
         out.append(contentsOf: GoAnywhere.best(all, q, limit: 24) { it in it.also.map { "\(it.title) \($0)" } ?? it.title })
         if !lkFirst { out.append(contentsOf: lk) }

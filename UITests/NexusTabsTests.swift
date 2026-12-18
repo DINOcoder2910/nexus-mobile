@@ -107,7 +107,8 @@ final class NexusTabsTests: XCTestCase {
         sleep(3)
         app.launch()
         XCTAssertTrue(el("tab-1").waitForExistence(timeout: 20), "the tabs didn't come back after the app was closed")
-        XCTAssertTrue(el("tasks-find").waitForExistence(timeout: 10), "the tab you were on didn't show again")
+        // (closing the web tab went back to Today, so Today is the tab he was on)
+        XCTAssertTrue(el("today-list").waitForExistence(timeout: 10), "the tab you were on didn't show again")
         shot("tabs-kept")
 
         // (Dec 16 2026) Select mode: hold a tab › Select tabs, tap another, Close closes both at once; the tab not picked stays
@@ -162,7 +163,9 @@ final class NexusTabsTests: XCTestCase {
     func testTheRowFoldsOnABoard() {
         app.launchArguments = ["-NexusTestPdfBoard"]
         app.launch()
-        XCTAssertTrue(el("board-title").waitForExistence(timeout: 30), "the board didn't open")
+        // (the board's bar: with the sidebar open and Syllabus / Data booklet in it the title is squeezed to nothing and leaves the tree,
+        // so the board is known by its Draw mode, not its title)
+        XCTAssertTrue(el("board-mode-draw").waitForExistence(timeout: 30), "the board didn't open")
         XCTAssertTrue(el("tabs-unfold").waitForExistence(timeout: 5), "the row didn't fold on the board")
         XCTAssertFalse(el("tab-0").exists, "the tabs still show over the board")
         shot("tabs-on-a-board")
