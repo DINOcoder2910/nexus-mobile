@@ -28,7 +28,7 @@ struct SaveToNexusIntent: AppIntent {
         store.reloadIfChanged()
         // sounds and films go to Recordings (read from their file, not into memory: an hour's voice memo is hundreds of MB)
         let isSound = { (f: IntentFile) in Shared.isSound(typeId: f.type?.identifier, name: f.filename) }
-        let sounds = await ShareSounds.add(items.filter(isSound).map { ShareSounds.file(url: $0.fileURL, name: $0.filename, data: { $0.data }) })
+        let sounds = await ShareSounds.add(items.filter(isSound).map { f in ShareSounds.file(url: f.fileURL, name: f.filename, data: { f.data }) })
         let rest = items.filter { !isSound($0) }
         let r = rest.isEmpty ? nil : ShareSave.save(rest.map { ($0.filename, $0.type?.identifier, $0.data) }, notebook: notebook, store: store)
         if r?.anything == true || !sounds.added.isEmpty { await AppServices.sync.backgroundCycle(store) }
