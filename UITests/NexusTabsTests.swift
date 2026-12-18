@@ -168,7 +168,12 @@ final class NexusTabsTests: XCTestCase {
         // (Today's own parts aren't always in the tree beside a web view: any of them stands for it)
         let todayStill = ["today-sum", "today-list", "plan-with-claude", "today-add"].contains { el($0).waitForExistence(timeout: 5) }
         XCTAssertTrue(todayStill, "the link changed the tab you're on")
+        XCTAssertTrue(el("tabs-beside-close").exists, "the tab beside went")
+        XCTAssertGreaterThan(el("learn-web").frame.minX, app.windows.firstMatch.frame.width * 0.4, "Learn took the whole column, not the pane beside")
         shot("tabs-beside-link")
+        // Back in the pane: the subject's page again
+        el("tabs-beside-back").tap()
+        XCTAssertTrue(el("subject-page-learn").waitForExistence(timeout: 10), "Back beside didn't go back to the subject's page")
     }
 
     /// (Dec 17 2026) over a board the row folds by itself to its handle; the handle shows it until the board closes

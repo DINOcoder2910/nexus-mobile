@@ -754,11 +754,18 @@ struct RootView: View {
     private func besidePane(_ t: NavTab) -> some View {
         let id = t.id
         let go: (Screen) -> Void = { s in besideGo(id, s) }
-        let path = Binding<[Screen]>(get: { tabs.tab(id)?.path ?? [] }, set: { p in if let i = tabs.index(id) { tabs.list[i].path = p } })
-        return NavigationStack(path: path) {
-            screenView(t.screen, go: go)
-            .navigationDestination(for: Screen.self) { s in screenView(s, go: go) }
+        // (Dec 18 2026) no pushes here: a page pushed on a second stack inside the split view's detail took over the whole column
+        // (train 18, NexusTabsTests), so the pane shows the tab's top page itself, with its own Back
+        return NavigationStack {
+            screenView(t.top, go: go)
+            .id(t.top)
             .toolbar {
+                if !t.path.isEmpty {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button { besideBack(id) } label: { Label("Back", systemImage: "chevron.left") }
+                            .accessibilityIdentifier("tabs-beside-back")
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { withAnimation(.snappy) { tabs.beside = nil } } label: { Image(systemName: "xmark") }
                         .accessibilityLabel("Stop showing beside").accessibilityIdentifier("tabs-beside-close")
@@ -768,6 +775,12 @@ struct RootView: View {
         // its web pages are its own (BrowserView reads the tab from here)
         .environment(\.browserTab, id)
         .id(t.id)
+    }
+
+    /// Back in the tab beside: the page under the top one
+    private func besideBack(_ id: UUID) {
+        guard let i = tabs.index(id), !tabs.list[i].path.isEmpty else { return }
+        tabs.list[i].path.removeLast()
     }
 
     /// a link in the tab beside: on top of its pages there (a page already among them goes back to it; its own place, to the start)
