@@ -52,7 +52,7 @@ private struct DrawerLayer: View {
                     DrawerPanel()
                         .frame(width: 340)
                         .frame(maxHeight: .infinity)
-                        .background(Kit.page)
+                        .glassLayer(Rectangle(), solid: Kit.page)
                         .overlay(alignment: .trailing) { Rectangle().fill(Kit.line).frame(width: 1) }
                         .transition(.move(edge: .leading))
                 } else if !board {

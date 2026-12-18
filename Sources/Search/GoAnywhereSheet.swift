@@ -15,6 +15,8 @@ import NexusCore
 struct GoAnywhereSheet: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    /// Settings › Look › Glass: the sheet is see-through glass, or solid paper
+    @AppStorage(Glass.key) private var glass = true
     /// Where a place opens: the window's screen (the iPhone pushes it on its tab).
     let go: (Screen) -> Void
     /// A command of the app's (App.runShortcut: the keyboard's commands and the box's own, such as Shut down the day).
@@ -135,7 +137,8 @@ struct GoAnywhereSheet: View {
             }
             if !Device.isPhone { footer }
         }
-        .background(Kit.paper)
+        .background(glass ? Color.clear : Kit.paper)
+        .presentationBackground(glass ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(Kit.paper))
         .presentationDetents([.large])
         .presentationDragIndicator(Device.isPhone ? .visible : .hidden)
         .onAppear {
