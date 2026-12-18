@@ -10,6 +10,9 @@ struct TaskDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     let taskId: String
+    /// shown inside something else (the drawer, Dec 19 2026) rather than as a sheet: Done, Close and Delete call this instead
+    var onClose: (() -> Void)? = nil
+    private func close() { if let onClose { onClose() } else { dismiss() } }
 
     @State private var title = ""
     @FocusState private var titleFocused: Bool
@@ -33,13 +36,13 @@ struct TaskDetailView: View {
                 panel(t)
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
-                        ToolbarItem(placement: .confirmationAction) { Button("Done") { commitTitle(t); commitFields(t); dismiss() } }
+                        ToolbarItem(placement: .confirmationAction) { Button("Done") { commitTitle(t); commitFields(t); close() } }
                         // the laptop's "drag a task onto Claude": the conversation, told which task this is
                         ToolbarItem(placement: .topBarLeading) {
                             Button {
                                 commitTitle(t); commitFields(t)
                                 let looking = "the task “\(t.text)” (id \(t.id) in \(t.file))"
-                                dismiss()
+                                close()
                                 DispatchQueue.main.asyncAfter(deadline: .now() + (Device.isPhone ? 0.45 : 0.1)) { ClaudeChatSession.open(looking: looking) }
                             } label: {
                                 Label("Ask Claude", systemImage: "sparkles")
@@ -54,7 +57,7 @@ struct TaskDetailView: View {
                     .onChange(of: titleFocused) { _, now in if !now, let cur = store.task(taskId) { commitTitle(cur) } }
             } else {
                 EmptyNote(title: "This task is gone", detail: "It was removed or moved since.", icon: "questionmark.circle")
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Close") { dismiss() } } }
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Close") { close() } } }
             }
         }
         // its own Undo bar: the window's sits under this sheet, and a tap there closes the sheet instead (train 3, Dec 6 2026)
@@ -66,7 +69,7 @@ struct TaskDetailView: View {
         do {
             try SharedBackend.shared.call("taskIds", [("file", .string(t.file))], folder: store.folder)
             store.didWrite(listChanged: true, touched: [t.file])
-            dismiss()
+            close()
         } catch {
             store.toast = .init(message: (error as? SharedBackend.Failure)?.description ?? error.localizedDescription)
         }
@@ -623,7 +626,7 @@ struct TaskDetailView: View {
             if editable {
                 if sure {
                     Button("Keep") { withAnimation(Kit.snap) { sure = false } }.buttonStyle(KitButtonStyle(kind: .plain, small: true))
-                    Button("Delete it") { store.delete(t); dismiss() }
+                    Button("Delete it") { store.delete(t); close() }
                         .buttonStyle(KitButtonStyle(kind: .tone, small: true)).foregroundStyle(Theme.late)
                         .accessibilityIdentifier("panel-delete-yes")
                 } else {

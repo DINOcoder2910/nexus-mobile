@@ -5,7 +5,8 @@ import NexusCore
 // of the screen's left edge. A tap on it, a swipe in from it or ⌘\ slides out Now (the running timer, Stop), Today's tasks (tick,
 // with Undo right there; start a task's timer) and Up next (the calendar's classes and calls, today's timed tasks). Over every screen
 // of Nexus; while a board is open the line goes (a stroke near the edge could start on it) and ⌘\ still opens it. iPad only: the
-// iPhone has its Live Activity.
+// iPhone has its Live Activity. Dec 19 2026 (his "just a list with some checkboxes... I can't press in any of them"): the rows are
+// the app's own TaskRow, and a tap opens the task's full panel (TaskDetailView) right in the drawer, which widens for it.
 
 /// Whether the drawer is out, and its tab.
 @MainActor
@@ -14,10 +15,19 @@ final class DrawerState {
     static let shared = DrawerState()
     var open = false
     var tab: DrawerTab = .today
+    /// the task open in the drawer (its panel in place of the list)
+    var task: String?
 
     func toggle() {
         if !open { tab = TimeTracker.shared.current != nil ? .now : .today }
         open.toggle()
+        if !open { task = nil }
+    }
+
+    /// back to the line (a task open in it closes too)
+    func close() {
+        open = false
+        task = nil
     }
 }
 
@@ -46,11 +56,11 @@ private struct DrawerLayer: View {
                 if d.open {
                     Color.black.opacity(0.12)
                         .ignoresSafeArea()
-                        .onTapGesture { d.open = false }
+                        .onTapGesture { d.close() }
                         .accessibilityHidden(true)
                         .transition(.opacity)
                     DrawerPanel()
-                        .frame(width: 340)
+                        .frame(width: d.task == nil ? 340 : 440)
                         .frame(maxHeight: .infinity)
                         .background(Kit.page)
                         .overlay(alignment: .trailing) { Rectangle().fill(Kit.line).frame(width: 1) }
@@ -61,6 +71,7 @@ private struct DrawerLayer: View {
                 }
             }
             .animation(.snappy(duration: 0.25), value: d.open)
+            .animation(.snappy(duration: 0.2), value: d.task)
         }
     }
 }
@@ -90,12 +101,22 @@ private struct DrawerLine: View {
 
 private struct DrawerPanel: View {
     var body: some View {
-        @Bindable var d = DrawerState.shared
-        VStack(alignment: .leading, spacing: 12) {
+        let d = DrawerState.shared
+        if let id = d.task {
+            TaskDetailView(taskId: id, onClose: { d.task = nil })
+                .id(id)
+        } else {
+            list(d)
+        }
+    }
+
+    private func list(_ state: DrawerState) -> some View {
+        @Bindable var d = state
+        return VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("Drawer").font(.nx(.headline))
                 Spacer()
-                Button { d.open = false } label: {
+                Button { d.close() } label: {
                     Image(systemName: "xmark").font(.system(size: 14, weight: .semibold)).frame(width: 30, height: 30)
                 }
                 .buttonStyle(.plain)
@@ -184,22 +205,12 @@ private struct DrawerToday: View {
 
     private func row(_ t: NexusTask, shown: [NexusTask]) -> some View {
         let done = ticks.contains { $0.task.id == t.id }
-        let w = store.workstream(t.workstream)
-        let colour = w.map { Theme.workstream($0.color, key: $0.id) } ?? Kit.faint
-        return HStack(spacing: 10) {
-            Button { if done { undo(t) } else { tick(t, at: shown.firstIndex { $0.id == t.id } ?? 0) } } label: {
-                Image(systemName: done ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 20))
-                    .foregroundStyle(done ? Theme.accent : Kit.muted)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(done ? "Not done: \(t.text)" : "Done: \(t.text)")
-            .accessibilityIdentifier("drawer-tick")
-            Text(t.text)
-                .strikethrough(done)
-                .foregroundStyle(done ? Kit.muted : Kit.ink)
-                .lineLimit(1)
-            Spacer(minLength: 4)
+        // the app's own row (ring, title, chips, its menu); a ticked one shows as it is now (done), kept in its place
+        let now = done ? (store.snapshot.tasks[t.id] ?? t) : t
+        return HStack(spacing: 6) {
+            TaskRow(task: now, day: store.today, showWorkstream: false, showCrumb: false, compact: true,
+                    onTap: { DrawerState.shared.task = t.id },
+                    onTick: { if done { undo(t) } else { tick(t, at: shown.firstIndex { $0.id == t.id } ?? 0) } }, tickId: "drawer-tick")
             if done {
                 Button("Undo") { undo(t) }
                     .accessibilityIdentifier("drawer-undo")
@@ -214,10 +225,9 @@ private struct DrawerToday: View {
                 .foregroundStyle(Kit.muted)
                 .accessibilityLabel("Start the timer on \(t.text)")
                 .accessibilityIdentifier("drawer-start")
-                Circle().fill(colour).frame(width: 8, height: 8)
             }
         }
-        .padding(.vertical, 5)
+        .padding(.vertical, 3)
         .accessibilityElement(children: .contain)
     }
 

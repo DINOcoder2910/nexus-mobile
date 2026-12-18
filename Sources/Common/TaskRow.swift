@@ -11,11 +11,17 @@ struct TaskRow: View {
     var showWorkstream = true
     var showCrumb = true
     var compact = false
+    /// instead of opening the task panel as a sheet, and of the ring's own tick: the drawer opens the task in itself and keeps a
+    /// ticked row in place with Undo (Dec 19 2026)
+    var onTap: (() -> Void)? = nil
+    var onTick: (() -> Void)? = nil
+    /// the ring's id for UI tests where a screen has several lists of rings ("drawer-tick")
+    var tickId: String? = nil
 
     var body: some View {
         let p = store.planning
         HStack(alignment: .top, spacing: 10) {
-            TickRing(task: task)
+            TickRing(task: task, onTick: onTick, testId: tickId)
             VStack(alignment: .leading, spacing: 3) {
                 if showCrumb, let crumb = p.crumb(task) {
                     Text(crumb).font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(1)
@@ -31,7 +37,7 @@ struct TaskRow: View {
         }
         .padding(.vertical, compact ? 2 : 4)
         .contentShape(Rectangle())
-        .onTapGesture { store.open(task) }
+        .onTapGesture { if let onTap { onTap() } else { store.open(task) } }
         .contextMenu { TaskMenu(task: task, day: day) }
         .draggable(task.id) {
             Text(task.text).padding(8).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
@@ -93,12 +99,15 @@ struct TickRing: View {
     var day: String? = nil
     /// smaller on a chip or a calendar block (16)
     var size: CGFloat = 22
+    /// instead of ticking it here (TaskRow's `onTick`)
+    var onTick: (() -> Void)? = nil
+    var testId: String? = nil
 
     var body: some View {
         let color = store.color(task)
         let done = task.isDone(on: day ?? store.today)
         Button {
-            withAnimation(.snappy) { store.toggleDone(task, on: day) }
+            if let onTick { onTick() } else { withAnimation(.snappy) { store.toggleDone(task, on: day) } }
         } label: {
             ZStack {
                 Circle().strokeBorder(color, lineWidth: 1.8)
@@ -114,6 +123,7 @@ struct TickRing: View {
         .buttonStyle(.plain)
         .disabled(!store.canEdit(task))
         .accessibilityLabel(done ? "Mark not done" : "Mark done")
+        .accessibilityIdentifier(testId ?? "")
     }
 }
 
