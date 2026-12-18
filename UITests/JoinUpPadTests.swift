@@ -185,8 +185,10 @@ final class JoinUpPadTests: XCTestCase {
         el("panel-event-unlink").tap()
         XCTAssertTrue(el("panel-event-add").waitForExistence(timeout: 8), "unlinked, the row offers Add to calendar")
         shot("event-link-unlinked")
-        let undo = el("toast-undo-event")
-        if undo.waitForExistence(timeout: 5) {
+        // (the window's Undo bar under the sheet and the sheet's own both carry the id: tap the one in front, train 18 run 5)
+        let undos = app.buttons.matching(identifier: "toast-undo-event")
+        XCTAssertTrue(undos.firstMatch.waitForExistence(timeout: 8), "no Undo after unlinking")
+        if let undo = undos.allElementsBoundByIndex.first(where: { $0.isHittable }) {
             undo.tap()
             XCTAssertTrue(el("panel-event").waitForExistence(timeout: 8), "Undo links it again")
         }

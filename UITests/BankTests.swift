@@ -655,7 +655,7 @@ final class BankTests: XCTestCase {
         let linkBtn = el("bank-link-repeats")
         if linkBtn.waitForExistence(timeout: 5) {
             linkBtn.tap()
-            let said = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'in your bank twice'")).firstMatch
+            let said = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'in your bank twice' AND NOT (label BEGINSWITH 'Looking')")).firstMatch // (the progress line "Looking for questions in your bank twice…" has the words too)
             XCTAssertTrue(said.waitForExistence(timeout: 30), "Link repeats said nothing")
             shot("pad-bank-link-repeats")
         }

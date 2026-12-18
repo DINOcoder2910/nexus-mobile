@@ -53,7 +53,6 @@ struct SameMeetingSection: View {
                     .disabled(busy || same.contains { $0.status == .transcribing || $0.status == .recording || $0.status == .failed })
                     .accessibilityIdentifier("rec-join")
             }
-            .accessibilityElement(children: .contain).accessibilityIdentifier("rec-same-offer")
         }
     }
 

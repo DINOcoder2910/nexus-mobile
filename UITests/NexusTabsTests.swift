@@ -13,7 +13,7 @@ final class NexusTabsTests: XCTestCase {
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .phone, "iPad only")
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .landscapeLeft
-        app.launchArguments = ["-NexusTestBrowser", "-NexusTestMail"]
+        app.launchArguments = ["-NexusTestBrowser", "-NexusTestMail", "-NexusTestSlowToast"] // (SlowToast: the Undo bar stays 12 s, a CI simulator is slower than 5 s to reach it)
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.waitForExistence(timeout: 5) { sample.tap() }
@@ -154,8 +154,10 @@ final class NexusTabsTests: XCTestCase {
         learn.tap()
         XCTAssertTrue(el("learn-web").waitForExistence(timeout: 15), "Learn didn't open in the tab beside")
         // (Today's list sits below a narrower column's lazy edge: its summary line at the top stands for it)
-        XCTAssertTrue(el("today-sum").waitForExistence(timeout: 15), "the link changed the tab you're on")
         XCTAssertTrue(el("tab-0").label.contains("Today"), "the tab you're on isn't Today any more")
+        // (Today's own parts aren't always in the tree beside a web view: any of them stands for it)
+        let todayStill = ["today-sum", "today-list", "plan-with-claude", "today-add"].contains { el($0).waitForExistence(timeout: 5) }
+        XCTAssertTrue(todayStill, "the link changed the tab you're on")
         shot("tabs-beside-link")
     }
 
