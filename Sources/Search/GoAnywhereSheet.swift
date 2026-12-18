@@ -1267,7 +1267,7 @@ struct GoAnywhereSheet: View {
                            rest: v["rest"]?.string ?? "", target: v["target"]?.string, forHub: v["hub"]?["ws"]?.string != nil)
         }
         /// where it goes, in a few words (the laptop's aimWhere)
-        var where: String {
+        var placed: String {
             if target == "Read later" { return "in your Brain’s and the Browser’s Read later" }
             if target == "Research library" { return forHub ? "in your Research library, for \(hub)" : "in your Research library" }
             let an: String = what == "source" ? "a source" : what == "quote" ? "a quote" : what == "note" ? "a note" : "an idea"
@@ -1365,7 +1365,7 @@ struct GoAnywhereSheet: View {
             // a line that starts with a place ("columbia P1 idea", "essay idea", "columbia sources") goes there and nowhere else
             if writable, let a = aim, aimFor == q {
                 let rest = a.rest.isEmpty ? "…" : a.rest
-                out.append(Item(id: "fx:aim", title: "File “\(rest)” in \(a.label)", sub: a.where, icon: a.target == "Research library" ? "books.vertical" : "tray.and.arrow.down", act: .fileAim(q)))
+                out.append(Item(id: "fx:aim", title: "File “\(rest)” in \(a.label)", sub: a.placed, icon: a.target == "Research library" ? "books.vertical" : "tray.and.arrow.down", act: .fileAim(q)))
                 break
             }
             var dated = false
