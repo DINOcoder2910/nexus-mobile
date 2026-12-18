@@ -1,4 +1,4 @@
-// covers: Sources/Screens/{ToSortView,WorkstreamView,InboxFiling,RadarCard,DropView}.swift, Sources/App.swift
+// covers: Sources/Screens/{ToSortView,WorkstreamView,InboxFiling,RadarCard,DropView}.swift, Sources/App.swift, NC/TaskPlace.swift
 import XCTest
 import UIKit
 

@@ -15,10 +15,6 @@
       "label": "(sync-chip)"
      },
      {
-      "to": "place/recordings",
-      "label": ""
-     },
-     {
       "to": "subject/overview",
       "label": ""
      },
@@ -27,16 +23,20 @@
       "label": ""
      },
      {
+      "to": "place/recordings",
+      "label": ""
+     },
+     {
+      "to": "place/drop",
+      "label": "(running-now)"
+     },
+     {
       "to": "update",
       "label": "What the update brings in"
      },
      {
       "to": "exams",
       "label": "Exams"
-     },
-     {
-      "to": "youtube",
-      "label": "YouTube"
      },
      {
       "to": "place/time",
@@ -130,12 +130,12 @@
       "label": "Open the email in Mail"
      },
      {
-      "to": "place/mail",
-      "label": "(home-confirm)"
-     },
-     {
       "to": "place/ideas",
       "label": ""
+     },
+     {
+      "to": "place/mail",
+      "label": "(home-confirm)"
      },
      {
       "to": "place/whatsapp",
@@ -152,6 +152,10 @@
      {
       "to": "place/mail",
       "label": "School mail needs you to sign in"
+     },
+     {
+      "to": "place/settings/music",
+      "label": "Study music"
      },
      {
       "to": "place/mail",
@@ -182,20 +186,12 @@
       "label": ""
      },
      {
-      "to": "habits",
-      "label": "Start a few habits"
-     },
-     {
-      "to": "place/today",
-      "label": "(setup)"
-     },
-     {
       "to": "place/mail",
       "label": "new in school mail"
      },
      {
-      "to": "review",
-      "label": "Your week's report card."
+      "to": "habits",
+      "label": "Start a few habits"
      },
      {
       "to": "place/inbox",
@@ -208,6 +204,10 @@
      {
       "to": "place/ideas",
       "label": ""
+     },
+     {
+      "to": "review",
+      "label": "Your week's report card."
      },
      {
       "to": "subject/overview",
@@ -236,10 +236,6 @@
      {
       "to": "place/recordings",
       "label": ""
-     },
-     {
-      "to": "storage",
-      "label": "Make room"
      }
     ],
     "files": [
@@ -255,10 +251,11 @@
      "kit/WaitChip.tsx",
      "screens/Away.tsx",
      "kit/Triage.tsx",
+     "screens/InboxAside.tsx",
      "screens/ToConfirm.tsx",
      "screens/ToSortDrop.tsx",
-     "shell/Setup.tsx",
      "screens/Decisions.tsx",
+     "screens/Invites.tsx",
      "screens/ConflictResolver.tsx"
     ]
    },
@@ -286,6 +283,10 @@
       "label": ""
      },
      {
+      "to": "web",
+      "label": ""
+     },
+     {
       "to": "place/whatsapp",
       "label": ""
      },
@@ -297,7 +298,7 @@
     "from": [
      "place/home",
      "place/inbox",
-     "place/settings"
+     "youtube"
     ],
     "files": [
      "screens/Today.tsx",
@@ -484,6 +485,10 @@
       "label": ""
      },
      {
+      "to": "place/recordings",
+      "label": "Open the recording"
+     },
+     {
       "to": "board",
       "label": ""
      },
@@ -498,10 +503,6 @@
      {
       "to": "subject/overview",
       "label": ""
-     },
-     {
-      "to": "place/recordings",
-      "label": "Open the recording"
      },
      {
       "to": "subject/overview",
@@ -526,19 +527,25 @@
      {
       "to": "subject/overview",
       "label": "(brain-elsewhere-page)"
+     },
+     {
+      "to": "search",
+      "label": "Search all of Nexus"
      }
     ],
     "from": [
      "file",
      "place/friends",
      "place/messages",
-     "place/recordings"
+     "place/recordings",
+     "youtube"
     ],
     "files": [
      "brain/Brain.tsx",
      "brain/Linked.tsx",
      "brain/OpenWith.tsx",
-     "claude/MemoryCard.tsx"
+     "claude/MemoryCard.tsx",
+     "brain/BrainMap.tsx"
     ]
    },
    {
@@ -565,6 +572,10 @@
       "label": "Settings › Claude: which AI Nexus uses"
      },
      {
+      "to": "place/ideas/ships",
+      "label": "(ideas-status-sec)"
+     },
+     {
       "to": "place/ideas/atlas",
       "label": "Report"
      }
@@ -572,7 +583,8 @@
     "from": [
      "guide",
      "place/home",
-     "place/inbox"
+     "place/inbox",
+     "youtube"
     ],
     "files": [
      "claude/Ideas.tsx",
@@ -580,10 +592,13 @@
      "kit/ClaudeResult.tsx",
      "screens/Tidy.tsx",
      "claude/ProjectStatus.tsx",
+     "claude/AsksAside.tsx",
      "claude/Atlas.tsx",
+     "claude/RunSuggestions.tsx",
      "screens/Features.tsx",
      "claude/Ships.tsx",
-     "claude/AtlasMap.tsx"
+     "claude/AtlasMap.tsx",
+     "claude/ShipLine.tsx"
     ]
    },
    {
@@ -612,7 +627,6 @@
     ],
     "files": [
      "friends/StudyFriends.tsx",
-     "messages/calls.tsx",
      "messages/groupcall.tsx",
      "messages/callboard.tsx",
      "messages/companion.tsx",
@@ -671,12 +685,12 @@
       "label": "Open the email in Mail"
      },
      {
-      "to": "place/mail",
-      "label": "(home-confirm)"
-     },
-     {
       "to": "place/ideas",
       "label": ""
+     },
+     {
+      "to": "place/mail",
+      "label": "(home-confirm)"
      },
      {
       "to": "place/whatsapp",
@@ -693,6 +707,10 @@
      {
       "to": "place/mail",
       "label": "School mail needs you to sign in"
+     },
+     {
+      "to": "place/settings/music",
+      "label": "Study music"
      },
      {
       "to": "place/mail",
@@ -719,20 +737,12 @@
       "label": "due today"
      },
      {
-      "to": "habits",
-      "label": "Start a few habits"
-     },
-     {
-      "to": "place/today",
-      "label": "(setup)"
-     },
-     {
       "to": "place/mail",
       "label": "new in school mail"
      },
      {
-      "to": "review",
-      "label": "Your week's report card."
+      "to": "habits",
+      "label": "Start a few habits"
      },
      {
       "to": "subject/overview",
@@ -741,6 +751,10 @@
      {
       "to": "place/ideas",
       "label": ""
+     },
+     {
+      "to": "review",
+      "label": "Your week's report card."
      },
      {
       "to": "subject/overview",
@@ -773,10 +787,6 @@
      {
       "to": "place/recordings",
       "label": "(inbox-rec-row)"
-     },
-     {
-      "to": "storage",
-      "label": "Make room"
      }
     ],
     "from": [
@@ -795,10 +805,11 @@
      "kit/WaitChip.tsx",
      "screens/Away.tsx",
      "kit/Triage.tsx",
+     "screens/InboxAside.tsx",
      "screens/ToConfirm.tsx",
      "screens/ToSortDrop.tsx",
-     "shell/Setup.tsx",
      "screens/Decisions.tsx",
+     "screens/Invites.tsx",
      "screens/ConflictResolver.tsx"
     ]
    },
@@ -875,7 +886,9 @@
      "place/calendar",
      "place/home",
      "place/inbox",
-     "subject/study"
+     "place/settings",
+     "subject/study",
+     "youtube"
     ],
     "files": [
      "screens/Recordings.tsx",
@@ -886,7 +899,6 @@
      "learn/ClassLink.tsx",
      "kit/SettingsGear.tsx",
      "screens/RecTask.tsx",
-     "messages/calls.tsx",
      "voice/Pill.tsx"
     ]
    },
@@ -907,6 +919,7 @@
      "place": "drop"
     },
     "from": [
+     "everywhere",
      "place/home",
      "place/inbox"
     ],
@@ -958,7 +971,8 @@
      "place/recordings",
      "place/today",
      "school",
-     "shutdown"
+     "shutdown",
+     "youtube"
     ],
     "files": [
      "mail/Mail.tsx",
@@ -987,29 +1001,18 @@
      "kind": "place",
      "place": "whatsapp"
     },
-    "links": [
-     {
-      "to": "place/settings",
-      "label": ""
-     }
-    ],
     "from": [
      "place/home",
      "place/inbox",
      "place/recordings",
+     "place/settings",
      "place/settings/whatsapp",
      "place/today",
-     "shutdown"
+     "shutdown",
+     "youtube"
     ],
     "files": [
-     "whatsapp/WhatsApp.tsx",
-     "kit/SettingsGear.tsx",
-     "whatsapp/Flags.tsx",
-     "brain/TheirPage.tsx",
-     "shell/Report.tsx",
-     "screens/Feedback.tsx",
-     "whatsapp/Follow.tsx",
-     "whatsapp/WaFiles.tsx"
+     "shell/OnlyInFirst.tsx"
     ]
    },
    {
@@ -1040,16 +1043,15 @@
     ],
     "from": [
      "board",
-     "place/friends"
+     "place/friends",
+     "youtube"
     ],
     "files": [
      "messages/Messages.tsx",
-     "messages/calls.tsx",
      "messages/Chat.tsx",
      "messages/parts.tsx",
      "messages/format.tsx",
      "messages/dialogs.tsx",
-     "messages/presence.tsx",
      "messages/invitecheck.tsx"
     ]
    },
@@ -1079,6 +1081,9 @@
       "label": "Edit focus modes…"
      }
     ],
+    "from": [
+     "youtube"
+    ],
     "files": [
      "notices/Notices.tsx",
      "notices/Focus.tsx",
@@ -1101,6 +1106,14 @@
     },
     "links": [
      {
+      "to": "place/settings",
+      "label": "'focus-off'"
+     },
+     {
+      "to": "place/settings/focus",
+      "label": "Edit focus modes…"
+     },
+     {
       "to": "subject/study",
       "label": ""
      }
@@ -1110,6 +1123,7 @@
     ],
     "files": [
      "screens/Time.tsx",
+     "notices/Focus.tsx",
      "time/TimeExtras.tsx"
     ]
    },
@@ -1129,16 +1143,28 @@
     },
     "links": [
      {
+      "to": "web",
+      "label": "Open the browser's settings"
+     },
+     {
       "to": "place/settings/focus",
       "label": "Edit focus modes…"
      },
      {
-      "to": "place/today",
-      "label": "(setup)"
+      "to": "smarthome",
+      "label": "Speakers"
      },
      {
-      "to": "storage",
-      "label": "Make room"
+      "to": "place/recordings",
+      "label": "Open"
+     },
+     {
+      "to": "tokens",
+      "label": "Where every token went"
+     },
+     {
+      "to": "place/whatsapp",
+      "label": "Open WhatsApp"
      }
     ],
     "from": [
@@ -1150,24 +1176,29 @@
      "place/mail",
      "place/notices",
      "place/recordings",
-     "place/whatsapp"
+     "place/time"
     ],
     "files": [
      "screens/Settings.tsx",
-     "shell/Setup.tsx",
      "screens/SyncSettings.tsx",
      "screens/ConflictResolver.tsx",
      "screens/RecordingSettings.tsx",
      "screens/Timetable.tsx",
      "community/Sharing.tsx",
      "claude/OtherAI.tsx",
+     "notices/Focus.tsx",
      "screens/SyncTransfers.tsx",
      "screens/SyncFixes.tsx",
-     "notices/Focus.tsx",
+     "whatsapp/WhatsApp.tsx",
+     "whatsapp/Follow.tsx",
+     "whatsapp/Send.tsx",
+     "camerapick.tsx",
      "shell/Backups.tsx",
+     "screens/SettingsAside.tsx",
      "screens/Shortcuts.tsx",
      "screens/SettingsVoice.tsx",
      "claude/Settings.tsx",
+     "music/MusicSettings.tsx",
      "screens/PhoneSettings.tsx",
      "screens/BackgroundSettings.tsx",
      "screens/Modules.tsx",
@@ -1175,8 +1206,7 @@
      "web/BrowserSettings.tsx",
      "site/Account.tsx",
      "site/Visitors.tsx",
-     "site/Gate.tsx",
-     "site/Later.tsx"
+     "site/Gate.tsx"
     ]
    },
    {
@@ -1245,6 +1275,7 @@
      "place/home",
      "place/inbox",
      "place/mail",
+     "place/settings/drive",
      "place/settings/mail"
     ],
     "files": [
@@ -1293,6 +1324,9 @@
     "cards": [
      "Notifications",
      "Keys over every app",
+     "Screenshots",
+     "The island and the drawer",
+     "Second screen",
      "Sorting questions"
     ],
     "settings": [
@@ -1301,8 +1335,12 @@
      "Events",
      "Your reminders",
      "Launcher",
+     "Lens",
      "Quick capture",
      "The tutor",
+     "Snip to a board",
+     "Which edge",
+     "Goes on",
      "Runs on",
      "Start Nexus when you log in",
      "Tell me about deadlines and plans",
@@ -1312,7 +1350,14 @@
      "Evening shutdown",
      "Keep a clipboard history",
      "Desk card on the desktop",
-     "Open web links in Nexus"
+     "Open web links in Nexus",
+     "The Print Screen key too",
+     "Save each screenshot in Pictures › Screenshots",
+     "Show the picture in the corner after a screenshot",
+     "The island at the top middle",
+     "Keep it a line",
+     "The drawer at the screen's edge",
+     "Bring it up for a call, a paper or a timer"
     ],
     "files": [
      "screens/Settings.tsx"
@@ -1339,12 +1384,13 @@
     ],
     "settings": [
      "The WhatsApp chats I follow get through",
-     "While I study",
+     "While the timer runs",
      "Around an exam paper"
     ],
     "from": [
      "place/notices",
-     "place/settings"
+     "place/settings",
+     "place/time"
     ],
     "files": [
      "notices/Focus.tsx"
@@ -1352,12 +1398,12 @@
    },
    {
     "id": "place/settings/voice",
-    "label": "Settings › Voice",
+    "label": "Settings › Voice and camera",
     "group": "Settings",
     "how": [
      "Sidebar (bottom)",
      "Settings",
-     "Voice"
+     "Voice and camera"
     ],
     "presses": 2,
     "ctrlK": false,
@@ -1370,7 +1416,8 @@
      "Dictation",
      "Listening",
      "Talk to Claude",
-     "Speaking"
+     "Speaking",
+     "Camera"
     ],
     "settings": [
      "Hold to dictate",
@@ -1388,7 +1435,8 @@
      "Start with “Hey Nexus”",
      "Talk anywhere",
      "Voice",
-     "Speaking speed"
+     "Speaking speed",
+     "Default camera"
     ],
     "files": [
      "screens/SettingsVoice.tsx"
@@ -1426,6 +1474,7 @@
      "The Claude panel",
      "Background work",
      "Ideas model",
+     "Answers with Nexus parts",
      "Claude drafts a morning plan by itself",
      "Tutor model",
      "Backup tutor on this computer",
@@ -1433,6 +1482,12 @@
      "Runs with",
      "Unsloth Studio key",
      "Download another"
+    ],
+    "links": [
+     {
+      "to": "tokens",
+      "label": "Where every token went"
+     }
     ],
     "from": [
      "place/home",
@@ -1500,10 +1555,56 @@
      "Words, translation and cards as the call goes",
      "Answer live help for your iPad and iPhone",
      "This computer answers as",
+     "The recording chip over other apps",
      "Pin moments by what’s said"
     ],
     "files": [
      "screens/RecordingSettings.tsx"
+    ]
+   },
+   {
+    "id": "place/settings/music",
+    "label": "Settings › Study music",
+    "group": "Settings",
+    "how": [
+     "Sidebar (bottom)",
+     "Settings",
+     "Study music"
+    ],
+    "presses": 2,
+    "ctrlK": false,
+    "note": "Shows once music is on (Settings › Modules)",
+    "route": {
+     "kind": "place",
+     "place": "settings",
+     "at": "music"
+    },
+    "cards": [
+     "When a study timer starts",
+     "Your Spotify account"
+    ],
+    "settings": [
+     "Play my study playlist",
+     "Playlist",
+     "Its name",
+     "Plays on",
+     "Pause when the timer stops"
+    ],
+    "links": [
+     {
+      "to": "smarthome",
+      "label": "Speakers"
+     }
+    ],
+    "from": [
+     "place/home",
+     "place/inbox",
+     "printer",
+     "review",
+     "smarthome"
+    ],
+    "files": [
+     "music/MusicSettings.tsx"
     ]
    },
    {
@@ -1552,6 +1653,38 @@
     ]
    },
    {
+    "id": "place/settings/drive",
+    "label": "Settings › Google Drive",
+    "group": "Settings",
+    "how": [
+     "Sidebar (bottom)",
+     "Settings",
+     "Google Drive"
+    ],
+    "presses": 2,
+    "ctrlK": false,
+    "route": {
+     "kind": "place",
+     "place": "settings",
+     "at": "drive"
+    },
+    "cards": [
+     "Google Drive"
+    ],
+    "links": [
+     {
+      "to": "place/settings/calendars",
+      "label": "Google setup"
+     }
+    ],
+    "from": [
+     "web"
+    ],
+    "files": [
+     "screens/Drive.tsx"
+    ]
+   },
+   {
     "id": "place/settings/whatsapp",
     "label": "Settings › WhatsApp",
     "group": "Settings",
@@ -1572,6 +1705,7 @@
      "Calls and messages",
      "Text size",
      "Claude",
+     "Claude sends replies",
      "Followed chats",
      "Blocked chats"
     ],
@@ -1608,14 +1742,17 @@
      "Browser"
     ],
     "settings": [
-     "Browser window",
-     "Default browser",
-     "Links from other apps open in",
-     "Search with",
-     "Downloads go to",
-     "Save passwords",
-     "Add any extension",
-     "From your other browsers"
+     "All browser settings",
+     "Browser window"
+    ],
+    "links": [
+     {
+      "to": "web",
+      "label": "Open the browser's settings"
+     }
+    ],
+    "from": [
+     "web"
     ],
     "files": [
      "web/BrowserSettings.tsx"
@@ -1859,7 +1996,7 @@
      "This laptop’s battery is low",
      "Claude finished while I was away",
      "Continue on another device",
-     "My iPhone works this laptop as a remote"
+     "My iPhone and iPad work this laptop as a remote"
     ],
     "files": [
      "screens/PhoneSettings.tsx"
@@ -1983,9 +2120,12 @@
      "place/inbox",
      "place/planner",
      "place/recordings",
+     "printer",
+     "smarthome",
      "subject/files",
      "subject/notebooks",
-     "subject/tasks"
+     "subject/tasks",
+     "youtube"
     ],
     "files": [
      "screens/Screens.tsx"
@@ -2013,7 +2153,7 @@
      },
      {
       "to": "subject/overview",
-      "label": "d: 'tabs-on'"
+      "label": ""
      },
      {
       "to": "study/bank",
@@ -2022,10 +2162,6 @@
      {
       "to": "subject/study",
       "label": "Open Study"
-     },
-     {
-      "to": "subject/overview",
-      "label": ""
      },
      {
       "to": "subject/files",
@@ -2062,7 +2198,7 @@
      },
      {
       "to": "subject/overview",
-      "label": "d: 'tabs-on'"
+      "label": ""
      },
      {
       "to": "study/bank",
@@ -2071,10 +2207,6 @@
      {
       "to": "subject/study",
       "label": "Open Study"
-     },
-     {
-      "to": "subject/overview",
-      "label": ""
      },
      {
       "to": "subject/files",
@@ -2106,10 +2238,6 @@
       "label": "Grapher"
      },
      {
-      "to": "board",
-      "label": ""
-     },
-     {
       "to": "exams",
       "label": "Exams"
      },
@@ -2119,15 +2247,19 @@
      },
      {
       "to": "board",
-      "label": "On its board"
+      "label": ""
      },
      {
       "to": "board",
-      "label": "(bq-note)"
+      "label": "On its board"
      },
      {
       "to": "study/cram",
       "label": "Cram"
+     },
+     {
+      "to": "board",
+      "label": "(bq-note)"
      },
      {
       "to": "place/recordings",
@@ -2147,7 +2279,8 @@
      "subject/notebooks",
      "subject/overview",
      "subject/tasks",
-     "web"
+     "web",
+     "youtube"
     ],
     "files": [
      "screens/study/Study.tsx",
@@ -2202,7 +2335,7 @@
      },
      {
       "to": "subject/overview",
-      "label": "d: 'tabs-on'"
+      "label": ""
      },
      {
       "to": "study/bank",
@@ -2211,10 +2344,6 @@
      {
       "to": "subject/study",
       "label": "Open Study"
-     },
-     {
-      "to": "subject/overview",
-      "label": ""
      },
      {
       "to": "notebook",
@@ -2402,6 +2531,9 @@
      "Chemistry",
      "Physics",
      "Maths",
+     "Economics",
+     "English",
+     "Spanish",
      "A course"
     ],
     "viaLink": true,
@@ -2434,9 +2566,10 @@
     ],
     "files": [
      "screens/study/Bank.tsx",
-     "screens/study/PracticePaper.tsx",
      "screens/study/BankCard.tsx",
-     "screens/study/bankfilters.tsx"
+     "screens/study/bankfilters.tsx",
+     "files/PdfPart.tsx",
+     "screens/study/SheetLabel.tsx"
     ]
    },
    {
@@ -2476,7 +2609,10 @@
     "files": [
      "screens/study/ChemPaper1.tsx",
      "learn/UnitLink.tsx",
-     "screens/study/BankCard.tsx"
+     "screens/study/BankCard.tsx",
+     "files/PdfPart.tsx",
+     "screens/study/Booklet.tsx",
+     "board/Clip.tsx"
     ]
    },
    {
@@ -2644,15 +2780,11 @@
      {
       "to": "grapher",
       "label": "Open in the Grapher"
-     },
-     {
-      "to": "board",
-      "label": "Its board"
      }
     ],
     "files": [
      "screens/study/maths/Maths.tsx",
-     "kit/PaperClock.tsx",
+     "screens/study/TestMaker.tsx",
      "screens/study/maths/Drill.tsx",
      "screens/study/maths/bench/Bench.tsx",
      "learn/maths/plot.tsx",
@@ -2688,15 +2820,11 @@
      {
       "to": "grapher",
       "label": "Open in the Grapher"
-     },
-     {
-      "to": "board",
-      "label": "Its board"
      }
     ],
     "files": [
      "screens/study/maths/Maths.tsx",
-     "kit/PaperClock.tsx",
+     "screens/study/TestMaker.tsx",
      "screens/study/maths/Drill.tsx",
      "screens/study/maths/bench/Bench.tsx",
      "learn/maths/plot.tsx",
@@ -2730,15 +2858,11 @@
      {
       "to": "grapher",
       "label": "Open in the Grapher"
-     },
-     {
-      "to": "board",
-      "label": "Its board"
      }
     ],
     "files": [
      "screens/study/maths/Maths.tsx",
-     "kit/PaperClock.tsx",
+     "screens/study/TestMaker.tsx",
      "screens/study/maths/Drill.tsx",
      "screens/study/maths/bench/Bench.tsx",
      "learn/maths/plot.tsx",
@@ -3661,6 +3785,10 @@
       "label": "(file-screen)"
      },
      {
+      "to": "subject/overview",
+      "label": ""
+     },
+     {
       "to": "board",
       "label": ""
      },
@@ -3674,10 +3802,6 @@
      },
      {
       "to": "place/brain",
-      "label": ""
-     },
-     {
-      "to": "subject/overview",
       "label": ""
      },
      {
@@ -3717,7 +3841,8 @@
      "subject/notebooks",
      "subject/overview",
      "subject/tasks",
-     "web"
+     "web",
+     "youtube"
     ],
     "files": [
      "files/FileScreen.tsx",
@@ -3726,6 +3851,7 @@
      "files/NoteEditor.tsx",
      "files/CodeView.tsx",
      "files/Viewers.tsx",
+     "files/ZipView.tsx",
      "files/NoteHistory.tsx"
     ]
    },
@@ -3733,11 +3859,52 @@
     "id": "search",
     "label": "Search results",
     "group": "No sidebar row",
-    "how": null,
-    "presses": null,
+    "how": [
+     "Sidebar",
+     "Brain",
+     "Search all of Nexus"
+    ],
+    "presses": 2,
     "ctrlK": false,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "repodoc",
+      "label": ""
+     },
+     {
+      "to": "board",
+      "label": "(search-aside-board)"
+     }
+    ],
+    "from": [
+     "place/brain",
+     "youtube"
+    ],
     "files": [
-     "files/Search.tsx"
+     "files/Search.tsx",
+     "files/kinds.tsx",
+     "files/SearchAside.tsx"
+    ]
+   },
+   {
+    "id": "repodoc",
+    "label": "repodoc",
+    "group": "No sidebar row",
+    "how": [
+     "Sidebar",
+     "Brain",
+     "Search all of Nexus",
+     "a button"
+    ],
+    "presses": 3,
+    "ctrlK": false,
+    "viaLink": true,
+    "from": [
+     "search"
+    ],
+    "files": [
+     "files/RepoDoc.tsx"
     ]
    },
    {
@@ -3753,6 +3920,10 @@
     "ctrlK": false,
     "viaLink": true,
     "links": [
+     {
+      "to": "place/messages",
+      "label": "Open the chat"
+     },
      {
       "to": "file",
       "label": ""
@@ -3792,6 +3963,7 @@
      "notebook",
      "place/brain",
      "place/recordings",
+     "search",
      "study/bank",
      "study/english:books",
      "study/english:map",
@@ -3801,9 +3973,6 @@
      "study/english:skills",
      "study/english:types",
      "study/learn",
-     "study/maths",
-     "study/maths:bench",
-     "study/maths:drill",
      "study/paper1",
      "subject/files",
      "subject/notebooks",
@@ -3818,6 +3987,9 @@
      "board/reading.tsx",
      "board/gdocs.tsx",
      "board/clipscreen.tsx",
+     "board/SnipBar.tsx",
+     "screens/study/Booklet.tsx",
+     "board/Clip.tsx",
      "board/links.tsx",
      "shell/DeviceLink.tsx",
      "screens/study/SpanishBox.tsx",
@@ -3907,7 +4079,8 @@
      "place/calendar",
      "place/home",
      "place/inbox",
-     "place/planner"
+     "place/planner",
+     "youtube"
     ],
     "files": [
      "screens/AppsSchool.tsx",
@@ -3930,6 +4103,30 @@
     ]
    },
    {
+    "id": "tokens",
+    "label": "Token use",
+    "group": "No sidebar row",
+    "how": [
+     "Sidebar (bottom)",
+     "Settings",
+     "Where every token went"
+    ],
+    "presses": 2,
+    "ctrlK": true,
+    "sub": "every token on your Claude account: by area, job, kind of work, model and computer, with the weekly audit (also: usage, tokens, cost)",
+    "route": {
+     "kind": "tokens"
+    },
+    "viaLink": true,
+    "from": [
+     "place/settings",
+     "place/settings/claude"
+    ],
+    "files": [
+     "tools/Tokens.tsx"
+    ]
+   },
+   {
     "id": "update",
     "label": "Nexus update",
     "group": "No sidebar row",
@@ -3946,6 +4143,10 @@
     "links": [
      {
       "to": "place/ideas/ships",
+      "label": "(ideas-status-sec)"
+     },
+     {
+      "to": "place/ideas/ships",
       "label": "Every ship on Roadmap"
      },
      {
@@ -3959,7 +4160,8 @@
     "files": [
      "tools/Update.tsx",
      "claude/ProjectStatus.tsx",
-     "claude/Ships.tsx"
+     "claude/Ships.tsx",
+     "claude/ShipLine.tsx"
     ]
    },
    {
@@ -3998,7 +4200,8 @@
     "from": [
      "everywhere",
      "study/cram",
-     "subject/study"
+     "subject/study",
+     "youtube"
     ],
     "files": [
      "screens/Exams.tsx",
@@ -4031,7 +4234,8 @@
      "exams",
      "study/cram",
      "study/paper1",
-     "subject/study"
+     "subject/study",
+     "youtube"
     ],
     "files": [
      "screens/Mistakes.tsx",
@@ -4057,7 +4261,8 @@
     },
     "viaLink": true,
     "from": [
-     "study/learn"
+     "study/learn",
+     "youtube"
     ],
     "files": [
      "screens/study/Courses.tsx",
@@ -4133,6 +4338,10 @@
       "label": ""
      },
      {
+      "to": "web",
+      "label": ""
+     },
+     {
       "to": "place/whatsapp",
       "label": ""
      },
@@ -4149,6 +4358,7 @@
      "screens/Shutdown.tsx",
      "screens/NextUpList.tsx",
      "screens/SlipRow.tsx",
+     "kit/SideCol.tsx",
      "habits/CheckIn.tsx",
      "habits/TodayHabits.tsx"
     ]
@@ -4170,12 +4380,16 @@
     "viaLink": true,
     "links": [
      {
-      "to": "place/planner",
-      "label": "Open the Planner"
+      "to": "place/settings/music",
+      "label": "Study music"
      },
      {
       "to": "file",
       "label": ""
+     },
+     {
+      "to": "place/planner",
+      "label": "Open the Planner"
      },
      {
       "to": "habits",
@@ -4191,6 +4405,7 @@
      "screens/WeeklyReview.tsx",
      "habits/ReportCard.tsx",
      "screens/SlipRow.tsx",
+     "kit/SideCol.tsx",
      "brain/TheirPage.tsx"
     ]
    },
@@ -4250,7 +4465,8 @@
     "viaLink": true,
     "from": [
      "place/applications",
-     "school"
+     "school",
+     "youtube"
     ],
     "files": [
      "writing/MyVoice.tsx",
@@ -4288,6 +4504,84 @@
     ]
    },
    {
+    "id": "second",
+    "label": "Second screen",
+    "group": "No sidebar row",
+    "how": null,
+    "presses": null,
+    "ctrlK": true,
+    "sub": "for your monitor or the Duo's lower screen: the day, the timer, a paper, a call, notifications",
+    "route": {
+     "kind": "second"
+    },
+    "files": []
+   },
+   {
+    "id": "smarthome",
+    "label": "Smart home",
+    "group": "No sidebar row",
+    "how": [
+     "Sidebar (bottom)",
+     "Settings",
+     "Speakers"
+    ],
+    "presses": 2,
+    "ctrlK": true,
+    "sub": "speakers (HomePods, AirPlay), lights and Alexa, schedules, the wake-up light",
+    "route": {
+     "kind": "smarthome"
+    },
+    "viaLink": true,
+    "links": [
+     {
+      "to": "place/settings/music",
+      "label": "(sp-study)"
+     },
+     {
+      "to": "subject/overview",
+      "label": "(printer-project-chip)"
+     }
+    ],
+    "from": [
+     "place/settings",
+     "place/settings/music"
+    ],
+    "files": [
+     "smarthome/SmartHome.tsx",
+     "printer/Printer.tsx",
+     "printer/PrintArchive.tsx",
+     "smarthome/Speakers.tsx"
+    ]
+   },
+   {
+    "id": "printer",
+    "label": "3D printer",
+    "group": "No sidebar row",
+    "how": null,
+    "presses": null,
+    "ctrlK": true,
+    "sub": "live status, what to print next, the prints that ended",
+    "route": {
+     "kind": "printer"
+    },
+    "links": [
+     {
+      "to": "place/settings/music",
+      "label": "(sp-study)"
+     },
+     {
+      "to": "subject/overview",
+      "label": "(printer-project-chip)"
+     }
+    ],
+    "files": [
+     "smarthome/SmartHome.tsx",
+     "printer/Printer.tsx",
+     "printer/PrintArchive.tsx",
+     "smarthome/Speakers.tsx"
+    ]
+   },
+   {
     "id": "actions",
     "label": "History",
     "group": "No sidebar row",
@@ -4308,6 +4602,7 @@
     "files": [
      "screens/Actions.tsx",
      "claude/Ships.tsx",
+     "claude/ShipLine.tsx",
      "claude/DuetChanges.tsx"
     ]
    },
@@ -4396,11 +4691,13 @@
      "place/customize",
      "place/home",
      "place/inbox",
-     "place/settings"
+     "youtube"
     ],
     "files": [
      "storage/Storage.tsx",
+     "storage/Apps.tsx",
      "storage/Explorer.tsx",
+     "storage/Picks.tsx",
      "storage/BoxMap.tsx",
      "storage/OrbitMap.tsx"
     ]
@@ -4409,32 +4706,182 @@
     "id": "youtube",
     "label": "YouTube",
     "group": "No sidebar row",
-    "how": [
-     "Any screen",
-     "YouTube"
-    ],
-    "presses": 1,
+    "how": null,
+    "presses": null,
     "ctrlK": true,
-    "sub": "videos with their transcript, description and snaps",
+    "sub": "youtube.com in the browser: a video has its transcript, chapters and Snap beside it",
     "route": {
      "kind": "youtube"
     },
-    "viaLink": true,
     "links": [
+     {
+      "to": "board",
+      "label": ""
+     },
+     {
+      "to": "courses",
+      "label": "Courses beyond school"
+     },
+     {
+      "to": "mistakes",
+      "label": "Mistakes"
+     },
+     {
+      "to": "place/brain",
+      "label": ""
+     },
+     {
+      "to": "board",
+      "label": ""
+     },
+     {
+      "to": "subject/study",
+      "label": ""
+     },
+     {
+      "to": "place/messages",
+      "label": "Open the chat"
+     },
+     {
+      "to": "subject/overview",
+      "label": ""
+     },
+     {
+      "to": "search",
+      "label": ""
+     },
+     {
+      "to": "exams",
+      "label": "(site-get-started)"
+     },
      {
       "to": "board",
       "label": "Open"
      },
      {
-      "to": "board",
+      "to": "subject/overview",
       "label": ""
+     },
+     {
+      "to": "place/recordings",
+      "label": ""
+     },
+     {
+      "to": "place/today",
+      "label": "(setup)"
+     },
+     {
+      "to": "subject/study",
+      "label": "Lesson:"
+     },
+     {
+      "to": "myvoice",
+      "label": "Draft it in my voice"
+     },
+     {
+      "to": "school",
+      "label": "Since you applied"
+     },
+     {
+      "to": "place/notices",
+      "label": "All notifications"
+     },
+     {
+      "to": "exams",
+      "label": "Next paper"
+     },
+     {
+      "to": "exams",
+      "label": "Open Exams"
+     },
+     {
+      "to": "place/recordings",
+      "label": "Open"
+     },
+     {
+      "to": "place/ideas",
+      "label": ""
+     },
+     {
+      "to": "place/recordings",
+      "label": "Open it"
+     },
+     {
+      "to": "storage",
+      "label": "Make room"
+     },
+     {
+      "to": "place/whatsapp",
+      "label": "Open WhatsApp"
+     },
+     {
+      "to": "board",
+      "label": "(panel-linked-board)"
+     },
+     {
+      "to": "file",
+      "label": "(panel-linked-note)"
+     },
+     {
+      "to": "place/mail",
+      "label": "Open the conversation in Mail"
      }
     ],
-    "from": [
-     "everywhere"
-    ],
     "files": [
-     "youtube/YouTube.tsx"
+     "App.tsx",
+     "shell/Setup.tsx",
+     "shell/Report.tsx",
+     "kit/Aurora.tsx",
+     "screens/Interview.tsx",
+     "community/Sharing.tsx",
+     "claude/OtherAI.tsx",
+     "brain/filed.tsx",
+     "screens/Feedback.tsx",
+     "screens/mistakestack.tsx",
+     "whatsapp/WhatsApp.tsx",
+     "meeting/LivePanel.tsx",
+     "messages/calls.tsx",
+     "whatsapp/Follow.tsx",
+     "whatsapp/WaFiles.tsx",
+     "whatsapp/Send.tsx",
+     "camerapick.tsx",
+     "messages/callboard.tsx",
+     "messages/companion.tsx",
+     "messages/together.tsx",
+     "brain/OpenWith.tsx",
+     "messages/presence.tsx",
+     "messages/invitecheck.tsx",
+     "board/SnipBar.tsx",
+     "shell/Backups.tsx",
+     "site/Gate.tsx",
+     "site/Later.tsx",
+     "web/windows.tsx",
+     "shell/DeviceLink.tsx",
+     "shell/WalkSwitch.tsx",
+     "shell/OpeningSign.tsx",
+     "shell/AndroidStart.tsx",
+     "shell/PhoneBar.tsx",
+     "shell/Groups.tsx",
+     "screens/TaskPanel.tsx",
+     "kit/ContextMenu.tsx",
+     "shell/Reminders.tsx",
+     "shell/Ring.tsx",
+     "shell/FirstHint.tsx",
+     "messages/layer.tsx",
+     "time/TimerPill.tsx",
+     "site/SiteHome.tsx",
+     "second/SecondScreen.tsx",
+     "second/mirror.tsx",
+     "web/CommandBar.tsx",
+     "shell/FriendsUpdate.tsx",
+     "files/Explorer.tsx",
+     "shell/SideDock.tsx",
+     "screens/TaskNotes.tsx",
+     "second/Paper.tsx",
+     "second/Talk.tsx",
+     "shell/SideApp.tsx",
+     "web/barScope.tsx",
+     "launcher/MiniGraph.tsx"
     ]
    },
    {
@@ -4443,7 +4890,7 @@
     "group": "No sidebar row",
     "how": [
      "Sidebar",
-     "Brain",
+     "Today",
      "a button"
     ],
     "presses": 2,
@@ -4455,12 +4902,32 @@
     "viaLink": true,
     "links": [
      {
+      "to": "board",
+      "label": "Open"
+     },
+     {
+      "to": "board",
+      "label": ""
+     },
+     {
+      "to": "pdf",
+      "label": ""
+     },
+     {
+      "to": "place/settings/drive",
+      "label": ""
+     },
+     {
       "to": "file",
       "label": ""
      },
      {
       "to": "pdf",
       "label": ""
+     },
+     {
+      "to": "place/settings/browser",
+      "label": "Browser settings"
      },
      {
       "to": "board",
@@ -4473,15 +4940,25 @@
     ],
     "from": [
      "income",
-     "place/brain"
+     "place/brain",
+     "place/settings",
+     "place/settings/browser",
+     "place/today",
+     "shutdown"
     ],
     "files": [
      "web/Web.tsx",
+     "web/SpacesEdit.tsx",
+     "web/Library.tsx",
+     "web/sitelook.tsx",
      "web/windows.tsx",
+     "youtube/YouTube.tsx",
      "web/SiteCard.tsx",
+     "web/Reader.tsx",
      "web/Snip.tsx",
+     "web/FillMenu.tsx",
      "web/TabList.tsx",
-     "web/Library.tsx"
+     "web/Textbook.tsx"
     ]
    },
    {
@@ -4510,6 +4987,10 @@
      {
       "to": "place/ideas",
       "label": "The map"
+     },
+     {
+      "to": "place/ideas",
+      "label": "What's being built and what's next"
      }
     ],
     "from": [
@@ -4522,8 +5003,8 @@
      "screens/Features.tsx",
      "claude/AtlasMap.tsx",
      "screens/ViewMap.tsx",
-     "screens/FlowMap.tsx",
-     "screens/ViewMapPicture.tsx"
+     "screens/ViewMapPicture.tsx",
+     "screens/FlowMap.tsx"
     ]
    },
    {
@@ -4535,7 +5016,6 @@
     "ctrlK": false,
     "files": [
      "shell/Terminal.tsx",
-     "shell/Report.tsx",
      "screens/Feedback.tsx"
     ]
    },
@@ -4568,9 +5048,9 @@
     "label": "Ships and What’s new",
     "group": "No sidebar row",
     "how": [
-     "Sidebar (bottom)",
-     "Customize",
-     "Ships on Roadmap"
+     "Sidebar",
+     "Roadmap",
+     "(ideas-status-sec)"
     ],
     "presses": 2,
     "ctrlK": true,
@@ -4583,6 +5063,7 @@
     "viaLink": true,
     "from": [
      "place/customize",
+     "place/ideas",
      "update"
     ],
     "files": []
