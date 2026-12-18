@@ -160,7 +160,7 @@ struct Sidebar: View {
         }
         .refreshable { store.reload(); notebookTree.dropAll() }
         // the study decks: read with the folder (their due count is the Study row's number)
-        .task(id: store.snapshot.loadedAt) { StudyLibrary.shared.refreshIfChanged(store) }
+        .task(id: store.snapshot.loadedAt) { await StudyLibrary.shared.refreshSoon(store) }
         // the Spanish workstreams (the Spanish row), read with the folder too
         .task(id: store.snapshot.loadedAt) { SpanishLibrary.shared.refreshIfChanged(store) }
         // the English workstreams (Study's English link), read with the folder too

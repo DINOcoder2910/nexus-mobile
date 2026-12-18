@@ -33,7 +33,7 @@ struct PhoneGoTab: View {
         .navigationTitle("Go")
         .refreshable { store.reload() }
         // what More's list read with the folder: the decks (Study's count), the Spanish and English workstreams (Study's links)
-        .task(id: store.snapshot.loadedAt) { StudyLibrary.shared.refreshIfChanged(store) }
+        .task(id: store.snapshot.loadedAt) { await StudyLibrary.shared.refreshSoon(store) }
         .task(id: store.snapshot.loadedAt) { SpanishLibrary.shared.refreshIfChanged(store) }
         .task(id: store.snapshot.loadedAt) { EnglishLibrary.shared.refreshIfChanged(store) }
     }
