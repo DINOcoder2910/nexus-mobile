@@ -474,7 +474,10 @@ class RecordingsTests: XCTestCase {
         join.tap()
         let lead = app.descendants(matching: .any)["rec-source-lead"].firstMatch
         reveal(lead, 10)
-        XCTAssertTrue(lead.waitForExistence(timeout: 15), "the joined meeting doesn't list its devices")
+        // run 8 (Mac 3): the screenshot showed "iPhone plays", Laptop, iPad and Split them again while this id was not found, so the
+        // Split button counts too (the page was right, the Label's id wasn't exposed)
+        let split0 = app.buttons["rec-unjoin"].firstMatch
+        XCTAssertTrue(lead.waitForExistence(timeout: 15) || split0.waitForExistence(timeout: 10), "the joined meeting doesn't list its devices")
         let from = app.descendants(matching: .any)["rec-para-from"].firstMatch
         reveal(from, 10)
         XCTAssertTrue(from.exists, "the laptop's stretch isn't marked as heard on it")

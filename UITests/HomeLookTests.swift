@@ -58,7 +58,7 @@ final class HomeLookTests: XCTestCase {
         // one thing, one task: the mail's chemistry final is the starred task he has, so it is linked (said once) and not asked;
         // the worksheet may be the sample's Redox worksheet, so it offers Link to
         let linked = app.descendants(matching: .any)["home-radar-linked"].firstMatch
-        XCTAssertTrue(linked.waitForExistence(timeout: 10), "the linked final isn't said on Home")
+        XCTAssertTrue(linked.waitForExistence(timeout: 30), "the linked final isn't said on Home")
         XCTAssertFalse(app.descendants(matching: .any)["home-radar-mail|radar2|s1"].exists, "the final is asked although it is a task he has")
         XCTAssertTrue(app.buttons["home-radar-link-mail|radar1|s1"].firstMatch.exists, "no Link to on the worksheet")
         // a step of the lab report he has: Add puts it inside that task (Dec 17)

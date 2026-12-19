@@ -31,6 +31,8 @@ struct SameMeetingSection: View {
         if !sources.isEmpty && canJoin {
             Section {
                 Label { Text(meta.device.isEmpty ? "This one" : meta.device).bold() + Text("  plays: it heard the most").foregroundColor(.secondary) } icon: { Image(systemName: "mic") }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel((meta.device.isEmpty ? "This one" : meta.device) + " plays: it heard the most")
                     .accessibilityIdentifier("rec-source-lead")
                 ForEach(Array(sources.enumerated()), id: \.offset) { _, s in
                     Label {
