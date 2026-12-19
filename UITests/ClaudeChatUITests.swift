@@ -1,4 +1,4 @@
-// covers: Sources/Claude/**, NC/{ClaudeChat,ClaudeRules,ClaudeTypes,DayBrief,LaptopChats}.swift
+// covers: Sources/Claude/**, NC/{ClaudeChat,ClaudeParts,ClaudeRules,ClaudeTypes,DayBrief,LaptopChats}.swift
 import XCTest
 
 /// Claude on the iPad (Nov 16 2026): Plan with Claude on Today, the conversation as the column beside a screen and as its own screen,
@@ -73,6 +73,32 @@ final class ClaudeChatUITests: XCTestCase {
         shot("claude-ipad-column-saved")
     }
 
+    /// Dec 15: Claude's answers with Nexus parts: a table, a chart, numbers and choices in the reply; a choice is sent as the reply.
+    func testAnswersWithNexusParts() {
+        launch()
+        let column = app.buttons["claude-column"].firstMatch
+        XCTAssertTrue(column.waitForExistence(timeout: 15), "no Claude button in the toolbar")
+        column.tap()
+        let input = el("claude-input")
+        XCTAssertTrue(input.waitForExistence(timeout: 10), "the Claude column didn't open")
+        input.tap()
+        input.typeText("How did my week go?")
+        app.buttons["claude-send"].firstMatch.tap()
+        let hide = app.keyboards.buttons["Hide keyboard"].firstMatch
+        if hide.waitForExistence(timeout: 2) { hide.tap() }
+        XCTAssertTrue(el("claude-parts").waitForExistence(timeout: 30), "no parts in the reply")
+        XCTAssertTrue(el("claude-parts-table").exists, "no table")
+        XCTAssertTrue(el("claude-parts-chart").exists, "no chart")
+        XCTAssertFalse(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'root ='")).firstMatch.exists, "the block's code shows")
+        sleep(1)
+        shot("claude-ipad-parts")
+        app.buttons["Plan next week"].firstMatch.tap()
+        // the demo's answer is photographed, not queried: any query of the window after the press timed out on CI twice (Dec 15,
+        // "Failed to get matching snapshots", the app idle), whether CONTAINS over every text or one whole label
+        sleep(4)
+        shot("claude-ipad-parts-chosen")
+    }
+
     /// Dec 10: the Plan · API slider lights the one in use (never the one a tap switches to); its gear opens Settings › Claude over the screen.
     func testTheModeSliderShowsTheOneInUse() {
         launch()
@@ -91,6 +117,18 @@ final class ClaudeChatUITests: XCTestCase {
         XCTAssertTrue(done.waitForExistence(timeout: 10), "the gear didn't open Settings › Claude")
         sleep(1)
         shot("claude-ipad-mode-settings")
+        // Dec 15: Answers with Nexus parts (on unless turned off); photographed when Settings › Claude shows it without scrolling
+        let partsSwitch = app.switches["pref-claudeParts"].firstMatch
+        if partsSwitch.waitForExistence(timeout: 3) {
+            // it sits under the fold of Settings › Claude: drag the form up from the section's header (a point taken from an element)
+            let header = app.staticTexts["Claude chat"].firstMatch
+            for _ in 0..<3 where !partsSwitch.isHittable && header.exists {
+                let from = header.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+                from.press(forDuration: 0.1, thenDragTo: from.withOffset(CGVector(dx: 0, dy: -260)))
+            }
+            sleep(1)
+            shot("claude-ipad-parts-switch")
+        }
         done.tap()
     }
 

@@ -65,6 +65,8 @@ public enum TaskFile {
                 t.ownSomeday = c["ownSomeday"]?.bool == true
                 t.someday = c["someday"]?.bool == true || (parent?.someday ?? false)
                 t.tags = strings(c["tags"])
+                // a week or a month instead of a day, kept by the core as an extra key (Sometime.swift)
+                t.sometime = raw["sometime"].flatMap { word($0) }.flatMap { Sometime.read($0) == nil ? nil : $0 }
                 t.note = word(c["note"])
                 t.email = word(c["email"])
                 if let s = raw["source"], s.object != nil {
@@ -75,6 +77,10 @@ public enum TaskFile {
                 // a school's decision step (`step: loci`), read from the task's own keys as the core kept them
                 t.step = word(raw["step"])
                 t.remind = remindEntries(raw["remind"])
+                if let e = raw["event"], e.object != nil, let day = word(e["day"]), Days.isIso(day) {
+                    t.event = TaskEventLink(id: word(e["id"]), title: word(e["title"]) ?? "", day: day, start: word(e["start"]))
+                }
+                t.board = word(raw["board"]).flatMap { $0.hasSuffix(".board") && !$0.contains("..") ? $0 : nil }
                 t.order = out.count
                 let index = out.count
                 out.append(t)

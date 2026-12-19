@@ -9,11 +9,13 @@ import NexusCore
 // row for a new tab; ⋯ on a tab shows it beside the one you're on or opens it in a window of its own. The iPhone has none of this.
 
 /// One tab: the screen picked in the sidebar, the pages opened on it and a board open over them.
-struct NavTab: Identifiable, Equatable {
+struct NavTab: Identifiable, Equatable, Codable {
     var id = UUID()
     var screen: Screen
     var path: [Screen] = []
     var board: String? = nil
+    /// a web tab's address, kept with the tabs while the app is away (Dec 17 2026)
+    var web: String? = nil
     /// the page the tab shows on top
     var top: Screen { path.last ?? screen }
 }
@@ -22,10 +24,16 @@ struct NavTab: Identifiable, Equatable {
 @MainActor @Observable
 final class NavTabs {
     var list: [NavTab]
-    var active: UUID
+    var active: UUID {
+        didSet { used.removeAll { $0 == active }; used.insert(active, at: 0) }
+    }
+    /// (Dec 17 2026, his "closing a tab doesnt take me to the last open one") the tabs in the order he last looked at them
+    @ObservationIgnored var used: [UUID] = []
     /// a second tab shown beside the one you're on (split), and its share of the width
     var beside: UUID?
     var besideShare: CGFloat = 0.5
+    /// the row shown for now over a board, where it folds by itself (Dec 17 2026: it took room from writing)
+    var peek = false
     /// the row shown, or folded to its handle (kept on this iPad)
     var shown: Bool {
         didSet { UserDefaults.standard.set(shown, forKey: Self.shownKey) }
@@ -33,12 +41,50 @@ final class NavTabs {
     static let shownKey = "nexusTabs.shown"
     /// a link on a web page that opens a new window, or its hold menu's Open in new tab (WebTabsDelegate)
     static let openWeb = Notification.Name("NexusOpenWebTab")
+    /// (Dec 17 2026, his "close folder and all of the tabs inside the folder close") a pin folder's hold menu: the web tabs on its
+    /// sites (userInfo "sites": Set<String>) close
+    static let closeSites = Notification.Name("NexusCloseWebSites")
 
     init(first: Screen = .today) {
         let t = NavTab(screen: first)
         list = [t]
         active = t.id
         shown = UserDefaults.standard.object(forKey: Self.shownKey) as? Bool ?? true
+    }
+
+    // MARK: kept while iPadOS has the app away (Dec 17 2026)
+    // Written as the window goes to the background, taken back at the next launch, dropped as the app comes back on its own: so
+    // the tabs come back after iPadOS closes the app (or he swipes it away), and a launch from a running app (UI tests) starts
+    // fresh. One tab is nothing to bring back (the app starts on Today anyway).
+
+    struct Kept: Codable { var list: [NavTab]; var active: UUID }
+    static let keptKey = "nexusTabs.kept"
+    /// what the last run left, read once as the app starts (before the window's first phase change drops it)
+    static let atLaunch: Kept? = {
+        let d = UserDefaults.standard.data(forKey: keptKey)
+        UserDefaults.standard.removeObject(forKey: keptKey)
+        guard let d, let k = try? JSONDecoder().decode(Kept.self, from: d), k.list.count > 1, k.list.contains(where: { $0.id == k.active }) else { return nil }
+        return k
+    }()
+    private static var claimed = false
+    /// the kept tabs, for the first window that asks
+    static func claimKept() -> Kept? {
+        guard !claimed else { return nil }
+        claimed = true
+        return atLaunch
+    }
+    /// the tabs as they are (the one you're on as it is now), with each web tab's address
+    func keep(_ live: NavTab) {
+        var l = list.map { $0.id == live.id ? live : $0 }
+        for i in l.indices where l[i].top == .browser {
+            if let m = BrowserModel.peek(l[i].id), !m.showStart, !m.address.isEmpty { l[i].web = m.address } else { l[i].web = nil }
+        }
+        guard l.count > 1, let d = try? JSONEncoder().encode(Kept(list: l, active: active)) else { Self.forget(); return }
+        UserDefaults.standard.set(d, forKey: Self.keptKey)
+    }
+    static func forget() {
+        _ = atLaunch
+        UserDefaults.standard.removeObject(forKey: keptKey)
     }
 
     func index(_ id: UUID) -> Int? { list.firstIndex { $0.id == id } }
@@ -53,9 +99,20 @@ final class NavTabs {
         return t
     }
 
+    /// web tabs showing a page another web tab already shows (`keep`, then the others in order, stay first)
+    func repeats(keep: UUID) -> [UUID] {
+        let web = (list.filter { $0.id == keep } + list.filter { $0.id != keep }).compactMap { t -> (UUID, String)? in
+            guard t.board == nil, t.top == .browser, let m = BrowserModel.peek(t.id), !m.showStart, !m.address.isEmpty else { return nil }
+            return (t.id, m.address)
+        }
+        return WebLists.repeats(web.map(\.1)).map { web[$0].0 }
+    }
+
     /// the tab to show when `id` closes: the one after it, else the one before
+    /// the tab to show when `id` closes: the one he was on before it, else the next one (the one before at the end)
     func neighbour(_ id: UUID) -> UUID? {
         guard let i = index(id), list.count > 1 else { return nil }
+        if let last = used.first(where: { u in u != id && list.contains { $0.id == u } }) { return last }
         return i + 1 < list.count ? list[i + 1].id : list[i - 1].id
     }
 
@@ -108,12 +165,18 @@ struct TabRow: View {
     let besideIt: (UUID?) -> Void
     let window: (NavTab) -> Void
     let open: (Screen) -> Void
+    /// a board is open: the row folds to its handle by itself (tabs.peek shows it until the board closes)
+    var writing = false
     @Environment(NexusStore.self) private var store
     @Environment(\.supportsMultipleWindows) private var multiple
+    /// (Dec 16 2026, his "select tabs and delete and move them together"; the laptop Browser's Ctrl/Shift pick) Select mode, from
+    /// a tab's hold menu: tapping a tab picks it, and Close closes the picked ones at once (one tab always stays)
+    @State private var picking = false
+    @State private var picked: Set<UUID> = []
 
     var body: some View {
         Group {
-            if tabs.shown { row } else { handle }
+            if writing ? tabs.peek : tabs.shown { row } else { handle }
         }
         .background { keys }
         .dropDestination(for: String.self) { items, _ in
@@ -121,6 +184,19 @@ struct TabRow: View {
             for s in screens { open(s) }
             return !screens.isEmpty
         }
+        .onReceive(NotificationCenter.default.publisher(for: NavTabs.closeSites)) { n in closeSites(n) }
+    }
+
+    /// a pin folder's web tabs (its hold menu's Close its open tabs), closed at once; one tab always stays
+    private func closeSites(_ n: Notification) {
+        guard let sites = n.userInfo?["sites"] as? Set<String> else { return }
+        var ids: [UUID] = []
+        for t in tabs.list where t.board == nil && t.top == .browser {
+            guard let m = BrowserModel.peek(t.id), !m.showStart, !m.address.isEmpty, sites.contains(WebLists.site(m.address)) else { continue }
+            ids.append(t.id)
+        }
+        for id in ids where tabs.list.count > 1 { close(id) }
+        if !ids.isEmpty { store.toast = .init(message: "Closed \(ids.count) tab\(ids.count == 1 ? "" : "s")") }
     }
 
     /// ⌘T a new tab, ⌘⇧] and ⌘⇧[ the next and the one before (as in Safari)
@@ -140,7 +216,7 @@ struct TabRow: View {
     }
 
     private var handle: some View {
-        Button { tabs.shown = true } label: {
+        Button { if writing { tabs.peek = true } else { tabs.shown = true } } label: {
             HStack(spacing: 4) {
                 Image(systemName: "chevron.down")
                 Text(tabs.list.count == 1 ? "1 tab" : "\(tabs.list.count) tabs")
@@ -148,10 +224,11 @@ struct TabRow: View {
             .font(.nx(.caption2, .semibold)).foregroundStyle(Kit.muted)
             .padding(.horizontal, 10).padding(.vertical, 2)
             .background(Kit.rests, in: Capsule())
+            // the whole strip, one fixed height (the board under it moves by exactly this: UITests/RichTextTests onBoard)
+            .frame(maxWidth: .infinity, minHeight: 22, maxHeight: 22)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 2)
         .accessibilityLabel("Show the tabs")
         .accessibilityIdentifier("tabs-unfold")
     }
@@ -171,24 +248,62 @@ struct TabRow: View {
                 .accessibilityIdentifier("tabs-row")
                 .onChange(of: tabs.active) { _, now in reader.scrollTo(now) }
             }
-            Button(action: add) { Image(systemName: "plus").frame(width: 32, height: 30).contentShape(Rectangle()) }
-                .buttonStyle(.plain).foregroundStyle(Theme.accent)
-                .accessibilityLabel("New tab").accessibilityIdentifier("tabs-add")
-            Button { tabs.shown = false } label: { Image(systemName: "chevron.up").frame(width: 30, height: 30).contentShape(Rectangle()) }
-                .buttonStyle(.plain).foregroundStyle(Kit.muted)
-                .accessibilityLabel("Hide the tabs").accessibilityIdentifier("tabs-fold")
+            if picking { pickBar } else {
+                Button(action: add) { Image(systemName: "plus").frame(width: 32, height: 30).contentShape(Rectangle()) }
+                    .buttonStyle(.plain).foregroundStyle(Theme.accent)
+                    .accessibilityLabel("New tab").accessibilityIdentifier("tabs-add")
+                Button { if writing { tabs.peek = false } else { tabs.shown = false } } label: { Image(systemName: "chevron.up").frame(width: 30, height: 30).contentShape(Rectangle()) }
+                    .buttonStyle(.plain).foregroundStyle(Kit.muted)
+                    .accessibilityLabel("Hide the tabs").accessibilityIdentifier("tabs-fold")
+            }
         }
         .padding(.horizontal, 8).padding(.vertical, 4)
         .background(Kit.rests)
     }
 
+    /// Select mode's end of the row: how many are picked, Close them, Done
+    private var pickBar: some View {
+        let canClose = !picked.isEmpty && picked.count < tabs.list.count
+        return HStack(spacing: 10) {
+            Text("\(picked.count) picked").font(.nx(.caption, .semibold)).foregroundStyle(Kit.muted).lineLimit(1)
+                .accessibilityIdentifier("tabs-picked-count")
+            Button { closePicked() } label: {
+                Label("Close", systemImage: "xmark").font(.nx(.footnote, .semibold)).frame(height: 30).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).foregroundStyle(canClose ? Kit.ink : Kit.faint).disabled(!canClose)
+            .accessibilityIdentifier("tabs-close-picked")
+            Button { picking = false; picked = [] } label: {
+                Text("Done").font(.nx(.footnote, .semibold)).frame(height: 30).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).foregroundStyle(Theme.accent).keyboardShortcut(.cancelAction)
+            .accessibilityIdentifier("tabs-select-done")
+        }
+    }
+
+    private func closePicked() {
+        let ids = tabs.list.map(\.id).filter { picked.contains($0) }
+        picking = false
+        picked = []
+        guard ids.count < tabs.list.count else { return }
+        for id in ids { close(id) }
+    }
+
+    private func toggle(_ id: UUID) {
+        if picked.contains(id) { picked.remove(id) } else { picked.insert(id) }
+    }
+
     private func chip(_ t: NavTab, index: Int) -> some View {
         let on = t.id == tabs.active
         let next = t.id == tabs.beside
+        let mark = picked.contains(t.id)
         return HStack(spacing: 0) {
-            Button { pick(t.id) } label: {
+            Button { if picking { toggle(t.id) } else { pick(t.id) } } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: NavTabs.icon(t)).font(.caption).foregroundStyle(on ? Theme.accent : Kit.muted)
+                    if picking {
+                        Image(systemName: mark ? "checkmark.circle.fill" : "circle").font(.caption).foregroundStyle(mark ? Theme.accent : Kit.faint)
+                    } else {
+                        Image(systemName: NavTabs.icon(t)).font(.caption).foregroundStyle(on ? Theme.accent : Kit.muted)
+                    }
                     Text(NavTabs.title(t, store)).font(.nx(.footnote, on ? .semibold : .regular)).lineLimit(1)
                         .foregroundStyle(on ? Kit.ink : Kit.muted)
                     if next { Image(systemName: "rectangle.split.2x1").font(.caption2).foregroundStyle(Kit.muted) }
@@ -199,7 +314,7 @@ struct TabRow: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("tab-\(index)")
             .accessibilityAddTraits(on ? .isSelected : [])
-            if tabs.list.count > 1 {
+            if tabs.list.count > 1 && !picking {
                 Button { close(t.id) } label: {
                     Image(systemName: "xmark").font(.caption2.weight(.semibold)).foregroundStyle(Kit.faint)
                         .frame(width: 26, height: 28).contentShape(Rectangle())
@@ -223,8 +338,16 @@ struct TabRow: View {
                 Button { window(t) } label: { Label("Open in a new window", systemImage: "macwindow.badge.plus") }
             }
             if tabs.list.count > 1 {
+                Button { picking = true; picked = [t.id] } label: { Label("Select tabs", systemImage: "checkmark.circle") }
                 Button(role: .destructive) { close(t.id) } label: { Label("Close tab", systemImage: "xmark") }
                 Button(role: .destructive) { for o in tabs.list where o.id != t.id { close(o.id) } } label: { Label("Close the other tabs", systemImage: "xmark.square") }
+                // (Dec 17 2026, his "so many duplicate tabs"; the laptop Browser's Close repeat tabs) web tabs on a page another
+                // tab already shows close, the one you're on staying
+                let dupes = tabs.repeats(keep: tabs.active)
+                if !dupes.isEmpty {
+                    Button(role: .destructive) { for id in dupes { close(id) } } label: { Label("Close \(dupes.count) repeat tab\(dupes.count == 1 ? "" : "s")", systemImage: "square.on.square.dashed") }
+                        .accessibilityIdentifier("tabs-close-repeats")
+                }
             }
         }
     }

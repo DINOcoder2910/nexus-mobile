@@ -7,7 +7,34 @@ import NexusCore
 /// Both make the hub's answers up (HubAsk.test), so nothing reaches a network.
 extension TestHooks {
     nonisolated static var extras: Bool { ProcessInfo.processInfo.arguments.contains("-NexusTestExtras") }
+    /// `-NexusTestMeaning`: a made-up hub answers the G14's search by meaning (GoAnywhereUITests), nothing reaches a network
+    nonisolated static var meaningDemo: Bool { ProcessInfo.processInfo.arguments.contains("-NexusTestMeaning") }
     nonisolated static var extrasTask: Bool { ProcessInfo.processInfo.arguments.contains("-NexusTestExtrasTask") }
+
+    /// `-NexusTestMeaning`: sample data, then the two pictures the made-up G14 finds by what is in them (Dec 17 2026): a photo in
+    /// Drop/ and a slide a class recording took 12:34 in (hubAnswer's `pictures`).
+    static func meaningPictures(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        func picture(_ draw: @escaping (UIGraphicsImageRendererContext) -> Void) -> Data {
+            UIGraphicsImageRenderer(size: CGSize(width: 320, height: 240)).jpegData(withCompressionQuality: 0.85, actions: draw)
+        }
+        let flask = picture { c in
+            UIColor(red: 0.91, green: 0.89, blue: 0.86, alpha: 1).setFill(); c.fill(CGRect(x: 0, y: 0, width: 320, height: 240))
+            UIColor(red: 0.96, green: 0.65, blue: 0.78, alpha: 1).setFill()
+            let p = UIBezierPath(); p.move(to: CGPoint(x: 130, y: 90)); p.addLine(to: CGPoint(x: 190, y: 90)); p.addLine(to: CGPoint(x: 230, y: 210)); p.addLine(to: CGPoint(x: 90, y: 210)); p.close(); p.fill()
+            UIColor.gray.setFill(); c.fill(CGRect(x: 150, y: 20, width: 20, height: 70))
+        }
+        let curve = picture { c in
+            UIColor.white.setFill(); c.fill(CGRect(x: 0, y: 0, width: 320, height: 240))
+            UIColor(red: 0.14, green: 0.2, blue: 0.33, alpha: 1).setStroke()
+            let p = UIBezierPath(); p.lineWidth = 4; p.move(to: CGPoint(x: 30, y: 200))
+            p.addCurve(to: CGPoint(x: 290, y: 35), controlPoint1: CGPoint(x: 150, y: 195), controlPoint2: CGPoint(x: 150, y: 40)); p.stroke()
+        }
+        try? FolderAccess.writeData(store.folder.appendingPathComponent(meaningPhoto), flask)
+        try? FolderAccess.writeData(store.folder.appendingPathComponent(meaningRecording + "/pictures/0754.jpg"), curve)
+    }
+    nonisolated static let meaningPhoto = "Drop/IMG_20261216_102033.jpg"
+    nonisolated static let meaningRecording = "recordings/2026-12-16 1000 Titration class"
 
     static func runExtras(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
@@ -70,6 +97,24 @@ extension TestHooks {
         func iso(_ ago: Double) -> String { ISO8601DateFormatter().string(from: now.addingTimeInterval(-ago)) }
         let path = query.first { $0.0 == "path" }?.1 ?? googleTestPath
         switch route {
+        case "/v1/search":
+            // the G14's search by meaning: Physics HL's notes for a question none of its words are in, and one loose word hit,
+            // which the app leaves out (its own search is the words' half)
+            return .object([("query", .string("")), ("meaning", .bool(true)), ("reranked", .bool(false)), ("results", .array([
+                .object([("path", .string("classes/physics-hl/notes.md")), ("anchor", .string("")), ("kind", .string("note")), ("title", .string("notes")),
+                         ("place", .string("Physics HL")), ("snippet", .string("Do past papers on Sundays.")), ("found", .array([.string("meaning")]))]),
+                // Find in this notebook (NotebookPage): a PDF on Spanish's Vocab board, found by meaning
+                .object([("path", .string("notebooks/Spanish/Vocab.board/files/la-casa.pdf")), ("anchor", .string("")), ("kind", .string("pdf")), ("title", .string("la-casa")),
+                         ("place", .string("Spanish › Vocab")), ("snippet", .string("la cocina, el salón, el dormitorio")), ("found", .array([.string("meaning")]))]),
+                .object([("path", .string("projects/money-ideas/notes.md")), ("anchor", .string("")), ("kind", .string("note")), ("title", .string("notes")),
+                         ("place", .string("Money ideas")), ("snippet", .string("")), ("found", .array([.string("words")]))]),
+            ])), ("pictures", .array([
+                // pictures found by what is in them (Dec 17 2026): a photo taken in Chemistry, a slide a recording took
+                .object([("file", .string(meaningPhoto)), ("kind", .string("picture")), ("path", .string(meaningPhoto)), ("anchor", .string("")),
+                         ("title", .string("IMG_20261216_102033")), ("place", .string("Chemistry HL · Drop")), ("taken", .string("2026-12-16T10:20")), ("class", .string("Chemistry HL"))]),
+                .object([("file", .string(meaningRecording + "/pictures/0754.jpg")), ("kind", .string("moment")), ("path", .string(meaningRecording)), ("anchor", .string("754")),
+                         ("title", .string("Titration class")), ("place", .string("Chemistry HL › Recordings")), ("taken", .null), ("class", .null)]),
+            ]))])
         case "/v2/status":
             // what runs on the G14 (G14Section), as the hub's machine.rs says it
             func role(_ k: String, _ l: String, _ c: Double, _ mb: Double, _ ago: Double?, _ exp: Bool = false) -> JSONValue {

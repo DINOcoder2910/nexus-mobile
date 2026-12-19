@@ -596,6 +596,8 @@ struct TimeView: View {
                 }
             }
         }
+        // the timer turned the Study focus mode on (its only effect on notices): say so, and turn it off or on for this timer
+        TimerStudyRow(key: c.start)
     }
 
     /// A focus just ended: what was done, kept on its line.

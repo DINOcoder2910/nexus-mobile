@@ -164,7 +164,11 @@ final class RecordingService: NSObject {
         let scoped = url.startAccessingSecurityScopedResource()
         defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         let named = Recordings.shared(fileName: url.lastPathComponent)
-        let started = (try? url.resourceValues(forKeys: [.creationDateKey]))?.creationDate ?? Date()
+        // when it was recorded: the sound's own date (Voice Memos and the Phone app write it in), else the file's. A file shared
+        // through the Share Sheet is a fresh copy, so its date is now: the sound's date is what lines it up with the same meeting
+        // recorded on the laptop (Recordings' join, nexus joined.rs)
+        let said = try? await AVURLAsset(url: url).load(.creationDate)?.load(.dateValue)
+        let started = said ?? (try? url.resourceValues(forKeys: [.creationDateKey]))?.creationDate ?? Date()
         let id = Recordings.newId()
         let name = Recordings.folderName(started: started, kind: named.kind, taken: { FileManager.default.fileExists(atPath: self.root.appendingPathComponent(Recordings.dir + "/" + $0).path) })
         let path = Recordings.dir + "/" + name

@@ -20,8 +20,10 @@ final class ShipControlTests: XCTestCase {
         let disk = try JSONValue.parse(#"{"format":"nexus-shipping/1","g14":{"mode":"cycle","high":85,"low":25},"duo":{"mode":"on","level":3}}"#)
         let a = ShipControl.set(disk, duoMode: "all", by: "iPad", now: now)
         XCTAssertEqual(a.g14Mode, "cycle"); XCTAssertEqual(a.high, 85); XCTAssertEqual(a.level, 3); XCTAssertEqual(a.duoAt, iso(0)); XCTAssertEqual(a.by, "iPad")
-        let b = ShipControl.set(ShipControl.json(a), level: 4, by: "iPad", now: now.addingTimeInterval(300))
-        XCTAssertEqual(b.duoAt, iso(0)); XCTAssertEqual(b.level, 4)
+        let b = ShipControl.set(ShipControl.json(a), level: 8, by: "iPad", now: now.addingTimeInterval(300))
+        XCTAssertEqual(b.duoAt, iso(0)); XCTAssertEqual(b.level, 8)
+        XCTAssertEqual(ShipControl.set(ShipControl.json(a), level: 9, by: "iPad").level, 3)
+        XCTAssertEqual(ShipControl.levels.map(\.name).first, "1 lane"); XCTAssertEqual(ShipControl.levels[6].what, "about 8.5 GB, for when you barely use it"); XCTAssertEqual(ShipControl.levels[3].what, "about 5 GB, low priority, fewer if memory runs short")
         XCTAssertEqual(ShipControl.read(ShipControl.json(b)), b)
         XCTAssertEqual(ShipControl.set(nil, g14Mode: "turbo", by: "iPad").g14Mode, "normal")
     }

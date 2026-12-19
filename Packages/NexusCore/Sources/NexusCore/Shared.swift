@@ -11,7 +11,11 @@ public enum Shared {
         case link(String)
         /// Words (the first line is the task's title, the rest its note).
         case text(String)
-        /// Nothing Nexus can keep (a video, an unknown file).
+        /// A sound or a film (a Voice Memos recording, the Phone app's call recording, a screen recording): it becomes a recording
+        /// in Recordings, written down and read by Claude like one made in Nexus (Dec 17: a shared voice memo was "Nothing Nexus
+        /// can keep").
+        case sound
+        /// Nothing Nexus can keep (an unknown file).
         case unknown
     }
 
@@ -19,6 +23,17 @@ public enum Shared {
     public static let defaultNotebook = "Shared"
 
     static let imageExts: Set<String> = ["jpg", "jpeg", "png", "heic", "heif", "gif", "tif", "tiff", "bmp", "webp"]
+    static let soundExts: Set<String> = ["m4a", "mp3", "wav", "aac", "caf", "aif", "aiff", "amr", "flac", "opus", "mp4", "mov", "m4v", "3gp"]
+    static let soundTypes: Set<String> = ["public.audio", "public.mp3", "public.mpeg-4", "public.movie", "public.video", "com.apple.quicktime-movie",
+                                          "public.mpeg-4-audio", "com.apple.m4a-audio", "com.apple.m4v-video", "com.microsoft.waveform-audio",
+                                          "public.aiff-audio", "public.aifc-audio", "com.apple.coreaudio-format", "public.aac-audio"]
+
+    /// A sound or a film, from its type or name alone (so a long recording isn't read into memory just to say what it is).
+    public static func isSound(typeId: String?, name: String) -> Bool {
+        let t = (typeId ?? "").lowercased()
+        return soundExts.contains((name as NSString).pathExtension.lowercased()) || soundTypes.contains(t) || t.hasSuffix("-audio")
+    }
+
     static let textExts: Set<String> = ["txt", "text", "md", "markdown", "url", "webloc", ""]
 
     /// What a shared file is, from its type identifier (`com.adobe.pdf`, `public.jpeg`, `public.url`…), its name, and its bytes.
@@ -26,6 +41,7 @@ public enum Shared {
         let t = (typeId ?? "").lowercased()
         let ext = (name as NSString).pathExtension.lowercased()
         if t == "com.adobe.pdf" || ext == "pdf" || data.starts(with: Array("%PDF".utf8)) { return .pdf }
+        if isSound(typeId: typeId, name: name) { return .sound }
         if t.hasPrefix("public.") && imageTypes.contains(t) || imageExts.contains(ext) { return .image }
         if let u = webloc(data) { return .link(u) }
         if t == "public.html" || ext == "html" || ext == "htm" || t == "com.apple.webarchive" {

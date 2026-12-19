@@ -129,7 +129,7 @@ final class SpanishChat: Identifiable {
             else { convo.append(ClaudeMessage(role: role, content: [.text(body)])) }
         }
         if convo.first?.role == "assistant" { convo.insert(.user(index), at: 0) }
-        let req = ClaudeRequest(model: model, system: SpanishMemory.tutorSystem(base: w.folder, model: model), messages: convo, maxTokens: 4096, sessionId: relay)
+        let req = ClaudeRequest(model: model, system: SpanishMemory.tutorSystem(base: w.folder, model: model, parts: UserDefaults.standard.object(forKey: "claude.parts") as? Bool ?? true), messages: convo, maxTokens: 4096, sessionId: relay)
         busy = true
         stream = ""
         let asked = messages.count

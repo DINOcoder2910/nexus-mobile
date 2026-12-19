@@ -46,7 +46,7 @@ struct SpanishChatBody: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     // not lazy: a chat is short, and a lazy stack scrolled to its end while rows grow kept relaying out on the iPhone
-                    VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 22) {
                         if chat.messages.isEmpty && !chat.busy {
                             Text("Ask anything, or say what to practise (\"quiz me on the preterite\", \"teach me the negative imperative\"). The tutor asks you to write and checks it with the checker.")
                                 .font(.nx(.callout)).foregroundStyle(.secondary)
@@ -80,8 +80,8 @@ struct SpanishChatBody: View {
             HStack {
                 Spacer(minLength: 40)
                 Text(m.text)
-                    .padding(.horizontal, 12).padding(.vertical, 8)
-                    .background(Theme.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 14))
+                    .padding(.horizontal, 14).padding(.vertical, 9)
+                    .background(Theme.accent.opacity(0.14), in: RoundedRectangle(cornerRadius: 16))
             }
         case "check":
             VStack(alignment: .leading, spacing: 6) {
@@ -92,13 +92,22 @@ struct SpanishChatBody: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
         default:
-            VStack(alignment: .leading, spacing: 10) {
-                if !m.text.isEmpty { Self.markdown(m.text) }
+            VStack(alignment: .leading, spacing: 12) {
+                Label("Tutor", systemImage: "sparkles").font(.nx(.caption, .semibold)).foregroundStyle(Theme.claude)
+                // the tutor's words as a page: its tables and headings drawn, its ```ui parts too (a choice pressed is sent as the
+                // answer, on its newest message only)
+                if !m.text.isEmpty { ClaudeReplyView(text: m.text, onChoose: choose(i), spacing: 12) }
                 ForEach(Array(m.cards.enumerated()), id: \.offset) { _, c in offer(c) }
                 if let q = m.check { checkCard(i, m, q) }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+    }
+
+    /// a choice the tutor offered sends it as his answer, only on its newest message and while it isn't answering
+    private func choose(_ i: Int) -> ((String) -> Void)? {
+        guard !chat.busy, chat.messages.lastIndex(where: { $0.role == "tutor" }) == i else { return nil }
+        return { t in chat.send(store, t) }
     }
 
     static func markdown(_ text: String) -> some View {
@@ -147,7 +156,7 @@ struct SpanishChatBody: View {
             if r.text.isEmpty {
                 HStack(spacing: 6) { ProgressView().controlSize(.small); Text("Thinking…").foregroundStyle(.secondary) }
             } else {
-                Self.markdown(r.text)
+                ClaudeReplyView(text: r.text, spacing: 12)
             }
         }
     }

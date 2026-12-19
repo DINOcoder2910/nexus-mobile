@@ -338,12 +338,15 @@ final class NexusStore {
     func setDue(_ t: NexusTask, _ day: String?) { perform { try $0.setDue(t, day, in: $1) } }
     func setKey(_ t: NexusTask, _ on: Bool) { perform { try $0.setKey(t, on, in: $1) } }
     func setSomeday(_ t: NexusTask, _ on: Bool) { perform { try $0.setSomeday(t, on, in: $1) } }
+    func setSometime(_ t: NexusTask, _ value: String?) { perform { try $0.setSometime(t, value, in: $1) } }
     func setTitle(_ t: NexusTask, _ title: String) { perform { try $0.setTitle(t, title, in: $1) } }
     func setEstimate(_ t: NexusTask, _ est: String?) { perform { try $0.setEstimate(t, est, in: $1) } }
     func setWaiting(_ t: NexusTask, on who: String?, since: String?) { perform { try $0.setWaiting(t, on: who, since: since, in: $1) } }
     func setRepeat(_ t: NexusTask, _ r: NexusCore.Repeat?) { perform { try $0.setRepeat(t, r, in: $1) } }
     func setTags(_ t: NexusTask, _ tags: [String]) { perform { try $0.setTags(t, tags, in: $1) } }
     func setNote(_ t: NexusTask, _ note: String?) { perform { try $0.setNote(t, note, in: $1) } }
+    /// The task's notes board (Boards/TaskNotesBoard.swift); here because `perform` is private to this file.
+    func setBoard(_ t: NexusTask, _ board: String?) { perform { try $0.setBoard(t, board, in: $1) } }
     /// Where it came from (`source: {url, label}`): the page shared into Nexus, as the laptop links a task to its mail or board.
     func setSource(_ t: NexusTask, url: String?, label: String?) { perform { try $0.setSource(t, url: url, label: label, in: $1) } }
     /// Deletes a task and everything under it (Undo on the bar puts it back): the task panel's Delete.
@@ -365,7 +368,7 @@ final class NexusStore {
         let file = parent?.file ?? self.workstream(workstream)?.tasksFile ?? "inbox.yaml"
         do {
             var (c, id) = try editor.add(title: title, to: file, parent: parent, due: due, plan: plan, key: key, est: est, in: snapshot, today: today)
-            if let x = extras, x.every != nil || x.waiting != nil || !x.tags.isEmpty {
+            if let x = extras, x.every != nil || x.waiting != nil || !x.tags.isEmpty || x.sometime != nil {
                 let s = DataFolder.load(folder)
                 if let t = s.tasks[id] {
                     do {
@@ -374,6 +377,7 @@ final class NexusStore {
                         }
                         if let w = x.waiting { c.after = try editor.setWaiting(t, on: w.on, since: w.since, in: s).after }
                         if !x.tags.isEmpty { c.after = try editor.setTags(t, x.tags, in: s).after }
+                        if let v = x.sometime { c.after = try editor.setSometime(t, v, in: s).after }
                     } catch {
                         problem = "Added, but couldn't write all of it: \(error)"
                     }
@@ -392,6 +396,26 @@ final class NexusStore {
             problem = "\(error)"
             return nil
         }
+    }
+
+    /// `add` for a task that came from somewhere else (a message's task card), one thing, one task (TaskPlace, Dec 17 2026): a task
+    /// he already has for it gets "Also from <from>" in its note instead of a second task; a step of a task he has (an essay prompt)
+    /// goes inside it with its day. Returns the task's id (the one made, or the one he had).
+    @discardableResult
+    func addPlaced(title: String, workstream: String?, due: String? = nil, from: String) -> String? {
+        let place = TaskPlace.find(title: title, due: due, subject: workstream, folder: folder)
+        if case .same(let id, let have) = place, let t = snapshot.tasks[id] {
+            if let n = TaskPlace.linkedNote(t.note, from: from, title: title, note: nil) {
+                perform { e, s in var c = try e.setNote(t, n, in: s); c.message = "Already a task: “\(have)”, noted there"; return c }
+            } else {
+                toast = Toast(message: "Already a task: “\(have)”")
+            }
+            return id
+        }
+        if case .under(let id, _) = place, let parent = snapshot.tasks[id] {
+            return add(title: title, workstream: parent.workstream, parent: parent, due: due)
+        }
+        return add(title: title, workstream: workstream, due: due)
     }
 
     /// What a text save that didn't write the file says to the editor: `kept` when the words are safe in a conflict copy.

@@ -24,6 +24,13 @@ final class WriteOnItTests: XCTestCase {
         XCTAssertEqual(WriteOnIt.notebooks(of: "chem", subjects), ["notebooks/Aa chem", "notebooks/Chem"])
     }
 
+    /// where a task's notes board is made (the laptop's tasks.rs task_board and its test a_task_gets_its_notes_board_once)
+    func testATasksNotesBoardGoesInTaskNotes() {
+        XCTAssertEqual(WriteOnIt.notesBoardDir(workstream: "chem", subjects), "notebooks/Aa chem/Task notes")
+        XCTAssertEqual(WriteOnIt.notesBoardDir(workstream: "maths", subjects), "notebooks/Maths/Task notes")
+        XCTAssertEqual(WriteOnIt.notesBoardDir(workstream: nil, subjects), "notebooks/Task notes")
+    }
+
     func testAPapersBoardInTheSubjectsNotebookUnderItsUnit() {
         // the first notebook filed under the subject, Papers › the unit folder under the sheets folder
         XCTAssertEqual(WriteOnIt.papersBoard("classes/chem/files/05 Reactivity 1/Redox — test, 40 mk/Redox.pdf", subjects),

@@ -38,6 +38,10 @@ final class BrowserModel {
         awake.removeAll { $0 == tab }
         DeviceLinkService.shared.shareTabs(openPages())
     }
+    /// how many tabs show a page of one of `sites` (a pin folder's, to close them at once)
+    static func openTabs(sites: Set<String>) -> Int {
+        byTab.values.filter { !$0.showStart && !$0.address.isEmpty && sites.contains(WebLists.site($0.address)) }.count
+    }
     /// every tab's page, for the laptop's "On your iPad" (pages, not start pages)
     static func openPages() -> [DeviceTab] {
         ([shared] + byTab.values).filter { !$0.showStart && !$0.address.isEmpty }.map { DeviceTab(url: $0.address, title: $0.title) }
@@ -114,6 +118,13 @@ final class BrowserModel {
             if !showStart { DispatchQueue.main.async { [weak self] in self?.open(u) } }
         }
         return w
+    }
+
+    /// a tab's page brought back after the app was closed (NavTabs.Kept): it loads when the tab is shown
+    func restore(_ url: URL) {
+        showStart = false
+        address = url.absoluteString
+        if webView == nil { resumeURL = url } else { open(url) }
     }
 
     func open(_ url: URL) {
@@ -206,6 +217,12 @@ struct BrowserPage: View {
     @State private var reading: ReaderDoc?
     /// the folders of pinned sites he opened (Dec 14 2026)
     @State private var openFolders: Set<String> = []
+    /// the pin folder a dragged folder is over
+    @State private var folderDrop: String?
+    /// (Dec 17 2026, the polish pass) a pin being renamed (its hold menu's Rename…), the name typed, and the space chip a pin is over
+    @State private var renaming: WebLists.Bookmark?
+    @State private var newName = ""
+    @State private var spaceDrop: String?
     /// browser round 9: the laptop's open tabs and pages sent here (devices/<slug>.device), read when the folder changes
     @State private var away = AwayTabs()
     @State private var allAway = false
@@ -219,6 +236,9 @@ struct BrowserPage: View {
     @State private var pdf: PdfOpen?
     /// the class's unit guides from his school Drive (the G14's drive.rs driveGuides through the hub), each opening here
     @State private var guides: [UnitGuide] = []
+    /// (Dec 17 2026, the laptop's Add to this page) the pieces he put on the start page: Nexus's (the class now or next,
+    /// today's tasks, deadlines) and the browser's (the laptop's tabs, Read later); kept on this device
+    @AppStorage("browser-start-pieces") private var piecesRaw = "laptop,later"
     @FocusState private var barFocused: Bool
 
     var body: some View {
@@ -231,11 +251,10 @@ struct BrowserPage: View {
                 BrowserWeb(web: model.web)
                 if model.video != nil && !model.showStart { videoPane }
                 if model.showStart {
+                    // (Dec 17 2026, his "speed beats polish": no fade, the start page is there at once, as on the laptop)
                     start.background(Color(uiColor: .systemGroupedBackground))
-                        .transition(.opacity)
                 }
             }
-            .animation(.easeOut(duration: 0.12), value: model.showStart)
         }
         .navigationTitle("Browser")
         .navigationBarTitleDisplayMode(.inline)
@@ -255,10 +274,17 @@ struct BrowserPage: View {
         .fullScreenCover(item: $reading) { d in
             let openIt: (() -> Void)? = d.kept == nil ? nil : { reading = nil; open(d.url) }
             let done: (() -> Void)? = d.kept.map { k -> () -> Void in { doneReading(k); reading = nil } }
-            ReaderView(doc: d, onOpen: openIt, onDone: done, onClose: { reading = nil })
+            let mark = lists.bookmarks.first { $0.url == d.url && $0.folder == WebLists.readLaterDir }
+            ReaderView(doc: d, onOpen: openIt, onDone: done, onClose: { reading = nil }, place: mark?.read,
+                       onPlace: mark == nil ? nil : { read, left in savePlace(d.url, read, left) })
         }
         .pdfPage($pdf)
         .task(id: "\(model.space ?? "")|\(store.snapshot.loadedAt)") { readTextbook() }
+        .alert("Rename the pin", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField("Name", text: $newName).accessibilityIdentifier("browser-pin-name")
+            Button("Cancel", role: .cancel) { renaming = nil }
+            Button("Rename") { renamePin() }.accessibilityIdentifier("browser-pin-rename-ok")
+        }
     }
 
     /// the space's coursebook chapters, read off the main thread
@@ -474,7 +500,20 @@ struct BrowserPage: View {
                 Task { store.toast = .init(message: await DeviceLinkService.shared.sendTab(url: url, title: title)) }
             } label: { Label("Send to your laptop", systemImage: "laptopcomputer.and.arrow.down") }
                 .accessibilityIdentifier("browser-send-laptop")
-            if let u = URL(string: model.address) {
+            // (Dec 16 2026, the laptop's Copy link and Copy as Markdown link) trackers taken off
+            if !model.address.isEmpty {
+                Button {
+                    UIPasteboard.general.string = WebLists.cleanURL(model.address)
+                    store.toast = .init(message: "Link copied, trackers taken off")
+                } label: { Label("Copy link", systemImage: "link") }
+                    .accessibilityIdentifier("browser-copy-link")
+                Button {
+                    UIPasteboard.general.string = WebLists.markdownLink(title: model.title, url: model.address)
+                    store.toast = .init(message: "Markdown link copied")
+                } label: { Label("Copy as Markdown link", systemImage: "text.badge.checkmark") }
+                    .accessibilityIdentifier("browser-copy-md")
+            }
+            if let u = URL(string: WebLists.cleanURL(model.address)) {
                 ShareLink(item: u) { Label("Share", systemImage: "square.and.arrow.up") }
                 Button { UIApplication.shared.open(u) } label: { Label("Open in Safari", systemImage: "safari") }
             }
@@ -585,20 +624,116 @@ struct BrowserPage: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("browser-go-anywhere")
                 spaceRow
+                // (Dec 17 2026) his day from Nexus, read from what the app already holds: no extra reads, nothing on a timer
+                if pieces.contains("next") { ClassCard(whereShown: "browser") }
+                if pieces.contains("tasks") { tasksPiece }
+                if pieces.contains("deadlines") { deadlinesPiece }
                 pinnedGrid
-                if !away.rows.filter({ !closing.contains($0.url) }).isEmpty { onLaptop }
-                if !lists.kept.isEmpty { readLater }
+                if pieces.contains("laptop"), !away.rows.filter({ !closing.contains($0.url) }).isEmpty { onLaptop }
+                if pieces.contains("later"), !lists.kept.isEmpty { readLater }
                 if !lists.bookmarks.isEmpty { bookmarkFolders }
                 if !lists.highlights.isEmpty { highlightList }
                 if lists.bookmarks.isEmpty && lists.kept.isEmpty {
                     Text("Bookmarks, the sites pinned to each class and pages kept to read later show here, the same as in the laptop's Nexus Browser.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
+                addMenu
             }
             .padding(16)
             .frame(maxWidth: 860, alignment: .leading)
             .frame(maxWidth: .infinity)
+            // (the class card reads the school day Today and Home keep; read once here when neither has yet)
+            .task(id: pieces.contains("next")) { if pieces.contains("next"), DayLibrary.shared.school == nil { await DayLibrary.shared.load(store) } }
         }
+        .background(wallBackground.ignoresSafeArea())
+    }
+
+    private struct Piece: Hashable { let id: String; let name: String; let nexus: Bool }
+    private static let pieceNames: [Piece] = [
+        Piece(id: "next", name: "Class now or next", nexus: true), Piece(id: "tasks", name: "Today's tasks", nexus: true),
+        Piece(id: "deadlines", name: "Deadlines coming up", nexus: true),
+        Piece(id: "laptop", name: "On your laptop", nexus: false), Piece(id: "later", name: "Read later", nexus: false),
+    ]
+    private var pieces: Set<String> { Set(piecesRaw.split(separator: ",").map(String.init)) }
+    private func setPiece(_ id: String, _ on: Bool) {
+        var l = pieces
+        if on { l.insert(id) } else { l.remove(id) }
+        piecesRaw = l.sorted().joined(separator: ",")
+    }
+
+    /// "Add to this page": each piece with a tick; the space's background is set in the laptop's Edit spaces (it syncs here)
+    private var addMenu: some View {
+        Menu {
+            Section("From Nexus") {
+                ForEach(Self.pieceNames.filter { $0.nexus }, id: \.id) { p in
+                    Toggle(p.name, isOn: Binding(get: { pieces.contains(p.id) }, set: { setPiece(p.id, $0) }))
+                }
+            }
+            Section("From the browser") {
+                ForEach(Self.pieceNames.filter { !$0.nexus }, id: \.id) { p in
+                    Toggle(p.name, isOn: Binding(get: { pieces.contains(p.id) }, set: { setPiece(p.id, $0) }))
+                }
+            }
+        } label: { Label("Add to this page", systemImage: "plus") }
+            .font(.subheadline)
+            .frame(maxWidth: .infinity)
+            .accessibilityIdentifier("browser-add-piece")
+    }
+
+    private func pieceHead(_ title: String, _ id: String) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title).font(.headline)
+            Spacer()
+            Button { setPiece(id, false) } label: { Image(systemName: "xmark").font(.caption) }
+                .buttonStyle(.plain).foregroundStyle(.secondary)
+                .accessibilityLabel("Take off this page")
+                .accessibilityIdentifier("browser-piece-off-" + id)
+        }
+    }
+
+    /// today's plan with the real task rows (tick, open, the menu), as Today shows them
+    private var tasksPiece: some View {
+        let left = store.planning.todayPlan.filter { !$0.done }
+        return VStack(alignment: .leading, spacing: 6) {
+            pieceHead("Today · \(left.count) left", "tasks")
+            if left.isEmpty { Text("Nothing left today.").font(.callout).foregroundStyle(.secondary) }
+            ForEach(left.prefix(5)) { t in TaskRow(task: t, day: store.today, compact: true) }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("browser-piece-tasks")
+    }
+
+    private var deadlinesPiece: some View {
+        let p = store.planning
+        let keys = p.keyDates.filter { ($0.due ?? "") >= p.today }
+        return VStack(alignment: .leading, spacing: 6) {
+            pieceHead("Deadlines coming up", "deadlines")
+            if keys.isEmpty { Text("No deadlines coming up.").font(.callout).foregroundStyle(.secondary) }
+            ForEach(keys.prefix(4)) { t in TaskRow(task: t, compact: true) }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("browser-piece-deadlines")
+    }
+
+    /// his settings for a space (icon, new tab background) from the laptop's Edit spaces
+    private func pref(_ id: String) -> WebLists.SpacePref? { lists.spacePrefs.first { $0.id == id } }
+
+    /// (Dec 16 2026) the space's new tab background, the laptop's web.css .wall-<id>: plain gradients drawn once, nothing to load
+    @ViewBuilder private var wallBackground: some View {
+        switch pref(model.space ?? "")?.wall ?? "" {
+        case "tint": LinearGradient(colors: [Color.accentColor.opacity(0.2), .clear, Color.accentColor.opacity(0.12)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        case "dusk": LinearGradient(colors: [hex(0xf59e0b).opacity(0.2), hex(0xec4899).opacity(0.16), hex(0x6366f1).opacity(0.18)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        case "sea": LinearGradient(colors: [hex(0x06b6d4).opacity(0.18), hex(0x3b82f6).opacity(0.16), hex(0x1e3a8a).opacity(0.14)], startPoint: .top, endPoint: .bottom)
+        case "forest": LinearGradient(colors: [hex(0x84cc16).opacity(0.14), hex(0x10b981).opacity(0.16), hex(0x065f46).opacity(0.16)], startPoint: .topLeading, endPoint: .bottomTrailing)
+        case "sand": LinearGradient(colors: [hex(0xfde68a).opacity(0.3), hex(0xf5d0a9).opacity(0.24), hex(0xd6b48a).opacity(0.18)], startPoint: .top, endPoint: .bottom)
+        default: Color.clear
+        }
+    }
+    private func hex(_ v: UInt32) -> Color {
+        let r: Double = Double((v >> 16) & 255) / 255
+        let g: Double = Double((v >> 8) & 255) / 255
+        let b: Double = Double(v & 255) / 255
+        return Color(red: r, green: g, blue: b)
     }
 
     private var spaceRow: some View {
@@ -609,12 +744,20 @@ struct BrowserPage: View {
                     Button { model.space = id } label: {
                         HStack(spacing: 6) {
                             if id == nowSpace { Circle().fill(Color.green).frame(width: 7, height: 7) }
+                            if let ic = pref(id)?.icon, !ic.isEmpty { Text(ic).font(.subheadline) }
                             Text(name(id)).font(.subheadline.weight(on ? .semibold : .regular))
                         }
                         .padding(.horizontal, 12).padding(.vertical, 7)
                         .background(on ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.1), in: Capsule())
                     }
                     .buttonStyle(.plain)
+                    // (Dec 17 2026, the laptop's pin dropped on a space's dot) a pinned site dragged onto another class's chip is pinned there
+                    .overlay(Capsule().stroke(Color.accentColor, lineWidth: spaceDrop == id ? 2 : 0))
+                    .dropDestination(for: String.self) { items, _ in
+                        guard !id.isEmpty, id != (model.space ?? ""), let u = items.compactMap(Self.draggedPin).first else { return false }
+                        movePin(u, to: id)
+                        return true
+                    } isTargeted: { on in spaceDrop = on ? id : (spaceDrop == id ? nil : spaceDrop) }
                     .accessibilityIdentifier("browser-space-" + (id.isEmpty ? "else" : id))
                     .accessibilityAddTraits(on ? .isSelected : [])
                 }
@@ -633,6 +776,12 @@ struct BrowserPage: View {
             HStack(alignment: .firstTextBaseline) {
                 Text((model.space ?? "").isEmpty ? "Sites" : "Pinned to \(name(model.space ?? ""))").font(.headline)
                     .accessibilityIdentifier("browser-start-page")
+                    // (Dec 17 2026) a pin folder dropped here comes out of the folder it was in, first among the pins
+                    .dropDestination(for: String.self) { items, _ in
+                        guard let f = items.compactMap(Self.draggedFolder).first, !(model.space ?? "").isEmpty else { return false }
+                        moveFolder(f, to: "", before: pinnedHere.first(where: { !Self.isIn($0, f) })?.url)
+                        return true
+                    }
                 Spacer()
                 // the class's coursebook, any chapter opening in Nexus's PDF viewer (the laptop's Textbook in a class space)
                 if !textbook.isEmpty {
@@ -672,29 +821,136 @@ struct BrowserPage: View {
                     }
                 }
                 ForEach(groups.folders) { f in
-                    DisclosureGroup(isExpanded: Binding(get: { openFolders.contains(f.name) }, set: { on in if on { openFolders.insert(f.name) } else { openFolders.remove(f.name) } })) {
-                        let paths = f.items.reduce(into: [String]()) { o, x in if !o.contains(x.path) { o.append(x.path) } }
-                        VStack(alignment: .leading, spacing: 8) {
-                            ForEach(paths, id: \.self) { p in
-                                if !p.isEmpty { HStack(spacing: 4) { Image(systemName: "folder"); Text(p) }.font(.caption).foregroundStyle(.secondary) }
-                                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
-                                    ForEach(f.items.filter { $0.path == p }.map(\.bookmark)) { b in pinTile(b) }
-                                }
-                            }
-                        }
-                        .padding(.top, 6)
-                    } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: "folder").foregroundStyle(.secondary)
-                            Text(f.name).font(.subheadline.weight(.semibold))
-                            Text("\(f.items.count)").font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
-                    .accessibilityElement(children: .contain)
-                    .accessibilityIdentifier("browser-pin-folder-\(f.name)")
+                    folderBlock(f, all: groups.folders)
                 }
             }
         }
+    }
+
+    /// a folder of pinned sites: its name (tap: open or fold), ⋯ with what it can do (the same in its hold menu), its sites when open.
+    /// (Dec 17 2026: a DisclosureGroup's label took no hold menu, so the head is drawn here; his "I can't drag around folders within
+    /// pin or move them out of pin": the name drags onto another folder, before it, or onto the heading, out of its folder)
+    private func folderBlock(_ f: WebLists.PinFolder, all: [WebLists.PinFolder]) -> some View {
+        let isOpen = openFolders.contains(f.name)
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 4) {
+                Button { if isOpen { openFolders.remove(f.name) } else { openFolders.insert(f.name) } } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: isOpen ? "chevron.down" : "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 14)
+                        Image(systemName: "folder").foregroundStyle(.secondary)
+                        Text(f.name).font(.subheadline.weight(.semibold))
+                        Text("\(f.items.count)").font(.caption).foregroundStyle(.secondary)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.vertical, 6)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("browser-pinf-head-\(f.name)")
+                Menu { folderMenu(f, all: all) } label: {
+                    Image(systemName: "ellipsis.circle").foregroundStyle(.secondary).frame(width: 32, height: 32).contentShape(Rectangle())
+                }
+                .accessibilityLabel("More for \(f.name)")
+                .accessibilityIdentifier("browser-pinf-menu-\(f.name)")
+            }
+            .background(folderDrop == f.name ? Color.accentColor.opacity(0.15) : .clear, in: RoundedRectangle(cornerRadius: 6))
+            .draggable(Self.folderDrag + f.name)
+            .dropDestination(for: String.self) { items, _ in
+                guard let from = items.compactMap(Self.draggedFolder).first, from != f.name else { return false }
+                moveFolder(from, to: "", before: firstOf(f.name))
+                return true
+            } isTargeted: { on in folderDrop = on ? f.name : (folderDrop == f.name ? nil : folderDrop) }
+            .contextMenu { folderMenu(f, all: all) }
+            if isOpen {
+                let paths = f.items.reduce(into: [String]()) { o, x in if !o.contains(x.path) { o.append(x.path) } }
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(paths, id: \.self) { p in
+                        if !p.isEmpty {
+                            let full = f.name + WebLists.folderSep + p
+                            HStack(spacing: 4) { Image(systemName: "folder"); Text(p) }.font(.caption).foregroundStyle(.secondary)
+                                .draggable(Self.folderDrag + full)
+                                .contextMenu {
+                                    Button { moveFolder(full, to: "", before: nil) } label: { Label("Take out of \(f.name)", systemImage: "folder.badge.minus") }
+                                }
+                                .accessibilityIdentifier("browser-pin-subfolder-\(full)")
+                        }
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
+                            ForEach(f.items.filter { $0.path == p }.map(\.bookmark)) { b in pinTile(b) }
+                        }
+                    }
+                }
+                .padding(.top, 6)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("browser-pin-folder-\(f.name)")
+    }
+
+    // MARK: pin folders moved, closed, unpinned (Dec 17 2026, the laptop's BrowserSide does the same by dragging)
+
+    static let folderDrag = "nexus-pinfolder:"
+    static func draggedFolder(_ s: String) -> String? { s.hasPrefix(folderDrag) ? String(s.dropFirst(folderDrag.count)) : nil }
+    static func isIn(_ b: WebLists.Bookmark, _ f: String) -> Bool { b.folder == f || b.folder.hasPrefix(f + WebLists.folderSep) }
+
+    @ViewBuilder
+    private func folderMenu(_ f: WebLists.PinFolder, all: [WebLists.PinFolder]) -> some View {
+        let sites = Set(pinnedHere.filter { Self.isIn($0, f.name) }.map { WebLists.site($0.url) })
+        let live = BrowserModel.openTabs(sites: sites)
+        if live > 0 {
+            Button(role: .destructive) { NotificationCenter.default.post(name: NavTabs.closeSites, object: nil, userInfo: ["sites": sites]) } label: {
+                Label("Close its \(live) open tab\(live == 1 ? "" : "s")", systemImage: "xmark")
+            }
+            .accessibilityIdentifier("browser-pinf-closetabs")
+        }
+        let i = all.firstIndex { $0.name == f.name } ?? 0
+        if i > 0 {
+            Button { moveFolder(f.name, to: "", before: firstOf(all[i - 1].name)) } label: { Label("Move up", systemImage: "arrow.up") }
+                .accessibilityIdentifier("browser-pinf-up")
+        }
+        if i + 1 < all.count {
+            Button { moveFolder(f.name, to: "", before: afterNext(i, all)) } label: { Label("Move down", systemImage: "arrow.down") }
+                .accessibilityIdentifier("browser-pinf-down")
+        }
+        if all.count > 1 {
+            Menu {
+                ForEach(all.filter { $0.name != f.name }) { o in
+                    Button(o.name) { moveFolder(f.name, to: o.name, before: nil) }
+                        .accessibilityIdentifier("browser-pinf-into-\(o.name)")
+                }
+            } label: { Label("Put inside…", systemImage: "folder.badge.plus") }
+            .accessibilityIdentifier("browser-pinf-inside")
+        }
+        Button(role: .destructive) { unpinFolder(f.name) } label: { Label("Take off the pins", systemImage: "pin.slash") }
+            .accessibilityIdentifier("browser-pinf-unpin")
+    }
+
+    /// where a folder moved down one goes: before the folder after the next (the end when there is none)
+    private func afterNext(_ i: Int, _ all: [WebLists.PinFolder]) -> String? {
+        let k: Int = i + 2
+        return k < all.count ? firstOf(all[k].name) : nil
+    }
+
+    /// the first of this space's pins in folder `f` (the bookmarks file's order)
+    private func firstOf(_ f: String) -> String? { pinnedHere.first(where: { Self.isIn($0, f) })?.url }
+
+    private func moveFolder(_ f: String, to: String, before: String?) {
+        let sp = model.space ?? ""
+        guard !sp.isEmpty else { return }
+        let items = WebLists.movedFolder(lists.bookmarks, subject: sp, folder: f, to: to, before: before)
+        guard items != lists.bookmarks else { return }
+        let name = f.components(separatedBy: WebLists.folderSep).last ?? f
+        saveBookmarks(items, to.isEmpty ? "Moved \(name)" : "Moved \(name) into \(to)")
+        if !to.isEmpty { openFolders.insert(to.components(separatedBy: WebLists.folderSep)[0]) }
+    }
+
+    /// the folder's sites off the pins (they stay bookmarks, in their folder); Undo pins them back
+    private func unpinFolder(_ f: String) {
+        let sp = model.space ?? ""
+        guard !sp.isEmpty else { return }
+        let was = lists.bookmarks
+        saveBookmarks(WebLists.unpinnedFolder(was, subject: sp, folder: f), "\(f) taken off the pins")
+        guard store.snapshot.readOnlyReason == nil else { return }
+        store.toast?.action = NexusStore.ToastAction(label: "Undo", testId: "toast-undo-action") { saveBookmarks(was, "Pinned again") }
     }
 
     private func pinTile(_ b: WebLists.Bookmark) -> some View {
@@ -714,6 +970,62 @@ struct BrowserPage: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .draggable(Self.pinDrag + b.url)
+        // (Dec 16 2026, the laptop's × on a pin with no tab open) hold a pinned site to take it off the pins; Undo puts it back.
+        // (Dec 17 2026, the polish pass: the laptop pin's right-click) also Copy link, Rename… and Move to another class's space
+        .contextMenu {
+            Button { open(b.url) } label: { Label("Open", systemImage: "globe") }
+            Button { UIPasteboard.general.string = WebLists.cleanURL(b.url); store.toast = .init(message: "Link copied") } label: { Label("Copy link", systemImage: "link") }
+                .accessibilityIdentifier("browser-pin-copy")
+            Button { newName = b.name; renaming = b } label: { Label("Rename…", systemImage: "pencil") }
+                .accessibilityIdentifier("browser-pin-rename")
+            let others = spaces.filter { !$0.isEmpty && $0 != (model.space ?? "") && $0 != b.subject }
+            if !others.isEmpty && !b.subject.isEmpty {
+                Menu {
+                    ForEach(others, id: \.self) { sp in Button(name(sp)) { movePin(b.url, to: sp) } }
+                } label: { Label("Move to", systemImage: "arrow.right.square") }
+            }
+            Divider()
+            Button(role: .destructive) { unpinTile(b) } label: { Label("Take off the pins", systemImage: "pin.slash") }
+        }
+    }
+
+    static let pinDrag = "nexus-pin:"
+    static func draggedPin(_ s: String) -> String? { s.hasPrefix(pinDrag) ? String(s.dropFirst(pinDrag.count)) : nil }
+
+    /// a pin to another class's space (dropped on its chip, or its hold menu's Move to); Undo puts it back
+    private func movePin(_ url: String, to sp: String) {
+        let was = lists.bookmarks
+        guard let b = was.first(where: { $0.url == url }) else { return }
+        saveBookmarks(WebLists.pinned(was, url: url, title: b.title, subject: sp, now: nowMs), "Pinned to \(name(sp)) now")
+        guard store.snapshot.readOnlyReason == nil else { return }
+        store.toast?.action = NexusStore.ToastAction(label: "Undo", testId: "toast-undo-action") { saveBookmarks(was, "Back where it was") }
+    }
+
+    private func renamePin() {
+        guard let b = renaming else { return }
+        renaming = nil
+        let items = WebLists.renamed(lists.bookmarks, url: b.url, title: newName)
+        if items != lists.bookmarks { saveBookmarks(items, "Renamed") }
+    }
+
+    /// his place in a Read later page, on its bookmark line (quietly: no toast for a place)
+    private func savePlace(_ url: String, _ read: Double, _ left: Int) {
+        guard store.snapshot.readOnlyReason == nil else { return }
+        let items = WebLists.placed(lists.bookmarks, url: url, read: read, left: left)
+        guard items != lists.bookmarks else { return }
+        do {
+            try FolderAccess.write(store.folder.appendingPathComponent(WebLists.bookmarksFile), WebLists.bookmarksText(items))
+            store.didWrite(touched: [WebLists.bookmarksFile])
+            lists.bookmarks = items
+        } catch {}
+    }
+
+    private func unpinTile(_ b: WebLists.Bookmark) {
+        let was = lists.bookmarks
+        saveBookmarks(WebLists.pinned(was, url: b.url, title: b.name, subject: "", now: nowMs), "Taken off the pins")
+        guard store.snapshot.readOnlyReason == nil else { return }
+        store.toast?.action = NexusStore.ToastAction(label: "Undo", testId: "toast-undo-action") { saveBookmarks(was, "Pinned again") }
     }
 
     /// "On your laptop" (browser round 9, the laptop shows the same as "On your iPad"): a page it sent here first, then the
@@ -746,7 +1058,7 @@ struct BrowserPage: View {
                 Button { reading = ReaderDoc(title: k.title, url: k.url, text: k.text, kept: k) } label: {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(k.title.isEmpty ? WebLists.site(k.url) : k.title).font(.subheadline).lineLimit(1)
-                        Text("\(WebLists.site(k.url)) · \(minutes(k.text)) min read")
+                        Text("\(WebLists.site(k.url)) · \(lists.bookmarks.first { $0.url == k.url }?.placeWords ?? "\(minutes(k.text)) min read")")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)

@@ -93,7 +93,7 @@ extension NexusStore {
         openWritten(rel)
     }
 
-    private func openWritten(_ rel: String) {
+    func openWritten(_ rel: String) {
         // from the task panel: the panel goes first, then the board opens
         if openTaskId != nil {
             openTaskId = nil

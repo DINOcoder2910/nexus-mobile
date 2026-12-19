@@ -361,6 +361,14 @@ final class SpanishTests: XCTestCase {
         XCTAssertTrue(idx.hasPrefix("<memory>") && idx.hasSuffix("</memory>"))
         let sys = SpanishMemory.tutorSystem(base: "Spanish", model: "sonnet")
         XCTAssertTrue(sys.contains("Explanations are in English") && sys.contains("```check") && sys.contains("Spanish/study/spanish/profile.md") && sys.contains("from scratch"))
+        // how its message is shown: tables, and Claude's parts unless they are turned off (Dec 16 2026)
+        XCTAssertTrue(sys.contains("markdown tables") && sys.contains("Choices(options)"))
+        XCTAssertFalse(SpanishMemory.tutorSystem(base: "Spanish", model: "sonnet", parts: false).contains("```ui"))
+        // every part it names is one the app draws, with the library's arguments
+        for (name, args) in [("Table", ["columns", "rows"]), ("Choices", ["options"]), ("Progress", ["label", "value", "max"]), ("Stat", ["label", "value", "note?"])] {
+            XCTAssertEqual(ClaudeParts.library[name], args, name)
+            XCTAssertTrue(SpanishMemory.tutorParts.contains("\(name)(\(args.joined(separator: ", ")))"), name)
+        }
     }
 
     /// Set up Spanish study is offered only where the workstream's name or folder says Spanish, never in Chemistry.

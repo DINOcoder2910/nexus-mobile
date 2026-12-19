@@ -274,7 +274,9 @@ extension HabitsPadTests {
         words.typeText("Redox past paper\n")
         let stop = app.buttons["time-stop"].firstMatch
         XCTAssertTrue(stop.waitForExistence(timeout: 8), "Start studying didn't start a timer")
-        XCTAssertTrue(app.staticTexts["Redox past paper"].firstMatch.waitForExistence(timeout: 5), "the running timer isn't the words typed")
+        // (the Study row under the timer, 443c25b, can fold the words into a longer label: any element that holds them stands for the timer)
+        let said = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@ OR value CONTAINS[c] %@", "Redox past paper", "Redox past paper")).firstMatch
+        XCTAssertTrue(said.waitForExistence(timeout: 8), "the running timer isn't the words typed")
         XCTAssertFalse(app.staticTexts["not in the folder any more"].exists, "study time reads as a task that is gone")
         shot("time-study-running")
         stop.tap()

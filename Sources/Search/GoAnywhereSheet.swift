@@ -46,11 +46,22 @@ struct GoAnywhereSheet: View {
     /// the flashcards that say the words (the laptop's Lens and Alt+Space: backend `lens`), for `insideFor`
     @State private var cards: [LensCard] = []
     @State private var insideFor = ""
+    /// what is linked to the hub the words name, in the time range they name (the laptop's Ctrl K "Linked to …", Dec 14)
+    @State private var linked: Linked?
+    @State private var linkedFor = ""
     @State private var mailFor = ""
+    /// Capture's place prefix ("columbia P1 idea …"): the laptop's `captureAim`, read by the shared backend for the line in the box
+    @State private var aim: AimRead?
+    @State private var aimFor = ""
     @FocusState private var focused: Bool
     /// the Claude chip in Capture and Tasks (nil: none): what Claude should do with what the line makes
     @State private var claudeAsk: String?
     @FocusState private var askFocused: Bool
+    /// the line goes on after the chip (his Dec 16 picture, "write stuff before and after"): its words are the line's too
+    @State private var claudeAfter = ""
+    @FocusState private var afterFocused: Bool
+    /// the whole line: before the chip, then after it
+    private var line: String { claudeAsk != nil && !claudeAfter.isEmpty ? query + " " + claudeAfter : query }
     /// What was opened from here lately, newest first ("id|id"): shown before anything is typed.
     @AppStorage("goAnywhereRecent") private var recentRaw = ""
     /// the types switched off in Show (NexusCore SearchTypes, the laptop's Ctrl K Show strip), kept on this device
@@ -84,6 +95,8 @@ struct GoAnywhereSheet: View {
         case addIdea(String)
         /// the Claude chip's words with no line: to Claude alone
         case claudeDo(String)
+        /// keep the line in the Brain at the place its first words name (the laptop's `captureAimFile`)
+        case fileAim(String)
         case tick(String)
         case startTimer(String, Int?, String?)
         case startTaskTimer(String, Int?)
@@ -101,6 +114,8 @@ struct GoAnywhereSheet: View {
         let act: Act
         /// other words the box finds it by, not shown ("ship queue" for Roadmap)
         var also: String? = nil
+        /// a picture found by what is in it: its data-folder path, shown small in place of the icon
+        var pic: String? = nil
     }
 
     var body: some View {
@@ -110,6 +125,7 @@ struct GoAnywhereSheet: View {
             if let l = litLine { l }
             if showTypes { typeStrip }
             Divider()
+            HStack(spacing: 0) {
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 2) {
@@ -133,10 +149,18 @@ struct GoAnywhereSheet: View {
                     if now < shown.count { proxy.scrollTo(shown[now].id) }
                 }
             }
+            // the iPad: the row the arrows are on, read beside the list (GoPreview; the laptop's Search side column, Dec 16 2026)
+            if !Device.isPhone {
+                Divider()
+                GoPreview(item: hi < shown.count ? shown[hi] : nil, query: query, open: { run($0) })
+                    .frame(width: 340)
+            }
+            }
             if !Device.isPhone { footer }
         }
         .background(Kit.paper)
         .presentationDetents([.large])
+        .goWideOnPad()
         .presentationDragIndicator(Device.isPhone ? .visible : .hidden)
         .onAppear {
             focused = true
@@ -164,6 +188,8 @@ struct GoAnywhereSheet: View {
         }
         .task(id: query) { await searchMail() }
         .task(id: "in:" + query) { await searchInside() }
+        .task(id: "aim:" + query) { await readAim() }
+        .task(id: "lk:" + query) { await searchLinked() }
         .onChange(of: query) { _, _ in hi = 0 }
     }
 
@@ -191,7 +217,7 @@ struct GoAnywhereSheet: View {
             TextField(feature?.hint ?? "Go anywhere, capture, or ask Claude", text: $query)
                 .font(.nx(.title3))
                 // (beside the Claude field: the line keeps room for its words, the two fields share the rest)
-                .frame(minWidth: claudeAsk != nil ? 170 : nil)
+                .frame(minWidth: claudeAsk != nil ? 120 : nil)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .submitLabel(.go)
@@ -215,39 +241,58 @@ struct GoAnywhereSheet: View {
                 }
                 .onKeyPress(.delete) {
                     guard feature != nil, query.isEmpty else { return .ignored }
-                    if claudeAsk != nil { claudeAsk = nil } else { leaveFeature() }
+                    if claudeAsk != nil { dropAsk() } else { leaveFeature() }
                     return .handled
                 }
                 .accessibilityIdentifier("go-field")
             if claudeAsk != nil {
-                Button { claudeAsk = nil; focused = true } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "sparkles").font(.nx(.caption))
-                        Text("Claude").font(.nx(.subheadline)).fontWeight(.semibold)
+                // the chip in the line, its words typed inside it (a tap on its name takes it off)
+                HStack(spacing: 6) {
+                    Button { dropAsk(); focused = true } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "sparkles").font(.nx(.caption))
+                            Text("Claude").font(.nx(.subheadline)).fontWeight(.semibold)
+                        }
+                        .foregroundStyle(Theme.accent)
                     }
-                    .foregroundStyle(Theme.accent)
-                    .padding(.horizontal, 10).padding(.vertical, 4)
-                    .background(Kit.accentWash, in: Capsule())
+                    .buttonStyle(.plain)
+                    .fixedSize()
+                    .accessibilityLabel("Remove Claude")
+                    .accessibilityIdentifier("go-claude-chip")
+                    TextField("What Claude should do", text: Binding(get: { claudeAsk ?? "" }, set: { if claudeAsk != nil { claudeAsk = $0 } }))
+                        .font(.nx(.body))
+                        .frame(minWidth: 110)
+                        .autocorrectionDisabled()
+                        .submitLabel(.go)
+                        .focused($askFocused)
+                        .onSubmit { if hi < shown.count { run(shown[hi]) } }
+                        .onKeyPress(.delete) {
+                            guard (claudeAsk ?? "").isEmpty else { return .ignored }
+                            dropAsk(); focused = true
+                            return .handled
+                        }
+                        .onKeyPress(.tab) { afterFocused = true; return .handled }
+                        .accessibilityIdentifier("go-claude-field")
                 }
-                .buttonStyle(.plain)
-                .fixedSize()
+                .padding(.leading, 10).padding(.trailing, 12).padding(.vertical, 5)
+                .background(Kit.accentWash, in: Capsule())
                 .layoutPriority(1)
-                .accessibilityLabel("Remove Claude")
-                .accessibilityIdentifier("go-claude-chip")
-                TextField("What Claude should do with it", text: Binding(get: { claudeAsk ?? "" }, set: { if claudeAsk != nil { claudeAsk = $0 } }))
+                // the line goes on after the chip
+                TextField("", text: $claudeAfter)
                     .font(.nx(.title3))
-                    .frame(minWidth: 140)
+                    .frame(minWidth: 80)
+                    .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .submitLabel(.go)
-                    .focused($askFocused)
+                    .focused($afterFocused)
                     .onSubmit { if hi < shown.count { run(shown[hi]) } }
                     .onKeyPress(.delete) {
-                        guard (claudeAsk ?? "").isEmpty else { return .ignored }
-                        claudeAsk = nil; focused = true
+                        guard claudeAfter.isEmpty else { return .ignored }
+                        askFocused = true
                         return .handled
                     }
                     .onKeyPress(.tab) { focused = true; return .handled }
-                    .accessibilityIdentifier("go-claude-field")
+                    .accessibilityIdentifier("go-claude-after")
             }
             if claudeTab {
                 Button(action: openAsk) {
@@ -386,6 +431,8 @@ struct GoAnywhereSheet: View {
                 Group {
                     if let dot = it.dot {
                         Circle().fill(dot).frame(width: 10, height: 10)
+                    } else if let pic = it.pic {
+                        FoundPicture(path: pic, root: store.folder)
                     } else {
                         Image(systemName: it.icon ?? "circle").font(.nx(.body)).foregroundStyle(lit ? Kit.ink : Kit.muted)
                     }
@@ -412,6 +459,7 @@ struct GoAnywhereSheet: View {
     }
 
     private func testId(_ it: Item) -> String {
+        if it.id.hasPrefix("lk:") { return "go-linked" }
         switch it.act {
         case .day: return "go-day"
         case .capture: return "go-capture"
@@ -433,6 +481,7 @@ struct GoAnywhereSheet: View {
         case .addTask: return "go-fx-task"
         case .addIdea: return "go-fx-idea"
         case .claudeDo: return "go-fx-claude"
+        case .fileAim: return "go-fx-aim"
         case .tick: return "go-fx-tick"
         case .startTimer, .startTaskTimer: return "go-fx-start"
         case .stopTimer: return "go-fx-stop"
@@ -512,6 +561,7 @@ struct GoAnywhereSheet: View {
         place("time", "Time", "timer", .time, sub: "tracked time")
         if s.isDataFolder { place("habits", "Habits", "leaf", .habits, sub: "streaks and goals, sleep beside study") }
         if s.isDataFolder { place("printer", "3D printer", "printer", .printer, sub: "live, its camera, the print archive") }
+        if s.isDataFolder { place("second", "Second screen", "rectangle.on.rectangle", .second, sub: "the day or the timer on this device, propped beside the laptop", also: "other screen monitor beside") }
         if s.isDataFolder { place("history", "History", "clock.arrow.circlepath", .history, sub: "what you, Claude and Nexus updates changed, with Undo; What Claude did, Actions") }
         if s.isDataFolder { place("money", "Money", "indianrupeesign.circle", .money, sub: "what to do now, every money stream") }
         if s.isDataFolder { place("library", "Research library", "bookmark", .library, sub: "papers and sources for an IA, the EE or a paper, cited in APA, MLA or BibTeX") }
@@ -572,7 +622,7 @@ struct GoAnywhereSheet: View {
     /// What shows: with nothing typed, what was opened lately and then every place and subject; with words, the laptop's order:
     /// the day, the best places and subjects, notebooks and boards, tasks, the guide, then Capture, Ask and Search boards.
     private var items: [Item] {
-        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let q = (feature != nil ? line : query).trimmingCharacters(in: .whitespacesAndNewlines)
         if let f = feature { return featureItems(f, q) }
         let all = everything
         if q.isEmpty {
@@ -605,7 +655,14 @@ struct GoAnywhereSheet: View {
             out.append(Item(id: "d:" + iso, title: "\(GoAnywhere.dayTitle(iso, today: store.today)) in the Calendar", sub: "opens the Calendar on that day",
                             icon: "calendar", head: "Day", act: .day(iso)))
         }
+        // a time range read in the words puts what is linked first (nothing else answers "last week"); a hub with words after the places
+        let lk: [Item] = linkedFor == q ? (linked?.rows ?? []) : []
+        // (a bare day, "today", is a range too, but its place and its Calendar day come first: nine linked rows above Today hid it)
+        let bareDay: Bool = GoAnywhere.day(q, today: store.today) != nil || q.trimmingCharacters(in: .whitespaces).lowercased() == "today" // (GoAnywhere.day has no "today": the pattern is the laptop's DAYISH)
+        let lkFirst = linkedFor == q && linked?.ranged == true && !bareDay
+        if lkFirst { out.append(contentsOf: lk) }
         out.append(contentsOf: GoAnywhere.best(all, q, limit: 24) { it in it.also.map { "\(it.title) \($0)" } ?? it.title })
+        if !lkFirst { out.append(contentsOf: lk) }
         let found = NotebookFind.search(q, in: boards, recent: RecentBoards.list(store.folder), limit: 8)
         for (k, e) in found.enumerated() {
             let board = e.kind == .board
@@ -645,7 +702,7 @@ struct GoAnywhereSheet: View {
         let shownIds = Set(out.map(\.id))
         let more: [Inside] = (insideFor == q ? inside : []).filter { !shownIds.contains($0.shownId) }
         for (k, f) in more.prefix(6).enumerated() {
-            out.append(Item(id: "in:" + f.kind + ":" + f.key, title: f.title, sub: f.sub, icon: f.icon, head: k == 0 ? "Found inside" : nil, act: f.act))
+            out.append(Item(id: "in:" + f.kind + ":" + f.key, title: f.title, sub: f.sub, icon: f.icon, head: k == 0 ? "Found inside" : nil, act: f.act, pic: f.picture?.file))
         }
         for (k, c) in (insideFor == q ? cards : []).enumerated() {
             out.append(Item(id: "fc:" + c.id, title: c.front, sub: c.sub, icon: "rectangle.on.rectangle.angled", dot: store.color(workstream: c.subjectId),
@@ -738,6 +795,8 @@ struct GoAnywhereSheet: View {
         let title: String
         let sub: String
         let at: String?
+        /// a picture found by what is in it (Dec 17 2026): the row shows it, small, and opens what it belongs to
+        var picture: PictureFound? = nil
 
         /// The id this thing has when it is found by its name (so it shows once).
         var shownId: String {
@@ -756,16 +815,51 @@ struct GoAnywhereSheet: View {
             case "board": return "scribble.variable"
             case "recording": return "waveform"
             case "idea": return "lightbulb"
+            case "picture": return "photo"
             default: return "doc.text"
             }
         }
         var act: Act {
+            if let p = picture {
+                switch p.opens {
+                case .file(let f): return .file(f)
+                case .board(let b): return .board(b)
+                case .recording(let r, let at): return .recording(r, at)
+                }
+            }
             switch kind {
             case "task": return .task(key)
             case "board": return .board(key)
             case "recording": return .recording(key, at.flatMap(Double.init))
             case "idea": return .idea(ideaId)
             default: return .file(key)
+            }
+        }
+
+        /// The G14's answer (hub /v1/search): only what its meaning found (the words' half is the backend's own search), keyed as
+        /// the laptop keys them (meaning.rs: a task by its id, an idea by file#id, the rest by path).
+        static func meant(_ v: JSONValue) -> [Inside] {
+            var out: [Inside] = []
+            for x in v["results"]?.array ?? [] {
+                let found: [JSONValue] = x["found"]?.array ?? []
+                guard found.contains(where: { $0.string == "meaning" }), let path = x["path"]?.string, !path.contains("..") else { continue }
+                let kind: String = x["kind"]?.string ?? "note"
+                let anchor: String = x["anchor"]?.string ?? ""
+                let key: String = kind == "task" ? anchor : (kind == "idea" ? path + "#" + anchor : path)
+                if key.isEmpty { continue }
+                var parts: [String] = []
+                if let place = x["place"]?.string, !place.isEmpty { parts.append(place) }
+                parts.append("by meaning")
+                out.append(Inside(kind: kind == "pdf" ? "file" : kind, key: key, title: x["title"]?.string ?? key, sub: parts.joined(separator: " · "), at: nil))
+            }
+            return out
+        }
+
+        /// The pictures in the G14's answer, each with the class it was taken in or where it is in its recording.
+        static func pictures(_ v: JSONValue) -> [Inside] {
+            PictureFound.read(v).map { p in
+                let sub = [p.line, p.place].filter { !$0.isEmpty }.joined(separator: " · ")
+                return Inside(kind: "picture", key: p.file, title: p.title, sub: sub, at: nil, picture: p)
             }
         }
 
@@ -785,6 +879,96 @@ struct GoAnywhereSheet: View {
             }
             return out
         }
+    }
+
+    /// The backend's `searchLinked` (nexus desktop/backend linkfind.rs, Dec 14 2026, Roadmap iotf2pqg): the hub the words name
+    /// ("econ", "Mr Lopez") and the time range ("last week", "since Dec 1"), and what is linked to it then, newest first. Shown for
+    /// a range, or a hub with more words ("econ decisions"); a subject's name alone stays its place.
+    struct Linked {
+        var rows: [Item]
+        var ranged: Bool
+
+        static func read(_ v: JSONValue, today: String) -> Linked? {
+            let hub: String? = v["hub"]?["title"]?.string
+            let when: String? = v["when"]?["label"]?.string
+            let words: Int = (v["words"]?.array?.count ?? 0) + (v["kinds"]?.array?.count ?? 0)
+            let items: [JSONValue] = v["items"]?.array ?? []
+            guard !items.isEmpty, when != nil || (hub != nil && words > 0) else { return nil }
+            let total: Int = Int(v["total"]?.number ?? Double(items.count))
+            var head: String
+            switch (hub, when) {
+            case let (h?, w?): head = "Linked to \(h) · \(w)"
+            case let (h?, nil): head = "Linked to \(h)"
+            case let (nil, w?): head = w.prefix(1).uppercased() + w.dropFirst()
+            default: head = ""
+            }
+            if total > items.count { head += " · \(items.count) of \(total)" }
+            let said: [String: String] = ["decided": "Decided", "done": "Done", "recorded": "Recorded", "kept": "Kept", "noted": "Noted", "added": "Added",
+                                          "changed": "Changed", "linked": "Linked", "due": "Due", "planned": "Planned"]
+            var rows: [Item] = []
+            for (k, x) in items.enumerated() {
+                guard let key = x["key"]?.string, let kind = x["kind"]?.string else { continue }
+                let day: String = x["day"]?.string ?? ""
+                let what: String = x["what"]?.string ?? ""
+                var parts: [String] = ["\(said[what] ?? what) \(GoAnywhere.dayTitle(day, today: today))"]
+                if let s = x["subject"]?["name"]?.string, s != hub { parts.append(s) }
+                if let via = x["via"]?.string, kind != "decision", kind != "log", via != "part of", !via.isEmpty { parts.append(via) }
+                rows.append(Item(id: "lk:" + key, title: x["title"]?.string ?? key, sub: parts.joined(separator: " · "), icon: icon(kind),
+                                 head: k == 0 ? head : nil, act: act(kind: kind, key: key, open: x["open"])))
+            }
+            return Linked(rows: rows, ranged: when != nil)
+        }
+
+        static func icon(_ kind: String) -> String {
+            switch kind {
+            case "decision": return "checkmark.seal"
+            case "log": return "clock.arrow.circlepath"
+            case "task", "exam": return "circle"
+            case "board": return "scribble.variable"
+            case "recording": return "waveform"
+            case "idea": return "lightbulb"
+            case "pdf": return "doc.richtext"
+            case "lesson": return "graduationcap"
+            case "brain": return "sparkles"
+            case "mail": return "envelope"
+            default: return "doc.text"
+            }
+        }
+
+        /// where a row opens: the thing itself, a decision its subject's page, a Brain log line the Brain
+        static func act(kind: String, key: String, open: JSONValue?) -> Act {
+            let path: String = open?["path"]?.string ?? ""
+            let id: String = open?["id"]?.string ?? ""
+            switch open?["kind"]?.string ?? "" {
+            case "task": return .task(id)
+            case "board": return .board(path)
+            case "recording": return .recording(path, nil)
+            case "idea": return .idea(id)
+            case "mail": return .mail(id.replacingOccurrences(of: "gmail/", with: ""))
+            case "subject": return .screen(.subject(id))
+            case "brain": return .screen(.ideas)
+            case "lesson":
+                let parts = key.components(separatedBy: "/")
+                if parts.count > 1, parts[0] == "file:classes", !id.isEmpty { return .screen(.learn(parts[1], id)) }
+                return .file(path)
+            default: return path.isEmpty ? .screen(.ideas) : .file(path)
+            }
+        }
+    }
+
+    private func searchLinked() async {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard q.count >= 4, GoAnywhere.verb(q).verb == .none else { return }
+        try? await Task.sleep(for: .milliseconds(250))
+        if Task.isCancelled { return }
+        let root = store.folder
+        let today = store.today
+        let v: JSONValue? = await Task.detached(priority: .userInitiated) {
+            try? SharedBackend.shared.call("searchLinked", [("q", .string(q)), ("limit", .number(8))], folder: root)
+        }.value
+        if Task.isCancelled { return }
+        linked = v.flatMap { Linked.read($0, today: today) }
+        linkedFor = q
     }
 
     /// The words inside notes, boards, recordings, ideas and tasks, as the laptop's Ctrl K finds them (its `search`, without PDFs).
@@ -808,6 +992,23 @@ struct GoAnywhereSheet: View {
         inside = found
         cards = said
         insideFor = q
+        // then what only its meaning finds, asked of the G14 through the hub (Dec 16 2026, as the laptop's Ctrl K): a question in
+        // his own words that no note holds every word of. With no hub or the G14 away nothing more shows: words only.
+        let meant: [Inside] = await meaning(q)
+        if Task.isCancelled || insideFor != q || meant.isEmpty { return }
+        let have = Set(found.map { $0.kind + ":" + $0.key })
+        let fresh = meant.filter { !have.contains($0.kind + ":" + $0.key) }
+        // up to 3 things that mean it, then up to 2 pictures (so pictures never push the notes out, nor the other way)
+        let extra: [Inside] = Array(fresh.filter { $0.picture == nil }.prefix(3)) + Array(fresh.filter { $0.picture != nil }.prefix(2))
+        inside = found + extra
+    }
+
+    /// The G14's search by meaning (hub /v1/search, nexus-search): only what its meaning found, each row saying "by meaning",
+    /// and the pictures found by what is in them (unless Pictures is switched off in Show)
+    private func meaning(_ q: String) async -> [Inside] {
+        let pictures = !SearchTypes.off(offRaw).contains("picture")
+        guard let v = await MeaningSearch.ask(q, pictures: pictures) else { return [] }
+        return Inside.meant(v) + (pictures ? Inside.pictures(v) : [])
     }
 
     // MARK: files
@@ -911,6 +1112,7 @@ struct GoAnywhereSheet: View {
         // the Claude chip's words (Capture and Tasks), taken before the sheet closes
         let asked: String? = parses ? claudeAsk.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 } : nil
         claudeAsk = nil
+        claudeAfter = ""
         if it.id == "p:whats-new" { WhatsNew.shared.pending = true }
         dismiss()
         switch act {
@@ -959,6 +1161,7 @@ struct GoAnywhereSheet: View {
         case .addTask(let line):
             let made: String? = addTask(line)
             if let a = asked { handToClaude(a, made: made) }
+        case .fileAim(let line): fileAim(line)
         case .addIdea(let text):
             let said = Ideas.captureKind(text, hasFacts: false)
             let words: String = said.kind == "idea" ? said.text : text
@@ -978,6 +1181,7 @@ struct GoAnywhereSheet: View {
     private func enter(_ f: GoAnywhere.Feature) {
         feature = f
         claudeAsk = nil
+        claudeAfter = ""
         query = ""
         did = nil
         hi = 0
@@ -987,6 +1191,7 @@ struct GoAnywhereSheet: View {
     private func leaveFeature() {
         feature = nil
         claudeAsk = nil
+        claudeAfter = ""
         query = ""
         did = nil
         hi = 0
@@ -1000,6 +1205,13 @@ struct GoAnywhereSheet: View {
         parses && claudeAsk == nil && query.range(of: #"(^|\s)claude\s*$"#, options: [.regularExpression, .caseInsensitive]) != nil
     }
 
+    /// the chip taken off: the words after it join the line where they were
+    private func dropAsk() {
+        if !claudeAfter.isEmpty { query = query + " " + claudeAfter }
+        claudeAfter = ""
+        claudeAsk = nil
+    }
+
     private func openAsk() {
         query = query.replacingOccurrences(of: #"\s*claude\s*$"#, with: "", options: [.regularExpression, .caseInsensitive])
         if claudeAsk == nil { claudeAsk = "" }
@@ -1009,10 +1221,10 @@ struct GoAnywhereSheet: View {
     /// The line with what the capture box reads lit (dates and times amber, lengths and the rest on a tone, a dropped time struck
     /// through), under the field as it is typed: the capture sheet's own colours
     private var litLine: AnyView? {
-        guard parses, !query.trimmingCharacters(in: .whitespaces).isEmpty, store.snapshot.isDataFolder else { return nil }
-        let p = CaptureParse.parseLine(query, in: store.snapshot, today: store.today, plan: nil, commands: false)
+        guard parses, !line.trimmingCharacters(in: .whitespaces).isEmpty, store.snapshot.isDataFolder else { return nil }
+        let p = CaptureParse.parseLine(line, in: store.snapshot, today: store.today, plan: nil, commands: false)
         guard p.kind == .task, !p.spans.isEmpty else { return nil }
-        let chars = Array(query)
+        let chars = Array(line)
         var spans = p.spans.filter { $0.start >= 0 && $0.end <= chars.count && $0.start < $0.end }.sorted { $0.start < $1.start }
         spans = spans.reduce(into: []) { out, s in if let l = out.last, s.start < l.end { return }; out.append(s) }
         var out = Text("")
@@ -1039,6 +1251,72 @@ struct GoAnywhereSheet: View {
                 .padding(.horizontal, 14).padding(.bottom, 8)
                 .accessibilityIdentifier("go-lit")
         )
+    }
+
+    /// What `captureAim` read from a line: where it goes (its label, "Columbia › P1 Why Columbia"), what it is, and the words after.
+    struct AimRead {
+        let label: String
+        let hub: String
+        let what: String
+        let essays: Bool
+        let rest: String
+        /// "Read later" or "Research library": the places that aren't a hub (aim.rs `system`), else nil
+        let target: String?
+        let forHub: Bool
+        static func read(_ v: JSONValue?) -> AimRead? {
+            guard let v, let label = v["label"]?.string, let hub = v["hub"]?["name"]?.string else { return nil }
+            return AimRead(label: label, hub: hub, what: v["what"]?.string ?? "idea", essays: v["essays"]?.bool ?? false,
+                           rest: v["rest"]?.string ?? "", target: v["target"]?.string, forHub: v["hub"]?["ws"]?.string != nil)
+        }
+        /// where it goes, in a few words (the laptop's aimWhere)
+        var placed: String {
+            if target == "Read later" { return "in your Brain’s and the Browser’s Read later" }
+            if target == "Research library" { return forHub ? "in your Research library, for \(hub)" : "in your Research library" }
+            let an: String = what == "source" ? "a source" : what == "quote" ? "a quote" : what == "note" ? "a note" : "an idea"
+            let linked: String = essays && hub != "Essays" ? "\(hub) and Essays" : hub
+            return "kept in your Brain as \(an), linked to \(linked)"
+        }
+    }
+
+    /// The place a Capture line starts with, read by the laptop's own backend (aim.rs) a moment after typing stops; nothing on a
+    /// core without it (the call fails and the rows stay task and idea).
+    private func readAim() async {
+        let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard feature == .capture, q.count >= 5, store.snapshot.isDataFolder else { aim = nil; aimFor = ""; return }
+        try? await Task.sleep(for: .milliseconds(120))
+        if Task.isCancelled { return }
+        let root = store.folder
+        let found: AimRead? = await Task.detached(priority: .userInitiated) {
+            AimRead.read(try? SharedBackend.shared.call("captureAim", [("text", .string(q))], folder: root))
+        }.value
+        if Task.isCancelled { return }
+        aim = found
+        aimFor = q
+    }
+
+    /// Keeps the line in the Brain at its place (topics, place, the prompt it names), as the laptop's Capture does; Undo takes it out.
+    private func fileAim(_ q: String) {
+        let root = store.folder
+        let args: [(String, JSONValue)] = [("text", .string(q)), ("from", .string(SharedBackend.device ?? "ipad"))]
+        do {
+            let r = try SharedBackend.shared.call("captureAimFile", args, folder: root)
+            let id: String? = r["item"]?["id"]?.string
+            let label: String = r["aim"]?["label"]?.string ?? "your Brain"
+            store.reload()
+            var bar = NexusStore.Toast(message: "Kept in \(label)")
+            // its own undo calls (brainRemove, paperSet remove, the Read later bookmark off), run by captureUndo; an older core: the item
+            var older: [JSONValue] = []
+            if let id { older.append(JSONValue.array([JSONValue.string("brainRemove"), JSONValue.object([("id", JSONValue.string(id))])])) }
+            let calls: JSONValue = r["undo"] ?? JSONValue.array(older)
+            bar.action = NexusStore.ToastAction(label: "Undo", testId: "toast-undo-action") { [store] in
+                let undo: JSONValue = .array([.object([("kind", .string("calls")), ("calls", calls)])])
+                _ = try? SharedBackend.shared.call("captureUndo", [("undo", undo)], folder: root)
+                store.reload()
+            }
+            store.toast = bar
+        } catch {
+            store.toast = .init(message: (error as? SharedBackend.Failure)?.description ?? "Couldn't keep that in your Brain")
+        }
     }
 
     /// The line read the way the capture box reads it (NexusCore CaptureParse), and where it would land.
@@ -1086,6 +1364,12 @@ struct GoAnywhereSheet: View {
         }
         switch f {
         case .capture:
+            // a line that starts with a place ("columbia P1 idea", "essay idea", "columbia sources") goes there and nowhere else
+            if writable, let a = aim, aimFor == q {
+                let rest = a.rest.isEmpty ? "…" : a.rest
+                out.append(Item(id: "fx:aim", title: "File “\(rest)” in \(a.label)", sub: a.placed, icon: a.target == "Research library" ? "books.vertical" : "tray.and.arrow.down", act: .fileAim(q)))
+                break
+            }
             var dated = false
             if let read = taskLine(q) {
                 let facts: CaptureFacts = read.0.facts
@@ -1179,5 +1463,12 @@ struct GoAnywhereSheet: View {
             try? await Task.sleep(for: .milliseconds(450))
             f()
         }
+    }
+}
+
+extension View {
+    /// On the iPad the box opens as a page-sized sheet (iOS 18), so the list keeps its width beside the preview.
+    @ViewBuilder func goWideOnPad() -> some View {
+        if #available(iOS 18.0, *), !Device.isPhone { self.presentationSizing(.page) } else { self }
     }
 }

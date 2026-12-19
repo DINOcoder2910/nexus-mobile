@@ -66,6 +66,67 @@ class BrowserTests: XCTestCase {
     func testBrowser() { flow(dark: false) }
     func testBrowserDark() { flow(dark: true) }
 
+    /// (Dec 17 2026, his "I can't drag around folders within pin or move them out of pin") a pin folder's ⋯ menu moves it up,
+    /// puts it inside another folder and takes it off the pins (Undo puts it back); the same moves are drags on the folder's name
+    func testPinFolderMoves() {
+        launch(dark: false)
+        openBrowser()
+        XCTAssertTrue(app.staticTexts["Pinned to Chemistry HL"].waitForExistence(timeout: 15), "the class on now isn't the space shown")
+        let lab = el("browser-pinf-head-Lab work"), rev = el("browser-pinf-head-Revision")
+        XCTAssertTrue(rev.waitForExistence(timeout: 5) && lab.exists, "the two pin folders aren't there")
+        XCTAssertLessThan(lab.frame.minY, rev.frame.minY, "Lab work comes first in the file")
+        el("browser-pinf-menu-Revision").tap()
+        XCTAssertTrue(el("browser-pinf-up").waitForExistence(timeout: 5), "the folder's ⋯ menu has no Move up")
+        XCTAssertTrue(el("browser-pinf-unpin").exists, "the folder's ⋯ menu has no Take off the pins")
+        shot("browser-pinf-menu")
+        el("browser-pinf-up").tap()
+        let movedUp = NSPredicate { _, _ in rev.frame.minY < lab.frame.minY }
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: movedUp, evaluatedWith: nil)], timeout: 20), .completed, "Revision didn't move above Lab work")
+        // inside Lab work
+        el("browser-pinf-menu-Revision").tap()
+        XCTAssertTrue(el("browser-pinf-inside").waitForExistence(timeout: 5), "no Put inside…")
+        el("browser-pinf-inside").tap()
+        let into = el("browser-pinf-into-Lab work")
+        XCTAssertTrue(into.waitForExistence(timeout: 5), "Put inside… doesn't list Lab work")
+        into.tap()
+        XCTAssertTrue(el("browser-pin-subfolder-Lab work › Revision").waitForExistence(timeout: 5), "Revision isn't shown inside Lab work")
+        XCTAssertFalse(el("browser-pin-folder-Revision").exists, "Revision is still a folder of its own")
+        shot("browser-pinf-inside")
+        // Lab work off the pins, Undo puts it back
+        el("browser-pinf-menu-Lab work").tap()
+        XCTAssertTrue(el("browser-pinf-unpin").waitForExistence(timeout: 5), "no Take off the pins")
+        el("browser-pinf-unpin").tap()
+        XCTAssertTrue(el("browser-pin-folder-Lab work").waitForNonExistence(timeout: 5), "Lab work is still pinned")
+        let undo = el("toast-undo-action")
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo")
+        undo.tap()
+        XCTAssertTrue(el("browser-pin-folder-Lab work").waitForExistence(timeout: 5), "Undo didn't pin Lab work again")
+    }
+
+    /// (Dec 17 2026, the browser polish pass: the laptop pin's right-click) a pinned site's hold menu has Copy link, Rename… and
+    /// Move to; Rename… names it
+    func testPinHoldMenu() {
+        launch(dark: false)
+        openBrowser()
+        let pin = el("browser-pinned-0")
+        XCTAssertTrue(pin.waitForExistence(timeout: 15), "no pinned site on the start page")
+        pin.press(forDuration: 1.2)
+        let rename = app.buttons["Rename…"].firstMatch
+        XCTAssertTrue(rename.waitForExistence(timeout: 5), "no Rename… on a pinned site's hold menu")
+        XCTAssertTrue(app.buttons["Copy link"].firstMatch.exists, "no Copy link on a pinned site's hold menu")
+        shot("browser-pin-menu")
+        rename.tap()
+        // (a SwiftUI .alert is a UIAlertController: its field and buttons don't carry the ids given in SwiftUI, so look in the alert)
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), "Rename… asked no name")
+        let field = alert.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "the rename box has no field")
+        field.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5)).tap() // the caret after the old name, so the deletes take all of it
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 60) + "Polished pin")
+        alert.buttons["Rename"].firstMatch.tap() // (the alert lists its button twice on the Mac CI: a plain query matched several)
+        XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Polished pin")).firstMatch.waitForExistence(timeout: 5), "the pin didn't take its new name")
+    }
+
     func flow(dark: Bool) {
         let tag = dark ? "dark" : "light"
         launch(dark: dark)
@@ -80,7 +141,7 @@ class BrowserTests: XCTestCase {
         // (Dec 14 2026) a folder of pinned sites, folded until tapped, its inner folder named over its sites
         XCTAssertTrue(el("browser-pin-folder-Lab work").waitForExistence(timeout: 5), "the pinned sites' folder isn't there")
         XCTAssertFalse(button("Virtual labs").exists, "a folder starts folded")
-        el("browser-pin-folder-Lab work").tap()
+        el("browser-pinf-head-Lab work").tap()
         XCTAssertTrue(button("Virtual labs").waitForExistence(timeout: 5), "the folder didn't open")
         XCTAssertTrue(app.staticTexts["Practicals"].firstMatch.exists, "the folder inside it isn't named")
         shot("browser-pin-folders")
@@ -219,6 +280,30 @@ class BrowserTests: XCTestCase {
 
     /// Browser round 9 (Dec 12 2026): the start page shows "On your laptop", the page the laptop sent here first ("Sent from your
     /// Duo"), then its open tabs three at a time; ⋯ › Send to your laptop sends the open page (TestHooks.browserFiles' Duo).
+    /// (Dec 17 2026) Add to this page puts today's tasks and deadlines on the start page (the real task rows), × takes one off
+    func testStartPieces() {
+        launch(dark: false)
+        openBrowser()
+        XCTAssertTrue(el("browser-start-page").waitForExistence(timeout: 15), "the Browser's start page didn't show")
+        let add = el("browser-add-piece")
+        for name in ["Today's tasks", "Deadlines coming up"] {
+            var swipes = 0
+            while !(add.exists && add.isHittable) && swipes < 8 { app.swipeUp(); swipes += 1 }
+            XCTAssertTrue(add.waitForExistence(timeout: 5), "no Add to this page")
+            add.tap()
+            let item = app.buttons[name].firstMatch
+            XCTAssertTrue(item.waitForExistence(timeout: 5), "\(name) isn't in the menu")
+            item.tap()
+        }
+        var ups = 0
+        while !el("browser-piece-tasks").exists && ups < 8 { app.swipeDown(); ups += 1 }
+        XCTAssertTrue(el("browser-piece-tasks").waitForExistence(timeout: 5), "today's tasks aren't on the page")
+        XCTAssertTrue(el("browser-piece-deadlines").exists, "the deadlines aren't on the page")
+        shot("browser-start-pieces")
+        el("browser-piece-off-deadlines").tap()
+        XCTAssertTrue(el("browser-piece-deadlines").waitForNonExistence(timeout: 5), "× didn't take the deadlines off")
+    }
+
     func testOnYourLaptop() {
         launch(dark: false)
         openBrowser()
