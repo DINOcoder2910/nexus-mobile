@@ -35,6 +35,7 @@ struct TasksView: View {
         case .slipped: return "Past their deadline with no day planned"
         case .quiet: return "Added 3 weeks ago or more, nothing planned and no deadline close: do it, plan it, or let it go"
         case .done: return "Ticked in the last 14 days, newest first"
+        case .sometime: return "Planned for a week or a month, no day yet: the soonest first"
         case .someday: return "Parked for someday"
         }
     }
@@ -48,6 +49,7 @@ struct TasksView: View {
         case .slipped: return "Nothing slipped."
         case .quiet: return "Nothing has gone quiet."
         case .done: return "Nothing ticked in the last 14 days."
+        case .sometime: return "Nothing planned for a week or a month. Pick This week or This month on a task's page, or type \"this week\" when you add one."
         case .someday: return "Nothing parked. Switch on Someday in a task's panel to park it here."
         }
     }
@@ -212,9 +214,22 @@ struct TasksView: View {
         let tidyButton = Button { tidy = true } label: { Label("Tidy up", systemImage: "sparkles").font(.nx(.subheadline)) }
             .buttonStyle(.bordered).tint(Theme.accent).fixedSize()
             .accessibilityIdentifier("tasks-tidy")
+        // Views: this lens, these filters and this look under a name, shared with the laptop (TaskViewsMenu, views/tasks.json)
+        let viewsMenu = TaskViewsMenu(current: { name in
+            TaskView(name: name, lens: lens, view: view, group: group, ws: subjects.sorted(), tags: tags.sorted(), short: shortFirst)
+        }, apply: { v in
+            withAnimation(Kit.snap) {
+                lens = v.lens
+                view = v.view
+                group = v.group
+                subjects = Set(v.ws)
+                tags = Set(v.tags)
+                shortFirst = v.short
+            }
+        })
         return ViewThatFits(in: .horizontal) {
-            HStack(spacing: 12) { segs; Spacer(minLength: 8); tidyButton; findField.frame(width: 240); count }
-            VStack(alignment: .leading, spacing: 10) { segs; HStack(spacing: 10) { findField; tidyButton; count } }
+            HStack(spacing: 12) { segs; Spacer(minLength: 8); viewsMenu; tidyButton; findField.frame(width: 240); count }
+            VStack(alignment: .leading, spacing: 10) { segs; HStack(spacing: 10) { findField; viewsMenu; tidyButton; count } }
         }
     }
 
@@ -353,6 +368,9 @@ struct TaskFacts: View {
         }
         if lens != .done, let next = task.plannedDays.filter({ Days.isIso($0) && $0 >= today }).min() {
             out.append(("planned " + TimeWords.dayName(next, today: today), Theme.accent, nil))
+        } else if lens != .done, let st = task.sometime.flatMap({ Sometime.info($0, today: today) }) {
+            // a week or a month instead of a day: "this week", "next month", "last week" (amber once it has passed)
+            out.append((st.label.lowercased(), st.state == "passed" ? Theme.soon : Theme.accent, nil))
         }
         let m = TodayPlan.minutes(task)
         if m > 0 { out.append((TimeWords.dur(m), Kit.muted, "clock")) }

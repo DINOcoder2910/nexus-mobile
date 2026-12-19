@@ -395,8 +395,10 @@ public enum ClaudeChat {
 
     /// The system prompt: who Claude is, the boundary, how to read and change files here, and the folder's rules (NEXUS.md, or the
     /// laptop's default when the folder has none).
-    public static func system(rules: String?, device: String) -> String {
+    /// `parts`: Settings › Claude chat › Answers with Nexus parts (ClaudeParts.prompt, on unless turned off).
+    public static func system(rules: String?, device: String, parts: Bool = true) -> String {
         let r = (rules?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true) ? ClaudeRules.defaultText : rules!
+        let shown = parts ? "\n\n" + ClaudeParts.prompt : ""
         return """
         You are Claude inside Nexus, the user's personal workspace (their files, tasks and plans). The user is on their \(device).
 
@@ -420,7 +422,7 @@ public enum ClaudeChat {
         - To make a new file: <write path="people/kim/2026-11-16 Catch-up.md">its text</write>. Never use write for a file that exists.
         Each edit and new file is shown to the user as a card to accept or reject, so say what you propose, not that it is done; the next message tells you which they accepted. If an edit can't be used (its old text is not in the file), you are told why: read the file again and propose it once more.
         - A new task needs an id: use one of the free ids in the context, one per task.
-        Write plain, short replies (light markdown is fine). Don't repeat the tags' content in your words.
+        Write plain, short replies (light markdown is fine). Don't repeat the tags' content in your words.\(shown)
 
         The rules for this data folder follow (they come from NEXUS.md).
 

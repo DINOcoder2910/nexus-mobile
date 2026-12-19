@@ -70,6 +70,9 @@ public enum TodayPlan {
         public var tomorrow: Tomorrow
         /// Promises due today that someone else owes him (Planning.dueFromOthers): never on the list, one quiet line under it.
         public var dueFromOthers: [NexusTask] = []
+        /// Planned for this week or this month with no day yet, and a passed week's or month's still open (Sometime.due; the
+        /// laptop's plan.rs sometime_now): the quiet This week fold under the list, the oldest span first, a week before a month.
+        public var sometime: [NexusTask] = []
 
         /// The time a task has today ("HH:MM"), if any.
         public func time(_ t: NexusTask) -> String? { t.time(on: today) }
@@ -157,6 +160,16 @@ public enum TodayPlan {
                       freeLeft: gapsNow.reduce(0) { $0 + $1.minutes }, gaps: gapsAll, suggestions: sugg, next: next,
                       keyDates: keys, slipped: slipped(p), tomorrow: tomorrow)
         out.dueFromOthers = p.dueFromOthers(on: today)
+        let onList = Set(list.map(\.id))
+        out.sometime = p.open.filter { t in
+            guard t.every == nil, t.everyRaw == nil, !onList.contains(t.id), let v = t.sometime else { return false }
+            return Sometime.due(v, today: today, plan: t.plannedDays)
+        }.sorted { a, b in
+            let x = Sometime.read(a.sometime ?? ""), y = Sometime.read(b.sometime ?? "")
+            if x?.from != y?.from { return (x?.from ?? "") < (y?.from ?? "") }
+            if x?.week != y?.week { return x?.week == true }
+            return a.title.localizedCaseInsensitiveCompare(b.title) == .orderedAscending
+        }
         return out
     }
 

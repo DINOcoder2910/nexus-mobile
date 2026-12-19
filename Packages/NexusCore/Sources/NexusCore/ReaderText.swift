@@ -54,6 +54,26 @@ public enum ReaderText {
         return "\(min(100, pct))% · \(max(0, left)) min left"
     }
 
+    /// (Dec 16 2026, Read later keeps his place on every device) how far through, 0-1 by words, and the minutes left, as the
+    /// laptop keeps them on the page's Read later bookmark line (`read`, `left`); 1 at the end
+    public static func place(_ blocks: [Block], top: Int, atEnd: Bool) -> (read: Double, left: Int) {
+        if atEnd || blocks.isEmpty { return (1, 0) }
+        let all = max(1, words(blocks)), before = words(blocks.prefix(max(0, top)))
+        let read = Double(before) / Double(all)
+        return (read, max(0, Int((Double(minutes(words: all)) * (1 - read)).rounded(.up))))
+    }
+
+    /// the block that far through (a place another device kept): the first whose words before reach it
+    public static func block(at read: Double, _ blocks: [Block]) -> Int {
+        let all = max(1, words(blocks))
+        var before = 0
+        for (i, b) in blocks.enumerated() {
+            if Double(before) / Double(all) >= read { return i }
+            if b.kind != .picture { before += b.text.split(whereSeparator: { $0.isWhitespace }).count }
+        }
+        return max(0, blocks.count - 1)
+    }
+
     /// A title without its site ("Le Chatelier's principle - Wikipedia" → "Le Chatelier's principle"), as the laptop's bareTitle.
     public static func bareTitle(_ title: String, site: String) -> String {
         let t = title.trimmingCharacters(in: .whitespaces)

@@ -19,6 +19,7 @@ public enum SearchTypes {
         Kind(id: "note", label: "Found inside", icon: "doc.text.magnifyingglass"),
         Kind(id: "file", label: "Files", icon: "folder"),
         Kind(id: "recording", label: "Recordings", icon: "waveform"),
+        Kind(id: "picture", label: "Pictures", icon: "photo"),
         Kind(id: "idea", label: "Ideas", icon: "lightbulb"),
         Kind(id: "lesson", label: "Lessons", icon: "graduationcap"),
         Kind(id: "mail", label: "Mail", icon: "envelope"),
@@ -49,7 +50,7 @@ public enum SearchTypes {
     public static func of(goId id: String) -> String {
         if id.hasPrefix("in:") {
             let k = id.dropFirst(3).split(separator: ":").first.map(String.init) ?? ""
-            return ["task", "board", "recording", "idea"].contains(k) ? k : "note"
+            return ["task", "board", "recording", "idea", "picture"].contains(k) ? k : "note"
         }
         if id.hasPrefix("m:") || id == "do:mail" { return "mail" }
         if id == "do:search" { return "board" }

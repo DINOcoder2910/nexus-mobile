@@ -435,8 +435,10 @@ public enum Recordings {
         public var end: Double
         public var text: String
         public var speaker: String?
-        public init(start: Double, end: Double, text: String, speaker: String? = nil) {
-            self.start = start; self.end = end; self.text = text; self.speaker = speaker
+        /// The device that heard it, on a meeting joined from several devices when the one that plays missed it (nexus core joined.rs).
+        public var from: String?
+        public init(start: Double, end: Double, text: String, speaker: String? = nil, from: String? = nil) {
+            self.start = start; self.end = end; self.text = text; self.speaker = speaker; self.from = from
         }
     }
 
@@ -452,7 +454,7 @@ public enum Recordings {
             engine = v["engine"]?.string ?? ""
             segments = (v["segments"]?.array ?? []).compactMap { s in
                 guard let t = s["text"]?.string else { return nil }
-                return Segment(start: s["start"]?.number ?? 0, end: s["end"]?.number ?? 0, text: t, speaker: s["speaker"]?.string)
+                return Segment(start: s["start"]?.number ?? 0, end: s["end"]?.number ?? 0, text: t, speaker: s["speaker"]?.string, from: s["from"]?.string)
             }
         }
 
@@ -461,6 +463,7 @@ public enum Recordings {
                      ("segments", .array(segments.map { s in
                         var e: [(String, JSONValue)] = [("start", .number(Recordings.r1(s.start))), ("end", .number(Recordings.r1(s.end))), ("text", .string(s.text))]
                         if let sp = s.speaker { e.append(("speaker", .string(sp))) }
+                        if let f = s.from { e.append(("from", .string(f))) }
                         return .object(e)
                      }))])
         }
@@ -473,13 +476,13 @@ public enum Recordings {
             for s in segments {
                 let t = s.text.trimmingCharacters(in: .whitespacesAndNewlines)
                 if t.isEmpty { continue }
-                if var last = out.last, s.start - last.end < gap, last.speaker == s.speaker,
+                if var last = out.last, s.start - last.end < gap, last.speaker == s.speaker, last.from == s.from,
                    last.text.split(separator: " ").count < maxWords {
                     last.text += " " + t
                     last.end = max(last.end, s.end)
                     out[out.count - 1] = last
                 } else {
-                    out.append(Segment(start: s.start, end: s.end, text: t, speaker: s.speaker))
+                    out.append(Segment(start: s.start, end: s.end, text: t, speaker: s.speaker, from: s.from))
                 }
             }
             return out
@@ -1076,6 +1079,23 @@ public enum Recordings {
         f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         f.timeZone = TimeZone(identifier: "UTC")
         return f.string(from: d)
+    }
+
+    /// One meeting recorded on two devices (the phone's voice memo beside the laptop's call): they ran together for a minute or
+    /// more, or the shorter one mostly inside the other. The laptop's rule (nexus core joined.rs `same_time`), which Recordings
+    /// offers to join by (`recordingJoin`).
+    public static func sameTime(_ a: Meta, _ b: Meta) -> Bool {
+        guard let sa = date(a.started), let sb = date(b.started) else { return false }
+        let ea = sa.addingTimeInterval(a.duration), eb = sb.addingTimeInterval(b.duration)
+        let overlap = min(ea, eb).timeIntervalSince(max(sa, sb))
+        let shorter = min(a.duration, b.duration)
+        return overlap >= 60 || (shorter > 0 && overlap >= shorter * 0.8)
+    }
+
+    /// The other recordings made at the same time as `path` (not ones still recording).
+    public static func sameTime(as path: String, in entries: [Entry]) -> [Entry] {
+        guard let me = entries.first(where: { $0.path == path }) else { return [] }
+        return entries.filter { $0.path != path && $0.status != .recording && sameTime(me.meta, $0.meta) }
     }
 
     static func date(_ iso: String) -> Date? {

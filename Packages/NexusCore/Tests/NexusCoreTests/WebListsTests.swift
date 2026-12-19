@@ -21,6 +21,19 @@ final class WebListsTests: XCTestCase {
         XCTAssertEqual(WebLists.json("a\u{01}\tb"), "\"a\\u0001\\tb\"")
     }
 
+    /// (Dec 17 2026, the browser polish pass) a pin renamed keeps everything else; one moved to another space is that space's pin
+    func testPinRenamedAndMoved() {
+        let items = [WebLists.Bookmark(url: "https://www.desmos.com/", title: "Desmos", at: 1)]
+        let pinned = WebLists.pinned(items, url: "https://www.desmos.com/", title: "Desmos", subject: "maths", now: 2)
+        let named = WebLists.renamed(pinned, url: "https://www.desmos.com/", title: "  Graphs \n")
+        XCTAssertEqual(named.first?.title, "Graphs")
+        XCTAssertEqual(named.first?.subject, "maths")
+        XCTAssertEqual(WebLists.renamed(named, url: "https://www.desmos.com/", title: "  "), named)
+        let moved = WebLists.pinned(named, url: "https://www.desmos.com/", title: "Graphs", subject: "chemistry", now: 3)
+        XCTAssertEqual(moved.map(\.subject), ["chemistry"])
+        XCTAssertEqual(moved.count, 1)
+    }
+
     /// (Dec 15 2026) the laptop's top icons (`top`, `spaces`) and an icon taken off the top (`top: false`) survive the iPad
     /// saving the file: a bookmark starred or pinned here used to drop them, and his top icons went
     func testTopIconsSurviveTheIPadSaving() {
@@ -37,6 +50,22 @@ final class WebListsTests: XCTestCase {
         let pin = WebLists.pinned(items, url: "https://new.example/", title: "New", subject: "physics-hl", now: 9)
         XCTAssertTrue(WebLists.bookmarksText(pin).contains("\"top\":true,\"spaces\":[\"maths-aa-hl\",\"physics-hl\"]"))
         XCTAssertTrue(WebLists.bookmarksText(pin).contains("\"top\":false"))
+    }
+
+    /// (Dec 16 2026) his place in a Read later page rides on its line, written as the laptop writes it, and goes when done
+    func testReadLaterPlaceOnTheLine() {
+        let laptop = WebLists.head
+            + "- {\"url\":\"https://a.org/\",\"title\":\"A\",\"folder\":\"Read later\",\"at\":3,\"read\":0.43,\"left\":6}\n"
+        let items = WebLists.parseBookmarks(laptop)
+        XCTAssertEqual(items[0].read, 0.43)
+        XCTAssertEqual(items[0].placeWords, "6 min left")
+        XCTAssertEqual(WebLists.bookmarksText(items), laptop)
+        let half = WebLists.placed(items, url: "https://a.org/", read: 0.5, left: 3)
+        XCTAssertTrue(WebLists.bookmarksText(half).contains("\"read\":0.5,\"left\":3"))
+        XCTAssertNil(WebLists.placed(items, url: "https://a.org/", read: 1, left: 0)[0].read)
+        let blocks = ReaderText.blocks("One two three four.\n\nFive six seven eight.")
+        XCTAssertEqual(ReaderText.block(at: 0.5, blocks), 1)
+        XCTAssertEqual(ReaderText.place(blocks, top: 1, atEnd: false).read, 0.5)
     }
 
     func testReadLaterAndHighlights() {
@@ -91,6 +120,22 @@ final class WebListsTests: XCTestCase {
         XCTAssertEqual(out.map(\.id), ["money-ideas", "chemistry-hl", "own-reading", "maths-aa"], "his order, hidden and unknown left out, unlisted classes after")
         XCTAssertEqual(out.map(\.name), ["Money ideas", "Chem", "Reading", ""])
         XCTAssertEqual(WebLists.parseSpaces(nil), [])
+        // (Dec 16 2026) a space's icon and new tab background, as Edit spaces writes them; an unknown background is dropped
+        let iw = WebLists.parseSpaces("- {\"id\":\"maths\",\"icon\":\"📐\",\"wall\":\"sea\"}\n- {\"id\":\"econ\",\"wall\":\"url(x)\"}")
+        XCTAssertEqual(iw.map(\.icon), ["📐", ""])
+        XCTAssertEqual(iw.map(\.wall), ["sea", ""])
+    }
+    // (Dec 16 2026) Copy link takes trackers off, Markdown links, unread counts from a page's title (the laptop's tabbits.ts)
+    func testCleanLinksAndUnread() {
+        XCTAssertEqual(WebLists.cleanURL("https://example.com/?id=7&utm_source=x&fbclid=y"), "https://example.com/?id=7")
+        XCTAssertEqual(WebLists.cleanURL("https://youtu.be/abc?si=zz"), "https://youtu.be/abc")
+        XCTAssertEqual(WebLists.cleanURL("https://example.com/?si=keep"), "https://example.com/?si=keep", "si means something elsewhere")
+        XCTAssertEqual(WebLists.cleanURL("https://example.com/a#b"), "https://example.com/a#b")
+        XCTAssertEqual(WebLists.markdownLink(title: "Example Domain", url: "https://example.com/?id=7&gclid=1"), "[Example Domain](https://example.com/?id=7)")
+        XCTAssertEqual(WebLists.unread("(3) Inbox"), "3")
+        XCTAssertEqual(WebLists.unread("Inbox (12) - me - Gmail"), "12")
+        XCTAssertEqual(WebLists.unread("(12345) WhatsApp"), "999+")
+        XCTAssertEqual(WebLists.unread("Plain page"), "")
     }
     // (Dec 14 2026) the laptop's folders of pinned sites: Dia's Not School folders, nested ones together
     func testPinFolders() {
@@ -109,5 +154,39 @@ final class WebListsTests: XCTestCase {
         XCTAssertEqual(r.folders[0].items.map(\.path), ["", "Projects › Coursera", "Projects › Coursera", "Projects › AudioProject"], "its own sites first, then each inner folder together")
         XCTAssertEqual(r.folders[0].items.map(\.bookmark.title), ["Notes", "Coursera", "Arduino", "Audio"])
         XCTAssertEqual(r.folders[1].items.map(\.path), ["Cambridge Engineering"])
+    }
+
+    /// (Dec 17 2026) pin folders move as a whole: before another, inside another, out to the top; and come off the pins
+    func testPinFolderMoves() {
+        let S = "physics"
+        let pins = [WebLists.Bookmark(url: "d", title: "DeepL", subject: S),
+                    WebLists.Bookmark(url: "u1", title: "CNNs", folder: "Uni", subject: S),
+                    WebLists.Bookmark(url: "u2", title: "Arduino", folder: "Uni › Labs", subject: S),
+                    WebLists.Bookmark(url: "x", title: "Other space", folder: "Uni", subject: "chemistry"),
+                    WebLists.Bookmark(url: "p", title: "PhET", folder: "Sims", subject: S)]
+        // Sims before Uni
+        let a = WebLists.movedFolder(pins, subject: S, folder: "Sims", to: "", before: "u1")
+        XCTAssertEqual(a.map(\.url), ["d", "p", "u1", "u2", "x"])
+        XCTAssertEqual(WebLists.pinFolders(a.filter { $0.subject == S }).folders.map(\.name), ["Sims", "Uni"])
+        // Uni inside Sims, its own inner folder with it; another space's Uni untouched
+        let b = WebLists.movedFolder(pins, subject: S, folder: "Uni", to: "Sims", before: nil)
+        XCTAssertEqual(b.first { $0.url == "u2" }?.folder, "Sims › Uni › Labs")
+        XCTAssertEqual(b.first { $0.url == "x" }?.folder, "Uni")
+        XCTAssertEqual(b.map(\.url), ["d", "x", "p", "u1", "u2"])
+        // Labs out to the top
+        XCTAssertEqual(WebLists.movedFolder(pins, subject: S, folder: "Uni › Labs", to: "", before: nil).first { $0.url == "u2" }?.folder, "Labs")
+        // never into itself
+        XCTAssertEqual(WebLists.movedFolder(pins, subject: S, folder: "Uni", to: "Uni › Labs", before: nil), pins)
+        // off the pins: still bookmarks in their folder, not put at the top
+        let c = WebLists.unpinnedFolder(pins, subject: S, folder: "Uni")
+        XCTAssertEqual(c.filter { $0.subject == S }.map(\.url), ["d", "p"])
+        XCTAssertEqual(c.first { $0.url == "u2" }?.folder, "Uni › Labs")
+        XCTAssertEqual(c.first { $0.url == "u1" }?.top, false)
+    }
+
+    /// (Dec 17 2026) repeat tabs: the same page with a #part, a last slash or trackers is a repeat; the first one stays
+    func testRepeatTabs() {
+        XCTAssertEqual(WebLists.repeats(["https://example.com/", "https://example.com/#top", "https://example.com/?utm_source=x", "https://www.wikipedia.org/", "https://Example.com"]), [1, 2, 4])
+        XCTAssertEqual(WebLists.repeats(["https://a.org/x", "https://a.org/y"]), [])
     }
 }

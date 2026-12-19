@@ -58,6 +58,13 @@ public enum WriteOnIt {
         return unit.isEmpty ? "\(nb)/Papers/\(stem(name)).board" : "\(nb)/Papers/\(unit)/\(stem(name)).board"
     }
 
+    /// The folder a task's notes board is made in (the laptop's tasks.rs `task_board`, Dec 17): its subject's notebook › Task notes
+    /// (the notebook filed under it, else `notebooks/<its name>`, which then gets filed), an Inbox task's `notebooks/Task notes`.
+    public static func notesBoardDir(workstream id: String?, _ s: Subjects) -> String {
+        guard let id, let ws = s.workstreams[id] else { return "notebooks/Task notes" }
+        return (notebooks(of: id, s).first ?? "notebooks/" + BoardFormat.freeName(ws.name, taken: [])) + "/Task notes"
+    }
+
     /// Where a new board for this PDF goes, and the subject whose notebook it goes in (its notebook.json may need writing).
     public static func newBoard(_ pdf: String, _ s: Subjects) -> (board: String, subject: String?) {
         if let r = papersBoard(pdf, s) { return (r, subject(of: pdf, s)) }

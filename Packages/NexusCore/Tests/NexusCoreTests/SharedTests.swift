@@ -10,7 +10,13 @@ final class SharedTests: XCTestCase {
         XCTAssertEqual(Shared.kind(typeId: nil, name: "photo.JPG", data: Data([0xFF, 0xD8])), .image)
         XCTAssertEqual(Shared.kind(typeId: "public.url", name: "link", data: Data("https://example.com/a#b".utf8)), .link("https://example.com/a#b"))
         XCTAssertEqual(Shared.kind(typeId: "public.plain-text", name: "text.txt", data: Data("Buy  milk\nand eggs".utf8)), .text("Buy  milk\nand eggs"))
-        XCTAssertEqual(Shared.kind(typeId: "public.mpeg-4", name: "clip.mp4", data: Data([0, 0, 0, 0x18])), .unknown)
+        // a film or a sound goes to Recordings (Dec 17: a shared Voice Memos recording was "Nothing Nexus can keep")
+        XCTAssertEqual(Shared.kind(typeId: "public.mpeg-4", name: "clip.mp4", data: Data([0, 0, 0, 0x18])), .sound)
+        XCTAssertEqual(Shared.kind(typeId: "com.apple.m4a-audio", name: "31, Murli Deora Marg 6.m4a", data: Data([0, 0, 0, 0x1C])), .sound)
+        XCTAssertEqual(Shared.kind(typeId: "public.audio", name: "Recording", data: Data()), .sound)
+        XCTAssertTrue(Shared.isSound(typeId: nil, name: "Phone call with Mum.M4A"))
+        XCTAssertFalse(Shared.isSound(typeId: "public.jpeg", name: "IMG_1.jpg"))
+        XCTAssertEqual(Shared.kind(typeId: "public.data", name: "notes.bin", data: Data([1, 2])), .unknown)
         XCTAssertEqual(Shared.kind(typeId: "public.plain-text", name: "empty.txt", data: Data("  \n".utf8)), .unknown)
     }
 

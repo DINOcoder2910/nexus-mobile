@@ -102,7 +102,9 @@ final class MathsPrepTests: XCTestCase {
         // make a test: Paper 1 (no calculator) questions, as many as are free (up to five), then the clock
         tap("mp-make", "no Make a test")
         XCTAssertTrue(el("tm-make").waitForExistence(timeout: 10), "the Make a test sheet didn't open")
-        XCTAssertTrue(el("tm-kind-1").waitForExistence(timeout: 10), "Make a test has no Paper 1 (no calculator) count")
+        // (train 18 run 4: a slow simulator hadn't counted the free questions after 10 s; the count reads them from the files)
+        if !el("tm-kind-1").waitForExistence(timeout: 20) { app.swipeUp(velocity: .slow) }
+        XCTAssertTrue(el("tm-kind-1").waitForExistence(timeout: 20), "Make a test has no Paper 1 (no calculator) count")
         shot("pad-maths-test-maker")
         el("tm-make").tap()
         XCTAssertTrue(el("mp-start").waitForExistence(timeout: 10), "the new paper didn't open at its start")

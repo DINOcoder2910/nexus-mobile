@@ -1,4 +1,4 @@
-// covers: Sources/Common/TaskDetailView.swift, Sources/Screens/{ShutdownSheet,TodayParts,TasksView}.swift, Sources/Mail/{WaitReplies,MailService}.swift, Sources/Calendar/EventSheets.swift, Sources/LiveActivity/WidgetShare.swift, Sources/Intents/ShareIntent.swift, NC/{ShutdownCarry,NexusLinks}.swift
+// covers: Sources/Common/TaskDetailView.swift, Sources/Screens/{ShutdownSheet,TodayParts,TasksView}.swift, Sources/Mail/{WaitReplies,MailService}.swift, Sources/Calendar/{EventSheets,EventTasks}.swift, Sources/LiveActivity/WidgetShare.swift, Sources/Intents/ShareIntent.swift, NC/{ShutdownCarry,NexusLinks}.swift
 import XCTest
 
 /// Round 5 of joining up Nexus's places on the iPad (Dec 4 2026), on sample data with the pretend mailbox: Slipped's Tomorrow,
@@ -166,5 +166,31 @@ final class JoinUpPadTests: XCTestCase {
         XCTAssertTrue(said.waitForExistence(timeout: 8), "the chip didn't say the laptop opens school mail")
         XCTAssertTrue(el("panel-title").exists, "the panel closed though nothing opens here")
         shot("join-from-schoolmail-tapped")
+    }
+
+    /// Dec 17: a task linked to a calendar event (-NexusTestEventLink, `event:` as the laptop writes it) shows the event on its panel;
+    /// × unlinks it (the event stays), Undo links it again, and with none the row offers Add to calendar.
+    func testEventLink() {
+        launch(["-NexusTestEventLink", "-NexusTestSlowToast"])
+        openTasks()
+        let card = app.staticTexts["Past paper 1 for the mock"].firstMatch
+        var moves = 0
+        while !(card.waitForExistence(timeout: 2) && card.isHittable) && moves < 10 { app.swipeUp(velocity: .slow); moves += 1 }
+        XCTAssertTrue(card.exists, "no linked task card")
+        card.tap()
+        let ev = el("panel-event")
+        XCTAssertTrue(ev.waitForExistence(timeout: 8), "the panel doesn't show the linked event")
+        XCTAssertTrue(ev.label.contains("Chemistry mock exam"), "the Event row doesn't name it: \(ev.label)")
+        shot("event-link-panel")
+        el("panel-event-unlink").tap()
+        XCTAssertTrue(el("panel-event-add").waitForExistence(timeout: 8), "unlinked, the row offers Add to calendar")
+        shot("event-link-unlinked")
+        // (the window's Undo bar under the sheet and the sheet's own both carry the id: tap the one in front, train 18 run 5)
+        let undos = app.buttons.matching(identifier: "toast-undo-event")
+        XCTAssertTrue(undos.firstMatch.waitForExistence(timeout: 8), "no Undo after unlinking")
+        if let undo = undos.allElementsBoundByIndex.first(where: { $0.isHittable }) {
+            undo.tap()
+            XCTAssertTrue(el("panel-event").waitForExistence(timeout: 8), "Undo links it again")
+        }
     }
 }

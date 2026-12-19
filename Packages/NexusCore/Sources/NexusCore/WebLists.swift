@@ -28,10 +28,19 @@ public enum WebLists {
         /// writes them back so saving a bookmark here never loses his top icons.
         public var top: Bool?
         public var spaces: [String]
+        /// (Dec 16 2026) his place in a Read later page, from any device: how far through (0-1) and the minutes left
+        public var read: Double?
+        public var left: Int?
         public var id: String { url }
         public init(url: String, title: String, folder: String = "", subject: String = "", from: String = "", at: Int64 = 0, top: Bool? = nil, spaces: [String] = []) {
             self.url = url; self.title = title; self.folder = folder; self.subject = subject; self.from = from; self.at = at
             self.top = top; self.spaces = spaces
+        }
+        /// "6 min left" (or "40% read") when a device kept his place in it
+        public var placeWords: String? {
+            guard let r = read, r > 0 else { return nil }
+            if let l = left, l > 0 { return "\(l) min left" }
+            return "\(Int((r * 100).rounded()))% read"
         }
         /// what to show for it: its title, else its site
         public var name: String { title.isEmpty || title == url ? WebLists.site(url) : title }
@@ -52,6 +61,7 @@ public enum WebLists {
                                 subject: o["subject"] as? String ?? "", from: o["from"] as? String ?? "", at: at,
                                 top: (o["top"] as? Bool) ?? (o["top"] as? NSNumber)?.boolValue,
                                 spaces: (o["spaces"] as? [Any])?.compactMap { $0 as? String } ?? []))
+            if let r = (o["read"] as? NSNumber)?.doubleValue { out[out.count - 1].read = r; out[out.count - 1].left = (o["left"] as? NSNumber)?.intValue ?? 0 }
         }
         return out
     }
@@ -70,9 +80,22 @@ public enum WebLists {
             parts.append("\"at\":\(max(0, b.at))")
             if let top = b.top { parts.append("\"top\":\(top)") }
             if !b.spaces.isEmpty { parts.append("\"spaces\":[" + b.spaces.map { json(oneLine($0)) }.joined(separator: ",") + "]") }
+            if let r = b.read { parts.append("\"read\":\(num(r)),\"left\":\(max(0, b.left ?? 0))") }
             t += "- {" + parts.joined(separator: ",") + "}\n"
         }
         return t
+    }
+
+    /// A number as serde_json writes an f64 (0.5, 0.43, 1.0)
+    static func num(_ d: Double) -> String { d == d.rounded() ? String(format: "%.1f", d) : "\(d)" }
+
+    /// his place in a Read later page (0-1 and the minutes left) on its line; at the start or the end, taken off (the laptop's
+    /// webBookmark `read`)
+    public static func placed(_ items: [Bookmark], url: String, read: Double, left: Int) -> [Bookmark] {
+        var v = items
+        guard let i = v.firstIndex(where: { $0.url == url }) else { return v }
+        if read >= 0.02 && read < 0.995 { v[i].read = (read * 100).rounded() / 100; v[i].left = left } else { v[i].read = nil; v[i].left = nil }
+        return v
     }
 
     /// A string as serde_json writes it (no `\/`, other characters as they are).
@@ -105,6 +128,13 @@ public enum WebLists {
             v.insert(Bookmark(url: url, title: title.isEmpty ? url : title, at: now), at: 0)
         }
         return v
+    }
+
+    /// (Dec 17 2026, the laptop's pin Rename…: its webBookmarkEdit `title`) a bookmark's name changed; an empty name changes nothing
+    public static func renamed(_ items: [Bookmark], url: String, title: String) -> [Bookmark] {
+        let t = oneLine(title)
+        guard !t.isEmpty else { return items }
+        return items.map { b in var b = b; if b.url == url { b.title = t }; return b }
     }
 
     public static func pinned(_ items: [Bookmark], url: String, title: String, subject: String, now: Int64) -> [Bookmark] {
@@ -143,6 +173,30 @@ public enum WebLists {
             folders[i].items = order.flatMap { p in all.filter { $0.path == p } }
         }
         return (loose, folders)
+    }
+
+    /// (Dec 17 2026, his "I can't drag around folders within pin or move them out of pin"; the laptop's BrowserSide moveFolder) a
+    /// space's pin folder `f` and all it holds, moved inside `to` ("" for the top of the pins, out of any folder), just before the
+    /// bookmark `before` (nil or one not found: the end). The order is the bookmarks file's, so the folder shows where its first
+    /// site now sits. Unchanged when `to` is the folder itself or inside it, or `before` is one of its own sites.
+    public static func movedFolder(_ items: [Bookmark], subject: String, folder f: String, to: String, before: String?) -> [Bookmark] {
+        guard !f.isEmpty, to != f, !to.hasPrefix(f + folderSep) else { return items }
+        let isIn = { (b: Bookmark) in b.subject == subject && (b.folder == f || b.folder.hasPrefix(f + folderSep)) }
+        let name = f.components(separatedBy: folderSep).last ?? f
+        let nf = (to.isEmpty ? "" : to + folderSep) + name
+        let moving = items.filter(isIn).map { b -> Bookmark in var c = b; c.folder = nf + String(b.folder.dropFirst(f.count)); return c }
+        guard !moving.isEmpty, !moving.contains(where: { $0.url == before }) else { return items }
+        let rest = items.filter { !isIn($0) }
+        let i = before.flatMap { u in rest.firstIndex { $0.url == u } } ?? rest.count
+        return Array(rest[..<i]) + moving + Array(rest[i...])
+    }
+
+    /// a space's pin folder taken off the pins (the laptop drags one below its line): its sites stay bookmarks, in their folder
+    public static func unpinnedFolder(_ items: [Bookmark], subject: String, folder f: String) -> [Bookmark] {
+        items.map { b in
+            guard b.subject == subject, b.folder == f || b.folder.hasPrefix(f + folderSep) else { return b }
+            var c = b; c.subject = ""; if c.top == nil { c.top = false }; return c
+        }
     }
 
     // MARK: Read later and highlights (markdown files, front matter first)
@@ -289,9 +343,69 @@ public enum WebLists {
         public var name: String
         public var color: String
         public var hidden: Bool
-        public init(id: String, name: String = "", color: String = "", hidden: Bool = false) {
-            self.id = id; self.name = name; self.color = color; self.hidden = hidden
+        /// (Dec 16 2026) an emoji for the space, and its new tab background (tint, dusk, sea, forest, sand; "" none)
+        public var icon: String
+        public var wall: String
+        public init(id: String, name: String = "", color: String = "", hidden: Bool = false, icon: String = "", wall: String = "") {
+            self.id = id; self.name = name; self.color = color; self.hidden = hidden; self.icon = icon; self.wall = wall
         }
+    }
+
+    /// the new tab backgrounds the laptop's Edit spaces offers (its SpacesEdit.tsx WALLS)
+    public static let walls: Set<String> = ["tint", "dusk", "sea", "forest", "sand"]
+
+    /// a link without its trackers (Dec 16 2026, the laptop's web/tabbits.ts `cleanUrl`): utm_*, fbclid, gclid and the like,
+    /// and `si` on YouTube and Spotify; anything else is kept as it was
+    /// (Dec 17 2026, the laptop's sameAddress) two tabs on the same page: the same address once trackers, the #part and a last
+    /// slash are left out, letters case aside
+    public static func sameAddress(_ url: String) -> String {
+        var u = cleanURL(url)
+        if let h = u.firstIndex(of: "#") { u = String(u[..<h]) }
+        if u.hasSuffix("/") { u.removeLast() }
+        return u.lowercased()
+    }
+
+    /// the ones among `urls` (in order, the one to keep first) that show a page an earlier one already shows: their indexes
+    public static func repeats(_ urls: [String]) -> [Int] {
+        var seen = Set<String>()
+        return urls.indices.filter { !seen.insert(sameAddress(urls[$0])).inserted }
+    }
+
+    public static func cleanURL(_ url: String) -> String {
+        guard var c = URLComponents(string: url), let items = c.queryItems, !items.isEmpty else { return url }
+        let host: String = (c.host ?? "").lowercased()
+        let siSite: Bool = ["youtube.com", "youtu.be", "spotify.com"].contains { host == $0 || host.hasSuffix("." + $0) }
+        let drop: Set<String> = ["fbclid", "gclid", "dclid", "gbraid", "wbraid", "msclkid", "mc_eid", "mc_cid", "igshid", "igsh", "yclid",
+                                 "_hsenc", "_hsmi", "mkt_tok", "srsltid", "ref_src", "ref_url", "trk", "trkcampaign"]
+        let kept = items.filter { q in
+            let k = q.name.lowercased()
+            return !(k.hasPrefix("utm_") || drop.contains(k) || (siSite && k == "si"))
+        }
+        if kept.count == items.count { return url }
+        c.queryItems = kept.isEmpty ? nil : kept
+        return c.string ?? url
+    }
+
+    /// `[title](link)` for notes and chats, the link without trackers (the laptop's tabbits.ts `mdLink`)
+    public static func markdownLink(title: String, url: String) -> String {
+        let t = (title.isEmpty ? url : title).replacingOccurrences(of: "[", with: "\\[").replacingOccurrences(of: "]", with: "\\]")
+            .trimmingCharacters(in: .whitespaces)
+        return "[\(t)](\(cleanURL(url).replacingOccurrences(of: ")", with: "%29")))"
+    }
+
+    /// how many unread a page says it has in its title ("(3) Inbox", "Inbox (12) - … - Gmail"); "" when none, "999+" past three digits
+    /// (the laptop's tabbits.ts `unreadOf`)
+    public static func unread(_ title: String) -> String {
+        let pats = [#"^\((\d{1,5}\+?)\)\s"#, #"^(?:[Ii]nbox|[Pp]rimary) \((\d{1,5}\+?)\)"#]
+        for p in pats {
+            guard let re = try? NSRegularExpression(pattern: p),
+                  let m = re.firstMatch(in: title, range: NSRange(title.startIndex..., in: title)),
+                  let r = Range(m.range(at: 1), in: title) else { continue }
+            let n = String(title[r])
+            if n == "0" { return "" }
+            return n.count > 3 ? "999+" : n
+        }
+        return ""
     }
 
     public static func parseSpaces(_ text: String?) -> [SpacePref] {
@@ -304,7 +418,10 @@ public enum WebLists {
                   !out.contains(where: { $0.id == id }) else { continue }
             let name: String = ((o["name"] as? String) ?? "").trimmingCharacters(in: .whitespaces)
             if id.hasPrefix("own-") && name.isEmpty { continue }
-            out.append(SpacePref(id: id, name: name, color: (o["color"] as? String) ?? "", hidden: (o["hidden"] as? Bool) ?? false))
+            let icon: String = String(((o["icon"] as? String) ?? "").trimmingCharacters(in: .whitespaces).prefix(8))
+            let wall: String = (o["wall"] as? String).flatMap { walls.contains($0) ? $0 : nil } ?? ""
+            out.append(SpacePref(id: id, name: name, color: (o["color"] as? String) ?? "", hidden: (o["hidden"] as? Bool) ?? false,
+                                 icon: icon, wall: wall))
         }
         return out
     }

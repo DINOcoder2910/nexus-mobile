@@ -5,9 +5,13 @@ import NexusCore
 /// on the home network through the G14 hub, the wake-up light that comes up before the bed alarm's wake time, schedules with Undo,
 /// the Echo through Alexa when the laptop connected it, and the lights' keys once (Access ID and Secret of his Tuya project).
 /// The hub is asked straight, with this device's hub token. `-NexusTestSmartHome` answers from SmartHomeDemo, without a hub.
+/// Dec 16: the 3D printer is a section at the end (PrinterScreen `embedded`); the printer's place opens it here (`printer: true`).
 @MainActor
 struct SmartHomeView: View {
     static let test = ProcessInfo.processInfo.arguments.contains("-NexusTestSmartHome")
+    /// opened as "3D printer": straight to its section
+    let printer: Bool
+    init(printer: Bool = false) { self.printer = printer }
 
     @State private var status: SmartHome.Status?
     @State private var problem: String?
@@ -50,6 +54,11 @@ struct SmartHomeView: View {
                 Section { ProgressView() }
             }
             SpeakersSection()
+            Section {
+                PrinterScreen(embedded: true).id("smarthome-printer")
+            } header: {
+                Text("3D printer")
+            }
         }
         // what just happened (and its Undo) in a bar at the foot, so it is in sight wherever the list is scrolled (train 12 run 3:
         // a note in the list's first section was off screen below the key fields, so the UI test never found it)
@@ -74,6 +83,11 @@ struct SmartHomeView: View {
         .refreshable { await load() }
         // the lights just added: back to the top, where they are (the key fields were at the foot)
         .onChange(of: jump) { _, _ in proxy.scrollTo("smarthome-top", anchor: .top) }
+        .task {
+            guard printer else { return }
+            try? await Task.sleep(nanoseconds: 600_000_000)
+            withAnimation { proxy.scrollTo("smarthome-printer", anchor: .top) }
+        }
         }
     }
 

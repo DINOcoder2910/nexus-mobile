@@ -76,6 +76,7 @@ enum RecordingDemo {
         guard on else { return }
         seed(store)
         if ProcessInfo.processInfo.arguments.contains("-NexusTestReadAgain") { readAgain(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestSameMeeting") { sameMeeting(store) }
         RecordingService.shared.changed()
         if ProcessInfo.processInfo.arguments.contains("-NexusTestQuick") { WindowRouter.shared.quick = true }
     }
@@ -144,6 +145,37 @@ enum RecordingDemo {
         try? FolderAccess.write(folder.appendingPathComponent(Recordings.filedFile), filed.json.pretty + "\n")
         try? FolderAccess.write(folder.appendingPathComponent(RecordingUpdate.file), again.json.pretty + "\n")
         AppServices.store.didWrite(touched: [path])
+        store.reload()
+    }
+
+    /// `-NexusTestSameMeeting` (UITests/RecordingsTests.testSameMeeting): one counsellor meeting recorded on the iPhone (the whole
+    /// room, but it missed a stretch) and on the laptop (only that stretch heard), both waiting for review. Put back at every launch.
+    static func sameMeeting(_ store: NexusStore) {
+        let root = store.folder
+        let start = Date().addingTimeInterval(-3 * 3600)
+        func put(_ minute: Int, device: String, title: String, _ segs: [Recordings.Segment]) {
+            let at = start.addingTimeInterval(Double(minute) * 60)
+            let path = Recordings.dir + "/" + Recordings.folderName(started: at, kind: .meeting)
+            let folder = root.appendingPathComponent(path)
+            try? FileManager.default.removeItem(at: folder)
+            var m = Recordings.Meta(id: "same-\(minute)", kind: .meeting, started: start, device: device)
+            m.duration = 600; m.state = "done"; m.language = "en-US"
+            let t = Recordings.Transcript(language: "en-US", engine: "apple-speechtranscriber", segments: segs)
+            try? FolderAccess.write(folder.appendingPathComponent(Recordings.metaFile), m.json.pretty + "\n")
+            try? FolderAccess.write(folder.appendingPathComponent(Recordings.transcriptFile), t.json.pretty + "\n")
+            try? FolderAccess.write(folder.appendingPathComponent(Recordings.proposalFile),
+                                    Recordings.Proposal(title: title, summary: "Essay next steps.").json.pretty + "\n")
+            AppServices.store.didWrite(touched: [path])
+            SharedBackend.shared.changed([path])
+        }
+        put(0, device: "iPhone", title: "Essay meeting (phone)", [
+            .init(start: 5, end: 60, text: "Let us start with the Columbia list of short answers.", speaker: "S1"),
+            .init(start: 60, end: 190, text: "Your why essay needs one concrete class you would take.", speaker: "S2"),
+            .init(start: 420, end: 590, text: "Then Cornell, the engineering prompt. Send me drafts by the weekend.", speaker: "S2"),
+        ])
+        put(1, device: "Laptop", title: "Essay meeting (laptop)", [
+            .init(start: 250, end: 330, text: "The Columbia why essay is due Friday, first draft only.", speaker: "S1"),
+        ])
         store.reload()
     }
 

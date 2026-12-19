@@ -90,7 +90,9 @@ struct FocusModesView: View {
         guard store.snapshot.isDataFolder else { return }
         do {
             let v = try await Task.detached(priority: .userInitiated) { [folder = store.folder] in
-                try SharedBackend.shared.call("focusModes", [], folder: folder)
+                // any timer turns Study on (focusmodes.rs), and this app writes its timers itself: the time files are read again first
+                SharedBackend.shared.changed(["time/"])
+                return try SharedBackend.shared.call("focusModes", [], folder: folder)
             }.value
             read(v)
         } catch {
@@ -139,7 +141,7 @@ struct FocusModesView: View {
     static func why(_ n: JSONValue?) -> String {
         guard let n else { return "" }
         switch n["why"]?.string ?? "" {
-        case "study": return "while you study"
+        case "study": return "while the timer runs"
         case "exam": return "around your exam paper"
         case "schedule": return "until \(n["until"]?.string ?? "")"
         default:
@@ -181,13 +183,21 @@ struct FocusModesEditor: View {
                         }
                         TextField("People who always get through (Ammi, Sumit Sir)", text: $m.people).accessibilityIdentifier("focus-people-\(m.modeId)")
                         Toggle("The WhatsApp chats I follow get through", isOn: $m.followed)
-                        Toggle("On while I study", isOn: $m.withStudy).accessibilityIdentifier("focus-study-\(m.modeId)")
+                        // Study is the timer's mode (Dec 16, his ask): any timer turns it on, no other mode comes with the timer
+                        if m.modeId == "study" {
+                            Label("On while the timer runs (any timer, here or on the laptop)", systemImage: "timer")
+                                .font(.nx(.callout)).foregroundStyle(.secondary)
+                                .accessibilityIdentifier("focus-study-\(m.modeId)")
+                        }
                         Toggle("On around an exam paper", isOn: $m.withExam)
                         if !m.schedule.isEmpty {
                             Text(Self.times(m.schedule)).font(.nx(.caption)).foregroundStyle(.secondary)
                         }
-                        Button("Remove this mode", role: .destructive) { let key = m.id
-                            modes.removeAll { $0.id == key } }
+                        // Do not disturb and Study are always there (the backend puts them back)
+                        if m.modeId != "dnd" && m.modeId != "study" {
+                            Button("Remove this mode", role: .destructive) { let key = m.id
+                                modes.removeAll { $0.id == key } }
+                        }
                     } header: {
                         Text(m.name.isEmpty ? "New mode" : m.name)
                     }
@@ -237,5 +247,64 @@ struct FocusModesEditor: View {
             out.append("\(days) \(x["from"]?.string ?? "")–\(x["to"]?.string ?? "")")
         }
         return "Each week: " + out.joined(separator: "; ") + " (changed on the laptop)"
+    }
+}
+
+/// Under the running timer on Time (Dec 16 2026, his ask; the laptop's Time hero, desktop/src/screens/Time.tsx): any timer turns the
+/// Study focus mode on, and this says so, with Turn Study off (off until this timer stops) or Turn Study on (back on, still ending with
+/// the timer: `focusOn {id: study, auto}`). Read again when the timer changes (`key`: its start).
+struct TimerStudyRow: View {
+    @Environment(NexusStore.self) private var store
+    let key: String
+    @State private var nowId = ""
+    @State private var nowName = ""
+    @State private var nowWhy = ""
+    @State private var note: String?
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "graduationcap").foregroundStyle(nowId.isEmpty ? Kit.muted : Theme.accent)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(nowId.isEmpty ? "Study is off" : "\(nowName) is on").font(.nx(.subheadline, .semibold))
+                Text(note ?? (nowId.isEmpty ? "Notices come as usual until this timer stops"
+                    : nowId == "study" ? "WhatsApp (but the chats you follow), mail, Drop and deadlines wait until the timer stops"
+                    : "What it doesn't let through waits in Notifications"))
+                    .font(.nx(.caption)).foregroundStyle(.secondary)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("time-study-state")
+            Spacer(minLength: 0)
+            // a mode that is only on by its weekly schedule (Sleep at night) doesn't hide the toggle: Study comes first when it is on again
+            if nowId.isEmpty || nowId == "study" || nowWhy == "schedule" {
+                Button(nowId == "study" ? "Turn Study off" : "Turn Study on") { toggle() }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("time-study-toggle")
+            }
+        }
+        .task(id: key) { await set(nil, []) }
+    }
+
+    private func toggle() {
+        let on: Bool = nowId != "study"
+        let args: [(String, JSONValue)] = on ? [("id", .string("study")), ("auto", .bool(true))] : []
+        Task { await set(on ? "focusOn" : "focusOff", args) }
+    }
+
+    /// a command (nil: only read), then what is on now
+    private func set(_ cmd: String?, _ args: [(String, JSONValue)]) async {
+        do {
+            let v = try await Task.detached(priority: .userInitiated) { [folder = store.folder] in
+                // the timer was just written by this app (TimeTracker), not the backend: it reads the time files again first
+                SharedBackend.shared.changed(["time/"])
+                return try SharedBackend.shared.call(cmd ?? "focusModes", args, folder: folder)
+            }.value
+            nowId = v["now"]?["id"]?.string ?? ""
+            nowName = v["now"]?["name"]?.string ?? ""
+            nowWhy = v["now"]?["why"]?.string ?? ""
+            note = nil
+            if cmd != nil { store.didWrite() }
+        } catch {
+            note = "\(error)"
+        }
     }
 }

@@ -46,6 +46,7 @@ struct ClaudeChatSettings: View {
     @AppStorage("claude.model") private var chatModel = "sonnet"
     @AppStorage("claude.briefModel") private var briefModel = "haiku"
     @AppStorage("claude.dayHours") private var dayHours = 6.0
+    @AppStorage("claude.parts") private var parts = true
 
     var body: some View {
         Section {
@@ -58,6 +59,13 @@ struct ClaudeChatSettings: View {
                     Text("Haiku").tag("haiku"); Text("Sonnet").tag("sonnet")
                 }
             }
+            Toggle(isOn: $parts) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Answers with Nexus parts")
+                    Text("Tables, charts, your tasks and buttons to pick an answer; off: words only").font(.nx(.caption)).foregroundStyle(.secondary)
+                }
+            }
+            .accessibilityIdentifier("pref-claudeParts")
             Stepper("Plan up to \(dayHours.formatted()) h a day", value: $dayHours, in: 1...14, step: 0.5)
         } header: {
             Text("Claude chat")

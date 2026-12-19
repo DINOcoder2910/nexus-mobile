@@ -17,19 +17,39 @@ without failing on the other, and when the Rust core takes a rule over (the swit
   says it, the status from the files, Claude's answer read into a proposal, `summary.md`, a filed task's note, `teaching.md`. The old app
   has no recordings, so the Rust core (`core/tests/shared.rs`) and NexusCore run it; `dev/unit-shared.mjs` only knows the folder.
 
+- `parts/cases.json`: Claude's answers with Nexus parts (`desktop/src/claude/partslang.ts`, NexusCore `ClaudeParts.swift`): a reply cut into
+  words and ```ui blocks, a block's small OpenUI Lang read into its root part (`dev/unit-claude-parts.mjs` runs them on the laptop).
 - `repeat/`: repeating tasks (`every:`; the core's `repeat.rs`, NexusCore `Repeat` and `Planning`). `cases.json` `falls`: the rule's next
   day from a day, whether it is live and whether it falls that day (the old app's `parseEvery` runs these too); `ticks`: the `ticked:`
   list after a tick or untick of a day. `plan/`: a data folder and `case.json` with Today's plan and the days ahead with repeats on
   them (the old app lists repeats apart, so only the core and NexusCore run it).
 - `capture/cases.json`: the capture line read into a task (`renderer/src/taskparse.js`, the core's `capture.rs`, NexusCore
   `CaptureParse.swift`), as `{title, ...facts, subs, flags}`; the answers are the laptop's table in `dev/unit-taskparse.mjs`.
+- `deadline-hint/cases.json`: the deadline a message names ("by Friday", "due 12 Dec") as the capture box reads it after "by" (the
+  core's `hint.rs`, which the laptop's Make a task asks through `deadlineHint`; NexusCore `MailBox.deadlineHint`).
 - `capture-kind/cases.json`: a captured line as a task or an idea (`renderer/src/ideas.js` `captureKind`, NexusCore `Ideas.captureKind`):
   a typed "idea:" / "task:" wins and is taken off, a line with a date, time, plan or estimate is a task, one that reads like a thought is an idea.
+- `capture-project/cases.json`: an idea or a Keep from the capture box goes to a project's log when its words name the project, and asks
+  which project when it is about a talk, a meeting or "the project" and names none (`renderer/src/ideas.js` `captureProject`, NexusCore
+  `Ideas.captureProject`). Only the laptop and NexusCore run it (the core has no capture box).
 - `fsrs/cases.json`: a study card after a grade (`renderer/src/studyfsrs.js`, the core's `study/fsrs.rs`, NexusCore `StudyFSRS.swift`),
   in UTC with the day starting at 4; worked from the FSRS-5 formulas.
 - `tutor/cases.json`: the tutor's reply read as it streams in, one drawing step checked (`renderer/src/tutor/reply.js` and `steps.js`, the
   core's `tutor/`, NexusCore `TutorReply.swift` and `TutorSteps.swift`), and Check my maths (only the core's `tutor/maths.rs`: the laptop's
   new app and the iPad call it, so `dev/unit-shared.mjs` only reads those cases).
+
+- `project-link/`: the words he pastes into a side project's own Claude project to link it with Nexus (`prompt.txt`, `<NAME>` its name;
+  the backend's `projects.rs` reads it with `include_str!`, NexusCore `Projects.linkPrompt` keeps its own copy) and `cases.json`: the name
+  filled in, where a linked project's Claude lives, where a new one is made. docs/project-claude.md's block must be the same words.
+
+- `talk/cases.json`: Talk to Claude (the new app's `desktop/src/voice/talkwords.ts`, NexusCore `TalkWords.swift`): `read`, what one
+  stretch of speech means (words, send with what came before it, scratch, clear, stop, accept / reject while a change waits, stop
+  the reading); `wake`, what came after "Hey Nexus" (laptop only); `echo`, a stretch heard during the reading that is its own voice.
+
+- `memory-evidence/cases.json`: where each fact in Claude's memory came from (`docs/sync.md` "Claude's memory and its weekly tidy"; the
+  backend's `claudemem.rs`, NexusCore `ClaudeMemory.swift`): `parse`, a topic file read as its facts with the source lines indented
+  under each (the first where it came from, each later one a time it was seen again); `source`, the line `remember` writes (Rust only,
+  since the iPad remembers through the backend).
 
 nexus-mobile's runner also sends every case through the Rust core as the iPad builds it (`core/ffi`, UniFFI), so the iPad's copy of the
 core passes the same answers as its own Swift.

@@ -191,4 +191,28 @@ public extension Brain {
             return words.allSatisfy { hay.contains($0) }
         }
     }
+
+    /// `found`, best match first, as the laptop's Brain find orders them (brain.rs `found_score`, Dec 16): each word scores 6 in
+    /// the title, 4 in a topic, 2 in the link and 1 in the words; newest first among equals.
+    static func best(_ items: [Item], _ q: String) -> [Item] {
+        let fold = { (s: String) in s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil) }
+        let words = q.split(whereSeparator: \.isWhitespace).map { fold(String($0)) }
+        let score = { (x: Item) -> Int in
+            let t = fold(x.title), tp = fold(x.topics.joined(separator: " ")), u = fold(x.url ?? "")
+            return words.reduce(0) { n, w in n + (t.contains(w) ? 6 : tp.contains(w) ? 4 : u.contains(w) ? 2 : 1) }
+        }
+        let f = found(items, q).map { ($0, score($0)) }
+        return f.sorted { a, b in a.1 != b.1 ? a.1 > b.1 : (a.0.added != b.0.added ? a.0.added > b.0.added : a.0.path > b.0.path) }.map { $0.0 }
+    }
+
+    /// The people and topics whose name (or an alias) holds every word of `q`: shown above what was kept when finding (Dec 16).
+    static func pagesFound(items: [Item], pages: [Page], _ q: String) -> [TopicRow] {
+        let fold = { (s: String) in s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil) }
+        let words = q.split(whereSeparator: \.isWhitespace).map { fold(String($0)) }
+        if words.isEmpty { return [] }
+        return topicRows(items: items, pages: pages).filter { r in
+            let names = [r.name] + (pages.first { $0.name.lowercased() == r.name.lowercased() }?.aliases ?? [])
+            return names.contains { n in words.allSatisfy { fold(n).contains($0) } }
+        }
+    }
 }

@@ -40,7 +40,7 @@ private struct EventShow: View {
 
     var body: some View {
         let w: Workstream? = CaptureParse.eventWorkstream(event.title ?? "", in: store.snapshot)
-        EventDetailSheet(event: event, onDone: onDone, subject: w.map { EventDetailSheet.Subject(id: $0.id, name: $0.name) })
+        EventDetailSheet(event: event, onDone: onDone, subject: w.map { EventDetailSheet.Subject(id: $0.id, name: $0.name) }, store: store)
             .ignoresSafeArea()
     }
 }
@@ -56,6 +56,8 @@ struct EventDetailSheet: UIViewControllerRepresentable {
     let onDone: () -> Void
     /// The class or person the event is about: a button beside Done opens its page.
     var subject: Subject? = nil
+    /// for Tasks (EventTasks.swift): the tasks linked to the event, and adding one
+    var store: NexusStore? = nil
 
     func makeUIViewController(context: Context) -> UINavigationController {
         let vc = EKEventViewController()
@@ -65,6 +67,27 @@ struct EventDetailSheet: UIViewControllerRepresentable {
         vc.delegate = context.coordinator
         let done = onDone
         let doneItem = UIBarButtonItem(systemItem: .done, primaryAction: UIAction { _ in done() })
+        let nav = UINavigationController(rootViewController: vc)
+        // Tasks: the tasks linked to it and a line to add one (the laptop's Tasks for it); a class's lesson adds to the class
+        var tasksItem: UIBarButtonItem? = nil
+        if let store {
+            let ev = event, ws = subject?.id
+            let item = UIBarButtonItem(title: "Tasks", image: UIImage(systemName: "checklist"), primaryAction: UIAction { [weak nav] _ in
+                guard let nav else { return }
+                var host: UIViewController?
+                let view = EventTasksView(store: store, event: ev, subject: ws, onOpen: { id in
+                    host?.dismiss(animated: false)
+                    done()
+                    store.openTaskId = id
+                }, onClose: { host?.dismiss(animated: true) })
+                let h = UIHostingController(rootView: AnyView(view.environment(store)))
+                host = h
+                nav.present(h, animated: true)
+            }, menu: nil)
+            item.accessibilityIdentifier = "event-tasks"
+            item.accessibilityLabel = "Tasks for it"
+            tasksItem = item
+        }
         if let subject {
             let link = URL(string: NexusLinkTarget.subjectLink(subject.id))
             let open = UIBarButtonItem(title: subject.name, image: UIImage(systemName: "arrow.up.right.circle"), primaryAction: UIAction { _ in
@@ -73,11 +96,11 @@ struct EventDetailSheet: UIViewControllerRepresentable {
             }, menu: nil)
             open.accessibilityIdentifier = "event-subject"
             open.accessibilityLabel = "Open \(subject.name)"
-            vc.navigationItem.leftBarButtonItems = [doneItem, open]
+            vc.navigationItem.leftBarButtonItems = [doneItem, open] + (tasksItem.map { [$0] } ?? [])
         } else {
-            vc.navigationItem.leftBarButtonItem = doneItem
+            vc.navigationItem.leftBarButtonItems = [doneItem] + (tasksItem.map { [$0] } ?? [])
         }
-        return UINavigationController(rootViewController: vc)
+        return nav
     }
 
     func updateUIViewController(_ controller: UINavigationController, context: Context) {}

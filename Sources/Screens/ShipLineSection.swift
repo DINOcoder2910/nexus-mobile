@@ -101,7 +101,7 @@ struct ShipLineSection: View {
 
     private var duoCard: some View {
         let l = ShipControl.duoLine(control, word: duoWord)
-        let lv = ShipControl.levels[max(0, min(3, control.level - 1))]
+        let lv = ShipControl.levels[max(0, min(ShipControl.levelMax - 1, control.level - 1))]
         return VStack(alignment: .leading, spacing: 8) {
             head("Duo", icon: "laptopcomputer", line: l, id: "shipline-duo-state")
             Picker("Duo", selection: Binding(get: { control.duoMode }, set: { save(duoMode: $0) })) {
@@ -115,7 +115,7 @@ struct ShipLineSection: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Slider(value: Binding(get: { Double(control.level) }, set: { v in
                         if Int(v.rounded()) != control.level { save(level: Int(v.rounded())) }
-                    }), in: 1...4, step: 1) { Text("How hard") }
+                    }), in: 1...Double(ShipControl.levelMax), step: 1) { Text("How hard") }
                     .accessibilityIdentifier("shipline-duo-level")
                     Text("\(lv.name): \(lv.what)").font(.nx(.caption)).foregroundStyle(.secondary)
                         .accessibilityIdentifier("shipline-duo-what")

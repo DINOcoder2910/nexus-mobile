@@ -25,13 +25,16 @@ public enum ShipControl {
         public init() {}
     }
 
-    public struct Level { public let n: Int; public let name: String; public let what: String }
-    public static let levels: [Level] = [
-        Level(n: 1, name: "Gentle", what: "1 lane, only with plenty of memory free"),
-        Level(n: 2, name: "Light", what: "up to 2 lanes, your apps come first"),
-        Level(n: 3, name: "Busy", what: "up to 3 lanes, may feel slower"),
-        Level(n: 4, name: "Heavy", what: "every lane memory allows, at low priority"),
-    ]
+    /// the Duo's levels by what they are (his Dec 16 ask): level N = at most N lanes (N tests of one branch at once, ~1.2 GB each),
+    /// like nexus tools/shipping-control.mjs LEVELS and desktop shipwords.ts
+    public struct Level { public let n: Int; public let name: String; public let gb: Double; public let what: String }
+    public static let levelMax = 8
+    public static let levels: [Level] = (1...levelMax).map { n in
+        let gb = (Double(n) * 1.2 * 2).rounded() / 2
+        let when = n == 1 ? "only with plenty free" : n <= 2 ? "your apps come first" : n == 3 ? "may feel slower" : n <= 6 ? "low priority, fewer if memory runs short" : "for when you barely use it"
+        let g = gb == gb.rounded() ? String(Int(gb)) : String(gb)
+        return Level(n: n, name: "\(n) lane\(n == 1 ? "" : "s")", gb: gb, what: "about \(g) GB, \(when)")
+    }
 
     private static func pct(_ v: JSONValue?, _ d: Int) -> Int {
         guard let n = v?.number, n.isFinite else { return d }
@@ -49,7 +52,7 @@ public enum ShipControl {
         c.high = pct(g?["high"], 90); c.low = pct(g?["low"], 20)
         if c.high - c.low < 20 { c.high = 90; c.low = 20 }
         if let m = d?["mode"]?.string, duoModes.contains(m) { c.duoMode = m }
-        if let l = d?["level"]?.number, (1...4).contains(Int(l)), Double(Int(l)) == l { c.level = Int(l) }
+        if let l = d?["level"]?.number, (1...levelMax).contains(Int(l)), Double(Int(l)) == l { c.level = Int(l) }
         c.sleepAllIn = d?["sleepAllIn"]?.bool != false
         c.duoAt = d?["at"]?.string
         return c
@@ -65,7 +68,7 @@ public enum ShipControl {
             if m == "all" && c.duoMode != "all" { c.duoAt = at }
             c.duoMode = m
         }
-        if let l = level, (1...4).contains(l) { c.level = l }
+        if let l = level, (1...levelMax).contains(l) { c.level = l }
         if let s = sleepAllIn { c.sleepAllIn = s }
         c.at = at; c.by = by
         return c
