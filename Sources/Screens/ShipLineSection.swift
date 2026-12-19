@@ -193,6 +193,16 @@ struct ShipLineSection: View {
             Text(c.title).font(.nx(.caption)).lineLimit(2)
             let sub = subline(c, key: key)
             if !sub.isEmpty { Text(sub).font(.nx(.caption2)).foregroundStyle(.secondary).lineLimit(2) }
+            // how many times it failed and how long it has been trying (Dec 19; the queue's count)
+            if let tw = ShipControl.triesWords(c) {
+                HStack(spacing: 6) {
+                    Text(tw.fails).font(.nx(.caption2)).bold().foregroundStyle(.red)
+                        .padding(.horizontal, 6).padding(.vertical, 1)
+                        .background(Capsule().fill(Color.red.opacity(0.12)))
+                    if !tw.trying.isEmpty { Text(tw.trying).font(.nx(.caption2)).foregroundStyle(.secondary) }
+                }
+                .accessibilityIdentifier("shipline-tries")
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(8)
@@ -208,7 +218,8 @@ struct ShipLineSection: View {
         if c.first { out.append("Urgent: goes first") }
         if let w = c.whereAt { out.append("on the \(w)") }
         if key == "failed" { out.append("back with its thread to fix") }
-        if let s = c.since {
+        if key == "waiting", c.fails > 0 { return out.joined(separator: " · ") } // its tries say how long
+        if let s = key == "waiting" ? c.trying ?? c.since : c.since {
             if key == "landed" {
                 out.append(s.formatted(date: .omitted, time: .shortened))
             } else {

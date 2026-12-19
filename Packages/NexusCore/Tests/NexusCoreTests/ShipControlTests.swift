@@ -50,6 +50,23 @@ final class ShipControlTests: XCTestCase {
         XCTAssertEqual(l.landed.map(\.name), ["x1", "x2"], "a train's branches, only from the last day, only passes")
     }
 
+    func testEachCardSaysHowManyTimesItFailedAndHowLongItHasBeenTrying() throws {
+        let g14 = try JSONValue.parse(#"{"format":"nexus-shipping/1","at":"\#(iso(30))","tries":{"s7gu6k":{"since":"\#(iso(27 * 3600))","fails":2,"last":"\#(iso(3600))"},"a6qrvt":{"since":"\#(iso(53 * 3600))","fails":1},"w9dmk1":{"since":"\#(iso(5 * 3600))"}}}"#)
+        let l = ShipControl.line(try queue(), duo: nil, g14: g14, now: now)
+        let s = try XCTUnwrap(l.waiting.first { $0.name == "s7gu6k" })
+        XCTAssertEqual(s.fails, 2)
+        XCTAssertEqual(ShipControl.triesWords(s, now: now)?.fails, "failed 2 times")
+        XCTAssertEqual(ShipControl.triesWords(s, now: now)?.trying, "trying for 1 d 3 h")
+        let f = try XCTUnwrap(l.failed.first)
+        XCTAssertEqual(ShipControl.triesWords(f, now: now)?.fails, "failed once")
+        XCTAssertEqual(ShipControl.triesWords(f, now: now)?.trying, "trying for 2 d 5 h")
+        let w = try XCTUnwrap(l.waiting.first { $0.name == "w9dmk1" })
+        XCTAssertNil(ShipControl.triesWords(w, now: now), "never failed: no tries")
+        XCTAssertEqual(w.trying, now.addingTimeInterval(-5 * 3600), "waiting from when its name came in, not its newest tip")
+        XCTAssertEqual(l.waiting.map(\.name), ["mhig79", "s7gu6k", "w9dmk1"], "urgent first, then by how long each has been trying")
+        XCTAssertEqual(ShipControl.span(40 * 60), "40 min"); XCTAssertEqual(ShipControl.span(5 * 3600 + 600), "5 h 10 min"); XCTAssertEqual(ShipControl.span(48 * 3600), "2 d")
+    }
+
     func testWhatAMachineTestsIsACardEvenWhenTheHubDoesNotListIt() throws {
         let duo = try JSONValue.parse(#"{"format":"nexus-shipping/1","at":"\#(iso(30))","mode":"light","lanes":2,"testing":{"name":"zz91kq","title":"Spanish verbs drill","started":"\#(iso(120))"}}"#)
         let g14 = try JSONValue.parse(#"{"format":"nexus-shipping/1","at":"\#(iso(30))","running":{"names":["c8ghjr"],"title":"Show what runs on the G14","started":"\#(iso(600))"}}"#)
