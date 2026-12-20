@@ -22,7 +22,7 @@ public enum TaskWhen: String, CaseIterable {
     public static func of(_ t: NexusTask, today: String, slipped: Set<String> = []) -> TaskWhen {
         if !t.done && ((t.due.map { $0 < today } ?? false) || slipped.contains(t.id)) { return .late }
         let next = t.plannedDays.filter { Days.isIso($0) && $0 >= today }.min()
-        guard let d = [next, t.due].compactMap({ $0 }).min() else { return .none }
+        guard let d = [next, t.due].compactMap({ $0 }).min() else { return TaskWhen.none }
         let n = Days.between(today, d)
         return n <= 0 ? .today : n == 1 ? .tomorrow : n <= 7 ? .week : .later
     }

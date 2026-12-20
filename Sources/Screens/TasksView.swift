@@ -315,8 +315,7 @@ struct TasksView: View {
             // no day, each in the list's order
             let slipped = Set(TodayPlan.slipped(p).map(\.task.id))
             return TaskWhen.groups(rows, today: p.today, slipped: slipped).map { g in
-                TaskGroup(key: "when-\(g.when.rawValue)", name: g.when.label, workstream: nil, rows: g.rows,
-                          tone: g.when == .late ? Theme.late : g.when == .today ? Theme.accent : g.when == .none ? Kit.line : Kit.faint)
+                TaskGroup(key: "when-\(g.when.rawValue)", name: g.when.label, workstream: nil, rows: g.rows, tone: tone(g.when))
             }
         }
         guard group == "subject" else { return [TaskGroup(key: "all", name: "", workstream: nil, rows: rows)] }
@@ -326,6 +325,16 @@ struct TasksView: View {
             if let i = at[k] { out[i].rows.append(t) } else { at[k] = out.count; out.append(TaskGroup(key: k, name: store.workstreamName(t), workstream: t.workstream, rows: [t])) }
         }
         return out
+    }
+
+    /// By day's dot: Late in the late colour, Today in the accent, the rest quiet
+    private func tone(_ w: TaskWhen) -> Color {
+        switch w {
+        case .late: return Theme.late
+        case .today: return Theme.accent
+        case .none: return Kit.line
+        default: return Kit.faint
+        }
     }
 
     @ViewBuilder
