@@ -86,7 +86,7 @@ struct WorkstreamView: View {
     /// Every task of this workstream (or the Inbox), any depth, in file order.
     private var all: [NexusTask] {
         let s = store.snapshot
-        return s.order.compactMap { s.tasks[$0] }.filter { $0.workstream == workstreamId }
+        return s.order.compactMap { s.tasks[$0] }.filter { $0.shows(in: workstreamId) }
     }
 
     private func add() { store.capture = .init(workstream: workstreamId, parent: nil, plan: nil) }
