@@ -13,31 +13,38 @@ struct SettingsView: View {
     /// the words each section answers to, for the find field (as the laptop's Settings find): every word typed must be among them.
     /// Each section's words differ, so a section is found by its words in `all`
     private enum W {
-        static let folder = "data folder files workstreams tasks sample read"
-        static let shortcuts = "shortcuts keys keyboard gestures conflicts"
-        static let notes = "notes notebooks pencil writing handwriting"
-        static let sync = "sync hub g14 download upload backup"
-        static let laptop = "laptop duo computer"
-        static let calendar = "calendar events google outlook"
-        static let reminders = "reminders notifications alerts nudges"
-        static let share = "share sheet send"
-        static let claude = "claude ai model key api memory remembers remember forget facts"
-        static let duet = "claude duet changes undo changed"
-        static let actions = "actions undo history what i did done hard ticked"
-        static let usage = "usage tokens cost spend limit"
-        static let chat = "claude chat conversation"
-        static let tutor = "tutor study textbooks"
-        static let recordings = "recordings microphone audio transcripts meetings record"
-        static let live = "live activity activities lock screen dynamic island timer"
-        static let widgets = "widgets home screen"
-        static let about = "about version day starts midnight hour install expires reinstall sideloadly"
-        static let smarthome = "smart home lights light wipro tuya smart life alexa echo wake-up wake schedule bulb"
-        static let all = [actions, smarthome, folder, shortcuts, notes, sync, laptop, calendar, reminders, share, claude, duet, usage, chat, tutor, recordings, live, widgets, about]
+        // (the words live in NexusCore SettingsFind.sections, so ⌘K's settings + Tab finds what this field finds)
+        static let folder = SettingsFind.words(of: "folder")
+        static let shortcuts = SettingsFind.words(of: "shortcuts")
+        static let notes = SettingsFind.words(of: "notes")
+        static let sync = SettingsFind.words(of: "sync")
+        static let laptop = SettingsFind.words(of: "laptop")
+        static let calendar = SettingsFind.words(of: "calendar")
+        static let reminders = SettingsFind.words(of: "reminders")
+        static let share = SettingsFind.words(of: "share")
+        static let claude = SettingsFind.words(of: "claude")
+        static let duet = SettingsFind.words(of: "duet")
+        static let actions = SettingsFind.words(of: "actions")
+        static let usage = SettingsFind.words(of: "usage")
+        static let chat = SettingsFind.words(of: "chat")
+        static let tutor = SettingsFind.words(of: "tutor")
+        static let recordings = SettingsFind.words(of: "recordings")
+        static let live = SettingsFind.words(of: "live")
+        static let widgets = SettingsFind.words(of: "widgets")
+        static let about = SettingsFind.words(of: "about")
+        static let smarthome = SettingsFind.words(of: "smarthome")
+        static let all = SettingsFind.sections.map(\.words)
     }
     /// a section shows when every word typed is among its words; with none matching as written, one typo off (SettingsFind)
     private func shows(_ words: String) -> Bool {
         guard let i = W.all.firstIndex(of: words) else { return true }
         return SettingsFind.shown(find, W.all)[i]
+    }
+
+    private func takeFind() {
+        guard let q = store.settingsFind else { return }
+        store.settingsFind = nil
+        find = q
     }
 
     var body: some View {
@@ -153,6 +160,9 @@ struct SettingsView: View {
         }
         .navigationTitle("Settings")
         .searchable(text: $find, prompt: "Find a setting")
+        // ⌘K's settings + Tab: the words it was opened with
+        .onAppear { takeFind() }
+        .onChange(of: store.settingsFind) { _, _ in takeFind() }
         .fileImporter(isPresented: $picking, allowedContentTypes: [.folder]) { result in
             if case .success(let url) = result { store.useFolder(url) }
         }

@@ -37,6 +37,8 @@ final class NexusStore {
     var calendarDay: String?
     /// Words Search boards starts with next (the one box's last row); Search boards takes them and clears them.
     var boardQuery: String?
+    /// Words Settings' find field starts with next (⌘K's settings + Tab); Settings takes them and clears them.
+    var settingsFind: String?
     /// A recording Recordings opens next (its folder; the one box, a nexus://recording link), and where in it to start.
     var recordingOpen: String?
     var recordingAt: Double?

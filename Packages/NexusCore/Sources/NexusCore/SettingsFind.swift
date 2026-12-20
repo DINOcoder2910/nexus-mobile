@@ -4,6 +4,43 @@ import Foundation
 /// words, small words ("the", "my") are skipped, and when nothing matches as written a second pass forgives a typo ("notifcation",
 /// "calender"): one letter off for words of 4 to 7 letters, two from 8, against a word or the start of one.
 public enum SettingsFind {
+    /// One of Settings' sections: its key, its name as ⌘K lists it, and the words the find field finds it by.
+    public struct Section: Sendable, Equatable {
+        public let key: String
+        public let name: String
+        public let words: String
+    }
+    /// Settings' sections, in the order SettingsView checks them (each one's words differ, so a section is found by its words).
+    /// ⌘K's settings + Tab (Dec 19 2026, the laptop's Ctrl K and Alt+Space) lists them by the same find.
+    public static let sections: [Section] = [
+        .init(key: "actions", name: "Your actions (History)", words: "actions undo history what i did done hard ticked"),
+        .init(key: "smarthome", name: "Smart home", words: "smart home lights light wipro tuya smart life alexa echo wake-up wake schedule bulb"),
+        .init(key: "folder", name: "Data folder", words: "data folder files workstreams tasks sample read"),
+        .init(key: "shortcuts", name: "Shortcuts", words: "shortcuts keys keyboard gestures conflicts"),
+        .init(key: "notes", name: "Notes", words: "notes notebooks pencil writing handwriting"),
+        .init(key: "sync", name: "Sync", words: "sync hub g14 download upload backup"),
+        .init(key: "laptop", name: "Laptop", words: "laptop duo computer"),
+        .init(key: "calendar", name: "Calendar", words: "calendar events google outlook"),
+        .init(key: "reminders", name: "Reminders", words: "reminders notifications alerts nudges"),
+        .init(key: "share", name: "Share", words: "share sheet send"),
+        .init(key: "claude", name: "Claude", words: "claude ai model key api memory remembers remember forget facts"),
+        .init(key: "duet", name: "What Claude did", words: "claude duet changes undo changed"),
+        .init(key: "usage", name: "Usage", words: "usage tokens cost spend limit"),
+        .init(key: "chat", name: "Claude chat", words: "claude chat conversation"),
+        .init(key: "tutor", name: "Tutor", words: "tutor study textbooks"),
+        .init(key: "recordings", name: "Recordings", words: "recordings microphone audio transcripts meetings record"),
+        .init(key: "live", name: "Live Activities", words: "live activity activities lock screen dynamic island timer"),
+        .init(key: "widgets", name: "Widgets", words: "widgets home screen"),
+        .init(key: "about", name: "About", words: "about version day starts midnight hour install expires reinstall sideloadly"),
+    ]
+    /// a section's words by its key
+    public static func words(of key: String) -> String { sections.first { $0.key == key }?.words ?? "" }
+    /// the sections a query finds, the way the find field shows them (all of them for no words)
+    public static func found(_ q: String) -> [Section] {
+        let on = shown(q, sections.map(\.words))
+        return sections.indices.filter { on[$0] }.map { sections[$0] }
+    }
+
     static let stop: Set<String> = ["a", "an", "the", "in", "of", "to", "you", "your", "can", "my", "me", "i", "at", "on", "is", "it", "its",
                                     "and", "or", "for", "when", "with", "what", "after", "by", "as", "this", "that", "while", "from", "new", "be",
                                     "was", "own", "has", "about"]
