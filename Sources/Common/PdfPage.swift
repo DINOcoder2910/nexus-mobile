@@ -98,6 +98,9 @@ struct PdfPage: View {
                         .accessibilityIdentifier("pdf-ms")
                         .accessibilityValue(showMs ? "shown" : "hidden")
                     }
+                    Button { editPdf() } label: { Label("Edit PDF", systemImage: "pencil.tip.crop.circle") }
+                        .labelStyle(.titleAndIcon)
+                        .accessibilityIdentifier("pdf-edit")
                     if let board {
                         Button { open(board: board) } label: { Label("Your board", systemImage: "scribble.variable") }
                             .labelStyle(.titleAndIcon).buttonStyle(.borderedProminent).tint(Theme.accent)
@@ -227,6 +230,13 @@ struct PdfPage: View {
         let p = path
         dismiss()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [store] in store.writeOn(pdf: p) }
+    }
+
+    /// Nexus PDF on this PDF (marks, signing, pages), at the page in view
+    private func editPdf() {
+        let (p, root, at) = (path, store.folder, shownPage)
+        dismiss()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { NexusPdf.shared.open(path: p, root: root, page: at) }
     }
 
     private func open(board b: String) {
