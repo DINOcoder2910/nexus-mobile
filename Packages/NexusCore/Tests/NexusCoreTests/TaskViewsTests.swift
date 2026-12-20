@@ -19,4 +19,12 @@ final class TaskViewsTests: XCTestCase {
         XCTAssertEqual(plain.view, "cards")
         XCTAssertFalse(plain.short)
     }
+
+    /// By day (the laptop's group "when", Dec 20 2026) reads back; a grouping this app doesn't know reads as none.
+    func testByDayGroupingReadsBack() throws {
+        let v = TaskView(name: "This week", lens: .all, view: "list", group: "when", ws: [], tags: [], short: false)
+        XCTAssertEqual(TaskView(v.json)?.group, "when")
+        let odd = try XCTUnwrap(TaskView(.object([("name", .string("Odd")), ("group", .string("tag"))])))
+        XCTAssertEqual(odd.group, "none")
+    }
 }

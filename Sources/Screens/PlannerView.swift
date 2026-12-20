@@ -279,14 +279,16 @@ struct PlannerView: View {
                 row(w, col) { d in eventsCell(shownEvents(evs, d.date), d.date) }
             }
             if s.shows(.dl) {
-                laneLabel("Deadlines", icon: "tag", count: w.days.reduce(0) { $0 + $1.deadlines.count })
-                row(w, col) { d in VStack(alignment: .leading, spacing: 4) { ForEach(d.deadlines) { t in DeadlineChip(task: t) } } }
+                // a deadline whose task is planned that same day: its card in the lane says "due" already (Dec 20 2026, "no duplicates")
+                laneLabel("Deadlines", icon: "tag", count: w.days.reduce(0) { $0 + $1.loneDeadlines.count })
+                row(w, col) { d in VStack(alignment: .leading, spacing: 4) { ForEach(d.loneDeadlines) { t in DeadlineChip(task: t) } } }
             }
             ForEach(Array(w.lanes.enumerated()), id: \.offset) { _, l in
                 laneHead(l)
                 row(w, col, drop: true) { d in
                     let i = w.days.firstIndex { $0.date == d.date } ?? 0
-                    VStack(spacing: 6) { ForEach(l.days[i]) { t in PlanCard(task: t, day: d.date, today: w.today) } }
+                    // a repeat is a quiet one-liner, so the day's one-offs stand out
+                    VStack(spacing: 6) { ForEach(l.days[i]) { t in PlanCard(task: t, day: d.date, today: w.today, small: t.isRepeat) } }
                 }
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("lane")
@@ -383,8 +385,8 @@ struct PlannerView: View {
             DayHead(day: d, today: w.today)
             let es = shownEvents(evs, d.date)
             if !es.isEmpty { eventsCell(es, d.date) }
-            ForEach(d.deadlines) { t in DeadlineChip(task: t) }
-            ForEach(d.planned) { t in PlanCard(task: t, day: d.date, today: w.today) }
+            ForEach(d.loneDeadlines) { t in DeadlineChip(task: t) }
+            ForEach(d.planned) { t in PlanCard(task: t, day: d.date, today: w.today, small: t.isRepeat) }
             if d.planned.isEmpty && !d.past {
                 Text(show.shows(.plan) ? "Nothing planned" : "Planned work is hidden").font(.nx(.caption)).foregroundStyle(Kit.faint)
             }
@@ -454,7 +456,7 @@ struct PlannerView: View {
             .frame(height: stacked ? 3 : 4)
             if stacked {
                 // a dot per deadline (★ in the key colour) and per card, in its subject's colour
-                let dots = d.deadlines.map { $0.key ? Theme.key : Kit.muted } + cards.map { store.color($0) }
+                let dots = d.loneDeadlines.map { $0.key ? Theme.key : Kit.muted } + cards.map { store.color($0) }
                 HStack(spacing: 2) {
                     ForEach(Array(dots.prefix(5).enumerated()), id: \.offset) { _, c in Circle().fill(c).frame(width: 5, height: 5) }
                     if dots.count > 5 { Text("+").font(.nx(size: 9, .bold)).foregroundStyle(Kit.faint) }
@@ -462,7 +464,7 @@ struct PlannerView: View {
                 .frame(height: 6)
                 if nEv > 0 { Image(systemName: "calendar").font(.system(size: 8)).foregroundStyle(Kit.faint) }
             } else {
-                ForEach(d.deadlines) { t in DeadlineChip(task: t) }
+                ForEach(d.loneDeadlines) { t in DeadlineChip(task: t) }
                 ForEach(cards.prefix(4)) { t in PlanCard(task: t, day: d.date, today: w.today, small: true) }
                 if cards.count > 4 { Text("+\(cards.count - 4) more").font(.nx(size: 11)).foregroundStyle(Kit.faint) }
                 if nEv > 0 {

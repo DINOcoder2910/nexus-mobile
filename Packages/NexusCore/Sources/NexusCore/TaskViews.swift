@@ -27,11 +27,14 @@ public struct TaskView: Equatable, Identifiable {
         self.short = short
     }
 
+    /// the groupings both apps know ("when" = By day, Dec 20 2026); anything else reads as none
+    public static let groups = ["none", "subject", "when"]
+
     /// one view of the backend's answer; nil for a lens this app doesn't have
     public init?(_ v: JSONValue) {
         guard let name = v["name"]?.string, let lens = Planning.Lens(laptopId: v["lens"]?.string ?? "all") else { return nil }
         self.init(name: name, lens: lens, view: v["view"]?.string == "list" ? "list" : "cards",
-                  group: v["group"]?.string == "subject" ? "subject" : "none",
+                  group: Self.groups.contains(v["group"]?.string ?? "") ? v["group"]?.string ?? "none" : "none",
                   ws: (v["ws"]?.array ?? []).compactMap(\.string), tags: (v["tags"]?.array ?? []).compactMap(\.string),
                   short: v["short"]?.bool == true)
     }

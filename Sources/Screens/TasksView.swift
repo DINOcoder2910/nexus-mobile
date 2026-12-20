@@ -81,12 +81,17 @@ struct TasksView: View {
                         .frame(maxWidth: .infinity)
                         .accessibilityIdentifier("tasks-empty")
                 } else {
-                    ForEach(groups(rows), id: \.key) { g in
+                    ForEach(groups(rows, p), id: \.key) { g in
                         VStack(alignment: .leading, spacing: 10) {
                             if !g.name.isEmpty {
                                 HStack(spacing: 7) {
-                                    SubjectDot(color: store.color(workstream: g.workstream))
-                                    Text(g.name).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
+                                    if let tone = g.tone {
+                                        Circle().fill(tone).frame(width: 8, height: 8)
+                                    } else {
+                                        SubjectDot(color: store.color(workstream: g.workstream))
+                                    }
+                                    Text(g.name).font(.nx(.subheadline, .semibold)).foregroundStyle(g.tone == Theme.late ? Theme.late : Kit.ink)
+                                        .accessibilityIdentifier(g.key.hasPrefix("when-") ? g.key : "")
                                     Text("\(g.rows.count)").font(.nx(.subheadline)).foregroundStyle(Kit.faint)
                                 }
                                 .padding(.top, 8)
@@ -184,21 +189,25 @@ struct TasksView: View {
             }
             .buttonStyle(.plain)
         }
-        let segs = HStack(spacing: 10) {
-            HStack(spacing: 0) {
-                seg(view == "cards", "Cards") { view = "cards" }
-                seg(view == "list", "List") { view = "list" }.accessibilityIdentifier("view-list")
-            }
-            .padding(3).background(Kit.rests, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            HStack(spacing: 0) {
-                seg(group == "none", "In order") { group = "none" }
-                seg(group == "subject", "By subject") { group = "subject" }.accessibilityIdentifier("group-subject")
-            }
-            .padding(3).background(Kit.rests, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            HStack(spacing: 0) {
-                seg(shortFirst, "Shortest first") { shortFirst = !shortFirst }.accessibilityIdentifier("tasks-short")
-            }
-            .padding(3).background(Kit.rests, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        let looks = HStack(spacing: 0) {
+            seg(view == "cards", "Cards") { view = "cards" }
+            seg(view == "list", "List") { view = "list" }.accessibilityIdentifier("view-list")
+        }
+        .padding(3).background(Kit.rests, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        let grouping = HStack(spacing: 0) {
+            seg(group == "none", "In order") { group = "none" }
+            seg(group == "subject", "By subject") { group = "subject" }.accessibilityIdentifier("group-subject")
+            seg(group == "when", "By day") { group = "when" }.accessibilityIdentifier("group-when")
+        }
+        .padding(3).background(Kit.rests, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        let short = HStack(spacing: 0) {
+            seg(shortFirst, "Shortest first") { shortFirst = !shortFirst }.accessibilityIdentifier("tasks-short")
+        }
+        .padding(3).background(Kit.rests, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        // on one line where they fit; on the iPhone the grouping (three now, with By day) gets a line of its own
+        let segs = ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { looks; grouping; short }
+            VStack(alignment: .leading, spacing: 8) { grouping; HStack(spacing: 10) { looks; short } }
         }
         let findField = HStack(spacing: 6) {
             Image(systemName: "magnifyingglass").font(.system(size: 13)).foregroundStyle(Kit.faint)
@@ -298,9 +307,18 @@ struct TasksView: View {
 
     // MARK: the cards and the list
 
-    private struct TaskGroup { var key: String; var name: String; var workstream: String?; var rows: [NexusTask] }
+    private struct TaskGroup { var key: String; var name: String; var workstream: String?; var rows: [NexusTask]; var tone: Color? = nil }
 
-    private func groups(_ rows: [NexusTask]) -> [TaskGroup] {
+    private func groups(_ rows: [NexusTask], _ p: Planning) -> [TaskGroup] {
+        if group == "when" {
+            // By day (Dec 20 2026, "organising"; the laptop's whenOf): late first, then today, tomorrow, the next 7 days, later and
+            // no day, each in the list's order
+            let slipped = Set(TodayPlan.slipped(p).map(\.task.id))
+            return TaskWhen.groups(rows, today: p.today, slipped: slipped).map { g in
+                TaskGroup(key: "when-\(g.when.rawValue)", name: g.when.label, workstream: nil, rows: g.rows,
+                          tone: g.when == .late ? Theme.late : g.when == .today ? Theme.accent : g.when == .none ? Kit.line : Kit.faint)
+            }
+        }
         guard group == "subject" else { return [TaskGroup(key: "all", name: "", workstream: nil, rows: rows)] }
         var out: [TaskGroup] = [], at: [String: Int] = [:]
         for t in rows {
