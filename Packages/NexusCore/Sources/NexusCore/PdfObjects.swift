@@ -465,7 +465,8 @@ public enum PdfFormPatch {
             trailer["Length"] = .num(Double(rows.count))
             out += Array("\(num) 0 obj\n\(trailer.write())\nstream\n".utf8) + rows + Array("\nendstream\nendobj\n".utf8)
         } else {
-            var s = "xref\n"
+            // the free list's head first, as Acrobat's own updates write it (readers that check the table's start expect it)
+            var s = "xref\n0 1\n0000000000 65535 f\r\n"
             for r in runs {
                 s += "\(r[0]) \(r.count)\n"
                 for n in r { s += String(format: "%010d %05d n\r\n", at[n]!, objs[n]!.gen) }
