@@ -72,7 +72,7 @@ struct TaskRow: View {
             swiped(line)
             if let below, size != .card { below }
             if inline {
-                TaskDetailView(taskId: task.id, place: .inline, onClose: { withAnimation(Kit.spring) { store.inlineTaskId = nil } })
+                TaskDetailView(taskId: task.id, onClose: { withAnimation(Kit.spring) { store.inlineTaskId = nil } }, place: .inline)
                     .padding(.top, 2)
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }

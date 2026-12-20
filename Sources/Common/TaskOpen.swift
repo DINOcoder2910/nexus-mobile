@@ -145,7 +145,7 @@ struct TaskBeside: View {
     private func panel(_ id: String) -> some View {
         HStack(spacing: 0) {
             Rectangle().fill(Kit.line).frame(width: 1)
-            TaskDetailView(taskId: id, place: .side, onClose: { store.openTaskId = nil })
+            TaskDetailView(taskId: id, onClose: { store.openTaskId = nil }, place: .side)
                 .id(id)
                 .frame(width: min(440, max(360, width * 0.36)))
         }
