@@ -331,69 +331,10 @@ struct TasksView: View {
     }
 }
 
-// MARK: what a card says
+// MARK: a card and a row: the one task row (TaskRow) with its subtasks opened in place
 
-/// What a card or row says under its title: the deadline (or when it was done), the next planned day, the estimate, who it waits
-/// on, its repeat and its tags.
-struct TaskFacts: View {
-    @Environment(NexusStore.self) private var store
-    let task: NexusTask
-    let lens: Planning.Lens
-    var subject = true
-
-    var body: some View {
-        FlowRow(spacing: 10) {
-            if subject {
-                HStack(spacing: 5) { SubjectDot(color: store.color(task), size: 6); Text(store.workstreamName(task)).foregroundStyle(Kit.muted) }
-            }
-            ForEach(Array(facts.enumerated()), id: \.offset) { _, f in
-                HStack(spacing: 3) {
-                    if let i = f.icon { Image(systemName: i).font(.system(size: 10)) }
-                    Text(f.text)
-                }
-                .foregroundStyle(f.color)
-            }
-        }
-        .font(.nx(.footnote))
-    }
-
-    private var facts: [(text: String, color: Color, icon: String?)] {
-        let today = store.today
-        var out: [(String, Color, String?)] = []
-        if lens == .done, let d = task.doneOn.map({ String($0.prefix(10)) }) {
-            out.append(("done " + (d == today ? "today" : Days.label(d)), Kit.faint, nil))
-        } else if let d = task.due {
-            let w = TimeWords.due(d, today: today)
-            out.append((w.text, w.late ? Theme.late : Days.between(today, d) <= 2 ? Theme.soon : Kit.muted, nil))
-        }
-        if lens != .done, let next = task.plannedDays.filter({ Days.isIso($0) && $0 >= today }).min() {
-            out.append(("planned " + TimeWords.dayName(next, today: today), Theme.accent, nil))
-        } else if lens != .done, let st = task.sometime.flatMap({ Sometime.info($0, today: today) }) {
-            // a week or a month instead of a day: "this week", "next month", "last week" (amber once it has passed)
-            out.append((st.label.lowercased(), st.state == "passed" ? Theme.soon : Theme.accent, nil))
-        }
-        let m = TodayPlan.minutes(task)
-        if m > 0 { out.append((TimeWords.dur(m), Kit.muted, "clock")) }
-        if let w = task.waitingOn {
-            let since = task.waitingSince.map { " · \(max(0, Days.between($0, today)))d" } ?? ""
-            out.append(("waiting on \(w)\(since)", Theme.planned, nil))
-            if let r = WaitReplies.shared.byTask[task.id] { out.append(("\(r.from) replied", Theme.accent, r.kind == "mail" ? "envelope" : "bubble.left")) }
-        }
-        if let r = task.every { out.append((r.text.lowercased(), Kit.muted, "arrow.clockwise")) }
-        for t in task.tags { out.append(("#" + t, Kit.faint, nil)) }
-        return out.map { (text: $0.0, color: $0.1, icon: $0.2) }
-    }
-}
-
-/// A card's title: "Parent › ", ★ and the title.
-private func taskTitle(_ t: NexusTask, parent: NexusTask?, size: CGFloat) -> Text {
-    (parent.map { Text($0.text + " › ").foregroundColor(Kit.faint) } ?? Text(""))
-        + (t.key ? Text("★ ").foregroundColor(Theme.key) : Text(""))
-        + Text(t.text).foregroundColor(Kit.ink).strikethrough(t.done, color: Kit.muted)
-}
-
-/// A task as a card: tick, title (its parent first when it is a subtask), the checklist button, its facts, and its subtasks' bar,
-/// which opens them in place.
+/// A task as a card: the one task row at card size; its "3/5" opens its subtasks under it, add a step opens them with the line to
+/// type one.
 private struct TaskCard: View {
     @Environment(NexusStore.self) private var store
     let task: NexusTask
@@ -402,60 +343,16 @@ private struct TaskCard: View {
     @Binding var adding: String?
 
     var body: some View {
-        let kids = store.snapshot.children(of: task)
-        let done = kids.filter(\.done).count
         let shown = open.contains(task.id) || adding == task.id
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 10) {
-                TickRing(task: task)
-                taskTitle(task, parent: store.task(task.parent), size: 16).font(.nx(size: 16, .medium)).lineLimit(3)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                if store.canEdit(task) && lens != .done {
-                    Button { withAnimation(Kit.snap) { open.insert(task.id); adding = task.id } } label: {
-                        Image(systemName: "checklist").font(.system(size: 14)).foregroundStyle(Kit.faint).frame(width: 28, height: 24)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Add a subtask")
-                    .accessibilityIdentifier("card-addsub")
-                }
-            }
-            TaskFacts(task: task, lens: lens).padding(.leading, 32)
-            if !kids.isEmpty {
-                Button { withAnimation(Kit.spring) { if open.contains(task.id) { open.remove(task.id); if adding == task.id { adding = nil } } else { open.insert(task.id) } } } label: {
-                    HStack(spacing: 8) {
-                        GeometryReader { g in
-                            ZStack(alignment: .leading) {
-                                Capsule().fill(Kit.selected)
-                                Capsule().fill(Theme.accent).frame(width: g.size.width * CGFloat(done) / CGFloat(max(kids.count, 1)))
-                            }
-                        }
-                        .frame(height: 4)
-                        HStack(spacing: 2) {
-                            Text("\(done)/\(kids.count)")
-                            Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold)).rotationEffect(.degrees(shown ? 180 : 0))
-                        }
-                        .font(.nx(.caption)).foregroundStyle(Kit.faint)
-                    }
-                    .padding(.leading, 32).frame(height: 20).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(done) of \(kids.count) subtasks done")
-                .accessibilityIdentifier("card-subcount")
-            }
-            if shown { SubtaskList(task: task, adding: $adding).padding(.leading, 28) }
-        }
-        .padding(.horizontal, 14).padding(.vertical, 14)
-        .frame(maxWidth: .infinity, minHeight: 92, alignment: .topLeading)
-        .background(Kit.rests, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .contentShape(Rectangle())
-        .onTapGesture { store.open(task) }
-        .contextMenu { TaskMenu(task: task, day: nil) }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("task-card")
+        TaskRow(task: task, size: .card, doneLens: lens == .done,
+                below: shown ? AnyView(SubtaskList(task: task, adding: $adding).padding(.leading, 28)) : nil,
+                onSteps: { toggle(open: $open, adding: $adding, task.id) }, stepsOpen: shown,
+                onAddStep: lens == .done ? nil : { open.insert(task.id); adding = task.id },
+                testId: "task-card", stepsId: "card-subcount")
     }
 }
 
-/// A task as a list row: tick, title, facts, the subtasks' count, its subject.
+/// A task as a list row: the one task row, its "3/5" opening its subtasks under it.
 private struct TaskListRow: View {
     @Environment(NexusStore.self) private var store
     let task: NexusTask
@@ -464,42 +361,22 @@ private struct TaskListRow: View {
     @Binding var adding: String?
 
     var body: some View {
-        let kids = store.snapshot.children(of: task)
         let shown = open.contains(task.id) || adding == task.id
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .top, spacing: 10) {
-                TickRing(task: task)
-                VStack(alignment: .leading, spacing: 3) {
-                    taskTitle(task, parent: store.task(task.parent), size: 15).font(.nx(size: 15)).lineLimit(2)
-                    HStack(spacing: 10) {
-                        TaskFacts(task: task, lens: lens, subject: Device.isPhone)
-                        if !kids.isEmpty {
-                            Button { withAnimation(Kit.spring) { if open.contains(task.id) { open.remove(task.id) } else { open.insert(task.id) } } } label: {
-                                HStack(spacing: 2) {
-                                    Text("\(kids.filter(\.done).count)/\(kids.count)")
-                                    Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold)).rotationEffect(.degrees(shown ? 180 : 0))
-                                }
-                                .font(.nx(.footnote)).foregroundStyle(Kit.faint)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("row-subcount")
-                        }
-                    }
-                }
-                Spacer(minLength: 8)
-                if !Device.isPhone {
-                    HStack(spacing: 5) { SubjectDot(color: store.color(task), size: 6); Text(store.workstreamName(task)).lineLimit(1) }
-                        .font(.nx(.footnote)).foregroundStyle(Kit.faint)
-                }
-            }
-            if shown { SubtaskList(task: task, adding: $adding).padding(.leading, 32) }
-        }
-        .padding(.horizontal, 6).padding(.vertical, 11)
-        .contentShape(Rectangle())
-        .onTapGesture { store.open(task) }
-        .contextMenu { TaskMenu(task: task, day: nil) }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("task-row")
+        TaskRow(task: task, doneLens: lens == .done,
+                below: shown ? AnyView(SubtaskList(task: task, adding: $adding).padding(.leading, 32)) : nil,
+                onSteps: { toggle(open: $open, adding: $adding, task.id) }, stepsOpen: shown,
+                testId: "task-row", stepsId: "row-subcount")
+            .padding(.horizontal, 6).padding(.vertical, 7)
+    }
+}
+
+/// a task's subtasks open, or fold (and stop adding to them)
+private func toggle(open: Binding<Set<String>>, adding: Binding<String?>, _ id: String) {
+    if open.wrappedValue.contains(id) || adding.wrappedValue == id {
+        open.wrappedValue.remove(id)
+        if adding.wrappedValue == id { adding.wrappedValue = nil }
+    } else {
+        open.wrappedValue.insert(id)
     }
 }
 
@@ -614,7 +491,8 @@ struct TaskTreeRow: View {
                 Color.clear.frame(width: 22, height: 30)
             }
             // A root shows its crumb (a subtask whose parent is done); indented rows sit under their parent already.
-            TaskRow(task: row.task, showWorkstream: showWorkstream, showCrumb: row.level == 0, compact: row.level > 0)
+            // in a List: its swipes are the List's own (taskSwipes)
+            TaskRow(task: row.task, showWorkstream: showWorkstream, showCrumb: row.level == 0, compact: row.level > 0, swipes: .none)
         }
         .padding(.leading, CGFloat(row.level) * 22)
     }

@@ -27,6 +27,14 @@ final class NexusStore {
     var problem: String?
     /// The task whose panel is open.
     var openTaskId: String?
+    /// Where an opened task shows (TaskOpen.swift, Dec 20 2026): beside the screen, in the list, over the page or full screen.
+    var taskOpenAs: TaskOpenAs = TaskOpenAs.saved
+    /// Opened in the list: the task whose row shows it under itself (TaskRow).
+    var inlineTaskId: String?
+    /// The window has room for the side panel beside the screen (TaskBeside tells it); without, the panel opens over the page.
+    var roomBeside = false
+    /// A list's swipe asked for a task's ⋯ (taskSwipes): its row shows the choices.
+    var taskMenuId: String?
     /// The capture sheet, with what it starts from.
     var capture: CaptureStart?
     /// The one box (⌘K on the iPad, Go anywhere on the iPhone's Subjects tab; GoAnywhereSheet) is open.
@@ -252,6 +260,9 @@ final class NexusStore {
 
     func makeSample() {
         do { try SampleFolder.make(at: folder, today: today) } catch { problem = error.localizedDescription }
+        // the sample folder (a first look, and every UI test) opens a task over the page until one is picked: the UI tests that
+        // open a task scroll and close it as a sheet; TaskOpenTests picks the side panel itself
+        if !TaskOpenAs.picked { TaskOpenAs.save(.overlay); taskOpenAs = .overlay }
         reload()
         didWrite()
     }

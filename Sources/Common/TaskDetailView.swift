@@ -12,6 +12,9 @@ struct TaskDetailView: View {
     let taskId: String
     /// shown inside something else (the drawer, Dec 19 2026) rather than as a sheet: Done, Close and Delete call this instead
     var onClose: (() -> Void)? = nil
+    /// where it shows, his pick (Open as, TaskOpen.swift): it then has the Open as switch on top; nil (the drawer, a place's own
+    /// sheet) has none
+    var place: TaskOpenAs? = nil
     private func close() { if let onClose { onClose() } else { dismiss() } }
 
     @State private var title = ""
@@ -31,11 +34,56 @@ struct TaskDetailView: View {
     static let estimates = ["15m", "30m", "45m", "1h", "1h30m", "2h", "3h"]
 
     var body: some View {
+        if place == .inline { inList } else { stacked }
+    }
+
+    /// Opened in the list (Open as): under its own row, the same fields, with Open as and a fold button on top.
+    private var inList: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                OpenAsSwitch(taskId: taskId)
+                Spacer(minLength: 0)
+                Button {
+                    if let t = store.task(taskId) { commitTitle(t); commitFields(t) }
+                    close()
+                } label: {
+                    Image(systemName: "chevron.up").font(.system(size: 13, weight: .semibold)).foregroundStyle(Kit.muted)
+                        .frame(width: 32, height: 28).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Fold it")
+                .accessibilityIdentifier("panel-fold")
+            }
+            .padding(.horizontal, 12).padding(.top, 10)
+            if let t = store.task(taskId) {
+                watched(panel(t, scrolls: false), t)
+            } else {
+                Text("This task is gone: it was removed or moved since.").font(.nx(.callout)).foregroundStyle(Kit.muted).padding(16)
+            }
+        }
+        .background(Kit.page, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(store.task(taskId).map { store.color($0) }?.opacity(0.45) ?? Kit.line, lineWidth: 1.5))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("task-inline")
+    }
+
+    /// keeps the fields in step with the task and saves what was typed as focus leaves a field
+    private func watched<V: View>(_ v: V, _ t: NexusTask) -> some View {
+        v.onAppear { title = t.title; fill(t) }
+            .onChange(of: t.title) { _, new in if !titleFocused { title = new } }
+            .onChange(of: store.snapshot.loadedAt) { _, _ in if focus == nil, let now = store.task(taskId) { fill(now) } }
+            .onChange(of: focus) { old, _ in if let old, let now = store.task(taskId) { commit(old, now) } }
+            .onChange(of: titleFocused) { _, now in if !now, let cur = store.task(taskId) { commitTitle(cur) } }
+    }
+
+    private var stacked: some View {
         NavigationStack {
             if let t = store.task(taskId) {
-                panel(t)
+                watched(panel(t), t)
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
+                        // where it opens (TaskOpen.swift): beside the screen, in the list, over the page, full screen
+                        if place != nil { ToolbarItem(placement: .principal) { OpenAsSwitch(taskId: taskId) } }
                         ToolbarItem(placement: .confirmationAction) { Button("Done") { commitTitle(t); commitFields(t); close() } }
                         // the laptop's "drag a task onto Claude": the conversation, told which task this is
                         ToolbarItem(placement: .topBarLeading) {
@@ -50,18 +98,14 @@ struct TaskDetailView: View {
                             .accessibilityIdentifier("task-ask-claude")
                         }
                     }
-                    .onAppear { title = t.title; fill(t) }
-                    .onChange(of: t.title) { _, new in if !titleFocused { title = new } }
-                    .onChange(of: store.snapshot.loadedAt) { _, _ in if focus == nil, let now = store.task(taskId) { fill(now) } }
-                    .onChange(of: focus) { old, _ in if let old, let now = store.task(taskId) { commit(old, now) } }
-                    .onChange(of: titleFocused) { _, now in if !now, let cur = store.task(taskId) { commitTitle(cur) } }
             } else {
                 EmptyNote(title: "This task is gone", detail: "It was removed or moved since.", icon: "questionmark.circle")
                     .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Close") { close() } } }
             }
         }
-        // its own Undo bar: the window's sits under this sheet, and a tap there closes the sheet instead (train 3, Dec 6 2026)
-        .overlay(alignment: .bottom) { UndoBar().animation(.snappy, value: store.toast) }
+        // its own Undo bar: the window's sits under this sheet, and a tap there closes the sheet instead (train 3, Dec 6 2026);
+        // beside the screen the window's own bar is in view
+        .overlay(alignment: .bottom) { if place != .side { UndoBar().animation(.snappy, value: store.toast) } }
     }
 
     /// the laptop's backend gives every task in that list with no id one (`taskIds`), here
@@ -77,10 +121,21 @@ struct TaskDetailView: View {
 
     // MARK: the panel
 
-    private func panel(_ t: NexusTask) -> some View {
+    /// in a sheet, beside the screen or full screen it scrolls by itself; in the list it is as tall as it is, in the list's scroll
+    @ViewBuilder
+    private func panel(_ t: NexusTask, scrolls: Bool = true) -> some View {
+        if scrolls {
+            ScrollView { fields(t).padding(.top, 4).padding(.bottom, 30) }
+                .scrollDismissesKeyboard(.interactively)
+                .background(Kit.page)
+        } else {
+            fields(t).padding(.bottom, 14)
+        }
+    }
+
+    private func fields(_ t: NexusTask) -> some View {
         let editable = store.canEdit(t)
-        return ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+        return VStack(alignment: .leading, spacing: 18) {
                 if !editable {
                     Label(t.hasId ? (store.snapshot.readOnlyReason ?? "\(t.file) does not parse, so it is read-only here.")
                                   : "This task was typed in without an id, so it can't be changed yet. Give it one (and any others in its list) and open it again.",
@@ -136,10 +191,7 @@ struct TaskDetailView: View {
                 }
                 foot(t, editable: editable)
             }
-            .padding(.horizontal, 20).padding(.top, 4).padding(.bottom, 30)
-        }
-        .scrollDismissesKeyboard(.interactively)
-        .background(Kit.page)
+            .padding(.horizontal, place == .inline ? 16 : 20)
     }
 
     /// The subject (a menu that moves the task), the parents, the title with its tick and ★.

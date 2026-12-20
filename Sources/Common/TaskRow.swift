@@ -1,93 +1,505 @@
 import SwiftUI
 import NexusCore
 
-/// The one task row every screen uses: the tick ring in its workstream's colour, the title, and the facts that matter as chips.
-/// Tap opens the task panel; long-press gives the menu; it can be dragged onto a Planner day.
+/// The one way Nexus shows a task (his ask Dec 19 2026, "one task row, everywhere"; the laptop's twin is nexus
+/// `desktop/src/parts/TaskLine/TaskLine.tsx`). Today, Tasks (list and cards), the Planner, a subject, the drawer, search and
+/// Look-alikes all draw this row, so a fix or a new way to act on a task reaches every list at once.
+///   - the ring, in its subject's colour: done (Undo on the bar)
+///   - the words: a tap opens the task where he chose (Open as, TaskOpen.swift: beside the screen, in the list, over the page,
+///     full screen); in the list it opens under this row
+///   - facts are chips, each its own small picker: subject (Move to), day, length, deadline, waiting; "3/5" opens the steps
+///   - swipe right: done; swipe left: ⋯ (Open, Rename, Waiting on, Park, Move to, Delete with Undo); a long press has the same
+///   - with a pointer, on hover: the timer, add a step, ⋯
+///   - sizes: row (Today, Tasks' list, a subject), card (Tasks' cards), lane (a Planner day)
 struct TaskRow: View {
+    enum Size { case row, card, lane }
+    enum Swipes { case drag, none }
+    /// a chip of the place's own before the rest (a slipped task's "was due thu")
+    struct Note { var text: String; var tone: Color = Kit.faint }
+
     @Environment(NexusStore.self) private var store
     let task: NexusTask
-    /// The day the row is shown on (Today, a Planner day): its time shows, and the menu can take it off that day.
+    /// The day the row is shown on (Today, a Planner day): its time shows, a repeat is ticked for it, the menu can take it off it.
     var day: String? = nil
     var showWorkstream = true
     var showCrumb = true
+    /// its time on `day` as a chip (Today shows it at the right instead)
+    var showTime = true
+    /// smaller words (a search hit, a calendar day, a subtask in a tree)
     var compact = false
-    /// instead of opening the task panel as a sheet, and of the ring's own tick: the drawer opens the task in itself and keeps a
+    var size: Size = .row
+    /// instead of opening the task where he chose, and of the ring's own tick: the drawer opens the task in itself and keeps a
     /// ticked row in place with Undo (Dec 19 2026)
     var onTap: (() -> Void)? = nil
     var onTick: (() -> Void)? = nil
     /// the ring's id for UI tests where a screen has several lists of rings ("drawer-tick")
     var tickId: String? = nil
+    /// Tasks' Done lens: "done today" instead of its day
+    var doneLens = false
+    var note: Note? = nil
+    /// buttons of the place's own (a slipped task's Today / Tomorrow), always shown
+    var acts: AnyView? = nil
+    /// what always shows at the right (Today's time)
+    var after: AnyView? = nil
+    /// under the row (its steps, opened in place)
+    var below: AnyView? = nil
+    /// "3/5": opens its steps under the row (Tasks); else it opens the task
+    var onSteps: (() -> Void)? = nil
+    var stepsOpen = false
+    /// add a step (Tasks' cards): else it opens the task
+    var onAddStep: (() -> Void)? = nil
+    /// the Planner's Month: the words only
+    var small = false
+    var swipes: Swipes = .drag
+    /// a row's own id ("task-card", "task-row"); the subtasks count's ("card-subcount", "row-subcount")
+    var testId: String? = nil
+    var stepsId: String? = nil
+
+    @State private var asking: Ask?
+    @State private var typed = ""
+    @State private var more = false
+    @State private var moving = false
+    @State private var dx: CGFloat = 0
+    @State private var hovering = false
+
+    enum Ask: String, Identifiable { case rename, waiting, plan, due; var id: String { rawValue } }
+
+    private var live: Bool { store.canEdit(task) }
+    private var inline: Bool { store.taskOpenAs == .inline && store.inlineTaskId == task.id && onTap == nil }
 
     var body: some View {
-        let p = store.planning
-        HStack(alignment: .top, spacing: 10) {
-            TickRing(task: task, onTick: onTick, testId: tickId)
-            VStack(alignment: .leading, spacing: 3) {
-                if showCrumb, let crumb = p.crumb(task) {
-                    Text(crumb).font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(1)
-                }
-                Text(task.text)
-                    .font(compact ? .subheadline : .body)
-                    .strikethrough(task.done, color: .secondary)
-                    .foregroundStyle(task.done ? .secondary : .primary)
-                    .lineLimit(compact ? 2 : 3)
-                chips(p)
+        VStack(alignment: .leading, spacing: 6) {
+            swiped(line)
+            if let below, size != .card { below }
+            if inline {
+                TaskDetailView(taskId: task.id, place: .inline, onClose: { withAnimation(Kit.spring) { store.inlineTaskId = nil } })
+                    .padding(.top, 2)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
             }
-            Spacer(minLength: 0)
         }
-        .padding(.vertical, compact ? 2 : 4)
+        .confirmationDialog(task.text, isPresented: moreShown, titleVisibility: .visible) { moreChoices }
+        .confirmationDialog("Move to", isPresented: $moving, titleVisibility: .visible) { moveChoices }
+        .alert(askTitle, isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } })) {
+            TextField(askHint, text: $typed).accessibilityIdentifier("tl-ask-field")
+            Button("Cancel", role: .cancel) { asking = nil }
+            Button(asking == .rename ? "Save" : "Set") { submit() }.accessibilityIdentifier("tl-ask-set")
+        } message: { Text(askMessage) }
+    }
+
+    // MARK: the line
+
+    @ViewBuilder
+    private var line: some View {
+        let color = store.color(task)
+        Group {
+            switch size {
+            case .card:
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .top, spacing: 10) {
+                        ring
+                        words(size: 16, weight: .medium, lines: 3).frame(maxWidth: .infinity, alignment: .leading)
+                        hoverActs
+                    }
+                    chipRow.padding(.leading, 32)
+                    if let pr = store.planning.progress(task), !stepsOpen { stepsBar(pr) }
+                    if let below { below }
+                }
+                .padding(.horizontal, 14).padding(.vertical, 13)
+                .frame(maxWidth: .infinity, minHeight: 88, alignment: .topLeading)
+                .background(Kit.page, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(inline ? color.opacity(0.45) : Kit.line, lineWidth: inline ? 1.5 : 1))
+                .shadow(color: .black.opacity(0.04), radius: 2, y: 1)
+            case .lane:
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .top, spacing: small ? 5 : 7) {
+                        TickRing(task: task, day: day, size: small ? 14 : 17, onTick: onTick, testId: tickId)
+                        words(size: small ? 11.5 : 13, weight: .medium, lines: small ? 1 : 3)
+                        Spacer(minLength: 0)
+                    }
+                    if !small { chipRow.padding(.leading, 24) }
+                }
+            case .row:
+                HStack(alignment: .top, spacing: 10) {
+                    ring
+                    VStack(alignment: .leading, spacing: 4) {
+                        words(size: compact ? 14 : 15.5, weight: .regular, lines: compact ? 2 : 3)
+                        chipRow
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if let acts { acts.padding(.top, 1) }
+                    hoverActs
+                    if let after { after.padding(.top, 2) }
+                }
+                .padding(.vertical, compact ? 2 : 4)
+            }
+        }
+        .opacity(task.isDone(on: day ?? store.today) && size != .row ? 0.55 : 1)
         .contentShape(Rectangle())
-        .onTapGesture { if let onTap { onTap() } else { store.open(task) } }
-        .contextMenu { TaskMenu(task: task, day: day) }
+        .onTapGesture { tap() }
+        .onHover { h in withAnimation(.easeOut(duration: 0.12)) { hovering = h } }
+        .contextMenu { TaskMenu(task: task, day: day, rename: { ask(.rename) }, waiting: { ask(.waiting) }) }
         .draggable(task.id) {
-            Text(task.text).padding(8).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+            HStack(spacing: 7) { SubjectDot(color: color); Text(task.text).font(.nx(.subheadline, .medium)) }
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .background(Kit.page, in: RoundedRectangle(cornerRadius: 10))
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(testId ?? "")
+    }
+
+    private var ring: some View {
+        TickRing(task: task, day: day, size: size == .card ? 22 : compact ? 19 : 21, onTick: onTick, testId: tickId)
+            .padding(.top, size == .card ? 0 : 1)
+    }
+
+    /// "Parent › ", ★ and the title
+    private func words(size: CGFloat, weight: Font.Weight, lines: Int) -> some View {
+        let done = task.isDone(on: day ?? store.today)
+        let crumb = showCrumb ? store.planning.crumb(task) : nil
+        return ((crumb.map { Text($0 + " › ").foregroundColor(Kit.faint) } ?? Text(""))
+            + (task.key ? Text("★ ").foregroundColor(Theme.key) : Text(""))
+            + Text(task.text).foregroundColor(done ? Kit.faint : Kit.ink).strikethrough(done, color: Kit.muted))
+            .font(.nx(size: size, weight))
+            .lineLimit(lines)
+            .multilineTextAlignment(.leading)
+    }
+
+    private func tap() {
+        if let onTap { onTap(); return }
+        store.openFromRow(task)
+    }
+
+    private func stepsBar(_ pr: (done: Int, total: Int)) -> some View {
+        GeometryReader { g in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Kit.selected)
+                Capsule().fill(store.color(task)).frame(width: g.size.width * CGFloat(pr.done) / CGFloat(max(pr.total, 1)))
+            }
+        }
+        .frame(height: 3)
+        .padding(.leading, 32)
+    }
+
+    // MARK: the chips
+
+    struct Fact: Identifiable {
+        enum Kind: String { case time, ws, done, plan, est, due, wait, replied, steps, every, tag, timer }
+        var kind: Kind
+        var text: String
+        var icon: String? = nil
+        var fg: Color = Kit.muted
+        var bg: Color = Kit.hover
+        var id: String { "\(kind.rawValue)-\(text)" }
+    }
+
+    /// what its chips say, in the laptop's order: its time on this day, its subject, then its day (or "done today"), length (or time
+    /// tracked), deadline, wait, steps, repeat, tags
+    private func facts() -> [Fact] {
+        let today = store.today
+        let p = store.planning
+        var out: [Fact] = []
+        let done = task.isDone(on: day ?? today)
+        if showTime, let day, let time = task.time(on: day), let m = TodayPlan.clock(time) {
+            out.append(Fact(kind: .time, text: TimeWords.clockAp(m), icon: "clock", fg: Theme.planned, bg: Theme.planned.opacity(0.12)))
+        }
+        if showWorkstream && size != .lane {
+            let c = store.color(task)
+            out.append(Fact(kind: .ws, text: store.workstreamName(task), fg: c, bg: c.opacity(0.13)))
+        }
+        if doneLens, let d = task.doneOn.map({ String($0.prefix(10)) }) {
+            out.append(Fact(kind: .done, text: "done " + (d == today ? "today" : Days.label(d))))
+        } else if day == nil, !done, let next = nextDay {
+            out.append(Fact(kind: .plan, text: TimeWords.dayName(next, today: today), icon: "calendar"))
+        } else if day == nil, !done, let st = task.sometime.flatMap({ Sometime.info($0, today: today) }) {
+            let passed = st.state == "passed"
+            out.append(Fact(kind: .plan, text: st.label.lowercased(), icon: "calendar", fg: passed ? Theme.soon : Kit.muted, bg: passed ? Kit.warnWash : Kit.hover))
+        }
+        let tracker = TimeTracker.shared
+        if tracker.isRunning(task.id) {
+            out.append(Fact(kind: .timer, text: "Timer on", icon: "timer", fg: Theme.accent, bg: Kit.accentWash))
+        }
+        let est = TodayPlan.minutes(task)
+        let spent = tracker.entries.isEmpty ? 0 : tracker.seconds(task.id, in: store.snapshot)
+        if spent >= 60 {
+            let over = est > 0 && Double(spent) > Double(est * 60)
+            out.append(Fact(kind: .est, text: TimeLog.spent(spent) + (est > 0 ? " of \(TimeWords.dur(est))" : ""), icon: "clock",
+                            fg: over ? Theme.soon : Kit.muted, bg: over ? Kit.warnWash : Kit.hover))
+        } else if est > 0 {
+            out.append(Fact(kind: .est, text: TimeWords.dur(est), icon: "clock"))
+        }
+        if let due = task.due, !done, !(doneLens && task.doneOn != nil) {
+            let w = TimeWords.due(due, today: today)
+            let near = Days.between(today, due) <= 2
+            out.append(Fact(kind: .due, text: w.text, icon: "flag", fg: w.late ? Theme.late : near ? Theme.soon : Kit.muted,
+                            bg: w.late ? Kit.lateWash : near ? Kit.warnWash : Kit.hover))
+        }
+        if let w = task.waitingOn {
+            let since = task.waitingSince.map { " · \(max(0, Days.between($0, today)))d" } ?? ""
+            out.append(Fact(kind: .wait, text: "waiting on \(w)\(since)", fg: Theme.claude, bg: Theme.claude.opacity(0.12)))
+            if let r = WaitReplies.shared.byTask[task.id] {
+                out.append(Fact(kind: .replied, text: "\(r.from) replied", icon: r.kind == "mail" ? "envelope" : "bubble.left", fg: Theme.accent, bg: Kit.accentWash))
+            }
+        }
+        if let pr = p.progress(task) { out.append(Fact(kind: .steps, text: "\(pr.done)/\(pr.total)", icon: "checklist")) }
+        if let r = task.every { out.append(Fact(kind: .every, text: r.text.lowercased(), icon: "arrow.clockwise")) }
+        for t in task.tags { out.append(Fact(kind: .tag, text: "#" + t, fg: Kit.faint)) }
+        return out
+    }
+
+    @ViewBuilder
+    private var chipRow: some View {
+        let items = facts()
+        if !items.isEmpty || note != nil {
+            FlowRow(spacing: 5) {
+                if let note {
+                    Text(note.text).font(.nx(size: 12)).foregroundStyle(note.tone).lineLimit(1).frame(height: 22).accessibilityIdentifier("tl-note")
+                }
+                ForEach(items) { chip($0) }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("tl-chips")
+        }
+    }
+
+    private func chipLabel(_ f: Fact) -> some View {
+        HStack(spacing: 4) {
+            if f.kind == .ws { Circle().fill(f.fg).frame(width: 7, height: 7) } else if let i = f.icon { Image(systemName: i).font(.system(size: 10, weight: .medium)) }
+            Text(f.text).lineLimit(1)
+            if f.kind == .steps && onSteps != nil {
+                Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)).rotationEffect(.degrees(stepsOpen ? 180 : 0))
+            }
+        }
+        .font(.nx(size: size == .lane ? 11 : 12))
+        .foregroundStyle(f.fg)
+        .padding(.horizontal, size == .lane ? 5 : 7)
+        .frame(height: size == .lane ? 19 : 22)
+        .background(f.bg, in: RoundedRectangle(cornerRadius: Kit.chipRadius - 1, style: .continuous))
+        .contentShape(Rectangle())
+    }
+
+    /// each chip changes only itself
+    @ViewBuilder
+    private func chip(_ f: Fact) -> some View {
+        let id = "tl-chip-\(f.kind.rawValue)"
+        if f.kind == .steps {
+            let pr = store.planning.progress(task)
+            Button { if let onSteps { withAnimation(Kit.spring) { onSteps() } } else { tap() } } label: { chipLabel(f) }
+                .buttonStyle(.borderless)
+                .accessibilityLabel("\(pr?.done ?? 0) of \(pr?.total ?? 0) subtasks done")
+                .accessibilityIdentifier(stepsId ?? id)
+        } else if live, [.ws, .plan, .est, .due, .wait].contains(f.kind) {
+            Menu { picker(f.kind) } label: { chipLabel(f) }
+                .menuStyle(.button)
+                .buttonStyle(.borderless)
+                .accessibilityIdentifier(id)
+        } else {
+            chipLabel(f).accessibilityElement(children: .combine).accessibilityIdentifier(id)
+        }
+    }
+
+    private var nextDay: String? { task.plannedDays.filter { Days.isIso($0) && $0 >= store.today }.min() }
+
+    @ViewBuilder
+    private func picker(_ k: Fact.Kind) -> some View {
+        let today = store.today
+        switch k {
+        case .ws:
+            Section("Move to") { moveChoices }
+        case .plan:
+            let tmr = Days.add(today, 1)
+            Button { planDay(today) } label: { Label("Today", systemImage: nextDay == today ? "checkmark" : "sun.max") }
+                .accessibilityIdentifier("tl-plan-today")
+            Button { planDay(tmr) } label: { Label("Tomorrow", systemImage: nextDay == tmr ? "checkmark" : "sunrise") }
+                .accessibilityIdentifier("tl-plan-tomorrow")
+            Button { ask(.plan) } label: { Label("Another day…", systemImage: "pencil") }
+            if let n = nextDay {
+                Divider()
+                Button { store.unplan(task, from: n) } label: { Label("No day", systemImage: "xmark") }.accessibilityIdentifier("tl-plan-none")
+            } else if task.sometime != nil {
+                Divider()
+                Button { store.setSometime(task, nil) } label: { Label("No week or month", systemImage: "xmark") }
+            }
+        case .est:
+            let cur = TodayPlan.minutes(task)
+            Section("How long") {
+                ForEach(TaskDetailView.estimates, id: \.self) { e in
+                    let m = Self.minutes(e)
+                    Button { store.setEstimate(task, cur == m ? nil : e) } label: {
+                        if cur == m { Label(TimeWords.dur(m), systemImage: "checkmark") } else { Text(TimeWords.dur(m)) }
+                    }
+                }
+            }
+        case .due:
+            Button { ask(.due) } label: { Label("Change the deadline…", systemImage: "flag") }.accessibilityIdentifier("tl-due-type")
+            Button { store.setDue(task, nil) } label: { Label("No deadline", systemImage: "xmark") }.accessibilityIdentifier("tl-due-none")
+        case .wait:
+            Button { ask(.waiting) } label: { Label("Waiting on someone else…", systemImage: "pencil") }
+            Button { store.setWaiting(task, on: nil, since: nil) } label: { Label("Stop waiting", systemImage: "xmark") }.accessibilityIdentifier("tl-wait-stop")
+        default:
+            EmptyView()
+        }
+    }
+
+    /// "1h30m" as 90
+    static func minutes(_ s: String) -> Int {
+        let parts = s.lowercased().split(separator: "h", maxSplits: 1, omittingEmptySubsequences: false)
+        if parts.count == 2 { return (Int(parts[0]) ?? 0) * 60 + (Int(parts[1].replacingOccurrences(of: "m", with: "")) ?? 0) }
+        return Int(s.replacingOccurrences(of: "m", with: "")) ?? 0
+    }
+
+    /// its next day moves there (or it gets that day)
+    private func planDay(_ d: String) {
+        guard nextDay != d else { return }
+        withAnimation(Kit.spring) { store.move(task, from: nextDay, to: d) }
+    }
+
+    // MARK: ⋯ and swipes
+
+    private var moreShown: Binding<Bool> {
+        Binding(get: { more || store.taskMenuId == task.id }, set: { if !$0 { more = false; if store.taskMenuId == task.id { store.taskMenuId = nil } } })
+    }
+
+    @ViewBuilder
+    private var moreChoices: some View {
+        Button("Open") { store.open(task) }
+        if live {
+            Button("Rename") { later { ask(.rename) } }
+            Button("Waiting on…") { later { ask(.waiting) } }
+            Button(task.ownSomeday ? "Back from someday" : "Park for someday") { store.setSomeday(task, !task.ownSomeday) }
+            Button("Move to…") { later { moving = true } }
+            Button("Delete", role: .destructive) { store.delete(task) }
         }
     }
 
     @ViewBuilder
-    private func chips(_ p: Planning) -> some View {
-        let today = store.today
-        let items = facts(p, today: today)
-        if !items.isEmpty {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 5) { ForEach(items.indices, id: \.self) { items[$0] } }
-                HStack(spacing: 5) { ForEach(items.prefix(3).indices, id: \.self) { items[$0] } }
+    private var moveChoices: some View {
+        let here = task.parent == nil ? task.workstream : "-"
+        Button { store.moveTask(task, to: nil) } label: { Label("Inbox", systemImage: here == nil ? "checkmark" : "tray") }
+        ForEach(store.snapshot.groups) { g in
+            ForEach(store.snapshot.workstreams(in: g).filter { !$0.parked && !$0.finished }) { w in
+                Button { store.moveTask(task, to: w.id) } label: {
+                    if w.id == here { Label(w.name, systemImage: "checkmark") } else { Text(w.name) }
+                }
             }
         }
     }
 
-    private func facts(_ p: Planning, today: String) -> [Chip] {
-        var out: [Chip] = []
-        if let day, let time = task.time(on: day) { out.append(Chip(text: time, icon: "clock", color: Theme.planned, strong: true)) }
-        if task.key { out.append(Chip(text: "★", color: Theme.key, strong: true)) }
-        if !task.done, let due = task.due {
-            let n = Days.between(today, due)
-            out.append(Chip(text: Days.relative(due, today: today), icon: "flag", color: n < 0 ? Theme.late : n <= 1 ? Theme.soon : .secondary, strong: n <= 0))
+    /// a second dialog or an alert opens once the first has gone
+    private func later(_ f: @escaping () -> Void) { DispatchQueue.main.asyncAfter(deadline: .now() + 0.4, execute: f) }
+
+    /// swipe right: done; swipe left: ⋯ (a List's own swipe actions are `taskSwipes`)
+    @ViewBuilder
+    private func swiped<V: View>(_ v: V) -> some View {
+        if swipes == .drag && live && onTap == nil {
+            let color = store.color(task)
+            v.offset(x: dx)
+                .background(alignment: dx >= 0 ? .leading : .trailing) {
+                    if dx != 0 {
+                        Image(systemName: dx > 0 ? "checkmark" : "ellipsis")
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundStyle(dx > 0 ? Color.white : Kit.ink)
+                            .frame(width: abs(dx))
+                            .frame(maxHeight: .infinity)
+                            .background(dx > 0 ? color : Kit.selected, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .opacity(min(1, abs(dx) / 60))
+                    }
+                }
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 22)
+                        .onChanged { g in
+                            guard abs(g.translation.width) > abs(g.translation.height) * 1.6 else { return }
+                            dx = max(-110, min(110, g.translation.width))
+                        }
+                        .onEnded { _ in
+                            let w = dx
+                            withAnimation(Kit.snap) { dx = 0 }
+                            if w > 70 { withAnimation(.snappy) { store.toggleDone(task, on: day) } } else if w < -70 { more = true }
+                        }
+                )
+        } else {
+            v
         }
-        if let pr = p.progress(task) { out.append(Chip(text: "\(pr.done)/\(pr.total)", icon: "checklist")) }
-        // time tracked (TimeTracker): a running timer, else the time spent against the estimate
-        let tracker = TimeTracker.shared
-        let spent = tracker.entries.isEmpty ? 0 : tracker.seconds(task.id, in: store.snapshot)
-        let est = p.estimate(task)
-        if tracker.isRunning(task.id) {
-            out.append(Chip(text: "Timer on", icon: "timer", color: Theme.accent, strong: true))
+    }
+
+    // with a pointer: the timer, add a step and ⋯, as the laptop shows on hover (a running timer is its chip)
+    @ViewBuilder
+    private var hoverActs: some View {
+        if hovering && live && size != .lane {
+            HStack(spacing: 2) {
+                if !task.done && !TimeTracker.shared.isRunning(task.id) {
+                    iconButton("play.fill", "Start a timer", "tl-start") { TimeTracker.shared.toggle(task, store: store) }
+                }
+                if !task.done && size == .card {
+                    iconButton("checklist", "Add a subtask", "card-addsub") { if let onAddStep { withAnimation(Kit.snap) { onAddStep() } } else { tap() } }
+                }
+                iconButton("ellipsis", "More", "tl-more") { more = true }
+            }
+            .transition(.opacity)
+        } else if size == .card && live && !task.done && onAddStep != nil {
+            // touch has no hover: a card keeps its add-a-step button
+            iconButton("checklist", "Add a subtask", "card-addsub") { withAnimation(Kit.snap) { onAddStep?() } }
         }
-        if spent >= 60 {
-            out.append(Chip(text: TimeLog.spent(spent) + (est.map { " of \(hoursText($0))" } ?? ""), icon: "stopwatch",
-                            color: est.map { spent > $0 * 3600 ? Theme.soon : .secondary } ?? .secondary))
-        } else if let h = est {
-            out.append(Chip(text: hoursText(h), icon: "hourglass"))
+    }
+
+    private func iconButton(_ icon: String, _ label: String, _ id: String, _ run: @escaping () -> Void) -> some View {
+        Button(action: run) {
+            Image(systemName: icon).font(.system(size: 13, weight: .medium)).foregroundStyle(Kit.faint).frame(width: 28, height: 26).contentShape(Rectangle())
         }
-        if let w = task.waitingOn {
-            let since = task.waitingSince.map { " · \(Days.between($0, today))d" } ?? ""
-            out.append(Chip(text: "Waiting on \(w)\(since)", icon: "hourglass.bottomhalf.filled", color: Theme.soon))
+        .buttonStyle(.borderless)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(id)
+    }
+
+    // MARK: what is typed: its words, who it waits on, a day, a deadline
+
+    private func ask(_ a: Ask) {
+        typed = a == .rename ? task.title : a == .waiting ? (task.waitingOn ?? "") : ""
+        asking = a
+    }
+    private var askTitle: String {
+        switch asking {
+        case .rename: return "Rename"
+        case .waiting: return "Waiting on whom?"
+        case .plan: return "Plan it for"
+        case .due: return "Deadline"
+        case nil: return ""
         }
-        if let r = task.every { out.append(Chip(text: r.text, icon: "repeat")) }
-        if day == nil, !task.done, let next = task.plannedDays.filter({ $0 >= today }).min() {
-            out.append(Chip(text: next == today ? "Today" : Days.relative(next, today: today), icon: "calendar", color: Theme.planned))
+    }
+    private var askHint: String {
+        switch asking {
+        case .waiting: return "Ms K, Dad, the school…"
+        case .plan: return "today, thu 4pm, next mon…"
+        case .due: return "fri, 12 jan, next week…"
+        default: return "Its words"
         }
-        if showWorkstream { out.append(Chip(text: store.workstreamName(task), icon: "circle.fill", color: store.color(task))) }
-        return out
+    }
+    private var askMessage: String {
+        switch asking {
+        case .waiting: return "The next move is theirs: it shows under Tasks › Waiting on."
+        case .plan, .due: return "As capture reads it."
+        default: return ""
+        }
+    }
+
+    private func submit() {
+        let text = typed.trimmingCharacters(in: .whitespacesAndNewlines)
+        let a = asking
+        asking = nil
+        switch a {
+        case .rename: if !text.isEmpty && text != task.title { store.setTitle(task, text) }
+        case .waiting: store.setWaiting(task, on: text.isEmpty ? nil : text, since: text.isEmpty ? nil : store.today)
+        case .plan, .due:
+            guard !text.isEmpty else { return }
+            let p = CaptureParse.parseLine("x \(a == .due ? "by" : "on") \(text)", in: nil, today: store.today, commands: false)
+            let d = p.kind == .task ? (a == .due ? p.facts.due : p.facts.plan.first) : nil
+            guard let d else { store.toast = .init(message: "Nexus couldn't read “\(text)” as a day"); return }
+            if a == .due { store.setDue(task, d) } else {
+                let dayPart = String(d.prefix(10)), time = d.count > 11 ? String(d.dropFirst(11)) : nil
+                if let n = nextDay, n != dayPart { store.move(task, from: n, to: dayPart) }
+                if let time { store.plan(task, on: dayPart, time: time) } else if nextDay == nil { store.plan(task, on: dayPart) }
+            }
+        case nil: break
+        }
     }
 }
 
@@ -127,11 +539,14 @@ struct TickRing: View {
     }
 }
 
-/// Long-press menu of a task, the iPad's version of the laptop card's menu.
+/// Long-press menu of a task, the laptop row's ⋯ and right-click menu.
 struct TaskMenu: View {
     @Environment(NexusStore.self) private var store
     let task: NexusTask
     var day: String?
+    /// the row's own asks (TaskRow): its words, who it waits on
+    var rename: (() -> Void)? = nil
+    var waiting: (() -> Void)? = nil
 
     var body: some View {
         let today = store.today
@@ -139,6 +554,7 @@ struct TaskMenu: View {
         if store.canEdit(task) {
             let doneThen = task.isDone(on: day ?? today)
             Button { store.toggleDone(task, on: day) } label: { Label(doneThen ? "Not done" : "Done", systemImage: doneThen ? "circle" : "checkmark.circle") }
+            if let rename { Button(action: rename) { Label("Rename", systemImage: "pencil") } }
             if !task.done || TimeTracker.shared.isRunning(task.id) {
                 let on = TimeTracker.shared.isRunning(task.id)
                 Button { TimeTracker.shared.toggle(task, store: store) } label: { Label(on ? "Stop timer" : "Start timer", systemImage: on ? "stop.circle" : "timer") }
@@ -154,14 +570,25 @@ struct TaskMenu: View {
                 Button { store.unplan(task, from: day) } label: { Label("Take off \(day == today ? "today" : Days.label(day))", systemImage: "calendar.badge.minus") }
             }
             Button { store.setKey(task, !task.key) } label: { Label(task.key ? "Not a key date" : "Key date ★", systemImage: task.key ? "star.slash" : "star") }
+            if let waiting { Button(action: waiting) { Label("Waiting on…", systemImage: "hourglass") } }
             Button { store.capture = .init(workstream: task.workstream, parent: task.id) } label: { Label("Add a subtask", systemImage: "plus") }
             Button { store.setSomeday(task, !task.ownSomeday) } label: { Label(task.ownSomeday ? "Back from Someday" : "Someday", systemImage: "moon.zzz") }
+            Menu {
+                Button { store.moveTask(task, to: nil) } label: { Text("Inbox") }
+                ForEach(store.snapshot.groups) { g in
+                    ForEach(store.snapshot.workstreams(in: g).filter { !$0.parked && !$0.finished }) { w in
+                        Button { store.moveTask(task, to: w.id) } label: { Text(w.name) }
+                    }
+                }
+            } label: { Label("Move to", systemImage: "arrow.right.square") }
+            Divider()
+            Button(role: .destructive) { store.delete(task) } label: { Label("Delete", systemImage: "trash") }
         }
     }
 }
 
 extension View {
-    /// Swipe right: done. Swipe left: plan for today (or take it off `day`).
+    /// A List's own swipes for a task row: right, done; left, ⋯ (the row shows its choices) and Today (or take it off `day`).
     func taskSwipes(_ task: NexusTask, store: NexusStore, day: String? = nil) -> some View {
         self
             .swipeActions(edge: .leading, allowsFullSwipe: true) {
@@ -171,8 +598,9 @@ extension View {
             }
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 if store.canEdit(task) {
+                    Button { store.taskMenuId = task.id } label: { Label("More", systemImage: "ellipsis") }.tint(.gray)
                     if let day, task.plannedDays.contains(day) {
-                        Button { store.unplan(task, from: day) } label: { Label("Off", systemImage: "calendar.badge.minus") }.tint(.gray)
+                        Button { store.unplan(task, from: day) } label: { Label("Off", systemImage: "calendar.badge.minus") }.tint(Theme.claude)
                     } else if !task.plannedDays.contains(store.today) {
                         Button { store.plan(task, on: store.today) } label: { Label("Today", systemImage: "sun.max") }.tint(Theme.planned)
                     }

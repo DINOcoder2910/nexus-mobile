@@ -337,59 +337,15 @@ struct TodayRow: View {
     let suggestion: TodayPlan.Suggestion?
     var repeating = false
 
+    /// the one task row (TaskRow), with Today's time (or Claude's suggested one) at the right; its facts are its chips
     var body: some View {
-        let color = store.color(task)
-        let m = TodayPlan.minutes(task)
-        HStack(spacing: 12) {
-            TickRing(task: task)
-            if Device.isPhone {
-                VStack(alignment: .leading, spacing: 2) {
-                    title
-                    HStack(spacing: 6) {
-                        SubjectDot(color: color, size: 6)
-                        Text(([store.workstreamName(task), TimeWords.dur(m), note?.text].compactMap { $0 }.filter { !$0.isEmpty }).joined(separator: " · "))
-                            .lineLimit(1)
-                    }
-                    .font(.nx(.caption)).foregroundStyle(Kit.faint)
-                }
-                Spacer(minLength: 6)
-                time.lineLimit(1).minimumScaleFactor(0.8).frame(minWidth: 44, alignment: .trailing)
-            } else {
-                title
-                if let n = note {
-                    Text(n.text).font(.nx(.footnote)).foregroundStyle(n.late ? Theme.late : n.near ? Theme.soon : Kit.faint).lineLimit(1).fixedSize()
-                }
-                Spacer(minLength: 8)
-                HStack(spacing: 5) { SubjectDot(color: color); Text(store.workstreamName(task)).lineLimit(1) }
-                    .font(.nx(.footnote)).foregroundStyle(Kit.faint)
-                Text(TimeWords.dur(m)).font(.nx(.footnote)).foregroundStyle(Kit.faint).frame(width: 52, alignment: .trailing)
-                time.lineLimit(1).minimumScaleFactor(0.8).frame(width: 78, alignment: .trailing)
-            }
-        }
-        .padding(.horizontal, 12)
-        .frame(minHeight: 52)
-        .opacity(task.isDone(on: store.today) ? 0.5 : 1)
-        .background(Kit.page)
-        .contentShape(Rectangle())
-        .onTapGesture { store.open(task) }
-        .contextMenu { TaskMenu(task: task, day: v.today) }
-        .draggable(task.id) {
-            HStack(spacing: 7) { SubjectDot(color: color); Text(task.text).font(.nx(.subheadline, .medium)) }
-                .padding(.horizontal, 12).padding(.vertical, 8)
-                .background(Kit.page, in: RoundedRectangle(cornerRadius: 10))
-        }
-    }
-
-    private var note: (text: String, late: Bool, near: Bool)? {
-        if task.isDone(on: store.today) { return ("done", false, false) }
-        if repeating, let r = task.every { return (r.text.lowercased(), false, false) }
-        return task.due.map { TimeWords.due($0, today: v.today) }
-    }
-
-    private var title: some View {
-        ((task.key ? Text("★ ").foregroundColor(Theme.key) : Text(""))
-            + Text(task.text).foregroundColor(Kit.ink).strikethrough(task.isDone(on: store.today), color: Kit.muted))
-            .font(.nx(size: 15.5, .regular)).lineLimit(1)
+        TaskRow(task: task, day: v.today, showTime: false,
+                note: task.isDone(on: store.today) ? .init(text: "done") : nil,
+                after: AnyView(time.lineLimit(1).minimumScaleFactor(0.8).frame(minWidth: Device.isPhone ? 44 : 78, alignment: .trailing)))
+            .padding(.horizontal, 12).padding(.vertical, 6)
+            .frame(minHeight: 52)
+            .opacity(task.isDone(on: store.today) ? 0.5 : 1)
+            .background(Kit.page)
     }
 }
 
@@ -732,30 +688,17 @@ struct SlippedCard: View {
     }
 
     private func row(_ r: TodayPlan.Slip) -> some View {
-        let m = TodayPlan.minutes(r.task)
-        return HStack(spacing: 12) {
-            TickRing(task: r.task)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(r.task.text).font(.nx(size: 14.5)).foregroundStyle(Kit.ink).lineLimit(1)
-                (Text(store.workstreamName(r.task) + " · ")
-                    + Text(r.late ? "was due \(TodayView.weekday(r.was, short: true))" : "was \(TodayView.weekday(r.was, short: true))").foregroundColor(Theme.late)
-                    + Text(m > 0 ? " · " + TimeWords.dur(m) : ""))
-                    .font(.nx(.caption)).foregroundStyle(Kit.faint).lineLimit(1)
-            }
-            Spacer(minLength: 6)
-            if store.canEdit(r.task) {
-                Button("Today") { withAnimation(Kit.spring) { store.move(r.task, from: r.late ? nil : r.was, to: v.today) } }
-                    .buttonStyle(KitButtonStyle(kind: .tone, small: true))
-                    .accessibilityIdentifier("to-today")
-                Button("Tomorrow") { withAnimation(Kit.spring) { store.move(r.task, from: r.late ? nil : r.was, to: Days.add(v.today, 1)) } }
-                    .buttonStyle(KitButtonStyle(kind: .plain, small: true))
-                    .accessibilityIdentifier("to-tomorrow")
-            }
-        }
-        .padding(.vertical, 10).padding(.horizontal, 6)
-        .contentShape(Rectangle())
-        .onTapGesture { store.open(r.task) }
-        .draggable(r.task.id)
+        // the one task row, with when it slipped as its own chip and Today / Tomorrow beside it
+        let was = r.late ? "was due \(TodayView.weekday(r.was, short: true))" : "was \(TodayView.weekday(r.was, short: true))"
+        return TaskRow(task: r.task, note: .init(text: was, tone: Theme.late), acts: store.canEdit(r.task) ? AnyView(HStack(spacing: 6) {
+            Button("Today") { withAnimation(Kit.spring) { store.move(r.task, from: r.late ? nil : r.was, to: v.today) } }
+                .buttonStyle(KitButtonStyle(kind: .tone, small: true))
+                .accessibilityIdentifier("to-today")
+            Button("Tomorrow") { withAnimation(Kit.spring) { store.move(r.task, from: r.late ? nil : r.was, to: Days.add(v.today, 1)) } }
+                .buttonStyle(KitButtonStyle(kind: .plain, small: true))
+                .accessibilityIdentifier("to-tomorrow")
+        }) : nil)
+        .padding(.vertical, 6).padding(.horizontal, 6)
     }
 
     private func putThere(_ rows: [TodayPlan.Slip], at start: Int) {

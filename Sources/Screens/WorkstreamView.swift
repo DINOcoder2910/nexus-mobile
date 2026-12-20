@@ -194,7 +194,7 @@ struct WorkstreamView: View {
                         Text("Nothing ticked in the last 14 days.").foregroundStyle(.secondary)
                     }
                     ForEach(shown) { t in
-                        TaskRow(task: t, showWorkstream: false, showCrumb: true, compact: true)
+                        TaskRow(task: t, showWorkstream: false, showCrumb: true, compact: true, swipes: .none)
                             .taskSwipes(t, store: store)
                     }
                     if done.count > recent.count {
