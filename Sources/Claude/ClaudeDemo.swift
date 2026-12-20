@@ -27,6 +27,10 @@ enum ClaudeDemo {
 
     static func reply(_ req: ClaudeRequest) -> String {
         if req.system == DayBrief.system { return brief }
+        // Nexus PDF's All tools (PdfToolsReading.swift, UITests/PdfToolsTests)
+        if req.system == PdfTClaude.askSystem { return "A catalyst gives the reaction a route with a lower activation energy, so more collisions succeed [p. 1]. The Arrhenius plot gives the activation energy [p. 2]." }
+        if req.system == PdfTClaude.translateSystem { return "Hoja de trabajo de cinética\n\n1. Define la constante de velocidad k y da sus unidades para una reacción de segundo orden." }
+        if req.system == PdfTClaude.cardsSystem { return "What does a catalyst do? — Gives a route with a lower activation energy\nWhat is the rate-determining step? — The slowest step of a mechanism" }
         let last = req.messages.last?.text ?? ""
         if last.contains(ClaudeChat.planHead) { return plan(last) }
         if last.contains("(Nexus Econ grade)") { return econGrade }
