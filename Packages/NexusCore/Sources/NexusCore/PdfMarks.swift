@@ -136,7 +136,7 @@ public struct PdfMark: Codable, Equatable, Sendable, Identifiable {
     /// milliseconds, as the laptop's Date.now()
     public static func now() -> Double { (Date().timeIntervalSince1970 * 1000).rounded() }
     /// who a new mark or reply is by (the app sets the device owner's name)
-    public static var me = "Me"
+    public static var me = ""
 
     public static let kindName: [Kind: String] = [
         .note: "Note", .underline: "Underline", .strike: "Strikethrough", .squiggly: "Squiggly", .replace: "Replace words", .insert: "Insert words",
@@ -194,7 +194,7 @@ public struct PdfMark: Codable, Equatable, Sendable, Identifiable {
     public static func stampMark(_ def: StampDef, page: Int, at x: Double, _ y: Double, when: Date = Date()) -> PdfMark {
         let f = DateFormatter()
         f.dateFormat = "d MMM yyyy, h:mm a"
-        let sub: String? = def.dated ? (def.label.isEmpty ? nil : "\(me) · " + f.string(from: when)) : nil
+        let sub: String? = def.dated && !def.label.isEmpty ? [me, f.string(from: when)].filter { !$0.isEmpty }.joined(separator: ", ") : nil
         let label = def.label.isEmpty ? f.string(from: when) : def.label
         let h: Double = sub == nil ? 28 : 38
         let k = h / (sub == nil ? 28 : 38)
