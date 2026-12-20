@@ -56,6 +56,7 @@ struct PdfAppView: View {
         .alert("Nexus PDF", isPresented: Binding(get: { pdf.problem != nil }, set: { if !$0 { pdf.problem = nil } })) {
             Button("OK", role: .cancel) {}
         } message: { Text(pdf.problem ?? "") }
+        .sheet(isPresented: $pdf.making) { PdfMakeSheet() }
     }
 
     private var tabsRow: some View {
@@ -202,6 +203,7 @@ struct PdfTabView: View {
         .sheet(isPresented: $printing) { PdfPrintSheet(tab: tab) }
         .sheet(isPresented: $versions) { PdfVersionsSheet(tab: tab) }
         .sheet(isPresented: $allTools) { PdfAllTools(tab: tab) }
+        .sheet(item: $tab.pageTool) { t in PdfPageToolSheet(tab: tab, tool: t) }
         .alert("Your name on comments", isPresented: $nameSheet) {
             TextField("Name", text: $author)
             Button("Done") {}
@@ -213,6 +215,7 @@ struct PdfTabView: View {
         .onChange(of: photoItem) { _, item in placePhoto(item) }
         .onChange(of: tab.tool) { _, _ in picked = nil }
         .onAppear { if tab.dirty == false { tab.refreshUndo() } }
+        .overlay(alignment: .top) { PdfEditStatus(tab: tab).padding(.top, 96) }
         .overlay(alignment: .top) {
             if saved {
                 Text("Saved into the PDF").font(.nx(.subheadline, .semibold)).padding(.horizontal, 14).padding(.vertical, 8)
@@ -283,6 +286,8 @@ struct PdfTabView: View {
             .padding(8)
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Kit.menuRadius))
             .accessibilityElement(children: .contain)
+        } else if let pick = tab.pickedPicture, tab.tool == .edit, tab.editKind == .content {
+            PdfPictureBar(tab: tab, pick: pick)
         } else if let m = tab.selectedMark, tab.tool == .select {
             HStack(spacing: 10) {
                 Text(m.name).font(.nx(.subheadline, .semibold)).accessibilityIdentifier("pdf-picked-name")
@@ -319,6 +324,12 @@ struct PdfTabView: View {
                     .accessibilityIdentifier("pdf-prepare-form")
                 Button { formData = true } label: { Label("Form data…", systemImage: "tablecells") }
                     .accessibilityIdentifier("pdf-form-data")
+            }
+            Section("Edit") {
+                Button { tab.tool = .edit } label: { Label("Edit words and pictures", systemImage: "character.cursor.ibeam") }
+                Menu { PdfPagesMenu(tab: tab) } label: { Label("Pages", systemImage: "doc.on.doc") }.accessibilityIdentifier("pdf-more-pages")
+                Button { NexusPdf.shared.making = true } label: { Label("Make a PDF…", systemImage: "doc.badge.gearshape") }
+                    .accessibilityIdentifier("pdf-more-make")
             }
             if PdfAllTools.available {
                 Button { allTools = true } label: { Label("All tools…", systemImage: "square.grid.3x3") }.accessibilityIdentifier("pdf-all-tools")
@@ -365,6 +376,9 @@ struct PdfTabView: View {
         case .image: EmptyView()
         case .date(let a, let fmt): PdfDateSheet(tab: tab, field: a, fmt: fmt)
         case .signField(let p, let r): PdfSignSheet { png in placeIn(png, page: p, rect: r) }
+        case .editWords(let p, let l): PdfWordsSheet(tab: tab, page: p, line: l)
+        case .addWords(let p, let at, let dir): PdfWordsSheet(tab: tab, page: p, line: nil, at: at, dir: dir)
+        case .link(let p, let a, let r): PdfLinkSheet(tab: tab, page: p, existing: a, rect: r)
         }
     }
 

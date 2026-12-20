@@ -16,6 +16,10 @@ enum PdfAsk: Identifiable {
     case date(PDFAnnotation, fmt: String)
     /// a form's signature field: Sign here, the signature fitted into it
     case signField(page: Int, rect: CGRect)
+    /// Edit: a line of the page's own words to change, new words where he tapped, a link to change or make
+    case editWords(page: Int, line: PdfEditLine)
+    case addWords(page: Int, at: CGPoint, dir: CGVector)
+    case link(page: Int, existing: PDFAnnotation?, rect: CGRect)
     var id: String {
         switch self {
         case .note(let id): return "note-" + id
@@ -25,6 +29,9 @@ enum PdfAsk: Identifiable {
         case .image(let p, let at): return "image-\(p)-\(at.x)-\(at.y)"
         case .date(let a, _): return "date-\(ObjectIdentifier(a).hashValue)"
         case .signField(let p, let r): return "signfield-\(p)-\(r.minX)-\(r.minY)"
+        case .editWords(let p, let l): return "words-\(p)-\(l.id)"
+        case .addWords(let p, let at, _): return "addwords-\(p)-\(at.x)-\(at.y)"
+        case .link(let p, _, let r): return "link-\(p)-\(r.minX)-\(r.minY)"
         }
     }
 }
@@ -45,6 +52,7 @@ struct PdfCanvas: UIViewRepresentable {
         v.tab = tab
         v.ask = ask
         v.picked = picked
+        v.editOverlay.ask = ask
         v.show(tab)
         return v
     }
@@ -52,6 +60,7 @@ struct PdfCanvas: UIViewRepresentable {
     func updateUIView(_ v: PdfCanvasView, context: Context) {
         v.ask = ask
         v.picked = picked
+        v.editOverlay.ask = ask
         v.fingerDraws = fingerDraws
         if v.tab !== tab { v.tab = tab; v.show(tab) }
         v.apply()
@@ -64,6 +73,8 @@ final class PdfCanvasView: UIView, UIGestureRecognizerDelegate {
     private let picker = CAShapeLayer()
     private let darkCover = UIView()
     private let formLayer = PdfFormOverlay()
+    /// Edit's frames over the pages (PdfEdit.swift)
+    let editOverlay = PdfEditOverlay()
     weak var tab: PdfTab?
     var ask: ((PdfAsk) -> Void)?
     var picked: ((PDFSelection?) -> Void)?
@@ -116,6 +127,11 @@ final class PdfCanvasView: UIView, UIGestureRecognizerDelegate {
         formLayer.pdf = pdf
         formLayer.isHidden = true
         addSubview(formLayer)
+        editOverlay.frame = bounds
+        editOverlay.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        editOverlay.pdf = pdf
+        editOverlay.isHidden = true
+        addSubview(editOverlay)
         for l in [preview, picker] {
             l.fillColor = nil
             l.lineCap = .round
@@ -178,6 +194,7 @@ final class PdfCanvasView: UIView, UIGestureRecognizerDelegate {
             DispatchQueue.main.async {
                 self?.drawPicker()
                 if self?.formLayer.isHidden == false { self?.formLayer.setNeedsDisplay() }
+                if self?.editOverlay.isHidden == false { self?.editOverlay.setNeedsDisplay() }
             }
         }
     }
@@ -230,6 +247,13 @@ final class PdfCanvasView: UIView, UIGestureRecognizerDelegate {
             movePan.isEnabled = false
         }
         tap.isEnabled = !preparing
+        // Edit: its layer over the pages, drawn again for each change (the lines and pictures come in page by page)
+        _ = t.editTick
+        _ = t.editKind
+        _ = t.pickedPicture
+        editOverlay.tab = t
+        editOverlay.isHidden = t.tool != .edit || preparing
+        editOverlay.setNeedsDisplay()
         drawPending()
         drawPicker()
     }
@@ -252,7 +276,12 @@ final class PdfCanvasView: UIView, UIGestureRecognizerDelegate {
         drawPicker()
     }
 
-    @objc private func viewMoved() { drawPicker(); drawPending(); if !formLayer.isHidden { formLayer.setNeedsDisplay() } }
+    @objc private func viewMoved() {
+        drawPicker()
+        drawPending()
+        if !formLayer.isHidden { formLayer.setNeedsDisplay() }
+        if !editOverlay.isHidden { editOverlay.setNeedsDisplay() }
+    }
 
     @objc private func fieldEdited() {
         guard let t = tab, t.form == nil, t.formScripts.values.contains(where: { $0.C != nil }) else { return }
@@ -416,6 +445,8 @@ final class PdfCanvasView: UIView, UIGestureRecognizerDelegate {
             drawPending()
         case .eraser:
             erase(at: pt, on: page)
+        case .edit:
+            editOverlay.tap(at: convert(g.location(in: pdf), from: pdf))
         default:
             break
         }

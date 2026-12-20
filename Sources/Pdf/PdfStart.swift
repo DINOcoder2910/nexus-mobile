@@ -3,8 +3,8 @@ import PDFKit
 import PhotosUI
 import SwiftUI
 
-/// Nexus PDF's start page: open any PDF (from Files, iCloud, a USB drive…), the ones opened lately, Combine PDFs into one, and
-/// Make a PDF from photos.
+/// Nexus PDF's start page: open any PDF (from Files, iCloud, a USB drive…), the ones opened lately, Combine PDFs into one, a PDF
+/// from photos, and Make a PDF from photos, files, notes and web pages (PdfMake.swift).
 struct PdfStart: View {
     @Environment(NexusStore.self) private var store
     @State private var recents = PdfRecents.all()
@@ -25,6 +25,7 @@ struct PdfStart: View {
                     action("Open a PDF…", "doc.badge.plus", id: "pdf-open") { opening = true }
                     action("Combine PDFs…", "doc.on.doc", id: "pdf-combine") { combining = true }
                     action("PDF from photos…", "photo.on.rectangle", id: "pdf-from-photos") { choosingPhotos = true }
+                    action("Make a PDF…", "doc.badge.gearshape", id: "pdf-make") { NexusPdf.shared.making = true }
                 }
                 if !recents.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
