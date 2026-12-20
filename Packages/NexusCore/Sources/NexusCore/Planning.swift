@@ -10,8 +10,8 @@ public struct Planning {
 
     public init(_ s: Snapshot, today: String = Days.today(), dayStart: Int = Days.dayStartHour) { self.s = s; self.today = today; self.dayStart = dayStart }
 
-    /// Every task that counts (not done, not Someday, not in a parked workstream), in file order.
-    public var open: [NexusTask] { s.order.compactMap { s.tasks[$0] }.filter { !$0.done && s.counts($0) } }
+    /// Every task that counts (not done, not Someday, not in a parked workstream, not a project Claude's question), in file order.
+    public var open: [NexusTask] { s.order.compactMap { s.tasks[$0] }.filter { !$0.done && s.counts($0) && !$0.isQuestion } }
 
     func sorted(_ ts: [NexusTask]) -> [NexusTask] { ts.sorted { $0.order < $1.order } }
 

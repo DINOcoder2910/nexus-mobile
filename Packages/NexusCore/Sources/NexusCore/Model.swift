@@ -98,6 +98,9 @@ public struct NexusTask: Identifiable, Hashable {
     /// Planned for a week or a month instead of a day (`sometime: week 2026-12-14` / `month 2026-12`; Sometime.swift).
     public var sometime: String?
     public var tags: [String] = []
+    /// a question a project's Claude asked him (tag `question`): not a thing to do, so no task list shows it (Dec 20 2026; the
+    /// laptop's core index.rs `is_question`)
+    public var isQuestion: Bool { tags.contains("question") }
     public var note: String?
     public var email: String?
     /// Where it came from (`source: {url, label}`): a web page, a mail, or a place in Nexus (`nexus://board/…`, NexusLinkTarget).
