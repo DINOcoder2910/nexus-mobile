@@ -59,6 +59,10 @@
      {
       "to": "page/ClaudeMemoryView",
       "label": "Claude Memory"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "files": [
@@ -79,6 +83,10 @@
      {
       "to": "page/WeeklyReviewSheet",
       "label": "Weekly Review"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "files": [
@@ -103,6 +111,10 @@
      {
       "to": "page/TaskDetailView",
       "label": "Task Detail"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "files": [
@@ -123,6 +135,10 @@
      {
       "to": "page/TidyView",
       "label": "Tidy"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "files": [
@@ -143,6 +159,10 @@
      {
       "to": "page/TidyView",
       "label": "Tidy"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "files": [
@@ -199,6 +219,10 @@
      {
       "to": "page/UploadSheetView",
       "label": "Upload Sheet"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      },
      {
       "to": "page/ChemToolScreen",
@@ -369,6 +393,10 @@
      {
       "to": "page/UploadSheetView",
       "label": "Upload Sheet"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      },
      {
       "to": "page/ChemToolScreen",
@@ -894,6 +922,10 @@
       "label": "Claude Memory"
      },
      {
+      "to": "page/SessionSheet",
+      "label": "Session"
+     },
+     {
       "to": "page/EarlierConversations",
       "label": "Earlier Conversations"
      },
@@ -1112,6 +1144,10 @@
      {
       "to": "page/ClaudeMemoryView",
       "label": "Claude Memory"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "from": [
@@ -1224,6 +1260,10 @@
      {
       "to": "screen/bank",
       "label": "Bank"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "from": [
@@ -1463,6 +1503,10 @@
      {
       "to": "screen/bankQuestion",
       "label": ""
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      },
      {
       "to": "page/SpanishWriteView",
@@ -2216,6 +2260,10 @@
      {
       "to": "page/LaptopChatSheet",
       "label": "Laptop Chat"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "files": [
@@ -2425,6 +2473,39 @@
     ],
     "files": [
      "Sources/Claude/ClaudeMemoryView.swift"
+    ]
+   },
+   {
+    "id": "page/SessionSheet",
+    "label": "Session (over Today)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Today",
+     "Session"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/GateSheet",
+     "page/RecordingPage",
+     "page/TaskDetailView",
+     "screen/browser",
+     "screen/calendar",
+     "screen/home",
+     "screen/inbox",
+     "screen/planner",
+     "screen/school",
+     "screen/second",
+     "screen/someday",
+     "screen/subject",
+     "screen/tasks",
+     "screen/time",
+     "screen/today",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Time/TimeViews.swift"
     ]
    },
    {
@@ -3703,25 +3784,6 @@
     ]
    },
    {
-    "id": "page/SessionSheet",
-    "label": "Session (over Time)",
-    "group": "Opened over a page",
-    "how": [
-     "Sidebar foot",
-     "Time",
-     "Session"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "page/TaskDetailView",
-     "screen/time"
-    ],
-    "files": [
-     "Sources/Time/TimeViews.swift"
-    ]
-   },
-   {
     "id": "page/WeeklyGoalsSheet",
     "label": "Weekly Goals (over Time)",
     "group": "Opened over a page",
@@ -3936,6 +3998,10 @@
      {
       "to": "screen/school",
       "label": ""
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "from": [
@@ -4043,6 +4109,10 @@
      {
       "to": "screen/bank",
       "label": "Bank"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "from": [
@@ -5184,6 +5254,10 @@
      {
       "to": "page/ClaudeMemoryView",
       "label": "Claude Memory"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "files": [
@@ -5205,6 +5279,10 @@
      {
       "to": "page/WeeklyReviewSheet",
       "label": "Weekly Review"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "files": [
@@ -5229,6 +5307,10 @@
      {
       "to": "page/TaskDetailView",
       "label": "Task Detail"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "files": [
@@ -5250,6 +5332,10 @@
      {
       "to": "page/TidyView",
       "label": "Tidy"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "files": [
@@ -5271,6 +5357,10 @@
      {
       "to": "page/TidyView",
       "label": "Tidy"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "files": [
@@ -5328,6 +5418,10 @@
      {
       "to": "page/UploadSheetView",
       "label": "Upload Sheet"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      },
      {
       "to": "page/ChemToolScreen",
@@ -5499,6 +5593,10 @@
      {
       "to": "page/UploadSheetView",
       "label": "Upload Sheet"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      },
      {
       "to": "page/ChemToolScreen",
@@ -6032,6 +6130,10 @@
       "label": "Claude Memory"
      },
      {
+      "to": "page/SessionSheet",
+      "label": "Session"
+     },
+     {
       "to": "page/EarlierConversations",
       "label": "Earlier Conversations"
      },
@@ -6256,6 +6358,10 @@
      {
       "to": "page/ClaudeMemoryView",
       "label": "Claude Memory"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "from": [
@@ -6373,6 +6479,10 @@
      {
       "to": "screen/bank",
       "label": "Bank"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "from": [
@@ -6614,6 +6724,10 @@
      {
       "to": "screen/bankQuestion",
       "label": ""
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      },
      {
       "to": "page/SpanishWriteView",
@@ -7369,6 +7483,10 @@
      {
       "to": "page/LaptopChatSheet",
       "label": "Laptop Chat"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "files": [
@@ -7578,6 +7696,39 @@
     ],
     "files": [
      "Sources/Claude/ClaudeMemoryView.swift"
+    ]
+   },
+   {
+    "id": "page/SessionSheet",
+    "label": "Session (over Today)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Today",
+     "Session"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/GateSheet",
+     "page/RecordingPage",
+     "page/TaskDetailView",
+     "screen/browser",
+     "screen/calendar",
+     "screen/home",
+     "screen/inbox",
+     "screen/planner",
+     "screen/school",
+     "screen/second",
+     "screen/someday",
+     "screen/subject",
+     "screen/tasks",
+     "screen/time",
+     "screen/today",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Time/TimeViews.swift"
     ]
    },
    {
@@ -8868,26 +9019,6 @@
     ]
    },
    {
-    "id": "page/SessionSheet",
-    "label": "Session (over Time)",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Go",
-     "Time",
-     "Session"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "page/TaskDetailView",
-     "screen/time"
-    ],
-    "files": [
-     "Sources/Time/TimeViews.swift"
-    ]
-   },
-   {
     "id": "page/WeeklyGoalsSheet",
     "label": "Weekly Goals (over Time)",
     "group": "Opened over a page",
@@ -9113,6 +9244,10 @@
      {
       "to": "screen/school",
       "label": ""
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "from": [
@@ -9225,6 +9360,10 @@
      {
       "to": "screen/bank",
       "label": "Bank"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "from": [
