@@ -44,10 +44,46 @@ extension TestHooks {
             out = doc.dataRepresentation() ?? data
         }
         try? FolderAccess.writeData(url, out)
-        store.didWrite(listChanged: true, touched: [pdfAppFile])
+        var open = pdfAppFile
+        if pdfFormCheck {
+            let form = store.folder.appendingPathComponent(pdfFormFile)
+            try? FileManager.default.removeItem(at: PdfVersions.folder(for: form))
+            try? FolderAccess.writeData(form, tripForm())
+            open = pdfFormFile
+        }
+        store.didWrite(listChanged: true, touched: [pdfAppFile, pdfFormFile])
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(2))
-            NexusPdf.shared.open(path: pdfAppFile, root: store.folder)
+            NexusPdf.shared.open(path: open, root: store.folder)
+        }
+    }
+
+    /// `-NexusTestPdfForm` with it: a paper form with no fields in it yet (lines to write on, boxes, a square to tick) opened instead,
+    /// for Prepare form's Find fields, a sum, filling it in and its data
+    nonisolated static var pdfFormCheck: Bool { ProcessInfo.processInfo.arguments.contains("-NexusTestPdfForm") }
+    nonisolated static let pdfFormFile = "Drop/Trip form.pdf"
+
+    /// the form's page, everything in its top 330 points so it shows without scrolling
+    static func tripForm() -> Data {
+        UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 595, height: 842)).pdfData { c in
+            c.beginPage()
+            let cx = c.cgContext
+            let body: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: 14), .foregroundColor: UIColor.black]
+            ("School trip form" as NSString).draw(at: CGPoint(x: 56, y: 40), withAttributes: [.font: UIFont.boldSystemFont(ofSize: 22), .foregroundColor: UIColor.black])
+            cx.setStrokeColor(UIColor.black.cgColor)
+            cx.setLineWidth(1)
+            func line(_ x1: CGFloat, _ x2: CGFloat, _ y: CGFloat) { cx.move(to: CGPoint(x: x1, y: y)); cx.addLine(to: CGPoint(x: x2, y: y)); cx.strokePath() }
+            ("Name:" as NSString).draw(at: CGPoint(x: 56, y: 96), withAttributes: body)
+            line(110, 330, 112)
+            ("Date of the trip:" as NSString).draw(at: CGPoint(x: 56, y: 136), withAttributes: body)
+            line(170, 330, 152)
+            for (k, label) in ["Cost 1:", "Cost 2:", "Total:"].enumerated() {
+                let y = CGFloat(180 + k * 40)
+                (label as NSString).draw(at: CGPoint(x: 56, y: y + 4), withAttributes: body)
+                cx.stroke(CGRect(x: 180, y: y, width: 150, height: 26))
+            }
+            cx.stroke(CGRect(x: 56, y: 304, width: 12, height: 12))
+            ("I have permission" as NSString).draw(at: CGPoint(x: 76, y: 301), withAttributes: body)
         }
     }
 }

@@ -12,6 +12,10 @@ enum PdfAsk: Identifiable {
     case textBox(page: Int, at: CGPoint, existing: PDFAnnotation?)
     case sign(page: Int, at: CGPoint)
     case image(page: Int, at: CGPoint)
+    /// a form's date field: a date picked for it
+    case date(PDFAnnotation, fmt: String)
+    /// a form's signature field: Sign here, the signature fitted into it
+    case signField(page: Int, rect: CGRect)
     var id: String {
         switch self {
         case .note(let id): return "note-" + id
@@ -19,6 +23,8 @@ enum PdfAsk: Identifiable {
         case .textBox(let p, let at, _): return "text-\(p)-\(at.x)-\(at.y)"
         case .sign(let p, let at): return "sign-\(p)-\(at.x)-\(at.y)"
         case .image(let p, let at): return "image-\(p)-\(at.x)-\(at.y)"
+        case .date(let a, _): return "date-\(ObjectIdentifier(a).hashValue)"
+        case .signField(let p, let r): return "signfield-\(p)-\(r.minX)-\(r.minY)"
         }
     }
 }
@@ -57,6 +63,7 @@ final class PdfCanvasView: UIView, UIGestureRecognizerDelegate {
     private let preview = CAShapeLayer()
     private let picker = CAShapeLayer()
     private let darkCover = UIView()
+    private let formLayer = PdfFormOverlay()
     weak var tab: PdfTab?
     var ask: ((PdfAsk) -> Void)?
     var picked: ((PDFSelection?) -> Void)?
@@ -65,6 +72,10 @@ final class PdfCanvasView: UIView, UIGestureRecognizerDelegate {
     private lazy var drawPan = PenPan(target: self, action: #selector(dragged(_:)))
     private lazy var movePan = UIPanGestureRecognizer(target: self, action: #selector(moving(_:)))
     private lazy var tap = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
+    // Prepare form: a tap picks a field or puts one in, a drag moves the picked one or sizes it by its corner
+    private lazy var formTap = UITapGestureRecognizer(target: self, action: #selector(formTapped(_:)))
+    private lazy var formPan = UIPanGestureRecognizer(target: self, action: #selector(formMoving(_:)))
+    private var formFrom: (id: String, at: CGPoint, rect: [Double], resize: Bool)?
     private var offsetWatch: NSKeyValueObservation?
     private var shownLayout: PdfLayout?
 
@@ -100,6 +111,11 @@ final class PdfCanvasView: UIView, UIGestureRecognizerDelegate {
         darkCover.frame = bounds
         darkCover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         addSubview(darkCover)
+        formLayer.frame = bounds
+        formLayer.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        formLayer.pdf = pdf
+        formLayer.isHidden = true
+        addSubview(formLayer)
         for l in [preview, picker] {
             l.fillColor = nil
             l.lineCap = .round
@@ -116,6 +132,16 @@ final class PdfCanvasView: UIView, UIGestureRecognizerDelegate {
         }
         tap.delegate = self
         pdf.addGestureRecognizer(tap)
+        formPan.maximumNumberOfTouches = 1
+        for g in [formTap, formPan] as [UIGestureRecognizer] {
+            g.delegate = self
+            g.isEnabled = false
+            pdf.addGestureRecognizer(g)
+        }
+        // a field filled in: the form's sums worked out again
+        for n in [UITextField.textDidEndEditingNotification, UITextView.textDidEndEditingNotification] {
+            NotificationCenter.default.addObserver(self, selector: #selector(fieldEdited), name: n, object: nil)
+        }
         NotificationCenter.default.addObserver(self, selector: #selector(pageChanged), name: .PDFViewPageChanged, object: pdf)
         NotificationCenter.default.addObserver(self, selector: #selector(viewMoved), name: .PDFViewScaleChanged, object: pdf)
         NotificationCenter.default.addObserver(self, selector: #selector(selectionChanged), name: .PDFViewSelectionChanged, object: pdf)
@@ -149,7 +175,10 @@ final class PdfCanvasView: UIView, UIGestureRecognizerDelegate {
     private func watchScroll() {
         guard offsetWatch == nil, let s = scroll else { return }
         offsetWatch = s.observe(\.contentOffset, options: []) { [weak self] _, _ in
-            DispatchQueue.main.async { self?.drawPicker() }
+            DispatchQueue.main.async {
+                self?.drawPicker()
+                if self?.formLayer.isHidden == false { self?.formLayer.setNeedsDisplay() }
+            }
         }
     }
 
@@ -187,6 +216,20 @@ final class PdfCanvasView: UIView, UIGestureRecognizerDelegate {
             s.panGestureRecognizer.allowedTouchTypes = drags && pencilOnly ? [NSNumber(value: UITouch.TouchType.direct.rawValue)]
                 : [NSNumber(value: UITouch.TouchType.direct.rawValue), NSNumber(value: UITouch.TouchType.pencil.rawValue)]
         }
+        // Prepare form takes the page's taps and drags; PDFKit's own form filling and the tools wait
+        let preparing = t.form != nil
+        _ = t.form?.fields
+        _ = t.form?.selected
+        formLayer.tab = t
+        formLayer.isHidden = !preparing
+        formLayer.setNeedsDisplay()
+        formTap.isEnabled = preparing
+        formPan.isEnabled = preparing
+        if preparing {
+            drawPan.isEnabled = false
+            movePan.isEnabled = false
+        }
+        tap.isEnabled = !preparing
         drawPending()
         drawPicker()
     }
@@ -209,7 +252,12 @@ final class PdfCanvasView: UIView, UIGestureRecognizerDelegate {
         drawPicker()
     }
 
-    @objc private func viewMoved() { drawPicker(); drawPending() }
+    @objc private func viewMoved() { drawPicker(); drawPending(); if !formLayer.isHidden { formLayer.setNeedsDisplay() } }
+
+    @objc private func fieldEdited() {
+        guard let t = tab, t.form == nil, t.formScripts.values.contains(where: { $0.C != nil }) else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { t.recalc() }
+    }
 
     @objc private func selectionChanged() {
         guard let t = tab, t.tool == .select else { return }
@@ -219,9 +267,70 @@ final class PdfCanvasView: UIView, UIGestureRecognizerDelegate {
 
     /// a press on a plain text box (the laptop's or another app's) opens its words; links and forms PDFKit takes itself
     @objc private func annotationHit(_ n: Notification) {
-        guard let t = tab, t.tool == .select, let a = n.userInfo?["PDFAnnotationHit"] as? PDFAnnotation, !(a is PdfMarkAnnotation),
-              a.type == "FreeText", let p = a.page else { return }
-        ask?(.textBox(page: index(p), at: a.bounds.origin, existing: a))
+        guard let t = tab, t.tool == .select, t.form == nil, let a = n.userInfo?["PDFAnnotationHit"] as? PDFAnnotation, !(a is PdfMarkAnnotation),
+              let p = a.page else { return }
+        if a.type == "FreeText" { ask?(.textBox(page: index(p), at: a.bounds.origin, existing: a)); return }
+        guard PdfTab.isWidget(a), !a.isReadOnly else { return }
+        if a.widgetFieldType == .signature {
+            ask?(.signField(page: index(p), rect: a.bounds))
+        } else if let fmt = t.dateFormat(a) {
+            // the date picked rather than typed
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in self?.endEditing(true) }
+            ask?(.date(a, fmt: fmt))
+        } else if a.widgetFieldType == .button || a.widgetFieldType == .choice {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in self?.fieldEdited() }
+        }
+    }
+
+    // MARK: Prepare form
+
+    private func fieldAt(_ v: CGPoint, _ t: PdfTab) -> (PdfField, PDFPage)? {
+        guard let draft = t.form, let d = t.doc else { return nil }
+        for f in draft.fields.reversed() {
+            guard let page = d.page(at: f.page) else { continue }
+            let r = pdf.convert(PdfTab.rect(f), from: page).insetBy(dx: -6, dy: -6)
+            if r.contains(v) { return (f, page) }
+        }
+        return nil
+    }
+
+    @objc private func formTapped(_ g: UITapGestureRecognizer) {
+        guard let t = tab, let draft = t.form else { return }
+        let v = g.location(in: pdf)
+        let hit = fieldAt(v, t)
+        if let f = hit?.0, draft.adding == nil || f.id == draft.selected {
+            draft.selected = f.id
+        } else if let kind = draft.adding, let at = pageAt(v) {
+            draft.add(kind, page: index(at.0), at: at.1)
+        } else {
+            draft.selected = nil
+        }
+        apply()
+    }
+
+    @objc private func formMoving(_ g: UIPanGestureRecognizer) {
+        guard let t = tab, let draft = t.form, let from = formFrom, let d = t.doc, let f = draft.fields.first(where: { $0.id == from.id }),
+              let page = d.page(at: f.page) else { return }
+        let pt = pdf.convert(g.location(in: pdf), to: page)
+        let dx = Double(pt.x - from.at.x), dy = Double(pt.y - from.at.y)
+        var r = from.rect
+        if from.resize {
+            r[2] = max(r[0] + 8, r[2] + dx)
+            r[1] = min(r[3] - 8, r[1] + dy)
+            if !f.kind.full { let s = max(r[2] - r[0], r[3] - r[1]); r[2] = r[0] + s; r[1] = r[3] - s }
+        } else {
+            r = [r[0] + dx, r[1] + dy, r[2] + dx, r[3] + dy]
+        }
+        switch g.state {
+        case .began:
+            draft.set(f.id) { $0.rect = r; $0.found = false }
+        case .changed:
+            // one Undo for the whole drag: the first step made it, the rest change the field as it is
+            if let k = draft.fields.firstIndex(where: { $0.id == f.id }) { draft.fields[k].rect = r }
+        default:
+            formFrom = nil
+        }
+        formLayer.setNeedsDisplay()
     }
 
     // MARK: gestures
@@ -240,10 +349,26 @@ final class PdfCanvasView: UIView, UIGestureRecognizerDelegate {
 
     /// moving the picked mark goes first; the page scrolls only when the press wasn't on it
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldBeRequiredToFailBy other: UIGestureRecognizer) -> Bool {
-        g === movePan && other === scroll?.panGestureRecognizer
+        (g === movePan || g === formPan) && other === scroll?.panGestureRecognizer
     }
 
     override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
+        if g === formPan {
+            // the picked field's corner sizes it; a press on any field moves it (and picks it)
+            guard let t = tab, let draft = t.form, let d = t.doc else { return false }
+            let v = g.location(in: pdf)
+            if let p = draft.picked, let page = d.page(at: p.page) {
+                let corner = pdf.convert(CGPoint(x: p.rect[2], y: p.rect[1]), from: page)
+                if hypot(v.x - corner.x, v.y - corner.y) < 22 {
+                    formFrom = (p.id, pdf.convert(v, to: page), p.rect, true)
+                    return true
+                }
+            }
+            guard let hit = fieldAt(v, t) else { return false }
+            draft.selected = hit.0.id
+            formFrom = (hit.0.id, pdf.convert(v, to: hit.1), hit.0.rect, false)
+            return true
+        }
         guard g === movePan, let t = tab, let id = t.selected, let a = t.annotation(id), let page = a.page else { return g !== movePan }
         let v = g.location(in: pdf)
         let pt = pdf.convert(v, to: page)

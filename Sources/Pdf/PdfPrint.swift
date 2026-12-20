@@ -129,7 +129,7 @@ struct PdfPrintSheet: View {
 
     private func data() -> Data? {
         let ps = pages
-        if ps.count == tab.pageCount && ps == Array(0..<tab.pageCount) { return tab.doc?.dataRepresentation() }
+        if ps.count == tab.pageCount && ps == Array(0..<tab.pageCount) { return tab.bytes() }
         return tab.subset(ps)?.dataRepresentation()
     }
 

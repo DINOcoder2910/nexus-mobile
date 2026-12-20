@@ -149,6 +149,8 @@ struct PdfTabView: View {
     @State private var printing = false
     @State private var versions = false
     @State private var allTools = false
+    @State private var formData = false
+    @State private var fieldsSheet = false
     @State private var exporting = false
     @State private var exportDoc = PdfFile(data: Data())
     @State private var nameSheet = false
@@ -164,12 +166,19 @@ struct PdfTabView: View {
     var body: some View {
         VStack(spacing: 0) {
             if tab.locked { lockedPage } else if let problem = tab.problem { problemPage(problem) } else {
-                PdfToolbar(tab: tab, finding: $finding, sideOn: $sideOn, organize: { organizing = true }, print: { printing = true }, save: save,
-                           more: AnyView(moreMenu))
+                if let draft = tab.form {
+                    PdfFormBar(tab: tab, draft: draft, fields: wide ? nil : { fieldsSheet = true })
+                } else {
+                    PdfToolbar(tab: tab, finding: $finding, sideOn: $sideOn, organize: { organizing = true }, print: { printing = true }, save: save,
+                               more: AnyView(moreMenu))
+                }
                 Divider()
-                if finding { findBar; Divider() }
+                if finding && tab.form == nil { findBar; Divider() }
                 HStack(spacing: 0) {
-                    if sideOn && wide {
+                    if let draft = tab.form, wide {
+                        PdfFieldsPanel(tab: tab, draft: draft).frame(width: 300)
+                        Divider()
+                    } else if sideOn && wide {
                         PdfSide(tab: tab, pane: $side).frame(width: 260)
                         Divider()
                     }
@@ -181,7 +190,11 @@ struct PdfTabView: View {
                 }
             }
         }
-        .sheet(isPresented: Binding(get: { sideOn && !wide }, set: { sideOn = $0 })) {
+        .sheet(isPresented: Binding(get: { fieldsSheet && tab.form != nil }, set: { fieldsSheet = $0 })) {
+            if let draft = tab.form { PdfFieldsPanel(tab: tab, draft: draft).presentationDetents([.medium, .large]) }
+        }
+        .sheet(isPresented: $formData) { PdfFormDataSheet(tab: tab) }
+        .sheet(isPresented: Binding(get: { sideOn && !wide && tab.form == nil }, set: { sideOn = $0 })) {
             PdfSide(tab: tab, pane: $side).presentationDetents([.medium, .large])
         }
         .sheet(item: Binding(get: { sheetAsk }, set: { asked = $0 })) { a in askSheet(a) }
@@ -301,6 +314,12 @@ struct PdfTabView: View {
                 Picker("Pages", selection: $tab.layout) { ForEach(PdfLayout.allCases) { Text($0.title).tag($0) } }
                 Toggle("Dark pages", isOn: $tab.dark)
             }
+            Section("Form") {
+                Button { tab.startForm() } label: { Label("Prepare form", systemImage: "rectangle.and.pencil.and.ellipsis") }
+                    .accessibilityIdentifier("pdf-prepare-form")
+                Button { formData = true } label: { Label("Form data…", systemImage: "tablecells") }
+                    .accessibilityIdentifier("pdf-form-data")
+            }
             if PdfAllTools.available {
                 Button { allTools = true } label: { Label("All tools…", systemImage: "square.grid.3x3") }.accessibilityIdentifier("pdf-all-tools")
             }
@@ -344,7 +363,17 @@ struct PdfTabView: View {
         case .textBox(let p, let at, let existing): PdfTextBoxSheet(tab: tab, page: p, at: at, existing: existing)
         case .sign(let p, let at): PdfSignSheet { png in place(png, kind: "signature", page: p, at: at, width: 160) }
         case .image: EmptyView()
+        case .date(let a, let fmt): PdfDateSheet(tab: tab, field: a, fmt: fmt)
+        case .signField(let p, let r): PdfSignSheet { png in placeIn(png, page: p, rect: r) }
         }
+    }
+
+    /// Sign here: the signature fitted into the form's signature field
+    private func placeIn(_ data: Data, page: Int, rect r: CGRect) {
+        guard let img = UIImage(data: data), img.size.width > 0, img.size.height > 0 else { return }
+        let aspect = Double(img.size.width / img.size.height)
+        let w = min(Double(r.width) - 4, (Double(r.height) - 4) * aspect)
+        place(data, kind: "signature", page: page, at: CGPoint(x: r.midX, y: r.midY), width: max(20, w))
     }
 
     /// a signature or a picture onto the page, `at` its middle
@@ -402,14 +431,14 @@ struct PdfTabView: View {
     }
 
     private func saveCopy() {
-        guard let data = tab.doc?.dataRepresentation() else { return }
+        guard let data = tab.bytes() else { return }
         exportDoc = PdfFile(data: data)
         exporting = true
     }
 
     /// the PDF as it is now (marks and all), to AirDrop, Mail or Messages
     private func share() {
-        guard let data = tab.doc?.dataRepresentation() else { return }
+        guard let data = tab.bytes() else { return }
         let u = FileManager.default.temporaryDirectory.appendingPathComponent("nexus-share", isDirectory: true).appendingPathComponent(tab.name + ".pdf")
         try? FileManager.default.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true)
         guard (try? data.write(to: u)) != nil else { return }

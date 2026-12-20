@@ -194,6 +194,12 @@ final class PdfTab: Identifiable {
     var dark = false
     var layout: PdfLayout = .continuous
     @ObservationIgnored weak var view: PDFView?
+    /// Prepare form, while it is open
+    var form: PdfFormDraft?
+    /// the form's scripts (number and date formats, sums) by field name and the order its sums are worked out in, read when it
+    /// opens and written back on every save (PDFKit keeps neither)
+    var formScripts: [String: PdfFormPatch.Script] = [:]
+    var formOrder: [String] = []
 
     var name: String { (url.lastPathComponent as NSString).deletingPathExtension }
     /// the path inside the data folder, when it is there
@@ -227,11 +233,30 @@ final class PdfTab: Identifiable {
         }
         problem = nil
         locked = d.isLocked
+        readScripts()
         if !d.isLocked { _ = PdfMarkAnnotation.takeMarks(d) }
         doc = d
         pageCount = d.pageCount
         undo.removeAllActions()
         refreshUndo()
+    }
+
+    /// the form's scripts as the file has them (a large PDF with no form is not read twice)
+    private func readScripts() {
+        formScripts = [:]
+        formOrder = []
+        let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
+        guard size < 80_000_000, let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return }
+        let r = PdfFormPatch.read([UInt8](data))
+        formScripts = r.scripts
+        formOrder = r.order
+    }
+
+    /// the PDF as Save writes it: PDFKit's file with the form's scripts put back as Acrobat keeps them
+    func bytes() -> Data? {
+        guard let data = doc?.dataRepresentation() else { return nil }
+        guard !formScripts.isEmpty || hasForm else { return data }
+        return PdfFormPatch.apply([UInt8](data), scripts: formScripts, order: formOrder).map { Data($0) } ?? data
     }
 
     func unlock(_ password: String) -> Bool {
@@ -401,8 +426,9 @@ final class PdfTab: Identifiable {
 
     /// Writes the PDF into its own file (the marks in it as real annotations), keeping the copy it replaces first.
     func save() throws {
-        guard let d = doc, !unsaved else { return }
-        guard let data = d.dataRepresentation() else { throw PdfError.write }
+        guard doc != nil, !unsaved else { return }
+        if form != nil { finishForm() }
+        guard let data = bytes() else { throw PdfError.write }
         let access = scoped && url.startAccessingSecurityScopedResource()
         defer { if access { url.stopAccessingSecurityScopedResource() } }
         PdfVersions.keep(url)
