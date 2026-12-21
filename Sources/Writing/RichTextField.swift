@@ -50,7 +50,8 @@ private struct RichFieldView: UIViewRepresentable {
         e.web.accessibilityIdentifier = id
         e.onChange = { [weak c] md in c?.changed(md) }
         e.onSize = { [weak c] h in c?.sized(h) }
-        e.onFocus = { [weak c] on in c?.parent.onFocus?(on) }
+        e.onFocus = { [weak c] on in c?.focused(on) }
+        e.onCaret = { [weak c] in c?.revealSoon() }
         e.onReloaded = { [weak c] in c?.open() }
         box.attach(e.web)
         box.onTapBelow = { [weak c] in c?.editor?.focus() }
@@ -84,6 +85,8 @@ private struct RichFieldView: UIViewRepresentable {
         var held = ""
         var locked = false
         var dark = false
+        private var typing = false
+        private var revealing: Task<Void, Never>?
 
         init(_ p: RichFieldView) { parent = p }
 
@@ -108,6 +111,26 @@ private struct RichFieldView: UIViewRepresentable {
             box?.contentHeight = h
             let binding = parent.$height
             DispatchQueue.main.async { if abs(binding.wrappedValue - h) > 0.5 { binding.wrappedValue = h } }
+            revealSoon()
+        }
+
+        func focused(_ on: Bool) {
+            typing = on
+            parent.onFocus?(on)
+            // once more when the keyboard is up (its own wait: the caret's next move doesn't call it off)
+            if on { Task { [weak self] in try? await Task.sleep(for: .milliseconds(450)); self?.revealSoon(after: 0) } }
+        }
+
+        /// The caret (and an open menu under it) kept in sight above the keyboard: a web view inside a page that scrolls doesn't move
+        /// that page itself, as a text field does. A moment later, so the box has its new height first.
+        func revealSoon(after ms: Int = 60) {
+            guard typing else { return }
+            revealing?.cancel()
+            revealing = Task { [weak self] in
+                try? await Task.sleep(for: .milliseconds(ms))
+                guard !Task.isCancelled, let self, let e = self.editor, let caret = e.state.caret else { return }
+                self.box?.reveal(caret, menuBottom: e.menuBottom)
+            }
         }
     }
 }
@@ -132,6 +155,21 @@ final class RichFieldBox: UIView, UIGestureRecognizerDelegate {
     override func layoutSubviews() {
         super.layoutSubviews()
         web?.frame = CGRect(x: 0, y: 0, width: bounds.width, height: max(24, min(max(bounds.height, 24), max(contentHeight, 24))))
+    }
+
+    /// Scrolls the page this box is in so the caret shows, with as much of an open menu as fits under it.
+    func reveal(_ caret: CGRect, menuBottom: CGFloat) {
+        guard let web else { return }
+        var up: UIView? = superview
+        while let v = up, !(v is UIScrollView) { up = v.superview }
+        guard let scroll = up as? UIScrollView, !scroll.isDragging, !scroll.isTracking else { return }
+        let inset = scroll.adjustedContentInset
+        let room: CGFloat = scroll.bounds.height - inset.top - inset.bottom
+        guard room > 40 else { return }
+        let bottom: CGFloat = max(caret.maxY + 12, menuBottom)
+        let top: CGFloat = max(0, caret.minY - 8)
+        let rect = CGRect(x: 0, y: top, width: 1, height: min(bottom - top, room))
+        scroll.scrollRectToVisible(web.convert(rect, to: scroll), animated: true)
     }
 
     @objc private func tapped() { onTapBelow?() }

@@ -75,6 +75,7 @@ function setLook(L) {
   if (!L) return;
   const s = L.scale || 1, root = document.documentElement, css = [];
   root.classList.toggle('full', !!L.fullscreen);
+  window.richRoom = L.fullscreen ? 0 : 100000; // the Writing view is a real page: its menus stay inside it and flip up at the foot
   root.classList.toggle('dark', !!L.dark);
   root.style.setProperty('--ink', L.color || '#1b1b1b');
   root.style.setProperty('--muted', L.muted || '#6b6b6b');
@@ -235,7 +236,8 @@ function tellSize() {
   const e = host();
   // an open menu (/ menu, a table's menus, its filters) sits below the words: the view grows to show it whole
   const menus = [...document.querySelectorAll('.rtm, .rts, .rtt-filters')].map((m) => m.getBoundingClientRect().bottom + 8);
-  post({ t: 'size', w: Math.ceil(e.scrollWidth), h: Math.ceil(Math.max(e.getBoundingClientRect().height, ...menus)) });
+  const menu = Math.ceil(Math.max(0, ...menus));
+  post({ t: 'size', w: Math.ceil(e.scrollWidth), h: Math.ceil(Math.max(e.getBoundingClientRect().height, menu)), menu });
 }
 
 // ---------------------------------------------------------------------------------------------------- the editor
@@ -389,5 +391,7 @@ function posFromMdIn(node, doc, md, o, bias = 1) {
 }
 
 new ResizeObserver(() => sizeSoon()).observe(document.getElementById('ed'));
+// a menu opening, filling with what it found, or closing changes no words: the view grows and shrinks with it all the same
+new MutationObserver((list) => { if (list.some((m) => m.target === document.body || m.target.closest?.('.rtm, .rts, .rtt-filters'))) sizeSoon(); }).observe(document.body, { childList: true, subtree: true });
 document.addEventListener('selectionchange', () => stateSoon());
 post({ t: 'loaded' });

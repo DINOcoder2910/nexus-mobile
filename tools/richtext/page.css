@@ -51,3 +51,6 @@ html.full .rt-locked { opacity: .85; }
 @media (prefers-color-scheme: dark) {
   .rtm, .rts, .rtt-filters { --bg: #232321; --text: #ECECE8; --s1: #2A2A28; --s2: #33332F; --rule: #3A3A36; --faint: #9A9A92; --muted: #A8A8A0; }
 }
+/* their heights are vh on the laptop; here the page is only as tall as the words, so a one-line box would show a sliver of a menu */
+html:not(.full) .rts.menu { max-height: 340px; }
+html:not(.full) .rtm.menu { max-height: 520px; }

@@ -36,6 +36,7 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     var onChange: ((String) -> Void)?
     var onSize: ((CGFloat) -> Void)?
     var onFocus: ((Bool) -> Void)?
+    var onCaret: (() -> Void)?
     var onReloaded: (() -> Void)?
     let web: RichWebView
     private(set) var loaded = false
@@ -43,6 +44,8 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     private(set) var state = State()
     /// The words' height in the page (points at the session's styling scale).
     private(set) var contentHeight: CGFloat = 0
+    /// Where an open menu (/, a table's) ends in the page; 0 with none open.
+    private(set) var menuBottom: CGFloat = 0
     /// Comment rectangles asked for, by request.
     private var asks: [Int: ([CGRect?]) -> Void] = [:]
     private var askId = 0
@@ -81,10 +84,11 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         web.accessory = nil
         session = nil
         web.session = nil
-        onChange = nil; onSize = nil; onFocus = nil; onReloaded = nil
+        onChange = nil; onSize = nil; onFocus = nil; onCaret = nil; onReloaded = nil
         web.accessibilityIdentifier = nil
         state = State()
         contentHeight = 0
+        menuBottom = 0
         if RichEditor.idle.count < 2 { RichEditor.idle.append(self) }
     }
 
@@ -216,8 +220,10 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
             }
             state = s
             session?.richStateChanged()
+            onCaret?()
         case "size":
             contentHeight = CGFloat(m["h"] as? Double ?? 0)
+            menuBottom = CGFloat(m["menu"] as? Double ?? 0)
             session?.richSized()
             onSize?(contentHeight)
         case "key":
