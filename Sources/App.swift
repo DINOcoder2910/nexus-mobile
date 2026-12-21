@@ -433,6 +433,8 @@ struct RootView: View {
     private func openLink(_ url: URL) {
         // a sound shared to Nexus (the Phone app's call recording from Notes › Share Audio, a voice memo): into Recordings
         if url.isFileURL {
+            // a PDF opened in Nexus from another app (Files › Share › Nexus, Open in…): Nexus PDF, the file edited where it is
+            if PdfOpen.isPDF(url) { NexusPdf.shared.open(url, root: store.folder, scoped: true); return }
             guard SharedSound.isSound(url) else { return }
             store.openTaskId = nil
             screen = .recordings
@@ -1046,6 +1048,7 @@ struct RootView: View {
         case "app.goAnywhere": store.goAnywhere = true
         // the box's own commands (no key of their own)
         case "app.shutdown": store.shutDown = true
+        case "app.nexusPdf": NexusPdf.shared.showStart()
         case "app.editSidebar":
             columns = .all
             SidebarLayoutModel.shared.editing = true
@@ -1352,5 +1355,6 @@ private struct RouterAsks: ViewModifier {
             .onChange(of: router.photo) { _, _ in answer() }
             .onChange(of: router.shareIn?.id) { _, _ in answer() }
             .onChange(of: router.link) { _, _ in answer() }
+            .nexusPdfHost()
     }
 }

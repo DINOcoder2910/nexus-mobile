@@ -52,6 +52,12 @@ targets:
         LSSupportsOpeningDocumentsInPlace: true
         # sounds open in Nexus (Share sheet › Nexus): the Phone app's call recordings from Notes › Share Audio go into Recordings
         CFBundleDocumentTypes:
+          # PDFs open in Nexus PDF (Files › Share › Nexus, or Open in…), edited where they are
+          - CFBundleTypeName: PDF
+            CFBundleTypeRole: Editor
+            LSHandlerRank: Alternate
+            LSItemContentTypes:
+              - com.adobe.pdf
           - CFBundleTypeName: Sound
             CFBundleTypeRole: Viewer
             LSHandlerRank: Alternate
