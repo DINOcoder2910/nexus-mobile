@@ -7,82 +7,95 @@ import NexusCore
 @MainActor
 enum SpotlightIndex {
     static let domain = "app.nexus.mobile"
-    private static var lastKey = ""
+    /// What the index holds: each result's id and the words it shows; nil until this run of the app has indexed once.
+    private static var indexed: [String: String]?
+    private static var lastAsked = ""
+    /// Bumped by each update, so only the newest one is worked out and an older one that finishes late doesn't index over it.
+    private static var generation = 0
 
-    private static var lastIndexed = ""
+    /// One result, before it is made into a search item.
+    private struct Entry: Sendable {
+        var id: String, title: String, words: String
+        var keywords: [String] = []
+        var folder = false
+    }
 
+    /// The results are worked out off the main thread a moment after the last change (a run of ticks is one update), and only what
+    /// changed goes to the system: every task made into a search item on the main thread was part of what each tick waited for.
     static func update(_ store: NexusStore) {
         guard CSSearchableIndex.isIndexingAvailable() else { return }
         let s = store.snapshot
         guard s.isDataFolder else { clear(); return }
         let today = store.today
-        // the same read of the folder on the same day: indexed already (every store's read of the folder, every coming back to the
-        // app, asked for it again, each time a walk of every task on the main thread)
+        // the same read of the folder on the same day: indexed already (every coming back to the app asks for it again)
         let stamp = "\(s.root.path)|\(s.loadedAt.timeIntervalSince1970)|\(today)"
-        guard stamp != lastIndexed else { return }
-        lastIndexed = stamp
-        var items: [CSSearchableItem] = []
-
-        for t in store.planning.open where t.hasId {
-            let a = CSSearchableItemAttributeSet(contentType: .text)
-            a.title = t.text
-            var parts = [store.workstreamName(t)]
-            if let d = t.due { parts.append("due " + Days.relative(d, today: today)) }
-            if t.key { parts.append("★ key date") }
-            if let w = t.waitingOn { parts.append("waiting on \(w)") }
-            a.contentDescription = parts.joined(separator: " · ")
-            a.keywords = t.tags + [store.workstreamName(t)]
-            items.append(CSSearchableItem(uniqueIdentifier: "task:\(t.id)", domainIdentifier: domain, attributeSet: a))
-        }
-        for w in s.workstreams.values where !w.finished {
-            let a = CSSearchableItemAttributeSet(contentType: .folder)
-            a.title = w.name
-            a.contentDescription = w.parked ? "Workstream (parked)" : "Workstream"
-            a.keywords = w.aliases
-            items.append(CSSearchableItem(uniqueIdentifier: "ws:\(w.id)", domainIdentifier: domain, attributeSet: a))
-        }
-        // the boards: a walk of every notebook folder (over a thousand boards after the OneNote import), away from the main thread
-        let root = store.folder
+        guard stamp != lastAsked else { return }
+        lastAsked = stamp
         generation += 1
-        pending = items
-        let gen = generation
+        let gen = generation, planning = store.planning
         Task.detached(priority: .utility) {
-            let boards = Notebook.list(root).flatMap { nb in nb.allBoards.map { [$0.board.path, $0.board.name, $0.place] } }
-            await MainActor.run { finish(boards: boards, generation: gen) }
+            try? await Task.sleep(for: .seconds(2))
+            guard await isNewest(gen) else { return }
+            let found = entries(planning, today: today)
+            await finish(found, generation: gen)
         }
     }
 
-    /// Bumped by each update, so an older walk that finishes late doesn't index over a newer one.
-    private static var generation = 0
-    /// The tasks and workstreams of the latest update, waiting for its boards.
-    private static var pending: [CSSearchableItem] = []
+    private static func isNewest(_ gen: Int) -> Bool { gen == generation }
 
-    private static func finish(boards: [[String]], generation gen: Int) {
+    /// Open tasks, workstreams and boards (a walk of every notebook folder: over a thousand boards after the OneNote import).
+    nonisolated private static func entries(_ p: Planning, today: String) -> [Entry] {
+        let s = p.s
+        var out: [Entry] = []
+        for t in p.open where t.hasId {
+            let place = s.workstream(of: t)?.name ?? "Inbox"
+            var parts = [place]
+            if let d = t.due { parts.append("due " + Days.relative(d, today: today)) }
+            if t.key { parts.append("★ key date") }
+            if let w = t.waitingOn { parts.append("waiting on \(w)") }
+            out.append(Entry(id: "task:\(t.id)", title: t.text, words: parts.joined(separator: " · "), keywords: t.tags + [place]))
+        }
+        for w in s.workstreams.values where !w.finished {
+            out.append(Entry(id: "ws:\(w.id)", title: w.name, words: w.parked ? "Workstream (parked)" : "Workstream", keywords: w.aliases, folder: true))
+        }
+        for nb in Notebook.list(s.root) {
+            for b in nb.allBoards { out.append(Entry(id: "board:\(b.board.path)", title: b.board.name, words: "Board in \(b.place)")) }
+        }
+        return out
+    }
+
+    private static func finish(_ found: [Entry], generation gen: Int) {
         guard gen == generation else { return }
-        var items = pending
-        pending = []
-        for b in boards {
-            let a = CSSearchableItemAttributeSet(contentType: .content)
-            a.title = b[1]
-            a.contentDescription = "Board in \(b[2])"
-            items.append(CSSearchableItem(uniqueIdentifier: "board:\(b[0])", domainIdentifier: domain, attributeSet: a))
-        }
-
-        let key = items.map { "\($0.uniqueIdentifier)|\($0.attributeSet.title ?? "")|\($0.attributeSet.contentDescription ?? "")" }
-            .sorted().joined(separator: "\n")
-        guard key != lastKey else { return }
-        lastKey = key
         let index = CSSearchableIndex.default()
-        index.deleteSearchableItems(withDomainIdentifiers: [domain]) { _ in
-            index.indexSearchableItems(items)
+        let before = indexed
+        var now: [String: String] = [:]
+        var items: [CSSearchableItem] = []
+        for e in found {
+            let key = e.title + "\n" + e.words + "\n" + e.keywords.joined(separator: ",")
+            now[e.id] = key
+            if before?[e.id] == key { continue }
+            let a = CSSearchableItemAttributeSet(contentType: e.folder ? .folder : e.id.hasPrefix("task:") ? .text : .content)
+            a.title = e.title
+            a.contentDescription = e.words
+            if !e.keywords.isEmpty { a.keywords = e.keywords }
+            items.append(CSSearchableItem(uniqueIdentifier: e.id, domainIdentifier: domain, attributeSet: a))
         }
+        indexed = now
+        guard let was = before else {
+            // the first time in this run of the app: what an earlier run left is cleared first
+            index.deleteSearchableItems(withDomainIdentifiers: [domain]) { _ in index.indexSearchableItems(items) }
+            return
+        }
+        let gone = was.keys.filter { now[$0] == nil }
+        if !gone.isEmpty { index.deleteSearchableItems(withIdentifiers: Array(gone)) }
+        if !items.isEmpty { index.indexSearchableItems(items) }
     }
 
     static func clear() {
         generation += 1
-        lastIndexed = ""
-        guard !lastKey.isEmpty else { return }
-        lastKey = ""
+        lastAsked = ""
+        if let indexed, indexed.isEmpty { return }
+        indexed = [:]
         CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: [domain])
     }
 
