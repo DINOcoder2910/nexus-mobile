@@ -267,6 +267,38 @@ final class AppsTests: XCTestCase {
         _ = s
     }
 
+    /// Submitted essays (the laptop's logic.ts `sentRows`): a school sent in full with its final essays docs, a system's campuses as one
+    /// row only once every applying campus is sent; the docs are set on every campus with one Undo.
+    func testSubmittedEssaysRowsAndFinalDocs() throws {
+        try put("applications/northwestern/workstream.yaml", Self.NW.1 + "applied: 2026-11-01\nfinal_docs:\n  - {url: 'https://docs.google.com/document/d/nw/edit', title: Northwestern}\n  - 'https://docs.google.com/document/d/nw2'\n  - not a link\n")
+        try put("applications/ucb/workstream.yaml", "name: UC Berkeley\nshort: Berkeley\nunitid: 110635\napplying: true\napplied: 2026-12-04\n")
+        try put("applications/ucb/tasks.yaml", "tasks: []\n")
+        try put("applications/ucla/workstream.yaml", "name: UCLA\nunitid: 110662\napplying: true\n")
+        try put("applications/ucla/tasks.yaml", "tasks: []\n")
+        var (_, m) = model()
+        let nw = try XCTUnwrap(m.school("northwestern"))
+        XCTAssertEqual(nw.finalDocs, [FinalDoc(url: "https://docs.google.com/document/d/nw/edit", title: "Northwestern"), FinalDoc(url: "https://docs.google.com/document/d/nw2")])
+        XCTAssertEqual(m.sentRows.map(\.id), ["northwestern"], "UCLA is not sent yet, so the UC is not either")
+        XCTAssertNil(m.sentDocs("ucb"))
+        XCTAssertEqual(m.sentDocs("northwestern")?.count, 2)
+        try put("applications/ucla/workstream.yaml", "name: UCLA\nunitid: 110662\napplying: true\napplied: 2026-12-04\n")
+        (_, m) = model()
+        XCTAssertEqual(m.sentRows.map(\.id), ["uc", "northwestern"], "newest sent first, the UC once")
+        XCTAssertEqual(m.sentRows.first?.name, "University of California")
+        XCTAssertEqual(m.sentRows.first?.campuses.count, 2)
+        let ucla = try XCTUnwrap(m.school("ucla"))
+        XCTAssertThrowsError(try editor.setFinalDocs(ucla, [FinalDoc(url: "docs.google.com/x")], model: m, message: "x"))
+        let c = try editor.setFinalDocs(ucla, [FinalDoc(url: "https://docs.google.com/document/d/uc/edit", title: "UC essays")], model: m, message: "UC: final essays linked")
+        (_, m) = model()
+        XCTAssertEqual(m.school("ucb")?.finalDocs.first?.title, "UC essays", "every campus carries it")
+        XCTAssertEqual(m.sentDocs("ucb"), m.sentDocs("ucla"))
+        XCTAssertEqual(m.sentRows.first?.docs.count, 1)
+        try TaskEditor(root: dir).undo(c)
+        (_, m) = model()
+        XCTAssertTrue(m.school("ucb")?.finalDocs.isEmpty ?? false)
+        XCTAssertFalse(text("applications/ucla/workstream.yaml").contains("final_docs"))
+    }
+
     func testAcceptScheduleWritesPlansAndHours() throws {
         let (s, m) = model()
         let sg = m.suggestion(hoursPerDay: 1.5)

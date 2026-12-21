@@ -364,6 +364,23 @@ public struct Research: Equatable {
     }
 }
 
+/// A doc holding the final essays a school was sent (Dec 21 2026; the laptop's logic.ts `finalDocsOf`): a web address and its name.
+public struct FinalDoc: Equatable, Hashable {
+    public var url: String
+    public var title: String
+    public init(url: String, title: String = "") { self.url = url; self.title = title }
+    /// `final_docs:` as written: entries {url, title} or bare addresses; only http(s) addresses without spaces are kept.
+    public static func list(_ v: JSONValue?) -> [FinalDoc] {
+        (v?.array ?? []).compactMap { x in
+            let url = (x.object != nil ? x["url"]?.text1 : x.text1)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            guard isAddress(url) else { return nil }
+            return FinalDoc(url: url, title: x.object != nil ? (x["title"]?.text1 ?? "").trimmingCharacters(in: .whitespacesAndNewlines) : "")
+        }
+    }
+    public static func isAddress(_ u: String) -> Bool { u.range(of: #"^https?://\S+$"#, options: [.regularExpression, .caseInsensitive]) != nil }
+    public var written: JSONValue { title.isEmpty ? .object([("url", .string(url))]) : .object([("url", .string(url)), ("title", .string(title))]) }
+}
+
 public struct School: Identifiable, Equatable {
     public var id: String
     /// Its workstream.yaml and tasks.yaml, relative to the data folder.
@@ -389,6 +406,8 @@ public struct School: Identifiable, Equatable {
     public var rawResearch: JSONValue = .object([])
     public var essays: [Essay] = []
     public var requirements: [Requirement] = []
+    /// The docs holding the final essays it was sent (`final_docs:`; a system's campuses all carry the same list).
+    public var finalDocs: [FinalDoc] = []
 
     public var deadline: String? { round.flatMap { research.rounds[$0]?.dl } }
     public func roundLabel(_ k: String) -> String { research.rounds[k]?.label ?? Apps.roundNames[k] ?? k.uppercased() }
@@ -446,6 +465,7 @@ public struct School: Identifiable, Equatable {
             if x.object != nil { return Requirement(t: x["t"]?.text1 ?? "", done: x["done"]?.bool == true, na: x["na"]?.bool == true, note: x["note"]?.text1 ?? "", src: x["src"]?.text1 ?? "") }
             return Requirement(t: x.text1 ?? "")
         }
+        s.finalDocs = FinalDoc.list(d["final_docs"])
         return s
     }
 
