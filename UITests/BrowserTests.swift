@@ -77,7 +77,7 @@ class BrowserTests: XCTestCase {
         XCTAssertLessThan(lab.frame.minY, rev.frame.minY, "Lab work comes first in the file")
         el("browser-pinf-menu-Revision").tap()
         XCTAssertTrue(el("browser-pinf-up").waitForExistence(timeout: 5), "the folder's ⋯ menu has no Move up")
-        XCTAssertTrue(el("browser-pinf-unpin").exists, "the folder's ⋯ menu has no Take off the pins")
+        XCTAssertTrue(el("browser-pinf-unpin").exists, "the folder's ⋯ menu has no Remove the folder")
         shot("browser-pinf-menu")
         el("browser-pinf-up").tap()
         let movedUp = NSPredicate { _, _ in rev.frame.minY < lab.frame.minY }
@@ -94,7 +94,7 @@ class BrowserTests: XCTestCase {
         shot("browser-pinf-inside")
         // Lab work off the pins, Undo puts it back
         el("browser-pinf-menu-Lab work").tap()
-        XCTAssertTrue(el("browser-pinf-unpin").waitForExistence(timeout: 5), "no Take off the pins")
+        XCTAssertTrue(el("browser-pinf-unpin").waitForExistence(timeout: 5), "no Remove the folder")
         el("browser-pinf-unpin").tap()
         XCTAssertTrue(el("browser-pin-folder-Lab work").waitForNonExistence(timeout: 5), "Lab work is still pinned")
         let undo = el("toast-undo-action")

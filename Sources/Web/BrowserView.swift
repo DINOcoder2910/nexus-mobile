@@ -920,7 +920,12 @@ struct BrowserPage: View {
             } label: { Label("Put inside…", systemImage: "folder.badge.plus") }
             .accessibilityIdentifier("browser-pinf-inside")
         }
-        Button(role: .destructive) { unpinFolder(f.name) } label: { Label("Take off the pins", systemImage: "pin.slash") }
+        // (Dec 21 2026, his "close all tabs in folder and remove", as the laptop's folder menu) its open tabs close and its sites
+        // come off the pins (still bookmarks); Undo pins them back
+        Button(role: .destructive) {
+            if live > 0 { NotificationCenter.default.post(name: NavTabs.closeSites, object: nil, userInfo: ["sites": sites]) }
+            unpinFolder(f.name)
+        } label: { Label(live > 0 ? "Remove the folder and close its tabs" : "Remove the folder", systemImage: "folder.badge.minus") }
             .accessibilityIdentifier("browser-pinf-unpin")
     }
 
