@@ -1453,7 +1453,7 @@ struct GoAnywhereSheet: View {
             for x in found {
                 out.append(Item(id: "fx:set:" + x.key, title: x.name, sub: q.isEmpty ? "Settings" : "Settings · has “\(q)”", icon: "gearshape", act: .settingsFind(q)))
             }
-            if found.isEmpty { out.append(Item(id: "fx:set:none", title: "No setting has “\(q)”", sub: "Open Settings", icon: "gearshape", act: .settingsFind("")) }
+            if found.isEmpty { out.append(Item(id: "fx:set:none", title: "No setting has “\(q)”", sub: "Open Settings", icon: "gearshape", act: .settingsFind(""))) }
         }
         // with the Claude chip: what the line makes (a task, or an idea), then Claude; with no line, the words go to Claude alone
         if parses, let a = claudeAsk {
