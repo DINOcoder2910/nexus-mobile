@@ -186,18 +186,14 @@ struct BoardSearchView: View {
     private func emptyState(found: Bool) -> some View {
         let q = query.trimmingCharacters(in: .whitespaces)
         if index.boards.isEmpty && !index.isIndexing && !found {
-            ContentUnavailableView("No boards yet", systemImage: "scribble.variable",
-                                   description: Text("Boards you make in Notebooks show up here, handwriting and typed text both."))
+            EmptyNote(title: "No boards yet", detail: "Boards you make in Notebooks show up here, handwriting and typed text both.", icon: "scribble.variable").frame(maxHeight: .infinity)
         } else if q.isEmpty {
-            ContentUnavailableView("Search your boards", systemImage: "text.magnifyingglass",
-                                   description: Text("Type a word to find it on any board, written by hand or typed."))
+            EmptyNote(title: "Search your boards", detail: "Type a word to find it on any board, written by hand or typed.", icon: "text.magnifyingglass").frame(maxHeight: .infinity)
         } else if !found {
             if index.isIndexing {
-                ContentUnavailableView("Nothing yet", systemImage: "hourglass",
-                                       description: Text("Still reading handwriting. “\(q)” may turn up once every board is read."))
+                EmptyNote(title: "Nothing yet", detail: "Still reading handwriting. “\(q)” may turn up once every board is read.", icon: "hourglass").frame(maxHeight: .infinity)
             } else {
-                ContentUnavailableView("Nothing found", systemImage: "magnifyingglass",
-                                       description: Text("No board has “\(q)” on it. Handwriting that is hard to read may be missed."))
+                EmptyNote(title: "Nothing found", detail: "No board has “\(q)” on it. Handwriting that is hard to read may be missed.", icon: "magnifyingglass").frame(maxHeight: .infinity)
             }
         }
     }

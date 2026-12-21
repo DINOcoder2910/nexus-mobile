@@ -39,9 +39,9 @@ struct NotebookPage: View {
                     if q.isEmpty { content(nb, color: rootColor) } else { found(q) }
                 }
                 .task(id: query) { await askMeaning() }
-                .background(Color(uiColor: .systemGroupedBackground))
+                .background(Kit.page)
             } else {
-                ContentUnavailableView("This notebook isn't there any more", systemImage: "book.closed")
+                EmptyNote(title: "This notebook isn't there any more", icon: "book.closed").frame(maxHeight: .infinity)
             }
         }
         .navigationTitle(nb?.name ?? "Notebook")
@@ -225,7 +225,7 @@ struct NotebookPage: View {
                                 Spacer(minLength: 0)
                             }
                             .padding(12)
-                            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+                            .background(Kit.rests, in: RoundedRectangle(cornerRadius: 10))
                             .contentShape(RoundedRectangle(cornerRadius: 10))
                         }
                         .buttonStyle(.plain)
@@ -245,7 +245,7 @@ struct NotebookPage: View {
                                 Spacer(minLength: 0)
                             }
                             .padding(12)
-                            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+                            .background(Kit.rests, in: RoundedRectangle(cornerRadius: 10))
                             .contentShape(RoundedRectangle(cornerRadius: 10))
                         }
                         .buttonStyle(.plain)
@@ -337,7 +337,7 @@ struct NotebookCard: View {
                 Spacer(minLength: 0)
             }
             .padding(14)
-            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+            .background(Kit.rests, in: RoundedRectangle(cornerRadius: 12))
             .contentShape(RoundedRectangle(cornerRadius: 12))
         }
         .buttonStyle(.plain)

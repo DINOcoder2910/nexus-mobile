@@ -69,7 +69,7 @@ struct SmartHomeView: View {
                     Spacer()
                     if undo != nil {
                         Button("Undo") { Task { await runUndo() } }
-                            .buttonStyle(.bordered)
+                            .softButton()
                             .accessibilityIdentifier("smarthome-undo")
                     }
                 }
@@ -101,10 +101,10 @@ struct SmartHomeView: View {
             if s.lights.count > 1 {
                 HStack {
                     Button("All on") { Task { await act(SmartHome.doBody(light: "all", "on")) } }
-                        .buttonStyle(.bordered)
+                        .softButton()
                         .accessibilityIdentifier("smarthome-all-on")
                     Button("All off") { Task { await act(SmartHome.doBody(light: "all", "off")) } }
-                        .buttonStyle(.bordered)
+                        .softButton()
                         .accessibilityIdentifier("smarthome-all-off")
                 }
             }
@@ -162,10 +162,10 @@ struct SmartHomeView: View {
                 .accessibilityIdentifier("smarthome-say")
             HStack {
                 Button("Ask Alexa") { echo(s, "command") }
-                    .buttonStyle(.borderedProminent)
+                    .mainButton()
                     .disabled(say.isEmpty)
                 Button("Announce") { echo(s, "announce") }
-                    .buttonStyle(.bordered)
+                    .softButton()
                     .disabled(say.isEmpty)
             }
             ForEach(s.routines, id: \.self) { r in
@@ -418,7 +418,7 @@ struct SmartHomeLightRow: View {
             HStack {
                 ForEach(SmartHome.shades) { sh in
                     Button(sh.label) { act(SmartHome.doBody(light: light.id, "color", .string(sh.id))) }
-                        .buttonStyle(.bordered)
+                        .softButton()
                         .controlSize(.small)
                 }
             }

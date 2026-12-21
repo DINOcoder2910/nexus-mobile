@@ -17,7 +17,7 @@ extension BoardController: UIPencilInteractionDelegate, UIColorPickerViewControl
         var c = UIButton.Configuration.filled()
         c.image = UIImage(systemName: "chevron.down")
         c.cornerStyle = .capsule
-        c.baseBackgroundColor = .secondarySystemBackground
+        c.baseBackgroundColor = Kit.ui.rests
         c.baseForegroundColor = .label
         showBarsButton.configuration = c
         showBarsButton.addAction(UIAction { [weak self] _ in self?.setBarsHidden(false) }, for: .primaryActionTriggered)

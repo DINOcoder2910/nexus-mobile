@@ -24,7 +24,7 @@ struct ToSortSections: View {
                         Text("**\(x.n) tasks** came from \(x.name)'s emails").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
                         Spacer(minLength: 8)
                         Button("Remove them and stop these") { guesses.stop(x, store) }
-                            .buttonStyle(.bordered).controlSize(.small)
+                            .softButton().controlSize(.small)
                             .accessibilityIdentifier("tosort-sender-stop-\(x.name)")
                     }
                     .accessibilityElement(children: .contain)
@@ -72,10 +72,10 @@ struct ToSortSections: View {
             }
             HStack(spacing: 8) {
                 Button("Make a task") { radar.settle(i, add: true, store) }
-                    .buttonStyle(.borderedProminent).controlSize(.small)
+                    .mainButton().controlSize(.small)
                     .accessibilityIdentifier("tosort-confirm-add-\(i.id)")
                 Button("Not a task") { radar.settle(i, add: false, store) }
-                    .buttonStyle(.bordered).controlSize(.small)
+                    .softButton().controlSize(.small)
                     .accessibilityIdentifier("tosort-confirm-dismiss-\(i.id)")
             }
         }

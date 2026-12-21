@@ -43,7 +43,7 @@ struct PracticeView: View {
                     .frame(maxWidth: 680)
                     .frame(maxWidth: .infinity)
                 }
-                .background(Color(uiColor: .systemGroupedBackground))
+                .background(Kit.page)
             } else {
                 EmptyNote(title: "This deck has nothing to practise", detail: nil, icon: "square.grid.2x2")
             }
@@ -99,7 +99,7 @@ struct PracticeView: View {
             Button { start(k) } label: {
                 Text("Start: \(n) \(n == 1 ? "item" : "items"), shuffled").font(.nx(.headline)).frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
+            .mainButton()
             .controlSize(.large)
             .disabled(n == 0)
             .keyboardShortcut(.return, modifiers: [])
@@ -107,7 +107,7 @@ struct PracticeView: View {
             Text("Unscheduled: it does not change when cards are due.").font(.nx(.footnote)).foregroundStyle(.secondary)
         }
         .padding(18)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+        .background(Kit.rests, in: RoundedRectangle(cornerRadius: 14))
     }
 
     private func start(_ k: StudyDeck, ids: [String]? = nil) {
@@ -139,20 +139,20 @@ struct PracticeView: View {
                 } else if phase == .ask {
                     HStack(spacing: 10) {
                         TextField("strong acid, or sa / wa / sb / wb", text: $typed)
-                            .textFieldStyle(.roundedBorder)
+                            .textFieldStyle(.kit)
                             .autocorrectionDisabled()
                             .textInputAutocapitalization(.never)
                             .submitLabel(.done)
                             .focused($typing)
                             .onSubmit { answer(k, typed, typedIn: true) }
                             .accessibilityIdentifier("practice-type")
-                        Button("Check") { answer(k, typed, typedIn: true) }.buttonStyle(.bordered)
+                        Button("Check") { answer(k, typed, typedIn: true) }.softButton()
                     }
                 }
                 if phase == .shown { shown(k, item) }
             }
             .padding(18)
-            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+            .background(Kit.rests, in: RoundedRectangle(cornerRadius: 14))
         }
     }
 
@@ -167,7 +167,7 @@ struct PracticeView: View {
                     HStack(spacing: 10) {
                         if size == .regular {
                             Text("\(i + 1)").font(.nx(.caption).monospacedDigit()).foregroundStyle(.secondary)
-                                .frame(width: 20, height: 20).background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 5))
+                                .frame(width: 20, height: 20).background(Kit.hover, in: RoundedRectangle(cornerRadius: 5))
                         }
                         Text(o).font(.nx(.body, .medium)).foregroundStyle(.primary)
                         Spacer(minLength: 4)
@@ -176,7 +176,7 @@ struct PracticeView: View {
                     }
                     .padding(.horizontal, 14).padding(.vertical, 13)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(state == 1 ? Theme.accent.opacity(0.14) : state == -1 ? Theme.late.opacity(0.12) : Color(uiColor: .tertiarySystemGroupedBackground),
+                    .background(state == 1 ? Theme.accent.opacity(0.14) : state == -1 ? Theme.late.opacity(0.12) : Kit.hover,
                                 in: RoundedRectangle(cornerRadius: 10))
                     .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(state == 1 ? Theme.accent : state == -1 ? Theme.late : Color(uiColor: .separator), lineWidth: state == 0 ? 0.5 : 1.5))
                 }
@@ -209,12 +209,12 @@ struct PracticeView: View {
                 }
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color(uiColor: .tertiarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+                .background(Kit.hover, in: RoundedRectangle(cornerRadius: 10))
             }
             Button { next() } label: {
                 Text(idx + 1 >= items.count ? "See the score" : "Next").font(.nx(.headline)).frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent)
+            .mainButton()
             .controlSize(.large)
             .keyboardShortcut(.return, modifiers: [])
             .accessibilityIdentifier("practice-next")
@@ -260,15 +260,15 @@ struct PracticeView: View {
                 }
                 .padding(14)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+                .background(Kit.rests, in: RoundedRectangle(cornerRadius: 12))
                 Button { start(k, ids: gone.map(\.id)) } label: {
                     Text("Practise the missed ones (\(gone.count))").font(.nx(.headline)).frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent).controlSize(.large)
+                .mainButton().controlSize(.large)
                 .accessibilityIdentifier("practice-missed")
             }
             Button { start(k) } label: { Text("Again, all of them").frame(maxWidth: .infinity) }
-                .buttonStyle(.bordered).controlSize(.large)
+                .softButton().controlSize(.large)
             Button("Change the settings") { phase = .setup }
                 .frame(maxWidth: .infinity)
         }

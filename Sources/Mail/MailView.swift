@@ -119,7 +119,7 @@ struct MailView: View {
     }
 
     private var list: some View {
-        List {
+        List(plain: true) {
             Section {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
@@ -621,7 +621,7 @@ struct MailReader: View {
                         Button { Task { await catchMeUp(c) } } label: {
                             Label(catchingUp ? "Reading…" : "Catch me up", systemImage: "sparkles").font(.nx(.callout, .medium))
                         }
-                        .buttonStyle(.bordered).tint(Theme.claude)
+                        .softButton().tint(Theme.claude)
                         .disabled(catchingUp)
                         .accessibilityIdentifier("mail-catchup-btn")
                     }

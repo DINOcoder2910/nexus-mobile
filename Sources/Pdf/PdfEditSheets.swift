@@ -16,7 +16,7 @@ struct PdfEditOptions: View {
                 .accessibilityIdentifier("pdf-edit-kind")
             if tab.editKind == .content {
                 Button { tab.editAdding.toggle() } label: { Label("Add words", systemImage: "character.textbox") }
-                    .buttonStyle(.bordered).tint(tab.editAdding ? Theme.accent : nil)
+                    .softButton().tint(tab.editAdding ? Theme.accent : nil)
                     .accessibilityIdentifier("pdf-edit-add-words")
                     .accessibilityValue(tab.editAdding ? "on" : "off")
                 Menu {
@@ -25,12 +25,12 @@ struct PdfEditOptions: View {
                 Stepper("Size \(Int(tab.editLook.size))", value: $tab.editLook.size, in: 6...96, step: 1).fixedSize()
                 PdfColours(color: $tab.editLook.color)
                 PhotosPicker(selection: $photo, matching: .images) { Label("Add picture", systemImage: "photo.badge.plus") }
-                    .buttonStyle(.bordered)
+                    .softButton()
                     .accessibilityIdentifier("pdf-edit-add-picture")
                 hint(tab.editAdding ? "Tap where the words go" : "Tap a line to change it, or a picture to move, size or swap it")
             } else {
                 Button { tab.editAdding.toggle() } label: { Label("New link", systemImage: "link.badge.plus") }
-                    .buttonStyle(.bordered).tint(tab.editAdding ? Theme.accent : nil)
+                    .softButton().tint(tab.editAdding ? Theme.accent : nil)
                     .accessibilityIdentifier("pdf-edit-new-link")
                 hint(tab.editAdding ? "Drag a box over what the link is on" : "Tap a link to change it or take it out")
             }
@@ -65,7 +65,7 @@ struct PdfPictureBar: View {
                 .accessibilityIdentifier("pdf-edit-delpic")
             Text("Drag to move, a corner to size").font(.nx(.caption)).foregroundStyle(Kit.muted)
         }
-        .buttonStyle(.bordered)
+        .softButton()
         .padding(8)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: Kit.menuRadius))
         .accessibilityElement(children: .contain)

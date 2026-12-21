@@ -294,7 +294,7 @@ final class ToolPanelController: UIViewController, UITableViewDataSource, UITabl
     override func viewDidLoad() {
         super.viewDidLoad()
         overrideUserInterfaceStyle = .light
-        view.backgroundColor = .systemGroupedBackground
+        view.backgroundColor = Kit.ui.page
         view.layer.shadowColor = UIColor.black.cgColor
         view.layer.shadowOpacity = 0.15
         view.layer.shadowRadius = 12

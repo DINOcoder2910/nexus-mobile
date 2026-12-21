@@ -115,7 +115,7 @@ struct RoadmapStatusCard: View {
             }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(uiColor: .secondarySystemGroupedBackground)))
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Kit.rests))
         }
     }
 }

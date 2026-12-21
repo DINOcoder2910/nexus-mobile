@@ -188,7 +188,7 @@ struct RecordButtons: View {
                         }
                         .frame(maxWidth: .infinity, minHeight: big ? 96 : 64)
                     }
-                    .buttonStyle(.bordered)
+                    .softButton()
                     .tint(it.kind == .meeting ? .red : Theme.accent)
                     .accessibilityIdentifier(it.id)
                 }
@@ -208,17 +208,17 @@ struct RecordButtons: View {
                 let n = rec.notes.isEmpty ? "Notes" : "Notes \(rec.notes.count)"
                 if words { Label(n, systemImage: "square.and.pencil").fixedSize() } else { Image(systemName: "square.and.pencil") }
             }
-            .buttonStyle(.bordered)
+            .softButton()
             .accessibilityLabel("Notes").accessibilityIdentifier("rec-notes")
             Button { rec.snap() } label: {
                 if words { Label("Snap", systemImage: "camera").fixedSize() } else { Image(systemName: "camera") }
             }
-            .buttonStyle(.bordered)
+            .softButton()
             .accessibilityLabel("Snap a picture")
             Button(role: .destructive) { Task { await rec.stop() } } label: {
                 if words { Label("Stop", systemImage: "stop.fill").fixedSize() } else { Image(systemName: "stop.fill") }
             }
-            .buttonStyle(.borderedProminent).tint(.red)
+            .mainButton().tint(.red)
             .accessibilityLabel("Stop")
             .accessibilityIdentifier("rec-stop")
         }
@@ -438,7 +438,7 @@ struct RecordingPage: View {
                 Button { accept() } label: {
                     Label("Accept and file", systemImage: "tray.and.arrow.down.fill").frame(maxWidth: .infinity).font(.headline)
                 }
-                .buttonStyle(.borderedProminent).listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
+                .mainButton().listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
                 .accessibilityIdentifier("rec-accept")
                 Button("Ask Claude again") {
                     try? FileManager.default.removeItem(at: folder.appendingPathComponent(Recordings.proposalFile))
@@ -624,7 +624,7 @@ struct RecordingPage: View {
                     }
                     Spacer()
                     if calendar.canRead {
-                        Button("Add to calendar") { dateSheet = d }.buttonStyle(.bordered).font(.caption)
+                        Button("Add to calendar") { dateSheet = d }.softButton().font(.caption)
                     }
                 }
             }
@@ -962,9 +962,9 @@ struct RecordingCovers: ViewModifier {
                             .frame(maxWidth: 520).padding(.horizontal, 16)
                         HStack(spacing: 40) {
                             Button { rec.snap() } label: { Label("Snap this", systemImage: "camera.viewfinder").font(.headline) }
-                                .buttonStyle(.borderedProminent).tint(.white).foregroundStyle(.black)
+                                .mainButton().tint(.white).foregroundStyle(.black)
                             Button { Task { await rec.stop() } } label: { Label("Stop", systemImage: "stop.fill").font(.headline) }
-                                .buttonStyle(.borderedProminent).tint(.red).accessibilityIdentifier("rec-film-stop")
+                                .mainButton().tint(.red).accessibilityIdentifier("rec-film-stop")
                         }
                         Text("Keep Nexus open while filming: the camera stops when the screen locks.").font(.caption).foregroundStyle(.white.opacity(0.8))
                     }

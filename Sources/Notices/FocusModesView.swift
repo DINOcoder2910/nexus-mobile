@@ -277,7 +277,7 @@ struct TimerStudyRow: View {
             // a mode that is only on by its weekly schedule (Sleep at night) doesn't hide the toggle: Study comes first when it is on again
             if nowId.isEmpty || nowId == "study" || nowWhy == "schedule" {
                 Button(nowId == "study" ? "Turn Study off" : "Turn Study on") { toggle() }
-                .buttonStyle(.bordered)
+                .softButton()
                 .accessibilityIdentifier("time-study-toggle")
             }
         }

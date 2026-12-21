@@ -27,7 +27,7 @@ struct SubmittedEssays: View {
                         SentLine(row: r, model: model, go: go)
                     }
                 }
-                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+                .background(Kit.rests, in: RoundedRectangle(cornerRadius: 12))
                 .overlay(alignment: .leading) { UnevenRoundedRectangle(topLeadingRadius: 12, bottomLeadingRadius: 12).fill(Theme.sent).frame(width: 3) }
             }
             .accessibilityElement(children: .contain)
@@ -80,7 +80,7 @@ struct SentLine: View {
                     Button { open(e.doc) } label: {
                         Label(e.docTitle.isEmpty ? e.title : e.docTitle, systemImage: "doc.text").font(.nx(.caption)).lineLimit(1)
                             .padding(.horizontal, 8).padding(.vertical, 4)
-                            .background(Color(uiColor: .tertiarySystemFill), in: Capsule())
+                            .background(Kit.hover, in: Capsule())
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("sent-essay-open")

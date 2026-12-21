@@ -874,7 +874,7 @@ struct CaptureSheet: View {
             } else if fixing {
                 HStack(spacing: 8) {
                     TextField("What should it do instead?", text: $fixText)
-                        .textFieldStyle(.roundedBorder).submitLabel(.go).onSubmit { sortAgain() }
+                        .textFieldStyle(.kit).submitLabel(.go).onSubmit { sortAgain() }
                         .accessibilityIdentifier("capture-fix-field")
                     Button("Redo") { sortAgain() }.font(.nx(.callout, .semibold)).disabled(fixText.trimmingCharacters(in: .whitespaces).isEmpty)
                         .accessibilityIdentifier("capture-fix-go")

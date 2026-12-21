@@ -19,7 +19,7 @@ struct SpanishHistoryList: View {
                 Text("Nothing checked yet.").foregroundStyle(.secondary).font(.nx(.callout))
             }
             ScrollViewReader { proxy in
-                List {
+                List(plain: true) {
                     ForEach(list) { e in row(e) }
                     if !inline { Text("Tick the checks to talk through with the tutor.").font(.nx(.caption)).foregroundStyle(.secondary).listRowSeparator(.hidden) }
                 }
@@ -43,7 +43,7 @@ struct SpanishHistoryList: View {
             Text(total > shown ? "the last \(shown) of \(total)" : "\(total) \(total == 1 ? "check" : "checks")").font(.nx(.caption)).foregroundStyle(.secondary)
             Spacer()
             if !picked.isEmpty { Button("Clear") { picked = [] }.controlSize(.small) }
-            moveButton.buttonStyle(.borderedProminent).controlSize(.small)
+            moveButton.mainButton().controlSize(.small)
         }
     }
 

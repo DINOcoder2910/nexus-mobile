@@ -177,7 +177,7 @@ struct BankFilterBar: View {
                 .font(.nx(.caption2, .bold))
                 .foregroundStyle(on ? Theme.accent : .secondary)
                 .padding(.horizontal, 8).padding(.vertical, 9)
-                .background(on ? Theme.accent.opacity(0.22) : Color(uiColor: .tertiarySystemFill), in: UnevenRoundedRectangle(topLeadingRadius: 16, bottomLeadingRadius: 16, bottomTrailingRadius: 0, topTrailingRadius: 0))
+                .background(on ? Theme.accent.opacity(0.22) : Kit.hover, in: UnevenRoundedRectangle(topLeadingRadius: 16, bottomLeadingRadius: 16, bottomTrailingRadius: 0, topTrailingRadius: 0))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(on ? "\(title): Or, any one of the Or filters is enough" : "\(title): And, it must pass")
@@ -306,7 +306,7 @@ struct BankChipLook: ViewModifier {
             .font(.nx(small ? .subheadline : .callout, on ? .semibold : .regular))
             .foregroundStyle(on ? Theme.accent : .primary)
             .padding(.horizontal, small ? 11 : 12).padding(.vertical, 7)
-            .background(on ? Theme.accent.opacity(0.15) : Color(uiColor: .tertiarySystemFill), in: shape)
+            .background(on ? Theme.accent.opacity(0.15) : Kit.hover, in: shape)
             .overlay(shape.strokeBorder(on ? Theme.accent.opacity(0.45) : .clear, lineWidth: 1))
             .contentShape(shape)
     }
@@ -402,7 +402,7 @@ struct PaperPeek: View {
                     ProgressView().padding(40)
                 }
             }
-            .background(Color(uiColor: .secondarySystemBackground))
+            .background(Kit.rests)
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
         }

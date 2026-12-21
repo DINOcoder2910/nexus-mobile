@@ -135,7 +135,7 @@ struct MathsDrillView: View {
                             Text("\(right) of \(answers.count) right").font(.nx(.callout)).foregroundStyle(.secondary)
                                 .accessibilityIdentifier("dr-count")
                             Spacer()
-                            Button("Stop") { finish() }.buttonStyle(.bordered).accessibilityIdentifier("dr-stop")
+                            Button("Stop") { finish() }.softButton().accessibilityIdentifier("dr-stop")
                         }
                         GeometryReader { g in
                             ZStack(alignment: .leading) {
@@ -225,7 +225,7 @@ struct MathsDrillView: View {
                 Button { Task { await begin() } } label: {
                     Label("Another round", systemImage: "arrow.clockwise").font(.nx(.body, .semibold)).frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent).tint(Theme.accent)
+                .mainButton().tint(Theme.accent)
                 .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
                 .accessibilityIdentifier("dr-again")
             }
@@ -275,7 +275,7 @@ struct MathsDrillView: View {
                 Button { Task { await begin() } } label: {
                     Label("Start a 3-minute round", systemImage: "play.fill").font(.nx(.body, .semibold)).frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent).tint(Theme.accent)
+                .mainButton().tint(Theme.accent)
                 .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
                 .accessibilityIdentifier("dr-start")
                 if let problem { Text(problem).font(.nx(.callout)).foregroundStyle(Theme.late) }

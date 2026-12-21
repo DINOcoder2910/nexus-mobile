@@ -107,7 +107,7 @@ struct ChemLabView: View {
                         .onSubmit { search(text) }
                         .accessibilityIdentifier("lab-search")
                     Button("Look") { search(text) }
-                        .buttonStyle(.borderedProminent)
+                        .mainButton()
                         .disabled(busy)
                         .accessibilityIdentifier("lab-go")
                 }
@@ -177,7 +177,7 @@ struct ChemLabView: View {
         Button { search(q) } label: {
             Label(q, systemImage: pin ? "pin.fill" : "clock.arrow.circlepath").font(.nx(.caption)).lineLimit(1)
         }
-        .buttonStyle(.bordered)
+        .softButton()
         .accessibilityIdentifier("lab-chip")
     }
 
@@ -709,7 +709,7 @@ struct LabOrbitals: View {
                 Button { lesson = Self.moLesson } label: { Label(p.mo == nil ? "Bond energy, orbitals" : "\(p.mo!)'s orbitals", systemImage: "play.fill") }
                     .accessibilityIdentifier("lab-orb-mo")
             }
-            .buttonStyle(.bordered)
+            .softButton()
         }
         .sheet(item: Binding(get: { lesson.map { LessonId(id: $0) } }, set: { lesson = $0?.id })) { l in
             NavigationStack {

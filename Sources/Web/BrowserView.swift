@@ -276,7 +276,7 @@ struct BrowserPage: View {
                 if model.video != nil && !model.showStart { videoPane }
                 if model.showStart {
                     // (Dec 17 2026, his "speed beats polish": no fade, the start page is there at once, as on the laptop)
-                    start.background(Color(uiColor: .systemGroupedBackground))
+                    start.background(Kit.page)
                 }
             }
         }
@@ -493,7 +493,7 @@ struct BrowserPage: View {
                 .accessibilityIdentifier(id + "-close")
             }
         }
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+        .background(Kit.rests, in: RoundedRectangle(cornerRadius: 10))
         .contextMenu {
             Button { opened(); open(r.url) } label: { Label("Open here", systemImage: "arrow.up.forward.square") }
             if r.from == nil { Button(role: .destructive) { closeOnLaptop(r.url) } label: { Label("Close on your laptop", systemImage: "xmark") } }
@@ -718,7 +718,7 @@ struct BrowserPage: View {
             Divider()
             YouTubeView(embedded: true)
         }
-        .background(Color(uiColor: .systemBackground))
+        .background(Kit.page)
     }
 
     // MARK: the start page
@@ -731,7 +731,7 @@ struct BrowserPage: View {
                     Label("Open a place in Nexus…", systemImage: "square.grid.2x2")
                         .font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 12).padding(.vertical, 9)
-                        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+                        .background(Kit.rests, in: RoundedRectangle(cornerRadius: 10))
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("browser-go-anywhere")
@@ -1089,7 +1089,7 @@ struct BrowserPage: View {
                 Spacer(minLength: 0)
             }
             .padding(10)
-            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+            .background(Kit.rests, in: RoundedRectangle(cornerRadius: 10))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -1217,7 +1217,7 @@ struct BrowserPage: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(10)
-                    .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+                    .background(Kit.rests, in: RoundedRectangle(cornerRadius: 10))
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
@@ -1252,7 +1252,7 @@ struct BrowserPage: View {
             }
         }
         .padding(12)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+        .background(Kit.rests, in: RoundedRectangle(cornerRadius: 10))
     }
 
     private var highlightList: some View {

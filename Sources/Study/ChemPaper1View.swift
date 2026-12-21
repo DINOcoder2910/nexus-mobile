@@ -209,7 +209,7 @@ struct ChemPaper1View: View {
                                 .font(.nx(.caption)).foregroundStyle(Kit.faint)
                         }
                         Spacer()
-                        Button("Sit it") { start([("kind", .string("paper")), ("paper", .string(path))], timed: true) }.buttonStyle(.bordered).font(.nx(.caption, .semibold))
+                        Button("Sit it") { start([("kind", .string("paper")), ("paper", .string(path))], timed: true) }.softButton().font(.nx(.caption, .semibold))
                             .accessibilityIdentifier("p1-paper")
                     }
                 }
@@ -398,7 +398,7 @@ struct P1RunView: View {
 
     /// a dot's colour: not answered, answered (timed), right, wrong
     private func dotColor(_ x: P1Question) -> Color {
-        guard let v = answers[x.id] else { return Kit.rests }
+        guard let v = answers[x.id] else { return Kit.hover }
         if !shown { return Kit.selected }
         var right = v.right == true
         var wrong = v.right == false
@@ -420,13 +420,13 @@ struct P1RunView: View {
             return (Kit.ink, Kit.page)
         }
         let isRight = shown && a?.pick != nil && a?.answer == l && a?.right == false
-        return isRight ? (Theme.accent, Color.white) : (Kit.rests, Kit.ink)
+        return isRight ? (Theme.accent, Color.white) : (Kit.hover, Kit.ink)
     }
 
     private func keyButtons(_ set: @escaping (String) -> Void) -> some View {
         HStack(spacing: 8) {
             ForEach(["A", "B", "C", "D"], id: \.self) { l in
-                Button(l) { set(l) }.buttonStyle(.bordered).accessibilityIdentifier("p1-key-\(l)")
+                Button(l) { set(l) }.softButton().accessibilityIdentifier("p1-key-\(l)")
             }
         }
     }
@@ -468,16 +468,16 @@ struct P1RunView: View {
 
     private var nav: some View {
         HStack(spacing: 10) {
-            Button { go(i - 1) } label: { Label("Previous", systemImage: "chevron.left") }.buttonStyle(.bordered).disabled(i == 0)
+            Button { go(i - 1) } label: { Label("Previous", systemImage: "chevron.left") }.softButton().disabled(i == 0)
             Button { if flags.contains(q.id) { flags.remove(q.id) } else { flags.insert(q.id) } } label: {
                 Label(flags.contains(q.id) ? "Unflag" : "Flag", systemImage: "flag")
             }.buttonStyle(.borderless).accessibilityIdentifier("p1-flag")
             Button { booklet.toggle() } label: { Label("Data booklet", systemImage: "book") }.buttonStyle(.borderless).accessibilityIdentifier("p1-booklet")
             Spacer()
             if i < set.questions.count - 1 {
-                Button { go(i + 1) } label: { Label("Next", systemImage: "chevron.right") }.buttonStyle(.borderedProminent).accessibilityIdentifier("p1-next")
+                Button { go(i + 1) } label: { Label("Next", systemImage: "chevron.right") }.mainButton().accessibilityIdentifier("p1-next")
             } else {
-                Button("Finish and see the score") { Task { await finish() } }.buttonStyle(.borderedProminent).accessibilityIdentifier("p1-end")
+                Button("Finish and see the score") { Task { await finish() } }.mainButton().accessibilityIdentifier("p1-end")
             }
         }
         .font(.nx(.callout, .semibold))
@@ -602,7 +602,7 @@ struct P1MarkBar: View {
                 Text("Marks you got").font(.nx(.callout)).foregroundStyle(Kit.muted)
                 ForEach(0...max(0, of), id: \.self) { g in
                     Button("\(g)") { mark(g) }
-                        .buttonStyle(.bordered).tint(got == g ? Theme.accent : Color.secondary)
+                        .softButton().tint(got == g ? Theme.accent : Color.secondary)
                         .accessibilityIdentifier("p1-mark-\(g)")
                 }
                 Text("of \(of)").font(.nx(.caption)).foregroundStyle(Kit.faint)
@@ -667,7 +667,7 @@ struct P1ResultsView: View {
                             msImage(x)
                             HStack(spacing: 8) {
                                 Text("The markscheme says").font(.nx(.caption)).foregroundStyle(Kit.muted)
-                                ForEach(["A", "B", "C", "D"], id: \.self) { l in Button(l) { setKey(x, l) }.buttonStyle(.bordered).accessibilityIdentifier("p1-key-\(l)") }
+                                ForEach(["A", "B", "C", "D"], id: \.self) { l in Button(l) { setKey(x, l) }.softButton().accessibilityIdentifier("p1-key-\(l)") }
                             }
                         }
                     }

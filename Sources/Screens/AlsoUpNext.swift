@@ -47,7 +47,7 @@ struct AlsoUpNextCard: View {
             }
         }
         .padding(14)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Color(uiColor: .secondarySystemGroupedBackground)))
+        .background(RoundedRectangle(cornerRadius: 14).fill(Kit.rests))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("next-up-list")
         .sheet(item: $lesson) { r in

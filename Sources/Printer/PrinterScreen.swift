@@ -126,7 +126,7 @@ struct PrinterScreen: View {
                 Button { if watching { watching = false; camera.stop() } else { start() } } label: {
                     Label(watching ? "Hide the camera" : "Watch live", systemImage: "video")
                 }
-                .buttonStyle(.bordered).accessibilityIdentifier("printer-camera-toggle")
+                .softButton().accessibilityIdentifier("printer-camera-toggle")
                 Button { setup = true } label: { Label("Camera", systemImage: "gearshape") }.buttonStyle(.borderless).accessibilityIdentifier("printer-camera-setup")
             }
             if let n = now {
@@ -175,7 +175,7 @@ struct PrinterScreen: View {
                                     Text("\(f.slot)\(f.remain.map { " · \($0)%" } ?? "")").font(.nx(.caption)).foregroundStyle(Kit.faint)
                                 }
                                 .padding(.horizontal, 9).padding(.vertical, 4)
-                                .background(Kit.rests, in: Capsule()).overlay(Capsule().stroke(f.active ? Theme.accent : .clear, lineWidth: 1.5))
+                                .background(Kit.hover, in: Capsule()).overlay(Capsule().stroke(f.active ? Theme.accent : .clear, lineWidth: 1.5))
                             }
                         }
                     }
@@ -194,7 +194,7 @@ struct PrinterScreen: View {
             .accessibilityIdentifier("printer-spot")
         }
         .padding(16)
-        .background(Kit.rests, in: RoundedRectangle(cornerRadius: Kit.surfaceRadius))
+        .background(Kit.hover, in: RoundedRectangle(cornerRadius: Kit.surfaceRadius))
     }
 
     private func facts(_ n: Printer.Now) -> some View {
@@ -258,14 +258,14 @@ struct PrinterScreen: View {
                         Button { playing = PlayItem(folder: a.id, file: f, title: "\(a.name) · \(f.replacingOccurrences(of: "Timelapse ", with: "").components(separatedBy: ".").first ?? f)") } label: {
                             Label(a.timelapses.count > 1 ? String(f.dropFirst(15).prefix(10)) : "Timelapse", systemImage: "play.fill")
                         }
-                        .buttonStyle(.bordered).controlSize(.small).accessibilityIdentifier("printer-arch-play")
+                        .softButton().controlSize(.small).accessibilityIdentifier("printer-arch-play")
                     }
                 }
             }
             Spacer(minLength: 0)
         }
         .padding(10)
-        .background(Kit.rests, in: RoundedRectangle(cornerRadius: Kit.controlRadius))
+        .background(Kit.hover, in: RoundedRectangle(cornerRadius: Kit.controlRadius))
     }
 
     private func rowWords(_ a: Printer.Archived, _ p: Printer.ArchivePrint?) -> String {

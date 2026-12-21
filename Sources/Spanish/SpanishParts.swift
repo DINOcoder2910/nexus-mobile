@@ -105,7 +105,7 @@ struct SpanishDictPanel: View {
                 SpanishWebView(web: web, url: url)
             }
         }
-        .background(Color(.systemBackground))
+        .background(Kit.page)
     }
 }
 
@@ -294,7 +294,7 @@ struct SpanishToken: View {
                 HStack { popButtons }
                 VStack(alignment: .leading, spacing: 8) { popButtons }
             }
-            .buttonStyle(.bordered).controlSize(.small)
+            .softButton().controlSize(.small)
             .lineLimit(1)
         }
     }

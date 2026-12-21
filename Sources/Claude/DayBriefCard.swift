@@ -114,7 +114,7 @@ struct DayBriefCard: View {
         }
         .padding(lit ? 20 : 16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background { if lit { litSurface } else { RoundedRectangle(cornerRadius: 14).fill(Color(uiColor: .secondarySystemGroupedBackground)) } }
+        .background { if lit { litSurface } else { RoundedRectangle(cornerRadius: 14).fill(Kit.rests) } }
         .task(id: store.today) { writer.ensure(store, calendar: calendar) }
     }
 

@@ -118,7 +118,7 @@ struct EnglishWritePage: View {
                 .font(.nx(.body))
                 .scrollContentBackground(.hidden)
                 .padding(8)
-                .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
+                .background(Kit.rests, in: RoundedRectangle(cornerRadius: 10))
                 .overlay(alignment: .topLeading) {
                     if (showPlan ? plan : answer).isEmpty {
                         Text(showPlan ? "Your plan: the line through the guiding question, then the sections, each with the words of the text it looks at." : "Your answer.")
@@ -135,12 +135,12 @@ struct EnglishWritePage: View {
                     Text(busy).font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(2)
                 } else if showPlan {
                     Button { checkPlan() } label: { Label("Check my plan", systemImage: "checklist") }
-                        .buttonStyle(.bordered)
+                        .softButton()
                         .disabled(words(plan) < 12 || !canWrite)
                         .accessibilityIdentifier("english-write-check")
                 } else {
                     Button { mark() } label: { Label("Mark it", systemImage: "checkmark.seal") }
-                        .buttonStyle(.borderedProminent)
+                        .mainButton()
                         .disabled(words(answer) < 40 || !canWrite)
                         .accessibilityIdentifier("english-write-mark")
                 }

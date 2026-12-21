@@ -106,11 +106,11 @@ struct TaskTimeSection: View {
                         HStack(spacing: 6) { Image(systemName: "stop.fill").imageScale(.small); TimerClock(entry: mine) }
                             .lineLimit(1).fixedSize()
                     }
-                    .buttonStyle(.borderedProminent)
+                    .mainButton()
                     .accessibilityIdentifier("task-timer")
                 } else {
                     Button { tracker.start(task, store: store) } label: { Label("Start timer", systemImage: "play.fill") }
-                        .buttonStyle(.bordered)
+                        .softButton()
                         .disabled(!task.hasId || store.snapshot.readOnlyReason != nil)
                         .accessibilityIdentifier("task-timer")
                 }
@@ -368,11 +368,11 @@ struct TimeView: View {
                                     Text(t.title).lineLimit(1)
                                     Spacer()
                                     Button { tracker.start(t, store: store) } label: { Label("Start", systemImage: "play.fill") }
-                                        .buttonStyle(.bordered).controlSize(.small)
+                                        .softButton().controlSize(.small)
                                         .accessibilityIdentifier("time-start")
                                     // the laptop's Focus 25m: a countdown, notices held (your Focus shortcut, when set up)
                                     Button { tracker.start(t, goal: 25, store: store) } label: { Text("Focus 25m") }
-                                        .buttonStyle(.bordered).controlSize(.small).tint(Theme.accent)
+                                        .softButton().controlSize(.small).tint(Theme.accent)
                                         .accessibilityIdentifier("time-focus25")
                                 }
                             }
@@ -520,7 +520,7 @@ struct TimeView: View {
                                 }
                                 .font(.nx(.footnote, on ? .semibold : .regular))
                                 .padding(.horizontal, 10).padding(.vertical, 6)
-                                .background(on ? Theme.accent.opacity(0.18) : Kit.rests, in: Capsule())
+                                .background(on ? Theme.accent.opacity(0.18) : Kit.hover, in: Capsule())
                                 .foregroundStyle(on ? Theme.accent : Kit.ink)
                             }
                             .buttonStyle(.plain)
@@ -531,11 +531,11 @@ struct TimeView: View {
             }
             HStack {
                 Button { startStudy(title, subject: subject?.id, goal: nil) } label: { Label("Start studying", systemImage: "play.fill") }
-                    .buttonStyle(.borderedProminent).controlSize(.small)
+                    .mainButton().controlSize(.small)
                     .disabled(title.isEmpty)
                     .accessibilityIdentifier("time-study-start")
                 Button { startStudy(title, subject: subject?.id, goal: 25) } label: { Text("Focus 25m") }
-                    .buttonStyle(.bordered).controlSize(.small).tint(Theme.accent)
+                    .softButton().controlSize(.small).tint(Theme.accent)
                     .disabled(title.isEmpty)
                     .accessibilityIdentifier("time-study-focus25")
             }
@@ -577,7 +577,7 @@ struct TimeView: View {
             Button { tracker.stop(store: store) } label: {
                 HStack(spacing: 6) { Image(systemName: "stop.fill").imageScale(.small); Text("Stop") }.lineLimit(1).fixedSize()
             }
-                .buttonStyle(.borderedProminent)
+                .mainButton()
                 .accessibilityIdentifier("time-stop")
         }
         .padding(.vertical, 4)
@@ -587,12 +587,12 @@ struct TimeView: View {
                 Image(systemName: "moon.fill").foregroundStyle(Theme.accent)
                 Text("Focus · \(g) min").font(.nx(.subheadline, .semibold))
                 Spacer()
-                Button("Plain timer") { tracker.setFocus(0, store: store) }.buttonStyle(.bordered).accessibilityIdentifier("focus-off")
+                Button("Plain timer") { tracker.setFocus(0, store: store) }.softButton().accessibilityIdentifier("focus-off")
             } else {
                 Text("Make it a focus").font(.nx(.subheadline)).foregroundStyle(.secondary)
                 Spacer()
                 ForEach([25, 50, 90], id: \.self) { m in
-                    Button("\(m)m") { tracker.setFocus(m, store: store) }.buttonStyle(.bordered).accessibilityIdentifier("focus-\(m)")
+                    Button("\(m)m") { tracker.setFocus(m, store: store) }.softButton().accessibilityIdentifier("focus-\(m)")
                 }
             }
         }
@@ -609,7 +609,7 @@ struct TimeView: View {
                 Text(tracker.title(e, in: store.snapshot)).font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(1)
             }
             Spacer()
-            Button("What did you get done?") { note = ""; noting = e }.buttonStyle(.borderedProminent).accessibilityIdentifier("focus-ask")
+            Button("What did you get done?") { note = ""; noting = e }.mainButton().accessibilityIdentifier("focus-ask")
             Button { skipped = e.id } label: { Image(systemName: "xmark") }.buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("Skip")
         }
         .padding(.vertical, 4)
@@ -664,7 +664,7 @@ struct TimeView: View {
                     Button { tracker.resume(e, store: store) } label: {
                         HStack(spacing: 4) { Image(systemName: "play.fill").imageScale(.small); Text("Resume") }.font(.nx(.caption)).lineLimit(1).fixedSize()
                     }
-                    .buttonStyle(.bordered).controlSize(.small).tint(Theme.accent)
+                    .softButton().controlSize(.small).tint(Theme.accent)
                     .accessibilityLabel("Resume \(tracker.title(e, in: store.snapshot))")
                     .accessibilityIdentifier("session-resume")
                 }

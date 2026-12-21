@@ -59,7 +59,7 @@ struct QuickPage: View {
                 }
             }
         }
-        .buttonStyle(.bordered)
+        .softButton()
         .accessibilityIdentifier(id)
     }
 

@@ -132,7 +132,7 @@ struct AtlasView: View {
                     Label("In Ideas", systemImage: "checkmark").font(.nx(.caption)).foregroundStyle(Theme.accent).accessibilityIdentifier("atlas.inIdeas")
                 } else {
                     Button { _ = model.add(idea) } label: { Label("Add to Ideas", systemImage: "lightbulb") }
-                        .buttonStyle(.bordered).controlSize(.small).font(.nx(.caption))
+                        .softButton().controlSize(.small).font(.nx(.caption))
                         .accessibilityIdentifier("atlas.add")
                 }
             }

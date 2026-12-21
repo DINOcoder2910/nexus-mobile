@@ -1,0 +1,129 @@
+import SwiftUI
+
+// Every list, form and section in the app, in Nexus's look (Dec 22 2026). iOS draws its own on a lavender-grey page with white rows,
+// so half the app (every list) sat on a different page from the other half (Today, Tasks, the Planner) and from the tab strip above.
+// These three take SwiftUI's names on purpose: inside this module a plain `List { … }`, `Form { … }` or `Section { … }` is one of these, so
+// a new screen has the look without asking for it, and no screen can forget it. What the system's own is needed for (the iPad's sidebar,
+// a list with a selection) says `SwiftUI.List`.
+
+/// A list on the page: rows rest on the kit's card tone, separated by its one line. `plain` rows lie on the page itself.
+/// A row's own `.listRowBackground` still wins.
+struct List<Content: View>: View {
+    private let plain: Bool
+    private let content: Content
+
+    init(plain: Bool = false, @ViewBuilder content: () -> Content) {
+        self.plain = plain
+        self.content = content()
+    }
+
+    /// a row for each of `data`
+    init<Data: RandomAccessCollection, Row: View>(plain: Bool = false, _ data: Data, @ViewBuilder row: @escaping (Data.Element) -> Row)
+        where Data.Element: Identifiable, Content == ForEach<Data, Data.Element.ID, Row> {
+        self.plain = plain
+        self.content = ForEach(data) { row($0) }
+    }
+
+    var body: some View {
+        SwiftUI.List {
+            content
+                .listRowBackground(plain ? Kit.page : Kit.rests)
+                .listRowSeparatorTint(Kit.line)
+        }
+        .scrollContentBackground(.hidden)
+        .background(Kit.page)
+    }
+}
+
+/// A form is the same list with a form's controls.
+struct Form<Content: View>: View {
+    private let content: Content
+
+    init(@ViewBuilder content: () -> Content) { self.content = content() }
+
+    var body: some View {
+        SwiftUI.Form {
+            content
+                .listRowBackground(Kit.rests)
+                .listRowSeparatorTint(Kit.line)
+        }
+        .scrollContentBackground(.hidden)
+        .background(Kit.page)
+    }
+}
+
+/// A section: its name in the kit's heading, its note small and quiet under it (both took the body's 17 points from the app's font, so
+/// a note read louder than the rows it explained). Words with a font or colour of their own keep it.
+struct Section<Parent: View, Content: View, Footer: View>: View {
+    private let expanded: Binding<Bool>?
+    private let parent: Parent
+    private let content: Content
+    private let footer: Footer
+
+    init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Parent, @ViewBuilder footer: () -> Footer) {
+        expanded = nil
+        self.content = content()
+        parent = header()
+        self.footer = footer()
+    }
+
+    var body: some View {
+        // a header or note that isn't there is left out, not passed on empty, so it takes no room
+        if let expanded {
+            SwiftUI.Section(isExpanded: expanded) { content } header: { parent }
+        } else if Parent.self == EmptyView.self && Footer.self == EmptyView.self {
+            SwiftUI.Section { content }
+        } else if Footer.self == EmptyView.self {
+            SwiftUI.Section { content } header: { head }
+        } else if Parent.self == EmptyView.self {
+            SwiftUI.Section { content } footer: { note }
+        } else {
+            SwiftUI.Section { content } header: { head } footer: { note }
+        }
+    }
+
+    private var head: some View {
+        parent.font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink).textCase(nil)
+    }
+
+    private var note: some View {
+        footer.font(.nx(.footnote)).foregroundStyle(Kit.faint)
+    }
+}
+
+extension Section where Footer == EmptyView {
+    init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Parent) {
+        self.init(content: content, header: header, footer: { EmptyView() })
+    }
+
+    /// one that folds (the sidebar's groups), drawn as the system does
+    init(isExpanded: Binding<Bool>, @ViewBuilder content: () -> Content, @ViewBuilder header: () -> Parent) {
+        expanded = isExpanded
+        self.content = content()
+        parent = header()
+        footer = EmptyView()
+    }
+}
+
+extension Section where Parent == EmptyView {
+    init(@ViewBuilder content: () -> Content, @ViewBuilder footer: () -> Footer) {
+        self.init(content: content, header: { EmptyView() }, footer: footer)
+    }
+}
+
+extension Section where Parent == EmptyView, Footer == EmptyView {
+    init(@ViewBuilder content: () -> Content) {
+        self.init(content: content, header: { EmptyView() }, footer: { EmptyView() })
+    }
+}
+
+extension Section where Parent == Text, Footer == EmptyView {
+    init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) {
+        self.init(content: content, header: { Text(title) }, footer: { EmptyView() })
+    }
+
+    @_disfavoredOverload
+    init<S: StringProtocol>(_ title: S, @ViewBuilder content: () -> Content) {
+        self.init(content: content, header: { Text(title) }, footer: { EmptyView() })
+    }
+}

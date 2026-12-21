@@ -204,7 +204,7 @@ struct SpanishGuideView: View {
                 Text(g.exemplar).font(.nx(.body))
                     .padding(14)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 10))
+                    .background(Kit.page, in: RoundedRectangle(cornerRadius: 10))
                     .accessibilityIdentifier("spanish-guide-exemplar")
                 (Text("\(c.counted)").bold() + Text(" words counted the IB way" + (skipped.isEmpty ? "" : " (not counting the \(skipped.joined(separator: ", ")))")))
                     .font(.nx(.caption)).foregroundStyle(.secondary)
@@ -350,7 +350,7 @@ struct SpanishMarkedPiece: View {
         .textSelection(.enabled)
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 10))
+        .background(Kit.page, in: RoundedRectangle(cornerRadius: 10))
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Color.secondary.opacity(0.2)))
         .accessibilityIdentifier("spanish-graded-piece")
     }

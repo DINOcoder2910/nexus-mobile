@@ -417,7 +417,7 @@ struct YouTubeView: View {
             }
         }
         .padding(12)
-        .background(Color(uiColor: .systemBackground))
+        .background(Kit.page)
     }
 
     private var head: some View {
@@ -440,7 +440,7 @@ struct YouTubeView: View {
                 } label: {
                     Label(model.state.ad ? "Ad playing" : "Snap \(YouTube.clock(model.state.t))", systemImage: "camera")
                 }
-                .buttonStyle(.borderedProminent)
+                .mainButton()
                 .disabled(model.state.ad || model.snapping || subject.isEmpty)
                 .accessibilityIdentifier("yt-snap")
             }
@@ -499,7 +499,7 @@ struct YouTubeView: View {
             Spacer()
         default:
             TextField("Find in the transcript", text: $find)
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.kit)
                 .accessibilityIdentifier("yt-find")
             let now = YouTube.lineAt(model.lines, model.state.t)
             ScrollViewReader { reader in
@@ -520,7 +520,7 @@ struct YouTubeView: View {
                     Spacer()
                     Button("Clear") { model.picked = [] }
                     Button("Add to board") { model.addLines(store, subject: subject) }
-                        .buttonStyle(.borderedProminent)
+                        .mainButton()
                         .accessibilityIdentifier("yt-add-lines")
                 }
             }

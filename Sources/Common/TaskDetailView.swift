@@ -143,7 +143,7 @@ struct TaskDetailView: View {
                         .font(.nx(.callout)).foregroundStyle(Kit.muted)
                     if !t.hasId {
                         Button { giveIds(t) } label: { Label("Give it an id", systemImage: "number") }
-                            .buttonStyle(.bordered)
+                            .softButton()
                             .accessibilityIdentifier("task-give-id")
                     }
                 }

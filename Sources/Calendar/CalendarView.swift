@@ -110,7 +110,7 @@ struct CalendarView: View {
                     .padding(.horizontal, 16).padding(.vertical, 10)
                     PlaceTasksList(day: focus)
                 }
-                .background(Color(uiColor: .systemGroupedBackground))
+                .background(Kit.page)
                 .frame(width: 320)
                 .transition(.move(edge: .trailing))
             }
@@ -119,7 +119,7 @@ struct CalendarView: View {
             NavigationStack { PlaceTasksList(day: focus, close: { placing = false }) }
                 .presentationDetents([.medium, .large])
         }
-        .background(Color(uiColor: .systemBackground))
+        .background(Kit.page)
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
@@ -425,14 +425,14 @@ struct CalendarAccessCard: View {
                 Text(card.title).font(.nx(.headline))
                 Text(card.detail).font(.nx(.callout)).foregroundStyle(.secondary)
                 Button(card.button) { fix() }
-                    .buttonStyle(.borderedProminent)
+                    .mainButton()
                     .controlSize(.small)
                     .accessibilityIdentifier("cal-problem-fix")
             }
             Spacer(minLength: 0)
         }
         .padding(14)
-        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 14))
+        .background(Kit.rests, in: RoundedRectangle(cornerRadius: 14))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("cal-problem-\(problem.rawValue)")
     }

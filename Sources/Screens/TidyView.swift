@@ -97,10 +97,10 @@ struct TidyView: View {
             }
             Spacer(minLength: 6)
             Button(Self.button(it.act)) { Task { await accept(it) } }
-                .buttonStyle(.borderedProminent).disabled(!busy.isEmpty)
+                .mainButton().disabled(!busy.isEmpty)
                 .accessibilityIdentifier("tidy-accept")
             Button("Skip") { Task { await skip(it) } }
-                .buttonStyle(.bordered).disabled(!busy.isEmpty)
+                .softButton().disabled(!busy.isEmpty)
                 .accessibilityIdentifier("tidy-skip")
         }
         .padding(12)

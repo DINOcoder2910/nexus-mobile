@@ -194,10 +194,10 @@ struct ProjectPart: View {
                 HStack(alignment: .bottom, spacing: 8) {
                     TextField("Your answer", text: typed, axis: .vertical)
                         .lineLimit(1...5)
-                        .textFieldStyle(.roundedBorder)
+                        .textFieldStyle(.kit)
                         .accessibilityIdentifier("project-answer-box")
                     Button("Answer") { answer(q) }
-                        .buttonStyle(.borderedProminent)
+                        .mainButton()
                         .disabled(typed.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         .accessibilityIdentifier("project-answer")
                 }
@@ -213,7 +213,7 @@ struct ProjectPart: View {
             if canLog && store.snapshot.readOnlyReason == nil {
                 Button { asked = nil; writing = true } label: { Label("Engineering notebook entry", systemImage: "book.closed") }
                     .font(.nx(.subheadline, .medium))
-                    .buttonStyle(.bordered)
+                    .softButton()
                     .accessibilityIdentifier("project-notebook-new")
             }
             VStack(spacing: 0) {

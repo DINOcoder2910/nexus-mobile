@@ -162,7 +162,7 @@ private struct DrawerNow: View {
                         .lineLimit(2)
                         .multilineTextAlignment(.center)
                     Button("Stop", role: .destructive) { tracker.stop(store: store) }
-                        .buttonStyle(.bordered)
+                        .softButton()
                         .accessibilityIdentifier("drawer-stop")
                 }
                 .frame(maxWidth: .infinity)

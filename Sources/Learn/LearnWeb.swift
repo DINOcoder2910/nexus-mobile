@@ -106,8 +106,8 @@ struct LearnWebView: UIViewRepresentable {
         cfg.userContentController.add(weak, name: "nexusLearn")
         let web = WKWebView(frame: .zero, configuration: cfg)
         web.isOpaque = false
-        web.backgroundColor = .systemBackground
-        web.scrollView.backgroundColor = .systemBackground
+        web.backgroundColor = Kit.ui.page
+        web.scrollView.backgroundColor = Kit.ui.page
         web.accessibilityIdentifier = "learn-web"
         web.isInspectable = true
         context.coordinator.web = web

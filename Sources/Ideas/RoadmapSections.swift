@@ -80,9 +80,9 @@ struct RoadmapSections: View {
                 // one tap: whose it is
                 HStack(spacing: 8) {
                     Button { model.claude(x) } label: { Label("Claude", systemImage: "sparkles") }
-                        .buttonStyle(.bordered).controlSize(.small).accessibilityIdentifier("roadmap.claude")
+                        .softButton().controlSize(.small).accessibilityIdentifier("roadmap.claude")
                     Button { model.me(x) } label: { Text("Me") }
-                        .buttonStyle(.bordered).controlSize(.small).accessibilityIdentifier("roadmap.me")
+                        .softButton().controlSize(.small).accessibilityIdentifier("roadmap.me")
                 }
                 .disabled(model.error != nil)
                 .padding(.leading, 32)
@@ -91,12 +91,12 @@ struct RoadmapSections: View {
                 HStack(spacing: 8) {
                     TextField("Your answer", text: Binding(get: { answers[x.id] ?? "" }, set: { answers[x.id] = $0 }), axis: .vertical)
                         .lineLimit(1...4)
-                        .textFieldStyle(.roundedBorder)
+                        .textFieldStyle(.kit)
                         .submitLabel(.send)
                         .onSubmit { send(x) }
                         .accessibilityIdentifier("roadmap.answer")
                     Button("Answer") { send(x) }
-                        .buttonStyle(.borderedProminent).controlSize(.small)
+                        .mainButton().controlSize(.small)
                         .disabled((answers[x.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.error != nil)
                         .accessibilityIdentifier("roadmap.answer.send")
                 }

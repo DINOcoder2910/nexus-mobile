@@ -258,7 +258,7 @@ struct WeeklyReviewSheet: View {
                         }
                         .padding(8)
                         .frame(minWidth: 84, alignment: .leading)
-                        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+                        .background(Kit.rests, in: RoundedRectangle(cornerRadius: 10))
                     }
                 }
             }

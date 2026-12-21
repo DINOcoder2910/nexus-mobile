@@ -213,7 +213,7 @@ struct MathsPrepPaperView: View {
                 Button { clock("start") } label: {
                     Label("Start the clock", systemImage: "clock").font(.nx(.body, .semibold)).frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent).tint(Theme.accent)
+                .mainButton().tint(Theme.accent)
                 .disabled(!lib.canWrite(store))
                 .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
                 .accessibilityIdentifier("mp-start")
@@ -392,21 +392,21 @@ struct MathsPrepPaperView: View {
                 } else {
                     FlowRow(spacing: 8) {
                         Button { write(q, solve: false) } label: { Label("Write on it", systemImage: "pencil.and.scribble") }
-                            .buttonStyle(.borderedProminent).tint(Theme.accent)
+                            .mainButton().tint(Theme.accent)
                             .accessibilityIdentifier("mp-write")
                         if q.place != nil {
                             Button { write(q, solve: true) } label: { Label("Solve full screen", systemImage: "arrow.up.left.and.arrow.down.right") }
-                                .buttonStyle(.bordered)
+                                .softButton()
                                 .keyboardShortcut("f", modifiers: [])
                                 .accessibilityIdentifier("mp-solve")
                         }
                         Button { book.toggle() } label: { Label(book ? "Hide the \(bookName.lowercased())" : bookName, systemImage: "book.pages") }
-                            .buttonStyle(.bordered)
+                            .softButton()
                             .keyboardShortcut("d", modifiers: [])
                             .accessibilityIdentifier("mp-booklet")
                         if i < p.questions.count - 1 {
                             Button { go(1) } label: { Label("Next question", systemImage: "chevron.down") }
-                                .buttonStyle(.bordered)
+                                .softButton()
                                 .accessibilityIdentifier("mp-next2")
                         }
                     }

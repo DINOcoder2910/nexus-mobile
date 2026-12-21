@@ -268,7 +268,7 @@ struct SpanishWriteView: View {
                 Button { SpanishKeyboard.hide(); guideOpen = true } label: {
                     Label(lib.guide(workstreamId, prompt: p).map { "Guide: " + $0.title } ?? "Text type guide", systemImage: "text.book.closed")
                 }
-                .buttonStyle(.bordered)
+                .softButton()
                 .accessibilityIdentifier("spanish-guide-open")
             }
             // the tutor's box: each paragraph is read by the checker after a pause and its mistakes are underlined as he writes
@@ -292,7 +292,7 @@ struct SpanishWriteView: View {
                 Button { SpanishKeyboard.hide(); SpanishGradeRun.mark(store, workstreamId, p) } label: {
                     if g?.busy == true { HStack { ProgressView(); Text("Marking…") } } else { Text("Mark it (IB Paper 1)") }
                 }
-                .buttonStyle(.borderedProminent)
+                .mainButton()
                 .disabled(g?.busy == true || text.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .accessibilityIdentifier("spanish-mark")
                 ClaudeModeChip(small: true)
@@ -302,7 +302,7 @@ struct SpanishWriteView: View {
                     SpanishKeyboard.hide()
                     if let stem = SpanishSessionStart.make(store, workstreamId, p, text: text.wrappedValue) { lib.drafts[k] = ""; tutorSession = stem }
                 } label: { Label("With my tutor", systemImage: "person.2") }
-                .buttonStyle(.bordered)
+                .softButton()
                 .disabled(g?.busy == true)
                 .accessibilityIdentifier("spanish-session-start")
             }

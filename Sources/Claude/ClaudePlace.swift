@@ -513,7 +513,7 @@ struct ClaudeJobsList: View {
                 } else {
                     Text(j.model).font(.nx(.caption, .medium)).foregroundStyle(Kit.muted)
                         .padding(.horizontal, 8).padding(.vertical, 3)
-                        .background(Kit.rests, in: Capsule())
+                        .background(Kit.hover, in: Capsule())
                 }
             }
         }
@@ -550,7 +550,7 @@ struct ClaudeJobsList: View {
             }
         }
         .padding(2)
-        .background(Kit.rests, in: Capsule())
+        .background(Kit.hover, in: Capsule())
     }
 
     private func cloudRow(_ x: ClaudeJobs.CloudJob) -> some View {
@@ -564,7 +564,7 @@ struct ClaudeJobsList: View {
             Spacer(minLength: 8)
             Text(x.model).font(.nx(.caption, .medium)).foregroundStyle(Kit.muted)
                 .padding(.horizontal, 8).padding(.vertical, 3)
-                .background(Kit.rests, in: Capsule())
+                .background(Kit.hover, in: Capsule())
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("cloud-job")
@@ -589,7 +589,7 @@ struct ClaudeRulesView: View {
                 .font(.system(.callout, design: .monospaced))
                 .scrollContentBackground(.hidden)
                 .padding(10)
-                .background(Kit.rests, in: RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous))
+                .background(Kit.hover, in: RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous))
                 .accessibilityIdentifier("claude-rules-text")
             if let note { Text(note).font(.nx(.caption)).foregroundStyle(Kit.muted) }
         }

@@ -306,7 +306,7 @@ struct EnglishSkills: View {
                 } label: {
                     Label(r.focus ? "Focus: take it off" : "Make it a focus", systemImage: r.focus ? "star.fill" : "star")
                 }
-                .buttonStyle(.bordered)
+                .softButton()
                 .tint(r.focus ? Theme.accent : nil)
                 .accessibilityIdentifier("english-focus-\(r.id)")
             }

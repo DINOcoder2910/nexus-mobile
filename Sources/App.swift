@@ -1124,7 +1124,7 @@ struct RootView: View {
             case .money: MoneyView()
             case .library: LibraryView()
             case .learn(let id, let at):
-                if let w = store.workstream(id) { LearnView(workstream: w, at: at) } else { ContentUnavailableView("No such course", systemImage: "graduationcap") }
+                if let w = store.workstream(id) { LearnView(workstream: w, at: at) } else { EmptyNote(title: "No such course", icon: "graduationcap").frame(maxHeight: .infinity) }
             case .launcher: PhoneLauncher(open: go)
             case .second: SecondScreenView(go: go)
             }
@@ -1210,7 +1210,7 @@ struct RootView: View {
                 Button { addFrom(which, path.wrappedValue.last) } label: {
                     Image(systemName: "plus")
                         .font(.nx(.title2, .semibold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Kit.onAccent)
                         .frame(width: 56, height: 56)
                         .background(Theme.accent, in: Circle())
                         .shadow(color: .black.opacity(0.2), radius: 8, y: 3)

@@ -130,7 +130,7 @@ struct PdfToolbar: View {
                         .pickerStyle(.segmented).frame(width: 300)
                         .accessibilityIdentifier("pdf-measure-kind")
                     Button { scaleSheet = true } label: { Label(PdfMark.scaleWords(tab.scale), systemImage: "ruler") }
-                        .buttonStyle(.bordered)
+                        .softButton()
                         .accessibilityIdentifier("pdf-scale")
                     hint(tab.measure == .distance ? "Drag from one end to the other" : "Tap each corner, then Done")
                 case .edit:

@@ -62,7 +62,7 @@ struct SinceAppliedPart: View {
                     Label(f.note == nil ? "Keep as a note" : "Update the note", systemImage: "square.and.pencil")
                 }
                 .font(.nx(.subheadline))
-                .buttonStyle(.bordered)
+                .softButton()
                 .disabled(keeping || store.snapshot.readOnlyReason != nil)
                 .accessibilityIdentifier("school-since-keep")
                 if let path = f.note, let name = f.noteName {

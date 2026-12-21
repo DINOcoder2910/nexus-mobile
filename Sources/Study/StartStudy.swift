@@ -108,10 +108,10 @@ struct StudyBlockView: View {
                             Button("Stop", systemImage: "stop.fill") { TimeTracker.shared.stop(store: store) }
                                 .accessibilityIdentifier("block-stop")
                         }
-                        .buttonStyle(.bordered)
+                        .softButton()
                     } else {
                         Button("Start the timer", systemImage: "play.fill") { startTimer(b) }
-                            .buttonStyle(.borderedProminent)
+                            .mainButton()
                             .accessibilityIdentifier("block-start")
                     }
                     Text(lede(b, running: run != nil)).font(.nx(.callout)).foregroundStyle(.secondary)

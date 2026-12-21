@@ -123,7 +123,7 @@ struct SpanishChatBody: View {
             Text(Spanish.decks.first { $0.id == c.deck }?.title ?? c.deck).font(.nx(.caption)).foregroundStyle(.secondary)
             Spacer()
             Button { actions.addCard(c) } label: { Label("Add to deck", systemImage: "plus").lineLimit(1) }
-                .buttonStyle(.bordered).controlSize(.small)
+                .softButton().controlSize(.small)
                 .fixedSize()
         }
         .font(.nx(.callout))
@@ -197,12 +197,12 @@ struct SpanishAnswerField: View {
         HStack(spacing: 8) {
             TextField("Your answer in Spanish", text: $text, axis: .vertical)
                 .lineLimit(1...4)
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.kit)
                 .autocorrectionDisabled()
                 .onSubmit { SpanishKeyboard.hide(); onCheck(text) }
                 .accessibilityIdentifier("spanish-answer")
             Button("Check") { SpanishKeyboard.hide(); onCheck(text) }
-                .buttonStyle(.borderedProminent)
+                .mainButton()
                 .accessibilityIdentifier("spanish-answer-check")
                 .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
@@ -226,7 +226,7 @@ struct SpanishMemoryReview: View {
                     case .error:
                         Label(r.error, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.late)
                         HStack {
-                            Button("Try again") { chat.consolidate(store, feedback: "") }.buttonStyle(.borderedProminent)
+                            Button("Try again") { chat.consolidate(store, feedback: "") }.mainButton()
                             Button("Close without updating the memory") { chat.skipMemory(store) }
                         }
                     case .review:
@@ -274,14 +274,14 @@ struct SpanishMemoryReview: View {
                     .font(.nx(.callout))
                     .opacity(kept ? 1 : 0.45)
                     .padding(10)
-                    .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+                    .background(Kit.rests, in: RoundedRectangle(cornerRadius: 10))
                 }
             }
             let notes = Array(Set(mem.notes.map(\.skill) + mem.taught.map(\.skill))).sorted()
             if !notes.isEmpty { Text("Notes added for: " + notes.map(Spanish.skillName).joined(separator: ", ") + ".").font(.nx(.footnote)).foregroundStyle(.secondary) }
             TextField("Tell Claude what is wrong (\"I already know ser and estar\"), then Revise", text: Binding(get: { chat.review?.feedback ?? "" }, set: { chat.review?.feedback = $0 }), axis: .vertical)
                 .lineLimit(1...4)
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.kit)
         }
     }
 
@@ -289,7 +289,7 @@ struct SpanishMemoryReview: View {
     private var actions: some View {
         HStack {
             Button("Save") { if let msg = chat.saveMemory(store) { store.toast = .init(message: msg) } }
-                .buttonStyle(.borderedProminent)
+                .mainButton()
                 .accessibilityIdentifier("spanish-memory-save")
             Button("Revise") {
                 let f = (chat.review?.feedback ?? "").trimmingCharacters(in: .whitespacesAndNewlines)

@@ -111,7 +111,7 @@ struct MoneyView: View {
             }
             Spacer(minLength: 8)
             Button { Task { await run("moneyStream", [("stream", .string(id)), ("did", .bool(true))]) } } label: { Label("Done", systemImage: "checkmark") }
-                .buttonStyle(.bordered).accessibilityIdentifier("money-did-\(id)")
+                .softButton().accessibilityIdentifier("money-did-\(id)")
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("money-now-\(id)")
@@ -129,7 +129,7 @@ struct MoneyView: View {
                 Button("Pause") { Task { await run("moneyStream", [("stream", .string(id)), ("state", .string("paused"))]) } }.font(.nx(.caption)).buttonStyle(.borderless)
             }
             TextField("Its next step…", text: Binding(get: { nextFor[id] ?? "" }, set: { nextFor[id] = $0 }))
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.kit)
                 .onSubmit {
                     let t = (nextFor[id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
                     guard !t.isEmpty else { return }

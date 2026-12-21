@@ -189,9 +189,9 @@ struct FolderSetupView: View {
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: 520)
             HStack(spacing: 12) {
-                Button("Try with sample data") { store.makeSample() }.buttonStyle(.borderedProminent)
-                Button("Use a folder from Files…") { picking = true }.buttonStyle(.bordered)
-                Button("Look again") { store.reload() }.buttonStyle(.bordered)
+                Button("Try with sample data") { store.makeSample() }.mainButton()
+                Button("Use a folder from Files…") { picking = true }.softButton()
+                Button("Look again") { store.reload() }.softButton()
             }
             Text("Looking in: \(store.folderName)").font(.nx(.caption)).foregroundStyle(.tertiary)
         }

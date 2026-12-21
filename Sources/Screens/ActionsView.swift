@@ -127,13 +127,13 @@ struct ActionsView: View {
             Spacer(minLength: 6)
             if r.update {
                 NavigationLink { WhatsNewView() } label: { Label("What's new", systemImage: "sparkles") }
-                    .buttonStyle(.bordered).controlSize(.small)
+                    .softButton().controlSize(.small)
                     .accessibilityIdentifier("history-update-open")
             } else if r.undone {
                 Text("Undone").font(.nx(.caption)).foregroundStyle(.secondary)
             } else if r.canUndo {
                 Button { Task { await undo(r) } } label: { Label("Undo", systemImage: "arrow.uturn.backward") }
-                    .buttonStyle(.bordered).controlSize(.small)
+                    .softButton().controlSize(.small)
                     .disabled(busy || store.snapshot.readOnlyReason != nil)
                     .accessibilityIdentifier("action-undo-\(r.id)")
             }

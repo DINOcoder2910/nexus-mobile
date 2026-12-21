@@ -124,7 +124,7 @@ struct SheetsBrowser: View {
                 }
             }
             .padding(.horizontal, 10).padding(.vertical, 7)
-            .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 9))
+            .background(Kit.hover, in: RoundedRectangle(cornerRadius: 9))
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     chipMenu(label(unitOptions(all), filter.unit, "Any unit"), on: !filter.unit.isEmpty) { picker("Unit", $filter.unit, unitOptions(all)) }
@@ -137,7 +137,7 @@ struct SheetsBrowser: View {
             }
         }
         .padding(.horizontal, 16).padding(.top, 12).padding(.bottom, 10)
-        .background(Color(uiColor: .systemGroupedBackground))
+        .background(Kit.page)
     }
 
     private func chipMenu<C: View>(_ text: String, on: Bool, @ViewBuilder _ content: () -> C) -> some View {
@@ -149,7 +149,7 @@ struct SheetsBrowser: View {
             .font(.nx(.callout, on ? .semibold : .regular))
             .foregroundStyle(on ? Theme.accent : .primary)
             .padding(.horizontal, 10).padding(.vertical, 6)
-            .background(on ? Theme.accent.opacity(0.14) : Color(uiColor: .tertiarySystemFill), in: Capsule())
+            .background(on ? Theme.accent.opacity(0.14) : Kit.hover, in: Capsule())
         }
     }
 

@@ -304,7 +304,7 @@ struct DeckView: View {
                 Button { start(practise: false) } label: {
                     Text(n > 0 ? "Start: \(n) \(n == 1 ? "card" : "cards")" : "Nothing due").frame(maxWidth: .infinity).font(.nx(.headline))
                 }
-                .buttonStyle(.borderedProminent)
+                .mainButton()
                 .controlSize(.large)
                 .disabled(n == 0 || !canWrite)
                 .listRowBackground(Color.clear)

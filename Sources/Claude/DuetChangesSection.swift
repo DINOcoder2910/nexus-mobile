@@ -62,7 +62,7 @@ struct DuetChangesSection: View {
                 Text(c.undoneByDuet ? "Undone by Duet" : "Undone").font(.nx(.caption)).foregroundStyle(.secondary)
             } else {
                 Button { Task { await undo(c) } } label: { Label("Undo", systemImage: "arrow.uturn.backward") }
-                    .buttonStyle(.bordered).controlSize(.small)
+                    .softButton().controlSize(.small)
                     .disabled(busy || store.snapshot.readOnlyReason != nil)
                     .accessibilityIdentifier("duet-undo-\(c.id)")
             }

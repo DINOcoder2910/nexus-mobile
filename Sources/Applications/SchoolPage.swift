@@ -55,7 +55,7 @@ struct SchoolPage: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .background(Color(uiColor: .systemGroupedBackground))
+        .background(Kit.page)
         .navigationBarTitleDisplayMode(.inline)
         .task(id: "\(id)|\(store.snapshot.loadedAt.timeIntervalSince1970)") {
             data.loadDB()
@@ -224,7 +224,7 @@ struct SchoolPage: View {
                 }
                 if s.dropped {
                     Button { AppsData.shared.edit(store) { e, _ in try e.restore(s) } } label: { Label("Put back on the list", systemImage: "arrow.uturn.backward") }
-                        .buttonStyle(.borderedProminent).tint(Theme.accent)
+                        .mainButton().tint(Theme.accent)
                 } else if !s.applying {
                     HStack {
                         Menu {
@@ -234,14 +234,14 @@ struct SchoolPage: View {
                                 }
                             }
                         } label: { Label("Start applying", systemImage: "flag.checkered").frame(maxWidth: size == .regular ? nil : .infinity) }
-                        .buttonStyle(.borderedProminent).tint(Theme.accent)
+                        .mainButton().tint(Theme.accent)
                         if m.cap.n + 1 > Apps.maxApplying { Text("That would be over the cap of \(Apps.maxApplying).").font(.nx(.caption)).foregroundStyle(Theme.soon) }
                     }
                 } else {
                     HStack(spacing: 10) {
                         if s.applied == nil {
                             Button { AppsData.shared.edit(store) { e, m in try e.setApplied(s, true, model: m, today: store.today) } } label: { Label("Mark as applied", systemImage: "paperplane") }
-                                .buttonStyle(.borderedProminent).tint(Theme.accent)
+                                .mainButton().tint(Theme.accent)
                         } else {
                             Label("Applied \(SiteFacts.fmtDate(s.applied!))", systemImage: "paperplane.fill").foregroundStyle(Theme.planned).font(.nx(.subheadline, .semibold))
                         }
@@ -726,7 +726,7 @@ struct AppsCard<Content: View>: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+        .background(Kit.rests, in: RoundedRectangle(cornerRadius: 14))
     }
 }
 

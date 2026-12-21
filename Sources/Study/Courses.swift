@@ -82,11 +82,11 @@ struct CoursesView: View {
                 Spacer()
                 if let w = c.started {
                     Button("Open") { go(w) }
-                        .buttonStyle(.bordered)
+                        .softButton()
                         .accessibilityIdentifier("course-open-\(c.id)")
                 } else if StudyLibrary.shared.canWrite(store) {
                     Button(starting == c.id ? "Starting…" : "Start") { Task { await start(c) } }
-                        .buttonStyle(.borderedProminent)
+                        .mainButton()
                         .disabled(starting != nil)
                         .accessibilityIdentifier("course-start-\(c.id)")
                 }

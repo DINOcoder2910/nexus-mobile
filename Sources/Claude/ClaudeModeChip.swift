@@ -74,7 +74,7 @@ struct ClaudeModeChip: View {
                 .padding(.horizontal, small ? 7 : 9)
                 .frame(height: small ? 16 : 20)
                 .foregroundStyle(on ? (m == .api ? Theme.soon : Theme.claude) : Color.secondary)
-                .background(Capsule().fill(on ? Color(uiColor: .systemBackground) : Color.clear).shadow(color: .black.opacity(on ? 0.12 : 0), radius: 1.5, y: 0.5))
+                .background(Capsule().fill(on ? Kit.page : Color.clear).shadow(color: .black.opacity(on ? 0.12 : 0), radius: 1.5, y: 0.5))
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -103,13 +103,13 @@ struct ClaudeKeyForm: View {
             SecureField("sk-ant-…", text: $key)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-                .textFieldStyle(.roundedBorder)
+                .textFieldStyle(.kit)
                 .onSubmit(save)
             if let problem { Text(problem).font(.nx(.caption)).foregroundStyle(Theme.late) }
             HStack {
                 Spacer()
                 Button("Cancel", action: done)
-                Button("Save", action: save).buttonStyle(.borderedProminent).disabled(key.trimmingCharacters(in: .whitespaces).isEmpty)
+                Button("Save", action: save).mainButton().disabled(key.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         }
     }

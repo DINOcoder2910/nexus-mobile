@@ -68,7 +68,7 @@ struct ProjectLinkCard: View {
                     UIPasteboard.general.string = words
                     store.toast = .init(message: linked ? "Copied. Paste it in \(name)'s Project instructions" : "Copied. Paste it in the new project's Project instructions")
                 } label: { Label("Copy", systemImage: "doc.on.doc") }
-                    .buttonStyle(.borderedProminent)
+                    .mainButton()
                     .accessibilityIdentifier("project-link-copy")
             }
             .frame(maxWidth: .infinity, alignment: .leading)

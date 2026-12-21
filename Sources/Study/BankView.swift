@@ -451,7 +451,7 @@ struct BankView: View {
                     }
                 }
                 .padding(.horizontal, 10).padding(.vertical, 7)
-                .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 9))
+                .background(Kit.hover, in: RoundedRectangle(cornerRadius: 9))
                 Menu {
                     Picker("Order", selection: $pOrder) { ForEach(orders, id: \.id) { Text($0.label).tag($0.id) } }
                 } label: {
@@ -509,7 +509,7 @@ struct BankView: View {
                 Label("\(s.done + 1) of \(s.of) · Stop", systemImage: "stop.circle").lineLimit(1)
             }
             .font(.nx(.callout, .medium))
-            .buttonStyle(.bordered)
+            .softButton()
             .tint(Theme.accent)
             .accessibilityIdentifier("bank-sort-all-stop")
         } else if !todo.isEmpty {
@@ -517,7 +517,7 @@ struct BankView: View {
                 Label("Sort all \(todo.count)", systemImage: "wand.and.stars").lineLimit(1)
             }
             .font(.nx(.callout, .semibold))
-            .buttonStyle(.borderedProminent)
+            .mainButton()
             .tint(Theme.accent)
             .accessibilityLabel("Sort all \(todo.count) papers not sorted yet")
             .accessibilityIdentifier("bank-sort-all")
@@ -531,7 +531,7 @@ struct BankView: View {
                     Label("Link repeats", systemImage: "link").lineLimit(1)
                 }
                 .font(.nx(.callout))
-                .buttonStyle(.bordered)
+                .softButton()
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Link repeats")
                 .accessibilityAddTraits(.isButton)
@@ -718,7 +718,7 @@ struct BankView: View {
                     }
                 }
                 .padding(.horizontal, 10).padding(.vertical, 7)
-                .background(Color(uiColor: .tertiarySystemFill), in: RoundedRectangle(cornerRadius: 9))
+                .background(Kit.hover, in: RoundedRectangle(cornerRadius: 9))
                 if paper == nil { sortAllButton(b) }
             }
             BankFilterBar(idPrefix: "bank-f", presets: questionPresets(), lists: questionLists(b), all: $filter.all, match: $filter.match,

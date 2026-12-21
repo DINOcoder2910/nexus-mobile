@@ -88,7 +88,7 @@ struct ChemToolScreen: View {
                 EmptyNote(title: "\(t?.title ?? "This tool") isn't here yet", detail: "It comes from the laptop: open Nexus there and it sends it with sync.", icon: "atom")
             }
         }
-        .background(Color(uiColor: .systemBackground))
+        .background(Kit.page)
         .navigationTitle(t?.title ?? name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
