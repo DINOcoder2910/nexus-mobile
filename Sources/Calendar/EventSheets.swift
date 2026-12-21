@@ -88,6 +88,15 @@ struct EventDetailSheet: UIViewControllerRepresentable {
             item.accessibilityLabel = "Tasks for it"
             tasksItem = item
         }
+        // (Dec 21 2026, his "let the where … link to gmaps") the event's place in Google Maps; the system view's own map opens
+        // Apple Maps. A school room or a call has none (PlaceLink).
+        var more: [UIBarButtonItem] = tasksItem.map { [$0] } ?? []
+        if let place = event.location, PlaceLink.kind(place) == .place, let url = PlaceLink.url(place) {
+            let maps = UIBarButtonItem(title: "Google Maps", image: UIImage(systemName: "map"), primaryAction: UIAction { _ in UIApplication.shared.open(url) }, menu: nil)
+            maps.accessibilityIdentifier = "event-maps"
+            maps.accessibilityLabel = "Open in Google Maps"
+            more.append(maps)
+        }
         if let subject {
             let link = URL(string: NexusLinkTarget.subjectLink(subject.id))
             let open = UIBarButtonItem(title: subject.name, image: UIImage(systemName: "arrow.up.right.circle"), primaryAction: UIAction { _ in
@@ -96,9 +105,9 @@ struct EventDetailSheet: UIViewControllerRepresentable {
             }, menu: nil)
             open.accessibilityIdentifier = "event-subject"
             open.accessibilityLabel = "Open \(subject.name)"
-            vc.navigationItem.leftBarButtonItems = [doneItem, open] + (tasksItem.map { [$0] } ?? [])
+            vc.navigationItem.leftBarButtonItems = [doneItem, open] + more
         } else {
-            vc.navigationItem.leftBarButtonItems = [doneItem] + (tasksItem.map { [$0] } ?? [])
+            vc.navigationItem.leftBarButtonItems = [doneItem] + more
         }
         return nav
     }
