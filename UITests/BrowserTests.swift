@@ -1,4 +1,4 @@
-// covers: Sources/Web/**, NC/WebLists.swift, NC/ReaderText.swift, Sources/Shell/SubjectPage.swift, Sources/Sync/DeviceLinkService.swift, NC/DeviceFile.swift, NC/EconBooks.swift
+// covers: Sources/Web/**, NC/WebLists.swift, NC/ReaderText.swift, Sources/Shell/SubjectPage.swift, Sources/Sync/DeviceLinkService.swift, NC/DeviceFile.swift, NC/EconBooks.swift, NC/Quizlet.swift
 import XCTest
 import UIKit
 
@@ -371,6 +371,45 @@ class BrowserTests: XCTestCase {
         shot("browser-video")
         close.tap()
         XCTAssertTrue(close.waitForNonExistence(timeout: 5), "Back to the page didn't close the video")
+    }
+
+    /// (Dec 21 2026, the laptop's Copy to flashcards) a Quizlet set's page: its terms go word for word into a deck of their own in
+    /// the subject picked (BrowserModel.testQuizlet, one term there twice); the same set again adds nothing; Undo takes the copy back.
+    func testQuizletCopy() {
+        launch(dark: false)
+        openBrowser()
+        let address = el("browser-address")
+        XCTAssertTrue(address.waitForExistence(timeout: 15), "no address bar")
+        address.tap()
+        address.typeText("https://quizlet.com/308298235/acids-and-bases-flash-cards/\n")
+        let copy = el("browser-quizlet")
+        XCTAssertTrue(copy.waitForExistence(timeout: 15), "no Copy to flashcards on a Quizlet set's page")
+        XCTAssertTrue(app.webViews.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Terms in this set'")).firstMatch.waitForExistence(timeout: 10), "the set's page isn't shown")
+        shot("browser-quizlet")
+        let into = { () -> XCUIElement in
+            copy.tap()
+            let byId = self.el("browser-quizlet-to-chemistry-hl")
+            if byId.waitForExistence(timeout: 5) { return byId }
+            return self.app.buttons.matching(NSPredicate(format: "label == 'Chemistry HL'")).element(boundBy: max(0, self.app.buttons.matching(NSPredicate(format: "label == 'Chemistry HL'")).count - 1))
+        }
+        let chem = into()
+        XCTAssertTrue(chem.waitForExistence(timeout: 5), "Copy to flashcards doesn't list the subjects")
+        shot("browser-quizlet-menu")
+        chem.tap()
+        let said = { (words: String) -> XCUIElement in self.app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch }
+        XCTAssertTrue(said("Copied 4 terms to Chemistry HL › Acids and bases").waitForExistence(timeout: 15), "the bar didn't say the set's four terms went in")
+        shot("browser-quizlet-copied")
+        // Undo takes the copy back (the deck goes), so copying again puts all four in again
+        let undo = el("browser-quizlet-undo")
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo beside the copy")
+        undo.tap()
+        XCTAssertTrue(said("Took the copied cards out again").waitForExistence(timeout: 10), "Undo didn't say the cards came out")
+        into().tap()
+        XCTAssertTrue(said("Copied 4 terms to Chemistry HL").waitForExistence(timeout: 15), "after Undo the set didn't go in again")
+        // the same set again: every term is there already
+        into().tap()
+        XCTAssertTrue(said("already has every term of this set").waitForExistence(timeout: 15), "a second copy didn't say the deck has every term")
+        shot("browser-quizlet-again")
     }
 
     /// Waits until `e`'s value (a text field's words) holds `text`.
