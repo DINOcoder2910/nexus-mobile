@@ -89,10 +89,12 @@ class PdfAppTests: XCTestCase {
         // find
         el("pdf-find").tap()
         let field = el("pdf-find-field")
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertTrue(field.waitForExistence(timeout: 15), "Find didn't open")
         field.typeText("rate constant")
         let count = el("pdf-find-count")
-        XCTAssertTrue(count.waitForExistence(timeout: 5))
+        XCTAssertTrue(count.waitForExistence(timeout: 8))
+        // the count follows the typing: a slow Mac shows the words so far ("1 of 7") for a moment
+        for _ in 0..<8 where !count.label.contains("of 2") { sleep(1) }
         XCTAssertTrue(count.label.contains("of 2"), "find says \(count.label)")
         shot("pdf-find")
         app.buttons["Done"].firstMatch.tap()
@@ -164,7 +166,7 @@ class PdfAppTests: XCTestCase {
         waitForPdf()
         el("pdf-organize").tap()
         let firstPage = app.descendants(matching: .any).matching(identifier: "pdf-organize-page").element(boundBy: 1)
-        XCTAssertTrue(firstPage.waitForExistence(timeout: 8), "Pages didn't open")
+        XCTAssertTrue(firstPage.waitForExistence(timeout: 15), "Pages didn't open")
         firstPage.tap()
         el("pdf-organize-right").tap()
         sleep(1)
