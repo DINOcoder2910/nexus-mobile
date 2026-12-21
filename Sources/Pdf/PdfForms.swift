@@ -586,6 +586,7 @@ struct PdfFieldsPanel: View {
                             }
                             Spacer()
                         }
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .listRowBackground(f.id == draft.selected ? Theme.accent.opacity(0.12) : nil)

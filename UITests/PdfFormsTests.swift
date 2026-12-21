@@ -37,9 +37,13 @@ class PdfFormsTests: XCTestCase {
     var pages: XCUIElement { el("pdf-pages") }
 
     /// a point on the form's page, in its points from the top left (the page fits the view's width)
+    /// a point on the form's page (points from its top left): the page is the PDF view's text view, which starts above the
+    /// view when scrolled and is inset on the iPhone (run 4 typed beside the boxes when this used the view's own frame)
     func onPage(_ x: CGFloat, _ y: CGFloat) -> XCUICoordinate {
-        let s = pages.frame.width / 595
-        return pages.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x * s, dy: y * s + 6))
+        let page = pages.textViews.firstMatch
+        let base = page.exists ? page : pages
+        let s = base.frame.width / 595
+        return base.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x * s, dy: y * s))
     }
 
     func menuItem(_ id: String, _ label: String) -> XCUIElement {
@@ -92,7 +96,10 @@ class PdfFormsTests: XCTestCase {
             let sw = app.switches[name].firstMatch
             for _ in 0..<3 where !sw.isHittable { scrollPanel() }
             XCTAssertTrue(sw.waitForExistence(timeout: 4), "no \(name) to add up")
-            sw.tap()
+            // a Form's switch element is its whole row: a tap in its middle lands on the words and doesn't flip it (run 4)
+            sw.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+            sleep(1)
+            XCTAssertEqual(sw.value as? String, "1", "\(name) didn't switch on")
         }
         shot("pdf-form-props")
         if phone { app.swipeDown(velocity: .fast); sleep(1) }

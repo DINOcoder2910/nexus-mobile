@@ -57,6 +57,8 @@ struct PdfToolbar: View {
         Button(action: act) {
             Image(systemName: name).font(.nx(.body)).frame(width: 34, height: 34)
                 .background(on ? Kit.accentWash : .clear, in: RoundedRectangle(cornerRadius: Kit.controlRadius))
+                // a plain button answers only where its picture is drawn: the printer's hollow middle didn't (PR 158 runs 1-4)
+                .contentShape(RoundedRectangle(cornerRadius: Kit.controlRadius))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
@@ -73,6 +75,7 @@ struct PdfToolbar: View {
             .frame(minWidth: 34, minHeight: 34)
             .padding(.horizontal, on && !Device.isPhone ? 8 : 0)
             .background(on ? Kit.accentWash : .clear, in: RoundedRectangle(cornerRadius: Kit.controlRadius))
+            .contentShape(RoundedRectangle(cornerRadius: Kit.controlRadius))
             .foregroundStyle(on ? Theme.accent : Kit.ink)
         }
         .buttonStyle(.plain)
