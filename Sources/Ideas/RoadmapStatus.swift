@@ -46,7 +46,7 @@ struct RoadmapStatus: View {
         .accessibilityIdentifier("roadmap.status")
         if open {
             ForEach(v.sections) { s in
-                Text(s.title.uppercased()).font(.nx(.caption, .semibold)).foregroundStyle(.secondary).padding(.top, 4)
+                Text(s.title).font(.nx(.footnote, .semibold)).foregroundStyle(Kit.ink).padding(.top, 4)
                     .accessibilityIdentifier("roadmap.status.sec.\(s.key)")
                 ForEach(s.items) { r in
                     Button { show(r.id) } label: {
@@ -94,7 +94,7 @@ struct RoadmapStatusCard: View {
                 }
                 Text(v.line).font(.nx(.caption)).foregroundStyle(.secondary).accessibilityIdentifier("roadmap.status.line")
                 ForEach(v.sections) { s in
-                    Text(s.title.uppercased()).font(.nx(.caption2, .semibold)).foregroundStyle(.secondary).padding(.top, 4)
+                    Text(s.title).font(.nx(.caption, .semibold)).foregroundStyle(Kit.ink).padding(.top, 4)
                         .accessibilityIdentifier("roadmap.status.sec.\(s.key)")
                     ForEach(s.items) { r in
                         Button { show(r.id) } label: {

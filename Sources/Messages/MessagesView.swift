@@ -231,20 +231,23 @@ struct MsgSetup: View {
     var body: some View {
         Form {
             Section {
-                Text("Chat with friends who use Nexus. Only the people in a chat can read it: not the server on your G14, not Nexus.")
-                    .font(.nx(.subheadline)).foregroundStyle(Kit.muted)
-                Picker("How", selection: $addDevice) {
-                    Text("I have an invite").tag(false)
-                    Text("Add this device to my account").tag(true)
+                VStack(spacing: 14) {
+                    EmptyNote(title: "Chat with friends who use Nexus", detail: "Only the people in a chat can read it: not the server on your G14, not Nexus.", icon: "bubble.left.and.bubble.right")
+                    Picker("How", selection: $addDevice) {
+                        Text("I have an invite").tag(false)
+                        Text("I have a code").tag(true)
+                    }
+                    .pickerStyle(.segmented)
                 }
-                .pickerStyle(.segmented)
+                .listRowBackground(Color.clear)
+                .listRowSeparator(.hidden)
             }
             if addDevice {
                 Section {
                     TextField("Server (https://…:8443)", text: $server).textInputAutocapitalization(.never).autocorrectionDisabled()
                     TextField("Code", text: $code).textInputAutocapitalization(.characters).autocorrectionDisabled()
                 } footer: {
-                    Text("On your laptop: Messages › People › Add a device shows the server and a code.")
+                    Text("The code adds this \(Device.name) to your own account. On your laptop, Messages › People › Add a device shows the server and the code.")
                 }
             } else {
                 Section {
@@ -254,7 +257,9 @@ struct MsgSetup: View {
                 }
             }
             Section {
-                Button(busy ? "Joining…" : "Join") { join() }.disabled(busy).accessibilityIdentifier("msg-setup-go")
+                Button { join() } label: { Text(busy ? "Joining…" : "Join").frame(maxWidth: .infinity) }
+                    .mainButton().controlSize(.large).disabled(busy).accessibilityIdentifier("msg-setup-go")
+                    .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
                 if let error { Text(error).font(.nx(.footnote)).foregroundStyle(Theme.late).accessibilityIdentifier("msg-setup-err") }
             }
         }

@@ -9,6 +9,18 @@ struct SettingsView: View {
     @State private var confirmSample = false
     @AppStorage(Days.dayStartKey) private var dayStart = 4
     @State private var find = ""
+    /// the part of Settings on screen (nil: all of it)
+    @State private var part: String?
+
+    /// Settings in six parts, so nothing is more than a tap and a short page away (it was one page, twenty screens long)
+    private static let parts: [(name: String, icon: String, keys: Set<String>)] = [
+        ("This app", "square.grid.2x2", ["folder", "shortcuts", "notes", "look", "about"]),
+        ("Devices", "laptopcomputer.and.iphone", ["sync", "laptop", "share", "smarthome"]),
+        ("Calendar", "calendar", ["calendar", "reminders"]),
+        ("Claude", "sparkle", ["claude", "duet", "actions", "usage", "chat", "tutor"]),
+        ("Recordings", "waveform", ["recordings"]),
+        ("Widgets", "square.stack", ["live", "widgets"]),
+    ]
 
     /// the words each section answers to, for the find field (as the laptop's Settings find): every word typed must be among them.
     /// Each section's words differ, so a section is found by its words in `all`
@@ -39,13 +51,44 @@ struct SettingsView: View {
     /// a section shows when every word typed is among its words; with none matching as written, one typo off (SettingsFind)
     private func shows(_ words: String) -> Bool {
         guard let i = W.all.firstIndex(of: words) else { return true }
+        if find.isEmpty, let part, let p = Self.parts.first(where: { $0.name == part }) { return p.keys.contains(SettingsFind.sections[i].key) }
         return SettingsFind.shown(find, W.all)[i]
     }
 
     private func takeFind() {
         guard let q = store.settingsFind else { return }
+        part = nil
         store.settingsFind = nil
         find = q
+    }
+
+    private var partsBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                partChip(nil, "All", nil)
+                ForEach(Self.parts, id: \.name) { p in partChip(p.name, p.name, p.icon) }
+            }
+            .padding(.horizontal, 16).padding(.vertical, 8)
+        }
+        .background(Kit.page)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("settings-parts")
+    }
+
+    private func partChip(_ id: String?, _ name: String, _ icon: String?) -> some View {
+        let on = part == id
+        return Button { withAnimation(Kit.snap) { part = id } } label: {
+            HStack(spacing: 6) {
+                if let icon { Image(systemName: icon).font(.system(size: 13, weight: .medium)) }
+                Text(name).font(.nx(.subheadline, .medium)).lineLimit(1)
+            }
+            .foregroundStyle(on ? Theme.accent : Kit.ink)
+            .padding(.horizontal, 12).frame(height: 34)
+            .background(on ? Kit.accentWash : Kit.hover, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityIdentifier("settings-part-" + (id ?? "all"))
     }
 
     var body: some View {
@@ -135,7 +178,7 @@ struct SettingsView: View {
                 Section { Text("No setting has that.").foregroundStyle(.secondary).accessibilityIdentifier("settings-none") }
             }
 
-            if !s.problems.isEmpty {
+            if !s.problems.isEmpty && part == nil {
                 Section("Things to check") {
                     ForEach(s.problems) { p in
                         VStack(alignment: .leading) {
@@ -162,6 +205,7 @@ struct SettingsView: View {
             } }
         }
         .navigationTitle("Settings")
+        .safeAreaInset(edge: .top, spacing: 0) { if find.isEmpty { partsBar } }
         .searchable(text: $find, prompt: "Find a setting")
         // ⌘K's settings + Tab: the words it was opened with
         .onAppear { takeFind() }

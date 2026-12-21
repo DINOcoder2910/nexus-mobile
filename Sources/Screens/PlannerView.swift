@@ -78,7 +78,8 @@ struct PlannerView: View {
                 } label: { Label("Plan tools", systemImage: "wand.and.stars") }
                 .accessibilityIdentifier("plan-tools")
             }
-            ToolbarItem(placement: .topBarTrailing) { PlanSwitch(on: .lanes) }
+            // on the iPhone it takes the title's place (the tab says Planner's name would be cut to "Pla…" beside it)
+            ToolbarItem(placement: Device.isPhone ? .principal : .topBarTrailing) { PlanSwitch(on: .lanes) }
         }
         .sheet(isPresented: $finding) { FindTimeSheet { day in start = day } }
         .sheet(isPresented: $reviewing) { WeeklyReviewSheet() }

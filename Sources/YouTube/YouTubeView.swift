@@ -401,10 +401,10 @@ struct YouTubeView: View {
     private var pane: some View {
         VStack(alignment: .leading, spacing: 10) {
             if model.state.id.isEmpty {
-                Text("Open a video: what it says and its description show here, and Snap saves the frame on screen.")
-                    .font(.callout).foregroundStyle(.secondary)
+                EmptyNote(title: "Open a video", detail: "What it says and its description show here, and Snap saves the frame on screen.", icon: "play.rectangle")
+                    .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("yt-pane-empty")
-                Spacer()
+                Spacer(minLength: 0)
             } else {
                 head
                 Picker("", selection: $tab) {

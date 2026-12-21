@@ -15,8 +15,9 @@ struct AtlasView: View {
         List {
             if let d = doc { content(d) } else if loaded {
                 Section {
-                    Text("The Atlas comes from the laptop: Nexus there fetches it from the morning run and it arrives here with the next sync.")
-                        .foregroundStyle(.secondary).accessibilityIdentifier("atlas.none")
+                    EmptyNote(title: "No Atlas yet", detail: "Nexus on the laptop fetches it from the morning run, and it arrives here with the next sync.", icon: "map")
+                        .accessibilityElement(children: .combine).accessibilityIdentifier("atlas.none")
+                        .listRowBackground(Color.clear)
                 }
             }
         }

@@ -548,10 +548,7 @@ private struct MailRowView: View {
 
 private struct MailEmpty: View {
     var body: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "envelope").font(.system(size: 30, weight: .light)).foregroundStyle(Kit.faint)
-            Text("Pick a conversation").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
-        }
+        EmptyNote(title: "Pick a conversation", icon: "envelope")
         .accessibilityIdentifier("mail-empty")
     }
 }
@@ -563,8 +560,7 @@ private struct MailNotReady: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text("MAIL").font(.nx(.caption, .semibold)).foregroundStyle(Kit.faint).kerning(0.6)
-                Text("Your Gmail, beside your tasks").font(.nx(.largeTitle))
+                Text("Your Gmail, beside your tasks").font(.nx(.title, .bold, display: true)).foregroundStyle(Kit.ink)
                 Text("Read and answer your mail here. Claude Duet keeps doing the thinking: what it labels Needs reply shows at the top, and its drafts wait for you to finish and send. Nothing is ever sent unless you press Send.")
                     .font(.nx(.callout)).foregroundStyle(Kit.muted)
                 VStack(alignment: .leading, spacing: 8) {
