@@ -53,6 +53,7 @@ final class TokenUsePhoneTests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Token use"].firstMatch.waitForExistence(timeout: 10), "Where every token went didn't open Token use")
         let today = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'tokens.fig.today' OR label BEGINSWITH 'Today,'")).firstMatch
         XCTAssertTrue(today.waitForExistence(timeout: 10), "Token use didn't show its totals")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Burning now'")).firstMatch.exists, "the live view on top")
         shot("tokens-iphone-overview-light")
     }
 }
