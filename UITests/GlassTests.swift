@@ -56,7 +56,10 @@ class GlassTests: XCTestCase {
         shot("settings")
         glassSwitch.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         let solid = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "are solid")).firstMatch
+        // the switch can stop at the screen's foot, with the footer under it out of the list's tree: bring it up
+        if !solid.waitForExistence(timeout: 3) { app.swipeUp(velocity: .slow) }
         XCTAssertTrue(solid.waitForExistence(timeout: 5), "turning Glass off doesn't say the layers are solid")
+        while !(glassSwitch.exists && glassSwitch.isHittable) && swipes < 24 { app.swipeDown(velocity: .slow); swipes += 1 }
         glassSwitch.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         XCTAssertEqual(glassSwitch.value as? String, "1", "Glass doesn't turn on again")
     }
