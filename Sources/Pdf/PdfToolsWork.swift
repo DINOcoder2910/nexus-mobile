@@ -374,7 +374,7 @@ enum PdfTWork {
         for i in 0..<doc.pageCount {
             for a in doc.page(at: i)?.annotations ?? [] where a.type == "Widget" {
                 fields += 1
-                if (a.alternateFieldName ?? "").isEmpty && (a.fieldName ?? "").isEmpty { unnamed += 1 }
+                if ((a.value(forAnnotationKey: PDFAnnotationKey(rawValue: "/TU")) as? String) ?? "").isEmpty && (a.fieldName ?? "").isEmpty { unnamed += 1 }
             }
         }
         if fields > 0 {
