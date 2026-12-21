@@ -29,6 +29,7 @@ struct ModelPage: View {
     @State private var picked: String?
     @State private var hidden: Set<String> = []
     @State private var apart = 0.0
+    @State private var cut = 0.0
     @State private var recentre = 0
 
     private var name: String { url.lastPathComponent }
@@ -100,18 +101,20 @@ struct ModelPage: View {
 
     private func stage(_ m: Model3D) -> some View {
         ModelView(model: m, selected: picked.map { [$0] } ?? [], onSelect: { picked = $0 }, explode: apart, hidden: hidden,
-                  joints: joints, values: values, recentre: recentre)
+                  joints: joints, values: values, cut: cut > 0 ? cut : nil, recentre: recentre)
             .overlay(alignment: .bottomLeading) {
-                if m.parts.count > 1 {
-                    HStack(spacing: 10) {
+                HStack(spacing: 10) {
+                    if m.parts.count > 1 {
                         Text("Take apart").font(.nx(.footnote)).foregroundStyle(Kit.muted)
-                        Slider(value: $apart, in: 0...1).frame(width: 150).accessibilityIdentifier("model-apart")
+                        Slider(value: $apart, in: 0...1).frame(maxWidth: 150).accessibilityIdentifier("model-apart")
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .background(Kit.rests, in: Capsule())
-                    .padding(14)
+                    Text("Cut").font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                    Slider(value: $cut, in: 0...0.95).frame(maxWidth: 150).accessibilityIdentifier("model-cut")
                 }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(Kit.rests, in: Capsule())
+                .padding(14)
             }
     }
 

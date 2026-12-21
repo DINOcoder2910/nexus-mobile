@@ -61,6 +61,11 @@ enum ModelSteps {
         if part.isHittable { part.tap() }
         sleep(1)
         shot(test, "model-\(device)-moved")
+        let cut = app.sliders["model-cut"].firstMatch
+        XCTAssertTrue(cut.waitForExistence(timeout: 5), "no Cut slider")
+        cut.adjust(toNormalizedSliderPosition: 0.6)
+        sleep(2)
+        shot(test, "model-\(device)-cut")
         app.buttons["model-done"].firstMatch.tap()
         open(app, "Long beam.stl")
         XCTAssertTrue(fit.waitForExistence(timeout: 20), "the print file didn't open")
