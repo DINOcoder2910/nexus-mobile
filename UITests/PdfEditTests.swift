@@ -76,8 +76,10 @@ class PdfEditTests: XCTestCase {
         XCTAssertTrue(el("pdf-pt-keep").waitForExistence(timeout: 6), "\(label) didn't open")
     }
 
-    func wordsField() -> XCUIElement {
+    /// `retap`: the tap that opens the line, asked once more if the line didn't open (the engine can still be reading the page on the slow Mac simulator)
+    func wordsField(retap: (() -> Void)? = nil) -> XCUIElement {
         let f = el("pdf-words-field")
+        if let retap, !f.waitForExistence(timeout: 8) { sleep(3); retap() }
         XCTAssertTrue(f.waitForExistence(timeout: 8), "the line didn't open to change")
         return f
     }
@@ -91,8 +93,9 @@ class PdfEditTests: XCTestCase {
         shot("pdf-edit-tool")
 
         // a line of the page's own words, changed
+        sleep(4)
         onPage(120, 109).tap()
-        let field = wordsField()
+        let field = wordsField(retap: { self.onPage(120, 109).tap() })
         XCTAssertTrue(String(describing: field.value ?? "").contains("Meet"), "the line's words weren't read: \(field.value ?? "")")
         shot("pdf-edit-words")
         field.tap()
@@ -104,7 +107,7 @@ class PdfEditTests: XCTestCase {
         shot("pdf-edit-changed")
         // read back from the page itself
         onPage(120, 109).tap()
-        let again = wordsField()
+        let again = wordsField(retap: { self.onPage(120, 109).tap() })
         XCTAssertTrue(String(describing: again.value ?? "").contains("bus"), "the page doesn't have the new words: \(again.value ?? "")")
         app.buttons["Cancel"].firstMatch.tap()
         sleep(1)

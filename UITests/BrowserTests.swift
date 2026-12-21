@@ -118,6 +118,12 @@ class BrowserTests: XCTestCase {
         rename.tap()
         // (a SwiftUI .alert is a UIAlertController: its field and buttons don't carry the ids given in SwiftUI, so look in the alert)
         let alert = app.alerts.firstMatch
+        // (an alert asked while the hold menu is still closing is dropped on the slow Mac simulator: hold the pin and ask again)
+        if !alert.waitForExistence(timeout: 4) {
+            pin.press(forDuration: 1.2)
+            let again = app.buttons["Rename…"].firstMatch
+            if again.waitForExistence(timeout: 5) { again.tap() }
+        }
         XCTAssertTrue(alert.waitForExistence(timeout: 5), "Rename… asked no name")
         let field = alert.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5), "the rename box has no field")

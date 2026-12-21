@@ -511,6 +511,8 @@ class MailTests: XCTestCase {
         var swipes = 0
         while !githubTab.isHittable && swipes < 4 { importantTab.swipeLeft(); swipes += 1 }
         githubTab.tap()
+        // (a tap on a chip in the scrolling row is lost now and then on the slow Mac simulator: once more if the list didn't change)
+        if !element("mail-row-t6").waitForExistence(timeout: 6) { githubTab.tap() }
         XCTAssertTrue(element("mail-row-t6").waitForExistence(timeout: 10), "GitHub doesn't list the CI notice")
         XCTAssertFalse(element("mail-row-t1").exists, "GitHub lists the meeting mail")
         sleep(1)

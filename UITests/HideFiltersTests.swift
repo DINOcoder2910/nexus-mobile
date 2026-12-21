@@ -92,7 +92,9 @@ class HideFiltersTests: XCTestCase {
             tabs.tap()
             sleep(1)
             shot("hide-tabs-menu-\(mode)")
-            let back = el("lens-shown-done")
+            // (a menu's rows often lose the ids given in SwiftUI: fall back to the row's label, as the PDF tests' menuItem does)
+            var back = el("lens-shown-done")
+            if !back.waitForExistence(timeout: 4) { back = app.buttons["Done"].firstMatch }
             XCTAssertTrue(back.waitForExistence(timeout: 4), "the tabs menu has no Done")
             back.tap()
             sleep(1)
