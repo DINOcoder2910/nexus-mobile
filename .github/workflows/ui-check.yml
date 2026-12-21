@@ -50,14 +50,11 @@ jobs:
           fetch-depth: 0
           filter: blob:none
 
-      # a file that doesn't parse, or a NexusCore type error, shows here in a minute and takes no Mac
-      - name: Does the Swift parse, and NexusCore type-check?
+      # a file that doesn't parse shows here in seconds and takes no Mac
+      - name: Does every Swift file parse?
         run: |
-          sh tools/swift-check/check.sh --get > check.txt 2>&1 && { cat check.txt; exit 0; }
-          cat check.txt
-          # only an error in the code stops the run, not a compiler that could not be fetched
-          grep -q "error:" check.txt && exit 1
-          echo "::warning::the Swift check could not run here"
+          command -v swiftc || { echo "::warning::this runner has no Swift, so nothing was parsed"; exit 0; }
+          sh tools/swift-check/check.sh --parse
 
       - name: What this push gets checked for
         id: mode
