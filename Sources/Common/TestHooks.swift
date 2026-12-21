@@ -470,7 +470,13 @@ enum TestHooks {
     /// (at 16:00), so the Planner, the Calendar and the task rows show each once (UITests/FourViewsTests, Dec 20 2026).
     static func fourViews(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
-        for id in ["smp8", "smp4"] {
+        // planned today too, whatever day the sample was made on (the simulator keeps it; a run across 4 am made it "yesterday's")
+        let plans: [(String, String?)] = [("smp8", nil), ("smp4", "16:00")]
+        for (id, time) in plans {
+            if let t = store.task(id), !t.plannedDays.contains(store.today) {
+                _ = try? TaskEditor(root: store.folder).plan(t, on: store.today, time: time, in: store.snapshot)
+                store.reload()
+            }
             if let t = store.task(id), t.due != store.today {
                 _ = try? TaskEditor(root: store.folder).setDue(t, store.today, in: store.snapshot)
                 store.reload()
