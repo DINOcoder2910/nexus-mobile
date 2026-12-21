@@ -122,6 +122,9 @@ class TimeTrackingTests: XCTestCase {
             sleep(1)
             shot("time-6-session")
             if app.buttons["Cancel"].firstMatch.exists { app.buttons["Cancel"].firstMatch.tap(); sleep(1) }
+            // the first "Q1–5" can be the running timer's card, which opens the task over the page instead: close it
+            let panel = app.descendants(matching: .any)["panel-title"].firstMatch
+            if panel.exists, app.buttons["Done"].firstMatch.exists { app.buttons["Done"].firstMatch.tap(); sleep(1) }
         }
 
         // Resume on a session of the day: the Redox worksheet (stopped when Q1–5 started) is timed again, a new session on it;
