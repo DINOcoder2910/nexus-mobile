@@ -37,7 +37,7 @@ jobs:
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     env:
-      NEXUS_CARGO_PROFILE: testfast
+      NEXUS_CARGO_PROFILE: testcloud
       CARGO_TERM_QUIET: "true"
     steps:
       - uses: actions/checkout@v4
@@ -59,8 +59,8 @@ jobs:
             ~/.npm
             ~/.cache/ms-playwright
             nexus/desktop/backend/target
-          key: laptop-cases-1-${{ hashFiles('nexus/desktop/backend/Cargo.lock', 'nexus/desktop/package-lock.json', 'nexus/package-lock.json') }}
-          restore-keys: laptop-cases-1-
+          key: laptop-cases-2-${{ hashFiles('nexus/desktop/backend/Cargo.lock', 'nexus/desktop/package-lock.json', 'nexus/package-lock.json') }}
+          restore-keys: laptop-cases-2-
       - name: Packages and browser
         working-directory: nexus
         run: |
@@ -77,9 +77,9 @@ jobs:
         if: matrix.shard == 1 && steps.cache.outputs.cache-hit != 'true'
         working-directory: nexus/desktop/backend/target
         run: |
-          rm -rf testfast/incremental testfast/examples
-          find testfast -maxdepth 1 -type f -delete
-          find testfast -iname '*nexus*' -prune -exec rm -rf {} +
+          rm -rf testcloud/incremental testcloud/examples
+          find testcloud -maxdepth 1 -type f -delete
+          find testcloud -iname '*nexus*' -prune -exec rm -rf {} +
           test -z "$(find . -iname '*nexus*' -print -quit)"
           test -z "$(grep -rlaE 'nexus[-_](core|desktop|hub)' . | head -1)"
       - uses: actions/cache/save@v4
@@ -91,4 +91,4 @@ jobs:
             ~/.npm
             ~/.cache/ms-playwright
             nexus/desktop/backend/target
-          key: laptop-cases-1-${{ hashFiles('nexus/desktop/backend/Cargo.lock', 'nexus/desktop/package-lock.json', 'nexus/package-lock.json') }}
+          key: laptop-cases-2-${{ hashFiles('nexus/desktop/backend/Cargo.lock', 'nexus/desktop/package-lock.json', 'nexus/package-lock.json') }}
