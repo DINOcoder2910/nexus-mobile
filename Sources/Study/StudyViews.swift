@@ -148,11 +148,12 @@ extension View {
     /// Reads the decks again when they change on disk (sync, the Files app), every few seconds while the screen is open.
     func studyRefresh(_ store: NexusStore) -> some View {
         task(id: store.snapshot.loadedAt) {
-            StudyLibrary.shared.refreshIfChanged(store)
+            // (the decks are looked at off the main thread: every 3 s on the main thread was a stall each time on a big folder)
+            await StudyLibrary.shared.refreshSoon(store)
             EnglishLibrary.shared.refreshIfChanged(store)
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(3))
-                StudyLibrary.shared.refreshIfChanged(store)
+                await StudyLibrary.shared.refreshSoon(store)
                 EnglishLibrary.shared.refreshIfChanged(store)
             }
         }

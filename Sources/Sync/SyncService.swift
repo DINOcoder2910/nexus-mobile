@@ -266,7 +266,7 @@ final class SyncService {
             UserDefaults.standard.set(lastSynced, forKey: Keys.last)
             if !r.pulled.isEmpty {
                 store?.reload()
-                NotificationCenter.default.post(name: NexusStore.readAgain, object: store)
+                NotificationCenter.default.post(name: NexusStore.readAgain, object: store, userInfo: ["touched": r.pulled])
             }
         }
     }
@@ -350,7 +350,9 @@ final class SyncService {
                 UserDefaults.standard.set(now, forKey: Keys.last)
                 if !r.pulled.isEmpty {
                     store?.reload()
-                    NotificationCenter.default.post(name: NexusStore.readAgain, object: store) // the windows read it too
+                    // the windows read it too; the paths go with it, so the shared backend takes in those files only instead of walking the
+                    // whole folder again at its next call (3-4 s on the main thread in his iPhone's freeze reports, Dec 18 2026)
+                    NotificationCenter.default.post(name: NexusStore.readAgain, object: store, userInfo: ["touched": r.pulled])
                     NotificationCenter.default.post(name: LivePresence.pulled, object: r.pulled) // an open board reads them now
                 }
                 droppedIn(r.dropped)

@@ -30,6 +30,7 @@ final class ReminderCenter {
     @ObservationIgnored private let delegate = NoticeDelegate()
     /// the notices this center schedules (their ids start so): the only ones it removes
     nonisolated static let prefixes = ["dl:", "pl:", "ev:", "rm:"]
+    nonisolated private static let tellLock = NSLock()
     static let category = "nexus.task"
     /// keys of digests that came on this device, with the day they came (kept 21 days, as the laptop's notified.json)
     @ObservationIgnored private var shown: [String: String] = (UserDefaults.standard.dictionary(forKey: "reminders.shown") as? [String: String]) ?? [:]
@@ -78,7 +79,10 @@ final class ReminderCenter {
         }
     }
 
-    /// Works the notices out again and gives iOS the new list (only when it changed).
+    /// Works the notices out again and gives iOS the new list (only when it changed). The working out (the rules over every task, the
+    /// focus modes and Claude's notices through the shared backend, which may read the whole folder first) runs off the main thread:
+    /// there it stopped the app for 2-5 s at a time at launch, on coming back and after each sync (his iPad's and iPhone's freeze
+    /// reports, Dec 17-18 2026). The newest ask wins; `settled()` waits for it (the background refresh, before iOS suspends the app).
     func reschedule() {
         guard let store else { return }
         let center = UNUserNotificationCenter.current()
@@ -98,16 +102,37 @@ final class ReminderCenter {
         let cutoff = Days.add(today, -21)
         shown = shown.filter { $0.value >= cutoff }
         UserDefaults.standard.set(shown, forKey: "reminders.shown")
-        var list: [Reminder] = Reminders.plan(store.snapshot, today: today, nowMinute: nowMinute, events: events(from: today), settings: settings,
-                                  told: Set(shown.keys), dayStartHour: Days.dayStartHour)
+        let snapshot = store.snapshot, folder = store.folder, rules = settings, told = Set(shown.keys), dayStart = Days.dayStartHour
+        let evs = events(from: today)
         // this sideloaded install stops in a few days: 9:00 two days before and on the last morning (Sources/Common/ThisInstall.swift)
-        if let expiry = ThisInstall.expiry {
-            list += InstallExpiry.notices(expiry: expiry, now: now, device: Device.name, calendar: c)
+        let expiry = ThisInstall.expiry, device = Device.name
+        planRound += 1
+        let mine = planRound
+        working = Task {
+            let (list, held): ([Reminder], [String]) = await Task.detached(priority: .utility) { () -> ([Reminder], [String]) in
+                var made: [Reminder] = Reminders.plan(snapshot, today: today, nowMinute: nowMinute, events: evs, settings: rules,
+                                                      told: told, dayStartHour: dayStart)
+                if let expiry { made += InstallExpiry.notices(expiry: expiry, now: now, device: device, calendar: c) }
+                // a focus mode that will be on then and doesn't let it through: it still comes, quietly (no sound, no banner)
+                let quiet = ReminderCenter.holds(made, folder: folder, calendar: c)
+                ReminderCenter.tellClaude(folder: folder, now: now)
+                return (made, quiet)
+            }.value
+            guard mine == self.planRound else { return }
+            self.hand(list, held, calendar: c)
         }
-        // a focus mode that will be on then and doesn't let it through: it still comes, quietly (no sound, no banner)
-        let held = Self.holds(list, folder: store.folder, calendar: c)
+    }
+
+    @ObservationIgnored private var planRound = 0
+    @ObservationIgnored private var working: Task<Void, Never>?
+
+    /// The last `reschedule()` has handed its notices to iOS.
+    func settled() async { await working?.value }
+
+    /// The notices worked out, to iOS (only when they changed since the last time).
+    private func hand(_ list: [Reminder], _ held: [String], calendar c: Calendar) {
+        let center = UNUserNotificationCenter.current()
         let key = list.map { "\($0.id)|\($0.day)|\($0.minute)|\($0.title)|\($0.body)" }.joined(separator: "\n") + "|" + held.joined(separator: ",")
-        tellClaude(store, now: now)
         guard key != lastKey else { return }
         lastKey = key
         Self.removeOurs(center, keep: Set(list.map(\.id)))
@@ -140,7 +165,7 @@ final class ReminderCenter {
 
     /// For each notice, the focus mode that will hold it when it comes ("" when none does): the shared backend's `focusHolds`
     /// (focusmodes.rs). An older library without it holds nothing.
-    static func holds(_ list: [Reminder], folder: URL, calendar c: Calendar) -> [String] {
+    nonisolated static func holds(_ list: [Reminder], folder: URL, calendar c: Calendar) -> [String] {
         var items: [JSONValue] = []
         for r in list {
             var when = Days.date(r.day).map { c.dateComponents([.year, .month, .day], from: $0) } ?? DateComponents()
@@ -156,12 +181,14 @@ final class ReminderCenter {
     /// What Nexus's own Claude did on its own (claude/did, written on the G14) and its new sweep, told once on this device as they
     /// arrive by sync, as the laptop tells them (watch.rs `claude_did_notices`): one notice each, or one for three or more; a sweep's
     /// "Morning sweep: 2 things need you". The first time, what is already there counts as told. A tap opens Notifications.
-    func tellClaude(_ store: NexusStore, now: Date) {
+    /// (Off the main thread, one at a time: two at once would tell the same thing twice.)
+    nonisolated static func tellClaude(folder: URL, now: Date) {
+        tellLock.lock(); defer { tellLock.unlock() }
         let d = UserDefaults.standard
         var told = Set(d.stringArray(forKey: "reminders.claudeTold") ?? [])
         let first = d.object(forKey: "reminders.claudeTold") == nil
-        guard let did = try? SharedBackend.shared.call("claudeDid", [("days", .number(1))], folder: store.folder) else { return }
-        let sweep = try? SharedBackend.shared.call("claudeSweep", [], folder: store.folder)
+        guard let did = try? SharedBackend.shared.call("claudeDid", [("days", .number(1))], folder: folder) else { return }
+        let sweep = try? SharedBackend.shared.call("claudeSweep", [], folder: folder)
         let since: Double = (now.timeIntervalSince1970 - 12 * 3600) * 1000
         var fresh: [JSONValue] = []
         for l in did["list"]?.array ?? [] {
@@ -199,7 +226,7 @@ final class ReminderCenter {
         guard !first, !out.isEmpty else { return }
         let at: Double = now.timeIntervalSince1970 * 1000
         let items: [JSONValue] = out.map { .object([("at", .number(at)), ("kind", .string($0.3)), ("who", .string(""))]) }
-        let held = (try? SharedBackend.shared.call("focusHolds", [("items", .array(items))], folder: store.folder))?["held"]?.array ?? []
+        let held = (try? SharedBackend.shared.call("focusHolds", [("items", .array(items))], folder: folder))?["held"]?.array ?? []
         let center = UNUserNotificationCenter.current()
         for (i, n) in out.enumerated() {
             let content = UNMutableNotificationContent()

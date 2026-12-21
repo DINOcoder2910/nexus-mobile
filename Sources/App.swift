@@ -70,6 +70,8 @@ struct NexusMobileApp: App {
         await sync.backgroundCycle(AppServices.store)
         AppServices.store.reloadIfChanged()
         reminders.reschedule()
+        // (worked out off the main thread now: wait for it before iOS puts the app away again)
+        await reminders.settled()
         // a Live Activity already on the Lock Screen takes a timer started on the laptop now (iOS lets it be updated, not started, from here)
         LiveActivities.shared.apply()
     }

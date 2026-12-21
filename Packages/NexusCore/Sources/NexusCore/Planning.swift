@@ -10,8 +10,21 @@ public struct Planning {
 
     public init(_ s: Snapshot, today: String = Days.today(), dayStart: Int = Days.dayStartHour) { self.s = s; self.today = today; self.dayStart = dayStart }
 
-    /// Every task that counts (not done, not Someday, not in a parked workstream), in file order.
-    public var open: [NexusTask] { s.order.compactMap { s.tasks[$0] }.filter { !$0.done && s.counts($0) } }
+    /// Every task that counts (not done, not Someday, not in a parked workstream), in file order. Worked out once for this Planning
+    /// (the snapshot never changes under it): Today, the Planner and the lenses each ask for it several times a redraw, a walk of every
+    /// task each time (his iPhone's freeze report, Dec 18 2026: `open` in TodayPlan.day for 3.9 s).
+    public var open: [NexusTask] {
+        memo.lock.lock(); defer { memo.lock.unlock() }
+        if let o = memo.open { return o }
+        let o = s.order.compactMap { s.tasks[$0] }.filter { !$0.done && s.counts($0) }
+        memo.open = o
+        return o
+    }
+    private let memo = Memo()
+    private final class Memo: @unchecked Sendable {
+        let lock = NSLock()
+        var open: [NexusTask]?
+    }
 
     func sorted(_ ts: [NexusTask]) -> [NexusTask] { ts.sorted { $0.order < $1.order } }
 
