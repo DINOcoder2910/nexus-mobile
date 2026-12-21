@@ -117,6 +117,8 @@ final class MailFake {
     private var nudges: [String: Double] = [:]
     struct Out { var id: String; var at: Double; var later: Bool; var args: JSONValue }
     private var outbox: [Out] = []
+    /// what the last rule run moved (mailRulesUndo puts it back)
+    private var ruled: [String] = []
 
     init() {
         let now = Date().timeIntervalSince1970 * 1000
@@ -350,6 +352,19 @@ final class MailFake {
             o.append(("messages", .array(msgs)))
             o.append(("link", .string("https://mail.google.com/mail/u/0/#all/" + t.id)))
             return .object(o)
+        // Mail's rules (nexus mailrules.rs): the Inbox's mail from that sender gets the label and leaves; Undo puts a run back
+        case "mailRulesRun":
+            let from = arg("from").lowercased()
+            var moved: [JSONValue] = []
+            for i in threads.indices where threads[i].labels.contains("INBOX") && threads[i].msgs.contains(where: { !$0.mine && (from.hasPrefix("@") ? $0.addr.lowercased().hasSuffix(from) : $0.addr.lowercased() == from) }) {
+                threads[i].labels.remove("INBOX"); threads[i].labels.insert("Label_9"); ruled.append(threads[i].id)
+                moved.append(.object([("id", .string(threads[i].id)), ("subject", .string(threads[i].subject))]))
+            }
+            return .object([("batch", .number(1)), ("n", .number(Double(moved.count))), ("items", .array(moved))])
+        case "mailRulesUndo":
+            for i in threads.indices where ruled.contains(threads[i].id) { threads[i].labels.insert("INBOX"); threads[i].labels.remove("Label_9") }
+            let n = ruled.count; ruled = []
+            return .object([("ok", .bool(true)), ("n", .number(Double(n)))])
         case "mailModify", "mailTrash", "mailUndo":
             guard let i = threads.firstIndex(where: { $0.id == arg("id") }) else { throw MailError(words: "That conversation is gone.") }
             let ids = { (k: String) in (a[k]?.array ?? []).compactMap(\.string).map { $0 == "flag" ? "Label_1" : $0 } }

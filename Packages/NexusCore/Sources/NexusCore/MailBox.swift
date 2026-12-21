@@ -695,3 +695,53 @@ public enum MailSearches {
     }
     public static func removing(_ list: [Saved], q: String) -> [Saved] { list.filter { $0.q != q } }
 }
+
+// MARK: - rules: Nexus's own filters
+
+/// Mail's rules: `mail/rules.yaml` in the data folder, the same file the laptop writes (nexus mailrules.rs), Nexus's own filters
+/// in place of Gmail's. The computers (the laptop, the G14) run them at every sync; the iPad adds one from a row's menu.
+public enum MailRules {
+    public static let file = "mail/rules.yaml"
+
+    public struct Rule: Equatable, Sendable {
+        public var from: String, subject: String, label: String, skipInbox: Bool, read: Bool
+        public init(from: String, subject: String = "", label: String = "", skipInbox: Bool = false, read: Bool = false) {
+            self.from = from.trimmingCharacters(in: .whitespaces).lowercased(); self.subject = subject; self.label = label; self.skipInbox = skipInbox; self.read = read
+        }
+        public var key: String { "\(from.lowercased())|\(subject.lowercased())" }
+        var does: Bool { !label.trimmingCharacters(in: .whitespaces).isEmpty || skipInbox || read }
+    }
+
+    public static func parse(_ text: String?) -> [Rule] {
+        guard let text, let any = try? Yams.load(yaml: text), let list = any as? [Any] else { return [] }
+        var out: [Rule] = []
+        for case let x as [String: Any] in list {
+            let s = { (k: String) in "\(x[k] ?? "")".trimmingCharacters(in: .whitespaces) }
+            let r = Rule(from: s("from"), subject: s("subject"), label: s("label"), skipInbox: x["skip_inbox"] as? Bool ?? false, read: x["mark_read"] as? Bool ?? false)
+            if r.from.isEmpty || !r.does || out.contains(where: { $0.key == r.key }) { continue }
+            out.append(r)
+        }
+        return out
+    }
+
+    public static func serialize(_ list: [Rule]) -> String {
+        var s = "# Mail › rules: what Nexus does with new mail, on every sync (Settings › Mail, or Mail's row menu \"Always move mail from …\").\n# from: an address or @domain; subject: words its subject has; label: a Gmail label it gets; skip_inbox: out of the Inbox; mark_read.\n"
+        if list.isEmpty { s += "[]\n" }
+        for r in list {
+            s += "- from: \(MailSearches.quote(r.from))\n"
+            if !r.subject.isEmpty { s += "  subject: \(MailSearches.quote(r.subject))\n" }
+            if !r.label.isEmpty { s += "  label: \(MailSearches.quote(r.label))\n" }
+            if r.skipInbox { s += "  skip_inbox: true\n" }
+            if r.read { s += "  mark_read: true\n" }
+        }
+        return s
+    }
+
+    /// added, or the one with the same key changed
+    public static func saving(_ list: [Rule], _ r: Rule) -> [Rule] {
+        var out = list
+        if let i = out.firstIndex(where: { $0.key == r.key }) { out[i] = r } else { out.append(r) }
+        return out
+    }
+    public static func removing(_ list: [Rule], key: String) -> [Rule] { list.filter { $0.key != key } }
+}
