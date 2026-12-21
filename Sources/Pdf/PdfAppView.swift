@@ -193,7 +193,7 @@ struct PdfTabView: View {
             }
         }
         .sheet(isPresented: Binding(get: { fieldsSheet && tab.form != nil }, set: { fieldsSheet = $0 })) {
-            if let draft = tab.form { PdfFieldsPanel(tab: tab, draft: draft).presentationDetents([.medium, .large]) }
+            if let draft = tab.form { PdfFieldsPanel(tab: tab, draft: draft, close: { fieldsSheet = false }).presentationDetents([.medium, .large]) }
         }
         .sheet(isPresented: Binding(get: { sideSheet && !wide && tab.form == nil }, set: { sideSheet = $0 })) {
             PdfSide(tab: tab, pane: $side).presentationDetents([.medium, .large])

@@ -549,23 +549,30 @@ struct PdfFormBar: View {
 struct PdfFieldsPanel: View {
     @Bindable var tab: PdfTab
     @Bindable var draft: PdfFormDraft
+    /// the iPhone's sheet: a Done that closes it (a tap behind a sheet, or a swipe that scrolls the settings, is no way out)
+    var close: (() -> Void)? = nil
 
     var body: some View {
-        // The picked field's settings are their own Form, not sections under the rows: a List whose sections grow
-        // while a row above changes (Sum of adds a switch per field and turns Read only on) crashed the app (PR 158 run 2).
-        if let f = draft.picked {
-            VStack(spacing: 0) {
+        // The picked field's settings are their own Form, not sections under the rows (PR 158 run 2).
+        VStack(spacing: 0) {
+            if draft.picked != nil || close != nil {
                 HStack {
-                    Button { draft.selected = nil } label: { Label("All fields", systemImage: "chevron.left") }
-                        .accessibilityIdentifier("pdf-fields-back")
+                    if draft.picked != nil {
+                        Button { draft.selected = nil } label: { Label("All fields", systemImage: "chevron.left") }
+                            .accessibilityIdentifier("pdf-fields-back")
+                    }
                     Spacer()
+                    if let close {
+                        Button("Done", action: close).fontWeight(.semibold).accessibilityIdentifier("pdf-fields-close")
+                    }
                 }
                 .font(.nx(.subheadline)).padding(.horizontal, 16).padding(.vertical, 8)
-                Form { PdfFieldProps(draft: draft, field: f) }
             }
-            .id(f.id)
-        } else {
-            rows
+            if let f = draft.picked {
+                Form { PdfFieldProps(draft: draft, field: f) }.id(f.id)
+            } else {
+                rows
+            }
         }
     }
 

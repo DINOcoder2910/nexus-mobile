@@ -116,8 +116,8 @@ class PdfFormsTests: XCTestCase {
             XCTAssertEqual(sw.value as? String, "1", "\(name) didn't switch on")
         }
         shot("pdf-form-props")
-        // the fields sheet closes from a tap on the page above it (a swipe inside it scrolls the settings instead, run 5)
-        if phone { app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap(); sleep(1) }
+        // the fields sheet's own Done (a tap above a sheet grown to full height lands in it: run 8 took the Total out)
+        if phone { el("pdf-fields-close").tap(); sleep(1) }
         // on the iPhone the first Done may only close the fields sheet (a tap behind a sheet closes it): press until it's done
         for _ in 0..<3 where el("pdf-find-fields").exists { el("pdf-form-done").tap(); sleep(3) }
         XCTAssertTrue(el("pdf-find-fields").waitForNonExistence(timeout: 12), "Prepare form stayed open after Done")
