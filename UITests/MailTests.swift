@@ -17,8 +17,9 @@ class MailTests: XCTestCase {
         XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
     }
 
-    func launch(_ extra: [String] = []) {
-        app.launchArguments = ["-NexusTestMail"] + extra
+    /// `tab`: the Inbox tab Mail opens on (the older cases look at the whole Inbox: All; Mail's own default is Important)
+    func launch(_ extra: [String] = [], tab: String = "all") {
+        app.launchArguments = ["-NexusTestMail", "-nexus-mail-tab-2", tab] + extra
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.waitForExistence(timeout: 5) { sample.tap() }
@@ -490,6 +491,30 @@ class MailTests: XCTestCase {
         }
         sleep(1)
         shot("mail-5-dark")
+    }
+
+    /// Dec 21 2026 (his "nothing is showing me important mails"): the Inbox opens on Important, the first tab; the GitHub CI notice and
+    /// the newsletter sit in their own tabs, out of it
+    func testMailImportantFirst() {
+        launch(tab: "important")
+        openMail()
+        let importantTab = element("mail-tab-important")
+        XCTAssertTrue(importantTab.waitForExistence(timeout: 20), "no Important tab")
+        XCTAssertTrue(element("mail-row-t1").waitForExistence(timeout: 10), "the meeting mail isn't in Important")
+        XCTAssertTrue(element("mail-row-t3").exists, "the class mail isn't in Important")
+        XCTAssertFalse(element("mail-row-t6").exists, "the GitHub notice shows in Important")
+        XCTAssertFalse(element("mail-row-t2").exists, "the newsletter shows in Important")
+        XCTAssertLessThan(importantTab.frame.minX, element("mail-tab-all").frame.minX, "Important isn't before All")
+        sleep(1)
+        shot("mail-6-important")
+        let githubTab = element("mail-tab-github")
+        var swipes = 0
+        while !githubTab.isHittable && swipes < 4 { importantTab.swipeLeft(); swipes += 1 }
+        githubTab.tap()
+        XCTAssertTrue(element("mail-row-t6").waitForExistence(timeout: 10), "GitHub doesn't list the CI notice")
+        XCTAssertFalse(element("mail-row-t1").exists, "GitHub lists the meeting mail")
+        sleep(1)
+        shot("mail-7-github")
     }
 }
 

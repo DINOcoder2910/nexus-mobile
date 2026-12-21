@@ -25,6 +25,24 @@ final class MailBoxTests: XCTestCase {
         XCTAssertEqual(MailBox.size(2048), "2 KB")
     }
 
+    /// Dec 21 2026: the laptop's sorter tags each Inbox row (bucket, important); Important is the first tab, an older G14 shows none
+    func testInboxTabsImportantFirst() throws {
+        let list = try JSONValue.parse("""
+        {"items":[{"id":"g","subject":"Run failed","from":"DINOcoder2910","addr":"notifications@github.com","snippet":"","at":3,"unread":true,"starred":false,"labels":["INBOX"],"count":1,"draft":null,"bucket":"github","important":false},
+        {"id":"p","subject":"Lab partners?","from":"Ana","addr":"ana@example.com","snippet":"","at":2,"unread":true,"starred":false,"labels":["INBOX"],"count":1,"draft":null,"bucket":"people","important":true},
+        {"id":"n","subject":"A=2, B=4","from":"Brilliant","addr":"news@brilliant.org","snippet":"","at":1,"unread":false,"starred":true,"labels":["INBOX"],"count":1,"draft":null,"bucket":"newsletters","important":true}],"next":"pg2","view":"inbox"}
+        """)
+        let rows = MailBox.rows(list)
+        XCTAssertEqual(MailBox.tabs.first?.id, "important")
+        XCTAssertTrue(MailBox.sorted(rows))
+        XCTAssertEqual(rows.filter { MailBox.inTab($0, "important") }.map(\.id), ["p", "n"], "people's mail and what he starred")
+        XCTAssertEqual(rows.filter { MailBox.inTab($0, "github") }.map(\.id), ["g"])
+        XCTAssertEqual(rows.filter { MailBox.inTab($0, "all") }.count, 3)
+        XCTAssertEqual(MailBox.next(list), "pg2")
+        let old = MailBox.rows(try JSONValue.parse(#"{"items":[{"id":"x","subject":"s","from":"f","snippet":"","at":1,"unread":false,"starred":false,"labels":[],"count":1,"draft":null}],"next":null}"#))
+        XCTAssertFalse(MailBox.sorted(old), "no buckets: no tabs")
+    }
+
     func testReplyToAllLeavesMeOutAndQuotesANameWithBrackets() throws {
         let m = MailBox.Message(id: "m1", from: "Syanne (Viral Doshi's office)", fromAddr: "office@doshi.example", mine: false,
                                 to: "Ali <ali@example.com>", cc: "Umaima <umaima@example.com>, Me <me@example.com>", replyTo: "",
