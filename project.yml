@@ -37,6 +37,9 @@ targets:
       # the laptop's study tools (tools/study-tools/copy.mjs): the VSEPR chart, Enthalpies, Molecules, until the laptop sends its own
       - path: Resources/Tools
         type: folder
+      # what his own tools run in (tools/mytools/build.mjs): the laptop's frames, runtime and the Nexus css a tool uses
+      - path: Resources/MyTools
+        type: folder
       # the laptop's universities database (renderer/data/universities.json) for Applications > Research
       - path: Resources/Data/universities.json
       # the kit's type (Sources/Kit/KitFonts.swift): static cuts of Onest and Gabarito (OFL), registered at launch

@@ -2163,6 +2163,17 @@
     "goAnywhere": true
    },
    {
+    "id": "screen/mytools",
+    "label": "Mytools",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "files": [
+     "Sources/MyTools/MyToolsView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
     "id": "screen/learn",
     "label": "A class › Learn",
     "group": "Opened from a page",
@@ -7429,6 +7440,17 @@
     ],
     "files": [
      "Sources/Study/LibraryView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/mytools",
+    "label": "Mytools",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "files": [
+     "Sources/MyTools/MyToolsView.swift"
     ],
     "goAnywhere": true
    },
