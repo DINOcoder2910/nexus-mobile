@@ -94,26 +94,32 @@ extension PdfTab {
         let first = editInfo.isEmpty && busy == nil && notice == nil
         if first { busy = "Reading the page…" }
         defer { if first, busy == "Reading the page…" { busy = nil } }
-        let lines: [String: Any]
+        // the lines as the viewer reads them (as the laptop takes pdf.js's): any PDF, whoever made it
+        let shown = Self.viewerLines(page)
+        // the editor's own reading of the page's drawing, where it can: the exact start, size and font, so words change in place
+        var drawn: [[String: Any]] = []
         do {
-            lines = try await PdfEngine.shared.call("lines", [b64, i], within: 25)
+            drawn = try await PdfEngine.shared.call("lines", [b64, i], within: 25)["list"] as? [[String: Any]] ?? []
         } catch {
-            editLoading.remove(i)
-            notice = "Couldn't read this page's words: \(error.localizedDescription)"
-            // not read again until the PDF changes (else every redraw would ask again)
-            if rev == revision { editInfo[i] = PdfEditPage(); editTick += 1 }
-            return true
+            if shown.isEmpty { notice = "Couldn't read this page's words: \(error.localizedDescription)" }
         }
-        if let list = lines["list"] as? [[String: Any]] {
-            for (k, l) in list.enumerated() {
-                let box = Self.engineRect(l["box"])
-                // the words as PDFKit reads them, from the middle of the line's height (so the lines above and below stay out)
-                let mid = box.insetBy(dx: 0.5, dy: box.height * 0.3)
-                let text = (page.selection(for: mid)?.string ?? "").replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)
-                out.lines.append(PdfEditLine(id: k, at: Self.engineNums(l["at"]), dir: Self.engineNums(l["dir"]), width: l["width"] as? Double ?? 0,
-                                             height: l["height"] as? Double ?? 12, size: l["size"] as? Double ?? 12, box: box,
-                                             family: PdfFontFamily(rawValue: l["family"] as? String ?? "") ?? .sans,
-                                             bold: l["bold"] as? Bool ?? false, italic: l["italic"] as? Bool ?? false, text: text))
+        var used = Set<Int>()
+        for (k, v) in shown.enumerated() {
+            let hit = drawn.indices.first { j in
+                !used.contains(j) && Self.engineRect(drawn[j]["box"]).insetBy(dx: -1, dy: -1).intersects(v.box)
+                    && abs(Self.engineRect(drawn[j]["box"]).midY - v.box.midY) < v.box.height * 0.5
+            }
+            if let j = hit {
+                used.insert(j)
+                let l = drawn[j]
+                out.lines.append(PdfEditLine(id: k, at: Self.engineNums(l["at"]), dir: Self.engineNums(l["dir"]), width: l["width"] as? Double ?? v.width,
+                                             height: l["height"] as? Double ?? v.height, size: l["size"] as? Double ?? v.size,
+                                             box: Self.engineRect(l["box"]).union(v.box),
+                                             family: PdfFontFamily(rawValue: l["family"] as? String ?? "") ?? v.family,
+                                             bold: l["bold"] as? Bool ?? v.bold, italic: l["italic"] as? Bool ?? v.italic, text: v.text))
+            } else {
+                out.lines.append(PdfEditLine(id: k, at: v.at, dir: v.dir, width: v.width, height: v.height, size: v.size, box: v.box,
+                                             family: v.family, bold: v.bold, italic: v.italic, text: v.text))
             }
         }
         if let r = try? await PdfEngine.shared.call("pictures", [b64, i]), let list = r["list"] as? [[String: Any]] {
@@ -125,6 +131,33 @@ extension PdfTab {
         editInfo[i] = out
         editTick += 1
         return true
+    }
+
+    /// page i's lines of words as PDFKit reads them: their words, box, a baseline start and the font's look
+    static func viewerLines(_ page: PDFPage) -> [PdfEditLine] {
+        guard let all = page.selection(for: page.bounds(for: .cropBox)) else { return [] }
+        var out: [PdfEditLine] = []
+        for sel in all.selectionsByLine() {
+            let text = (sel.string ?? "").replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)
+            let box = sel.bounds(for: page)
+            guard !text.isEmpty, box.width > 0.5, box.height > 0.5 else { continue }
+            var family = PdfFontFamily.sans
+            var bold = false, italic = false
+            var size = Double(box.height) / 1.2
+            if let a = sel.attributedString, a.length > 0, let f = a.attribute(.font, at: 0, effectiveRange: nil) as? UIFont {
+                let name = (f.familyName + " " + f.fontName).lowercased()
+                if name.contains("courier") || name.contains("mono") { family = .mono }
+                else if name.contains("times") || name.contains("georgia") || (name.contains("serif") && !name.contains("sans")) { family = .serif }
+                bold = f.fontDescriptor.symbolicTraits.contains(.traitBold) || name.contains("bold")
+                italic = f.fontDescriptor.symbolicTraits.contains(.traitItalic) || name.contains("italic") || name.contains("oblique")
+                if f.pointSize > 1 { size = Double(f.pointSize) }
+            }
+            // the baseline sits about a fifth of the line's height above its bottom
+            let base = Double(box.minY) + max(0, Double(box.height) - size) * 0.5 + size * 0.21
+            out.append(PdfEditLine(id: out.count, at: [Double(box.minX), base], dir: [1, 0], width: Double(box.width), height: size, size: size,
+                                   box: box, family: family, bold: bold, italic: italic, text: text))
+        }
+        return out
     }
 
     static func engineNums(_ v: Any?) -> [Double] {
@@ -170,8 +203,8 @@ extension PdfTab {
             guard let s = r["pdf"] as? String, let d = Data(base64Encoded: s) else { throw PdfEngine.Failure(message: "Nexus couldn't change those words.") }
             let lost = r["lost"] as? Int ?? 0
             let covered = r["covered"] as? Bool ?? false
-            return (d, (gone ? "Words taken out" : "Words changed") + (covered ? " (written over: they were inside a drawing)" : "")
-                    + (lost > 0 ? " · \(lost) letter\(lost == 1 ? "" : "s") the font hasn't became ?" : ""))
+            return (d, (gone ? "Words taken out" : "Words changed") + (covered ? " (written over the old ones)" : "")
+                    + (lost > 0 ? " · \(lost) letter\(lost == 1 ? "" : "s") the font doesn't have became ?" : ""))
         }
     }
 
