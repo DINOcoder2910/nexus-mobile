@@ -203,12 +203,15 @@ class ExtrasTests: XCTestCase {
         n = 0
         while !shown(queued) && n < 6 { app.swipeUp(velocity: .slow); n += 1 }
         XCTAssertTrue(queued.exists, "Shipping has no urgent branch in Waiting")
+        // a card that failed says how many times and how long it has been trying (the queue's count in g14.json)
+        XCTAssertTrue(queued.label.contains("failed 2 times") && queued.label.contains("trying for 1 d 3 h"), "the urgent one's tries: \(queued.label)")
         // (the lanes are a List row of their own: not in the tree until scrolled to, so this waits for the Waiting card above)
         let duoCard = app.descendants(matching: .any).matching(identifier: "shipline-chip").matching(NSPredicate(format: "label CONTAINS 'GitHub on project pages' AND label CONTAINS 'on the Duo'")).firstMatch
         XCTAssertTrue(duoCard.exists, "the Duo's branch is a card in Testing")
         // Didn't ship is the third lane: past the screen's edge on an iPhone, but in the tree (the lanes aren't lazy)
         let failed = app.descendants(matching: .any).matching(identifier: "shipline-chip").matching(NSPredicate(format: "label CONTAINS 'back with its thread to fix'")).firstMatch
         XCTAssertTrue(failed.exists, "no failed branch in Didn’t ship")
+        XCTAssertTrue(failed.label.contains("failed once") && failed.label.contains("trying for 2 d 5 h"), "the failed one's tries: \(failed.label)")
         shot("g14-queue-\(mode)")
     }
 }
