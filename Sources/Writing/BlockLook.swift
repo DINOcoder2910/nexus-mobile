@@ -30,6 +30,18 @@ struct BlockLook {
         lang = item.string("lang")
     }
 
+    /// A text box outside a board (RichTextField): the board's text styles at `size`, the app's ink, sans, no chemistry or review marks.
+    init(field size: CGFloat) {
+        self.size = size
+        color = BlockLook.ink
+        fill = nil
+        family = "sans"
+        styles = nil
+        chem = false
+        review = false
+        lang = nil
+    }
+
     // MARK: colours
 
     static let ink = hex("#1B1B1B")

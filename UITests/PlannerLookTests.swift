@@ -93,6 +93,18 @@ class PlannerLookTests: XCTestCase {
         XCTAssertTrue(el("review-sum").waitForExistence(timeout: 20), "the Weekly review didn't open")
         sleep(1)
         shot("planner-weekly-review")
+        // the note is the one text part (RichTextField): markdown typing becomes marks, saved a moment after typing stops
+        let note = app.webViews["review-note"].firstMatch
+        var swipes = 0
+        while !(note.waitForExistence(timeout: 2) && note.isHittable) && swipes < 6 { el("review-sum").swipeUp(velocity: .slow); swipes += 1 }
+        XCTAssertTrue(note.exists && note.isHittable, "the review's note isn't the rich text box")
+        note.tap()
+        sleep(1)
+        app.typeText("Physics went **well**\n[ ] redo the redox set")
+        XCTAssertTrue(note.staticTexts.matching(NSPredicate(format: "label CONTAINS 'well'")).firstMatch.waitForExistence(timeout: 5), "the typed words aren't in the note")
+        let state = el("review-note-state")
+        XCTAssertTrue(state.waitForExistence(timeout: 5), "no saving line under the note")
+        shot("planner-weekly-review-note")
         el("review-done-button").tap()
     }
 
