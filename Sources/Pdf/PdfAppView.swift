@@ -140,7 +140,9 @@ struct PdfTabView: View {
     @Bindable var tab: PdfTab
     @AppStorage("pdfFingerDraws") private var fingerDraws = false
     @AppStorage("pdfAuthor") private var author = ""
-    @AppStorage("pdfSide") private var sideOn = true
+    /// the side (Pages, Contents, Comments): beside the page on the iPad, open from the start; a sheet on the iPhone, opened by hand
+    /// (a sheet over every PDF opened is in the way, and the page behind it can't be used, CI Dec 21)
+    @AppStorage(Device.isPhone ? "pdfSidePhone" : "pdfSide") private var sideOn = !Device.isPhone
     @State private var side: PdfSide.Pane = .pages
     @State private var finding = false
     @State private var asked: PdfAsk?

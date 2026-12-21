@@ -64,7 +64,8 @@ class PdfAppTests: XCTestCase {
         let pane = app.segmentedControls["pdf-side-pane"]
         XCTAssertTrue(pane.waitForExistence(timeout: 8), "no side")
         pane.buttons["Comments"].tap()
-        let found = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
+        // a Comments row is a button: its words are its label, not static texts (ci-lessons "Text inside a Button")
+        let found = app.descendants(matching: .any).containing(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
         XCTAssertTrue(found.waitForExistence(timeout: 8), why)
     }
 
@@ -81,7 +82,7 @@ class PdfAppTests: XCTestCase {
 
         // the laptop's comment, with its reply, is Nexus's own here
         commentsHold("Check the units here", "the laptop's comment isn't in Comments")
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Fixed on the laptop")).firstMatch.exists, "its reply isn't shown")
+        XCTAssertTrue(app.descendants(matching: .any).containing(NSPredicate(format: "label CONTAINS %@", "Fixed on the laptop")).firstMatch.exists, "its reply isn't shown")
         shot("pdf-laptop-comment")
         closeSideOnPhone()
 
@@ -152,7 +153,7 @@ class PdfAppTests: XCTestCase {
         recent.tap()
         waitForPdf()
         commentsHold("Show the working", "after Save and opening again, the comment isn't Nexus's any more")
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Signature")).firstMatch.exists, "the signature didn't come back as a mark")
+        XCTAssertTrue(app.descendants(matching: .any).containing(NSPredicate(format: "label CONTAINS %@", "Signature")).firstMatch.exists, "the signature didn't come back as a mark")
         shot("pdf-opened-again")
     }
 
@@ -166,7 +167,9 @@ class PdfAppTests: XCTestCase {
         sleep(1)
         shot("pdf-organize")
         el("pdf-organize-done").tap()
-
+        // a sheet asked for while Pages is still closing never shows: wait for it to be gone
+        XCTAssertTrue(el("pdf-organize-done").waitForNonExistence(timeout: 6), "Pages didn't close")
+        sleep(1)
         el("pdf-print").tap()
         XCTAssertTrue(el("pdf-print-count").waitForExistence(timeout: 6), "Print or save didn't open")
         shot("pdf-print")
