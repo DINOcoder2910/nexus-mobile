@@ -276,6 +276,22 @@ public enum Workshop {
         return out
     }
 
+    /// A file added beside one of the same name becomes its next version ("Arm.3mf", then "Arm_v2.3mf"), so nothing is written over and
+    /// the backend takes the newest.
+    public static func freeName(_ name: String, taken: (String) -> Bool) -> String {
+        guard taken(name) else { return name }
+        let low = name.lowercased()
+        let ext = low.hasSuffix(".gcode.3mf") ? String(name.suffix(10)) : (name as NSString).pathExtension.isEmpty ? "" : "." + (name as NSString).pathExtension
+        var stem = String(name.dropLast(ext.count))
+        var n = 2
+        if let r = stem.range(of: #"_v\d{1,3}$"#, options: .regularExpression) {
+            n = (Int(stem[r].dropFirst(2)) ?? 1) + 1
+            stem = String(stem[..<r.lowerBound])
+        }
+        while taken("\(stem)_v\(n)\(ext)") { n += 1 }
+        return "\(stem)_v\(n)\(ext)"
+    }
+
     // MARK: words
 
     public static func plural(_ n: Int, _ one: String) -> String { "\(n) \(n == 1 ? one : one + "s")" }
@@ -288,6 +304,7 @@ public enum Workshop {
         f.numberStyle = .currency
         f.locale = Locale(identifier: currency == "INR" ? "en_IN" : "en_US")
         f.currencyCode = currency
+        if currency == "INR" { f.secondaryGroupingSize = 2 } // lakhs, said outright: not every system's en_IN has them
         let cents = n != n.rounded() && n < 1000
         f.minimumFractionDigits = 0
         f.maximumFractionDigits = cents ? 2 : 0

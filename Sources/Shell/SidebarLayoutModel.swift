@@ -148,7 +148,7 @@ enum PinTarget {
         case .place(let id):
             let map: [String: Screen] = ["home": .home, "today": .today, "planner": .planner, "tasks": .tasks, "calendar": .calendar,
                                          "applications": .applications, "inbox": .inbox, "recordings": .recordings, "drop": .drop, "mail": .mail,
-                                         "ideas": .ideas, "time": .time, "settings": .settings, "habits": .habits, "printer": .printer, "history": .history, "actions": .history, "money": .money]
+                                         "ideas": .ideas, "time": .time, "settings": .settings, "habits": .habits, "printer": .printer, "workshop": .workshop(""), "history": .history, "actions": .history, "money": .money]
             guard let s = map[id] else { return nil }
             self = .screen(s, tab: nil)
         case .subject(let id, let view, let at):
@@ -162,6 +162,7 @@ enum PinTarget {
         case .screen(let s):
             guard s == "guide" else { return nil }
             self = .screen(.guide, tab: nil)
+        case .workshop(let id): self = id.isEmpty ? .screen(.workshop(""), tab: nil) : .onTop(.workshop(id))
         }
     }
 }

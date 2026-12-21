@@ -36,6 +36,7 @@ extension Screen {
         case "exams": return .exams
         case "habits": return .habits
         case "printer": return .printer
+        case "workshop": return .workshop("")
         case "second": return .second
         case "subject": return aClass.map { .subject($0) }
         case "project": return aProject.map { .subject($0) }

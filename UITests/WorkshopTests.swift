@@ -1,0 +1,138 @@
+// covers: Sources/Workshop/*.swift, Sources/Common/ModelView.swift, NC/Workshop.swift, Sources/Screens/ProjectPart.swift
+import XCTest
+
+/// The Workshop on the iPad: the front's card, a build's 3D model with its parts in Where it stands, a part marked ready, a step opened,
+/// the print files and the log. `-NexusTestWorkshop` writes a made-up build ("Desk crank"). Screenshots are "workshop-…" (iPad) and
+/// "phone-workshop-…" (iPhone, WorkshopPhoneTests).
+class WorkshopTests: XCTestCase {
+    let app = XCUIApplication()
+    var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+    class var forPhone: Bool { false }
+
+    override func setUpWithError() throws {
+        try XCTSkipIf(phone != Self.forPhone, Self.forPhone ? "iPhone only" : "iPad only")
+        continueAfterFailure = true
+        XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
+        app.launchArguments = ["-NexusTestWorkshop"]
+        app.launch()
+        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        if ask.waitForExistence(timeout: 3) { ask.buttons.element(boundBy: 0).tap() }
+    }
+
+    func shot(_ name: String) {
+        let full = (phone ? "phone-workshop-" : "workshop-") + name
+        print("UISTEP \(Date().timeIntervalSince1970) \(full)")
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.name = full
+        a.lifetime = .keepAlways
+        add(a)
+    }
+
+    func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+
+    /// taps a control once it is there and stopped moving
+    func press(_ id: String, _ what: String) {
+        let e = el(id)
+        XCTAssertTrue(e.waitForExistence(timeout: 12), "no \(what)")
+        for _ in 0..<10 where !e.isHittable { usleep(300_000) }
+        e.tap()
+    }
+
+    /// Go anywhere, as PrinterTests does: the iPhone's Find on Go, the iPad's button over the sidebar
+    func openWorkshop() {
+        if phone {
+            let tab = app.tabBars.buttons["Go"].firstMatch
+            XCTAssertTrue(tab.waitForExistence(timeout: 30), "no Go tab")
+            tab.tap(); usleep(400_000); tab.tap()
+            press("launch-search", "Find on Go")
+        } else {
+            let b = app.buttons["go-anywhere"].firstMatch
+            XCTAssertTrue(b.waitForExistence(timeout: 30), "no Go anywhere button over the sidebar")
+            b.tap()
+        }
+        let field = app.textFields["go-field"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "the box didn't open")
+        field.tap()
+        field.typeText("workshop")
+        press("go-p-workshop", "Workshop in the box")
+        XCTAssertTrue(el("workshop-lede").waitForExistence(timeout: 20), "the Workshop's front")
+    }
+
+    func card() -> XCUIElement { app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'workshop-card-'")).firstMatch }
+
+    func testABuildItsPartsAndSteps() {
+        openWorkshop()
+        XCTAssertTrue(card().waitForExistence(timeout: 10), "the build's card")
+        XCTAssertTrue(card().label.contains("1 of 5 parts ready"), "how far it is: \(card().label)")
+        card().tap()
+        XCTAssertTrue(el("model-stage").waitForExistence(timeout: 30), "the 3D model")
+        XCTAssertTrue(el("build-sum").waitForExistence(timeout: 10), "what is still needed")
+        XCTAssertFalse(el("problem").exists, "a problem is shown: \(el("problem").label)")
+        sleep(2)
+        shot("build")
+
+        // where it stands: the model in the colours of what is ready
+        press("build-stands", "Where it stands")
+        XCTAssertTrue(el("build-legend").waitForExistence(timeout: 5), "what the colours mean")
+        sleep(1)
+        shot("stands")
+        press("build-stands", "Where it stands")
+
+        // a part picked in the list: its card, its newest file, one more ready
+        press("part-row-Wheel", "the wheel's row")
+        XCTAssertTrue(el("part-card").waitForExistence(timeout: 5), "the picked part's card")
+        XCTAssertEqual(app.buttons["part-file"].firstMatch.label, "Wheel_v2.stl", "the newest version is the one to print")
+        sleep(1)
+        shot("part")
+        press("part-more", "One more ready")
+        let ready = app.staticTexts["part-ready"].firstMatch
+        let now = NSPredicate(format: "label == '1 of 1'")
+        XCTAssertEqual(XCTWaiter.wait(for: [expectation(for: now, evaluatedWith: ready)], timeout: 15), .completed, "the wheel is ready: \(ready.label)")
+        XCTAssertTrue(el("toast-undo-action").waitForExistence(timeout: 5), "the change can be undone")
+        press("part-close", "the card's close")
+
+        // the steps: one opened shows what to do and only its parts
+        app.buttons["Steps"].firstMatch.tap()
+        press("step-row-s2", "the second step")
+        XCTAssertTrue(app.staticTexts["The flat side faces out. It should spin freely before you go on."].firstMatch.waitForExistence(timeout: 5), "what the step says")
+        sleep(1)
+        shot("step")
+
+        app.buttons["Print files"].firstMatch.tap()
+        XCTAssertTrue(el("print-row-Crank").waitForExistence(timeout: 5), "the crank arm's print file")
+        shot("prints")
+
+        app.buttons["Log"].firstMatch.tap()
+        XCTAssertTrue(el("build-log-box").waitForExistence(timeout: 5), "a line to log")
+
+        // back on the front the build has its picture
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(card().waitForExistence(timeout: 10), "back on the front")
+        XCTAssertTrue(card().label.contains("2 of 5 parts ready"), "the front counts the wheel: \(card().label)")
+        sleep(1)
+        shot("front")
+    }
+
+    /// the model taken apart, moved by its joint, and a part tapped off the list added to it
+    func testTheModelMovesAndAPartIsAdded() {
+        openWorkshop()
+        XCTAssertTrue(card().waitForExistence(timeout: 10), "the build's card")
+        card().tap()
+        XCTAssertTrue(el("model-stage").waitForExistence(timeout: 30), "the 3D model")
+        press("build-move", "Move it")
+        let handle = app.sliders["build-joint-Handle"].firstMatch
+        XCTAssertTrue(handle.waitForExistence(timeout: 5), "the crank's slider: its joints file wasn't read")
+        handle.adjust(toNormalizedSliderPosition: 0.3)
+        app.sliders["build-apart"].firstMatch.adjust(toNormalizedSliderPosition: 0.6)
+        sleep(1)
+        shot("moved")
+        press("build-add-part", "Add a part")
+        let name = app.textFields["part-f-name"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5), "the part's form")
+        name.tap()
+        name.typeText("Rubber feet")
+        shot("form")
+        app.buttons["part-save"].firstMatch.tap()
+        XCTAssertTrue(el("toast-undo-action").waitForExistence(timeout: 15), "the part was added, with Undo")
+    }
+}
