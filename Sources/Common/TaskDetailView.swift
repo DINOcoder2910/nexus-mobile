@@ -23,6 +23,8 @@ struct TaskDetailView: View {
     @State private var sure = false
     @State private var pickDue = false
     @FocusState private var focus: Field?
+    /// typing in the note (the rich text box isn't a SwiftUI field, so it isn't in `focus`)
+    @State private var noteTyping = false
 
     private enum Field { case waiting, note }
     static let estimates = ["15m", "30m", "45m", "1h", "1h30m", "2h", "3h"]
@@ -49,7 +51,7 @@ struct TaskDetailView: View {
                     }
                     .onAppear { title = t.title; fill(t) }
                     .onChange(of: t.title) { _, new in if !titleFocused { title = new } }
-                    .onChange(of: store.snapshot.loadedAt) { _, _ in if focus == nil, let now = store.task(taskId) { fill(now) } }
+                    .onChange(of: store.snapshot.loadedAt) { _, _ in if focus == nil, !noteTyping, let now = store.task(taskId) { fill(now) } }
                     .onChange(of: focus) { old, _ in if let old, let now = store.task(taskId) { commit(old, now) } }
                     .onChange(of: titleFocused) { _, now in if !now, let cur = store.task(taskId) { commitTitle(cur) } }
             } else {
@@ -616,21 +618,15 @@ struct TaskDetailView: View {
             Text("Notes").font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink)
             // the task's notes board (TaskNotesBoard.swift), the same one the laptop's task panel shows; the text note beside it
             if editable || t.board != nil { TaskNotesBoardCard(task: t) }
-            TextEditor(text: $noteText)
-                .font(.nx(.body))
-                .scrollContentBackground(.hidden)
-                .frame(minHeight: 110)
-                .padding(10)
-                .background(Kit.rests, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(alignment: .topLeading) {
-                    if noteText.isEmpty {
-                        Text(t.board == nil ? "Anything worth remembering: links, what the teacher said, page numbers." : "A quick line: it goes onto the board when the laptop next opens this task.")
-                            .font(.nx(.body)).foregroundStyle(Kit.faint).padding(.horizontal, 15).padding(.vertical, 18).allowsHitTesting(false)
-                    }
-                }
-                .focused($focus, equals: .note)
-                .disabled(!editable)
-                .accessibilityIdentifier("panel-note")
+            // the one text part (RichTextField), as the laptop's task panel: saved when typing ends, as the other fields are
+            RichTextField(text: $noteText,
+                          placeholder: t.board == nil ? "Anything worth remembering: links, what the teacher said, page numbers." : "A quick line: it goes onto the board when the laptop next opens this task.",
+                          minHeight: 90, editable: editable, id: "panel-note") { on in
+                noteTyping = on
+                if !on, let now = store.task(taskId) { commit(.note, now) }
+            }
+            .padding(10)
+            .background(Kit.rests, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
     }
 

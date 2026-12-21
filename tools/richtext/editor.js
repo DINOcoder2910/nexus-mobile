@@ -275,6 +275,9 @@ window.rich = {
       attributes: { spellcheck: 'true', autocapitalize: 'sentences', autocorrect: 'on' },
     });
     if (o.lang) view.dom.lang = o.lang;
+    // typing starts and ends (a text box outside a board, RichTextField.swift, saves when it ends)
+    view.dom.addEventListener('focus', () => post({ t: 'focus', on: true }));
+    view.dom.addEventListener('blur', () => post({ t: 'focus', on: false }));
     const st = view.state;
     let sel = TextSelection.atEnd(st.doc);
     if (o.caret === 'start') sel = TextSelection.atStart(st.doc);

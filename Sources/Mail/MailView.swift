@@ -979,12 +979,9 @@ struct MailComposer: View {
                     }
                     if showCc || !draft.cc.isEmpty { field("Cc", $draft.cc, id: "mail-cc") }
                     field("Subject", $draft.subject, id: "mail-subject-field")
-                    TextEditor(text: $draft.body)
-                        .font(.nx(.body))
-                        .scrollContentBackground(.hidden)
-                        .frame(minHeight: 260)
+                    // the one text part (RichTextField): the board's typing, / menu and tables; it goes as plain text and, with marks, HTML
+                    RichTextField(text: $draft.body, placeholder: "Write your email", minHeight: 260, size: 17, id: "mail-body")
                         .padding(.top, 8)
-                        .accessibilityIdentifier("mail-body")
                     extras
                     if let e = error {
                         Text(e).font(.nx(.subheadline)).foregroundStyle(Theme.late).padding(.top, 8).accessibilityIdentifier("mail-send-error")
@@ -1155,7 +1152,7 @@ struct MailComposer: View {
         defer { busy = false }
         do {
             let thread = draft.threadId
-            var args = argsList(draft.args)
+            var args = withHtml(argsList(draft.args))
             if let t = at { args.append(("at", .number(t))) } else { args.append(("undo", .bool(true))) }
             let v = try await mail.call("mailSend", args)
             if let q = v["queued"]?.string {
@@ -1184,7 +1181,7 @@ struct MailComposer: View {
         busy = true
         defer { busy = false }
         do {
-            let v = try await mail.call("mailSaveDraft", argsList(draft.args))
+            let v = try await mail.call("mailSaveDraft", withHtml(argsList(draft.args)))
             if let d = v["draftId"]?.string { draft.draftId = d }
             mail.changed()
             store.toast = .init(message: "Saved in Drafts")
@@ -1194,4 +1191,10 @@ struct MailComposer: View {
     }
 
     private func argsList(_ v: JSONValue) -> [(String, JSONValue)] { v.object ?? [] }
+
+    /// The words as the mail's HTML part beside the plain text (the laptop's mailHtml): bold, lists and tables look as they did in the box.
+    private func withHtml(_ args: [(String, JSONValue)]) -> [(String, JSONValue)] {
+        let html = RichWords.shared.mailHtml(draft.body)
+        return html.isEmpty ? args : args.filter { $0.0 != "html" } + [("html", .string(html))]
+    }
 }

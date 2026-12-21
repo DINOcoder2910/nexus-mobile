@@ -101,9 +101,10 @@ class MailTests: XCTestCase {
         let cc = app.textFields["mail-cc"].firstMatch
         let ccValue = cc.value as? String ?? ""
         XCTAssertTrue(ccValue.contains("umaima@example.com") && !ccValue.contains("me@example.com"), "Cc isn't everyone but me: \(ccValue)")
-        let body = app.textViews["mail-body"].firstMatch
+        let body = app.webViews["mail-body"].firstMatch
+        XCTAssertTrue(body.waitForExistence(timeout: 10), "the compose box isn't the rich text box")
         body.tap()
-        body.typeText("We will be there at 5.")
+        app.typeText("We will be there at **5**.")
         shot("mail-3-reply-all")
         app.buttons["mail-send"].firstMatch.tap()
         var waits = 0
@@ -260,8 +261,9 @@ class MailTests: XCTestCase {
             to.tap(); to.typeText("ana@example.com")
             let subjectField = app.textFields["mail-subject-field"].firstMatch
             subjectField.tap(); subjectField.typeText(subject)
-            let body = app.textViews["mail-body"].firstMatch
-            body.tap(); body.typeText("See you at the lab.")
+            let body = app.webViews["mail-body"].firstMatch
+            XCTAssertTrue(body.waitForExistence(timeout: 10), "no compose box")
+            body.tap(); app.typeText("See you at the lab.")
         }
         write("Notes for Monday")
         app.buttons["mail-send-later"].firstMatch.tap()
@@ -329,15 +331,20 @@ class MailTests: XCTestCase {
         XCTAssertTrue((to.value as? String ?? "").contains("office@doshi.example"), "the pick isn't on the To line: \(to.value as? String ?? "")")
         let subject = app.textFields["mail-subject-field"].firstMatch
         subject.tap(); subject.typeText("Shortlist question")
-        let body = app.textViews["mail-body"].firstMatch
-        body.tap(); body.typeText("Is Friday still on?")
+        let body = app.webViews["mail-body"].firstMatch
+        XCTAssertTrue(body.waitForExistence(timeout: 10), "no compose box")
+        body.tap(); app.typeText("Is Friday still on?")
         XCTAssertTrue(element("mail-attach").exists, "no Attach")
         // a template from the laptop goes in at the top, with the first name
         element("mail-templates").tap()
         let tpl = button(startingWith: "Absent today")
         XCTAssertTrue(tpl.waitForExistence(timeout: 5), "no template in the menu")
         tpl.tap()
-        XCTAssertTrue((body.value as? String ?? "").hasPrefix("Dear Syanne,"), "the template isn't at the top: \(body.value as? String ?? "")")
+        let dear = body.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Dear Syanne,'")).firstMatch
+        XCTAssertTrue(dear.waitForExistence(timeout: 5), "the template isn't in the box")
+        let typed = body.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Is Friday still on?'")).firstMatch
+        XCTAssertTrue(typed.exists, "the typed words went")
+        XCTAssertLessThan(dear.frame.minY, typed.frame.minY, "the template isn't at the top")
         element("mail-remind").tap()
         let two = button(startingWith: "In 2 days")
         XCTAssertTrue(two.waitForExistence(timeout: 5), "no In 2 days in Remind me")

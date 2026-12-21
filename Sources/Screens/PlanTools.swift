@@ -274,10 +274,8 @@ struct WeeklyReviewSheet: View {
             }
         }
         section("Your note", "what went well, what to change, next week's focus") {
-            TextEditor(text: $note)
-                .frame(minHeight: 110)
-                .scrollContentBackground(.hidden)
-                .accessibilityIdentifier("review-note")
+            // the one text part (RichTextField), saved a moment after typing stops
+            RichTextField(text: $note, placeholder: "How the week went", minHeight: 110, id: "review-note")
                 .onChange(of: note) { _, _ in noteChanged() }
             Text(noteState).font(.nx(.caption)).foregroundStyle(Kit.faint).accessibilityIdentifier("review-note-state")
         }

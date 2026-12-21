@@ -100,6 +100,13 @@ public final class RichWords: @unchecked Sendable {
         return r["file"] as? String
     }
 
+    /// A mail's HTML part for the compose box's markdown (the laptop's mail/mailhtml.ts): bold, lists, tables, links and quotes as the box
+    /// showed them, Nexus's chips as their words. "" when the words are plain or the converters can't run (the mail goes as plain text).
+    public func mailHtml(_ md: String) -> String {
+        guard let r = call("mailHtml", [md]), r["ok"] as? Bool == true else { return "" }
+        return r["html"] as? String ?? ""
+    }
+
     /// Whether a copy's file ends with a checksum line that matches its words: Nexus wrote it (here or on the laptop), not a hand edit.
     public func isNexusCopy(_ file: String) -> Bool { (call("copy", [file])?["nexus"] as? Bool) ?? false }
 

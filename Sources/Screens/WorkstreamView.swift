@@ -346,9 +346,13 @@ struct NotesEditor: View {
 
     var body: some View {
         NavigationStack {
-            TextEditor(text: $text)
-                .font(.nx(.body))
-                .padding(.horizontal, 12)
+            // the one text part (RichTextField): the boards' typing, / menu and tables, as the laptop's notes box
+            ScrollView {
+                RichTextField(text: $text, placeholder: "Write here. Type / for headings, lists, tables and more.", minHeight: 480, size: 17, id: "notes-editor")
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 12)
+            }
+            .scrollDismissesKeyboard(.interactively)
                 .navigationTitle(title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {

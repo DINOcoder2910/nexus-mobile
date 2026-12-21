@@ -27,6 +27,11 @@ const nexusPlugin = {
   name: 'nexus',
   setup(b) {
     b.onResolve({ filter: /^nexus\// }, (a) => ({ path: path.join(src, a.path.slice(6)) }));
+    // nexusdesk/... is the laptop's new app (desktop/src): the compose box's mail HTML (mail/mailhtml.ts), the same code on both
+    b.onResolve({ filter: /^nexusdesk\// }, (a) => ({ path: path.join(nexus, 'desktop', 'src', a.path.slice(10)) }));
+    // DOMPurify needs a page (JavaScriptCore has none): the mail's HTML is his own words, so a small cleaner stands in (purify.js)
+    b.onResolve({ filter: /^dompurify$/ }, () => ({ path: path.join(here, 'purify.js') }));
+    b.onResolve({ filter: /^marked$/ }, () => ({ path: req.resolve('marked') }));
   },
 };
 const bundle = async (entry, fmt) => (await build({ entryPoints: [path.join(here, entry)], bundle: true, format: fmt, minify: true, write: false, plugins: [nexusPlugin], nodePaths: [path.join(nexus, 'node_modules')], platform: 'browser', loader: { '.css': 'empty' }, target: 'safari17', legalComments: 'none', charset: 'utf8' })).outputFiles[0].text;
