@@ -75,6 +75,15 @@ class FourViewsTests: XCTestCase {
 
     func has(_ row: XCUIElement, _ id: String) -> Bool { row.descendants(matching: .any).matching(identifier: id).count > 0 }
 
+    /// the iPhone's look menu over the tasks: Cards or List, and how they are grouped
+    func look(_ name: String) {
+        el("tasks-look").tap()
+        let pick = app.buttons[name].firstMatch
+        XCTAssertTrue(pick.waitForExistence(timeout: 5), "no \(name) in the look menu")
+        pick.tap()
+        sleep(1)
+    }
+
     func run(dark: Bool) {
         let mode = dark ? "dark" : "light"
         launch(dark: dark)
@@ -83,12 +92,17 @@ class FourViewsTests: XCTestCase {
         // a heading. Q6–10 (tomorrow) is a step, so Tomorrow may be empty: it isn't asked for.
         go("Tasks")
         XCTAssertTrue(el("tasks").waitForExistence(timeout: 15), "the Tasks screen isn't up")
-        let byDay = el("group-when")
-        XCTAssertTrue(byDay.waitForExistence(timeout: 5), "no By day switch")
-        byDay.tap()
-        let list = el("view-list")
-        if list.exists && list.isHittable { list.tap() }
-        sleep(1)
+        if phone {
+            look("By day")
+            look("List")
+        } else {
+            let byDay = el("group-when")
+            XCTAssertTrue(byDay.waitForExistence(timeout: 5), "no By day switch")
+            byDay.tap()
+            let list = el("view-list")
+            if list.exists && list.isHittable { list.tap() }
+            sleep(1)
+        }
         let today = el("when-today")
         XCTAssertTrue(today.waitForExistence(timeout: 5), "no Today section (the Redox worksheet is planned today)")
         if el("when-late").exists && today.exists {
@@ -113,13 +127,18 @@ class FourViewsTests: XCTestCase {
             sleep(1)
         }
         // back to In order and Cards, as the other classes find it
-        let inOrder = app.buttons["In order"].firstMatch
+        let inOrder = phone ? el("tasks-look") : app.buttons["In order"].firstMatch
         var downs = 0
         while !(inOrder.exists && inOrder.isHittable) && downs < 6 { el("tasks").swipeDown(velocity: .fast); downs += 1 }
-        if inOrder.exists && inOrder.isHittable { inOrder.tap() }
-        let cards = app.buttons["Cards"].firstMatch
-        if cards.exists && cards.isHittable { cards.tap() }
-        sleep(1)
+        if phone {
+            look("In order")
+            look("Cards")
+        } else {
+            if inOrder.exists && inOrder.isHittable { inOrder.tap() }
+            let cards = app.buttons["Cards"].firstMatch
+            if cards.exists && cards.isHittable { cards.tap() }
+            sleep(1)
+        }
 
         // the Planner: the Deadlines row leaves out the two deadlines whose cards are on today; the cards carry them
         go("Planner")
