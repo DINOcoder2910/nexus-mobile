@@ -15,9 +15,9 @@ final class FilePicker: NSObject, UIDocumentPickerDelegate {
     /// Opens the picker; `done` gets the local copies (none when cancelled), on the main thread.
     static func pick(_ types: [UTType], multiple: Bool = true, done: @escaping ([URL]) -> Void) {
         // -NexusTestPickFile (UI tests): no picker, a one-page PDF named "Picked paper" comes back as if chosen in Files, so a test
-        // follows what each screen does with a picked file (the simulator's Files has nothing to pick)
+        // follows what each screen does with a picked file (the simulator's Files has nothing to pick); a sheet where sheets are asked for
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPickFile") {
-            let url = testPDF()
+            let url = types.contains(.commaSeparatedText) ? testSheet() : testPDF()
             Task { @MainActor in
                 try? await Task.sleep(for: .milliseconds(300))
                 done(url.map { [$0] } ?? [])
@@ -25,6 +25,23 @@ final class FilePicker: NSObject, UIDocumentPickerDelegate {
             return
         }
         present(types, multiple: multiple, done: done, tries: 0)
+    }
+
+    /// fourteen months of an invented tea shop's sales, as a CSV
+    private static func testSheet() -> URL? {
+        var text = "Month,Tea,Sales,Plan\n"
+        for k in 0..<14 {
+            let month = String(format: "%04d-%02d", 2025 + (8 + k) / 12, (8 + k) % 12 + 1)
+            for (n, tea) in ["Assam", "Green", "Chai"].enumerated() {
+                let plan: Int = 400_000 + n * 150_000 + k * 9_000
+                let swing: Int = ((k * 7 + n * 5) % 9 - 4) * 11_000
+                text += "\(month),\(tea),\(plan + swing),\(plan)\n"
+            }
+        }
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("picked-" + UUID().uuidString, isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        let url = dir.appendingPathComponent("Tea shop.csv")
+        return (try? Data(text.utf8).write(to: url)) != nil ? url : nil
     }
 
     private static func testPDF() -> URL? {
