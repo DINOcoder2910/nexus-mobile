@@ -447,6 +447,7 @@ struct PdfTRedact: View {
     @State private var looked = false
     @State private var busy = false
     @State private var result: String?
+    @FocusState private var typing: Bool
 
     private var count: Int { found.values.reduce(0) { $0 + $1.count } }
 
@@ -460,23 +461,13 @@ struct PdfTRedact: View {
 
     var body: some View {
         Form {
+            // the words, Find, Redact and what came of it at the top, above the keyboard (on the iPhone the keyboard covered a
+            // result further down and an off-screen row isn't there for a test: PR 160 run 2)
             Section {
                 TextField("Words to black out, a comma between them", text: $words, axis: .vertical)
+                    .focused($typing)
                     .accessibilityIdentifier("pdf-redact-words")
                     .onChange(of: words) { looked = false }
-            } footer: {
-                Text("Redacting is for good: those pages become pictures with the words blacked out (their other words recognised again, so the page can still be searched), and the hidden words are nowhere in the file. Undo puts them back until you save.")
-            }
-            Section("Also find") {
-                ForEach(PdfTWork.patterns) { p in
-                    Toggle(p.label, isOn: Binding(get: { picked.contains(p.id) }, set: { on in
-                        if on { picked.insert(p.id) } else { picked.remove(p.id) }
-                        looked = false
-                    }))
-                    .accessibilityIdentifier("pdf-redact-pattern-\(p.id)")
-                }
-            }
-            Section {
                 Button("Find") { look() }
                     .disabled(words.trimmingCharacters(in: .whitespaces).isEmpty && picked.isEmpty)
                     .accessibilityIdentifier("pdf-redact-find")
@@ -489,12 +480,24 @@ struct PdfTRedact: View {
                     Button("Redact \(count) place\(count == 1 ? "" : "s")", role: .destructive) { run() }.accessibilityIdentifier("pdf-all-run")
                 }
                 if let result { PdfTResult(text: result) }
+            } footer: {
+                Text("Redacting is for good: those pages become pictures with the words blacked out (their other words recognised again, so the page can still be searched), and the hidden words are nowhere in the file. Undo puts them back until you save.")
+            }
+            Section("Also find") {
+                ForEach(PdfTWork.patterns) { p in
+                    Toggle(p.label, isOn: Binding(get: { picked.contains(p.id) }, set: { on in
+                        if on { picked.insert(p.id) } else { picked.remove(p.id) }
+                        looked = false
+                    }))
+                    .accessibilityIdentifier("pdf-redact-pattern-\(p.id)")
+                }
             }
         }
     }
 
     private func look() {
         guard let d = tab.doc else { return }
+        typing = false
         let list = words.split(whereSeparator: { $0 == "," || $0 == "\n" }).map(String.init)
         found = PdfTWork.find(d, words: list, patterns: PdfTWork.patterns.filter { picked.contains($0.id) })
         looked = true

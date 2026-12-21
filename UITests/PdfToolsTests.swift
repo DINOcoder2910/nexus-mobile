@@ -62,8 +62,12 @@ class PdfToolsTests: XCTestCase {
         sleep(1)
     }
 
+    /// the sheet's own back button: on the iPad the PDF's bar behind the sheet is in `navigationBars` too, and its first button
+    /// isn't this one (PR 160 run 2: the sheet went and the next row was nowhere)
     func back() {
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let b = app.navigationBars.buttons["All tools"].firstMatch
+        XCTAssertTrue(b.waitForExistence(timeout: 5), "no way back to All tools")
+        b.tap()
         sleep(1)
     }
 
