@@ -81,7 +81,8 @@ class PdfAppTests: XCTestCase {
 
         // the laptop's comment, with its reply, is Nexus's own here
         commentsHold("Check the units here", "the laptop's comment isn't in Comments")
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Fixed on the laptop")).firstMatch.exists, "its reply isn't shown")
+        // the comment's row is one Button whose label holds its reply too, so ask any element type, and wait for it
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Fixed on the laptop")).firstMatch.waitForExistence(timeout: 8), "its reply isn't shown")
         shot("pdf-laptop-comment")
         closeSideOnPhone()
 
