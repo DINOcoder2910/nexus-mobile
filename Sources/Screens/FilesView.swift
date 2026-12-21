@@ -149,7 +149,7 @@ struct FilesView: View {
             if wide {
                 Text(e.size.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? "")
                     .font(.nx(.callout)).foregroundStyle(.secondary).monospacedDigit().frame(width: 80, alignment: .trailing)
-                Text(e.modified.map { $0.formatted(date: .abbreviated, time: .shortened) } ?? "")
+                Text(e.modified.map { $0.formatted(.dateTime.day().month(.abbreviated).year().hour().minute()) } ?? "").lineLimit(1).fixedSize()
                     .font(.nx(.callout)).foregroundStyle(.secondary).frame(width: 170, alignment: .trailing)
             }
             if !e.canChange { Image(systemName: "lock").font(.nx(.caption2)).foregroundStyle(.tertiary) }

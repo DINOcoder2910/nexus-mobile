@@ -381,9 +381,15 @@ struct FinalsStrip: View {
             }
             ForEach(Array(DayLibrary.shared.asks.enumerated()), id: \.offset) { _, a in ask(a) }
             if !rows.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 10) {
-                        ForEach(Array(rows.enumerated()), id: \.offset) { _, r in card(r) }
+                if rows.count == 1, let only = rows.first {
+                    // one exam has the width: a small card left the rest of the line empty
+                    card(only, width: nil)
+                } else {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(alignment: .top, spacing: 12) {
+                            ForEach(Array(rows.enumerated()), id: \.offset) { _, r in card(r, width: 212) }
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
@@ -407,7 +413,7 @@ struct FinalsStrip: View {
             }
             // a line on it and the topics that felt hard (optional), saved with how it went into the subject's Finals notes
             TextField("One line on it, if you like", text: Binding(get: { notes[id] ?? "" }, set: { notes[id] = $0 }))
-                .textFieldStyle(.roundedBorder).font(.nx(.subheadline))
+                .textFieldStyle(.kit).font(.nx(.subheadline))
                 .padding(.leading, 26)
                 .accessibilityIdentifier("exam-note")
             let units: [String] = (a["units"]?.array ?? []).compactMap { $0.string }
@@ -423,14 +429,14 @@ struct FinalsStrip: View {
             HStack(spacing: 8) {
                 ForEach(["well", "okay", "badly"], id: \.self) { f in
                     Button(f.capitalized) { Task { await sat(id, f) } }
-                        .buttonStyle(.bordered).font(.nx(.subheadline))
+                        .softButton().font(.nx(.subheadline))
                         .accessibilityIdentifier("exam-felt-\(f)")
                 }
             }
             .padding(.leading, 26)
         }
         .padding(12)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+        .background(Kit.rests, in: RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("finals-ask")
     }
@@ -443,7 +449,7 @@ struct FinalsStrip: View {
             hard[id] = list
         } label: {
             Text(u).font(.nx(.caption)).padding(.horizontal, 8).padding(.vertical, 4)
-                .background(on ? Theme.accent.opacity(0.22) : Color(uiColor: .tertiarySystemFill), in: Capsule())
+                .background(on ? Theme.accent.opacity(0.22) : Kit.hover, in: Capsule())
                 .foregroundStyle(Kit.ink)
         }
         .buttonStyle(.plain)
@@ -461,56 +467,71 @@ struct FinalsStrip: View {
         hard[id] = nil
     }
 
-    private func card(_ r: JSONValue) -> some View {
+    /// An exam to come: how far off it is, what and when, that subject's practice due, and Plan revision. `width` nil fills the line.
+    private func card(_ r: JSONValue, width: CGFloat?) -> some View {
         let n = r["days"]?.int ?? 0
         let wsId = r["ws"]?["id"]?.string
         let examId = r["id"]?.string ?? ""
         let practice = (r["practice"]?.array ?? []).map { p in "\(p["count"]?.int ?? 0) \(p["label"]?.string ?? "")" }
         let tone: Color = n <= 2 ? Theme.late : n <= 7 ? Theme.soon : Theme.accent
-        let planned = r["planned"]?.int ?? 0
-        return VStack(alignment: .leading, spacing: 8) {
+        let color = store.color(workstream: wsId)
+        let figure = VStack(alignment: .leading, spacing: 0) {
+            Text(n == 0 ? "Today" : "\(n)").font(.nx(size: width == nil ? 40 : 32, .bold, display: true, relativeTo: .title)).foregroundStyle(tone)
+            if n > 0 { Text(n == 1 ? "day" : "days").font(.nx(.caption, .semibold)).foregroundStyle(tone) }
+        }
+        let facts = VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 7) {
+                SubjectDot(color: color)
+                Text("\(r["ws"]?["name"]?.str ?? "") · \(r["paper"]?.str ?? "")")
+                    .font(.nx(width == nil ? .headline : .subheadline, .semibold)).foregroundStyle(Kit.ink).lineLimit(2).multilineTextAlignment(.leading)
+            }
+            Text("\(DayWords.day(r["date"]?.str ?? ""))\(pre(" at ", r["time"]?.string))\(pre(" · ", roomWords(r["room"]?.string)))")
+                .font(.nx(.footnote)).foregroundStyle(Kit.muted)
+            if !practice.isEmpty {
+                Text("Due now: " + practice.joined(separator: ", ")).font(.nx(.footnote)).foregroundStyle(color).lineLimit(2).multilineTextAlignment(.leading)
+            }
+        }
+        return VStack(alignment: .leading, spacing: 12) {
             Button { if let wsId { go(.subject(wsId)) } } label: {
-                VStack(alignment: .leading, spacing: 4) {
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text(n == 0 ? "Today" : "\(n)").font(.nx(size: 30, .bold, display: true, relativeTo: .title)).foregroundStyle(tone)
-                        if n > 0 { Text(n == 1 ? "day" : "days").font(.nx(.subheadline, .semibold)).foregroundStyle(tone) }
-                    }
-                    Text("\(r["ws"]?["name"]?.str ?? "") · \(r["paper"]?.str ?? "")")
-                        .font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink).lineLimit(2).multilineTextAlignment(.leading)
-                    Text("\(DayWords.day(r["date"]?.str ?? ""))\(pre(" at ", r["time"]?.string))\(pre(" · ", roomWords(r["room"]?.string)))")
-                        .font(.nx(.caption)).foregroundStyle(.secondary)
-                    if !practice.isEmpty {
-                        Text("Due now: " + practice.joined(separator: ", ")).font(.nx(.caption)).foregroundStyle(store.color(workstream: wsId)).lineLimit(2)
+                Group {
+                    if width == nil {
+                        HStack(alignment: .center, spacing: 18) { figure; facts; Spacer(minLength: 0) }
+                    } else {
+                        VStack(alignment: .leading, spacing: 8) { figure; facts }.frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
-                .frame(width: 190, alignment: .leading)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("finals-exam")
-            InviteWaitLine(exam: examId, compact: true).frame(width: 190, alignment: .leading)
-            // Plan revision (the laptop's FinalCard): one revision block a day on the free days before it, with Undo
-            HStack(spacing: 8) {
-                if let ids = added[examId] {
-                    Button("Undo") { Task { await unplan(examId, ids) } }
-                        .font(.nx(.caption, .semibold)).accessibilityIdentifier("final-unplan")
-                } else if planned > 0 {
-                    Text("\(planned) revision day\(planned == 1 ? "" : "s") planned").font(.nx(.caption)).foregroundStyle(.secondary)
-                        .accessibilityIdentifier("final-planned")
-                }
-                Spacer(minLength: 0)
-                Button { Task { await planRevision(examId, name: r["ws"]?["name"]?.str ?? "") } } label: {
-                    Label("Plan revision", systemImage: "calendar.badge.plus").font(.nx(.caption, .semibold))
-                }
-                .disabled((r["free"]?.int ?? 0) == 0 || !store.snapshot.isDataFolder)
-                .accessibilityIdentifier("final-plan")
-            }
-            .buttonStyle(.borderless)
-            .frame(width: 190)
+            InviteWaitLine(exam: examId, compact: true)
+            if width != nil { Spacer(minLength: 0) }
+            revision(r, examId)
         }
-        .padding(12)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
-        .overlay(alignment: .leading) { RoundedRectangle(cornerRadius: 2).fill(store.color(workstream: wsId)).frame(width: 3).padding(.vertical, 12) }
+        .padding(16)
+        .frame(width: width, alignment: .leading)
+        .frame(maxWidth: width == nil ? .infinity : nil, maxHeight: width == nil ? nil : .infinity, alignment: .topLeading)
+        .kitSurface(Kit.rests, radius: 16)
+    }
+
+    /// Plan revision (the laptop's FinalCard): one revision block a day on the free days before it, with Undo
+    private func revision(_ r: JSONValue, _ examId: String) -> some View {
+        let planned = r["planned"]?.int ?? 0
+        return HStack(spacing: 10) {
+            Button { Task { await planRevision(examId, name: r["ws"]?["name"]?.str ?? "") } } label: {
+                Label("Plan revision", systemImage: "calendar.badge.plus").labelStyle(.titleAndIcon)
+            }
+            .buttonStyle(KitButtonStyle(kind: .tone, small: true))
+            .disabled((r["free"]?.int ?? 0) == 0 || !store.snapshot.isDataFolder)
+            .accessibilityIdentifier("final-plan")
+            if let ids = added[examId] {
+                Button("Undo") { Task { await unplan(examId, ids) } }
+                    .font(.nx(.footnote, .semibold)).buttonStyle(.borderless).accessibilityIdentifier("final-unplan")
+            } else if planned > 0 {
+                Text("\(planned) day\(planned == 1 ? "" : "s") planned").font(.nx(.caption)).foregroundStyle(Kit.muted)
+                    .accessibilityIdentifier("final-planned")
+            }
+        }
     }
 
     private func planRevision(_ id: String, name: String) async {
@@ -699,14 +720,14 @@ struct ExamsSheet: View {
             .accessibilityIdentifier("exam-subject-\(id)")
             ForEach(Array((s["sat"]?.array ?? []).enumerated()), id: \.offset) { _, p in sat(p) }
             if open == id {
-                TextField("Paper", text: $paper).textFieldStyle(.roundedBorder)
+                TextField("Paper", text: $paper).textFieldStyle(.kit)
                 DatePicker("Day", selection: $date, displayedComponents: .date)
                 Toggle("Start time", isOn: $timed)
                 if timed { DatePicker("Starts", selection: $time, displayedComponents: .hourAndMinute) }
                 HStack {
-                    Button("Save") { Task { await save(id, exam) } }.buttonStyle(.borderedProminent).accessibilityIdentifier("exam-save")
+                    Button("Save") { Task { await save(id, exam) } }.mainButton().accessibilityIdentifier("exam-save")
                     if has, let eid = exam?["id"]?.string {
-                        Button("Remove", role: .destructive) { Task { await remove(eid) } }.buttonStyle(.bordered)
+                        Button("Remove", role: .destructive) { Task { await remove(eid) } }.softButton()
                     }
                 }
             }
@@ -778,7 +799,7 @@ private struct ScoreField: View {
 
     var body: some View {
         TextField("Score", text: $text)
-            .textFieldStyle(.roundedBorder)
+            .textFieldStyle(.kit)
             .frame(width: 90)
             .multilineTextAlignment(.trailing)
             .onAppear { text = value }
@@ -845,13 +866,13 @@ struct MorningPlanCard: View {
             let redrafting = DayLibrary.shared.drafting
             HStack(spacing: 10) {
                 Button { keep() } label: { Text(busy ? "Keeping…" : "Keep").frame(minWidth: 70) }
-                    .buttonStyle(.borderedProminent).disabled(busy || redrafting || store.snapshot.readOnlyReason != nil)
+                    .mainButton().disabled(busy || redrafting || store.snapshot.readOnlyReason != nil)
                     .accessibilityIdentifier("morning-keep")
                 Button { again() } label: { Text(redrafting ? "Drafting…" : "Draft again").lineLimit(1).fixedSize() }
-                    .buttonStyle(.bordered).disabled(busy || redrafting || store.snapshot.readOnlyReason != nil)
+                    .softButton().disabled(busy || redrafting || store.snapshot.readOnlyReason != nil)
                     .accessibilityIdentifier("morning-again")
                 Button { Task { await DayLibrary.shared.write("morningSkip", store: store) } } label: { Text("Not today").lineLimit(1).fixedSize() }
-                    .buttonStyle(.bordered).disabled(busy || redrafting)
+                    .softButton().disabled(busy || redrafting)
                 Spacer()
                 let keeping: Int = place.count + asks.count - off.count
                 Text("\(DayWords.plural(keeping, "thing")) to keep").font(.nx(.caption)).foregroundStyle(.secondary)
@@ -893,7 +914,7 @@ struct MorningPlanCard: View {
                 .font(.nx(.subheadline, .semibold)).accessibilityIdentifier("morning-undo")
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+        .background(Kit.rests, in: RoundedRectangle(cornerRadius: 12))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("morning-kept")
     }
@@ -936,7 +957,7 @@ struct ShutdownStrip: View {
                     Image(systemName: "chevron.right").foregroundStyle(.tertiary)
                 }
                 .padding(14)
-                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+                .background(Kit.rests, in: RoundedRectangle(cornerRadius: 14))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -1039,10 +1060,10 @@ struct EveningShutdownSheet: View {
             if let task {
                 HStack(spacing: 8) {
                     if let tomorrow {
-                        Button("Tomorrow") { store.move(task, from: store.today, to: tomorrow) }.buttonStyle(.bordered)
+                        Button("Tomorrow") { store.move(task, from: store.today, to: tomorrow) }.softButton()
                     }
-                    Button("Done") { store.toggleDone(task) }.buttonStyle(.bordered)
-                    Button("Let go") { store.unplan(task, from: store.today) }.buttonStyle(.bordered)
+                    Button("Done") { store.toggleDone(task) }.softButton()
+                    Button("Let go") { store.unplan(task, from: store.today) }.softButton()
                 }
                 .font(.nx(.subheadline))
                 .disabled(store.snapshot.readOnlyReason != nil)
@@ -1139,7 +1160,7 @@ struct NeedsYouCard: View {
                         if r.id != rows.last?.id { Divider().padding(.leading, 40) }
                     }
                 }
-                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+                .background(Kit.rests, in: RoundedRectangle(cornerRadius: 14))
             }
             // the dated things from Schoology, Mail, WhatsApp and recordings that aren't tasks yet (the laptop's Home "To confirm")
             ToConfirmList(go: go)
@@ -1278,7 +1299,7 @@ struct ToConfirmList: View {
                         if r.id != rows.last?.id { Divider().padding(.leading, 12) }
                     }
                 }
-                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
+                .background(Kit.rests, in: RoundedRectangle(cornerRadius: 14))
             }
         }
     }
@@ -1297,12 +1318,12 @@ struct ToConfirmList: View {
             }
             Spacer(minLength: 8)
             Button("Add") { act(r, add: true) }
-                .buttonStyle(.borderedProminent)
+                .mainButton()
                 .controlSize(.small)
                 .disabled(busy == r.id)
                 .accessibilityIdentifier("confirm-add-\(r.id)")
             Button("Not now") { act(r, add: false) }
-                .buttonStyle(.bordered)
+                .softButton()
                 .controlSize(.small)
                 .disabled(busy == r.id)
                 .accessibilityIdentifier("confirm-dismiss-\(r.id)")

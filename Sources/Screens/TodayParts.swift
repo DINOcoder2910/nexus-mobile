@@ -116,7 +116,7 @@ struct KeyDateCard: View {
                 }
             }
             .padding(.horizontal, 16).padding(.vertical, 14)
-            .frame(maxWidth: .infinity, minHeight: 140, alignment: .topLeading)
+            .frame(maxWidth: .infinity, minHeight: 124, maxHeight: .infinity, alignment: .topLeading)
             .kitSurface(Kit.rests, radius: 16)
         }
         .buttonStyle(.plain)

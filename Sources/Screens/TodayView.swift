@@ -155,6 +155,8 @@ struct TodayView: View {
                 HStack(alignment: .top, spacing: 12) {
                     ForEach(v.keyDates.prefix(2), id: \.task.id) { k in KeyDateCard(k: k) }
                 }
+                // as tall as their words: stretched to the column beside them they stood half empty
+                .fixedSize(horizontal: false, vertical: true)
             }
         }
         let items = studyItems()
@@ -491,6 +493,6 @@ struct Card<Content: View>: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+        .background(Kit.rests, in: RoundedRectangle(cornerRadius: 16))
     }
 }

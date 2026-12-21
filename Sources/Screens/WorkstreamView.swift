@@ -108,8 +108,8 @@ struct WorkstreamView: View {
                 }
                 Text(facts.joined(separator: " · ")).font(.nx(.subheadline)).foregroundStyle(.secondary)
                 if workstreamId == nil {
-                    Text("What waits on you to decide: dates to confirm, the tasks Nexus couldn't place (each with its best guess, one tap to file it), and new files in Drop.")
-                        .font(.nx(.callout)).foregroundStyle(.secondary)
+                    Text("What waits on you: dates to confirm, tasks Nexus couldn't place, and new files in Drop.")
+                        .font(.nx(.subheadline)).foregroundStyle(Kit.muted)
                 }
             }
             .padding(.vertical, 4)
@@ -132,10 +132,25 @@ struct WorkstreamView: View {
                     .foregroundStyle(.secondary)
             }
             ForEach(rows) { r in
+                // the Inbox: File in <its subject> and Move to…, as on the laptop; under the words on the iPhone, where beside them
+                // a title had a third of the row and "File in Chemistry HL" was cut
+                let files = workstreamId == nil && r.level == 0
+                if files && Device.isPhone {
+                    VStack(alignment: .leading, spacing: 4) {
+                        TaskTreeRow(row: r, folded: $folded)
+                        HStack(spacing: 6) {
+                            InboxFrom(task: r.task)
+                            Spacer(minLength: 0)
+                            InboxFileControls(task: r.task)
+                        }
+                        .padding(.leading, 36)
+                    }
+                    .taskSwipes(r.task, store: store)
+                    .contextMenu { if store.canEdit(r.task) { InboxLater.menu(r.task, store: store) } }
+                } else {
                 HStack(alignment: .top, spacing: 6) {
                     TaskTreeRow(row: r, folded: $folded)
-                    // the Inbox: File in <its subject> and Move to…, as on the laptop
-                    if workstreamId == nil && r.level == 0 {
+                    if files {
                         InboxFrom(task: r.task).padding(.top, 4)
                         InboxFileControls(task: r.task).padding(.top, 2)
                     }
@@ -143,6 +158,7 @@ struct WorkstreamView: View {
                 .taskSwipes(r.task, store: store)
                 .contextMenu {
                     if workstreamId == nil && r.level == 0 && store.canEdit(r.task) { InboxLater.menu(r.task, store: store) }
+                }
                 }
             }
             if !later.isEmpty {
