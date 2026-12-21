@@ -64,7 +64,7 @@ struct PdfPagesChoice: Equatable {
     enum Which: String, CaseIterable { case all, this, picked }
     var which = Which.all
     var words = ""
-    func pages(_ tab: PdfTab) -> [Int] {
+    @MainActor func pages(_ tab: PdfTab) -> [Int] {
         switch which {
         case .all: return Array(0..<tab.pageCount)
         case .this: return [tab.page]
