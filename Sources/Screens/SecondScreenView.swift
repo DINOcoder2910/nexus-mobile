@@ -8,8 +8,8 @@ import NexusCore
 /// Next up), never copies:
 /// - the day: the time, the class on now or next (ClassCard), tasks done of today, time studied, the finals, Next up, today's list
 ///   with Add, the day's hours (DayCard), Slipped and Tomorrow;
-/// - while a timer runs (on any device) the timer is the page (Dec 21): a big ring in the middle that empties on a focus, the clock
-///   inside it, the task (a tap opens it) and Stop under it; the next few on the list below.
+/// - while a timer runs (on any device) the timer is the page (Dec 21): a big ring in the middle that fills as the time goes, the clock
+///   counting up inside it, the task (a tap opens it) and Stop under it; the next few on the list below.
 /// The screen stays awake while it shows. Go anywhere › Second screen, or the link nexus://screen/second.
 struct SecondScreenView: View {
     var go: (Screen) -> Void = { _ in }
@@ -193,6 +193,14 @@ struct SecondScreenView: View {
 
     // MARK: the timer
 
+    /// Under the clock: when it started and the focus the ring fills toward ("since 8:40 AM · of 50m").
+    static func since(_ run: TimeLog.Entry) -> String {
+        var words: [String] = []
+        if let a = run.startDate { words.append("since " + clock(a)) }
+        if let g = run.goal, g > 0 { words.append("of " + hm(TimeInterval(g * 60))) }
+        return words.joined(separator: " · ")
+    }
+
     /// The ring's side on this screen: as big as the page lets it be, leaving room for the task and Stop under it.
     static func ringSide(_ size: CGSize) -> CGFloat {
         let byWidth: CGFloat = size.width - 64
@@ -216,10 +224,14 @@ struct SecondScreenView: View {
                         Text(run.goal != nil ? "FOCUS" : "ON THE CLOCK").tracking(0.6)
                     }
                     .font(.nx(.caption, .semibold)).foregroundStyle(color)
-                    TimerClock(entry: run).font(.nx(size: clockSize, .bold, display: true)).foregroundStyle(Kit.ink)
-                        .lineLimit(1).minimumScaleFactor(0.5)
-                        .accessibilityIdentifier("s2-clock")
-                    Text(run.goalEnd.map { "ends " + Self.clock($0) } ?? "no end set").font(.nx(.callout)).foregroundStyle(Kit.muted)
+                    // (Dec 21, his "the timer is count up": the clock counts up from the start, whatever focus was set)
+                    TimelineView(.periodic(from: .now, by: 1)) { ctx in
+                        Text(TimeLog.clock(run.seconds(now: ctx.date))).monospacedDigit()
+                    }
+                    .font(.nx(size: clockSize, .bold, display: true)).foregroundStyle(Kit.ink)
+                    .lineLimit(1).minimumScaleFactor(0.5)
+                    .accessibilityIdentifier("s2-clock")
+                    Text(Self.since(run)).font(.nx(.callout)).foregroundStyle(Kit.muted)
                 }
                 .padding(side * 0.14)
             }
@@ -243,7 +255,7 @@ struct SecondScreenView: View {
     }
 }
 
-/// The focus as a ring that empties as it runs out (full while a timer without an end runs), in the task's colour.
+/// The time spent as a ring that fills (toward the focus, else a lap an hour), in the task's colour.
 private struct TimerRing: View {
     let entry: TimeLog.Entry
     let color: Color
@@ -259,11 +271,12 @@ private struct TimerRing: View {
         .accessibilityHidden(true)
     }
 
+    /// The ring fills as the time goes (Dec 21, the clock counts up): toward the focus, else one lap an hour.
     private func share(_ now: Date) -> CGFloat {
-        guard let end = entry.goalEnd, let start = entry.startDate else { return 1 }
+        let spent: Double = entry.seconds(now: now)
+        guard let end = entry.goalEnd, let start = entry.startDate else { return CGFloat(spent.truncatingRemainder(dividingBy: 3600) / 3600) }
         let whole: Double = max(1, end.timeIntervalSince(start))
-        let left: Double = end.timeIntervalSince(now)
-        return CGFloat(min(1, max(0, left / whole)))
+        return CGFloat(min(1, max(0, spent / whole)))
     }
 }
 
