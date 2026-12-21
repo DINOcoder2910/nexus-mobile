@@ -30,7 +30,7 @@ final class ModelTests: XCTestCase {
 
 /// what both devices do once Files is open
 enum ModelSteps {
-    @MainActor static func shot(_ test: XCTestCase, _ name: String) {
+    static func shot(_ test: XCTestCase, _ name: String) {
         let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
         a.name = name
         a.lifetime = .keepAlways
@@ -38,7 +38,7 @@ enum ModelSteps {
         print("UISTEP \(Date().timeIntervalSince1970) \(name)")
     }
 
-    @MainActor static func open(_ app: XCUIApplication, _ name: String) {
+    static func open(_ app: XCUIApplication, _ name: String) {
         let row = app.descendants(matching: .any)["file-\(name)"].firstMatch
         var down = 0
         while !(row.waitForExistence(timeout: 3) && row.isHittable) && down < 8 { app.swipeUp(); down += 1 }
@@ -46,7 +46,7 @@ enum ModelSteps {
         row.tap()
     }
 
-    @MainActor static func run(_ app: XCUIApplication, _ test: XCTestCase, _ device: String) {
+    static func run(_ app: XCUIApplication, _ test: XCTestCase, _ device: String) {
         open(app, "Hand crank.glb")
         let fit = app.descendants(matching: .any)["model-fit"].firstMatch
         XCTAssertTrue(fit.waitForExistence(timeout: 20), "the 3D page didn't open")
