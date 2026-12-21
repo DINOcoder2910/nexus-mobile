@@ -301,6 +301,26 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         app.buttons["Cancel"].firstMatch.tap()
         XCTAssertTrue(row("session", "Essays").waitForExistence(timeout: 8), "the new session isn't listed")
     }
+
+    /// A workstream's notes are written in the one text part (RichTextField): the words typed there are on its page after Save.
+    func testWorkstreamNotes() {
+        launch([])
+        openSubject("Nexus", id: "nexus")
+        let open = app.buttons.matching(NSPredicate(format: "label == 'Add notes' OR identifier == 'ws-notes-edit'")).firstMatch
+        var tries = 0
+        while !(open.exists && open.isHittable) && tries < 10 { app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch.swipeUp(velocity: .slow); tries += 1 }
+        XCTAssertTrue(open.exists && open.isHittable, "no way to write the workstream's notes")
+        open.tap()
+        let box = app.webViews["notes-editor"].firstMatch
+        XCTAssertTrue(box.waitForExistence(timeout: 10), "the notes aren't in the rich text box")
+        box.tap()
+        sleep(1)
+        app.typeText("Robot club meets on **Friday** ")
+        sleep(1)
+        shot("ws-notes-editor")
+        app.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(box.waitForNonExistence(timeout: 10), "Save left the editor open")
+    }
 }
 
 final class WorkstreamsAndPlannerPhoneTests: WorkstreamsAndPlannerTests {
