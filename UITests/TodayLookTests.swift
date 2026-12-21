@@ -1,4 +1,4 @@
-// covers: @today, Sources/Screens/{TodayView,TodayParts}.swift, Sources/Common/{TaskRow,UndoBar}.swift, Sources/Calendar/CalendarStore.swift
+// covers: @today, Sources/Screens/{TodayView,TodayParts,DayArc}.swift, Sources/Common/{TaskRow,UndoBar}.swift, Sources/Calendar/CalendarStore.swift
 import XCTest
 import UIKit
 
@@ -114,5 +114,18 @@ class TodayLookTests: XCTestCase {
 }
 
 final class TodayLookPhoneTests: TodayLookTests {
+    /// The iPhone's other Today (`todayArc`, off until he picks it): the day as an arc, then what's next and the list. Shown beside
+    /// today's page for him to choose; screenshots "phone-today-arc-…".
+    func testArcToday() {
+        for dark in [false, true] {
+            launch(dark: dark, extra: ["-todayArc", "<true/>"])
+            XCTAssertTrue(el("day-arc").waitForExistence(timeout: 8), "no arc over the list")
+            sleep(1)
+            shot("today-arc-\(dark ? "dark" : "light")")
+            reach(el("key-date"), "the key dates under the list")
+            shot("today-arc-lower-\(dark ? "dark" : "light")")
+        }
+    }
+
     override class var forPhone: Bool { true }
 }

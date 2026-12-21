@@ -15,6 +15,8 @@ struct TodayView: View {
     /// Today's This week fold, closed until opened
     @State private var sometimeOpen = false
     @FocusState private var addFocused: Bool
+    /// the iPhone's other Today: the day as an arc, then what's next and the list, the dates after them (DayArc.swift; off until he picks it)
+    @AppStorage("todayArc") private var arc = false
     /// every subject's practice due, the laptop's one list (`practiceDue`); nil until read
     @State private var practice: [String: PracticeDue]?
 
@@ -25,29 +27,33 @@ struct TodayView: View {
                 let v = day(at: tl.date)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 26) {
-                        // (a Group: the stack is at ten parts)
-                        Group {
-                            header(v, wide: wide)
-                            // this install stops in 2 days or less: reinstall it from the G14 (Sources/Common/ThisInstall.swift)
-                            InstallExpiryCard()
+                        if arc && Device.isPhone {
+                            arcPage(v)
+                        } else {
+                            // (a Group: the stack is at ten parts)
+                            Group {
+                                header(v, wide: wide)
+                                // this install stops in 2 days or less: reinstall it from the G14 (Sources/Common/ThisInstall.swift)
+                                InstallExpiryCard()
+                            }
+                            // your day (Sources/Screens/YourDay.swift): the morning plan, the evening shutdown, the finals' countdown
+                            MorningPlanCard()
+                            // the evening strip, and today's habits as small rings with their names (Sources/Habits/TodayHabits.swift)
+                            Group {
+                                ShutdownStrip()
+                                TodayHabitsStrip(go: go)
+                            }
+                            if !DayLibrary.shared.finals.isEmpty || !DayLibrary.shared.asks.isEmpty { FinalsStrip(go: go) }
+                            top(v, wide: wide)
+                            ClassCard()
+                            Group {
+                                if let n = v.next { NextUpCard(task: n, v: v) }
+                                // what Learn, WhatsApp and Mail want today (AlsoUpNext.swift)
+                                if !AlsoUpNextLibrary.shared.rows.isEmpty { AlsoUpNextCard() }
+                            }
+                            middle(v, wide: wide)
+                            bottom(v, wide: wide)
                         }
-                        // your day (Sources/Screens/YourDay.swift): the morning plan, the evening shutdown, the finals' countdown
-                        MorningPlanCard()
-                        // the evening strip, and today's habits as small rings with their names (Sources/Habits/TodayHabits.swift)
-                        Group {
-                            ShutdownStrip()
-                            TodayHabitsStrip(go: go)
-                        }
-                        if !DayLibrary.shared.finals.isEmpty || !DayLibrary.shared.asks.isEmpty { FinalsStrip(go: go) }
-                        top(v, wide: wide)
-                        ClassCard()
-                        Group {
-                            if let n = v.next { NextUpCard(task: n, v: v) }
-                            // what Learn, WhatsApp and Mail want today (AlsoUpNext.swift)
-                            if !AlsoUpNextLibrary.shared.rows.isEmpty { AlsoUpNextCard() }
-                        }
-                        middle(v, wide: wide)
-                        bottom(v, wide: wide)
                         problems
                     }
                     .padding(.horizontal, wide ? 32 : 16)
@@ -98,6 +104,37 @@ struct TodayView: View {
         let now = (c.hour ?? 0) * 60 + (c.minute ?? 0)
         let spans = { (d: String) in TodayEvents.spans(cal, d).map { TodayPlan.Span($0.start, $0.end) } }
         return TodayPlan.day(store.planning, now: now, events: spans)
+    }
+
+    // MARK: the day as an arc (the iPhone's other Today)
+
+    @ViewBuilder
+    private func arcPage(_ v: TodayPlan.Day) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(Self.weekday(v.today)).font(.nx(size: 30, .bold, display: true)).foregroundStyle(Kit.ink)
+                Text(Self.dayMonth(v.today)).font(.nx(size: 30, .bold, display: true)).foregroundStyle(Kit.faint)
+            }
+            .lineLimit(1).minimumScaleFactor(0.7)
+            DayArc(v: v)
+            if PlanWithClaude.shared.run != nil { PlanWithClaudeButton(buttonShown: false) }
+        }
+        Group {
+            InstallExpiryCard()
+            MorningPlanCard()
+            ShutdownStrip()
+            ClassCard()
+            if let n = v.next { NextUpCard(task: n, v: v) }
+            list(v)
+            TodayHabitsStrip(go: go)
+        }
+        Group {
+            if !DayLibrary.shared.finals.isEmpty || !DayLibrary.shared.asks.isEmpty { FinalsStrip(go: go) }
+            top(v, wide: false)
+            if !AlsoUpNextLibrary.shared.rows.isEmpty { AlsoUpNextCard() }
+            DayCard(v: v, eventSheet: $eventSheet)
+            bottom(v, wide: false)
+        }
     }
 
     // MARK: the header
