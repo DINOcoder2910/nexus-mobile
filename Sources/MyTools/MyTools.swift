@@ -1,5 +1,6 @@
 import Foundation
 import NexusCore
+import Observation
 
 /// His own tools on this device (nexus backend mytools.rs through SharedBackend; the laptop's desktop/src/mytools/make.ts and known.ts):
 /// the list, the calls a tool's page makes, and Claude making or changing one: write it, keep it, draw it once out of sight on his real

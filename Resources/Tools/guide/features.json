@@ -7306,6 +7306,25 @@
    "open": {
     "kind": "web"
    }
+  },
+  {
+   "id": "my-tools",
+   "name": "Your own tools",
+   "area": "Your own tools",
+   "guide": "Your own tools",
+   "what": "Say what small tool you want and Claude makes it inside Nexus, working on your real tasks, exams, hours and grades. Change it by saying what should be different, go back to an earlier version, and take back anything it changed with Undo.",
+   "where": "Your tools (Ctrl K; on the iPad and iPhone: Go, or Go anywhere); pin one to the laptop’s sidebar from its ⋯",
+   "try": "Open Your tools, press “A countdown to each exam…”, then Make it.",
+   "ipadAt": "Sources/MyTools/MyToolsView.swift",
+   "devices": [
+    "laptop",
+    "ipad",
+    "iphone"
+   ],
+   "added": "2026-12-22",
+   "open": {
+    "kind": "mytools"
+   }
   }
  ]
 }
