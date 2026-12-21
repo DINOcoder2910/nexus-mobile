@@ -4,6 +4,18 @@ import Foundation
 // Undo: a school's details are edited key by key in its workstream.yaml (DetailEdit), a step that writes several files (a new school and its
 // tasks.yaml, a system's campuses, Accept on the write order) is one Change with `also`.
 
+/// A row of Submitted essays: one school (or system) sent in full.
+public struct SentRow: Identifiable {
+    public var id: String
+    public var name: String
+    /// The campus whose page it opens (the one holding the docs).
+    public var school: School
+    public var campuses: [School]
+    public var applied: String
+    public var docs: [FinalDoc]
+    public var essays: [Essay]
+}
+
 public struct AppsModel {
     public var today: String
     public var folder: AppsFolder
@@ -48,6 +60,37 @@ public struct AppsModel {
     public func system(of s: School) -> Apps.AppSystem? { Apps.system(s.system) }
     /// The campuses on the list that are one application with `s` (itself alone otherwise).
     public func campuses(of s: School) -> [School] { s.system.map { sys in schools.filter { $0.system == sys } } ?? [s] }
+
+    // MARK: Submitted essays (Dec 21 2026; the laptop's logic.ts `sentInFull` / `sentRows`)
+
+    /// Its application is all sent: applied, and for a system every applying campus applied.
+    public func sentInFull(_ s: School) -> Bool {
+        guard s.applied != nil else { return false }
+        return s.system == nil || schools.filter { $0.system == s.system && $0.applying }.allSatisfy { $0.applied != nil }
+    }
+    /// Each school sent in full (a system's campuses as one row), newest sent first, with its final essays docs (a system's from any
+    /// campus, once each) and the prompts it holds that link a doc of their own.
+    public var sentRows: [SentRow] {
+        var rows: [SentRow] = [], seen = Set<String>()
+        for s in schools where s.applying && sentInFull(s) {
+            let key = s.system ?? s.id
+            if seen.contains(key) { continue }
+            seen.insert(key)
+            let cs = s.system != nil ? schools.filter { $0.system == s.system && $0.applying } : [s]
+            var docs: [FinalDoc] = []
+            for c in cs { for d in c.finalDocs where !docs.contains(where: { $0.url == d.url }) { docs.append(d) } }
+            let ids = Set(cs.map(\.id))
+            rows.append(SentRow(id: key, name: s.system.flatMap { Apps.system($0)?.name } ?? s.short, school: cs.first { !$0.finalDocs.isEmpty } ?? cs[0],
+                                campuses: cs, applied: cs.compactMap(\.applied).sorted().first ?? "", docs: docs,
+                                essays: essays.filter { !$0.general && ids.contains($0.school) && FinalDoc.isAddress($0.doc) }))
+        }
+        return rows.sorted { $0.applied != $1.applied ? $0.applied > $1.applied : $0.name < $1.name }
+    }
+    /// The final essays docs a sent school's essays point to on the board (nil when its application is not all sent).
+    public func sentDocs(_ schoolId: String) -> [FinalDoc]? {
+        guard let s = school(schoolId), s.applying, sentInFull(s) else { return nil }
+        return sentRows.first { $0.campuses.contains { $0.id == schoolId } }?.docs
+    }
 
     /// The plan to start applying in `round`: its deadline, the school's own date from the overview's rule, the ED warning and the cap.
     public func startPlan(_ s: School, round: String) -> (dl: String?, internal: String?, conflict: String?, willOver: Bool) {
@@ -321,6 +364,12 @@ public struct AppsEditor {
         let sys = m.system(of: s)
         let list = sys != nil ? m.campuses(of: s).filter { $0.applying || $0.id == s.id } : [s]
         return try detailsMany(list.map { ($0.path, [("applied", on ? .string(today) : nil)]) }, message: "\(sys?.name ?? s.short) \(on ? "applied" : "not applied")")
+    }
+    /// The docs holding the final essays a school was sent, on every campus of a system (one Undo); an empty list takes the key away.
+    public func setFinalDocs(_ s: School, _ docs: [FinalDoc], model m: AppsModel, message: String) throws -> Change {
+        for d in docs where !FinalDoc.isAddress(d.url) { throw Failure.cannot("Each final doc needs its web address (https://…).") }
+        let list = m.system(of: s) != nil ? m.campuses(of: s).filter { $0.applying || $0.id == s.id } : [s]
+        return try detailsMany(list.map { ($0.path, [("final_docs", docs.isEmpty ? nil : .array(docs.map(\.written)))]) }, message: message)
     }
     public func moveBack(_ s: School, model m: AppsModel) throws -> Change {
         guard let sys = m.system(of: s) else { return try details(s.path, [("applying", .bool(false))], message: "\(s.short) back to Considering") }

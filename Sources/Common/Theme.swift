@@ -12,6 +12,8 @@ enum Theme {
     /// Claude's colour (the laptop's --claude and --claude-tint): the API chip.
     static let claude = dynamic(light: "#3B5BDB", dark: "#9FB1FF")
     static let claudeTint = dynamic(light: "#E8EDFB", dark: "#1C2040")
+    /// Sent in full (the laptop's --ws-violet on Applications' Submitted essays and the board's sent prompts).
+    static let sent = dynamic(light: "#6A57B3", dark: "#B6AAFF")
 
     /// A workstream's colour; one without a colour gets a stable one from its id, as the laptop's Applications do.
     static func workstream(_ stored: String?, key: String) -> Color {
