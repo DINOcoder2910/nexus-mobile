@@ -141,16 +141,21 @@ struct PdfTabView: View {
     @Bindable var tab: PdfTab
     @AppStorage("pdfFingerDraws") private var fingerDraws = false
     @AppStorage("pdfAuthor") private var author = ""
-    @AppStorage("pdfSide") private var sideOn = true
+    /// the side (Pages, Contents, Comments): beside the page on the iPad, open from the start; a sheet on the iPhone, opened by hand
+    /// (a sheet over every PDF opened is in the way, and the page behind it can't be used, CI Dec 21)
+    /// the side beside the page (iPad) is kept open or shut between launches; as a sheet over the page (iPhone, narrow
+    /// iPad) it always starts shut, or a side opened once covers every PDF opened after it (PR 158 run 2)
+    @AppStorage("pdfSide") private var sideKept = true
+    @State private var sideSheet = false
+    private var sideOn: Binding<Bool> { wide ? $sideKept : $sideSheet }
     @State private var side: PdfSide.Pane = .pages
     @State private var finding = false
     @State private var asked: PdfAsk?
     @State private var picked: PDFSelection?
     @State private var organizing = false
-    @State private var printing = false
-    @State private var versions = false
-    @State private var allTools = false
-    @State private var formData = false
+    /// Print or save, Earlier copies, All tools and Form data share one sheet: a second `.sheet` after Pages' full-screen
+    /// cover never showed on iPad or iPhone (PR 158 runs 1-2), one `.sheet(item:)` placed before it does.
+    @State private var pane: PdfPane?
     @State private var fieldsSheet = false
     @State private var exporting = false
     @State private var exportDoc = PdfFile(data: Data())
@@ -170,8 +175,10 @@ struct PdfTabView: View {
                 if let draft = tab.form {
                     PdfFormBar(tab: tab, draft: draft, fields: wide ? nil : { fieldsSheet = true })
                 } else {
-                    PdfToolbar(tab: tab, finding: $finding, sideOn: $sideOn, organize: { organizing = true }, print: { printing = true }, save: save,
+                    PdfToolbar(tab: tab, finding: $finding, sideOn: sideOn, organize: { organizing = true }, print: { pane = .print }, save: save,
                                more: AnyView(moreMenu))
+                    // Pages' cover hangs off the toolbar, not the window beside its sheets (one presenter each)
+                    .fullScreenCover(isPresented: $organizing) { PdfOrganize(tab: tab) }
                 }
                 Divider()
                 if finding && tab.form == nil { findBar; Divider() }
@@ -179,7 +186,7 @@ struct PdfTabView: View {
                     if let draft = tab.form, wide {
                         PdfFieldsPanel(tab: tab, draft: draft).frame(width: 300)
                         Divider()
-                    } else if sideOn && wide {
+                    } else if sideKept && wide {
                         PdfSide(tab: tab, pane: $side).frame(width: 260)
                         Divider()
                     }
@@ -194,16 +201,19 @@ struct PdfTabView: View {
         .sheet(isPresented: Binding(get: { fieldsSheet && tab.form != nil }, set: { fieldsSheet = $0 })) {
             if let draft = tab.form { PdfFieldsPanel(tab: tab, draft: draft).presentationDetents([.medium, .large]) }
         }
-        .sheet(isPresented: $formData) { PdfFormDataSheet(tab: tab) }
-        .sheet(isPresented: Binding(get: { sideOn && !wide && tab.form == nil }, set: { sideOn = $0 })) {
+        .sheet(isPresented: Binding(get: { sideSheet && !wide && tab.form == nil }, set: { sideSheet = $0 })) {
             PdfSide(tab: tab, pane: $side).presentationDetents([.medium, .large])
         }
         .sheet(item: Binding(get: { sheetAsk }, set: { asked = $0 })) { a in askSheet(a) }
-        .fullScreenCover(isPresented: $organizing) { PdfOrganize(tab: tab) }
-        .sheet(isPresented: $printing) { PdfPrintSheet(tab: tab) }
-        .sheet(isPresented: $versions) { PdfVersionsSheet(tab: tab) }
-        .sheet(isPresented: $allTools) { PdfAllTools(tab: tab) }
-        .sheet(item: $tab.pageTool) { t in PdfPageToolSheet(tab: tab, tool: t) }
+        .sheet(item: Binding<PdfPane?>(get: { pane ?? tab.pageTool.map { PdfPane.pageTool($0) } }, set: { pane = $0; if $0 == nil { tab.pageTool = nil } })) { p in
+            switch p {
+            case .print: PdfPrintSheet(tab: tab)
+            case .versions: PdfVersionsSheet(tab: tab)
+            case .tools: PdfAllTools(tab: tab)
+            case .formData: PdfFormDataSheet(tab: tab)
+            case .pageTool(let t): PdfPageToolSheet(tab: tab, tool: t)
+            }
+        }
         .alert("Your name on comments", isPresented: $nameSheet) {
             TextField("Name", text: $author)
             Button("Done") {}
@@ -322,7 +332,7 @@ struct PdfTabView: View {
             Section("Form") {
                 Button { tab.startForm() } label: { Label("Prepare form", systemImage: "rectangle.and.pencil.and.ellipsis") }
                     .accessibilityIdentifier("pdf-prepare-form")
-                Button { formData = true } label: { Label("Form data…", systemImage: "tablecells") }
+                Button { pane = .formData } label: { Label("Form data…", systemImage: "tablecells") }
                     .accessibilityIdentifier("pdf-form-data")
             }
             Section("Edit") {
@@ -332,10 +342,10 @@ struct PdfTabView: View {
                     .accessibilityIdentifier("pdf-more-make")
             }
             if PdfAllTools.available {
-                Button { allTools = true } label: { Label("All tools…", systemImage: "square.grid.3x3") }.accessibilityIdentifier("pdf-all-tools")
+                Button { pane = .tools } label: { Label("All tools…", systemImage: "square.grid.3x3") }.accessibilityIdentifier("pdf-all-tools")
             }
             Section {
-                Button { versions = true } label: { Label("Earlier copies", systemImage: "clock.arrow.circlepath") }
+                Button { pane = .versions } label: { Label("Earlier copies", systemImage: "clock.arrow.circlepath") }
                 Button { saveCopy() } label: { Label("Save a copy…", systemImage: "square.and.arrow.down.on.square") }
                 Button { share() } label: { Label("Share…", systemImage: "square.and.arrow.up") }
             }
@@ -492,6 +502,22 @@ struct PdfColours: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Colour " + c)
             }
+        }
+    }
+}
+
+/// The sheets the PDF window opens from its toolbar and ⋯ menu.
+enum PdfPane: Identifiable {
+    case print, versions, tools, formData
+    /// one of Edit's Pages tools (page numbers, watermark, crop…), asked for through `tab.pageTool`
+    case pageTool(PdfPageTool)
+    var id: String {
+        switch self {
+        case .print: return "print"
+        case .versions: return "versions"
+        case .tools: return "tools"
+        case .formData: return "formData"
+        case .pageTool(let t): return "page-" + t.rawValue
         }
     }
 }
