@@ -374,7 +374,9 @@ enum PdfTWork {
         for i in 0..<doc.pageCount {
             for a in doc.page(at: i)?.annotations ?? [] where a.type == "Widget" {
                 fields += 1
-                if (a.alternateFieldName ?? "").isEmpty && (a.fieldName ?? "").isEmpty { unnamed += 1 }
+                // the tooltip (/TU) is what a screen reader says; PDFAnnotation's alternateFieldName is macOS only
+                let tip = a.value(forAnnotationKey: PDFAnnotationKey(rawValue: "/TU")) as? String ?? ""
+                if tip.isEmpty && (a.fieldName ?? "").isEmpty { unnamed += 1 }
             }
         }
         if fields > 0 {
