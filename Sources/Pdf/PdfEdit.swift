@@ -112,7 +112,8 @@ extension PdfTab {
             if let j = hit {
                 used.insert(j)
                 let l = drawn[j]
-                out.lines.append(PdfEditLine(id: k, at: Self.engineNums(l["at"]), dir: Self.engineNums(l["dir"]), width: l["width"] as? Double ?? v.width,
+                // the width as it shows (the editor's can be off where it misreads a font's widths)
+                out.lines.append(PdfEditLine(id: k, at: Self.engineNums(l["at"]), dir: Self.engineNums(l["dir"]), width: v.width,
                                              height: l["height"] as? Double ?? v.height, size: l["size"] as? Double ?? v.size,
                                              box: Self.engineRect(l["box"]).union(v.box),
                                              family: PdfFontFamily(rawValue: l["family"] as? String ?? "") ?? v.family,
@@ -176,7 +177,7 @@ extension PdfTab {
     // MARK: changes through the engine
 
     /// The PDF as Save writes it, through `job`, shown as a change with Undo; `doing` shows while it works.
-    func runEdit(_ doing: String, name: String, _ job: @escaping (String) async throws -> (Data, String)) {
+    func runEdit(_ doing: String, name: String, _ job: @escaping @MainActor (String) async throws -> (Data, String)) {
         guard busy == nil, let data = bytes() else { return }
         let b64 = data.base64EncodedString()
         busy = doing
@@ -199,13 +200,32 @@ extension PdfTab {
                                 "family": family.rawValue, "bold": bold, "italic": italic, "color": Self.editRGB(color)]
         let gone = text.trimmingCharacters(in: .whitespaces).isEmpty
         runEdit("Changing the words…", name: gone ? "Take out words" : "Change words") { b in
-            let r = try await PdfEngine.shared.call("words", [b, e])
-            guard let s = r["pdf"] as? String, let d = Data(base64Encoded: s) else { throw PdfEngine.Failure(message: "Nexus couldn't change those words.") }
+            var r = try await PdfEngine.shared.call("words", [b, e])
+            guard let s = r["pdf"] as? String, var d = Data(base64Encoded: s) else { throw PdfEngine.Failure(message: "Nexus couldn't change those words.") }
+            var covered = r["covered"] as? Bool ?? false
+            // changed in the page's drawing, the old words must be gone: where they still show (a drawing the editor misread),
+            // they are written over instead
+            if !covered, Self.stillShows(l, page: page, in: d, now: text) {
+                var c = e
+                c["cover"] = true
+                r = try await PdfEngine.shared.call("words", [b, c])
+                guard let s2 = r["pdf"] as? String, let d2 = Data(base64Encoded: s2) else { throw PdfEngine.Failure(message: "Nexus couldn't change those words.") }
+                d = d2
+                covered = true
+            }
             let lost = r["lost"] as? Int ?? 0
-            let covered = r["covered"] as? Bool ?? false
             return (d, (gone ? "Words taken out" : "Words changed") + (covered ? " (written over the old ones)" : "")
                     + (lost > 0 ? " · \(lost) letter\(lost == 1 ? "" : "s") the font doesn't have became ?" : ""))
         }
+    }
+
+    /// whether `l`'s old words still show on page `page` of `data` (they don't count when the new words hold them)
+    static func stillShows(_ l: PdfEditLine, page: Int, in data: Data, now: String) -> Bool {
+        let was = l.text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        guard was.count > 2, !now.contains(was), let d = PDFDocument(data: data), let pg = d.page(at: page) else { return false }
+        let mid = l.box.insetBy(dx: -l.box.width, dy: l.box.height * 0.3)
+        let seen = (pg.selection(for: mid)?.string ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return seen.contains(was)
     }
 
     /// new words at `at` (where he tapped), along `dir` (the page's right as he sees it, so they're upright on a turned page)
@@ -389,8 +409,23 @@ final class PdfEditOverlay: UIView {
     /// the visible pages' lines ("pdf-edit-line", their words) and pictures ("pdf-edit-picture") once read
     override var accessibilityElements: [Any]? {
         get {
-            guard let t = tab, t.tool == .edit, t.editKind == .content else { return [] }
+            guard let t = tab, t.tool == .edit else { return [] }
             var out: [Any] = []
+            if t.editKind == .links {
+                for (page, i) in visible {
+                    for (k, a) in page.annotations.enumerated() where PdfTab.isLink(a) {
+                        let e = spot("\(t.revision)-\(i)-link-\(k)")
+                        e.accessibilityLabel = a.url?.absoluteString ?? "Link"
+                        e.accessibilityHint = "Change this link"
+                        e.accessibilityIdentifier = "pdf-edit-link"
+                        e.accessibilityTraits = .button
+                        e.accessibilityFrameInContainerSpace = onScreen(a.bounds, page).insetBy(dx: -2, dy: -2)
+                        e.press = { [weak self] in self?.ask?(.link(page: i, existing: a, rect: a.bounds)) }
+                        out.append(e)
+                    }
+                }
+                return out
+            }
             for (page, i) in visible {
                 guard let info = t.editPage(i) else { continue }
                 for l in info.lines {

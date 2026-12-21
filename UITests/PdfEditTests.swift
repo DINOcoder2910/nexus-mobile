@@ -135,8 +135,9 @@ class PdfEditTests: XCTestCase {
 
         // the link, opened to change
         el("pdf-edit-kind").buttons["Links"].tap()
-        sleep(1)
-        onPage(100, 360).tap()
+        let link = app.buttons["pdf-edit-link"].firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout: 8), "the page's link wasn't shown")
+        link.tap()
         let url = el("pdf-link-url")
         XCTAssertTrue(url.waitForExistence(timeout: 6), "the link didn't open")
         XCTAssertTrue(String(describing: url.value ?? "").contains("example.com"), "the link's address wasn't read: \(url.value ?? "")")
