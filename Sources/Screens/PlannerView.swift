@@ -711,20 +711,6 @@ private struct DeadlineChip: View {
     }
 }
 
-/// The meta line of a planner card: its time, estimate and deadline (late in red, near in amber).
-private func planMeta(_ t: NexusTask, day: String?, today: String) -> Text {
-    var parts: [Text] = []
-    if let day, let m = TodayPlan.clock(t.time(on: day)) { parts.append(Text(TimeWords.clockAp(m))) }
-    let est = TodayPlan.minutes(t)
-    if est > 0 { parts.append(Text(TimeWords.dur(est))) }
-    if let d = t.due {
-        let w = TimeWords.due(d, today: today)
-        let n = Days.between(today, d)
-        parts.append(Text(w.text).foregroundColor(w.late ? Theme.late : n <= 1 ? Theme.soon : Kit.faint))
-    }
-    return parts.enumerated().reduce(Text("")) { acc, p in p.offset == 0 ? p.element : acc + Text("  ") + p.element }
-}
-
 /// A task on a day of the week: tick, title, then its time, estimate and deadline, on its subject's edge. Drag it to another day or
 /// back to the bank.
 private struct PlanCard: View {
@@ -735,31 +721,18 @@ private struct PlanCard: View {
     /// The Month's card: the tick and the title on one line, no meta line.
     var small = false
 
+    /// the one task row at lane size (TaskRow): its time, length and deadline as chips that each change themselves, on its subject's edge
     var body: some View {
         let color = store.color(task)
-        VStack(alignment: .leading, spacing: 3) {
-            HStack(alignment: .top, spacing: small ? 5 : 7) {
-                TickRing(task: task, day: day).scaleEffect(small ? 0.62 : 0.78).frame(width: small ? 14 : 18, height: small ? 14 : 18)
-                Text((task.key ? "★ " : "") + task.text).font(.nx(size: small ? 11.5 : 13, .medium)).foregroundStyle(Kit.ink)
-                    .lineLimit(small ? 1 : 3).multilineTextAlignment(.leading)
-            }
-            if !small {
-                planMeta(task, day: day, today: today).font(.nx(size: 11)).foregroundStyle(Kit.faint).lineLimit(2)
-                    .padding(.leading, 25)
-            }
-        }
-        .padding(.leading, small ? 6 : 9).padding(.trailing, small ? 4 : 6).padding(.vertical, small ? 4 : 7)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Kit.page)
-        .overlay(alignment: .leading) { Rectangle().fill(color).frame(width: 3) }
-        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
-        .shadow(color: .black.opacity(0.06), radius: 2, y: 1)
-        .contentShape(Rectangle())
-        .onTapGesture { store.open(task) }
-        .contextMenu { TaskMenu(task: task, day: day) }
-        .draggable(task.id) { dragPreview(task, color) }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("plan-card")
+        TaskRow(task: task, day: day, size: .lane, small: small, swipes: .none)
+            .padding(.leading, small ? 6 : 9).padding(.trailing, small ? 4 : 6).padding(.vertical, small ? 4 : 7)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Kit.page)
+            .overlay(alignment: .leading) { Rectangle().fill(color).frame(width: 3) }
+            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .shadow(color: .black.opacity(0.06), radius: 2, y: 1)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("plan-card")
     }
 }
 
@@ -770,34 +743,14 @@ private struct BankCard: View {
     let today: String
     let slipped: Bool
 
+    /// the one task row (TaskRow), "slipped" as its own chip
     var body: some View {
-        let color = store.color(task)
-        HStack(alignment: .top, spacing: 9) {
-            TickRing(task: task).scaleEffect(0.82).frame(width: 20, height: 20)
-            VStack(alignment: .leading, spacing: 3) {
-                Text((task.key ? "★ " : "") + task.text).font(.nx(size: 14, .medium)).foregroundStyle(Kit.ink).lineLimit(2)
-                (Text("● ").foregroundColor(color).font(.system(size: 7)) + Text(store.workstreamName(task) + "  ")
-                    + planMeta(task, day: nil, today: today)
-                    + (slipped ? Text("  slipped").foregroundColor(Theme.late) : Text("")))
-                    .font(.nx(size: 12)).foregroundStyle(Kit.faint).lineLimit(2)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.horizontal, 12).padding(.vertical, 10)
-        .frame(maxWidth: .infinity, minHeight: 64, alignment: .topLeading)
-        .background(Kit.page, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .shadow(color: .black.opacity(0.05), radius: 2, y: 1)
-        .contentShape(Rectangle())
-        .onTapGesture { store.open(task) }
-        .contextMenu { TaskMenu(task: task, day: nil) }
-        .draggable(task.id) { dragPreview(task, color) }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("bank-card")
+        TaskRow(task: task, compact: true, note: slipped ? .init(text: "slipped", tone: Theme.late) : nil, swipes: .none)
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .frame(maxWidth: .infinity, minHeight: 64, alignment: .topLeading)
+            .background(Kit.page, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .shadow(color: .black.opacity(0.05), radius: 2, y: 1)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("bank-card")
     }
-}
-
-private func dragPreview(_ t: NexusTask, _ color: Color) -> some View {
-    HStack(spacing: 7) { SubjectDot(color: color); Text(t.text).font(.nx(.subheadline, .medium)) }
-        .padding(.horizontal, 12).padding(.vertical, 8)
-        .background(Kit.page, in: RoundedRectangle(cornerRadius: 10))
 }

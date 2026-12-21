@@ -291,12 +291,11 @@ struct RootView: View {
         // solving a question full screen: no status bar on the iPad either (its board is in the split view's detail column)
         .statusBarHidden(store.openBoard?.solve == true)
         .background {
-            AppShortcutKeys(enabled: store.openTaskId == nil && store.capture == nil && store.openBoard == nil && !store.goAnywhere && !store.sayIt && store.shareIn == nil,
+            AppShortcutKeys(enabled: (store.openTaskId == nil || store.taskOpenAs.shown(roomBeside: store.roomBeside) == .side) && store.capture == nil && store.openBoard == nil && !store.goAnywhere && !store.sayIt && store.shareIn == nil,
                             canRun: canRunShortcut, perform: runShortcut)
         }
-        .sheet(isPresented: Binding(get: { store.openTaskId != nil }, set: { if !$0 { store.openTaskId = nil } })) {
-            if let id = store.openTaskId { TaskDetailView(taskId: id).id(id) }
-        }
+        // an opened task over the page, or full screen (Open as, TaskOpen.swift); beside the screen it is TaskBeside in the detail
+        .modifier(TaskOverPage())
         .sheet(item: $store.capture) { start in CaptureSheet(start: start) }
         // the one box (⌘K, the sidebar's magnifier, the iPhone's Go anywhere row): a place opens as if picked in the sidebar
         .sheet(isPresented: $store.goAnywhere) { GoAnywhereSheet(go: { screen = $0 }, run: { runShortcut($0) }) }
@@ -562,6 +561,8 @@ struct RootView: View {
                             besideDivider(geo.size.width)
                             besidePane(b).frame(width: max(280, geo.size.width * tabs.besideShare))
                         }
+                        // an opened task beside the screen (Open as: Side panel, the default; TaskOpen.swift)
+                        TaskBeside(width: geo.size.width)
                     }
                 }
             }
