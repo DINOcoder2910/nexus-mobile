@@ -93,8 +93,7 @@ struct CramView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle(cram.map { $0.paper.isEmpty ? "Cram" : "Cram for \($0.paper)" } ?? "Cram")
-        .navigationBarTitleDisplayMode(.inline)
+        .studyTool(cram.map { $0.paper.isEmpty ? "Cram" : "Cram for \($0.paper)" } ?? "Cram", id: workstreamId, here: "cram")
         .task(id: BankLibrary.shared.version) { await load(); await loadWeak() }
         .fullScreenCover(item: $session) { box in
             ReviewView(session: box.session, workstreamId: workstreamId) { _ in session = nil }

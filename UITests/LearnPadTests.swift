@@ -136,7 +136,7 @@ final class LearnPadTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 10), "no Workbench row")
         row.tap()
         XCTAssertTrue(el("learn-web").waitForExistence(timeout: 15), "the workbench page didn't open")
-        XCTAssertTrue(webText("Economics workbench").waitForExistence(timeout: 25), "the workbench didn't show")
+        XCTAssertTrue(app.navigationBars["Economics workbench"].waitForExistence(timeout: 25), "the workbench's name isn't in the bar")
         let rateCut = webButton("An interest rate cut")
         if rateCut.waitForExistence(timeout: 5) { rateCut.tap(); sleep(1) }
         shot("pad-learn-workbench")
@@ -150,7 +150,7 @@ final class LearnPadTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 10), "no Workbench row on \(pageId)")
         row.tap()
         XCTAssertTrue(el("learn-web").waitForExistence(timeout: 15), "the workbench page didn't open")
-        XCTAssertTrue(webText(title).waitForExistence(timeout: 25), "\(title) didn't show")
+        XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 25), "\(title) isn't in the bar")
         sleep(1)
         shot(name)
     }

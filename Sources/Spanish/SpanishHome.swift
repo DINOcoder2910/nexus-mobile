@@ -40,8 +40,7 @@ struct SpanishHomeContent: View {
                 notSetUp
             }
         }
-        .navigationTitle(lib.workstream(workstreamId).map { "Spanish · \($0.name)" } ?? "Spanish")
-        .navigationBarTitleDisplayMode(.inline)
+        .studyTool("Spanish", id: workstreamId, here: "spanish")
         .toolbar { if lib.workstream(workstreamId) != nil { toolbar } }
         .spanishKeyboardDone()
         .navigationDestination(item: $route) { r in

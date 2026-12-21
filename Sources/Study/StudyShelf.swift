@@ -46,7 +46,14 @@ struct StudyShelfSections: View {
     struct Tool: Hashable { var key: String; var group: String; var title: String; var sub: String }
 
     /// The subject's tools in shelf order (Learn, Practise, Write, Exam): what the launcher pins and finds, and All tools lists.
-    var tools: [Tool] {
+    var tools: [Tool] { Self.tools(study, store: store, mistakes: mistakes != nil) }
+
+    /// (static: a tool's own bar lists them too, StudyToolHost)
+    static func tools(_ study: StudyLibrary.Study, store: NexusStore, mistakes: Bool) -> [Tool] {
+        let workstreamId = study.workstream.id
+        let spanish = SpanishLibrary.shared.workstream(workstreamId) != nil, english = EnglishLibrary.shared.workstream(workstreamId) != nil
+        let econ = Econ.has(store, study.workstream), maths = MathsPrepLibrary.isMaths(study.workstream.name)
+        let learnCourse = econ || maths || study.isChemistry || study.isPhysics
         var t: [Tool] = []
         func add(_ g: String, _ k: String, _ title: String, _ sub: String) { t.append(Tool(key: k, group: g, title: title, sub: sub)) }
         if learnCourse {
@@ -79,7 +86,7 @@ struct StudyShelfSections: View {
             add("practise", "econ-diagrams", "Diagrams", "draw them from memory")
             add("practise", "econ-eval", "Evaluation", "angles, for and against, drills")
         }
-        if bank { add("practise", "bank", "Question bank", "every past question, by unit") }
+        add("practise", "bank", "Question bank", "every past question, by unit")
         if maths { add("practise", "maths-drill", "No-calculator drill", "three-minute rounds") }
         if spanish { add("write", "es-writing", "Writing", "a piece to a prompt, marked") }
         if english {
@@ -91,7 +98,7 @@ struct StudyShelfSections: View {
         if maths { add("exam", "maths-papers", "Practice papers", "made from your question bank, timed, marked") }
         if study.isPhysics { add("exam", "physics", "Paper 1", "drill, timed paper, mistakes, 1B") }
         if study.isChemistry { add("exam", "paper1", "Paper 1", "1A multiple choice, 1B, timed") }
-        if mistakes != nil { add("exam", "mistakes", "Mistakes", "every subject's, in one stack") }
+        if mistakes { add("exam", "mistakes", "Mistakes", "every subject's, in one stack") }
         add("exam", "cram", "Cram", "the last hours before the paper")
         return t
     }
@@ -204,7 +211,7 @@ struct StudyShelfSections: View {
         switch t.key {
         case "lab":
             ForEach(ToolCatalog.tools.filter { ToolCatalog.chemistry.contains($0.name) }, id: \.name) { c in
-                NavigationLink { ChemToolScreen(name: c.name) } label: { sub(c.title) }
+                host("tool:" + c.name) { sub(c.title) }
                     .disabled(StudyTools.pageURL(c.name, root: store.folder) == nil)
                     .accessibilityIdentifier("pinsub-lab-\(c.name)")
             }
@@ -213,7 +220,7 @@ struct StudyShelfSections: View {
             NavigationLink { OralPracticePage(workstreamId: workstreamId) } label: { sub("Practice an oral") }.accessibilityIdentifier("pinsub-oral-practice")
             NavigationLink { OralListeningTest(workstreamId: workstreamId) } label: { sub("Listening test") }.accessibilityIdentifier("pinsub-oral-test")
         case "english":
-            NavigationLink { EnglishHome(workstreamId: workstreamId, start: .map) } label: { sub("Map") }.accessibilityIdentifier("pinsub-english-map")
+            host("english-map") { sub("Map") }.accessibilityIdentifier("pinsub-english-map")
         default:
             EmptyView()
         }
@@ -231,47 +238,27 @@ struct StudyShelfSections: View {
 
     /// a tool's row with where it goes (the pinned and found rows; All tools keeps its own rows below)
     @ViewBuilder private func link(_ t: Tool) -> some View {
-        let label = row(t.title, t.sub, icon(t.key))
+        let label = row(t.title, t.sub, Self.icon(t.key))
         switch t.key {
-        case "learn": NavigationLink { LearnView(workstream: study.workstream) } label: { label }.readsLearn(study.workstream, store: store)
-        case "econ-bench": NavigationLink { LearnView(workstream: study.workstream, at: "econ:bench") } label: { label }
-        case "physics-bench": NavigationLink { LearnView(workstream: study.workstream, at: "physics:bench") } label: { label }
-        case "maths-bench": NavigationLink { LearnView(workstream: study.workstream, at: "maths:bench") } label: { label }
-        case "es-types": NavigationLink { SpanishHost(workstreamId: workstreamId) { SpanishTextTypesList(workstreamId: workstreamId) } } label: { label }
-        case "english": NavigationLink { EnglishHome(workstreamId: workstreamId, start: .quotes) } label: { label }
-        case "english-map": NavigationLink { EnglishHome(workstreamId: workstreamId, start: .map) } label: { label }
-        case "english-types": NavigationLink { EnglishHome(workstreamId: workstreamId, start: .types) } label: { label }
-        case "econ-terms": NavigationLink { EconHome(workstreamId: workstreamId, start: "terms") } label: { label }
-        case "econ-examples": NavigationLink { EconHome(workstreamId: workstreamId, start: "examples") } label: { label }
-        case "lab": NavigationLink { ChemLabView(workstreamId: workstreamId) } label: { label }
-        case "chem-tools": StudyToolRows()
-        case "grapher": StudyToolRows(chemistry: false)
-        case "spanish": NavigationLink { SpanishHome(workstreamId: workstreamId) } label: { label }
-        case "oral": NavigationLink { OralPage(workstreamId: workstreamId) } label: { label }
-        case "english-skills": NavigationLink { EnglishHome(workstreamId: workstreamId, start: .skills) } label: { label }
-        case "econ-diagrams": NavigationLink { EconHome(workstreamId: workstreamId, start: "diagrams") } label: { label }
-        case "econ-eval": NavigationLink { EconHome(workstreamId: workstreamId, start: "evaluation") } label: { label }
+        case "learn": host(t.key) { label }.readsLearn(study.workstream, store: store)
+        case "chem-tools": StudyToolRows(workstreamId: workstreamId)
+        case "grapher": StudyToolRows(chemistry: false, workstreamId: workstreamId)
         case "bank":
             if pushPage != nil, !Device.isPhone {
                 NavigationLink(value: Screen.bank(workstreamId, nil)) { label }
             } else {
-                NavigationLink { BankView(workstreamId: workstreamId) } label: { label }
+                host(t.key) { label }
             }
-        case "maths-drill": NavigationLink { MathsDrillView(workstreamId: workstreamId) } label: { label }
-        case "es-writing": NavigationLink { SpanishHost(workstreamId: workstreamId) { SpanishWritingList(workstreamId: workstreamId) } } label: { label }
-        case "english-p1": NavigationLink { EnglishHome(workstreamId: workstreamId, start: .paper1) } label: { label }
-        case "english-p2": NavigationLink { EnglishHome(workstreamId: workstreamId, start: .essays) } label: { label }
-        case "econ-p1": NavigationLink { EconHome(workstreamId: workstreamId, start: "paper1") } label: { label }
-        case "es-paper": NavigationLink { SpanishHost(workstreamId: workstreamId) { SpanishPaperView(workstreamId: workstreamId) } } label: { label }
-        case "maths-papers": NavigationLink { MathsPrepHome(workstreamId: workstreamId) } label: { label }
-        case "physics": NavigationLink { PhysicsPaper1View(workstreamId: workstreamId) } label: { label }
-        case "paper1": NavigationLink { ChemPaper1View(workstreamId: workstreamId) } label: { label }
-        case "mistakes": NavigationLink { MistakesView(workstreamId: workstreamId) } label: { label }
-        default: NavigationLink { CramView(workstreamId: workstreamId) } label: { label }
+        default: host(t.key) { label }
         }
     }
 
-    private func icon(_ key: String) -> String {
+    /// the way into a tool: its page in the one frame, whose name lists the subject's other tools (StudyToolHost)
+    private func host<L: View>(_ key: String, @ViewBuilder _ label: () -> L) -> some View {
+        NavigationLink(destination: { StudyToolHost(workstreamId: workstreamId, key: key) }, label: label)
+    }
+
+    static func icon(_ key: String) -> String {
         switch key {
         case "learn": return "graduationcap"
         case "econ-bench", "physics-bench", "maths-bench": return "slider.horizontal.3"
@@ -295,7 +282,7 @@ struct StudyShelfSections: View {
         case "physics": return "checklist"
         case "mistakes": return "arrow.uturn.backward.circle"
         case "cram": return "lightbulb"
-        default: return "clock"
+        default: return key.hasPrefix("tool:") ? StudyTools.icon(String(key.dropFirst(5))) : "clock"
         }
     }
 
@@ -340,60 +327,60 @@ struct StudyShelfSections: View {
             // the laptop's Learn, whole: every unit's lessons, live figures, checks, the tutor and notes (Sources/Learn/LearnWeb.swift)
             // its line as the laptop's shelf has it: lessons done and the next one (LearnMap, read with the row)
             let line = LearnMap.shared.courses[workstreamId]?.line ?? "every unit: lessons, live figures, checks"
-            NavigationLink { LearnView(workstream: study.workstream) } label: { row("Learn the course", line, "graduationcap") }
+            host("learn") { row("Learn the course", line, "graduationcap") }
                 .accessibilityIdentifier("study-learn")
                 .readsLearn(study.workstream, store: store)
             // the laptop's workbench for the subject, inside the same page (nexus desktop/src/learn/pad/benches.tsx)
             if let bench: String = econ ? "econ:bench" : study.isPhysics ? "physics:bench" : maths ? "maths:bench" : nil {
-                NavigationLink { LearnView(workstream: study.workstream, at: bench) } label: {
+                host(bench.replacingOccurrences(of: ":", with: "-")) {
                     row("Workbench", econ ? "a market or a policy, every lens on it" : maths ? "a function or equation, every tool on it" : "a setup, every quantity worked out", "slider.horizontal.3")
                 }
                 .accessibilityIdentifier("study-bench")
             }
         }
         if spanish {
-            NavigationLink { SpanishHost(workstreamId: workstreamId) { SpanishTextTypesList(workstreamId: workstreamId) } } label: {
+            host("es-types") {
                 row("Text types", "each type: layout, phrases, a model", "text.book.closed")
             }
             .accessibilityIdentifier("study-es-types")
         }
         if english {
-            NavigationLink { EnglishHome(workstreamId: workstreamId, start: .quotes) } label: { row("Quote bank", "quotes by theme and character", "bookmark") }
+            host("english") { row("Quote bank", "quotes by theme and character", "bookmark") }
                 .accessibilityIdentifier("study-english")
-            NavigationLink { EnglishHome(workstreamId: workstreamId, start: .map) } label: { row("Map", "themes and characters, linked", "point.3.connected.trianglepath.dotted") }
+            host("english-map") { row("Map", "themes and characters, linked", "point.3.connected.trianglepath.dotted") }
                 .accessibilityIdentifier("study-english-map")
-            NavigationLink { EnglishHome(workstreamId: workstreamId, start: .types) } label: { row("Text types", "what to look for in each", "lightbulb") }
+            host("english-types") { row("Text types", "what to look for in each", "lightbulb") }
                 .accessibilityIdentifier("study-english-types")
         }
         if econ {
-            NavigationLink { EconHome(workstreamId: workstreamId, start: "terms") } label: { row("Key terms", "definitions, by unit", "rectangle.stack") }
+            host("econ-terms") { row("Key terms", "definitions, by unit", "rectangle.stack") }
                 .accessibilityIdentifier("study-econ-terms")
-            NavigationLink { EconHome(workstreamId: workstreamId, start: "examples") } label: { row("Real-world examples", "with their numbers", "globe") }
+            host("econ-examples") { row("Real-world examples", "with their numbers", "globe") }
                 .accessibilityIdentifier("study-econ-examples")
         }
         if study.isChemistry {
-            NavigationLink { ChemLabView(workstreamId: workstreamId) } label: { row("Chemistry lab", "substances and reactions, through lenses", "flask") }
+            host("lab") { row("Chemistry lab", "substances and reactions, through lenses", "flask") }
                 .accessibilityIdentifier("study-chemlab")
-            StudyToolRows()
+            StudyToolRows(workstreamId: workstreamId)
         }
-        if study.isPhysics || maths { StudyToolRows(chemistry: false) } // the grapher
+        if study.isPhysics || maths { StudyToolRows(chemistry: false, workstreamId: workstreamId) } // the grapher
     }
 
     @ViewBuilder private var practiseRows: some View {
         if spanish {
-            NavigationLink { SpanishHome(workstreamId: workstreamId) } label: { row("Check and tutor", "check sentences, the tutor, your skills", "character.bubble") }
+            host("spanish") { row("Check and tutor", "check sentences, the tutor, your skills", "character.bubble") }
                 .accessibilityIdentifier("study-spanish")
-            NavigationLink { OralPage(workstreamId: workstreamId) } label: { row("Oral practice", "past orals, a recording, the listening test", "mic") }
+            host("oral") { row("Oral practice", "past orals, a recording, the listening test", "mic") }
                 .accessibilityIdentifier("study-oral-page")
         }
         if english {
-            NavigationLink { EnglishHome(workstreamId: workstreamId, start: .skills) } label: { row("Your skills", "next steps, from feedback", "gauge.with.dots.needle.33percent") }
+            host("english-skills") { row("Your skills", "next steps, from feedback", "gauge.with.dots.needle.33percent") }
                 .accessibilityIdentifier("study-english-skills")
         }
         if econ {
-            NavigationLink { EconHome(workstreamId: workstreamId, start: "diagrams") } label: { row("Diagrams", "draw them from memory", "pencil.and.outline") }
+            host("econ-diagrams") { row("Diagrams", "draw them from memory", "pencil.and.outline") }
                 .accessibilityIdentifier("study-econ-diagrams")
-            NavigationLink { EconHome(workstreamId: workstreamId, start: "evaluation") } label: { row("Evaluation", "angles, for and against, drills", "scalemass") }
+            host("econ-eval") { row("Evaluation", "angles, for and against, drills", "scalemass") }
                 .accessibilityIdentifier("study-econ-evaluation")
         }
         if bank {
@@ -403,59 +390,59 @@ struct StudyShelfSections: View {
                 if pushPage != nil, !Device.isPhone {
                     NavigationLink(value: Screen.bank(workstreamId, nil)) { label }
                 } else {
-                    NavigationLink { BankView(workstreamId: workstreamId) } label: { label }
+                    host("bank") { label }
                 }
             }
             .accessibilityIdentifier("study-shelf-bank")
         }
         if maths {
-            NavigationLink { MathsDrillView(workstreamId: workstreamId) } label: { row(MathsDrillRound.going(workstreamId) ? "Back to your drill round" : "No-calculator drill", MathsDrillRound.going(workstreamId) ? "still going" : "three-minute rounds", "gauge.with.dots.needle.67percent") }
+            host("maths-drill") { row(MathsDrillRound.going(workstreamId) ? "Back to your drill round" : "No-calculator drill", MathsDrillRound.going(workstreamId) ? "still going" : "three-minute rounds", "gauge.with.dots.needle.67percent") }
                 .accessibilityIdentifier("tool-maths-drill")
         }
     }
 
     @ViewBuilder private var writeRows: some View {
         if spanish {
-            NavigationLink { SpanishHost(workstreamId: workstreamId) { SpanishWritingList(workstreamId: workstreamId) } } label: {
+            host("es-writing") {
                 row("Writing", "a piece to a prompt, marked", "pencil.and.list.clipboard")
             }
             .accessibilityIdentifier("study-es-writing")
         }
         if english {
-            NavigationLink { EnglishHome(workstreamId: workstreamId, start: .paper1) } label: { row("Paper 1", "unseen texts: plan, write, marked", "doc.text") }
+            host("english-p1") { row("Paper 1", "unseen texts: plan, write, marked", "doc.text") }
                 .accessibilityIdentifier("study-english-paper1")
-            NavigationLink { EnglishHome(workstreamId: workstreamId, start: .essays) } label: { row("Paper 2 essays", "your marked essays", "pencil.line") }
+            host("english-p2") { row("Paper 2 essays", "your marked essays", "pencil.line") }
                 .accessibilityIdentifier("study-english-essays")
         }
         if econ {
-            NavigationLink { EconHome(workstreamId: workstreamId, start: "paper1") } label: { row("Paper 1", "(a) and (b), written and marked", "chart.line.uptrend.xyaxis") }
+            host("econ-p1") { row("Paper 1", "(a) and (b), written and marked", "chart.line.uptrend.xyaxis") }
                 .accessibilityIdentifier("study-econ")
         }
     }
 
     @ViewBuilder private var examRows: some View {
         if spanish {
-            NavigationLink { SpanishHost(workstreamId: workstreamId) { SpanishPaperView(workstreamId: workstreamId) } } label: { row("Paper 1", "two tasks, timed, marked", "clock") }
+            host("es-paper") { row("Paper 1", "two tasks, timed, marked", "clock") }
                 .accessibilityIdentifier("study-es-paper")
         }
         if maths {
-            NavigationLink { MathsPrepHome(workstreamId: workstreamId) } label: { row("Practice papers", "made from your question bank, timed, marked", "doc.text") }
+            host("maths-papers") { row("Practice papers", "made from your question bank, timed, marked", "doc.text") }
                 .accessibilityIdentifier("tool-maths-papers")
         }
         if study.isPhysics {
-            NavigationLink { PhysicsPaper1View(workstreamId: workstreamId) } label: { row("Paper 1", "drill, timed paper, mistakes, 1B", "checklist") }
+            host("physics") { row("Paper 1", "drill, timed paper, mistakes, 1B", "checklist") }
                 .accessibilityIdentifier("study-physics")
         }
         if study.isChemistry {
-            NavigationLink { ChemPaper1View(workstreamId: workstreamId) } label: { row("Paper 1", "1A multiple choice, 1B, timed", "clock") }
+            host("paper1") { row("Paper 1", "1A multiple choice, 1B, timed", "clock") }
                 .accessibilityIdentifier("study-paper1")
         }
         // the subject's mistakes, on a core that keeps the stack (an older one has no mistakeStack: no row)
         if let m = mistakes {
-            NavigationLink { MistakesView(workstreamId: workstreamId) } label: { row("Mistakes", MistakeStack.line(m), "arrow.uturn.backward.circle") }
+            host("mistakes") { row("Mistakes", MistakeStack.line(m), "arrow.uturn.backward.circle") }
                 .accessibilityIdentifier("study-mistakes")
         }
-        NavigationLink { CramView(workstreamId: workstreamId) } label: { row("Cram", "the last hours before the paper", "lightbulb") }
+        host("cram") { row("Cram", "the last hours before the paper", "lightbulb") }
             .accessibilityIdentifier("study-cram")
             .contextMenu { pinMenu("cram") }
     }

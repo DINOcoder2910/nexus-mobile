@@ -45,12 +45,14 @@ struct MistakesView: View {
                         SectionTitle(title: "On the subject's own pages")
                     }
                 }
-            } else if loaded {
+            } else if !loaded {
+                LoadingNote(what: "Gathering your mistakes")
+            } else {
                 Text("The mistakes list needs this app updated to the laptop's Nexus.").foregroundStyle(.secondary)
             }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle("Mistakes")
+        .studyTool("Mistakes", id: workstreamId, here: "mistakes")
         .task(id: BankLibrary.shared.version) { await load() }
     }
 
@@ -93,7 +95,7 @@ struct MistakesGo: View {
     var body: some View {
         ZStack {
             if !loaded {
-                ProgressView()
+                LoadingNote(what: "Gathering your mistakes", page: true)
             } else if items.isEmpty {
                 MistakesView(workstreamId: workstreamId)
             } else {

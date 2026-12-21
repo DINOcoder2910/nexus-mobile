@@ -96,10 +96,10 @@ struct ChemPaper1View: View {
 
     var body: some View {
         List {
-            if let h = home { content(h) } else if let problem { Text(problem).foregroundStyle(.red) } else { ProgressView() }
+            if let h = home { content(h) } else if let problem { ProblemNote(what: problem, action: { rev += 1 }).bareRow() } else { LoadingNote(what: "Counting the questions") }
         }
         .listStyle(.insetGrouped)
-        .navigationTitle("Paper 1")
+        .studyTool("Paper 1", id: workstreamId, here: "paper1")
         .task(id: rev) { await load() }
         .navigationDestination(item: Binding(get: { running.map { P1RunKey(set: $0) } }, set: { if $0 == nil { running = nil; rev += 1 } })) { k in
             P1RunView(workstreamId: workstreamId, set: k.set, timed: runTimed)

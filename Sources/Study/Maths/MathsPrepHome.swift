@@ -27,11 +27,10 @@ struct MathsPrepHome: View {
             } else if let failed {
                 EmptyNote(title: maths ? "Practice papers can't open" : "Tests can't open", detail: failed, icon: "exclamationmark.triangle")
             } else {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                LoadingNote(what: maths ? "Opening your papers" : "Opening your tests", page: true)
             }
         }
-        .navigationTitle(maths ? "Practice papers" : "Tests")
-        .navigationBarTitleDisplayMode(.inline)
+        .studyTool(maths ? "Practice papers" : "Tests", id: workstreamId, here: "maths-papers")
         .toolbar {
             if maths {
                 ToolbarItem(placement: .primaryAction) {

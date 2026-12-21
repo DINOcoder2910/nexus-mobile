@@ -27,8 +27,8 @@ struct OralLivePage: View {
                 ForEach(Array(pieces.enumerated()), id: \.offset) { i, p in
                     piece(i, p)
                 }
-                if busy { HStack { ProgressView(); Text("Checking…").foregroundStyle(.secondary) } }
-                if !problem.isEmpty { Label(problem, systemImage: "exclamationmark.triangle").font(.nx(.callout)).foregroundStyle(Theme.late) }
+                if busy { LoadingNote(what: "Checking", claude: true, now: true) }
+                if !problem.isEmpty { ProblemNote(what: problem).bareRow() }
             } header: {
                 Text(path.isEmpty ? "New session" : "This session").textCase(nil)
             }

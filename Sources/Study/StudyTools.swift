@@ -47,13 +47,15 @@ struct StudyToolRows: View {
     @Environment(NexusStore.self) private var store
     /// which tools: the chemistry ones (a chemistry subject) or the rest (the grapher, for maths and physics); Cells in both
     var chemistry = true
+    /// the subject whose Study this is, so the tool's name lists its other tools; nil elsewhere
+    var workstreamId: String?
 
     var body: some View {
         // Cells (lab tables with uncertainties, a units calculator) belong to every science's list
         ForEach(ToolCatalog.tools.filter { ToolCatalog.chemistry.contains($0.name) == chemistry || $0.name == "cells" }, id: \.name) { t in
             let ready = StudyTools.pageURL(t.name, root: store.folder) != nil
             NavigationLink {
-                ChemToolScreen(name: t.name)
+                if let workstreamId { StudyToolHost(workstreamId: workstreamId, key: "tool:" + t.name) } else { ChemToolScreen(name: t.name) }
             } label: {
                 HStack(spacing: 12) {
                     Image(systemName: StudyTools.icon(t.name)).foregroundStyle(Theme.accent).frame(width: 24)
@@ -74,6 +76,7 @@ struct ChemToolScreen: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.colorScheme) private var scheme
     let name: String
+    var workstreamId: String?
     /// Changed to start the page again from nothing.
     @State private var generation = 0
 
@@ -89,8 +92,7 @@ struct ChemToolScreen: View {
             }
         }
         .background(Kit.page)
-        .navigationTitle(t?.title ?? name)
-        .navigationBarTitleDisplayMode(.inline)
+        .studyTool(t?.title ?? name, id: workstreamId ?? "", here: "tool:" + name)
         .toolbar {
             ToolBarItems { } claude: { } main: { } more: {
                 Button { StudyTools.keep(name, nil); generation += 1 } label: { Label("Start again", systemImage: "arrow.counterclockwise") }

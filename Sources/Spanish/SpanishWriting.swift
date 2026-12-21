@@ -116,7 +116,7 @@ struct SpanishWritingList: View {
                 Text("IB Paper 1: 70–150 words · A Language /6 · B Message /6 · C Conceptual understanding /3").textCase(nil)
             }
         }
-        .navigationTitle("Writing")
+        .studyTool("Writing", id: workstreamId, here: "es-writing")
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button { adding = true } label: { Label("Add a prompt", systemImage: "plus") }
