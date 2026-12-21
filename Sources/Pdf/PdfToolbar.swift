@@ -32,7 +32,7 @@ struct PdfToolbar: View {
                         .accessibilityIdentifier("pdf-page-number")
                 }
                 icon("square.grid.2x2", "Pages", id: "pdf-organize") { organize() }
-                icon("printer.fill", "Print or save", id: "pdf-print") { print() }
+                icon("printer", "Print or save", id: "pdf-print", solid: true) { print() }
                 Button { save() } label: {
                     Text("Save").font(.nx(.subheadline, .semibold)).padding(.horizontal, 10).frame(height: 32)
                         .background(tab.dirty || tab.unsaved ? Theme.accent : Kit.hover, in: RoundedRectangle(cornerRadius: Kit.controlRadius))
@@ -53,12 +53,13 @@ struct PdfToolbar: View {
         .sheet(isPresented: $scaleSheet) { PdfScaleSheet(scale: $tab.scale) }
     }
 
-    /// A plain button takes taps only where its picture is drawn: a `.contentShape` over the 34 points fixed the iPhone but no
-    /// icon took a tap on the iPad after it (PR 158 runs 5-6), so icons are drawn solid where they're pressed (printer.fill).
-    private func icon(_ name: String, _ label: String, on: Bool = false, id: String, _ act: @escaping () -> Void) -> some View {
+    /// A plain button takes taps only where its picture is drawn, and a tap in the printer's hollow middle went to Save beside
+    /// it (PR 158 runs 2-7). `solid` fills the 34 points with the bar's own colour so all of it is the button; `.contentShape`
+    /// did that on the iPhone but stopped every icon taking a tap on the iPad (runs 5-6).
+    private func icon(_ name: String, _ label: String, on: Bool = false, id: String, solid: Bool = false, _ act: @escaping () -> Void) -> some View {
         Button(action: act) {
             Image(systemName: name).font(.nx(.body)).frame(width: 34, height: 34)
-                .background(on ? Kit.accentWash : .clear, in: RoundedRectangle(cornerRadius: Kit.controlRadius))
+                .background(on ? Kit.accentWash : solid ? Kit.page : .clear, in: RoundedRectangle(cornerRadius: Kit.controlRadius))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)

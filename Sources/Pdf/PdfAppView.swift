@@ -335,6 +335,7 @@ struct PdfTabView: View {
                 Button { pane = .tools } label: { Label("All tools…", systemImage: "square.grid.3x3") }.accessibilityIdentifier("pdf-all-tools")
             }
             Section {
+                Button { pane = .print } label: { Label("Print or save…", systemImage: "printer") }.accessibilityIdentifier("pdf-print-menu")
                 Button { pane = .versions } label: { Label("Earlier copies", systemImage: "clock.arrow.circlepath") }
                 Button { saveCopy() } label: { Label("Save a copy…", systemImage: "square.and.arrow.down.on.square") }
                 Button { share() } label: { Label("Share…", systemImage: "square.and.arrow.up") }

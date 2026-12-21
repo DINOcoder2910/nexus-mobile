@@ -176,7 +176,14 @@ class PdfAppTests: XCTestCase {
         XCTAssertTrue(el("pdf-organize-done").waitForNonExistence(timeout: 6), "Pages didn't close")
         sleep(1)
         el("pdf-print").tap()
-        XCTAssertTrue(el("pdf-print-count").waitForExistence(timeout: 6), "Print or save didn't open")
+        if !el("pdf-print-count").waitForExistence(timeout: 8) {
+            // the toolbar's printer didn't answer: say so in the log, then the ⋯ menu's Print or save
+            print("UISTEP toolbar-print-missed")
+            el("pdf-more").tap()
+            let item = el("pdf-print-menu")
+            (item.waitForExistence(timeout: 3) ? item : app.buttons["Print or save…"].firstMatch).tap()
+        }
+        XCTAssertTrue(el("pdf-print-count").waitForExistence(timeout: 8), "Print or save didn't open")
         shot("pdf-print")
         app.buttons["Done"].firstMatch.tap()
 

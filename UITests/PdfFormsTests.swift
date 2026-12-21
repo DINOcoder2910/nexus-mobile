@@ -118,7 +118,8 @@ class PdfFormsTests: XCTestCase {
         shot("pdf-form-props")
         // the fields sheet closes from a tap on the page above it (a swipe inside it scrolls the settings instead, run 5)
         if phone { app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap(); sleep(1) }
-        el("pdf-form-done").tap()
+        // on the iPhone the first Done may only close the fields sheet (a tap behind a sheet closes it): press until it's done
+        for _ in 0..<3 where el("pdf-find-fields").exists { el("pdf-form-done").tap(); sleep(3) }
         XCTAssertTrue(el("pdf-find-fields").waitForNonExistence(timeout: 12), "Prepare form stayed open after Done")
 
         // filled in: the costs make the total
@@ -136,6 +137,12 @@ class PdfFormsTests: XCTestCase {
         XCTAssertTrue(totalValue.waitForExistence(timeout: 6), "Form data doesn't list the Total")
         XCTAssertTrue(totalValue.label.contains("12.5"), "the Total isn't the costs' sum: \(totalValue.label)")
         shot("pdf-form-data")
+        // Clear is the list's last row: scroll the sheet to it
+        let w = app.windows.firstMatch
+        for _ in 0..<5 where !el("pdf-form-clear").isHittable {
+            w.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)).press(forDuration: 0.05, thenDragTo: w.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)))
+            sleep(1)
+        }
         el("pdf-form-clear").tap()
         XCTAssertTrue(el("pdf-form-said").waitForExistence(timeout: 4), "Clear the form said nothing")
         XCTAssertFalse(totalValue.label.contains("12.5"), "Clear the form left the Total")
