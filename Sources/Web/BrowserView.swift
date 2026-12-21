@@ -160,11 +160,14 @@ struct BrowserLists {
     var highlights: [WebLists.Highlight] = []
     /// the spaces as he arranged them on the laptop (nexus-spaces.yaml)
     var spacePrefs: [WebLists.SpacePref] = []
+    /// (Dec 21 2026) his short notes on tabs and pins, by address (nexus-tab-notes.yaml, as the laptop keeps them)
+    var notes: [WebLists.TabNote] = []
 
     static func read(_ root: URL) -> BrowserLists {
         var l = BrowserLists()
         l.bookmarks = WebLists.parseBookmarks(DataFolder.text(root, WebLists.bookmarksFile))
         l.spacePrefs = WebLists.parseSpaces(DataFolder.text(root, WebLists.spacesFile))
+        l.notes = WebLists.parseTabNotes(DataFolder.text(root, WebLists.tabNotesFile))
         for (dir, isKept) in [(WebLists.readLaterDir, true), (WebLists.highlightsDir, false)] {
             let names = ((try? FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent(dir).path)) ?? []).filter { $0.hasSuffix(".md") }.sorted()
             for n in names {
@@ -222,6 +225,9 @@ struct BrowserPage: View {
     /// (Dec 17 2026, the polish pass) a pin being renamed (its hold menu's Rename…), the name typed, and the space chip a pin is over
     @State private var renaming: WebLists.Bookmark?
     @State private var newName = ""
+    /// (Dec 21 2026) a pin whose note is being written (its hold menu's Add a note…), and the words typed
+    @State private var noting: WebLists.Bookmark?
+    @State private var noteWords = ""
     @State private var spaceDrop: String?
     /// browser round 9: the laptop's open tabs and pages sent here (devices/<slug>.device), read when the folder changes
     @State private var away = AwayTabs()
@@ -285,6 +291,11 @@ struct BrowserPage: View {
             Button("Cancel", role: .cancel) { renaming = nil }
             Button("Rename") { renamePin() }.accessibilityIdentifier("browser-pin-rename-ok")
         }
+        .alert(noting.map { note(for: $0.url) == nil ? "Add a note" : "Edit the note" } ?? "Note", isPresented: Binding(get: { noting != nil }, set: { if !$0 { noting = nil } })) {
+            TextField("A short note", text: $noteWords).accessibilityIdentifier("browser-pin-note-words")
+            Button("Cancel", role: .cancel) { noting = nil }
+            Button("Save") { saveNote() }.accessibilityIdentifier("browser-pin-note-ok")
+        } message: { Text("It shows under the pin, on the laptop too.") }
     }
 
     /// the space's coursebook chapters, read off the main thread
@@ -966,7 +977,13 @@ struct BrowserPage: View {
                     .background(Color.accentColor.opacity(0.15), in: RoundedRectangle(cornerRadius: 7))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(b.name).font(.subheadline).lineLimit(1)
-                    Text(WebLists.site(b.url)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    // (Dec 21 2026) his note on the pin, in place of its site
+                    if let n = note(for: b.url) {
+                        Label(n.note, systemImage: "pencil.line").labelStyle(.titleAndIcon).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                            .accessibilityIdentifier("browser-pin-note")
+                    } else {
+                        Text(WebLists.site(b.url)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
                 }
                 Spacer(minLength: 0)
             }
@@ -984,6 +1001,11 @@ struct BrowserPage: View {
                 .accessibilityIdentifier("browser-pin-copy")
             Button { newName = b.name; renaming = b } label: { Label("Rename…", systemImage: "pencil") }
                 .accessibilityIdentifier("browser-pin-rename")
+            Button { noteWords = note(for: b.url)?.note ?? ""; noting = b } label: { Label(note(for: b.url) == nil ? "Add a note…" : "Edit the note…", systemImage: "note.text") }
+                .accessibilityIdentifier("browser-pin-add-note")
+            if note(for: b.url) != nil {
+                Button { setNote(b, "") } label: { Label("Remove the note", systemImage: "note.text.badge.plus") }.accessibilityIdentifier("browser-pin-remove-note")
+            }
             let others = spaces.filter { !$0.isEmpty && $0 != (model.space ?? "") && $0 != b.subject }
             if !others.isEmpty && !b.subject.isEmpty {
                 Menu {
@@ -1005,6 +1027,32 @@ struct BrowserPage: View {
         saveBookmarks(WebLists.pinned(was, url: url, title: b.title, subject: sp, now: nowMs), "Pinned to \(name(sp)) now")
         guard store.snapshot.readOnlyReason == nil else { return }
         store.toast?.action = NexusStore.ToastAction(label: "Undo", testId: "toast-undo-action") { saveBookmarks(was, "Back where it was") }
+    }
+
+    /// a pin's note (by its address)
+    private func note(for url: String) -> WebLists.TabNote? { lists.notes.first { $0.url == url } }
+
+    private func saveNote() {
+        guard let b = noting else { return }
+        noting = nil
+        setNote(b, noteWords)
+    }
+
+    /// a pin's note kept, changed or taken away (Undo puts the old one back)
+    private func setNote(_ b: WebLists.Bookmark, _ words: String) {
+        if let r = store.snapshot.readOnlyReason { store.toast = .init(message: r); return }
+        let was = lists.notes
+        let items = WebLists.noted(was, url: b.url, note: words, title: b.name, now: nowMs)
+        guard items != was else { return }
+        do {
+            try FolderAccess.write(store.folder.appendingPathComponent(WebLists.tabNotesFile), WebLists.tabNotesText(items))
+            store.didWrite(touched: [WebLists.tabNotesFile])
+            lists.notes = items
+            store.toast = .init(message: items.contains { $0.url == b.url } ? "Note kept" : "Note removed")
+            store.toast?.action = NexusStore.ToastAction(label: "Undo", testId: "toast-undo-action") {
+                if (try? FolderAccess.write(store.folder.appendingPathComponent(WebLists.tabNotesFile), WebLists.tabNotesText(was))) != nil { store.didWrite(touched: [WebLists.tabNotesFile]); lists.notes = was }
+            }
+        } catch { store.toast = .init(message: "Couldn't keep the note: \(error.localizedDescription)") }
     }
 
     private func renamePin() {

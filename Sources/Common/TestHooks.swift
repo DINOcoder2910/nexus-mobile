@@ -350,6 +350,8 @@ enum TestHooks {
             .init(url: "https://www.ibo.org/", title: "International Baccalaureate", folder: "School", from: "Chrome", at: 1),
         ]
         try? FolderAccess.write(root.appendingPathComponent(WebLists.bookmarksFile), WebLists.bookmarksText(marks))
+        // (Dec 21 2026) a note he put on a pin on the laptop
+        try? FolderAccess.write(root.appendingPathComponent(WebLists.tabNotesFile), WebLists.tabNotesText([.init(url: "https://www.rsc.org/periodic-table", note: "Bring the data booklet", title: "Periodic table · RSC", at: 1)]))
         // the spaces as he arranged them on the laptop: a space of his own, after the timetable's classes
         try? FolderAccess.write(root.appendingPathComponent(WebLists.spacesFile),
             "format: nexus-spaces/1\nitems:\n- {\"id\":\"physics-hl\"}\n- {\"id\":\"chemistry-hl\"}\n- {\"id\":\"own-reading\",\"name\":\"Reading\"}\n")
