@@ -339,7 +339,7 @@ struct TodayRow: View {
 
     /// the one task row (TaskRow), with Today's time (or Claude's suggested one) at the right; its facts are its chips
     var body: some View {
-        TaskRow(task: task, day: v.today, showTime: false,
+        TaskRow(task: task, day: v.today, showCrumb: false, showTime: false,
                 note: task.isDone(on: store.today) ? .init(text: "done") : nil,
                 after: AnyView(time.lineLimit(1).minimumScaleFactor(0.8).frame(minWidth: Device.isPhone ? 44 : 78, alignment: .trailing)))
             .padding(.horizontal, 12).padding(.vertical, 6)
@@ -690,7 +690,7 @@ struct SlippedCard: View {
     private func row(_ r: TodayPlan.Slip) -> some View {
         // the one task row, with when it slipped as its own chip and Today / Tomorrow beside it
         let was = r.late ? "was due \(TodayView.weekday(r.was, short: true))" : "was \(TodayView.weekday(r.was, short: true))"
-        return TaskRow(task: r.task, note: .init(text: was, tone: Theme.late), acts: store.canEdit(r.task) ? AnyView(HStack(spacing: 6) {
+        return TaskRow(task: r.task, showCrumb: false, note: .init(text: was, tone: Theme.late), acts: store.canEdit(r.task) ? AnyView(HStack(spacing: 6) {
             Button("Today") { withAnimation(Kit.spring) { store.move(r.task, from: r.late ? nil : r.was, to: v.today) } }
                 .buttonStyle(KitButtonStyle(kind: .tone, small: true))
                 .accessibilityIdentifier("to-today")

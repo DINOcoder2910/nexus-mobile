@@ -72,6 +72,9 @@ class TimeTrackingTests: XCTestCase {
             // start it: the Redox timer stops, this one runs
             app.buttons["Start timer"].firstMatch.tap()
             sleep(2)
+            // PR 156: on the iPhone the menu stayed up after this tap (no timer started); a picture of what the tap left
+            shot("time-2b-started")
+            if app.buttons["Start timer"].firstMatch.exists { print("TIMEMENU still up after Start timer") }
         }
 
         // the task panel's Time section (open the running task from the timer)
@@ -119,6 +122,9 @@ class TimeTrackingTests: XCTestCase {
             sleep(1)
             shot("time-6-session")
             if app.buttons["Cancel"].firstMatch.exists { app.buttons["Cancel"].firstMatch.tap(); sleep(1) }
+            // the first "Q1–5" can be the running timer's card, which opens the task over the page instead: close it
+            let panel = app.descendants(matching: .any)["panel-title"].firstMatch
+            if panel.exists, app.buttons["Done"].firstMatch.exists { app.buttons["Done"].firstMatch.tap(); sleep(1) }
         }
 
         // Resume on a session of the day: the Redox worksheet (stopped when Q1–5 started) is timed again, a new session on it;
