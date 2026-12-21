@@ -8,8 +8,8 @@ import NexusCore
 /// Next up), never copies:
 /// - the day: the time, the class on now or next (ClassCard), tasks done of today, time studied, the finals, Next up, today's list
 ///   with Add, the day's hours (DayCard), Slipped and Tomorrow;
-/// - while a timer runs (on any device): its clock (a ring that empties on a focus), the task (a tap opens it), Stop, and the next
-///   few on the list.
+/// - while a timer runs (on any device) the timer is the page (Dec 21): a big ring in the middle that empties on a focus, the clock
+///   inside it, the task (a tap opens it) and Stop under it; the next few on the list below.
 /// The screen stays awake while it shows. Go anywhere › Second screen, or the link nexus://screen/second.
 struct SecondScreenView: View {
     var go: (Screen) -> Void = { _ in }
@@ -27,7 +27,7 @@ struct SecondScreenView: View {
                     VStack(alignment: .leading, spacing: 22) {
                         head(tl.date, wide: wide)
                         if let run = tracker.current {
-                            timer(run, v, wide: wide)
+                            timer(run, v, size: geo.size)
                         } else {
                             dayPart(v, wide: wide)
                         }
@@ -193,17 +193,42 @@ struct SecondScreenView: View {
 
     // MARK: the timer
 
+    /// The ring's side on this screen: as big as the page lets it be, leaving room for the task and Stop under it.
+    static func ringSide(_ size: CGSize) -> CGFloat {
+        let byWidth: CGFloat = size.width - 64
+        let byHeight: CGFloat = size.height * 0.5
+        return max(200, min(byWidth, byHeight, 520))
+    }
+
+    /// The timer in focus (Dec 21, his "the study timer in focus"): the timer is the page, a big ring in the middle with the clock
+    /// inside it, the task and Stop under it, filling the first screen; the rest of today's list waits below.
     @ViewBuilder
-    private func timer(_ run: TimeLog.Entry, _ v: TodayPlan.Day, wide: Bool) -> some View {
+    private func timer(_ run: TimeLog.Entry, _ v: TodayPlan.Day, size: CGSize) -> some View {
         let color = store.task(run.task).map { store.color($0) } ?? Theme.accent
-        let ring = TimerRing(entry: run, color: color).frame(width: wide ? 200 : 140, height: wide ? 200 : 140)
-        let words = VStack(alignment: .leading, spacing: 10) {
-            Text(run.goal != nil ? "Focus" : "On the clock").font(.nx(.subheadline, .medium)).foregroundStyle(Kit.muted)
-            TimerClock(entry: run).font(.nx(size: wide ? 84 : 56, .bold, display: true)).foregroundStyle(Kit.ink)
-                .accessibilityIdentifier("s2-clock")
+        let side = Self.ringSide(size)
+        let clockSize: CGFloat = side * 0.2
+        VStack(spacing: 18) {
+            ZStack {
+                TimerRing(entry: run, color: color, lineWidth: side > 300 ? 14 : 10)
+                VStack(spacing: 6) {
+                    HStack(spacing: 5) {
+                        Image(systemName: "clock")
+                        Text(run.goal != nil ? "FOCUS" : "ON THE CLOCK").tracking(0.6)
+                    }
+                    .font(.nx(.caption, .semibold)).foregroundStyle(color)
+                    TimerClock(entry: run).font(.nx(size: clockSize, .bold, display: true)).foregroundStyle(Kit.ink)
+                        .lineLimit(1).minimumScaleFactor(0.5)
+                        .accessibilityIdentifier("s2-clock")
+                    Text(run.goalEnd.map { "ends " + Self.clock($0) } ?? "no end set").font(.nx(.callout)).foregroundStyle(Kit.muted)
+                }
+                .padding(side * 0.14)
+            }
+            .frame(width: side, height: side)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("s2-ring")
             Button { if store.task(run.task) != nil { store.openTaskId = run.task } } label: {
-                Text(tracker.title(run, in: store.snapshot)).font(.nx(size: 22, .semibold, display: true)).foregroundStyle(Kit.ink)
-                    .multilineTextAlignment(.leading)
+                Text(tracker.title(run, in: store.snapshot)).font(.nx(size: side > 300 ? 28 : 22, .semibold, display: true)).foregroundStyle(Kit.ink)
+                    .multilineTextAlignment(.center)
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("s2-timer-task")
@@ -211,16 +236,8 @@ struct SecondScreenView: View {
                 .buttonStyle(.kitPrimary)
                 .accessibilityIdentifier("s2-stop")
         }
-        Group {
-            if wide {
-                HStack(alignment: .center, spacing: 32) { ring; words; Spacer(minLength: 0) }
-            } else {
-                VStack(alignment: .leading, spacing: 18) { ring; words }
-            }
-        }
-        .padding(24)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .kitSurface(Kit.rests, radius: 20)
+        .frame(maxWidth: .infinity)
+        .frame(minHeight: size.height * 0.78)
         .accessibilityElement(children: .contain)
         list(TodayPlan.Day.without(run.task, from: v), max: 4)
     }
@@ -230,13 +247,13 @@ struct SecondScreenView: View {
 private struct TimerRing: View {
     let entry: TimeLog.Entry
     let color: Color
+    var lineWidth: CGFloat = 12
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { ctx in
             ZStack {
-                Circle().stroke(Kit.line, lineWidth: 12)
-                Circle().trim(from: 0, to: share(ctx.date)).stroke(color, style: StrokeStyle(lineWidth: 12, lineCap: .round)).rotationEffect(.degrees(-90))
-                Image(systemName: "clock").font(.system(size: 28)).foregroundStyle(color)
+                Circle().stroke(Kit.line, lineWidth: lineWidth)
+                Circle().trim(from: 0, to: share(ctx.date)).stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round)).rotationEffect(.degrees(-90))
             }
         }
         .accessibilityHidden(true)
