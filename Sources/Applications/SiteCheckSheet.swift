@@ -31,9 +31,9 @@ struct SiteCheckSheet: View {
                     } footer: {
                         Text("Nexus reads the page and up to \(SiteFacts.maxLinks) linked pages about deadlines and requirements, then Claude reports what they say. Only sentences really on the pages are kept, and nothing is saved until you choose.")
                     }
-                    if case .failed(let why) = phase { Section { Label(why, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.late) } }
+                    if case .failed(let why) = phase { Section { ProblemNote(what: why).bareRow() } }
                 case .working(let what):
-                    Section { HStack(spacing: 10) { ProgressView(); Text(what) } }
+                    Section { LoadingNote(what: what, claude: true, now: true) }
                 case .review:
                     Section {
                         ForEach($items) { $f in findingRow($f) }

@@ -44,7 +44,7 @@ struct SpeakersSection: View {
                 }
                 .accessibilityElement(children: .contain)
             } else {
-                ProgressView()
+                LoadingNote(what: "Looking for speakers")
             }
         } header: {
             Text("Speakers")

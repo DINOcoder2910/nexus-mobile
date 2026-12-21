@@ -36,11 +36,7 @@ struct ReviewView: View {
                         Text(subtitle).font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(1)
                     }
                 }
-                ToolbarItem(placement: .primaryAction) {
-                    Button(action: undo) { Label("Undo", systemImage: "arrow.uturn.backward") }
-                        .disabled(!session.canUndo)
-                        .keyboardShortcut("z", modifiers: .command)
-                }
+                ToolBarItems(undo: ToolStep(can: session.canUndo, run: undo)) { } claude: { } main: { } more: { }
             }
             .alert("Couldn't save", isPresented: Binding(get: { lib.problem != nil }, set: { if !$0 { lib.problem = nil } })) {
                 Button("OK", role: .cancel) {}

@@ -41,9 +41,9 @@ struct MasteryView: View {
                     SectionTitle(title: "Units", count: m.units.count)
                 }
             } else if let problem {
-                Text(problem).foregroundStyle(.secondary)
+                ProblemNote(what: problem).bareRow()
             } else {
-                ProgressView().frame(maxWidth: .infinity)
+                LoadingNote(what: "Working out where each unit stands")
             }
         }
         .navigationTitle("Mastery")

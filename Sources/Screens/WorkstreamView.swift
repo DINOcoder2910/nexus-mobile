@@ -259,7 +259,7 @@ struct WorkstreamView: View {
                         SectionTitle(title: "Notes", count: nil)
                         Spacer()
                         if editable && !empty {
-                            Button("Edit") { editingNotes = text }.font(.nx(.callout)).textCase(nil)
+                            Button("Edit") { editingNotes = text }.font(.nx(.callout)).textCase(nil).accessibilityIdentifier("ws-notes-edit")
                         }
                     }
                 }

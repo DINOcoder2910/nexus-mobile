@@ -36,7 +36,7 @@ struct DuetChangesSection: View {
                         .accessibilityIdentifier("duet-more")
                 }
             } else {
-                ProgressView()
+                LoadingNote(what: "Reading its changes")
             }
             if let note { Text(note).font(.nx(.callout)).foregroundStyle(.secondary) }
         } header: {

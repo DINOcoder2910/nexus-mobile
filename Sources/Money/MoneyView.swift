@@ -22,7 +22,7 @@ struct MoneyView: View {
 
     var body: some View {
         List {
-            if let problem { Section { Text(problem).font(.nx(.callout)).foregroundStyle(Theme.late) } }
+            if let problem { Section { ProblemNote(what: problem).bareRow() } }
             if loaded && v?["project"]?["id"]?.string == nil {
                 Section { Text("Start a project called Money ideas on the laptop's Projects: every money stream lives there, and this page tells you what to do next.").font(.nx(.callout)).foregroundStyle(Kit.muted) }
             } else if loaded && v?["set"]?.bool != true {

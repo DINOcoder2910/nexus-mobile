@@ -383,7 +383,7 @@ struct TimelapsePlayer: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 14) {
-                if let problem { Text(problem).font(.nx(.callout)).foregroundStyle(Kit.muted) }
+                if let problem { ProblemNote(what: problem) }
                 else if let data, !frames.isEmpty, let img = UIImage(data: data.subdata(in: frames[min(Int(i), frames.count - 1)])) {
                     Image(uiImage: img).resizable().aspectRatio(contentMode: .fit).clipShape(RoundedRectangle(cornerRadius: Kit.controlRadius))
                         .accessibilityIdentifier("printer-timelapse-frame")
@@ -392,7 +392,7 @@ struct TimelapsePlayer: View {
                         Slider(value: $i, in: 0...Double(max(frames.count - 1, 1)), step: 1, onEditingChanged: { e in if e { playing = false } })
                         Text("\(frames.count) pictures").font(.nx(.caption)).foregroundStyle(Kit.muted)
                     }
-                } else { ProgressView("Reading the timelapse…") }
+                } else { LoadingNote(what: "Reading the timelapse", page: true) }
             }
             .padding()
             .navigationTitle(title)

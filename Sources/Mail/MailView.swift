@@ -225,7 +225,7 @@ struct MailView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .overlay { if loading && rows.isEmpty { ProgressView() } }
+        .overlay { if loading && rows.isEmpty { LoadingNote(what: "Reading your mail", page: true) } }
         .refreshable { _ = try? await mail.call("mailSync"); await mail.refresh(); await load(quiet: true) }
         .contentMargins(.bottom, Device.isPhone ? 84 : 0, for: .scrollContent)
     }
@@ -657,7 +657,7 @@ struct MailReader: View {
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("mail-thread-error")
                 } else {
-                    ProgressView().frame(maxWidth: .infinity).padding(40)
+                    LoadingNote(what: "Opening the message", page: true).padding(40)
                 }
             }
             .padding(sizeClass == .compact ? 16 : 24)

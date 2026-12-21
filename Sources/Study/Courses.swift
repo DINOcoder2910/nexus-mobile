@@ -25,8 +25,8 @@ struct CoursesView: View {
                         .accessibilityIdentifier("courses-ib")
                 }
             }
-            if let failed { Section { Text(failed).font(.nx(.callout)).foregroundStyle(.secondary) } }
-            if data == nil && failed == nil { Section { ProgressView().frame(maxWidth: .infinity) } }
+            if let failed { Section { ProblemNote(what: failed).bareRow() } }
+            if data == nil && failed == nil { Section { LoadingNote(what: "Reading your courses") } }
             ForEach(tracks, id: \.id) { t in
                 Section {
                     ForEach(courses(in: t.id), id: \.id) { c in row(c) }

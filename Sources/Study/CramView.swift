@@ -87,9 +87,9 @@ struct CramView: View {
                         .font(.nx(.callout)).foregroundStyle(.secondary)
                 }
             } else if let problem {
-                Text(problem).font(.nx(.callout)).foregroundStyle(.secondary)
+                ProblemNote(what: problem).bareRow()
             } else {
-                ProgressView()
+                LoadingNote(what: "Gathering your weak spots")
             }
         }
         .listStyle(.insetGrouped)

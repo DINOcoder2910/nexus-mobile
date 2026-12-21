@@ -34,7 +34,7 @@ struct ResearchView: View {
         VStack(spacing: 0) {
             header(all: all, rows: rows)
             if data.dbState == .loading && data.db == nil {
-                ProgressView("Reading the universities database…").frame(maxWidth: .infinity, maxHeight: .infinity)
+                LoadingNote(what: "Reading the universities database", page: true)
             } else if rows.isEmpty {
                 EmptyNote(title: list == "all" ? "No school matches" : "No school in \(list == "applying" ? "Applying" : "Considering")",
                           detail: list == "all" ? "Clear the search or a filter." : "Find schools in All and choose Consider.", icon: "magnifyingglass")

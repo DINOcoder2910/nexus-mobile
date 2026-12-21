@@ -92,11 +92,9 @@ struct ChemToolScreen: View {
         .navigationTitle(t?.title ?? name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Menu {
-                    Button { StudyTools.keep(name, nil); generation += 1 } label: { Label("Start again", systemImage: "arrow.counterclockwise") }
-                    if let t { Text(t.desc) }
-                } label: { Label("More", systemImage: "ellipsis.circle") }
+            ToolBarItems { } claude: { } main: { } more: {
+                Button { StudyTools.keep(name, nil); generation += 1 } label: { Label("Start again", systemImage: "arrow.counterclockwise") }
+                if let t { Text(t.desc) }
             }
         }
     }

@@ -743,7 +743,7 @@ struct AboutCard: View {
         let p = SchoolProfile(school.rawResearch["profile"])
         let busy = data.researching[school.id]
         AppsCard(title: "About", count: nil, action: busy == nil ? (p == nil ? "Research with Claude" : "Research again", { data.research(school, store: store) }) : nil) {
-            if let busy { HStack(spacing: 8) { ProgressView(); Text(busy).font(.nx(.subheadline)).foregroundStyle(.secondary) } }
+            if let busy { LoadingNote(what: busy, claude: true, now: true) }
             if let n = data.researchNote[school.id] { Text(n).font(.nx(.caption)).foregroundStyle(.secondary) }
             if let p {
                 if !p.brief.isEmpty { Text(p.brief).font(.nx(.subheadline)) }

@@ -271,11 +271,10 @@ struct RecordingPage: View {
             if let m = meta {
                 header(m)
                 if let w = rec.working[path] {
-                    Section { HStack(spacing: 10) { ProgressView(); Text(w) } }
+                    Section { LoadingNote(what: w, now: true) }
                 } else if let why = rec.problems[path] ?? (m.state == "failed" ? m.problem : nil) {
                     Section {
-                        Text(why).foregroundStyle(Theme.late)
-                        Button("Try again") { Task { await rec.process(path); load() } }
+                        ProblemNote(what: why, safe: "The recording itself is kept.", action: { Task { await rec.process(path); load() } }).bareRow()
                     }
                 }
                 if filed == nil, proposal != nil { review }

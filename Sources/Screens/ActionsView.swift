@@ -49,7 +49,7 @@ struct ActionsView: View {
             }
             if let note { Text(note).font(.nx(.callout)).foregroundStyle(.secondary) }
             if items == nil {
-                ProgressView()
+                LoadingNote(what: "Reading what changed")
             } else if list.isEmpty {
                 Text(showing.wrappedValue == .nexus ? "No Nexus updates in the last \(WhatsNew.days) days."
                      : "Nothing yet. When you tick a task, mark a question Done or Hard, or log a habit, or a Claude changes something, it shows here with Undo.")

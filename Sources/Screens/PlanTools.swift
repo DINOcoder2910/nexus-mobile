@@ -110,8 +110,8 @@ struct WeeklyReviewSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     if let v { content(v) } else if let problem {
-                        Label(problem, systemImage: "exclamationmark.triangle").foregroundStyle(Theme.late)
-                    } else { ProgressView().frame(maxWidth: .infinity) }
+                        ProblemNote(what: problem)
+                    } else { LoadingNote(what: "Looking back over your week") }
                 }
                 .padding(20)
             }

@@ -154,9 +154,9 @@ struct StudyBlockView: View {
                     }
                 }
             } else if let problem {
-                Section { Text(problem).foregroundStyle(.secondary).accessibilityIdentifier("block-problem") }
+                Section { ProblemNote(what: problem, id: "block-problem").bareRow() }
             } else {
-                Section { ProgressView() }
+                Section { LoadingNote(what: "Putting the steps together") }
             }
         }
         .listStyle(.insetGrouped)

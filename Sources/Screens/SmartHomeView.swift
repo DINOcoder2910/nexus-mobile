@@ -51,7 +51,7 @@ struct SmartHomeView: View {
                     footSection(s)
                 }
             } else if problem == nil {
-                Section { ProgressView() }
+                Section { LoadingNote(what: "Asking your home") }
             }
             SpeakersSection()
             Section {

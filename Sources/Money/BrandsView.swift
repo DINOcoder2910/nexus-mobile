@@ -65,7 +65,7 @@ struct BrandPage: View {
 
     var body: some View {
         List {
-            if let problem { Section { Text(problem).font(.nx(.callout)).foregroundStyle(Theme.late) } }
+            if let problem { Section { ProblemNote(what: problem).bareRow() } }
             if let v {
                 Section { head(v) }
                 Section {

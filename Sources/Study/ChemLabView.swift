@@ -124,14 +124,14 @@ struct ChemLabView: View {
                 Text("Switch a lens off and it stays off, here and on the laptop.").font(.nx(.caption))
             }
             if let problem {
-                Section { Text(problem).foregroundStyle(.red).accessibilityIdentifier("lab-problem") }
+                Section { ProblemNote(what: problem, id: "lab-problem").bareRow() }
             }
             if let rx {
                 LabReactionSections(workstreamId: workstreamId, r: rx, off: off, pinned: pinned.contains(shown), pin: { pin(shown) }, temp: $temp, ea: $ea)
             } else if let mol {
                 LabSpeciesSections(workstreamId: workstreamId, q: shown, m: mol, rows: rows, off: off)
             } else if busy {
-                Section { ProgressView() }
+                Section { LoadingNote(what: "Looking it up") }
             }
             Section {
                 ForEach(ChemLab.lenses.filter { $0.full != nil }) { l in

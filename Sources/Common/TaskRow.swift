@@ -195,7 +195,10 @@ struct TaskRow: View {
         var text: String
         var icon: String? = nil
         var fg: Color = Kit.muted
-        var bg: Color = Kit.hover
+        /// only what presses (late, due soon, over its time, waiting, a running timer) keeps a tint, so the eye finds it; the rest are
+        /// words with a small mark (nil)
+        var bg: Color? = nil
+        var dot: Color? = nil
         var id: String { "\(kind.rawValue)-\(text)" }
     }
 
@@ -211,7 +214,7 @@ struct TaskRow: View {
         }
         if showWorkstream && size != .lane {
             let c = store.color(task)
-            out.append(Fact(kind: .ws, text: store.workstreamName(task), fg: c, bg: c.opacity(0.13)))
+            out.append(Fact(kind: .ws, text: store.workstreamName(task), dot: c))
         }
         if doneLens, let d = task.doneOn.map({ String($0.prefix(10)) }) {
             out.append(Fact(kind: .done, text: "done " + (d == today ? "today" : Days.label(d))))
@@ -223,7 +226,7 @@ struct TaskRow: View {
             }
         } else if day == nil, !done, let st = task.sometime.flatMap({ Sometime.info($0, today: today) }) {
             let passed = st.state == "passed"
-            out.append(Fact(kind: .plan, text: st.label.lowercased(), icon: "calendar", fg: passed ? Theme.soon : Kit.muted, bg: passed ? Kit.warnWash : Kit.hover))
+            out.append(Fact(kind: .plan, text: st.label.lowercased(), icon: "calendar", fg: passed ? Theme.soon : Kit.muted, bg: passed ? Kit.warnWash : nil))
         }
         let tracker = TimeTracker.shared
         if tracker.isRunning(task.id) {
@@ -234,7 +237,7 @@ struct TaskRow: View {
         if spent >= 60 {
             let over = est > 0 && Double(spent) > Double(est * 60)
             out.append(Fact(kind: .est, text: TimeLog.spent(spent) + (est > 0 ? " of \(TimeWords.dur(est))" : ""), icon: "clock",
-                            fg: over ? Theme.soon : Kit.muted, bg: over ? Kit.warnWash : Kit.hover))
+                            fg: over ? Theme.soon : Kit.muted, bg: over ? Kit.warnWash : nil))
         } else if est > 0 {
             out.append(Fact(kind: .est, text: TimeWords.dur(est), icon: "clock"))
         }
@@ -242,7 +245,7 @@ struct TaskRow: View {
             let w = TimeWords.due(due, today: today)
             let near = Days.between(today, due) <= 2
             out.append(Fact(kind: .due, text: w.text, icon: "flag", fg: w.late ? Theme.late : near ? Theme.soon : Kit.muted,
-                            bg: w.late ? Kit.lateWash : near ? Kit.warnWash : Kit.hover))
+                            bg: w.late ? Kit.lateWash : near ? Kit.warnWash : nil))
         }
         if let w = task.waitingOn {
             let since = task.waitingSince.map { " · \(max(0, Days.between($0, today)))d" } ?? ""
@@ -261,7 +264,7 @@ struct TaskRow: View {
     private var chipRow: some View {
         let items = facts()
         if !items.isEmpty || note != nil {
-            FlowRow(spacing: 5) {
+            FlowRow(spacing: 6) {
                 if let note {
                     Text(note.text).font(.nx(size: 12)).foregroundStyle(note.tone).lineLimit(1).frame(height: 22).accessibilityIdentifier("tl-note")
                 }
@@ -274,7 +277,7 @@ struct TaskRow: View {
 
     private func chipLabel(_ f: Fact) -> some View {
         HStack(spacing: 4) {
-            if f.kind == .ws { Circle().fill(f.fg).frame(width: 7, height: 7) } else if let i = f.icon { Image(systemName: i).font(.system(size: 10, weight: .medium)) }
+            if let dot = f.dot { Circle().fill(dot).frame(width: 7, height: 7) } else if let i = f.icon { Image(systemName: i).font(.system(size: 10, weight: .medium)) }
             Text(f.text).lineLimit(1)
             if f.kind == .steps && onSteps != nil {
                 Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)).rotationEffect(.degrees(stepsOpen ? 180 : 0))
@@ -282,9 +285,9 @@ struct TaskRow: View {
         }
         .font(.nx(size: size == .lane ? 11 : 12))
         .foregroundStyle(f.fg)
-        .padding(.horizontal, size == .lane ? 5 : 7)
+        .padding(.horizontal, f.bg == nil ? 2 : size == .lane ? 5 : 7)
         .frame(height: size == .lane ? 19 : 22)
-        .background(f.bg, in: RoundedRectangle(cornerRadius: Kit.chipRadius - 1, style: .continuous))
+        .background(f.bg ?? .clear, in: RoundedRectangle(cornerRadius: Kit.chipRadius - 1, style: .continuous))
         .contentShape(Rectangle())
     }
 
