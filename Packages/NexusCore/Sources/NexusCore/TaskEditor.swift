@@ -25,6 +25,17 @@ public struct Change {
     public init(file: String, before: String, after: String, message: String, offerParent: String? = nil, also: [Change] = []) {
         self.file = file; self.before = before; self.after = after; self.message = message; self.offerParent = offerParent; self.also = also
     }
+
+    /// Every file the step wrote, relative to the folder; nil when it moved a folder (then anything under it may have changed).
+    public var paths: [String]? {
+        guard moved == nil else { return nil }
+        var out = [file]
+        for c in also {
+            guard let more = c.paths else { return nil }
+            out += more
+        }
+        return out
+    }
 }
 
 /// The edits the iPad makes, each a line-level patch of one file, checked by parsing the result before it is written.

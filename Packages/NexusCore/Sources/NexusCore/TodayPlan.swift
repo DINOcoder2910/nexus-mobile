@@ -120,8 +120,8 @@ public enum TodayPlan {
         let gapsAll = gaps(busyToday, from: dayFrom, to: dayTo)
 
         let listIds = Set(list.map(\.id))
-        var done = p.s.order.compactMap { p.s.tasks[$0] }
-            .filter { $0.done && $0.doneOn.map { $0.hasPrefix(today) } == true && !listIds.contains($0.id) && ($0.plannedDays.contains(today) || $0.due == today) }
+        var done = p.doneTasks
+            .filter { $0.doneOn.map { $0.hasPrefix(today) } == true && !listIds.contains($0.id) && ($0.plannedDays.contains(today) || $0.due == today) }
             .sorted { ($0.doneOn ?? "") < ($1.doneOn ?? "") }
         // and a repeat whose today is ticked (it stays open, so after the ones ticked for good)
         done += p.open.filter { $0.ticked(on: today) && !listIds.contains($0.id) }
@@ -183,7 +183,9 @@ public enum TodayPlan {
     /// What slipped, as the laptop's Today (`todayview.js slippedList`): a deadline passed with no plan from today on, then the tasks
     /// of the last planned day before today that were not done and are not planned again. Repeats and waits are left out. Least
     /// late first.
-    public static func slipped(_ p: Planning) -> [Slip] {
+    public static func slipped(_ p: Planning) -> [Slip] { p.once(\.slips) { workSlipped(p) } }
+
+    private static func workSlipped(_ p: Planning) -> [Slip] {
         let today = p.today
         let open = p.open.filter { $0.every == nil && $0.everyRaw == nil && $0.waitingOn == nil }
         func ahead(_ t: NexusTask) -> Bool { t.plannedDays.contains { Days.isIso($0) && $0 >= today } }
@@ -304,7 +306,9 @@ extension Planning {
     /// A day's list as Today has it (the laptop's core `day_plan`): planned that day, due that day without being planned for it (not
     /// a repeat, not a promise someone else owes him: a task waiting on someone stays theirs), and the repeats that fall that day;
     /// open, a repeat ticked that day left out; in the one order.
-    public func dayPlan(on day: String) -> [NexusTask] {
+    public func dayPlan(on day: String) -> [NexusTask] { once(\.plans[at: day]) { workPlan(on: day) } }
+
+    private func workPlan(on day: String) -> [NexusTask] {
         let all = open.filter { !$0.ticked(on: day) }
         let planned = all.filter { $0.plannedDays.contains(day) }
         let due = all.filter { $0.due == day && !$0.plannedDays.contains(day) && $0.every == nil && $0.everyRaw == nil && $0.waitingOn == nil }
