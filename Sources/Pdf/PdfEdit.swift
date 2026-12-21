@@ -83,7 +83,21 @@ extension PdfTab {
         editLoading.insert(i)
         let b64 = data.base64EncodedString()
         var out = PdfEditPage()
-        if let r = try? await PdfEngine.shared.call("lines", [b64, i]), let list = r["list"] as? [[String: Any]] {
+        // the first page read starts the editor, which takes a moment: say so
+        let first = editInfo.isEmpty && busy == nil && notice == nil
+        if first { busy = "Reading the page…" }
+        defer { if first, busy == "Reading the page…" { busy = nil } }
+        let lines: [String: Any]
+        do {
+            lines = try await PdfEngine.shared.call("lines", [b64, i], within: 30)
+        } catch {
+            editLoading.remove(i)
+            notice = "Couldn't read this page's words: \(error.localizedDescription)"
+            // not read again until the PDF changes (else every redraw would ask again)
+            if rev == revision { editInfo[i] = PdfEditPage(); editTick += 1 }
+            return
+        }
+        if let list = lines["list"] as? [[String: Any]] {
             for (k, l) in list.enumerated() {
                 let box = Self.engineRect(l["box"])
                 // the words as PDFKit reads them, from the middle of the line's height (so the lines above and below stay out)
@@ -310,6 +324,50 @@ final class PdfEditOverlay: UIView {
     }
 
     required init?(coder: NSCoder) { nil }
+
+    /// a line or picture VoiceOver (and the UI tests) can find and press: the press goes where a tap there would
+    private final class Spot: UIAccessibilityElement {
+        var press: (() -> Void)?
+        override func accessibilityActivate() -> Bool {
+            press?()
+            return press != nil
+        }
+    }
+
+    /// the visible pages' lines ("pdf-edit-line", their words) and pictures ("pdf-edit-picture") once read
+    override var accessibilityElements: [Any]? {
+        get {
+            guard let t = tab, t.tool == .edit, t.editKind == .content else { return [] }
+            var out: [Any] = []
+            for (page, i) in visible {
+                guard let info = t.editPage(i) else { continue }
+                for l in info.lines {
+                    let e = Spot(accessibilityContainer: self)
+                    e.accessibilityLabel = l.text.isEmpty ? "Line \(l.id + 1)" : l.text
+                    e.accessibilityHint = "Change these words"
+                    e.accessibilityIdentifier = "pdf-edit-line"
+                    e.accessibilityTraits = .button
+                    e.accessibilityFrameInContainerSpace = onScreen(l.box, page).insetBy(dx: -2, dy: -2)
+                    e.press = { [weak self] in self?.ask?(.editWords(page: i, line: l)) }
+                    out.append(e)
+                }
+                for p in info.pictures {
+                    let e = Spot(accessibilityContainer: self)
+                    e.accessibilityLabel = "Picture \(p.n + 1)"
+                    e.accessibilityIdentifier = "pdf-edit-picture"
+                    e.accessibilityTraits = .button
+                    e.accessibilityFrameInContainerSpace = onScreen(p.box, page)
+                    e.press = { [weak self] in
+                        t.pickedPicture = PdfPicturePick(page: i, n: p.n)
+                        self?.setNeedsDisplay()
+                    }
+                    out.append(e)
+                }
+            }
+            return out
+        }
+        set {}
+    }
 
     private var visible: [(PDFPage, Int)] {
         guard let pdf, let d = tab?.doc else { return [] }

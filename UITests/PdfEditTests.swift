@@ -76,6 +76,16 @@ class PdfEditTests: XCTestCase {
         XCTAssertTrue(el("pdf-pt-keep").waitForExistence(timeout: 6), "\(label) didn't open")
     }
 
+    /// a line of the page's words, once Edit has read the page (what went wrong, when it couldn't)
+    func line(_ words: String) -> XCUIElement {
+        let l = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'pdf-edit-line' AND label CONTAINS %@", words)).firstMatch
+        if !l.waitForExistence(timeout: 30) {
+            let n = el("pdf-edit-notice")
+            XCTFail("no line with \(words): \(n.exists ? n.label : "nothing said")")
+        }
+        return l
+    }
+
     func wordsField() -> XCUIElement {
         let f = el("pdf-words-field")
         XCTAssertTrue(f.waitForExistence(timeout: 8), "the line didn't open to change")
@@ -86,12 +96,13 @@ class PdfEditTests: XCTestCase {
         XCTAssertTrue(pages.waitForExistence(timeout: 25), "Nexus PDF didn't open the trip notes")
         sleep(1)
         editTool()
-        // the engine reads the page's lines and pictures
-        sleep(4)
+        // the engine reads the page's lines and pictures (each line then shows as one to press)
+        let meet = line("Meet")
+        sleep(1)
         shot("pdf-edit-tool")
 
         // a line of the page's own words, changed
-        onPage(120, 109).tap()
+        meet.tap()
         let field = wordsField()
         XCTAssertTrue(String(describing: field.value ?? "").contains("Meet"), "the line's words weren't read: \(field.value ?? "")")
         shot("pdf-edit-words")
@@ -103,14 +114,16 @@ class PdfEditTests: XCTestCase {
         sleep(3)
         shot("pdf-edit-changed")
         // read back from the page itself
-        onPage(120, 109).tap()
+        line("bus").tap()
         let again = wordsField()
         XCTAssertTrue(String(describing: again.value ?? "").contains("bus"), "the page doesn't have the new words: \(again.value ?? "")")
         app.buttons["Cancel"].firstMatch.tap()
         sleep(1)
 
         // the picture, picked and moved
-        onPage(156, 250).tap()
+        let pic = el("pdf-edit-picture")
+        XCTAssertTrue(pic.waitForExistence(timeout: 10), "the page's picture wasn't found")
+        pic.tap()
         XCTAssertTrue(el("pdf-edit-delpic").waitForExistence(timeout: 6), "the picture wasn't picked")
         shot("pdf-edit-picture")
         onPage(156, 250).press(forDuration: 0.3, thenDragTo: onPage(330, 280), withVelocity: .slow, thenHoldForDuration: 0.2)
