@@ -27,7 +27,9 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 - Code that isn't a View and calls into a `@MainActor` class (`EnglishLibrary`, `SpanishLibrary`, …) is `@MainActor` itself. That includes reading `RecordingDemo.on` (main actor) from a plain enum's static var.
 - Code that isn't a View and calls into a `@MainActor` class (`EnglishLibrary`, `SpanishLibrary`, …) is `@MainActor` itself.
 - A file that names a NexusCore type (`JSONValue`, `TutorStep`, …) has `import NexusCore` itself.
-- Every NexusCore type the app constructs (`Type(`, `.init(`) has a public init; an implicit memberwise one is internal.
+- Every NexusCore type the app constructs (`Type(`, `.init(`) has a public init; an implicit memberwise one is internal. `SharedBackend.Failure` got its own on Dec 22 (Your tools).
+- A file under `Sources/` with no SwiftUI in it can be type-checked without a Mac: `tools/swift-check/check.sh`'s NexusCore line with that file (renamed when the core has one of its name) and a small file of stand-ins for `NexusStore` and the like added to the list (Dec 22, MyTools.swift, 1 min).
+- A core built by hand (nexus `core/ffi/xcframework.sh`) matches the Swift beside it only when the 54 `uniffi_nexus_core_ffi_checksum_…` numbers do: run `bindings.sh` too, or read them out of the library with `llvm-objdump -d` (nexus's committed `swift/` was older than its `lib.rs` on Dec 22; a mismatch ends the app at launch).
 - No `x?.a = x?.…` on a `var` struct in one statement (overlapping access): read into a local first.
 - A new row at the top of a List (Ideas, Roadmap) pushes down what other tests wait on: on the wide iPad put it in the side column, on the iPhone under the line those tests wait on (not above it), and grep the tests that read that List's first screen, iPhone ones too.
 - A new test function goes inside the class whose helpers it calls: `grep -n "^final class\|^}" <file>` first (IdeasTests.swift has an iPad and a phone class).
