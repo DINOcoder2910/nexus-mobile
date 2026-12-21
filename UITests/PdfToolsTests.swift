@@ -54,7 +54,10 @@ class PdfToolsTests: XCTestCase {
         var swipes = 0
         while !(row.exists && row.isHittable) && swipes < 4 {
             // the sheet's list (the PDF's own side list may be behind it)
-            app.collectionViews.containing(NSPredicate(format: "identifier BEGINSWITH 'pdf-all-'")).firstMatch.swipeUp(velocity: .slow)
+            // (a List can be a collection view, a table or a scroll view; CI run 50751319869 found no collection view holding the rows)
+            let has = NSPredicate(format: "identifier BEGINSWITH 'pdf-all-'")
+            let lists = [app.collectionViews.containing(has).firstMatch, app.tables.containing(has).firstMatch, app.scrollViews.containing(has).firstMatch]
+            (lists.first(where: { $0.exists }) ?? app.windows.firstMatch).swipeUp(velocity: .slow)
             swipes += 1
         }
         XCTAssertTrue(row.waitForExistence(timeout: 4), "no \(kind) in All tools")
