@@ -60,6 +60,14 @@ class ClaudePlacePadTests: XCTestCase {
     func tab(_ id: String) {
         let t = app.buttons["claude-tab-\(id)"].firstMatch
         XCTAssertTrue(t.waitForExistence(timeout: 10), "no \(id) tab")
+        // the row scrolls sideways where it is wider than the screen: drag it from the first tab until this one is in view
+        let first = app.buttons["claude-tab-today"].firstMatch
+        var n = 0
+        while !t.isHittable && first.exists && n < 3 {
+            let from = first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+            from.press(forDuration: 0.1, thenDragTo: from.withOffset(CGVector(dx: -160, dy: 0)))
+            n += 1
+        }
         t.tap()
         sleep(1)
     }
@@ -75,7 +83,8 @@ class ClaudePlacePadTests: XCTestCase {
         XCTAssertTrue(el("claude-status").label.contains("Next brief"), "the head says when the next brief comes: \(el("claude-status").label)")
         if !phone {
             XCTAssertTrue(app.staticTexts["Drafted a reply to Ms Rao in Gmail"].firstMatch.exists, "the reply Claude drafted, in Done for you")
-            XCTAssertTrue(app.buttons["did-undo"].firstMatch.exists, "Undo beside what Claude did")
+            // (the sample's two have no change id to take back, so no Undo: the task's Open is there)
+            XCTAssertTrue(app.buttons["did-open"].firstMatch.exists, "Open beside the task Claude added")
             XCTAssertTrue(el("claude-cost-bg").label.contains("0.42"), "what the background jobs cost: \(el("claude-cost-bg").label)")
         }
         sleep(1)

@@ -83,7 +83,7 @@ struct ClaudePlace: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(f.string(from: Date())).font(.nx(.caption)).foregroundStyle(Kit.muted)
                 Text("Claude").font(.nx(wide ? .largeTitle : .title, .bold))
-                Text(status).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(2)
+                Text(status).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(3)
                     .accessibilityIdentifier("claude-status")
             }
             Spacer(minLength: 0)
@@ -104,12 +104,13 @@ struct ClaudePlace: View {
 
     private var tabs: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
+            HStack(spacing: Device.isPhone ? 2 : 6) {
                 ForEach(ClaudePlaceTab.allCases) { t in
                     let on = route.tab == t
                     Button { withAnimation(Kit.snap) { route.tab = t } } label: {
                         HStack(spacing: 6) {
-                            Image(systemName: t.icon).font(.system(size: 13, weight: .medium))
+                            // the iPhone's row is words only, so all six tabs fit across its width
+                            if !Device.isPhone { Image(systemName: t.icon).font(.system(size: 13, weight: .medium)) }
                             Text(t.label).font(.nx(.subheadline, on ? .semibold : .regular))
                             if t == .did, now.doneToday(store.today) > 0 {
                                 Text("\(now.doneToday(store.today))").font(.nx(.caption2, .semibold))
@@ -118,7 +119,7 @@ struct ClaudePlace: View {
                             }
                         }
                         .foregroundStyle(on ? Theme.claude : Kit.muted)
-                        .padding(.horizontal, 12)
+                        .padding(.horizontal, Device.isPhone ? 9 : 12)
                         .padding(.vertical, 7)
                         .background(on ? Theme.claudeTint : .clear, in: Capsule())
                         .contentShape(Capsule())
@@ -128,7 +129,7 @@ struct ClaudePlace: View {
                     .accessibilityAddTraits(on ? .isSelected : [])
                 }
             }
-            .padding(.horizontal, wide ? 24 : 12)
+            .padding(.horizontal, wide ? 24 : 10)
             .padding(.vertical, 6)
         }
     }
