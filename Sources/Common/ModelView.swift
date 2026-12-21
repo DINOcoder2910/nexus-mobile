@@ -150,8 +150,8 @@ struct ModelView: UIViewRepresentable {
                 let own = p.color.map { UIColor(red: CGFloat($0[0]), green: CGFloat($0[1]), blue: CGFloat($0[2]), alpha: 1) }
                 let plain = UIColor(red: 0.73, green: 0.75, blue: 0.79, alpha: 1)
                 let fill: UIColor = tints[p.name] ?? own ?? plain
-                mat.diffuse.contents = on ? Kit.UI.accent : fill
-                mat.emission.contents = on ? Kit.UI.accent.withAlphaComponent(0.25) : UIColor.black
+                mat.diffuse.contents = on ? Kit.ui.accent : fill
+                mat.emission.contents = on ? Kit.ui.accent.withAlphaComponent(0.25) : UIColor.black
                 let faded = focus.map { !$0.contains(p.name) } ?? false
                 let ghost = faded && !on
                 n.opacity = ghost ? 0.08 : 1
