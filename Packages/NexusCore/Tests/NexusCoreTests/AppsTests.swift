@@ -180,10 +180,29 @@ final class AppsTests: XCTestCase {
         XCTAssertEqual(t2.applying, true); XCTAssertEqual(t2.round, "rd")
         XCTAssertEqual(t2.essays.map(\.title), ["Why Tufts"]); XCTAssertEqual(t2.essays.first?.fam, "why"); XCTAssertEqual(t2.essays.first?.lim, 150)
         XCTAssertEqual(t2.requirements.map(\.t), ["Common App (shared)", "Supplemental essays", "Counsellor recommendation", "Teacher recommendation", "Test scores sent"])
-        XCTAssertTrue(s.tasks.values.contains { $0.title == "Tufts supplemental essays" && $0.due == "2027-01-04" })
+        let essays = try XCTUnwrap(s.tasks.values.first { $0.title == "Tufts supplemental essays" && $0.due == "2027-01-04" })
+        // every prompt is a task inside it (the laptop's essay_tasks_sync)
+        XCTAssertEqual(s.tasks.values.filter { $0.parent == essays.id }.map(\.title), ["Tufts P1: why Tufts (150 words)"])
         try TaskEditor(root: dir).undo(c)
         XCTAssertEqual(text("applications/tufts/workstream.yaml"), Self.TU.1)
         XCTAssertEqual(text("applications/tufts/tasks.yaml"), "tasks: []\n")
+    }
+
+    /// Dec 21 2026: the essays task holds a task per prompt, titled as the laptop titles them
+    func testPromptTasksMatchTheLaptop() {
+        let duke = Apps.promptTasks(short: "Duke", cards: [
+            .init(title: "What is your impression of Duke as a university and community and why is it a good match", lim: 250, fam: "why"),
+            .init(title: "We all belong to communities defined by place faith family culture interests or shared experience", lim: 250, fam: "comm"),
+            .init(title: "Please share anything that might help us better understand you", lim: 250, fam: "bg", opt: true),
+            .init(title: "Provide an example of a difference of opinion you have had with someone you care about", lim: 250, fam: "dis", opt: true),
+            .init(title: "What's the last thing that you've been really excited about?", lim: 250, fam: "fun", opt: true)])
+        XCTAssertEqual(duke.map(\.title), ["Duke P1: why Duke (250 words)", "Duke P2: We all belong to communities defined… (250 words)", "Duke optional essay: pick one of 3, or skip"])
+        XCTAssertTrue(duke[2].note.contains("- P4 (250 words): \"Provide an example of a difference of opinion"))
+        let cornell = Apps.promptTasks(short: "Cornell", cards: [.init(title: "What brings you joy?", lim: 100, fam: "fun", note: "Short answer 1")])
+        XCTAssertEqual(cornell.map(\.title), ["Cornell short answer 1: What brings you joy? (100 words)"])
+        XCTAssertEqual(cornell.first?.note, "Prompt: \"What brings you joy?\" 100 words.")
+        let nyu = Apps.promptTasks(short: "NYU", cards: [.init(title: "Write about a time you met a perspective different from your own and what you learned", lim: 250, fam: "comm", opt: true)])
+        XCTAssertEqual(nyu.map(\.title), ["NYU P1: Write about a time you met… (250 words, optional)"])
     }
 
     func testAddSchoolTiersEssaysAndChecklist() throws {

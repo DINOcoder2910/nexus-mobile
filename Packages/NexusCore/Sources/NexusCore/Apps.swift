@@ -112,6 +112,61 @@ public enum Apps {
     ]
     public static func family(_ id: String) -> Family { families.first { $0.id == id } ?? families[families.count - 1] }
 
+    /// An essay prompt as the essays task's steps need it.
+    public struct PromptCard: Equatable {
+        public var title: String, lim: Int?, fam: String, opt = false, note = ""
+        public init(title: String, lim: Int?, fam: String, opt: Bool = false, note: String = "") { self.title = title; self.lim = lim; self.fam = fam; self.opt = opt; self.note = note }
+    }
+
+    /// Every essay prompt is a task inside "<School> supplemental essays" (the laptop's taskmatch.rs `essay_tasks_sync`, same titles):
+    /// "<School> P<n>: <gist> (<lim> words)", or "short answer <n>" when the card's note numbers it so; the prompt word for word in the
+    /// note. One optional prompt gets its own task (optional); several share one "pick one or skip" task with them in its note.
+    public static func promptTasks(short: String, cards: [PromptCard]) -> [(title: String, note: String)] {
+        let group = cards.filter(\.opt).count > 1
+        var out: [(title: String, note: String)] = []
+        var optional: [String] = []
+        for (i, c) in cards.enumerated() {
+            let head = c.note.split(whereSeparator: { ".;,:".contains($0) }).first.map(String.init) ?? ""
+            let sa = head.range(of: #"(?i)\bshort answers? (\d{1,2})\b"#, options: .regularExpression).map { String(head[$0]).split(separator: " ").last.map(String.init) ?? "" }
+            let label = sa.map { "short answer \(Int($0) ?? 0)" } ?? "P\(i + 1)"
+            let prompt = c.title.trimmingCharacters(in: .whitespacesAndNewlines)
+            let words = prompt.split(whereSeparator: \.isWhitespace).map(String.init)
+            let low = prompt.lowercased()
+            if group && c.opt {
+                optional.append("- \(label)\(c.lim.map { " (\($0) words)" } ?? ""): \"\(prompt)\"")
+                continue
+            }
+            let gist: String
+            switch c.fam {
+            case "why" where low.contains("area") || low.contains("study") || low.contains("major"): gist = "why this subject"
+            case "why": gist = "why \(short)"
+            case "dis": gist = "a time you disagreed"
+            case "story", "adv": gist = "a challenge you came through"
+            case "bg": gist = "your background"
+            case "curio": gist = "what you read, watch and listen to"
+            default:
+                if words.count <= 8 { gist = prompt } else {
+                    var g = words.prefix(6).joined(separator: " ")
+                    while let l = g.last, ",.?".contains(l) { g.removeLast() }
+                    gist = g + "…"
+                }
+            }
+            let tail: String
+            switch (c.lim, c.opt) {
+            case let (l?, false): tail = " (\(l) words)"
+            case let (l?, true): tail = " (\(l) words, optional)"
+            case (nil, true): tail = " (optional)"
+            case (nil, false): tail = ""
+            }
+            out.append((title: "\(short) \(label): \(gist)\(tail)", note: "Prompt: \"\(prompt)\"\(c.lim.map { " \($0) words." } ?? "")"))
+        }
+        if group {
+            out.append((title: "\(short) optional essay: pick one of \(optional.count), or skip",
+                        note: "\(short) asks for at most one of these \(optional.count) optional essays. Pick one or none, then write it here.\n\n" + optional.joined(separator: "\n")))
+        }
+        return out
+    }
+
     /// A best guess from the prompt's words (the user can change it on the card).
     public static func guessFamily(_ text: String) -> String {
         let s = text.lowercased()
