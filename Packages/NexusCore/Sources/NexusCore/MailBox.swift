@@ -201,6 +201,10 @@ public enum MailBox {
         public var later = false
         /// in Snoozed: Remind me if no reply (it comes back only if nobody answered)
         public var nudge = false
+        /// the Inbox tab the laptop's sorter put it in (mailsort.rs: people, school, tutors, github, receipts, newsletters, updates)
+        public var bucket = ""
+        /// a person, the school or a tutor wrote it, or it is starred: the Important tab
+        public var important = false
         public init(id: String, subject: String, from: String, snippet: String, at: Double, unread: Bool, starred: Bool, labels: [String], count: Int, draft: String?, addr: String = "") {
             self.id = id; self.subject = subject; self.from = from; self.snippet = snippet; self.at = at
             self.unread = unread; self.starred = starred; self.labels = labels; self.count = count; self.draft = draft; self.addr = addr
@@ -392,6 +396,36 @@ public enum MailBox {
         return s
     }
 
+    /// The Inbox's tabs, as the laptop's (Mail.tsx TABS): Important first (Dec 21 2026), then All and the sorter's buckets.
+    public struct Tab: Identifiable, Equatable {
+        public let id: String
+        public let label: String
+        public let icon: String
+    }
+    public static let tabs: [Tab] = [
+        Tab(id: "important", label: "Important", icon: "pin"),
+        Tab(id: "all", label: "All", icon: "tray"),
+        Tab(id: "people", label: "People", icon: "person.2"),
+        Tab(id: "school", label: "School", icon: "graduationcap"),
+        Tab(id: "tutors", label: "Tutors", icon: "lightbulb"),
+        Tab(id: "github", label: "GitHub", icon: "chevron.left.forwardslash.chevron.right"),
+        Tab(id: "receipts", label: "Receipts", icon: "creditcard"),
+        Tab(id: "newsletters", label: "Newsletters", icon: "newspaper"),
+        Tab(id: "updates", label: "Updates", icon: "bell"),
+    ]
+    /// a row is in a tab: All holds every row, Important the ones the laptop marked, the rest by bucket (none: People)
+    public static func inTab(_ r: Row, _ tab: String) -> Bool {
+        switch tab {
+        case "all": return true
+        case "important": return r.important
+        default: return (r.bucket.isEmpty ? "people" : r.bucket) == tab
+        }
+    }
+    /// the tabs show only when the G14's Nexus sorts (an older one sends no buckets)
+    public static func sorted(_ rows: [Row]) -> Bool { rows.contains { !$0.bucket.isEmpty } }
+    /// a list's next page, if Gmail has one
+    public static func next(_ v: JSONValue) -> String? { v["next"]?.string.flatMap { $0.isEmpty ? nil : $0 } }
+
     public static func rows(_ v: JSONValue) -> [Row] {
         (v["items"]?.array ?? []).compactMap { r in
             guard let id = r["id"]?.string else { return nil }
@@ -401,6 +435,8 @@ public enum MailBox {
                           addr: r["addr"]?.string ?? "")
             row.until = r["until"]?.number
             row.nudge = r["nudge"]?.bool ?? false
+            row.bucket = r["bucket"]?.string ?? ""
+            row.important = r["important"]?.bool ?? false
             return row
         }
     }

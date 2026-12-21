@@ -139,6 +139,10 @@ final class MailFake {
             Thread(id: "t4", subject: "Notes from Tuesday", labels: ["SENT", "Label_3"], msgs: [
                 Msg(id: "m4", from: "Me", addr: "me@example.com", mine: true, to: "Ben <ben@example.com>", cc: "", text: "Here are the notes.",
                     at: now - 5 * 24 * 60 * min, draft: false, att: false)]),
+            // a CI notice: GitHub's tab, never Important (Dec 21 2026)
+            Thread(id: "t6", subject: "[DINOcoder2910/nexus-mobile] Run failed: UI check", labels: ["INBOX"], msgs: [
+                Msg(id: "m6", from: "DINOcoder2910", addr: "notifications@github.com", mine: false, to: "me@example.com", cc: "",
+                    text: "UI check (simulator) failed on claude/project-thread.", at: now - 2 * 24 * 60 * min, draft: false, att: false)]),
         ]
         // what Claude read (the laptop's suggest/pending/mail-<id>.json): the class mail and the meeting; the newsletter on Suggest
         let task: Fields = [("id", .string("s1")), ("what", .string("task")), ("title", .string("Do the redox practice set")),
@@ -213,7 +217,20 @@ final class MailFake {
         o.append(("labels", labelList(t)))
         o.append(("count", .number(count)))
         if let d = draft { o.append(("draft", .string(d))) } else { o.append(("draft", .null)) }
+        // the Inbox tab and Important mark, as the laptop's sorter gives them (mailsort.rs)
+        let b = bucket(draft != nil ? "me@example.com" : last.addr)
+        o.append(("bucket", .string(b)))
+        o.append(("important", .bool(t.labels.contains("STARRED") || ["people", "school", "tutors"].contains(b))))
         return .object(o)
+    }
+
+    /// mailsort.rs's rules, cut down to the pretend mailbox's senders
+    private func bucket(_ addr: String) -> String {
+        let a = addr.lowercased()
+        if a.hasSuffix("github.com") { return "github" }
+        if a.hasPrefix("news@") { return "newsletters" }
+        if a.contains("no-reply") || a.contains("noreply") { return "updates" }
+        return "people"
     }
 
     private func message(_ m: Msg, in t: Thread) -> JSONValue {
