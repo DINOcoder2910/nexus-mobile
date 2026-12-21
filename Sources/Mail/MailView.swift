@@ -488,6 +488,7 @@ struct MailReader: View {
     @State private var convo: MailBox.Conversation?
     @State private var error: String?
     @State private var preview: URL?
+    @State private var solid: ModelOpen?
     /// an attachment on its way to a class's Upload a sheet (File as a sheet)
     @State private var sheetIn: SheetHandoff?
     /// what Claude read in it: its line, the sender's class, the suggestions (mailSuggested)
@@ -556,6 +557,7 @@ struct MailReader: View {
         .safeAreaInset(edge: .bottom) { if sizeClass == .compact { MailPendingBar(reopen: compose) } }
         .navigationBarTitleDisplayMode(.inline)
         .quickLookPreview($preview)
+        .modelPage($solid)
         .sheet(item: $sheetIn) { h in FileAsSheetView(handoff: h) }
         .alert("Make a task from this email", isPresented: $makingTask) {
             TextField("The task", text: $taskLine).accessibilityIdentifier("mail-task-line")
@@ -816,7 +818,7 @@ struct MailReader: View {
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
             let url = dir.appendingPathComponent(v["name"]?.string ?? a.name)
             try data.write(to: url)
-            preview = url
+            if ModelOpen.opens(url) { solid = ModelOpen(url: url) } else { preview = url }
         } catch {
             self.error = (error as? MailError)?.words ?? error.localizedDescription
         }
