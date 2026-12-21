@@ -582,6 +582,17 @@ struct BankView: View {
         .accessibilityIdentifier("bank-paper")
     }
 
+    /// what the paper is, in chips: beside its title on the iPad, on a line of their own on the iPhone (squeezed in, both were cut)
+    @ViewBuilder private func paperChips(_ p: BankLibrary.Paper, _ origins: [BankLibrary.Choice]) -> some View {
+        if p.isClass { Chip(text: "class", color: Theme.soon) }
+        if p.working { Chip(text: "working on", color: Theme.accent) }
+        if !p.isClass {
+            ForEach(p.origin, id: \.self) { o in
+                Chip(text: origins.first { $0.key == o }?.label ?? o, color: Theme.soon).accessibilityIdentifier("bank-paper-origin-" + o)
+            }
+        }
+    }
+
     private func paperDetails(_ p: BankLibrary.Paper, origins: [BankLibrary.Choice]) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -594,13 +605,7 @@ struct BankView: View {
                     HStack(spacing: 4) { ProgressView().controlSize(.mini); Text("Opening…").font(.nx(.caption)).foregroundStyle(.secondary) }
                         .accessibilityIdentifier("bank-paper-opening")
                 }
-                if p.isClass { Chip(text: "class", color: Theme.soon) }
-                if p.working { Chip(text: "working on", color: Theme.accent) }
-                if !p.isClass {
-                    ForEach(p.origin, id: \.self) { o in
-                        Chip(text: origins.first { $0.key == o }?.label ?? o, color: Theme.soon).accessibilityIdentifier("bank-paper-origin-" + o)
-                    }
-                }
+                if !Device.isPhone { paperChips(p, origins) }
                 Spacer(minLength: 4)
                 if p.isPdf {
                     Button { peek = p.path } label: { Image(systemName: "doc.viewfinder").foregroundStyle(Theme.accent) }
@@ -630,9 +635,10 @@ struct BankView: View {
                         }
                 }
             }
+            if Device.isPhone && (p.isClass || p.working || !p.origin.isEmpty) { FlowRow(spacing: 6) { paperChips(p, origins) } }
             let facts = Self.factsLine(p)
             if !facts.isEmpty { Text(facts).font(.nx(.caption)).foregroundStyle(.secondary) }
-            HStack(spacing: 8) {
+            FlowRow(spacing: 8) {
                 if p.sorted {
                     Text("\(p.written) of \(p.questions) written on · \(p.done) done").font(.nx(.caption)).foregroundStyle(Kit.muted)
                         .accessibilityIdentifier("bank-paper-written")
@@ -703,7 +709,8 @@ struct BankView: View {
     /// behind More filters) and quick picks; what's picked shows as chips under the find field, each one tap to take off.
     private func filters(_ b: BankLibrary.Bank) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
+            let line = Device.isPhone ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+            line {
                 HStack(spacing: 8) {
                     Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                     TextField("Find a question", text: $filter.find)
@@ -719,7 +726,7 @@ struct BankView: View {
                 }
                 .padding(.horizontal, 10).padding(.vertical, 7)
                 .background(Kit.hover, in: RoundedRectangle(cornerRadius: 9))
-                if paper == nil { sortAllButton(b) }
+                if paper == nil { HStack(spacing: 8) { sortAllButton(b) } }
             }
             BankFilterBar(idPrefix: "bank-f", presets: questionPresets(), lists: questionLists(b), all: $filter.all, match: $filter.match,
                           added: $filter.added, addedFrom: $filter.addedFrom, addedTo: $filter.addedTo, or: $filter.or, not: $filter.not, setKeys: filter.setKeys,

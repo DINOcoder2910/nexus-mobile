@@ -288,15 +288,14 @@ struct SpanishWriteView: View {
             if !c.skipped.isEmpty {
                 Text("Not counted: " + c.skipped.map { "\($0.why) “\($0.line)”" }.joined(separator: ", ")).font(.nx(.caption)).foregroundStyle(.secondary)
             }
-            HStack(spacing: 10) {
+            FlowRow(spacing: 10) {
                 Button { SpanishKeyboard.hide(); SpanishGradeRun.mark(store, workstreamId, p) } label: {
                     if g?.busy == true { HStack { ProgressView(); Text("Marking…") } } else { Text("Mark it (IB Paper 1)") }
                 }
                 .mainButton()
                 .disabled(g?.busy == true || text.wrappedValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .accessibilityIdentifier("spanish-mark")
-                ClaudeModeChip(small: true)
-                Spacer(minLength: 0)
+                ClaudeModeChip(small: true).frame(minHeight: 34)
                 // a session with his own tutor: write unchecked, her notes, then Claude (SpanishSessionView); the draft goes with it
                 Button {
                     SpanishKeyboard.hide()
@@ -379,7 +378,7 @@ struct SpanishGradeView: View {
                 }
             }
             if !text.isEmpty {
-                Text("Your piece, its mistakes underlined").font(.nx(.caption, .semibold)).foregroundStyle(.secondary).textCase(.uppercase)
+                Text("Your piece, its mistakes underlined").font(.nx(.footnote, .semibold)).foregroundStyle(Kit.ink)
                 SpanishMarkedPiece(text: text, mistakes: x.mistakes)
             }
             if !x.applied.isEmpty { (Text("Examiner rules applied: ").bold() + Text(x.applied.joined(separator: " "))).font(.nx(.footnote)) }

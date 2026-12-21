@@ -299,7 +299,7 @@ struct MathsPrepPaperView: View {
                     let list = p.questions.filter { $0.section == s }
                     if !list.isEmpty {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(p.sectionName(s).uppercased()).font(.nx(size: 11, .semibold)).kerning(0.6).foregroundStyle(Kit.faint).padding(.horizontal, 6).padding(.bottom, 4)
+                            Text(p.sectionName(s)).font(.nx(size: 12, .semibold)).foregroundStyle(Kit.faint).padding(.horizontal, 6).padding(.bottom, 4)
                             ForEach(list) { x in railRow(p, x) }
                         }
                     }

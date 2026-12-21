@@ -210,7 +210,7 @@ struct SpanishGuideView: View {
                     .font(.nx(.caption)).foregroundStyle(.secondary)
                     .accessibilityIdentifier("spanish-guide-count")
                 if !g.notes.isEmpty {
-                    Text("Why it works").font(.nx(.caption, .semibold)).foregroundStyle(.secondary).textCase(.uppercase)
+                    Text("Why it works").font(.nx(.footnote, .semibold)).foregroundStyle(Kit.ink)
                     ForEach(Array(g.notes.enumerated()), id: \.offset) { _, n in
                         HStack(alignment: .firstTextBaseline, spacing: 6) { Text("•"); SpanishGuideText.md(n) }.font(.nx(.callout))
                     }
@@ -234,7 +234,7 @@ struct SpanishGuideItems: View {
                 Text(title).font(.nx(.headline))
                 ForEach(Array(groups.enumerated()), id: \.offset) { gi, grp in
                     VStack(alignment: .leading, spacing: 4) {
-                        if !grp.title.isEmpty { Text(grp.title).font(.nx(.caption, .semibold)).foregroundStyle(.secondary).textCase(.uppercase) }
+                        if !grp.title.isEmpty { Text(grp.title).font(.nx(.footnote, .semibold)).foregroundStyle(Kit.ink) }
                         ForEach(Array(grp.items.enumerated()), id: \.offset) { ii, it in
                             row(it).accessibilityIdentifier("spanish-\(title == "Vocabulary" ? "word" : "stem")-\(gi)-\(ii)")
                         }
@@ -300,7 +300,7 @@ struct SpanishGuidePanel: View {
                 if let g = picked {
                     if !g.register.isEmpty { Text(g.register).font(.nx(.caption, .medium)).foregroundStyle(Theme.accent) }
                     VStack(alignment: .leading, spacing: 6) {
-                        Text("Structure \(done.count)/\(g.structure.count)").font(.nx(.caption, .semibold)).foregroundStyle(.secondary).textCase(.uppercase)
+                        Text("Structure \(done.count)/\(g.structure.count)").font(.nx(.footnote, .semibold)).foregroundStyle(Kit.ink)
                         ForEach(Array(g.structure.enumerated()), id: \.offset) { i, s in
                             Button {
                                 if done.contains(i) { done.remove(i) } else { done.insert(i) }

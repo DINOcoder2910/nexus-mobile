@@ -168,6 +168,9 @@ struct SpanishFileSheet: View {
 
 // MARK: the checker's result
 
+/// Lines a view starts further down in a SpanishFlow (a new line, or an empty one between, in what he wrote).
+private struct FlowBreak: LayoutValueKey { static let defaultValue = 0 }
+
 /// Words in rows that wrap, as a paragraph.
 struct SpanishFlow: Layout {
     var spacing: CGFloat = 0
@@ -176,6 +179,7 @@ struct SpanishFlow: Layout {
         let w = proposal.width ?? .infinity
         var x: CGFloat = 0, y: CGFloat = 0, line: CGFloat = 0, widest: CGFloat = 0
         for s in subviews {
+            if s[FlowBreak.self] > 0 { y += line + lineSpacing + (s[FlowBreak.self] > 1 ? line * 0.6 : 0); x = 0; line = 0; continue }
             let z = s.sizeThatFits(.unspecified)
             if x > 0 && x + z.width > w { y += line + lineSpacing; x = 0; line = 0 }
             x += z.width + spacing; line = max(line, z.height); widest = max(widest, x)
@@ -185,6 +189,13 @@ struct SpanishFlow: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         var x = bounds.minX, y = bounds.minY, line: CGFloat = 0
         for s in subviews {
+            if s[FlowBreak.self] > 0 {
+                s.place(at: CGPoint(x: x, y: y), proposal: .zero)
+                y += line + lineSpacing + (s[FlowBreak.self] > 1 ? line * 0.6 : 0)
+                x = bounds.minX
+                line = 0
+                continue
+            }
             let z = s.sizeThatFits(.unspecified)
             if x > bounds.minX && x + z.width > bounds.maxX { y += line + lineSpacing; x = bounds.minX; line = 0 }
             s.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(z))
@@ -225,9 +236,15 @@ struct SpanishSentence: View {
     var body: some View {
         SpanishFlow {
             ForEach(Self.pieces(text, marks)) { p in
+                // a new line in what follows the word starts a new row (drawn inside the word's own text it pushed the words apart)
+                let after = p.after.components(separatedBy: "\n")
                 HStack(spacing: 0) {
                     if !p.word.isEmpty { SpanishToken(word: p.word, mark: p.mark, run: run) }
-                    if !p.after.isEmpty { Text(p.after) }
+                    if !after[0].isEmpty { Text(after[0]) }
+                }
+                if after.count > 1 {
+                    Color.clear.frame(width: 0, height: 0).layoutValue(key: FlowBreak.self, value: after.count - 1)
+                    if let last = after.last, !last.trimmingCharacters(in: .whitespaces).isEmpty { Text(last) }
                 }
             }
         }

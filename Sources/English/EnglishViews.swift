@@ -134,31 +134,7 @@ struct EnglishQuotes: View {
 struct EnglishChips: View {
     let items: [String]
     var body: some View {
-        FlowLayoutEnglish(spacing: 4) { ForEach(items, id: \.self) { Chip(text: $0) } }
-    }
-}
-
-/// A plain wrapping layout for chips.
-struct FlowLayoutEnglish: Layout {
-    var spacing: CGFloat = 4
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? 600
-        var x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0, widest: CGFloat = 0
-        for s in subviews {
-            let z = s.sizeThatFits(.unspecified)
-            if x > 0 && x + z.width > width { x = 0; y += row + spacing; row = 0 }
-            x += z.width + spacing; row = max(row, z.height); widest = max(widest, x)
-        }
-        return CGSize(width: min(widest, width), height: y + row)
-    }
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x = bounds.minX, y = bounds.minY, row: CGFloat = 0
-        for s in subviews {
-            let z = s.sizeThatFits(.unspecified)
-            if x > bounds.minX && x + z.width > bounds.maxX { x = bounds.minX; y += row + spacing; row = 0 }
-            s.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(z))
-            x += z.width + spacing; row = max(row, z.height)
-        }
+        FlowRow(spacing: 4) { ForEach(items, id: \.self) { Chip(text: $0) } }
     }
 }
 
@@ -283,10 +259,10 @@ struct EnglishSkills: View {
         DisclosureGroup(isExpanded: Binding(get: { open.contains(r.id) }, set: { if $0 { open.insert(r.id) } else { open.remove(r.id) } })) {
             VStack(alignment: .leading, spacing: 8) {
                 Text(r.skill.what).font(.nx(.callout))
-                Text("How to get better").font(.nx(.caption, .semibold)).foregroundStyle(.secondary).textCase(.uppercase)
+                Text("How to get better").font(.nx(.footnote, .semibold)).foregroundStyle(Kit.ink)
                 ForEach(r.skill.how, id: \.self) { h in Text("• " + h).font(.nx(.callout)) }
                 if !r.evidence.isEmpty {
-                    Text("From your writing").font(.nx(.caption, .semibold)).foregroundStyle(.secondary).textCase(.uppercase)
+                    Text("From your writing").font(.nx(.footnote, .semibold)).foregroundStyle(Kit.ink)
                     ForEach(Array(r.evidence.enumerated()), id: \.offset) { _, e in
                         VStack(alignment: .leading, spacing: 3) {
                             HStack(spacing: 6) {

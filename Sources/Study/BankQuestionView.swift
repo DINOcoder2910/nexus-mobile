@@ -470,10 +470,7 @@ struct WhyPick: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("Why did it lose marks?").font(.nx(.callout)).foregroundStyle(.secondary)
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 6) { buttons }
-                VStack(alignment: .leading, spacing: 6) { buttons }
-            }
+            FlowRow(spacing: 6) { buttons }
         }
         .padding(.vertical, 4)
         .onAppear { picked = why }

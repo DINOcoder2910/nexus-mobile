@@ -148,7 +148,7 @@ struct MathsDrillView: View {
                     .onChange(of: left <= 0, initial: true) { _, out in if out { finish() } }
                 }
                 VStack(spacing: 22) {
-                    Text(name(item.skill).uppercased()).font(.nx(.caption, .medium)).kerning(0.6).foregroundStyle(.secondary)
+                    Text(name(item.skill)).font(.nx(.subheadline, .medium)).foregroundStyle(.secondary)
                     MxText(s: item.ask, size: 30)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 6)

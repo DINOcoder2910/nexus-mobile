@@ -269,7 +269,7 @@ struct TutorPanel: View {
                 tip("lightbulb", "Hints only: I guide you without giving the answer away.")
                 tip("hand.raised", "Talk or type while I'm explaining to cut in.")
             }
-            Text("Start with").font(.nx(.caption, .semibold)).foregroundStyle(.secondary).textCase(.uppercase)
+            Text("Start with").font(.nx(.footnote, .semibold)).foregroundStyle(Kit.ink)
             VStack(spacing: 8) {
                 starter("Explain what's on my board", "text.magnifyingglass") { tutor.ask(BoardTutor.explainWords) }
                 starter("Check my work", "checkmark.circle") { tutor.checkWork() }
