@@ -137,6 +137,8 @@ class PdfEditTests: XCTestCase {
         el("pdf-edit-kind").buttons["Links"].tap()
         let link = app.buttons["pdf-edit-link"].firstMatch
         XCTAssertTrue(link.waitForExistence(timeout: 8), "the page's link wasn't shown")
+        // the link sits low on the page: the iPad turned wide shows it only once the page is scrolled up a little
+        for _ in 0..<4 where !link.isHittable { pages.swipeUp(velocity: .slow) }
         link.tap()
         let url = el("pdf-link-url")
         XCTAssertTrue(url.waitForExistence(timeout: 6), "the link didn't open")
