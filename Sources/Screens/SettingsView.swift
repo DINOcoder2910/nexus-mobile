@@ -16,6 +16,7 @@ struct SettingsView: View {
         static let folder = "data folder files workstreams tasks sample read"
         static let shortcuts = "shortcuts keys keyboard gestures conflicts"
         static let notes = "notes notebooks pencil writing handwriting"
+        static let look = "look glass liquid frosted blur see through translucent"
         static let sync = "sync hub g14 download upload backup"
         static let laptop = "laptop duo computer"
         static let calendar = "calendar events google outlook"
@@ -32,7 +33,7 @@ struct SettingsView: View {
         static let widgets = "widgets home screen"
         static let about = "about version day starts midnight hour install expires reinstall sideloadly"
         static let smarthome = "smart home lights light wipro tuya smart life alexa echo wake-up wake schedule bulb"
-        static let all = [actions, smarthome, folder, shortcuts, notes, sync, laptop, calendar, reminders, share, claude, duet, usage, chat, tutor, recordings, live, widgets, about]
+        static let all = [actions, smarthome, folder, shortcuts, notes, look, sync, laptop, calendar, reminders, share, claude, duet, usage, chat, tutor, recordings, live, widgets, about]
     }
     /// a section shows when every word typed is among its words; with none matching as written, one typo off (SettingsFind)
     private func shows(_ words: String) -> Bool {
@@ -89,6 +90,8 @@ struct SettingsView: View {
             } }
 
             if shows(W.notes) { NotesSettings() }
+
+            if shows(W.look) { GlassSettings() }
 
             if shows(W.sync) { SyncSettings() }
 

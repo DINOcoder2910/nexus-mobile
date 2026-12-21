@@ -30,7 +30,7 @@ struct UndoBar: View {
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
             .frame(maxWidth: 560)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+            .glassLayer(RoundedRectangle(cornerRadius: 14), solid: Material.regularMaterial)
             .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
             .padding(.bottom, 18)
             .padding(.horizontal, 16)
