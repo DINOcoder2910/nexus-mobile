@@ -240,8 +240,11 @@ struct Sidebar: View {
         }
 
         if s.isDataFolder {
-            ForEach(s.groups) { g in
-                let list = s.workstreams(in: g).filter { !$0.finished && layoutModel.layout.show("s:" + $0.id) != .hidden }
+            // the groups and each group's classes and projects in his order (dragged on the laptop, nexus.yaml sidebar: groups,
+            // subjects; Dec 21 2026)
+            ForEach(SidebarLayout.inOrder(s.groups, by: layoutModel.layout.groups) { $0.id }) { g in
+                let list = SidebarLayout.inOrder(s.workstreams(in: g), by: layoutModel.layout.subjects) { $0.id }
+                    .filter { !$0.finished && layoutModel.layout.show("s:" + $0.id) != .hidden }
                 if !list.isEmpty {
                     Section(isExpanded: open(g.id, closedAtFirst: (!pushes || subjectsTab) && list.allSatisfy { $0.kind == "school" })) {
                         ForEach(list) { w in subject(w) }
