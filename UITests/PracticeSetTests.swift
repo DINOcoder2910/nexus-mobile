@@ -64,7 +64,8 @@ class PracticeSetTests: XCTestCase {
     func testPractiseAndALetterSet() {
         openBank()
         shot("\(p)-practise")
-        // what fits is counted as he picks
+        // what fits is counted as he picks (from 10: what was picked last stays, also from another test)
+        tap("practise-n-10", "no 10 under How many")
         let fit = el("practise-fit").label
         tap("practise-n-5", "no 5 under How many")
         XCTAssertTrue(el("practise-n-5").isSelected, "5 isn't picked")
