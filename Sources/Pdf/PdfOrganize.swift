@@ -7,9 +7,11 @@ import UniformTypeIdentifiers
 /// add a blank page or pages from another PDF, and Extract the picked ones to a PDF of their own, opened in a new tab. Undo
 /// (in the PDF's bar) puts the pages back as they were.
 struct PdfOrganize: View {
-    @Environment(\.dismiss) private var dismiss
     @Environment(NexusStore.self) private var store
     @Bindable var tab: PdfTab
+    /// Pages is laid over the PDF's window, not presented: a sheet asked for after a full-screen cover inside Nexus PDF's own
+    /// cover never showed (Print or save, PR 158 runs 1-3)
+    let close: () -> Void
     @State private var picked: Set<Int> = []
     @State private var adding = false
     @State private var version = 0
@@ -34,7 +36,7 @@ struct PdfOrganize: View {
                         picked = picked.count == tab.pageCount ? [] : Set(0..<tab.pageCount)
                     }
                 }
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.accessibilityIdentifier("pdf-organize-done") }
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { close() }.accessibilityIdentifier("pdf-organize-done") }
                 ToolbarItemGroup(placement: .bottomBar) { actions }
             }
             .fileImporter(isPresented: $adding, allowedContentTypes: [.pdf], allowsMultipleSelection: true) { r in
@@ -170,12 +172,12 @@ struct PdfOrganize: View {
             let u = dir.appendingPathComponent(PdfNames.free(PdfNames.clean(name), taken: taken))
             if let data = out.dataRepresentation(), (try? FolderAccess.writeData(u, data)) != nil {
                 if let root = tab.root, u.path.hasPrefix(root.path + "/") { store.didWrite(listChanged: true, touched: [String(u.path.dropFirst(root.path.count + 1))]) }
-                dismiss()
+                close()
                 NexusPdf.shared.open(u, root: tab.root)
                 return
             }
         }
-        dismiss()
+        close()
         NexusPdf.shared.open(made: out, name: PdfNames.clean(name), root: tab.root)
     }
 }

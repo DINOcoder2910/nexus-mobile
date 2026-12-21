@@ -47,6 +47,15 @@ class PdfFormsTests: XCTestCase {
         return byId.waitForExistence(timeout: 3) ? byId : app.buttons[label].firstMatch
     }
 
+    /// scrolls the field's settings: a drag inside the panel (iPad, left 300 points) or the half-height sheet (iPhone), since
+    /// `app.collectionViews.firstMatch` is the Today list behind the sheet on the iPhone
+    func scrollPanel() {
+        let w = app.windows.firstMatch
+        let x: CGFloat = phone ? 0.5 : 150 / max(w.frame.width, 1)
+        w.coordinate(withNormalizedOffset: CGVector(dx: x, dy: 0.88)).press(forDuration: 0.05, thenDragTo: w.coordinate(withNormalizedOffset: CGVector(dx: x, dy: phone ? 0.66 : 0.5)))
+        sleep(1)
+    }
+
     func row(_ words: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: "pdf-field-row").containing(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
     }
@@ -72,16 +81,16 @@ class PdfFormsTests: XCTestCase {
         XCTAssertTrue(total.waitForExistence(timeout: 6), "no Total field found")
         for name in ["Name", "Cost 1", "Cost 2", "permission"] { XCTAssertTrue(row(name).exists, "no \(name) field found") }
         total.tap()
-        let panel = app.collectionViews.firstMatch
+        XCTAssertTrue(el("pdf-field-name").waitForExistence(timeout: 6), "the Total's settings didn't open")
         let calc = el("pdf-field-calc")
-        for _ in 0..<4 where !calc.isHittable { panel.swipeUp() }
+        for _ in 0..<4 where !calc.isHittable { scrollPanel() }
         calc.tap()
         let sum = app.buttons["Sum of"].firstMatch
         XCTAssertTrue(sum.waitForExistence(timeout: 4), "no Sum of in the value menu")
         sum.tap()
         for name in ["Cost 1", "Cost 2"] {
             let sw = app.switches[name].firstMatch
-            for _ in 0..<3 where !sw.isHittable { panel.swipeUp() }
+            for _ in 0..<3 where !sw.isHittable { scrollPanel() }
             XCTAssertTrue(sw.waitForExistence(timeout: 4), "no \(name) to add up")
             sw.tap()
         }

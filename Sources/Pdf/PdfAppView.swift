@@ -140,8 +140,6 @@ struct PdfTabView: View {
     @Bindable var tab: PdfTab
     @AppStorage("pdfFingerDraws") private var fingerDraws = false
     @AppStorage("pdfAuthor") private var author = ""
-    /// the side (Pages, Contents, Comments): beside the page on the iPad, open from the start; a sheet on the iPhone, opened by hand
-    /// (a sheet over every PDF opened is in the way, and the page behind it can't be used, CI Dec 21)
     /// the side beside the page (iPad) is kept open or shut between launches; as a sheet over the page (iPhone, narrow
     /// iPad) it always starts shut, or a side opened once covers every PDF opened after it (PR 158 run 2)
     @AppStorage("pdfSide") private var sideKept = true
@@ -152,8 +150,7 @@ struct PdfTabView: View {
     @State private var asked: PdfAsk?
     @State private var picked: PDFSelection?
     @State private var organizing = false
-    /// Print or save, Earlier copies, All tools and Form data share one sheet: a second `.sheet` after Pages' full-screen
-    /// cover never showed on iPad or iPhone (PR 158 runs 1-2), one `.sheet(item:)` placed before it does.
+    /// Print or save, Earlier copies, All tools and Form data share one sheet
     @State private var pane: PdfPane?
     @State private var fieldsSheet = false
     @State private var exporting = false
@@ -174,10 +171,8 @@ struct PdfTabView: View {
                 if let draft = tab.form {
                     PdfFormBar(tab: tab, draft: draft, fields: wide ? nil : { fieldsSheet = true })
                 } else {
-                    PdfToolbar(tab: tab, finding: $finding, sideOn: sideOn, organize: { organizing = true }, print: { pane = .print }, save: save,
+                    PdfToolbar(tab: tab, finding: $finding, sideOn: sideOn, organize: { withAnimation(Kit.snap) { organizing = true } }, print: { pane = .print }, save: save,
                                more: AnyView(moreMenu))
-                    // Pages' cover hangs off the toolbar, not the window beside its sheets (one presenter each)
-                    .fullScreenCover(isPresented: $organizing) { PdfOrganize(tab: tab) }
                 }
                 Divider()
                 if finding && tab.form == nil { findBar; Divider() }
@@ -231,6 +226,12 @@ struct PdfTabView: View {
             }
         }
         .background(KeyCommands(tab: tab, save: save, find: { finding = true; findFocus = true }))
+        .overlay {
+            if organizing {
+                PdfOrganize(tab: tab, close: { withAnimation(Kit.snap) { organizing = false } })
+                    .transition(.move(edge: .bottom))
+            }
+        }
     }
 
     // MARK: pieces

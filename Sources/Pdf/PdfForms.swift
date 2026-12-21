@@ -722,7 +722,9 @@ struct PdfFieldProps: View {
                 Text("Worked out by the form's own script, which Nexus leaves as it is.").font(.nx(.footnote)).foregroundStyle(.secondary)
             } else {
                 Picker("Value", selection: Binding(get: { f.calc?.op }, set: { op in
-                    draft.set(field.id) { $0.calc = op.map { PdfField.Calc(op: $0, of: f.calc?.of ?? []) }; if op != nil { $0.readOnly = true } }
+                    // read the draft before changing it: `f` reads draft.fields, which the change holds (exclusive access)
+                    let of = f.calc?.of ?? []
+                    draft.set(field.id) { g in g.calc = op.map { PdfField.Calc(op: $0, of: of) }; if op != nil { g.readOnly = true } }
                 })) {
                     Text("Typed in").tag(PdfField.CalcOp?.none)
                     ForEach(PdfField.CalcOp.allCases, id: \.self) { Text($0.label + " of").tag(PdfField.CalcOp?.some($0)) }
