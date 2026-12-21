@@ -20,6 +20,8 @@ struct ModelView: UIViewRepresentable {
     var tints: [String: UIColor] = [:]
     var joints: [ModelJoint] = []
     var values: [String: Double] = [:]
+    /// how far a cut goes in from the right, 0 to 1; nil: not cut
+    var cut: Double?
     /// a new number looks at the whole of it again
     var recentre = 0
 
@@ -45,6 +47,7 @@ struct ModelView: UIViewRepresentable {
         s.onSelect = onSelect
         s.pose(explode: explode, joints: joints, values: values)
         s.paint(selected: selected, hidden: hidden, focus: focus, tints: tints)
+        s.slice(cut)
         if s.centred != recentre { s.centred = recentre; s.aim() }
     }
 
@@ -157,6 +160,29 @@ struct ModelView: UIViewRepresentable {
                 n.opacity = ghost ? 0.08 : 1
             }
         }
+
+        /// what is right of the cut isn't drawn (SceneKit has no clipping plane: each corner's place in the world decides, on the GPU)
+        func slice(_ share: Double?) {
+            guard let model else { return }
+            let low = model.low[0], high = model.high[0]
+            let at: Float = high - (high - low) * Float(share ?? 0)
+            for n in nodes.values {
+                guard let mat = n.geometry?.firstMaterial else { continue }
+                if share == nil {
+                    if mat.shaderModifiers != nil { mat.shaderModifiers = nil }
+                    continue
+                }
+                if mat.shaderModifiers == nil { mat.shaderModifiers = [.surface: Stage.cutter] }
+                mat.setValue(NSNumber(value: at), forKey: "cutAt")
+            }
+        }
+        private static let cutter = """
+        #pragma arguments
+        float cutAt;
+        #pragma body
+        float4 placed = scn_frame.inverseViewTransform * float4(_surface.position, 1.0);
+        if (placed.x > cutAt) { discard_fragment(); }
+        """
 
         @objc func tapped(_ g: UITapGestureRecognizer) {
             guard let v = view else { return }
