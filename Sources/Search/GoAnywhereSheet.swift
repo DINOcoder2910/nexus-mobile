@@ -1154,9 +1154,11 @@ struct GoAnywhereSheet: View {
             if let f = ClaudeArchive.list(key: "main").first(where: { $0.id == id }) {
                 ClaudeChatSession.shared.conversation("main").resume(f)
             }
+            ClaudePlaceRoute.shared.tab = .chats
             go(.claude)
         case .laptopChat(let id):
             ClaudeChatSession.shared.laptopOpen = id
+            ClaudePlaceRoute.shared.tab = .chats
             go(.claude)
         case .addTask(let line):
             let made: String? = addTask(line)
