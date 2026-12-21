@@ -6,7 +6,7 @@ import NexusCore
 /// Calendar on it), the guide's paragraphs, and two verbs at the foot: Capture "…" (a task or an idea, filed by its words) and Ask
 /// Claude "…". A leading + only captures, a leading ? only asks. Ranking and verbs are the laptop's (NexusCore GoAnywhere).
 /// With a keyboard: ↑ ↓ move, ↩ opens, esc closes.
-/// A feature's name typed whole (capture, tasks, today, timer, ideas: NexusCore GoAnywhere.Feature) lights up with Tab: Tab (or a tap
+/// A feature's name typed whole (capture, tasks, today, timer, ideas, settings: NexusCore GoAnywhere.Feature) lights up with Tab: Tab (or a tap
 /// on its row) goes into it, and the box does it right there, the laptop's Alt+Space launcher way (add the task as the capture box
 /// reads it, tick today's tasks off, start or stop a timer, add an idea). Backspace on an empty field, or esc, comes back out.
 /// In Capture and Tasks the line's dates, times and lengths are lit under the field as it is typed (the capture box's reading), and
@@ -103,6 +103,8 @@ struct GoAnywhereSheet: View {
         case startTimer(String, Int?, String?)
         case startTaskTimer(String, Int?)
         case stopTimer
+        /// Settings, its find field showing these words (settings + Tab)
+        case settingsFind(String)
     }
 
     struct Item: Identifiable {
@@ -488,6 +490,7 @@ struct GoAnywhereSheet: View {
         case .tick: return "go-fx-tick"
         case .startTimer, .startTaskTimer: return "go-fx-start"
         case .stopTimer: return "go-fx-stop"
+        case .settingsFind: return "go-fx-setting"
         case .screen(let s):
             if case .guide = s, it.id.hasPrefix("g:") { return "go-guide" }
             return "go-" + it.id.replacingOccurrences(of: ":", with: "-")
@@ -1176,6 +1179,9 @@ struct GoAnywhereSheet: View {
         case .startTaskTimer(let id, let goal):
             if let t = store.task(id) { TimeTracker.shared.start(t, goal: goal, store: store) }
         case .stopTimer: TimeTracker.shared.stop(store: store)
+        case .settingsFind(let q):
+            store.settingsFind = q
+            go(.settings)
         case .enterFeature, .tick: break
         }
     }
@@ -1441,6 +1447,13 @@ struct GoAnywhereSheet: View {
                 out.append(Item(id: "i:" + x.id, title: x.title ?? x.text, sub: x.topic.map { "Idea · \($0)" } ?? "Idea", icon: "lightbulb", act: .idea(x.id)))
             }
             if q.isEmpty { out.append(Item(id: "fx:open", title: "Open Ideas", sub: "Nexus", icon: "lightbulb", act: .screen(.ideas))) }
+        case .settings:
+            // Settings' sections the words find, the way its own find field does (a typo forgiven); a tap opens Settings showing them
+            let found: [SettingsFind.Section] = SettingsFind.found(q)
+            for x in found {
+                out.append(Item(id: "fx:set:" + x.key, title: x.name, sub: q.isEmpty ? "Settings" : "Settings · has “\(q)”", icon: "gearshape", act: .settingsFind(q)))
+            }
+            if found.isEmpty { out.append(Item(id: "fx:set:none", title: "No setting has “\(q)”", sub: "Open Settings", icon: "gearshape", act: .settingsFind("")) }
         }
         // with the Claude chip: what the line makes (a task, or an idea), then Claude; with no line, the words go to Claude alone
         if parses, let a = claudeAsk {
