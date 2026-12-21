@@ -51,7 +51,7 @@ struct ProjectLinkCard: View {
                     .font(.nx(.callout, .medium))
                     .accessibilityIdentifier("project-link-new")
                 }
-                if !linked || shown {
+                if shown {
                     ScrollView {
                         Text(words).font(.nx(.footnote)).foregroundStyle(Kit.ink).textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading).padding(12)

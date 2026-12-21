@@ -23,7 +23,7 @@ final class CalendarWordsTests: XCTestCase {
     func testTheLedeIsOneLine() {
         XCTAssertEqual(CalendarWords.lede(todayEvents: 3, hidden: 0, problem: nil), "3 events today.")
         XCTAssertEqual(CalendarWords.lede(todayEvents: 1, hidden: 0, problem: nil), "1 event today.")
-        XCTAssertEqual(CalendarWords.lede(todayEvents: 0, hidden: 0, problem: nil), "Nothing on today.")
+        XCTAssertEqual(CalendarWords.lede(todayEvents: 0, hidden: 0, problem: nil), "No events today.")
         XCTAssertEqual(CalendarWords.lede(todayEvents: 2, hidden: 1, problem: nil), "2 events today · 1 calendar switched off.")
         XCTAssertNil(CalendarWords.lede(todayEvents: 2, hidden: 0, problem: .noAccess), "the card speaks instead")
         for p in [CalendarWords.Problem.notAsked, .noAccess, .noCalendars, .allHidden] {

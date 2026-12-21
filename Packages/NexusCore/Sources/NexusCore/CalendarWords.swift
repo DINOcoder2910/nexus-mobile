@@ -1,7 +1,7 @@
 import Foundation
 
 /// The Calendar's head on the iPad and iPhone, as the laptop's since round 5 (nexus desktop/src/screens/Calendar.tsx): a lede of
-/// one line ("3 events today", "Nothing on today") and anything wrong as a card of its own under it, with the one button that
+/// one line ("3 events today", "No events today") and anything wrong as a card of its own under it, with the one button that
 /// fixes it. The device's calendars come through iOS (EventKit), so what can be wrong is access, no calendar on the device, or
 /// every calendar switched off here.
 public enum CalendarWords {
@@ -47,11 +47,11 @@ public enum CalendarWords {
         }
     }
 
-    /// The lede: "3 events today", "1 event today", "Nothing on today", with how many calendars are switched off; nil while a
+    /// The lede: "3 events today", "1 event today", "No events today", with how many calendars are switched off; nil while a
     /// problem card speaks instead. `todayEvents`: today's timed events (all-day ones and study blocks aside, as the laptop counts).
     public static func lede(todayEvents: Int, hidden: Int, problem: Problem?) -> String? {
         if problem != nil { return nil }
-        let head: String = todayEvents == 0 ? "Nothing on today" : "\(todayEvents) event\(todayEvents == 1 ? "" : "s") today"
+        let head: String = todayEvents == 0 ? "No events today" : "\(todayEvents) event\(todayEvents == 1 ? "" : "s") today"
         if hidden > 0 { return "\(head) · \(hidden) calendar\(hidden == 1 ? "" : "s") switched off." }
         return head + "."
     }

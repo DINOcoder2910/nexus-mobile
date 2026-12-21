@@ -105,7 +105,35 @@ struct Section<Parent: View, Content: View, Footer: View>: View {
     }
 
     private var note: some View {
-        footer.font(.nx(.footnote)).foregroundStyle(Kit.faint)
+        ShortNote(note: footer).font(.nx(.footnote)).foregroundStyle(Kit.faint)
+    }
+}
+
+/// A note longer than three lines shows three and More (Settings read as a wall of grey words, most of them needed once).
+private struct ShortNote<Note: View>: View {
+    let note: Note
+    @State private var open = false
+    @State private var shown: CGFloat = 0
+    @State private var whole: CGFloat = 0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            note.lineLimit(open ? nil : 3)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { shown = $0 }
+                .background(alignment: .top) {
+                    // the same note at its full height, unseen: longer than what shows means there is more
+                    if !open {
+                        note.lineLimit(nil).fixedSize(horizontal: false, vertical: true).hidden().allowsHitTesting(false)
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { whole = $0 }
+                    }
+                }
+            if !open && whole > shown + 4 {
+                Button("More") { withAnimation(.snappy(duration: 0.2)) { open = true } }
+                    .buttonStyle(.plain).font(.nx(.footnote, .semibold)).foregroundStyle(Theme.accent)
+                    .accessibilityIdentifier("note-more")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

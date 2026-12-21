@@ -74,6 +74,7 @@ struct SubjectPage: View {
         .background(Kit.page)
         .navigationTitle(w.name)
         .navigationBarTitleDisplayMode(.inline)
+        .titleOnPage()
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 Button { store.capture = .init(workstream: w.id, parent: nil, plan: nil) } label: { Label("Task", systemImage: "plus") }

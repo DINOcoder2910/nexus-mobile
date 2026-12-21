@@ -82,7 +82,10 @@ class RecordingsTests: XCTestCase {
         XCTAssertTrue(app.buttons["rec-row-Counsellor letter with Ms Rivera"].firstMatch.exists, "the seeded meeting isn't listed")
         // a sound from Files, and (iPhone) how a phone call's recording gets here from Notes
         XCTAssertTrue(app.buttons["rec-add-sound"].firstMatch.exists, "no Add a sound file")
-        if phone { XCTAssertTrue(app.staticTexts["rec-calls-hint"].firstMatch.exists, "no phone calls hint") }
+        if phone {
+            app.buttons["rec-calls"].firstMatch.tap()
+            XCTAssertTrue(app.staticTexts["rec-calls-hint"].firstMatch.waitForExistence(timeout: 5), "no phone calls hint")
+        }
         sleep(1)
         shot("rec-1-list")
 

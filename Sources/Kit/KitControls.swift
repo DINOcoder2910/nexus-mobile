@@ -61,6 +61,47 @@ extension TextFieldStyle where Self == KitFieldStyle {
     static var kit: KitFieldStyle { KitFieldStyle() }
 }
 
+/// A way to start something, as a tile: its sign over its word, for two to four of them side by side (`softButton` gives the wash).
+struct TileLabel: View {
+    let title: String
+    let icon: String
+    var big = false
+
+    var body: some View {
+        VStack(spacing: 6) {
+            Image(systemName: icon).font(big ? .nx(.title2, .semibold) : .nx(.title3, .semibold)).frame(height: big ? 32 : 26)
+            Text(title).font(.nx(big ? .headline : .subheadline, .semibold)).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .frame(maxWidth: .infinity, minHeight: big ? 96 : 64)
+    }
+}
+
+/// A list row that opens to more words under it: what a screen explains once stays a tap away instead of filling the page.
+struct Fold<Content: View>: View {
+    let title: String
+    let icon: String
+    var id: String
+    @ViewBuilder var content: () -> Content
+    @State private var open = false
+
+    var body: some View {
+        Button { withAnimation(.snappy(duration: 0.2)) { open.toggle() } } label: {
+            HStack(spacing: 12) {
+                Image(systemName: icon).foregroundStyle(Theme.accent).frame(width: 26)
+                Text(title).foregroundStyle(Kit.ink)
+                Spacer(minLength: 8)
+                Image(systemName: "chevron.right").font(.nx(.footnote, .semibold)).foregroundStyle(Kit.faint)
+                    .rotationEffect(.degrees(open ? 90 : 0))
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(open ? "Open" : "Closed")
+        .accessibilityIdentifier(id)
+        if open { content() }
+    }
+}
+
 /// What an empty place shows: three of Nexus's cards, fanned, with the place's own sign on the front one. Drawn, still, and the same
 /// everywhere, so an empty screen looks finished instead of broken.
 struct EmptyArt: View {
@@ -94,13 +135,16 @@ struct EmptyArt: View {
 }
 
 /// A page that opens with its own big title: the bar says the name only once that title has scrolled away (the name stood twice, one
-/// over the other). On the iPhone; the iPad's bar keeps it.
+/// over the other). `never`: its own title stays in view, so the bar doesn't say it at all.
 private struct TitleOnScroll: ViewModifier {
     let title: String
+    var never = false
     @State private var gone = false
 
     func body(content: Content) -> some View {
-        if #available(iOS 18.0, *), Device.isPhone {
+        if never {
+            content.toolbar { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) } }
+        } else if #available(iOS 18.0, *) {
             content
                 .onScrollGeometryChange(for: Bool.self) { g in g.contentOffset.y + g.contentInsets.top > 44 } action: { _, now in
                     withAnimation(Kit.snap) { gone = now }
@@ -120,4 +164,6 @@ private struct TitleOnScroll: ViewModifier {
 extension View {
     /// see TitleOnScroll; beside `.navigationTitle`, which still names the page
     func titleOnScroll(_ title: String) -> some View { modifier(TitleOnScroll(title: title)) }
+    /// for a page whose own title never scrolls away
+    func titleOnPage() -> some View { modifier(TitleOnScroll(title: "", never: true)) }
 }

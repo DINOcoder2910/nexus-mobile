@@ -36,7 +36,7 @@ struct FilesView: View {
         ScrollViewReader { proxy in
         List {
             if entries.isEmpty {
-                Text("This folder is empty.").foregroundStyle(.secondary)
+                EmptyNote(title: "Nothing in here yet", detail: "Bring a file in with +, or drag one over from the Files app.", icon: "folder")
             }
             ForEach(entries) { e in
                 Group {
@@ -140,6 +140,12 @@ struct FilesView: View {
             Image(systemName: e.symbol)
                 .font(.nx(.title3))
                 .foregroundStyle(e.tint)
+                .overlay {
+                    // the data folder's own folders carry their sign, cut into the folder
+                    if let sign = e.folderSign {
+                        Image(systemName: sign).font(.system(size: 9, weight: .bold)).foregroundStyle(Kit.rests).offset(y: 1.5)
+                    }
+                }
                 .frame(width: 28)
             VStack(alignment: .leading, spacing: 2) {
                 Text(e.display).lineLimit(1).truncationMode(.middle)
@@ -147,10 +153,10 @@ struct FilesView: View {
             }
             Spacer(minLength: 8)
             if wide {
-                Text(e.size.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? "")
-                    .font(.nx(.callout)).foregroundStyle(.secondary).monospacedDigit().frame(width: 80, alignment: .trailing)
-                Text(e.modified.map { $0.formatted(.dateTime.day().month(.abbreviated).year().hour().minute()) } ?? "").lineLimit(1).fixedSize()
-                    .font(.nx(.callout)).foregroundStyle(.secondary).frame(width: 170, alignment: .trailing)
+                Text(e.isFolder ? e.subtitle ?? "" : e.size.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? "")
+                    .font(.nx(.callout)).foregroundStyle(.secondary).monospacedDigit().lineLimit(1).frame(width: 90, alignment: .trailing)
+                Text(e.modified.map(FileEntry.when) ?? "").lineLimit(1)
+                    .font(.nx(.callout)).foregroundStyle(.secondary).monospacedDigit().frame(width: 110, alignment: .trailing)
             }
             if !e.canChange { Image(systemName: "lock").font(.nx(.caption2)).foregroundStyle(.tertiary) }
         }
@@ -334,6 +340,35 @@ struct FileEntry: Identifiable, Equatable {
         case "zip", "onepkg", "one": return "archivebox"
         default: return "doc"
         }
+    }
+
+    /// The sign of a folder Nexus keeps at the data folder's top.
+    var folderSign: String? {
+        guard isFolder, !isBoard, !rel.contains("/") else { return nil }
+        switch name.lowercased() {
+        case "classes": return "graduationcap.fill"
+        case "projects": return "hammer.fill"
+        case "people": return "person.fill"
+        case "applications", "colleges": return "building.columns.fill"
+        case "notebooks": return "scribble"
+        case "recordings": return "waveform"
+        case "drop": return "paperplane.fill"
+        case "study": return "rectangle.on.rectangle.angled.fill"
+        case "claude": return "sparkles"
+        case "brain": return "bookmark.fill"
+        case "atlas": return "map.fill"
+        case "calendar", "calendars": return "calendar"
+        case "money": return "banknote.fill"
+        default: return nil
+        }
+    }
+
+    /// When it changed, short: the time today, the day this year, the month and year before that.
+    static func when(_ d: Date) -> String {
+        let c = Calendar.current
+        if c.isDateInToday(d) { return d.formatted(date: .omitted, time: .shortened) }
+        if c.isDate(d, equalTo: Date(), toGranularity: .year) { return d.formatted(.dateTime.day().month(.abbreviated)) }
+        return d.formatted(.dateTime.month(.abbreviated).year())
     }
 
     var tint: Color {

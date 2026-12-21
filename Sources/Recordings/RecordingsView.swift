@@ -36,12 +36,15 @@ struct RecordingsView: View {
                 // a sound from Files (a voice memo, a call recording saved there): made into a recording like one recorded here
                 Button { addSound() } label: { Label("Add a sound file", systemImage: "waveform.badge.plus") }
                     .accessibilityIdentifier("rec-add-sound")
-            } footer: {
-                VStack(alignment: .leading, spacing: 6) {
+                Fold(title: "What happens to the sound", icon: "questionmark.circle", id: "rec-how") {
                     Text("The sound is turned into words on this \(Device.name), then Claude prepares a summary, tasks and dates for you to review. Nothing is filed until you accept it.")
-                    // phone calls: iOS lets only the Phone app record them; its recording reaches Nexus through Notes' share sheet
-                    if UIDevice.current.userInterfaceIdiom == .phone {
-                        Text("**Phone calls:** press record in the Phone app during the call (it tells the other person). Then in Notes › Call Recordings, open it and choose ⋯ › Share Audio › Nexus. WhatsApp calls can't be recorded on the iPhone: take them in Nexus on the laptop.")
+                        .font(.nx(.callout)).foregroundStyle(Kit.muted)
+                }
+                // phone calls: iOS lets only the Phone app record them; its recording reaches Nexus through Notes' share sheet
+                if Device.isPhone {
+                    Fold(title: "Bring in a phone call", icon: "phone", id: "rec-calls") {
+                        Text("Press record in the Phone app during the call (it tells the other person). Then in Notes › Call Recordings, open it and choose ⋯ › Share Audio › Nexus. WhatsApp calls can't be recorded on the iPhone: take them in Nexus on the laptop.")
+                            .font(.nx(.callout)).foregroundStyle(Kit.muted)
                             .accessibilityIdentifier("rec-calls-hint")
                     }
                 }
@@ -153,6 +156,7 @@ struct RecordingsView: View {
 struct RecordButtons: View {
     var big: Bool
     @State private var rec = RecordingService.shared
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     struct Item: Identifiable { let id: String; let label: String; let icon: String; let kind: Recordings.Kind; let film: Bool }
     static let items = [
@@ -163,12 +167,9 @@ struct RecordButtons: View {
 
     var body: some View {
         if let a = rec.active {
-            // the buttons keep their words where they fit (the iPad), else show only their pictures (the iPhone), never wrapped
+            // the buttons have their words on the iPad and only their pictures on the iPhone, never wrapped
             VStack(alignment: .leading, spacing: 10) {
-                ViewThatFits(in: .horizontal) {
-                    running(a, words: true)
-                    running(a, words: false)
-                }
+                running(a, words: sizeClass == .regular)
                 LiveButtons(big: big)
                 if a.meta.kind == .meeting && LiveHelp.shared.running {
                     LiveHelpView()
@@ -182,11 +183,7 @@ struct RecordButtons: View {
             HStack(spacing: 10) {
                 ForEach(Self.items) { it in
                     Button { Task { await rec.start(it.kind, film: it.film) } } label: {
-                        VStack(spacing: 6) {
-                            Image(systemName: it.icon).font(big ? .title : .title3)
-                            Text(it.label).font(big ? .headline : .subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: big ? 96 : 64)
+                        TileLabel(title: it.label, icon: it.icon, big: big)
                     }
                     .softButton()
                     .tint(it.kind == .meeting ? .red : Theme.accent)
@@ -222,8 +219,8 @@ struct RecordButtons: View {
             .accessibilityLabel("Stop")
             .accessibilityIdentifier("rec-stop")
         }
-        // its own height (in a list row, ViewThatFits let the picture-only buttons grow into tall capsules)
-        .fixedSize(horizontal: false, vertical: true)
+        // a set height: left to the list row, the bordered buttons grew into tall capsules
+        .frame(height: 44)
     }
 }
 

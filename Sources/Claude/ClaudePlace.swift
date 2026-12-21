@@ -65,6 +65,7 @@ struct ClaudePlace: View {
         .background(Kit.page)
         .navigationTitle("Claude")
         .navigationBarTitleDisplayMode(.inline)
+        .titleOnPage()
         .task(id: store.snapshot.loadedAt) { await now.ensure(store) }
         .onAppear { if ClaudeChatSession.shared.laptopOpen != nil { route.tab = .chats } }
     }
