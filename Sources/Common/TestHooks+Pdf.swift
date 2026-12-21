@@ -51,7 +51,13 @@ extension TestHooks {
             try? FolderAccess.writeData(form, tripForm())
             open = pdfFormFile
         }
-        store.didWrite(listChanged: true, touched: [pdfAppFile, pdfFormFile])
+        if pdfEditCheck {
+            let edit = store.folder.appendingPathComponent(pdfEditFile)
+            try? FileManager.default.removeItem(at: PdfVersions.folder(for: edit))
+            try? FolderAccess.writeData(edit, editSample())
+            open = pdfEditFile
+        }
+        store.didWrite(listChanged: true, touched: [pdfAppFile, pdfFormFile, pdfEditFile])
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(2))
             NexusPdf.shared.open(path: open, root: store.folder)
@@ -84,6 +90,34 @@ extension TestHooks {
             }
             cx.stroke(CGRect(x: 56, y: 304, width: 12, height: 12))
             ("I have permission" as NSString).draw(at: CGPoint(x: 76, y: 301), withAttributes: body)
+        }
+    }
+
+    /// `-NexusTestPdfEdit` with it (UITests/PdfEditTests): a page with lines of words, a picture and a link opened instead, for Edit
+    /// (change words, move the picture, the link), the Pages tools and Make a PDF
+    nonisolated static var pdfEditCheck: Bool { ProcessInfo.processInfo.arguments.contains("-NexusTestPdfEdit") }
+    nonisolated static let pdfEditFile = "Drop/Trip notes.pdf"
+
+    /// everything in the page's top 420 points so it shows without scrolling: a heading at 50, lines at 100 and 140, a picture
+    /// from 190 to 310 (x 56 to 256), a link on the words at 350
+    static func editSample() -> Data {
+        UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 595, height: 842)).pdfData { c in
+            c.beginPage()
+            let body: [NSAttributedString.Key: Any] = [.font: UIFont(name: "Helvetica", size: 16) ?? UIFont.systemFont(ofSize: 16), .foregroundColor: UIColor.black]
+            ("Field trip notes" as NSString).draw(at: CGPoint(x: 56, y: 50), withAttributes: [.font: UIFont(name: "Helvetica-Bold", size: 24) ?? UIFont.boldSystemFont(ofSize: 24), .foregroundColor: UIColor.black])
+            ("Meet at the gate at 8:30" as NSString).draw(at: CGPoint(x: 56, y: 100), withAttributes: body)
+            ("Bring water and a hat" as NSString).draw(at: CGPoint(x: 56, y: 140), withAttributes: body)
+            let pic = UIGraphicsImageRenderer(size: CGSize(width: 200, height: 120)).image { r in
+                UIColor(red: 0.2, green: 0.55, blue: 0.85, alpha: 1).setFill()
+                r.fill(CGRect(x: 0, y: 0, width: 200, height: 120))
+                UIColor(red: 0.98, green: 0.8, blue: 0.2, alpha: 1).setFill()
+                r.cgContext.fillEllipse(in: CGRect(x: 130, y: 16, width: 44, height: 44))
+                UIColor(red: 0.2, green: 0.6, blue: 0.3, alpha: 1).setFill()
+                r.fill(CGRect(x: 0, y: 84, width: 200, height: 36))
+            }
+            pic.draw(in: CGRect(x: 56, y: 190, width: 200, height: 120))
+            ("Open the trip page" as NSString).draw(at: CGPoint(x: 56, y: 350), withAttributes: [.font: UIFont(name: "Helvetica", size: 16) ?? UIFont.systemFont(ofSize: 16), .foregroundColor: UIColor.systemBlue])
+            if let u = URL(string: "https://example.com/trip") { UIGraphicsSetPDFContextURLForRect(u, CGRect(x: 56, y: 350, width: 150, height: 20)) }
         }
     }
 }

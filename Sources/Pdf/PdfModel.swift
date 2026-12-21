@@ -17,6 +17,8 @@ final class NexusPdf {
     /// the tab in front; nil shows the start page
     var activeId: UUID?
     var problem: String?
+    /// Make a PDF is open (PdfMake.swift)
+    var making = false
 
     var active: PdfTab? { tabs.first { $0.id == activeId } }
 
@@ -68,7 +70,7 @@ final class NexusPdf {
 
 /// What the pen, the highlighter and the rest do on the page.
 enum PdfTool: String, CaseIterable, Identifiable {
-    case select, highlight, draw, eraser, text, note, shape, stamp, sign, image, measure
+    case select, highlight, draw, eraser, text, note, shape, stamp, sign, image, measure, edit
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -83,6 +85,7 @@ enum PdfTool: String, CaseIterable, Identifiable {
         case .sign: return "Sign"
         case .image: return "Image"
         case .measure: return "Measure"
+        case .edit: return "Edit"
         }
     }
     var icon: String {
@@ -98,6 +101,7 @@ enum PdfTool: String, CaseIterable, Identifiable {
         case .sign: return "signature"
         case .image: return "photo"
         case .measure: return "ruler"
+        case .edit: return "character.cursor.ibeam"
         }
     }
     /// the tools that take a finger's (or the Pencil's) drag on the page instead of scrolling it
@@ -200,6 +204,22 @@ final class PdfTab: Identifiable {
     /// opens and written back on every save (PDFKit keeps neither)
     var formScripts: [String: PdfFormPatch.Script] = [:]
     var formOrder: [String] = []
+    /// Edit (round 3, PdfEdit.swift): the page's own words, pictures and links, read for this revision of the PDF, page by page
+    @ObservationIgnored var editInfo: [Int: PdfEditPage] = [:]
+    @ObservationIgnored var editRevision = -1
+    @ObservationIgnored var editLoading: Set<Int> = []
+    /// a page's lines and pictures came in (the layer over the pages draws again)
+    var editTick = 0
+    /// a Pages tool open (header and footer, watermark, crop, bookmarks…: PdfPageTools.swift)
+    var pageTool: PdfPageTool?
+    var editKind: PdfEditKind = .content
+    /// the next tap puts new words there (Words), or the next drag makes a link (Links)
+    var editAdding = false
+    var editLook = PdfEditLook()
+    var pickedPicture: PdfPicturePick?
+    /// a change being worked out ("Changing the words…") and what came of the last one
+    var busy: String?
+    var notice: String?
 
     var name: String { (url.lastPathComponent as NSString).deletingPathExtension }
     /// the path inside the data folder, when it is there
@@ -476,10 +496,12 @@ final class PdfTab: Identifiable {
     /// puts the one before back.
     func replace(with d: PDFDocument, name: String) {
         let before = doc?.dataRepresentation()
+        let at = page
         _ = PdfMarkAnnotation.takeMarks(d)
         doc = d
         view?.document = d
         pageCount = d.pageCount
+        stay(at)
         if let before {
             undo.registerUndo(withTarget: self) { t in t.restore(before, name: name) }
             undo.setActionName(name)
@@ -492,14 +514,22 @@ final class PdfTab: Identifiable {
     private func restore(_ data: Data, name: String) {
         guard let d = PDFDocument(data: data) else { return }
         let now = doc?.dataRepresentation()
+        let at = page
         _ = PdfMarkAnnotation.takeMarks(d)
         doc = d
         view?.document = d
         pageCount = d.pageCount
+        stay(at)
         if let now { undo.registerUndo(withTarget: self) { t in t.restore(now, name: name) } }
         dirty = true
         revision += 1
         refreshUndo()
+    }
+
+    /// back on the page that was in view after the whole document changed (PDFKit shows a new one from its top)
+    private func stay(_ at: Int) {
+        guard at > 0, let v = view, let d = doc, let p = d.page(at: min(at, d.pageCount - 1)) else { return }
+        v.go(to: p)
     }
 
     /// the picked pages (from 0) as a PDF of their own

@@ -133,6 +133,8 @@ struct PdfToolbar: View {
                         .buttonStyle(.bordered)
                         .accessibilityIdentifier("pdf-scale")
                     hint(tab.measure == .distance ? "Drag from one end to the other" : "Tap each corner, then Done")
+                case .edit:
+                    PdfEditOptions(tab: tab)
                 default:
                     EmptyView()
                 }
