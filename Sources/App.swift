@@ -371,6 +371,9 @@ struct RootView: View {
         // the Live Activity's links (nexus://task/<id>, nexus://recordings, nexus://snap; NexusLive), and the laptop's links to
         // places in Nexus (a board, a recording, an idea, a school, a subject; NexusCore NexusLinkTarget)
         .onOpenURL { url in openLink(url) }
+        // every email opens in Mail (Dec 21 2026): a Gmail link any screen opens (a task's From, a notice, Claude's memory, a chat's
+        // link) goes to the conversation in Mail; anything else, and Gmail when Mail isn't set up, the system opens (MailLinks)
+        .environment(\.openURL, OpenURLAction { url in MailLinks.open(url) ? .handled : .systemAction })
         // a Spotlight result: a task, a workstream or a board
         .onContinueUserActivity(CSSearchableItemActionType) { activity in
             guard let hit = SpotlightIndex.target(activity) else { return }

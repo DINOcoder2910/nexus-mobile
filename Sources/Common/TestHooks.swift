@@ -22,6 +22,7 @@ enum TestHooks {
         if extras || extrasTask { runExtras(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPerson") { person(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSchoolMail") { schoolMailTask(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestGmailFrom") { gmailTask(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestEventLink") { eventLinkedTask(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDueFromOthers") { dueFromOthers(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBigBoard") { bigBoard(store); return }
@@ -422,6 +423,21 @@ enum TestHooks {
         let source: JSONValue = .object([("url", .string("nexus://schoolmail/AAMkTripForm42")), ("label", .string("School mail · Trip form"))])
         SharedBackend.shared.changed(nil)
         _ = try? SharedBackend.shared.call("taskEdit", [("id", .string(id)), ("set", .object([("source", source)]))], folder: store.folder)
+        store.reload()
+        store.toast = nil
+    }
+
+    /// `-NexusTestGmailFrom`: sample data, then a Chemistry task made from an email, its From in Gmail's own "#inbox/<id>" form (the
+    /// pretend mailbox's Redox practice set), and one from an email the mailbox doesn't have (UITests/JoinUpPadTests: every email
+    /// opens in Mail, Dec 21 2026)
+    static func gmailTask(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        for (title, link) in [("Redox set from the email", "https://mail.google.com/mail/u/0/#inbox/t3"), ("Old trip email", "https://mail.google.com/mail/u/0/#inbox/FMfcgzNotHere")] {
+            guard !store.snapshot.tasks.values.contains(where: { $0.title == title }), let id = store.add(title: title, workstream: "chemistry-hl") else { continue }
+            let source: JSONValue = .object([("url", .string(link)), ("label", .string("Email · " + title))])
+            SharedBackend.shared.changed(nil)
+            _ = try? SharedBackend.shared.call("taskEdit", [("id", .string(id)), ("set", .object([("source", source)]))], folder: store.folder)
+        }
         store.reload()
         store.toast = nil
     }

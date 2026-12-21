@@ -341,7 +341,8 @@ final class MailFake {
             }
             return .object([("items", .array(items.map { row($0) })), ("next", .null)])
         case "mailThread":
-            guard let i = threads.firstIndex(where: { $0.id == arg("id") }) else { throw MailError(words: "That conversation is gone.") }
+            // (as the laptop's mail.rs answers for one this Gmail doesn't have: NOT_HERE)
+            guard let i = threads.firstIndex(where: { $0.id == arg("id") }) else { throw MailError(words: GmailLink.notHere + " (it isn't in this Gmail).") }
             threads[i].labels.remove("UNREAD")
             let t = threads[i]
             let msgs: [JSONValue] = t.msgs.map { message($0, in: t) }

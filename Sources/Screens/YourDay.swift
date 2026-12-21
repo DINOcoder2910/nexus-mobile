@@ -1314,7 +1314,12 @@ struct ToConfirmList: View {
     /// The source line opens where it came from: the mail or the chat in Mail, the recording, the assignment on Schoology.
     private func open(_ r: ConfirmRow) {
         switch r.from {
-        case "mail", "whatsapp": go(.mail)
+        // the conversation itself in Mail (the row's id is "mail|<conversation>|…", as the laptop's ToConfirm reads it)
+        case "mail":
+            let parts = r.id.split(separator: "|").map(String.init)
+            if parts.count > 1, !parts[1].isEmpty { MailService.shared.openNext = parts[1] }
+            go(.mail)
+        case "whatsapp": go(.mail)
         case "recording": go(.recordings)
         default:
             if let u = URL(string: r.link), !r.link.isEmpty { openURL(u) }

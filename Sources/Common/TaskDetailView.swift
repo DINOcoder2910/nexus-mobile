@@ -452,8 +452,7 @@ struct TaskDetailView: View {
             HStack(spacing: 8) {
                 if let thread = r.thread {
                     Button("Open it") {
-                        MailService.shared.openNext = thread
-                        WindowRouter.shared.link = URL(string: "nexus://mail")
+                        MailLinks.open(id: thread)
                         store.openTaskId = nil
                     }
                     .buttonStyle(KitButtonStyle(kind: .tone, small: true))
@@ -487,12 +486,16 @@ struct TaskDetailView: View {
             // this device (closing it first took the words away with the panel's own Undo bar: train 4 runs 9-11)
             if let words = TaskDetailView.laptopOnly(target) { store.toast = .init(message: words); return }
             // a nexus:// link that names nothing it may open (a file outside the data folder) opens nothing, as on the laptop
-            if target != nil { WindowRouter.shared.link = url; store.openTaskId = nil } else if url.scheme != "nexus" { openURL(url) }
+            if target != nil { WindowRouter.shared.link = url; store.openTaskId = nil }
+            // an email: the conversation in Mail (Gmail on the web only when Mail isn't set up), the panel out of its way
+            else if MailLinks.open(url) { store.openTaskId = nil }
+            else if url.scheme != "nexus" { openURL(url) }
         } label: {
-            Label(words, systemImage: TaskDetailView.sourceIcon(target)).lineLimit(1)
+            Label(words, systemImage: GmailLink.thread(u) != nil ? "envelope" : TaskDetailView.sourceIcon(target)).lineLimit(1)
         }
         .buttonStyle(KitButtonStyle(kind: .tone, small: true))
         .accessibilityIdentifier("panel-source")
+        .accessibilityValue(GmailLink.thread(u) != nil ? "mail" : "")
     }
 
     /// A school's decision step, as the laptop's task panel has it: a word to the counsellor gets Draft it (Claude opens with the
