@@ -28,7 +28,7 @@ struct ModelView: UIViewRepresentable {
     func makeCoordinator() -> Stage { Stage() }
 
     func makeUIView(context: Context) -> SCNView {
-        let v = SCNView()
+        let v = Sized()
         v.backgroundColor = .clear
         v.antialiasingMode = .multisampling4X
         v.allowsCameraControl = true
@@ -39,6 +39,7 @@ struct ModelView: UIViewRepresentable {
         v.accessibilityLabel = "3D model"
         v.addGestureRecognizer(UITapGestureRecognizer(target: context.coordinator, action: #selector(Stage.tapped(_:))))
         context.coordinator.build(model, in: v)
+        v.changed = { [weak s = context.coordinator] in s?.aim() }
         return v
     }
 
@@ -49,6 +50,18 @@ struct ModelView: UIViewRepresentable {
         s.paint(selected: selected, hidden: hidden, focus: focus, tints: tints)
         s.slice(cut)
         if s.centred != recentre { s.centred = recentre; s.aim() }
+    }
+
+    /// says when it got its size (it has none while it is made) or was turned, so the whole model is fitted into the shape it really has
+    final class Sized: SCNView {
+        var changed: () -> Void = {}
+        private var was = CGSize.zero
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            guard bounds.size != was, bounds.height > 0 else { return }
+            was = bounds.size
+            changed()
+        }
     }
 
     @MainActor final class Stage: NSObject {

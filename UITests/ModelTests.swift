@@ -57,6 +57,11 @@ enum ModelSteps {
         XCTAssertTrue(crank.waitForExistence(timeout: 5), "no slider for the crank: its joints file wasn't read")
         crank.adjust(toNormalizedSliderPosition: 0.3)
         let part = app.buttons["model-part-Wheel"].firstMatch
+        // the iPhone's list is short: its parts come up under the slider
+        if !part.waitForExistence(timeout: 3) || !part.isHittable {
+            fit.press(forDuration: 0.05, thenDragTo: app.descendants(matching: .any)["model-stage"].firstMatch)
+            sleep(1)
+        }
         XCTAssertTrue(part.waitForExistence(timeout: 5), "the parts aren't listed")
         if part.isHittable { part.tap() }
         sleep(1)
