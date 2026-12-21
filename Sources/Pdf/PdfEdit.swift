@@ -376,6 +376,16 @@ final class PdfEditOverlay: UIView {
         }
     }
 
+    /// the elements handed out, kept (and reused) so they live as long as the accessibility tree reads them: made fresh on each
+    /// read, they were gone before XCUITest asked their frame and words (run 5: four lines with no frame, no id)
+    private var spots: [String: Spot] = [:]
+    private func spot(_ key: String) -> Spot {
+        if let s = spots[key] { return s }
+        let s = Spot(accessibilityContainer: self)
+        spots[key] = s
+        return s
+    }
+
     /// the visible pages' lines ("pdf-edit-line", their words) and pictures ("pdf-edit-picture") once read
     override var accessibilityElements: [Any]? {
         get {
@@ -384,7 +394,7 @@ final class PdfEditOverlay: UIView {
             for (page, i) in visible {
                 guard let info = t.editPage(i) else { continue }
                 for l in info.lines {
-                    let e = Spot(accessibilityContainer: self)
+                    let e = spot("\(t.revision)-\(i)-line-\(l.id)")
                     e.accessibilityLabel = l.text.isEmpty ? "Line \(l.id + 1)" : l.text
                     e.accessibilityHint = "Change these words"
                     e.accessibilityIdentifier = "pdf-edit-line"
@@ -394,7 +404,7 @@ final class PdfEditOverlay: UIView {
                     out.append(e)
                 }
                 for p in info.pictures {
-                    let e = Spot(accessibilityContainer: self)
+                    let e = spot("\(t.revision)-\(i)-picture-\(p.n)")
                     e.accessibilityLabel = "Picture \(p.n + 1)"
                     e.accessibilityIdentifier = "pdf-edit-picture"
                     e.accessibilityTraits = .button
@@ -406,6 +416,9 @@ final class PdfEditOverlay: UIView {
                     out.append(e)
                 }
             }
+            // only this revision's are kept
+            let now = "\(t.revision)-"
+            spots = spots.filter { $0.key.hasPrefix(now) }
             return out
         }
         set {}
