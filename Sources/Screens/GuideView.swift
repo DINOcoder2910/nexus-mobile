@@ -64,11 +64,16 @@ struct GuideView: View {
     var body: some View {
         List {
             Section {
-                way("What's new", "What changed this week", "sparkles", id: "guide-whatsnew") { WhatsNewView() }
-                way("Everything Nexus can do", "Each feature, where it is and one thing to try", "sparkles.rectangle.stack", id: "guide-features") { FeaturesView() }
-                way("View map", "Every screen and the way to it", "map", id: "guide-viewmap") { ViewMapView() }
-                way("Flow map", "How things get into Nexus and where they land", "arrow.triangle.branch", id: "guide-flowmap") { FlowMapView() }
-                way("Feature map", "The Atlas: how the parts of Nexus connect", "point.3.connected.trianglepath.dotted", id: "guide-atlas") { GuideAtlas() }
+                NavigationLink { WhatsNewView() } label: { Self.way("What's new", "What changed this week", "sparkles") }
+                    .accessibilityIdentifier("guide-whatsnew")
+                NavigationLink { FeaturesView() } label: { Self.way("Everything Nexus can do", "Each feature, where it is and one thing to try", "sparkles.rectangle.stack") }
+                    .accessibilityIdentifier("guide-features")
+                NavigationLink { ViewMapView() } label: { Self.way("View map", "Every screen and the way to it", "map") }
+                    .accessibilityIdentifier("guide-viewmap")
+                NavigationLink { FlowMapView() } label: { Self.way("Flow map", "How things get into Nexus and where they land", "arrow.triangle.branch") }
+                    .accessibilityIdentifier("guide-flowmap")
+                NavigationLink { GuideAtlas() } label: { Self.way("Feature map", "The Atlas: how the parts of Nexus connect", "point.3.connected.trianglepath.dotted") }
+                    .accessibilityIdentifier("guide-atlas")
             }
             Section("The guide") {
                 ForEach(Self.parts) { p in
@@ -87,17 +92,14 @@ struct GuideView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    private func way<Page: View>(_ title: String, _ about: String, _ icon: String, id: String, @ViewBuilder to: @escaping () -> Page) -> some View {
-        NavigationLink { to() } label: {
-            HStack(spacing: 12) {
-                Image(systemName: icon).foregroundStyle(Theme.accent).frame(width: 26)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.nx(.body, .semibold)).foregroundStyle(Kit.ink)
-                    Text(about).font(.nx(.footnote)).foregroundStyle(Kit.muted)
-                }
+    private static func way(_ title: String, _ about: String, _ icon: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon).foregroundStyle(Theme.accent).frame(width: 26)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.nx(.body, .semibold)).foregroundStyle(Kit.ink)
+                Text(about).font(.nx(.footnote)).foregroundStyle(Kit.muted)
             }
         }
-        .accessibilityIdentifier(id)
     }
 }
 
