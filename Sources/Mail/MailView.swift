@@ -1194,7 +1194,10 @@ struct MailComposer: View {
 
     /// The words as the mail's HTML part beside the plain text (the laptop's mailHtml): bold, lists and tables look as they did in the box.
     private func withHtml(_ args: [(String, JSONValue)]) -> [(String, JSONValue)] {
-        let html = RichWords.shared.mailHtml(draft.body)
-        return html.isEmpty ? args : args.filter { $0.0 != "html" } + [("html", .string(html))]
+        let html: String = RichWords.shared.mailHtml(draft.body)
+        guard !html.isEmpty else { return args }
+        var out: [(String, JSONValue)] = args.filter { $0.0 != "html" }
+        out.append(("html", .string(html)))
+        return out
     }
 }

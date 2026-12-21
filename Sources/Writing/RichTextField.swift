@@ -74,6 +74,8 @@ private struct RichFieldView: UIViewRepresentable {
         coordinator.editor = nil
     }
 
+    /// (RichEditor is on the main actor through WebKit's protocols, and a nested class doesn't take the view's)
+    @MainActor
     final class Coordinator {
         var parent: RichFieldView
         var editor: RichEditor?
