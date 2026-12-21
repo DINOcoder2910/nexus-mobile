@@ -224,6 +224,8 @@ enum Screen: Hashable, Codable {
     case exams
     /// Habits: a few habits for a healthy day, streaks and goals, sleep beside the hours studied (Sources/Habits; backend habits.rs)
     case habits
+    /// Sticky notes: the laptop's desktop sticky notes, one sticky/<id>.md each (Sources/Sticky; backend stickies.rs, Dec 21 2026)
+    case stickyNotes
     /// 3D printer: the printer live as the laptop sees it, its camera live on the home network, the Print archive from its card
     /// (Sources/Printer/PrinterScreen.swift; nexus printer.rs + printercard.rs)
     case printer
@@ -508,6 +510,7 @@ struct RootView: View {
         case "mail": screen = .mail
         case "youtube": screen = .youtube
         case "habits": screen = .habits
+        case "sticky", "stickies": screen = .stickyNotes
         case "printer": screen = .printer
         case "notices": screen = .notices
         case "history", "actions": screen = .history
@@ -953,6 +956,7 @@ struct RootView: View {
         case .courses: return "Courses beyond IB (university courses)"
         case .exams: return "Exams (each subject's finals paper, day and time)"
         case .habits: return "Habits (streaks and goals, sleep beside study, habits/)"
+        case .stickyNotes: return "Sticky notes (the laptop's desktop notes: sticky/)"
         case .printer: return "3D printer (live, its camera, the Print archive: printer/)"
         case .notices: return "Notifications (focus modes, Claude's sweep and what Claude did on its own: focus/, claude/did, claude/sweep)"
         case .history: return "History (what you, Claude and Nexus updates changed, with Undo: actions/, claude/duet/)"
@@ -1108,6 +1112,7 @@ struct RootView: View {
             case .courses: CoursesView()
             case .exams: ExamsView()
             case .habits: HabitsView()
+            case .stickyNotes: StickyNotesView()
             case .printer: SmartHomeView(printer: true)
             case .notices: NoticesScreen()
             case .history: ActionsView()

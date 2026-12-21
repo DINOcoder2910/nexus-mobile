@@ -152,6 +152,7 @@ struct PhoneLauncherGrid: View {
         case "inbox": return data ? Tile(id: id, title: "Inbox", icon: "tray", count: p.openCount(nil), screen: .inbox) : nil
         case "planner": return Tile(id: id, title: "Planner", icon: "rectangle.split.3x1", screen: .planner)
         case "habits": return data ? Tile(id: id, title: "Habits", icon: "leaf", ax: "sidebar-habits", screen: .habits) : nil
+        case "stickies": return data ? Tile(id: id, title: "Sticky notes", icon: "note.text", ax: "sidebar-stickies", screen: .stickyNotes) : nil
         case "printer": return data ? Tile(id: id, title: "3D printer", icon: "printer", ax: "sidebar-printer", screen: .printer) : nil
         case "time": return data ? Tile(id: id, title: "Time", icon: "timer", screen: .time) : nil
         case "someday": return data ? Tile(id: id, title: "Someday", icon: "moon.zzz", screen: .someday) : nil
@@ -265,6 +266,7 @@ struct PhoneLauncherGrid: View {
         case "inbox": return .inbox
         case "planner": return .planner
         case "habits": return .habits
+        case "stickies": return .stickyNotes
         case "printer": return .printer
         case "time": return .time
         case "someday": return .someday
