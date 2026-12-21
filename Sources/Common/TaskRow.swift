@@ -115,6 +115,13 @@ struct TaskRow: View {
                         TickRing(task: task, day: day, size: small ? 14 : 17, onTick: onTick, testId: tickId)
                         words(size: small ? 11.5 : 13, weight: .medium, lines: small ? 1 : 3)
                         Spacer(minLength: 0)
+                        // the words-only card of a task due that day: the Deadlines row leaves it out, so the card flags it
+                        if small, let day, task.due == day, !task.isDone(on: day) {
+                            Image(systemName: "flag.fill").font(.system(size: 9)).foregroundStyle(day < store.today ? Theme.late : Theme.soon)
+                                .padding(.top, 2)
+                                .accessibilityLabel("Due this day")
+                                .accessibilityIdentifier("tl-due-here")
+                        }
                     }
                     if !small { chipRow.padding(.leading, 24) }
                 }
@@ -209,7 +216,11 @@ struct TaskRow: View {
         if doneLens, let d = task.doneOn.map({ String($0.prefix(10)) }) {
             out.append(Fact(kind: .done, text: "done " + (d == today ? "today" : Days.label(d))))
         } else if day == nil, !done, let next = nextDay {
-            out.append(Fact(kind: .plan, text: TimeWords.dayName(next, today: today), icon: "calendar"))
+            // planned for its deadline's day: the deadline chip says that day already ("today" beside "due today" read twice,
+            // Dec 20 2026); its menu changes the day too
+            if !TaskWhen.plannedOnItsDeadline(next: next, due: task.due) {
+                out.append(Fact(kind: .plan, text: TimeWords.dayName(next, today: today), icon: "calendar"))
+            }
         } else if day == nil, !done, let st = task.sometime.flatMap({ Sometime.info($0, today: today) }) {
             let passed = st.state == "passed"
             out.append(Fact(kind: .plan, text: st.label.lowercased(), icon: "calendar", fg: passed ? Theme.soon : Kit.muted, bg: passed ? Kit.warnWash : Kit.hover))
@@ -332,6 +343,11 @@ struct TaskRow: View {
         case .due:
             Button { ask(.due) } label: { Label("Change the deadline…", systemImage: "flag") }.accessibilityIdentifier("tl-due-type")
             Button { store.setDue(task, nil) } label: { Label("No deadline", systemImage: "xmark") }.accessibilityIdentifier("tl-due-none")
+            // planned on its deadline's day, so this chip stands for both (facts()): its day changes here too
+            if TaskWhen.plannedOnItsDeadline(next: nextDay, due: task.due), !task.isDone(on: day ?? store.today) {
+                Divider()
+                Button { ask(.plan) } label: { Label("Plan it another day…", systemImage: "calendar") }.accessibilityIdentifier("tl-plan-type")
+            }
         case .wait:
             Button { ask(.waiting) } label: { Label("Waiting on someone else…", systemImage: "pencil") }
             Button { store.setWaiting(task, on: nil, since: nil) } label: { Label("Stop waiting", systemImage: "xmark") }.accessibilityIdentifier("tl-wait-stop")

@@ -40,6 +40,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestProjectTimer") { projectTimer(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestProject") { sideProject(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestYourDay") { yourDay(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestFourViews") { fourViews(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSchoolDay") { schoolDay(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestTimetable") { timetable(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBrowser") { browserFiles(store); return }
@@ -463,6 +464,18 @@ enum TestHooks {
         try? FolderAccess.write(url, TimeLog.append(before, device: TimeTracker.device, e))
         store.reload()
         store.toast = nil
+    }
+
+    /// `-NexusTestFourViews`: sample data, then deadlines today on two tasks planned today, the Redox worksheet (no time) and Q1–5
+    /// (at 16:00), so the Planner, the Calendar and the task rows show each once (UITests/FourViewsTests, Dec 20 2026).
+    static func fourViews(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        for id in ["smp8", "smp4"] {
+            if let t = store.task(id), t.due != store.today {
+                _ = try? TaskEditor(root: store.folder).setDue(t, store.today, in: store.snapshot)
+                store.reload()
+            }
+        }
     }
 
     /// `-NexusTestYourDay`: sample data, then three exams (Physics' Paper 1 yesterday, Chemistry in 3 days at 09:00, Physics' Paper 2 in 6), a morning plan drafted by
