@@ -535,6 +535,8 @@ private struct MailNotReady: View {
 
 /// One conversation: its subject and what can be done with it, each message as a card, Duet's draft with Finish and send.
 struct MailReader: View {
+    /// the conversation last sent to Gmail on the web, so coming back to it doesn't open it there again
+    @MainActor static var webbed = ""
     let id: String
     let compose: (MailBox.Draft) -> Void
     @State private var mail = MailService.shared
@@ -596,7 +598,17 @@ struct MailReader: View {
                         .accessibilityIdentifier("mail-reply-box")
                     }
                 } else if let e = error {
-                    Text(e).font(.nx(.subheadline)).foregroundStyle(Theme.soon).padding(12).kitSurface(Kit.warnWash)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(e).font(.nx(.subheadline)).foregroundStyle(Theme.soon)
+                        if let u = MailLinks.web(id) {
+                            Button { MailLinks.outside(u) } label: { Label("Open in Gmail", systemImage: "safari") }
+                                .buttonStyle(KitButtonStyle(kind: .tone, small: true))
+                                .accessibilityIdentifier("mail-thread-web")
+                        }
+                    }
+                    .padding(12).kitSurface(Kit.warnWash)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("mail-thread-error")
                 } else {
                     ProgressView().frame(maxWidth: .infinity).padding(40)
                 }
@@ -660,7 +672,7 @@ struct MailReader: View {
                 .accessibilityIdentifier("mail-star")
                 Menu {
                     Button { Task { await modify(add: ["UNREAD"], remove: [], leave: true) } } label: { Label("Mark as unread", systemImage: "envelope.badge") }
-                    if let u = URL(string: c.link), !c.link.isEmpty { Button { openURL(u) } label: { Label("Open in Gmail", systemImage: "safari") } }
+                    if let u = URL(string: c.link), !c.link.isEmpty { Button { MailLinks.outside(u) } label: { Label("Open in Gmail", systemImage: "safari") } }
                     Button { startTask(c) } label: { Label("Make a task", systemImage: "checklist") }.accessibilityIdentifier("mail-task")
                     Divider()
                     Button(role: .destructive) { Task { await trash() } } label: { Label("Move to the Bin", systemImage: "trash") }
@@ -731,7 +743,14 @@ struct MailReader: View {
 
     private func load() async {
         do { convo = MailBox.conversation(try await mail.call("mailThread", [("id", .string(id))])); error = nil }
-        catch { self.error = (error as? MailError)?.words ?? error.localizedDescription }
+        catch {
+            let words = (error as? MailError)?.words ?? error.localizedDescription
+            // not in this Gmail (another account's, an id Gmail's page made): Gmail on the web opens it, once (laptop Mail.tsx notHere)
+            if GmailLink.isNotHere(words) {
+                self.error = "Nexus Mail doesn\u{2019}t have this email, so it opened in Gmail on the web."
+                if MailReader.webbed != id, let u = MailLinks.web(id) { MailReader.webbed = id; MailLinks.outside(u) }
+            } else { self.error = words }
+        }
     }
 
     /// mailSuggested for this conversation; while Claude reads it, again every second and a half

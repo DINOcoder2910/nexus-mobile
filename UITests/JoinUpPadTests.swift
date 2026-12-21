@@ -1,4 +1,4 @@
-// covers: Sources/Common/TaskDetailView.swift, Sources/Screens/{ShutdownSheet,TodayParts,TasksView}.swift, Sources/Mail/{WaitReplies,MailService}.swift, Sources/Calendar/{EventSheets,EventTasks}.swift, Sources/LiveActivity/WidgetShare.swift, Sources/Intents/ShareIntent.swift, NC/{ShutdownCarry,NexusLinks}.swift
+// covers: Sources/Common/TaskDetailView.swift, Sources/Mail/{MailLinks,MailView}.swift, Sources/App.swift, Sources/Screens/{ShutdownSheet,TodayParts,TasksView}.swift, Sources/Mail/{WaitReplies,MailService}.swift, Sources/Calendar/{EventSheets,EventTasks}.swift, Sources/LiveActivity/WidgetShare.swift, Sources/Intents/ShareIntent.swift, NC/{ShutdownCarry,NexusLinks}.swift
 import XCTest
 
 /// Round 5 of joining up Nexus's places on the iPad (Dec 4 2026), on sample data with the pretend mailbox: Slipped's Tomorrow,
@@ -166,6 +166,42 @@ final class JoinUpPadTests: XCTestCase {
         XCTAssertTrue(said.waitForExistence(timeout: 8), "the chip didn't say the laptop opens school mail")
         XCTAssertTrue(el("panel-title").exists, "the panel closed though nothing opens here")
         shot("join-from-schoolmail-tapped")
+    }
+
+    /// Dec 21: every email opens in Mail. A task's From in Gmail's own "#inbox/<id>" form (-NexusTestGmailFrom) opens that
+    /// conversation in Mail, not Safari; one the mailbox doesn't have says so in Mail, with Open in Gmail.
+    func testGmailFromOpensMail() {
+        launch(["-NexusTestGmailFrom"])
+        openTasks()
+        let redox = app.staticTexts["Redox set from the email"].firstMatch
+        var moves = 0
+        while !(redox.waitForExistence(timeout: 2) && redox.isHittable) && moves < 10 { app.swipeUp(velocity: .slow); moves += 1 }
+        XCTAssertTrue(redox.exists, "no Redox set card")
+        redox.tap()
+        let gmailFrom = el("panel-source")
+        guard gmailFrom.waitForExistence(timeout: 8) else { shot("join-from-gmail-none"); XCTFail("the panel has no From"); return }
+        shot("join-from-gmail")
+        gmailFrom.tap()
+        XCTAssertTrue(el("mail-subject").waitForExistence(timeout: 15), "From didn't open the conversation in Mail")
+        XCTAssertTrue(app.staticTexts["Redox practice set"].firstMatch.exists, "not the Redox practice set conversation")
+        XCTAssertFalse(el("panel-title").exists, "the panel stayed open over Mail")
+        shot("join-from-gmail-opened")
+
+        // one the mailbox doesn't have: Mail says so, with Open in Gmail (Safari opens it, out of the test's sight)
+        openTasks()
+        let old = app.staticTexts["Old trip email"].firstMatch
+        moves = 0
+        while !(old.waitForExistence(timeout: 2) && old.isHittable) && moves < 10 { app.swipeUp(velocity: .slow); moves += 1 }
+        XCTAssertTrue(old.exists, "no Old trip email card")
+        old.tap()
+        let oldFrom = el("panel-source")
+        XCTAssertTrue(oldFrom.waitForExistence(timeout: 8), "the old email's task has no From")
+        oldFrom.tap()
+        // Safari comes up over the app: back to Nexus to see what Mail says
+        sleep(3)
+        app.activate()
+        XCTAssertTrue(el("mail-thread-web").waitForExistence(timeout: 15), "Mail doesn't offer Open in Gmail for one it doesn't have")
+        shot("join-from-gmail-not-here")
     }
 
     /// Dec 17: a task linked to a calendar event (-NexusTestEventLink, `event:` as the laptop writes it) shows the event on its panel;
