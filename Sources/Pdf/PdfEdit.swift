@@ -76,10 +76,17 @@ extension PdfTab {
         return editInfo[i]
     }
 
-    func loadEdit(_ i: Int) async {
+    /// reads page i's lines and pictures through the editor; true once they are in (or the page couldn't be read, which it says)
+    @discardableResult
+    func loadEdit(_ i: Int) async -> Bool {
         _ = editPage(i)
-        guard editInfo[i] == nil, !editLoading.contains(i), let data = bytes(), let page = doc?.page(at: i) else { return }
+        guard editInfo[i] == nil, !editLoading.contains(i) else { return false }
         let rev = revision
+        guard let data = bytes(), let page = doc?.page(at: i) else {
+            notice = "Couldn't read this page."
+            editInfo[i] = PdfEditPage()
+            return true
+        }
         editLoading.insert(i)
         let b64 = data.base64EncodedString()
         var out = PdfEditPage()
@@ -89,13 +96,13 @@ extension PdfTab {
         defer { if first, busy == "Reading the page…" { busy = nil } }
         let lines: [String: Any]
         do {
-            lines = try await PdfEngine.shared.call("lines", [b64, i], within: 30)
+            lines = try await PdfEngine.shared.call("lines", [b64, i], within: 25)
         } catch {
             editLoading.remove(i)
             notice = "Couldn't read this page's words: \(error.localizedDescription)"
             // not read again until the PDF changes (else every redraw would ask again)
             if rev == revision { editInfo[i] = PdfEditPage(); editTick += 1 }
-            return
+            return true
         }
         if let list = lines["list"] as? [[String: Any]] {
             for (k, l) in list.enumerated() {
@@ -113,9 +120,11 @@ extension PdfTab {
             for (k, p) in list.enumerated() { out.pictures.append(PdfEditPicture(n: k, box: Self.engineRect(p["box"]))) }
         }
         editLoading.remove(i)
-        guard rev == revision else { return }
+        // the PDF changed meanwhile: the next draw reads it again
+        guard rev == revision else { return true }
         editInfo[i] = out
         editTick += 1
+        return true
     }
 
     static func engineNums(_ v: Any?) -> [Double] {
@@ -519,7 +528,10 @@ final class PdfEditOverlay: UIView {
                 continue
             }
             guard let info = t.editPage(i) else {
-                Task { @MainActor [weak self] in await t.loadEdit(i); self?.setNeedsDisplay() }
+                // read once (a draw while it is being read asks nothing more), drawn again when it is in
+                if !t.editLoading.contains(i) {
+                    Task { @MainActor [weak self] in if await t.loadEdit(i) { self?.setNeedsDisplay() } }
+                }
                 continue
             }
             cx.setLineWidth(1)

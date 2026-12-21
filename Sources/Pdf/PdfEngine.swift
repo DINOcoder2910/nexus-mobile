@@ -36,8 +36,10 @@ final class PdfEngine: NSObject, WKNavigationDelegate {
                 Task { @MainActor in
                     try? await Task.sleep(for: .seconds(seconds))
                     if once.first() {
+                        // which step it stuck at, in its words
+                        let stuck = self.loaded ? "didn't answer" : self.web == nil ? "didn't start" : "didn't load"
                         self.gone()
-                        c.resume(returning: .failure(Failure(message: "Nexus PDF's editor didn't answer.")))
+                        c.resume(returning: .failure(Failure(message: "Nexus PDF's editor \(stuck).")))
                     }
                 }
             }

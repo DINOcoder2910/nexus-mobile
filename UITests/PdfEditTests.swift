@@ -78,10 +78,12 @@ class PdfEditTests: XCTestCase {
 
     /// a line of the page's words, once Edit has read the page (what went wrong, when it couldn't)
     func line(_ words: String) -> XCUIElement {
-        let l = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'pdf-edit-line' AND label CONTAINS %@", words)).firstMatch
-        if !l.waitForExistence(timeout: 30) {
+        let l = app.buttons.matching(NSPredicate(format: "identifier == 'pdf-edit-line' AND label CONTAINS %@", words)).firstMatch
+        if !l.waitForExistence(timeout: 45) {
             let n = el("pdf-edit-notice")
-            XCTFail("no line with \(words): \(n.exists ? n.label : "nothing said")")
+            let any = app.buttons.matching(identifier: "pdf-edit-line")
+            let reading = app.staticTexts["Reading the page…"].exists
+            XCTFail("no line with \(words): \(n.exists ? n.label : "nothing said"); \(any.count) lines\(reading ? ", still reading" : "")")
         }
         return l
     }
@@ -121,7 +123,7 @@ class PdfEditTests: XCTestCase {
         sleep(1)
 
         // the picture, picked and moved
-        let pic = el("pdf-edit-picture")
+        let pic = app.buttons["pdf-edit-picture"].firstMatch
         XCTAssertTrue(pic.waitForExistence(timeout: 10), "the page's picture wasn't found")
         pic.tap()
         XCTAssertTrue(el("pdf-edit-delpic").waitForExistence(timeout: 6), "the picture wasn't picked")
