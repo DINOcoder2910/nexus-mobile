@@ -6,6 +6,7 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 
 ## Before you push (the rules the lessons below gave)
 
+- `mainButton()` and `softButton()` give the words their own colour, so a `.foregroundStyle` after them does nothing: a button with a tint other than the accent or red (the white one over the filming camera) uses `.buttonStyle(.borderedProminent)` with its own colours (Dec 21: Snap this was white on white).
 - `sh tools/swift-check/check.sh` (Dec 21; `--get` once) checks in seconds, without a Mac, that every Swift file parses and NexusCore type-checks. The app's own types are still checked only by the Mac build.
 - Train 19 (Dec 21) compile errors from merged, never-built branches: a `func` that reads a `@MainActor` class's properties (PdfTab.pageCount) is `@MainActor` itself; `PDFAnnotation` has no `alternateFieldName` (read `/TU` with `value(forAnnotationKey: PDFAnnotationKey(rawValue: "/TU"))`); count the parentheses of `out.append(Item(..., act: .x("")))` (GoAnywhereSheet settings row); `node tools/viewmap/gen.mjs` after any screen change or the `map` job fails.
 - A change to a screen, tab or button: `node tools/viewmap/gen.mjs --stale` and `node tools/flowmap/check.mjs` pass before the push (else `node tools/viewmap/gen.mjs` rewrites the map; the `map` job fails on a stale one, PR 165).
