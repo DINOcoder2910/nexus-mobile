@@ -16,25 +16,27 @@ struct PdfEditOptions: View {
                 .accessibilityIdentifier("pdf-edit-kind")
             if tab.editKind == .content {
                 Button { tab.editAdding.toggle() } label: { Label("Add words", systemImage: "character.textbox") }
-                    .softButton().tint(tab.editAdding ? Theme.accent : nil)
+                    .softButton().tint(tab.editAdding ? Theme.accent : Kit.ink)
                     .accessibilityIdentifier("pdf-edit-add-words")
                     .accessibilityValue(tab.editAdding ? "on" : "off")
                 Menu {
                     Picker("Font", selection: $tab.editLook.family) { ForEach(PdfFontFamily.allCases) { Text($0.title).tag($0) } }
                 } label: { Label(tab.editLook.family.title, systemImage: "textformat") }
+                    .tint(Kit.ink)
                 Stepper("Size \(Int(tab.editLook.size))", value: $tab.editLook.size, in: 6...96, step: 1).fixedSize()
                 PdfColours(color: $tab.editLook.color)
                 PhotosPicker(selection: $photo, matching: .images) { Label("Add picture", systemImage: "photo.badge.plus") }
-                    .softButton()
+                    .softButton().tint(Kit.ink)
                     .accessibilityIdentifier("pdf-edit-add-picture")
                 hint(tab.editAdding ? "Tap where the words go" : "Tap a line to change it, or a picture to move, size or swap it")
             } else {
                 Button { tab.editAdding.toggle() } label: { Label("New link", systemImage: "link.badge.plus") }
-                    .softButton().tint(tab.editAdding ? Theme.accent : nil)
+                    .softButton().tint(tab.editAdding ? Theme.accent : Kit.ink)
                     .accessibilityIdentifier("pdf-edit-new-link")
                 hint(tab.editAdding ? "Drag a box over what the link is on" : "Tap a link to change it or take it out")
             }
             Menu { PdfPagesMenu(tab: tab) } label: { Label("Pages", systemImage: "doc.on.doc") }
+                .tint(Kit.ink)
                 .accessibilityIdentifier("pdf-edit-pages")
         }
         .onChange(of: photo) { _, item in

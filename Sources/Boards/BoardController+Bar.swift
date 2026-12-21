@@ -332,7 +332,16 @@ extension BoardController: UIPencilInteractionDelegate, UIColorPickerViewControl
         tools.tintColor = toolPanel != nil ? .tintColor : .label
         tools.accessibilityLabel = "Tools"
         tools.toolTip = "Tools"
-        return snipBarButtons() + [tools] + boardExtraButtons() + sheetBarButtons() + readingBarButtons() + bookletBarButtons() + linkBarButtons()
+        // the order every tool keeps: its own buttons, then Claude (the tutor) just before ⋯
+        var out: [UIButton] = snipBarButtons()
+        out.append(tools)
+        out.append(contentsOf: boardExtraButtons())
+        out.append(contentsOf: sheetBarButtons())
+        out.append(contentsOf: readingBarButtons())
+        out.append(contentsOf: bookletBarButtons())
+        out.append(contentsOf: linkBarButtons())
+        if !readOnly { out.append(tutorButton()) }
+        return out
     }
 
     var pageLabel: String { currentPage.isEmpty ? "" : currentPage }

@@ -36,7 +36,7 @@ struct PdfToolbar: View {
                 Button { save() } label: {
                     Text("Save").font(.nx(.subheadline, .semibold)).padding(.horizontal, 10).frame(height: 32)
                         .background(tab.dirty || tab.unsaved ? Theme.accent : Kit.hover, in: RoundedRectangle(cornerRadius: Kit.controlRadius))
-                        .foregroundStyle(tab.dirty || tab.unsaved ? Color.white : Kit.muted)
+                        .foregroundStyle(tab.dirty || tab.unsaved ? Kit.onAccent : Kit.muted)
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("pdf-save")
@@ -56,7 +56,8 @@ struct PdfToolbar: View {
     private func icon(_ name: String, _ label: String, on: Bool = false, id: String, _ act: @escaping () -> Void) -> some View {
         Button(action: act) {
             Image(systemName: name).font(.nx(.body)).frame(width: 34, height: 34)
-                .background(on ? Kit.accentWash : .clear, in: RoundedRectangle(cornerRadius: Kit.controlRadius))
+                .background(on ? Kit.hover : .clear, in: RoundedRectangle(cornerRadius: Kit.controlRadius))
+                .foregroundStyle(Kit.ink)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
@@ -72,8 +73,9 @@ struct PdfToolbar: View {
             }
             .frame(minWidth: 34, minHeight: 34)
             .padding(.horizontal, on && !Device.isPhone ? 8 : 0)
-            .background(on ? Kit.accentWash : .clear, in: RoundedRectangle(cornerRadius: Kit.controlRadius))
-            .foregroundStyle(on ? Theme.accent : Kit.ink)
+            // a picked tool rests on a tone, in ink, as on a board's bar
+            .background(on ? Kit.hover : .clear, in: RoundedRectangle(cornerRadius: Kit.controlRadius))
+            .foregroundStyle(Kit.ink)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(t.title)
