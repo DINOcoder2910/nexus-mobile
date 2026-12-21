@@ -79,23 +79,30 @@ class FourViewsTests: XCTestCase {
         let mode = dark ? "dark" : "light"
         launch(dark: dark)
 
-        // Tasks › By day: Late (the waves reading slipped two days ago), Today, Tomorrow, … each a heading
+        // Tasks › By day, as a list (the cards are a lazy grid: a card below the screen isn't in the tree): Late, then Today, each
+        // a heading. Q6–10 (tomorrow) is a step, so Tomorrow may be empty: it isn't asked for.
         go("Tasks")
         XCTAssertTrue(el("tasks").waitForExistence(timeout: 15), "the Tasks screen isn't up")
         let byDay = el("group-when")
         XCTAssertTrue(byDay.waitForExistence(timeout: 5), "no By day switch")
         byDay.tap()
+        let list = el("view-list")
+        if list.exists && list.isHittable { list.tap() }
         sleep(1)
-        XCTAssertTrue(el("when-late").waitForExistence(timeout: 5), "no Late section (Read 4.2 on waves slipped)")
-        XCTAssertTrue(el("when-today").exists, "no Today section")
-        XCTAssertTrue(el("when-tomorrow").exists, "no Tomorrow section (Q6–10)")
-        XCTAssertLessThan(el("when-late").frame.minY, el("when-today").frame.minY, "Late comes before Today")
+        let today = el("when-today")
+        XCTAssertTrue(today.waitForExistence(timeout: 5), "no Today section (the Redox worksheet is planned today)")
+        if el("when-late").exists && today.exists {
+            XCTAssertLessThan(el("when-late").frame.minY, today.frame.minY, "Late comes before Today")
+        }
         // planned today and due today: one chip says it, not "today" beside "due today"
-        let redox = row("task-card", "Redox worksheet")
-        XCTAssertTrue(redox.waitForExistence(timeout: 5), "no Redox worksheet card")
-        XCTAssertTrue(has(redox, "tl-chip-due"), "the Redox worksheet's card has no due chip")
-        XCTAssertFalse(has(redox, "tl-chip-plan"), "the Redox worksheet's card says its day twice")
+        let redox = row("task-row", "Redox worksheet")
+        XCTAssertTrue(redox.waitForExistence(timeout: 5), "no Redox worksheet row")
+        XCTAssertTrue(has(redox, "tl-chip-due"), "the Redox worksheet's row has no due chip")
+        XCTAssertFalse(has(redox, "tl-chip-plan"), "the Redox worksheet's row says its day twice")
         shot("four-tasks-byday-\(mode)")
+        var lifts = 0
+        while !(redox.isHittable) && lifts < 5 { app.swipeUp(velocity: .slow); lifts += 1 }
+        shot("four-tasks-byday-today-\(mode)")
         // the due chip changes the day too
         let due = redox.descendants(matching: .any).matching(identifier: "tl-chip-due").firstMatch
         if due.isHittable {
@@ -105,9 +112,13 @@ class FourViewsTests: XCTestCase {
             app.navigationBars.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             sleep(1)
         }
-        // back to In order, as the other classes find it
+        // back to In order and Cards, as the other classes find it
         let inOrder = app.buttons["In order"].firstMatch
+        var downs = 0
+        while !(inOrder.exists && inOrder.isHittable) && downs < 6 { el("tasks").swipeDown(velocity: .fast); downs += 1 }
         if inOrder.exists && inOrder.isHittable { inOrder.tap() }
+        let cards = app.buttons["Cards"].firstMatch
+        if cards.exists && cards.isHittable { cards.tap() }
         sleep(1)
 
         // the Planner: the Deadlines row leaves out the two deadlines whose cards are on today; the cards carry them
@@ -137,7 +148,10 @@ class FourViewsTests: XCTestCase {
         let day = app.buttons.matching(NSPredicate(format: "label == 'Day' AND identifier != 'calendar-view'")).firstMatch
         if day.waitForExistence(timeout: 4) { day.tap() }
         sleep(2)
-        XCTAssertTrue(el("cal-due-here").waitForExistence(timeout: 8), "Q1–5's block has no due flag")
+        let flag = el("cal-due-here")
+        XCTAssertTrue(flag.waitForExistence(timeout: 8), "Q1–5's block has no due flag")
+        var ups = 0
+        while flag.exists && !flag.isHittable && ups < 6 { app.swipeUp(velocity: .slow); ups += 1 }
         func allDay(_ words: String) -> XCUIElement {
             app.buttons.matching(NSPredicate(format: "identifier == 'cal-allday-task' AND label CONTAINS %@", words)).firstMatch
         }

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Tasks' saved views (Dec 17 2026; the laptop's Views menu, nexus backend `taskviews.rs`): a lens, the subjects and tags picked,
+/// Tasks' saved views (Dec 17 2026; what they hide since Dec 21; the laptop's Views menu, nexus backend `taskviews.rs`): a lens, the subjects and tags picked,
 /// cards or list, grouping and Shortest first, kept under a name in the data folder's `views/tasks.json`, so the laptop, the iPad
 /// and the iPhone have the same views. The backend reads and writes the file (`taskViews`, `taskViewSave`, `taskViewForget`);
 /// this is the shape the screens use and the laptop's lens names.
@@ -15,9 +15,15 @@ public struct TaskView: Equatable, Identifiable {
     public var ws: [String]
     public var tags: [String]
     public var short: Bool
+    /// what the view hides (Dec 21 2026, his ask to hide places and tags, not only show some): the places whose own tasks and the
+    /// tags whose tasks are left out (`hideWs`, `hideTags` in the file, only when not empty)
+    public var hideWs: [String] = []
+    public var hideTags: [String] = []
     public var id: String { name }
 
-    public init(name: String, lens: Planning.Lens, view: String, group: String, ws: [String], tags: [String], short: Bool) {
+    public init(name: String, lens: Planning.Lens, view: String, group: String, ws: [String], tags: [String], short: Bool, hideWs: [String] = [], hideTags: [String] = []) {
+        self.hideWs = hideWs
+        self.hideTags = hideTags
         self.name = name
         self.lens = lens
         self.view = view
@@ -36,7 +42,8 @@ public struct TaskView: Equatable, Identifiable {
         self.init(name: name, lens: lens, view: v["view"]?.string == "list" ? "list" : "cards",
                   group: Self.groups.contains(v["group"]?.string ?? "") ? v["group"]?.string ?? "none" : "none",
                   ws: (v["ws"]?.array ?? []).compactMap(\.string), tags: (v["tags"]?.array ?? []).compactMap(\.string),
-                  short: v["short"]?.bool == true)
+                  short: v["short"]?.bool == true,
+                  hideWs: (v["hideWs"]?.array ?? []).compactMap(\.string), hideTags: (v["hideTags"]?.array ?? []).compactMap(\.string))
     }
 
     /// `{views: [...]}` from taskViews, taskViewSave or taskViewForget
@@ -48,6 +55,8 @@ public struct TaskView: Equatable, Identifiable {
         o.append(("ws", .array(ws.map { JSONValue.string($0) })))
         o.append(("tags", .array(tags.map { JSONValue.string($0) })))
         if short { o.append(("short", .bool(true))) }
+        if !hideWs.isEmpty { o.append(("hideWs", .array(hideWs.map { JSONValue.string($0) }))) }
+        if !hideTags.isEmpty { o.append(("hideTags", .array(hideTags.map { JSONValue.string($0) }))) }
         return .object(o)
     }
 }
