@@ -1,4 +1,4 @@
-// covers: Sources/Web/**, NC/WebLists.swift, NC/ReaderText.swift, Sources/Shell/SubjectPage.swift, Sources/Sync/DeviceLinkService.swift, NC/DeviceFile.swift, NC/EconBooks.swift
+// covers: Sources/Web/**, NC/WebLists.swift, NC/TabNotes.swift, NC/ReaderText.swift, Sources/Shell/SubjectPage.swift, Sources/Sync/DeviceLinkService.swift, NC/DeviceFile.swift, NC/EconBooks.swift
 import XCTest
 import UIKit
 
@@ -125,6 +125,30 @@ class BrowserTests: XCTestCase {
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 60) + "Polished pin")
         alert.buttons["Rename"].firstMatch.tap() // (the alert lists its button twice on the Mac CI: a plain query matched several)
         XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Polished pin")).firstMatch.waitForExistence(timeout: 5), "the pin didn't take its new name")
+    }
+
+    /// (Dec 21 2026, his "short notes or comments on tabs, like on the UC Irvine tab") a pin's note from the laptop shows under it;
+    /// its hold menu adds one to another pin
+    func testPinNotes() {
+        launch(dark: false)
+        openBrowser()
+        let noted = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Bring the data booklet")).firstMatch
+        XCTAssertTrue(noted.waitForExistence(timeout: 15), "the laptop's note isn't under its pin")
+        let pin = button("Chemguide")
+        XCTAssertTrue(pin.waitForExistence(timeout: 5), "no Chemguide pin")
+        pin.press(forDuration: 1.2)
+        let add = app.buttons["Add a note…"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 5), "no Add a note… on a pin's hold menu")
+        add.tap()
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), "Add a note… asked for nothing")
+        let field = alert.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "the note box has no field")
+        field.tap()
+        field.typeText("Sign-in issue: use the school account")
+        alert.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Sign-in issue")).firstMatch.waitForExistence(timeout: 5), "the new note isn't under the pin")
+        shot("browser-pin-notes")
     }
 
     func flow(dark: Bool) {
