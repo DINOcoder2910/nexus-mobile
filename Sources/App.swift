@@ -949,7 +949,7 @@ struct RootView: View {
         case .drop: return "Drop (files sent between your devices, Drop/)"
         case .mail: return "Mail (your Gmail, through the hub)"
         case .youtube: return "YouTube (a video, its transcript and description)"
-        case .browser: return "Browser (class spaces, bookmarks, Read later: nexus-bookmarks.yaml, Read later/)"
+        case .browser: return "Browser (course spaces, bookmarks, Read later: nexus-bookmarks.yaml, Read later/)"
         case .messages: return "Messages (encrypted chats with friends)"
         case .subject(let id): return store.workstream(id).map { "\($0.name)'s page (\($0.folder))" } ?? id
         case .studyPage(let id): return store.workstream(id).map { "\($0.name)'s Study (\($0.folder)/study)" } ?? id
@@ -1123,7 +1123,7 @@ struct RootView: View {
             case .money: MoneyView()
             case .library: LibraryView()
             case .learn(let id, let at):
-                if let w = store.workstream(id) { LearnView(workstream: w, at: at) } else { ContentUnavailableView("No such class", systemImage: "graduationcap") }
+                if let w = store.workstream(id) { LearnView(workstream: w, at: at) } else { ContentUnavailableView("No such course", systemImage: "graduationcap") }
             case .launcher: PhoneLauncher(open: go)
             case .second: SecondScreenView(go: go)
             }

@@ -6,7 +6,7 @@ import NexusCore
 /// (Not in NexusShortcuts' list, which is at the ten an app may name; the Shortcuts app and the Action button still list it.)
 struct CaptureAnythingIntent: AppIntent {
     static let title: LocalizedStringResource = "Capture anything in Nexus"
-    static let description = IntentDescription("Opens Nexus on the camera: take a photo, or say or type anything, and Nexus sorts it into a task, an idea, a class's files or your Brain.")
+    static let description = IntentDescription("Opens Nexus on the camera: take a photo, or say or type anything, and Nexus sorts it into a task, an idea, a course's files or your Brain.")
     static let openAppWhenRun = true
 
     @MainActor
