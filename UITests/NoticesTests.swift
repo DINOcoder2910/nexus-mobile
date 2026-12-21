@@ -2,9 +2,8 @@
 import XCTest
 import UIKit
 
-/// Notifications (Dec 10 2026, the laptop's Notifications place and focus modes), on sample data: Claude's morning sweep (what needs
-/// you, worth knowing), what Claude did on its own (a task from WhatsApp, a reply drafted to a mail, its words shown, never sent),
-/// Study turned on for an hour and off again, and the modes' editor letting Mail through Study. All of it is the shared backend's
+/// Notifications (Dec 10 2026, the laptop's Notifications place and focus modes), on sample data: the row to the Claude place (its
+/// brief and what it did moved there on Dec 21 2026), Study turned on for an hour and off again, and the modes' editor letting Mail through Study. All of it is the shared backend's
 /// (watch.rs, focusmodes.rs). Screenshots are "notices-…" (iPad) and "phone-notices-…" (iPhone) in the ui-check log.
 class NoticesPadTests: XCTestCase {
     let app = XCUIApplication()
@@ -77,28 +76,15 @@ class NoticesPadTests: XCTestCase {
         return (m >= 23 * 60 || m < 6 * 60 + 30) ? "Sleep is on" : "No focus mode on"
     }
 
-    func testSweepWhatClaudeDidAndFocusModes() {
+    func testClaudeRowAndFocusModes() {
         openNotices()
         // the focus modes: none on, the three built in to turn on
         XCTAssertTrue(app.staticTexts[idle].waitForExistence(timeout: 15), "the focus row (\(idle))")
         XCTAssertTrue(app.buttons["focus-hour-study"].exists, "Study for an hour")
-        // Claude's morning sweep
-        let head = el("sweep-headline")
-        XCTAssertTrue(head.waitForExistence(timeout: 15), "no sweep headline")
-        XCTAssertTrue(head.label.contains("redox worksheet Monday"), "the sweep's headline: \(head.label)")
-        XCTAssertEqual(app.buttons.matching(identifier: "sweep-need").count, 2, "what needs you")
-        shot("1-sweep")
-        // what Claude did on its own, further down: scrolled in the screen's own list (on the iPad the sidebar's list is first in the tree)
-        let draft = app.staticTexts["Drafted a reply to Ms Rao in Gmail"].firstMatch
-        reach(draft, down: true)
-        XCTAssertTrue(draft.exists, "the reply Claude drafted")
-        let words = app.staticTexts["Monday works, thank you! I will bring it to class."].firstMatch
-        reach(words, down: true)
-        XCTAssertTrue(words.exists, "the draft's words, never sent")
-        let added = app.staticTexts["Added “Send Mr K the integration set” to the Inbox"].firstMatch
-        reach(added, down: true)
-        XCTAssertTrue(added.exists, "the task Claude added")
-        shot("2-did")
+        // Claude's brief and what it did moved to the Claude place (Dec 21 2026, ClaudePlaceTests): one row here opens it
+        let claude = el("notices-claude")
+        XCTAssertTrue(claude.waitForExistence(timeout: 15), "no row to the Claude place")
+        shot("1-claude-row")
         // Study for an hour, then off
         let hour = app.buttons["focus-hour-study"].firstMatch
         reach(hour, down: false)

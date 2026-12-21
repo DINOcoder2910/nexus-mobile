@@ -879,6 +879,10 @@
     "presses": 1,
     "links": [
      {
+      "to": "screen/claude",
+      "label": ""
+     },
+     {
       "to": "screen/inbox",
       "label": "Open Inbox"
      },
@@ -1002,13 +1006,19 @@
    {
     "id": "screen/claude",
     "label": "Claude",
-    "group": "Sidebar foot",
+    "group": "Opened from a page",
     "how": [
-     "Sidebar foot",
+     "Sidebar",
+     "Home",
      "Claude"
     ],
-    "presses": 1,
+    "presses": 2,
+    "viaLink": true,
     "links": [
+     {
+      "to": "page/TokenUseView",
+      "label": "Token Use"
+     },
      {
       "to": "page/EarlierConversations",
       "label": "Earlier Conversations"
@@ -1018,16 +1028,27 @@
       "label": "Laptop Chat"
      },
      {
-      "to": "page/ClaudeKeyForm",
-      "label": "Claude Key Form"
+      "to": "page/WhatsNewView",
+      "label": "Whats New"
+     },
+     {
+      "to": "page/ClaudeRulesView",
+      "label": "Claude Rules"
      },
      {
       "to": "page/ClaudeMemoryView",
       "label": "Claude Memory"
+     },
+     {
+      "to": "page/ClaudeKeyForm",
+      "label": "Claude Key Form"
      }
     ],
+    "from": [
+     "screen/home"
+    ],
     "files": [
-     "Sources/Claude/ClaudeChatView.swift"
+     "Sources/Claude/ClaudePlace.swift"
     ],
     "goAnywhere": true
    },
@@ -2457,6 +2478,12 @@
     ],
     "presses": 2,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/ClaudeRulesView",
+      "label": "Claude Rules"
+     }
+    ],
     "from": [
      "page/FileAsSheetView",
      "page/SpanishChatView",
@@ -3613,6 +3640,7 @@
      }
     ],
     "from": [
+     "screen/claude",
      "screen/settings"
     ],
     "files": [
@@ -3820,6 +3848,7 @@
      }
     ],
     "from": [
+     "screen/claude",
      "screen/guide",
      "screen/history"
     ],
@@ -3898,6 +3927,26 @@
     ],
     "files": [
      "Sources/Screens/ZipView.swift"
+    ]
+   },
+   {
+    "id": "page/ClaudeRulesView",
+    "label": "Claude › Claude Rules",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Home",
+     "Claude",
+     "Claude Rules"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/ClaudeMemoryView",
+     "screen/claude"
+    ],
+    "files": [
+     "Sources/Claude/ClaudePlace.swift"
     ]
    },
    {
@@ -6088,6 +6137,10 @@
     "presses": 2,
     "links": [
      {
+      "to": "screen/claude",
+      "label": ""
+     },
+     {
       "to": "screen/inbox",
       "label": "Open Inbox"
      },
@@ -6222,6 +6275,10 @@
     "presses": 2,
     "links": [
      {
+      "to": "page/TokenUseView",
+      "label": "Token Use"
+     },
+     {
       "to": "page/EarlierConversations",
       "label": "Earlier Conversations"
      },
@@ -6230,16 +6287,27 @@
       "label": "Laptop Chat"
      },
      {
-      "to": "page/ClaudeKeyForm",
-      "label": "Claude Key Form"
+      "to": "page/WhatsNewView",
+      "label": "Whats New"
+     },
+     {
+      "to": "page/ClaudeRulesView",
+      "label": "Claude Rules"
      },
      {
       "to": "page/ClaudeMemoryView",
       "label": "Claude Memory"
+     },
+     {
+      "to": "page/ClaudeKeyForm",
+      "label": "Claude Key Form"
      }
     ],
+    "from": [
+     "screen/home"
+    ],
     "files": [
-     "Sources/Claude/ClaudeChatView.swift"
+     "Sources/Claude/ClaudePlace.swift"
     ],
     "goAnywhere": true
    },
@@ -7681,6 +7749,12 @@
     ],
     "presses": 2,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/ClaudeRulesView",
+      "label": "Claude Rules"
+     }
+    ],
     "from": [
      "page/FileAsSheetView",
      "page/SpanishChatView",
@@ -8843,6 +8917,7 @@
      }
     ],
     "from": [
+     "screen/claude",
      "screen/settings"
     ],
     "files": [
@@ -9058,6 +9133,7 @@
      }
     ],
     "from": [
+     "screen/claude",
      "screen/guide",
      "screen/history"
     ],
@@ -9140,6 +9216,26 @@
     ],
     "files": [
      "Sources/Screens/ZipView.swift"
+    ]
+   },
+   {
+    "id": "page/ClaudeRulesView",
+    "label": "Claude › Claude Rules",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Claude",
+     "Claude Rules"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/ClaudeMemoryView",
+     "screen/claude"
+    ],
+    "files": [
+     "Sources/Claude/ClaudePlace.swift"
     ]
    },
    {

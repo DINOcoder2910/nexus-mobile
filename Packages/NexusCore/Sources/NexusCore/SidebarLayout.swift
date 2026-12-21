@@ -45,10 +45,22 @@ public struct SidebarLayout: Equatable {
         return l
     }
 
-    /// `ids` in his order: the ones `order` names first (as it names them), then the rest as they came.
+    /// `ids` in his order: the ones `order` names, as it names them; one it doesn't name (a new place, as Claude on Dec 21 2026)
+    /// goes right after the place before it in `ids` that it does name (the laptop's Sidebar.tsx `orderedPlaces`), else at the end.
     public func ordered(_ ids: [String]) -> [String] {
         let named = order.filter { ids.contains($0) }
-        return named + ids.filter { !named.contains($0) }
+        var out = named
+        var tail: [String] = []
+        for (k, id) in ids.enumerated() where !named.contains(id) {
+            var at: Int?
+            var j = k - 1
+            while j >= 0 && at == nil {
+                if let i = out.firstIndex(of: ids[j]) { at = i + 1 }
+                j -= 1
+            }
+            if let at { out.insert(id, at: at) } else { tail.append(id) }
+        }
+        return out + tail
     }
 
     /// `rows` in the order `by` names (`subjects`, `groups`): the named ones first, as named, then the rest as they came

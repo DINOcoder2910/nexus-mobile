@@ -815,7 +815,7 @@ struct RootView: View {
         .onChange(of: detailPath) { old, new in NavTrace.note("path \(old.count) -> \(new.count)") }
 
         .id(DetailKey(screen: screen, round: detailRound))
-        .modifier(ClaudeBeside(allowed: screen != .claude && store.openBoard == nil))
+        .modifier(ClaudeBeside(allowed: (screen != .claude || ClaudePlaceRoute.shared.tab != .chats) && store.openBoard == nil))
     }
 
     /// Claude in a column beside the screen (iPad). Its own view, so the open conversation is read in a body that is watched: read
@@ -939,7 +939,7 @@ struct RootView: View {
         case .study: return "Study"
         case .ideas: return "Ideas"
         case .time: return "Time (tracked time)"
-        case .claude: return "Claude"
+        case .claude: return "Claude (its brief, what it did on its own, its jobs: claude/sweep, claude/did, claude/background.json)"
         case .applications: return "Applications"
         case .school(let id): return store.workstream(id).map { "\($0.name)'s page in Applications (\($0.folder))" } ?? id
         case .home: return "Home"
@@ -962,7 +962,7 @@ struct RootView: View {
         case .exams: return "Exams (each subject's finals paper, day and time)"
         case .habits: return "Habits (streaks and goals, sleep beside study, habits/)"
         case .printer: return "3D printer (live, its camera, the Print archive: printer/)"
-        case .notices: return "Notifications (focus modes, Claude's sweep and what Claude did on its own: focus/, claude/did, claude/sweep)"
+        case .notices: return "Notifications (focus modes: focus/)"
         case .history: return "History (what you, Claude and Nexus updates changed, with Undo: actions/, claude/duet/)"
         case .money: return "Money (what to do now, every money stream, Money ideas streams.yaml)"
         case .library: return "Research library (papers and sources, papers/library.json)"
@@ -1100,7 +1100,8 @@ struct RootView: View {
             case .school(let id): SchoolPage(id: id, go: go)
             case .ideas: IdeasView()
             case .time: TimeView()
-            case .claude: ClaudeChatView()
+            // the Claude place (Dec 21 2026): its brief, chats, what it did, its jobs, memory and setup (Sources/Claude/ClaudePlace.swift)
+            case .claude: ClaudePlace()
             case .recordings: RecordingsView()
             case .drop: DropView()
             case .mail: MailView()

@@ -36,5 +36,7 @@ struct PhoneGoTab: View {
         .task(id: store.snapshot.loadedAt) { await StudyLibrary.shared.refreshSoon(store) }
         .task(id: store.snapshot.loadedAt) { SpanishLibrary.shared.refreshIfChanged(store) }
         .task(id: store.snapshot.loadedAt) { EnglishLibrary.shared.refreshIfChanged(store) }
+        // the Claude tile's count: what today's brief says needs you
+        .task(id: store.snapshot.loadedAt) { await ClaudeNow.shared.ensure(store) }
     }
 }

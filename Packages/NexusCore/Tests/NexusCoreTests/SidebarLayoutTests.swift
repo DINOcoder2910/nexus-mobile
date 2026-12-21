@@ -33,7 +33,9 @@ final class SidebarLayoutTests: XCTestCase {
         XCTAssertEqual(l.pins, [.init(title: "Chemistry › Bank", to: "subject/chemistry/study/banktab:questions")])
         XCTAssertEqual(l.tabs["chemistry"], ["grades"])
         l = SidebarLayout.forIPad(laptop.replacingOccurrences(of: "  tabs: {chemistry: [grades]}\n", with: "  tabs: {chemistry: [grades]}\n  ipad:\n    order: [today]\n"))
-        XCTAssertEqual(l.ordered(["home", "today", "calendar"]), ["today", "home", "calendar"])
+        // calendar, which the iPad's order doesn't name, comes right after today, the place before it; home has none before it: last
+        XCTAssertEqual(l.ordered(["home", "today", "calendar"]), ["today", "calendar", "home"])
+        XCTAssertEqual(l.ordered(["home", "today", "brain", "claude", "roadmap"]), ["today", "brain", "claude", "roadmap", "home"])
         XCTAssertEqual(l.show("planner"), .hidden, "what the iPad doesn't say stays the laptop's")
     }
 

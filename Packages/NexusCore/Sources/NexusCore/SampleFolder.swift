@@ -156,7 +156,14 @@ public enum SampleFolder {
             #"{"id":"sd2","at":\#(ms - 1_800_000),"what":"reply","title":"Draft a reply","words":"Drafted a reply to Ms Rao in Gmail","from":"Email · Ms Rao: Redox worksheet","link":"","why":"she asked if Monday works","text":"Monday works, thank you! I will bring it to class.","kind":"mail"}"#,
         ].joined(separator: "\n") + "\n"
         let sweep = #"{"day":"\#(today)","slot":"07:30","at":\#(ms - 5_400_000),"headline":"Ms Rao wants the redox worksheet Monday; Mr K wants the integration set by Friday.","needs":[{"title":"Answer Ms Rao about Monday","why":"she asked if Monday works","kind":"reply","link":null},{"title":"Finish the integration set","why":"Mr K, by Friday","kind":"do","link":null}],"tasks":[],"fyi":["Chemistry class moved to 5 pm tomorrow (Sumit Sir, WhatsApp)"]}"#
-        return ["claude/did/\(today).jsonl": did, "claude/sweep/\(today)-0730.json": sweep + "\n"]
+        // the Claude place's On its own (Dec 21 2026, the laptop's bgclaude.rs files): the background jobs on the API key with the
+        // morning plan on the plan, what the G14 spent with the key this month, and the cloud's jobs the daily run lists
+        let month = String(today.prefix(7))
+        let background = #"{"mode":"api","cap":5,"g14First":true,"jobs":{"morning":"plan"}}"#
+        let spent = #"{"months":{"\#(month)":{"usd":0.42,"calls":61}}}"#
+        let cloud = #"{"updated":"\#(today)T02:00:00Z","jobs":[{"name":"Daily run","what":"checks the asks, the Roadmap and the ships","when":"every day, 7:30 AM","last":"\#(today)","ok":true,"model":"Opus"},{"name":"Bedtime briefing","what":"what got done, what waits on you","when":"every day, 11:14 PM","model":"Sonnet"}]}"#
+        return ["claude/did/\(today).jsonl": did, "claude/sweep/\(today)-0730.json": sweep + "\n",
+                "claude/background.json": background + "\n", "usage/bg-lostconnection.json": spent + "\n", "claude/cloud-jobs.json": cloud + "\n"]
     }
 
     // MARK: habits (the laptop's habits.rs files)
