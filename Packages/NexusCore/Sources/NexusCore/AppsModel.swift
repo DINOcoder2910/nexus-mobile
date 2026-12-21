@@ -258,7 +258,23 @@ public struct AppsEditor {
         }
         let now = DataFolder.load(root)
         let te = TaskEditor(root: root, read: read, write: write)
-        let (tc, _) = try te.add(title: "\(s.short) supplemental essays", to: tp, due: plan.dl, in: now, today: today)
+        let (tc0, umbrella) = try te.add(title: "\(s.short) supplemental essays", to: tp, due: plan.dl, in: now, today: today)
+        var tc = tc0
+        // every essay prompt is a task inside it, as on the laptop (taskmatch.rs `essay_tasks_sync`); one Undo takes all
+        let cards: [Apps.PromptCard] = s.essays.isEmpty
+            ? s.research.prompts.map { Apps.PromptCard(title: $0.t, lim: $0.lim, fam: Apps.guessFamily($0.t)) }
+            : s.essays.filter { !$0.general }.map { Apps.PromptCard(title: $0.title, lim: $0.lim, fam: $0.fam, opt: $0.opt, note: $0.note) }
+        let steps = Apps.promptTasks(short: s.short, cards: cards)
+        if !steps.isEmpty {
+            var text = tc.after
+            var taken = Set(DataFolder.load(root).tasks.keys).union(YamlEdit.ids(text))
+            for st in steps {
+                let id = TaskIds.new(taken: taken); taken.insert(id)
+                text = try YamlEdit.addTask(text, id: id, title: st.title, fields: [("note", YamlEdit.scalar(st.note)), ("added", today)], parent: umbrella)
+            }
+            try write(url(tp), text)
+            tc.after = text
+        }
         if var mc = made { mc.after = tc.after; c.also.append(mc) } else { c.also.append(tc) }
         return c
     }
