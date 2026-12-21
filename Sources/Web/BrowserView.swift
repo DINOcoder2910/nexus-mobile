@@ -130,7 +130,9 @@ final class BrowserModel {
     func open(_ url: URL) {
         showStart = false
         address = url.absoluteString
-        if Self.test {
+        if Self.test && Quizlet.isSet(url.absoluteString) {
+            web.loadHTMLString(Self.testQuizlet, baseURL: url)
+        } else if Self.test {
             let name = url.host ?? "page"
             web.loadHTMLString("<html><head><title>Test page on \(name)</title><meta name=viewport content='width=device-width'></head><body style='font:20px -apple-system;padding:24px'><h1>A page on \(name)</h1><p>Le Chatelier's principle: a system at equilibrium shifts to undo a change.</p>\(Self.testArticle)</body></html>", baseURL: url)
         } else {
@@ -146,6 +148,20 @@ final class BrowserModel {
         let v = try? await web.evaluateJavaScript(ReaderText.articleJS)
         return String((v as? String ?? "").prefix(200_000))
     }
+
+    /// (Dec 21 2026) a Quizlet set's page as Quizlet serves it: the set in the page's own data (each item's cardSides), one term
+    /// there twice, and the terms list a person sees, for Copy to flashcards (UITests/BrowserTests testQuizletCopy)
+    static let testQuizlet: String = {
+        let items: [(String, String)] = [("Brønsted–Lowry acid", "a proton (H⁺) donor"), ("Brønsted–Lowry base", "a proton (H⁺) acceptor"),
+                                         ("conjugate base", "what is left of an acid once it has given its proton away"), ("amphiprotic", "can donate or accept a proton, like H₂O"),
+                                         ("Brønsted–Lowry acid", "a proton (H⁺) donor")]
+        let side = { (label: String, text: String) in "{\"label\":\"\(label)\",\"media\":[{\"type\":1,\"plainText\":\(WebLists.json(text))}]}" }
+        let data = items.map { "{\"cardSides\":[\(side("word", $0.0)),\(side("definition", $0.1))]}" }.joined(separator: ",")
+        let list = items.prefix(4).map { "<div data-testid='set-page-term-card'><span>\($0.0)</span> <span>\($0.1)</span></div>" }.joined()
+        return "<html><head><title>Acids and bases Flashcards | Quizlet</title><meta name=viewport content='width=device-width'></head><body style='font:20px -apple-system;padding:24px'>"
+            + "<h1>Acids and bases</h1><p>Terms in this set (4)</p>\(list)"
+            + "<script id='__NEXT_DATA__' type='application/json'>{\"props\":{\"pageProps\":{\"studiableItems\":[\(data)]}}}</script></body></html>"
+    }()
 
     /// the test page's sections (Reader's Contents, where he stopped, Listen)
     static let testArticle = "<h2>Statement</h2>" + (1...4).map { "<p>When a system at equilibrium is disturbed (part \($0)), the position of equilibrium shifts to counteract the change, so that a new equilibrium is reached.</p>" }.joined()
@@ -235,6 +251,8 @@ struct BrowserPage: View {
     /// (Dec 15 2026) laptop tabs closed from here: gone from the lists at once, until the laptop's own list comes back without them
     @State private var closing: Set<String> = []
     @State private var laptopList = false
+    /// (Dec 21 2026) a Quizlet set being copied into flashcards
+    @State private var copying = false
     /// what the last close said, in the list itself (the toast sits behind the popover)
     @State private var closedNote: String?
     /// the coursebook's chapters in the space's class (EconBooks: Economics), and the chapter PDF opened from Textbook
@@ -382,6 +400,7 @@ struct BrowserPage: View {
             .padding(.horizontal, 10).padding(.vertical, 7)
             .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
             if !model.showStart && !model.address.isEmpty {
+                if Quizlet.isSet(model.address) { quizletMenu }
                 // Reader: the page's words alone (an open book, as on the laptop; flashcards are the stacked cards)
                 Button { Task { await openReader() } } label: { Image(systemName: "book") }
                     .accessibilityLabel("Reader").accessibilityIdentifier("browser-reader-btn")
@@ -530,6 +549,88 @@ struct BrowserPage: View {
             }
         } label: { Image(systemName: "ellipsis.circle") }
             .accessibilityLabel("Page actions").accessibilityIdentifier("browser-menu")
+    }
+
+    // MARK: a Quizlet set into flashcards (Dec 21 2026, the laptop's Copy to flashcards, nexus Web.tsx + webstudy.rs webQuizlet)
+
+    private static let quizletLast = "browser.quizletSubject"
+
+    /// the subjects a set can go into: the space shown first, then the one used last, then the rest by name (classes, if he has any)
+    private var quizletOrder: [Workstream] {
+        let classes = subjects.filter { $0.folder.hasPrefix("classes/") }
+        let all = classes.isEmpty ? subjects : classes
+        let first = model.space ?? "", last = UserDefaults.standard.string(forKey: Self.quizletLast) ?? ""
+        func rank(_ w: Workstream) -> Int { w.id == first ? 0 : (w.id == last ? 1 : 2) }
+        return all.sorted { (rank($0), $0.name) < (rank($1), $1.name) }
+    }
+
+    /// Copy to flashcards, on a Quizlet set's page: which subject's deck the set goes into (no Claude, no tokens)
+    private var quizletMenu: some View {
+        Menu {
+            Section("Copy this set, word for word, into") {
+                ForEach(quizletOrder, id: \.id) { w in
+                    Button(w.name) { Task { await copySet(w.id) } }
+                        .accessibilityIdentifier("browser-quizlet-to-\(w.id)")
+                }
+            }
+        } label: {
+            if size == .regular {
+                Label("Copy to flashcards", systemImage: "rectangle.on.rectangle.angled")
+            } else {
+                Image(systemName: "rectangle.on.rectangle.angled")
+            }
+        }
+        .disabled(copying)
+        .accessibilityLabel("Copy to flashcards").accessibilityIdentifier("browser-quizlet")
+    }
+
+    /// The set's terms, as the page holds them, into `<subject>/study/decks/quizlet-<set id>.yaml`; the same set again adds only its
+    /// new terms. The bar says how many went in, with Undo (the deck as it was, or gone when this copy made it).
+    private func copySet(_ id: String) async {
+        if copying { return }
+        if let r = store.snapshot.readOnlyReason { store.toast = .init(message: r); return }
+        guard let ws = store.workstream(id) else { return }
+        copying = true
+        defer { copying = false }
+        let raw = (try? await model.web.evaluateJavaScript(Quizlet.termsJS)) as? String ?? ""
+        let page = Quizlet.page(raw)
+        if let e = page.error { store.toast = .init(message: "The set wasn't copied: the set couldn't be read: \(e)"); return }
+        let url = page.url.isEmpty ? model.address : page.url
+        let title = page.title.isEmpty ? model.title : page.title
+        let root = store.folder, folder = ws.folder, day = store.today, sub = ws.name
+        let rel = Quizlet.deckPath(folder: folder, key: Quizlet.setKey(url: url, title: Quizlet.setTitle(title)))
+        let file = root.appendingPathComponent(rel)
+        let before = (try? FolderAccess.read(file)) ?? ""
+        do {
+            let c = try await Task.detached(priority: .userInitiated) {
+                try Quizlet.copy(page.terms, url: url, title: title, folder: folder, before: before, day: day)
+            }.value
+            UserDefaults.standard.set(id, forKey: Self.quizletLast)
+            guard let text = c.text else {
+                store.toast = .init(message: "\(sub) › \(c.deck) already has every term of this set")
+                return
+            }
+            try FolderAccess.write(file, text)
+            store.didWrite(touched: [rel])
+            let s = c.added == 1 ? "" : "s"
+            let had = c.skipped > 0 ? " (\(c.skipped) already there)" : ""
+            store.toast = .init(message: "Copied \(c.added) term\(s) to \(sub) › \(c.deck)\(had)", action: .init(label: "Undo", testId: "browser-quizlet-undo") {
+                undoCopy(rel, before: before, after: text)
+            })
+        } catch {
+            store.toast = .init(message: "The set wasn't copied: \(error.localizedDescription)")
+        }
+    }
+
+    /// A copy taken back: the deck as it was before (gone when the copy made it), unless it changed since
+    private func undoCopy(_ rel: String, before: String, after: String) {
+        let file = store.folder.appendingPathComponent(rel)
+        guard (try? FolderAccess.read(file)) == after else { store.toast = .init(message: "The deck changed since, so the copy stays"); return }
+        do {
+            if before.isEmpty { try FileManager.default.removeItem(at: file) } else { try FolderAccess.write(file, before) }
+            store.didWrite(touched: [rel])
+            store.toast = .init(message: "Took the copied cards out again")
+        } catch { store.toast = .init(message: "Couldn't take them out: \(error.localizedDescription)") }
     }
 
     // MARK: changes (the data folder's files, as the laptop writes them)
