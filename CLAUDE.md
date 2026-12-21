@@ -11,9 +11,9 @@ Short on purpose: it loads into every session and every subagent. The iPad and i
 ## Rules
 
 - Branch off `main`, commit each step, push your branch; a PR to `main` merges with his OK: his standing OK covers the iPad merge trains (merged when green), otherwise a "ship it" in the thread. Either way, first show screenshots of every visible change (from CI's UI tests).
-- No Swift compiler in the cloud: GitHub's Mac CI builds, tests and screenshots (`build.yml`, `ui-check.yml`). Mac jobs are scarce: push in batches, and before each push go through the "Before you push" checklist at the top of `docs/ci-lessons.md`. Every CI failure gets its cause and fix added there.
+- No Swift compiler for the app in the cloud: `sh tools/swift-check/check.sh --get` parses every file and type-checks NexusCore in seconds; GitHub's Mac CI does the rest (`build.yml`, `ui-check.yml`). A branch push only compiles the app; the merge train runs the UI tests. For your own UI tests or screenshots put `[ui]` or `[ui-only: XTests]` in the push's last commit message. Mac jobs are scarce: push in batches, and before each push go through the "Before you push" checklist at the top of `docs/ci-lessons.md`. Every CI failure gets its cause and fix added there.
 - Wait for CI with `subscribe_pr_activity` on the PR (one event when a run ends), not timed check-ins: each look re-reads the whole thread (Dec 17, token cuts).
-- A UI test file starts with a `// covers:` line (`tools/ui-pick/`): a push runs only the UI tests for what it changed.
+- A UI test file starts with a `// covers:` line (`tools/ui-pick/`): a run takes only the UI tests for what changed.
 - Rules both apps implement live in nexus `dev/shared/`; the copy here is `Packages/NexusCore/Tests/NexusCoreTests/Fixtures/shared` (`sh tools/shared-cases/copy.sh ../nexus`). After changing nexus `core/`: `sh tools/rust-core/test.sh ../nexus`.
 - Tests and scripts never touch the user's real data folder; tests never call real Claude.
 

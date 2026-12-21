@@ -1,4 +1,5 @@
 // covers: Sources/Shell/Sidebar.swift, Sources/Screens/{HomeView,TodayView,PlannerView,TasksView,SettingsView}.swift
+// weekly: it takes pictures or measures and checks nothing a push could break (tools/ui-pick/plan.py)
 import XCTest
 import UIKit
 

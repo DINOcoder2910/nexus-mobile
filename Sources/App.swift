@@ -13,6 +13,7 @@ struct NexusMobileApp: App {
     @Environment(\.scenePhase) private var phase
 
     init() {
+        TestSpeed.start()
         // the kit's type (Gabarito and Onest), before the first window draws
         KitFonts.register()
         // the day start chosen in Settings, before anything works out today
@@ -28,6 +29,7 @@ struct NexusMobileApp: App {
         // one kind of window, opened plain or on a board ("Open in a new window"); on the iPad there can be several
         WindowGroup(for: WindowStart.self) { $start in
             WindowRoot(start: start)
+                .stillInTests()
                 .environment(sync)
                 .environment(calendar)
                 .environment(reminders)
