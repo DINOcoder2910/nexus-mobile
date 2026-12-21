@@ -167,11 +167,13 @@ private struct StickyCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             StickyPaper.strip(note.color).frame(height: 14)
-            Text(note.text.isEmpty ? "Empty note" : note.text)
-                .font(.nx(.callout))
-                .foregroundStyle(StickyPaper.ink(note.color).opacity(note.text.isEmpty ? 0.5 : 1))
-                .multilineTextAlignment(.leading)
-                .lineLimit(9)
+            Group {
+                if note.text.isEmpty {
+                    Text("Empty note").font(.nx(.callout)).foregroundStyle(StickyPaper.ink(note.color).opacity(0.5))
+                } else {
+                    StickyWords(text: note.text, color: note.color, limit: 9)
+                }
+            }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                 .padding(12)
         }
@@ -182,7 +184,67 @@ private struct StickyCard: View {
     }
 }
 
-/// A note open to write in: saves as you type (half a second after the last key) and when it closes.
+/// A note's words with their formatting, as the laptop's sticky note shows them (its rich text is markdown in the file): headings,
+/// lists, bold and links. `onTick`: its tick boxes can be pressed.
+private struct StickyWords: View {
+    let text: String
+    let color: String
+    var limit: Int?
+    var onTick: ((Int) -> Void)?
+
+    var body: some View {
+        let all = StickyNotes.lines(text)
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(limit.map { Array(all.prefix($0)) } ?? all) { l in row(l) }
+        }
+        .foregroundStyle(StickyPaper.ink(color))
+        .tint(StickyPaper.ink(color))
+        .multilineTextAlignment(.leading)
+    }
+
+    @ViewBuilder private func row(_ l: StickyNotes.Line) -> some View {
+        let inset = CGFloat(l.level) * 16
+        switch l.kind {
+        case .rule:
+            Rectangle().fill(StickyPaper.ink(color).opacity(0.25)).frame(height: 1).padding(.vertical, 4)
+        case .heading(let n):
+            words(l).font(.nx(n <= 1 ? .title3 : .headline))
+        case .quote:
+            words(l).font(.nx(.callout)).opacity(0.8).padding(.leading, 10)
+        case .bullet:
+            HStack(alignment: .firstTextBaseline, spacing: 7) { Text("•"); words(l) }.font(.nx(.callout)).padding(.leading, inset)
+        case .number(let n):
+            HStack(alignment: .firstTextBaseline, spacing: 5) { Text(n).monospacedDigit(); words(l) }.font(.nx(.callout)).padding(.leading, inset)
+        case .check(let done):
+            HStack(alignment: .firstTextBaseline, spacing: 7) {
+                if let onTick {
+                    Button { onTick(l.id) } label: { box(done) }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(l.words)
+                        .accessibilityValue(done ? "Done" : "Not done")
+                        .accessibilityIdentifier("sticky-box-\(l.id)")
+                } else {
+                    box(done)
+                }
+                words(l).strikethrough(done).opacity(done ? 0.6 : 1)
+            }
+            .font(.nx(.callout))
+            .padding(.leading, inset)
+        case .body:
+            words(l).font(.nx(.callout))
+        }
+    }
+
+    private func box(_ done: Bool) -> some View { Image(systemName: done ? "checkmark.square.fill" : "square") }
+
+    private func words(_ l: StickyNotes.Line) -> Text {
+        if l.words.isEmpty { return Text(" ") }
+        let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
+        return Text((try? AttributedString(markdown: l.words, options: options)) ?? AttributedString(l.words))
+    }
+}
+
+/// A note open: its words with their formatting and tick boxes to press; a tap on the words writes in them. Saves as you type (half a second after the last key) and when it closes.
 private struct StickyEditor: View {
     let note: StickyNotes.Note
     let canWrite: Bool
@@ -192,6 +254,7 @@ private struct StickyEditor: View {
     @State private var text = ""
     @State private var color = "yellow"
     @State private var pending: Task<Void, Never>?
+    @State private var writing = false
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -210,29 +273,47 @@ private struct StickyEditor: View {
                 }
                 .padding(.horizontal, 16).padding(.vertical, 10)
                 .background(StickyPaper.strip(color))
-                TextEditor(text: $text)
-                    .font(.nx(.body))
-                    .foregroundStyle(StickyPaper.ink(color))
-                    .scrollContentBackground(.hidden)
-                    .padding(12)
-                    .focused($focused)
-                    .disabled(!canWrite)
-                    .accessibilityIdentifier("sticky-text")
-                    .onChange(of: text) { _, t in
-                        // (opening it sets the words: nothing to save yet)
-                        if t == note.text && color == note.color { return }
-                        pending?.cancel()
-                        pending = Task { try? await Task.sleep(nanoseconds: 500_000_000); if !Task.isCancelled { onSave(t, color) } }
+                if writing {
+                    TextEditor(text: $text)
+                        .font(.nx(.body))
+                        .foregroundStyle(StickyPaper.ink(color))
+                        .scrollContentBackground(.hidden)
+                        .padding(12)
+                        .focused($focused)
+                        .disabled(!canWrite)
+                        .accessibilityIdentifier("sticky-text")
+                        .onChange(of: text) { _, t in
+                            pending?.cancel()
+                            pending = Task { try? await Task.sleep(nanoseconds: 500_000_000); if !Task.isCancelled { onSave(t, color) } }
+                        }
+                } else {
+                    ScrollView {
+                        StickyWords(text: text, color: color) { line in
+                            guard canWrite else { return }
+                            text = StickyNotes.ticked(text, line: line)
+                            onSave(text, color)
+                        }
+                        .padding(16)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
+                    .contentShape(Rectangle())
+                    .onTapGesture { write() }
+                }
             }
             .background(StickyPaper.paper(color))
             .navigationTitle("Sticky note")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(role: .destructive) { pending?.cancel(); onDelete(note) } label: { Image(systemName: "trash") }
+                    Button(role: .destructive) { pending?.cancel(); onDelete(StickyNotes.Note(id: note.id, text: text, color: color, at: Date())) } label: { Image(systemName: "trash") }
                         .accessibilityLabel("Delete")
                         .accessibilityIdentifier("sticky-delete")
+                        .disabled(!canWrite)
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Button { addTickLine() } label: { Image(systemName: "checklist") }
+                        .accessibilityLabel("Add a tick box")
+                        .accessibilityIdentifier("sticky-check")
                         .disabled(!canWrite)
                 }
                 ToolbarItem(placement: .confirmationAction) {
@@ -243,7 +324,21 @@ private struct StickyEditor: View {
         .onAppear {
             text = note.text
             color = note.color
-            if note.text.isEmpty { focused = true }
+            if note.text.isEmpty { write() }
         }
+    }
+
+    private func write() {
+        guard canWrite else { return }
+        writing = true
+        // (the box is there a moment later)
+        DispatchQueue.main.async { focused = true }
+    }
+
+    /// A new tick box on a line of its own at the end, to write beside.
+    private func addTickLine() {
+        let gap = text.isEmpty || text.hasSuffix("\n") ? "" : "\n"
+        text += gap + "- [ ] "
+        write()
     }
 }

@@ -73,7 +73,22 @@ class StickyNotesPadTests: XCTestCase {
         let card = app.buttons.matching(identifier: "sticky-card").matching(NSPredicate(format: "label CONTAINS %@", "Buy milk")).firstMatch
         XCTAssertTrue(card.waitForExistence(timeout: 8), "the note isn't on the wall")
         shot("wall")
+        // its formatting shows, and a tick box added here ticks
         card.tap()
+        let check = app.buttons["sticky-check"].firstMatch
+        XCTAssertTrue(check.waitForExistence(timeout: 8), "no tick box button on the open note")
+        check.tap()
+        XCTAssertTrue(text.waitForExistence(timeout: 8), "the tick box button doesn't open the words to write in")
+        text.typeText("passport")
+        app.buttons["sticky-done"].firstMatch.tap()
+        XCTAssertTrue(card.waitForExistence(timeout: 8), "the note isn't on the wall after the tick box")
+        card.tap()
+        let box = app.buttons["sticky-box-2"].firstMatch
+        XCTAssertTrue(box.waitForExistence(timeout: 8), "no tick box on the open note")
+        box.tap()
+        let ticked = expectation(for: NSPredicate(format: "value == %@", "Done"), evaluatedWith: box)
+        XCTAssertEqual(XCTWaiter().wait(for: [ticked], timeout: 8), .completed, "the box doesn't tick")
+        shot("ticked")
         let del = app.buttons["sticky-delete"].firstMatch
         XCTAssertTrue(del.waitForExistence(timeout: 8), "no Delete on the open note")
         del.tap()

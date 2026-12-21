@@ -20,6 +20,20 @@ final class StickyNotesTests: XCTestCase {
         XCTAssertEqual(StickyNotes.render(color: "orange", text: "x"), "---\ncolor: yellow\n---\nx\n")
     }
 
+    func testLinesAsTheLaptopDrawsThem() {
+        let text = "## Trip\n- [ ] passport\n- [x] charger\n1. fly\n1. land\n  - deep\n\n> note\n---\n**bold**"
+        let lines = StickyNotes.lines(text)
+        XCTAssertEqual(lines.map(\.kind), [.heading(2), .check(false), .check(true), .number("1."), .number("2."), .bullet, .body, .quote, .rule, .body])
+        XCTAssertEqual(lines.map(\.words), ["Trip", "passport", "charger", "fly", "land", "deep", "", "note", "", "**bold**"])
+        XCTAssertEqual(lines[5].level, 1)
+        XCTAssertEqual(StickyNotes.lines("-5 degrees\n#tag\n3.5 km").map(\.kind), [.body, .body, .body], "plain words stay plain")
+        let ticked = StickyNotes.ticked(text, line: 1)
+        XCTAssertEqual(ticked, text.replacingOccurrences(of: "- [ ] passport", with: "- [x] passport"))
+        XCTAssertEqual(StickyNotes.ticked(ticked, line: 1), text, "and back")
+        XCTAssertEqual(StickyNotes.ticked(text, line: 0), text, "not a tick line")
+        XCTAssertEqual(StickyNotes.ticked(text, line: 99), text)
+    }
+
     func testIdsAndLoad() throws {
         XCTAssertTrue(StickyNotes.isSafeId(StickyNotes.newId()))
         XCTAssertEqual(StickyNotes.newId().count, 11)

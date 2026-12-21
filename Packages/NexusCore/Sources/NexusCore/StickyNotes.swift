@@ -24,10 +24,9 @@ public enum StickyNotes {
             self.color = color
             self.at = at
         }
-        /// The first line, for a title.
+        /// The first line with words, without its markdown, for a title.
         public var title: String {
-            let first = text.split(separator: "\n", omittingEmptySubsequences: true).first.map(String.init) ?? ""
-            return first.trimmingCharacters(in: .whitespaces)
+            StickyNotes.lines(text).first { !$0.words.isEmpty }?.words ?? ""
         }
     }
 
@@ -61,6 +60,90 @@ public enum StickyNotes {
         var words = text.replacingOccurrences(of: "\r\n", with: "\n")
         while words.hasSuffix("\n") { words.removeLast() }
         return "---\ncolor: \(colors.contains(color) ? color : colors[0])\n---\n\(words)\n"
+    }
+
+    /// One line of a note as the laptop draws it (nexus `desktop/src/widget/notemd.tsx`: a line of the file is a line of the note).
+    public struct Line: Equatable, Sendable, Identifiable {
+        public enum Kind: Equatable, Sendable {
+            case body
+            /// 1 is `# `, the biggest
+            case heading(Int)
+            case bullet
+            /// its number as counted ("2.")
+            case number(String)
+            case check(Bool)
+            case quote
+            case rule
+        }
+        /// its place in the note, from 0
+        public var id: Int
+        public var kind: Kind
+        /// how far a list line is set in
+        public var level: Int
+        /// the words after the list or heading mark, their inline markdown kept
+        public var words: String
+        public init(id: Int, kind: Kind, level: Int, words: String) {
+            self.id = id
+            self.kind = kind
+            self.level = level
+            self.words = words
+        }
+    }
+
+    public static func lines(_ text: String) -> [Line] {
+        var out: [Line] = []
+        var counts: [Int: Int] = [:]
+        for (i, raw) in text.components(separatedBy: "\n").enumerated() {
+            let rest = raw.drop { $0 == " " || $0 == "\t" }
+            let lead = raw.prefix(raw.count - rest.count).reduce(0) { $0 + ($1 == "\t" ? 2 : 1) }
+            let level = min(8, lead / 2)
+            let trimmed = rest.trimmingCharacters(in: .whitespaces)
+            if trimmed == "---" || trimmed == "***" {
+                counts = [:]
+                out.append(Line(id: i, kind: .rule, level: 0, words: ""))
+                continue
+            }
+            if let mark = rest.first, "-*+".contains(mark), rest.dropFirst().first == " " {
+                counts = counts.filter { $0.key < level }
+                let words = rest.dropFirst(2)
+                let box = words.prefix(3).lowercased()
+                let open = box == "[ ]"
+                if open || box == "[x]", words.count == 3 || words.dropFirst(3).first == " " {
+                    out.append(Line(id: i, kind: .check(!open), level: level, words: String(words.dropFirst(4))))
+                } else {
+                    out.append(Line(id: i, kind: .bullet, level: level, words: String(words)))
+                }
+                continue
+            }
+            let digits = rest.prefix { $0.isASCII && $0.isNumber }
+            let after = rest.dropFirst(digits.count)
+            if !digits.isEmpty, let dot = after.first, dot == "." || dot == ")", after.dropFirst().first == " " {
+                counts = counts.filter { $0.key <= level }
+                let n = (counts[level] ?? 0) + 1
+                counts[level] = n
+                out.append(Line(id: i, kind: .number("\(n)."), level: level, words: String(after.dropFirst(2))))
+                continue
+            }
+            counts = [:]
+            let hashes = raw.prefix { $0 == "#" }.count
+            if hashes >= 1, hashes <= 4, raw.dropFirst(hashes).first == " " {
+                out.append(Line(id: i, kind: .heading(hashes), level: 0, words: String(raw.dropFirst(hashes + 1))))
+            } else if raw.hasPrefix(">") {
+                out.append(Line(id: i, kind: .quote, level: 0, words: raw.dropFirst().trimmingCharacters(in: .whitespaces)))
+            } else {
+                out.append(Line(id: i, kind: .body, level: 0, words: raw))
+            }
+        }
+        return out
+    }
+
+    /// The note with one tick box the other way (the other lines as they were).
+    public static func ticked(_ text: String, line: Int) -> String {
+        var all = text.components(separatedBy: "\n")
+        guard all.indices.contains(line), case .check(let done)? = lines(text).first(where: { $0.id == line })?.kind,
+              let box = all[line].range(of: done ? "[x]" : "[ ]", options: .caseInsensitive) else { return text }
+        all[line].replaceSubrange(box, with: done ? "[ ]" : "[x]")
+        return all.joined(separator: "\n")
     }
 
     /// An id the laptop takes too: letters and digits, at most 24.
