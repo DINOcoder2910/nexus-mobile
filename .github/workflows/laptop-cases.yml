@@ -6,7 +6,6 @@ name: laptop-cases
 on:
   push:
     branches: ["laptop-cases", "claude/laptop-cases-*", "claude/project-thread-wwafrf"]
-    paths: ["request.json"]
 
 permissions:
   contents: read
@@ -20,13 +19,14 @@ jobs:
       areas: ${{ steps.r.outputs.areas }}
       of: ${{ steps.r.outputs.of }}
       shards: ${{ steps.r.outputs.shards }}
+      alone: ${{ steps.r.outputs.alone }}
     steps:
       - uses: actions/checkout@v4
         with: { sparse-checkout: request.json, sparse-checkout-cone-mode: false }
       - id: r
         run: |
           jq -e '(.ref|test("^[0-9a-f]{40}$")) and (.of|type=="number" and .>=1 and .<=14) and ((.areas//"")|test("^[a-z0-9 ,&'"'"'.-]*$";"i"))' request.json > /dev/null
-          { echo "ref=$(jq -r .ref request.json)"; echo "areas=$(jq -r '.areas//""' request.json)"; echo "of=$(jq -r .of request.json)"; echo "shards=$(jq -c '[range(1; .of+1)]' request.json)"; } >> "$GITHUB_OUTPUT"
+          { echo "ref=$(jq -r .ref request.json)"; echo "areas=$(jq -r '.areas//""' request.json)"; echo "of=$(jq -r .of request.json)"; echo "alone=$(jq -r 'if .alone == true then "--alone" else "" end' request.json)"; echo "shards=$(jq -c '[range(1; .of+1)]' request.json)"; } >> "$GITHUB_OUTPUT"
 
   cases:
     needs: plan
@@ -72,7 +72,7 @@ jobs:
       - name: Tests
         working-directory: nexus
         run: |
-          node desktop/tests/shard.mjs --shard=${{ matrix.shard }}/${{ needs.plan.outputs.of }} "--areas=${{ needs.plan.outputs.areas }}" 2> /dev/null
+          node desktop/tests/shard.mjs --shard=${{ matrix.shard }}/${{ needs.plan.outputs.of }} "--areas=${{ needs.plan.outputs.areas }}" ${{ needs.plan.outputs.alone }} 2> /dev/null
       - name: Keep only the public crates
         if: matrix.shard == 1 && steps.cache.outputs.cache-hit != 'true'
         working-directory: nexus/desktop/backend/target
