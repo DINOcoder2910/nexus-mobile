@@ -53,9 +53,9 @@ struct PdfToolbar: View {
         .sheet(isPresented: $scaleSheet) { PdfScaleSheet(scale: $tab.scale) }
     }
 
-    /// A plain button takes taps only where its picture is drawn, and a tap that misses the picture goes to the nearest button
-    /// that is solid there: the printer's hollow middle opened Save, and once only the printer was solid, Pages opened Print
-    /// (PR 158 runs 2-8). So every icon is filled with the bar's own colour and all 34 points are its button.
+    /// A plain button takes taps only where its picture is drawn (the printer's hollow middle didn't open Print, PR 158 run 4),
+    /// so every icon is filled with the bar's own colour and all 34 points are its button. (The iPad's later "Pages opened Print"
+    /// was iOS's notifications ask over the window, not this: PR 158 run 9.)
     private func icon(_ name: String, _ label: String, on: Bool = false, id: String, _ act: @escaping () -> Void) -> some View {
         Button(action: act) {
             Image(systemName: name).font(.nx(.body)).frame(width: 34, height: 34)

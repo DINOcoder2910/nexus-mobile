@@ -56,17 +56,43 @@ class PdfAppTests: XCTestCase {
     func waitForPdf() {
         XCTAssertTrue(pages.waitForExistence(timeout: 25), "Nexus PDF didn't open the worksheet")
         sleep(1)
+        allowSystemAsk()
+    }
+
+    /// An iOS ask (notifications, the local network) over the window takes every tap meant for Nexus PDF: on a slow Mac the
+    /// notifications ask came up minutes after launch, over the PDF, and the Pages tap went nowhere (PR 158 run 9). The app
+    /// doesn't ask in these tests any more; this answers any other ask before a tap that matters.
+    func allowSystemAsk() {
+        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        guard ask.exists, ask.buttons.count > 0 else { return }
+        print("UISTEP system-ask \(ask.label)")
+        let allow = ask.buttons["Allow"]
+        (allow.exists ? allow : ask.buttons.element(boundBy: ask.buttons.count - 1)).tap()
+        sleep(1)
+    }
+
+    /// A Comments row holding `words`: a row is a button whose words are its label (ci-lessons "Text inside a Button").
+    /// Asked of buttons only: a label asked of every element reads every word PDFKit lays out for VoiceOver, which held the
+    /// app's main thread for minutes in PR 158 run 9.
+    func commentRow(_ words: String, timeout: TimeInterval) -> Bool {
+        let rows = app.buttons.matching(identifier: "pdf-comment-row")
+        let has = NSPredicate(format: "label CONTAINS %@", words)
+        let end = Date().addingTimeInterval(timeout)
+        repeat {
+            if rows.matching(has).firstMatch.exists || rows.containing(has).firstMatch.exists { return true }
+            sleep(1)
+        } while Date() < end
+        return false
     }
 
     /// The comments side (a sheet on the iPhone) holds `words`.
     func commentsHold(_ words: String, _ why: String) {
+        allowSystemAsk()
         if phone, !el("pdf-side-pane").exists { el("pdf-side-toggle").tap() }
         let pane = app.segmentedControls["pdf-side-pane"]
         XCTAssertTrue(pane.waitForExistence(timeout: 8), "no side")
         pane.buttons["Comments"].tap()
-        // a Comments row is a button: its words are its label, not static texts (ci-lessons "Text inside a Button")
-        let found = app.descendants(matching: .any).containing(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
-        XCTAssertTrue(found.waitForExistence(timeout: 8), why)
+        XCTAssertTrue(commentRow(words, timeout: 8), why)
     }
 
     func closeSideOnPhone() {
@@ -82,7 +108,7 @@ class PdfAppTests: XCTestCase {
 
         // the laptop's comment, with its reply, is Nexus's own here
         commentsHold("Check the units here", "the laptop's comment isn't in Comments")
-        XCTAssertTrue(app.descendants(matching: .any).containing(NSPredicate(format: "label CONTAINS %@", "Fixed on the laptop")).firstMatch.exists, "its reply isn't shown")
+        XCTAssertTrue(commentRow("Fixed on the laptop", timeout: 3), "its reply isn't shown")
         shot("pdf-laptop-comment")
         closeSideOnPhone()
 
@@ -156,17 +182,21 @@ class PdfAppTests: XCTestCase {
         waitForPdf()
         commentsHold("Show the working", "after Save and opening again, the comment isn't Nexus's any more")
         // the signature is the last row: on the iPhone's half-height sheet the List hasn't made it yet, so scroll to it
-        let sig = app.descendants(matching: .any).matching(identifier: "pdf-comment-row").containing(NSPredicate(format: "label CONTAINS %@", "Signature")).firstMatch
-        for _ in 0..<5 where !sig.exists { app.collectionViews.firstMatch.swipeUp(); sleep(1) }
-        XCTAssertTrue(sig.exists, "the signature didn't come back as a mark")
+        for _ in 0..<5 where !commentRow("Signature", timeout: 0) { app.collectionViews.firstMatch.swipeUp(); sleep(1) }
+        XCTAssertTrue(commentRow("Signature", timeout: 2), "the signature didn't come back as a mark")
         shot("pdf-opened-again")
     }
 
     func testPagesPrintAndDarkPages() {
         waitForPdf()
         el("pdf-organize").tap()
-        let firstPage = app.descendants(matching: .any).matching(identifier: "pdf-organize-page").element(boundBy: 1)
-        XCTAssertTrue(firstPage.waitForExistence(timeout: 15), "Pages didn't open")
+        // the page tiles are buttons: asked of every element, the query read every word of the PDF (see commentRow)
+        var firstPage = app.buttons.matching(identifier: "pdf-organize-page").element(boundBy: 1)
+        if !firstPage.waitForExistence(timeout: 15) {
+            firstPage = app.descendants(matching: .any).matching(identifier: "pdf-organize-page").element(boundBy: 1)
+            print("UISTEP organize-page-not-a-button \(firstPage.exists)")
+        }
+        XCTAssertTrue(firstPage.exists, "Pages didn't open")
         firstPage.tap()
         el("pdf-organize-right").tap()
         sleep(1)
@@ -175,6 +205,7 @@ class PdfAppTests: XCTestCase {
         // a sheet asked for while Pages is still closing never shows: wait for it to be gone
         XCTAssertTrue(el("pdf-organize-done").waitForNonExistence(timeout: 6), "Pages didn't close")
         sleep(1)
+        allowSystemAsk()
         el("pdf-print").tap()
         if !el("pdf-print-count").waitForExistence(timeout: 8) {
             // the toolbar's printer didn't answer: say so in the log, then the ⋯ menu's Print or save

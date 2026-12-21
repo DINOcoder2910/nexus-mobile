@@ -65,7 +65,9 @@ final class ReminderCenter {
 
     func refreshStatus() async {
         allowed = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
-        if allowed == .notDetermined && settings.on && store?.snapshot.isDataFolder == true { requestAccess() }
+        // not in the Nexus PDF tests: on a slow Mac iOS's notifications ask came up over the PDF minutes after launch and ate the
+        // toolbar's taps (PR 158 run 9)
+        if allowed == .notDetermined && settings.on && store?.snapshot.isDataFolder == true && !TestHooks.pdfAppCheck { requestAccess() }
         reschedule()
     }
 
