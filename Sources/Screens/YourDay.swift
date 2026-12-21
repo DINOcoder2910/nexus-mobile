@@ -581,7 +581,7 @@ struct PaperDayCard: View {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
                     Circle().fill(store.color(workstream: wsId)).frame(width: 8, height: 8)
-                    Text("PAPER DAY").font(.nx(.caption, .semibold)).foregroundStyle(store.color(workstream: wsId))
+                    Text("Paper day").font(.nx(.footnote, .semibold)).foregroundStyle(store.color(workstream: wsId))
                     if let room = r["room"]?.string, !room.isEmpty {
                         // a real place opens in Google Maps (PlaceLink); a school room stays words
                         if let url = PlaceLink.url(room) {

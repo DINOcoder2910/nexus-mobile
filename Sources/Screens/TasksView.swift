@@ -154,6 +154,7 @@ struct TasksView: View {
         .refreshable { store.reload() }
         .sheet(isPresented: $tidy) { NavigationStack { TidyView(list: "tasks") } }
         .navigationTitle(lens == .someday ? "Someday" : "Tasks")
+        .titleOnScroll(lens == .someday ? "Someday" : "Tasks")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("tasks")
     }

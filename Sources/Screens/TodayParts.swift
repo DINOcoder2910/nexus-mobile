@@ -278,7 +278,7 @@ struct NextUpCard: View {
 
     private func words(_ color: Color, _ start: Int?) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(when(start)).font(.nx(.caption, .semibold)).tracking(0.3).foregroundStyle(color)
+            Text(when(start)).font(.nx(.footnote, .semibold)).foregroundStyle(color)
             Text(task.text).font(.nx(size: 22, .semibold, display: true)).foregroundStyle(Kit.ink).lineLimit(2)
             HStack(spacing: 12) {
                 HStack(spacing: 5) { SubjectDot(color: color); Text(store.workstreamName(task)) }
@@ -320,10 +320,10 @@ struct NextUpCard: View {
     }
 
     private func when(_ start: Int?) -> String {
-        guard let s = start else { return "NEXT UP" }
+        guard let s = start else { return "Next up" }
         let d = s - v.now
-        if d <= 0 { return "NOW · SINCE \(TimeWords.clockAp(s).uppercased())" }
-        return "NEXT UP · \(TimeWords.clockAp(s).uppercased()), IN " + (d < 60 ? "\(d) MIN" : TimeWords.dur(d).uppercased())
+        if d <= 0 { return "Now · since \(TimeWords.clockAp(s))" }
+        return "Next up · \(TimeWords.clockAp(s)), in " + (d < 60 ? "\(d) min" : TimeWords.dur(d))
     }
 }
 

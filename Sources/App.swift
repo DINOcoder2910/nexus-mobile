@@ -575,7 +575,7 @@ struct RootView: View {
         // App feedback (FeedbackSheet): a small round button at the bottom right of every screen but a board and Claude
         .overlay(alignment: .bottomTrailing) {
             let top = detailPath.last ?? screen
-            if !(store.openBoard != nil && boardShown) && top != .claude && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil {
+            if !(store.openBoard != nil && boardShown) && top != .claude && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil && !KeyboardWatch.shared.up {
                 FeedbackButton(size: 44) { store.feedback = .init(screen: (top ?? .today).feedbackName(store), shot: FeedbackPictures.screen()) }
                     .padding(.trailing, 20)
                     .padding(.bottom, store.toast == nil ? 20 : 84)
@@ -1195,16 +1195,17 @@ struct RootView: View {
     private func phoneStack<Root: View>(_ which: PhoneTab, _ path: Binding<[Screen]>, @ViewBuilder _ root: () -> Root) -> some View {
         let content = root()
         return NavigationStack(path: path) {
-            content.navigationDestination(for: Screen.self) { s in
-                screenView(s, go: { path.wrappedValue.append($0) })
-            }
+            content.modifier(PhoneFoot(top: nil, tab: which))
+                .navigationDestination(for: Screen.self) { s in
+                    screenView(s, go: { path.wrappedValue.append($0) }).modifier(PhoneFoot(top: s, tab: which))
+                }
         }
         .overlay(alignment: .bottomTrailing) {
             // the Calendar has its own + (a new event) in its bottom bar; Claude has its box and send button there; Settings has no
             // tasks to add, and the + would cover its last row's value (About › Day starts at); Messages has its own send button there
             // Go's own first screen has Capture and Photo as big buttons, so no + there either
             let goRoot = which == .go && path.wrappedValue.isEmpty
-            if which != .calendar && !goRoot && path.wrappedValue.last != .claude && path.wrappedValue.last != .settings && path.wrappedValue.last != .messages && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil {
+            if which != .calendar && !goRoot && path.wrappedValue.last != .claude && path.wrappedValue.last != .settings && path.wrappedValue.last != .messages && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil && !KeyboardWatch.shared.up {
                 // one button, not three (Dec 10 2026): a tap opens the one Capture box (Claude sorts it); a hold has Photo (the same box
                 // on the camera), Say it, and feedback on this screen (the feedback and camera buttons stood above it on every screen)
                 Button { addFrom(which, path.wrappedValue.last) } label: {
@@ -1237,7 +1238,7 @@ struct RootView: View {
             // (Go's own first screen shows the timer, with Stop, itself)
             let showsOwnTimer: Bool = which == .go && path.wrappedValue.isEmpty
             let timing = store.snapshot.isDataFolder && TimeTracker.shared.current != nil && !showsOwnTimer
-            if (recording || timing) && path.wrappedValue.last != .claude {
+            if (recording || timing) && path.wrappedValue.last != .claude && !KeyboardWatch.shared.up {
                 VStack(alignment: .leading, spacing: 8) {
                     if recording { RecordingPill() }
                     if timing { RunningTimerPill().transition(.move(edge: .bottom).combined(with: .opacity)) }
@@ -1280,6 +1281,28 @@ struct RootView: View {
         case .notebook, .boardSearch, .boards, .subject: tab = .subjects; subjectsPath = [s]
         case .launcher: tab = .go; morePath = []
         default: tab = .go; morePath = [s]
+        }
+    }
+}
+
+/// Room at a page's foot for the running timer and the + that float there on the iPhone: the page still runs under them, and its last
+/// rows scroll clear of them (they sat on top of whatever ended there). Pages with a bar of their own at the foot, and the web, keep
+/// their whole height.
+private struct PhoneFoot: ViewModifier {
+    let top: Screen?
+    let tab: RootView.PhoneTab
+
+    private var bare: Bool {
+        switch top {
+        case .claude, .calendar, .messages, .browser, .youtube: return true
+        case nil: return tab == .calendar || tab == .go
+        default: return false
+        }
+    }
+
+    func body(content: Content) -> some View {
+        content.safeAreaInset(edge: .bottom, spacing: 0) {
+            Color.clear.frame(height: bare || KeyboardWatch.shared.up ? 0 : 70).allowsHitTesting(false).accessibilityHidden(true)
         }
     }
 }

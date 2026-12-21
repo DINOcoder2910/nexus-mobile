@@ -92,3 +92,32 @@ struct EmptyArt: View {
         RoundedRectangle(cornerRadius: 12, style: .continuous).fill(fill).frame(width: 62, height: 78)
     }
 }
+
+/// A page that opens with its own big title: the bar says the name only once that title has scrolled away (the name stood twice, one
+/// over the other). On the iPhone; the iPad's bar keeps it.
+private struct TitleOnScroll: ViewModifier {
+    let title: String
+    @State private var gone = false
+
+    func body(content: Content) -> some View {
+        if #available(iOS 18.0, *), Device.isPhone {
+            content
+                .onScrollGeometryChange(for: Bool.self) { g in g.contentOffset.y + g.contentInsets.top > 44 } action: { _, now in
+                    withAnimation(Kit.snap) { gone = now }
+                }
+                .toolbar {
+                    ToolbarItem(placement: .principal) {
+                        Text(title).font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink).lineLimit(1).opacity(gone ? 1 : 0)
+                            .accessibilityHidden(!gone)
+                    }
+                }
+        } else {
+            content
+        }
+    }
+}
+
+extension View {
+    /// see TitleOnScroll; beside `.navigationTitle`, which still names the page
+    func titleOnScroll(_ title: String) -> some View { modifier(TitleOnScroll(title: title)) }
+}

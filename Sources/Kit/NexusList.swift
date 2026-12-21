@@ -30,8 +30,25 @@ struct List<Content: View>: View {
                 .listRowBackground(plain ? Kit.page : Kit.rests)
                 .listRowSeparatorTint(Kit.line)
         }
+        .modifier(PageWidth(on: !plain))
         .scrollContentBackground(.hidden)
         .background(Kit.page)
+    }
+}
+
+/// On a wide iPad a list's rows keep to a width the eye can cross (a switch sat a hand's width from its name): the rest is margin, and
+/// the page scrolls from there too.
+private struct PageWidth: ViewModifier {
+    let on: Bool
+    @State private var width: CGFloat = 0
+    private static let most: CGFloat = 860
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        let spare = (width - Self.most) / 2
+        content
+            .contentMargins(.horizontal, on && spare > 20 ? spare : nil, for: .scrollContent)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 }
 
@@ -47,6 +64,7 @@ struct Form<Content: View>: View {
                 .listRowBackground(Kit.rests)
                 .listRowSeparatorTint(Kit.line)
         }
+        .modifier(PageWidth(on: true))
         .scrollContentBackground(.hidden)
         .background(Kit.page)
     }

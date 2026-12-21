@@ -106,8 +106,8 @@ struct TodayView: View {
     private func header(_ v: TodayPlan.Day, wide: Bool) -> some View {
         let timedEvents = TodayEvents.spans(cal, v.today).count
         VStack(alignment: .leading, spacing: 6) {
-            Text(Self.weekday(v.today).uppercased())
-                .font(.nx(.caption, .semibold)).tracking(0.6).foregroundStyle(Kit.muted)
+            Text(Self.weekday(v.today))
+                .font(.nx(.subheadline, .medium)).foregroundStyle(Kit.muted)
             HStack(alignment: .firstTextBaseline) {
                 Text(Self.dayMonth(v.today)).font(.nx(size: wide ? 40 : 32, .bold, display: true)).foregroundStyle(Kit.ink)
                 Spacer()

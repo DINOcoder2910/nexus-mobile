@@ -60,17 +60,17 @@ struct ClassCard: View {
 
     private func when(_ s: JSONValue, _ l: JSONValue, _ phase: String, _ later: Bool) -> String {
         let start = Self.minutes(l["start"]?.string), end = Self.minutes(l["end"]?.string), now = Self.minutes(s["now"]?.string) ?? 0
-        let at = { (m: Int?) in m.map { TimeWords.clockAp($0).uppercased() } ?? "" }
+        let at = { (m: Int?) in m.map { TimeWords.clockAp($0) } ?? "" }
         switch phase {
-        case "now": return "IN CLASS NOW · UNTIL \(at(end))"
-        case "ended": return "JUST ENDED · \(at(end))"
+        case "now": return "In class now · until \(at(end))"
+        case "ended": return "Just ended · \(at(end))"
         default:
             if later {
                 let d = l["day"]?.string ?? ""
-                return "NEXT CLASS · \(d == Days.add(s["today"]?.string ?? "", 1) ? "TOMORROW" : Days.shortDay(d).uppercased()) \(at(start))"
+                return "Next class · \(d == Days.add(s["today"]?.string ?? "", 1) ? "tomorrow" : Days.shortDay(d)) \(at(start))"
             }
             let d = (start ?? now) - now
-            return "NEXT CLASS · \(at(start)), IN " + (d < 60 ? "\(d) MIN" : TimeWords.dur(d).uppercased())
+            return "Next class · \(at(start)), in " + (d < 60 ? "\(d) min" : TimeWords.dur(d))
         }
     }
 
@@ -80,7 +80,7 @@ struct ClassCard: View {
         return VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
                 if phase == "now" { Circle().fill(Theme.late).frame(width: 7, height: 7) }
-                Text(when(s, l, phase, later)).font(.nx(.caption, .semibold)).tracking(0.3).foregroundStyle(color)
+                Text(when(s, l, phase, later)).font(.nx(.footnote, .semibold)).foregroundStyle(color)
             }
             Text(l["ws"]?["name"]?.string ?? "").font(.nx(size: 20, .semibold, display: true)).foregroundStyle(Kit.ink)
             HStack(spacing: 12) {
