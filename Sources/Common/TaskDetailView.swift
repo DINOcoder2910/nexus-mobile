@@ -142,6 +142,46 @@ struct TaskDetailView: View {
         .background(Kit.page)
     }
 
+    /// One task, several places (Dec 2026, the laptop's panel Also in): the other places it shows in, each with × to take it off,
+    /// and + to add one. It still lives in its own place.
+    private func alsoRow(_ t: NexusTask, editable: Bool) -> some View {
+        let places = t.also.compactMap { store.workstream($0) }
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(places, id: \.id) { w in
+                    let c = store.color(workstream: w.id)
+                    HStack(spacing: 5) {
+                        SubjectDot(color: c, size: 6)
+                        Text(w.name).font(.nx(.footnote)).foregroundStyle(c).lineLimit(1)
+                        if editable {
+                            Button { store.setAlso(t, t.also.filter { $0 != w.id }) } label: { Image(systemName: "xmark").font(.system(size: 9, weight: .semibold)) }
+                                .buttonStyle(.plain).foregroundStyle(Kit.muted).accessibilityLabel("Not in \(w.name)")
+                        }
+                    }
+                    .padding(.horizontal, 9).frame(height: 26)
+                    .overlay(Capsule().stroke(c.opacity(0.35)))
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("panel-also-place")
+                }
+                if editable {
+                    Menu {
+                        Section("Also show in") {
+                            ForEach(store.snapshot.groups) { g in
+                                ForEach(store.snapshot.workstreams(in: g).filter { !$0.parked && !$0.finished && $0.id != t.workstream && !t.also.contains($0.id) }) { w in
+                                    Button(w.name) { store.setAlso(t, t.also + [w.id]) }.accessibilityIdentifier("also-\(w.id)")
+                                }
+                            }
+                        }
+                    } label: {
+                        Label(places.isEmpty ? "Also in" : "", systemImage: "plus").font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                            .padding(.horizontal, 8).frame(height: 26)
+                    }
+                    .accessibilityIdentifier("panel-also-add")
+                }
+            }
+        }
+    }
+
     /// The subject (a menu that moves the task), the parents, the title with its tick and ★.
     private func head(_ t: NexusTask, editable: Bool) -> some View {
         let color = store.color(t)
@@ -169,6 +209,7 @@ struct TaskDetailView: View {
             }
             .disabled(!editable)
             .accessibilityIdentifier("panel-ws")
+            if t.workstream != nil && t.parent == nil { alsoRow(t, editable: editable) }
             if !parents.isEmpty {
                 HStack(spacing: 4) {
                     ForEach(parents) { p in

@@ -148,6 +148,7 @@ public struct Planning {
 
     /// Open tasks in a workstream (not Someday), counting every level.
     public func openCount(_ workstream: String?) -> Int {
-        open.filter { $0.workstream == workstream }.count
+        // its own and those whose `also:` names it (one task, several places)
+        open.filter { $0.shows(in: workstream) }.count
     }
 }

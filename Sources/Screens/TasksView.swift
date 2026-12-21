@@ -61,7 +61,7 @@ struct TasksView: View {
         let pool = TaskLenses.rows(p, lens)
         let words = find.lowercased().split(separator: " ").map(String.init)
         let kept = pool.filter { t in
-            (subjects.isEmpty || subjects.contains(wsKey(t))) && (tags.isEmpty || t.tags.contains { tags.contains($0) })
+            (subjects.isEmpty || subjects.contains(wsKey(t)) || t.also.contains { subjects.contains($0) }) && (tags.isEmpty || t.tags.contains { tags.contains($0) })
                 && words.allSatisfy { w in
                     [t.text, store.workstreamName(t), t.tags.joined(separator: " "), store.task(t.parent)?.text ?? "", t.waitingOn ?? ""]
                         .joined(separator: " ").lowercased().contains(w)

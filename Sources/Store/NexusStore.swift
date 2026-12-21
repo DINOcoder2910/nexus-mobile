@@ -373,6 +373,8 @@ final class NexusStore {
     func setKey(_ t: NexusTask, _ on: Bool) { perform { try $0.setKey(t, on, in: $1) } }
     func setSomeday(_ t: NexusTask, _ on: Bool) { perform { try $0.setSomeday(t, on, in: $1) } }
     func setSometime(_ t: NexusTask, _ value: String?) { perform { try $0.setSometime(t, value, in: $1) } }
+    /// its other places (`also:`, one task several places)
+    func setAlso(_ t: NexusTask, _ ids: [String]) { perform { try $0.setAlso(t, ids, in: $1) } }
     func setTitle(_ t: NexusTask, _ title: String) { perform { try $0.setTitle(t, title, in: $1) } }
     func setEstimate(_ t: NexusTask, _ est: String?) { perform { try $0.setEstimate(t, est, in: $1) } }
     func setWaiting(_ t: NexusTask, on who: String?, since: String?) { perform { try $0.setWaiting(t, on: who, since: since, in: $1) } }

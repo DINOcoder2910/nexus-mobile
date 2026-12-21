@@ -67,6 +67,8 @@ public enum TaskFile {
                 t.tags = strings(c["tags"])
                 // a week or a month instead of a day, kept by the core as an extra key (Sometime.swift)
                 t.sometime = raw["sometime"].flatMap { word($0) }.flatMap { Sometime.read($0) == nil ? nil : $0 }
+                // its other places (an extra key the core keeps): ids as written, never its own
+                t.also = list(raw["also"]).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty && $0 != workstream }
                 t.note = word(c["note"])
                 t.email = word(c["email"])
                 if let s = raw["source"], s.object != nil {

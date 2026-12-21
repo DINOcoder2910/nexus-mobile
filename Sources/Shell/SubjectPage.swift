@@ -206,7 +206,7 @@ struct SubjectPage: View {
 
     /// The subject's next tasks: planned soonest, then due soonest, then the file's order.
     private func next(_ w: Workstream) -> [NexusTask] {
-        let open = store.planning.open.filter { $0.workstream == w.id && !(w.kind == "project" && Projects.isQuestion($0)) }
+        let open = store.planning.open.filter { $0.shows(in: w.id) && !(w.kind == "project" && Projects.isQuestion($0)) }
         func when(_ t: NexusTask) -> String { ([t.plannedDays.min(), t.due].compactMap { $0 }.min()) ?? "9999" }
         return Array(open.sorted { (when($0), $0.order) < (when($1), $1.order) }.prefix(3))
     }
