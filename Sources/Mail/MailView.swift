@@ -39,6 +39,10 @@ struct MailView: View {
     private var shown: [MailBox.Row] { tabbed ? rows.filter { MailBox.inTab($0, tab) } : rows }
     private func unread(in t: String) -> Int { rows.filter { $0.unread && MailBox.inTab($0, t) }.count }
 
+    /// the row whose "Always move mail from …" asks for a label (Mail's rules, nexus mailrules.rs)
+    @State private var ruling: MailBox.Row?
+    @State private var ruleLabel = ""
+
     var body: some View {
         Group {
             if mail.loaded && !mail.status.connected {
@@ -82,6 +86,11 @@ struct MailView: View {
             Button("Cancel", role: .cancel) {}
         } message: { _ in Text("It leaves the Inbox and comes back unread at the top then. The G14 keeps the time.") }
         .safeAreaInset(edge: .bottom) { MailPendingBar { compose = MailCompose(draft: $0) } }
+        .alert("Always move mail from \(ruling?.from ?? "")", isPresented: Binding(get: { ruling != nil }, set: { if !$0 { ruling = nil } })) {
+            TextField("The Gmail label", text: $ruleLabel).accessibilityIdentifier("mail-rule-label")
+            Button("Move them") { if let r = ruling { Task { await alwaysMove(r, label: ruleLabel) } } }.accessibilityIdentifier("mail-rule-ok")
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("Mail from \(ruling?.addr ?? "") gets this label and leaves the Inbox: what is here now, and new mail at every sync on your computers. The laptop's Settings › Mail › Rules lists it.") }
         .alert("Save this search", isPresented: $naming) {
             TextField("Its name in the list", text: $name).accessibilityIdentifier("mail-save-name")
             Button("Save") { saveSearch() }.accessibilityIdentifier("mail-save-ok")
@@ -203,6 +212,12 @@ struct MailView: View {
                             Button { Task { await act(r.id, add: r.starred ? [] : ["STARRED"], remove: r.starred ? ["STARRED"] : []) } } label: {
                                 Label(r.starred ? "Unstar" : "Star", systemImage: r.starred ? "star.slash" : "star")
                             }.tint(Theme.key)
+                        }
+                    }
+                    .contextMenu {
+                        if view == "inbox" && searched.isEmpty && r.draft == nil && !r.addr.isEmpty {
+                            Button { ruleLabel = r.from; ruling = r } label: { Label("Always move mail from \(r.from)…", systemImage: "archivebox") }
+                                .accessibilityIdentifier("mail-row-rule")
                         }
                     }
                     .accessibilityIdentifier("mail-row-\(r.id)")
@@ -350,6 +365,42 @@ struct MailView: View {
             await mail.refresh()
             await load(quiet: true)
         } catch { listError = (error as? MailError)?.words ?? error.localizedDescription }
+    }
+
+    /// "Always move mail from …": a rule in `mail/rules.yaml` (the laptop's file), run at once on the Inbox by the G14; Undo puts
+    /// the mail back and takes the rule away (one already there stays)
+    private func alwaysMove(_ r: MailBox.Row, label: String) async {
+        let label = label.trimmingCharacters(in: .whitespaces), addr = r.addr.lowercased()
+        guard !label.isEmpty else { return }
+        guard store.snapshot.isDataFolder, store.snapshot.readOnlyReason == nil else { listError = "Your data folder can't be written here, so the rule wasn't saved."; return }
+        let url = store.folder.appendingPathComponent(MailRules.file)
+        let before = MailRules.parse(try? FolderAccess.read(url))
+        let rule = MailRules.Rule(from: addr, label: label, skipInbox: true)
+        let had = before.contains { $0.key == rule.key }
+        do {
+            try FolderAccess.write(url, MailRules.serialize(MailRules.saving(before, rule)))
+            store.didWrite(touched: [MailRules.file])
+        } catch { listError = "Couldn't save the rule: \(error.localizedDescription)"; return }
+        let ran = try? await mail.call("mailRulesRun", [("from", .string(addr))])
+        let gone = Set((ran?["items"]?.array ?? []).compactMap { $0["id"]?.string })
+        withAnimation(Kit.spring) { rows.removeAll { gone.contains($0.id) } }
+        if let o = open, gone.contains(o) { open = nil }
+        let n = gone.count, batch = ran?["batch"] ?? .null
+        let words = ran == nil ? "Rule saved: your computers move mail from \(r.from) to \(label) at their next sync"
+            : n > 0 ? "Moved \(n) to \(label). Later mail from \(r.from) goes there too." : "Rule saved: mail from \(r.from) goes to \(label)"
+        store.toast = .init(message: words, action: .init(label: "Undo", testId: "mail-rule-undo") {
+            Task { @MainActor in
+                if n > 0 { _ = try? await mail.call("mailRulesUndo", [("batch", batch)]) }
+                if !had {
+                    let now = MailRules.parse(try? FolderAccess.read(url))
+                    try? FolderAccess.write(url, MailRules.serialize(MailRules.removing(now, key: rule.key)))
+                    store.didWrite(touched: [MailRules.file])
+                }
+                await load(quiet: true)
+            }
+        })
+        await mail.refresh()
+        await load(quiet: true)
     }
 
     private func act(_ id: String, add: [String], remove: [String]) async {

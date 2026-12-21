@@ -130,6 +130,20 @@ final class MailBoxTests: XCTestCase {
         XCTAssertTrue(n[1].isMail)
     }
 
+    func testMailRulesReadTheLaptopsFile() {
+        // the laptop's file (nexus mailrules.rs rules_text) reads back the same; a rule that does nothing is left out
+        let laptop = "# Mail › rules\n- from: \"notifications@github.com\"\n  label: \"GitHub\"\n  skip_inbox: true\n- from: \"@news.example\"\n  subject: \"weekly\"\n  mark_read: true\n- from: \"idle@x.com\"\n"
+        let l = MailRules.parse(laptop)
+        XCTAssertEqual(l, [.init(from: "notifications@github.com", label: "GitHub", skipInbox: true), .init(from: "@news.example", subject: "weekly", read: true)])
+        XCTAssertEqual(MailRules.parse(MailRules.serialize(l)), l)
+        XCTAssertTrue(MailRules.serialize([]).contains("[]"))
+        // the same sender again changes the rule, never doubles it
+        let again = MailRules.saving(l, .init(from: "Notifications@GitHub.com", label: "Code", skipInbox: true))
+        XCTAssertEqual(again.count, 2)
+        XCTAssertEqual(again[0].label, "Code")
+        XCTAssertEqual(MailRules.removing(again, key: "notifications@github.com|").map(\.from), ["@news.example"])
+    }
+
     func testSavedSearchesAndFilters() {
         // the laptop's file (nexus mail.rs searches_text) reads back the same
         let laptop = "# Mail › saved searches.\n# name: ...\n- name: \"Class files\"\n  q: \"has:attachment\"\n- name: \"Lopez\"\n  q: \"from:lopez@school.org \\\"lab\\\"\"\n"

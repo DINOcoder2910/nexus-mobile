@@ -453,6 +453,34 @@ class MailTests: XCTestCase {
     }
 
     /// File as a sheet (FileAsSheet.swift): the class mail's PDF, long-pressed, goes to a class's Upload a sheet with the file in it
+    /// Mail's rules (Dec 21 2026, nexus mailrules.rs): a row's menu makes "always move mail from …", the mail leaves the Inbox under
+    /// the label at once, and Undo puts it back
+    func testMailRule() {
+        launch()
+        openMail()
+        let row = element("mail-row-t2")
+        XCTAssertTrue(row.waitForExistence(timeout: 20), "the newsletter isn't in the Inbox")
+        row.press(forDuration: 1.2)
+        let rule = app.buttons["Always move mail from Study Weekly…"].firstMatch
+        XCTAssertTrue(rule.waitForExistence(timeout: 5), "the row's menu has no Always move mail from")
+        rule.tap()
+        let field = app.alerts.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "no label box")
+        XCTAssertEqual(field.value as? String, "Study Weekly", "the label isn't named after the sender")
+        sleep(1)
+        shot("mail-rule-ask")
+        app.alerts.buttons["Move them"].firstMatch.tap()
+        var waits = 0
+        while row.exists && waits < 20 { usleep(500_000); waits += 1 }
+        XCTAssertFalse(row.exists, "the newsletter is still in the Inbox")
+        XCTAssertTrue(element("mail-row-t3").exists, "the class mail left too")
+        let undo = element("mail-rule-undo")
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo")
+        shot("mail-rule-moved")
+        undo.tap()
+        XCTAssertTrue(row.waitForExistence(timeout: 15), "Undo didn't put it back")
+    }
+
     func testFileAsSheet() throws {
         try XCTSkipIf(phone, "the iPad's reader shows the attachment beside the list")
         launch()
