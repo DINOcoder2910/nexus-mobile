@@ -402,6 +402,11 @@ enum TestHooks {
             "---\nid: m1\nfrom: Paper sorter\nto: Nexus\nby: Paper sorter Claude\nat: \(store.today)T09:00:00Z\n---\n\nCan Nexus show each sorted paper's unit on the bank card? The sorter already writes it.\n")
         try? FolderAccess.write(root.appendingPathComponent(p + "/\(Days.add(store.today, -2)) Sync bench.md"),
             "*notebook · you*\n\n## Goal\nTime a sync of 20 edits.\n\n## What we did\nRan the bench on the iPad and the laptop.\n\nTeam: Murtaza · Hours: 1 · Area: Testing\n")
+        // a course with a goal keeps a log as a project does (Dec 21: his Coursera courses moved from Projects to Courses)
+        let c = "classes/plc-course"
+        try? FolderAccess.write(root.appendingPathComponent(c + "/workstream.yaml"),
+            "id: plc-course\nname: PLC course\ncolor: slate\nstatus: active\nstage: idea\ngoal: A PLC course on Coursera, done by February\n")
+        try? FolderAccess.write(root.appendingPathComponent(c + "/\(store.today) Week 1.md"), "*progress · Courses Claude*\n\nLadder logic basics.\n")
         store.reload()
         let title = "Show the log on the iPhone too?"
         if !store.snapshot.tasks.values.contains(where: { $0.title == title && !$0.done }), let id = store.add(title: title, workstream: "nexus"), let t = store.task(id) {

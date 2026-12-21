@@ -523,7 +523,7 @@ struct GoAnywhereSheet: View {
         out.append(cmd("app.search", "Search tasks", "magnifyingglass"))
         if store.toast?.change != nil { out.append(cmd("app.undo", "Undo the last change", "arrow.uturn.backward", sub: store.toast?.message)) }
         if !TimeTracker.shared.running.isEmpty { out.append(cmd("app.stopTimer", "Stop the timer", "stop.circle")) }
-        out.append(Item(id: "c:goals", title: "Weekly goals", sub: "time a week for each class, in Time", icon: "target", act: .screen(.time)))
+        out.append(Item(id: "c:goals", title: "Weekly goals", sub: "time a week for each course, in Time", icon: "target", act: .screen(.time)))
         out.append(cmd("app.editSidebar", "Edit sidebar", "slider.horizontal.3", sub: "what shows, in what order, pins"))
         if !Device.isPhone { out.append(cmd("app.sidebar", "Show or hide the sidebar", "sidebar.left")) }
         out.append(cmd("app.reload", "Read the data folder again", "arrow.clockwise"))
@@ -566,7 +566,7 @@ struct GoAnywhereSheet: View {
         if s.isDataFolder { place("money", "Money", "indianrupeesign.circle", .money, sub: "what to do now, every money stream") }
         if s.isDataFolder { place("library", "Research library", "bookmark", .library, sub: "papers and sources for an IA, the EE or a paper, cited in APA, MLA or BibTeX") }
         place("youtube", "YouTube", "play.rectangle", .youtube)
-        place("browser", "Browser", "globe", .browser, sub: "class spaces, bookmarks, Read later")
+        place("browser", "Browser", "globe", .browser, sub: "course spaces, bookmarks, Read later")
         place("search-boards", "Search boards", "magnifyingglass", .boardSearch, key: "app.notebooks", sub: "handwriting, typed words, PDFs")
         place("files", "Files", "folder", .files(""), sub: "the data folder")
         place("settings", "Settings", "gearshape", .settings, key: "app.settings")

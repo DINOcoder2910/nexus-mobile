@@ -290,7 +290,7 @@ struct TaskPickSheet: View {
                 .sorted { $0.name < $1.name }
             List {
                 if !subs.isEmpty {
-                    Section("A class or project") {
+                    Section("A course or project") {
                         ForEach(subs, id: \.id) { w in
                             Button { picked(TimeTracker.study + w.id); dismiss() } label: {
                                 HStack(spacing: 10) {

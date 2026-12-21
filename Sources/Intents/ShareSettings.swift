@@ -58,7 +58,7 @@ struct ShareHowTo: View {
                 Label("Nexus opens on what you shared and asks where it goes.", systemImage: "square.and.arrow.down")
                 Label("Capture: the Capture box with the photo or link; add a note and Claude sorts it.", systemImage: "plus.bubble")
                 Label("A notebook: a PDF or a photo becomes a board in the notebook you pick.", systemImage: "rectangle.on.rectangle")
-                Label("A place: files go in a class's or project's Files, a link becomes one of its tasks; or Drop sends it to your other devices.", systemImage: "folder")
+                Label("A place: files go in a course's or project's Files, a link becomes one of its tasks; or Drop sends it to your other devices.", systemImage: "folder")
                 Label("Save to Nexus instead saves without asking: boards in \(Shared.defaultNotebook), links as tasks in the Inbox.", systemImage: "tray")
             }
             .font(.nx(.callout))

@@ -89,7 +89,7 @@ enum ShareSounds {
 /// with the photo or link and his note; Claude sorts it), a notebook, or a place (a class's or project's files, or Drop).
 struct ShareToNexusIntent: AppIntent {
     static let title: LocalizedStringResource = "Share to Nexus"
-    static let description = IntentDescription("Opens Nexus on what you share: send it to Capture with a note for Claude, add it to a notebook, or put it in a class, a project or Drop.")
+    static let description = IntentDescription("Opens Nexus on what you share: send it to Capture with a note for Claude, add it to a notebook, or put it in a course, a project or Drop.")
     static let openAppWhenRun = true
 
     @Parameter(title: "Items")

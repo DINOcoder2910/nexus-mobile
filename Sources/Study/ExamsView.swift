@@ -78,7 +78,7 @@ struct ExamsView: View {
                 }
             }
             if loaded && subjects.isEmpty {
-                Section { Text("Your class subjects show here.").foregroundStyle(.secondary) }
+                Section { Text("Your courses show here.").foregroundStyle(.secondary) }
             }
         }
         .listStyle(.insetGrouped)
