@@ -79,6 +79,56 @@ public enum Workshop {
         public var group: String
     }
 
+    /// A part he asked to have made differently: Claude makes it, he sees it before and after and keeps it or not. Nothing of it counts
+    /// (its files, its size) until he keeps it.
+    public struct Change: Identifiable, Equatable, Sendable {
+        public enum State: String, Sendable { case asked, made, kept, dropped }
+        public var id: String
+        /// the part's id and its name
+        public var part: String
+        public var name: String
+        /// his words, and what Claude says it changed
+        public var ask: String
+        public var did: String
+        public var state: State
+        /// the part's shape on each side, files in the data folder
+        public var before: String?
+        public var after: String?
+        /// the new print and CAD files
+        public var files: [File]
+        public var was: Look
+        public var set: Look
+
+        public struct Look: Equatable, Sendable {
+            public var size = ""
+            public var grams: Double?
+            public var material = ""
+            public var settings = ""
+        }
+
+        /// what is different: its name, how it was, how it is. A size measured on the shapes themselves goes before the lists'
+        public func facts(measuredBefore: String? = nil, measuredAfter: String? = nil) -> [Fact] {
+            var out: [Fact] = []
+            func add(_ k: String, _ a: String, _ b: String) { if !b.isEmpty && a != b { out.append(Fact(name: k, was: a.isEmpty ? "not known" : a, now: b)) } }
+            add("Size", measuredBefore ?? was.size, measuredAfter ?? set.size)
+            add("Weight", was.grams.map { "\(Workshop.figure($0)) g" } ?? "", set.grams.map { "\(Workshop.figure($0)) g" } ?? "")
+            add("Filament", was.material, set.material)
+            add("Settings", was.settings, set.settings)
+            return out
+        }
+        public struct Fact: Identifiable, Equatable, Sendable {
+            public var name: String
+            public var was: String
+            public var now: String
+            public var id: String { name }
+        }
+
+        /// what a Claude chat needs to know to make it (the laptop's words, workshop/Changes.tsx)
+        public func brief(build: String) -> String {
+            "On my Nexus Workshop build “\(build)”, make the change \(id) to the part “\(name)” (\(part)). What I want: \(ask)\n\nRead the build with Nexus’s workshop tool, get the part’s files as they are now from build_files (change: \(id)), change the part, and check its sizes and that it still fits the parts around it. Then send before.stl, after.stl and the new print file back with build_files, and say what you changed with change_build. Don’t print anything."
+        }
+    }
+
     public struct Sum: Equatable, Sendable {
         public var parts = 0
         public var ready = 0
@@ -114,6 +164,8 @@ public enum Workshop {
         public var coverAt: Double
         public var lastLog: String?
         public var sum: Sum
+        /// changed parts that wait for him to look
+        public var made = 0
     }
 
     public struct Front: Equatable, Sendable {
@@ -142,6 +194,8 @@ public enum Workshop {
         public var sum: Sum
         public var parts: [Part]
         public var steps: [Step]
+        /// newest first
+        public var changes: [Change] = []
         /// files no part is named after
         public var loose: [File]
 
@@ -154,6 +208,10 @@ public enum Workshop {
         public func nodes(of step: Step) -> Set<String> { Set(step.parts.flatMap { part($0)?.nodes ?? [$0] }) }
         /// what a step waits for: its parts that aren't ready
         public func waits(_ step: Step) -> [Part] { step.done != nil ? [] : step.parts.compactMap { part($0) }.filter { $0.status != .ready } }
+        /// the changes still open: asked for, or waiting for him to look
+        public var open: [Change] { changes.filter { $0.state == .asked || $0.state == .made } }
+        /// a part's newest change that wasn't turned down
+        public func change(of part: String) -> Change? { changes.first { $0.part == part && $0.state != .dropped } }
         /// the step to do now
         public var next: Step? { steps.first { $0.done == nil } }
     }
@@ -192,14 +250,15 @@ public enum Workshop {
         Front(builds: (v["builds"]?.array ?? []).compactMap { b in
             guard let id = b["id"]?.string else { return nil }
             return Card(id: id, name: str(b, "name"), parked: b["parked"]?.bool ?? false, stage: str(b, "stage"), goal: str(b, "goal"), next: str(b, "next"),
-                        cover: b["cover"]?.string, coverAt: b["coverAt"]?.number ?? 0, lastLog: b["lastLog"]?.string, sum: sum(b["sum"]))
+                        cover: b["cover"]?.string, coverAt: b["coverAt"]?.number ?? 0, lastLog: b["lastLog"]?.string, sum: sum(b["sum"]), made: Int(b["made"]?.number ?? 0))
         }, projects: (v["projects"]?.array ?? []).compactMap { p in p["id"]?.string.map { Front.Named(id: $0, name: str(p, "name")) } })
     }
 
     public static func build(_ v: JSONValue) -> Build? {
         guard let id = v["id"]?.string, let folder = v["folder"]?.string else { return nil }
         return Build(id: id, name: str(v, "name"), folder: folder, model: v["model"]?.string, models: files(v["models"]), live: v["about"]?["live"]?.string,
-                     sum: sum(v["sum"]), parts: (v["parts"]?.array ?? []).compactMap(part), steps: (v["steps"]?.array ?? []).compactMap(step), loose: files(v["loose"]))
+                     sum: sum(v["sum"]), parts: (v["parts"]?.array ?? []).compactMap(part), steps: (v["steps"]?.array ?? []).compactMap(step),
+                     changes: (v["changes"]?.array ?? []).compactMap(change), loose: files(v["loose"]))
     }
 
     private static func str(_ v: JSONValue, _ k: String) -> String { v[k]?.string ?? "" }
@@ -217,6 +276,15 @@ public enum Workshop {
                     status: Status(rawValue: str(v, "status")) ?? .missing, nodes: (v["nodes"]?.array ?? []).compactMap(\.string), files: files(v["files"]),
                     material: str(v, "material"), settings: str(v, "settings"), size: str(v, "size"), cost: v["cost"]?.number, link: str(v, "link"),
                     note: str(v, "note"), failed: failed)
+    }
+    private static func change(_ v: JSONValue) -> Change? {
+        guard let id = v["id"]?.string else { return nil }
+        func look(_ x: JSONValue?) -> Change.Look {
+            guard let x else { return Change.Look() }
+            return Change.Look(size: str(x, "size"), grams: x["grams"]?.number, material: str(x, "material"), settings: str(x, "settings"))
+        }
+        return Change(id: id, part: str(v, "part"), name: str(v, "name"), ask: str(v, "ask"), did: str(v, "did"), state: Change.State(rawValue: str(v, "state")) ?? .asked,
+                      before: v["before"]?.string, after: v["after"]?.string, files: files(v["files"]), was: look(v["was"]), set: look(v["set"]))
     }
     private static func step(_ v: JSONValue) -> Step? {
         guard let id = v["id"]?.string else { return nil }

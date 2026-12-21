@@ -79,6 +79,19 @@ public struct Model3D: Sendable {
         return model
     }
 
+    /// what the names of the second shape's parts start with (`over`)
+    public static let over = "over:"
+    /// this shape with another in the same place, its parts named `over:…`: a part before and after a change (the Workshop)
+    public func over(_ old: Model3D) -> Model3D {
+        var all = parts
+        for p in old.parts {
+            guard var q = Part(name: Model3D.over + p.name, points: p.points, color: p.color) else { continue }
+            q.normals = p.normals
+            all.append(q)
+        }
+        return Model3D(parts: all, turned: turned)
+    }
+
     /// the corners of all of it
     public var low: [Float] { (0..<3).map { k in parts.map { $0.low[k] }.min() ?? 0 } }
     public var high: [Float] { (0..<3).map { k in parts.map { $0.high[k] }.max() ?? 0 } }

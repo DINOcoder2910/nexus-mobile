@@ -64,8 +64,16 @@ public enum ModelSample {
     """.utf8)
 
     /// 380 mm long: over the bed even corner to corner
-    public static var beam: Data {
-        let points = box([0, 0, 0], [380, 20, 20])
+    public static var beam: Data { stl(box([0, 0, 0], [380, 20, 20])) }
+
+    /// the crank arm by itself, as it was and made stronger (the Workshop's before and after)
+    public static func arm(stronger: Bool) -> Data {
+        let hub = drum(x: 0, z: 0, radius: 12, from: 0, to: 10, sides: 32)
+        let bar = stronger ? box([-7, 0, 6], [7, 10, 40]) : box([-4, 0, 6], [4, 6, 40])
+        return stl(hub + bar)
+    }
+
+    private static func stl(_ points: [Float]) -> Data {
         var out = Data(count: 80)
         append(UInt32(points.count / 9), to: &out)
         var i = 0

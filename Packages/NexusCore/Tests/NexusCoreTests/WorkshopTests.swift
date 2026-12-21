@@ -14,6 +14,9 @@ final class WorkshopTests: XCTestCase {
        "files": [{"path": "p/Wheel_v2.stl", "name": "Wheel_v2.stl", "kind": "print"}, {"path": "p/Wheel.stl", "name": "Wheel.stl", "kind": "print"}], "prints": [{"name": "Wheel", "end": "2026-12-20T18:00", "result": "failed"}]},
       {"id": "bearing", "name": "Bearing 608", "group": "Drive", "how": "buy", "qty": 2, "ready": 0, "status": "ordered", "nodes": ["bearing"], "files": [], "cost": 45, "prints": []},
       {"id": "pin_long", "how": "make", "qty": 1, "ready": 0, "status": "missing", "nodes": ["pin_long"], "files": [], "prints": []}],
+     "changes": [{"id": "c2", "part": "Wheel", "name": "Wheel", "ask": "Two more spokes", "state": "asked", "before": "p/Wheel_v2.stl", "after": null, "files": [], "was": {"material": "PETG"}},
+      {"id": "c1", "part": "Base", "name": "Base", "ask": "2 mm thicker", "did": "8 mm instead of 6.", "state": "made", "before": "p/changes/c1/before.stl", "after": "p/changes/c1/after.stl",
+       "files": [{"path": "p/changes/c1/Base.3mf", "name": "Base.3mf", "kind": "print"}], "was": {"size": "80 x 60 x 6", "material": "PETG"}, "set": {"size": "80 x 60 x 8", "grams": 41}}],
      "steps": [{"id": "s1", "title": "Press the bearings in", "group": "Frame", "parts": ["Base", "bearing"], "done": "2026-12-20"},
       {"id": "s2", "title": "Slide the wheel on", "group": "Drive", "parts": ["Base", "Wheel"]}, {"id": "s3", "title": "Turn it", "group": "Frame"}]}
     """
@@ -33,6 +36,23 @@ final class WorkshopTests: XCTestCase {
         XCTAssertEqual(wheel.count, "0/2")
         XCTAssertEqual(wheel.line, "Printed, PETG")
         XCTAssertNil(Workshop.build(.null))
+    }
+
+    func testAChangedPartBeforeAndAfter() throws {
+        let b = try build()
+        XCTAssertEqual(b.open.map(\.id), ["c2", "c1"])
+        XCTAssertEqual(b.change(of: "Base")?.state, .made)
+        XCTAssertNil(b.change(of: "bearing"))
+        let c = b.changes[1]
+        XCTAssertEqual(c.facts().map(\.name), ["Size", "Weight"], "the filament is the same")
+        XCTAssertEqual(c.facts()[1].was, "not known")
+        XCTAssertEqual(c.facts(measuredBefore: "80 x 60 x 6", measuredAfter: "80 x 60 x 8.2")[0].now, "80 x 60 x 8.2", "measured before listed")
+        XCTAssertTrue(b.changes[0].brief(build: b.name).contains("make the change c2 to the part “Wheel” (Wheel). What I want: Two more spokes"))
+        let one = Model3D.Part(name: "Base", points: [0, 0, 0, 10, 0, 0, 0, 10, 0], color: nil)
+        let two = Model3D.Part(name: "Base", points: [0, 0, 0, 10, 0, 0, 0, 12, 0], color: nil)
+        let m = Model3D(parts: [try XCTUnwrap(two)], turned: false).over(Model3D(parts: [try XCTUnwrap(one)], turned: false))
+        XCTAssertEqual(m.parts.map(\.name), ["Base", "over:Base"])
+        XCTAssertEqual(m.high[1], 12)
     }
 
     func testStepsKnowTheirPartsAndWhatTheyWaitFor() throws {

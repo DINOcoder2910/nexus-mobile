@@ -113,6 +113,36 @@ class WorkshopTests: XCTestCase {
         shot("front")
     }
 
+    /// a part he asked to have changed: Claude's version beside the old one, kept with Undo; and a new one asked for
+    func testAChangedPartBeforeAndAfter() {
+        openWorkshop()
+        XCTAssertTrue(card().waitForExistence(timeout: 10), "the build's card")
+        XCTAssertTrue(card().label.contains("A changed part to look at"), "the front says one waits: \(card().label)")
+        card().tap()
+        XCTAssertTrue(el("model-stage").waitForExistence(timeout: 30), "the 3D model")
+        press("change-row-c1", "the change in the list")
+        XCTAssertTrue(el("change-keep").waitForExistence(timeout: 10), "Keep it")
+        XCTAssertTrue(app.buttons["Both"].firstMatch.waitForExistence(timeout: 20), "the two shapes")
+        sleep(1)
+        shot("change-both")
+        app.buttons["Before"].firstMatch.tap()
+        sleep(1)
+        shot("change-before")
+        press("change-keep", "Keep it")
+        XCTAssertTrue(el("toast-undo-action").waitForExistence(timeout: 15), "kept, with Undo")
+        XCTAssertFalse(el("change-row-c1").exists, "it no longer waits")
+        press("part-row-Crank", "the crank arm's row")
+        XCTAssertTrue(app.buttons["part-change"].firstMatch.waitForExistence(timeout: 5), "its before and after stay on the part")
+        press("part-ask", "Change it")
+        let words = app.descendants(matching: .any)["change-words"].firstMatch
+        XCTAssertTrue(words.waitForExistence(timeout: 5), "a box for what should change")
+        words.tap()
+        words.typeText("Round the end")
+        shot("change-ask")
+        press("change-save", "Ask for it")
+        XCTAssertTrue(el("change-row-c2").waitForExistence(timeout: 15), "it is on the list")
+    }
+
     /// the model taken apart, moved by its joint, and a part tapped off the list added to it
     func testTheModelMovesAndAPartIsAdded() {
         openWorkshop()

@@ -35,6 +35,8 @@ struct BuildPage: View {
     @State private var recentre = 0
     @State private var form: PartForm.Subject?
     @State private var opened: ModelOpen?
+    /// a change open over the page, or a part he is saying one for
+    @State private var change: ChangeSheet.Subject?
 
     var body: some View {
         Group {
@@ -53,7 +55,8 @@ struct BuildPage: View {
         .toolbar { bar }
         .task(id: store.snapshot.loadedAt) { await load() }
         .task(id: modelKey) { await loadModel() }
-        .sheet(item: $form) { f in PartForm(subject: f, build: build) { args in change("workshopPart", args) } }
+        .sheet(item: $form) { f in PartForm(subject: f, build: build) { args in send("workshopPart", args) } }
+        .sheet(item: $change) { s in ChangeSheet(subject: s, build: build) { args in await answer(args) } }
         .modelPage($opened)
     }
 
@@ -127,11 +130,11 @@ struct BuildPage: View {
                 .padding(.vertical, 10)
             switch tab {
             case .parts:
-                BuildParts(build: b, picked: picked, unlisted: unlisted(b).count, pick: pickRow, have: toggleHave, edit: { form = .part($0) }, queue: queue, addFromModel: { addFromModel(b) })
+                BuildParts(build: b, picked: picked, unlisted: unlisted(b).count, pick: pickRow, have: toggleHave, edit: { form = .part($0) }, queue: queue, addFromModel: { addFromModel(b) }, openChange: { change = .look($0) })
             case .prints:
                 BuildPrints(build: b, picked: picked, pick: pickRow, queue: queue, open: { f in show(file: f) }, addFiles: { addFiles(b) })
             case .steps:
-                BuildSteps(build: b, open: $step, today: store.today) { args in change("workshopStep", args) }
+                BuildSteps(build: b, open: $step, today: store.today) { args in send("workshopStep", args) }
             case .log:
                 BuildLog(build: b)
             }
@@ -288,7 +291,9 @@ struct BuildPage: View {
             openFile: { f in show(file: f) },
             add: { if let piece { addPiece(piece, b) } },
             addToStep: { if let p, let using { use(p, in: using) } },
-            ask: { ask(b, p) })
+            ask: { if let p, p.how != .buy { change = .ask(p) } else { ask(b, p) } },
+            changed: p.flatMap { b.change(of: $0.id) },
+            openChange: { change = .look($0) })
     }
 
     private func pickRow(_ p: Workshop.Part) {
@@ -307,7 +312,7 @@ struct BuildPage: View {
     private func use(_ p: Workshop.Part, in s: Workshop.Step) {
         let parts: [JSONValue] = (s.parts + [p.id]).map { JSONValue.string($0) }
         let row: [(String, JSONValue)] = [("id", .string(s.id)), ("parts", .array(parts))]
-        change("workshopStep", [("step", .object(row))])
+        send("workshopStep", [("step", .object(row))])
         clearPick()
     }
     private func clearPick() { withAnimation(Kit.snap) { picked = nil; piece = nil; solo = false } }
@@ -322,13 +327,20 @@ struct BuildPage: View {
 
     private var file: String { (build?.folder ?? "") + "/build/build.yaml" }
 
-    private func change(_ cmd: String, _ args: [(String, JSONValue)]) {
+    /// what he says about a change: asked for, kept, turned down, taken back
+    private func answer(_ args: [(String, JSONValue)]) async -> Bool {
+        let done = await store.changeBuild("workshopChange", [("id", .string(id))] + args, file: file)
+        if done { clearPick() }
+        return done
+    }
+
+    private func send(_ cmd: String, _ args: [(String, JSONValue)]) {
         Task { await store.changeBuild(cmd, [("id", .string(id))] + args, file: file) }
     }
 
     private func changePart(_ part: String, _ set: [(String, JSONValue)]) {
         let row: [(String, JSONValue)] = [("id", .string(part))] + set
-        change("workshopPart", [("part", .object(row))])
+        send("workshopPart", [("part", .object(row))])
     }
 
     private func toggleHave(_ p: Workshop.Part) { changePart(p.id, [("have", .number(p.ready >= p.qty ? 0 : p.qty))]) }
@@ -350,12 +362,12 @@ struct BuildPage: View {
             let row: [(String, JSONValue)] = [("id", .string(p.name)), ("node", .string(p.name)), ("name", .string(b.name(node: p.name))), ("how", .string("make")), ("size", .string(size))]
             return .object(row)
         }
-        change("workshopPart", [("parts", .array(rows))])
+        send("workshopPart", [("parts", .array(rows))])
     }
 
     private func show(_ m: Workshop.File, _ b: Workshop.Build) {
         let rel = String(m.path.dropFirst((b.folder + "/build/").count))
-        change("workshopSet", [("set", .object([("model", .string(rel))]))])
+        send("workshopSet", [("set", .object([("model", .string(rel))]))])
     }
 
     private func show(file f: Workshop.File) {

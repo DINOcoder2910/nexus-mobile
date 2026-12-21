@@ -79,6 +79,7 @@ struct WorkshopView: View {
     private func card(_ b: Workshop.Card) -> some View {
         let s = b.sum
         var facts: [String] = [s.stand]
+        if b.made > 0 { facts.append(b.made == 1 ? "A changed part to look at" : "\(b.made) changed parts to look at") }
         if s.left > 0 { facts.append("\(Workshop.money(s.left, s.currency)) to buy") }
         if s.steps > 0 { facts.append("\(s.stepsDone) of \(Workshop.plural(s.steps, "step"))") }
         let last = b.lastLog.map { "Last logged \(Days.relative($0, today: store.today))" } ?? "Nothing logged yet"

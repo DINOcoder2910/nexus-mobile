@@ -52,6 +52,7 @@ struct BuildParts: View {
     let edit: (Workshop.Part) -> Void
     let queue: (Workshop.Part) -> Void
     let addFromModel: () -> Void
+    let openChange: (Workshop.Change) -> Void
     @State private var find = ""
     @State private var filter = Workshop.Filter.all
 
@@ -83,6 +84,9 @@ struct BuildParts: View {
                 .padding(.horizontal, 16)
                 .padding(.bottom, 6)
                 .bareRow()
+                if !build.open.isEmpty {
+                    Section { ForEach(build.open) { c in changeRow(c) } } header: { GroupHead(title: "Changes", note: "") }
+                }
                 if groups.isEmpty { Text("No part matches.").font(.nx(.callout)).foregroundStyle(Kit.muted) }
                 ForEach(groups) { g in
                     Section { ForEach(g.rows) { p in row(p) } } header: { GroupHead(title: g.title, note: g.note) }
@@ -101,6 +105,22 @@ struct BuildParts: View {
             // a part tapped in the model comes into view in the list
             .onChange(of: picked) { _, id in if let id { withAnimation(Kit.spring) { to.scrollTo(id, anchor: .center) } } }
         }
+    }
+
+    private func changeRow(_ c: Workshop.Change) -> some View {
+        Button { openChange(c) } label: {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(c.name).font(.nx(.callout)).foregroundStyle(Kit.ink)
+                    Text(c.ask).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(1)
+                }
+                Spacer(minLength: 8)
+                Text(c.state == .made ? "Ready to look at" : "Asked").font(.nx(.footnote, .medium)).foregroundStyle(c.state == .made ? Theme.accent : Kit.muted)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("change-row-\(c.id)")
     }
 
     private var sums: some View {

@@ -23,6 +23,8 @@ struct PartCard: View {
     let add: () -> Void
     let addToStep: () -> Void
     let ask: () -> Void
+    var changed: Workshop.Change?
+    var openChange: (Workshop.Change) -> Void = { _ in }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -78,6 +80,14 @@ struct PartCard: View {
                     Text(f.kind == "print" ? "Print file" : "CAD file").font(.nx(.footnote)).foregroundStyle(Kit.muted).frame(width: 72, alignment: .leading)
                     Button(f.name) { openFile(f) }.buttonStyle(.plain).font(.nx(.footnote, .medium)).foregroundStyle(Theme.accent).lineLimit(1).truncationMode(.middle)
                         .accessibilityIdentifier("part-file")
+                }
+            }
+            if let c = changed {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text("Change").font(.nx(.footnote)).foregroundStyle(Kit.muted).frame(width: 72, alignment: .leading)
+                    Button(c.state == .made ? "Ready to look at" : c.state == .kept ? "See before and after" : "Asked") { openChange(c) }
+                        .buttonStyle(.plain).font(.nx(.footnote, .medium)).foregroundStyle(Theme.accent)
+                        .accessibilityIdentifier("part-change")
                 }
             }
         }

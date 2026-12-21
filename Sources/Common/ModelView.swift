@@ -16,6 +16,8 @@ struct ModelView: UIViewRepresentable {
     var hidden: Set<String> = []
     /// only these solid, the rest a ghost (a build step's parts)
     var focus: Set<String>?
+    /// how solid a ghost is, 0 to 1
+    var faint: Double = 0.08
     /// a colour per part instead of its own (what is ready, what is missing)
     var tints: [String: UIColor] = [:]
     var joints: [ModelJoint] = []
@@ -46,7 +48,7 @@ struct ModelView: UIViewRepresentable {
         let s = context.coordinator
         s.onSelect = onSelect
         s.pose(explode: explode, joints: joints, values: values)
-        s.paint(selected: selected, hidden: hidden, focus: focus, tints: tints)
+        s.paint(selected: selected, hidden: hidden, focus: focus, tints: tints, faint: faint)
         s.slice(cut)
         if s.centred != recentre { s.centred = recentre; s.aim() }
     }
@@ -144,7 +146,7 @@ struct ModelView: UIViewRepresentable {
             }
         }
 
-        func paint(selected: Set<String>, hidden: Set<String>, focus: Set<String>?, tints: [String: UIColor]) {
+        func paint(selected: Set<String>, hidden: Set<String>, focus: Set<String>?, tints: [String: UIColor], faint: Double = 0.08) {
             guard let model else { return }
             for p in model.parts {
                 guard let n = nodes[p.name], let mat = n.geometry?.firstMaterial else { continue }
@@ -157,7 +159,9 @@ struct ModelView: UIViewRepresentable {
                 mat.emission.contents = on ? Kit.ui.accent.withAlphaComponent(0.25) : UIColor.black
                 let faded = focus.map { !$0.contains(p.name) } ?? false
                 let ghost = faded && !on
-                n.opacity = ghost ? 0.08 : 1
+                n.opacity = ghost ? CGFloat(faint) : 1
+                // seen through: what is behind it is drawn too
+                mat.writesToDepthBuffer = !ghost
             }
         }
 

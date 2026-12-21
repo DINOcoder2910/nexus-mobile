@@ -704,7 +704,14 @@ enum TestHooks {
         - {"id": "s2", "title": "Slide the wheel onto its axle", "text": "The flat side faces out. It should spin freely before you go on.", "group": "Drive", "parts": ["Wheel"]}
         - {"id": "s3", "title": "Fit the crank arm and its knob", "group": "Drive", "parts": ["Crank", "Knob"]}
         - {"id": "s4", "title": "Turn it ten times and listen for rubbing", "group": "Drive"}
+        changes:
+        - {"id": "c1", "part": "Crank", "ask": "Make it stiffer, it bends when I turn it", "at": "2026-12-01T10:00", "did": "The arm is 14 mm wide instead of 8 and 10 mm thick instead of 6. The hub is the same.", "set": {"grams": 19}}
         """
+        let change = dir.appendingPathComponent("changes/c1", isDirectory: true)
+        try? FileManager.default.createDirectory(at: change, withIntermediateDirectories: true)
+        try? ModelSample.arm(stronger: false).write(to: change.appendingPathComponent("before.stl"))
+        try? ModelSample.arm(stronger: true).write(to: change.appendingPathComponent("after.stl"))
+        try? ModelSample.arm(stronger: true).write(to: change.appendingPathComponent("Crank.stl"))
         try? (yaml + "\n").write(to: dir.appendingPathComponent("build.yaml"), atomically: true, encoding: .utf8)
         b.changed(nil)
         store.reload()
