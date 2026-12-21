@@ -10,13 +10,13 @@ public struct Planning {
 
     public init(_ s: Snapshot, today: String = Days.today(), dayStart: Int = Days.dayStartHour) { self.s = s; self.today = today; self.dayStart = dayStart }
 
-    /// Every task that counts (not done, not Someday, not in a parked workstream), in file order. Worked out once for this Planning
+    /// Every task that counts (not done, not Someday, not in a parked workstream, not a project Claude's question), in file order. Worked out once for this Planning
     /// (the snapshot never changes under it): Today, the Planner and the lenses each ask for it several times a redraw, a walk of every
     /// task each time (his iPhone's freeze report, Dec 18 2026: `open` in TodayPlan.day for 3.9 s).
     public var open: [NexusTask] {
         memo.lock.lock(); defer { memo.lock.unlock() }
         if let o = memo.open { return o }
-        let o = s.order.compactMap { s.tasks[$0] }.filter { !$0.done && s.counts($0) }
+        let o = s.order.compactMap { s.tasks[$0] }.filter { !$0.done && s.counts($0) && !$0.isQuestion }
         memo.open = o
         return o
     }
