@@ -560,7 +560,7 @@ private struct MailNotReady: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Your Gmail, beside your tasks").font(.nx(.title, .bold, display: true)).foregroundStyle(Kit.ink)
+                Text("Your Gmail, beside your tasks").font(.nx(.title, .bold)).foregroundStyle(Kit.ink)
                 Text("Read and answer your mail here. Claude Duet keeps doing the thinking: what it labels Needs reply shows at the top, and its drafts wait for you to finish and send. Nothing is ever sent unless you press Send.")
                     .font(.nx(.callout)).foregroundStyle(Kit.muted)
                 VStack(alignment: .leading, spacing: 8) {
