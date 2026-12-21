@@ -20,9 +20,29 @@ import { richMap, toMd, toDoc, posAt } from 'nexus/board/richanchor.js';
 import { reviewPlugin, lockPlugin, REVIEW } from 'nexus/board/richreview.js';
 import { richCount } from 'nexus/board/richwords.js';
 import { accentDead, ACCENT_KEYS } from 'nexus/board/blocks.js';
+import { richKit } from 'nexus/board/richkit.js';
+import { localToday } from 'nexus/board/richslash.js';
 
 const post = (m) => { try { window.webkit.messageHandlers.rich.postMessage(m); } catch { if (window.richOut) window.richOut(m); } };
 const mdOf = (doc) => docToMd(doc.header, doc.docs).replace(/\n$/, '');
+// the laptop's text kit (nexus docs/rich-text.md "One text part"): the / and @ menu, tables, chips. No bar over selected words:
+// the app's own format bar does that. Links and Maps open in Safari or Maps through the app ({ t: 'open' }); /place asks
+// OpenStreetMap (Photon, the laptop's Where search) and still takes a typed name when that can't be reached.
+const placeFind = async (q) => {
+  try {
+    const r = await fetch('https://photon.komoot.io/api/?limit=6&q=' + encodeURIComponent(q));
+    const j = await r.json();
+    const found = (j.features || []).map((f) => f.properties || {}).filter((p) => p.name).map((p) => {
+      const rest = [p.street && (p.housenumber ? p.housenumber + ' ' : '') + p.street, p.city, p.country].filter(Boolean).filter((x) => x !== p.name);
+      return { name: p.name, label: [p.name, ...rest].join(', ') };
+    });
+    return { mine: [], found };
+  } catch { return null; }
+};
+window.richRoom = 100000; // menus open below the caret, never squeezed into the block's own height (tellSize grows the view)
+new MutationObserver(() => tellSize()).observe(document.body, { childList: true });
+const kit = richKit({ hooks: { today: () => localToday(), openUrl: (url) => post({ t: 'open', url }), placeFind, copy: (text) => navigator.clipboard?.writeText(text) }, bubble: false });
+
 const tabOf = (doc) => tabIds(doc.header)[0] || FIRST_TAB;
 const host = () => document.getElementById('ed');
 
@@ -213,7 +233,9 @@ function tellState() {
 function tellSize() {
   if (!view) return;
   const e = host();
-  post({ t: 'size', w: Math.ceil(e.scrollWidth), h: Math.ceil(e.getBoundingClientRect().height) });
+  // an open menu (/ menu, a table's menus, its filters) sits below the words: the view grows to show it whole
+  const menus = [...document.querySelectorAll('.rtm, .rts, .rtt-filters')].map((m) => m.getBoundingClientRect().bottom + 8);
+  post({ t: 'size', w: Math.ceil(e.scrollWidth), h: Math.ceil(Math.max(e.getBoundingClientRect().height, ...menus)) });
 }
 
 // ---------------------------------------------------------------------------------------------------- the editor
@@ -245,11 +267,11 @@ window.rich = {
     spanish = o.spanish || [];
     setLook(o.look);
     const node = doc.docs[tab] || schema.nodes.doc.create(null, [schema.nodes.paragraph.create()]);
-    const state = R.richState(node, { chem: () => opts.chem, plugins: [keys, listDeco, markedPlugin, spanishPlugin, reviewPlugin(() => opts.review), lockPlugin(() => opts.locked)] });
+    const state = R.richState(node, { chem: () => opts.chem, plugins: [...kit.plugins, keys, listDeco, markedPlugin, spanishPlugin, reviewPlugin(() => opts.review), lockPlugin(() => opts.locked)] });
     const ed = host(); ed.textContent = '';
     view = new EditorView(ed, {
       state, dispatchTransaction,
-      nodeViews: { math: (n) => new MathView(n), mathin: (n) => new MathView(n) },
+      nodeViews: { ...kit.nodeViews, math: (n) => new MathView(n), mathin: (n) => new MathView(n) },
       attributes: { spellcheck: 'true', autocapitalize: 'sentences', autocorrect: 'on' },
     });
     if (o.lang) view.dom.lang = o.lang;

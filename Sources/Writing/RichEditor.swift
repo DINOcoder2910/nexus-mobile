@@ -204,6 +204,9 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
             session?.richSized()
         case "key":
             if let name = m["name"] as? String { session?.perform(name) }
+        case "open":
+            // a chip or link in the words (a place opens Google Maps, a web link its page): only web addresses leave the app
+            if let s = m["url"] as? String, let u = URL(string: s), ["https", "http"].contains(u.scheme?.lowercased() ?? "") { UIApplication.shared.open(u) }
         default: break
         }
     }

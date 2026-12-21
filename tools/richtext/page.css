@@ -45,3 +45,9 @@ html.dark #ed mark { color: #111; }
 #ed .rt-callout { padding: .5em .8em; border-radius: 6px; background: var(--code-back); margin: .4em 0; }
 #ed .rt-columns { display: flex; gap: 1em; } #ed .rt-column { flex: 1; }
 html.full .rt-locked { opacity: .85; }
+
+/* the / menu, table menus and filter panel (nexus richui.css) take the laptop's surface colours; the page has none of its own */
+.rtm, .rts, .rtt-filters { --bg: #FFFFFF; --text: #1C1C1A; --s1: #F5F5F2; --s2: #EDEDE9; --rule: #E7E7E2; --faint: #6C6C65; --muted: #5F5F58; }
+@media (prefers-color-scheme: dark) {
+  .rtm, .rts, .rtt-filters { --bg: #232321; --text: #ECECE8; --s1: #2A2A28; --s2: #33332F; --rule: #3A3A36; --faint: #9A9A92; --muted: #A8A8A0; }
+}

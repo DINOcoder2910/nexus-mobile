@@ -157,6 +157,23 @@ final class RichTextTests: XCTestCase {
         app.typeText(" Typed in the Writing view.")
         sleep(1)
         step("writing view typed")
+        // the laptop's / menu (nexus richslash.js, Dec 21 2026): / at a line's start lists blocks, typing narrows it, Enter picks;
+        // Table asks for its size (Enter takes the one shown), Tab moves to the next cell
+        app.typeText("\n/")
+        sleep(1)
+        XCTAssertTrue(app.webViews.firstMatch.staticTexts["Heading 1"].waitForExistence(timeout: 5), "/ opened no menu")
+        step("slash menu")
+        app.typeText("table")
+        sleep(1)
+        step("slash menu narrowed to table")
+        app.typeText("\n")
+        sleep(1)
+        step("table size grid")
+        app.typeText("\n")
+        sleep(1)
+        app.typeText("Uni\tDeadline\tEssays")
+        sleep(1)
+        step("a table from the slash menu")
         let done = app.buttons["Done"].firstMatch
         done.tap()
         sleep(2)
