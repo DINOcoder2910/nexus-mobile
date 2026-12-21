@@ -56,11 +56,16 @@ final class TokenUseTests: XCTestCase {
         let today = any.matching(NSPredicate(format: "identifier == 'tokens.fig.today' OR label BEGINSWITH 'Today,'")).firstMatch
         XCTAssertTrue(today.waitForExistence(timeout: 10), "Token use didn't show its totals")
         XCTAssertTrue(any.matching(NSPredicate(format: "label CONTAINS 'Plan this week'")).firstMatch.exists, "the plan's week")
+        // the live view on top (live.json, seeded as the G14 writes it): % now, burn, when it runs out
+        XCTAssertTrue(any.matching(NSPredicate(format: "identifier == 'tokens.live.pct' OR label BEGINSWITH 'Plan this week, 30.0%'")).firstMatch.exists, "the live view's plan %")
+        XCTAssertTrue(any.matching(NSPredicate(format: "label CONTAINS 'Burning now'")).firstMatch.exists, "how fast it burns")
+        XCTAssertTrue(any.matching(NSPredicate(format: "label CONTAINS 'Runs out'")).firstMatch.exists, "when it runs out")
         shot("tokens-ipad-overview-light")
         // an area opens its jobs, a job its runs, a run its models (a LabeledContent row is one element, "Branch, claude/…": match by
         // what the label holds)
-        // the breakdown comes right under the totals (Where it comes from is below it), so the areas are on screen
+        // the breakdown comes under the live view and the totals (Where it comes from is below it): up a little until its areas show
         let area = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Building Nexus'")).firstMatch
+        for _ in 0..<3 where !(area.waitForExistence(timeout: 2) && area.isHittable) { app.swipeUp() }
         XCTAssertTrue(area.waitForExistence(timeout: 5), "no Building Nexus area")
         tapUp(area, bar: "Token use")
         let job = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Fix Safari export'")).firstMatch

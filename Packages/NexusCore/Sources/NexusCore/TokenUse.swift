@@ -118,6 +118,58 @@ public enum TokenUse {
         "shipping": "Shipping", "sorting": "Sorting", "study": "Study",
     ]
 
+    /// The live view (usage/tokens/live.json, written by the G14's helpers every 5 minutes: nexus renderer/src/sync/tokenlive.js):
+    /// the plan's week in %, burn per hour, when it runs out at that pace, the last 24 hours, and why the meter couldn't be read.
+    public struct Live: Equatable, Sendable {
+        public var pct: Double?
+        public var resets: Date?, weekStart: Date?, readAt: Date?
+        public var from: String
+        public var lastHour: Double?, last6h: Double?, last24h: Double?, weekPace: Double?
+        public var even: Double?, ahead: Double?
+        public var runOut: Date?, runOutWeekPace: Date?
+        public var hours: [Double]
+        public var fiveHour: Double?
+        public var models: [String]
+        public var whereWent: String
+        public var countedToday: Figure?
+        public var problem: String?
+    }
+
+    static func date(_ s: String?) -> Date? {
+        guard let s else { return nil }
+        let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let d = f.date(from: s) { return d }
+        f.formatOptions = [.withInternetDateTime]
+        return f.date(from: s)
+    }
+
+    /// live.json -> the live view; nil when it isn't there.
+    public static func live(_ text: String) -> Live? {
+        guard let v = try? JSONValue.parse(text), v["v"] != nil else { return nil }
+        let p = v["plan"], pace = v["pace"]
+        let models = (p?["models"]?.array ?? []).compactMap { m -> String? in
+            guard let n = m["name"]?.string, let x = m["pct"]?.number else { return nil }
+            return "\(n) \(String(format: "%.1f", x))%"
+        }
+        let whereWent = (p?["where"]?.array ?? []).compactMap { r -> String? in
+            guard let n = r["name"]?.string, let x = r["share"]?.number else { return nil }
+            return "\(n) \(Int(x))%"
+        }.joined(separator: ", ")
+        let problem = v["problem"]?["reason"]?.string.map { "The \(v["problem"]?["from"]?.string ?? "hub") couldn't read the meter: \($0)" }
+        return Live(pct: p?["pct"]?.number, resets: date(p?["resets"]?.string), weekStart: date(p?["weekStart"]?.string), readAt: date(p?["readAt"]?.string),
+                    from: p?["from"]?.string ?? "", lastHour: pace?["lastHour"]?.number, last6h: pace?["last6h"]?.number, last24h: pace?["last24h"]?.number,
+                    weekPace: pace?["week"]?.number, even: v["even"]?.number, ahead: v["ahead"]?.number,
+                    runOut: date(v["runOut"]?.string), runOutWeekPace: date(v["runOutWeekPace"]?.string),
+                    hours: (v["hours"]?.array ?? []).map { $0["pct"]?.number ?? 0 }, fiveHour: p?["fiveHour"]?["pct"]?.number,
+                    models: models, whereWent: whereWent, countedToday: v["counted"]?["today"].map { figure($0) }, problem: problem)
+    }
+
+    /// "1.4%/h"
+    public static func rate(_ x: Double?) -> String {
+        guard let x else { return "—" }
+        return x > 0 && x < 0.05 ? "<0.1%/h" : String(format: "%.1f%%/h", x)
+    }
+
     /// index.json -> the overview; nil when it isn't there or isn't the overview.
     public static func overview(_ text: String) -> Overview? {
         guard let v = try? JSONValue.parse(text), let t = v["totals"] else { return nil }
