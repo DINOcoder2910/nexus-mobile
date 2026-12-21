@@ -278,6 +278,17 @@ final class TimeTracker {
             TimeLog.append($0, device: Self.device, e)
         }
     }
+
+    /// Time a study tool counted itself (a practice set), on the subject with the tool's own title and no word about it: at least a
+    /// minute, and nothing while a timer runs, which counts it already (the laptop's logStudy). True when it was put in or needn't be.
+    @discardableResult
+    func studied(_ w: Workstream, title: String, seconds: Double, store: NexusStore) -> Bool {
+        if current != nil { return true }
+        guard seconds >= 60 else { return false }
+        let to = Date(), from = to.addingTimeInterval(-seconds)
+        let e = TimeLog.Entry(task: Self.study + w.id, title: title, start: TimeLog.stamp(from), end: TimeLog.stamp(to))
+        return edit(TimeLog.file(device: Self.device, start: from), store: store) { TimeLog.append($0, device: Self.device, e) }
+    }
     /// The laptop's prefix for time on a subject rather than a task (backend time.rs STUDY).
     static let study = "study:"
 

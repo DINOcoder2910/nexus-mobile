@@ -1,4 +1,4 @@
-// covers: Sources/Screens/ActionsView.swift, Sources/Shell/OpeningSign.swift, Sources/Store/NexusStore+Actions.swift, Sources/Study/Tests/**, Sources/Study/Maths/MathsPrep{Home,PaperView,Library}.swift, Sources/Study/{BankLibrary,BankQuestionView,BankView,PracticePaperSheet,BankFilterSheet,BankAllFilters,BankQuestionCard,BookletPane,StudyPage,PractiseNow,CramView,MasteryView}.swift, NC/MasteryMap.swift, Sources/Boards/BoardController+{Question,Booklet,Snap,Sheets,Sitting}.swift, Sources/Boards/SideBySide.swift, Sources/Boards/BoardExport.swift, NC/MarkschemeAt.swift, NC/PaperSitting.swift, NC/{SharedBackend,Booklets,Paper,PdfSpan}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
+// covers: Sources/Screens/ActionsView.swift, Sources/Shell/OpeningSign.swift, Sources/Store/NexusStore+Actions.swift, Sources/Study/Tests/**, Sources/Study/Maths/MathsPrep{Home,PaperView,Library}.swift, Sources/Study/{BankLibrary,BankTabs,BankStem,BankQuestionView,BankView,PracticePaperSheet,BankFilterSheet,BankAllFilters,BankQuestionCard,BookletPane,StudyPage,PractiseNow,CramView,MasteryView}.swift, NC/MasteryMap.swift, Sources/Boards/BoardController+{Question,Booklet,Snap,Sheets,Sitting}.swift, Sources/Boards/SideBySide.swift, Sources/Boards/BoardExport.swift, NC/MarkschemeAt.swift, NC/PaperSitting.swift, NC/{SharedBackend,Booklets,Paper,PdfSpan}.swift, @rustcore, Sources/Shortcuts/**, NC/Shortcuts.swift, @boardbar
 import XCTest
 
 /// The question bank on the iPad (Nov 23 2026), as on the laptop: Study's Question bank (the papers, Working on, the questions with their
@@ -113,6 +113,15 @@ final class BankTests: XCTestCase {
         e.tap()
     }
 
+    /// One of the bank's tabs (BankTabs.swift)
+    func bankTab(_ name: String) {
+        let t = el("bank-tab-" + name)
+        XCTAssertTrue(t.waitForExistence(timeout: 10), "the bank has no \(name) tab")
+        t.tap()
+        sleep(1)
+        XCTAssertTrue(t.isSelected, "the \(name) tab didn't open")
+    }
+
     func launch() {
         app.launchArguments = ["-NexusTestBank", "-NexusTestNavTrace", "-NexusTestSlowToast"]  // a slow simulator took longer than the Undo bar's 5 s to reach Undo (train 9 run 2)
         app.launch()
@@ -206,7 +215,8 @@ final class BankTests: XCTestCase {
         shot("pad-bank")
         // Make a test (Dec 14 2026): the papers, units and how many of each kind, each saying how many are free; Claude's own new
         // questions are its last choice (the Practice paper sheet: its units and marks; not written here, it asks Claude)
-        tap("bank-make-test", "no Make a test in the bank")
+        bankTab("tests")
+        tap("mp-make", "no Make a test in the bank's Tests")
         XCTAssertTrue(el("tm-make").waitForExistence(timeout: 10), "the Make a test sheet didn't open")
         // the kinds sit under the papers and units: with every paper a board (train 16) they can start below the sheet's fold
         let kind = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'tm-kind-'")).firstMatch
@@ -248,12 +258,13 @@ final class BankTests: XCTestCase {
         goBack(until: "bank-lede")
         XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 10), "Back didn't return to the question bank")
         // the tests made from this bank, findable: Generated from past papers, with the papers used
-        tap("bank-tests", "no Tests in the bank")
         XCTAssertTrue(el("mp-paper").waitForExistence(timeout: 10), "the test made isn't under Tests")
         sleep(1)
         shot("pad-bank-tests")
-        goBack(until: "bank-lede")
-        XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 10), "Back didn't return to the question bank from Tests")
+        bankTab("mistakes")
+        XCTAssertTrue(el("mistakes-lede").waitForExistence(timeout: 10), "the Mistakes tab is empty")
+        shot("pad-bank-mistakes")
+        bankTab("papers")
         // the card's own id doesn't come through a List row on the iPad (a9e4986), so look for its section's title and its Go on chip
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Working on'")).firstMatch.exists,
                       "no Working on (the pinned Acids paper)")
@@ -335,6 +346,7 @@ final class BankTests: XCTestCase {
 
         // the questions' filters on the page (Dec 8): a quick pick, two units with Any / All beside them (OR / AND), Match all /
         // Match any once two filters are set, and Added
+        bankTab("questions")
         tap("bank-f-quick-review", "no Review later quick pick on the page")
         sleep(1)
         XCTAssertTrue(el("bank-f-mark").label.contains("Review later"), "the Marked pill doesn't say Review later: \(el("bank-f-mark").label)")
@@ -432,6 +444,7 @@ final class BankTests: XCTestCase {
         sleep(1)
 
         // Go on at Q2: the question cut from its board, with the handwriting under it
+        bankTab("papers")
         tap("bank-paper-continue", "no Go on at for the bookmarked paper")
         XCTAssertTrue(el("bq-count").waitForExistence(timeout: 30), "the question's page didn't open")  // run 11: it opened, after 10 s
         XCTAssertTrue(el("bq-clip").waitForExistence(timeout: 15), "no clip of the question from its board")
@@ -616,6 +629,7 @@ final class BankTests: XCTestCase {
         tap("study-bank", "no Question bank on the Study page", in: app.collectionViews.firstMatch)
         XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 10), "the question bank didn't open")
         sleep(2)
+        bankTab("questions")
         // the list builds only the rows near the screen: tap() scrolls to question 2 (run 49518227992 waited without scrolling).
         // Its board opens with the page in two parts and the room between; closing it comes back to its picture in the list
         let clip = el("bank-card-clip-2")
@@ -639,6 +653,7 @@ final class BankTests: XCTestCase {
         tap("study-bank", "no Question bank on the Study page", in: app.collectionViews.firstMatch)
         XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 10), "the question bank didn't open")
         sleep(2)
+        bankTab("questions")
         solveFromTheList("pad")
         // History (the sidebar foot's clock): the Done and the Hard just pressed, newest first, each with Undo
         let history = app.buttons["sidebar-history"].firstMatch

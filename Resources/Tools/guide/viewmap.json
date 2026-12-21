@@ -373,6 +373,10 @@
       "label": "Study Block"
      },
      {
+      "to": "screen/bankSet",
+      "label": "Bank Set"
+     },
+     {
       "to": "page/BankAllFilters",
       "label": "Bank All Filters"
      },
@@ -382,6 +386,10 @@
      },
      {
       "to": "screen/bankQuestion",
+      "label": ""
+     },
+     {
+      "to": "screen/bankSet",
       "label": ""
      }
     ],
@@ -599,6 +607,10 @@
       "label": "Study Block"
      },
      {
+      "to": "screen/bankSet",
+      "label": "Bank Set"
+     },
+     {
       "to": "page/BankAllFilters",
       "label": "Bank All Filters"
      },
@@ -608,6 +620,10 @@
      },
      {
       "to": "screen/bankQuestion",
+      "label": ""
+     },
+     {
+      "to": "screen/bankSet",
       "label": ""
      }
     ],
@@ -931,6 +947,10 @@
       "label": "Sheet Label"
      },
      {
+      "to": "screen/bankSet",
+      "label": "Bank Set"
+     },
+     {
       "to": "page/BankAllFilters",
       "label": "Bank All Filters"
      },
@@ -940,6 +960,10 @@
      },
      {
       "to": "screen/bankQuestion",
+      "label": ""
+     },
+     {
+      "to": "screen/bankSet",
       "label": ""
      }
     ],
@@ -1731,6 +1755,10 @@
       "label": "Sheet Label"
      },
      {
+      "to": "screen/bankSet",
+      "label": "Bank Set"
+     },
+     {
       "to": "page/BankAllFilters",
       "label": "Bank All Filters"
      },
@@ -1743,8 +1771,20 @@
       "label": ""
      },
      {
+      "to": "screen/bankSet",
+      "label": ""
+     },
+     {
       "to": "page/SessionSheet",
       "label": "Session"
+     },
+     {
+      "to": "page/MathsPrepRedoView",
+      "label": "Maths Prep Redo"
+     },
+     {
+      "to": "page/MistakesWalk",
+      "label": "Mistakes Walk"
      }
     ],
     "from": [
@@ -1950,6 +1990,10 @@
       "label": "Study Block"
      },
      {
+      "to": "screen/bankSet",
+      "label": "Bank Set"
+     },
+     {
       "to": "page/BankAllFilters",
       "label": "Bank All Filters"
      },
@@ -1960,6 +2004,18 @@
      {
       "to": "screen/bankQuestion",
       "label": ""
+     },
+     {
+      "to": "screen/bankSet",
+      "label": ""
+     },
+     {
+      "to": "page/MathsPrepRedoView",
+      "label": "Maths Prep Redo"
+     },
+     {
+      "to": "page/MistakesWalk",
+      "label": "Mistakes Walk"
      },
      {
       "to": "page/EconWriteView",
@@ -2010,20 +2066,12 @@
       "label": "Chem Tool Screen"
      },
      {
-      "to": "page/MathsPrepRedoView",
-      "label": "Maths Prep Redo"
-     },
-     {
       "to": "page/PhysicsRunView",
       "label": "Physics Run"
      },
      {
       "to": "page/Physics1BView",
       "label": "Physics1B"
-     },
-     {
-      "to": "page/MistakesWalk",
-      "label": "Mistakes Walk"
      },
      {
       "to": "page/MistakesGo",
@@ -2222,6 +2270,7 @@
      "page/Physics1BView",
      "page/RecordingPage",
      "screen/bank",
+     "screen/bankSet",
      "screen/inbox",
      "screen/study",
      "screen/studyPage",
@@ -2245,12 +2294,12 @@
     "viaLink": true,
     "links": [
      {
-      "to": "page/MathsPrepHome",
-      "label": "Maths Prep Home"
-     },
-     {
       "to": "screen/bankQuestion",
       "label": "Bank Question"
+     },
+     {
+      "to": "screen/bankSet",
+      "label": "Bank Set"
      },
      {
       "to": "page/MathsPrepPaperView",
@@ -2267,6 +2316,22 @@
      {
       "to": "screen/bankQuestion",
       "label": ""
+     },
+     {
+      "to": "screen/bankSet",
+      "label": ""
+     },
+     {
+      "to": "page/MathsPrepRedoView",
+      "label": "Maths Prep Redo"
+     },
+     {
+      "to": "page/MathsDrillView",
+      "label": "Maths Drill"
+     },
+     {
+      "to": "page/MistakesWalk",
+      "label": "Mistakes Walk"
      },
      {
       "to": "screen/learn",
@@ -2293,6 +2358,35 @@
      "Sources/Study/BankView.swift"
     ],
     "goAnywhere": true
+   },
+   {
+    "id": "screen/bankSet",
+    "label": "Bank Set",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Inbox",
+     "Bank Set"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "screen/bankQuestion",
+      "label": "Bank Question"
+     }
+    ],
+    "from": [
+     "screen/bank",
+     "screen/inbox",
+     "screen/study",
+     "screen/studyPage",
+     "screen/subject",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Study/BankSetView.swift"
+    ]
    },
    {
     "id": "screen/courses",
@@ -3393,6 +3487,7 @@
     "from": [
      "page/CramView",
      "page/MathsPrepHome",
+     "screen/bank",
      "screen/inbox",
      "screen/study",
      "screen/studyPage",
@@ -3517,7 +3612,6 @@
     "from": [
      "page/CramView",
      "page/StudyBlockView",
-     "screen/bank",
      "screen/inbox",
      "screen/study",
      "screen/studyPage",
@@ -4730,6 +4824,55 @@
     ]
    },
    {
+    "id": "page/MathsPrepRedoView",
+    "label": "A class › Maths Prep Redo",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Maths Prep Redo"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/MathsPrepHome",
+     "screen/bank",
+     "screen/studyPage",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Study/Maths/MathsPrepRedoView.swift"
+    ]
+   },
+   {
+    "id": "page/MistakesWalk",
+    "label": "A class › Mistakes Walk",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Mistakes Walk"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "screen/bankQuestion",
+      "label": "Bank Question"
+     }
+    ],
+    "from": [
+     "page/MistakesGo",
+     "page/MistakesView",
+     "screen/bank",
+     "screen/studyPage",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Study/MistakesView.swift"
+    ]
+   },
+   {
     "id": "page/EconWriteView",
     "label": "A class › Study › Econ Write",
     "group": "Opened from a page",
@@ -4987,26 +5130,6 @@
     ]
    },
    {
-    "id": "page/MathsPrepRedoView",
-    "label": "A class › Study › Maths Prep Redo",
-    "group": "Opened from a page",
-    "how": [
-     "Sidebar",
-     "Inbox",
-     "A class › Study",
-     "Maths Prep Redo"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "page/MathsPrepHome",
-     "screen/studyPage"
-    ],
-    "files": [
-     "Sources/Study/Maths/MathsPrepRedoView.swift"
-    ]
-   },
-   {
     "id": "page/PhysicsRunView",
     "label": "A class › Study › Physics Run",
     "group": "Opened from a page",
@@ -5056,33 +5179,6 @@
     ],
     "files": [
      "Sources/Study/PhysicsPaper1.swift"
-    ]
-   },
-   {
-    "id": "page/MistakesWalk",
-    "label": "A class › Study › Mistakes Walk",
-    "group": "Opened from a page",
-    "how": [
-     "Sidebar",
-     "Inbox",
-     "A class › Study",
-     "Mistakes Walk"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "screen/bankQuestion",
-      "label": "Bank Question"
-     }
-    ],
-    "from": [
-     "page/MistakesGo",
-     "page/MistakesView",
-     "screen/studyPage"
-    ],
-    "files": [
-     "Sources/Study/MistakesView.swift"
     ]
    },
    {
@@ -6007,6 +6103,10 @@
       "label": "Study Block"
      },
      {
+      "to": "screen/bankSet",
+      "label": "Bank Set"
+     },
+     {
       "to": "page/BankAllFilters",
       "label": "Bank All Filters"
      },
@@ -6016,6 +6116,10 @@
      },
      {
       "to": "screen/bankQuestion",
+      "label": ""
+     },
+     {
+      "to": "screen/bankSet",
       "label": ""
      }
     ],
@@ -6234,6 +6338,10 @@
       "label": "Study Block"
      },
      {
+      "to": "screen/bankSet",
+      "label": "Bank Set"
+     },
+     {
       "to": "page/BankAllFilters",
       "label": "Bank All Filters"
      },
@@ -6243,6 +6351,10 @@
      },
      {
       "to": "screen/bankQuestion",
+      "label": ""
+     },
+     {
+      "to": "screen/bankSet",
       "label": ""
      }
     ],
@@ -6571,6 +6683,10 @@
       "label": "Sheet Label"
      },
      {
+      "to": "screen/bankSet",
+      "label": "Bank Set"
+     },
+     {
       "to": "page/BankAllFilters",
       "label": "Bank All Filters"
      },
@@ -6580,6 +6696,10 @@
      },
      {
       "to": "screen/bankQuestion",
+      "label": ""
+     },
+     {
+      "to": "screen/bankSet",
       "label": ""
      }
     ],
@@ -7385,6 +7505,10 @@
       "label": "Sheet Label"
      },
      {
+      "to": "screen/bankSet",
+      "label": "Bank Set"
+     },
+     {
       "to": "page/BankAllFilters",
       "label": "Bank All Filters"
      },
@@ -7397,8 +7521,20 @@
       "label": ""
      },
      {
+      "to": "screen/bankSet",
+      "label": ""
+     },
+     {
       "to": "page/SessionSheet",
       "label": "Session"
+     },
+     {
+      "to": "page/MathsPrepRedoView",
+      "label": "Maths Prep Redo"
+     },
+     {
+      "to": "page/MistakesWalk",
+      "label": "Mistakes Walk"
      }
     ],
     "from": [
@@ -7604,6 +7740,10 @@
       "label": "Study Block"
      },
      {
+      "to": "screen/bankSet",
+      "label": "Bank Set"
+     },
+     {
       "to": "page/BankAllFilters",
       "label": "Bank All Filters"
      },
@@ -7614,6 +7754,18 @@
      {
       "to": "screen/bankQuestion",
       "label": ""
+     },
+     {
+      "to": "screen/bankSet",
+      "label": ""
+     },
+     {
+      "to": "page/MathsPrepRedoView",
+      "label": "Maths Prep Redo"
+     },
+     {
+      "to": "page/MistakesWalk",
+      "label": "Mistakes Walk"
      },
      {
       "to": "page/EconWriteView",
@@ -7664,20 +7816,12 @@
       "label": "Chem Tool Screen"
      },
      {
-      "to": "page/MathsPrepRedoView",
-      "label": "Maths Prep Redo"
-     },
-     {
       "to": "page/PhysicsRunView",
       "label": "Physics Run"
      },
      {
       "to": "page/Physics1BView",
       "label": "Physics1B"
-     },
-     {
-      "to": "page/MistakesWalk",
-      "label": "Mistakes Walk"
      },
      {
       "to": "page/MistakesGo",
@@ -7876,6 +8020,7 @@
      "page/Physics1BView",
      "page/RecordingPage",
      "screen/bank",
+     "screen/bankSet",
      "screen/inbox",
      "screen/study",
      "screen/studyPage",
@@ -7899,12 +8044,12 @@
     "viaLink": true,
     "links": [
      {
-      "to": "page/MathsPrepHome",
-      "label": "Maths Prep Home"
-     },
-     {
       "to": "screen/bankQuestion",
       "label": "Bank Question"
+     },
+     {
+      "to": "screen/bankSet",
+      "label": "Bank Set"
      },
      {
       "to": "page/MathsPrepPaperView",
@@ -7921,6 +8066,22 @@
      {
       "to": "screen/bankQuestion",
       "label": ""
+     },
+     {
+      "to": "screen/bankSet",
+      "label": ""
+     },
+     {
+      "to": "page/MathsPrepRedoView",
+      "label": "Maths Prep Redo"
+     },
+     {
+      "to": "page/MathsDrillView",
+      "label": "Maths Drill"
+     },
+     {
+      "to": "page/MistakesWalk",
+      "label": "Mistakes Walk"
      },
      {
       "to": "screen/learn",
@@ -7947,6 +8108,35 @@
      "Sources/Study/BankView.swift"
     ],
     "goAnywhere": true
+   },
+   {
+    "id": "screen/bankSet",
+    "label": "Bank Set",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Study",
+     "Bank Set"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "screen/bankQuestion",
+      "label": "Bank Question"
+     }
+    ],
+    "from": [
+     "screen/bank",
+     "screen/inbox",
+     "screen/study",
+     "screen/studyPage",
+     "screen/subject",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Study/BankSetView.swift"
+    ]
    },
    {
     "id": "screen/courses",
@@ -9051,6 +9241,7 @@
     "from": [
      "page/CramView",
      "page/MathsPrepHome",
+     "screen/bank",
      "screen/inbox",
      "screen/study",
      "screen/studyPage",
@@ -9175,7 +9366,6 @@
     "from": [
      "page/CramView",
      "page/StudyBlockView",
-     "screen/bank",
      "screen/inbox",
      "screen/study",
      "screen/studyPage",
@@ -10423,6 +10613,57 @@
     ]
    },
    {
+    "id": "page/MathsPrepRedoView",
+    "label": "A class › Maths Prep Redo",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Maths Prep Redo"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/MathsPrepHome",
+     "screen/bank",
+     "screen/studyPage",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Study/Maths/MathsPrepRedoView.swift"
+    ]
+   },
+   {
+    "id": "page/MistakesWalk",
+    "label": "A class › Mistakes Walk",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Mistakes Walk"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "screen/bankQuestion",
+      "label": "Bank Question"
+     }
+    ],
+    "from": [
+     "page/MistakesGo",
+     "page/MistakesView",
+     "screen/bank",
+     "screen/studyPage",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Study/MistakesView.swift"
+    ]
+   },
+   {
     "id": "page/EconWriteView",
     "label": "A class › Study › Econ Write",
     "group": "Opened from a page",
@@ -10680,26 +10921,6 @@
     ]
    },
    {
-    "id": "page/MathsPrepRedoView",
-    "label": "A class › Study › Maths Prep Redo",
-    "group": "Opened from a page",
-    "how": [
-     "Tab bar",
-     "Study",
-     "Study",
-     "Maths Prep Redo"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "page/MathsPrepHome",
-     "screen/studyPage"
-    ],
-    "files": [
-     "Sources/Study/Maths/MathsPrepRedoView.swift"
-    ]
-   },
-   {
     "id": "page/PhysicsRunView",
     "label": "A class › Study › Physics Run",
     "group": "Opened from a page",
@@ -10749,33 +10970,6 @@
     ],
     "files": [
      "Sources/Study/PhysicsPaper1.swift"
-    ]
-   },
-   {
-    "id": "page/MistakesWalk",
-    "label": "A class › Study › Mistakes Walk",
-    "group": "Opened from a page",
-    "how": [
-     "Tab bar",
-     "Study",
-     "Study",
-     "Mistakes Walk"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "screen/bankQuestion",
-      "label": "Bank Question"
-     }
-    ],
-    "from": [
-     "page/MistakesGo",
-     "page/MistakesView",
-     "screen/studyPage"
-    ],
-    "files": [
-     "Sources/Study/MistakesView.swift"
     ]
    },
    {

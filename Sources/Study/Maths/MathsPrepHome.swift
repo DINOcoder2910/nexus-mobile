@@ -8,6 +8,8 @@ import NexusCore
 struct MathsPrepHome: View {
     @Environment(NexusStore.self) private var store
     let workstreamId: String
+    /// the question bank's Tests tab: the bank's bar stays
+    var embedded = false
 
     @State private var home: MathsPrepHomeData?
     @State private var failed: String?
@@ -30,9 +32,9 @@ struct MathsPrepHome: View {
                 LoadingNote(what: maths ? "Opening your papers" : "Opening your tests", page: true)
             }
         }
-        .studyTool(maths ? "Practice papers" : "Tests", id: workstreamId, here: "maths-papers")
+        .toolNamed(!embedded, maths ? "Practice papers" : "Tests", id: workstreamId, here: "maths-papers")
         .toolbar {
-            if maths {
+            if maths && !embedded {
                 ToolbarItem(placement: .primaryAction) {
                     Button { drill = true } label: { Label("No-calculator drill", systemImage: "gauge.with.dots.needle.67percent") }
                         .accessibilityIdentifier("mp-drill")

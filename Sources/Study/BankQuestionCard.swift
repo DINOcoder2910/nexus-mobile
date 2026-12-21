@@ -35,6 +35,7 @@ struct BankQuestionCard: View {
                 LearnTopicLink(workstreamId: workstreamId, code: code).padding(.leading, 26)
             }
             if !folded {
+                if let stem = r.stem, r.paper.lowercased().hasSuffix(".pdf") { BankStem(root: store.folder, paper: r.paper, place: stem) }
                 question
                 if showMs { markscheme }
             }

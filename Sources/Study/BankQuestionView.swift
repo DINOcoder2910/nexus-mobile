@@ -167,6 +167,10 @@ struct BankQuestionView: View {
                 }
             }
             Section {
+                if let stem = r.stem, paper.lowercased().hasSuffix(".pdf") {
+                    BankStem(root: store.folder, paper: paper, place: stem)
+                        .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+                }
                 if let place {
                     Button { writeHere(place) } label: {
                         Group {
@@ -250,6 +254,9 @@ struct BankQuestionView: View {
                 SectionTitle(title: "How did it go?")
             } footer: {
                 if let m = mark, let at = d.markedAt { Text("\(BankRow.markWord[m] ?? m), \(BankView.when(at)). Tap it again to take it back.") }
+            }
+            Section {
+                BankAsk(paper: paper, title: BoardOpening.name(paper), q: q, unit: r.topics.first, marks: r.marks ?? 0, marked: mark == "done" || mark == "hard")
             }
             Section {
                 fixRows(r)

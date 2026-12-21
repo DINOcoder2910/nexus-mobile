@@ -48,6 +48,12 @@ extension View {
     func studyTool(_ title: String, id: String, here: String) -> some View {
         modifier(StudyToolBar(title: title, id: id, here: here))
     }
+
+    /// `studyTool` when the page stands on its own; inside another tool (a tab of the question bank) that tool's bar stays.
+    @ViewBuilder
+    func toolNamed(_ on: Bool, _ title: String, id: String, here: String) -> some View {
+        if on { studyTool(title, id: id, here: here) } else { self }
+    }
 }
 
 private struct StudyToolBar: ViewModifier {

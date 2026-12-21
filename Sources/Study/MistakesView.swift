@@ -3,10 +3,13 @@ import NexusCore
 
 /// A subject's mistakes (the laptop's Mistakes page, backend mistakes.rs `mistakeStack` through SharedBackend, filtered to this
 /// subject here): each bank question marked Hard or Review later, due ones first, each opening on its question; Go through them
-/// walks them one after another with Next; and the mistakes the subject keeps on its own pages (Paper 1 redos, Learn's checks)
+/// walks them one after another with Next (in the bank, Practise them makes a set of them); and the mistakes the subject keeps on its own pages (Paper 1 redos, Learn's checks)
 /// as counts. Opened from the Exam group of a subject's Study shelf.
 struct MistakesView: View {
     let workstreamId: String
+    /// the question bank's Mistakes tab: the bank's bar stays, and a set made of them opens here
+    var practise: ((String) -> Void)?
+    @State private var making = false
     @Environment(NexusStore.self) private var store
     @State private var stack: MistakeStack.Stack?
     @State private var loaded = false
@@ -17,8 +20,16 @@ struct MistakesView: View {
                 Section {
                     Text(MistakeStack.line(s)).font(.nx(.callout)).foregroundStyle(Kit.muted).accessibilityIdentifier("mistakes-lede")
                     if !s.items.isEmpty {
+                        if let practise {
+                            Button { practiseThem(practise) } label: {
+                                Label("Practise them", systemImage: "play.fill").font(.nx(.body, .semibold))
+                            }
+                            .tint(Theme.accent)
+                            .disabled(making)
+                            .accessibilityIdentifier("mistakes-practise")
+                        }
                         NavigationLink { MistakesWalk(workstreamId: workstreamId, items: s.items) } label: {
-                            Label("Go through them", systemImage: "play.fill").font(.nx(.body, .semibold))
+                            Label("Go through them", systemImage: practise == nil ? "play.fill" : "list.bullet").font(.nx(.body, practise == nil ? .semibold : .regular))
                         }
                         .accessibilityIdentifier("mistakes-go")
                     }
@@ -52,8 +63,18 @@ struct MistakesView: View {
             }
         }
         .listStyle(.insetGrouped)
-        .studyTool("Mistakes", id: workstreamId, here: "mistakes")
+        .toolNamed(practise == nil, "Mistakes", id: workstreamId, here: "mistakes")
         .task(id: BankLibrary.shared.version) { await load() }
+    }
+
+    /// The questions that lost marks or wait for another look, as a practice set.
+    private func practiseThem(_ open: @escaping (String) -> Void) {
+        guard !making else { return }
+        making = true
+        Task { @MainActor in
+            if let made = await PracticeRun.make(store, workstreamId, PracticeSets.Ask(n: 20, pick: .mistakes, title: "Your mistakes")) { open(made) }
+            making = false
+        }
     }
 
     private func itemRow(_ i: MistakeStack.Item) -> some View {
