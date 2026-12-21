@@ -1184,6 +1184,18 @@
       "label": "Whats New"
      },
      {
+      "to": "page/AutomationPage",
+      "label": "Automation"
+     },
+     {
+      "to": "page/ClaudeJobPage",
+      "label": "Claude Job"
+     },
+     {
+      "to": "page/CloudJobPage",
+      "label": "Cloud Job"
+     },
+     {
       "to": "page/ClaudeRulesView",
       "label": "Claude Rules"
      },
@@ -4218,6 +4230,63 @@
     ]
    },
    {
+    "id": "page/AutomationPage",
+    "label": "Claude › Automation",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Home",
+     "Claude",
+     "Automation"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/claude"
+    ],
+    "files": [
+     "Sources/Claude/ClaudeJobPages.swift"
+    ]
+   },
+   {
+    "id": "page/ClaudeJobPage",
+    "label": "Claude › Claude Job",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Home",
+     "Claude",
+     "Claude Job"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/claude"
+    ],
+    "files": [
+     "Sources/Claude/ClaudeJobPages.swift"
+    ]
+   },
+   {
+    "id": "page/CloudJobPage",
+    "label": "Claude › Cloud Job",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Home",
+     "Claude",
+     "Cloud Job"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/claude"
+    ],
+    "files": [
+     "Sources/Claude/ClaudeJobPages.swift"
+    ]
+   },
+   {
     "id": "page/ClaudeRulesView",
     "label": "Claude › Claude Rules",
     "group": "Opened from a page",
@@ -6757,6 +6826,18 @@
      {
       "to": "page/WhatsNewView",
       "label": "Whats New"
+     },
+     {
+      "to": "page/AutomationPage",
+      "label": "Automation"
+     },
+     {
+      "to": "page/ClaudeJobPage",
+      "label": "Claude Job"
+     },
+     {
+      "to": "page/CloudJobPage",
+      "label": "Cloud Job"
      },
      {
       "to": "page/ClaudeRulesView",
@@ -9820,6 +9901,63 @@
     ],
     "files": [
      "Sources/Screens/ZipView.swift"
+    ]
+   },
+   {
+    "id": "page/AutomationPage",
+    "label": "Claude › Automation",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Claude",
+     "Automation"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/claude"
+    ],
+    "files": [
+     "Sources/Claude/ClaudeJobPages.swift"
+    ]
+   },
+   {
+    "id": "page/ClaudeJobPage",
+    "label": "Claude › Claude Job",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Claude",
+     "Claude Job"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/claude"
+    ],
+    "files": [
+     "Sources/Claude/ClaudeJobPages.swift"
+    ]
+   },
+   {
+    "id": "page/CloudJobPage",
+    "label": "Claude › Cloud Job",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Claude",
+     "Cloud Job"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/claude"
+    ],
+    "files": [
+     "Sources/Claude/ClaudeJobPages.swift"
     ]
    },
    {

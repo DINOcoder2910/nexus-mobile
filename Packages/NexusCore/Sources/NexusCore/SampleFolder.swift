@@ -159,11 +159,27 @@ public enum SampleFolder {
         // the Claude place's On its own (Dec 21 2026, the laptop's bgclaude.rs files): the background jobs on the API key with the
         // morning plan on the plan, what the G14 spent with the key this month, and the cloud's jobs the daily run lists
         let month = String(today.prefix(7))
-        let background = #"{"mode":"api","cap":5,"g14First":true,"jobs":{"morning":"plan"}}"#
+        let background = #"{"mode":"api","cap":5,"g14First":true,"jobs":{"morning":"plan"},"notes":{"sweep":"Skip newsletters. Always mention chemistry."}}"#
         let spent = #"{"months":{"\#(month)":{"usd":0.42,"calls":61}}}"#
-        let cloud = #"{"updated":"\#(today)T02:00:00Z","jobs":[{"name":"Daily run","what":"checks the asks, the Roadmap and the ships","when":"every day, 7:30 AM","last":"\#(today)","ok":true,"model":"Opus"},{"name":"Bedtime briefing","what":"what got done, what waits on you","when":"every day, 11:14 PM","model":"Sonnet"}]}"#
-        return ["claude/did/\(today).jsonl": did, "claude/sweep/\(today)-0730.json": sweep + "\n",
-                "claude/background.json": background + "\n", "usage/bg-lostconnection.json": spent + "\n", "claude/cloud-jobs.json": cloud + "\n"]
+        let cloud = #"{"updated":"\#(today)T02:00:00Z","jobs":[{"id":"daily-run","name":"Daily run","what":"checks the asks, the Roadmap and the ships","when":"every day, 7:30 AM","last":"\#(today)","ok":true,"model":"Opus","prompt":"Go through every open ask. Say what shipped, what is stuck and what waits on him.","enabled":true},{"name":"Bedtime briefing","what":"what got done, what waits on you","when":"every day, 11:14 PM","model":"Sonnet"}]}"#
+        let lastPrompt = #"{"at":\#(ms - 5_400_000),"device":"LostConnection","model":"haiku","system":"You write the user's morning brief: one headline, what needs them, what was done for them.","prompt":"Mail, WhatsApp and calendar since 9 PM yesterday:\n- Ms Rao: does Monday work for the redox worksheet?\n- Maths AA HL: Mr K asks for the integration set by Friday"}"#
+        let windows = #"{"device":"Zephyrus Duo","runs":{"a":{"task":"\\Nexus\\Token log","start":"\#(today)T02:15:00Z","end":"\#(today)T02:16:00Z"}}}"#
+        var out = ["claude/did/\(today).jsonl": did, "claude/sweep/\(today)-0730.json": sweep + "\n",
+                   "claude/background.json": background + "\n", "usage/bg-lostconnection.json": spent + "\n", "claude/cloud-jobs.json": cloud + "\n",
+                   "claude/last/sweep.json": lastPrompt + "\n", "usage/tokens/tasks/zephyrus-duo-\(month).json": windows + "\n"]
+        out.merge(automations(today: today, ms: ms)) { a, _ in a }
+        return out
+    }
+
+    /// Two automations (the laptop's automate.rs files): one for the tutor's worksheets, which the G14 has run twice (one it did, whose
+    /// task Undo takes back through the change log; one it left alone), and one for Sundays, off.
+    static func automations(today: String, ms: Int) -> [String: String] {
+        let tutor = #"{"id":"tutor-worksheets-k3v9qa","name":"Tutor worksheets","words":"When Ms Rao emails a worksheet, file it, make flashcards and add a task","on":true,"when":{"kind":"mail","from":"Ms Rao","about":"worksheet","files":true},"steps":[{"do":"save","subject":"chemistry-hl"},{"do":"flashcards","subject":"chemistry-hl","how":"only the hard ones"},{"do":"task"}],"made":\#(ms - 600_000_000),"since":\#(ms - 600_000_000)}"#
+        let sunday = #"{"id":"sunday-look-m2x7pd","name":"Sunday look","words":"Every Sunday at 6 PM, tell me what the week looks like","on":false,"when":{"kind":"time","at":"18:00","days":["sun"]},"steps":[{"do":"tell"}],"made":\#(ms - 600_000_000),"since":\#(ms - 600_000_000)}"#
+        let runs = #"{"upto":\#(ms - 7_000_000),"runs":[{"id":"r1","at":\#(ms - 90_000_000),"label":"Ms Rao: Class photo","link":"","fits":false,"why":"a photo, not a worksheet","did":[],"left":[]},{"id":"r2","at":\#(ms - 7_200_000),"label":"Ms Rao: Redox worksheet","link":"nexus://today","fits":true,"why":"","did":[{"what":"task","words":"Added “Redox worksheet” to Chemistry HL","change":"asmp1"}],"left":["No flashcards: the worksheet has only questions"]}]}"#
+        let log = #"{"id":"asmp1","t":"\#(today)T03:00:00Z","by":"nexus-claude","action":"add","task":"smp8","title":"Redox worksheet","words":"Added “Redox worksheet” to Chemistry HL","undo":[{"act":"delete","id":"smp8"}]}"#
+        return ["automations/tutor-worksheets-k3v9qa.json": tutor + "\n", "automations/sunday-look-m2x7pd.json": sunday + "\n",
+                "automations/runs/tutor-worksheets-k3v9qa-lostconnection.json": runs + "\n", "claude/duet/nexus-claude.jsonl": log + "\n"]
     }
 
     // MARK: habits (the laptop's habits.rs files)
