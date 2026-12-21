@@ -1,0 +1,16 @@
+name: Which Mac comes soonest
+# A one-off (Dec 22 2026): jobs waited hours for macos-latest. Each of these takes a Mac for seconds, to see which label gets one.
+on:
+  push:
+    branches: ["claude/project-thread-od4eg9"]
+    paths: [".github/workflows/mac-probe.yml"]
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-26, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 3
+    steps:
+      - run: sw_vers; ls -d /Applications/Xcode*.app; xcrun simctl list runtimes
