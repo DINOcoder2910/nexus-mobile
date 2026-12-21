@@ -551,6 +551,25 @@ struct PdfFieldsPanel: View {
     @Bindable var draft: PdfFormDraft
 
     var body: some View {
+        // The picked field's settings are their own Form, not sections under the rows: a List whose sections grow
+        // while a row above changes (Sum of adds a switch per field and turns Read only on) crashed the app (PR 158 run 2).
+        if let f = draft.picked {
+            VStack(spacing: 0) {
+                HStack {
+                    Button { draft.selected = nil } label: { Label("All fields", systemImage: "chevron.left") }
+                        .accessibilityIdentifier("pdf-fields-back")
+                    Spacer()
+                }
+                .font(.nx(.subheadline)).padding(.horizontal, 16).padding(.vertical, 8)
+                Form { PdfFieldProps(draft: draft, field: f) }
+            }
+            .id(f.id)
+        } else {
+            rows
+        }
+    }
+
+    private var rows: some View {
         List {
             Section {
                 if draft.fields.isEmpty {
@@ -584,7 +603,6 @@ struct PdfFieldsPanel: View {
                     }
                 }
             }
-            if let f = draft.picked { PdfFieldProps(draft: draft, field: f).id(f.id) }
         }
         .listStyle(.insetGrouped)
     }

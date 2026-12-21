@@ -153,7 +153,10 @@ class PdfAppTests: XCTestCase {
         recent.tap()
         waitForPdf()
         commentsHold("Show the working", "after Save and opening again, the comment isn't Nexus's any more")
-        XCTAssertTrue(app.descendants(matching: .any).containing(NSPredicate(format: "label CONTAINS %@", "Signature")).firstMatch.exists, "the signature didn't come back as a mark")
+        // the signature is the last row: on the iPhone's half-height sheet the List hasn't made it yet, so scroll to it
+        let sig = app.descendants(matching: .any).matching(identifier: "pdf-comment-row").containing(NSPredicate(format: "label CONTAINS %@", "Signature")).firstMatch
+        for _ in 0..<5 where !sig.exists { app.collectionViews.firstMatch.swipeUp(); sleep(1) }
+        XCTAssertTrue(sig.exists, "the signature didn't come back as a mark")
         shot("pdf-opened-again")
     }
 
