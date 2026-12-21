@@ -19,6 +19,7 @@ struct FilesView: View {
     @State private var entries: [FileEntry] = []
     @State private var preview: URL?
     @State private var pdf: PdfOpen?
+    @State private var solid: ModelOpen?
     @State private var renaming: FileEntry?
     @State private var newName = ""
     @State private var deleting: FileEntry?
@@ -82,6 +83,7 @@ struct FilesView: View {
         .refreshable { reload() }
         .quickLookPreview($preview)
         .pdfPage($pdf)
+        .modelPage($solid)
         .alert("Rename", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Name", text: $newName)
             Button("Rename") { if let e = renaming { rename(e, to: newName) } }
@@ -119,7 +121,7 @@ struct FilesView: View {
         let url = store.folder.appendingPathComponent(open)
         // after the sheet has gone, or the preview has nothing to sit on
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
-            if PdfOpen.isPDF(url) { pdf = PdfOpen(path: open) } else { preview = url }
+            if PdfOpen.isPDF(url) { pdf = PdfOpen(path: open) } else { show(url) }
         }
     }
 
@@ -190,6 +192,8 @@ struct FilesView: View {
         if path.isEmpty, ProcessInfo.processInfo.arguments.contains("-NexusTestZip"), !FileManager.default.fileExists(atPath: testZip.path) {
             try? ZipFile.sample.write(to: testZip)
         }
+        // UITests/ModelTests: a crank that turns a wheel, as a .glb with its joints, and a print file
+        if path.isEmpty, ProcessInfo.processInfo.arguments.contains("-NexusTestModel") { ModelSample.put(in: store.folder) }
         entries = FileEntry.list(folder, rel: path, showHidden: showHidden)
     }
 
@@ -197,7 +201,12 @@ struct FilesView: View {
         guard let rel = store.fileOpen else { return }
         store.fileOpen = nil
         let url = store.folder.appendingPathComponent(rel)
-        if PdfOpen.isPDF(url) { pdf = PdfOpen(path: rel) } else { preview = url }
+        if PdfOpen.isPDF(url) { pdf = PdfOpen(path: rel) } else { show(url) }
+    }
+
+    /// a 3D model on its page (ModelPage), anything else in Quick Look
+    private func show(_ url: URL) {
+        if ModelOpen.opens(url) { solid = ModelOpen(url: url) } else { preview = url }
     }
 
     private func open(_ e: FileEntry) {
@@ -206,7 +215,7 @@ struct FilesView: View {
         // a PDF opens on its page (Write on it, its markscheme, what it goes with), anything else in Quick Look
         if PdfOpen.isPDF(e.url) { pdf = PdfOpen(path: e.rel); return }
         if e.ext == "zip" { zip = e; return }
-        preview = e.url
+        show(e.url)
     }
 
     private func rename(_ e: FileEntry, to want: String) {
@@ -337,6 +346,7 @@ struct FileEntry: Identifiable, Equatable {
         case "ppt", "pptx", "key", "odp": return "rectangle.on.rectangle"
         case "mp3", "m4a", "wav", "aac", "caf": return "waveform"
         case "mp4", "mov", "m4v": return "film"
+        case "glb", "stl", "3mf", "step", "stp", "f3d", "obj", "usdz": return "cube"
         case "zip", "onepkg", "one": return "archivebox"
         default: return "doc"
         }
