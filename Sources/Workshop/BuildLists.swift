@@ -98,7 +98,6 @@ struct BuildParts: View {
                 }
             }
             .listStyle(.plain)
-            .accessibilityIdentifier("build-parts")
             // a part tapped in the model comes into view in the list
             .onChange(of: picked) { _, id in if let id { withAnimation(Kit.spring) { to.scrollTo(id, anchor: .center) } } }
         }
@@ -184,7 +183,6 @@ struct BuildPrints: View {
                 .buttonStyle(KitButtonStyle(small: true)).listRowSeparator(.hidden).accessibilityIdentifier("prints-add-files")
         }
         .listStyle(.plain)
-        .accessibilityIdentifier("build-prints")
     }
 
     private func line(_ p: Workshop.Part) -> String {
@@ -242,7 +240,6 @@ struct BuildSteps: View {
                 .listRowSeparator(.hidden)
             }
             .listStyle(.plain)
-            .accessibilityIdentifier("build-steps")
             .onChange(of: open) { _, id in if let id { withAnimation(Kit.spring) { to.scrollTo(id, anchor: .center) } } }
         }
     }
@@ -376,7 +373,6 @@ struct BuildLog: View {
             }
         }
         .listStyle(.plain)
-        .accessibilityIdentifier("build-log")
         .task(id: store.snapshot.loadedAt) { await load() }
     }
 

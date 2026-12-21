@@ -35,7 +35,6 @@ struct WorkshopView: View {
             .frame(maxWidth: .infinity)
         }
         .background(Kit.page)
-        .accessibilityIdentifier("workshop")
         .navigationTitle("Workshop")
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {

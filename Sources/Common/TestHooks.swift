@@ -694,10 +694,10 @@ enum TestHooks {
         format: nexus-build/1
         about: {"model": "Desk crank.glb", "currency": "INR"}
         parts:
-        - {"id": "Base", "name": "Base", "group": "Frame", "how": "print", "qty": 1, "material": "PETG", "settings": "3 walls, 20% gyroid", "have": 1}
         - {"id": "Wheel", "name": "Wheel", "group": "Drive", "how": "print", "qty": 1, "material": "PETG", "settings": "4 walls, 40% gyroid"}
         - {"id": "Crank", "name": "Crank arm", "group": "Drive", "how": "print", "qty": 1, "material": "PLA"}
         - {"id": "bearing", "name": "Bearing 608", "group": "Drive", "how": "buy", "qty": 2, "cost": 45, "state": "ordered"}
+        - {"id": "Base", "name": "Base", "group": "Frame", "how": "print", "qty": 1, "material": "PETG", "settings": "3 walls, 20% gyroid", "have": 1}
         - {"id": "screws", "name": "M4 x 16 screws", "group": "Frame", "how": "buy", "qty": 8, "cost": 6, "have": 3}
         steps:
         - {"id": "s1", "title": "Press the bearings into the base", "group": "Frame", "parts": ["Base", "bearing"], "done": "\(Days.add(store.today, -1))"}

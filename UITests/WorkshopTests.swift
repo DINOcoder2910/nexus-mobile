@@ -106,7 +106,7 @@ class WorkshopTests: XCTestCase {
         XCTAssertTrue(el("build-log-box").waitForExistence(timeout: 5), "a line to log")
 
         // back on the front the build has its picture
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        app.navigationBars.buttons["BackButton"].firstMatch.tap()
         XCTAssertTrue(card().waitForExistence(timeout: 10), "back on the front")
         XCTAssertTrue(card().label.contains("2 of 5 parts ready"), "the front counts the wheel: \(card().label)")
         sleep(1)

@@ -345,7 +345,8 @@ struct BuildPage: View {
 
     private func addFromModel(_ b: Workshop.Build) {
         let rows: [JSONValue] = unlisted(b).map { p in
-            let size = p.size.map { String(Int($0.rounded())) }.joined(separator: " x ")
+            let mm: [String] = p.size.map { (n: Float) -> String in String(Int(n.rounded())) }
+            let size = mm.joined(separator: " x ")
             let row: [(String, JSONValue)] = [("id", .string(p.name)), ("node", .string(p.name)), ("name", .string(b.name(node: p.name))), ("how", .string("make")), ("size", .string(size))]
             return .object(row)
         }
