@@ -562,8 +562,15 @@ struct PaperDayCard: View {
                     Circle().fill(store.color(workstream: wsId)).frame(width: 8, height: 8)
                     Text("PAPER DAY").font(.nx(.caption, .semibold)).foregroundStyle(store.color(workstream: wsId))
                     if let room = r["room"]?.string, !room.isEmpty {
-                        Text("· \(room)").font(.nx(.caption, .semibold)).foregroundStyle(store.color(workstream: wsId))
-                            .accessibilityIdentifier("paper-day-room")
+                        // a real place opens in Google Maps (PlaceLink); a school room stays words
+                        if let url = PlaceLink.url(room) {
+                            Link(destination: url) { Text("· \(room)").underline() }
+                                .font(.nx(.caption, .semibold)).foregroundStyle(store.color(workstream: wsId))
+                                .accessibilityIdentifier("paper-day-room")
+                        } else {
+                            Text("· \(room)").font(.nx(.caption, .semibold)).foregroundStyle(store.color(workstream: wsId))
+                                .accessibilityIdentifier("paper-day-room")
+                        }
                     }
                 }
                 HStack(alignment: .firstTextBaseline) {
