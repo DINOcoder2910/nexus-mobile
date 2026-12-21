@@ -398,17 +398,19 @@ struct BrowserPage: View {
                 }
             }
             .padding(.horizontal, 10).padding(.vertical, 7)
-            .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
+            .background(Kit.hover, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
             if !model.showStart && !model.address.isEmpty {
                 if Quizlet.isSet(model.address) { quizletMenu }
                 // Reader: the page's words alone (an open book, as on the laptop; flashcards are the stacked cards)
                 Button { Task { await openReader() } } label: { Image(systemName: "book") }
                     .accessibilityLabel("Reader").accessibilityIdentifier("browser-reader-btn")
-                Button { setBookmark(!bookmarked) } label: { Image(systemName: bookmarked ? "star.fill" : "star") }
+                Button { setBookmark(!bookmarked) } label: { Image(systemName: bookmarked ? "star.fill" : "star").foregroundStyle(bookmarked ? Theme.key : Kit.ink) }
                     .accessibilityLabel(bookmarked ? "Remove bookmark" : "Bookmark").accessibilityIdentifier("browser-star")
                 pageMenu
             }
         }
+        // the bar's signs are ink; colour is for what is on (the star)
+        .tint(Kit.ink)
         .padding(.horizontal, 12).padding(.vertical, 8)
         .background { keys }
     }
@@ -440,9 +442,13 @@ struct BrowserPage: View {
                         Text("Open on your \(away.laptop?.device ?? "laptop")").font(.headline)
                         if let at = away.laptop?.tabsAt { Text(DeviceLink.ago(at)).font(.caption).foregroundStyle(.secondary) }
                     }
-                    ForEach(Array(laptopTabs.enumerated()), id: \.element.url) { i, r in
-                        awayRow(r, id: "browser-laptop-list-\(i)") { laptopList = false }
+                    VStack(spacing: 0) {
+                        ForEach(Array(laptopTabs.enumerated()), id: \.element.url) { i, r in
+                            if i > 0 { rowLine }
+                            awayRow(r, id: "browser-laptop-list-\(i)") { laptopList = false }
+                        }
                     }
+                    .kitSurface()
                     if laptopTabs.isEmpty { Text("Nothing open there now.").font(.callout).foregroundStyle(.secondary) }
                     if let n = closedNote { Text(n).font(.footnote).foregroundStyle(.secondary) }
                 }
@@ -470,7 +476,7 @@ struct BrowserPage: View {
         HStack(spacing: 0) {
             Button { opened(); open(r.url) } label: {
                 HStack(spacing: 10) {
-                    Image(systemName: r.from == nil ? "laptopcomputer" : "paperplane").foregroundStyle(Color.accentColor).frame(width: 22)
+                    Image(systemName: r.from == nil ? "laptopcomputer" : "paperplane").foregroundStyle(r.from == nil ? Kit.muted : Theme.accent).frame(width: 22)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(r.title.isEmpty ? WebLists.site(r.url) : r.title).font(.subheadline).lineLimit(1)
                         Text(r.from.map { "Sent from your \($0) · \(WebLists.site(r.url))" } ?? WebLists.site(r.url))
@@ -493,7 +499,6 @@ struct BrowserPage: View {
                 .accessibilityIdentifier(id + "-close")
             }
         }
-        .background(Kit.rests, in: RoundedRectangle(cornerRadius: 10))
         .contextMenu {
             Button { opened(); open(r.url) } label: { Label("Open here", systemImage: "arrow.up.forward.square") }
             if r.from == nil { Button(role: .destructive) { closeOnLaptop(r.url) } label: { Label("Close on your laptop", systemImage: "xmark") } }
@@ -729,9 +734,9 @@ struct BrowserPage: View {
                 // a new tab is for any place, not only the web (the iPad's tabs): the one box for Nexus (⌘K)
                 Button { store.goAnywhere = true } label: {
                     Label("Open a place in Nexus…", systemImage: "square.grid.2x2")
-                        .font(.subheadline).frame(maxWidth: .infinity, alignment: .leading)
+                        .font(.nx(.subheadline)).frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 12).padding(.vertical, 9)
-                        .background(Kit.rests, in: RoundedRectangle(cornerRadius: 10))
+                        .background(Kit.rests, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("browser-go-anywhere")
@@ -747,7 +752,7 @@ struct BrowserPage: View {
                 if !lists.highlights.isEmpty { highlightList }
                 if lists.bookmarks.isEmpty && lists.kept.isEmpty {
                     Text("Bookmarks, the sites pinned to each class and pages kept to read later show here, the same as in the laptop's Nexus Browser.")
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(.nx(.callout)).foregroundStyle(Kit.muted)
                 }
                 addMenu
             }
@@ -787,17 +792,17 @@ struct BrowserPage: View {
                 }
             }
         } label: { Label("Add to this page", systemImage: "plus") }
-            .font(.subheadline)
+            .font(.nx(.subheadline))
             .frame(maxWidth: .infinity)
             .accessibilityIdentifier("browser-add-piece")
     }
 
     private func pieceHead(_ title: String, _ id: String) -> some View {
         HStack(alignment: .firstTextBaseline) {
-            Text(title).font(.headline)
+            Text(title).font(.nx(.headline, .semibold))
             Spacer()
-            Button { setPiece(id, false) } label: { Image(systemName: "xmark").font(.caption) }
-                .buttonStyle(.plain).foregroundStyle(.secondary)
+            Button { setPiece(id, false) } label: { Image(systemName: "xmark").font(.nx(.caption)) }
+                .buttonStyle(.plain).foregroundStyle(Kit.muted)
                 .accessibilityLabel("Take off this page")
                 .accessibilityIdentifier("browser-piece-off-" + id)
         }
@@ -808,7 +813,7 @@ struct BrowserPage: View {
         let left = store.planning.todayPlan.filter { !$0.done }
         return VStack(alignment: .leading, spacing: 6) {
             pieceHead("Today · \(left.count) left", "tasks")
-            if left.isEmpty { Text("Nothing left today.").font(.callout).foregroundStyle(.secondary) }
+            if left.isEmpty { Text("Nothing left today.").font(.nx(.callout)).foregroundStyle(Kit.muted) }
             ForEach(left.prefix(5)) { t in TaskRow(task: t, day: store.today, compact: true) }
         }
         .accessibilityElement(children: .contain)
@@ -820,7 +825,7 @@ struct BrowserPage: View {
         let keys = p.keyDates.filter { ($0.due ?? "") >= p.today }
         return VStack(alignment: .leading, spacing: 6) {
             pieceHead("Deadlines coming up", "deadlines")
-            if keys.isEmpty { Text("No deadlines coming up.").font(.callout).foregroundStyle(.secondary) }
+            if keys.isEmpty { Text("No deadlines coming up.").font(.nx(.callout)).foregroundStyle(Kit.muted) }
             ForEach(keys.prefix(4)) { t in TaskRow(task: t, compact: true) }
         }
         .accessibilityElement(children: .contain)
@@ -855,12 +860,13 @@ struct BrowserPage: View {
                     let on = (model.space ?? "") == id
                     Button { model.space = id } label: {
                         HStack(spacing: 6) {
-                            if id == nowSpace { Circle().fill(Color.green).frame(width: 7, height: 7) }
-                            if let ic = pref(id)?.icon, !ic.isEmpty { Text(ic).font(.subheadline) }
-                            Text(name(id)).font(.subheadline.weight(on ? .semibold : .regular))
+                            if id == nowSpace { Circle().fill(Theme.accent).frame(width: 7, height: 7) }
+                            if let ic = pref(id)?.icon, !ic.isEmpty { Text(ic).font(.nx(.subheadline)) }
+                            Text(name(id)).font(.nx(.subheadline, on ? .semibold : .regular))
                         }
                         .padding(.horizontal, 12).padding(.vertical, 7)
-                        .background(on ? Color.accentColor.opacity(0.18) : Color.secondary.opacity(0.1), in: Capsule())
+                        .foregroundStyle(on ? Kit.ink : Kit.muted)
+                        .background(on ? Kit.selected : Kit.rests, in: Capsule())
                     }
                     .buttonStyle(.plain)
                     // (Dec 17 2026, the laptop's pin dropped on a space's dot) a pinned site dragged onto another class's chip is pinned there
@@ -886,7 +892,7 @@ struct BrowserPage: View {
     private var pinnedGrid: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
-                Text((model.space ?? "").isEmpty ? "Sites" : "Pinned to \(name(model.space ?? ""))").font(.headline)
+                Text((model.space ?? "").isEmpty ? "Sites" : "Pinned to \(name(model.space ?? ""))").font(.nx(.headline, .semibold))
                     .accessibilityIdentifier("browser-start-page")
                     // (Dec 17 2026) a pin folder dropped here comes out of the folder it was in, first among the pins
                     .dropDestination(for: String.self) { items, _ in
@@ -894,7 +900,10 @@ struct BrowserPage: View {
                         moveFolder(f, to: "", before: pinnedHere.first(where: { !Self.isIn($0, f) })?.url)
                         return true
                     }
-                Spacer()
+                Spacer(minLength: 0)
+            }
+            if !textbook.isEmpty || !guides.isEmpty {
+                HStack(spacing: 8) {
                 // the class's coursebook, any chapter opening in Nexus's PDF viewer (the laptop's Textbook in a class space)
                 if !textbook.isEmpty {
                     Menu {
@@ -903,8 +912,8 @@ struct BrowserPage: View {
                                 Button(c.label) { pdf = PdfOpen(path: c.path) }
                             }
                         }
-                    } label: { Label("Textbook", systemImage: "book") }
-                        .font(.subheadline)
+                    } label: { classTool("Textbook", "book") }
+                        .buttonStyle(.plain)
                         .accessibilityIdentifier("browser-textbook")
                 }
                 // the teacher's unit guides, by unit, each opening in this tab (the laptop's Unit guides beside Textbook)
@@ -915,13 +924,14 @@ struct BrowserPage: View {
                                 Button(g.label) { open(g.link) }
                             }
                         }
-                    } label: { Label("Unit guides", systemImage: "list.bullet") }
-                        .font(.subheadline)
+                    } label: { classTool("Unit guides", "list.bullet") }
+                        .buttonStyle(.plain)
                         .accessibilityIdentifier("browser-unit-guides")
+                }
                 }
             }
             if pinnedHere.isEmpty {
-                Text("Nothing pinned here yet: open a page, then ⋯ › Pin to a class.").font(.callout).foregroundStyle(.secondary)
+                Text("Nothing pinned here yet: open a page, then ⋯ › Pin to a class.").font(.nx(.callout)).foregroundStyle(Kit.muted)
             } else {
                 // (Dec 14 2026) the laptop's folders of pinned sites: loose ones as tiles, each folder folded until tapped open
                 let groups = (model.space ?? "").isEmpty ? (loose: pinnedHere, folders: [WebLists.PinFolder]()) : WebLists.pinFolders(pinnedHere)
@@ -939,6 +949,13 @@ struct BrowserPage: View {
         }
     }
 
+    private func classTool(_ words: String, _ icon: String) -> some View {
+        Label(words, systemImage: icon).labelStyle(.titleAndIcon).font(.nx(.subheadline, .medium)).foregroundStyle(Kit.ink)
+            .padding(.horizontal, 12).frame(minHeight: 34)
+            .background(Kit.hover, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
+            .contentShape(Rectangle())
+    }
+
     /// a folder of pinned sites: its name (tap: open or fold), ⋯ with what it can do (the same in its hold menu), its sites when open.
     /// (Dec 17 2026: a DisclosureGroup's label took no hold menu, so the head is drawn here; his "I can't drag around folders within
     /// pin or move them out of pin": the name drags onto another folder, before it, or onto the heading, out of its folder)
@@ -948,10 +965,10 @@ struct BrowserPage: View {
             HStack(spacing: 4) {
                 Button { if isOpen { openFolders.remove(f.name) } else { openFolders.insert(f.name) } } label: {
                     HStack(spacing: 8) {
-                        Image(systemName: isOpen ? "chevron.down" : "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.secondary).frame(width: 14)
-                        Image(systemName: "folder").foregroundStyle(.secondary)
-                        Text(f.name).font(.subheadline.weight(.semibold))
-                        Text("\(f.items.count)").font(.caption).foregroundStyle(.secondary)
+                        Image(systemName: isOpen ? "chevron.down" : "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Kit.muted).frame(width: 14)
+                        Image(systemName: "folder").foregroundStyle(Kit.muted)
+                        Text(f.name).font(.nx(.subheadline, .semibold))
+                        Text("\(f.items.count)").font(.nx(.caption)).foregroundStyle(Kit.muted)
                         Spacer(minLength: 0)
                     }
                     .padding(.vertical, 6)
@@ -960,7 +977,7 @@ struct BrowserPage: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("browser-pinf-head-\(f.name)")
                 Menu { folderMenu(f, all: all) } label: {
-                    Image(systemName: "ellipsis.circle").foregroundStyle(.secondary).frame(width: 32, height: 32).contentShape(Rectangle())
+                    Image(systemName: "ellipsis.circle").foregroundStyle(Kit.muted).frame(width: 32, height: 32).contentShape(Rectangle())
                 }
                 .accessibilityLabel("More for \(f.name)")
                 .accessibilityIdentifier("browser-pinf-menu-\(f.name)")
@@ -979,7 +996,7 @@ struct BrowserPage: View {
                     ForEach(paths, id: \.self) { p in
                         if !p.isEmpty {
                             let full = f.name + WebLists.folderSep + p
-                            HStack(spacing: 4) { Image(systemName: "folder"); Text(p) }.font(.caption).foregroundStyle(.secondary)
+                            HStack(spacing: 4) { Image(systemName: "folder"); Text(p) }.font(.nx(.caption)).foregroundStyle(Kit.muted)
                                 .draggable(Self.folderDrag + full)
                                 .contextMenu {
                                     Button { moveFolder(full, to: "", before: nil) } label: { Label("Take out of \(f.name)", systemImage: "folder.badge.minus") }
@@ -1074,22 +1091,24 @@ struct BrowserPage: View {
         Button { open(b.url) } label: {
             HStack(spacing: 8) {
                 Text(String(WebLists.site(b.url).prefix(1)).uppercased())
-                    .font(.headline).frame(width: 30, height: 30)
-                    .background(Color.accentColor.opacity(0.15), in: RoundedRectangle(cornerRadius: 7))
+                    .font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink).frame(width: 32, height: 32)
+                    .background(Kit.page, in: RoundedRectangle(cornerRadius: Kit.chipRadius, style: .continuous))
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(b.name).font(.subheadline).lineLimit(1)
+                    Text(b.name).font(.nx(.subheadline)).lineLimit(1)
                     // (Dec 21 2026) his note on the pin, in place of its site
                     if let n = note(for: b.url) {
-                        Label(n.note, systemImage: "pencil.line").labelStyle(.titleAndIcon).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                        Label(n.note, systemImage: "pencil.line").labelStyle(.titleAndIcon).font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(2)
                             .accessibilityIdentifier("browser-pin-note")
                     } else {
-                        Text(WebLists.site(b.url)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Text(WebLists.site(b.url)).font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(1)
                     }
                 }
                 Spacer(minLength: 0)
             }
             .padding(10)
-            .background(Kit.rests, in: RoundedRectangle(cornerRadius: 10))
+            // tiles of one row are one height (a note takes two lines)
+            .frame(maxWidth: .infinity, minHeight: 60, maxHeight: .infinity, alignment: .leading)
+            .background(Kit.rests, in: RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -1189,40 +1208,50 @@ struct BrowserPage: View {
         let shown = allAway ? rows : Array(rows.prefix(3))
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
-                Text("On your laptop").font(.headline)
+                Text("On your laptop").font(.nx(.headline, .semibold))
                 if let at = away.laptop?.tabsAt {
-                    Text(DeviceLink.ago(at)).font(.caption).foregroundStyle(.secondary)
+                    Text(DeviceLink.ago(at)).font(.nx(.caption)).foregroundStyle(Kit.muted)
                 }
             }
-            ForEach(Array(shown.enumerated()), id: \.offset) { i, r in
-                awayRow(r, id: r.from == nil ? "browser-laptop-tab-\(i)" : "browser-sent-tab")
+            VStack(spacing: 0) {
+                ForEach(Array(shown.enumerated()), id: \.offset) { i, r in
+                    if i > 0 { rowLine }
+                    awayRow(r, id: r.from == nil ? "browser-laptop-tab-\(i)" : "browser-sent-tab")
+                }
             }
+            .kitSurface()
             if rows.count > 3 {
                 Button(allAway ? "Fewer" : "\(rows.count - 3) more open on your laptop") { allAway.toggle() }
-                    .font(.subheadline).buttonStyle(.borderless)
+                    .font(.nx(.subheadline)).buttonStyle(.borderless)
                     .accessibilityIdentifier("browser-laptop-more")
             }
         }
     }
 
+    /// the hairline between two rows of one surface
+    private var rowLine: some View { Kit.line.frame(height: 1).padding(.leading, 12) }
+
     private var readLater: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Read later").font(.headline)
-            ForEach(lists.kept.prefix(8)) { k in
+            Text("Read later").font(.nx(.headline, .semibold))
+            VStack(spacing: 0) {
+            ForEach(Array(lists.kept.prefix(8).enumerated()), id: \.element.id) { i, k in
+                if i > 0 { rowLine }
                 Button { reading = ReaderDoc(title: k.title, url: k.url, text: k.text, kept: k) } label: {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(k.title.isEmpty ? WebLists.site(k.url) : k.title).font(.subheadline).lineLimit(1)
+                        Text(k.title.isEmpty ? WebLists.site(k.url) : k.title).font(.nx(.subheadline)).lineLimit(1)
                         Text("\(WebLists.site(k.url)) · \(lists.bookmarks.first { $0.url == k.url }?.placeWords ?? "\(minutes(k.text)) min read")")
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.nx(.caption)).foregroundStyle(Kit.muted)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(10)
-                    .background(Kit.rests, in: RoundedRectangle(cornerRadius: 10))
+                    .padding(.horizontal, 12).padding(.vertical, 10)
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("browser-later-row")
             }
+            }
+            .kitSurface()
         }
     }
 
@@ -1230,7 +1259,7 @@ struct BrowserPage: View {
         let folders = Dictionary(grouping: lists.bookmarks, by: { $0.folder.isEmpty ? "Bookmarks" : $0.folder })
         let names = folders.keys.sorted { a, b in a == "Bookmarks" ? true : b == "Bookmarks" ? false : a < b }
         return VStack(alignment: .leading, spacing: 8) {
-            Text("Bookmarks").font(.headline)
+            Text("Bookmarks").font(.nx(.headline, .semibold))
             ForEach(names, id: \.self) { f in
                 DisclosureGroup {
                     ForEach(folders[f] ?? []) { b in
@@ -1238,7 +1267,7 @@ struct BrowserPage: View {
                             HStack {
                                 Text(b.name).lineLimit(1)
                                 Spacer()
-                                Text(WebLists.site(b.url)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                Text(WebLists.site(b.url)).font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(1)
                             }
                             .contentShape(Rectangle())
                         }
@@ -1246,27 +1275,28 @@ struct BrowserPage: View {
                         .padding(.vertical, 3)
                     }
                 } label: {
-                    Text("\(f)  \(folders[f]?.count ?? 0)").font(.subheadline)
+                    Text("\(f)  \(folders[f]?.count ?? 0)").font(.nx(.subheadline))
                         .accessibilityIdentifier("browser-folder-\(f)")
                 }
             }
         }
-        .padding(12)
-        .background(Kit.rests, in: RoundedRectangle(cornerRadius: 10))
+        .tint(Kit.muted)
+        .padding(14)
+        .kitSurface()
     }
 
     private var highlightList: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Highlights").font(.headline)
+            Text("Highlights").font(.nx(.headline, .semibold))
             ForEach(lists.highlights.prefix(6)) { h in
                 Button { open(h.url) } label: {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("“\(h.text)”").font(.subheadline).lineLimit(3).multilineTextAlignment(.leading)
-                        Text(h.title.isEmpty ? WebLists.site(h.url) : h.title).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        Text("“\(h.text)”").font(.nx(.subheadline)).lineLimit(3).multilineTextAlignment(.leading)
+                        Text(h.title.isEmpty ? WebLists.site(h.url) : h.title).font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(10)
-                    .background(Color.yellow.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
+                    .background(Kit.warnWash, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
                 }
                 .buttonStyle(.plain)
             }
