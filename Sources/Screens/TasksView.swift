@@ -16,6 +16,12 @@ struct TasksView: View {
     @State private var tidy = false
     @State private var subjects: Set<String> = []
     @State private var tags: Set<String> = []
+    /// Hidden, not only "show these" (his ask, Dec 21 2026: "let me hide certain projects or filters or views instead of only showing
+    /// some"; the laptop's Tasks.tsx hideWs/hideTags/hideLenses): places whose own tasks, tags whose tasks, and lens tabs he doesn't
+    /// use, kept on this device ("|"-joined)
+    @AppStorage("tasksHideWs") private var hideWsRaw = ""
+    @AppStorage("tasksHideTags") private var hideTagsRaw = ""
+    @AppStorage("tasksHideLenses") private var hideLensesRaw = ""
     /// Cards whose subtasks are open.
     @State private var open: Set<String> = []
     /// The card whose add-a-subtask line has the focus.
@@ -56,9 +62,29 @@ struct TasksView: View {
 
     private var wsKey: (NexusTask) -> String { { $0.workstream ?? "inbox" } }
 
+    private static func split(_ raw: String) -> [String] { raw.split(separator: "|").map(String.init).filter { !$0.isEmpty } }
+    private var hideWs: [String] { Self.split(hideWsRaw) }
+    private var hideTags: [String] { Self.split(hideTagsRaw) }
+    private var hideLenses: [String] { Self.split(hideLensesRaw) }
+    /// left out by what he hid: a hidden place hides the tasks that live there, a hidden tag every task carrying it
+    private func shown(_ t: NexusTask) -> Bool { !hideWs.contains(wsKey(t)) && !t.tags.contains { hideTags.contains($0) } }
+    /// a lens's count, of what it shows
+    private func count(_ p: Planning, _ l: Planning.Lens) -> Int {
+        hideWs.isEmpty && hideTags.isEmpty ? TaskLenses.count(p, l) : TaskLenses.rows(p, l).filter(shown).count
+    }
+    private func hide(ws k: String) { withAnimation(Kit.snap) { subjects.remove(k); hideWsRaw = (hideWs.filter { $0 != k } + [k]).joined(separator: "|") } }
+    private func hide(tag t: String) { withAnimation(Kit.snap) { tags.remove(t); hideTagsRaw = (hideTags.filter { $0 != t } + [t]).joined(separator: "|") } }
+    private func hide(lens l: Planning.Lens) {
+        withAnimation(Kit.snap) {
+            hideLensesRaw = (hideLenses.filter { $0 != l.laptopId } + [l.laptopId]).joined(separator: "|")
+            if lens == l { lens = .all }
+        }
+    }
+
     var body: some View {
         let p = store.planning
-        let pool = TaskLenses.rows(p, lens)
+        let raw = TaskLenses.rows(p, lens)
+        let pool = raw.filter(shown)
         let words = find.lowercased().split(separator: " ").map(String.init)
         let kept = pool.filter { t in
             (subjects.isEmpty || subjects.contains(wsKey(t))) && (tags.isEmpty || t.tags.contains { tags.contains($0) })
@@ -72,11 +98,11 @@ struct TasksView: View {
             VStack(alignment: .leading, spacing: 14) {
                 header(p)
                 lensTabs(p)
-                toolbar(pool.count, rows.count)
-                chips(pool)
+                toolbar(pool.count, rows.count, hidden: raw.count - pool.count)
+                chips(pool, raw)
                 if lens == .all && subjects.isEmpty { LookAlikesCard(planning: p) }
                 if rows.isEmpty {
-                    Text(pool.isEmpty ? Self.empty(lens) : "Nothing matches. Clear the filters to see every task here.")
+                    Text(!pool.isEmpty ? "Nothing matches. Clear the filters to see every task here." : raw.isEmpty ? Self.empty(lens) : "Only tasks you hid are here (\(raw.count)). Tap a struck-through chip to show them.")
                         .font(.nx(.callout)).foregroundStyle(Kit.faint).padding(.vertical, 24)
                         .frame(maxWidth: .infinity)
                         .accessibilityIdentifier("tasks-empty")
@@ -135,7 +161,8 @@ struct TasksView: View {
     // MARK: the header
 
     private func header(_ p: Planning) -> some View {
-        let all = TaskLenses.count(p, .all), dl = TaskLenses.count(p, .deadlines), sl = TaskLenses.count(p, .slipped), wt = TaskLenses.count(p, .waiting)
+        let all = count(p, .all), dl = count(p, .deadlines), sl = count(p, .slipped), wt = count(p, .waiting)
+        let hiddenAll = TaskLenses.count(p, .all) - all
         return VStack(alignment: .leading, spacing: 4) {
             Text(Self.kicker(lens)).font(.nx(.subheadline)).foregroundStyle(Kit.muted)
             HStack(alignment: .firstTextBaseline) {
@@ -148,7 +175,8 @@ struct TasksView: View {
                 .accessibilityIdentifier("new-task")
             }
             (Text("\(all) open task\(all == 1 ? "" : "s")").fontWeight(.semibold).foregroundColor(Kit.ink)
-                + Text(", \(dl) with a deadline, \(sl) slipped, \(wt) waiting on someone."))
+                + Text(", \(dl) with a deadline, \(sl) slipped, \(wt) waiting on someone.")
+                + Text(hideWs.isEmpty && hideTags.isEmpty ? "" : " \(hiddenAll) more in what you hid.").foregroundColor(Kit.faint))
                 .font(.nx(.body)).foregroundStyle(Kit.muted)
                 .accessibilityIdentifier("tasks-sum")
         }
@@ -158,12 +186,14 @@ struct TasksView: View {
         VStack(spacing: 0) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 22) {
-                    ForEach(Planning.Lens.allCases) { l in
+                    // the tabs he hid are gone (the one he's on stays until he leaves it); press and hold a tab to hide it, the
+                    // tabs button at the end brings them back
+                    ForEach(Planning.Lens.allCases.filter { $0 == lens || !hideLenses.contains($0.laptopId) }) { l in
                         let on = l == lens
                         Button { withAnimation(Kit.snap) { lens = l } } label: {
                             HStack(spacing: 5) {
                                 Text(l.rawValue).foregroundStyle(on ? Kit.ink : Kit.muted)
-                                Text("\(TaskLenses.count(p, l))").foregroundStyle(Kit.faint)
+                                Text("\(count(p, l))").foregroundStyle(Kit.faint)
                             }
                             .font(.nx(.body, on ? .medium : .regular))
                             .padding(.vertical, 8)
@@ -172,14 +202,43 @@ struct TasksView: View {
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(on ? .isSelected : [])
                         .accessibilityIdentifier("lens-\(l.rawValue)")
+                        .contextMenu {
+                            if l != .all { Button { hide(lens: l) } label: { Label("Hide the \(l.rawValue) tab", systemImage: "eye.slash") }.accessibilityIdentifier("lens-hide") }
+                        }
                     }
+                    tabsMenu
                 }
             }
             Rectangle().fill(Kit.line).frame(height: 1)
         }
     }
 
-    private func toolbar(_ total: Int, _ shown: Int) -> some View {
+    /// which lens tabs show: each a toggle, All always
+    private var tabsMenu: some View {
+        Menu {
+            Section("Tabs shown") {
+                ForEach(Planning.Lens.allCases) { l in
+                    let on = !hideLenses.contains(l.laptopId)
+                    Button {
+                        if on { hide(lens: l) } else { withAnimation(Kit.snap) { hideLensesRaw = hideLenses.filter { $0 != l.laptopId }.joined(separator: "|") } }
+                    } label: { if on { Label(l.rawValue, systemImage: "checkmark") } else { Text(l.rawValue) } }
+                    .disabled(l == .all)
+                    .accessibilityIdentifier("lens-shown-\(l.laptopId)")
+                }
+            }
+            if !hideLenses.isEmpty { Button("Show every tab") { withAnimation(Kit.snap) { hideLensesRaw = "" } }.accessibilityIdentifier("lens-show-all") }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: hideLenses.isEmpty ? "slider.horizontal.3" : "eye.slash")
+                if !hideLenses.isEmpty { Text("\(hideLenses.count) hidden") }
+            }
+            .font(.nx(.footnote)).foregroundStyle(hideLenses.isEmpty ? Kit.faint : Kit.muted).padding(.vertical, 8)
+        }
+        .accessibilityLabel("Choose which tabs show")
+        .accessibilityIdentifier("lens-tabs")
+    }
+
+    private func toolbar(_ total: Int, _ shown: Int, hidden: Int) -> some View {
         let seg = { (on: Bool, title: String, action: @escaping () -> Void) in
             Button(action: { withAnimation(Kit.snap) { action() } }) {
                 Text(title).font(.nx(.subheadline, on ? .medium : .regular)).foregroundStyle(on ? Kit.ink : Kit.muted)
@@ -216,7 +275,7 @@ struct TasksView: View {
         }
         .padding(.horizontal, 10).frame(height: 34)
         .background(Kit.rests, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        let count = Text(shown == total ? "\(total) task\(total == 1 ? "" : "s")" : "\(shown) of \(total)")
+        let count = Text((shown == total ? "\(total) task\(total == 1 ? "" : "s")" : "\(shown) of \(total)") + (hidden > 0 ? " · \(hidden) hidden" : ""))
             .font(.nx(.footnote)).foregroundStyle(Kit.faint).fixedSize()
         // Tidy up sits with Find, not in the switches: there it made the row too wide for a portrait iPad, the switches spilled
         // past the left edge and a tap on List missed (train 12 run 3, TasksLookTests)
@@ -225,7 +284,7 @@ struct TasksView: View {
             .accessibilityIdentifier("tasks-tidy")
         // Views: this lens, these filters and this look under a name, shared with the laptop (TaskViewsMenu, views/tasks.json)
         let viewsMenu = TaskViewsMenu(current: { name in
-            TaskView(name: name, lens: lens, view: view, group: group, ws: subjects.sorted(), tags: tags.sorted(), short: shortFirst)
+            TaskView(name: name, lens: lens, view: view, group: group, ws: subjects.sorted(), tags: tags.sorted(), short: shortFirst, hideWs: hideWs, hideTags: hideTags)
         }, apply: { v in
             withAnimation(Kit.snap) {
                 lens = v.lens
@@ -234,6 +293,9 @@ struct TasksView: View {
                 subjects = Set(v.ws)
                 tags = Set(v.tags)
                 shortFirst = v.short
+                hideWsRaw = v.hideWs.joined(separator: "|")
+                hideTagsRaw = v.hideTags.joined(separator: "|")
+                hideLensesRaw = hideLenses.filter { $0 != v.lens.laptopId }.joined(separator: "|")
             }
         })
         return ViewThatFits(in: .horizontal) {
@@ -255,39 +317,93 @@ struct TasksView: View {
         }
         for k in subjects.sorted() where counts[k] == nil { order.append(k); counts[k] = 0 }
         for g in tags where tagCounts[g] == nil { tagCounts[g] = 0 }
+        order.removeAll { hideWs.contains($0) }
+        for g in hideTags { tagCounts[g] = nil }
         return (order, counts, tagCounts)
     }
 
     @ViewBuilder
-    private func chips(_ pool: [NexusTask]) -> some View {
+    private func chips(_ pool: [NexusTask], _ raw: [NexusTask]) -> some View {
         let c = chipCounts(pool)
         let order = c.order, counts = c.counts, tagCounts = c.tags
-        if order.count > 1 || !subjects.isEmpty {
+        let wsName = { (k: String) -> String in k == "inbox" ? "Inbox" : store.workstream(k)?.name ?? k }
+        if order.count > 1 || !subjects.isEmpty || !hideWs.isEmpty {
             FlowRow(spacing: 8) {
                 ForEach(order, id: \.self) { k in
                     let on = subjects.contains(k)
                     let ws = k == "inbox" ? nil : k
-                    chip(on: on, dot: store.color(workstream: ws), title: store.workstream(ws)?.name ?? "Inbox", count: counts[k] ?? 0) {
+                    chip(on: on, dot: store.color(workstream: ws), title: wsName(k), count: counts[k] ?? 0) {
                         if on { subjects.remove(k) } else { subjects.insert(k) }
                     }
+                    .contextMenu { chipMenu(only: { subjects = [k] }, hide: { hide(ws: k) }, name: wsName(k)) }
                 }
                 if !subjects.isEmpty { Button("Clear") { subjects = [] }.font(.nx(.footnote)).foregroundStyle(Kit.muted).buttonStyle(.plain).padding(.vertical, 6) }
+                // Hide…: a place to leave out (also: press and hold a chip)
+                if order.count > 1 {
+                    Menu {
+                        ForEach(order, id: \.self) { k in Button(wsName(k)) { hide(ws: k) }.accessibilityIdentifier("hide-ws-\(k)") }
+                    } label: { Label("Hide…", systemImage: "eye.slash").font(.nx(.footnote)).foregroundStyle(Kit.muted).padding(.vertical, 6) }
+                    .accessibilityIdentifier("hide-ws")
+                }
+                ForEach(hideWs, id: \.self) { k in
+                    let ws = k == "inbox" ? nil : k
+                    hiddenChip(dot: store.color(workstream: ws), title: wsName(k), count: raw.filter { wsKey($0) == k }.count) {
+                        hideWsRaw = hideWs.filter { $0 != k }.joined(separator: "|")
+                    }
+                    .accessibilityIdentifier("chip-hidden-ws-\(k)")
+                }
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("subject-chips")
         }
-        if !tagCounts.isEmpty {
+        if !tagCounts.isEmpty || !hideTags.isEmpty {
             FlowRow(spacing: 8) {
                 Text("Tags").font(.nx(.footnote)).foregroundStyle(Kit.faint).padding(.vertical, 6)
                 ForEach(tagCounts.keys.sorted(), id: \.self) { t in
                     let on = tags.contains(t)
                     chip(on: on, dot: nil, title: "#" + t, count: tagCounts[t] ?? 0) { if on { tags.remove(t) } else { tags.insert(t) } }
+                        .contextMenu { chipMenu(only: { tags = [t] }, hide: { hide(tag: t) }, name: "#" + t) }
                 }
                 if !tags.isEmpty { Button("Clear") { tags = [] }.font(.nx(.footnote)).foregroundStyle(Kit.muted).buttonStyle(.plain).padding(.vertical, 6) }
+                ForEach(hideTags, id: \.self) { t in
+                    hiddenChip(dot: nil, title: "#" + t, count: raw.filter { $0.tags.contains(t) }.count) {
+                        hideTagsRaw = hideTags.filter { $0 != t }.joined(separator: "|")
+                    }
+                    .accessibilityIdentifier("chip-hidden-tag-\(t)")
+                }
+                if hideWs.count + hideTags.count > 1 {
+                    Button("Show all") { withAnimation(Kit.snap) { hideWsRaw = ""; hideTagsRaw = "" } }
+                        .font(.nx(.footnote)).foregroundStyle(Kit.muted).buttonStyle(.plain).padding(.vertical, 6)
+                        .accessibilityIdentifier("chips-show-all")
+                }
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("tag-chips")
         }
+    }
+
+    /// a chip's press-and-hold menu: only this, or hide it
+    @ViewBuilder
+    private func chipMenu(only: @escaping () -> Void, hide: @escaping () -> Void, name: String) -> some View {
+        Button { withAnimation(Kit.snap) { only() } } label: { Label("Show only \(name)", systemImage: "checkmark") }
+        Button { hide() } label: { Label("Hide \(name)", systemImage: "eye.slash") }.accessibilityIdentifier("chip-hide")
+    }
+
+    /// a hidden place or tag: struck through, with how many it hides; a tap shows it again
+    private func hiddenChip(dot: Color?, title: String, count: Int, show: @escaping () -> Void) -> some View {
+        Button { withAnimation(Kit.snap) { show() } } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "eye.slash").font(.system(size: 10))
+                if let dot { SubjectDot(color: dot, size: 6).opacity(0.5) }
+                Text(title).strikethrough()
+                Text("\(count)")
+            }
+            .font(.nx(.footnote)).foregroundStyle(Kit.faint)
+            .padding(.horizontal, 10).frame(height: 28)
+            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Kit.line))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(title), hidden. Show it")
     }
 
     private func chip(on: Bool, dot: Color?, title: String, count: Int, action: @escaping () -> Void) -> some View {
