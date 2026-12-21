@@ -32,7 +32,7 @@ struct PdfToolbar: View {
                         .accessibilityIdentifier("pdf-page-number")
                 }
                 icon("square.grid.2x2", "Pages", id: "pdf-organize") { organize() }
-                icon("printer", "Print or save", id: "pdf-print") { print() }
+                icon("printer.fill", "Print or save", id: "pdf-print") { print() }
                 Button { save() } label: {
                     Text("Save").font(.nx(.subheadline, .semibold)).padding(.horizontal, 10).frame(height: 32)
                         .background(tab.dirty || tab.unsaved ? Theme.accent : Kit.hover, in: RoundedRectangle(cornerRadius: Kit.controlRadius))
@@ -53,12 +53,12 @@ struct PdfToolbar: View {
         .sheet(isPresented: $scaleSheet) { PdfScaleSheet(scale: $tab.scale) }
     }
 
+    /// A plain button takes taps only where its picture is drawn: a `.contentShape` over the 34 points fixed the iPhone but no
+    /// icon took a tap on the iPad after it (PR 158 runs 5-6), so icons are drawn solid where they're pressed (printer.fill).
     private func icon(_ name: String, _ label: String, on: Bool = false, id: String, _ act: @escaping () -> Void) -> some View {
         Button(action: act) {
             Image(systemName: name).font(.nx(.body)).frame(width: 34, height: 34)
                 .background(on ? Kit.accentWash : .clear, in: RoundedRectangle(cornerRadius: Kit.controlRadius))
-                // a plain button answers only where its picture is drawn: the printer's hollow middle didn't (PR 158 runs 1-4)
-                .contentShape(RoundedRectangle(cornerRadius: Kit.controlRadius))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
@@ -75,7 +75,6 @@ struct PdfToolbar: View {
             .frame(minWidth: 34, minHeight: 34)
             .padding(.horizontal, on && !Device.isPhone ? 8 : 0)
             .background(on ? Kit.accentWash : .clear, in: RoundedRectangle(cornerRadius: Kit.controlRadius))
-            .contentShape(RoundedRectangle(cornerRadius: Kit.controlRadius))
             .foregroundStyle(on ? Theme.accent : Kit.ink)
         }
         .buttonStyle(.plain)

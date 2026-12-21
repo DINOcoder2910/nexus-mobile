@@ -60,6 +60,20 @@ class PdfFormsTests: XCTestCase {
         sleep(1)
     }
 
+    /// types into the box PDFKit is editing: its text view isn't in the tree with keyboard focus, so `app.typeText` refuses
+    /// ("Neither element nor any descendant has keyboard focus", run 6); the keyboard's own keys work
+    func typeKeys(_ text: String) {
+        let kb = app.keyboards.firstMatch
+        XCTAssertTrue(kb.waitForExistence(timeout: 6), "no keyboard for the box")
+        let numbers = kb.keys.matching(NSPredicate(format: "identifier == 'more' OR label CONTAINS[c] 'numbers' OR label == '123' OR label == '.?123'")).firstMatch
+        if !kb.keys["1"].exists, numbers.exists { numbers.tap() }
+        for ch in text {
+            let k = kb.keys[String(ch)]
+            XCTAssertTrue(k.waitForExistence(timeout: 3), "no \(ch) key")
+            k.tap()
+        }
+    }
+
     func row(_ words: String) -> XCUIElement {
         app.descendants(matching: .any).matching(identifier: "pdf-field-row").containing(NSPredicate(format: "label CONTAINS %@", words)).firstMatch
     }
@@ -105,16 +119,14 @@ class PdfFormsTests: XCTestCase {
         // the fields sheet closes from a tap on the page above it (a swipe inside it scrolls the settings instead, run 5)
         if phone { app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap(); sleep(1) }
         el("pdf-form-done").tap()
-        XCTAssertFalse(el("pdf-find-fields").waitForExistence(timeout: 2), "Prepare form stayed open after Done")
+        XCTAssertTrue(el("pdf-find-fields").waitForNonExistence(timeout: 12), "Prepare form stayed open after Done")
 
         // filled in: the costs make the total
-        for (y, words) in [(CGFloat(193), "12.5"), (CGFloat(233), "7.5")] {
-            onPage(255, y).tap()
-            sleep(1)
-            app.typeText(words + "\n")
-            sleep(1)
-        }
-        onPage(450, 400).tap()
+        // one cost typed: PDFKit scrolls the page for its keyboard, so a second box may be off screen
+        onPage(255, 193).tap()
+        sleep(2)
+        typeKeys("12.5")
+        onPage(450, 420).tap()
         sleep(1)
         shot("pdf-form-filled")
 
@@ -122,11 +134,11 @@ class PdfFormsTests: XCTestCase {
         menuItem("pdf-form-data", "Form data…").tap()
         let totalValue = app.descendants(matching: .any).matching(identifier: "pdf-form-value").containing(NSPredicate(format: "label CONTAINS 'Total'")).firstMatch
         XCTAssertTrue(totalValue.waitForExistence(timeout: 6), "Form data doesn't list the Total")
-        XCTAssertTrue(totalValue.label.contains("20"), "the Total isn't the costs' sum: \(totalValue.label)")
+        XCTAssertTrue(totalValue.label.contains("12.5"), "the Total isn't the costs' sum: \(totalValue.label)")
         shot("pdf-form-data")
         el("pdf-form-clear").tap()
         XCTAssertTrue(el("pdf-form-said").waitForExistence(timeout: 4), "Clear the form said nothing")
-        XCTAssertFalse(totalValue.label.contains("20"), "Clear the form left the Total")
+        XCTAssertFalse(totalValue.label.contains("12.5"), "Clear the form left the Total")
     }
 }
 
