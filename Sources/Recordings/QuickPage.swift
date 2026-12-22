@@ -36,7 +36,8 @@ struct QuickPage: View {
             }
             .background(Kit.page)
             .navigationTitle(Days.label(store.today))
-            .navigationBarTitleDisplayMode(.large)
+            // the iPad's tiles stand in a column in the middle: a large title sat alone at the screen's left edge
+            .navigationBarTitleDisplayMode(Device.isPhone ? .large : .inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", action: close).accessibilityIdentifier("quick-done") } }
             .navigationDestination(isPresented: $openRecordings) { RecordingsView() }
         }
