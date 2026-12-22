@@ -1276,13 +1276,17 @@ struct GoAnywhereSheet: View {
         /// "Read later" or "Research library": the places that aren't a hub (aim.rs `system`), else nil
         let target: String?
         let forHub: Bool
+        /// days to work on something ("work on math ia next week", Sources/Calendar/Stretches.swift), not a place
+        var stretch: StretchLine?
         static func read(_ v: JSONValue?) -> AimRead? {
             guard let v, let label = v["label"]?.string, let hub = v["hub"]?["name"]?.string else { return nil }
             return AimRead(label: label, hub: hub, what: v["what"]?.string ?? "idea", essays: v["essays"]?.bool ?? false,
-                           rest: v["rest"]?.string ?? "", target: v["target"]?.string, forHub: v["hub"]?["ws"]?.string != nil)
+                           rest: v["rest"]?.string ?? "", target: v["target"]?.string, forHub: v["hub"]?["ws"]?.string != nil,
+                           stretch: StretchLine(aim: v))
         }
         /// where it goes, in a few words (the laptop's aimWhere)
         var placed: String {
+            if stretch != nil { return "a bar across those days in the Planner and the Calendar, a line on Today" }
             if target == "Read later" { return "in your Brain’s and the Browser’s Read later" }
             if target == "Research library" { return forHub ? "in your Research library, for \(hub)" : "in your Research library" }
             let an: String = what == "source" ? "a source" : what == "quote" ? "a quote" : what == "note" ? "a note" : "an idea"
@@ -1309,6 +1313,10 @@ struct GoAnywhereSheet: View {
 
     /// Keeps the line in the Brain at its place (topics, place, the prompt it names), as the laptop's Capture does; Undo takes it out.
     private func fileAim(_ q: String) {
+        if let line = aim?.stretch, aimFor == q {
+            Task { [store] in _ = await StretchBoard.plan(line, store) }
+            return
+        }
         let root = store.folder
         let args: [(String, JSONValue)] = [("text", .string(q)), ("from", .string(SharedBackend.device ?? "ipad"))]
         do {
@@ -1316,7 +1324,7 @@ struct GoAnywhereSheet: View {
             let id: String? = r["item"]?["id"]?.string
             let label: String = r["aim"]?["label"]?.string ?? "your Brain"
             store.reload()
-            var bar = NexusStore.Toast(message: "Kept in \(label)")
+            var bar = NexusStore.Toast(message: StretchLine(aim: r["aim"])?.words ?? "Kept in \(label)")
             // its own undo calls (brainRemove, paperSet remove, the Read later bookmark off), run by captureUndo; an older core: the item
             var older: [JSONValue] = []
             if let id { older.append(JSONValue.array([JSONValue.string("brainRemove"), JSONValue.object([("id", JSONValue.string(id))])])) }
@@ -1378,7 +1386,12 @@ struct GoAnywhereSheet: View {
         switch f {
         case .capture:
             // a line that starts with a place ("columbia P1 idea", "essay idea", "columbia sources") goes there and nowhere else
-            if writable, let a = aim, aimFor == q {
+            // (a line that says "task:" or "idea:" stays that, whatever days it names)
+            if writable, let a = aim, aimFor == q, let line = a.stretch, !Ideas.captureKind(q, hasFacts: false).said {
+                out.append(Item(id: "fx:aim", title: line.words, sub: a.placed, icon: "calendar.day.timeline.left", act: .fileAim(q)))
+                break
+            }
+            if writable, let a = aim, aimFor == q, a.stretch == nil {
                 let rest = a.rest.isEmpty ? "…" : a.rest
                 out.append(Item(id: "fx:aim", title: "File “\(rest)” in \(a.label)", sub: a.placed, icon: a.target == "Research library" ? "books.vertical" : "tray.and.arrow.down", act: .fileAim(q)))
                 break
