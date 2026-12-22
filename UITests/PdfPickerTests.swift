@@ -32,6 +32,8 @@ final class PdfPickerTests: XCTestCase {
         XCTAssertTrue(make.waitForExistence(timeout: 10), "no New notebook… row")
         make.tap()
         let alert = app.alerts.firstMatch
+        // a tap while the sidebar is still moving can be lost: once more
+        if !alert.waitForExistence(timeout: 5) { make.tap() }
         XCTAssertTrue(alert.waitForExistence(timeout: 5))
         alert.textFields.firstMatch.typeText(name)
         alert.buttons["Make"].tap()

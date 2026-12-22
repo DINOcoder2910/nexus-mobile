@@ -312,10 +312,13 @@ extension PdfTab {
         var out: [PdfForms.Item] = []
         var cur: PdfForms.Item?
         func flush() { if let c = cur, !c.str.trimmingCharacters(in: .whitespaces).isEmpty { out.append(c) }; cur = nil }
+        // characterBounds counts glyphs: the string's line breaks have none, so its index runs apart from the string's
+        var glyph = 0
         for i in 0..<min(s.length, 60_000) {
             let ch = s.substring(with: NSRange(location: i, length: 1))
             if ch == "\n" || ch == "\r" { flush(); continue }
-            let b = p.characterBounds(at: i)
+            let b = p.characterBounds(at: glyph)
+            glyph += 1
             if b.isEmpty || b.width <= 0 {
                 if cur != nil { cur!.str += ch }
                 continue

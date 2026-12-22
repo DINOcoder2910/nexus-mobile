@@ -251,6 +251,13 @@ class BrowserTests: XCTestCase {
         // the class's page lists the sites pinned to it (the iPad's sidebar has the class)
         if phone { return }
         let chem = app.staticTexts["Chemistry HL"].firstMatch
+        // the places above (the Claude row too) can push the subjects below the fold, where a List row isn't in the tree
+        var swipes = 0
+        while !(chem.exists && chem.isHittable) && swipes < 6 {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.75))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.4)))
+            swipes += 1
+        }
         XCTAssertTrue(chem.waitForExistence(timeout: 10), "no Chemistry HL in the sidebar")
         chem.tap()
         let site = el("subject-site")

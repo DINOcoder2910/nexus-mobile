@@ -6,6 +6,7 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 
 ## Before you push (the rules the lessons below gave)
 
+- `PDFPage.characterBounds(at:)` doesn't count the line breaks `PDFPage.string` holds: walk the two with separate indexes (Dec 22, train 19: Prepare form named its fields "Cost", "os", "T").
 - Train 19 (Dec 21) compile errors from merged, never-built branches: a `func` that reads a `@MainActor` class's properties (PdfTab.pageCount) is `@MainActor` itself; `PDFAnnotation` has no `alternateFieldName` (read `/TU` with `value(forAnnotationKey: PDFAnnotationKey(rawValue: "/TU"))`); count the parentheses of `out.append(Item(..., act: .x("")))` (GoAnywhereSheet settings row); `node tools/viewmap/gen.mjs` after any screen change or the `map` job fails.
 - A change to a screen, tab or button: `node tools/viewmap/gen.mjs --stale` and `node tools/flowmap/check.mjs` pass before the push (else `node tools/viewmap/gen.mjs` rewrites the map; the `map` job fails on a stale one, PR 165).
 - Inside a `.sheet` the iPad's horizontal size class is compact: never lay a sheet out by `horizontalSizeClass` to tell the iPad from the iPhone; use `Device.isPhone` (BankAllFilters, Dec 14).
