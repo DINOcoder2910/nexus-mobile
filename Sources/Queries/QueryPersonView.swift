@@ -322,21 +322,26 @@ struct QueryPersonView: View {
                     .accessibilityIdentifier("query-note")
                 Spacer(minLength: 8)
                 if let u = n.undo {
-                    Button("Undo") { undo(u) }.accessibilityIdentifier("query-undo")
+                    Button { undo(u) } label: { barLabel("Undo") }.accessibilityIdentifier("query-undo")
                 }
                 if let c = n.sent {
-                    Button("I sent it") { note = nil; act("sent", c) }.accessibilityIdentifier("query-note-sent")
-                    Button { note = nil } label: { Image(systemName: "xmark") }
+                    Button { note = nil; act("sent", c) } label: { barLabel("I sent it") }.accessibilityIdentifier("query-note-sent")
+                    Button { note = nil } label: { Image(systemName: "xmark").frame(minWidth: 36, minHeight: 36).contentShape(Rectangle()) }
                         .accessibilityLabel("Not sent").accessibilityIdentifier("query-note-close")
                 }
             }
             .font(.nx(.subheadline, .semibold))
             .foregroundStyle(.white)
             .buttonStyle(.plain)
-            .padding(.horizontal, 16).padding(.vertical, 12)
+            .padding(.horizontal, 16).padding(.vertical, 6)
             .background(Color.black.opacity(0.85), in: RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous))
             .padding(.horizontal, 16).padding(.bottom, 12)
         }
+    }
+
+    /// a button's words in the bar, tall enough to press
+    private func barLabel(_ words: String) -> some View {
+        Text(words).lineLimit(1).fixedSize().frame(minHeight: 36).contentShape(Rectangle())
     }
 
     // MARK: what the buttons do
