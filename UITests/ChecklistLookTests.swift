@@ -105,8 +105,7 @@ class ChecklistLookTests: XCTestCase {
         XCTAssertTrue(el("panel-write-on").waitForExistence(timeout: 5), "no Write on it for the sheet the task points at")
         XCTAssertTrue(el("task-file").exists, "no file chip")
         let subs = el("panel-subtasks")
-        tries = 0
-        while !(subs.exists && all("check-menu").element(boundBy: 1).isHittable) && tries < 8 { app.swipeUp(velocity: .slow); tries += 1 }
+        XCTAssertTrue(slideTask(to: all("check-menu").element(boundBy: 1), in: app) && subs.exists, "no checklist in the panel")
         XCTAssertEqual(all("check-line").count, 2, "the checklist doesn't hold the two subtasks")
         XCTAssertEqual(line(0), "Q1–5"); XCTAssertEqual(line(1), "Q6–10")
         shot("look-checklist-\(mode)")
@@ -123,8 +122,7 @@ class ChecklistLookTests: XCTestCase {
 
         // a typed line, read as capture reads it
         let add = el("subtask-add")
-        tries = 0
-        while !(add.exists && add.isHittable) && tries < 6 { app.swipeUp(velocity: .slow); tries += 1 }
+        XCTAssertTrue(slideTask(to: add, in: app), "no line to add a subtask")
         add.tap()
         add.typeText("Q11–15 by fri 30m")
         sleep(1)

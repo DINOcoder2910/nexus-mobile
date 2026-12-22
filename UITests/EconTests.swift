@@ -115,7 +115,7 @@ final class EconTests: XCTestCase {
     func run(dark: Bool) {
         let mode = dark ? "dark" : "light"
         app = XCUIApplication()
-        app.launchArguments = ["-NexusTestEcon", "-NexusClaudeDemo", "-NexusTestSlowToast"] + (dark ? ["-NexusTestDark"] : [])
+        app.launchArguments = ["-NexusTestEcon", "-NexusClaudeDemo", "-NexusTestLongToast"] + (dark ? ["-NexusTestDark"] : [])
         app.launch()
         // a cold simulator can drop the first tap (docs/ci-lessons.md, Nov 22)
         let sample = app.buttons["Try with sample data"]
@@ -267,7 +267,7 @@ final class EconTests: XCTestCase {
         XCTAssertTrue(el("gr-fixed").waitForExistence(timeout: 10), "the fixed score isn't marked as his")
         XCTAssertTrue(app.staticTexts["7 / 7"].firstMatch.exists, "the fixed score isn't shown in Schoology's place")
         shot("pad-grades-fixed-\(mode)")
-        // Undo on the bar, pressed at once (the bar lives 12 s under -NexusTestSlowToast, and on a slow Mac the old dance of Hide
+        // Undo on the bar, pressed at once (the bar lives 30 s under -NexusTestLongToast, and on a slow Mac the old dance of Hide
         // keyboard taps and waits used it all: train 12 runs 9-13). The bar rides above the keyboard, on screen; the keyboard has
         // an Undo key of its own (train 8 run 3), so take the "Undo" that is on screen and outside the keyboard.
         let undos = app.buttons.matching(NSPredicate(format: "label == 'Undo'"))

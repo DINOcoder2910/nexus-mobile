@@ -42,6 +42,11 @@ extension TestHooks {
             a.setValue(laptop, forAnnotationKey: PDFAnnotationKey(rawValue: PdfMark.marker))
             first.addAnnotation(a)
             out = doc.dataRepresentation() ?? data
+            // PDFKit doesn't write an annotation's own keys: put them in as the laptop's pdf-lib does
+            let b = a.bounds
+            if let stamped = PdfAnnots.stamp([UInt8](out), marks: [PdfAnnots.Mark(page: 0, rect: [b.minX, b.minY, b.maxX, b.maxY], nm: "nexus:lap00001", json: laptop)]) {
+                out = Data(stamped)
+            }
         }
         try? FolderAccess.writeData(url, out)
         var open = pdfAppFile

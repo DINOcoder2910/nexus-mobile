@@ -40,9 +40,11 @@ class PdfToolsTests: XCTestCase {
 
     /// ⋯ › All tools…
     func openAllTools() {
-        el("pdf-more").tap()
-        let item = el("pdf-all-tools").exists ? el("pdf-all-tools") : app.buttons["All tools…"].firstMatch
-        XCTAssertTrue(item.waitForExistence(timeout: 5), "no All tools… in ⋯")
+        app.buttons["pdf-more"].firstMatch.tap()
+        // a typed query: with the menu open over the PDF, one over every element (`descendants(matching: .any)`) timed out on
+        // the iPhone (PR 160 run 3)
+        let item = app.buttons.matching(NSPredicate(format: "identifier == 'pdf-all-tools' OR label == 'All tools…'")).firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 8), "no All tools… in ⋯")
         item.tap()
         XCTAssertTrue(el("pdf-all-ocr").waitForExistence(timeout: 6), "All tools didn't open")
         sleep(1)
@@ -65,8 +67,12 @@ class PdfToolsTests: XCTestCase {
         sleep(1)
     }
 
+    /// the sheet's own back button: on the iPad the PDF's bar behind the sheet is in `navigationBars` too, and its first button
+    /// isn't this one (PR 160 run 2: the sheet went and the next row was nowhere)
     func back() {
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let b = app.navigationBars.buttons["All tools"].firstMatch
+        XCTAssertTrue(b.waitForExistence(timeout: 5), "no way back to All tools")
+        b.tap()
         sleep(1)
     }
 

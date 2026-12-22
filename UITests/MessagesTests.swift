@@ -64,6 +64,9 @@ class MessagesTests: XCTestCase {
 
     func testMessages() {
         launch()
+        // a timer an earlier test left running (train 19: LiveActivityTests): Join then asks for no subject, since one is counting
+        let running = app.buttons["Stop the timer"].firstMatch
+        if running.waitForExistence(timeout: 3) { running.tap(); sleep(1) }
         openMessages()
         let name = element("msg-setup-name")
         XCTAssertTrue(name.waitForExistence(timeout: 10), "not set up: Messages asks to join")

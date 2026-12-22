@@ -61,8 +61,9 @@ enum TestHooks {
         }
         let dir = "notebooks/PDF zoom"
         let url = store.folder.appendingPathComponent(dir, isDirectory: true)
+        // (by its name: a page added in that notebook leaves a board of its own beside it, "Tue 22 Dec", which can come first)
         // made by an earlier test on this simulator: open it again (UITests/PenOptionsTests runs after PdfZoomTests)
-        if let made = NotebookActions.names(in: url).first(where: { $0.hasSuffix(".board") }) {
+        if let made = NotebookActions.names(in: url).first(where: { $0.hasPrefix("Zoom test") && $0.hasSuffix(".board") }) {
             store.openBoard = .init(path: dir + "/" + made, focus: nil)
             return
         }

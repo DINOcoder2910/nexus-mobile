@@ -161,6 +161,32 @@ struct PdfTBusy: View {
     }
 }
 
+/// PDFKit drops a Nexus mark's own keys (/NM, /NexusMark) whenever it writes or opens a file, so a tool's new PDF gets them back
+/// from the marks open now (matched by page and box, NexusCore PdfAnnots), and the tab takes them as Nexus marks again.
+@MainActor
+enum PdfTMarks {
+    static func list(_ tab: PdfTab) -> [PdfAnnots.Mark] {
+        guard let d = tab.doc else { return [] }
+        var out: [PdfAnnots.Mark] = []
+        for i in 0..<d.pageCount {
+            for case let a as PdfMarkAnnotation in d.page(at: i)?.annotations ?? [] {
+                let b = a.bounds
+                out.append(PdfAnnots.Mark(page: i, rect: [b.minX, b.minY, b.maxX, b.maxY], nm: a.mark.pdfName, json: a.mark.json))
+            }
+        }
+        return out
+    }
+
+    /// the tool's PDF, its marks' keys written back, in the tab as an unsaved change with Undo
+    static func apply(_ tab: PdfTab, _ out: Data, _ marks: [PdfAnnots.Mark], name: String) -> Bool {
+        let data = marks.isEmpty ? out : PdfAnnots.stamp([UInt8](out), marks: marks).map { Data($0) } ?? out
+        guard let d = PDFDocument(data: data) else { return false }
+        PdfTab.take(d, data)
+        tab.replace(with: d, name: name)
+        return true
+    }
+}
+
 /// Where a made file goes: beside the PDF when it is in the data folder (as the laptop puts it beside), else the share sheet
 /// (Save to Files, AirDrop, Mail).
 @MainActor
@@ -232,14 +258,14 @@ struct PdfTOcr: View {
 
     private func run() {
         guard let data = tab.bytes() else { return }
+        let marks = PdfTMarks.list(tab)
         busy = true
         Task {
             defer { busy = false }
             do {
                 let (out, n) = try await Task.detached { try PdfTWork.recognise(data) }.value
                 if n == 0 { result = "Every page already has text: nothing to recognise."; return }
-                guard let d = PDFDocument(data: out) else { return }
-                tab.replace(with: d, name: "Recognise text")
+                guard PdfTMarks.apply(tab, out, marks, name: "Recognise text") else { return }
                 result = "Recognised the text on \(n) page\(n == 1 ? "" : "s"). Save keeps it."
             } catch { result = error.localizedDescription }
         }
@@ -312,14 +338,14 @@ struct PdfTCompress: View {
 
     private func run() {
         guard let data = tab.bytes() else { return }
+        let marks = PdfTMarks.list(tab)
         busy = true
         Task {
             defer { busy = false }
             do {
                 let out = try await Task.detached { try PdfTWork.compress(data) }.value
                 if out.count >= data.count { result = "It is already as small as Nexus can make it (\(PdfTOut.mb(data.count)))."; return }
-                guard let d = PDFDocument(data: out) else { return }
-                tab.replace(with: d, name: "Make smaller")
+                guard PdfTMarks.apply(tab, out, marks, name: "Make smaller") else { return }
                 result = "\(PdfTOut.mb(data.count)) → \(PdfTOut.mb(out.count)). Save keeps it."
             } catch { result = error.localizedDescription }
         }
@@ -402,12 +428,12 @@ struct PdfTUnlock: View {
     }
 
     private func run() {
-        guard let data = tab.doc?.dataRepresentation() else { return }
+        guard let data = tab.bytes() else { return }
+        let marks = PdfTMarks.list(tab)
         do {
             let out = try PdfTWork.unlock(data, password: password)
-            guard let d = PDFDocument(data: out) else { return }
-            if d.isLocked { result = "Nexus couldn't take the password off."; return }
-            tab.replace(with: d, name: "Take the password off")
+            if PDFDocument(data: out)?.isLocked != false { result = "Nexus couldn't take the password off."; return }
+            guard PdfTMarks.apply(tab, out, marks, name: "Take the password off") else { return }
             result = "The password is off. Save keeps it that way."
         } catch { result = error.localizedDescription }
     }
@@ -421,6 +447,7 @@ struct PdfTRedact: View {
     @State private var looked = false
     @State private var busy = false
     @State private var result: String?
+    @FocusState private var typing: Bool
 
     private var count: Int { found.values.reduce(0) { $0 + $1.count } }
 
@@ -434,23 +461,13 @@ struct PdfTRedact: View {
 
     var body: some View {
         Form {
+            // the words, Find, Redact and what came of it at the top, above the keyboard (on the iPhone the keyboard covered a
+            // result further down and an off-screen row isn't there for a test: PR 160 run 2)
             Section {
                 TextField("Words to black out, a comma between them", text: $words, axis: .vertical)
+                    .focused($typing)
                     .accessibilityIdentifier("pdf-redact-words")
                     .onChange(of: words) { looked = false }
-            } footer: {
-                Text("Redacting is for good: those pages become pictures with the words blacked out (their other words recognised again, so the page can still be searched), and the hidden words are nowhere in the file. Undo puts them back until you save.")
-            }
-            Section("Also find") {
-                ForEach(PdfTWork.patterns) { p in
-                    Toggle(p.label, isOn: Binding(get: { picked.contains(p.id) }, set: { on in
-                        if on { picked.insert(p.id) } else { picked.remove(p.id) }
-                        looked = false
-                    }))
-                    .accessibilityIdentifier("pdf-redact-pattern-\(p.id)")
-                }
-            }
-            Section {
                 Button("Find") { look() }
                     .disabled(words.trimmingCharacters(in: .whitespaces).isEmpty && picked.isEmpty)
                     .accessibilityIdentifier("pdf-redact-find")
@@ -463,12 +480,24 @@ struct PdfTRedact: View {
                     Button("Redact \(count) place\(count == 1 ? "" : "s")", role: .destructive) { run() }.accessibilityIdentifier("pdf-all-run")
                 }
                 if let result { PdfTResult(text: result) }
+            } footer: {
+                Text("Redacting is for good: those pages become pictures with the words blacked out (their other words recognised again, so the page can still be searched), and the hidden words are nowhere in the file. Undo puts them back until you save.")
+            }
+            Section("Also find") {
+                ForEach(PdfTWork.patterns) { p in
+                    Toggle(p.label, isOn: Binding(get: { picked.contains(p.id) }, set: { on in
+                        if on { picked.insert(p.id) } else { picked.remove(p.id) }
+                        looked = false
+                    }))
+                    .accessibilityIdentifier("pdf-redact-pattern-\(p.id)")
+                }
             }
         }
     }
 
     private func look() {
         guard let d = tab.doc else { return }
+        typing = false
         let list = words.split(whereSeparator: { $0 == "," || $0 == "\n" }).map(String.init)
         found = PdfTWork.find(d, words: list, patterns: PdfTWork.patterns.filter { picked.contains($0.id) })
         looked = true
@@ -479,13 +508,17 @@ struct PdfTRedact: View {
     private func run() {
         guard let data = tab.bytes() else { return }
         let boxes = found, n = count
+        // marks under a black box go with what they marked
+        let marks = PdfTMarks.list(tab).filter { m in
+            let r = CGRect(x: m.rect[0], y: m.rect[1], width: m.rect[2] - m.rect[0], height: m.rect[3] - m.rect[1])
+            return !(boxes[m.page] ?? []).contains { $0.intersects(r) }
+        }
         busy = true
         Task {
             defer { busy = false }
             do {
                 let out = try await Task.detached { try PdfTWork.redact(data, boxes: boxes) }.value
-                guard let d = PDFDocument(data: out) else { return }
-                tab.replace(with: d, name: "Redact")
+                guard PdfTMarks.apply(tab, out, marks, name: "Redact") else { return }
                 found = [:]
                 looked = false
                 result = "Blacked out \(n) place\(n == 1 ? "" : "s") for good. Save keeps it."
@@ -513,10 +546,10 @@ struct PdfTScrub: View {
 
     private func run() {
         guard let data = tab.bytes() else { return }
+        let marks = PdfTMarks.list(tab)
         do {
             let (out, n) = try PdfTWork.scrub(data)
-            guard let d = PDFDocument(data: out) else { return }
-            tab.replace(with: d, name: "Remove hidden information")
+            guard PdfTMarks.apply(tab, out, marks, name: "Remove hidden information") else { return }
             result = n == 0 ? "There was nothing hidden to take out." : "Took out \(n) hidden detail\(n == 1 ? "" : "s"). Save keeps it."
         } catch { result = error.localizedDescription }
     }

@@ -475,7 +475,7 @@ class MailTests: XCTestCase {
     /// Mail's rules (Dec 21 2026, nexus mailrules.rs): a row's menu makes "always move mail from …", the mail leaves the Inbox under
     /// the label at once, and Undo puts it back
     func testMailRule() {
-        launch()
+        launch(["-NexusTestSlowToast"])
         openMail()
         let row = element("mail-row-t2")
         XCTAssertTrue(row.waitForExistence(timeout: 20), "the newsletter isn't in the Inbox")
@@ -489,15 +489,14 @@ class MailTests: XCTestCase {
         sleep(1)
         shot("mail-rule-ask")
         app.alerts.buttons["Move them"].firstMatch.tap()
-        var waits = 0
-        while row.exists && waits < 20 { usleep(500_000); waits += 1 }
-        XCTAssertFalse(row.exists, "the newsletter is still in the Inbox")
-        XCTAssertTrue(element("mail-row-t3").exists, "the class mail left too")
+        // Undo is up only a few seconds: looked for and pressed before the slower looks at the list (train 19: gone by then)
         let undo = element("mail-rule-undo")
-        XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo")
+        XCTAssertTrue(undo.waitForExistence(timeout: 20), "no Undo")
+        XCTAssertFalse(row.exists, "the newsletter is still in the Inbox")
         shot("mail-rule-moved")
         undo.tap()
         XCTAssertTrue(row.waitForExistence(timeout: 15), "Undo didn't put it back")
+        XCTAssertTrue(element("mail-row-t3").exists, "the class mail left too")
     }
 
     func testFileAsSheet() throws {

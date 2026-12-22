@@ -147,6 +147,8 @@ final class PdfCanvasView: UIView, UIGestureRecognizerDelegate {
             pdf.addGestureRecognizer(g)
         }
         tap.delegate = self
+        // the page's own views still get the touch: PDFKit opens a form's text box for typing from it (PR 158 run 5)
+        tap.cancelsTouchesInView = false
         pdf.addGestureRecognizer(tap)
         formPan.maximumNumberOfTouches = 1
         for g in [formTap, formPan] as [UIGestureRecognizer] {
@@ -420,6 +422,7 @@ final class PdfCanvasView: UIView, UIGestureRecognizerDelegate {
         switch t.tool {
         case .select:
             let hit = page.annotations.reversed().compactMap { $0 as? PdfMarkAnnotation }.first { $0.mark.hit(x, y, slop: 8 / zoom) }
+            guard t.selected != hit?.mark.id else { return }
             t.selected = hit?.mark.id
             apply()
         case .note:

@@ -413,7 +413,7 @@ struct RecordingPage: View {
                 if !p.people.isEmpty { Text("With " + p.people.joined(separator: ", ")).font(.footnote).foregroundStyle(.secondary) }
                 ForEach(p.decisions, id: \.self) { d in Label(d, systemImage: "checkmark.seal") }
             } header: {
-                HStack { Text("Summary"); Spacer(); if let at = madeAt { MadeAgo(at: at, verb: "Summed up").textCase(nil) } }
+                HStack { Text("Summary"); Spacer(); if let at = madeAt { MadeAgo(at: at, verb: "Summed up").font(.nx(.footnote)).foregroundStyle(Kit.muted).textCase(nil) } }
             }
             if !p.tasks.isEmpty {
                 Section {
