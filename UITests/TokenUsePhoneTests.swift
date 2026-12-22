@@ -21,7 +21,7 @@ final class TokenUsePhoneTests: XCTestCase {
         app.launchArguments = ["-NexusTestIdeas"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        if sample.offered(timeout: 10) { sample.tap() }
         // the iPhone's last tab is Go (was More, train 12): its tiles are named sidebar-<lowercase name>
         let more = app.tabBars.buttons["Go"].firstMatch
         XCTAssertTrue(more.waitForExistence(timeout: 15), "no Go tab")

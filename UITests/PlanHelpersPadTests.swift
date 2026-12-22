@@ -29,13 +29,13 @@ final class PlanHelpersPadTests: XCTestCase {
         app.launch()
         // a cold simulator can drop the first tap (docs/ci-lessons.md, Nov 22); a hook makes the sample itself
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: args.isEmpty ? 20 : 5) {
+        if sample.offered(timeout: args.isEmpty ? 20 : 5) {
             sample.tap()
-            if sample.waitForExistence(timeout: 3) { sample.tap() }
+            if sample.offered(timeout: 3) { sample.tap() }
         }
         XCTAssertTrue(el("today-list").waitForExistence(timeout: 20), "Today isn't up")
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
     }
 
     func testLookAlikesAndUntouched() {
