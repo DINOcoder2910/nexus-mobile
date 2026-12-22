@@ -44,6 +44,8 @@ struct PracticeView: View {
                     .frame(maxWidth: .infinity)
                 }
                 .background(Kit.page)
+                // Next stands where the + does
+                .ownFoot()
             } else {
                 EmptyNote(title: "This deck has nothing to practise", detail: nil, icon: "square.grid.2x2")
             }

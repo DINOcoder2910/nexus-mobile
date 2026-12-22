@@ -689,7 +689,9 @@ struct MailReader: View {
     }
 
     @ViewBuilder private func header(_ c: MailBox.Conversation) -> some View {
-        HStack(alignment: .top, spacing: 8) {
+        // the iPhone has the icons on a line of their own: beside them a subject broke into four short lines
+        let layout = sizeClass == .compact ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+        layout {
             Text(c.subject.isEmpty ? "(no subject)" : c.subject).font(.nx(.title2)).foregroundStyle(Kit.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("mail-subject")
@@ -728,6 +730,7 @@ struct MailReader: View {
                 }
                 .accessibilityIdentifier("mail-more")
             }
+            .padding(.leading, sizeClass == .compact ? -10 : 0)
         }
         HStack(spacing: 8) {
             HStack(spacing: 0) {
