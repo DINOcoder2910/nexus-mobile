@@ -12,6 +12,22 @@ final class FailureShots: NSObject, XCTestObservation {
         XCTestObservationCenter.shared.addTestObserver(self)
     }
 
+    /// Xcode has a tested app copy every log line to its stderr, and XCTest logs one for each element it reads: in Dec 2026 that was
+    /// under two in three of the moments the app stood still on CI. Nobody reads those lines, so each test's `app` starts without them.
+    func testCaseWillStart(_ testCase: XCTestCase) {
+        MainActor.assumeIsolated {
+            var level: Mirror? = Mirror(reflecting: testCase)
+            while let m = level {
+                for part in m.children {
+                    guard let app = part.value as? XCUIApplication else { continue }
+                    app.launchEnvironment["OS_ACTIVITY_DT_MODE"] = "NO"
+                    app.launchEnvironment["OS_ACTIVITY_MODE"] = "disable"
+                }
+                level = m.superclassMirror
+            }
+        }
+    }
+
     func testCase(_ testCase: XCTestCase, didRecord issue: XCTIssue) {
         // taking the picture can itself fail and record an issue
         guard !busy else { return }

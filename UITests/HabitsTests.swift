@@ -15,7 +15,8 @@ class HabitsPadTests: XCTestCase {
         try XCTSkipIf(phone != Self.forPhone, Self.forPhone ? "iPhone only" : "iPad only")
         continueAfterFailure = true
         XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
-        app.launchArguments = ["-NexusClaudeDemo"]
+        // the starter's test needs its habit not taken yet, also on its second try
+        app.launchArguments = ["-NexusClaudeDemo"] + (name.contains("testHabitsStarter") ? ["-NexusTestNoHabits"] : [])
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.offered(timeout: 10) { sample.tap() }

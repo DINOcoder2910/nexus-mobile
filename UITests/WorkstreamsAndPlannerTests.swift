@@ -187,6 +187,8 @@ class WorkstreamsAndPlannerTests: XCTestCase {
             last = b
         }
         sleep(1)
+        // the last press was dropped too: the menu still lists it
+        if let last, last.exists, last.isHittable { last.tap(); sleep(1) }
     }
 
     /// Types into the open prompt (after clearing it) and presses `button`.
