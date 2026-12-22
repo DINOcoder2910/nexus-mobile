@@ -234,6 +234,8 @@ enum Screen: Hashable, Codable {
     case history
     /// Money › What to do now: every money stream, its next step, captures to weigh (Sources/Money; backend money.rs)
     case money
+    /// Live reports: a sheet of monthly figures as a dashboard and a report of every month.
+    case reports
     /// Research library: papers and sources for an IA, the EE or a paper, cited in APA, MLA or BibTeX (Sources/Study/LibraryView.swift;
     /// backend papers.rs, papers/library.json)
     case library
@@ -522,6 +524,7 @@ struct RootView: View {
         case "money": screen = .money
         // Your tools, or one of them (the toast when Claude has made one)
         case "mytools": screen = .mytools(url.pathComponents.dropFirst().first ?? "")
+        case "reports": screen = .reports
         case "browser": screen = .browser
         case "messages": screen = .messages
         // Go and its widget's tiles: nexus://go, capture, add, say, search, a place (NexusCore Launcher.link)
@@ -970,6 +973,7 @@ struct RootView: View {
         case .history: return "History (what you, Claude and Nexus updates changed, with Undo: actions/, claude/duet/)"
         case .money: return "Money (what to do now, every money stream, Money ideas streams.yaml)"
         case .mytools(let id): return id.isEmpty ? "Your tools (small tools Claude made for him: Tools/)" : "his own tool \(id) (Tools/\(id)/)"
+        case .reports: return "Reports (sheets of monthly figures as a dashboard and a report of every month: reports/)"
         case .library: return "Research library (papers and sources, papers/library.json)"
         case .learn(let id, let at): return (store.workstream(id).map { "\($0.name)'s Learn course" } ?? id) + (at.isEmpty ? "" : ", at \(at)")
         case .launcher: return "Go (the launch grid)"
@@ -1127,6 +1131,7 @@ struct RootView: View {
             case .notices: NoticesScreen()
             case .history: ActionsView()
             case .money: MoneyView()
+            case .reports: ReportsView()
             case .library: LibraryView()
             case .mytools(let id): if id.isEmpty { MyToolsView(go: go) } else { MyToolPage(id: id, go: go).id(id) }
             case .learn(let id, let at):

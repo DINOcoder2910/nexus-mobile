@@ -577,6 +577,7 @@ struct GoAnywhereSheet: View {
             place("mytools", "Your tools", "square.grid.2x2", .mytools(""), sub: "small tools Claude makes for you on your own data", also: "make a tool build a tool custom tools my tools")
             for t in MyTools.shared.list { place("mytool-\(t.id)", t.name, t.symbol, .mytools(t.id), sub: "Your tools · \(t.about)") }
         }
+        if s.isDataFolder { place("reports", "Reports", "chart.bar.xaxis", .reports, sub: "monthly figures as a dashboard, and a report of every month", also: "live report dashboard sheet excel csv company numbers") }
         if s.isDataFolder { place("library", "Research library", "bookmark", .library, sub: "papers and sources for an IA, the EE or a paper, cited in APA, MLA or BibTeX") }
         place("youtube", "YouTube", "play.rectangle", .youtube)
         place("browser", "Browser", "globe", .browser, sub: "course spaces, bookmarks, Read later")

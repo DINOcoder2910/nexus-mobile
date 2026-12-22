@@ -177,6 +177,7 @@ struct PhoneLauncherGrid: View {
         case "notices": return data ? Tile(id: id, title: "Notifications", icon: "bell", ax: "sidebar-notices", screen: .notices) : nil
         case "money": return data ? Tile(id: id, title: "Money", icon: "indianrupeesign.circle", ax: "sidebar-money", screen: .money) : nil
         case "mytools": return data ? Tile(id: id, title: "Your tools", icon: "square.grid.2x2", ax: "sidebar-mytools", screen: .mytools("")) : nil
+        case "reports": return data ? Tile(id: id, title: "Reports", icon: "chart.bar.xaxis", ax: "sidebar-reports", screen: .reports) : nil
         case "history": return data ? Tile(id: id, title: "History", icon: "clock.arrow.circlepath", ax: "sidebar-history", screen: .history) : nil
         case "ideas": return Tile(id: id, title: "Ideas", icon: "lightbulb", screen: .ideas)
         case "browser": return data ? Tile(id: id, title: "Browser", icon: "globe", ax: "sidebar-browser", screen: .browser) : nil

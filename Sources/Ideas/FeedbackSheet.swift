@@ -232,6 +232,7 @@ extension Screen {
         case .notices: return "Notifications"
         case .history: return "History"
         case .money: return "Money"
+        case .reports: return "Reports"
         case .library: return "Research library"
         case .mytools: return "Your tools"
         case .browser: return "Browser"
