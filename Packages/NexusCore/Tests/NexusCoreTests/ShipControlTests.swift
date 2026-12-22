@@ -73,11 +73,29 @@ final class ShipControlTests: XCTestCase {
         XCTAssertEqual(ShipControl.cycleTop(c, word: try JSONValue.parse(#"{"battery":{"percent":20,"ac":true,"cap":22}}"#)), 25, "never under the bottom + 5")
     }
 
+    func testTheLanesReallyRunning() throws {
+        let c = ShipControl.read(nil)
+        let g14 = try JSONValue.parse(#"{"at":"\#(iso(60))","lanes":4,"running":{"names":["c8ghjr"]},"live":{"here":3,"shared":12,"at":"\#(iso(60))"}}"#)
+        let duo = try JSONValue.parse(#"{"at":"\#(iso(30))","mode":"full","testing":{"name":"w9dmk1"},"live":{"here":5,"shared":0,"at":"\#(iso(30))"}}"#)
+        let r = ShipControl.runningNow(c, g14: g14, duo: duo, queue: try queue(), now: now)
+        XCTAssertEqual(r.lead, "8 lanes running now")
+        XCTAssertEqual(r.each, "G14 3 · Duo 5 · plus 12 shared machines, up to 4 lanes each")
+        XCTAssertTrue(ShipControl.g14Line(c, word: g14, queue: try queue(), now: now).detail.hasPrefix("3 of 4 lanes and 12 shared machines running"))
+        XCTAssertEqual(ShipControl.duoLine(c, word: duo, now: now).detail, "5 lanes running")
+        // a count that stopped coming is said, not shown as if it stood
+        let old = try JSONValue.parse(#"{"at":"\#(iso(30))","testing":{"name":"w9dmk1"},"live":{"here":5,"shared":0,"at":"\#(iso(1200))"}}"#)
+        let o = ShipControl.runningNow(c, g14: g14, duo: old, queue: try queue(), now: now)
+        XCTAssertEqual(o.lead, "At least 3 lanes running now")
+        XCTAssertTrue(o.each.contains("Duo no count yet"))
+        // a machine that tests nothing has none
+        XCTAssertEqual(ShipControl.runningNow(c, g14: nil, duo: nil, queue: nil, now: now), .init(total: 0, g14: 0, duo: 0, shared: 0))
+    }
+
     func testTheMachinesInALine() throws {
         var c = ShipControl.read(nil)
         let g14 = try JSONValue.parse(#"{"format":"nexus-shipping/1","at":"\#(iso(60))","mode":"normal","lanes":4,"battery":{"percent":72,"ac":true}}"#)
         XCTAssertEqual(ShipControl.g14Line(c, word: g14, queue: try queue(), now: now).state, "Testing")
-        XCTAssertTrue(ShipControl.g14Line(c, word: g14, queue: try queue(), now: now).detail.hasPrefix("4 lanes"))
+        XCTAssertTrue(ShipControl.g14Line(c, word: g14, queue: try queue(), now: now).detail.hasPrefix("up to 4 lanes (no count yet)"))
         let waits = try JSONValue.parse(#"{"format":"nexus-shipping/1","at":"\#(iso(60))","waits":"the battery is at 22% and falling on its charger"}"#)
         XCTAssertEqual(ShipControl.g14Line(c, word: waits, queue: try JSONValue.parse(#"{"running":true,"branches":[]}"#), now: now), .init(state: "Waiting", tone: .warn, detail: "The battery is at 22% and falling on its charger"))
         c.g14Mode = "paused"

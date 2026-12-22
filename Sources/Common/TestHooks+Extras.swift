@@ -46,9 +46,9 @@ extension TestHooks {
             try? FolderAccess.write(ship.appendingPathComponent("control.json"),
                                     #"{"format":"nexus-shipping/1","at":"\#(iso(600))","by":"laptop","g14":{"mode":"cycle","high":90,"low":20},"duo":{"mode":"on","level":2,"sleepAllIn":true}}"#)
             try? FolderAccess.write(ship.appendingPathComponent("g14.json"),
-                                    #"{"at":"\#(iso(60))","mode":"cycle","phase":"full","battery":{"percent":72,"ac":true},"lanes":4,"waits":"","running":{"names":["c8ghjr"],"title":"Show what runs on the G14","started":"\#(iso(660))"}}"#)
+                                    #"{"at":"\#(iso(60))","mode":"cycle","phase":"full","battery":{"percent":72,"ac":true},"lanes":4,"live":{"here":3,"shared":12,"at":"\#(iso(60))"},"waits":"","running":{"names":["c8ghjr"],"title":"Show what runs on the G14","started":"\#(iso(660))"}}"#)
             try? FolderAccess.write(ship.appendingPathComponent("duo.json"),
-                                    #"{"at":"\#(iso(120))","mode":"light","level":2,"lanes":2,"waits":"","why":"Takes a branch when two or more wait","testing":{"name":"w9dmk1","title":"GitHub on project pages","started":"\#(iso(300))"}}"#)
+                                    #"{"at":"\#(iso(120))","mode":"light","level":2,"lanes":2,"live":{"here":2,"shared":0,"at":"\#(iso(120))"},"waits":"","why":"Takes a branch when two or more wait","testing":{"name":"w9dmk1","title":"GitHub on project pages","started":"\#(iso(300))"}}"#)
             Task { @MainActor in
                 try? await Task.sleep(for: .seconds(2))
                 if store.task("smp8") != nil { store.openTaskId = "smp8" }
