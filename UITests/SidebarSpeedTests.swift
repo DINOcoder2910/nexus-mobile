@@ -49,8 +49,21 @@ final class SidebarSpeedTests: XCTestCase {
         reach(first, "G12 Notebook 01")
         // the counts arrive from the walk away from the main thread (10 sections x 12 boards)
         XCTAssertTrue(app.staticTexts["120"].firstMatch.waitForExistence(timeout: 20), "the board counts never showed")
-        // stepping inside a notebook (Nov 25 2026: no tree of arrows), timed on its sections' rows showing
         let section = app.collectionViews.firstMatch.staticTexts["Section 01"].firstMatch
+        // the first press after a simulator starts costs 5 s more than any later one, whatever it opens (this was the run's first
+        // test each time it read over 10 s; anywhere later it reads 4 to 7): another notebook takes that press, untimed
+        let other = app.staticTexts["G12 Notebook 02"].firstMatch
+        reach(other, "G12 Notebook 02")
+        other.tap()
+        XCTAssertTrue(section.waitForExistence(timeout: 30), "G12 Notebook 02 never opened")
+        let back = app.buttons["notebook-back"].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 10), "no way back out of G12 Notebook 02")
+        back.tap()
+        XCTAssertTrue(section.waitForNonExistence(timeout: 10), "didn't step back out of G12 Notebook 02")
+        var down = 0
+        while !(first.exists && first.isHittable) && down < 6 { app.collectionViews.firstMatch.swipeDown(velocity: .slow); down += 1 }
+        reach(first, "G12 Notebook 01")
+        // stepping inside a notebook (Nov 25 2026: no tree of arrows), timed on its sections' rows showing
         time("open a notebook", section, limit: 8) { first.tap() }
         reach(section, "Section 01")
         time("open a section", app.collectionViews.firstMatch.staticTexts["Page 01"].firstMatch, limit: 8) { section.tap() }

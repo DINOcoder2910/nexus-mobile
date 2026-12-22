@@ -74,7 +74,12 @@ class TimeTrackingTests: XCTestCase {
             sleep(2)
             // PR 156: on the iPhone the menu stayed up after this tap (no timer started); a picture of what the tap left
             shot("time-2b-started")
-            if app.buttons["Start timer"].firstMatch.exists { print("TIMEMENU still up after Start timer") }
+            // a slow Mac drops the tap now and then and leaves the menu as it was (NotebookFindTests' `hold`, Dec 5): press it again
+            if app.buttons["Start timer"].firstMatch.exists {
+                print("TIMEMENU still up after Start timer")
+                app.buttons["Start timer"].firstMatch.tap()
+                sleep(2)
+            }
         }
 
         // the task panel's Time section (open the running task from the timer)

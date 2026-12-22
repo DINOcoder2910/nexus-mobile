@@ -16,14 +16,50 @@ struct TimerClock: View {
     }
 }
 
-/// The running dot.
+/// The running dot, breathing. Core Animation draws the fade outside the app: as an endless SwiftUI animation it had the main thread
+/// lay the page out again for every frame, for as long as a timer ran. It keeps still with Reduce Motion, and in the UI tests, which
+/// wait up to a minute before each press while anything moves.
 struct TimerDot: View {
-    @State private var dim = false
     var body: some View {
-        Circle().fill(Theme.accent).frame(width: 8, height: 8)
-            .opacity(dim ? 0.35 : 1)
-            .onAppear { withAnimation(.easeInOut(duration: 1).repeatForever(autoreverses: true)) { dim = true } }
-            .accessibilityHidden(true)
+        BreathingDot(color: UIColor(Theme.accent)).frame(width: 8, height: 8).accessibilityHidden(true)
+    }
+}
+
+private struct BreathingDot: UIViewRepresentable {
+    let color: UIColor
+
+    func makeUIView(context: Context) -> Dot {
+        let v = Dot()
+        v.isUserInteractionEnabled = false
+        v.backgroundColor = color
+        return v
+    }
+
+    func updateUIView(_ v: Dot, context: Context) { v.backgroundColor = color }
+
+    final class Dot: UIView {
+        private static let inTests = ProcessInfo.processInfo.arguments.contains { $0.hasPrefix("-NexusTest") }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            layer.cornerRadius = bounds.height / 2
+        }
+
+        // (a layer that leaves the window loses its animations, so each coming back starts it again)
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            layer.removeAnimation(forKey: "breathe")
+            guard window != nil, !Self.inTests, !UIAccessibility.isReduceMotionEnabled else { return }
+            let a = CABasicAnimation(keyPath: "opacity")
+            a.fromValue = 1
+            a.toValue = 0.35
+            a.duration = 1
+            a.autoreverses = true
+            a.repeatCount = .infinity
+            a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            a.isRemovedOnCompletion = false // (kept while the app is in the background)
+            layer.add(a, forKey: "breathe")
+        }
     }
 }
 
