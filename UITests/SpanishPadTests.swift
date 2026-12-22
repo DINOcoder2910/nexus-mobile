@@ -255,6 +255,8 @@ final class SpanishPadTests: XCTestCase {
         let taskB = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Task B'")).firstMatch
         XCTAssertTrue(taskB.waitForExistence(timeout: 5), "no Task B to switch to")
         taskB.tap()
+        // the first tap after the keyboard went was lost once (Dec 22: aimed at the switch, which never showed a press)
+        if !el("spanish-paper-in-B").waitForExistence(timeout: 5) { taskB.tap() }
         type("spanish-paper-in-B", "Estimados lectores:\n\nEl centro deportivo de mi ciudad es muy bueno. Hay una piscina grande y clases de yoga.\n\nAli")
         hideKeyboard()
         sleep(1)

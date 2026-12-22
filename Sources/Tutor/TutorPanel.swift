@@ -21,6 +21,9 @@ enum TutorStyle {
 @MainActor
 final class TutorPanelHost: UIHostingController<TutorPanelRoot> {
     weak var board: BoardController?
+    /// The panel's width on an iPad, and the board's width from which it stands on the right instead of across the foot.
+    static let width: CGFloat = 400
+    static let wideFrom: CGFloat = 600
     private var always: [NSLayoutConstraint] = []
     private var wide: [NSLayoutConstraint] = []
     private var narrow: [NSLayoutConstraint] = []
@@ -56,7 +59,7 @@ final class TutorPanelHost: UIHostingController<TutorPanelRoot> {
                   v.bottomAnchor.constraint(equalTo: sv.keyboardLayoutGuide.topAnchor, constant: -12),
                   v.leadingAnchor.constraint(greaterThanOrEqualTo: safe.leadingAnchor, constant: 12),
                   atLeast]
-        let w = v.widthAnchor.constraint(equalToConstant: 400)
+        let w = v.widthAnchor.constraint(equalToConstant: Self.width)
         w.priority = UILayoutPriority(999)
         wide = [eq, w]
         let h = v.heightAnchor.constraint(equalTo: sv.heightAnchor, multiplier: 0.5)
@@ -74,11 +77,12 @@ final class TutorPanelHost: UIHostingController<TutorPanelRoot> {
         guard let sv = view.superview, let b = board, let topEq, let topMin else { return }
         let top = b.topInset + 10
         if topEq.constant != top { topEq.constant = top; topMin.constant = top }
-        let mode = b.tutor.compact ? 2 : sv.bounds.width < 600 ? 1 : 0
+        let mode = b.tutor.compact ? 2 : sv.bounds.width < Self.wideFrom ? 1 : 0
         guard mode != shown else { return }
         shown = mode
         NSLayoutConstraint.deactivate(wide + narrow + pill)
         NSLayoutConstraint.activate(mode == 0 ? wide : mode == 1 ? narrow : pill)
+        sv.setNeedsLayout()
     }
 }
 
@@ -175,21 +179,27 @@ struct TutorPanel: View {
     private var header: some View {
         HStack(spacing: 10) {
             TutorAvatar(phase: tutor.phase, size: 36)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Tutor").font(.nx(.headline))
-                TutorStatus(tutor: tutor)
+            // two lines: all of it on one cut "Sonnet" and "Plan | API" down to a letter
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 10) {
+                    Text("Tutor").font(.nx(.headline))
+                    Spacer(minLength: 4)
+                    Menu { options } label: { HeaderIcon(symbol: "ellipsis") }
+                        .accessibilityLabel("Tutor options")
+                    Button { typing = false; tutor.compact = true } label: { HeaderIcon(symbol: "arrow.down.right.and.arrow.up.left") }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Minimise the tutor")
+                    Button(action: onClose) { HeaderIcon(symbol: "xmark") }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Close the tutor")
+                }
+                HStack(spacing: 8) {
+                    TutorStatus(tutor: tutor).lineLimit(1)
+                    Spacer(minLength: 4)
+                    modelMenu.fixedSize()
+                    ClaudeModeChip(small: true).fixedSize()
+                }
             }
-            Spacer(minLength: 4)
-            modelMenu
-            ClaudeModeChip(small: true)
-            Menu { options } label: { HeaderIcon(symbol: "ellipsis") }
-                .accessibilityLabel("Tutor options")
-            Button { typing = false; tutor.compact = true } label: { HeaderIcon(symbol: "arrow.down.right.and.arrow.up.left") }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Minimise the tutor")
-            Button(action: onClose) { HeaderIcon(symbol: "xmark") }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Close the tutor")
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)

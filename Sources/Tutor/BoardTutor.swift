@@ -611,6 +611,7 @@ extension BoardController {
         tutor.cancelListening()
         v.isHidden = true
         tutor.open = false
+        view.setNeedsLayout() // the quick ring goes back to the edge
     }
 
     func showTutorPanel() {
@@ -620,6 +621,7 @@ extension BoardController {
             host.view.isHidden = false
             view.bringSubviewToFront(host.view)
             host.place()
+            view.setNeedsLayout()
             return
         }
         let host = TutorPanelHost(board: self)
@@ -633,6 +635,12 @@ extension BoardController {
     /// Keeps the panel under the bar as the board lays out (BoardController.viewDidLayoutSubviews).
     func layOutTutorPanel() {
         (objc_getAssociatedObject(self, &panelKey) as? TutorPanelHost)?.place()
+    }
+
+    /// How much of the right side the open panel covers on an iPad (0 when it is closed, minimised or across the foot of the screen).
+    var tutorCovers: CGFloat {
+        guard tutorPanelView != nil, tutor.open, !tutor.compact, view.bounds.width >= TutorPanelHost.wideFrom else { return 0 }
+        return view.safeAreaInsets.right + 12 + TutorPanelHost.width
     }
 
     /// Where the tutor looks and draws, in the view's points: the board on screen less the bar, and less the panel while it is open

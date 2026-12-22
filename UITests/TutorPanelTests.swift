@@ -84,6 +84,8 @@ final class TutorPanelTests: XCTestCase {
         XCTAssertTrue(explain.waitForExistence(timeout: 10), "the panel's welcome isn't there")
         sleep(1)
         shot("tutor-1-welcome")
+        let ring = app.descendants(matching: .any)["quick-ring"].firstMatch
+        if ring.exists { XCTAssertLessThanOrEqual(ring.frame.maxX, explain.frame.minX, "the quick ring sits on the tutor's buttons") }
 
         explain.tap()
         XCTAssertTrue(app.buttons["Pause"].firstMatch.waitForExistence(timeout: 20), "no talking bar while it answers")

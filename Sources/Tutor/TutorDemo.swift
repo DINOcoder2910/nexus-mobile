@@ -126,9 +126,10 @@ That is what the rates say too.
     static let water = #"""
 Here is water, and you can turn it.
 <step>{"type":"widget","kind":"molecule","id":"m1","molecule":"H2O","title":"Water","at":"A1"}</step>
-Seen from the side, the two lone pairs push the bonds together.
-<step>{"type":"act","target":"m1","do":[{"do":"turn","yaw":40,"pitch":20}]}</step>
+The two lone pairs, in purple, push the bonds together.
+<step>{"type":"act","target":"m1","do":[{"do":"lonepairs"},{"do":"turn","yaw":-5,"pitch":20}]}</step>
 So the angle is a hundred and four and a half degrees.
+<step>{"type":"act","target":"m1","do":[{"do":"angle","atoms":["H1","O","H2"]}]}</step>
 <step>{"type":"math","id":"e1","tex":"104.5^\\circ < 109.5^\\circ","color":"green","at":{"below":"m1"}}</step>
 """#
 
