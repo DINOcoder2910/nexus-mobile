@@ -133,14 +133,12 @@ jobs:
           echo "run=$RUN" >> "$GITHUB_OUTPUT"
 
   # One Mac, no simulator: the branch's app compiles. (A train's app is compiled by the Macs that test it.)
-  # On an Intel Mac: on Dec 22 GitHub was short of its arm64 Macs (macos-latest and macos-15 both gave up after 15 to 35 minutes, the
-  # Intel one came in 4), and the app builds for arm64 from either.
+  # On an Intel Mac: on Dec 22 GitHub was short of its arm64 Macs (macos-latest and macos-15 both gave up after 15 to 35 minutes, an
+  # Intel one came in 4), and the app builds for arm64 from either. macOS 26, so its Xcode is the one the app is built with.
   compile:
     needs: plan
     if: needs.plan.outputs.mode == 'compile'
-    runs-on: macos-15-intel
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -156,8 +154,6 @@ jobs:
     needs: plan
     if: needs.plan.outputs.core == 'yes'
     runs-on: macos-latest
-    env:
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
