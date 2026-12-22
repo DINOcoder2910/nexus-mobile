@@ -33,6 +33,8 @@ class QueriesTests: XCTestCase {
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.waitForExistence(timeout: 8) { sample.tap() }
+        var again = 0 // a cold simulator can lose the first tap (PR 193)
+        while sample.exists && again < 3 { sleep(3); if sample.exists && sample.isHittable { sample.tap() }; again += 1 }
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
         if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
         // as a notice opens it

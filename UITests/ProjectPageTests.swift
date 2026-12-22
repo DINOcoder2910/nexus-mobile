@@ -94,7 +94,8 @@ class ProjectPageTests: XCTestCase {
             let dy: CGFloat = target - f.midY
             if abs(dy) < 20 || abs(f.midY - last) < 3 { return }
             last = f.midY
-            dragPage(dy, x: f.midX)
+            // by the page's edge: under the middle can lie the box of words for its Claude, which scrolls by itself (PR 193)
+            dragPage(dy, x: area.maxX)
         }
     }
 
@@ -122,6 +123,8 @@ class ProjectPageTests: XCTestCase {
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.waitForExistence(timeout: 8) { sample.tap() }
+        var again = 0 // a cold simulator can lose the first tap (PR 193)
+        while sample.exists && again < 3 { sleep(3); if sample.exists && sample.isHittable { sample.tap() }; again += 1 }
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
         if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
 
@@ -300,6 +303,8 @@ class ProjectPageTests: XCTestCase {
             app.launch()
             let sample = app.buttons["Try with sample data"]
             if sample.waitForExistence(timeout: 8) { sample.tap() }
+            var again = 0 // a cold simulator can lose the first tap (PR 193)
+            while sample.exists && again < 3 { sleep(3); if sample.exists && sample.isHittable { sample.tap() }; again += 1 }
             let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
             if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
             let stop = app.buttons["Stop the timer"].firstMatch
