@@ -4,7 +4,7 @@ import NexusCore
 /// The Planner, as the new laptop app has it (nexus `desktop/src/screens/Planner.tsx`): 2 days, 3 days, a Week or a Month (five weeks),
 /// rolling from today; ‹ › step a whole view (the Month a week). The days show their load against their free time, the Events and
 /// Deadlines rows and a lane per subject; the Month is a grid of days with their cards. The Show row hides planned work, deadlines,
-/// events, a subject or a calendar (each device keeps its own, as the laptop does). The task bank is full width below, shown or hidden
+/// events, what he is working on, a subject or a calendar (each device keeps its own, as the laptop does). The task bank is full width below, shown or hidden
 /// with its button. Drag a card to another day, a bank card onto a day to plan it, a card back to the bank to take its day off. The
 /// sums are NexusCore WeekPlan's and the Show row NexusCore PlannerShow, the same as the laptop's. Narrow (the iPhone) the days stack,
 /// and the Month is a small grid: tap a day for its cards under it.
@@ -30,6 +30,8 @@ struct PlannerView: View {
     /// the Planner's tools (PlanTools.swift): Find time and the Weekly review
     @State private var finding = false
     @State private var reviewing = false
+    /// what he is working on over some days: the bars, their drag and editor (Sources/Calendar/Stretches.swift)
+    @State private var stretches = StretchBoard()
 
     enum Filter: String, CaseIterable { case all = "All", soon = "Due soon", key = "Key dates", slipped = "Slipped", noDate = "No date" }
     enum BankGroup: String, CaseIterable { case soonest = "Soonest", workstream = "Workstream", deadline = "Deadline" }
@@ -76,6 +78,7 @@ struct PlannerView: View {
                         .accessibilityIdentifier("find-time")
                     Button { reviewing = true } label: { Label("Weekly review", systemImage: "calendar.badge.checkmark") }
                         .accessibilityIdentifier("weekly-review")
+                    StretchAddItem(board: stretches, today: store.today)
                 } label: { Label("Plan tools", systemImage: "wand.and.stars") }
                 .accessibilityIdentifier("plan-tools")
             }
@@ -84,6 +87,7 @@ struct PlannerView: View {
         }
         .sheet(isPresented: $finding) { FindTimeSheet { day in start = day } }
         .sheet(isPresented: $reviewing) { WeeklyReviewSheet() }
+        .stretchHost(stretches, from: first, to: Days.add(first, days - 1))
         .eventSheet($eventSheet, store: cal)
     }
 
@@ -173,7 +177,7 @@ struct PlannerView: View {
 
     // MARK: the Show row
 
-    /// Show: Planned, Deadlines, Events; the subjects with work on these days; the calendars with events on them (when more than
+    /// Show: Working on, Planned, Deadlines, Events; the subjects with work on these days; the calendars with events on them (when more than
     /// one); Show everything while something is hidden. Tap a pill to hide it, again to bring it back.
     private func showRow(_ w: WeekPlan.Week, _ evs: [String: [CalEvent]]) -> some View {
         let s = show
@@ -184,6 +188,7 @@ struct PlannerView: View {
         return ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
                 Text("Show").font(.nx(size: 12.5, .semibold)).foregroundStyle(Kit.faint).padding(.trailing, 2)
+                pill("Working on", on: s.shows(.st), id: "show-st") { update { $0.flip(.st) } }
                 pill("Planned", on: s.shows(.plan), id: "show-plan") { update { $0.flip(.plan) } }
                 pill("Deadlines", on: s.shows(.dl), id: "show-dl") { update { $0.flip(.dl) } }
                 pill("Events", on: s.shows(.ev), id: "show-ev") { update { $0.flip(.ev) } }
@@ -258,6 +263,14 @@ struct PlannerView: View {
             row(w, col) { d in DayHead(day: d, today: w.today) }
                 .overlay(alignment: .bottom) { Rectangle().fill(Kit.ink.opacity(0.08)).frame(height: 1) }
         } rest: {
+            if s.shows(.st) {
+                HStack(spacing: 0) {
+                    laneLabel("Working on", icon: "calendar.day.timeline.left").fixedSize()
+                    StretchAdd(board: stretches, today: w.today).padding(.top, 7)
+                }
+                StretchStrip(board: stretches, days: w.days.map(\.date), today: w.today, show: s)
+                    .frame(width: col * n)
+            }
             if s.shows(.ev) {
                 laneLabel("Events", icon: "calendar")
                 row(w, col) { d in eventsCell(shownEvents(evs, d.date), d.date) }
@@ -360,8 +373,44 @@ struct PlannerView: View {
 
     private func stackedDays(_ w: WeekPlan.Week, _ evs: [String: [CalEvent]]) -> some View {
         VStack(spacing: 10) {
+            if show.shows(.st) { stackedStretches(w) }
             ForEach(w.days, id: \.date) { d in stackedDay(d, w, evs) }
         }
+    }
+
+    /// The days are under each other here, so what he works on over some of them has a card of its own above, the days side by side.
+    private func stackedStretches(_ w: WeekPlan.Week) -> some View {
+        let dates: [String] = w.days.map(\.date)
+        let tight = dates.count > 3
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 4) {
+                Text("Working on").font(.nx(size: 13, .semibold)).foregroundStyle(Kit.muted)
+                Spacer(minLength: 0)
+                StretchAdd(board: stretches, today: w.today)
+            }
+            .padding(.leading, 12).padding(.trailing, 6)
+            HStack(spacing: 0) {
+                ForEach(dates, id: \.self) { d in
+                    Text(Self.stripDay(d, tight: tight)).font(.nx(size: 11, d == w.today ? .semibold : .regular))
+                        .foregroundStyle(d == w.today ? Theme.accent : Kit.faint).lineLimit(1)
+                        .frame(maxWidth: .infinity)
+                }
+            }
+            .accessibilityHidden(true)
+            StretchStrip(board: stretches, days: dates, today: w.today, show: show, look: tight ? .slim : .strip)
+        }
+        .padding(.top, 8).padding(.bottom, 4)
+        .background(Kit.rests)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("stretch-card")
+    }
+
+    /// "T 22", or "Tue 22" with room for it.
+    private static func stripDay(_ day: String, tight: Bool) -> String {
+        let name = TodayView.weekday(day, short: true)
+        let number: Int = Int(day.suffix(2)) ?? 0
+        return tight ? "\(name.prefix(1)) \(number)" : "\(name) \(number)"
     }
 
     private func stackedDay(_ d: WeekPlan.Day, _ w: WeekPlan.Week, _ evs: [String: [CalEvent]]) -> some View {
@@ -405,9 +454,10 @@ struct PlannerView: View {
                 ForEach(rows.indices, id: \.self) { r in
                     HStack(alignment: .top, spacing: spacing) {
                         ForEach(rows[r], id: \.date) { d in
-                            monthDay(d, w, evs, col: col, first: d.date == w.days.first?.date)
+                            monthDay(d, w, evs, col: col, first: d.date == w.days.first?.date, week: rows[r].map(\.date))
                         }
                     }
+                    .modifier(StretchWeek(board: stretches, week: rows[r].map(\.date), today: w.today, show: show, look: stacked ? .thin : .month, gap: spacing))
                 }
             }
             .accessibilityElement(children: .contain)
@@ -416,7 +466,7 @@ struct PlannerView: View {
         }
     }
 
-    private func monthDay(_ d: WeekPlan.Day, _ w: WeekPlan.Week, _ evs: [String: [CalEvent]], col: CGFloat, first: Bool) -> some View {
+    private func monthDay(_ d: WeekPlan.Day, _ w: WeekPlan.Week, _ evs: [String: [CalEvent]], col: CGFloat, first: Bool, week: [String]) -> some View {
         let isToday = d.date == w.today
         let n = Int(d.date.suffix(2)) ?? 0
         let label = n == 1 || first ? "\(n) \(Self.month(d.date))" : "\(n)"
@@ -434,6 +484,7 @@ struct PlannerView: View {
                 if !stacked && d.load > 0 { Text(TimeWords.dur(d.load)).font(.nx(size: 11)).foregroundStyle(d.over ? Theme.soon : Kit.faint) }
             }
             LoadBar(day: d, height: stacked ? 3 : 4)
+            StretchRoom(board: stretches, week: week, show: show, look: stacked ? .thin : .month)
             if stacked {
                 // a dot per deadline (★ in the key colour) and per card, in its subject's colour
                 let dots = d.loneDeadlines.map { $0.key ? Theme.key : Kit.muted } + cards.map { store.color($0) }
@@ -455,6 +506,7 @@ struct PlannerView: View {
         .padding(stacked ? 5 : 7)
         .frame(width: col, alignment: .topLeading)
         .frame(minHeight: stacked ? 58 : 118, alignment: .topLeading)
+        .background { StretchMark(board: stretches, day: d.date).clipShape(RoundedRectangle(cornerRadius: stacked ? 9 : 12, style: .continuous)) }
         .background(hot == d.date ? Theme.accent.opacity(0.14) : selected ? Theme.accent.opacity(0.10) : isToday ? Kit.accentWash.opacity(0.8) : Kit.rests,
                     in: RoundedRectangle(cornerRadius: stacked ? 9 : 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: stacked ? 9 : 12, style: .continuous).strokeBorder(selected ? Theme.accent.opacity(0.6) : .clear, lineWidth: 1.5))

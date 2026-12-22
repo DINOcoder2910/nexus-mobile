@@ -19,6 +19,8 @@ struct TodayView: View {
     @AppStorage("todayArc") private var arc = false
     /// every subject's practice due, the laptop's one list (`practiceDue`); nil until read
     @State private var practice: [String: PracticeDue]?
+    /// what he is working on over some days (Sources/Calendar/Stretches.swift)
+    @State private var stretches = StretchBoard()
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { tl in
@@ -33,6 +35,7 @@ struct TodayView: View {
                             // (a Group: the stack is at ten parts)
                             Group {
                                 header(v, wide: wide)
+                                workingOn
                                 // this install stops in 2 days or less: reinstall it from the G14 (Sources/Common/ThisInstall.swift)
                                 InstallExpiryCard()
                             }
@@ -77,6 +80,7 @@ struct TodayView: View {
         .navigationTitle("Today")
         .navigationBarTitleDisplayMode(.inline)
         .eventSheet($eventSheet, store: cal)
+        .stretchHost(stretches, from: Days.add(store.today, -3), to: store.today)
         .task { await StudyLibrary.shared.refreshSoon(store) }
         // read again whenever the folder or the bank's marks change (off the main thread: the backend can be busy)
         .task(id: "\(store.snapshot.loadedAt.timeIntervalSince1970)-\(BankLibrary.shared.version)") {
@@ -120,6 +124,7 @@ struct TodayView: View {
             if PlanWithClaude.shared.run != nil { PlanWithClaudeButton(buttonShown: false) }
         }
         Group {
+            workingOn
             InstallExpiryCard()
             MorningPlanCard()
             ShutdownStrip()
@@ -138,6 +143,13 @@ struct TodayView: View {
     }
 
     // MARK: the header
+
+    /// What is on over these days, and what ended in the last three and isn't marked done; nothing when there is none.
+    @ViewBuilder
+    private var workingOn: some View {
+        let rows: [Stretch] = Stretches.onToday(stretches.base, today: store.today)
+        if !rows.isEmpty { StretchLines(board: stretches, rows: rows, today: store.today) }
+    }
 
     @ViewBuilder
     private func header(_ v: TodayPlan.Day, wide: Bool) -> some View {
