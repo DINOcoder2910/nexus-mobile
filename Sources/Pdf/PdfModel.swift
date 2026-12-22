@@ -253,28 +253,37 @@ final class PdfTab: Identifiable {
         }
         problem = nil
         locked = d.isLocked
-        readScripts()
-        if !d.isLocked { _ = PdfMarkAnnotation.takeMarks(d) }
+        let raw = readFile()
+        if !d.isLocked { _ = PdfMarkAnnotation.takeMarks(d, found: raw.map(PdfAnnots.read) ?? []) }
         doc = d
         pageCount = d.pageCount
         undo.removeAllActions()
         refreshUndo()
     }
 
-    /// the form's scripts as the file has them (a large PDF with no form is not read twice)
-    private func readScripts() {
+    /// the file's bytes (not for a PDF over 80 MB), with the form's scripts read from them; PDFKit keeps neither those nor the
+    /// marks' own keys, which are read from these bytes too
+    private func readFile() -> [UInt8]? {
         formScripts = [:]
         formOrder = []
         let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-        guard size < 80_000_000, let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return }
-        let r = PdfFormPatch.read([UInt8](data))
+        guard size < 80_000_000, let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return nil }
+        let bytes = [UInt8](data)
+        let r = PdfFormPatch.read(bytes)
         formScripts = r.scripts
         formOrder = r.order
+        return bytes
+    }
+
+    /// marks taken off a document made from `data` (Undo, a tool's result), their keys read from those bytes
+    static func take(_ d: PDFDocument, _ data: Data?) {
+        _ = PdfMarkAnnotation.takeMarks(d, found: data.map { PdfAnnots.read([UInt8]($0)) } ?? [])
     }
 
     /// the PDF as Save writes it: PDFKit's file with the form's scripts put back as Acrobat keeps them
     func bytes() -> Data? {
-        guard let data = doc?.dataRepresentation() else { return nil }
+        guard let d = doc, let plain = d.dataRepresentation() else { return nil }
+        let data = PdfMarkAnnotation.stamped(d, plain)
         guard !formScripts.isEmpty || hasForm else { return data }
         return PdfFormPatch.apply([UInt8](data), scripts: formScripts, order: formOrder).map { Data($0) } ?? data
     }
@@ -282,7 +291,7 @@ final class PdfTab: Identifiable {
     func unlock(_ password: String) -> Bool {
         guard let d = doc, d.unlock(withPassword: password) else { return false }
         locked = false
-        _ = PdfMarkAnnotation.takeMarks(d)
+        _ = PdfMarkAnnotation.takeMarks(d, found: readFile().map(PdfAnnots.read) ?? [])
         pageCount = d.pageCount
         revision += 1
         return true
@@ -480,7 +489,7 @@ final class PdfTab: Identifiable {
     /// A change to the pages, with Undo putting the whole PDF back as it was.
     func pages(_ name: String, _ change: (PDFDocument) -> Void) {
         guard let d = doc else { return }
-        let before = d.dataRepresentation()
+        let before = bytes()
         change(d)
         pageCount = d.pageCount
         if let before {
@@ -495,9 +504,9 @@ final class PdfTab: Identifiable {
     /// A whole new document in this tab (a tool's result: OCR'd, redacted, compressed…), shown as a change not yet saved; Undo
     /// puts the one before back.
     func replace(with d: PDFDocument, name: String) {
-        let before = doc?.dataRepresentation()
         let at = page
-        _ = PdfMarkAnnotation.takeMarks(d)
+        let before = bytes()
+        Self.take(d, d.dataRepresentation())
         doc = d
         view?.document = d
         pageCount = d.pageCount
@@ -513,9 +522,9 @@ final class PdfTab: Identifiable {
 
     private func restore(_ data: Data, name: String) {
         guard let d = PDFDocument(data: data) else { return }
-        let now = doc?.dataRepresentation()
         let at = page
-        _ = PdfMarkAnnotation.takeMarks(d)
+        let now = bytes()
+        Self.take(d, data)
         doc = d
         view?.document = d
         pageCount = d.pageCount

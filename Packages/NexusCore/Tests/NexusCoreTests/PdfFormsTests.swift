@@ -166,3 +166,36 @@ final class PdfFormsTests: XCTestCase {
         XCTAssertEqual(PdfObj.text("é").write(), "<FEFF00E9>")
     }
 }
+
+/// Nexus marks' keys written onto and read from a PDF's own annotations, as PDFKit doesn't keep them.
+final class PdfAnnotsTests: XCTestCase {
+    func samplePdf() -> [UInt8] {
+        var s = "%PDF-1.4\n"
+        s += "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
+        s += "2 0 obj\n<< /Type /Pages /Kids [3 0 R 7 0 R] /Count 2 >>\nendobj\n"
+        s += "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Annots [4 0 R] >>\nendobj\n"
+        s += "4 0 obj\n<< /Type /Annot /Subtype /Text /Rect [500.2 740 522 762.4] /Contents (Check) >>\nendobj\n"
+        s += "7 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 200 100] /Annots 8 0 R >>\nendobj\n"
+        s += "8 0 obj\n[9 0 R]\nendobj\n"
+        s += "9 0 obj\n<< /Type /Annot /Subtype /Square /Rect [10 10 50 50] >>\nendobj\n"
+        let xref = s.utf8.count
+        s += "xref\n0 10\n0000000000 65535 f\r\ntrailer\n<< /Size 10 /Root 1 0 R >>\nstartxref\n\(xref)\n%%EOF\n"
+        return Array(s.utf8)
+    }
+
+    func testStampsAndReadsMarksByPageAndBox() throws {
+        let json = #"{"id":"lap00001","kind":"note","text":"Check — the units"}"#
+        let marks = [PdfAnnots.Mark(page: 0, rect: [500, 740, 522, 762], nm: "nexus:lap00001", json: json),
+                     PdfAnnots.Mark(page: 1, rect: [10, 10, 50, 50], nm: "nexus:sq", json: "{}")]
+        let out = try XCTUnwrap(PdfAnnots.stamp(samplePdf(), marks: marks))
+        let found = PdfAnnots.read(out)
+        XCTAssertEqual(found.count, 2)
+        XCTAssertEqual(found[0].page, 0)
+        XCTAssertEqual(found[0].nm, "nexus:lap00001")
+        XCTAssertEqual(found[0].json, json)
+        XCTAssertEqual(found[1].page, 1)
+        XCTAssertEqual(found[1].nm, "nexus:sq")
+        XCTAssertNil(PdfAnnots.stamp(out, marks: marks), "already there: nothing to write")
+        XCTAssertNil(PdfAnnots.match(0, [100, 100, 120, 120], in: found, taken: []))
+    }
+}
