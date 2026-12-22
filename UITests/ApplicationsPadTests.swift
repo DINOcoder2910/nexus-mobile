@@ -51,6 +51,26 @@ final class ApplicationsPadTests: XCTestCase {
             sleep(1)
         }
 
+        // Your picks (Dec 22): the sample's Columbia lets you answer one of two; picking one says so on its row
+        let pick = app.buttons["apps-pick-columbia:long"].firstMatch
+        XCTAssertTrue(pick.waitForExistence(timeout: 10), "Your picks has no row for Columbia")
+        XCTAssertTrue(app.buttons["apps-pick-northwestern:optional"].firstMatch.exists, "Your picks has no row for Northwestern")
+        XCTAssertTrue(app.buttons["board-shorts"].firstMatch.exists, "Columbia's short answers aren't one line on the board")
+        var toPicks = 0
+        while !pick.isHittable && toPicks < 4 { app.scrollViews.containing(.button, identifier: "apps-pick-columbia:long").firstMatch.swipeUp(); sleep(1); toPicks += 1 }
+        shot("pad-apps-picks")
+        if pick.isHittable {
+            pick.tap()
+            let option = app.buttons["pick-option"].firstMatch
+            XCTAssertTrue(option.waitForExistence(timeout: 5), "Pick didn't open Columbia's prompts")
+            option.tap()
+            shot("pad-apps-picks-open")
+            app.buttons["picks-save"].firstMatch.tap()
+            XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'apps-pick-columbia:long' AND label CONTAINS 'Change'")).firstMatch.waitForExistence(timeout: 8), "the pick wasn't kept")
+            sleep(1)
+            shot("pad-apps-picked")
+        }
+
         // Submitted essays (Dec 21): the sample's UC is all sent, with its final essays doc; Link the final essays asks for a link
         let sent = app.descendants(matching: .any)["apps-sent"].firstMatch
         XCTAssertTrue(sent.waitForExistence(timeout: 10), "the tracker has no Submitted essays")

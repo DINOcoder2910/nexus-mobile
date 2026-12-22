@@ -73,6 +73,8 @@ struct TrackerView: View {
                     RunwayStrip(model: model, go: go)
                     // each school sent in full with the final essays it got (SubmittedEssays.swift)
                     SubmittedEssays(model: model, go: go)
+                    // every set of prompts a school lets him pick from (YourPicks.swift)
+                    YourPicks(model: model, sets: model.picks)
                     if size == .regular {
                         HStack(alignment: .top, spacing: 18) {
                             EssayBoard(model: model, go: go).frame(maxWidth: .infinity, alignment: .topLeading)
@@ -230,8 +232,6 @@ struct EssayBoard: View {
     @Environment(NexusStore.self) private var store
     let model: AppsModel
     var go: (Screen) -> Void
-    @State private var picking: Apps.AppSystem?
-
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
@@ -241,9 +241,6 @@ struct EssayBoard: View {
                         .font(.nx(.caption)).foregroundStyle(.secondary).accessibilityIdentifier("apps-board-sent-key")
                 }
                 Spacer()
-                ForEach(Apps.systems.filter { sys in model.applying.contains { $0.system == sys.id } }, id: \.id) { sys in
-                    Button { picking = sys } label: { Label("\(sys.short) questions", systemImage: "checklist") }.font(.nx(.subheadline))
-                }
             }
             if model.board.isEmpty {
                 Text("No essays yet. A school's prompts become essays when it starts applying; add your own on its page.").font(.nx(.subheadline)).foregroundStyle(.secondary)
@@ -255,7 +252,9 @@ struct EssayBoard: View {
                         Text("\(row.count) essay\(row.count == 1 ? "" : "s")").font(.nx(.caption)).foregroundStyle(.secondary)
                         Spacer()
                     }
-                    EssayLine(essay: row.master, model: model, master: true, cut: "", go: go)
+                    if let master = row.master { EssayLine(essay: master, model: model, master: true, cut: "", go: go) }
+                    ForEach(row.picks) { g in PickCard(group: g, model: model) }
+                    ForEach(row.folds) { f in ShortAnswersLine(fold: f, model: model, go: go) }
                     ForEach(row.ladder, id: \.essay.id) { r in EssayLine(essay: r.essay, model: model, master: false, cut: r.cut, go: go) }
                     if !row.fam.tip.isEmpty { Text(row.fam.tip).font(.nx(.caption)).foregroundStyle(.secondary) }
                 }
@@ -263,7 +262,6 @@ struct EssayBoard: View {
                 .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
             }
         }
-        .sheet(item: $picking) { sys in SystemPicksSheet(system: sys, model: model) }
     }
 }
 
@@ -343,55 +341,6 @@ struct EssayLine: View {
 
     private func change(_ message: String, _ f: @escaping (inout Essay) -> Void) {
         AppsData.shared.edit(store) { e, m in try e.editEssay(essay, model: m, message: message, f) }
-    }
-}
-
-/// A system's questions (the UC's Personal Insight Questions): pick the ones you answer.
-struct SystemPicksSheet: View {
-    @Environment(NexusStore.self) private var store
-    @Environment(\.dismiss) private var dismiss
-    let system: Apps.AppSystem
-    let model: AppsModel
-    @State private var picked: Set<String> = []
-
-    var body: some View {
-        let es = Apps.systemEssays[system.id]
-        NavigationStack {
-            List {
-                if let es {
-                    Section {
-                        ForEach(es.list, id: \.id) { q in
-                            Button { if picked.contains(q.id) { picked.remove(q.id) } else { picked.insert(q.id) } } label: {
-                                HStack(alignment: .top) {
-                                    Image(systemName: picked.contains(q.id) ? "checkmark.circle.fill" : "circle").foregroundStyle(picked.contains(q.id) ? Theme.accent : .secondary)
-                                    VStack(alignment: .leading, spacing: 3) {
-                                        Text(q.short).font(.nx(.subheadline, .semibold))
-                                        Text(q.title).font(.nx(.caption)).foregroundStyle(.secondary)
-                                    }
-                                }
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    } footer: {
-                        Text("Pick \(es.pick) of \(es.list.count), \(es.lim) \(es.unit) each. They are one set for every \(system.short) campus on your list.")
-                    }
-                }
-            }
-            .navigationTitle(es?.name ?? system.name)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        let order = es?.list.map(\.id).filter { picked.contains($0) } ?? []
-                        AppsData.shared.edit(store) { e, m in try e.setSystemPicks(system.id, order, model: m) }
-                        dismiss()
-                    }
-                    .disabled(picked.count > (es?.pick ?? 99))
-                }
-            }
-            .onAppear { picked = Set(Apps.systemPicked(model.schools, system.id)) }
-        }
     }
 }
 

@@ -98,6 +98,12 @@ public enum SampleFolder {
                   rounds:
                     ed: {dl: \(d(20)), rate: 23.4}
                     rd: {dl: \(d(66))}
+                  choices:
+                    - {id: optional, name: Optional prompts, min: 0, max: 2}
+                  prompts:
+                    - {t: A community you belong to, lim: 300, group: optional, short: Community, fam: comm, opt: true}
+                    - {t: What would you paint on The Rock?, lim: 200, group: optional, short: The Rock, fam: fun, opt: true}
+                    - {t: Describe your dream class., lim: 200, group: optional, short: Dream class, fam: curio, opt: true}
                   profile:
                     checked: \(d(-3))
                     brief: A top engineering school on Lake Michigan, with a co-op option, small classes in the first year and strong ties to Chicago.
@@ -122,7 +128,7 @@ public enum SampleFolder {
 
                 """,
             "applications/northwestern/tasks.yaml": "tasks:\n  - id: smap3\n    title: Northwestern supplemental essays\n    due: \(d(20))\n    source: {url: 'nexus://school/northwestern/essays?name=Northwestern', label: Northwestern's essays}\n    est: 3h\n    subtasks:\n      - {id: smap4, title: Why Northwestern draft, est: 90m}\n      - {id: smap5, title: Community essay draft}\n",
-            "applications/columbia/workstream.yaml": "id: columbia\nname: Columbia\nunitid: 190150\ntier: dream\nstatus: active\napplying: true\nround: rd\nresearch:\n  rounds:\n    ed: {dl: \(d(20))}\n    rd: {dl: \(d(62))}\nessays:\n  - {id: colu1, title: Why Columbia, lim: 150, fam: why}\n  - {id: colu2, title: A time you faced adversity, lim: 200, fam: story}\nrequirements:\n  - {t: Common App (shared)}\n  - {t: Supplemental essays}\n",
+            "applications/columbia/workstream.yaml": "id: columbia\nname: Columbia\nunitid: 190150\ntier: dream\nstatus: active\napplying: true\nround: rd\nresearch:\n  rounds:\n    ed: {dl: \(d(20))}\n    rd: {dl: \(d(62))}\n  choices:\n    - {id: long, name: 500-word essay, min: 1, max: 1}\n  prompts:\n    - {t: What would you bring to your residence hall?, lim: 500, group: long, short: Residence hall, fam: comm}\n    - {t: Tell us about a change you led., lim: 500, group: long, short: A change you led, fam: comm}\n    - {t: What would you explore as an undeclared student?, lim: 150, na: undeclared applicants only}\nessays:\n  - {id: colu1, title: Why Columbia, lim: 150, fam: why}\n  - {id: colu2, title: A time you faced adversity, lim: 200, fam: story}\n  - {id: colu3, title: What would you bring to your residence hall?, lim: 500, fam: comm}\n  - {id: colu4, title: Tell us about a change you led., lim: 500, fam: comm}\n  - {id: colu5, title: Favourite snack, lim: 100, unit: characters, fam: fun, done: true}\n  - {id: colu6, title: Best movie of all time, lim: 100, unit: characters, fam: fun}\n  - {id: colu7, title: Dream trip, lim: 100, unit: characters, fam: fun}\nrequirements:\n  - {t: Common App (shared)}\n  - {t: Supplemental essays}\n",
             "applications/columbia/tasks.yaml": "tasks:\n  - id: smap6\n    title: Columbia short answers\n    est: 2h\n",
             "applications/ucla/workstream.yaml": "id: ucla\nname: UCLA\nunitid: 110662\ntier: target\nstatus: active\napplying: true\nround: rd\napplied: \(d(-3))\nfinal_docs:\n  - {url: 'https://docs.google.com/document/d/sample-uc-final/edit', title: UC essays}\nresearch:\n  rounds:\n    rd: {dl: \(d(28))}\nessays:\n  - {id: uc-piq1, title: Leadership, lim: 350, fam: comm, sys: uc, doc: 'https://docs.google.com/document/d/sample-uc-piq1/edit', docTitle: Leadership PIQ}\n  - {id: uc-piq6, title: Academic subject, lim: 350, fam: curio, sys: uc}\n",
             "applications/ucla/tasks.yaml": "tasks:\n  - id: smap7\n    title: UC Personal Insight Questions\n    est: 4h\n",
