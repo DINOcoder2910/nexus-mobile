@@ -1,0 +1,183 @@
+// covers: Sources/Studio/*.swift, Sources/Common/TestHooks+Studio.swift, NC/Studio.swift, UITests/StudioFilm/*
+import XCTest
+import UIKit
+
+/// Studio's films (Dec 22 2026): the list, a film watched, a comment at a moment, a clip picked and trimmed by its end, one taken out,
+/// Undo and Put back, the whole screen, and a vertical film. -NexusTestStudio (TestHooks+Studio.swift) puts the films there from this
+/// bundle. What was written to this device's notes file is read back by the app itself and said in "studio-lines". Screenshots are
+/// "studio-…" (iPad) and "phone-studio-…" (iPhone).
+class StudioPadTests: XCTestCase {
+    let app = XCUIApplication()
+    var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+    class var forPhone: Bool { false }
+
+    override func setUpWithError() throws {
+        try XCTSkipIf(phone != Self.forPhone, Self.forPhone ? "iPhone only" : "iPad only")
+        continueAfterFailure = true
+        XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
+    }
+
+    override func tearDown() {
+        XCUIDevice.shared.appearance = .light
+        super.tearDown()
+    }
+
+    func start(_ films: String) {
+        app.launchArguments = ["-NexusTestStudio", films]
+        app.launch()
+        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        if ask.waitForExistence(timeout: 3) { ask.buttons.element(boundBy: 0).tap() }
+    }
+
+    func shot(_ name: String) {
+        let full = (phone ? "phone-studio-" : "studio-") + name
+        print("UISTEP \(Date().timeIntervalSince1970) \(full)")
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.name = full
+        a.lifetime = .keepAlways
+        add(a)
+    }
+
+    func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
+
+    func openStudio() {
+        if phone {
+            let tab = app.tabBars.buttons["Go"].firstMatch
+            if tab.waitForExistence(timeout: 8) { tab.tap(); usleep(400_000); tab.tap() }
+            let row = app.buttons["launch-search"].firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 8), "no Find on Go")
+            row.tap()
+        } else {
+            let button = app.buttons["go-anywhere"].firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: 12), "no Go anywhere button over the sidebar")
+            button.tap()
+        }
+        let field = app.textFields["go-field"].firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 8), "the box didn't open")
+        field.tap()
+        field.typeText("studio")
+        let b = app.buttons["go-p-studio"].firstMatch
+        XCTAssertTrue(b.waitForExistence(timeout: 8), "the box doesn't list Studio")
+        b.tap()
+    }
+
+    /// waits for what an element says
+    func says(_ id: String, _ words: String, _ why: String, timeout: TimeInterval = 8) {
+        let hit = app.staticTexts.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", id, words)).firstMatch
+        XCTAssertTrue(hit.waitForExistence(timeout: timeout), "\(why); it says: \(app.staticTexts[id].firstMatch.exists ? app.staticTexts[id].firstMatch.label : "nothing")")
+    }
+
+    /// what is cut on screen, and what the notes file has
+    func cuts() -> (shown: String, saved: String) {
+        let line = app.staticTexts["studio-lines"].firstMatch
+        guard line.waitForExistence(timeout: 5) else { return ("none", "nothing") }
+        let words: String = line.label
+        let parts: [String] = words.components(separatedBy: " saved ")
+        guard parts.count == 2 else { return (words, "") }
+        let shown: String = parts[0].replacingOccurrences(of: "cuts", with: "").trimmingCharacters(in: .whitespaces)
+        let saved: String = parts[1].components(separatedBy: "comments")[0].trimmingCharacters(in: .whitespaces)
+        return (shown, saved)
+    }
+
+    func testAFilmWatchedCommentedOnAndTrimmed() {
+        start(Bundle(for: StudioPadTests.self).bundlePath)
+        openStudio()
+        let film = app.buttons["studio-film-harbour"].firstMatch
+        XCTAssertTrue(film.waitForExistence(timeout: 12), "the film isn't in the list")
+        XCTAssertTrue(film.label.contains("1 open comment"), "its tile doesn't say what waits: \(film.label)")
+        // (on the iPhone it is below the screen, and not made yet)
+        if !phone { XCTAssertTrue(app.buttons["studio-film-rehearsal"].firstMatch.label.contains("on its way"), "a film without its picture doesn't say so") }
+        sleep(2)
+        shot("1-list")
+        film.tap()
+        XCTAssertTrue(app.buttons["studio-piece-c1@0"].firstMatch.waitForExistence(timeout: 15), "the film didn't open")
+        says("studio-length", "0:12 long", "it doesn't say how long it is")
+        sleep(2)
+        shot("2-film")
+
+        // into the film by the strip, then a frame on
+        let strip = app.buttons["studio-piece-c2@90"].firstMatch
+        let grip = strip.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        grip.press(forDuration: 0.1, thenDragTo: grip.withOffset(CGVector(dx: -60, dy: 0)))
+        sleep(1)
+        let time = app.staticTexts["studio-time"].firstMatch
+        XCTAssertFalse(time.label.hasPrefix("0:00.0"), "the strip didn't move the film: \(time.label)")
+        app.buttons["studio-on"].firstMatch.tap()
+
+        // a comment there
+        let say = el("studio-say")
+        XCTAssertTrue(say.waitForExistence(timeout: 5), "no box for a comment")
+        say.tap()
+        say.typeText("Hold this a little longer")
+        shot("3-comment")
+        app.buttons["studio-say-send"].firstMatch.tap()
+        says("studio-lines", "comments 2", "the comment wasn't written")
+        sleep(1)
+
+        // the first clip, its end dragged in
+        app.buttons["studio-piece-c1@0"].firstMatch.tap()
+        let end = el("studio-trim-end")
+        XCTAssertTrue(end.waitForExistence(timeout: 5), "no ends on the picked clip")
+        says("studio-picked", "Morning harbour, 3.0 s", "it doesn't say which clip is picked")
+        shot("4-picked")
+        let hold = end.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        hold.press(forDuration: 0.2, thenDragTo: hold.withOffset(CGVector(dx: -40, dy: 0)))
+        says("studio-length", "shorter", "the drag didn't trim it")
+        let trimmed = cuts()
+        XCTAssertTrue(trimmed.shown.hasSuffix("-90"), "the end of the first clip isn't what was cut: \(trimmed.shown)")
+        XCTAssertEqual(trimmed.shown, trimmed.saved, "the notes file has something else")
+        says("studio-waiting", "Your laptop makes the same cuts", "it doesn't say what the laptop does")
+        shot("5-trimmed")
+
+        // the second one out, back by Undo, out again
+        app.buttons["studio-piece-c2@90"].firstMatch.tap()
+        app.buttons["studio-remove"].firstMatch.tap()
+        let back = app.buttons["studio-back-c2@90"].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 6), "what was taken out isn't there to put back")
+        XCTAssertTrue(cuts().saved.hasSuffix("-180"), "the notes file doesn't have the clip taken out: \(cuts().saved)")
+        sleep(1)
+        shot("6-removed")
+        app.buttons["tool-undo"].firstMatch.tap()
+        XCTAssertTrue(back.waitForNonExistence(timeout: 6), "Undo didn't bring it back")
+        XCTAssertEqual(cuts().saved, trimmed.saved, "Undo isn't in the notes file")
+        app.buttons["tool-redo"].firstMatch.tap()
+        XCTAssertTrue(back.waitForExistence(timeout: 6), "Redo did nothing")
+        back.tap()
+        XCTAssertTrue(back.waitForNonExistence(timeout: 6), "Put back did nothing")
+
+        XCUIDevice.shared.appearance = .dark
+        sleep(2)
+        shot("7-dark")
+        app.buttons["studio-full"].firstMatch.tap()
+        let close = app.buttons["studio-full-close"].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 6), "the whole screen didn't open")
+        sleep(1)
+        shot("8-full")
+        close.tap()
+        XCTAssertTrue(app.buttons["studio-play"].firstMatch.waitForExistence(timeout: 6), "not back on the film's page")
+        app.buttons["studio-play"].firstMatch.tap()
+        let was: String = time.label
+        sleep(2)
+        XCTAssertNotEqual(time.label, was, "it doesn't play")
+    }
+
+    func testAVerticalFilmAndNoneAtAll() {
+        start(Bundle(for: StudioPadTests.self).bundlePath)
+        openStudio()
+        let film = app.buttons["studio-film-story"].firstMatch
+        XCTAssertTrue(film.waitForExistence(timeout: 12), "the vertical film isn't in the list")
+        film.tap()
+        XCTAssertTrue(app.buttons["studio-piece-s1@0"].firstMatch.waitForExistence(timeout: 15), "it didn't open")
+        sleep(2)
+        shot("9-vertical")
+        app.terminate()
+        start("none")
+        openStudio()
+        XCTAssertTrue(app.staticTexts["No films here yet"].firstMatch.waitForExistence(timeout: 10), "an empty Studio doesn't say how a film gets here")
+        shot("10-empty")
+    }
+}
+
+class StudioPhoneTests: StudioPadTests {
+    override class var forPhone: Bool { true }
+}
