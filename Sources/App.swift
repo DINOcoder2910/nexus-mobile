@@ -1233,7 +1233,8 @@ struct RootView: View {
             // (Go's own first screen shows the timer, with Stop, itself)
             let showsOwnTimer: Bool = which == .go && path.wrappedValue.isEmpty
             let timing = store.snapshot.isDataFolder && TimeTracker.shared.current != nil && !showsOwnTimer
-            if (recording || timing) && path.wrappedValue.last != .claude {
+            // (nor over the box you write in: Claude's and Messages' are down there)
+            if (recording || timing) && path.wrappedValue.last != .claude && path.wrappedValue.last != .messages {
                 VStack(alignment: .leading, spacing: 8) {
                     if recording { RecordingPill() }
                     if timing { RunningTimerPill().transition(.move(edge: .bottom).combined(with: .opacity)) }

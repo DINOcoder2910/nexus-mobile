@@ -151,7 +151,9 @@ class MessagesTests: XCTestCase {
         XCTAssertTrue(element("msg-session-in").waitForExistence(timeout: 8), "I'm in once I joined")
         XCTAssertFalse(element("msg-session-subject-none").exists, "the subjects close once one is picked")
         shot("messages-session")
-        // People: her safety number
+        // People: her safety number (on the iPhone the button is on the list of chats, a page back)
+        if !element("msg-people-btn").exists { app.navigationBars.buttons.element(boundBy: 0).tap() }
+        XCTAssertTrue(element("msg-people-btn").waitForExistence(timeout: 5), "People over the chats")
         element("msg-people-btn").tap()
         let safety = element("msg-safety")
         XCTAssertTrue(safety.waitForExistence(timeout: 5), "People shows a safety number")
