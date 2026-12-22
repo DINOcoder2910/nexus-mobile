@@ -188,7 +188,7 @@ final class TutorPanelTests: XCTestCase {
         app.buttons["Ask"].firstMatch.tap()
         waitForAnswer("the molecule")
         shot("tutor-live-molecule")
-        XCTAssertEqual(cards.label, "4 answered, 0 problems", "the molecule didn't show, or didn't turn")
+        XCTAssertEqual(cards.label, "5 answered, 0 problems", "the molecule didn't show, or didn't turn")
     }
 
     /// Demos (Dec 5: the laptop's recipe banks on the iPad): the board's subject's bank first (a notebook named for Physics), found by

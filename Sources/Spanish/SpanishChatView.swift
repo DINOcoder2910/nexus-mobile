@@ -31,6 +31,7 @@ struct SpanishChatView: View {
                 EmptyNote(title: "No chat open", icon: "bubble.left.and.bubble.right")
             }
         }
+        .ownFoot()
     }
 
     private func close() { dismiss() }

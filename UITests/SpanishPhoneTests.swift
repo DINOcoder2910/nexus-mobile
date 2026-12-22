@@ -109,6 +109,7 @@ final class SpanishPhoneTests: XCTestCase {
         XCTAssertTrue(answer.exists, "no checker card from the tutor")
         sleep(1)
         shot("phone-spanish-chat")
+        XCTAssertFalse(app.buttons["phone-add"].firstMatch.exists, "the floating + sits on the chat's Ask")
         answer.tap()
         answer.typeText("Fui a Madrid con mi familia.")
         el("spanish-answer-check").tap()
