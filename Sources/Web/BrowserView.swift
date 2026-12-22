@@ -130,7 +130,9 @@ final class BrowserModel {
     func open(_ url: URL) {
         showStart = false
         address = url.absoluteString
-        if Self.test {
+        if Self.test && url.host == PagePassword.testHost {
+            web.loadHTMLString(PagePassword.testPage, baseURL: url)
+        } else if Self.test {
             let name = url.host ?? "page"
             web.loadHTMLString("<html><head><title>Test page on \(name)</title><meta name=viewport content='width=device-width'></head><body style='font:20px -apple-system;padding:24px'><h1>A page on \(name)</h1><p>Le Chatelier's principle: a system at equilibrium shifts to undo a change.</p>\(Self.testArticle)</body></html>", baseURL: url)
         } else {
@@ -239,6 +241,8 @@ struct BrowserPage: View {
     /// (Dec 17 2026, the laptop's Add to this page) the pieces he put on the start page: Nexus's (the class now or next,
     /// today's tasks, deadlines) and the browser's (the laptop's tabs, Read later); kept on this device
     @AppStorage("browser-start-pieces") private var piecesRaw = "laptop,later"
+    /// ⋯ › Strong password… (StrongPasswordSheet)
+    @State private var makingPassword = false
     @FocusState private var barFocused: Bool
 
     var body: some View {
@@ -279,6 +283,7 @@ struct BrowserPage: View {
                        onPlace: mark == nil ? nil : { read, left in savePlace(d.url, read, left) })
         }
         .pdfPage($pdf)
+        .strongPassword(isPresented: $makingPassword, model: model)
         .task(id: "\(model.space ?? "")|\(store.snapshot.loadedAt)") { readTextbook() }
         .alert("Rename the pin", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Name", text: $newName).accessibilityIdentifier("browser-pin-name")
@@ -475,6 +480,8 @@ struct BrowserPage: View {
             Button { Task { await keep() } } label: { Label("Read later", systemImage: "text.badge.plus") }
             Button { model.web.findInteraction?.presentFindNavigator(showingReplace: false) } label: { Label("Find on page", systemImage: "text.magnifyingglass") }
                 .accessibilityIdentifier("browser-find")
+            Button { makingPassword = true } label: { Label("Strong password…", systemImage: "key") }
+                .accessibilityIdentifier("browser-strong-password")
             Menu {
                 ForEach(spaces, id: \.self) { id in
                     Button(name(id)) { pin(id) }
