@@ -85,7 +85,7 @@ class TheRules(unittest.TestCase):
         self.assertIn('SpanishPadTests', got)
         self.assertIn('SpanishPhoneTests', got)
         self.assertNotIn('TutorPanelTests', got)
-        self.assertLess(len(got), 20)  # 13 classes use the Rust core by Dec 4 2026: still far from every test
+        self.assertLess(len(got), 30)  # 21 classes use the Rust core by Dec 22 2026: still far from every test
 
     def test_a_changed_test_file_runs_its_classes(self):
         got = self.pick('UITests/DropTests.swift')
@@ -97,7 +97,7 @@ class TheRules(unittest.TestCase):
     def test_the_rust_library_runs_the_tests_that_use_it(self):
         got = self.pick('Packages/NexusCore/Rust/NexusCoreFFI.xcframework/Info.plist', 'Packages/NexusCore/Rust/COMMIT')
         self.assertIn('TutorPanelTests', got)
-        self.assertLess(len(got), 20)  # 13 classes use the Rust core by Dec 4 2026: still far from every test
+        self.assertLess(len(got), 30)  # 21 classes use the Rust core by Dec 22 2026: still far from every test
 
     def test_the_workflow_runs_the_smoke_tests(self):
         got = self.pick('.github/workflows/ui-check.yml')

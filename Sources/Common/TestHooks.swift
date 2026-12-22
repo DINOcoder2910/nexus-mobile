@@ -972,7 +972,18 @@ enum TestHooks {
               "A.2 P1B 1": {"topics":["A.2"],"type":"data","marks":4,"paper":"1B","from":{"page":0,"y":\(y(11))},"to":{"page":0,"y":\(y(12))}}
 
         """)
-        try? FileManager.default.removeItem(at: store.folder.appendingPathComponent(p + "/study/physics-paper1.yaml"))
+        let answers = store.folder.appendingPathComponent(p + "/study/physics-paper1.yaml")
+        try? FileManager.default.removeItem(at: answers)
+        // `-NexusTestPhysicsWrong`: two answered wrong, one due again and one back in two days, and one right (UITests/PhysicsMistakesTests)
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestPhysicsWrong") {
+            func a(_ q: String, _ picked: String, _ right: Bool, _ at: Int, _ redo: Int?) -> String {
+                let back: String = redo.map { ",\"redo\":\"\(Days.add(store.today, $0))\",\"step\":0" } ?? ""
+                return "  \(JSONValue.string(book + "#" + q).text): {\"picked\":\"\(picked)\",\"right\":\(right),\"at\":\"\(Days.add(store.today, at))\"\(back)}\n"
+            }
+            let rows: String = a("A.1 MCQ 1", "A", false, -5, -3) + a("A.2 MCQ 1", "B", false, 0, 2) + a("A.1 MCQ 2", "A", true, -1, nil)
+            try? FolderAccess.write(answers, "answers:\n" + rows)
+        }
+        SharedBackend.shared.changed([p + "/study/physics-paper1.yaml", p + "/study/questions.yaml", p + "/study/units.yaml"])
         store.reload()
     }
 

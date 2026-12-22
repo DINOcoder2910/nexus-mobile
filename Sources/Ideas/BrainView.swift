@@ -6,11 +6,14 @@ import NexusCore
 /// sheet, the laptop's Alt+K, Mail, WhatsApp, Web, Recordings), newest first by day, each with its people and topics; and the
 /// people and topics themselves, each page with its notes, its dated Log (what any Claude did about it) and the things linked to
 /// it. Read from `brain/` in the data folder as it syncs (Claude on the G14 sorts and links what you keep); Keep opens Capture.
-/// Ideas' Brain tab (IdeasView's switch).
+/// The Research library's sources stand among what was kept, under Research and in the find (Dec 22 2026, the laptop's
+/// brain/Sources.tsx); nothing is copied, and the library stays its own place. Ideas' Brain tab (IdeasView's switch).
 struct BrainView: View {
     @Environment(NexusStore.self) private var store
     @State private var items: [Brain.Item] = []
     @State private var pages: [Brain.Page] = []
+    /// the Research library's sources (papers/library.json, backend `papers`), newest first
+    @State private var sources: [LibraryPaper] = []
     @State private var loaded = false
     @State private var find = ""
     @State private var show = "kept"
@@ -27,7 +30,9 @@ struct BrainView: View {
                     Text("Kept").tag("kept")
                     // pages kept with the Browser's Read later on the laptop (Dec 12 2026, its Brain filter 'later')
                     Text("Read later").tag("later")
-                    Text("People and topics").tag("topics")
+                    if !sources.isEmpty || show == "research" { Text("Research").tag("research") }
+                    // four names don't fit the iPhone's width in full
+                    Text(Device.isPhone ? "Topics" : "People and topics").tag("topics")
                 }
                 .pickerStyle(.segmented)
                 .accessibilityIdentifier("brain.show")
@@ -57,11 +62,28 @@ struct BrainView: View {
     @ViewBuilder private var keptList: some View {
         let found = Brain.found(items, find)
         let later: Bool = show == "later"
-        let shown = later ? found.filter { Self.isLater($0) } : found
-        let days: [String] = Self.days(shown)
-        if loaded && shown.isEmpty {
+        let research: Bool = show == "research"
+        let shown: [Brain.Item] = research ? [] : later ? found.filter { Self.isLater($0) } : found
+        let papers: [LibraryPaper] = later ? [] : Brain.sourcesFound(sources, find)
+        let days: [String] = Brain.days(shown, papers)
+        if research && find.isEmpty {
+            Section {
+                NavigationLink { LibraryView() } label: {
+                    Label {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Open the Research library")
+                            Text("These are its sources: cite them and sort them by tag there").font(.nx(.caption)).foregroundStyle(.secondary)
+                        }
+                    } icon: { Image(systemName: "books.vertical") }
+                }
+                .accessibilityIdentifier("brain.library")
+            }
+        }
+        if loaded && shown.isEmpty && papers.isEmpty {
             Group {
-                if later {
+                if research {
+                    EmptyNote(title: find.isEmpty ? "No sources yet" : "No source holds “\(find)”", icon: "books.vertical")
+                } else if later {
                     EmptyNote(title: "Nothing waits to be read", detail: "Read later in the laptop's Browser keeps a page here.", icon: "bookmark")
                 } else if find.isEmpty {
                     EmptyNote(title: "Nothing kept yet", detail: "Keep a note, a link or a photo from the Capture sheet.", icon: "brain")
@@ -75,16 +97,17 @@ struct BrainView: View {
         }
         if find.trimmingCharacters(in: .whitespaces).isEmpty {
             ForEach(days, id: \.self) { d in
-                Section(Days.label(d)) {
+                Section(d.isEmpty ? "Earlier" : Days.label(d)) {
                     ForEach(shown.filter { $0.day == d }) { x in
                         NavigationLink { BrainItemPage(item: x, pages: pages, items: items) } label: { BrainRow(item: x) }
                     }
+                    ForEach(papers.filter { $0.day == d }) { p in sourceLink(p) }
                 }
             }
         } else {
             // finding (Dec 16, his "the search is not good"): the people and topics the words name first, then everything kept that
             // holds every word, best match first (its title, then its topics), as the laptop's Brain find lists them
-            let named = Brain.pagesFound(items: items, pages: pages, find)
+            let named = research ? [] : Brain.pagesFound(items: items, pages: pages, find)
             if !named.isEmpty {
                 Section("People and topics") { ForEach(named.prefix(6)) { r in topicLink(r) } }
             }
@@ -95,6 +118,33 @@ struct BrainView: View {
                     }
                 }
             }
+            if !papers.isEmpty {
+                Section("Research library · \(papers.count)") { ForEach(papers) { p in sourceLink(p) } }
+            }
+        }
+    }
+
+    /// a source opens its own page in the library: its link, reading status, notes and references
+    private func sourceLink(_ p: LibraryPaper) -> some View {
+        NavigationLink { PaperPage(paper: p, changed: { loadSources() }) } label: {
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "books.vertical").foregroundStyle(Theme.claude).frame(width: 24).padding(.top, 2)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(p.title).lineLimit(2)
+                    if !p.byline.isEmpty { Text(p.byline).font(.nx(.footnote)).foregroundStyle(.secondary).lineLimit(1) }
+                    Text(Brain.sourceLine(p)).font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+            .padding(.vertical, 2)
+        }
+        .accessibilityIdentifier("brain.source." + p.id)
+    }
+
+    private func loadSources() {
+        let folder = store.folder
+        Task { @MainActor in
+            let v = try? await Task.detached(priority: .userInitiated, operation: { try SharedBackend.shared.call("papers", folder: folder) }).value
+            if let v { sources = (v["papers"]?.array ?? []).map(LibraryPaper.init) }
         }
     }
 
@@ -177,16 +227,11 @@ struct BrainView: View {
     /// kept with the Browser's Read later, still to read
     static func isLater(_ i: Brain.Item) -> Bool { (i.place ?? "").trimmingCharacters(in: .whitespaces).lowercased() == "read later" }
 
-    static func days(_ items: [Brain.Item]) -> [String] {
-        var out: [String] = []
-        for x in items where !out.contains(x.day) { out.append(x.day) }
-        return out
-    }
-
     static func modified(_ folder: URL) -> Date? {
         let a = (try? FileManager.default.attributesOfItem(atPath: folder.appendingPathComponent(Brain.dir).path))?[.modificationDate] as? Date
         let b = (try? FileManager.default.attributesOfItem(atPath: folder.appendingPathComponent(Brain.topicsDir).path))?[.modificationDate] as? Date
-        return max(a ?? .distantPast, b ?? .distantPast)
+        let c = (try? FileManager.default.attributesOfItem(atPath: folder.appendingPathComponent("papers/library.json").path))?[.modificationDate] as? Date
+        return max(a ?? .distantPast, b ?? .distantPast, c ?? .distantPast)
     }
 
     /// Every item in brain/ and every page in brain/topics/ (conflict copies and hidden files left out, as brain.rs does).
@@ -195,6 +240,7 @@ struct BrainView: View {
         if Self.testSeed, !Self.seeded { Self.seeded = true; Self.seed(root) }
         stamp = Self.modified(root)
         knows = ClaudeMemory.topics(in: root)
+        loadSources()
         var its: [Brain.Item] = []
         let fm = FileManager.default
         for n in (try? fm.contentsOfDirectory(atPath: root.appendingPathComponent(Brain.dir).path)) ?? [] where n.hasSuffix(".md") && !n.hasPrefix(".") && !n.contains("(conflict") {

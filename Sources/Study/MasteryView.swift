@@ -9,8 +9,9 @@ import NexusCore
 struct MasteryView: View {
     @Environment(NexusStore.self) private var store
     let workstreamId: String
-    /// opens the question bank with this filter set (as Practise now's rows)
-    let openBank: (BankFilter) -> Void
+    /// opens the question bank with this filter set (as Practise now's rows); without one the map opens it itself
+    var openBank: ((BankFilter) -> Void)?
+    @State private var bankOpen = false
     @State private var map: MasteryMap?
     @State private var problem: String?
 
@@ -33,6 +34,18 @@ struct MasteryView: View {
                             .font(.nx(.callout))
                             .accessibilityIdentifier("mastery-now")
                     }
+                    // Physics' weakest units, on Paper 1's page until Dec 22 2026 (one Mastery for every subject)
+                    if !m.drill.isEmpty {
+                        NavigationLink { PhysicsRunView(workstreamId: workstreamId, mode: "weak", units: [], minutes: 0, from: "Mastery") } label: {
+                            Label {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Drill 10 from your weakest units").font(.nx(.body))
+                                    Text("Weakest in Paper 1: \(m.drill.joined(separator: ", "))").font(.nx(.caption)).foregroundStyle(Kit.muted)
+                                }
+                            } icon: { Image(systemName: "timer") }
+                        }
+                        .accessibilityIdentifier("mastery-drill")
+                    }
                     StartStudyingRow(workstreamId: workstreamId)
                 }
                 Section {
@@ -49,6 +62,9 @@ struct MasteryView: View {
         .navigationTitle("Mastery")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("mastery")
+        .pageDestinations(openBank == nil && Device.isPhone) { page in
+            page.navigationDestination(isPresented: $bankOpen) { BankView(workstreamId: workstreamId) }
+        }
         .task(id: "\(workstreamId)|\(store.snapshot.loadedAt.timeIntervalSince1970)") { await load() }
     }
 
@@ -74,6 +90,7 @@ struct MasteryView: View {
                 }
                 chip(u.lessons > 0 ? "\(u.lessonsDone)/\(u.lessons) lessons\(u.checks > 0 ? " · checks \(u.checksOk)/\(u.checks)" : "")" : "no lessons")
                 chip(u.questions > 0 ? "\(u.questionsDone)/\(u.questions) done\(u.hard > 0 ? " · \(u.hard) hard" : "")" : "no questions")
+                if let papers = MasteryMap.papersWords(u) { chip(papers).accessibilityIdentifier("mastery-papers-\(u.code)") }
                 if u.cards > 0 { chip("\(u.cards) cards\(u.held.map { " · \(Int(($0 * 100).rounded()))% held" } ?? " · new")") }
                 chip(MasteryMap.ago(u.days))
             }
@@ -93,7 +110,7 @@ struct MasteryView: View {
                             var f = BankFilter()
                             f.unit = u.code
                             if u.toTry > 0 { f.mark = "none" }
-                            openBank(f)
+                            if let openBank { openBank(f) } else { showBank(f) }
                         } label: { Label(u.toTry > 0 ? "\(u.toTry) to try" : "Questions", systemImage: "rectangle.stack") }
                         .softButton().controlSize(.small)
                         .accessibilityIdentifier("mastery-bank-\(u.code)")
@@ -125,6 +142,12 @@ struct MasteryView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(MasteryMap.levelWord[u.level] ?? u.level)
         .accessibilityIdentifier("mastery-level-\(u.code)")
+    }
+
+    /// the bank is a page of the stack's path on the iPad, so a board opened from it closes back to it (as StudyToolHost)
+    private func showBank(_ f: BankFilter) {
+        BankLibrary.shared.preset(workstreamId, f)
+        if Device.isPhone { bankOpen = true } else { PagePushes.ask(.bank(workstreamId, nil)) }
     }
 
     private func load() async {

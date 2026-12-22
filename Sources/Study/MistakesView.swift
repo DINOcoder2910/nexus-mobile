@@ -3,8 +3,8 @@ import NexusCore
 
 /// A subject's mistakes (the laptop's Mistakes page, backend mistakes.rs `mistakeStack` through SharedBackend, filtered to this
 /// subject here): each bank question marked Hard or Review later, due ones first, each opening on its question; Go through them
-/// walks them one after another with Next (in the bank, Practise them makes a set of them); and the mistakes the subject keeps on its own pages (Paper 1 redos, Learn's checks)
-/// as counts. Opened from the Exam group of a subject's Study shelf.
+/// walks them one after another with Next (in the bank, Practise them makes a set of them); Physics' Paper 1 answers got wrong, each with the
+/// day it comes back, the due ones redone in one run; and the mistakes the subject keeps on its own pages (Learn's checks) as counts. Opened from the Exam group of a subject's Study shelf.
 struct MistakesView: View {
     let workstreamId: String
     /// the question bank's Mistakes tab: the bank's bar stays, and a set made of them opens here
@@ -44,9 +44,10 @@ struct MistakesView: View {
                         SectionTitle(title: "Questions")
                     }
                 }
-                if !s.groups.isEmpty {
+                if !s.redos.isEmpty { redoSection(s) }
+                if !s.ownPages.isEmpty {
                     Section {
-                        ForEach(Array(s.groups.enumerated()), id: \.offset) { _, g in
+                        ForEach(Array(s.ownPages.enumerated()), id: \.offset) { _, g in
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("\(g.count) \(g.label)")
                                 if !g.sub.isEmpty { Text(g.sub).font(.nx(.caption)).foregroundStyle(Kit.muted) }
@@ -77,9 +78,29 @@ struct MistakesView: View {
         }
     }
 
+    /// Paper 1's own Mistakes, here since Dec 22 2026 (one Mistakes for every subject)
+    private func redoSection(_ s: MistakeStack.Stack) -> some View {
+        Section {
+            if s.redosDue > 0 {
+                NavigationLink { PhysicsRunView(workstreamId: workstreamId, mode: "mistakes", units: [], minutes: 0, from: "Mistakes") } label: {
+                    Label(s.redosDue == 1 ? "Redo the one due" : "Redo the \(s.redosDue) due", systemImage: "arrow.counterclockwise").font(.nx(.body, .semibold))
+                }
+                .accessibilityIdentifier("mistakes-redo-go")
+            }
+            ForEach(s.redos) { i in
+                NavigationLink { BankQuestionView(workstreamId: workstreamId, paper: i.paper, q: i.q) } label: { itemRow(i) }
+                    .accessibilityIdentifier("mistakes-redo")
+            }
+        } header: {
+            SectionTitle(title: "Paper 1 questions")
+        } footer: {
+            Text("A wrong answer comes back two days later, and once more a week after you get it right.")
+        }
+    }
+
     private func itemRow(_ i: MistakeStack.Item) -> some View {
         HStack(spacing: 10) {
-            Image(systemName: i.kind == "review" ? "clock.arrow.circlepath" : "exclamationmark.circle")
+            Image(systemName: i.kind == "review" ? "clock.arrow.circlepath" : i.kind == "redo" ? "arrow.counterclockwise" : "exclamationmark.circle")
                 .foregroundStyle(i.due ? Theme.accent : Kit.faint).frame(width: 22)
             VStack(alignment: .leading, spacing: 2) {
                 Text(BankRow.qName(i.q)).font(.nx(.body))
@@ -87,6 +108,7 @@ struct MistakesView: View {
             }
             Spacer(minLength: 6)
             if i.due { Text("due").font(.nx(.caption, .semibold)).foregroundStyle(Theme.accent) }
+            else if let back = i.back { Text("back \(Days.label(back))").font(.nx(.caption)).foregroundStyle(Kit.muted) }
         }
     }
 
