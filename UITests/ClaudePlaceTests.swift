@@ -19,7 +19,12 @@ class ClaudePlacePadTests: XCTestCase {
         XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        if sample.waitForExistence(timeout: 10) {
+            sample.tap()
+            // a Mac's first launch is still busy when the button is there, and the tap goes nowhere (Dec 22 2026): again while it stays
+            var again = 0
+            while !sample.waitForNonExistence(timeout: 6) && again < 4 { sample.tap(); again += 1 }
+        }
         XCTAssertTrue(app.descendants(matching: .any)["today-list"].firstMatch.waitForExistence(timeout: 20), "Today isn't up after the sample data")
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
         if ask.waitForExistence(timeout: 3) { ask.buttons.element(boundBy: 0).tap() }
@@ -137,9 +142,19 @@ class ClaudePlacePadTests: XCTestCase {
 
     private func find(_ e: XCUIElement, _ why: String) {
         let list = app.collectionViews.element(boundBy: max(0, app.collectionViews.count - 1))
-        var n = 0
-        while !(e.exists && e.isHittable) && n < 12 { list.swipeUp(velocity: .slow); n += 1 }
-        XCTAssertTrue(e.exists && e.isHittable, why)
+        // short held drags, down the page and then back up it: a swipe runs on after the finger, further on a slow Mac, and went past a
+        // one-line row (the cap line, Dec 22 2026)
+        for down in [true, false] {
+            var n = 0
+            while !(e.exists && e.isHittable) && n < 20 {
+                let from = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: down ? 0.7 : 0.45))
+                let to = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: down ? 0.45 : 0.7))
+                from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.2)
+                n += 1
+            }
+            if e.exists && e.isHittable { return }
+        }
+        XCTFail(why)
     }
 
     /// Dec 22 2026: his automations with their switch and a run's Undo; a job's page (times, his words, the prompt it last sent); a cloud
