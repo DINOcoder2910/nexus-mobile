@@ -187,7 +187,7 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         var last: XCUIElement?
         for i in items {
             let b = app.buttons[i].firstMatch
-            if !b.waitForExistence(timeout: 5), let last, last.exists { last.tap(); sleep(1) }
+            for _ in 0..<3 where !b.waitForExistence(timeout: 5) { if let last, last.exists { last.tap(); sleep(1) } }
             XCTAssertTrue(b.waitForExistence(timeout: 5), "no \(i) in the menu")
             b.tap()
             last = b
