@@ -150,7 +150,10 @@ class ClaudePlacePadTests: XCTestCase {
     }
 
     private func find(_ e: XCUIElement, _ why: String) {
-        let list = app.collectionViews.element(boundBy: max(0, app.collectionViews.count - 1))
+        // the page's own list: the iPad's sidebar is one too, sometimes the last, and the drags moved that instead (Dec 22 2026)
+        let lists = app.collectionViews.allElementsBoundByIndex.map { (list: $0, width: $0.frame.width) }
+        let widest = lists.map(\.width).max() ?? 0
+        guard let list = lists.last(where: { $0.width == widest })?.list else { return XCTFail("\(why): no list to scroll") }
         // short held drags, down the page and then back up it: a swipe runs on after the finger, further on a slow Mac, and went past a
         // one-line row (the cap line, Dec 22 2026)
         for down in [true, false] {
