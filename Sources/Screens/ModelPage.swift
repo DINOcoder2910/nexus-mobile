@@ -135,6 +135,7 @@ struct ModelPage: View {
             }
         }
         .listStyle(.plain)
+        .listSectionSpacing(.compact)
     }
 
     private func jointRow(_ j: ModelJoint) -> some View {
