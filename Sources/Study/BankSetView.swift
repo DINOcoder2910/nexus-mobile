@@ -64,6 +64,8 @@ private struct PracticeWork: View {
 
     @State private var book = false
     @State private var hasBooklet = false
+    /// how wide the question and what is beside it are together
+    @State private var room: CGFloat = 0
     @State private var openQuestion: BankTarget?
 
     private var wide: Bool { size == .regular && !Device.isPhone }
@@ -146,11 +148,13 @@ private struct PracticeWork: View {
                         }
                     }
                 }
-                .frame(minWidth: 320, idealWidth: 420, maxWidth: 460)
+                // the question keeps the bigger share: beside an open sidebar half of an 11-inch iPad made its words tiny
+                .frame(width: min(440, max(300, room * 0.38)))
                 .transition(.move(edge: .trailing).combined(with: .opacity))
             }
         }
         .animation(Kit.spring, value: marking)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { room = $0 }
     }
 
     // MARK: the iPhone (and a narrow window): one page, the letters and the green button under the thumb
@@ -648,7 +652,7 @@ private struct PracticeAnswer: View {
                         .accessibilityIdentifier("set-open-ms")
                 }
                 if let from = a.from {
-                    BankPart(root: store.folder, path: a.path, from: from, to: a.to ?? PracticeSet.Spot(page: from.page, y: 1), height: 160)
+                    BankPart(root: store.folder, path: a.path, from: from, to: a.to ?? PracticeSet.Spot(page: from.page, y: 1), height: 160, near: true)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel("The markscheme's answer to this question")
                         .accessibilityIdentifier("set-ms-part")

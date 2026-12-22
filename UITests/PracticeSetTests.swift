@@ -82,7 +82,9 @@ class PracticeSetTests: XCTestCase {
         shot("\(p)-set-mcq")
         // the iPhone's floating + lay on the letters and the green button (Dec 22 2026)
         XCTAssertTrue(el("phone-add").waitForNonExistence(timeout: 5), "the floating + is over the set's own buttons")
-        XCTAssertFalse(el("set-check").isEnabled, "Check it is ready before a letter is picked")
+        // (a button in the iPad's bar says it is enabled while it is grey, so there it is pressed: nothing is checked)
+        if Self.forPhone { XCTAssertFalse(el("set-check").isEnabled, "Check it is ready before a letter is picked") } else { el("set-check").tap() }
+        XCTAssertFalse(el("set-verdict").waitForExistence(timeout: 2), "Check it is ready before a letter is picked")
         el("set-choice-B").tap()
         XCTAssertTrue(el("set-choice-B").isSelected, "B isn't picked")
         el("set-check").tap()

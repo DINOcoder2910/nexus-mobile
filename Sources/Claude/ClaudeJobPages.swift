@@ -179,7 +179,12 @@ struct AutomationPage: View {
                 Text(r.why.isEmpty ? "Left alone" : "Left alone: \(r.why)").font(.nx(.callout)).foregroundStyle(Kit.muted)
             }
             ForEach(Array(r.did.enumerated()), id: \.offset) { _, d in
-                Label(d.words, systemImage: "checkmark").font(.nx(.callout)).strikethrough(r.undone)
+                // (not Labels: in a List their icon takes the row's whole icon column)
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Image(systemName: "checkmark").foregroundStyle(Kit.muted).accessibilityHidden(true)
+                    Text(d.words).strikethrough(r.undone)
+                }
+                .font(.nx(.callout))
             }
             ForEach(Array(r.left.enumerated()), id: \.offset) { _, l in Text(l).font(.nx(.caption)).foregroundStyle(Kit.muted) }
             HStack(spacing: 16) {
@@ -189,7 +194,9 @@ struct AutomationPage: View {
                 if r.undone {
                     Text("Undone").foregroundStyle(Kit.muted).accessibilityIdentifier("run-undone")
                 } else if !r.standing.isEmpty {
-                    Button { Task { note = await now.undoRun(store, r) } } label: { Label("Undo", systemImage: "arrow.uturn.backward") }
+                    Button { Task { note = await now.undoRun(store, r) } } label: {
+                        HStack(spacing: 5) { Image(systemName: "arrow.uturn.backward").accessibilityHidden(true); Text("Undo") }
+                    }
                         .disabled(now.busy)
                         .accessibilityIdentifier("run-undo")
                 }

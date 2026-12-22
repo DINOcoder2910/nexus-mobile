@@ -37,9 +37,9 @@ struct BankPart: View {
     let to: PracticeSet.Spot
     /// how tall the resting shape is while it is drawn
     var height: CGFloat = 120
-    /// on the iPhone, without the paper's blank side margins, so the words are bigger; off where it stands above another picture of the
-    /// same page, whose words it should match
-    var near = true
+    /// without the paper's blank side margins, so the words are bigger: on the iPhone and in a narrow column; never where it stands above
+    /// another picture of the same page, whose words it should match
+    var near = Device.isPhone
     @State private var picture: UIImage?
     @State private var looked = false
 
@@ -49,9 +49,9 @@ struct BankPart: View {
 
     /// Drawn before it is needed (the next question of a set), so it is there at once.
     @MainActor
-    static func draw(root: URL, path: String, from: PracticeSet.Spot, to: PracticeSet.Spot, near: Bool = true) async -> UIImage? {
+    static func draw(root: URL, path: String, from: PracticeSet.Spot, to: PracticeSet.Spot, near: Bool = Device.isPhone) async -> UIImage? {
         await BankClip.rememberedPDF(key(path, from, to, near: near), root: root, path: path, from: (page: from.page, y: from.y),
-                                     to: (page: to.page, y: to.y), width: 900, sides: near && Device.isPhone)
+                                     to: (page: to.page, y: to.y), width: 900, sides: near)
     }
 
     var body: some View {

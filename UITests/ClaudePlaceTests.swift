@@ -181,7 +181,9 @@ class ClaudePlacePadTests: XCTestCase {
         let prompt = app.buttons["job-prompt"].firstMatch
         find(prompt, "no prompt it last sent")
         prompt.tap()
-        XCTAssertTrue(app.staticTexts["job-prompt-text"].firstMatch.waitForExistence(timeout: 5), "the prompt doesn't open")
+        // it opens at the foot of the page: below the edge of an iPad's
+        sleep(1)
+        find(app.staticTexts["job-prompt-text"].firstMatch, "the prompt doesn't open")
         shot("15-brief-prompt")
         back()
 
