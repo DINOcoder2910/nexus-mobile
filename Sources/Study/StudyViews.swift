@@ -16,6 +16,9 @@ struct StudyHome: View {
                     StartStudyingRow(workstreamId: nil)
                 } header: {
                     HStack { SectionTitle(title: "Study now"); Spacer(); StudyBlockLengthMenu() }
+                } footer: {
+                    // no cards waiting is a quiet line here, not a heading of its own in the middle of the page
+                    if lib.hasDecks && lib.dueTotal == 0 { Text("No cards due right now.") }
                 }
             }
             if studies.isEmpty {
@@ -27,9 +30,9 @@ struct StudyHome: View {
                 }
             } else {
                 let due = lib.dueTotal
-                if lib.hasDecks {
+                if due > 0 {
                     Section {
-                        Text(due == 0 ? "Nothing due right now." : "\(due) \(due == 1 ? "card" : "cards") due.")
+                        Text("\(due) \(due == 1 ? "card" : "cards") due.")
                             .font(.nx(.title3, .semibold))
                             .listRowBackground(Color.clear)
                     }
