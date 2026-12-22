@@ -22,7 +22,6 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 - A UI test that looks for text the backend copies out of a file (a quote checked against a book) looks for the words as the file has them ("they do not rebel" mid-sentence, not "They").
 - Text inside a `Button` (plain style too) is the button's label, not a static text: a test finds it with `app.buttons` (PlannerLookTests timetable period "7:30 Form time", train 3).
 - Code that isn't a View and calls into a `@MainActor` class (`EnglishLibrary`, `SpanishLibrary`, …) is `@MainActor` itself. That includes reading `RecordingDemo.on` (main actor) from a plain enum's static var.
-- Code that isn't a View and calls into a `@MainActor` class (`EnglishLibrary`, `SpanishLibrary`, …) is `@MainActor` itself.
 - A file that names a NexusCore type (`JSONValue`, `TutorStep`, …) has `import NexusCore` itself.
 - Every NexusCore type the app constructs (`Type(`, `.init(`) has a public init; an implicit memberwise one is internal.
 - No `x?.a = x?.…` on a `var` struct in one statement (overlapping access): read into a local first.
