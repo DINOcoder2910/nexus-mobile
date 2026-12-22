@@ -186,12 +186,12 @@ class MailTests: XCTestCase {
     /// A list chip along the top (they scroll sideways): dragged into view, then tapped. The drag is by screen points across
     /// the chips that are on screen now, toward the wanted one by the chips' order (a chip mid-scroll can be "hittable" with an
     /// empty frame, so no element is swiped).
-    func tapView(_ id: String) {
+    func tapView(_ id: String, among: String = "mail-view-") {
         let chip = element(id)
         XCTAssertTrue(chip.waitForExistence(timeout: 10), "no \(id)")
         var drags = 0
         while !chip.isHittable && drags < 10 {
-            let chips: [XCUIElement] = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'mail-view-'")).allElementsBoundByIndex
+            let chips: [XCUIElement] = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", among)).allElementsBoundByIndex
             var ids: [String] = []
             var lo: CGFloat = .greatestFiniteMagnitude
             var hi: CGFloat = 0
@@ -209,10 +209,18 @@ class MailTests: XCTestCase {
             guard seen >= 0, let want = ids.firstIndex(of: id) else { break }
             let origin: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
             let right: XCUICoordinate = origin.withOffset(CGVector(dx: hi - 10, dy: y))
-            let left: XCUICoordinate = origin.withOffset(CGVector(dx: lo + 10, dy: y))
+            // (never from the iPhone's left edge: a drag that starts there goes back a page)
+            let left: XCUICoordinate = origin.withOffset(CGVector(dx: max(lo + 10, phone ? 60 : 0), dy: y))
             if want > seen { right.press(forDuration: 0.05, thenDragTo: left) } else { left.press(forDuration: 0.05, thenDragTo: right) }
             usleep(400_000)
             drags += 1
+        }
+        // a chip half under the iPad's sidebar counts as hittable, and a tap at its middle misses: back into sight
+        let edge: CGFloat = phone ? 0 : app.collectionViews["Sidebar"].firstMatch.frame.maxX
+        if chip.frame.minX < edge {
+            let from = chip.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: 30, dy: 0))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: edge - chip.frame.minX + 40, dy: 0)))
+            sleep(1)
         }
         chip.tap()
     }
@@ -441,6 +449,9 @@ class MailTests: XCTestCase {
             more.tap()
         }
         var home = app.buttons["Home"].firstMatch
+        // Go's tiles are made as they come into view, and Home is near the end
+        var slides = 0
+        while phone && !(home.exists && home.isHittable) && slides < 6 { app.swipeUp(velocity: .slow); slides += 1 }
         if !home.waitForExistence(timeout: 15) { home = app.staticTexts["Home"].firstMatch }
         XCTAssertTrue(home.exists, "no Home in the sidebar")
         home.tap()
@@ -543,16 +554,7 @@ class MailTests: XCTestCase {
         sleep(1)
         shot("mail-6-important")
         let githubTab = element("mail-tab-github")
-        var swipes = 0
-        while !githubTab.isHittable && swipes < 4 { importantTab.swipeLeft(); swipes += 1 }
-        // one swipe can carry it past the list's left edge, half under the sidebar, where a tap at its middle misses: back into sight
-        let left = element("mail-row-t1").frame.minX
-        if githubTab.frame.minX < left {
-            let from = githubTab.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: 30, dy: 0))
-            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: left - githubTab.frame.minX + 40, dy: 0)))
-            sleep(1)
-        }
-        githubTab.tap()
+        tapView("mail-tab-github", among: "mail-tab-")
         // (a tap on a chip in the scrolling row is lost now and then on the slow Mac simulator: once more if the list didn't change)
         if !element("mail-row-t6").waitForExistence(timeout: 6) { githubTab.tap() }
         XCTAssertTrue(element("mail-row-t6").waitForExistence(timeout: 10), "GitHub doesn't list the CI notice")

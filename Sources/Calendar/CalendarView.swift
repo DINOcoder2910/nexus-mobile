@@ -97,6 +97,7 @@ struct CalendarView: View {
         let events = cal.events(from: shown.first ?? focus, through: shown.last ?? focus, blocks: !cal.showTasks)
         HStack(spacing: 0) {
             grid(shown, events: events, p: p)
+                .safeAreaInset(edge: .bottom, spacing: 0) { if compact { phoneBar } }
             if placing && !compact {
                 Divider()
                 // a drawer, not a second navigation stack: its own small header
@@ -210,21 +211,7 @@ struct CalendarView: View {
             .accessibilityLabel("Place tasks")
             .disabled(!store.snapshot.isDataFolder)
         }
-        if compact {
-            ToolbarItemGroup(placement: .bottomBar) {
-                Button { withAnimation(.snappy) { step(-1) } } label: { Image(systemName: "chevron.left") }
-                    .accessibilityLabel("Earlier")
-                Spacer()
-                Button("Today") { withAnimation(.snappy) { anchor = nil } }
-                    .disabled(anchor == nil)
-                Spacer()
-                Button { withAnimation(.snappy) { step(1) } } label: { Image(systemName: "chevron.right") }
-                    .accessibilityLabel("Later")
-                Spacer()
-                Button { sheet = .new(newEventStart()) } label: { Image(systemName: "plus") }
-                    .accessibilityLabel("New event")
-            }
-        } else {
+        if !compact {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button { withAnimation(.snappy) { step(-1) } } label: { Image(systemName: "chevron.left") }
                     .accessibilityLabel("Earlier")
@@ -235,6 +222,40 @@ struct CalendarView: View {
                 Button { sheet = .new(newEventStart()) } label: { Label("New event", systemImage: "plus") }
             }
         }
+    }
+
+    /// The iPhone's way through the days and to a new event, over the grid's foot, the + where every other tab has its +. (A bottom
+    /// toolbar held these: the tab bar covers it, so for weeks none of the four could be seen or tapped.)
+    private var phoneBar: some View {
+        HStack {
+            HStack(spacing: 0) {
+                Button { withAnimation(.snappy) { step(-1) } } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44).contentShape(Rectangle()) }
+                    .accessibilityLabel("Earlier")
+                Button { withAnimation(.snappy) { anchor = nil } } label: {
+                    Text("Today").font(.nx(.subheadline, .medium)).foregroundStyle(anchor == nil ? Kit.faint : Kit.ink)
+                        .frame(height: 44).contentShape(Rectangle())
+                }
+                .disabled(anchor == nil)
+                Button { withAnimation(.snappy) { step(1) } } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44).contentShape(Rectangle()) }
+                    .accessibilityLabel("Later")
+            }
+            .font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
+            .background(Kit.page, in: Capsule())
+            .overlay(Capsule().strokeBorder(Kit.line))
+            .shadow(color: .black.opacity(0.1), radius: 8, y: 3)
+            Spacer()
+            Button { sheet = .new(newEventStart()) } label: {
+                Image(systemName: "plus")
+                    .font(.nx(.title2, .semibold))
+                    .foregroundStyle(Kit.onAccent)
+                    .frame(width: 56, height: 56)
+                    .background(Theme.accent, in: Circle())
+                    .shadow(color: .black.opacity(0.2), radius: 8, y: 3)
+            }
+            .accessibilityLabel("New event")
+        }
+        .buttonStyle(.plain)
+        .padding(.leading, 16).padding(.trailing, 18).padding(.bottom, 18)
     }
 
     private var title: String {
