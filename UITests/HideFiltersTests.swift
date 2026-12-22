@@ -54,6 +54,8 @@ class HideFiltersTests: XCTestCase {
             let row = app.staticTexts["Tasks"].firstMatch
             XCTAssertTrue(row.waitForExistence(timeout: 20), "the sidebar isn't up")
             row.tap()
+            // the first tap of a launch is dropped on a slow Mac (Dec 22: still on Today after it)
+            if !el("tasks").waitForExistence(timeout: 8) { app.buttons["sidebar-Tasks"].firstMatch.tap() }
         }
         sleep(2)
     }

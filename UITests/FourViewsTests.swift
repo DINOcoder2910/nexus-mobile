@@ -162,7 +162,9 @@ class FourViewsTests: XCTestCase {
         go("Calendar")
         let menu = el("calendar-view")
         XCTAssertTrue(menu.waitForExistence(timeout: 15), "the Calendar didn't open")
-        app.tap() // lets the calendar-access monitor answer, if iOS asks
+        // lets the calendar-access monitor answer, if iOS asks. On the bar: a tap on the app itself landed on Monday's heading in the
+        // iPad's Week and opened Monday
+        app.navigationBars.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5)).tap()
         sleep(1)
         menu.tap()
         sleep(1)
