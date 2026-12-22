@@ -21,10 +21,10 @@ class MessagesTests: XCTestCase {
         app.launchArguments = ["-NexusTestMessages"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 5) { sample.tap() }
+        if sample.offered(timeout: 5) { sample.tap() }
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let ask = springboard.alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
     }
 
     func shot(_ base: String) {
@@ -108,6 +108,7 @@ class MessagesTests: XCTestCase {
         element("msg-send").tap()
         let ring = app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Kyra is calling'")).firstMatch
         XCTAssertTrue(ring.waitForExistence(timeout: 15), "her ring card")
+        sleep(2)  // it slides in: a picture taken at once shows no card
         shot("messages-ring")
         let decline = app.webViews.buttons["Decline"]
         XCTAssertTrue(decline.waitForExistence(timeout: 5), "Decline on the card")
@@ -139,7 +140,8 @@ class MessagesTests: XCTestCase {
         let join = element("msg-session-join")
         XCTAssertTrue(join.waitForExistence(timeout: 5), "Join on her card")
         if !join.isHittable && log.exists { log.swipeUp(velocity: .slow) }
-        join.tap()
+        // at its place on the screen: on the iPhone it is in plain sight and XCTest still calls it "not hittable" (Dec 22 2026)
+        join.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         // no timer runs, so Join asks which subject it counts toward first (No subject last)
         let chem = element("msg-session-subject-chemistry-hl")
         XCTAssertTrue(chem.waitForExistence(timeout: 5), "Counts toward… offers Chemistry HL")

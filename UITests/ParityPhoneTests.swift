@@ -36,7 +36,7 @@ final class ParityPhoneTests: XCTestCase {
         allowCalendar()
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        if sample.offered(timeout: 10) { sample.tap() }
         let calTab = app.tabBars.buttons["Calendar"]
         XCTAssertTrue(calTab.waitForExistence(timeout: 15), "no Calendar tab")
         calTab.tap()
@@ -63,7 +63,7 @@ final class ParityPhoneTests: XCTestCase {
     func testMoreHasTheNewPlaces() {
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        if sample.offered(timeout: 10) { sample.tap() }
         let more = app.tabBars.buttons["Go"]
         XCTAssertTrue(more.waitForExistence(timeout: 15), "no Go tab")
         // the sample data lands on Today a moment after the tap, which took the app back from More (Dec 2: "More has no Home",

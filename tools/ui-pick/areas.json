@@ -15,7 +15,7 @@
     "Sources/App.swift",
     "Sources/Kit/**",
     "Sources/Store/**",
-    "Sources/Common/{Theme,Device,HangWatch}.swift",
+    "Sources/Common/{Theme,Device,HangWatch,TestSpeed}.swift",
     "Sources/Shell/Sidebar.swift",
     "Sources/Screens/SettingsView.swift",
     "project.yml",

@@ -18,7 +18,7 @@ final class RichTextTests: XCTestCase {
         app.launch()
         step("launched")
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 10) { sample.tap(); step("sample data made") }
+        if sample.offered(timeout: 10) { sample.tap(); step("sample data made") }
     }
 
     func step(_ s: String) {

@@ -28,27 +28,17 @@ class ToSortTests: XCTestCase {
 
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
-    /// the iPhone's Inbox is a tile in Go (it was a tab of its own once)
-    func openInboxFromGo() {
-        let go = app.tabBars.buttons["Go"].firstMatch
-        XCTAssertTrue(go.waitForExistence(timeout: 20), "no Go tab")
-        go.tap()
-        let inbox = el("sidebar-Inbox")
-        XCTAssertTrue(inbox.waitForExistence(timeout: 10), "no Inbox in Go")
-        inbox.tap()
-    }
-
     func testToSort() {
-        app.launchArguments = ["-NexusTestDrop", "-NexusTestRadar"]
+        app.launchArguments = ["-NexusTestFresh", UUID().uuidString, "-NexusTestDrop", "-NexusTestRadar"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 5) { sample.tap() }
+        if sample.offered(timeout: 20) { sample.tap() }
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let ask = springboard.alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
 
         if phone {
-            openInboxFromGo()
+            XCTAssertTrue(app.goStraight(to: "inbox", until: app.staticTexts["To sort"].firstMatch), "the Inbox didn't open")
         } else {
             tapSidebarRow("sidebar-Inbox", in: app)
         }
@@ -89,15 +79,15 @@ class ToSortTests: XCTestCase {
     /// Stop tasks from a sender (Dec 16 2026): three Inbox tasks one sender's emails made sit under one line; its button takes them
     /// away (and stops that sender), Undo brings them back. The other sender's one task has no line.
     func testStopSender() {
-        app.launchArguments = ["-NexusTestMailSenders"]
+        app.launchArguments = ["-NexusTestFresh", UUID().uuidString, "-NexusTestMailSenders"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 5) { sample.tap() }
+        if sample.offered(timeout: 20) { sample.tap() }
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let ask = springboard.alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
         if phone {
-            openInboxFromGo()
+            XCTAssertTrue(app.goStraight(to: "inbox", until: app.staticTexts["To sort"].firstMatch), "the Inbox didn't open")
         } else {
             tapSidebarRow("sidebar-Inbox", in: app)
         }
