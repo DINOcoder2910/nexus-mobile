@@ -101,7 +101,12 @@ class HideFiltersTests: XCTestCase {
             XCTAssertTrue(el("lens-Done").waitForExistence(timeout: 4), "the Done tab didn't come back")
         }
 
-        // the struck chip shows the place again
+        // the struck chip shows the place again (on the iPhone the chips are one line that slides, and it stands at the end)
+        if phone {
+            let line = app.scrollViews["tasks-chips"].firstMatch
+            var slides = 0
+            while !(hidden.isHittable && hidden.frame.maxX < line.frame.maxX) && slides < 6 { line.swipeLeft(velocity: .slow); slides += 1; sleep(1) }
+        }
         hidden.tap()
         sleep(1)
         XCTAssertFalse(starts("chip-hidden-ws-").exists, "still hidden after a tap on its chip")

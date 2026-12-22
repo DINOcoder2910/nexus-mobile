@@ -549,7 +549,7 @@ struct BrowserPage: View {
                     .accessibilityIdentifier("browser-copy-md")
             }
             if let u = URL(string: WebLists.cleanURL(model.address)) {
-                ShareLink(item: u) { Label("Share", systemImage: "square.and.arrow.up") }
+                Button { PdfShare.present(u) } label: { Label("Share", systemImage: "square.and.arrow.up") }
                 Button { UIApplication.shared.open(u) } label: { Label("Open in Safari", systemImage: "safari") }
             }
         } label: { Image(systemName: "ellipsis.circle") }

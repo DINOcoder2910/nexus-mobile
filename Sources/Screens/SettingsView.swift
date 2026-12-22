@@ -205,6 +205,8 @@ struct SettingsView: View {
             } }
         }
         .navigationTitle("Settings")
+        // in the bar: the parts' bar under it left a large title's room empty, with no title in it
+        .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .top, spacing: 0) { if find.isEmpty { partsBar } }
         .searchable(text: $find, prompt: "Find a setting")
         // ⌘K's settings + Tab: the words it was opened with

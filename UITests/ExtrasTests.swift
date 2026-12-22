@@ -186,7 +186,7 @@ class ExtrasTests: XCTestCase {
         // Shipping (ShipLineSection): where ships run and how hard, then the four lanes; it replaced the "Ship queue on the G14" list
         let g14 = app.descendants(matching: .any).matching(identifier: "shipline-g14-state").firstMatch
         n = 0
-        while !shown(g14) && n < 10 { app.swipeUp(velocity: .slow); n += 1 }
+        while !(shown(g14) && el("shipline-duo-state").exists) && n < 10 { app.swipeUp(velocity: .slow); n += 1 }
         XCTAssertTrue(g14.exists, "Settings › Sync has no Shipping section")
         XCTAssertTrue(g14.label.contains("Testing"), "the G14 is testing c8ghjr: \(g14.label)")
         let bat = el("shipline-battery")

@@ -36,10 +36,10 @@ class LibraryPadTests: XCTestCase {
 
     func openGo(_ words: String, row id: String) {
         if phone {
-            let tab = app.tabBars.buttons["Subjects"].firstMatch
+            let tab = app.tabBars.buttons["Go"].firstMatch
             if tab.waitForExistence(timeout: 5) { tab.tap() }
-            let row = app.buttons["go-anywhere-row"].firstMatch
-            XCTAssertTrue(row.waitForExistence(timeout: 8), "no Go anywhere row on Subjects")
+            let row = app.buttons["launch-search"].firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 8), "no Find on Go")
             row.tap()
         } else {
             let button = app.buttons["go-anywhere"].firstMatch
@@ -79,10 +79,10 @@ class LibraryPadTests: XCTestCase {
 
     func openLibrary() {
         if phone {
-            let tab = app.tabBars.buttons["Subjects"].firstMatch
+            let tab = app.tabBars.buttons["Go"].firstMatch
             if tab.waitForExistence(timeout: 5) { tab.tap() }
-            let row = app.buttons["go-anywhere-row"].firstMatch
-            XCTAssertTrue(row.waitForExistence(timeout: 8), "no Go anywhere row on Subjects")
+            let row = app.buttons["launch-search"].firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 8), "no Find on Go")
             row.tap()
         } else {
             let button = app.buttons["go-anywhere"].firstMatch
