@@ -18,8 +18,9 @@ class MailTests: XCTestCase {
     }
 
     /// `tab`: the Inbox tab Mail opens on (the older cases look at the whole Inbox: All; Mail's own default is Important)
-    func launch(_ extra: [String] = [], tab: String = "all") {
-        app.launchArguments = ["-NexusTestMail", "-nexus-mail-tab-2", tab] + extra
+    func launch(_ extra: [String] = [], tab: String? = "all") {
+        // (a setting given as an argument is what the app reads whatever it writes: nil for a test that changes the tab)
+        app.launchArguments = ["-NexusTestMail"] + (tab.map { ["-nexus-mail-tab-2", $0] } ?? []) + extra
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.waitForExistence(timeout: 5) { sample.tap() }
@@ -542,7 +543,7 @@ class MailTests: XCTestCase {
     /// Dec 21 2026 (his "nothing is showing me important mails"): the Inbox opens on Important, the first tab; the GitHub CI notice and
     /// the newsletter sit in their own tabs, out of it
     func testMailImportantFirst() {
-        launch(tab: "important")
+        launch(tab: nil)
         openMail()
         let importantTab = element("mail-tab-important")
         XCTAssertTrue(importantTab.waitForExistence(timeout: 20), "no Important tab")

@@ -56,9 +56,8 @@ struct TimeGridView: View {
                 let things = allDay(day)
                 let room = days.count == 1 ? 6 : narrow ? 3 : 2
                 VStack(spacing: 4) {
-                    Button { openDay(day) } label: { dayLabel(day) }
-                        .buttonStyle(.plain)
-                        .allowsHitTesting(days.count > 1)
+                    // one day alone is named in the page's head already
+                    if days.count > 1 { Button { openDay(day) } label: { dayLabel(day) }.buttonStyle(.plain) }
                     ForEach(things.prefix(room)) { th in
                         Button { tap(th) } label: { pill(th) }.buttonStyle(.plain)
                             .accessibilityIdentifier(th.task == nil ? "cal-allday" : "cal-allday-task")
@@ -148,6 +147,7 @@ struct TimeGridView: View {
                     .frame(height: hh)
                 }
             }
+            if day == today && days.count > 1 { Theme.accent.opacity(0.05) }
             if targetDay == day { Theme.accent.opacity(0.06) }
             GeometryReader { g in
                 ForEach(placed) { pl in
@@ -190,6 +190,7 @@ struct TimeGridView: View {
     @ViewBuilder
     private func block(_ th: CalThing, tall: Bool) -> some View {
         let isTask = th.task != nil
+        let room: CGFloat = CGFloat(th.end - th.start) * (hourHeight / 60) - 40
         let base = VStack(alignment: .leading, spacing: 1) {
             HStack(alignment: .firstTextBaseline, spacing: 3) {
                 // a task's ring ticks it (for the day it is drawn on), as on the laptop
@@ -208,12 +209,14 @@ struct TimeGridView: View {
                 Text(th.timeText).font(.nx(.caption2)).foregroundStyle(.secondary).lineLimit(1)
             }
         }
-        .padding(.leading, narrow ? 4 : 6)
+        .padding(.leading, narrow ? 5 : 8)
         .padding(.trailing, narrow ? 1 : 3)
-        .padding(.vertical, 2)
+        .padding(.vertical, 3)
+        // something long that began above the screen keeps its name in sight: without this it was a grey band with no words
+        .visualEffect { words, g in words.offset(y: max(0, min(-g.frame(in: .scrollView(axis: .vertical)).minY, room))) }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(th.color.opacity(isTask ? 0.10 : 0.22))
-        .overlay(alignment: .leading) { Rectangle().fill(th.color).frame(width: 3) }
+        .background(th.color.opacity(isTask ? 0.08 : 0.14))
+        .overlay(alignment: .leading) { Capsule().fill(th.color).frame(width: 2.5).padding(.vertical, 3).padding(.leading, 2) }
         .overlay {
             if isTask {
                 RoundedRectangle(cornerRadius: 5).strokeBorder(th.color.opacity(0.7), style: StrokeStyle(lineWidth: 1, dash: [3, 2]))

@@ -840,6 +840,10 @@ struct MorningPlanCard: View {
         .accessibilityIdentifier("morning-drafting")
     }
 
+    private func toKeep(_ offered: Int) -> some View {
+        Text("\(DayWords.plural(offered - off.count, "thing")) to keep").font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(1)
+    }
+
     private func draft(_ d: JSONValue) -> some View {
         let place = d["place"]?.array ?? []
         let asks = d["asks"]?.array ?? []
@@ -873,10 +877,11 @@ struct MorningPlanCard: View {
                     .accessibilityIdentifier("morning-again")
                 Button { Task { await DayLibrary.shared.write("morningSkip", store: store) } } label: { Text("Not today").lineLimit(1).fixedSize() }
                     .softButton().disabled(busy || redrafting)
-                Spacer()
-                let keeping: Int = place.count + asks.count - off.count
-                Text("\(DayWords.plural(keeping, "thing")) to keep").font(.nx(.caption)).foregroundStyle(.secondary)
+                if !Device.isPhone { Spacer(); toKeep(place.count + asks.count) }
             }
+            // on the iPhone under the buttons: beside them it was squeezed to a column of letters, which made the card tall and the
+            // whole page wider than the screen
+            if Device.isPhone { toKeep(place.count + asks.count) }
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)

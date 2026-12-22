@@ -12,6 +12,7 @@ enum TestHooks {
             LiveActivities.paper = .init(key: "test", name: "Chemistry paper 2", end: Date().addingTimeInterval(45 * 60))
             LiveActivities.refresh()
         }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestSchoolWeek") { schoolWeek(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestShareIn") { WindowRouter.shared.shareIn = shareInSample() }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoBankCheck") { noBankCheck(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestInboxSlip") { inboxSlip(store) }
@@ -386,6 +387,22 @@ enum TestHooks {
         if !store.snapshot.isDataFolder { store.makeSample() }
         try? FolderAccess.write(store.folder.appendingPathComponent(Timetable.file),
             "{\n  \"slots\": [{\"days\": [1, 2, 3, 4, 5, 6, 7], \"start\": \"07:30\", \"end\": \"08:20\", \"title\": \"Form time\", \"place\": \"Room 12\"}]\n}\n")
+        store.reload()
+    }
+
+    /// `-NexusTestSchoolWeek`: sample data, then a school week as he has one: five or six periods a day, Monday to Friday, two free
+    /// afternoons. For every picture of a day or a week: the timetable BrowserTests leaves behind has one class on all day, which
+    /// made the Calendar's and Today's pictures look broken (Dec 22 2026).
+    static func schoolWeek(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let week: [(String, [Int], String, String)] = [
+            ("Physics HL", [1, 3, 4], "08:30", "09:45"), ("Chemistry HL", [2, 5], "08:30", "09:45"),
+            ("Chemistry HL", [1, 4], "10:00", "11:15"), ("Physics HL", [2, 5], "10:00", "11:15"),
+            ("Maths AA HL", [1, 2, 3, 5], "11:30", "12:45"), ("English", [3], "10:00", "11:15"),
+            ("Economics", [1, 2, 4], "13:30", "14:45"), ("Spanish", [3, 4], "15:00", "15:50"),
+        ]
+        let slots = week.map { t, d, a, b in "{\"days\": \(d), \"start\": \"\(a)\", \"end\": \"\(b)\", \"title\": \"\(t)\", \"place\": \"Room 204\"}" }
+        try? FolderAccess.write(store.folder.appendingPathComponent(Timetable.file), "{\n  \"slots\": [\(slots.joined(separator: ", "))]\n}\n")
         store.reload()
     }
 

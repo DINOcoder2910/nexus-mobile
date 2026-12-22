@@ -375,26 +375,29 @@ struct SubjectPage: View {
         if !sites.isEmpty {
             VStack(alignment: .leading, spacing: 10) {
                 cardHead("Sites", link: "Browser") { BrowserModel.page(browserTab).space = w.id; BrowserModel.page(browserTab).showStart = true; go(.browser) }
-                ForEach(sites.prefix(6)) { b in
-                    Button {
-                        if let u = URL(string: b.url) { BrowserModel.page(browserTab).open(u); go(.browser) }
-                    } label: {
-                        HStack(spacing: 12) {
-                            Image(systemName: "globe").font(.system(size: 16)).foregroundStyle(Kit.muted)
-                                .frame(width: 34, height: 34).background(Kit.hover, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(b.name).font(.nx(.callout, .medium)).foregroundStyle(Kit.ink).lineLimit(1)
-                                Text(WebLists.site(b.url)).font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(1)
+                VStack(spacing: 0) {
+                    ForEach(Array(sites.prefix(6).enumerated()), id: \.element.id) { i, b in
+                        if i > 0 { Divider().padding(.leading, 56) }
+                        Button {
+                            if let u = URL(string: b.url) { BrowserModel.page(browserTab).open(u); go(.browser) }
+                        } label: {
+                            HStack(spacing: 12) {
+                                Image(systemName: "globe").font(.system(size: 16)).foregroundStyle(Kit.muted)
+                                    .frame(width: 34, height: 34).background(Kit.hover, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(b.name).font(.nx(.callout, .medium)).foregroundStyle(Kit.ink).lineLimit(1)
+                                    Text(WebLists.site(b.url)).font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(1)
+                                }
+                                Spacer()
                             }
-                            Spacer()
+                            .padding(10)
+                            .contentShape(Rectangle())
                         }
-                        .padding(10)
-                        .kitSurface()
-                        .contentShape(Rectangle())
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("subject-site")
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("subject-site")
                 }
+                .kitSurface()
             }
         }
     }
