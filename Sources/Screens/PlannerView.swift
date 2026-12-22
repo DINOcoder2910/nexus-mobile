@@ -366,7 +366,8 @@ struct PlannerView: View {
 
     private func stackedDay(_ d: WeekPlan.Day, _ w: WeekPlan.Week, _ evs: [String: [CalEvent]]) -> some View {
         let wash: Color = hot == d.date ? Theme.accent.opacity(0.12) : d.date == w.today ? Kit.accentWash.opacity(0.7) : Kit.rests
-        return HeadInSight(spacing: 8, back: AnyView(Kit.page.overlay(wash)), reach: 8) {
+        // a Rectangle, not `.overlay(wash)`: iOS rounds a plain colour laid over inside a rounded card, and the page showed at the corners
+        return HeadInSight(spacing: 8, back: AnyView(ZStack { Kit.page; Rectangle().fill(wash) }), reach: 8) {
             DayHead(day: d, today: w.today).frame(maxWidth: .infinity, alignment: .leading)
         } rest: {
             let es = shownEvents(evs, d.date)

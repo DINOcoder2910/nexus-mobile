@@ -90,7 +90,9 @@ class DayLoadTests: XCTestCase {
         shot("load-calendar-3days-\(mode)")
 
         view("Day")
-        XCTAssertEqual(el("cal-day-load").label, today, "the day alone says something else")
+        // only the planned part: the free time shrinks as the clock goes on between the two looks
+        func planned(_ s: String) -> String { s.components(separatedBy: " planned").first ?? s }
+        XCTAssertEqual(planned(el("cal-day-load").label), planned(today), "the day alone says something else")
         shot("load-calendar-day-\(mode)")
         view("Month")
         XCTAssertGreaterThanOrEqual(all("cal-month-load").count, 7, "the Month's days don't say how full they are")
