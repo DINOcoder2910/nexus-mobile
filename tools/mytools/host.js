@@ -3,6 +3,7 @@
 // tool and the app. It decides nothing: what a tool may read or change is the backend's say, and whether he is pressing is press.js's and the app's.
 import { toolDoc } from 'nexus/frame.ts';
 import touch from './touch.css?raw';
+import { touchPage } from './hover.js';
 
 const css = document.getElementById('kit').textContent;
 const wire = window.webkit.messageHandlers.nexusMyTool;
@@ -24,7 +25,7 @@ window.host = {
     el.title = t.name;
     el.setAttribute('sandbox', 'allow-scripts allow-forms');
     el.setAttribute('referrerpolicy', 'no-referrer');
-    el.srcdoc = toolDoc(css, `<style>${touch}</style>${t.page}`, { today: t.today, now: t.now, kept: t.kept });
+    el.srcdoc = toolDoc(css, `<style>${touch}</style>${touchPage(t.page)}`, { today: t.today, now: t.now, kept: t.kept });
     document.body.append(el);
   },
   /** an answer to the tool, or news: his data changed, the look changed */

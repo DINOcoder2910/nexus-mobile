@@ -9,6 +9,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { execSync } from 'node:child_process';
+import { touchCss } from './hover.js';
 
 const here = path.dirname(new URL(import.meta.url).pathname);
 const nexus = path.resolve(process.argv[2] || path.join(here, '../../../nexus'));
@@ -21,7 +22,7 @@ const { chromium } = req('playwright');
 const plugin = { name: 'nexus', setup(b) {
   b.onResolve({ filter: /^nexus\// }, (a) => ({ path: path.join(src, a.path.slice(6)) }));
   b.onResolve({ filter: /\?raw$/ }, (a) => ({ path: path.join(a.resolveDir, a.path.slice(0, -4)), namespace: 'raw' }));
-  b.onLoad({ filter: /.*/, namespace: 'raw' }, (a) => ({ contents: fs.readFileSync(a.path, 'utf8'), loader: 'text' }));
+  b.onLoad({ filter: /.*/, namespace: 'raw' }, (a) => { const t = fs.readFileSync(a.path, 'utf8'); return { contents: a.path.endsWith('.css') ? touchCss(t) : t, loader: 'text' }; });
 } };
 const bundle = async (entry, more) => (await build({ bundle: true, format: 'iife', minify: true, write: false, plugins: [plugin], target: 'safari17', legalComments: 'none', ...entry, ...more })).outputFiles[0].text;
 
@@ -51,6 +52,8 @@ css = css.replace(/([;{]\s*)(user-select|backdrop-filter)(:[^;}]+)/g, '$1-webkit
 for (const need of ['.btn.primary', '.trow', '.seg', '--accent:', '--fs-title', '[data-ws', 'Gabarito', 'Onest', 'data-theme']) if (!css.includes(need)) throw new Error(`the kit's css has no ${need}`);
 // (a viewer's :root names its cursor pictures; a tool has no use for them and no way to fetch them)
 css = css.replace(/url\((?!"?data:)[^)]*\)/g, 'none');
+
+css = touchCss(css);
 
 // 2. the page
 const js = await bundle({ entryPoints: [path.join(here, 'host.js')] });

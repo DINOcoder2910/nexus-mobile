@@ -70,6 +70,7 @@ class MyToolsPadTests: XCTestCase {
         el("mytools-idea-0").tap()
         el("mytools-ask-send").tap()
         XCTAssertTrue(said("days to Chemistry HL").waitForExistence(timeout: 40), "the tool opens once it is made, on his exams")
+        XCTAssertTrue(phone ? el("mytool-name").exists : app.navigationBars.staticTexts.count > 0, "the tool's name is said")
         shot("countdown")
         el("mytool-change").tap()
         let can = el("mytool-can")
@@ -100,6 +101,16 @@ class MyToolsPadTests: XCTestCase {
         XCTAssertTrue(enabled(redo), "undone, so it can be done again")
         redo.tap()
         XCTAssertTrue(enabled(undo), "done again")
+    }
+
+    func testATaskDraggedToToday() {
+        go("week board", "go-p-mytool-week-board")
+        let card = said("Physics HW sheet"), day = said("Redox worksheet")
+        XCTAssertTrue(card.waitForExistence(timeout: 40), "his tasks are on it")
+        XCTAssertTrue(day.waitForExistence(timeout: 10), "today's too")
+        card.press(forDuration: 1, thenDragTo: day, withVelocity: .slow, thenHoldForDuration: 0.6)
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "Week board: planned")).firstMatch.waitForExistence(timeout: 15), "a drag with a finger moves it")
+        shot("dragged")
     }
 
     func testAToolReachesNothingAndChangesNothingByItself() {

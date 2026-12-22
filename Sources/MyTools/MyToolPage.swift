@@ -27,6 +27,12 @@ struct MyToolPage: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            if Device.isPhone, let tool {
+                // (the iPhone's bar is full of the tool's buttons)
+                Text(tool.name).font(.nx(.title2, .bold)).foregroundStyle(Kit.ink).lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 16).padding(.top, 4)
+                    .accessibilityAddTraits(.isHeader).accessibilityIdentifier("mytool-name")
+            }
             if let stopped, mine?.going != true {
                 ProblemNote(what: stopped.first ? "This tool stopped before it could draw." : "Something in this tool didn’t work.",
                             safe: stopped.first ? "Nothing of yours was changed." : "Whatever it changed is in History, with Undo.",
@@ -44,11 +50,11 @@ struct MyToolPage: View {
         .background(Kit.page)
         .navigationTitle(tool?.name ?? "Your tools")
         .navigationBarTitleDisplayMode(.inline)
-        .titleOnPage()
+        .modifier(NameInTheBar(on: !Device.isPhone))
         .toolbar {
             ToolBarItems(undo: ToolStep(can: !steps.done.isEmpty, run: { back() }), redo: ToolStep(can: !steps.undone.isEmpty, run: { again() })) {
             } claude: {
-                Button { panel.toggle() } label: { Label("Change it", systemImage: "sparkles") }
+                Button { panel.toggle() } label: { changeLabel }
                     .tint(Theme.claude)
                     .disabled(tool == nil)
                     .accessibilityIdentifier("mytool-change")
@@ -73,11 +79,18 @@ struct MyToolPage: View {
         }
     }
 
+    /// in words on the iPad, where the bar's other sparkles opens Claude's panel
+    @ViewBuilder private var changeLabel: some View {
+        if Device.isPhone { Label("Change it", systemImage: "sparkles") } else { Label("Change it", systemImage: "sparkles").labelStyle(.titleAndIcon) }
+    }
+
     @ViewBuilder private var box: some View {
         if let problem {
             VStack { ProblemNote(what: problem).padding(16); Spacer(minLength: 0) }.frame(maxWidth: .infinity)
         } else if let web {
             MyToolWebBox(tool: web)
+                // (down under the tab bar, as every page here goes; the tool's own foot leaves the room)
+                .ignoresSafeArea(.container, edges: .bottom)
                 .overlay(alignment: .bottom) {
                     if let m = mine, m.going, !panel {
                         LoadingNote(what: m.step, claude: true, since: m.since, onStop: { tools.stop() }, now: true)
@@ -258,6 +271,11 @@ struct MyToolPage: View {
         guard let tool else { return }
         tools.make(store, of: id, ask: tool.asks.last?.text ?? tool.about, fix: (error, page))
     }
+}
+
+private struct NameInTheBar: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View { if on { content } else { content.titleOnPage() } }
 }
 
 /// Beside the tool: what he has asked for, version by version, and the box for the next change.

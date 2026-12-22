@@ -87,23 +87,23 @@ input{ font: inherit; color: inherit; }
 :root[data-motion="instant"] *, :root[data-motion="instant"] ::before, :root[data-motion="instant"] ::after{ transition-duration: 0s !important; transition-delay: 0s !important; animation-duration: 0s !important; animation-delay: 0s !important; }
 @media (prefers-reduced-motion: reduce) {*{ transition-duration: 0s !important; animation-duration: 0s !important; }}
 :root[data-theme="dark"] .aurora-glow{ opacity: 0.4; }
-.btn{ align-items: center; gap: var(--sp-s); height: 32px; padding: 0 var(--sp-l); border-radius: var(--r-control); background: var(--s2); color: var(--text); font: 500 var(--fs-control) var(--font-ui); white-space: nowrap; transition: background var(--dur-quick); display: inline-flex; }
-.btn:hover{ background: var(--s3); }
-.btn.primary{ background: var(--accent); color: var(--on-accent); }
-.btn.primary:hover{ background: var(--accent-h); }
-.btn.quiet{ background: 0px 0px; }
-.btn.quiet:hover{ background: var(--s2); }
+.btn{ align-items: center; gap: var(--sp-s); height: 32px; padding: 0 var(--sp-l); border-radius: var(--r-control); background: var(--s2); color: var(--text); font: 500 var(--fs-control) var(--font-ui); white-space: nowrap; transition: background var(--dur-quick); display: inline-flex; }@media (hover: hover){
+.btn:hover{ background: var(--s3); }}
+.btn.primary{ background: var(--accent); color: var(--on-accent); }@media (hover: hover){
+.btn.primary:hover{ background: var(--accent-h); }}
+.btn.quiet{ background: 0px 0px; }@media (hover: hover){
+.btn.quiet:hover{ background: var(--s2); }}
 .btn.claude{ background: var(--claude-tint); color: var(--claude); }
 .btn.sm{ height: 26px; padding: 0 var(--sp-m); font-size: var(--fs-meta); border-radius: var(--r-chip); }
-.ibtn{ border-radius: var(--r-control); width: 32px; height: 32px; color: var(--muted); transition: background var(--dur-quick), color var(--dur-quick); place-items: center; display: inline-grid; }
-.ibtn:hover{ background: var(--s2); color: var(--text); }
+.ibtn{ border-radius: var(--r-control); width: 32px; height: 32px; color: var(--muted); transition: background var(--dur-quick), color var(--dur-quick); place-items: center; display: inline-grid; }@media (hover: hover){
+.ibtn:hover{ background: var(--s2); color: var(--text); }}
 .ibtn.on{ background: var(--s3); color: var(--text); }
 .btn, .ibtn{ transition: background var(--dur-quick), color var(--dur-quick), transform var(--dur-quick) var(--ease); }
 .btn:active:not(:disabled), .ibtn:active:not(:disabled), .seg button:active{ transform: scale(0.97); }
-.btn:disabled, .ibtn:disabled{ opacity: 0.5; cursor: default; }
-.btn:disabled:hover{ background: var(--s2); }
-.btn.primary:disabled:hover{ background: var(--accent); }
-.ibtn:disabled:hover{ color: var(--muted); background: 0px 0px; }
+.btn:disabled, .ibtn:disabled{ opacity: 0.5; cursor: default; }@media (hover: hover){
+.btn:disabled:hover{ background: var(--s2); }}@media (hover: hover){
+.btn.primary:disabled:hover{ background: var(--accent); }}@media (hover: hover){
+.ibtn:disabled:hover{ color: var(--muted); background: 0px 0px; }}
 .btn[aria-busy="true"]{ cursor: progress; }
 .btn[aria-busy="true"]::before{ content: ""; width: 12px; height: 12px; animation: btn-turn calc(var(--dur-slow) * 3) linear infinite; border-top: 1.5px solid rgba(0, 0, 0, 0); border-radius: 50%; flex: 0 0 auto; box-shadow: 0px 0px 0px 1.5px inset; }
 .card{ background: var(--s1); border-radius: var(--r-surface); padding: var(--sp-xl); }
@@ -113,15 +113,15 @@ input{ font: inherit; color: inherit; }
 .chip.ws{ background: color-mix(in srgb, var(--ws) var(--tint-a), var(--bg)); color: var(--ws); }
 .chip.claude{ background: var(--claude-tint); color: var(--claude); }
 .chip.late{ background: var(--danger-tint); color: var(--danger); }
-.chip .x{ border-radius: var(--r-pill); width: 16px; height: 16px; color: inherit; opacity: 0.7; place-items: center; margin-right: -4px; display: inline-grid; }
-.chip .x:hover{ opacity: 1; background: color-mix(in srgb, currentcolor 14%, transparent 86%); }
-button.chip:hover{ background: var(--s3); }
-button.chip.ws:hover, button.chip.ok:hover, button.chip.warn:hover{ filter: brightness(0.97); }
+.chip .x{ border-radius: var(--r-pill); width: 16px; height: 16px; color: inherit; opacity: 0.7; place-items: center; margin-right: -4px; display: inline-grid; }@media (hover: hover){
+.chip .x:hover{ opacity: 1; background: color-mix(in srgb, currentcolor 14%, transparent 86%); }}@media (hover: hover){
+button.chip:hover{ background: var(--s3); }}@media (hover: hover){
+button.chip.ws:hover, button.chip.ok:hover, button.chip.warn:hover{ filter: brightness(0.97); }}
 .empty-note{ color: var(--faint); font-size: var(--fs-control); padding: var(--sp-l) var(--sp-l); }
 .empty-note.big{ text-align: center; gap: var(--sp-m); padding: var(--sp-2xl) var(--sp-xl); background: var(--s1); border-radius: var(--r-surface); color: var(--muted); font-size: var(--fs-body); flex-direction: column; }
 .tlist{ background: var(--s1); border-radius: var(--r-surface); padding: var(--sp-xs); }
-.trow{ align-items: center; gap: var(--sp-l); padding: var(--sp-m) var(--sp-l); border-radius: var(--r-control); display: flex; }
-.trow:hover{ background: color-mix(in srgb, var(--text) 4%, transparent); }
+.trow{ align-items: center; gap: var(--sp-l); padding: var(--sp-m) var(--sp-l); border-radius: var(--r-control); display: flex; }@media (hover: hover){
+.trow:hover{ background: color-mix(in srgb, var(--text) 4%, transparent); }}
 .trow .tk{ width: 18px; height: 18px; box-shadow: inset 0 0 0 1.7px var(--ws,var(--faint)); border-radius: 50%; flex: 0 0 auto; }
 .trow .tt{ font-size: var(--fs-body); }
 .trow .meta{ gap: var(--sp-m); font-size: var(--fs-small); color: var(--faint); flex-wrap: wrap; align-items: center; margin-top: 1px; display: flex; }
@@ -134,12 +134,12 @@ button.chip.ws:hover, button.chip.ok:hover, button.chip.warn:hover{ filter: brig
 .sec-h{ align-items: baseline; gap: var(--sp-m); margin: 0 0 var(--sp-l); display: flex; }
 .sec-h h2{ font: 600 var(--fs-h2) var(--font-display); }
 .sec-h .muted{ font-size: var(--fs-ui); }
-.sec-h .more{ margin: calc(-1 * var(--sp-s)) 0 calc(-1 * var(--sp-s)) auto; font-size: var(--fs-ui); color: var(--muted); align-items: center; gap: var(--sp-xs); border-radius: var(--r-chip); padding: 2px var(--sp-s); display: inline-flex; }
-.sec-h .more:hover{ background: var(--s2); color: var(--text); }
+.sec-h .more{ margin: calc(-1 * var(--sp-s)) 0 calc(-1 * var(--sp-s)) auto; font-size: var(--fs-ui); color: var(--muted); align-items: center; gap: var(--sp-xs); border-radius: var(--r-chip); padding: 2px var(--sp-s); display: inline-flex; }@media (hover: hover){
+.sec-h .more:hover{ background: var(--s2); color: var(--text); }}
 .sec{ margin-bottom: calc(var(--sp-2xl) + var(--sp-s)); }
 .seg{ background: var(--s2); border-radius: var(--r-control); padding: var(--sp-xs); gap: 2px; display: inline-flex; }
-.seg button{ padding: var(--sp-xs) var(--sp-l); border-radius: var(--r-chip); color: var(--muted); font-size: var(--fs-control); white-space: nowrap; transition: background var(--dur-quick), color var(--dur-quick); }
-.seg button:hover{ color: var(--text); }
+.seg button{ padding: var(--sp-xs) var(--sp-l); border-radius: var(--r-chip); color: var(--muted); font-size: var(--fs-control); white-space: nowrap; transition: background var(--dur-quick), color var(--dur-quick); }@media (hover: hover){
+.seg button:hover{ color: var(--text); }}
 .seg button.on{ background: var(--bg); color: var(--text); box-shadow: var(--lift); font-weight: 500; }
 .seg.sm button{ padding: 2px var(--sp-m); font-size: var(--fs-small); }
 @supports (anchor-scope:--seg-on) {:where(.seg){ position: relative; }
@@ -178,8 +178,8 @@ button.tk:active{ transform: scale(0.88); }
 :root[data-glass] .toast.act button{ color: rgb(244, 244, 241); background: rgba(255, 255, 255, 0.14); box-shadow: rgba(255, 255, 255, 0.14) 0px 1px inset; }
 :root[data-glass] .launcher, :root[data-glass] .tray, :root[data-glass] .ntc, :root[data-glass] .drw{ background: var(--glass-sheen), var(--glass-solid); box-shadow: var(--glass-edge), var(--float); border-color: rgba(0, 0, 0, 0); }
 :root[data-glass] .ntc{ box-shadow: var(--glass-edge), 0 10px 28px #00000029; }
-:root[data-glass] .drw{ box-shadow: var(--glass-edge), 0 18px 40px -10px #00000080; }
-:root[data-glass] .launcher .lr.hi, :root[data-glass] .tray .tr-row:hover{ background: var(--glass-drop); box-shadow: var(--glass-drop-edge); }
+:root[data-glass] .drw{ box-shadow: var(--glass-edge), 0 18px 40px -10px #00000080; }@media (hover: hover){
+:root[data-glass] .launcher .lr.hi, :root[data-glass] .tray .tr-row:hover{ background: var(--glass-drop); box-shadow: var(--glass-drop-edge); }}
 :root[data-glass] .isl:not(.s-line){ background: linear-gradient(170deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0) 45%), rgba(11, 11, 12, 0.95); box-shadow: rgba(255, 255, 255, 0.14) 0px -1px inset, rgba(255, 255, 255, 0.08) 0px 0px 0px 1px inset, rgba(0, 0, 0, 0.7) 0px 8px 22px -8px; }
 :root[data-theme="dark"] .tk-kw, :root[data-theme="dark"] .tok-keyword{ color: rgb(86, 156, 214); }
 :root[data-theme="dark"] .tk-str, :root[data-theme="dark"] .tok-string, :root[data-theme="dark"] .tok-string2{ color: rgb(206, 145, 120); }
@@ -198,7 +198,7 @@ button.tk:active{ transform: scale(0.88); }
 :root[data-wide] .note-page{ max-width: none; }
 :root[data-picking] *{ cursor: crosshair !important; }
 :root[data-preview] body{ box-shadow: inset 0 0 0 3px var(--accent); }
-</style></head><body><script>(()=>{var r=`// What runs inside a tool's own frame, before the tool (frame.ts puts it there as text): the \`nexus\` object, h / put and the few date
+</style></head><body><script>(()=>{var i=`// What runs inside a tool's own frame, before the tool (frame.ts puts it there as text): the \`nexus\` object, h / put and the few date
 // helpers its writer is told about (backend mytools.rs \`system\`). Plain JavaScript with nothing imported: the frame can load nothing.
 (() => {
   const boot = window.__boot; delete window.__boot;
@@ -311,7 +311,7 @@ button.tk:active{ transform: scale(0.88); }
   addEventListener('contextmenu', (e) => { if (!/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) e.preventDefault(); });
   addEventListener('submit', (e) => e.preventDefault());
 })();
-`;var s=`/* What a tool's page has besides Nexus's own pieces (frame.ts copies those rules in): the page itself and its fields. */
+`;var l=`/* What a tool's page has besides Nexus's own pieces (frame.ts copies those rules in): the page itself and its fields. */
 html, body { height: auto; min-height: 100%; background: var(--bg); color: var(--text); font: 400 14px/1.45 var(--font-ui); -webkit-font-smoothing: antialiased; }
 html { overflow: hidden auto; scrollbar-width: thin; scrollbar-color: var(--s3) transparent; }
 body { padding: var(--sp-xl) 32px 104px; /* (the bar at the window's foot floats over it) */ max-width: 1440px; margin: 0 auto; }
@@ -329,14 +329,14 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 button.trow { width: 100%; text-align: left; }
 button:disabled { opacity: .45; }
 .trow { min-width: 0; } .trow > div { min-width: 0; } .trow .tt { overflow-wrap: anywhere; }
-.trow .tk { display: grid; place-items: center; transition: background var(--dur-quick); }
-.trow .tk:hover { background: color-mix(in srgb, var(--ws, var(--faint)) 22%, transparent); }
+.trow .tk { display: grid; place-items: center; transition: background var(--dur-quick); }@media (hover: hover){
+.trow .tk:hover { background: color-mix(in srgb, var(--ws, var(--faint)) 22%, transparent); }}
 .trow .tk.on, .tk[aria-pressed="true"] { background: var(--ws, var(--accent)); box-shadow: none; }
 .trow .tk.on::after { content: ''; width: 9px; height: 5px; border: solid var(--bg); border-width: 0 0 1.8px 1.8px; transform: translateY(-1px) rotate(-45deg); }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important; } }
-`;var a=e=>e.replace(/&/g,"&amp;").replace(/"/g,"&quot;"),h=()=>Object.fromEntries(["theme","look","person"].flatMap(e=>{let t=document.documentElement.dataset[e];return t?[[e,t]]:[]})),w="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; frame-src 'none'; base-uri 'none'; form-action 'none'";function i(e,t,c){let u=`<!doctype html><html lang="en"${Object.entries(h()).map(([o,p])=>` data-${o}="${a(p)}"`).join("")}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${e}
-${s}</style><script>window.__boot=${(o=>JSON.stringify(o).replace(/</g,"\\u003c"))(c)};
-${r}<\/script></head><body>${t}</body></html>`;return`<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${w}"><style>html,body{margin:0;height:100%;overflow:hidden}iframe{display:block;border:0;width:100%;height:100%}</style></head><body><iframe sandbox="allow-scripts allow-forms" srcdoc="${a(u)}"></iframe></body></html>`}var l=`/* What a finger needs over the laptop's sizes: bigger words, and buttons and ticks a thumb hits. Every tool gets it, whoever wrote it. */
+`;var d=e=>e.replace(/&/g,"&amp;").replace(/"/g,"&quot;"),y=()=>Object.fromEntries(["theme","look","person"].flatMap(e=>{let t=document.documentElement.dataset[e];return t?[[e,t]]:[]})),k="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; frame-src 'none'; base-uri 'none'; form-action 'none'";function c(e,t,o){let h=`<!doctype html><html lang="en"${Object.entries(y()).map(([r,m])=>` data-${r}="${d(m)}"`).join("")}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${e}
+${l}</style><script>window.__boot=${(r=>JSON.stringify(r).replace(/</g,"\\u003c"))(o)};
+${i}<\/script></head><body>${t}</body></html>`;return`<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${k}"><style>html,body{margin:0;height:100%;overflow:hidden}iframe{display:block;border:0;width:100%;height:100%}</style></head><body><iframe sandbox="allow-scripts allow-forms" srcdoc="${d(h)}"></iframe></body></html>`}var u=`/* What a finger needs over the laptop's sizes: bigger words, and buttons and ticks a thumb hits. Every tool gets it, whoever wrote it. */
 :root { --fs-tiny: 12px; --fs-small: 13px; --fs-meta: 13px; --fs-ui: 14.5px; --fs-control: 15px; --fs-body: 16px; --fs-lead: 17px; --fs-h2: 20px; }
 html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
 body { font-size: var(--fs-body); padding: 20px 24px 104px; } /* (the undo bar, and the iPhone's +, float over its foot) */
@@ -345,5 +345,5 @@ body { font-size: var(--fs-body); padding: 20px 24px 104px; } /* (the undo bar, 
 input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select { height: 40px; }
 .tk { position: relative; } .tk::before { content: ''; position: absolute; inset: -12px; }
 button, .trow, [draggable="true"] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-`;var y=document.getElementById("kit").textContent,k=window.webkit.messageHandlers.nexusMyTool,n=null,d=()=>{try{return n?.contentWindow?.[0]??null}catch{return null}};window.addEventListener("message",e=>{let t=e.data;!t||t.nexusTool!==1||!e.source||e.source!==d()||k.postMessage(JSON.stringify(t))});window.host={open(e){document.documentElement.dataset.theme=e.theme,n?.remove(),n=document.createElement("iframe"),n.title=e.name,n.setAttribute("sandbox","allow-scripts allow-forms"),n.setAttribute("referrerpolicy","no-referrer"),n.srcdoc=i(y,`<style>${l}</style>${e.page}`,{today:e.today,now:e.now,kept:e.kept}),document.body.append(n)},say(e){e.type==="look"&&Object.assign(document.documentElement.dataset,e.data),d()?.postMessage({nexusTool:1,...e},"*")}};})();
+`;var x=e=>e.replace(/([^{};]*:hover[^{}]*)\{([^{}]*)\}/g,"@media (hover: hover){$1{$2}}"),p=e=>e.replace(/(<style[^>]*>)([\s\S]*?)(<\/style>)/gi,(t,o,s,a)=>o+x(s)+a);var v=document.getElementById("kit").textContent,E=window.webkit.messageHandlers.nexusMyTool,n=null,f=()=>{try{return n?.contentWindow?.[0]??null}catch{return null}};window.addEventListener("message",e=>{let t=e.data;!t||t.nexusTool!==1||!e.source||e.source!==f()||E.postMessage(JSON.stringify(t))});window.host={open(e){document.documentElement.dataset.theme=e.theme,n?.remove(),n=document.createElement("iframe"),n.title=e.name,n.setAttribute("sandbox","allow-scripts allow-forms"),n.setAttribute("referrerpolicy","no-referrer"),n.srcdoc=c(v,`<style>${u}</style>${p(e.page)}`,{today:e.today,now:e.now,kept:e.kept}),document.body.append(n)},say(e){e.type==="look"&&Object.assign(document.documentElement.dataset,e.data),f()?.postMessage({nexusTool:1,...e},"*")}};})();
 </script></body></html>

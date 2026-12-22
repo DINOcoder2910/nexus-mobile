@@ -103,6 +103,7 @@ struct MyToolAsk: View {
     var busy: Bool
     @Binding var text: String
     let send: (String) -> Void
+    @FocusState private var typing: Bool
 
     private var said: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
 
@@ -112,6 +113,7 @@ struct MyToolAsk: View {
                 .lineLimit(2...8)
                 .font(.nx(.body))
                 .submitLabel(.send)
+                .focused($typing)
                 .onChange(of: text) { _, now in
                     // Return sends (a box this tall takes it as a new line)
                     if now.hasSuffix("\n") {
@@ -130,7 +132,9 @@ struct MyToolAsk: View {
 
     private func press() {
         let t = said
-        if !t.isEmpty, !busy { send(t) }
+        guard !t.isEmpty, !busy else { return }
+        typing = false
+        send(t)
     }
 }
 
