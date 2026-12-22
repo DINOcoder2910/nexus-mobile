@@ -275,7 +275,7 @@ struct CaptureSheet: View {
             .navigationTitle(start.recording != nil ? "Capture for \(start.recordingTitle)" : parent != nil ? "New subtask" : isIdea ? "New idea" : "Capture")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(added.isEmpty ? "Cancel" : "Close") { dismiss() } }
+                ToolbarItem(placement: .cancellationAction) { Button(added.isEmpty && !undone ? "Cancel" : "Close") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) { Button("Add", action: addIt).disabled(!canAdd) }
             }
             .onAppear {
