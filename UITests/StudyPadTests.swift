@@ -131,7 +131,7 @@ final class StudyPadTests: XCTestCase {
         app.launchArguments = ["-NexusStudyUploadDemo"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        if sample.offered(timeout: 10) { sample.tap() }
         tap("sidebar-Study", "no Study row")
         sleep(2)
         tap("study-page-chemistry-hl", "no Study page row for Chemistry HL", in: app.collectionViews.element(boundBy: 1))
@@ -164,7 +164,7 @@ final class StudyPadTests: XCTestCase {
         app.launchArguments = ["-NexusStudyUploadDemo"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        if sample.offered(timeout: 10) { sample.tap() }
         tap("sidebar-Study", "no Study row")
         sleep(2)
         shot("pad-study-home")

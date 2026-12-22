@@ -25,7 +25,7 @@ class ExtrasTests: XCTestCase {
         app.launchArguments = args + (dark ? ["-NexusTestDark"] : [])
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 8) { sample.tap() }
+        if sample.offered(timeout: 8) { sample.tap() }
     }
 
     func shot(_ name: String) {

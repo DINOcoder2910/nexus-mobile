@@ -66,7 +66,7 @@ final class WriteOnItPadTests: XCTestCase {
         app.launchArguments = ["-NexusTestNoBankCheck"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 20) { sample.tap() }
+        if sample.offered(timeout: 20) { sample.tap() }
         openAcidsSheet()
         shot("write-sheet-row")
 

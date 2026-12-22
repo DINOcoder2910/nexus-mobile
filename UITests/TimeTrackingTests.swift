@@ -18,7 +18,7 @@ class TimeTrackingTests: XCTestCase {
         app.launchArguments = ["-NexusTestTime"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 5) { sample.tap() }
+        if sample.offered(timeout: 5) { sample.tap() }
     }
 
     func shot(_ base: String) {
@@ -50,7 +50,7 @@ class TimeTrackingTests: XCTestCase {
         // the system's notifications question (the reminders ask on a first launch) would cover the screenshots
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let ask = springboard.alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
         sleep(2)
         XCTAssertTrue(app.buttons["Stop the timer"].firstMatch.waitForExistence(timeout: 5), "no running timer showing")
         shot("time-1-today")
@@ -113,10 +113,11 @@ class TimeTrackingTests: XCTestCase {
         }
 
         // a session's sheet: change its times or remove it
-        let session = app.staticTexts["Q1–5"].firstMatch
+        // (by its row: on the iPhone the first "Q1–5" is the one under Against the plan, which opens the task, and that sheet stayed)
+        let session = app.buttons.matching(identifier: "session-row").matching(NSPredicate(format: "label CONTAINS %@", "Q1–5")).firstMatch
         if session.exists && session.isHittable {
             session.tap()
-            sleep(1)
+            XCTAssertTrue(app.buttons["Cancel"].firstMatch.waitForExistence(timeout: 5), "the session's sheet didn't open")
             shot("time-6-session")
             if app.buttons["Cancel"].firstMatch.exists { app.buttons["Cancel"].firstMatch.tap(); sleep(1) }
         }
@@ -198,7 +199,7 @@ class TimeTrackingTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Redox worksheet"].firstMatch.waitForExistence(timeout: 20), "Today isn't up")
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let ask = springboard.alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
         sleep(2)
         if !phone {
             var hidden = false

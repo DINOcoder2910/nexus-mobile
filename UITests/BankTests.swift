@@ -93,7 +93,7 @@ final class BankTests: XCTestCase {
         // notifications alert, which the first swipe answers) is scrolled toward: down when it is in the list's upper half. A row
         // that is gone may be above, so look up first (4 swipes), then down. Nov 23, PR #55: swiping only up lost the sidebar's
         // Study row, which the alert had made untappable while it was on screen.
-        let l = list ?? app.collectionViews.firstMatch
+        let l = list ?? page
         // Dec 4, PR #104: on a slow runner the Study page's list (collection view 1) wasn't there yet 2 s after the sidebar tap,
         // and the first swipe failed "No matches found for Element at index 1"
         _ = l.waitForExistence(timeout: 15)
@@ -113,16 +113,35 @@ final class BankTests: XCTestCase {
         e.tap()
     }
 
-    func launch() {
-        app.launchArguments = ["-NexusTestBank", "-NexusTestNavTrace", "-NexusTestSlowToast"]  // a slow simulator took longer than the Undo bar's 5 s to reach Undo (train 9 run 2)
+    func launch(_ more: [String] = []) {
+        app.launchArguments = ["-NexusTestBank", "-NexusTestNavTrace", "-NexusTestSlowToast"] + more  // a slow simulator took longer than the Undo bar's 5 s to reach Undo (train 9 run 2)
         app.launch()
         // a cold simulator can drop the first tap (docs/ci-lessons.md, Nov 22)
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 20) {
+        if sample.offered(timeout: 20) {
             sample.tap()
-            if sample.waitForExistence(timeout: 3) { sample.tap() }
+            if sample.offered(timeout: 3) { sample.tap() }
         }
     }
+
+    /// The list a tap swipes. By the way there (Study, the subject, its bank) it is the app's first; straight there, openBank finds it.
+    var pageIndex = 0
+    var page: XCUIElement { app.collectionViews.element(boundBy: pageIndex) }
+
+    /// Chemistry HL's question bank, straight by its link: the way there (the sidebar, Study, its units, the bank's row) took 110 to 240
+    /// seconds of each test, and testQuestionBank1StudyAndCram walks it.
+    func openBank(_ more: [String] = []) {
+        launch(more)
+        let lede = el("bank-lede")
+        XCTAssertTrue(app.goStraight(to: "bank?class=chemistry-hl", until: lede), "the question bank didn't open")
+        let p = CGPoint(x: lede.frame.midX, y: lede.frame.midY)
+        pageIndex = app.collectionViews.allElementsBoundByIndex.lastIndex { $0.frame.contains(p) } ?? 0
+        sleep(2)
+    }
+
+    /// A pill's menu stays open for more picks: a tap on the page's title bar, by a point taken from the element (the open menu makes
+    /// the page not hittable, and Escape doesn't close a menu in the simulator, Dec 8 ci-lessons), closes it.
+    func closeMenu() { app.navigationBars["Question bank"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(1) }
 
     /// Study › Practise now › Mastery (Dec 12 2026, the laptop's Mastery.tsx): every unit in a row, and R3.1, felt hard in the
     /// Paper 2 sat two days ago (-NexusTestFelt), marked felt hard and shaky (nexus mastery.rs felt).
@@ -130,7 +149,7 @@ final class BankTests: XCTestCase {
         app.launchArguments = ["-NexusTestFelt", "-NexusTestBank", "-NexusTestNavTrace"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 20) { sample.tap() }
+        if sample.offered(timeout: 20) { sample.tap() }
         tap("sidebar-Study", "no Study row")
         sleep(2)
         tap("study-page-chemistry-hl", "no Study page row for Chemistry HL", in: app.collectionViews.element(boundBy: 1))
@@ -147,7 +166,10 @@ final class BankTests: XCTestCase {
         shot("pad-mastery-felt")
     }
 
-    func testQuestionBankOnTheIPad() {
+    // The bank in six tests, each from the start (Dec 21 2026: one test of 20 minutes, which failed 24 of 45 runs at some step or other
+    // and then ran none of the steps after it). Numbered, so they keep their order.
+
+    func testQuestionBank1StudyAndCram() {
         launch()
         tap("sidebar-Study", "no Study row")
         sleep(2)
@@ -201,9 +223,18 @@ final class BankTests: XCTestCase {
         if toolsRow.exists { XCTAssertLessThan(bankRow.frame.minY, toolsRow.frame.minY, "the Question bank comes before the chemistry tools") }
         // the bank in a few lines, the paper pinned as Working on
         tap("study-bank", "no Question bank on the Study page", in: app.collectionViews.firstMatch)
+        // (the row half under the screen's foot takes the tap and doesn't open: Dec 22)
+        if !el("bank-lede").waitForExistence(timeout: 10) {
+            app.collectionViews.firstMatch.swipeUp(velocity: .slow); sleep(1)
+            tap("study-bank", "no Question bank on the Study page", in: app.collectionViews.firstMatch)
+        }
         XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 10), "the question bank didn't open")
         sleep(2)
         shot("pad-bank")
+    }
+
+    func testQuestionBank2MakeATest() {
+        openBank()
         // Make a test (Dec 14 2026): the papers, units and how many of each kind, each saying how many are free; Claude's own new
         // questions are its last choice (the Practice paper sheet: its units and marks; not written here, it asks Claude)
         tap("bank-make-test", "no Make a test in the bank")
@@ -254,6 +285,10 @@ final class BankTests: XCTestCase {
         shot("pad-bank-tests")
         goBack(until: "bank-lede")
         XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 10), "Back didn't return to the question bank from Tests")
+    }
+
+    func testQuestionBank3FindingPapers() {
+        openBank()
         // the card's own id doesn't come through a List row on the iPad (a9e4986), so look for its section's title and its Go on chip
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Working on'")).firstMatch.exists,
                       "no Working on (the pinned Acids paper)")
@@ -262,9 +297,6 @@ final class BankTests: XCTestCase {
 
         // finding papers: the filters right on the page (Dec 8, no sheet): Source picked from its pill's menu (it stays open for
         // more), where each is from read off its folder and name; here the old-syllabus test from a past year
-        // a pill's menu stays open for more picks: a tap on the page's title bar, by a point taken from the element (the open menu
-        // makes the page not hittable, and Escape doesn't close a menu in the simulator, Dec 8 ci-lessons), closes it
-        func closeMenu() { app.navigationBars["Question bank"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap(); sleep(1) }
         tap("bank-pf-origin", "no Source pill for the papers")
         let past = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Past years'")).firstMatch
         XCTAssertTrue(past.waitForExistence(timeout: 5), "the papers' Source has no Past years' school tests")
@@ -280,7 +312,7 @@ final class BankTests: XCTestCase {
         // Structure" further down, and the old check found that one, Dec 8)
         let atomic = app.buttons.matching(NSPredicate(format: "identifier == 'bank-paper-title' AND label BEGINSWITH 'Kinetics'")).firstMatch
         var pastSwipes = 0
-        while !atomic.exists && pastSwipes < 4 { app.collectionViews.firstMatch.swipeUp(velocity: .slow); pastSwipes += 1 }
+        while !atomic.exists && pastSwipes < 4 { page.swipeUp(velocity: .slow); pastSwipes += 1 }
         XCTAssertTrue(atomic.waitForExistence(timeout: 5), "the past year's test isn't listed")
         // each paper shows its first page; Peek shows its first pages without opening it
         XCTAssertTrue(el("bank-paper-thumb").waitForExistence(timeout: 5), "a paper has no first page on its row")
@@ -292,7 +324,7 @@ final class BankTests: XCTestCase {
         if away.exists { away.tap() } else { closeMenu() }
         XCTAssertFalse(el("bank-paper-peek-pages").waitForExistence(timeout: 2), "Peek didn't close")
         sleep(1)
-        for _ in 0..<pastSwipes { app.collectionViews.firstMatch.swipeDown(velocity: .slow) }
+        for _ in 0..<pastSwipes { page.swipeDown(velocity: .slow) }
         tap("bank-pf-clear", "no Clear beside the papers' filters")
         sleep(1)
         // the papers' order has Newest added: a heading per day added, newest first (Dec 12: his iPad lacked it, the Dec 8 branch
@@ -306,17 +338,17 @@ final class BankTests: XCTestCase {
         let addedHead = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Added ' OR label BEGINSWITH 'Day added not known'")).firstMatch
         XCTAssertTrue(el("bank-papers-order").label.contains("Newest added"), "the order button doesn't say Newest added: \(el("bank-papers-order").label)")
         var headSwipes = 0
-        while !addedHead.waitForExistence(timeout: 4) && headSwipes < 3 { app.collectionViews.firstMatch.swipeUp(velocity: .slow); headSwipes += 1 }
+        while !addedHead.waitForExistence(timeout: 4) && headSwipes < 3 { page.swipeUp(velocity: .slow); headSwipes += 1 }
         XCTAssertTrue(addedHead.exists, "Newest added shows no day headings")
         shot("pad-bank-papers-newest-added")
-        for _ in 0..<headSwipes { app.collectionViews.firstMatch.swipeDown(velocity: .slow) }
+        for _ in 0..<headSwipes { page.swipeDown(velocity: .slow) }
         sleep(1)
         tap("bank-papers-order", "no order button for the papers")
         let folder = app.buttons["Folder"].firstMatch
         XCTAssertTrue(folder.waitForExistence(timeout: 5), "the papers' order has no Folder")
         folder.tap()
         sleep(2)
-        app.collectionViews.firstMatch.swipeDown(velocity: .fast)
+        page.swipeDown(velocity: .fast)
         sleep(1)
 
         // a paper not sorted yet sorts here, and one with no markscheme gets one written here: no laptop needed (Dec 4). Not tapped:
@@ -324,15 +356,17 @@ final class BankTests: XCTestCase {
         // (the list draws only the rows near the screen, and another paper not sorted yet may come first: scroll until both show)
         let sortHere = el("bank-paper-sort"), writeMs = el("bank-paper-markscheme")
         var sortSwipes = 0
-        while !(sortHere.exists && writeMs.exists) && sortSwipes < 10 { app.collectionViews.firstMatch.swipeUp(velocity: .slow); sortSwipes += 1; sleep(1) }
+        while !(sortHere.exists && writeMs.exists) && sortSwipes < 10 { page.swipeUp(velocity: .slow); sortSwipes += 1; sleep(1) }
         XCTAssertTrue(sortHere.waitForExistence(timeout: 5), "the Kinetics paper, not sorted yet, has no Sort it")
         XCTAssertTrue(writeMs.waitForExistence(timeout: 5), "a paper with no markscheme has no Write a markscheme")
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'on the laptop (Study'")).firstMatch.exists,
                        "a paper still says to sort it on the laptop")
         shot("pad-bank-sort-here")
-        for _ in 0..<(sortSwipes + 1) { app.collectionViews.firstMatch.swipeDown(velocity: .slow) }
-        sleep(1)
+        for _ in 0..<(sortSwipes + 1) { page.swipeDown(velocity: .slow) }
+    }
 
+    func testQuestionBank4Filters() {
+        openBank()
         // the questions' filters on the page (Dec 8): a quick pick, two units with Any / All beside them (OR / AND), Match all /
         // Match any once two filters are set, and Added
         tap("bank-f-quick-review", "no Review later quick pick on the page")
@@ -347,8 +381,12 @@ final class BankTests: XCTestCase {
         sleep(1)
         unitPicks.element(boundBy: 1).tap()
         sleep(1)
+        shot("pad-bank-filter-units")
         closeMenu()
+        shot("pad-bank-filter-units-closed")
+        // (the page can be back at its top after the menu closes, and a list only holds the rows near the screen: Dec 22)
         let anyAll = el("bank-f-unit-anyall")
+        for _ in 0..<8 where !anyAll.exists { page.swipeUp(velocity: .slow); sleep(1) }
         XCTAssertTrue(anyAll.waitForExistence(timeout: 5), "two units picked, but no Any / All beside the Unit pill")
         XCTAssertEqual(anyAll.value as? String, "Any", "two units start on Any (OR)")
         anyAll.tap()
@@ -393,8 +431,10 @@ final class BankTests: XCTestCase {
         XCTAssertTrue(el("bank-f-added").label.contains("Last week"), "the Added pill doesn't say Last week: \(el("bank-f-added").label)")
         shot("pad-bank-filters-added")
         tap("bank-f-clear", "no Clear beside the questions' filters")
-        sleep(1)
+    }
 
+    func testQuestionBank5Orders() {
+        openBank()
         // the questions of every paper by question number (every question 1 under one heading), then by unit in the syllabus' order
         func order(_ name: String) {
             let o = el("bank-order")
@@ -411,26 +451,28 @@ final class BankTests: XCTestCase {
         // one line a question, so the headings are near each other
         tap("bank-fold-all", "no Collapse all")
         order("Question number")
-        XCTAssertTrue(heading("Question 1").waitForExistence(timeout: 8) || { app.collectionViews.firstMatch.swipeUp(); return heading("Question 1").waitForExistence(timeout: 5) }(), "no Question 1 heading")
+        XCTAssertTrue(heading("Question 1").waitForExistence(timeout: 8) || { page.swipeUp(); return heading("Question 1").waitForExistence(timeout: 5) }(), "no Question 1 heading")
         shot("pad-bank-by-number")
-        XCTAssertTrue(heading("Question 2").waitForExistence(timeout: 2) || { app.collectionViews.firstMatch.swipeUp(); return heading("Question 2").waitForExistence(timeout: 5) }(), "no Question 2 heading")
+        XCTAssertTrue(heading("Question 2").waitForExistence(timeout: 2) || { page.swipeUp(); return heading("Question 2").waitForExistence(timeout: 5) }(), "no Question 2 heading")
         shot("pad-bank-by-number-2")
         order("Where it's from")
         shot("pad-bank-by-origin")
         order("Unit")
         let unit = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Electron configurations'")).firstMatch
-        XCTAssertTrue(unit.waitForExistence(timeout: 8) || { app.collectionViews.firstMatch.swipeUp(); return unit.waitForExistence(timeout: 5) }(), "no S1.3 Electron configurations heading")
+        XCTAssertTrue(unit.waitForExistence(timeout: 8) || { page.swipeUp(); return unit.waitForExistence(timeout: 5) }(), "no S1.3 Electron configurations heading")
         shot("pad-bank-by-unit")
         order("Newest added")
         let byAdded = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH 'Added ' OR label BEGINSWITH 'Day added not known'")).firstMatch
-        XCTAssertTrue(byAdded.waitForExistence(timeout: 8) || { app.collectionViews.firstMatch.swipeUp(); return byAdded.waitForExistence(timeout: 5) }(), "the questions' Newest added shows no day headings")
+        XCTAssertTrue(byAdded.waitForExistence(timeout: 8) || { page.swipeUp(); return byAdded.waitForExistence(timeout: 5) }(), "the questions' Newest added shows no day headings")
         shot("pad-bank-by-added")
         order("Paper order")
         tap("bank-fold-all", "no Show all in full")
-        app.collectionViews.firstMatch.swipeDown(velocity: .fast)
-        app.collectionViews.firstMatch.swipeDown(velocity: .fast)
-        sleep(1)
+        page.swipeDown(velocity: .fast)
+        page.swipeDown(velocity: .fast)
+    }
 
+    func testQuestionBank6AQuestionAndItsBoard() {
+        openBank()
         // Go on at Q2: the question cut from its board, with the handwriting under it
         tap("bank-paper-continue", "no Go on at for the bookmarked paper")
         XCTAssertTrue(el("bq-count").waitForExistence(timeout: 30), "the question's page didn't open")  // run 11: it opened, after 10 s
@@ -605,17 +647,7 @@ final class BankTests: XCTestCase {
     /// blank room under its words, the page itself at its own shape, never the whole page stretched over the room
     /// (BoardExport.draw drew each page into its frame, which spans the room). `-NexusTestBankSpace` opens 360 of room in question 2.
     func testRoomInAQuestionKeepsThePageItsShape() {
-        app.launchArguments = ["-NexusTestBank", "-NexusTestBankSpace", "-NexusTestNavTrace"]
-        app.launch()
-        let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 20) { sample.tap() }
-        tap("sidebar-Study", "no Study row")
-        sleep(2)
-        tap("study-page-chemistry-hl", "no Study page row for Chemistry HL", in: app.collectionViews.element(boundBy: 1))
-        XCTAssertTrue(reachUnits(timeout: 10), "no units on the Study page")
-        tap("study-bank", "no Question bank on the Study page", in: app.collectionViews.firstMatch)
-        XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 10), "the question bank didn't open")
-        sleep(2)
+        openBank(["-NexusTestBankSpace"])
         // the list builds only the rows near the screen: tap() scrolls to question 2 (run 49518227992 waited without scrolling).
         // Its board opens with the page in two parts and the room between; closing it comes back to its picture in the list
         let clip = el("bank-card-clip-2")
@@ -631,14 +663,7 @@ final class BankTests: XCTestCase {
     }
 
     func testSolvingFromTheListOnTheIPad() {
-        launch()
-        tap("sidebar-Study", "no Study row")
-        sleep(2)
-        tap("study-page-chemistry-hl", "no Study page row for Chemistry HL", in: app.collectionViews.element(boundBy: 1))
-        XCTAssertTrue(reachUnits(timeout: 10), "no units on the Study page")
-        tap("study-bank", "no Question bank on the Study page", in: app.collectionViews.firstMatch)
-        XCTAssertTrue(el("bank-lede").waitForExistence(timeout: 10), "the question bank didn't open")
-        sleep(2)
+        openBank()
         solveFromTheList("pad")
         // History (the sidebar foot's clock): the Done and the Hard just pressed, newest first, each with Undo
         let history = app.buttons["sidebar-history"].firstMatch

@@ -1,14 +1,17 @@
 name: UI check (simulator)
 
-# Drives the app in an iPad simulator (UITests/) on a GitHub-hosted Mac, sampling the app's main thread every few seconds, so a
-# freeze shows where the app is stuck, then runs the iPhone tests on an iPhone simulator in the SAME job from the same build. Every
-# push to a branch that changes the app or the tests runs the UI tests for what the branch changed against main (tools/ui-pick: each
-# test file's `// covers:` line; shared code runs them all), since Nov 30 2026: a full run had grown past three hours. Since Dec 4
-# 2026 a Linux job plans the run first (tools/ui-pick/plan.py): a class that already passed on the branch, with nothing it tests
-# changed since, isn't run again; a branch push runs only the Light half of each Light/Dark pair (`[ui-dark]` both); and a big run is
-# split over up to 3 Macs (4 for Run workflow and Sunday's), about an hour each. `[ui-all]` in a push's message runs every test,
-# `[ui-only: ATests+BTests]` only those; Run workflow runs every test (or its "only"), and every test runs on main each Sunday at
-# 2 AM India time, to catch what the picks missed.
+# Every push to a branch that changes the app or its tests is checked here, on as few of the account's 5 Macs as it takes.
+#
+# - An ordinary branch only has to compile: one Mac for minutes, no simulator (and the NexusCore tests when Packages/ changed).
+# - A merge train (a branch with "train" in its name) runs the UI tests, in an iPad and an iPhone simulator: the ones its change
+#   against main needs (tools/ui-pick: each test file's `// covers:` line; shared code runs them all), less what already passed on a
+#   commit it builds on, over up to 4 Macs. A test that fails is tried once more on the spot, and listed as flaky when it then passes.
+# - In the message of a push's last commit: [ui] runs a branch's own UI tests, [ui-dark] their Dark twins too, [ui-only: ATests+BTests]
+#   those classes, [ui-all] every test, [ui-sample] samples the app's threads every 5 s.
+# - Run workflow runs every test (or its "only"), and so does every Sunday at 2 AM India time on main, to catch what the picks missed.
+#
+# Why (Dec 21 2026): in 11 days 60% of 656 Mac hours went to branches whose tests the train then ran again (tools/ui-pick/mode.py).
+# Screenshots: the artifact ui-shots-<n> holds them as <name>.jpg (a few MB); docs/ci-lessons.md, "Screenshots".
 on:
   workflow_dispatch:
     inputs:
@@ -22,20 +25,22 @@ on:
     branches: ["claude/**"]
     # every push that can change what the app does or what the tests check (the app's code, its core package, its resources,
     # the project file, the tests); docs-only and other workflows' pushes don't run it
-    paths: ["Sources/**", "Packages/**", "Resources/**", "Support/**", "Widgets/**", "project.yml", "UITests/**", ".github/workflows/ui-check.yml"]
+    paths: ["Sources/**", "Packages/**", "Resources/**", "Support/**", "Widgets/**", "project.yml", "UITests/**", "tools/ci/**", ".github/workflows/ui-check.yml"]
 
 concurrency:
   group: ui-check-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  # On Linux (free, and not one of the 5 Macs): which tests this run needs and how many Macs they take (tools/ui-pick/plan.py).
+  # On Linux (free, and not one of the 5 Macs): the Swift that can be checked here, then which tests this run needs and how many Macs
+  # they take.
   plan:
     runs-on: ubuntu-latest
     permissions:
       actions: read
       contents: read
     outputs:
+      mode: ${{ steps.mode.outputs.mode }}
       shards: ${{ steps.plan.outputs.shards }}
       core: ${{ steps.core.outputs.run }}
     steps:
@@ -45,129 +50,134 @@ jobs:
           fetch-depth: 0
           filter: blob:none
 
-      - name: Pick the tests
-        id: pick
+      # a file that doesn't parse shows here in seconds and takes no Mac
+      - name: Does every Swift file parse?
+        run: |
+          command -v swiftc || { echo "::warning::this runner has no Swift, so nothing was parsed"; exit 0; }
+          sh tools/swift-check/check.sh --parse
+
+      - name: What this push gets checked for
+        id: mode
         env:
           ONLY_INPUT: ${{ inputs.only }}
           HEAD_MSG: ${{ github.event.head_commit.message }}
-          EVENT: ${{ github.event_name }}
+        run: python3 tools/ui-pick/mode.py --event "$GITHUB_EVENT_NAME" --branch "$GITHUB_REF_NAME" --message "$HEAD_MSG" --only "$ONLY_INPUT" | tee -a "$GITHUB_OUTPUT"
+
+      - name: Pick the tests
+        if: steps.mode.outputs.mode == 'ui'
+        env:
+          PICK: ${{ steps.mode.outputs.pick }}
+          ONLY: ${{ steps.mode.outputs.only }}
         run: |
-          # pad / phone: ALL, NONE, or the classes (space-separated) for each simulator
-          mkdir -p picked
-          ONLY="$ONLY_INPUT"
-          [ -n "$ONLY" ] || ONLY=$(printf '%s' "$HEAD_MSG" | sed -n 's/.*\[ui-only: *\([A-Za-z0-9_+]*Tests\)\].*/\1/p' | head -n 1)
-          if [ -n "$ONLY" ]; then
-            # [ui-only: …] (or Run workflow's only; the names must end in Tests, so a message that only mentions the marker doesn't
-            # narrow the run): those classes on the iPad, and on the iPhone each one's twin (SomeTests and SomePadTests ->
-            # SomePhoneTests, a …PhoneTests class itself), none when it has none
-            PAD=""; PHONE=""
+          # pad / phone: ALL, or the classes (one a line) for each simulator
+          mkdir -p picked; : > picked/pad.txt; : > picked/phone.txt
+          if [ "$PICK" = only ]; then
+            # those classes on the iPad, and on the iPhone each one's twin (SomeTests and SomePadTests -> SomePhoneTests, a
+            # …PhoneTests class itself), none when it has none
             for c in $(printf '%s' "$ONLY" | tr '+' ' '); do
-              case "$c" in *PhoneTests) PICK="$c" ;; *PadTests) PICK="${c%PadTests}PhoneTests"; PAD="$PAD $c" ;; *) PICK="${c%Tests}PhoneTests"; PAD="$PAD $c" ;; esac
-              if grep -q "class $PICK" UITests/*.swift; then PHONE="$PHONE $PICK"; fi
+              case "$c" in *PhoneTests) PHONE="$c" ;; *PadTests) PHONE="${c%PadTests}PhoneTests"; echo "$c" >> picked/pad.txt ;; *) PHONE="${c%Tests}PhoneTests"; echo "$c" >> picked/pad.txt ;; esac
+              if grep -q "class $PHONE\b" UITests/*.swift; then echo "$PHONE" >> picked/phone.txt; fi
             done
-            echo "only $ONLY"
-            printf '%s\n' $PAD > picked/pad.txt; printf '%s\n' $PHONE > picked/phone.txt
-            echo "fresh=yes" >> "$GITHUB_OUTPUT"
-          elif [ "$EVENT" != "push" ] || printf '%s' "$HEAD_MSG" | grep -q '\[ui-all\]'; then
-            echo ALL > picked/pad.txt; echo ALL > picked/phone.txt; echo "every test ($EVENT)"
-            echo "fresh=yes" >> "$GITHUB_OUTPUT"
+          elif [ "$PICK" = all ]; then
+            echo ALL > picked/pad.txt; echo ALL > picked/phone.txt
           else
             git fetch -q --no-tags --filter=blob:none origin main || true
             python3 tools/ui-pick/pick.py --base origin/main --out picked || { echo "the picker failed: every test"; echo ALL > picked/pad.txt; echo ALL > picked/phone.txt; }
           fi
-          # a branch push runs the Light half of each Light/Dark pair; [ui-dark] (or [ui-all], Run workflow, Sunday's run) both
-          if [ "$EVENT" = "push" ] && ! printf '%s' "$HEAD_MSG" | grep -q '\[ui-dark\]\|\[ui-all\]'; then echo "light=yes" >> "$GITHUB_OUTPUT"; fi
-          if printf '%s' "$HEAD_MSG" | grep -q '\[ui-dark\]'; then echo "fresh=yes" >> "$GITHUB_OUTPUT"; fi
 
-      # What earlier runs passed (each Mac uploads ui-passed-<n>), so a class that passed at a commit this one builds on and whose
-      # files haven't changed since isn't run again: a push that fixes one test reruns that test's class only. Since Dec 7 2026 any
-      # branch's runs count (plan.py keeps only commits this one builds on), so a merge train skips what its branches already
-      # passed instead of running every test for 2-4 hours. [ui-all], [ui-only: …] and [ui-dark] start fresh.
+      # What earlier runs passed (each Mac uploads ui-passed-<n>): a class that passed at a commit this one builds on, on any branch, and
+      # whose files haven't changed since isn't run again, so a push that fixes one test reruns that test's class only.
       - name: What already passed
-        if: github.event_name == 'push' && steps.pick.outputs.fresh != 'yes'
+        if: steps.mode.outputs.mode == 'ui' && steps.mode.outputs.fresh != 'yes'
         env:
           GH_TOKEN: ${{ github.token }}
-          BR: ${{ github.ref_name }}
         run: |
           : > passed.txt
-          for name in ui-passed-1 ui-passed-2 ui-passed-3 ui-passed-4; do
-            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$name&per_page=100" \
+          for n in 1 2 3 4; do
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=ui-passed-$n&per_page=100" \
               --jq ".artifacts[] | select(.expired | not) | \"\(.created_at) \(.id)\"" || true
           done | sort -r | head -n 80 > found.txt
           while read -r _ ID; do
             gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$ID/zip" > a.zip 2>/dev/null && unzip -p a.zip passed.txt >> passed.txt || true
           done < found.txt
-          echo "$(wc -l < passed.txt) class passes in $(wc -l < found.txt) earlier Mac runs (any branch; only commits $BR builds on count)"
+          echo "$(wc -l < passed.txt) class passes in $(wc -l < found.txt) earlier Mac runs (only commits this one builds on count)"
 
       - name: Plan the run
         id: plan
+        if: steps.mode.outputs.mode == 'ui'
         env:
-          EVENT: ${{ github.event_name }}
-          LIGHT: ${{ steps.pick.outputs.light }}
+          LIGHT: ${{ steps.mode.outputs.light }}
+          WEEKLY: ${{ steps.mode.outputs.weekly }}
         run: |
-          ARGS="--pad picked/pad.txt --phone picked/phone.txt --out plan.json"
+          # 4 of the account's 5 Macs at most, so a branch can still compile beside a train
+          ARGS="--pad picked/pad.txt --phone picked/phone.txt --max-shards 4 --out plan.json"
+          [ -f picked/named.txt ] && ARGS="$ARGS --named picked/named.txt"
           [ -f passed.txt ] && ARGS="$ARGS --passed passed.txt"
-          [ "$LIGHT" = "yes" ] && ARGS="$ARGS --light"
-          # a branch push takes at most 3 of the account's 5 Macs; Run workflow and Sunday's full run 4
-          if [ "$EVENT" = "push" ]; then ARGS="$ARGS --max-shards 3"; else ARGS="$ARGS --max-shards 4"; fi
-          python3 tools/ui-pick/plan.py $ARGS || { echo "the plan failed: one Mac, the picked tests"; python3 -c '
-          import json
-          r = lambda f: " ".join(l.strip() for l in open(f) if l.strip()) or "NONE"
-          json.dump({"shards": [{"n": 1, "pad": r("picked/pad.txt"), "phone": r("picked/phone.txt"), "skip": "", "minutes": 0}]}, open("plan.json", "w"))'; }
+          [ "$LIGHT" = yes ] && ARGS="$ARGS --light"
+          if [ "$WEEKLY" = yes ]; then ARGS="$ARGS --twins"; else ARGS="$ARGS --no-weekly"; fi
+          python3 tools/ui-pick/plan.py $ARGS
           echo "shards=$(python3 -c 'import json; print(json.dumps(json.load(open("plan.json"))["shards"]))')" >> "$GITHUB_OUTPUT"
 
-      # Since Dec 2 2026 a branch push takes ONE Mac per shard: build.yml builds branches only on `[preview]` or Run workflow. So
-      # Mac 1 also runs the NexusCore tests when the push changed Packages/, and every Mac builds the app (even when no UI test is
-      # picked), so a compile error still shows on the branch. A change only to Packages/NexusCore/Rust/ (the laptop's Rust core,
-      # built) doesn't run them here: the core is tested on the Duo or the G14 by `sh tools/rust-core/test.sh ../nexus` (README).
-      - name: Did this push change the core package?
+      # The NexusCore tests run when the branch changed Packages/ against main (the whole branch, not the last push: a push that fixes
+      # something else must not turn a red core green). A change only to Packages/NexusCore/Rust/ (the laptop's Rust core, built)
+      # doesn't need them: the core is tested where it is built (`sh tools/rust-core/test.sh ../nexus`, README).
+      - name: Did the branch change the core package?
         id: core
-        env:
-          BEFORE: ${{ github.event.before }}
-          EVENT: ${{ github.event_name }}
         run: |
           RUN=yes
-          if [ "$EVENT" = "push" ]; then
-            FROM=""
-            if [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then FROM="$BEFORE"
-            else git fetch -q --no-tags --filter=blob:none origin main && FROM=$(git merge-base origin/main "$GITHUB_SHA" || true); fi
-            if [ -n "$FROM" ]; then
-              CH=$(git diff --name-only "$FROM" "$GITHUB_SHA" -- Packages/)
-              if [ -z "$CH" ]; then RUN=no
-              elif ! printf '%s\n' "$CH" | grep -qv '^Packages/NexusCore/Rust/'; then RUN=no; echo "only the built Rust core changed: tested on the Duo or G14 (tools/rust-core/test.sh)"; fi
-            fi
+          if [ "$GITHUB_EVENT_NAME" = push ] && git fetch -q --no-tags --filter=blob:none origin main && FROM=$(git merge-base origin/main "$GITHUB_SHA"); then
+            CH=$(git diff --name-only "$FROM" "$GITHUB_SHA" -- Packages/ | grep -v '^Packages/NexusCore/Rust/' || true)
+            [ -n "$CH" ] || RUN=no
           fi
           echo "Run the NexusCore tests: $RUN"
           echo "run=$RUN" >> "$GITHUB_OUTPUT"
 
+  # One Mac, no simulator (starting one beside the NexusCore tests made them take 8 minutes instead of 2.5): the branch's app compiles,
+  # and the core's tests pass. A train's app is compiled by the Macs that test it, so here it only has the core's tests.
+  compile:
+    needs: plan
+    if: needs.plan.outputs.mode == 'compile' || needs.plan.outputs.core == 'yes'
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate the Xcode project
+        if: needs.plan.outputs.mode == 'compile'
+        run: sh tools/ci/xcodegen.sh
+      - name: The app and its UI tests compile
+        if: needs.plan.outputs.mode == 'compile'
+        run: bash tools/ci/build_app.sh
+      # also when the app didn't compile, so one push shows both
+      - name: NexusCore tests (data folder, YAML edits, planning)
+        if: ${{ !cancelled() && needs.plan.outputs.core == 'yes' }}
+        run: |
+          STATUS=0; swift test --package-path Packages/NexusCore > test.log 2>&1 || STATUS=$?
+          grep -E "error:|failed \(" test.log | head -n 80 || true
+          grep -E "Executed [0-9]+ tests" test.log | tail -n 1 || true
+          exit $STATUS
+
   ui:
     needs: plan
+    if: needs.plan.outputs.mode == 'ui'
     runs-on: macos-latest
-    timeout-minutes: 320
+    timeout-minutes: 340
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(needs.plan.outputs.shards) }}
+        include: ${{ fromJSON(needs.plan.outputs.shards || '[{"n":1}]') }}
     name: ui (Mac ${{ matrix.n }})
+    env:
+      # the classes the plan gave this Mac for each simulator (NONE or a list), and the Dark twins it leaves out
+      PAD: ${{ matrix.pad }}
+      PHONE: ${{ matrix.phone }}
+      SKIP: ${{ matrix.skip }}
     steps:
       - uses: actions/checkout@v4
 
-      - name: What this Mac runs
-        id: pick
-        env:
-          PAD: ${{ matrix.pad }}
-          PHONE: ${{ matrix.phone }}
-          SKIP: ${{ matrix.skip }}
-        run: |
-          echo "iPad: $PAD"; echo "iPhone: $PHONE"; [ -z "$SKIP" ] || echo "left out: $SKIP"
-          echo "pad=$PAD" >> "$GITHUB_OUTPUT"; echo "phone=$PHONE" >> "$GITHUB_OUTPUT"
-          if [ "$PAD" = "NONE" ] && [ "$PHONE" = "NONE" ]; then echo "none=yes" >> "$GITHUB_OUTPUT"; echo 0 > status.txt; echo 0 > phone-status.txt; fi
-
       - name: Pick the simulators (the first one boots during the build)
         id: sim
-        env:
-          PAD: ${{ matrix.pad }}
         run: |
+          echo "iPad: $PAD"; echo "iPhone: $PHONE"; [ -z "$SKIP" ] || echo "left out: $SKIP"
           xcrun simctl list devices available -j > sims.json
           pick() { python3 -c '
           import json,sys
@@ -176,72 +186,25 @@ jobs:
           c.sort(key=lambda x: ((want=="iPad") != ("iPad Pro" in x["name"]), ("Max" in x["name"]) or (want=="iPhone" and "Pro" not in x["name"]), x["name"]))
           print(c[0]["udid"])' "$1"; }
           UDID=$(pick iPad); PHONE_UDID=$(pick iPhone)
-          echo "udid=$UDID" >> "$GITHUB_OUTPUT"; echo "phone=$PHONE_UDID" >> "$GITHUB_OUTPUT"
-          FIRST=$UDID; [ "$PAD" = "NONE" ] && FIRST=$PHONE_UDID
+          FIRST=$UDID; [ "$PAD" = NONE ] && FIRST=$PHONE_UDID
+          echo "pad=$UDID" >> "$GITHUB_OUTPUT"; echo "phone=$PHONE_UDID" >> "$GITHUB_OUTPUT"; echo "first=$FIRST" >> "$GITHUB_OUTPUT"
           echo "iPad $UDID, iPhone $PHONE_UDID; booting $FIRST"
           nohup sh -c "xcrun simctl boot $FIRST; xcrun simctl bootstatus $FIRST -b; xcrun simctl privacy $FIRST grant calendar app.nexus.mobile" > boot.log 2>&1 &
 
-      - name: NexusCore tests (data folder, YAML edits, planning)
-        if: matrix.n == 1 && needs.plan.outputs.core == 'yes'
-        run: |
-          set -o pipefail
-          swift test --package-path Packages/NexusCore 2>&1 | tee /tmp/test.log | tail -n 150 || { echo "---- failures"; grep -E "error:|failed \(" /tmp/test.log | head -n 80; exit 1; }
-
       - name: Generate the Xcode project
-        run: |
-          # brew can fail on some runner images ("Homebrew's files could not be checked inside the macOS sandbox"):
-          # then take XcodeGen's own release zip
-          command -v xcodegen >/dev/null || brew install xcodegen || {
-            curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
-            unzip -q -o "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP/xg"
-            export PATH="$RUNNER_TEMP/xg/xcodegen/bin:$PATH"
-          }
-          xcodegen generate
+        run: sh tools/ci/xcodegen.sh
 
       - name: Build for testing
-        run: |
-          set -o pipefail
-          xcodebuild build-for-testing -project NexusMobile.xcodeproj -scheme NexusMobileUITests \
-            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" -derivedDataPath DerivedData \
-            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- COMPILER_INDEX_STORE_ENABLE=NO 2>&1 | grep -E "error:|BUILD|\*\*" | head -n 100
+        run: bash tools/ci/build_app.sh "${{ steps.sim.outputs.first }}"
 
-      - name: Run the UI tests, sampling the app
-        # its own limit, so a hung iPad run still leaves time for the iPhone tests and the reports (25 tests took 48 min on Nov 16,
-        # the full suite 59 min on Nov 18 and over 70 on a slow runner Nov 19; 102 min with DropTests Nov 22; past 130 Dec 4, so
-        # since Dec 4 a big run is split over Macs, about an hour each: tools/ui-pick/plan.py)
-        timeout-minutes: 150
-        if: steps.pick.outputs.none != 'yes'
+      # its own limit, so a slow run still leaves time for the reports
+      - name: Run the iPad tests
+        timeout-minutes: 280
         env:
-          # the classes the plan gave this Mac (NONE or a list), and the Dark twins it leaves out
-          PAD: ${{ matrix.pad }}
-          SKIP: ${{ matrix.skip }}
-          MSG: ${{ github.event.head_commit.message }}
-        run: |
-          if [ "$PAD" = "NONE" ]; then echo "no iPad tests for this change"; echo 0 > status.txt; exit 0; fi
-          xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b > /dev/null 2>&1 || true
-          ONLY_ARG="$SKIP"
-          if [ "$PAD" != "ALL" ]; then for c in $PAD; do ONLY_ARG="$ONLY_ARG -only-testing:NexusMobileUITests/$c"; done; echo "running: $PAD"; fi
-          mkdir -p samples
-          # every 30 s: if the app is running, a 1 s sample of all its threads. Sampling pauses the app's threads while it
-          # reads their stacks: every 5 s (Nov 30 to Dec 7) slowed it for 1 s in every 5; a hang lasts long enough to be caught
-          # at 30 s, and the app writes its own freeze reports (diagnostics/). [ui-sample] in the push message samples every 5 s.
-          GAP=29; case "$MSG" in *"[ui-sample]"*) GAP=4;; esac
-          ( while true; do
-              PID=$(pgrep -x NexusMobile | head -n 1)
-              if [ -n "$PID" ]; then sudo sample "$PID" 1 -mayDie -file "samples/s-$(date +%s).txt" >/dev/null 2>&1; fi
-              sleep $GAP
-            done ) &
-          SAMPLER=$!
-          set +e
-          xcodebuild test-without-building -project NexusMobile.xcodeproj -scheme NexusMobileUITests \
-            -destination "platform=iOS Simulator,id=${{ steps.sim.outputs.udid }}" -derivedDataPath DerivedData \
-            -resultBundlePath ui.xcresult $ONLY_ARG 2>&1 | tee ui.log | grep -E "UISTEP|Test Case|error|failed|passed|Hang|hang" | head -n 300
-          STATUS=${PIPESTATUS[0]}
-          kill $SAMPLER || true
-          echo "xcodebuild test exited $STATUS"
-          echo "$STATUS" > status.txt
+          SAMPLE: ${{ contains(github.event.head_commit.message, '[ui-sample]') && 'yes' || 'no' }}
+        run: bash tools/ci/ui_run.sh pad "${{ steps.sim.outputs.pad }}" "$PAD" "$SKIP"
 
-      - name: Main thread in each sample
+      - name: Freeze reports the app wrote
         if: always()
         run: |
           for f in samples/*.txt; do
@@ -250,215 +213,70 @@ jobs:
             # the main thread's call tree, cut short
             awk '/Thread_[0-9]+.*com.apple.main-thread/{on=1} on{print; n++} n>=90{exit}' "$f" | cut -c1-220
           done
-
-      - name: Freeze reports the app wrote
-        if: always()
-        run: |
-          DATA=$(xcrun simctl get_app_container "${{ steps.sim.outputs.udid }}" app.nexus.mobile data 2>/dev/null || true)
-          echo "app data: $DATA"
-          ls -la "$DATA/Documents/nexus-data/diagnostics" 2>/dev/null || echo "no diagnostics folder"
+          [ "$PAD" = NONE ] && exit 0
+          DATA=$(xcrun simctl get_app_container "${{ steps.sim.outputs.pad }}" app.nexus.mobile data 2>/dev/null || true)
           for f in "$DATA"/Documents/nexus-data/diagnostics/*.txt; do [ -f "$f" ] && { echo "=================== $f"; cat "$f"; }; done; true
 
-      - name: Screenshots the tests took, as PNGs
-        if: always()
-        run: |
-          mkdir -p shots
-          xcrun xcresulttool export attachments --path ui.xcresult --output-path shots 2>&1 | tail -n 5 || true
-          ls shots | head -n 50
-
-      - name: Screenshots in the log (base64 JPEG, for a reader that can't download artifacts)
-        if: always()
-        run: |
-          python3 -c '
-          import json
-          m=json.load(open("shots/manifest.json"))
-          for t in m:
-              for a in t.get("attachments",[]):
-                  n=a.get("suggestedHumanReadableName","")
-                  if n.startswith("sidebar") or n.startswith("tutor-") or n.startswith("ideas-") or n.startswith("claude-") or n.startswith("pad-spanish") or n.startswith("pad-study") or n.startswith("time-") or n.startswith("pens-") or n.startswith("scan-") or n.startswith("dayorder-") or n.startswith("look-") or n.startswith("rec-") or n.startswith("class-") or n.startswith("write-"): print(a["exportedFileName"] + "\t" + n.split("_")[0])' > wanted.txt 2>/dev/null || true
-          [ -s wanted.txt ] || { echo "no shots to print"; exit 0; }
-          while IFS="$(printf '\t')" read -r F N; do
-            sips -Z 1400 -s format jpeg -s formatOptions 60 "shots/$F" --out "$N.jpg" >/dev/null || continue
-            echo "SHOT-BEGIN $N.jpg $(stat -f%z "$N.jpg")"
-            base64 -i "$N.jpg" | fold -w 3000
-            echo "SHOT-END"
-          done < wanted.txt
-
-      - name: Rich-text screenshots in the log (base64 JPEGs, for a reader that can't download artifacts)
-        if: always()
-        run: |
-          mkdir -p shots rich
-          [ -f shots/manifest.json ] || xcrun xcresulttool export attachments --path ui.xcresult --output-path shots 2>&1 | tail -n 5 || true
-          python3 - <<'PY' > rich/list.txt || true
-          import json
-          want = ("block opened", "typed on the board", "closed on the board", "reopened on the board", "writing view", "back on the board", "whole block")
-          for t in json.load(open("shots/manifest.json")):
-              test = t.get("testIdentifier", "")
-              if "RichText" not in test: continue
-              mode = "dark" if "Dark" in test else "light"
-              for a in t.get("attachments", []):
-                  n = a.get("suggestedHumanReadableName", "")
-                  if n.startswith(want):
-                      tag = mode + "-" + n.split("_")[0].split(" (")[0].replace(" ", "-")
-                      print(a["exportedFileName"] + "\t" + tag)
-          PY
-          while IFS=$'\t' read -r f tag; do
-            [ -f "shots/$f" ] || continue
-            sips -Z 1400 -s format jpeg -s formatOptions 60 "shots/$f" --out "rich/$tag.jpg" >/dev/null
-            echo "SHOT-BEGIN $tag.jpg $(stat -f%z "rich/$tag.jpg")"
-            base64 -i "rich/$tag.jpg" | fold -w 3000
-            echo "SHOT-END"
-          done < rich/list.txt
-
-      - name: PDF zoom, board speed, Insert space and links screenshots in the log (base64 JPEG)
-        if: always()
-        run: |
-          python3 -c '
-          import json
-          m=json.load(open("shots/manifest.json"))
-          for t in m:
-              for a in t.get("attachments",[]):
-                  n=a.get("suggestedHumanReadableName","")
-                  if n.startswith(("zoom-", "speed-", "space-", "links-")): print(a["exportedFileName"] + "\t" + n)' 2>/dev/null > zoomshots.txt || true
-          while IFS=$'\t' read -r F N; do
-            [ -n "$F" ] || continue
-            sips -Z 1200 -s format jpeg -s formatOptions 60 "shots/$F" --out z.jpg >/dev/null
-            echo "SHOT-BEGIN $N $(stat -f%z z.jpg)"
-            base64 -i z.jpg | fold -w 3000
-            echo "SHOT-END"
-          done < zoomshots.txt
-
-      - name: The tests in brief (last, so a log's tail has them)
-        if: always()
-        run: |
-          grep -E "UISTEP|Test Case|error:|XCTAssert|failed" ui.log | cut -c1-400 | tail -n 150 || true
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: ui-check-${{ matrix.n }}
-          path: |
-            shots
-            samples
-            ui.log
-            ui.xcresult
-
-      # The iPhone, in the same job (one Mac, not two): every UI test class named "…PhoneTests" (each skips itself on the iPad), on an
-      # iPhone simulator, from the same build (build-for-testing builds for the simulator, not for one device).
-      # Its screenshots whose name has "phone" are printed in the log like the iPad's.
-      - name: Pick an iPhone simulator
-        id: phonesim
-        if: ${{ !cancelled() && steps.pick.outputs.phone != 'NONE' && steps.pick.outputs.none != 'yes' }}
+      # on the same Mac from the same build, when the plan gave it iPhone tests too: the iPad makes room for it
+      - name: Run the iPhone tests
+        if: ${{ !cancelled() }}
+        timeout-minutes: 280
         run: |
           UDID="${{ steps.sim.outputs.phone }}"
-          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-          # a Mac with no iPad tests booted it during the build; otherwise the iPad makes room for it now
-          if [ "${{ matrix.pad }}" != "NONE" ]; then
-            xcrun simctl shutdown "${{ steps.sim.outputs.udid }}" || true
+          if [ "$PHONE" != NONE ] && [ "$PAD" != NONE ]; then
+            xcrun simctl shutdown "${{ steps.sim.outputs.pad }}" || true
             xcrun simctl boot "$UDID" || true
+            xcrun simctl bootstatus "$UDID" -b > /dev/null 2>&1 || true
+            xcrun simctl privacy "$UDID" grant calendar app.nexus.mobile || true
           fi
-          xcrun simctl bootstatus "$UDID" -b > /dev/null 2>&1 || true
-          xcrun simctl privacy "$UDID" grant calendar app.nexus.mobile || true
+          bash tools/ci/ui_run.sh phone "$UDID" "$PHONE" "$SKIP"
 
-      - name: Run the iPhone tests
-        if: ${{ !cancelled() && steps.pick.outputs.none != 'yes' }}
-        # 12 tests took 23 min on Nov 18 and over 40 on a slow runner Nov 19; past 65 on Nov 24 with the oral, Drop and Live Activities
-        timeout-minutes: 150
-        env:
-          # the classes the plan gave this Mac (ALL: every …PhoneTests class; NONE; or a list), and the Dark twins it leaves out
-          PHONE: ${{ matrix.phone }}
-          SKIP: ${{ matrix.skip }}
-        run: |
-          echo 1 > phone-status.txt
-          if [ "$PHONE" = "NONE" ]; then echo "no iPhone tests for this change"; echo 0 > phone-status.txt; exit 0; fi
-          [ -d DerivedData/Build/Products ] || { echo "the build for testing failed, so no iPhone run"; exit 0; }
-          if [ "$PHONE" = "ALL" ]; then
-            ONLY=$(grep -ho "class [A-Za-z0-9_]*PhoneTests" UITests/*.swift | awk '{print "-only-testing:NexusMobileUITests/" $2}' | sort -u | tr '\n' ' ')
-          else
-            ONLY=""; for c in $PHONE; do ONLY="$ONLY -only-testing:NexusMobileUITests/$c"; done
-          fi
-          [ -n "$ONLY" ] || { echo "no iPhone tests"; echo 0 > phone-status.txt; exit 0; }
-          echo "running: $ONLY"
-          set +e
-          xcodebuild test-without-building -project NexusMobile.xcodeproj -scheme NexusMobileUITests \
-            -destination "platform=iOS Simulator,id=${{ steps.phonesim.outputs.udid }}" -derivedDataPath DerivedData $ONLY $SKIP \
-            -resultBundlePath phone.xcresult 2>&1 | tee phone.log | grep -E "UISTEP|Test Case|error|failed|passed|skipped"
-          STATUS=${PIPESTATUS[0]}
-          echo "xcodebuild test exited $STATUS"
-          echo "$STATUS" > phone-status.txt
-
-      - name: The test log's end (when it stopped early)
+      - name: Screenshots (the failures' also in the log, as base64)
         if: always()
-        run: tail -n 40 phone.log 2>/dev/null | cut -c1-300 || true
+        run: python3 tools/ci/ui_report.py shots
 
-      - name: iPhone screenshots in the log (base64 JPEG)
-        if: always()
-        run: |
-          mkdir -p phoneshots
-          xcrun xcresulttool export attachments --path phone.xcresult --output-path phoneshots 2>&1 | tail -n 3 || true
-          python3 -c '
-          import json
-          for t in json.load(open("phoneshots/manifest.json")):
-              for a in t.get("attachments",[]):
-                  n=a.get("suggestedHumanReadableName","")
-                  if "phone" in n: print(a["exportedFileName"] + "\t" + n.split("_")[0])' > phonewanted.txt 2>/dev/null || true
-          while IFS=$'\t' read -r F N; do
-            [ -f "phoneshots/$F" ] || continue
-            sips -Z 1400 -s format jpeg -s formatOptions 60 "phoneshots/$F" --out "$N.jpg" >/dev/null || continue
-            echo "SHOT-BEGIN $N.jpg $(stat -f%z "$N.jpg")"
-            base64 -i "$N.jpg" | fold -w 3000
-            echo "SHOT-END"
-          done < phonewanted.txt
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: ui-check-phone-${{ matrix.n }}
-          path: |
-            phoneshots
-            phone.log
-
-      # where the tests spend their time (waits, taps, swipes, screenshots), so UI checks get faster by measurement
-      # (tools/ui-pick/where_time_goes.py; UI checks were 91% of the account's Mac hours Nov 30 to Dec 7)
+      # where the tests spend their time, so they get faster by measurement (tools/ui-pick/where_time_goes.py)
       - name: Where the time goes
         if: always()
         continue-on-error: true
         timeout-minutes: 10
         run: |
-          B=""; for f in ui.xcresult phone.xcresult; do [ -d "$f" ] && B="$B $f"; done
+          B=""; for f in pad.xcresult phone.xcresult; do [ -d "$f" ] && B="$B $f"; done
           [ -n "$B" ] && python3 tools/ui-pick/where_time_goes.py $B | tee where-time-goes.txt || true
 
-      # what passed here, so the branch's next push needn't run it again unless what it tests changed (the plan job reads these)
-      - name: What passed
+      - uses: actions/upload-artifact@v4
         if: always()
-        run: |
-          for dev in pad phone; do
-            LOG=ui.log; [ "$dev" = phone ] && LOG=phone.log
-            grep -oE "Test Suite '[A-Za-z0-9_]+Tests' passed" "$LOG" 2>/dev/null | sed -E "s/Test Suite '([A-Za-z0-9_]+)' passed/$dev:\1 $GITHUB_SHA/" | grep -v ':NexusMobileUITests '
-          done | sort -u > passed.txt || true
-          echo "$(wc -l < passed.txt) classes passed"; cat passed.txt
+        with:
+          name: ui-shots-${{ matrix.n }}
+          path: shots
+          compression-level: 0
 
+      # last, so a reader that sees only the log's end still sees which tests failed and why
+      - name: Result (iPad and iPhone)
+        id: result
+        if: always()
+        run: python3 tools/ci/ui_report.py summary "$GITHUB_SHA"
+
+      # what passed here, so the branch's next push needn't run it again unless what it tests changed (the plan job reads these)
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ui-passed-${{ matrix.n }}
           path: |
             passed.txt
+            flaky.txt
             where-time-goes.txt
+            pad.log
+            phone.log
           retention-days: 14
 
-      # last, so a reader that sees only the log's end (its last few thousand lines) still sees which tests failed and why
-      - name: Test summary
-        if: always()
-        run: |
-          echo "==== iPad"
-          grep -E "UISTEP|Test Case .*(passed|failed)|error: -\[|XCTAssert|Executed [0-9]+ test" ui.log 2>/dev/null | grep -v "SHOT" | cut -c1-400 | tail -n 250 || true
-          echo "==== iPhone"
-          grep -E "Test Case .*(passed|failed)|error: -\[|XCTAssert|Executed [0-9]+ test" phone.log 2>/dev/null | grep -v "SHOT" | cut -c1-400 | tail -n 80 || true
-
-      - name: Result (iPad and iPhone)
-        if: always()
-        run: |
-          IPAD=$(cat status.txt 2>/dev/null || echo 1); PHONE=$(cat phone-status.txt 2>/dev/null || echo 1)
-          echo "iPad tests exited $IPAD, iPhone tests exited $PHONE"
-          [ "$IPAD" = "0" ] && [ "$PHONE" = "0" ]
+      # the whole result bundles only when a test failed twice (they are large)
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: ui-results-${{ matrix.n }}
+          path: |
+            pad.xcresult
+            phone.xcresult
+            samples
+          retention-days: 7

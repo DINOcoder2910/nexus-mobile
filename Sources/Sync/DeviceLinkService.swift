@@ -251,12 +251,15 @@ final class DeviceLinkService {
     // MARK: UI check
 
     static var testing: Bool { ProcessInfo.processInfo.arguments.contains("-NexusTestLaptop") }
+    private static var seeded = false
     static let testBoard = "classes/chemistry/Redox laptop.board"
 
     /// `-NexusTestLaptop` (UITests/LaptopLinkTests): a laptop named Duo as sync would bring it, at 82% and charging, with
     /// "Room 204 at 3:15" copied a minute ago. Nothing reaches a hub (sync is off in the UI check).
+    /// Once a launch, with an ask of its own: the last test answered the one before (testLaptopLight had none after testLaptopDark).
     func seedForTest() {
-        guard Self.testing, store.snapshot.isDataFolder, laptop()?.clip?.id != "test1" else { return }
+        guard Self.testing, store.snapshot.isDataFolder, !Self.seeded else { return }
+        Self.seeded = true
         let now = Date()
         let at = DropFolder.stamp(now.addingTimeInterval(-60))
         let laptop: [String: Any] = [
@@ -265,7 +268,7 @@ final class DeviceLinkService {
             "clip": ["id": "test1", "at": at, "kind": "text", "text": "Room 204 at 3:15"],
             // a board open on the laptop, and its ask for a photo for it (rounds 2 and 3)
             "here": ["id": "h1", "at": at, "kind": "board", "path": Self.testBoard, "title": "Redox"],
-            "ask": ["id": "a1", "at": at, "kind": "camera", "board": Self.testBoard, "title": "Redox"],
+            "ask": ["id": "a\(Int(now.timeIntervalSince1970))", "at": at, "kind": "camera", "board": Self.testBoard, "title": "Redox"],
         ]
         // the board's folder, so Continue offers it (the UI check doesn't open it)
         try? FileManager.default.createDirectory(at: store.folder.appendingPathComponent(Self.testBoard), withIntermediateDirectories: true)

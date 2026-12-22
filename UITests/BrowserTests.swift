@@ -18,13 +18,14 @@ class BrowserTests: XCTestCase {
     }
 
     func launch(dark: Bool, youtube: Bool = false) {
-        app.launchArguments = ["-NexusTestBrowser", "-NexusTestMail"] + (dark ? ["-NexusTestDark"] : []) + (youtube ? ["-NexusTestYouTube"] : [])
+        // with its animations: without them a page opened from Read later loaded but stayed white (Dec 22 2026)
+        app.launchArguments = ["-NexusTestBrowser", "-NexusTestMail", "-NexusTestMotion"] + (dark ? ["-NexusTestDark"] : []) + (youtube ? ["-NexusTestYouTube"] : [])
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 5) { sample.tap() }
+        if sample.offered(timeout: 5) { sample.tap() }
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let ask = springboard.alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
         XCTAssertTrue(el("today-list").waitForExistence(timeout: 20), "sample data didn't open on Today")
     }
 
@@ -257,8 +258,11 @@ class BrowserTests: XCTestCase {
         XCTAssertTrue(waitLabel(el("reader-listen"), "Stop"), "Listen didn't start")
         let rate = el("reader-rate")
         XCTAssertTrue(rate.waitForExistence(timeout: 5), "no speed while it reads")
+        // the speed is kept from one run to the next, so a second try starts further on
+        let was = rate.label
         rate.tap()
-        XCTAssertTrue(waitLabel(rate, "1.25"), "the speed didn't step up: \(rate.label)")
+        let stepped = expectation(for: NSPredicate(format: "label != %@", was), evaluatedWith: rate)
+        XCTAssertEqual(XCTWaiter().wait(for: [stepped], timeout: 10), .completed, "the speed didn't step up: \(rate.label)")
         shot("browser-reader-listen")
         el("reader-listen").tap()
         XCTAssertTrue(waitLabel(el("reader-listen"), "Listen"), "Stop didn't stop it")
