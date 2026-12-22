@@ -504,8 +504,8 @@ final class PdfTab: Identifiable {
     /// A whole new document in this tab (a tool's result: OCR'd, redacted, compressed…), shown as a change not yet saved; Undo
     /// puts the one before back.
     func replace(with d: PDFDocument, name: String) {
-        let at = page
         let before = bytes()
+        let at = page
         Self.take(d, d.dataRepresentation())
         doc = d
         view?.document = d
@@ -522,8 +522,8 @@ final class PdfTab: Identifiable {
 
     private func restore(_ data: Data, name: String) {
         guard let d = PDFDocument(data: data) else { return }
-        let at = page
         let now = bytes()
+        let at = page
         Self.take(d, data)
         doc = d
         view?.document = d

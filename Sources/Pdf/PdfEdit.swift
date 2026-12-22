@@ -76,47 +76,89 @@ extension PdfTab {
         return editInfo[i]
     }
 
-    func loadEdit(_ i: Int) async {
+    /// reads page i's lines and pictures through the editor; true once they are in (or the page couldn't be read, which it says)
+    @discardableResult
+    func loadEdit(_ i: Int) async -> Bool {
         _ = editPage(i)
-        guard editInfo[i] == nil, !editLoading.contains(i), let data = bytes(), let page = doc?.page(at: i) else { return }
+        guard editInfo[i] == nil, !editLoading.contains(i) else { return false }
         let rev = revision
+        guard let data = bytes(), let page = doc?.page(at: i) else {
+            notice = "Couldn't read this page."
+            editInfo[i] = PdfEditPage()
+            return true
+        }
         editLoading.insert(i)
         let b64 = data.base64EncodedString()
         var out = PdfEditPage()
-        if let r = try? await PdfEngine.shared.call("lines", [b64, i]), let list = r["list"] as? [[String: Any]] {
-            for (k, l) in list.enumerated() {
-                let engine = Self.engineRect(l["box"])
-                let dir = Self.engineNums(l["dir"])
-                let box = Self.wholeLine(engine, dir: dir, next: list.compactMap { Self.engineRect($0["box"]) }, on: page)
-                // the words as PDFKit reads them, from the middle of the line's height (so the lines above and below stay out)
-                let mid = box.insetBy(dx: 0.5, dy: box.height * 0.3)
-                let text = (page.selection(for: mid)?.string ?? "").replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)
-                out.lines.append(PdfEditLine(id: k, at: Self.engineNums(l["at"]), dir: dir, width: max(l["width"] as? Double ?? 0, box.width > engine.width ? Double(box.width) : 0),
-                                             height: l["height"] as? Double ?? 12, size: l["size"] as? Double ?? 12, box: box,
-                                             family: PdfFontFamily(rawValue: l["family"] as? String ?? "") ?? .sans,
-                                             bold: l["bold"] as? Bool ?? false, italic: l["italic"] as? Bool ?? false, text: text))
+        // the first page read starts the editor, which takes a moment: say so
+        let first = editInfo.isEmpty && busy == nil && notice == nil
+        if first { busy = "Reading the page…" }
+        defer { if first, busy == "Reading the page…" { busy = nil } }
+        // the lines as the viewer reads them (as the laptop takes pdf.js's): any PDF, whoever made it
+        let shown = Self.viewerLines(page)
+        // the editor's own reading of the page's drawing, where it can: the exact start, size and font, so words change in place
+        var drawn: [[String: Any]] = []
+        do {
+            drawn = try await PdfEngine.shared.call("lines", [b64, i], within: 25)["list"] as? [[String: Any]] ?? []
+        } catch {
+            if shown.isEmpty { notice = "Couldn't read this page's words: \(error.localizedDescription)" }
+        }
+        var used = Set<Int>()
+        for (k, v) in shown.enumerated() {
+            let hit = drawn.indices.first { j in
+                !used.contains(j) && Self.engineRect(drawn[j]["box"]).insetBy(dx: -1, dy: -1).intersects(v.box)
+                    && abs(Self.engineRect(drawn[j]["box"]).midY - v.box.midY) < v.box.height * 0.5
+            }
+            if let j = hit {
+                used.insert(j)
+                let l = drawn[j]
+                // the width as it shows (the editor's can be off where it misreads a font's widths)
+                out.lines.append(PdfEditLine(id: k, at: Self.engineNums(l["at"]), dir: Self.engineNums(l["dir"]), width: v.width,
+                                             height: l["height"] as? Double ?? v.height, size: l["size"] as? Double ?? v.size,
+                                             box: Self.engineRect(l["box"]).union(v.box),
+                                             family: PdfFontFamily(rawValue: l["family"] as? String ?? "") ?? v.family,
+                                             bold: l["bold"] as? Bool ?? v.bold, italic: l["italic"] as? Bool ?? v.italic, text: v.text))
+            } else {
+                out.lines.append(PdfEditLine(id: k, at: v.at, dir: v.dir, width: v.width, height: v.height, size: v.size, box: v.box,
+                                             family: v.family, bold: v.bold, italic: v.italic, text: v.text))
             }
         }
         if let r = try? await PdfEngine.shared.call("pictures", [b64, i]), let list = r["list"] as? [[String: Any]] {
             for (k, p) in list.enumerated() { out.pictures.append(PdfEditPicture(n: k, box: Self.engineRect(p["box"]))) }
         }
         editLoading.remove(i)
-        guard rev == revision else { return }
+        // the PDF changed meanwhile: the next draw reads it again
+        guard rev == revision else { return true }
         editInfo[i] = out
         editTick += 1
+        return true
     }
 
-    /// A line's box as long as its words. The engine adds up the font's own widths, and iOS's PDFs came out short of them (the box
-    /// stood round "Mee" of "Meet at the gate at 8:30", so a tap on the rest of the line opened nothing): PDFKit knows where the words
-    /// end. Level lines only, and never into the next run of words on the same line (a column beside it).
-    static func wholeLine(_ box: CGRect, dir: [Double], next: [CGRect], on page: PDFPage) -> CGRect {
-        guard dir.count == 2, dir[0] > 0.99, box.width > 0.5 else { return box }
-        let at = CGPoint(x: box.minX + min(box.width / 2, 4), y: box.midY)
-        guard let words = page.selectionForLine(at: at)?.bounds(for: page) else { return box }
-        guard words.maxX > box.maxX, words.minY < box.midY, words.maxY > box.midY else { return box }
-        var end: CGFloat = words.maxX
-        for o in next where o.minX > box.maxX && o.minY < box.midY && o.maxY > box.midY { end = min(end, o.minX - 1) }
-        return CGRect(x: box.minX, y: box.minY, width: max(box.width, end - box.minX), height: box.height)
+    /// page i's lines of words as PDFKit reads them: their words, box, a baseline start and the font's look
+    static func viewerLines(_ page: PDFPage) -> [PdfEditLine] {
+        guard let all = page.selection(for: page.bounds(for: .cropBox)) else { return [] }
+        var out: [PdfEditLine] = []
+        for sel in all.selectionsByLine() {
+            let text = (sel.string ?? "").replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)
+            let box = sel.bounds(for: page)
+            guard !text.isEmpty, box.width > 0.5, box.height > 0.5 else { continue }
+            var family = PdfFontFamily.sans
+            var bold = false, italic = false
+            var size = Double(box.height) / 1.2
+            if let a = sel.attributedString, a.length > 0, let f = a.attribute(.font, at: 0, effectiveRange: nil) as? UIFont {
+                let name = (f.familyName + " " + f.fontName).lowercased()
+                if name.contains("courier") || name.contains("mono") { family = .mono }
+                else if name.contains("times") || name.contains("georgia") || (name.contains("serif") && !name.contains("sans")) { family = .serif }
+                bold = f.fontDescriptor.symbolicTraits.contains(.traitBold) || name.contains("bold")
+                italic = f.fontDescriptor.symbolicTraits.contains(.traitItalic) || name.contains("italic") || name.contains("oblique")
+                if f.pointSize > 1 { size = Double(f.pointSize) }
+            }
+            // the baseline sits about a fifth of the line's height above its bottom
+            let base = Double(box.minY) + max(0, Double(box.height) - size) * 0.5 + size * 0.21
+            out.append(PdfEditLine(id: out.count, at: [Double(box.minX), base], dir: [1, 0], width: Double(box.width), height: size, size: size,
+                                   box: box, family: family, bold: bold, italic: italic, text: text))
+        }
+        return out
     }
 
     static func engineNums(_ v: Any?) -> [Double] {
@@ -135,7 +177,7 @@ extension PdfTab {
     // MARK: changes through the engine
 
     /// The PDF as Save writes it, through `job`, shown as a change with Undo; `doing` shows while it works.
-    func runEdit(_ doing: String, name: String, _ job: @escaping (String) async throws -> (Data, String)) {
+    func runEdit(_ doing: String, name: String, _ job: @escaping @MainActor (String) async throws -> (Data, String)) {
         guard busy == nil, let data = bytes() else { return }
         let b64 = data.base64EncodedString()
         busy = doing
@@ -158,13 +200,32 @@ extension PdfTab {
                                 "family": family.rawValue, "bold": bold, "italic": italic, "color": Self.editRGB(color)]
         let gone = text.trimmingCharacters(in: .whitespaces).isEmpty
         runEdit("Changing the words…", name: gone ? "Take out words" : "Change words") { b in
-            let r = try await PdfEngine.shared.call("words", [b, e])
-            guard let s = r["pdf"] as? String, let d = Data(base64Encoded: s) else { throw PdfEngine.Failure(message: "Nexus couldn't change those words.") }
+            var r = try await PdfEngine.shared.call("words", [b, e])
+            guard let s = r["pdf"] as? String, var d = Data(base64Encoded: s) else { throw PdfEngine.Failure(message: "Nexus couldn't change those words.") }
+            var covered = r["covered"] as? Bool ?? false
+            // changed in the page's drawing, the old words must be gone: where they still show (a drawing the editor misread),
+            // they are written over instead
+            if !covered, Self.stillShows(l, page: page, in: d, now: text) {
+                var c = e
+                c["cover"] = true
+                r = try await PdfEngine.shared.call("words", [b, c])
+                guard let s2 = r["pdf"] as? String, let d2 = Data(base64Encoded: s2) else { throw PdfEngine.Failure(message: "Nexus couldn't change those words.") }
+                d = d2
+                covered = true
+            }
             let lost = r["lost"] as? Int ?? 0
-            let covered = r["covered"] as? Bool ?? false
-            return (d, (gone ? "Words taken out" : "Words changed") + (covered ? " (written over: they were inside a drawing)" : "")
-                    + (lost > 0 ? " · \(lost) letter\(lost == 1 ? "" : "s") the font hasn't became ?" : ""))
+            return (d, (gone ? "Words taken out" : "Words changed") + (covered ? " (written over the old ones)" : "")
+                    + (lost > 0 ? " · \(lost) letter\(lost == 1 ? "" : "s") the font doesn't have became ?" : ""))
         }
+    }
+
+    /// whether `l`'s old words still show on page `page` of `data` (they don't count when the new words hold them)
+    static func stillShows(_ l: PdfEditLine, page: Int, in data: Data, now: String) -> Bool {
+        let was = l.text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        guard was.count > 2, !now.contains(was), let d = PDFDocument(data: data), let pg = d.page(at: page) else { return false }
+        let mid = l.box.insetBy(dx: -l.box.width, dy: l.box.height * 0.3)
+        let seen = (pg.selection(for: mid)?.string ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return seen.contains(was)
     }
 
     /// new words at `at` (where he tapped), along `dir` (the page's right as he sees it, so they're upright on a turned page)
@@ -326,6 +387,78 @@ final class PdfEditOverlay: UIView {
 
     required init?(coder: NSCoder) { nil }
 
+    /// a line or picture VoiceOver (and the UI tests) can find and press: the press goes where a tap there would
+    private final class Spot: UIAccessibilityElement {
+        var press: (() -> Void)?
+        override func accessibilityActivate() -> Bool {
+            press?()
+            return press != nil
+        }
+    }
+
+    /// the elements handed out, kept (and reused) so they live as long as the accessibility tree reads them: made fresh on each
+    /// read, they were gone before XCUITest asked their frame and words (run 5: four lines with no frame, no id)
+    private var spots: [String: Spot] = [:]
+    private func spot(_ key: String) -> Spot {
+        if let s = spots[key] { return s }
+        let s = Spot(accessibilityContainer: self)
+        spots[key] = s
+        return s
+    }
+
+    /// the visible pages' lines ("pdf-edit-line", their words) and pictures ("pdf-edit-picture") once read
+    override var accessibilityElements: [Any]? {
+        get {
+            guard let t = tab, t.tool == .edit else { return [] }
+            var out: [Any] = []
+            if t.editKind == .links {
+                for (page, i) in visible {
+                    for (k, a) in page.annotations.enumerated() where PdfTab.isLink(a) {
+                        let e = spot("\(t.revision)-\(i)-link-\(k)")
+                        e.accessibilityLabel = a.url?.absoluteString ?? "Link"
+                        e.accessibilityHint = "Change this link"
+                        e.accessibilityIdentifier = "pdf-edit-link"
+                        e.accessibilityTraits = .button
+                        e.accessibilityFrameInContainerSpace = onScreen(a.bounds, page).insetBy(dx: -2, dy: -2)
+                        e.press = { [weak self] in self?.ask?(.link(page: i, existing: a, rect: a.bounds)) }
+                        out.append(e)
+                    }
+                }
+                return out
+            }
+            for (page, i) in visible {
+                guard let info = t.editPage(i) else { continue }
+                for l in info.lines {
+                    let e = spot("\(t.revision)-\(i)-line-\(l.id)")
+                    e.accessibilityLabel = l.text.isEmpty ? "Line \(l.id + 1)" : l.text
+                    e.accessibilityHint = "Change these words"
+                    e.accessibilityIdentifier = "pdf-edit-line"
+                    e.accessibilityTraits = .button
+                    e.accessibilityFrameInContainerSpace = onScreen(l.box, page).insetBy(dx: -2, dy: -2)
+                    e.press = { [weak self] in self?.ask?(.editWords(page: i, line: l)) }
+                    out.append(e)
+                }
+                for p in info.pictures {
+                    let e = spot("\(t.revision)-\(i)-picture-\(p.n)")
+                    e.accessibilityLabel = "Picture \(p.n + 1)"
+                    e.accessibilityIdentifier = "pdf-edit-picture"
+                    e.accessibilityTraits = .button
+                    e.accessibilityFrameInContainerSpace = onScreen(p.box, page)
+                    e.press = { [weak self] in
+                        t.pickedPicture = PdfPicturePick(page: i, n: p.n)
+                        self?.setNeedsDisplay()
+                    }
+                    out.append(e)
+                }
+            }
+            // only this revision's are kept
+            let now = "\(t.revision)-"
+            spots = spots.filter { $0.key.hasPrefix(now) }
+            return out
+        }
+        set {}
+    }
+
     private var visible: [(PDFPage, Int)] {
         guard let pdf, let d = tab?.doc else { return [] }
         return pdf.visiblePages.map { ($0, d.index(for: $0)) }
@@ -476,7 +609,10 @@ final class PdfEditOverlay: UIView {
                 continue
             }
             guard let info = t.editPage(i) else {
-                Task { @MainActor [weak self] in await t.loadEdit(i); self?.setNeedsDisplay() }
+                // read once (a draw while it is being read asks nothing more), drawn again when it is in
+                if !t.editLoading.contains(i) {
+                    Task { @MainActor [weak self] in if await t.loadEdit(i) { self?.setNeedsDisplay() } }
+                }
                 continue
             }
             cx.setLineWidth(1)

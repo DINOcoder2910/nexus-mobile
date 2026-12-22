@@ -200,15 +200,15 @@ struct PdfTabView: View {
             PdfSide(tab: tab, pane: $side).presentationDetents([.medium, .large])
         }
         .sheet(item: Binding(get: { sheetAsk }, set: { asked = $0 })) { a in askSheet(a) }
-        .sheet(item: $pane) { p in
+        .sheet(item: Binding<PdfPane?>(get: { pane ?? tab.pageTool.map { PdfPane.pageTool($0) } }, set: { pane = $0; if $0 == nil { tab.pageTool = nil } })) { p in
             switch p {
             case .print: PdfPrintSheet(tab: tab)
             case .versions: PdfVersionsSheet(tab: tab)
             case .tools: PdfAllTools(tab: tab)
             case .formData: PdfFormDataSheet(tab: tab)
+            case .pageTool(let t): PdfPageToolSheet(tab: tab, tool: t)
             }
         }
-        .sheet(item: $tab.pageTool) { t in PdfPageToolSheet(tab: tab, tool: t) }
         .alert("Your name on comments", isPresented: $nameSheet) {
             TextField("Name", text: $author)
             Button("Done") {}
@@ -509,7 +509,17 @@ struct PdfColours: View {
 }
 
 /// The sheets the PDF window opens from its toolbar and ⋯ menu.
-enum PdfPane: String, Identifiable {
+enum PdfPane: Identifiable {
     case print, versions, tools, formData
-    var id: String { rawValue }
+    /// one of Edit's Pages tools (page numbers, watermark, crop…), asked for through `tab.pageTool`
+    case pageTool(PdfPageTool)
+    var id: String {
+        switch self {
+        case .print: return "print"
+        case .versions: return "versions"
+        case .tools: return "tools"
+        case .formData: return "formData"
+        case .pageTool(let t): return "page-" + t.rawValue
+        }
+    }
 }
