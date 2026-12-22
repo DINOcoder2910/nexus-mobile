@@ -110,7 +110,7 @@ struct TimeGridView: View {
     private func load(_ day: String) -> some View {
         if let d = loads[day] {
             if days.count == 1 {
-                if !d.past { DayLoad(day: d, size: 13).frame(maxWidth: 260, alignment: .leading).accessibilityIdentifier("cal-day-load") }
+                if !d.past { DayLoad(day: d, size: 13).frame(maxWidth: sizeClass == .compact ? .infinity : 260, alignment: .leading).accessibilityIdentifier("cal-day-load") }
             } else {
                 let each: CGFloat = (width - gutter - margin) / CGFloat(max(1, days.count))
                 DayLoad(day: d, words: narrow || (width > 0 && each < 96) ? .short : .full, size: narrow ? 10 : 11.5)
@@ -199,7 +199,7 @@ struct TimeGridView: View {
 
     /// A block at its place: from its start to its end, in its share of the column's width, a step in for each block it lies over.
     private func placedBlock(_ th: CalThing, _ pl: DayLayout.Stacked, columnWidth: CGFloat) -> some View {
-        let inset: CGFloat = CGFloat(pl.depth) * (narrow ? 7 : 14)
+        let inset: CGFloat = CGFloat(pl.depth) * (narrow ? 5 : 14)
         let each: CGFloat = (columnWidth - inset) / CGFloat(max(1, pl.columns))
         let w: CGFloat = max(0, each * CGFloat(pl.span) - 2)
         let perMinute: CGFloat = hourHeight / 60
@@ -229,9 +229,11 @@ struct TimeGridView: View {
             if let t = th.task, !slim {
                 TickRing(task: t, day: th.day, size: 13).alignmentGuide(.firstTextBaseline) { d in d[.bottom] - 2 }
             }
-            Text(th.title)
-                .font(slim ? narrowFont(th.title, width: width - 6) : .caption.weight(.semibold))
+            let narrow = slim ? narrowName(th.title, width: width - 6) : nil
+            Text(narrow?.words ?? th.title)
+                .font(narrow?.font ?? .caption.weight(.semibold))
                 .lineLimit(lines)
+                .accessibilityLabel(th.title)
             // due the day it is planned: the all-day strip leaves its deadline out, so the block carries the flag
             if case .task(let t) = th.kind, let d = th.day, t.due == d {
                 Image(systemName: "flag.fill").font(.system(size: slim ? 7 : 9)).foregroundStyle(d < today ? Theme.late : Theme.soon)
@@ -321,16 +323,33 @@ struct TimeGridView: View {
         .allowsHitTesting(false)
     }
 
-    /// The iPhone's Week: the largest size at which the name's longest word fits its column. A word that doesn't fit is broken in
-    /// the middle ("Economi / cs").
-    private func narrowFont(_ title: String, width: CGFloat) -> Font {
+    /// The iPhone's Week: the name at the largest size at which its longest word fits its column. A word that doesn't fit was broken
+    /// anywhere ("Economi / cs"). One too long for even the smallest size ("calculations" in a block set in over another) breaks
+    /// between syllables, with a hyphen.
+    private func narrowName(_ title: String, width: CGFloat) -> (words: String, font: Font) {
         let words = title.split(separator: " ").map(String.init)
-        let sizes: [CGFloat] = [11, 10.5, 10, 9.5, 9, 8.5]
-        let fits = sizes.first { size in
+        let sizes: [CGFloat] = [11, 10.5, 10, 9.5, 9]
+        func fits(_ word: String, _ size: CGFloat) -> Bool {
             let font = UIFont.systemFont(ofSize: size, weight: .semibold, width: .condensed)
-            return words.allSatisfy { ($0 as NSString).size(withAttributes: [.font: font]).width <= width }
+            return (word as NSString).size(withAttributes: [.font: font]).width <= width
         }
-        return .system(size: fits ?? 8.5, weight: .semibold).width(.condensed)
+        func font(_ size: CGFloat) -> Font { .system(size: size, weight: .semibold).width(.condensed) }
+        if let size = sizes.first(where: { size in words.allSatisfy { fits($0, size) } }) { return (title, font(size)) }
+        return (words.map { fits($0, 9) ? $0 : Self.syllables($0) }.joined(separator: " "), font(9))
+    }
+
+    /// A word with a soft hyphen at each place it may break; it shows only where a line does break there.
+    private static func syllables(_ word: String) -> String {
+        let whole = word as NSString
+        let out = NSMutableString(string: word)
+        let locale = Locale(identifier: "en_US") as CFLocale
+        var at: CFIndex = whole.length
+        while at > 0 {
+            at = CFStringGetHyphenationLocationBeforeIndex(whole as CFString, at, CFRange(location: 0, length: whole.length), 0, locale, nil)
+            if at == kCFNotFound || at <= 0 { break }
+            out.insert("\u{00AD}", at: at)
+        }
+        return out as String
     }
 }
 
