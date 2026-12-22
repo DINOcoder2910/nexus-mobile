@@ -399,7 +399,14 @@ struct RootView: View {
         // and its English demo (an English workstream with quotes, feedback and a marked essay)
         .task(id: store.snapshot.loadedAt) { EnglishDemo.prepare(store) }
         // the school timetable (the data folder's timetable.json, every device's): its periods show with the calendars' events
-        .task(id: store.snapshot.loadedAt) { AppServices.calendar.timetable = Timetable.parse(DataFolder.text(store.folder, Timetable.file)) }
+        .task(id: store.snapshot.loadedAt) {
+            let t = Timetable.parse(DataFolder.text(store.folder, Timetable.file))
+            let subjects = store.snapshot.workstreams.values.filter { $0.folder.hasPrefix("classes/") }.map { (id: $0.id, name: $0.name) }
+            var colors: [String: Color] = [:]
+            for s in t?.slots ?? [] { if let id = WebLists.subjectOf(s.title, subjects) { colors[s.title] = store.color(workstream: id) } }
+            AppServices.calendar.periodColors = colors
+            AppServices.calendar.timetable = t
+        }
         .task {
             AppServices.start()
             if router.front == nil { router.front = windowId }
@@ -807,6 +814,9 @@ struct RootView: View {
         NavigationStack(path: $detailPath) {
             detail
                 .claudeColumnButton(screen ?? .today, store: store, looking: lookingName)
+                // the page's name in the bar on every page: a large one, over the tabs' strip, showed on some pages and was an empty
+                // bar on the rest (Recordings, Habits, Files)
+                .navigationBarTitleDisplayMode(.inline)
                 .onAppear { DetailTop.shown = nil }
                 .navigationDestination(for: Screen.self) { s in
                     // a page's links go through PagePushes: RootView's state written from this closure later was dropped
@@ -1210,7 +1220,7 @@ struct RootView: View {
             // tasks to add, and the + would cover its last row's value (About › Day starts at); Messages has its own send button there
             // Go's own first screen has Capture and Photo as big buttons, so no + there either
             let goRoot = which == .go && path.wrappedValue.isEmpty
-            if which != .calendar && !goRoot && path.wrappedValue.last != .claude && path.wrappedValue.last != .settings && path.wrappedValue.last != .messages && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil && !KeyboardWatch.shared.footTaken {
+            if which != .calendar && !goRoot && !KeyboardWatch.shared.ownFoot && path.wrappedValue.last != .claude && path.wrappedValue.last != .settings && path.wrappedValue.last != .messages && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil && !KeyboardWatch.shared.up {
                 // one button, not three (Dec 10 2026): a tap opens the one Capture box (Claude sorts it); a hold has Photo (the same box
                 // on the camera), Say it, and feedback on this screen (the feedback and camera buttons stood above it on every screen)
                 Button { addFrom(which, path.wrappedValue.last) } label: {
@@ -1243,7 +1253,7 @@ struct RootView: View {
             // (Go's own first screen shows the timer, with Stop, itself)
             let showsOwnTimer: Bool = which == .go && path.wrappedValue.isEmpty
             let timing = store.snapshot.isDataFolder && TimeTracker.shared.current != nil && !showsOwnTimer
-            if (recording || timing) && path.wrappedValue.last != .claude && !KeyboardWatch.shared.footTaken {
+            if (recording || timing) && path.wrappedValue.last != .claude && !KeyboardWatch.shared.up && !KeyboardWatch.shared.ownFoot {
                 VStack(alignment: .leading, spacing: 8) {
                     if recording { RecordingPill() }
                     if timing { RunningTimerPill().transition(.move(edge: .bottom).combined(with: .opacity)) }
@@ -1307,7 +1317,7 @@ private struct PhoneFoot: ViewModifier {
 
     func body(content: Content) -> some View {
         content.safeAreaInset(edge: .bottom, spacing: 0) {
-            Color.clear.frame(height: bare || KeyboardWatch.shared.up ? 0 : 70).allowsHitTesting(false).accessibilityHidden(true)
+            Color.clear.frame(height: bare || KeyboardWatch.shared.up || KeyboardWatch.shared.ownFoot ? 0 : 70).allowsHitTesting(false).accessibilityHidden(true)
         }
     }
 }

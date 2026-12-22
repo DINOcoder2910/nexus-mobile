@@ -54,6 +54,8 @@ class HideFiltersTests: XCTestCase {
             let row = app.staticTexts["Tasks"].firstMatch
             XCTAssertTrue(row.waitForExistence(timeout: 20), "the sidebar isn't up")
             row.tap()
+            // the first tap of a launch is dropped on a slow Mac (Dec 22: still on Today after it)
+            if !el("tasks").waitForExistence(timeout: 8) { app.buttons["sidebar-Tasks"].firstMatch.tap() }
         }
         sleep(2)
     }
@@ -101,7 +103,13 @@ class HideFiltersTests: XCTestCase {
             XCTAssertTrue(el("lens-Done").waitForExistence(timeout: 4), "the Done tab didn't come back")
         }
 
-        // the struck chip shows the place again
+        // the struck chip shows the place again (on the iPhone the chips are one line that slides, and it stands at the end)
+        if phone {
+            let line = el("tasks-chips")
+            var slides = 0
+            // (by frames: asking whether a chip off the screen can be tapped is an error of its own)
+            while hidden.frame.maxX > line.frame.maxX && slides < 8 { line.swipeLeft(velocity: .slow); slides += 1; sleep(1) }
+        }
         hidden.tap()
         sleep(1)
         XCTAssertFalse(starts("chip-hidden-ws-").exists, "still hidden after a tap on its chip")

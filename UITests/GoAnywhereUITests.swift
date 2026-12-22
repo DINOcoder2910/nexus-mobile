@@ -425,7 +425,7 @@ extension GoAnywherePadTests {
         open("shut down")
         shot("commands")
         pick("go-cmd-shutdown", "Shut down the day")
-        XCTAssertTrue(app.navigationBars["Evening shutdown"].firstMatch.waitForExistence(timeout: 8), "Shut down the day didn't open")
+        XCTAssertTrue(app.navigationBars[phone ? "Evening" : "Evening shutdown"].firstMatch.waitForExistence(timeout: 8), "Shut down the day didn't open")
         shot("command-shutdown")
     }
 

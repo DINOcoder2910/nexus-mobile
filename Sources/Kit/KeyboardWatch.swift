@@ -7,10 +7,9 @@ import SwiftUI
 final class KeyboardWatch {
     static let shared = KeyboardWatch()
     private(set) var up = false
-    /// Pages on screen with their own buttons at the foot (a chat's Ask), which the + and the timer would sit on (`ownFoot()`).
-    fileprivate(set) var pages = 0
-    /// Nothing floats at the iPhone's foot now.
-    var footTaken: Bool { up || pages > 0 }
+    /// Pages in view with a box of their own at the foot (a tutor's chat): the + and the timer sat on its send button.
+    fileprivate(set) var feet = 0
+    var ownFoot: Bool { feet > 0 }
 
     private init() {
         let center = NotificationCenter.default
@@ -24,9 +23,8 @@ final class KeyboardWatch {
 }
 
 extension View {
-    /// For a page with its own box and button at the foot, opened inside another page (so the iPhone's path doesn't name it).
+    /// For a page with a box of its own at the foot: no floating + or timer over it on the iPhone.
     func ownFoot() -> some View {
-        onAppear { KeyboardWatch.shared.pages += 1 }
-            .onDisappear { KeyboardWatch.shared.pages -= 1 }
+        onAppear { KeyboardWatch.shared.feet += 1 }.onDisappear { KeyboardWatch.shared.feet = max(0, KeyboardWatch.shared.feet - 1) }
     }
 }

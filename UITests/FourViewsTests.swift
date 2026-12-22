@@ -39,7 +39,7 @@ class FourViewsTests: XCTestCase {
             return false
         }
         app = XCUIApplication()
-        app.launchArguments = (dark ? ["-NexusTestDark"] : []) + ["-NexusTestFourViews"]
+        app.launchArguments = (dark ? ["-NexusTestDark"] : []) + ["-NexusTestSchoolWeek", "-NexusTestFourViews"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.waitForExistence(timeout: 8) { sample.tap() }
@@ -109,7 +109,9 @@ class FourViewsTests: XCTestCase {
             XCTAssertLessThan(el("when-late").frame.minY, today.frame.minY, "Late comes before Today")
         }
         // planned today and due today: one chip says it, not "today" beside "due today"
-        let redox = row("task-row", "Redox worksheet")
+        // (alone in its group, a row and the list round it are one element, with the list's id)
+        let own = row("task-row", "Redox worksheet")
+        let redox = own.waitForExistence(timeout: 5) ? own : row("task-items", "Redox worksheet")
         XCTAssertTrue(redox.waitForExistence(timeout: 5), "no Redox worksheet row")
         XCTAssertTrue(has(redox, "tl-chip-due"), "the Redox worksheet's row has no due chip")
         XCTAssertFalse(has(redox, "tl-chip-plan"), "the Redox worksheet's row says its day twice")

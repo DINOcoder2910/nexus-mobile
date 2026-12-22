@@ -106,7 +106,9 @@ struct KeyDateCard: View {
                     Text(n < 0 ? "\(-n) day\(n == -1 ? "" : "s") late" : n == 0 ? "Today" : n == 1 ? "Tomorrow" : "\(n) days")
                         .font(.nx(size: 22, .bold, display: true))
                         .foregroundStyle(n < 0 ? Theme.late : n <= 3 ? Theme.soon : Kit.ink)
-                    Text(Days.label(k.task.due ?? "")).font(.nx(.caption)).foregroundStyle(Kit.faint)
+                        .lineLimit(1).minimumScaleFactor(0.8)
+                    // Today and Tomorrow say the day themselves (beside the date, an iPhone's card broke the word in two: "Tomorr / ow")
+                    if n != 0 && n != 1 { Text(Days.label(k.task.due ?? "")).font(.nx(.caption)).foregroundStyle(Kit.faint).lineLimit(1) }
                 }
                 Spacer(minLength: 10)
                 HStack(spacing: 3) {
