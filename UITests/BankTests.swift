@@ -779,6 +779,9 @@ final class BankTests: XCTestCase {
         // the list keeps the scroll place it had folded, so question 2 may be built off screen: look back up the list for it
         var back = 0
         while !el("bank-card-clip-2").waitForExistence(timeout: 5) && back < 4 { app.swipeDown(); back += 1 }
+        // or it is further down: the swipes up the page can end at its top, above the questions
+        back = 0
+        while !el("bank-card-clip-2").exists && back < 12 { app.swipeUp(velocity: .slow); back += 1 }
         XCTAssertTrue(el("bank-card-clip-2").exists, "Show all in full didn't bring the questions back (the toggle reads \(el("bank-fold-all").label))")
     }
 
