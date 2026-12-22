@@ -16,10 +16,10 @@ class MoneyPadTests: XCTestCase {
         XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        if sample.offered(timeout: 10) { sample.tap() }
         XCTAssertTrue(app.descendants(matching: .any)["today-list"].firstMatch.waitForExistence(timeout: 20), "Today isn't up after the sample data")
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        if ask.waitForExistence(timeout: 3) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
     }
 
     func shot(_ name: String) {
@@ -35,17 +35,7 @@ class MoneyPadTests: XCTestCase {
 
     /// Go anywhere (the iPhone's row on Subjects, the iPad's button over the sidebar), "money" typed, its row picked.
     func openMoney(_ words: String = "money", row: String = "go-p-money") {
-        if phone {
-            let tab = app.tabBars.buttons["Subjects"].firstMatch
-            if tab.waitForExistence(timeout: 5) { tab.tap() }
-            let row = app.buttons["go-anywhere-row"].firstMatch
-            XCTAssertTrue(row.waitForExistence(timeout: 8), "no Go anywhere row on Subjects")
-            row.tap()
-        } else {
-            let button = app.buttons["go-anywhere"].firstMatch
-            XCTAssertTrue(button.waitForExistence(timeout: 8), "no Go anywhere button over the sidebar")
-            button.tap()
-        }
+        app.openGoAnywhere()
         let field = app.textFields["go-field"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 8), "the box didn't open")
         field.tap()

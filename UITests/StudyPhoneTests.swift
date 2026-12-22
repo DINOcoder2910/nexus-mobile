@@ -87,7 +87,7 @@ final class StudyPhoneTests: XCTestCase {
         app.launchArguments = ["-NexusStudyUploadDemo"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        if sample.offered(timeout: 10) { sample.tap() }
         let more = app.tabBars.buttons["Go"]
         XCTAssertTrue(more.waitForExistence(timeout: 15), "no Go tab")
         more.tap()

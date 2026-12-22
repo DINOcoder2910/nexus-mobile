@@ -173,7 +173,7 @@ extension BoardController {
         toastLabel.alpha = 1
         toastLabel.tag += 1
         let n = toastLabel.tag
-        DispatchQueue.main.asyncAfter(deadline: .now() + hold) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + hold * TestSpeed.toastHold) { [weak self] in
             guard let self, self.toastLabel.tag == n else { return }
             UIView.animate(withDuration: 0.3, delay: 0, options: [.beginFromCurrentState, .allowUserInteraction]) {
                 self.toastLabel.alpha = 0

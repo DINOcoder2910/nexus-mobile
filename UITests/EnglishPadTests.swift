@@ -48,7 +48,7 @@ final class EnglishPadTests: XCTestCase {
         app.launchArguments = ["-NexusEnglishDemo"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        if sample.offered(timeout: 10) { sample.tap() }
         let study = el("sidebar-Study")
         XCTAssertTrue(study.waitForExistence(timeout: 20), "no Study row in the sidebar")
         study.tap()

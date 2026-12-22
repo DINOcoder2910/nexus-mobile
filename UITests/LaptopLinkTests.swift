@@ -70,7 +70,7 @@ class LaptopLinkTests: XCTestCase {
         app.launchArguments = ["-NexusTestLaptop"] + (dark ? ["-NexusTestDark"] : [])
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 15) { sample.tap() }
+        if sample.offered(timeout: 15) { sample.tap() }
         openSettings()
 
         reveal(el("laptop-ring"))
