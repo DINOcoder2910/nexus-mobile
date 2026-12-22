@@ -144,6 +144,12 @@ class BrowserTests: XCTestCase {
         XCTAssertTrue(pin.waitForExistence(timeout: 5), "no Chemguide pin")
         pin.press(forDuration: 1.2)
         let add = app.buttons["Add a note…"].firstMatch
+        // (on a slow Mac the hold can end as a tap, which opens the site: back to the start page and hold again, PR 183 run 2)
+        if !add.waitForExistence(timeout: 5) {
+            if !pin.exists { el("browser-start").tap() }
+            XCTAssertTrue(pin.waitForExistence(timeout: 10), "no way back to the Chemguide pin")
+            pin.press(forDuration: 1.8)
+        }
         XCTAssertTrue(add.waitForExistence(timeout: 5), "no Add a note… on a pin's hold menu")
         add.tap()
         let alert = app.alerts.firstMatch

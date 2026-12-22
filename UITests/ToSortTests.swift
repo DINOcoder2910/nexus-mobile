@@ -28,6 +28,16 @@ class ToSortTests: XCTestCase {
 
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
+    /// the iPhone's Inbox is a tile in Go (it was a tab of its own once)
+    func openInboxFromGo() {
+        let go = app.tabBars.buttons["Go"].firstMatch
+        XCTAssertTrue(go.waitForExistence(timeout: 20), "no Go tab")
+        go.tap()
+        let inbox = el("sidebar-Inbox")
+        XCTAssertTrue(inbox.waitForExistence(timeout: 10), "no Inbox in Go")
+        inbox.tap()
+    }
+
     func testToSort() {
         app.launchArguments = ["-NexusTestDrop", "-NexusTestRadar"]
         app.launch()
@@ -38,9 +48,7 @@ class ToSortTests: XCTestCase {
         if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
 
         if phone {
-            let tab = app.tabBars.buttons["Inbox"]
-            XCTAssertTrue(tab.waitForExistence(timeout: 20), "no Inbox tab")
-            tab.tap()
+            openInboxFromGo()
         } else {
             tapSidebarRow("sidebar-Inbox", in: app)
         }
@@ -89,9 +97,7 @@ class ToSortTests: XCTestCase {
         let ask = springboard.alerts.firstMatch
         if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
         if phone {
-            let tab = app.tabBars.buttons["Inbox"]
-            XCTAssertTrue(tab.waitForExistence(timeout: 20), "no Inbox tab")
-            tab.tap()
+            openInboxFromGo()
         } else {
             tapSidebarRow("sidebar-Inbox", in: app)
         }

@@ -58,9 +58,9 @@ class PdfEditTests: XCTestCase {
 
     /// the notice a change leaves at the top ("Words changed")
     func notice(_ words: String, _ what: String) {
-        let n = el("pdf-edit-notice")
-        XCTAssertTrue(n.waitForExistence(timeout: 20), "\(what) said nothing")
-        XCTAssertTrue(n.label.contains(words), "\(what): \(n.label)")
+        // asked for by its words in one look: it shows for 3.5 s, and on a slow Mac it was gone before its label was read (PR 183 run 2)
+        let said = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'pdf-edit-notice' AND label CONTAINS %@", words)).firstMatch
+        XCTAssertTrue(said.waitForExistence(timeout: 20), "\(what) didn't say \(words)")
     }
 
     /// a Pages tool, from Edit's Pages menu (the iPad) or ⋯ › Pages (the iPhone, whose Edit bar scrolls)

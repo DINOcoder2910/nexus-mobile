@@ -209,7 +209,8 @@ class MailTests: XCTestCase {
             }
             guard seen >= 0, let want = ids.firstIndex(of: id) else { break }
             let origin: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
-            let right: XCUICoordinate = origin.withOffset(CGVector(dx: hi - 10, dy: y))
+            // (the last chip hangs over the screen's edge, and a drag that starts out there moves nothing: PR 183 run 2)
+            let right: XCUICoordinate = origin.withOffset(CGVector(dx: min(hi, app.frame.maxX) - 10, dy: y))
             // (never from the iPhone's left edge: a drag that starts there goes back a page)
             let left: XCUICoordinate = origin.withOffset(CGVector(dx: max(lo + 10, phone ? 60 : 0), dy: y))
             if want > seen { right.press(forDuration: 0.05, thenDragTo: left) } else { left.press(forDuration: 0.05, thenDragTo: right) }
