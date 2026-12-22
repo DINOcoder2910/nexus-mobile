@@ -61,6 +61,8 @@ struct CaptureSheet: View {
     @State private var filedWords = ""
     @State private var fixing = false
     @State private var fixText = ""
+    /// the box opens with the caret in it, which also brings it up from under the keyboard and the box at the sheet's foot
+    @FocusState private var fixFocused: Bool
     struct ProjChip: Identifiable, Equatable { let id: String; let name: String; let last: String }
     private static let projChips = 6
     /// the last written to first, then by name
@@ -238,6 +240,7 @@ struct CaptureSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
+                ScrollViewReader { slide in
                 VStack(alignment: .leading, spacing: 14) {
                     if canIdea && start.recording == nil && (!title.isEmpty || photo != nil) { kindSwitch }
                     if isNote { ideaCard } else {
@@ -245,7 +248,7 @@ struct CaptureSheet: View {
                         fields
                     }
                     if !isNote && (pickingDue || pickingPlan) { picker }
-                    if let f = filedOut, !undone { filedBlock(f) }
+                    if let f = filedOut, !undone { filedBlock(f).id("filed") }
                     if !added.isEmpty || undone {
                         VStack(alignment: .leading, spacing: 6) {
                             if !added.isEmpty { Text("Added").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.muted) }
@@ -260,6 +263,10 @@ struct CaptureSheet: View {
                     }
                 }
                 .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 20)
+                // where it was filed, and its Undo and Not what I meant, come into view above the box and the keyboard
+                .onChange(of: filedOut == nil) { _, none in if !none { withAnimation(.snappy) { slide.scrollTo("filed", anchor: .bottom) } } }
+                .onChange(of: fixFocused) { _, on in if on { withAnimation(.snappy) { slide.scrollTo("filed", anchor: .bottom) } } }
+                }
             }
             .background(Kit.page)
             .safeAreaInset(edge: .bottom, spacing: 0) { inputBar }
@@ -874,7 +881,8 @@ struct CaptureSheet: View {
             } else if fixing {
                 HStack(spacing: 8) {
                     TextField("What should it do instead?", text: $fixText)
-                        .textFieldStyle(.kit).submitLabel(.go).onSubmit { sortAgain() }
+                        .textFieldStyle(.kit).submitLabel(.go).focused($fixFocused).onSubmit { sortAgain() }
+                        .onAppear { fixFocused = true }
                         .accessibilityIdentifier("capture-fix-field")
                     Button("Redo") { sortAgain() }.font(.nx(.callout, .semibold)).disabled(fixText.trimmingCharacters(in: .whitespaces).isEmpty)
                         .accessibilityIdentifier("capture-fix-go")

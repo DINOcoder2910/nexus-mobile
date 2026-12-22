@@ -545,6 +545,13 @@ class MailTests: XCTestCase {
         let githubTab = element("mail-tab-github")
         var swipes = 0
         while !githubTab.isHittable && swipes < 4 { importantTab.swipeLeft(); swipes += 1 }
+        // one swipe can carry it past the list's left edge, half under the sidebar, where a tap at its middle misses: back into sight
+        let left = element("mail-row-t1").frame.minX
+        if githubTab.frame.minX < left {
+            let from = githubTab.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: 30, dy: 0))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: left - githubTab.frame.minX + 40, dy: 0)))
+            sleep(1)
+        }
         githubTab.tap()
         // (a tap on a chip in the scrolling row is lost now and then on the slow Mac simulator: once more if the list didn't change)
         if !element("mail-row-t6").waitForExistence(timeout: 6) { githubTab.tap() }

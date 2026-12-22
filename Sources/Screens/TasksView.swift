@@ -375,6 +375,8 @@ struct TasksView: View {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) { chipRow(c, raw, subjects: hasSubjects) }.padding(.horizontal, 16)
                     }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("tasks-chips")
                     .padding(.horizontal, -16)
                 } else {
                     FlowRow(spacing: 8) { chipRow(c, raw, subjects: hasSubjects) }
