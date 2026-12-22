@@ -237,7 +237,7 @@ struct StudioDesigns: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("Shared designs").font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink)
+                Text("Shared designs").font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
                 Button { linking.toggle(); wrong = nil } label: { Label("Open a link", systemImage: "link") }
                     .buttonStyle(KitButtonStyle(kind: .tone, small: true))
