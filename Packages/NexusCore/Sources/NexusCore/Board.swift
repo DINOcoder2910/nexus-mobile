@@ -363,9 +363,12 @@ public enum BoardFiles {
     static func tileJSON(strokeLines s: [String], items: [BoardItem]) -> String {
         let its = items.sorted { $0.id < $1.id }.map { $0.cleanJSON.text }
         let fields = JSONValue.array(BoardFormat.pointFields.map { .string($0) }).text
-        return "{\"format\":\"\(BoardFormat.tileFormat)\",\"pointFields\":\(fields),\n\"strokes\":["
-            + (s.isEmpty ? "" : "\n" + s.joined(separator: ",\n") + "\n") + "],\n\"items\":["
-            + (its.isEmpty ? "" : "\n" + its.joined(separator: ",\n") + "\n") + "]}\n"
+        // (put together in steps: the Intel Macs' compiler gave up on it as one expression)
+        func lines(_ l: [String]) -> String { l.isEmpty ? "" : "\n" + l.joined(separator: ",\n") + "\n" }
+        var out = "{\"format\":\"\(BoardFormat.tileFormat)\",\"pointFields\":\(fields),\n"
+        out += "\"strokes\":[\(lines(s))],\n"
+        out += "\"items\":[\(lines(its))]}\n"
+        return out
     }
 
     public static func parseTile(_ text: String) throws -> (strokes: [BoardStroke], items: [BoardItem]) {
