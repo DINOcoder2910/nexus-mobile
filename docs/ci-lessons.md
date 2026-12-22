@@ -200,6 +200,7 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 - **Nov 22: ui-check's iPad step hit its 100-minute limit** (PR #51, 1050fea). All 85 iPad tests had run (102 min); the step was cut off while xcodebuild wrapped up, so the job failed with every result in. Fix: step 115, job 195. Grow the limit with the suite.
 
 ## Writing UI tests
+- **Dec 22: pictures he called flawed ("look at the screenshots yourself").** The Calendar's week was grey stripes and Today said "No free time left": BrowserTests leaves a timetable with one class on all day in the simulator's sample folder, and every class after it on that Mac drew it. A test whose picture shows a day or a week passes `-NexusTestSchoolWeek` (a normal school week). And before a picture goes to him, open it at full size: a picture that needs an excuse beside it isn't sent.
 - **Dec 22: PR 168 run 2 (50981987734 on aab816ab), Mac 1: six test faults, none of the app's.**
   - `MailTests` and `MailPhoneTests` testMailImportantFirst (red since Dec 21): `-nexus-mail-tab-2 important` as a launch argument wins over whatever the app writes, so a tapped tab never changed. A test that changes a setting must not pass that setting as an argument.
   - `HomeLookTests` testHomeLight "the linked final isn't said on Home" (called slow Mac on trains 16 and 18): the Dark run went first with `-NexusTestRadar`, and a link the backend makes is said once. Only Light seeds it now. Anything said once needs its seed in one test only.
