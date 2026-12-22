@@ -143,7 +143,9 @@ final class SidebarBackTests: XCTestCase {
         let study = el("subject-study-chemistry-hl")
         XCTAssertTrue(study.waitForExistence(timeout: 10), "no Study among Chemistry HL's parts")
         study.tap()
-        XCTAssertTrue(reachUnits(timeout: 15), "the sidebar's Study didn't show the units")
+        // a busy Mac can drop the tap or take half a minute over the page (train 19): once more if the page isn't there
+        if !el("shelf-learn").waitForExistence(timeout: 20) && study.exists { study.tap() }
+        XCTAssertTrue(reachUnits(timeout: 40), "the sidebar's Study didn't show the units")
         XCTAssertTrue(el("ws-menu").exists, "the sidebar's Study replaced the subject's page instead of showing its Study tab")
         sleep(2)
         shot("nav-subject-study-\(mode)")

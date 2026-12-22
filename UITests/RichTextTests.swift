@@ -65,7 +65,11 @@ final class RichTextTests: XCTestCase {
         XCTAssertTrue(web.waitForExistence(timeout: 15), "the block didn't open in the rich-text editor")
         sleep(2)
         step("block opened (keyboard up on its own?)")
-        web.tap()
+        // the format bar comes with the keyboard: until it is there the block isn't being typed in, and typeText fails the test
+        // (train 19: "neither element nor any descendant has keyboard focus", one tap lost on a busy Mac)
+        let ready = app.buttons["Bold"].firstMatch
+        var taps = 0
+        repeat { web.tap(); taps += 1 } while !ready.waitForExistence(timeout: 6) && taps < 5
         app.typeText("# Why chemistry\n")
         app.typeText("Bonds are **strong** and _fast_ to form: H2O and CO2 .\n")
         app.typeText("A second paragraph, long enough to wrap onto another line when the block is as wide as the board allows it to be.\n")

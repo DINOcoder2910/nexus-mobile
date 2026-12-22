@@ -185,12 +185,12 @@ class MailTests: XCTestCase {
     /// A list chip along the top (they scroll sideways): dragged into view, then tapped. The drag is by screen points across
     /// the chips that are on screen now, toward the wanted one by the chips' order (a chip mid-scroll can be "hittable" with an
     /// empty frame, so no element is swiped).
-    func tapView(_ id: String) {
+    func tapView(_ id: String, among: String = "mail-view-") {
         let chip = element(id)
         XCTAssertTrue(chip.waitForExistence(timeout: 10), "no \(id)")
         var drags = 0
         while !chip.isHittable && drags < 10 {
-            let chips: [XCUIElement] = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'mail-view-'")).allElementsBoundByIndex
+            let chips: [XCUIElement] = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", among)).allElementsBoundByIndex
             var ids: [String] = []
             var lo: CGFloat = .greatestFiniteMagnitude
             var hi: CGFloat = 0
@@ -208,10 +208,18 @@ class MailTests: XCTestCase {
             guard seen >= 0, let want = ids.firstIndex(of: id) else { break }
             let origin: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
             let right: XCUICoordinate = origin.withOffset(CGVector(dx: hi - 10, dy: y))
-            let left: XCUICoordinate = origin.withOffset(CGVector(dx: lo + 10, dy: y))
+            // (never from the iPhone's left edge: a drag that starts there goes back a page)
+            let left: XCUICoordinate = origin.withOffset(CGVector(dx: max(lo + 10, phone ? 60 : 0), dy: y))
             if want > seen { right.press(forDuration: 0.05, thenDragTo: left) } else { left.press(forDuration: 0.05, thenDragTo: right) }
             usleep(400_000)
             drags += 1
+        }
+        // a chip half under the iPad's sidebar counts as hittable, and a tap at its middle misses: back into sight
+        let edge: CGFloat = phone ? 0 : app.collectionViews["Sidebar"].firstMatch.frame.maxX
+        if chip.frame.minX < edge {
+            let from = chip.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: 30, dy: 0))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: edge - chip.frame.minX + 40, dy: 0)))
+            sleep(1)
         }
         chip.tap()
     }
@@ -456,7 +464,7 @@ class MailTests: XCTestCase {
     /// Mail's rules (Dec 21 2026, nexus mailrules.rs): a row's menu makes "always move mail from …", the mail leaves the Inbox under
     /// the label at once, and Undo puts it back
     func testMailRule() {
-        launch()
+        launch(["-NexusTestSlowToast"])
         openMail()
         let row = element("mail-row-t2")
         XCTAssertTrue(row.waitForExistence(timeout: 20), "the newsletter isn't in the Inbox")
@@ -470,15 +478,14 @@ class MailTests: XCTestCase {
         sleep(1)
         shot("mail-rule-ask")
         app.alerts.buttons["Move them"].firstMatch.tap()
-        var waits = 0
-        while row.exists && waits < 20 { usleep(500_000); waits += 1 }
-        XCTAssertFalse(row.exists, "the newsletter is still in the Inbox")
-        XCTAssertTrue(element("mail-row-t3").exists, "the class mail left too")
+        // Undo is up only a few seconds: looked for and pressed before the slower looks at the list (train 19: gone by then)
         let undo = element("mail-rule-undo")
-        XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo")
+        XCTAssertTrue(undo.waitForExistence(timeout: 20), "no Undo")
+        XCTAssertFalse(row.exists, "the newsletter is still in the Inbox")
         shot("mail-rule-moved")
         undo.tap()
         XCTAssertTrue(row.waitForExistence(timeout: 15), "Undo didn't put it back")
+        XCTAssertTrue(element("mail-row-t3").exists, "the class mail left too")
     }
 
     func testFileAsSheet() throws {
@@ -536,9 +543,7 @@ class MailTests: XCTestCase {
         sleep(1)
         shot("mail-6-important")
         let githubTab = element("mail-tab-github")
-        var swipes = 0
-        while !githubTab.isHittable && swipes < 4 { importantTab.swipeLeft(); swipes += 1 }
-        githubTab.tap()
+        tapView("mail-tab-github", among: "mail-tab-")
         // (a tap on a chip in the scrolling row is lost now and then on the slow Mac simulator: once more if the list didn't change)
         if !element("mail-row-t6").waitForExistence(timeout: 6) { githubTab.tap() }
         XCTAssertTrue(element("mail-row-t6").waitForExistence(timeout: 10), "GitHub doesn't list the CI notice")

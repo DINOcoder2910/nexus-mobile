@@ -99,7 +99,10 @@ final class LiveActivityTests: XCTestCase {
                     else { springboard.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.midY)).tap() }
                 }
                 presses += 1
-                sleep(4)
+                // the card changes a while after the press, to the next task with Start where Stop was: a second press too soon
+                // starts that one (train 19: "Q1–5" ran on into the next tests), so wait for this Stop to go first
+                var waited = 0
+                while stop.exists && !allow.exists && waited < 12 { sleep(1); waited += 1 }
                 if presses == 1 { shot("live-ipad-3b-after-first-press") }
             }
             shot("live-ipad-4-stopped")
@@ -108,6 +111,8 @@ final class LiveActivityTests: XCTestCase {
             app.activate()
             let pill = app.buttons["Stop the timer"].firstMatch
             let gone = XCTWaiter().wait(for: [expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: pill)], timeout: 15)
+            // nothing left running for the next test, however this one ends
+            if gone != .completed && pill.exists { pill.tap() }
             XCTAssertEqual(gone, .completed, "Stop on the iPad's Lock Screen didn't stop the timer")
         } else {
             print("UINOTE the card's Stop isn't in the springboard's elements on the iPad simulator")

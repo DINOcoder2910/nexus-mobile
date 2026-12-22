@@ -65,8 +65,12 @@ class PdfToolsTests: XCTestCase {
         sleep(1)
     }
 
+    /// back to All tools, from the sheet's own bar: the first bar is the sidebar's, behind the sheet, and a tap there closes the
+    /// sheet (train 19: "no redact in All tools")
     func back() {
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let page = app.navigationBars.allElementsBoundByIndex.last { $0.exists && $0.frame.width > 0 }
+        page?.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(app.navigationBars["All tools"].waitForExistence(timeout: 6), "Back didn't go to All tools")
         sleep(1)
     }
 
