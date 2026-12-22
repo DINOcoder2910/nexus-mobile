@@ -1,0 +1,33 @@
+import XCTest
+
+extension XCUIElement {
+    /// For the start screen's "Try with sample data": true once it is there to tap, false as soon as the app says its data folder is
+    /// in (Sources/Common/TestSpeed.swift, "nexus-data-in"), because then it won't come. `waitForExistence` waited its whole time out,
+    /// up to 20 s, in every test after a simulator's first (Dec 22 2026: the data stays from test to test).
+    func offered(timeout: TimeInterval) -> Bool {
+        let dataIn = XCUIApplication().descendants(matching: .any)["nexus-data-in"].firstMatch
+        let end = Date().addingTimeInterval(timeout)
+        while Date() < end {
+            if exists { return true }
+            if dataIn.exists { return false }
+            usleep(200_000)
+        }
+        return exists
+    }
+}
+
+extension XCUIApplication {
+    /// A screen by its link (Sources/Shell/ScreenNames.swift), for a test about what is on it and not about the way there; iOS may
+    /// ask "Open in Nexus?" first. False when `sign` isn't on screen within the time.
+    func goStraight(to link: String, until sign: XCUIElement, timeout: TimeInterval = 30) -> Bool {
+        open(URL(string: "nexus://screen/" + link)!)
+        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Open"].firstMatch
+        let end = Date().addingTimeInterval(timeout)
+        while Date() < end {
+            if sign.exists { return true }
+            if ask.exists { ask.tap() }
+            usleep(300_000)
+        }
+        return sign.exists
+    }
+}

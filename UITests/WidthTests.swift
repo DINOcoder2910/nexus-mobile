@@ -35,7 +35,7 @@ class WidthTests: XCTestCase {
         app.launchArguments = ["-NexusTestProject", "-apps.tab", "tracker"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 5) { sample.tap() }
+        if sample.offered(timeout: 5) { sample.tap() }
     }
 
     func testEveryScreenUsesTheWidth() throws {

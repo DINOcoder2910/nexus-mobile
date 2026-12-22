@@ -31,7 +31,7 @@ final class PhoneTourPhoneTests: XCTestCase {
     func start() {
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        if sample.offered(timeout: 10) { sample.tap() }
         _ = app.descendants(matching: .any)["today-list"].waitForExistence(timeout: 20)
         sleep(2)
     }

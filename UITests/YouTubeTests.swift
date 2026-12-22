@@ -22,7 +22,7 @@ class YouTubeTests: XCTestCase {
         app.launchArguments = ["-NexusTestYouTube"] + (dark ? ["-NexusTestDark"] : [])
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 5) { sample.tap() }
+        if sample.offered(timeout: 5) { sample.tap() }
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let ask = springboard.alerts.firstMatch
         if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }

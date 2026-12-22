@@ -32,7 +32,7 @@ class TodayLookTests: XCTestCase {
         app.launchArguments = (dark ? ["-NexusTestDark"] : []) + extra
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 8) { sample.tap() }
+        if sample.offered(timeout: 8) { sample.tap() }
         if phone {
             let tab = app.tabBars.buttons["Today"].firstMatch
             if tab.waitForExistence(timeout: 5) { tab.tap() }

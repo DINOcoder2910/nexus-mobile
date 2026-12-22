@@ -48,9 +48,9 @@ class NewEventsCalendarTests: XCTestCase {
         app = XCUIApplication()
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 20) {
+        if sample.offered(timeout: 20) {
             sample.tap()
-            if sample.waitForExistence(timeout: 3) { sample.tap() }
+            if sample.offered(timeout: 3) { sample.tap() }
         }
         XCTAssertTrue(el("today-list").waitForExistence(timeout: 20), "Today isn't up")
 

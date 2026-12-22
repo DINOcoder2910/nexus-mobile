@@ -18,7 +18,7 @@ class GoAnywherePadTests: XCTestCase {
         app.launchArguments = ["-NexusClaudeDemo"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        if sample.offered(timeout: 10) { sample.tap() }
         XCTAssertTrue(app.descendants(matching: .any)["today-list"].firstMatch.waitForExistence(timeout: 20), "Today isn't up after the sample data")
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
         if ask.waitForExistence(timeout: 3) { ask.buttons.element(boundBy: 0).tap() }
@@ -354,7 +354,7 @@ extension GoAnywherePadTests {
         app.launchArguments = ["-NexusClaudeDemo", "-NexusTestMeaning"]
         app.launch()
         let sampleAgain = app.buttons["Try with sample data"]
-        if sampleAgain.waitForExistence(timeout: 10) { sampleAgain.tap() }
+        if sampleAgain.offered(timeout: 10) { sampleAgain.tap() }
         XCTAssertTrue(app.descendants(matching: .any)["today-list"].firstMatch.waitForExistence(timeout: 20), "Today isn't up after the relaunch")
         open("when should i practise exam questions")
         let byMeaning = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "by meaning")).firstMatch
@@ -372,7 +372,7 @@ extension GoAnywherePadTests {
         app.launchArguments = ["-NexusClaudeDemo", "-NexusTestMeaning"]
         app.launch()
         let sampleAgain = app.buttons["Try with sample data"]
-        if sampleAgain.waitForExistence(timeout: 10) { sampleAgain.tap() }
+        if sampleAgain.offered(timeout: 10) { sampleAgain.tap() }
         XCTAssertTrue(app.descendants(matching: .any)["today-list"].firstMatch.waitForExistence(timeout: 20), "Today isn't up after the relaunch")
         open("pink flask")
         let photo = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Taken in Chemistry HL, 16 Dec 2026, 10:20")).firstMatch

@@ -54,7 +54,7 @@ final class FeaturesTests: XCTestCase {
         let phone = UIDevice.current.userInterfaceIdiom != .pad
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        if sample.offered(timeout: 10) { sample.tap() }
         openGuide()
 
         let link = el("guide-features")

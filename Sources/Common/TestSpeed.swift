@@ -24,3 +24,17 @@ extension View {
         #endif
     }
 }
+
+/// "nexus-data-in", there once the window has read a data folder: a UI test then knows that "Try with sample data" won't come, and
+/// doesn't wait for it (UITests/Support/SampleData.swift). Only in the simulator, a point wide and never touchable.
+struct DataInSign: View {
+    @Environment(NexusStore.self) private var store
+
+    var body: some View {
+        #if targetEnvironment(simulator)
+        if store.snapshot.isDataFolder {
+            Color.clear.frame(width: 1, height: 1).accessibilityElement().accessibilityIdentifier("nexus-data-in").allowsHitTesting(false)
+        }
+        #endif
+    }
+}

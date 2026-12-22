@@ -16,7 +16,7 @@ final class NexusTabsTests: XCTestCase {
         app.launchArguments = ["-NexusTestBrowser", "-NexusTestMail", "-NexusTestSlowToast"] // (SlowToast: the Undo bar stays 12 s, a CI simulator is slower than 5 s to reach it)
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 5) { sample.tap() }
+        if sample.offered(timeout: 5) { sample.tap() }
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let ask = springboard.alerts.firstMatch
         if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }

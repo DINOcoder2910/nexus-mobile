@@ -100,9 +100,9 @@ final class EconPhoneTests: XCTestCase {
         app.launchArguments = ["-NexusTestEcon", "-NexusClaudeDemo"] + (dark ? ["-NexusTestDark"] : [])
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 20) {
+        if sample.offered(timeout: 20) {
             sample.tap()
-            if sample.waitForExistence(timeout: 3) { sample.tap() }
+            if sample.offered(timeout: 3) { sample.tap() }
         }
         XCTAssertTrue(el("today-list").waitForExistence(timeout: 30), "Today didn't open")
         let more = app.tabBars.buttons["Go"]

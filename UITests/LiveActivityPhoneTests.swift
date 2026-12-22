@@ -19,7 +19,7 @@ final class LiveActivityPhoneTests: XCTestCase {
         app.launchArguments = ["-NexusTestTime", "-NexusTestRecordings"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 5) { sample.tap() }
+        if sample.offered(timeout: 5) { sample.tap() }
         let ask = springboard.alerts.firstMatch
         if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
     }
@@ -255,7 +255,7 @@ final class LiveActivityPhoneTests: XCTestCase {
         app.launchArguments = ["-NexusTestTime", "-NexusTestRecordings", "-NexusTestLivePaper"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 5) { sample.tap() }
+        if sample.offered(timeout: 5) { sample.tap() }
         XCTAssertTrue(app.buttons["Stop the timer"].firstMatch.waitForExistence(timeout: 20), "no running timer in the app")
         sleep(3)
         openMoreRow("Settings")

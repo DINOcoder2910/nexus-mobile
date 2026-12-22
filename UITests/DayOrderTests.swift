@@ -18,7 +18,7 @@ class DayOrderTests: XCTestCase {
         app.launchArguments = ["-NexusTestDayOrder"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 5) { sample.tap() }
+        if sample.offered(timeout: 5) { sample.tap() }
     }
 
     func shot(_ base: String) {

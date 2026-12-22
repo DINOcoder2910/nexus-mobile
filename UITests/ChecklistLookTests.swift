@@ -37,7 +37,7 @@ class ChecklistLookTests: XCTestCase {
         // the sample data is up
         let sample = app.buttons["Try with sample data"]
         var taps = 0
-        if sample.waitForExistence(timeout: 20) {
+        if sample.offered(timeout: 20) {
             while sample.exists && taps < 3 { sample.tap(); taps += 1; _ = el("today-sum").waitForExistence(timeout: 8) }
         }
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
