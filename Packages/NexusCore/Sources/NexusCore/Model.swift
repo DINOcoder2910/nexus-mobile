@@ -123,6 +123,8 @@ public struct NexusTask: Identifiable, Hashable {
     /// notes are a board; a text `note` goes onto it the next time the laptop opens the task.
     public var board: String?
     public var added: String?
+    /// The Claude that added it, as it signs (`by: college_essays Claude`, the laptop's claudeasks.rs); nil on his own.
+    public var by: String?
     public var children: [String] = []
     public var parent: String?
     public var depth = 0

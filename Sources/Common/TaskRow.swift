@@ -190,7 +190,7 @@ struct TaskRow: View {
     // MARK: the chips
 
     struct Fact: Identifiable {
-        enum Kind: String { case time, ws, done, plan, est, due, wait, replied, steps, every, tag, timer }
+        enum Kind: String { case time, ws, done, plan, est, due, wait, replied, steps, every, tag, timer, by }
         var kind: Kind
         var text: String
         var icon: String? = nil
@@ -254,6 +254,10 @@ struct TaskRow: View {
         if let pr = p.progress(task) { out.append(Fact(kind: .steps, text: "\(pr.done)/\(pr.total)", icon: "checklist")) }
         if let r = task.every { out.append(Fact(kind: .every, text: r.text.lowercased(), icon: "arrow.clockwise")) }
         for t in task.tags { out.append(Fact(kind: .tag, text: "#" + t, fg: Kit.faint)) }
+        // a task a Claude added says so, and from which project (Dec 22 2026)
+        if let by = task.by {
+            out.append(Fact(kind: .by, text: size == .lane ? "Claude" : ClaudeAsks.addedBy(by), icon: "sparkles", fg: Theme.claude, bg: Theme.claude.opacity(0.12)))
+        }
         return out
     }
 

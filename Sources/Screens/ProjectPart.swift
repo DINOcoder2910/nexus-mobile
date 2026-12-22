@@ -325,7 +325,7 @@ struct ProjectPart: View {
     }
 
     /// The answer into the question's note, then ticked, in one step: the laptop's own projAnswer through the shared core, as
-    /// Home's ProjectQuestionsCard does (a note edit then a tick as two writes could leave it answered but not ticked).
+    /// Home's ClaudeAsksCard does (a note edit then a tick as two writes could leave it answered but not ticked).
     private func answer(_ q: NexusTask) {
         let a = (drafts.text[q.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !a.isEmpty else { return }

@@ -4,7 +4,7 @@ import NexusCore
 /// The homework radar on Home, "To confirm" (the laptop's Home card, nexus `desktop/backend` radar.rs, Dec 5 2026): the dated things
 /// that reached him from Mail, a followed WhatsApp group or Schoology, one row each (the same thing from two places names both).
 /// Nothing is added on its own: Add makes the task (`radarAdd`, with its chip back to the message or the assignment), Dismiss lets
-/// it go (`radarDismiss`). Read by Home's own `.task` (as ProjectQuestionsModel is), so the card shows only while something waits.
+/// it go (`radarDismiss`). Read by Home's own `.task` (a card that loads its own never appears while it is empty), so the card shows only while something waits.
 @MainActor
 @Observable
 final class RadarModel {
