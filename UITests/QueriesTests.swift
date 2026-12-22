@@ -32,11 +32,9 @@ class QueriesTests: XCTestCase {
         app.launchArguments = ["-NexusTestProject", "-NexusTestQueries"] + extra
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 8) { sample.tap() }
-        var again = 0 // a cold simulator can lose the first tap (PR 193)
-        while sample.exists && again < 3 { sleep(3); if sample.exists && sample.isHittable { sample.tap() }; again += 1 }
+        if sample.offered(timeout: 8) { sample.tap() }
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
         // as a notice opens it
         app.open(URL(string: "nexus://project/nexus")!)
         XCTAssertTrue(el("project-standing").waitForExistence(timeout: 30), "nexus://project/nexus didn't open the project's page")

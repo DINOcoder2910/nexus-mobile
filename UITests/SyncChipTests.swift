@@ -16,7 +16,7 @@ class SyncChipChecks: XCTestCase {
         app.launchArguments = state.map { ["-NexusTestSyncChip", $0] } ?? []
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 20) { sample.tap() }
+        if sample.offered(timeout: 20) { sample.tap() }
         if pad {
             XCTAssertTrue(app.staticTexts["Today"].firstMatch.waitForExistence(timeout: 20), "the sidebar isn't up")
         } else {
@@ -86,7 +86,7 @@ class SyncChipChecks: XCTestCase {
             app.launchArguments = ["-NexusTestSyncChip", "syncing"] + (dark ? ["-NexusTestDark"] : [])
             app.launch()
             let sample = app.buttons["Try with sample data"]
-            if sample.waitForExistence(timeout: 20) { sample.tap() }
+            if sample.offered(timeout: 20) { sample.tap() }
             if !pad {
                 // train 12: the iPhone's More tab is Go now; its status block carries the sync chip
                 let go = app.tabBars.buttons["Go"]
@@ -139,7 +139,7 @@ class SyncChipChecks: XCTestCase {
             app.launchArguments = ["-NexusTestSyncChip", "toobig"] + (dark ? ["-NexusTestDark"] : [])
             app.launch()
             let sample = app.buttons["Try with sample data"]
-            if sample.waitForExistence(timeout: 20) { sample.tap() }
+            if sample.offered(timeout: 20) { sample.tap() }
             if !pad {
                 let more = app.tabBars.buttons["Go"]
                 XCTAssertTrue(more.waitForExistence(timeout: 20), "no Go tab")
@@ -168,7 +168,7 @@ class SyncChipChecks: XCTestCase {
             app.launchArguments = ["-NexusTestSyncChip", "fixed"] + (dark ? ["-NexusTestDark"] : [])
             app.launch()
             let sample = app.buttons["Try with sample data"]
-            if sample.waitForExistence(timeout: 20) { sample.tap() }
+            if sample.offered(timeout: 20) { sample.tap() }
             if !pad {
                 let go = app.tabBars.buttons["Go"]
                 XCTAssertTrue(go.waitForExistence(timeout: 20), "no Go tab")

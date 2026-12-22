@@ -122,11 +122,9 @@ class ProjectPageTests: XCTestCase {
         app.launchArguments = ["-NexusTestProject"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 8) { sample.tap() }
-        var again = 0 // a cold simulator can lose the first tap (PR 193)
-        while sample.exists && again < 3 { sleep(3); if sample.exists && sample.isHittable { sample.tap() }; again += 1 }
+        if sample.offered(timeout: 8) { sample.tap() }
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
 
         // the Nexus project's page: the iPad's sidebar row, the iPhone's Subjects tab
         if phone {
@@ -302,11 +300,9 @@ class ProjectPageTests: XCTestCase {
         for attempt in 1...2 {
             app.launch()
             let sample = app.buttons["Try with sample data"]
-            if sample.waitForExistence(timeout: 8) { sample.tap() }
-            var again = 0 // a cold simulator can lose the first tap (PR 193)
-            while sample.exists && again < 3 { sleep(3); if sample.exists && sample.isHittable { sample.tap() }; again += 1 }
+            if sample.offered(timeout: 8) { sample.tap() }
             let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-            if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+            ask.answerIfAsked()
             let stop = app.buttons["Stop the timer"].firstMatch
             XCTAssertTrue(stop.waitForExistence(timeout: 25), "no running timer on the project's task")
             stop.tap()
