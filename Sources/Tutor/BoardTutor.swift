@@ -311,8 +311,8 @@ final class BoardTutor {
         // (the recipes it can use in one step and the models a live card can show: the board's subject's, as the laptop tells a turn)
         readRecipes()
         let models = canned != nil || TutorDemo.active ? [] : await LiveModels.lines(root: board.root)
-        let live = RustCore.liveModels(models, subject: recipeSubject)
-        let shown: String = live.isEmpty ? "" : "\n\n" + live
+        let listed = RustCore.liveModels(models, subject: recipeSubject)
+        let shown: String = listed.isEmpty ? "" : "\n\n" + listed
         let text = TutorPrompt.iPadTurn(words: words, board: drawer.summary(), view: image == nil ? nil : viewBox, handwriting: handwriting, typed: typed, asking: asking)
             + "\n\n" + RustCore.recipeListing(subject: recipeSubject) + shown
 
