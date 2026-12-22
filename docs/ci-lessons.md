@@ -6,6 +6,7 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 
 ## Before you push (the rules the lessons below gave)
 
+- A new screen or sheet under `Sources/` changes the View map: run `node tools/viewmap/gen.mjs` and commit Resources/Tools/guide/viewmap.json, then `node tools/flowmap/check.mjs` (PR 193, Dec 22: "viewmap.json is not what the code says now").
 - Inside a `.sheet` the iPad's horizontal size class is compact: never lay a sheet out by `horizontalSizeClass` to tell the iPad from the iPhone; use `Device.isPhone` (BankAllFilters, Dec 14).
 - Buttons inside a sheet are pressed straight (wait, then tap), never through a class's list-scrolling `tap` helper: its swipes pull the sheet down (BankTests / BankPhoneTests All filters, Dec 14).
 - A `.accessibilityIdentifier` on a `Section` (or any container without `.accessibilityElement(children: .contain)`) replaces the ids of the rows inside it: never put one on a Section a test looks inside (Brain find, train 18 run 2). A write made with `SharedBackend.shared.call` directly is followed by `store.reload()` before `didWrite` (TaskEventRow, train 18 run 2). A word a test types as a "day" ("today") is checked against the pattern in `GoAnywhere.day`, not assumed.
