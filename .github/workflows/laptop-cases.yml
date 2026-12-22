@@ -66,7 +66,9 @@ jobs:
         run: |
           (npm ci --ignore-scripts --no-audit --no-fund --loglevel=error > /dev/null 2>&1) &
           a=$!
-          (cd desktop && npm ci --no-audit --no-fund --loglevel=error > /dev/null 2>&1 && node node_modules/playwright/cli.js install --with-deps chromium > /dev/null 2>&1) &
+          # (the browser's system packages come from Ubuntu's servers, which hung one machine of 14 for 6 minutes on Dec 22: past 60 s it
+          # goes on with those the machine already has)
+          (cd desktop && npm ci --no-audit --no-fund --loglevel=error > /dev/null 2>&1 && { timeout -k 5 60 node node_modules/playwright/cli.js install --with-deps chromium > /dev/null 2>&1 || node node_modules/playwright/cli.js install chromium > /dev/null 2>&1; }) &
           b=$!
           wait $a && wait $b
       - name: Tests
