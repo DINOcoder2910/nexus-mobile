@@ -1181,6 +1181,10 @@
       "label": "Mail Composer"
      },
      {
+      "to": "page/MailPersonSheet",
+      "label": "Mail Person"
+     },
+     {
       "to": "page/FileAsSheetView",
       "label": "File As Sheet"
      }
@@ -3640,6 +3644,7 @@
      }
     ],
     "from": [
+     "page/MailPersonSheet",
      "screen/ideas"
     ],
     "files": [
@@ -4069,6 +4074,10 @@
      {
       "to": "page/FileAsSheetView",
       "label": "File As Sheet"
+     },
+     {
+      "to": "page/MailPersonSheet",
+      "label": "Mail Person"
      }
     ],
     "from": [
@@ -4089,11 +4098,47 @@
     ],
     "presses": 2,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/MailPersonSheet",
+      "label": "Mail Person"
+     }
+    ],
     "from": [
      "screen/mail"
     ],
     "files": [
      "Sources/Mail/MailView.swift"
+    ]
+   },
+   {
+    "id": "page/MailPersonSheet",
+    "label": "Mail Person (over Mail)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Mail",
+     "Mail Person"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/BrainTopicPage",
+      "label": "Brain Topic"
+     },
+     {
+      "to": "page/MailPeek",
+      "label": "Mail Peek"
+     }
+    ],
+    "from": [
+     "page/MailComposer",
+     "page/MailReader",
+     "screen/mail"
+    ],
+    "files": [
+     "Sources/Mail/MailPeople.swift"
     ]
    },
    {
@@ -5080,6 +5125,25 @@
     ],
     "files": [
      "Sources/Claude/TokenUseView.swift"
+    ]
+   },
+   {
+    "id": "page/MailPeek",
+    "label": "Mail Person (over Mail) › Mail Peek",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Mail",
+     "Mail Person",
+     "Mail Peek"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/MailPersonSheet"
+    ],
+    "files": [
+     "Sources/Mail/MailPeople.swift"
     ]
    },
    {
@@ -6326,6 +6390,10 @@
      {
       "to": "page/MailComposer",
       "label": "Mail Composer"
+     },
+     {
+      "to": "page/MailPersonSheet",
+      "label": "Mail Person"
      },
      {
       "to": "page/FileAsSheetView",
@@ -8802,6 +8870,7 @@
      }
     ],
     "from": [
+     "page/MailPersonSheet",
      "screen/ideas"
     ],
     "files": [
@@ -9252,6 +9321,10 @@
      {
       "to": "page/FileAsSheetView",
       "label": "File As Sheet"
+     },
+     {
+      "to": "page/MailPersonSheet",
+      "label": "Mail Person"
      }
     ],
     "from": [
@@ -9273,11 +9346,48 @@
     ],
     "presses": 3,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/MailPersonSheet",
+      "label": "Mail Person"
+     }
+    ],
     "from": [
      "screen/mail"
     ],
     "files": [
      "Sources/Mail/MailView.swift"
+    ]
+   },
+   {
+    "id": "page/MailPersonSheet",
+    "label": "Mail Person (over Mail)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Mail",
+     "Mail Person"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/BrainTopicPage",
+      "label": "Brain Topic"
+     },
+     {
+      "to": "page/MailPeek",
+      "label": "Mail Peek"
+     }
+    ],
+    "from": [
+     "page/MailComposer",
+     "page/MailReader",
+     "screen/mail"
+    ],
+    "files": [
+     "Sources/Mail/MailPeople.swift"
     ]
    },
    {
@@ -10282,6 +10392,26 @@
     ],
     "files": [
      "Sources/Claude/TokenUseView.swift"
+    ]
+   },
+   {
+    "id": "page/MailPeek",
+    "label": "Mail Person (over Mail) › Mail Peek",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Mail",
+     "Mail Person",
+     "Mail Peek"
+    ],
+    "presses": 4,
+    "viaLink": true,
+    "from": [
+     "page/MailPersonSheet"
+    ],
+    "files": [
+     "Sources/Mail/MailPeople.swift"
     ]
    },
    {
