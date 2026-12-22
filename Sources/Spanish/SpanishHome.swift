@@ -164,8 +164,10 @@ struct SpanishHomeContent: View {
                 .mainButton()
                 .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 .accessibilityIdentifier("spanish-check")
-            ClaudeModeChip(small: true).padding(.bottom, 6)
+            if !Device.isPhone { ClaudeModeChip(small: true).padding(.bottom, 6) }
         }
+        // under the box on the iPhone: beside it the box showed "Write in Spani…"
+        if Device.isPhone { ClaudeModeChip(small: true) }
         if let run = lib.current[workstreamId] {
             SpanishResultView(run: run).padding(.top, 4)
         } else {

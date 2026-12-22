@@ -15,7 +15,7 @@ struct StudyHome: View {
                 Section {
                     StartStudyingRow(workstreamId: nil)
                 } header: {
-                    HStack { Spacer(); StudyBlockLengthMenu() }
+                    HStack { SectionTitle(title: "Study now"); Spacer(); StudyBlockLengthMenu() }
                 }
             }
             if studies.isEmpty {

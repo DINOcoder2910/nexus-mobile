@@ -136,12 +136,19 @@ struct WorkstreamView: View {
                 // a title had a third of the row and "File in Chemistry HL" was cut
                 let files = workstreamId == nil && r.level == 0
                 if files && Device.isPhone {
+                    // (with no subject to offer, Move to… stands beside the words: alone under them it left an empty line)
+                    let offers = InboxFiling.guess(r.task, store: store) != nil
                     VStack(alignment: .leading, spacing: 4) {
-                        TaskTreeRow(row: r, folded: $folded)
+                        HStack(alignment: .top, spacing: 6) {
+                            TaskTreeRow(row: r, folded: $folded)
+                            if !offers { InboxFileControls(task: r.task) }
+                        }
                         HStack(spacing: 6) {
                             InboxFrom(task: r.task)
-                            Spacer(minLength: 0)
-                            InboxFileControls(task: r.task)
+                            if offers {
+                                Spacer(minLength: 0)
+                                InboxFileControls(task: r.task)
+                            }
                         }
                         .padding(.leading, 36)
                     }
