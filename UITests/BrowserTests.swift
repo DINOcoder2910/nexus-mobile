@@ -439,10 +439,15 @@ class BrowserTests: XCTestCase {
             if byId.waitForExistence(timeout: 5) { return byId }
             return self.app.buttons.matching(NSPredicate(format: "label == 'Chemistry HL'")).element(boundBy: max(0, self.app.buttons.matching(NSPredicate(format: "label == 'Chemistry HL'")).count - 1))
         }
+        // (a tap on an open menu's item is lost now and then on the iPhone simulator, and the menu stays: tap it again, PR 183 run 3)
+        let pick = { (item: XCUIElement) in
+            item.tap()
+            if !item.waitForNonExistence(timeout: 3) { item.tap() }
+        }
         let chem = into()
         XCTAssertTrue(chem.waitForExistence(timeout: 5), "Copy to flashcards doesn't list the subjects")
         shot("browser-quizlet-menu")
-        chem.tap()
+        pick(chem)
         let said = { (words: String) -> XCUIElement in self.app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch }
         XCTAssertTrue(said("Copied 4 terms to Chemistry HL › Acids and bases").waitForExistence(timeout: 15), "the bar didn't say the set's four terms went in")
         shot("browser-quizlet-copied")
@@ -451,10 +456,10 @@ class BrowserTests: XCTestCase {
         XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo beside the copy")
         undo.tap()
         XCTAssertTrue(said("Took the copied cards out again").waitForExistence(timeout: 10), "Undo didn't say the cards came out")
-        into().tap()
+        pick(into())
         XCTAssertTrue(said("Copied 4 terms to Chemistry HL").waitForExistence(timeout: 15), "after Undo the set didn't go in again")
         // the same set again: every term is there already
-        into().tap()
+        pick(into())
         XCTAssertTrue(said("already has every term of this set").waitForExistence(timeout: 15), "a second copy didn't say the deck has every term")
         shot("browser-quizlet-again")
     }
