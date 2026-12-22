@@ -26,6 +26,8 @@ struct TimeGridView: View {
     /// The iPhone's Week: seven columns of about 50 points each.
     private var narrow: Bool { sizeClass == .compact && days.count >= 5 }
     private var gutter: CGFloat { narrow ? 30 : 48 }
+    /// Room at the right, so the last day's blocks don't run into the screen's edge.
+    private var margin: CGFloat { narrow ? 4 : 12 }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -42,11 +44,13 @@ struct TimeGridView: View {
                         }
                     }
                     .frame(height: hourHeight * 24)
+                    .padding(.trailing, margin)
                     .padding(.vertical, 10)
                 }
                 .onAppear {
                     let h = Calendar.current.component(.hour, from: Date())
-                    proxy.scrollTo("h\(max(0, h - 1))", anchor: .top)
+                    // a little under the top: right at it, the hour's own label is cut in half
+                    proxy.scrollTo("h\(max(0, h - 1))", anchor: UnitPoint(x: 0.5, y: 0.03))
                 }
             }
         }
@@ -79,6 +83,7 @@ struct TimeGridView: View {
                 .frame(maxWidth: .infinity, alignment: .topLeading)
             }
         }
+        .padding(.trailing, margin)
     }
 
     /// A day's name: its number and weekday as in the Planner's heads; a seventh of a phone has the weekday's letter over the date.
@@ -107,7 +112,7 @@ struct TimeGridView: View {
             if days.count == 1 {
                 if !d.past { DayLoad(day: d, size: 13).frame(maxWidth: 260, alignment: .leading).accessibilityIdentifier("cal-day-load") }
             } else {
-                let each: CGFloat = (width - gutter) / CGFloat(max(1, days.count))
+                let each: CGFloat = (width - gutter - margin) / CGFloat(max(1, days.count))
                 DayLoad(day: d, words: narrow || (width > 0 && each < 96) ? .short : .full, size: narrow ? 10 : 11.5)
                     .opacity(d.past ? 0 : 1)
                     .accessibilityHidden(d.past)
@@ -119,9 +124,9 @@ struct TimeGridView: View {
     private func pill(_ th: CalThing) -> some View {
         HStack(spacing: 3) {
             if !narrow, case .deadline = th.kind { Image(systemName: "flag.fill").imageScale(.small) }
-            Text(th.title).lineLimit(1)
+            Text(th.title).lineLimit(narrow ? 2 : 1)
         }
-        .font(narrow ? .system(size: 9, weight: .medium) : .caption2.weight(.medium))
+        .font(narrow ? .system(size: 9.5, weight: .medium).width(.condensed) : .caption2.weight(.medium))
         .padding(.horizontal, narrow ? 2 : 5)
         .padding(.vertical, 2)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -168,10 +173,15 @@ struct TimeGridView: View {
             if targetDay == day { Theme.accent.opacity(0.06) }
             GeometryReader { g in
                 ZStack(alignment: .topLeading) {
+                    // the line under the blocks, its dot over them: a block that is on now draws its own piece of the line, behind its words
+                    if day == today { atNow { m in nowRule.offset(y: CGFloat(m) * (hh / 60) - 0.75) } }
                     ForEach(placed) { pl in
                         if let th = byId[pl.id] { placedBlock(th, pl, columnWidth: g.size.width) }
                     }
-                    if day == today { nowLine(width: g.size.width).zIndex(1000) }
+                    if day == today {
+                        atNow { m in Circle().fill(Theme.late).frame(width: 8, height: 8).offset(x: -4, y: CGFloat(m) * (hh / 60) - 4) }
+                            .zIndex(1000)
+                    }
                 }
             }
         }
@@ -198,7 +208,7 @@ struct TimeGridView: View {
         let x: CGFloat = inset + CGFloat(pl.column) * each + 1
         let y: CGFloat = CGFloat(pl.start) * perMinute
         let over: Bool = pl.level > 0
-        return block(th, tall: pl.end - pl.start >= 45, slim: narrow || w < 72, words: bare)
+        return block(th, tall: pl.end - pl.start >= 45, slim: narrow || w < 72, width: w, room: bare)
             .frame(width: w, height: height)
             // an edge of the page's own tone keeps it apart from what it lies over
             .background { if over { RoundedRectangle(cornerRadius: 6.5).fill(Kit.page).padding(-1.5) } }
@@ -212,18 +222,15 @@ struct TimeGridView: View {
         return max(0, min(23 * 60 + 45, m / 15 * 15))
     }
 
-    /// `slim`: a narrow block's smaller words, no ring and no time. `room`: the height its words have before another block covers it.
-    @ViewBuilder
-    private func block(_ th: CalThing, tall: Bool, slim: Bool, words room: CGFloat) -> some View {
-        let isTask = th.task != nil
-        let slide: CGFloat = CGFloat(th.end - th.start) * (hourHeight / 60) - 40
-        let line: CGFloat = slim ? 12.5 : 15.5
-        let lines: Int = tall ? min(slim ? 4 : 3, max(1, Int((room - 6) / line))) : 1
-        let name = HStack(alignment: .firstTextBaseline, spacing: 3) {
+    /// The name with its ring and due flag. `slim`: a narrow block's smaller words, with no ring.
+    private func name(_ th: CalThing, slim: Bool, lines: Int, width: CGFloat) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 3) {
             // a task's ring ticks it (for the day it is drawn on), as on the laptop
-            if let t = th.task, !slim { TickRing(task: t, day: th.day, size: 13) }
+            if let t = th.task, !slim {
+                TickRing(task: t, day: th.day, size: 13).alignmentGuide(.firstTextBaseline) { d in d[.bottom] - 2 }
+            }
             Text(th.title)
-                .font(slim ? .system(size: 10, weight: .semibold) : .caption.weight(.semibold))
+                .font(slim ? narrowFont(th.title, width: width - 6) : .caption.weight(.semibold))
                 .lineLimit(lines)
             // due the day it is planned: the all-day strip leaves its deadline out, so the block carries the flag
             if case .task(let t) = th.kind, let d = th.day, t.due == d {
@@ -232,30 +239,42 @@ struct TimeGridView: View {
                     .accessibilityIdentifier("cal-due-here")
             }
         }
-        let base = Group {
-            if tall && !slim {
-                // the time under the name, where both fit above what lies over the block
-                ViewThatFits(in: .vertical) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        name
-                        Text(th.timeText).font(.nx(.caption2)).foregroundStyle(.secondary).lineLimit(1)
-                    }
-                    name
+    }
+
+    /// The name, and the time under it where both fit above what lies over the block.
+    @ViewBuilder
+    private func words(_ th: CalThing, tall: Bool, slim: Bool, lines: Int, width: CGFloat) -> some View {
+        if tall && !slim {
+            ViewThatFits(in: .vertical) {
+                VStack(alignment: .leading, spacing: 1) {
+                    name(th, slim: slim, lines: lines, width: width)
+                    Text(th.timeText).font(.nx(.caption2)).foregroundStyle(.secondary).lineLimit(1)
                 }
-                .frame(maxHeight: max(15, room - 6), alignment: .topLeading)
-            } else {
-                name
+                name(th, slim: slim, lines: lines, width: width)
             }
+        } else {
+            name(th, slim: slim, lines: lines, width: width)
         }
+    }
+
+    /// `room`: the height its words have before another block covers it.
+    @ViewBuilder
+    private func block(_ th: CalThing, tall: Bool, slim: Bool, width: CGFloat, room: CGFloat) -> some View {
+        let isTask = th.task != nil
+        let slide: CGFloat = CGFloat(th.end - th.start) * (hourHeight / 60) - 40
+        let line: CGFloat = slim ? 13 : 15.5
+        let lines: Int = tall ? min(slim ? 4 : 3, max(1, Int((room - 6) / line))) : 1
+        let base = words(th, tall: tall, slim: slim, lines: lines, width: width)
         .padding(.leading, slim ? 5 : 8)
         .padding(.trailing, slim ? 1 : 3)
         .padding(.vertical, 3)
+        // the block's own fill again behind its words: the line of the time now stops at them instead of striking them out
+        .background { fill(th).padding(.leading, 5) }
+        .frame(maxHeight: max(18, room), alignment: .topLeading)
         // something long that began above the screen keeps its name in sight: without this it was a grey band with no words
         .visualEffect { words, g in words.offset(y: max(0, min(-g.frame(in: .scrollView(axis: .vertical)).minY, slide))) }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        // on the page's own tone: a block over another hides what is under it, and the hour lines stay out of the words
-        .background(th.color.opacity(isTask ? 0.08 : 0.14))
-        .background(Kit.page)
+        .background(alignment: .topLeading) { back(th) }
         .overlay(alignment: .leading) { Capsule().fill(th.color).frame(width: 2.5).padding(.vertical, 3).padding(.leading, 2) }
         .overlay {
             if isTask {
@@ -274,17 +293,44 @@ struct TimeGridView: View {
         }
     }
 
-    private func nowLine(width: CGFloat) -> some View {
+    /// A block's fill over the page: the page's colour under it keeps the hour lines from running through its words.
+    private func fill(_ th: CalThing) -> some View {
+        th.color.opacity(th.task != nil ? 0.08 : 0.14).background(Kit.page)
+    }
+
+    /// The block behind its words: the fill, and the line of the time now when the block is on.
+    private func back(_ th: CalThing) -> some View {
+        ZStack(alignment: .topLeading) {
+            fill(th)
+            if th.day == today {
+                atNow { m in
+                    if m >= th.start && m < th.end { nowRule.offset(y: CGFloat(m - th.start) * (hourHeight / 60) - 0.75) }
+                }
+            }
+        }
+    }
+
+    private var nowRule: some View { Rectangle().fill(Theme.late).frame(height: 1.5) }
+
+    /// Something placed by the time now, in minutes from midnight, moved on each minute.
+    private func atNow<V: View>(@ViewBuilder _ content: @escaping (Int) -> V) -> some View {
         TimelineView(.everyMinute) { ctx in
             let c = Calendar.current
-            let m = c.component(.hour, from: ctx.date) * 60 + c.component(.minute, from: ctx.date)
-            ZStack(alignment: .leading) {
-                Rectangle().fill(Theme.late).frame(width: width, height: 1.5)
-                Circle().fill(Theme.late).frame(width: 8, height: 8).offset(x: -4)
-            }
-            .offset(y: CGFloat(m) * (hourHeight / 60) - 0.75)
-            .allowsHitTesting(false)
+            content(c.component(.hour, from: ctx.date) * 60 + c.component(.minute, from: ctx.date))
         }
+        .allowsHitTesting(false)
+    }
+
+    /// The iPhone's Week: the largest size at which the name's longest word fits its column. A word that doesn't fit is broken in
+    /// the middle ("Economi / cs").
+    private func narrowFont(_ title: String, width: CGFloat) -> Font {
+        let words = title.split(separator: " ").map(String.init)
+        let sizes: [CGFloat] = [11, 10.5, 10, 9.5, 9, 8.5]
+        let fits = sizes.first { size in
+            let font = UIFont.systemFont(ofSize: size, weight: .semibold, width: .condensed)
+            return words.allSatisfy { ($0 as NSString).size(withAttributes: [.font: font]).width <= width }
+        }
+        return .system(size: fits ?? 8.5, weight: .semibold).width(.condensed)
     }
 }
 
