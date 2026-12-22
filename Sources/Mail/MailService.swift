@@ -143,6 +143,10 @@ final class MailFake {
             Thread(id: "t6", subject: "[DINOcoder2910/nexus-mobile] Run failed: UI check", labels: ["INBOX"], msgs: [
                 Msg(id: "m6", from: "DINOcoder2910", addr: "notifications@github.com", mine: false, to: "me@example.com", cc: "",
                     text: "UI check (simulator) failed on claude/project-thread.", at: now - 2 * 24 * 60 * min, draft: false, att: false)]),
+            // a renewal: the Subscriptions tab, never Important (Dec 22 2026)
+            Thread(id: "t7", subject: "Your subscription is renewing", labels: ["INBOX"], msgs: [
+                Msg(id: "m7", from: "Apple", addr: "no_reply@email.apple.com", mine: false, to: "me@example.com", cc: "",
+                    text: "Apple Music Individual (1 month) renews on 27 December 2026.", at: now - 3 * 24 * 60 * min, draft: false, att: false)]),
         ]
         // what Claude read (the laptop's suggest/pending/mail-<id>.json): the class mail and the meeting; the newsletter on Suggest
         let task: Fields = [("id", .string("s1")), ("what", .string("task")), ("title", .string("Do the redox practice set")),
@@ -228,6 +232,7 @@ final class MailFake {
     private func bucket(_ addr: String) -> String {
         let a = addr.lowercased()
         if a.hasSuffix("github.com") { return "github" }
+        if a.hasSuffix("email.apple.com") { return "subscriptions" }
         if a.hasPrefix("news@") { return "newsletters" }
         if a.contains("no-reply") || a.contains("noreply") { return "updates" }
         return "people"
