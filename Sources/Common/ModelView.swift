@@ -17,7 +17,7 @@ struct ModelView: UIViewRepresentable {
     /// only these solid, the rest a ghost (a build step's parts)
     var focus: Set<String>?
     /// how solid a ghost is, 0 to 1
-    var faint: Double = 0.08
+    var faint: Double = 0.2
     /// a colour per part instead of its own (what is ready, what is missing)
     var tints: [String: UIColor] = [:]
     var joints: [ModelJoint] = []
@@ -159,7 +159,7 @@ struct ModelView: UIViewRepresentable {
             }
         }
 
-        func paint(selected: Set<String>, hidden: Set<String>, focus: Set<String>?, tints: [String: UIColor], faint: Double = 0.08) {
+        func paint(selected: Set<String>, hidden: Set<String>, focus: Set<String>?, tints: [String: UIColor], faint: Double) {
             guard let model else { return }
             for p in model.parts {
                 guard let n = nodes[p.name], let mat = n.geometry?.firstMaterial else { continue }

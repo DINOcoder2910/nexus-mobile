@@ -38,6 +38,17 @@ class WorkshopTests: XCTestCase {
         e.tap()
     }
 
+    /// a control in the strip under the model: on the iPhone the strip is wider than the screen, so it is dragged along until the control is on it
+    func bringIn(_ id: String) {
+        let e = el(id)
+        guard e.waitForExistence(timeout: 12) else { return }
+        for _ in 0..<4 where e.frame.maxX > app.frame.maxX - 8 {
+            let from = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.width * 0.95, dy: e.frame.midY))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: -app.frame.width * 0.6, dy: 0)))
+            usleep(600_000)
+        }
+    }
+
     /// Go anywhere, as PrinterTests does: the iPhone's Find on Go, the iPad's button over the sidebar
     func openWorkshop() {
         if phone {
@@ -149,6 +160,7 @@ class WorkshopTests: XCTestCase {
         XCTAssertTrue(card().waitForExistence(timeout: 10), "the build's card")
         card().tap()
         XCTAssertTrue(el("model-stage").waitForExistence(timeout: 30), "the 3D model")
+        bringIn("build-move")
         press("build-move", "Move it")
         let handle = app.sliders["build-joint-Handle"].firstMatch
         XCTAssertTrue(handle.waitForExistence(timeout: 5), "the crank's slider: its joints file wasn't read")

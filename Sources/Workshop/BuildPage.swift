@@ -93,28 +93,36 @@ struct BuildPage: View {
     private func page(_ b: Workshop.Build) -> some View {
         GeometryReader { g in
             if g.size.width >= 700 {
+                let list = min(420, g.size.width * 0.42)
+                // the card lies over the model only where the model still shows beside it
+                let over = g.size.width - list >= 720
                 HStack(spacing: 0) {
                     stage(b)
                         .overlay(alignment: .topLeading) {
-                            if hasPick(b) {
+                            if over, hasPick(b) {
                                 partCard(b).frame(width: 300).padding(4).background(Kit.page, in: RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous))
                                     .shadow(color: .black.opacity(0.12), radius: 12, y: 3).padding(14)
                             }
                         }
                     Kit.line.frame(width: 1)
-                    side(b).frame(width: min(420, g.size.width * 0.42))
+                    sideOrCard(b, card: !over).frame(width: list)
                 }
             } else {
                 VStack(spacing: 0) {
                     stage(b).frame(height: max(220, g.size.height * 0.4))
                     Kit.line.frame(height: 1)
-                    // the picked part takes the list's place until it is closed; the list waits under it where it was
-                    ZStack(alignment: .top) {
-                        side(b).opacity(hasPick(b) ? 0 : 1).accessibilityHidden(hasPick(b))
-                        if hasPick(b) { ScrollView { partCard(b).padding(8) }.background(Kit.page) }
-                    }
+                    sideOrCard(b, card: true)
                 }
             }
+        }
+    }
+
+    /// the lists; with `card` the picked part takes their place until it is closed, and they wait under it where they were
+    private func sideOrCard(_ b: Workshop.Build, card: Bool) -> some View {
+        let away = card && hasPick(b)
+        return ZStack(alignment: .top) {
+            side(b).opacity(away ? 0 : 1).accessibilityHidden(away)
+            if away { ScrollView { partCard(b).padding(8) }.background(Kit.page) }
         }
     }
 

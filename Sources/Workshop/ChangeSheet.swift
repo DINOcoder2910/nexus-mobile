@@ -145,8 +145,8 @@ struct ChangeSheet: View {
                 ForEach(c.facts(measuredBefore: measured.before, measuredAfter: measured.after)) { f in
                     fact(f.name) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(f.was).foregroundStyle(Kit.muted)
-                            Text(f.now).foregroundStyle(Kit.ink)
+                            Text("Before: \(f.was)").foregroundStyle(Kit.muted)
+                            Text("After: \(f.now)").foregroundStyle(Kit.ink)
                         }
                     }
                 }
