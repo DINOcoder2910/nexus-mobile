@@ -23,7 +23,7 @@ final class HomeLookTests: XCTestCase {
     func run(dark: Bool) {
         let mode = dark ? "dark" : "light"
         app = XCUIApplication()
-        app.launchArguments = ["-NexusTestNestedNotebooks", "-NexusTestProject"]
+        app.launchArguments = ["-NexusTestSchoolWeek", "-NexusTestNestedNotebooks", "-NexusTestProject"]
             // (Light only: a link the backend makes is said once, so the Dark run first would take it from this one)
             + (dark ? ["-NexusTestDark"] : ["-NexusTestRadar"])
         app.launch()

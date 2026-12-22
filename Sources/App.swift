@@ -399,7 +399,14 @@ struct RootView: View {
         // and its English demo (an English workstream with quotes, feedback and a marked essay)
         .task(id: store.snapshot.loadedAt) { EnglishDemo.prepare(store) }
         // the school timetable (the data folder's timetable.json, every device's): its periods show with the calendars' events
-        .task(id: store.snapshot.loadedAt) { AppServices.calendar.timetable = Timetable.parse(DataFolder.text(store.folder, Timetable.file)) }
+        .task(id: store.snapshot.loadedAt) {
+            let t = Timetable.parse(DataFolder.text(store.folder, Timetable.file))
+            let subjects = store.snapshot.workstreams.values.filter { $0.folder.hasPrefix("classes/") }.map { (id: $0.id, name: $0.name) }
+            var colors: [String: Color] = [:]
+            for s in t?.slots ?? [] { if let id = WebLists.subjectOf(s.title, subjects) { colors[s.title] = store.color(workstream: id) } }
+            AppServices.calendar.periodColors = colors
+            AppServices.calendar.timetable = t
+        }
         .task {
             AppServices.start()
             if router.front == nil { router.front = windowId }
