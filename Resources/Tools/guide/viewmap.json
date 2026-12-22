@@ -2154,6 +2154,17 @@
     "goAnywhere": true
    },
    {
+    "id": "screen/studio",
+    "label": "Studio",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "files": [
+     "Sources/Studio/StudioView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
     "id": "screen/library",
     "label": "Library",
     "group": "Opened from a page",
@@ -7450,6 +7461,17 @@
     ],
     "files": [
      "Sources/Reports/ReportsView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/studio",
+    "label": "Studio",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "files": [
+     "Sources/Studio/StudioView.swift"
     ],
     "goAnywhere": true
    },

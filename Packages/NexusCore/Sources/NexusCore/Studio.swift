@@ -139,6 +139,15 @@ public struct StudioFilm: Equatable, Sendable, Identifiable {
         public init(frame: Int, name: String) { self.frame = frame; self.name = name }
     }
 
+    /// A stretch of an earlier version that is still in this one: `len` frames of the clip `id`, from `off` on, are at `at` now.
+    public struct Stretch: Equatable, Sendable {
+        public var id: String
+        public var off: Int
+        public var len: Int
+        public var at: Int
+        public init(id: String, off: Int, len: Int, at: Int) { self.id = id; self.off = off; self.len = len; self.at = at }
+    }
+
     public var id: String
     public var project: String
     public var name: String
@@ -153,6 +162,8 @@ public struct StudioFilm: Equatable, Sendable, Identifiable {
     public var frames: Int
     public var clips: [Clip]
     public var markers: [Marker]
+    /// where the parts of earlier versions went, by their rev, as the laptop worked it out
+    public var was: [String: [Stretch]] = [:]
 
     public init(id: String, project: String = "", name: String, device: String = "", rev: String, at: String = "", width: Int, height: Int,
                 fps: Double, frames: Int, clips: [Clip], markers: [Marker] = []) {
@@ -179,8 +190,17 @@ public struct StudioFilm: Equatable, Sendable, Identifiable {
         var markers: [Marker] = []
         for m in v["markers"]?.array ?? [] { markers.append(Marker(frame: whole(m["t"]), name: m["name"]?.string ?? "")) }
         let name: String = v["name"]?.string ?? ""
-        return StudioFilm(id: id, project: v["project"]?.string ?? "", name: name.isEmpty ? "Film" : name, device: v["device"]?.string ?? "", rev: rev,
+        var film = StudioFilm(id: id, project: v["project"]?.string ?? "", name: name.isEmpty ? "Film" : name, device: v["device"]?.string ?? "", rev: rev,
                           at: v["at"]?.string ?? "", width: w, height: h, fps: fps, frames: frames, clips: clips, markers: markers)
+        for (old, list) in v["was"]?.object ?? [] {
+            var parts: [Stretch] = []
+            for s in list.array ?? [] {
+                guard let p = s.array, p.count == 4, let cid = p[0].string else { continue }
+                parts.append(Stretch(id: cid, off: whole(p[1]), len: whole(p[2]), at: whole(p[3])))
+            }
+            film.was[old] = parts
+        }
+        return film
     }
 
     static func whole(_ v: JSONValue?) -> Int {
@@ -207,6 +227,9 @@ public struct StudioFilm: Equatable, Sendable, Identifiable {
     public func place(rev other: String, frame: Int, clip: String?, off: Int?) -> Int {
         let last: Int = max(0, frames - 1)
         if other == rev { return min(max(0, frame), last) }
+        if let clip, let off, let s = was[other]?.first(where: { $0.id == clip && off >= $0.off && off < $0.off + $0.len }) {
+            return min(max(0, s.at + off - s.off), last)
+        }
         if let clip, let off, let c = mainClips.first(where: { $0.id == clip }) {
             return min(max(0, c.start + min(max(0, off), c.dur - 1)), last)
         }
@@ -729,6 +752,14 @@ public enum StudioShelf {
             return fm.fileExists(atPath: u.path) ? u : nil
         }
         return StudioEntry(film: film, picture: there(film.picturePath), under: there(film.underPath), notes: notes(id, root))
+    }
+
+    /// Whether a notes file ends in the middle of a line (the app was stopped while it wrote): the next line starts on one of its own.
+    public static func endsOpen(_ file: URL) -> Bool {
+        guard let h = try? FileHandle(forReadingFrom: file) else { return false }
+        defer { try? h.close() }
+        guard let end = try? h.seekToEnd(), end > 0, (try? h.seek(toOffset: end - 1)) != nil, let d = try? h.read(upToCount: 1) else { return false }
+        return d.first != 10
     }
 
     public static func notes(_ id: String, _ root: URL) -> StudioNotes {

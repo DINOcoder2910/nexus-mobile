@@ -248,6 +248,12 @@ final class StudioTests: XCTestCase {
         XCTAssertEqual(later.place(rev: n.rev, frame: n.frame, clip: n.clip, off: n.off), 70)
         XCTAssertEqual(later.place(rev: "r1", frame: 250, clip: "gone", off: 4), 179, "its clip is gone: the nearest frame")
         XCTAssertEqual(later.place(rev: "r1", frame: 299, clip: "c", off: 99), 179, "its clip is shorter now")
+        // the laptop says where each part went: its first 20 frames came out there
+        let text = #"{"v":1,"id":"f1","name":"Trip","rev":"r3","w":1280,"h":720,"fps":30,"frames":280,"clips":[{"id":"b","main":true,"start":100,"dur":80}],"was":{"r1":[["b",20,80,100]]}}"#
+        let told = try XCTUnwrap(StudioFilm.parse(text))
+        XCTAssertEqual(told.was["r1"], [StudioFilm.Stretch(id: "b", off: 20, len: 80, at: 100)])
+        XCTAssertEqual(told.place(rev: "r1", frame: 130, clip: "b", off: 30), 110)
+        XCTAssertEqual(told.place(rev: "r1", frame: 105, clip: "b", off: 5), 105, "that part is gone: as far into its clip as it was")
     }
 
     func testTheFolder() throws {
@@ -265,6 +271,10 @@ final class StudioTests: XCTestCase {
         try put("Studio/f1/notes/iphone.jsonl", StudioLine.cuts(cutting([(0, 50)]), device: "iPhone", now: day(1)))
         try put("Studio/f2/film.json", #"{"v":1,"id":"f2","name":"Newer","rev":"r9","at":"2026-12-21T10:00:00.000Z","w":720,"h":1280,"fps":30,"frames":90,"clips":[]}"#)
         try put("Studio/f3/film.json", "{")
+        try put("open.jsonl", "{}\n{\"id\"")
+        XCTAssertTrue(StudioShelf.endsOpen(root.appendingPathComponent("open.jsonl")))
+        XCTAssertFalse(StudioShelf.endsOpen(root.appendingPathComponent("Studio/f1/notes/iphone.jsonl")))
+        XCTAssertFalse(StudioShelf.endsOpen(root.appendingPathComponent("none.jsonl")))
         let list = StudioShelf.films(root)
         XCTAssertEqual(list.map(\.id), ["f2", "f1"])
         XCTAssertNil(list[0].picture, "still on its way")

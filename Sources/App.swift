@@ -236,6 +236,8 @@ enum Screen: Hashable, Codable {
     case money
     /// Live reports: a sheet of monthly figures as a dashboard and a report of every month.
     case reports
+    /// Studio: the films he keeps on his devices ("" is all of them), and one of them by its id (Sources/Studio).
+    case studio(String)
     /// Research library: papers and sources for an IA, the EE or a paper, cited in APA, MLA or BibTeX (Sources/Study/LibraryView.swift;
     /// backend papers.rs, papers/library.json)
     case library
@@ -528,6 +530,10 @@ struct RootView: View {
         case "history", "actions": screen = .history
         case "money": screen = .money
         case "reports": screen = .reports
+        case "studio":
+            // nexus://studio, and nexus://studio/<id>: that film, on top of where he is
+            let id = url.pathComponents.dropFirst().joined(separator: "/")
+            if id.isEmpty || Device.isPhone { screen = .studio(id) } else { PagePushes.ask(.studio(id)) }
         case "browser": screen = .browser
         case "messages": screen = .messages
         // Go and its widget's tiles: nexus://go, capture, add, say, search, a place (NexusCore Launcher.link)
@@ -930,6 +936,7 @@ struct RootView: View {
         switch s {
         case .workstream, .notebook, .school, .subject, .studyPage, .oralPage, .studyTheme, .studyUnit, .bankQuestion, .bank, .courses: return false
         case .files(let path): return path.isEmpty
+        case .studio(let id): return id.isEmpty
         default: return true
         }
     }
@@ -979,6 +986,7 @@ struct RootView: View {
         case .history: return "History (what you, Claude and Nexus updates changed, with Undo: actions/, claude/duet/)"
         case .money: return "Money (what to do now, every money stream, Money ideas streams.yaml)"
         case .reports: return "Reports (sheets of monthly figures as a dashboard and a report of every month: reports/)"
+        case .studio(let id): return id.isEmpty ? "Studio (films kept on this device: Studio/)" : "a film in Studio (Studio/\(id)/)"
         case .library: return "Research library (papers and sources, papers/library.json)"
         case .learn(let id, let at): return (store.workstream(id).map { "\($0.name)'s Learn course" } ?? id) + (at.isEmpty ? "" : ", at \(at)")
         case .launcher: return "Go (the launch grid)"
@@ -1137,6 +1145,7 @@ struct RootView: View {
             case .history: ActionsView()
             case .money: MoneyView()
             case .reports: ReportsView()
+            case .studio(let id): if id.isEmpty { StudioView() } else { StudioFilmView(id: id) }
             case .library: LibraryView()
             case .learn(let id, let at):
                 if let w = store.workstream(id) { LearnView(workstream: w, at: at) } else { EmptyNote(title: "No such course", icon: "graduationcap").frame(maxHeight: .infinity) }
