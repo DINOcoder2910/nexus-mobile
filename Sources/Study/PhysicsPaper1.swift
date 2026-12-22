@@ -264,8 +264,7 @@ struct PhysicsPaper1View: View {
         Section {
             if h.due + h.later > 0 {
                 NavigationLink { MistakesView(workstreamId: workstreamId) } label: {
-                    placeRow("Mistakes", [h.due > 0 ? "\(h.due) due again" : "", h.later > 0 ? "\(h.later) later" : ""].filter { !$0.isEmpty }.joined(separator: ", "),
-                             "arrow.uturn.backward.circle")
+                    placeRow("Mistakes", Self.waiting(h), "arrow.uturn.backward.circle")
                 }
                 .accessibilityIdentifier("physics-to-mistakes")
             }
@@ -276,6 +275,14 @@ struct PhysicsPaper1View: View {
                 .accessibilityIdentifier("physics-to-mastery")
             }
         }
+    }
+
+    /// "2 due again, 1 later"
+    private static func waiting(_ h: PhysicsPaper.Home) -> String {
+        var bits: [String] = []
+        if h.due > 0 { bits.append("\(h.due) due again") }
+        if h.later > 0 { bits.append("\(h.later) later") }
+        return bits.joined(separator: ", ")
     }
 
     private func placeRow(_ title: String, _ sub: String, _ icon: String) -> some View {
