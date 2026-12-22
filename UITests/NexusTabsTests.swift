@@ -111,6 +111,29 @@ final class NexusTabsTests: XCTestCase {
         XCTAssertTrue(el("today-list").waitForExistence(timeout: 10), "the tab you were on didn't show again")
         shot("tabs-kept")
 
+        // (Dec 22 2026) ⌘D on a web tab: the same page in a new tab right after it, in front; a tab's hold menu has it too
+        el("tabs-add").tap()
+        XCTAssertTrue(el("tab-2").waitForExistence(timeout: 5), "+ made no tab to duplicate")
+        let site = el("browser-pinned-0")
+        XCTAssertTrue(site.waitForExistence(timeout: 10), "no pinned site on the start page")
+        site.tap()
+        XCTAssertTrue(el("browser-star").waitForExistence(timeout: 10), "the pinned site didn't open")
+        app.typeKey("d", modifierFlags: .command)
+        XCTAssertTrue(el("tab-3").waitForExistence(timeout: 5), "⌘D made no tab")
+        XCTAssertTrue(el("browser-star").waitForExistence(timeout: 10), "the copy isn't on the page")
+        XCTAssertTrue(el("tab-2").isSelected, "the copy isn't right after its tab, in front")
+        shot("tabs-duplicated")
+        el("tab-2").press(forDuration: 1.2)
+        XCTAssertTrue(app.buttons["Duplicate tab"].firstMatch.waitForExistence(timeout: 5), "no Duplicate tab on a tab's hold menu")
+        shot("tabs-duplicate-menu")
+        app.buttons["Duplicate tab"].firstMatch.tap()
+        XCTAssertTrue(el("tab-4").waitForExistence(timeout: 5), "Duplicate tab on the hold menu made no tab")
+        // (each new tab went right after the one before it: the three web tabs are tab-1 to tab-3, Tasks last)
+        for last in ["tab-4", "tab-3", "tab-2"] {
+            el("tab-1-close").tap()
+            XCTAssertTrue(el(last).waitForNonExistence(timeout: 5), "a web tab didn't close (\(last) still there)")
+        }
+
         // (Dec 16 2026) Select mode: hold a tab › Select tabs, tap another, Close closes both at once; the tab not picked stays
         el("tabs-add").tap()
         XCTAssertTrue(el("tab-2").waitForExistence(timeout: 5), "+ made no third tab")

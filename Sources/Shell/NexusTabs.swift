@@ -162,6 +162,8 @@ struct TabRow: View {
     let pick: (UUID) -> Void
     let close: (UUID) -> Void
     let add: () -> Void
+    /// the tab again, right after it, in front
+    let duplicate: (UUID) -> Void
     let besideIt: (UUID?) -> Void
     let window: (NavTab) -> Void
     let open: (Screen) -> Void
@@ -199,10 +201,12 @@ struct TabRow: View {
         if !ids.isEmpty { store.toast = .init(message: "Closed \(ids.count) tab\(ids.count == 1 ? "" : "s")") }
     }
 
-    /// ⌘T a new tab, ⌘⇧] and ⌘⇧[ the next and the one before (as in Safari)
+    /// ⌘T a new tab, ⌘⇧] and ⌘⇧[ the next and the one before (as in Safari); ⌘D on a web tab the same page in a new tab beside it
+    /// (Dec 22 2026, the laptop Browser's Ctrl D)
     private var keys: some View {
         ZStack {
             Button("New tab", action: add).keyboardShortcut("t")
+            Button("Duplicate tab") { duplicate(tabs.active) }.keyboardShortcut("d").disabled(current.board != nil || current.top != .browser)
             Button("Next tab") { step(1) }.keyboardShortcut("]", modifiers: [.command, .shift])
             Button("Tab before") { step(-1) }.keyboardShortcut("[", modifiers: [.command, .shift])
         }
@@ -334,6 +338,7 @@ struct TabRow: View {
                     Button { besideIt(t.id) } label: { Label("Show beside this tab", systemImage: "rectangle.split.2x1") }
                 }
             }
+            Button { duplicate(t.id) } label: { Label("Duplicate tab", systemImage: "plus.square.on.square") }
             if multiple {
                 Button { window(t) } label: { Label("Open in a new window", systemImage: "macwindow.badge.plus") }
             }
