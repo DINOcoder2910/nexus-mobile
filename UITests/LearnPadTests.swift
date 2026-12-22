@@ -71,7 +71,9 @@ final class LearnPadTests: XCTestCase {
         openStudy("study-page-economics-hl")
         let row = el("study-learn")
         XCTAssertTrue(row.waitForExistence(timeout: 10), "no Learn the course row")
-        XCTAssertLessThan(row.frame.minY, el("study-econ-terms").frame.minY, "Learn the course is first under Learn")
+        // against the row right under it: Key terms, two further down, can sit past the List's lazy edge (Dec 22 2026)
+        XCTAssertTrue(el("study-bench").waitForExistence(timeout: 5), "no Workbench under Learn the course")
+        XCTAssertLessThan(row.frame.minY, el("study-bench").frame.minY, "Learn the course is first under Learn")
         row.tap()
         XCTAssertTrue(el("learn-web").waitForExistence(timeout: 15), "the Learn page didn't open")
 

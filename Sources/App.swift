@@ -1214,7 +1214,7 @@ struct RootView: View {
             // tasks to add, and the + would cover its last row's value (About › Day starts at); Messages has its own send button there
             // Go's own first screen has Capture and Photo as big buttons, so no + there either
             let goRoot = which == .go && path.wrappedValue.isEmpty
-            if which != .calendar && !goRoot && path.wrappedValue.last != .claude && path.wrappedValue.last != .settings && path.wrappedValue.last != .messages && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil && !KeyboardWatch.shared.up {
+            if which != .calendar && !goRoot && path.wrappedValue.last != .claude && path.wrappedValue.last != .settings && path.wrappedValue.last != .messages && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil && !KeyboardWatch.shared.up && !PhoneAddWatch.shared.away {
                 // one button, not three (Dec 10 2026): a tap opens the one Capture box (Claude sorts it); a hold has Photo (the same box
                 // on the camera), Say it, and feedback on this screen (the feedback and camera buttons stood above it on every screen)
                 Button { addFrom(which, path.wrappedValue.last) } label: {

@@ -38,8 +38,7 @@ struct ClaudeChatView: View {
             inputBar(c)
         }
         .background(Kit.page)
-        .navigationTitle(conversation == "apps" ? "Applications · Claude" : "Claude")
-        .navigationBarTitleDisplayMode(.inline)
+        .modifier(ScreenTitle(title: conversation == "apps" ? "Applications · Claude" : "Claude", on: !inColumn))
         .toolbar { if !inColumn { toolbar(c) } }
         .sheet(isPresented: $showEarlier) { EarlierConversations(conversation: conversation) }
         // a laptop chat found in the one box opens over the Claude screen (not the column or the iPhone's sheet)
@@ -47,6 +46,17 @@ struct ClaudeChatView: View {
         .onAppear { if let context { c.context = context } }
         // the conversation closed: talking stops with it (the microphone never stays on unseen)
         .onDisappear { if TalkSession.shared.phase != .off && TalkSession.shared.key == conversation { TalkSession.shared.stop() } }
+    }
+
+    /// The bar's title, only as a screen of its own: a title set inside an inspector's column takes over the title of the page beside
+    /// it, even while the column is closed (a Learn workbench was called "Claude", Dec 22 2026).
+    private struct ScreenTitle: ViewModifier {
+        let title: String
+        let on: Bool
+
+        func body(content: Content) -> some View {
+            if on { content.navigationTitle(title).navigationBarTitleDisplayMode(.inline) } else { content }
+        }
     }
 
     private var laptopShown: Binding<Bool> {

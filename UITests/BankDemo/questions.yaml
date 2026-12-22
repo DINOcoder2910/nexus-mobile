@@ -23,10 +23,10 @@ papers:
     questions:
       "1a": {"topics":["R2.2"],"type":"data","marks":2,"command":"determine","difficulty":3.8,"sure":0.92,"by":"decider","from":{"page":0,"y":0.4067},"to":{"page":0,"y":0.5155}}
       "1b": {"topics":["R2.2"],"type":"data","marks":2,"command":"explain","difficulty":4.2,"sure":0.92,"by":"decider","from":{"page":0,"y":0.5155},"to":{"page":0,"y":0.6214}}
-      "1c": {"topics":["R2.2"],"type":"data","marks":1,"command":"sketch","difficulty":4.6,"sure":0.92,"by":"decider","from":{"page":0,"y":0.6214},"to":{"page":1,"y":0.3187}}
+      "1c": {"topics":["R2.2"],"type":"data","marks":1,"command":"sketch","difficulty":4.6,"sure":0.92,"by":"decider","from":{"page":0,"y":0.6214},"to":{"page":1,"y":0.0677}}
       "2a": {"topics":["R1.1"],"type":"data","marks":1,"command":"estimate","difficulty":5,"sure":0.92,"by":"decider","from":{"page":1,"y":0.3187},"to":{"page":1,"y":0.4221}}
       "2b": {"topics":["R1.1"],"type":"data","marks":3,"command":"calculate","difficulty":5.4,"sure":0.92,"by":"decider","from":{"page":1,"y":0.4221},"to":{"page":1,"y":0.5549}}
-      "2c": {"topics":["R1.1"],"type":"data","marks":1,"command":"suggest","difficulty":5.8,"sure":0.92,"by":"decider","from":{"page":1,"y":0.5549},"to":{"page":2,"y":0.2945}}
+      "2c": {"topics":["R1.1"],"type":"data","marks":1,"command":"suggest","difficulty":5.8,"sure":0.92,"by":"decider","from":{"page":1,"y":0.5549},"to":{"page":2,"y":0.0677}}
       "3a": {"topics":["S1.5"],"type":"data","marks":1,"command":"state","difficulty":4.6,"sure":0.92,"by":"decider","from":{"page":2,"y":0.2945},"to":{"page":2,"y":0.3765}}
       "3b": {"topics":["S1.5"],"type":"data","marks":2,"command":"determine","difficulty":5,"sure":0.92,"by":"decider","from":{"page":2,"y":0.3765},"to":{"page":2,"y":0.4825}}
       "3c": {"topics":["S1.5"],"type":"data","marks":2,"command":"explain","difficulty":5.4,"sure":0.92,"by":"decider","from":{"page":2,"y":0.4825},"to":{"page":2,"y":1}}
@@ -35,20 +35,20 @@ papers:
     questions:
       "1a": {"topics":["R3.1"],"type":"structured","marks":1,"command":"state","difficulty":4.8,"sure":0.92,"by":"decider","from":{"page":0,"y":0.1859},"to":{"page":0,"y":0.2678}}
       "1b": {"topics":["R3.1"],"type":"structured","marks":3,"command":"calculate","difficulty":5.2,"sure":0.92,"by":"decider","from":{"page":0,"y":0.2678},"to":{"page":0,"y":0.4007}}
-      "1c": {"topics":["R3.1"],"type":"structured","marks":2,"command":"explain","difficulty":5.6,"sure":0.92,"by":"decider","from":{"page":0,"y":0.4007},"to":{"page":1,"y":0.1043}}
+      "1c": {"topics":["R3.1"],"type":"structured","marks":2,"command":"explain","difficulty":5.6,"sure":0.92,"by":"decider","from":{"page":0,"y":0.4007},"to":{"page":1,"y":0.0677}}
       "2a": {"topics":["R3.2"],"type":"structured","marks":1,"command":"deduce","difficulty":5.7,"sure":0.92,"by":"decider","from":{"page":1,"y":0.1043},"to":{"page":1,"y":0.1863}}
       "2b": {"topics":["R3.2"],"type":"structured","marks":1,"command":"calculate","difficulty":6.1,"sure":0.92,"by":"decider","from":{"page":1,"y":0.1863},"to":{"page":1,"y":0.2682}}
       "2c": {"topics":["R3.2"],"type":"structured","marks":3,"command":"draw","difficulty":6.5,"sure":0.92,"by":"decider","from":{"page":1,"y":0.2682},"to":{"page":1,"y":0.4196}}
-      "2d": {"topics":["R3.2"],"type":"structured","marks":1,"command":"explain","difficulty":6.9,"sure":0.92,"by":"decider","from":{"page":1,"y":0.4196},"to":{"page":1,"y":0.5489}}
+      "2d": {"topics":["R3.2"],"type":"structured","marks":1,"command":"explain","difficulty":6.9,"sure":0.92,"by":"decider","from":{"page":1,"y":0.4196},"to":{"page":1,"y":0.5123}}
       "3a": {"topics":["S2.2"],"type":"structured","marks":1,"command":"draw","difficulty":4.3,"sure":0.92,"by":"decider","from":{"page":1,"y":0.5489},"to":{"page":1,"y":0.6308}}
       "3b": {"topics":["S2.2"],"type":"structured","marks":2,"command":"explain","difficulty":4.7,"sure":0.92,"by":"decider","from":{"page":1,"y":0.6308},"to":{"page":1,"y":0.7368}}
-      "3c": {"topics":["S2.2"],"type":"structured","marks":2,"command":"predict","difficulty":5.1,"sure":0.92,"by":"decider","from":{"page":1,"y":0.7368},"to":{"page":2,"y":0.1015}}
+      "3c": {"topics":["S2.2"],"type":"structured","marks":2,"command":"predict","difficulty":5.1,"sure":0.92,"by":"decider","from":{"page":1,"y":0.7368},"to":{"page":2,"y":0.0677}}
       "4a": {"topics":["R1.2"],"type":"structured","marks":1,"command":"define","difficulty":6.2,"sure":0.92,"by":"decider","from":{"page":2,"y":0.1015},"to":{"page":2,"y":0.1835}}
-      "4b": {"topics":["R1.2"],"type":"structured","marks":4,"command":"draw","difficulty":6.6,"sure":0.92,"by":"decider","from":{"page":2,"y":0.1835},"to":{"page":2,"y":0.409}}
+      "4b": {"topics":["R1.2"],"type":"structured","marks":4,"command":"draw","difficulty":6.6,"sure":0.92,"by":"decider","from":{"page":2,"y":0.1835},"to":{"page":2,"y":0.3483}}
       "5a": {"topics":["R1.4"],"type":"structured","marks":1,"command":"explain","difficulty":6.5,"sure":0.92,"by":"decider","from":{"page":2,"y":0.409},"to":{"page":2,"y":0.491}}
-      "5b": {"topics":["R1.4"],"type":"structured","marks":2,"command":"calculate","difficulty":6.9,"sure":0.92,"by":"decider","from":{"page":2,"y":0.491},"to":{"page":3,"y":0.1257}}
+      "5b": {"topics":["R1.4"],"type":"structured","marks":2,"command":"calculate","difficulty":6.9,"sure":0.92,"by":"decider","from":{"page":2,"y":0.491},"to":{"page":3,"y":0.0677}}
       "6a": {"topics":["R2.1"],"type":"structured","marks":2,"command":"calculate","difficulty":3.3,"sure":0.92,"by":"decider","from":{"page":3,"y":0.1257},"to":{"page":3,"y":0.2316}}
       "6b": {"topics":["R2.1"],"type":"structured","marks":1,"command":"calculate","difficulty":3.7,"sure":0.92,"by":"decider","from":{"page":3,"y":0.2316},"to":{"page":3,"y":0.3136}}
-      "6c": {"topics":["R2.1"],"type":"structured","marks":2,"command":"suggest","difficulty":4.1,"sure":0.92,"by":"decider","from":{"page":3,"y":0.3136},"to":{"page":3,"y":0.4855}}
+      "6c": {"topics":["R2.1"],"type":"structured","marks":2,"command":"suggest","difficulty":4.1,"sure":0.92,"by":"decider","from":{"page":3,"y":0.3136},"to":{"page":3,"y":0.4303}}
       "7a": {"topics":["S3.1"],"type":"structured","marks":2,"command":"explain","difficulty":3.6,"sure":0.92,"by":"decider","from":{"page":3,"y":0.4855},"to":{"page":3,"y":0.5915}}
       "7b": {"topics":["S3.1"],"type":"structured","marks":2,"command":"explain","difficulty":4,"sure":0.92,"by":"decider","from":{"page":3,"y":0.5915},"to":{"page":3,"y":1}}

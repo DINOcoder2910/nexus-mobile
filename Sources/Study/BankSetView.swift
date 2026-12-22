@@ -90,6 +90,7 @@ private struct PracticeWork: View {
         }
         .task { hasBooklet = !BookletShelf.list(store, first: run.workstreamId).isEmpty }
         .sensoryFeedback(.selection, trigger: item.n)
+        .phoneAddAway()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("practice-set")
     }
@@ -454,7 +455,10 @@ private struct PracticePicture: View {
             picture = got
         } else if let board = item.board {
             await Task.yield()
-            picture = BankClip.remembered(key) { BankClip.image(root: root, board: board, rects: item.rects, width: 900) }
+            picture = BankClip.remembered(key) {
+                let whole = BankClip.image(root: root, board: board, rects: item.rects, width: 900)
+                return Device.isPhone ? whole.map { BankClip.trimSides($0) } : whole
+            }
         }
         looked = true
     }

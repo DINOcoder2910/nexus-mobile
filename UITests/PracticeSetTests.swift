@@ -80,6 +80,8 @@ class PracticeSetTests: XCTestCase {
         XCTAssertTrue(el("set-choices").waitForExistence(timeout: 30), "the set didn't open on a question with letters")
         sleep(3)
         shot("\(p)-set-mcq")
+        // the iPhone's floating + lay on the letters and the green button (Dec 22 2026)
+        XCTAssertTrue(el("phone-add").waitForNonExistence(timeout: 5), "the floating + is over the set's own buttons")
         XCTAssertFalse(el("set-check").isEnabled, "Check it is ready before a letter is picked")
         el("set-choice-B").tap()
         XCTAssertTrue(el("set-choice-B").isSelected, "B isn't picked")
