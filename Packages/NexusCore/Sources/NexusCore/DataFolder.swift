@@ -157,6 +157,8 @@ public enum DataFolder {
                 for b in list(a) where b.pathExtension == "yaml" { stamp(b) }
                 continue
             }
+            // what he is working on over some days, changed here or by the other device
+            if a.lastPathComponent == "planner" { stamp(root.appendingPathComponent(Stretches.file)) }
             if a.lastPathComponent == TimeLog.dir {
                 // time tracked on each device (time/<device>/<month>.yaml): a timer started or stopped elsewhere shows here
                 for b in list(a) where (try? b.resourceValues(forKeys: keys).isDirectory) == true {
