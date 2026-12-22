@@ -142,8 +142,10 @@ class GoAnywherePadTests: XCTestCase {
         sleep(1)
 
         // how Nexus works: the guide's paragraphs answer
-        open("search boards")
-        XCTAssertTrue(app.buttons["go-guide"].firstMatch.waitForExistence(timeout: 5), "no guide paragraph for “search boards”")
+        // (each device has its own words: the iPhone's boards paragraph doesn't speak of searching)
+        let asked = phone ? "fingers scroll" : "search boards"
+        open(asked)
+        XCTAssertTrue(app.buttons["go-guide"].firstMatch.waitForExistence(timeout: 5), "no guide paragraph for “\(asked)”")
         XCTAssertTrue(app.buttons["go-search-boards"].firstMatch.exists, "no Search boards for … at the foot")
         shot("guide")
     }
@@ -277,6 +279,9 @@ extension GoAnywherePadTests {
         XCTAssertTrue(capture.waitForExistence(timeout: 5), "Show didn't open its switches")
         XCTAssertEqual(capture.value as? String, "on")
         shot("types")
+        // the last switch of a strip that scrolls sideways: past an iPhone's right edge
+        let strip = app.scrollViews.containing(.button, identifier: "go-type-do").firstMatch
+        for _ in 0..<5 where !capture.isHittable { strip.swipeLeft() }
         capture.tap()
         XCTAssertEqual(app.buttons["go-type-do"].firstMatch.value as? String, "off")
         field.tap()
@@ -287,7 +292,10 @@ extension GoAnywherePadTests {
         XCTAssertTrue(app.buttons["go-types"].firstMatch.label.contains("1 off"), "the button says one type is off")
         shot("types-off")
         let all = app.buttons["go-types-all"].firstMatch
-        if all.waitForExistence(timeout: 3) { all.tap() }
+        if all.waitForExistence(timeout: 3) {
+            for _ in 0..<5 where !all.isHittable { strip.swipeLeft() }
+            all.tap()
+        }
         XCTAssertTrue(app.buttons["go-capture"].firstMatch.waitForExistence(timeout: 5), "All on brings Capture back")
     }
 

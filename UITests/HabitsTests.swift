@@ -163,7 +163,7 @@ class HabitsPadTests: XCTestCase {
         shot("sortit-undone")
         if phone {
             // the +'s hold menu: Photo opens the same box (on the camera, which the simulator lacks: the box opens as it is)
-            app.buttons["Close"].firstMatch.tap()
+            app.buttons["Cancel"].firstMatch.tap()
             sleep(1)
             let add = app.buttons["phone-add"].firstMatch
             XCTAssertTrue(add.waitForExistence(timeout: 8), "no + after closing the box")

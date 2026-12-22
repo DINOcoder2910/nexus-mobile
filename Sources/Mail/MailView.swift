@@ -1007,10 +1007,17 @@ struct MailComposer: View {
                         .accessibilityIdentifier("mail-cancel")
                 }
                 ToolbarItemGroup(placement: .primaryAction) {
-                    if !showCc && draft.cc.isEmpty { Button("Cc") { showCc = true } }
+                    // an iPhone's bar has no room for all four: Send went into its … (Dec 22 2026)
+                    if Device.isPhone {
+                        Menu {
+                            if !showCc && draft.cc.isEmpty { Button("Cc") { showCc = true } }
+                            Button("Save draft") { Task { await save() } }.disabled(busy)
+                        } label: { Label("More", systemImage: "ellipsis") }
+                        .accessibilityIdentifier("mail-compose-more")
+                    } else if !showCc && draft.cc.isEmpty { Button("Cc") { showCc = true } }
                     Button { choosingLater = true } label: { Label("Send later", systemImage: "clock") }
                         .disabled(busy).accessibilityIdentifier("mail-send-later")
-                    Button("Save draft") { Task { await save() } }.disabled(busy).accessibilityIdentifier("mail-save")
+                    if !Device.isPhone { Button("Save draft") { Task { await save() } }.disabled(busy).accessibilityIdentifier("mail-save") }
                     Button { Task { await send() } } label: {
                         if busy { ProgressView() } else { Label("Send", systemImage: "paperplane.fill") }
                     }
