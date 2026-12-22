@@ -13,6 +13,7 @@ enum TestHooks {
             LiveActivities.refresh()
         }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSchoolWeek") { schoolWeek(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestFullDays") { fullDays(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestShareIn") { WindowRouter.shared.shareIn = shareInSample() }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoBankCheck") { noBankCheck(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestInboxSlip") { inboxSlip(store) }
@@ -404,6 +405,33 @@ enum TestHooks {
         let slots = week.map { t, d, a, b in "{\"days\": \(d), \"start\": \"\(a)\", \"end\": \"\(b)\", \"title\": \"\(t)\", \"place\": \"Room 204\"}" }
         try? FolderAccess.write(store.folder.appendingPathComponent(Timetable.file), "{\n  \"slots\": [\(slots.joined(separator: ", "))]\n}\n")
         store.reload()
+    }
+
+    /// `-NexusTestFullDays` (with `-NexusTestSchoolWeek`): today and the six days after it with planned work. Every day has a long
+    /// evening task at 16:00 and another that starts at 17:30 over it; today and the day after tomorrow have more than fits; two
+    /// tasks come back every day. For the heads that say how full a day is, and the blocks that lie over each other (UITests/DayLoadTests).
+    static func fullDays(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        func has(_ title: String, _ day: String) -> Bool {
+            store.snapshot.tasks.values.contains { $0.title == title && !$0.done && $0.plannedDays.contains(day) }
+        }
+        let long = ["Past paper 2, timed", "Titration lab write-up", "Circular motion problem set", "Organic synthesis routes", "Past paper 1, timed", "Unit test on bonding", "Fields and orbits notes"]
+        let over = ["Reaction rates questions", "Mark the past paper", "Equilibrium worksheet", "Momentum questions", "Buffer calculations", "Capacitor questions", "Redox half-equations"]
+        let subjects = ["physics-hl", "chemistry-hl"]
+        for n in 0..<7 {
+            let day: String = Days.add(store.today, n)
+            if !has(long[n], day) { store.add(title: long[n], workstream: subjects[n % 2], plan: [PlanEntry(day: day, time: "16:00")], est: "3h") }
+            if !has(over[n], day) { store.add(title: over[n], workstream: subjects[(n + 1) % 2], plan: [PlanEntry(day: day, time: "17:30")], est: "1h") }
+            if n % 2 == 0 && n < 4 && !has("Revise the whole of unit \(n + 3)", day) {
+                store.add(title: "Revise the whole of unit \(n + 3)", workstream: subjects[(n / 2) % 2], plan: [PlanEntry(day: day, time: nil)], est: "12h")
+            }
+        }
+        for (title, est) in [("Organic flashcards", "15m"), ("Call Grandma", "10m")] where !store.snapshot.tasks.values.contains(where: { $0.title == title }) {
+            guard let id = store.add(title: title, workstream: "chemistry-hl", est: est), let t = store.task(id) else { continue }
+            store.setRepeat(t, NexusCore.Repeat(freq: "day"))
+        }
+        store.reload()
+        store.toast = nil
     }
 
     /// `-NexusTestProject`: sample data, then the sample's Nexus project as its own Claude keeps it through the connector (nexus

@@ -2,11 +2,14 @@ import SwiftUI
 import NexusCore
 
 /// Day, 3 days and Week: the days side by side on one time grid, midnight to midnight, opened scrolled to the hour before now.
-/// All-day events and deadlines sit in a strip above the grid. Overlapping things share the column's width.
+/// All-day events and deadlines sit in a strip above the grid. Things that start close together share the
+/// column's width; one that starts later lies over the earlier one, set in a little (DayLayout.stack, the laptop's).
 /// Five or more days on a phone-width screen draw narrow: a thin hour gutter, the weekday over the date, smaller blocks without the time.
 struct TimeGridView: View {
     let days: [String]
     let today: String
+    /// How full each day is, by day (empty: not said).
+    let loads: [String: WeekPlan.Day]
     let timed: (String) -> [CalThing]
     let allDay: (String) -> [CalThing]
     let tap: (CalThing) -> Void
@@ -16,6 +19,8 @@ struct TimeGridView: View {
 
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var targetDay: String?
+    /// The grid's own width: a drawer beside it, or a narrow window, leaves each day less.
+    @State private var width: CGFloat = 0
 
     private var hourHeight: CGFloat { sizeClass == .compact ? 48 : 56 }
     /// The iPhone's Week: seven columns of about 50 points each.
@@ -45,6 +50,7 @@ struct TimeGridView: View {
                 }
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 
     // MARK: the header and the all-day strip
@@ -55,9 +61,10 @@ struct TimeGridView: View {
             ForEach(days, id: \.self) { day in
                 let things = allDay(day)
                 let room = days.count == 1 ? 6 : narrow ? 3 : 2
-                VStack(spacing: 4) {
+                VStack(alignment: .leading, spacing: 4) {
                     // one day alone is named in the page's head already
                     if days.count > 1 { Button { openDay(day) } label: { dayLabel(day) }.buttonStyle(.plain) }
+                    load(day).padding(.horizontal, narrow ? 3 : 1).padding(.bottom, 2)
                     ForEach(things.prefix(room)) { th in
                         Button { tap(th) } label: { pill(th) }.buttonStyle(.plain)
                             .accessibilityIdentifier(th.task == nil ? "cal-allday" : "cal-allday-task")
@@ -67,34 +74,44 @@ struct TimeGridView: View {
                             .font(.nx(.caption2)).buttonStyle(.plain).foregroundStyle(.secondary)
                     }
                 }
-                .padding(.horizontal, narrow ? 1 : 2)
+                .padding(.leading, narrow ? 1 : 4).padding(.trailing, narrow ? 1 : 6)
                 .padding(.vertical, 6)
-                .frame(maxWidth: .infinity, alignment: .top)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
             }
         }
     }
 
+    /// A day's name: its number and weekday as in the Planner's heads; a seventh of a phone has the weekday's letter over the date.
+    @ViewBuilder
     private func dayLabel(_ day: String) -> some View {
-        let parts = Days.label(day).split(separator: " ")
-        let isToday = day == today
-        let weekday = parts.first.map { String($0) } ?? ""
-        let date = Text(parts.count > 1 ? String(parts[1]) : "")
-            .font(.nx(.subheadline, .semibold))
-            .foregroundStyle(isToday ? Color.white : .primary)
-            .frame(minWidth: 26, minHeight: 26)
-            .background(isToday ? Theme.accent : Color.clear, in: Circle())
-        return Group {
-            if narrow {
-                // the weekday over the date: a seventh of a phone has no room for both on one line
-                VStack(spacing: 2) {
-                    Text(String(weekday.prefix(1))).font(.nx(.caption2, .semibold)).foregroundStyle(isToday ? Theme.accent : .secondary)
-                    date
-                }
+        if narrow {
+            let isToday = day == today
+            VStack(spacing: 2) {
+                Text(String(TodayView.weekday(day, short: true).prefix(1))).font(.nx(.caption2, .semibold)).foregroundStyle(isToday ? Theme.accent : .secondary)
+                Text(String(Int(day.suffix(2)) ?? 0))
+                    .font(.nx(.subheadline, .semibold))
+                    .foregroundStyle(isToday ? Color.white : .primary)
+                    .frame(minWidth: 26, minHeight: 26)
+                    .background(isToday ? Theme.accent : Color.clear, in: Circle())
+            }
+            .frame(maxWidth: .infinity)
+        } else {
+            DayName(day: day, today: today).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+        }
+    }
+
+    /// How full the day is. A day gone by says nothing, and keeps the room so the strip under it stands in line with the others.
+    @ViewBuilder
+    private func load(_ day: String) -> some View {
+        if let d = loads[day] {
+            if days.count == 1 {
+                if !d.past { DayLoad(day: d, size: 13).frame(maxWidth: 260, alignment: .leading).accessibilityIdentifier("cal-day-load") }
             } else {
-                HStack(spacing: 5) {
-                    Text(weekday).font(.nx(.caption, .semibold)).foregroundStyle(isToday ? Theme.accent : .secondary)
-                    date
-                }
+                let each: CGFloat = (width - gutter) / CGFloat(max(1, days.count))
+                DayLoad(day: d, words: narrow || (width > 0 && each < 96) ? .short : .full, size: narrow ? 10 : 11.5)
+                    .opacity(d.past ? 0 : 1)
+                    .accessibilityHidden(d.past)
+                    .accessibilityIdentifier(d.past ? "cal-day-gone" : "cal-day-load")
             }
         }
     }
@@ -134,7 +151,7 @@ struct TimeGridView: View {
 
     private func column(_ day: String) -> some View {
         let things = timed(day)
-        let placed = DayLayout.place(things.map { DayLayout.Span(id: $0.id, start: $0.start, end: $0.end) })
+        let placed = DayLayout.stack(things.map { DayLayout.Span(id: $0.id, start: $0.start, end: $0.end) })
         let byId = Dictionary(things.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let hh = hourHeight
         return ZStack(alignment: .topLeading) {
@@ -150,10 +167,12 @@ struct TimeGridView: View {
             if day == today && days.count > 1 { Theme.accent.opacity(0.05) }
             if targetDay == day { Theme.accent.opacity(0.06) }
             GeometryReader { g in
-                ForEach(placed) { pl in
-                    if let th = byId[pl.id] { placedBlock(th, pl, columnWidth: g.size.width) }
+                ZStack(alignment: .topLeading) {
+                    ForEach(placed) { pl in
+                        if let th = byId[pl.id] { placedBlock(th, pl, columnWidth: g.size.width) }
+                    }
+                    if day == today { nowLine(width: g.size.width).zIndex(1000) }
                 }
-                if day == today { nowLine(width: g.size.width) }
             }
         }
         .contentShape(Rectangle())
@@ -168,17 +187,23 @@ struct TimeGridView: View {
         }
     }
 
-    /// A block at its place: its share of the column's width, from its start to its end.
-    private func placedBlock(_ th: CalThing, _ pl: DayLayout.Placed, columnWidth: CGFloat) -> some View {
-        let cols: CGFloat = CGFloat(max(1, pl.columns))
-        let w: CGFloat = columnWidth / cols
+    /// A block at its place: from its start to its end, in its share of the column's width, a step in for each block it lies over.
+    private func placedBlock(_ th: CalThing, _ pl: DayLayout.Stacked, columnWidth: CGFloat) -> some View {
+        let inset: CGFloat = CGFloat(pl.depth) * (narrow ? 7 : 14)
+        let each: CGFloat = (columnWidth - inset) / CGFloat(max(1, pl.columns))
+        let w: CGFloat = max(0, each * CGFloat(pl.span) - 2)
         let perMinute: CGFloat = hourHeight / 60
-        let length: CGFloat = CGFloat(pl.end - pl.start) * perMinute
-        let x: CGFloat = CGFloat(pl.column) * w + 1
+        let height: CGFloat = max(18, CGFloat(pl.end - pl.start) * perMinute - 1)
+        let bare: CGFloat = min(height, CGFloat(pl.bare) * perMinute)
+        let x: CGFloat = inset + CGFloat(pl.column) * each + 1
         let y: CGFloat = CGFloat(pl.start) * perMinute
-        return block(th, tall: pl.end - pl.start >= 45)
-            .frame(width: max(0, w - 2), height: max(18, length - 1))
+        let over: Bool = pl.level > 0
+        return block(th, tall: pl.end - pl.start >= 45, slim: narrow || w < 72, words: bare)
+            .frame(width: w, height: height)
+            // an edge of the page's own tone keeps it apart from what it lies over
+            .background { if over { RoundedRectangle(cornerRadius: 6.5).fill(Kit.page).padding(-1.5) } }
             .offset(x: x, y: y)
+            .zIndex(Double(pl.level))
     }
 
     /// A place on the grid to a time, to the quarter hour.
@@ -187,35 +212,50 @@ struct TimeGridView: View {
         return max(0, min(23 * 60 + 45, m / 15 * 15))
     }
 
+    /// `slim`: a narrow block's smaller words, no ring and no time. `room`: the height its words have before another block covers it.
     @ViewBuilder
-    private func block(_ th: CalThing, tall: Bool) -> some View {
+    private func block(_ th: CalThing, tall: Bool, slim: Bool, words room: CGFloat) -> some View {
         let isTask = th.task != nil
-        let room: CGFloat = CGFloat(th.end - th.start) * (hourHeight / 60) - 40
-        let base = VStack(alignment: .leading, spacing: 1) {
-            HStack(alignment: .firstTextBaseline, spacing: 3) {
-                // a task's ring ticks it (for the day it is drawn on), as on the laptop
-                if let t = th.task, !narrow { TickRing(task: t, day: th.day, size: 13) }
-                Text(th.title)
-                    .font(narrow ? .system(size: 10, weight: .semibold) : .caption.weight(.semibold))
-                    .lineLimit(tall ? (narrow ? 4 : 3) : 1)
-                // due the day it is planned: the all-day strip leaves its deadline out, so the block carries the flag
-                if case .task(let t) = th.kind, let d = th.day, t.due == d {
-                    Image(systemName: "flag.fill").font(.system(size: narrow ? 7 : 9)).foregroundStyle(d < today ? Theme.late : Theme.soon)
-                        .accessibilityLabel("Due this day")
-                        .accessibilityIdentifier("cal-due-here")
-                }
-            }
-            if tall && !narrow {
-                Text(th.timeText).font(.nx(.caption2)).foregroundStyle(.secondary).lineLimit(1)
+        let slide: CGFloat = CGFloat(th.end - th.start) * (hourHeight / 60) - 40
+        let line: CGFloat = slim ? 12.5 : 15.5
+        let lines: Int = tall ? min(slim ? 4 : 3, max(1, Int((room - 6) / line))) : 1
+        let name = HStack(alignment: .firstTextBaseline, spacing: 3) {
+            // a task's ring ticks it (for the day it is drawn on), as on the laptop
+            if let t = th.task, !slim { TickRing(task: t, day: th.day, size: 13) }
+            Text(th.title)
+                .font(slim ? .system(size: 10, weight: .semibold) : .caption.weight(.semibold))
+                .lineLimit(lines)
+            // due the day it is planned: the all-day strip leaves its deadline out, so the block carries the flag
+            if case .task(let t) = th.kind, let d = th.day, t.due == d {
+                Image(systemName: "flag.fill").font(.system(size: slim ? 7 : 9)).foregroundStyle(d < today ? Theme.late : Theme.soon)
+                    .accessibilityLabel("Due this day")
+                    .accessibilityIdentifier("cal-due-here")
             }
         }
-        .padding(.leading, narrow ? 5 : 8)
-        .padding(.trailing, narrow ? 1 : 3)
+        let base = Group {
+            if tall && !slim {
+                // the time under the name, where both fit above what lies over the block
+                ViewThatFits(in: .vertical) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        name
+                        Text(th.timeText).font(.nx(.caption2)).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    name
+                }
+                .frame(maxHeight: max(15, room - 6), alignment: .topLeading)
+            } else {
+                name
+            }
+        }
+        .padding(.leading, slim ? 5 : 8)
+        .padding(.trailing, slim ? 1 : 3)
         .padding(.vertical, 3)
         // something long that began above the screen keeps its name in sight: without this it was a grey band with no words
-        .visualEffect { words, g in words.offset(y: max(0, min(-g.frame(in: .scrollView(axis: .vertical)).minY, room))) }
+        .visualEffect { words, g in words.offset(y: max(0, min(-g.frame(in: .scrollView(axis: .vertical)).minY, slide))) }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        // on the page's own tone: a block over another hides what is under it, and the hour lines stay out of the words
         .background(th.color.opacity(isTask ? 0.08 : 0.14))
+        .background(Kit.page)
         .overlay(alignment: .leading) { Capsule().fill(th.color).frame(width: 2.5).padding(.vertical, 3).padding(.leading, 2) }
         .overlay {
             if isTask {
@@ -254,6 +294,8 @@ struct MonthGridView: View {
     let month: String
     let today: String
     let compact: Bool
+    /// How full each day is, by day (empty: not said).
+    let loads: [String: WeekPlan.Day]
     let things: (String) -> [CalThing]
     let openDay: (String) -> Void
 
@@ -294,13 +336,33 @@ struct MonthGridView: View {
         let inMonth = day.prefix(7) == month.prefix(7)
         let isToday = day == today
         let room = max(0, Int((height - 30) / 16))
+        // the planned time stands on the days to come that have some, amber when it is more than fits
+        let full: WeekPlan.Day? = loads[day].flatMap { !$0.past && $0.load > 0 ? $0 : nil }
         return VStack(alignment: .leading, spacing: 2) {
-            Text(String(Int(day.suffix(2)) ?? 0))
-                .font(.nx(.caption, isToday ? .bold : .regular))
-                .foregroundStyle(isToday ? Color.white : inMonth ? .primary : .secondary)
-                .frame(minWidth: 22, minHeight: 22)
-                .background(isToday ? Theme.accent : Color.clear, in: Circle())
+            HStack(spacing: 2) {
+                Text(String(Int(day.suffix(2)) ?? 0))
+                    .font(.nx(.caption, isToday ? .bold : .regular))
+                    .foregroundStyle(isToday ? Color.white : inMonth ? .primary : .secondary)
+                    .frame(minWidth: 22, minHeight: 22)
+                    .background(isToday ? Theme.accent : Color.clear, in: Circle())
+                Spacer(minLength: 0)
+                if let full, !compact {
+                    Text(full.loadWords).font(.nx(size: 11, full.over ? .medium : .regular)).foregroundStyle(full.over ? Theme.soon : Kit.faint)
+                        .lineLimit(1).padding(.trailing, 3)
+                        .accessibilityLabel(full.spoken)
+                        .accessibilityIdentifier("cal-month-load")
+                }
+            }
             if compact {
+                // a phone's day has no room for the words: the bar alone
+                if let full {
+                    LoadBar(day: full, height: 3).padding(.horizontal, 2)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(full.spoken)
+                        .accessibilityIdentifier("cal-month-load")
+                } else {
+                    Color.clear.frame(height: 3)
+                }
                 HStack(spacing: 2) {
                     ForEach(list.prefix(4)) { th in Circle().fill(th.color).frame(width: 5, height: 5) }
                 }

@@ -50,6 +50,8 @@ struct TaskRow: View {
     var onAddStep: (() -> Void)? = nil
     /// the Planner's Month: the words only
     var small = false
+    /// a task that comes back every day or week, on a day of the Planner: its words in the muted tone
+    var quiet = false
     var swipes: Swipes = .drag
     /// a row's own id ("task-card", "task-row"); the subtasks count's ("card-subcount", "row-subcount")
     var testId: String? = nil
@@ -113,7 +115,7 @@ struct TaskRow: View {
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(alignment: .top, spacing: small ? 5 : 7) {
                         TickRing(task: task, day: day, size: small ? 14 : 17, onTick: onTick, testId: tickId)
-                        words(size: small ? 11.5 : 13, weight: .medium, lines: small ? 1 : 3)
+                        words(size: small ? 11.5 : 13, weight: quiet ? .regular : .medium, lines: small ? 1 : 3)
                         Spacer(minLength: 0)
                         // the words-only card of a task due that day: the Deadlines row leaves it out, so the card flags it
                         if small, let day, task.due == day, !task.isDone(on: day) {
@@ -165,7 +167,7 @@ struct TaskRow: View {
         let crumb = showCrumb ? store.planning.crumb(task) : nil
         return ((crumb.map { Text($0 + " › ").foregroundColor(Kit.faint) } ?? Text(""))
             + (task.key ? Text("★ ").foregroundColor(Theme.key) : Text(""))
-            + Text(task.text).foregroundColor(done ? Kit.faint : Kit.ink).strikethrough(done, color: Kit.muted))
+            + Text(task.text).foregroundColor(done ? Kit.faint : quiet ? Kit.muted : Kit.ink).strikethrough(done, color: Kit.muted))
             .font(.nx(size: size, weight))
             .lineLimit(lines)
             .multilineTextAlignment(.leading)

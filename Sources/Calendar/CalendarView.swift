@@ -161,16 +161,18 @@ struct CalendarView: View {
                     .accessibilityIdentifier("cal-sum")
             }
             if let problem { CalendarAccessCard(problem: problem).padding([.horizontal, .top], 16) }
+            // how full each day is, as the Planner says it; with the tasks hidden, or in the list, nothing says it
+            let loads: [String: WeekPlan.Day] = cal.showTasks && mode != .list ? PlanNumbers.loads(store, cal, days: shown) : [:]
             switch mode {
             case .day, .three, .week:
-                TimeGridView(days: shown, today: store.today,
+                TimeGridView(days: shown, today: store.today, loads: loads,
                              timed: { timed(on: $0, events: events, p: p) },
                              allDay: { allDay(on: $0, events: events, p: p) },
                              tap: { open($0) }, openDay: { openDay($0) },
                              newEvent: { day, minute in sheet = .new(date(day, minute)) },
                              dropTask: { id, day, minute in plan(id, on: day, at: minute, shown: shown) })
             case .month:
-                MonthGridView(days: shown, month: DayLayout.monthStart(focus), today: store.today, compact: compact,
+                MonthGridView(days: shown, month: DayLayout.monthStart(focus), today: store.today, compact: compact, loads: loads,
                               things: { allDay(on: $0, events: events, p: p) + timed(on: $0, events: events, p: p).sorted { $0.start < $1.start } },
                               openDay: { openDay($0) })
             case .list:
