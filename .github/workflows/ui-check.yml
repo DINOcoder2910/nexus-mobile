@@ -2,7 +2,7 @@ name: UI check (simulator)
 
 # Every push to a branch that changes the app or its tests is checked here, on as few of the account's 5 Macs as it takes.
 #
-# - An ordinary branch only has to compile: one Mac for minutes, no simulator (and the NexusCore tests when Packages/ changed).
+# - An ordinary branch only has to compile: one Mac for minutes, no simulator (and the NexusCore tests on another when Packages/ changed).
 # - A merge train (a branch with "train" in its name) runs the UI tests, in an iPad and an iPhone simulator: the ones its change
 #   against main needs (tools/ui-pick: each test file's `// covers:` line; shared code runs them all), less what already passed on a
 #   commit it builds on, over up to 4 Macs. A test that fails is tried once more on the spot, and listed as flaky when it then passes.
@@ -132,24 +132,32 @@ jobs:
           echo "Run the NexusCore tests: $RUN"
           echo "run=$RUN" >> "$GITHUB_OUTPUT"
 
-  # One Mac, no simulator (starting one beside the NexusCore tests made them take 8 minutes instead of 2.5): the branch's app compiles,
-  # and the core's tests pass. A train's app is compiled by the Macs that test it, so here it only has the core's tests.
+  # One Mac, no simulator: the branch's app compiles. (A train's app is compiled by the Macs that test it.)
+  # On an Intel Mac: on Dec 22 GitHub was short of its arm64 Macs (macos-latest and macos-15 both gave up after 15 to 35 minutes, an
+  # Intel one came in 4), and the app builds for arm64 from either. macOS 26, so its Xcode is the one the app is built with.
   compile:
     needs: plan
-    if: needs.plan.outputs.mode == 'compile' || needs.plan.outputs.core == 'yes'
-    runs-on: macos-latest
+    if: needs.plan.outputs.mode == 'compile'
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Generate the Xcode project
-        if: needs.plan.outputs.mode == 'compile'
         run: sh tools/ci/xcodegen.sh
       - name: The app and its UI tests compile
-        if: needs.plan.outputs.mode == 'compile'
         run: bash tools/ci/build_app.sh
-      # also when the app didn't compile, so one push shows both
+
+  # The core's own tests, apart from the compile so that one push shows both and neither waits for the other's Mac. They link its Rust
+  # library, which is arm64 only.
+  core:
+    name: NexusCore tests
+    needs: plan
+    if: needs.plan.outputs.core == 'yes'
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
       - name: NexusCore tests (data folder, YAML edits, planning)
-        if: ${{ !cancelled() && needs.plan.outputs.core == 'yes' }}
         run: |
           STATUS=0; swift test --package-path Packages/NexusCore > test.log 2>&1 || STATUS=$?
           grep -E "error:|failed \(" test.log | head -n 80 || true
