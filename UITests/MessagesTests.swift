@@ -136,7 +136,8 @@ class MessagesTests: XCTestCase {
         let join = element("msg-session-join")
         XCTAssertTrue(join.waitForExistence(timeout: 5), "Join on her card")
         if !join.isHittable && log.exists { log.swipeUp(velocity: .slow) }
-        join.tap()
+        // at its place on the screen: on the iPhone it is in plain sight and XCTest still calls it "not hittable" (Dec 22 2026)
+        join.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         // no timer runs, so Join asks which subject it counts toward first (No subject last)
         let chem = element("msg-session-subject-chemistry-hl")
         XCTAssertTrue(chem.waitForExistence(timeout: 5), "Counts toward… offers Chemistry HL")

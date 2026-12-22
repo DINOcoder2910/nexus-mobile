@@ -29,7 +29,7 @@ class ToSortTests: XCTestCase {
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
     func testToSort() {
-        app.launchArguments = ["-NexusTestFresh", "-NexusTestDrop", "-NexusTestRadar"]
+        app.launchArguments = ["-NexusTestFresh", UUID().uuidString, "-NexusTestDrop", "-NexusTestRadar"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.offered(timeout: 20) { sample.tap() }
@@ -84,7 +84,7 @@ class ToSortTests: XCTestCase {
     /// Stop tasks from a sender (Dec 16 2026): three Inbox tasks one sender's emails made sit under one line; its button takes them
     /// away (and stops that sender), Undo brings them back. The other sender's one task has no line.
     func testStopSender() {
-        app.launchArguments = ["-NexusTestFresh", "-NexusTestMailSenders"]
+        app.launchArguments = ["-NexusTestFresh", UUID().uuidString, "-NexusTestMailSenders"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.offered(timeout: 20) { sample.tap() }

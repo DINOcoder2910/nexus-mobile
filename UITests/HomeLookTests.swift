@@ -23,7 +23,7 @@ final class HomeLookTests: XCTestCase {
     func run(dark: Bool) {
         let mode = dark ? "dark" : "light"
         app = XCUIApplication()
-        app.launchArguments = ["-NexusTestFresh", "-NexusTestNestedNotebooks", "-NexusTestProject", "-NexusTestRadar"] + (dark ? ["-NexusTestDark"] : [])
+        app.launchArguments = ["-NexusTestFresh", UUID().uuidString, "-NexusTestNestedNotebooks", "-NexusTestProject", "-NexusTestRadar"] + (dark ? ["-NexusTestDark"] : [])
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.offered(timeout: 20) { sample.tap() }
