@@ -60,10 +60,11 @@ class NoticesPadTests: XCTestCase {
             go.tap()
         }
         let row = app.buttons["sidebar-notices"].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 15), phone ? "no Notifications tile on Go" : "no Notifications in the sidebar")
-        // (a tile right under the tab bar still counts as hittable: up into the top of the screen)
+        // (Go's tiles are made as they come into view, so slide first; a tile right under the tab bar still counts as hittable:
+        // up into the top of the screen)
         var swipes = 0
-        while phone && !(row.isHittable && row.frame.maxY < app.frame.height * 0.8) && swipes < 6 { app.swipeUp(velocity: .slow); swipes += 1 }
+        while phone && !(row.exists && row.isHittable && row.frame.maxY < app.frame.height * 0.8) && swipes < 6 { app.swipeUp(velocity: .slow); swipes += 1 }
+        XCTAssertTrue(row.waitForExistence(timeout: 15), phone ? "no Notifications tile on Go" : "no Notifications in the sidebar")
         row.tap()
         XCTAssertTrue(app.navigationBars["Notifications"].waitForExistence(timeout: 15), "Notifications didn't open")
     }

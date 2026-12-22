@@ -101,7 +101,8 @@ struct ShutdownSheet: View {
             }
             .background(Kit.page)
             .sheet(isPresented: $reviewing) { WeeklyReviewSheet() }
-            .navigationTitle("Evening shutdown")
+            // (between Not yet and Shut down the iPhone has room for one word)
+            .navigationTitle(Device.isPhone ? "Evening" : "Evening shutdown")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Not yet") { dismiss() } }
@@ -145,7 +146,7 @@ struct ShutdownSheet: View {
         let tomorrow = Days.add(v.today, 1)
         return HStack(spacing: 10) {
             TickRing(task: task, day: v.today)
-            Text(task.text).font(.nx(size: 14.5)).foregroundStyle(Kit.ink).lineLimit(1)
+            Text(task.text).font(.nx(size: 14.5)).foregroundStyle(Kit.ink).lineLimit(Device.isPhone ? 2 : 1)
             if let words = ShutdownCarry.dueWords(task.due, today: v.today) {
                 Text(words).font(.nx(.caption, .semibold)).foregroundStyle(task.due == v.today ? Theme.late : Theme.soon)
                     .fixedSize()

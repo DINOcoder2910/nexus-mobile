@@ -69,7 +69,7 @@ class WorkstreamsAndPlannerTests: XCTestCase {
     func span(_ title: String) {
         let b = el("plan-span").buttons[title].firstMatch
         var tries = 0
-        while !(b.exists && b.isHittable) && tries < 6 { app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch.swipeDown(velocity: .fast); tries += 1 }
+        while !(b.exists && b.isHittable) && tries < 6 { page.swipeDown(velocity: .fast); tries += 1 }
         XCTAssertTrue(b.waitForExistence(timeout: 5), "no \(title) in the span switch")
         b.tap()
         sleep(1)
@@ -77,7 +77,7 @@ class WorkstreamsAndPlannerTests: XCTestCase {
 
     func toTop() {
         var tries = 0
-        while !(el("plan-show").exists && el("plan-show").isHittable) && tries < 8 { app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch.swipeDown(velocity: .fast); tries += 1 }
+        while !(el("plan-show").exists && el("plan-show").isHittable) && tries < 8 { page.swipeDown(velocity: .fast); tries += 1 }
     }
 
     func testPlannerSpansMonthAndShow() {
@@ -101,7 +101,7 @@ class WorkstreamsAndPlannerTests: XCTestCase {
             let first = app.descendants(matching: .any).matching(identifier: "month-day").element(boundBy: 0)
             first.tap()
             XCTAssertTrue(el("month-picked").waitForExistence(timeout: 5), "tapping a day didn't show its cards")
-            app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch.swipeUp(velocity: .slow)
+            page.swipeUp(velocity: .slow)
             sleep(1)
             shot("plan-month-day")
             toTop()
@@ -147,6 +147,12 @@ class WorkstreamsAndPlannerTests: XCTestCase {
     // MARK: workstreams
 
     /// A subject's page: the iPad's sidebar row, the iPhone's Subjects tab.
+    /// The page itself, never the row of parts over it (Overview, Tasks, Notebooks slides sideways: a swipe up on it picked a part).
+    var page: XCUIElement {
+        let all = app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'"))
+        return all.allElementsBoundByIndex.first { $0.frame.height > 300 } ?? all.firstMatch
+    }
+
     func openSubject(_ name: String, id: String) {
         if phone {
             let tab = app.tabBars.buttons["Subjects"].firstMatch
@@ -233,7 +239,7 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         // a decision, under Decisions on its page
         let add = el("add-decision")
         var tries = 0
-        while !(add.exists && add.isHittable) && tries < 6 { app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch.swipeUp(velocity: .slow); tries += 1 }
+        while !(add.exists && add.isHittable) && tries < 6 { page.swipeUp(velocity: .slow); tries += 1 }
         XCTAssertTrue(add.exists, "no Add a decision")
         add.tap()
         answer("Meet on Fridays, not Mondays: the room is free", "Add")
@@ -260,7 +266,7 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo after removing a decision")
         undo.tap()
         XCTAssertTrue(row("decision", "Meet on Thursdays").waitForExistence(timeout: 8), "Undo didn't bring the decision back")
-        app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch.swipeDown(velocity: .fast)
+        page.swipeDown(velocity: .fast)
 
         menu("Colour", "Teal")
         menu("Park")
@@ -276,7 +282,7 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         openSubject("Ms Lee", id: "ms-lee")
         let sessions = el("ws-sessions")
         tries = 0
-        while !(sessions.exists && el("new-session").isHittable) && tries < 6 { app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch.swipeUp(velocity: .slow); tries += 1 }
+        while !(sessions.exists && el("new-session").isHittable) && tries < 6 { page.swipeUp(velocity: .slow); tries += 1 }
         XCTAssertTrue(row("session", "College list").exists, "the sample session isn't listed")
         XCTAssertTrue(row("decision", "Apply ED to Columbia").exists, "her decision isn't listed")
         shot("ws-person")
@@ -284,7 +290,7 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         // where things stand with her, above her sessions: the inbox task waiting on "Lee", her last session, her Brain page
         let personOwes = row("person-owes", "Recommendation letter")
         tries = 0
-        while !(personOwes.exists && personOwes.isHittable) && tries < 4 { app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch.swipeDown(velocity: .slow); tries += 1 }
+        while !(personOwes.exists && personOwes.isHittable) && tries < 4 { page.swipeDown(velocity: .slow); tries += 1 }
         XCTAssertTrue(personOwes.isHittable, "the task waiting on her isn't under Waiting on Ms Lee")
         // the laptop's heading: "Waiting on Ms Lee" (a title keeps her whole name)
         XCTAssertTrue(row("person-waiting-head", "Waiting on Ms Lee").exists, "the heading isn't Waiting on Ms Lee")
@@ -293,7 +299,7 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         XCTAssertTrue(row("person-brain-log", "Went through the college list").exists, "her Brain log isn't shown")
         shot("ws-person-card")
         tries = 0
-        while !el("new-session").isHittable && tries < 6 { app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch.swipeUp(velocity: .slow); tries += 1 }
+        while !el("new-session").isHittable && tries < 6 { page.swipeUp(velocity: .slow); tries += 1 }
         el("new-session").tap()
         answer("Essays", "Create")
         XCTAssertTrue(app.navigationBars.staticTexts.matching(NSPredicate(format: "label ENDSWITH 'Essays'")).firstMatch.waitForExistence(timeout: 8), "the new session's note didn't open")
@@ -306,9 +312,14 @@ class WorkstreamsAndPlannerTests: XCTestCase {
     func testWorkstreamNotes() {
         launch([])
         openSubject("Nexus", id: "nexus")
+        // the notes are on the page's Tasks tab (the iPad's sidebar has a Tasks row and sign of its own, left of 300)
+        let tasksTab = app.buttons.matching(NSPredicate(format: "label == 'Tasks'")).allElementsBoundByIndex.first { $0.frame.minX > (phone ? 0 : 300) && $0.frame.minY > 150 }
+        XCTAssertNotNil(tasksTab, "the project's page has no Tasks tab")
+        tasksTab?.tap()
+        sleep(1)
         let open = app.buttons.matching(NSPredicate(format: "label == 'Add notes' OR identifier == 'ws-notes-edit'")).firstMatch
         var tries = 0
-        while !(open.exists && open.isHittable) && tries < 10 { app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch.swipeUp(velocity: .slow); tries += 1 }
+        while !(open.exists && open.isHittable) && tries < 10 { page.swipeUp(velocity: .slow); tries += 1 }
         XCTAssertTrue(open.exists && open.isHittable, "no way to write the workstream's notes")
         open.tap()
         let box = app.webViews["notes-editor"].firstMatch

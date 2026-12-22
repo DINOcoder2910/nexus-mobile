@@ -250,7 +250,11 @@ class BrowserTests: XCTestCase {
         shot("browser-bookmarks")
         // the class's page lists the sites pinned to it (the iPad's sidebar has the class)
         if phone { return }
-        let chem = app.staticTexts["Chemistry HL"].firstMatch
+        // (a row further down the sidebar isn't in the tree until it is scrolled to)
+        let side = app.collectionViews.firstMatch
+        let chem = side.staticTexts["Chemistry HL"].firstMatch
+        var downs = 0
+        while !(chem.exists && chem.isHittable) && downs < 10 { side.swipeUp(velocity: .slow); downs += 1 }
         XCTAssertTrue(chem.waitForExistence(timeout: 10), "no Chemistry HL in the sidebar")
         chem.tap()
         let site = el("subject-site")

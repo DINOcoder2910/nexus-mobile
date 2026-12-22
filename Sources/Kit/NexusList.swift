@@ -43,11 +43,12 @@ private struct PageWidth: ViewModifier {
     @State private var width: CGFloat = 0
     private static let most: CGFloat = 860
 
-    @ViewBuilder
     func body(content: Content) -> some View {
         let spare = (width - Self.most) / 2
-        content
-            .contentMargins(.horizontal, on && spare > 20 ? spare : nil, for: .scrollContent)
+        return content
+            // more safe area, not `contentMargins`: beside the floating sidebar those took the list's own margin away on its left, and
+            // every card's edge slid under the sidebar (Habits, Files, Settings, Money, Drop). A list keeps 20 points of its own.
+            .safeAreaPadding(.horizontal, on && spare > 20 ? spare - 20 : 0)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 }

@@ -118,7 +118,7 @@ struct RecordingsView: View {
                     .foregroundStyle(e.status == .review ? Theme.accent : .secondary)
                     .frame(width: 26)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(shownTitle(e)).font(.body.weight(e.status == .review ? .semibold : .regular)).lineLimit(1)
+                    Text(shownTitle(e)).font(.body.weight(e.status == .review ? .semibold : .regular)).lineLimit(Device.isPhone ? 2 : 1)
                     Text(subtitle(e)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
                 Spacer(minLength: 4)
@@ -365,8 +365,11 @@ struct RecordingPage: View {
     private func header(_ m: Recordings.Meta) -> some View {
         Section {
             VStack(alignment: .leading, spacing: 6) {
-                Label(m.kind.word + (m.video != nil ? " (filmed)" : ""), systemImage: m.video != nil ? "video" : m.kind.icon)
-                    .font(.subheadline).foregroundStyle(.secondary)
+                // (a recording not named yet is called by its kind: said once)
+                if m.title != m.kind.word || m.video != nil {
+                    Label(m.kind.word + (m.video != nil ? " (filmed)" : ""), systemImage: m.video != nil ? "video" : m.kind.icon)
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
                 Text(m.title).font(.title2.weight(.semibold))
                 Text([m.startedDate.map { RecordingWhen.nice($0) }, Recordings.length(m.duration), m.device].compactMap { $0 }.joined(separator: " · "))
                     .font(.footnote).foregroundStyle(.secondary)

@@ -36,10 +36,10 @@ class MoneyPadTests: XCTestCase {
     /// Go anywhere (the iPhone's row on Subjects, the iPad's button over the sidebar), "money" typed, its row picked.
     func openMoney(_ words: String = "money", row: String = "go-p-money") {
         if phone {
-            let tab = app.tabBars.buttons["Subjects"].firstMatch
+            let tab = app.tabBars.buttons["Go"].firstMatch
             if tab.waitForExistence(timeout: 5) { tab.tap() }
-            let row = app.buttons["go-anywhere-row"].firstMatch
-            XCTAssertTrue(row.waitForExistence(timeout: 8), "no Go anywhere row on Subjects")
+            let row = app.buttons["launch-search"].firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 8), "no Find on Go")
             row.tap()
         } else {
             let button = app.buttons["go-anywhere"].firstMatch
@@ -74,6 +74,9 @@ class MoneyPadTests: XCTestCase {
         next.tap()
         next.typeText("List 10 shops you know\n")
         let now = el("money-now-\(id)")
+        // What to do now is at the top, and on the iPhone the typing left the page further down (a list's rows go as they leave)
+        var ups = 0
+        while phone && !now.waitForExistence(timeout: 3) && ups < 4 { app.swipeDown(velocity: .slow); ups += 1 }
         XCTAssertTrue(now.waitForExistence(timeout: 10), "the next step isn't in What to do now")
         shot("2-now")
         let done = el("money-did-\(id)")
