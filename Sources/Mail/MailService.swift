@@ -117,6 +117,8 @@ final class MailFake {
     private var nudges: [String: Double] = [:]
     struct Out { var id: String; var at: Double; var later: Bool; var args: JSONValue }
     private var outbox: [Out] = []
+    /// what the last rule run moved (mailRulesUndo puts it back)
+    private var ruled: [String] = []
 
     init() {
         let now = Date().timeIntervalSince1970 * 1000
@@ -139,6 +141,10 @@ final class MailFake {
             Thread(id: "t4", subject: "Notes from Tuesday", labels: ["SENT", "Label_3"], msgs: [
                 Msg(id: "m4", from: "Me", addr: "me@example.com", mine: true, to: "Ben <ben@example.com>", cc: "", text: "Here are the notes.",
                     at: now - 5 * 24 * 60 * min, draft: false, att: false)]),
+            // a CI notice: GitHub's tab, never Important (Dec 21 2026)
+            Thread(id: "t6", subject: "[DINOcoder2910/nexus-mobile] Run failed: UI check", labels: ["INBOX"], msgs: [
+                Msg(id: "m6", from: "DINOcoder2910", addr: "notifications@github.com", mine: false, to: "me@example.com", cc: "",
+                    text: "UI check (simulator) failed on claude/project-thread.", at: now - 2 * 24 * 60 * min, draft: false, att: false)]),
         ]
         // what Claude read (the laptop's suggest/pending/mail-<id>.json): the class mail and the meeting; the newsletter on Suggest
         let task: Fields = [("id", .string("s1")), ("what", .string("task")), ("title", .string("Do the redox practice set")),
@@ -213,7 +219,20 @@ final class MailFake {
         o.append(("labels", labelList(t)))
         o.append(("count", .number(count)))
         if let d = draft { o.append(("draft", .string(d))) } else { o.append(("draft", .null)) }
+        // the Inbox tab and Important mark, as the laptop's sorter gives them (mailsort.rs)
+        let b = bucket(draft != nil ? "me@example.com" : last.addr)
+        o.append(("bucket", .string(b)))
+        o.append(("important", .bool(t.labels.contains("STARRED") || ["people", "school", "tutors"].contains(b))))
         return .object(o)
+    }
+
+    /// mailsort.rs's rules, cut down to the pretend mailbox's senders
+    private func bucket(_ addr: String) -> String {
+        let a = addr.lowercased()
+        if a.hasSuffix("github.com") { return "github" }
+        if a.hasPrefix("news@") { return "newsletters" }
+        if a.contains("no-reply") || a.contains("noreply") { return "updates" }
+        return "people"
     }
 
     private func message(_ m: Msg, in t: Thread) -> JSONValue {
@@ -359,7 +378,8 @@ final class MailFake {
             }
             return .object([("items", .array(items.map { row($0) })), ("next", .null)])
         case "mailThread":
-            guard let i = threads.firstIndex(where: { $0.id == arg("id") }) else { throw MailError(words: "That conversation is gone.") }
+            // (as the laptop's mail.rs answers for one this Gmail doesn't have: NOT_HERE)
+            guard let i = threads.firstIndex(where: { $0.id == arg("id") }) else { throw MailError(words: GmailLink.notHere + " (it isn't in this Gmail).") }
             threads[i].labels.remove("UNREAD")
             let t = threads[i]
             let msgs: [JSONValue] = t.msgs.map { message($0, in: t) }
@@ -368,6 +388,19 @@ final class MailFake {
             o.append(("messages", .array(msgs)))
             o.append(("link", .string("https://mail.google.com/mail/u/0/#all/" + t.id)))
             return .object(o)
+        // Mail's rules (nexus mailrules.rs): the Inbox's mail from that sender gets the label and leaves; Undo puts a run back
+        case "mailRulesRun":
+            let from = arg("from").lowercased()
+            var moved: [JSONValue] = []
+            for i in threads.indices where threads[i].labels.contains("INBOX") && threads[i].msgs.contains(where: { !$0.mine && (from.hasPrefix("@") ? $0.addr.lowercased().hasSuffix(from) : $0.addr.lowercased() == from) }) {
+                threads[i].labels.remove("INBOX"); threads[i].labels.insert("Label_9"); ruled.append(threads[i].id)
+                moved.append(.object([("id", .string(threads[i].id)), ("subject", .string(threads[i].subject))]))
+            }
+            return .object([("batch", .number(1)), ("n", .number(Double(moved.count))), ("items", .array(moved))])
+        case "mailRulesUndo":
+            for i in threads.indices where ruled.contains(threads[i].id) { threads[i].labels.insert("INBOX"); threads[i].labels.remove("Label_9") }
+            let n = ruled.count; ruled = []
+            return .object([("ok", .bool(true)), ("n", .number(Double(n)))])
         case "mailModify", "mailTrash", "mailUndo":
             guard let i = threads.firstIndex(where: { $0.id == arg("id") }) else { throw MailError(words: "That conversation is gone.") }
             let ids = { (k: String) in (a[k]?.array ?? []).compactMap(\.string).map { $0 == "flag" ? "Label_1" : $0 } }

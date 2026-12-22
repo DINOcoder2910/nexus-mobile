@@ -74,6 +74,9 @@ class SometimeTests: XCTestCase {
         el("new-task").tap()
         let field = el("capture-field")
         XCTAssertTrue(field.waitForExistence(timeout: 8), "capture didn't open")
+        // (train 19: there, then gone by the tap on a Mac that ran two tests at once: opened again)
+        sleep(1)
+        if !field.exists { el("new-task").tap(); _ = field.waitForExistence(timeout: 8) }
         field.tap()
         field.typeText("task: " + title)
         sleep(1)
@@ -91,9 +94,7 @@ class SometimeTests: XCTestCase {
         card.tap()
         XCTAssertTrue(el("panel-title").waitForExistence(timeout: 8), "the task panel didn't open")
         let row = el("panel-sometime")
-        var tries = 0
-        while !(row.exists && row.isHittable) && tries < 8 { app.swipeUp(velocity: .slow); tries += 1 }
-        XCTAssertTrue(row.exists, "no Sometime row in the panel")
+        XCTAssertTrue(slideTask(to: row, in: app), "no Sometime row in the panel")
         let week = row.buttons["This week"].firstMatch
         XCTAssertTrue(week.exists, "no This week choice")
         week.tap()
@@ -180,9 +181,18 @@ class SometimeTests: XCTestCase {
         let gone = app.buttons[name].firstMatch
         XCTAssertTrue(gone.waitForExistence(timeout: 4), "Forget doesn't list the view")
         gone.tap()
-        sleep(1)
-        menu.tap()
-        XCTAssertFalse(app.buttons[name].firstMatch.waitForExistence(timeout: 2), "Forget left it in Views")
+        // Forget is written to the data folder first, then Views is read again: a slow Mac takes a while, so look a few times
+        var left = true
+        var looks = 0
+        while left && looks < 5 {
+            looks += 1
+            sleep(2)
+            menu.tap()
+            left = app.buttons[name].firstMatch.waitForExistence(timeout: 2)
+            // (close the menu: a tap beside it)
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.95)).tap()
+        }
+        XCTAssertFalse(left, "Forget left it in Views")
     }
 }
 

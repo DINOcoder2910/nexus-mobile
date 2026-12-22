@@ -67,6 +67,9 @@ struct DayBriefCard: View {
     /// Home on the iPad: the brief as the page's one lit surface (the laptop's), a wash from Claude's blue to the accent's green, Claude's
     /// edge on the left and a soft glow in the corner.
     var lit = false
+    /// Home's Claude card (Dec 21 2026, the laptop's Home FromClaude): the top of today's brief from the Claude place (what needs you,
+    /// what it did for you today) and one button to the place, which this opens. Nil: the brief alone (the chat's empty screen).
+    var openClaude: (() -> Void)? = nil
     @Environment(NexusStore.self) private var store
     @Environment(CalendarStore.self) private var calendar
     private var writer: DayBriefWriter { .shared }
@@ -107,6 +110,7 @@ struct DayBriefCard: View {
             if let e = writer.error, written == nil, !writer.busy {
                 Text(e).font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(2)
             }
+            if let openClaude, store.snapshot.isDataFolder { FromClaude(open: openClaude) }
         }
         .padding(lit ? 20 : 16)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -120,5 +124,51 @@ struct DayBriefCard: View {
             .fill(Kit.rests)  // solid, with Claude's edge: no gradient or halo (design.md, Dec 14)
             .overlay(alignment: .leading) { Rectangle().fill(Theme.claude).frame(width: 3) }
             .clipShape(shape)
+    }
+}
+
+/// Home's Claude card's part from the Claude place: today's brief's top two needs and what Claude did for you today, with one button to
+/// the place (the whole brief, its Undo and every job are there: ClaudePlace.swift).
+struct FromClaude: View {
+    let open: () -> Void
+    @Environment(NexusStore.self) private var store
+    private var now: ClaudeNow { .shared }
+
+    var body: some View {
+        let needs = now.needsToday(store.today)
+        let did = now.doneToday(store.today)
+        VStack(alignment: .leading, spacing: 8) {
+            if now.read {
+                ForEach(needs.prefix(2)) { n in
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Image(systemName: n.kind == "reply" ? "arrowshape.turn.up.left" : "sparkles").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.claude)
+                        Text(n.title).font(.nx(.callout, .semibold))
+                        if !n.why.isEmpty { Text(n.why).font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(1) }
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("home-claude-need")
+                }
+                Button(action: open) {
+                    HStack(spacing: 4) {
+                        Text(words(needs.count, did)).font(.nx(.callout, .medium))
+                        Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold))
+                    }
+                    .foregroundStyle(Theme.claude)
+                }
+                .buttonStyle(.borderless)
+                .accessibilityIdentifier("home-claude-open")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, 2)
+        .task(id: store.snapshot.loadedAt) { await now.ensure(store) }
+    }
+
+    /// "1 more needs you · 2 done for you today · Open Claude"
+    private func words(_ needs: Int, _ did: Int) -> String {
+        var w = "Nothing from Claude needs you"
+        if needs > 3 { w = "\(needs - 2) more need you" } else if needs == 3 { w = "1 more needs you" } else if needs > 0 { w = "Claude’s brief" }
+        if did > 0 { w += " · \(did) done for you today" }
+        return w + " · Open Claude"
     }
 }

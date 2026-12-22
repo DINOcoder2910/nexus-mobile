@@ -20,10 +20,19 @@ final class CallWeb: NSObject, WKScriptMessageHandler, WKUIDelegate {
     static let shared = CallWeb()
     let web: PassThroughWeb
 
+    /// The page is the laptop's, whose ring card stands 12 points from the top: on an iPhone that is behind the Dynamic Island,
+    /// where her name can't be read and Decline takes no tap. The card and the call panels stand under the status bar.
+    private static let belowTheStatusBar = """
+    (() => { const s = document.createElement('style'); s.textContent = `
+    html .callring, html .callp.big { top: max(12px, calc(env(safe-area-inset-top) + 4px)); }
+    html .callp:not(.big), html .csettings { top: max(56px, calc(env(safe-area-inset-top) + 48px)); }`; document.head.append(s); })();
+    """
+
     override init() {
         let cfg = WKWebViewConfiguration()
         cfg.allowsInlineMediaPlayback = true
         cfg.mediaTypesRequiringUserActionForPlayback = []
+        cfg.userContentController.addUserScript(WKUserScript(source: Self.belowTheStatusBar, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         web = PassThroughWeb(frame: .zero, configuration: cfg)
         super.init()
         let weak = WeakCallMessages(self)

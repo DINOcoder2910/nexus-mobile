@@ -180,10 +180,29 @@ final class AppsTests: XCTestCase {
         XCTAssertEqual(t2.applying, true); XCTAssertEqual(t2.round, "rd")
         XCTAssertEqual(t2.essays.map(\.title), ["Why Tufts"]); XCTAssertEqual(t2.essays.first?.fam, "why"); XCTAssertEqual(t2.essays.first?.lim, 150)
         XCTAssertEqual(t2.requirements.map(\.t), ["Common App (shared)", "Supplemental essays", "Counsellor recommendation", "Teacher recommendation", "Test scores sent"])
-        XCTAssertTrue(s.tasks.values.contains { $0.title == "Tufts supplemental essays" && $0.due == "2027-01-04" })
+        let essays = try XCTUnwrap(s.tasks.values.first { $0.title == "Tufts supplemental essays" && $0.due == "2027-01-04" })
+        // every prompt is a task inside it (the laptop's essay_tasks_sync)
+        XCTAssertEqual(s.tasks.values.filter { $0.parent == essays.id }.map(\.title), ["Tufts P1: why Tufts (150 words)"])
         try TaskEditor(root: dir).undo(c)
         XCTAssertEqual(text("applications/tufts/workstream.yaml"), Self.TU.1)
         XCTAssertEqual(text("applications/tufts/tasks.yaml"), "tasks: []\n")
+    }
+
+    /// Dec 21 2026: the essays task holds a task per prompt, titled as the laptop titles them
+    func testPromptTasksMatchTheLaptop() {
+        let duke = Apps.promptTasks(short: "Duke", cards: [
+            .init(title: "What is your impression of Duke as a university and community and why is it a good match", lim: 250, fam: "why"),
+            .init(title: "We all belong to communities defined by place faith family culture interests or shared experience", lim: 250, fam: "comm"),
+            .init(title: "Please share anything that might help us better understand you", lim: 250, fam: "bg", opt: true),
+            .init(title: "Provide an example of a difference of opinion you have had with someone you care about", lim: 250, fam: "dis", opt: true),
+            .init(title: "What's the last thing that you've been really excited about?", lim: 250, fam: "fun", opt: true)])
+        XCTAssertEqual(duke.map(\.title), ["Duke P1: why Duke (250 words)", "Duke P2: We all belong to communities defined… (250 words)", "Duke optional essay: pick one of 3, or skip"])
+        XCTAssertTrue(duke[2].note.contains("- P4 (250 words): \"Provide an example of a difference of opinion"))
+        let cornell = Apps.promptTasks(short: "Cornell", cards: [.init(title: "What brings you joy?", lim: 100, fam: "fun", note: "Short answer 1")])
+        XCTAssertEqual(cornell.map(\.title), ["Cornell short answer 1: What brings you joy? (100 words)"])
+        XCTAssertEqual(cornell.first?.note, "Prompt: \"What brings you joy?\" 100 words.")
+        let nyu = Apps.promptTasks(short: "NYU", cards: [.init(title: "Write about a time you met a perspective different from your own and what you learned", lim: 250, fam: "comm", opt: true)])
+        XCTAssertEqual(nyu.map(\.title), ["NYU P1: Write about a time you met… (250 words, optional)"])
     }
 
     func testAddSchoolTiersEssaysAndChecklist() throws {
@@ -246,6 +265,38 @@ final class AppsTests: XCTestCase {
         (s, m) = model()
         XCTAssertEqual(m.school("northwestern")?.applying, false)
         _ = s
+    }
+
+    /// Submitted essays (the laptop's logic.ts `sentRows`): a school sent in full with its final essays docs, a system's campuses as one
+    /// row only once every applying campus is sent; the docs are set on every campus with one Undo.
+    func testSubmittedEssaysRowsAndFinalDocs() throws {
+        try put("applications/northwestern/workstream.yaml", Self.NW.1 + "applied: 2026-11-01\nfinal_docs:\n  - {url: 'https://docs.google.com/document/d/nw/edit', title: Northwestern}\n  - 'https://docs.google.com/document/d/nw2'\n  - not a link\n")
+        try put("applications/ucb/workstream.yaml", "name: UC Berkeley\nshort: Berkeley\nunitid: 110635\napplying: true\napplied: 2026-12-04\n")
+        try put("applications/ucb/tasks.yaml", "tasks: []\n")
+        try put("applications/ucla/workstream.yaml", "name: UCLA\nunitid: 110662\napplying: true\n")
+        try put("applications/ucla/tasks.yaml", "tasks: []\n")
+        var (_, m) = model()
+        let nw = try XCTUnwrap(m.school("northwestern"))
+        XCTAssertEqual(nw.finalDocs, [FinalDoc(url: "https://docs.google.com/document/d/nw/edit", title: "Northwestern"), FinalDoc(url: "https://docs.google.com/document/d/nw2")])
+        XCTAssertEqual(m.sentRows.map(\.id), ["northwestern"], "UCLA is not sent yet, so the UC is not either")
+        XCTAssertNil(m.sentDocs("ucb"))
+        XCTAssertEqual(m.sentDocs("northwestern")?.count, 2)
+        try put("applications/ucla/workstream.yaml", "name: UCLA\nunitid: 110662\napplying: true\napplied: 2026-12-04\n")
+        (_, m) = model()
+        XCTAssertEqual(m.sentRows.map(\.id), ["uc", "northwestern"], "newest sent first, the UC once")
+        XCTAssertEqual(m.sentRows.first?.name, "University of California")
+        XCTAssertEqual(m.sentRows.first?.campuses.count, 2)
+        let ucla = try XCTUnwrap(m.school("ucla"))
+        XCTAssertThrowsError(try editor.setFinalDocs(ucla, [FinalDoc(url: "docs.google.com/x")], model: m, message: "x"))
+        let c = try editor.setFinalDocs(ucla, [FinalDoc(url: "https://docs.google.com/document/d/uc/edit", title: "UC essays")], model: m, message: "UC: final essays linked")
+        (_, m) = model()
+        XCTAssertEqual(m.school("ucb")?.finalDocs.first?.title, "UC essays", "every campus carries it")
+        XCTAssertEqual(m.sentDocs("ucb"), m.sentDocs("ucla"))
+        XCTAssertEqual(m.sentRows.first?.docs.count, 1)
+        try TaskEditor(root: dir).undo(c)
+        (_, m) = model()
+        XCTAssertTrue(m.school("ucb")?.finalDocs.isEmpty ?? false)
+        XCTAssertFalse(text("applications/ucla/workstream.yaml").contains("final_docs"))
     }
 
     func testAcceptScheduleWritesPlansAndHours() throws {

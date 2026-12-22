@@ -103,4 +103,19 @@ final class NexusLinksTests: XCTestCase {
         let late = DayGlance.make(s, today: today, now: at(15), events: events)
         XCTAssertNil(late.nextClass, "nothing after the day's last event")
     }
+
+    /// Every email opens in Mail (Dec 21 2026): a Gmail link in any of Gmail's forms names its conversation, nothing else does
+    func testGmailLinksNameTheirConversation() {
+        XCTAssertEqual(GmailLink.thread("https://mail.google.com/mail/u/0/#all/18c9a1b2c3d4e5f6"), "18c9a1b2c3d4e5f6")
+        XCTAssertEqual(GmailLink.thread("https://mail.google.com/mail/?authuser=me%40example.com#all/t3"), "t3", "the laptop's own link")
+        XCTAssertEqual(GmailLink.thread("https://mail.google.com/mail/u/0/#inbox/t3"), "t3", "Gmail's #inbox link")
+        XCTAssertEqual(GmailLink.thread("https://mail.google.com/mail/u/0/#label/School/FMfcgzQZ"), "FMfcgzQZ", "a label's link")
+        XCTAssertNil(GmailLink.thread("https://mail.google.com/mail/u/0/#inbox"), "the Inbox itself is no conversation")
+        XCTAssertNil(GmailLink.thread("https://mail.google.com/"))
+        XCTAssertNil(GmailLink.thread("https://example.com/mail/#all/t3"))
+        XCTAssertTrue(GmailLink.isNotHere("Nexus Mail doesn\u{2019}t have this email (it isn't in this Gmail)."))
+        XCTAssertFalse(GmailLink.isNotHere("Could not reach Gmail (offline)."))
+        XCTAssertEqual(GmailLink.web("t3")?.absoluteString, "https://mail.google.com/mail/#all/t3")
+        XCTAssertEqual(GmailLink.web("t3", from: "https://mail.google.com/mail/u/0/#inbox/t3")?.absoluteString, "https://mail.google.com/mail/u/0/#inbox/t3")
+    }
 }

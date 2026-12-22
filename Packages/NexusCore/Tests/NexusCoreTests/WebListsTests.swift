@@ -185,6 +185,22 @@ final class WebListsTests: XCTestCase {
     }
 
     /// (Dec 17 2026) repeat tabs: the same page with a #part, a last slash or trackers is a repeat; the first one stays
+    /// (Dec 21 2026) notes on tabs and pins, as the laptop's tab_notes_text writes them (serde_json, preserve_order)
+    func testTabNotesRoundTripByteForByte() {
+        let laptop = WebLists.tabNotesHead
+            + "- {\"url\":\"https://www.uci.edu/\",\"note\":\"There's the social security number sign-in issue\",\"title\":\"UC Irvine\",\"at\":2}\n"
+            + "- {\"url\":\"https://example.com/\",\"note\":\"Read \\\"section 3\\\"\",\"at\":1}\n"
+            + "- {\"url\":\"https://empty.example/\",\"note\":\" \",\"at\":0}\n"
+        let items = WebLists.parseTabNotes(laptop)
+        XCTAssertEqual(items.map(\.url), ["https://www.uci.edu/", "https://example.com/"], "a note with no words is skipped")
+        XCTAssertEqual(items[1].note, "Read \"section 3\"")
+        XCTAssertEqual(WebLists.tabNotesText(items), laptop.replacingOccurrences(of: "- {\"url\":\"https://empty.example/\",\"note\":\" \",\"at\":0}\n", with: ""))
+        let changed = WebLists.noted(items, url: "https://www.uci.edu/", note: "Called them,\nfixed", title: "", now: 9)
+        XCTAssertEqual(changed.first, WebLists.TabNote(url: "https://www.uci.edu/", note: "Called them, fixed", title: "UC Irvine", at: 9), "newest first, the title kept")
+        XCTAssertEqual(WebLists.noted(changed, url: "https://www.uci.edu/", note: "  ", title: "", now: 10).map(\.url), ["https://example.com/"], "empty takes it away")
+        XCTAssertEqual(WebLists.parseTabNotes(WebLists.tabNotesText([WebLists.TabNote(url: "https://a.org/", note: String(repeating: "x", count: 900))])).first?.note.count, WebLists.tabNoteMax)
+    }
+
     func testRepeatTabs() {
         XCTAssertEqual(WebLists.repeats(["https://example.com/", "https://example.com/#top", "https://example.com/?utm_source=x", "https://www.wikipedia.org/", "https://Example.com"]), [1, 2, 4])
         XCTAssertEqual(WebLists.repeats(["https://a.org/x", "https://a.org/y"]), [])

@@ -59,6 +59,10 @@
      {
       "to": "page/ClaudeMemoryView",
       "label": "Claude Memory"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "files": [
@@ -79,6 +83,10 @@
      {
       "to": "page/WeeklyReviewSheet",
       "label": "Weekly Review"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "files": [
@@ -103,6 +111,10 @@
      {
       "to": "page/TaskDetailView",
       "label": "Task Detail"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "files": [
@@ -123,6 +135,10 @@
      {
       "to": "page/TidyView",
       "label": "Tidy"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "files": [
@@ -143,6 +159,10 @@
      {
       "to": "page/TidyView",
       "label": "Tidy"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "files": [
@@ -199,6 +219,10 @@
      {
       "to": "page/UploadSheetView",
       "label": "Upload Sheet"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      },
      {
       "to": "page/ChemToolScreen",
@@ -371,6 +395,10 @@
       "label": "Upload Sheet"
      },
      {
+      "to": "page/SessionSheet",
+      "label": "Session"
+     },
+     {
       "to": "page/ChemToolScreen",
       "label": "Chem Tool Screen"
      },
@@ -522,6 +550,7 @@
      "Data folder",
      "Shortcuts",
      "Notes",
+     "Look",
      "Sync",
      "Laptop",
      "Calendar",
@@ -850,6 +879,10 @@
     "presses": 1,
     "links": [
      {
+      "to": "screen/claude",
+      "label": ""
+     },
+     {
       "to": "screen/inbox",
       "label": "Open Inbox"
      },
@@ -892,6 +925,10 @@
      {
       "to": "page/ClaudeMemoryView",
       "label": "Claude Memory"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      },
      {
       "to": "page/EarlierConversations",
@@ -969,13 +1006,19 @@
    {
     "id": "screen/claude",
     "label": "Claude",
-    "group": "Sidebar foot",
+    "group": "Opened from a page",
     "how": [
-     "Sidebar foot",
+     "Sidebar",
+     "Home",
      "Claude"
     ],
-    "presses": 1,
+    "presses": 2,
+    "viaLink": true,
     "links": [
+     {
+      "to": "page/TokenUseView",
+      "label": "Token Use"
+     },
      {
       "to": "page/EarlierConversations",
       "label": "Earlier Conversations"
@@ -985,16 +1028,27 @@
       "label": "Laptop Chat"
      },
      {
-      "to": "page/ClaudeKeyForm",
-      "label": "Claude Key Form"
+      "to": "page/WhatsNewView",
+      "label": "Whats New"
+     },
+     {
+      "to": "page/ClaudeRulesView",
+      "label": "Claude Rules"
      },
      {
       "to": "page/ClaudeMemoryView",
       "label": "Claude Memory"
+     },
+     {
+      "to": "page/ClaudeKeyForm",
+      "label": "Claude Key Form"
      }
     ],
+    "from": [
+     "screen/home"
+    ],
     "files": [
-     "Sources/Claude/ClaudeChatView.swift"
+     "Sources/Claude/ClaudePlace.swift"
     ],
     "goAnywhere": true
    },
@@ -1112,6 +1166,10 @@
      {
       "to": "page/ClaudeMemoryView",
       "label": "Claude Memory"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "from": [
@@ -1228,6 +1286,10 @@
      {
       "to": "screen/bank",
       "label": "Bank"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "from": [
@@ -1467,6 +1529,10 @@
      {
       "to": "screen/bankQuestion",
       "label": ""
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      },
      {
       "to": "page/SpanishWriteView",
@@ -2220,6 +2286,10 @@
      {
       "to": "page/LaptopChatSheet",
       "label": "Laptop Chat"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "files": [
@@ -2412,6 +2482,12 @@
     ],
     "presses": 2,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/ClaudeRulesView",
+      "label": "Claude Rules"
+     }
+    ],
     "from": [
      "page/FileAsSheetView",
      "page/SpanishChatView",
@@ -2429,6 +2505,39 @@
     ],
     "files": [
      "Sources/Claude/ClaudeMemoryView.swift"
+    ]
+   },
+   {
+    "id": "page/SessionSheet",
+    "label": "Session (over Today)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar",
+     "Today",
+     "Session"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/GateSheet",
+     "page/RecordingPage",
+     "page/TaskDetailView",
+     "screen/browser",
+     "screen/calendar",
+     "screen/home",
+     "screen/inbox",
+     "screen/planner",
+     "screen/school",
+     "screen/second",
+     "screen/someday",
+     "screen/subject",
+     "screen/tasks",
+     "screen/time",
+     "screen/today",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Time/TimeViews.swift"
     ]
    },
    {
@@ -3535,6 +3644,7 @@
      }
     ],
     "from": [
+     "screen/claude",
      "screen/settings"
     ],
     "files": [
@@ -3708,25 +3818,6 @@
     ]
    },
    {
-    "id": "page/SessionSheet",
-    "label": "Session (over Time)",
-    "group": "Opened over a page",
-    "how": [
-     "Sidebar foot",
-     "Time",
-     "Session"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "from": [
-     "page/TaskDetailView",
-     "screen/time"
-    ],
-    "files": [
-     "Sources/Time/TimeViews.swift"
-    ]
-   },
-   {
     "id": "page/WeeklyGoalsSheet",
     "label": "Weekly Goals (over Time)",
     "group": "Opened over a page",
@@ -3762,6 +3853,7 @@
      }
     ],
     "from": [
+     "screen/claude",
      "screen/guide",
      "screen/history"
     ],
@@ -3840,6 +3932,26 @@
     ],
     "files": [
      "Sources/Screens/ZipView.swift"
+    ]
+   },
+   {
+    "id": "page/ClaudeRulesView",
+    "label": "Claude › Claude Rules",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Home",
+     "Claude",
+     "Claude Rules"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/ClaudeMemoryView",
+     "screen/claude"
+    ],
+    "files": [
+     "Sources/Claude/ClaudePlace.swift"
     ]
    },
    {
@@ -3941,6 +4053,10 @@
      {
       "to": "screen/school",
       "label": ""
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "from": [
@@ -4048,6 +4164,10 @@
      {
       "to": "screen/bank",
       "label": "Bank"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "from": [
@@ -5248,6 +5368,10 @@
      {
       "to": "page/ClaudeMemoryView",
       "label": "Claude Memory"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "files": [
@@ -5269,6 +5393,10 @@
      {
       "to": "page/WeeklyReviewSheet",
       "label": "Weekly Review"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "files": [
@@ -5293,6 +5421,10 @@
      {
       "to": "page/TaskDetailView",
       "label": "Task Detail"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "files": [
@@ -5314,6 +5446,10 @@
      {
       "to": "page/TidyView",
       "label": "Tidy"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "files": [
@@ -5335,6 +5471,10 @@
      {
       "to": "page/TidyView",
       "label": "Tidy"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "files": [
@@ -5392,6 +5532,10 @@
      {
       "to": "page/UploadSheetView",
       "label": "Upload Sheet"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      },
      {
       "to": "page/ChemToolScreen",
@@ -5565,6 +5709,10 @@
       "label": "Upload Sheet"
      },
      {
+      "to": "page/SessionSheet",
+      "label": "Session"
+     },
+     {
       "to": "page/ChemToolScreen",
       "label": "Chem Tool Screen"
      },
@@ -5721,6 +5869,7 @@
      "Data folder",
      "Shortcuts",
      "Notes",
+     "Look",
      "Sync",
      "Laptop",
      "Calendar",
@@ -6052,6 +6201,10 @@
     "presses": 2,
     "links": [
      {
+      "to": "screen/claude",
+      "label": ""
+     },
+     {
       "to": "screen/inbox",
       "label": "Open Inbox"
      },
@@ -6094,6 +6247,10 @@
      {
       "to": "page/ClaudeMemoryView",
       "label": "Claude Memory"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      },
      {
       "to": "page/EarlierConversations",
@@ -6182,6 +6339,10 @@
     "presses": 2,
     "links": [
      {
+      "to": "page/TokenUseView",
+      "label": "Token Use"
+     },
+     {
       "to": "page/EarlierConversations",
       "label": "Earlier Conversations"
      },
@@ -6190,16 +6351,27 @@
       "label": "Laptop Chat"
      },
      {
-      "to": "page/ClaudeKeyForm",
-      "label": "Claude Key Form"
+      "to": "page/WhatsNewView",
+      "label": "Whats New"
+     },
+     {
+      "to": "page/ClaudeRulesView",
+      "label": "Claude Rules"
      },
      {
       "to": "page/ClaudeMemoryView",
       "label": "Claude Memory"
+     },
+     {
+      "to": "page/ClaudeKeyForm",
+      "label": "Claude Key Form"
      }
     ],
+    "from": [
+     "screen/home"
+    ],
     "files": [
-     "Sources/Claude/ClaudeChatView.swift"
+     "Sources/Claude/ClaudePlace.swift"
     ],
     "goAnywhere": true
    },
@@ -6320,6 +6492,10 @@
      {
       "to": "page/ClaudeMemoryView",
       "label": "Claude Memory"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "from": [
@@ -6441,6 +6617,10 @@
      {
       "to": "screen/bank",
       "label": "Bank"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "from": [
@@ -6682,6 +6862,10 @@
      {
       "to": "screen/bankQuestion",
       "label": ""
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      },
      {
       "to": "page/SpanishWriteView",
@@ -7437,6 +7621,10 @@
      {
       "to": "page/LaptopChatSheet",
       "label": "Laptop Chat"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "files": [
@@ -7629,6 +7817,12 @@
     ],
     "presses": 2,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/ClaudeRulesView",
+      "label": "Claude Rules"
+     }
+    ],
     "from": [
      "page/FileAsSheetView",
      "page/SpanishChatView",
@@ -7646,6 +7840,39 @@
     ],
     "files": [
      "Sources/Claude/ClaudeMemoryView.swift"
+    ]
+   },
+   {
+    "id": "page/SessionSheet",
+    "label": "Session (over Today)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Today",
+     "Session"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "page/GateSheet",
+     "page/RecordingPage",
+     "page/TaskDetailView",
+     "screen/browser",
+     "screen/calendar",
+     "screen/home",
+     "screen/inbox",
+     "screen/planner",
+     "screen/school",
+     "screen/second",
+     "screen/someday",
+     "screen/subject",
+     "screen/tasks",
+     "screen/time",
+     "screen/today",
+     "screen/workstream"
+    ],
+    "files": [
+     "Sources/Time/TimeViews.swift"
     ]
    },
    {
@@ -8758,6 +8985,7 @@
      }
     ],
     "from": [
+     "screen/claude",
      "screen/settings"
     ],
     "files": [
@@ -8937,26 +9165,6 @@
     ]
    },
    {
-    "id": "page/SessionSheet",
-    "label": "Session (over Time)",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Go",
-     "Time",
-     "Session"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "from": [
-     "page/TaskDetailView",
-     "screen/time"
-    ],
-    "files": [
-     "Sources/Time/TimeViews.swift"
-    ]
-   },
-   {
     "id": "page/WeeklyGoalsSheet",
     "label": "Weekly Goals (over Time)",
     "group": "Opened over a page",
@@ -8994,6 +9202,7 @@
      }
     ],
     "from": [
+     "screen/claude",
      "screen/guide",
      "screen/history"
     ],
@@ -9076,6 +9285,26 @@
     ],
     "files": [
      "Sources/Screens/ZipView.swift"
+    ]
+   },
+   {
+    "id": "page/ClaudeRulesView",
+    "label": "Claude › Claude Rules",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Claude",
+     "Claude Rules"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "page/ClaudeMemoryView",
+     "screen/claude"
+    ],
+    "files": [
+     "Sources/Claude/ClaudePlace.swift"
     ]
    },
    {
@@ -9182,6 +9411,10 @@
      {
       "to": "screen/school",
       "label": ""
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "from": [
@@ -9294,6 +9527,10 @@
      {
       "to": "screen/bank",
       "label": "Bank"
+     },
+     {
+      "to": "page/SessionSheet",
+      "label": "Session"
      }
     ],
     "from": [

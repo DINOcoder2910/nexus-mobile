@@ -122,6 +122,8 @@ struct MailPeopleLine: View {
     let id: String
     /// put someone on another line ("To", "Cc", "Bcc")
     let move: (String, String) -> Void
+    /// To's own way to the Cc and Bcc lines (in the bar it pushed Send off the end on the iPhone, into its ⋯)
+    var more: (() -> Void)?
     @State private var mail = MailService.shared
     @State private var typing = false
     @State private var picked: Int?
@@ -140,6 +142,10 @@ struct MailPeopleLine: View {
                     AddressBox(text: Binding(get: { parts.tail }, set: { type($0) }), id: id, label: label,
                                empty: { backspace() }, enter: { enter() }, focus: { on in if !on { leave() } })
                         .frame(height: 32)
+                }
+                if let more {
+                    Button("Cc Bcc", action: more).font(.nx(.subheadline)).foregroundStyle(Theme.accent).buttonStyle(.plain)
+                        .accessibilityIdentifier("mail-show-cc")
                 }
             }
             .padding(.vertical, 7)
