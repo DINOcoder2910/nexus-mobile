@@ -26,14 +26,23 @@ final class SmartHomeTests: XCTestCase {
 
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
-    func testSmartHomeIPad() throws {
-        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad only") }
+    /// Settings › Smart home. The first test on a cold simulator can lose the tap on the row (PR 178 run 1: Settings had just taken
+    /// 50 s to settle, and the page was still Settings 18 s after the tap), so it is tapped once more when the page hasn't opened.
+    func openSmartHome() {
         let settings = app.buttons["sidebar-Settings"].firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 20), "no Settings icon at the sidebar's foot")
         settings.tap()
         let row = el("settings-smarthome")
         XCTAssertTrue(row.waitForExistence(timeout: 10), "no Smart home in Settings")
         row.tap()
+        let page = app.navigationBars["Smart home"].firstMatch
+        if !page.waitForExistence(timeout: 10), row.exists { row.tap() }
+        XCTAssertTrue(page.waitForExistence(timeout: 10), "Smart home didn't open")
+    }
+
+    func testSmartHomeIPad() throws {
+        guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad only") }
+        openSmartHome()
 
         // before any lights: how to add them, and the key fields
         let id = app.textFields["smarthome-key-id"].firstMatch
@@ -86,12 +95,7 @@ final class SmartHomeTests: XCTestCase {
     /// Speakers (SpeakersSection.swift, the page's last section): what plays, a HomePod played with a tap, Stop, Play on all.
     func testSpeakersIPad() throws {
         guard UIDevice.current.userInterfaceIdiom == .pad else { throw XCTSkip("iPad only") }
-        let settings = app.buttons["sidebar-Settings"].firstMatch
-        XCTAssertTrue(settings.waitForExistence(timeout: 20), "no Settings icon at the sidebar's foot")
-        settings.tap()
-        let row = el("settings-smarthome")
-        XCTAssertTrue(row.waitForExistence(timeout: 10), "no Smart home in Settings")
-        row.tap()
+        openSmartHome()
         XCTAssertTrue(app.textFields["smarthome-key-id"].firstMatch.waitForExistence(timeout: 10), "Smart home didn't open")
 
         let studyRoom = app.buttons["speakers-toggle-a"].firstMatch
