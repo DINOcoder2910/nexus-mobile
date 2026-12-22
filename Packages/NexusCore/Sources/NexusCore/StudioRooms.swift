@@ -18,6 +18,10 @@ public enum StudioRooms {
     public struct Link: Equatable, Hashable, Sendable {
         public var room: String
         public var secret: String
+        public init(room: String, secret: String) {
+            self.room = room
+            self.secret = secret
+        }
         /// what follows the #
         public var tail: String { room + "." + secret }
         public var url: String { StudioRooms.site + "/design#" + tail }
@@ -100,6 +104,9 @@ public enum StudioRooms {
         guard let b = opened(link.key, link.room, "link", wrap)?.string, let k = Data(base64Encoded: b), k.count == 32 else { return nil }
         return k
     }
+
+    /// The key sealed for a link, as whoever shares the design leaves it with the relay.
+    public static func wrap(link: Link, key: Data) -> String? { shut(link.key, link.room, "link", .string(key.base64EncodedString())) }
 
     /// The key wrapped for these devices (device, public key), for `room_grant`.
     public static func grant(room: String, key: Data, secret: Data, device: String, to: [(String, String)]) -> JSONValue? {
