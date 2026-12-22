@@ -105,7 +105,8 @@ class MyToolsPadTests: XCTestCase {
 
     func testATaskDraggedToToday() {
         go("week board", "go-p-mytool-week-board")
-        let card = said("Physics HW sheet"), day = said("Redox worksheet")
+        // (not the first one: the test before this one ticks it, and the simulator keeps that)
+        let card = said("Finalise the personal statement"), day = said("Redox worksheet")
         XCTAssertTrue(card.waitForExistence(timeout: 40), "his tasks are on it")
         XCTAssertTrue(day.waitForExistence(timeout: 10), "today's too")
         card.press(forDuration: 1, thenDragTo: day, withVelocity: .slow, thenHoldForDuration: 0.6)

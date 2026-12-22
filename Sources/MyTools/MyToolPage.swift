@@ -79,9 +79,9 @@ struct MyToolPage: View {
         }
     }
 
-    /// in words on the iPad, where the bar's other sparkles opens Claude's panel
+    /// in words on the iPad, where the bar's other sparkles opens Claude's panel (a Label there shows its picture alone)
     @ViewBuilder private var changeLabel: some View {
-        if Device.isPhone { Label("Change it", systemImage: "sparkles") } else { Label("Change it", systemImage: "sparkles").labelStyle(.titleAndIcon) }
+        if Device.isPhone { Label("Change it", systemImage: "sparkles") } else { Text("Change it") }
     }
 
     @ViewBuilder private var box: some View {
@@ -321,7 +321,9 @@ struct MyToolChange: View {
             MyToolAsk(hint: "What should be different?", button: "Change it", id: "mytool-ask", busy: busy, text: $text) { send($0) }
                 .padding(10)
                 .background(Kit.rests, in: RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous))
-                .padding(.horizontal, 12).padding(.bottom, 12)
+                .padding(.horizontal, 12)
+                // (on the iPad the app's feedback button floats in this corner: it sat on Change it)
+                .padding(.bottom, Device.isPhone || KeyboardWatch.shared.up ? 12 : 72)
         }
         .background(Kit.page)
     }
@@ -349,7 +351,8 @@ struct MyToolChange: View {
             ProblemNote(what: "Claude didn’t finish that change.", safe: "The tool is as it was.", details: e) { send(m.ask) }.padding(.vertical, 12)
         } else {
             VStack(alignment: .leading, spacing: 10) {
-                Text(m.ask).font(.nx(.callout)).foregroundStyle(Kit.ink)
+                // (kept already, as the version above, while it is tried)
+                if tool.asks.last?.text != m.ask { Text(m.ask).font(.nx(.callout)).foregroundStyle(Kit.ink) }
                 LoadingNote(what: m.step, claude: true, since: m.since, onStop: { tools.stop() }, now: true)
             }
             .padding(.vertical, 12)

@@ -86,6 +86,8 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 - A Form or List row a test reads after scrolling elsewhere is not in the tree: a control far down shows its own result next to it (the Laptop remote's `laptop-remote-note`), and a check on a row lower in a list scrolls to it last, after the steps that need the top.
 - What a test opens from a hold menu (`.contextMenu`) is also on a visible button (a `⋯` `Menu` with its own id) that the test taps: `press(forDuration:)` on a `DisclosureGroup`'s label never opened its context menu (BrowserTests.testPinFolderMoves, Dec 17).
 
+- **Dec 22: `MyToolsTests.testATaskDraggedToToday` "his tasks are on it"** (PR 174, 55216c8, iPad and iPhone). It looked for the first task on the week board, which the test that ran before it had ticked: the simulator keeps the sample folder between tests. Fix: it drags a task no other test touches.
+
 ## Compiling
 
 - **Dec 21: "extra argument 'display' in call" at MailView.swift:563** (ui Mac 3 on 02ce0dc, PR 168's first compile). `Font.nx` has two shapes: by text style (`.nx(.title, .bold)`, which already knows whether it is a display face) and by size (`.nx(size: 30, .bold, display: true)`); only the second takes `display:` and `relativeTo:`. The build also stopped at the first file with an error, so one 15-minute Mac run named one mistake: the UI check now builds with `-IDEBuildingContinueBuildingAfterErrors=YES` and lists every error at once.
