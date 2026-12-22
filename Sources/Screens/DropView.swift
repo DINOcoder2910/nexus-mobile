@@ -154,7 +154,7 @@ struct DropView: View {
     @ViewBuilder
     private func menu(_ i: DropRow) -> some View {
         if !i.isFolder || i.isBoard { Button { open(i) } label: { Label("Open", systemImage: "arrow.up.forward.square") } }
-        if !i.isFolder { ShareLink(item: i.url) { Label("Share…", systemImage: "square.and.arrow.up") } }
+        if !i.isFolder { Button { PdfShare.present(i.url) } label: { Label("Share…", systemImage: "square.and.arrow.up") } }
         // the laptop's Drop triage (round 3): a task with the file beside it, or a kept item in the Brain
         if !i.isFolder && store.snapshot.readOnlyReason == nil {
             Button { taskText = (i.name as NSString).deletingPathExtension; makingTask = i } label: { Label("Make a task…", systemImage: "checklist") }
