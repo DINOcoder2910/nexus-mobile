@@ -12,11 +12,11 @@ struct PdfEditOptions: View {
     var body: some View {
         HStack(spacing: 12) {
             Picker("Edit", selection: $tab.editKind) { ForEach(PdfEditKind.allCases) { Text($0.title).tag($0) } }
-                .pickerStyle(.segmented).frame(width: Device.isPhone ? 230 : 300)
+                .pickerStyle(.segmented).frame(width: Device.isPhone ? 210 : 300)
                 .accessibilityIdentifier("pdf-edit-kind")
             if tab.editKind == .content {
                 Button { tab.editAdding.toggle() } label: { Label("Add words", systemImage: "character.textbox") }
-                    .softButton().tint(tab.editAdding ? Theme.accent : Kit.ink)
+                    .softButton().controlSize(.small).tint(tab.editAdding ? Theme.accent : Kit.ink)
                     .accessibilityIdentifier("pdf-edit-add-words")
                     .accessibilityValue(tab.editAdding ? "on" : "off")
                 Menu {
@@ -26,12 +26,12 @@ struct PdfEditOptions: View {
                 Stepper("Size \(Int(tab.editLook.size))", value: $tab.editLook.size, in: 6...96, step: 1).fixedSize()
                 PdfColours(color: $tab.editLook.color)
                 PhotosPicker(selection: $photo, matching: .images) { Label("Add picture", systemImage: "photo.badge.plus") }
-                    .softButton().tint(Kit.ink)
+                    .softButton().controlSize(.small).tint(Kit.ink)
                     .accessibilityIdentifier("pdf-edit-add-picture")
                 hint(tab.editAdding ? "Tap where the words go" : "Tap a line to change it, or a picture to move, size or swap it")
             } else {
                 Button { tab.editAdding.toggle() } label: { Label("New link", systemImage: "link.badge.plus") }
-                    .softButton().tint(tab.editAdding ? Theme.accent : Kit.ink)
+                    .softButton().controlSize(.small).tint(tab.editAdding ? Theme.accent : Kit.ink)
                     .accessibilityIdentifier("pdf-edit-new-link")
                 hint(tab.editAdding ? "Drag a box over what the link is on" : "Tap a link to change it or take it out")
             }
