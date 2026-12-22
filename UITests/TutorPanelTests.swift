@@ -163,6 +163,32 @@ final class TutorPanelTests: XCTestCase {
         shot("tutor-widget-econ")
     }
 
+    /// The live cards (Dec 22: the laptop's tutor on the iPad): a drawing Claude writes itself is said to be coming, put on the board and
+    /// moved as it is talked about; a molecule from the app's own page is turned. The pages answer the tutor, so they really ran.
+    func testLiveCards() {
+        launch()
+        openBoard("Tutor live")
+        openTutor()
+        let box = app.descendants(matching: .any)["tutor-ask"].firstMatch
+        XCTAssertTrue(box.waitForExistence(timeout: 10), "no ask box")
+        box.tap()
+        box.typeText("Why does the ladder speed up")
+        app.buttons["Ask"].firstMatch.tap()
+        let coming = app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'A ladder sliding down a wall'")).firstMatch
+        if coming.waitForExistence(timeout: 12) { shot("tutor-live-coming") }
+        waitForAnswer("the ladder")
+        shot("tutor-live-ladder")
+        let cards = app.staticTexts["tutor-turn-cards"].firstMatch
+        XCTAssertTrue(cards.waitForExistence(timeout: 10), "nothing said about the turn's cards")
+        XCTAssertEqual(cards.label, "2 answered, 0 problems", "the drawing didn't run, or didn't move")
+        box.tap()
+        box.typeText("What shape is water")
+        app.buttons["Ask"].firstMatch.tap()
+        waitForAnswer("the molecule")
+        shot("tutor-live-molecule")
+        XCTAssertEqual(cards.label, "4 answered, 0 problems", "the molecule didn't show, or didn't turn")
+    }
+
     /// Demos (Dec 5: the laptop's recipe banks on the iPad): the board's subject's bank first (a notebook named for Physics), found by
     /// its words and played at once without asking Claude; then Claude's equations that change: each line written from the last, one
     /// rewritten in place, the answer moved to a cell.

@@ -300,8 +300,14 @@ final class SpanishPadTests: XCTestCase {
         XCTAssertTrue(chat.exists, "no New chat")
         chat.tap()
         type("spanish-chat-input", "Give me structures for all three units.")
-        let send = app.buttons["Send"].firstMatch
-        XCTAssertTrue(send.waitForExistence(timeout: 5), "no Send")
+        // the board tutor's row (Dec 22): Hints only, Try one (nothing to try before a chat has started) and Ask
+        let hints = el("spanish-hints"), practise = el("spanish-try-one"), send = el("spanish-ask")
+        XCTAssertTrue(send.waitForExistence(timeout: 5), "no Ask")
+        XCTAssertFalse(practise.isEnabled, "Try one before there is anything to practise")
+        hints.tap()
+        XCTAssertEqual(hints.label, "Hints only: on")
+        shot("pad-tutor-row")
+        hints.tap()
         send.tap()
         let table = el("md-table")
         if !table.waitForExistence(timeout: 25) { shot("pad-tutor-zz-no-table") }
@@ -317,6 +323,9 @@ final class SpanishPadTests: XCTestCase {
         XCTAssertTrue(text("Exacto").waitForExistence(timeout: 20), "the choice wasn't sent as the answer")
         sleep(1)
         shot("pad-tutor-choice")
+        XCTAssertTrue(practise.isEnabled, "Try one stays off after an answer")
+        practise.tap()
+        XCTAssertTrue(text("Give me one to try on this.").waitForExistence(timeout: 10), "Try one asked nothing")
     }
 
     func testATutorSessionOnTheIPad() {

@@ -59,6 +59,8 @@ final class SpanishChat: Identifiable {
     var stream = ""
     var error = ""
     var draft = ""
+    /// Hints only, as the board's tutor has it: the one next hint, never the answer.
+    var hints = false
     var review: Review?
     var closed = false
     /// A text type guide this chat is about (Practise with the tutor on a guide, or the guide its first message names), sent with the
@@ -103,7 +105,7 @@ final class SpanishChat: Identifiable {
         guard !busy, !t.isEmpty else { return }
         messages.append(Msg(role: role, text: t))
         error = ""
-        if role == "user" { draft = "" }
+        if role == "user", t == draft.trimmingCharacters(in: .whitespacesAndNewlines) { draft = "" } // (Try one leaves what he is writing)
         let lib = SpanishLibrary.shared
         guard let w = lib.workstream(wsId) else { return }
         let d = lib.data(wsId)
@@ -129,6 +131,8 @@ final class SpanishChat: Identifiable {
             else { convo.append(ClaudeMessage(role: role, content: [.text(body)])) }
         }
         if convo.first?.role == "assistant" { convo.insert(.user(index), at: 0) }
+        // (told with this turn only, so the chat's file keeps just his words)
+        if hints, let last = convo.last, last.role == "user" { convo[convo.count - 1] = .user(last.text + "\n\n" + SpanishMemory.hintsOnly) }
         let req = ClaudeRequest(model: model, system: SpanishMemory.tutorSystem(base: w.folder, model: model, parts: UserDefaults.standard.object(forKey: "claude.parts") as? Bool ?? true), messages: convo, maxTokens: 4096, sessionId: relay)
         busy = true
         stream = ""
@@ -161,6 +165,10 @@ final class SpanishChat: Identifiable {
     }
 
     func stop() { turn?.cancel() }
+
+    /// Try one: a practice sentence on what they were just on.
+    static let practiceWords = "Give me one to try on this."
+    func practice(_ store: NexusStore) { send(store, SpanishChat.practiceWords) }
 
     /// An answer to the tutor's question: checked (three layers, logged with the chat's name), then the result goes back to the tutor.
     func answer(_ store: NexusStore, at i: Int, _ text: String) {

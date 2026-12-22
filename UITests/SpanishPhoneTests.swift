@@ -152,6 +152,7 @@ final class SpanishPhoneTests: XCTestCase {
         shot("phone-spanish-guide")
         el("spanish-guide-practise").tap()
         XCTAssertTrue(el("spanish-chat-input").waitForExistence(timeout: 10), "Practise didn't open a chat")
+        XCTAssertTrue(el("spanish-hints").exists && el("spanish-try-one").exists, "no Hints only and Try one under the message box")
         sleep(4)
         shot("phone-spanish-guide-practise")
         el("spanish-guide-chat-close").tap()

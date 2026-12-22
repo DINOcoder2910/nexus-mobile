@@ -101,7 +101,10 @@ struct TutorPanelRoot: View {
         .overlay(alignment: .bottomLeading) {
             // (the UI check reads where the turn started: -NexusTutorDemo only)
             if TutorDemo.active && !tutor.turnSpot.isEmpty {
-                Text(tutor.turnSpot).font(.system(size: 2)).opacity(0.02).accessibilityIdentifier("tutor-turn-spot")
+                HStack {
+                    Text(tutor.turnSpot).font(.system(size: 2)).opacity(0.02).accessibilityIdentifier("tutor-turn-spot")
+                    if !tutor.turnCards.isEmpty { Text(tutor.turnCards).font(.system(size: 2)).opacity(0.02).accessibilityIdentifier("tutor-turn-cards") }
+                }
             }
         }
     }
@@ -248,6 +251,9 @@ struct TutorPanel: View {
                 AnswerBubble(lines: tutor.said, speaking: tutor.busy ? tutor.speaking : nil, onReplay: nil, onRead: nil)
             } else if tutor.phase == .thinking {
                 ThinkingBubble(text: tutor.askedKind == .hint || tutor.hints ? "Thinking of a hint…" : tutor.askedKind == .check ? "Reading your work…" : "Thinking…")
+            }
+            if let title = tutor.drawing {
+                ThinkingBubble(text: title.isEmpty ? "Drawing…" : "Drawing “\(title)”…").accessibilityIdentifier("tutor-drawing")
             }
         }
     }
