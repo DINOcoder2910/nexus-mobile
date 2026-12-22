@@ -18,8 +18,9 @@ class MailTests: XCTestCase {
     }
 
     /// `tab`: the Inbox tab Mail opens on (the older cases look at the whole Inbox: All; Mail's own default is Important)
-    func launch(_ extra: [String] = [], tab: String = "all") {
-        app.launchArguments = ["-NexusTestMail", "-nexus-mail-tab-2", tab] + extra
+    func launch(_ extra: [String] = [], tab: String? = "all") {
+        // (a setting given as an argument is what the app reads whatever it writes: nil for a test that changes the tab)
+        app.launchArguments = ["-NexusTestMail"] + (tab.map { ["-nexus-mail-tab-2", $0] } ?? []) + extra
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.waitForExistence(timeout: 5) { sample.tap() }
@@ -207,7 +208,8 @@ class MailTests: XCTestCase {
             }
             guard seen >= 0, let want = ids.firstIndex(of: id) else { break }
             let origin: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
-            let right: XCUICoordinate = origin.withOffset(CGVector(dx: hi - 10, dy: y))
+            // (the last chip hangs over the screen's edge, and a drag that starts out there moves nothing: PR 183 run 2)
+            let right: XCUICoordinate = origin.withOffset(CGVector(dx: min(hi, app.frame.maxX) - 10, dy: y))
             // (never from the iPhone's left edge: a drag that starts there goes back a page)
             let left: XCUICoordinate = origin.withOffset(CGVector(dx: max(lo + 10, phone ? 60 : 0), dy: y))
             if want > seen { right.press(forDuration: 0.05, thenDragTo: left) } else { left.press(forDuration: 0.05, thenDragTo: right) }
@@ -442,6 +444,9 @@ class MailTests: XCTestCase {
             more.tap()
         }
         var home = app.buttons["Home"].firstMatch
+        // Go's tiles are made as they come into view, and Home is near the end
+        var slides = 0
+        while phone && !(home.exists && home.isHittable) && slides < 6 { app.swipeUp(velocity: .slow); slides += 1 }
         if !home.waitForExistence(timeout: 15) { home = app.staticTexts["Home"].firstMatch }
         XCTAssertTrue(home.exists, "no Home in the sidebar")
         home.tap()
@@ -531,7 +536,7 @@ class MailTests: XCTestCase {
     /// Dec 21 2026 (his "nothing is showing me important mails"): the Inbox opens on Important, the first tab; the GitHub CI notice and
     /// the newsletter sit in their own tabs, out of it
     func testMailImportantFirst() {
-        launch(tab: "important")
+        launch(tab: nil)
         openMail()
         let importantTab = element("mail-tab-important")
         XCTAssertTrue(importantTab.waitForExistence(timeout: 20), "no Important tab")

@@ -1130,7 +1130,6 @@ struct MailComposer: View {
                         .accessibilityIdentifier("mail-cancel")
                 }
                 ToolbarItemGroup(placement: .primaryAction) {
-                    if !showCc && draft.cc.isEmpty { Button("Cc") { showCc = true } }
                     Button { choosingLater = true } label: { Label("Send later", systemImage: "clock") }
                         .disabled(busy).accessibilityIdentifier("mail-send-later")
                     Button("Save draft") { Task { await save() } }.disabled(busy).accessibilityIdentifier("mail-save")
@@ -1265,6 +1264,10 @@ struct MailComposer: View {
             TextField("", text: text).font(.nx(.body)).textInputAutocapitalization(label == "Subject" ? .sentences : .never)
                 .keyboardType(label == "Subject" ? .default : .emailAddress).autocorrectionDisabled(label != "Subject")
                 .accessibilityIdentifier(id)
+            // on To's own line (in the bar it pushed Send off the end on the iPhone, into its ⋯)
+            if label == "To" && !showCc && draft.cc.isEmpty {
+                Button("Cc") { showCc = true }.font(.nx(.subheadline)).foregroundStyle(Theme.accent).buttonStyle(.plain)
+            }
         }
         .frame(minHeight: 46)
         .overlay(alignment: .bottom) { Rectangle().fill(Kit.line).frame(height: 1) }
