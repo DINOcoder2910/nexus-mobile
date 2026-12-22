@@ -193,10 +193,13 @@ struct SpanishChatBody: View {
                         .softButton()
                         .accessibilityLabel("Stop")
                 } else {
+                    // the tutor's blue with white words in both themes (mainButton's words are the accent's)
                     Button("Ask") { chat.send(store, chat.draft) }
-                        .mainButton()
+                        .buttonStyle(.borderedProminent)
+                        .buttonBorderShape(.roundedRectangle(radius: Kit.controlRadius))
                         .tint(TutorStyle.brand)
-                        .disabled(chat.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .foregroundStyle(blank ? Kit.faint : Color.white)
+                        .disabled(blank)
                         .accessibilityIdentifier("spanish-ask")
                 }
             }
@@ -207,6 +210,7 @@ struct SpanishChatBody: View {
 
     static let askWords = "Ask the tutor, or write to it in Spanish"
     private var cannotPractise: Bool { chat.busy || chat.messages.isEmpty }
+    private var blank: Bool { chat.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 }
 
 /// An answer to a check card: one line (Return checks it) and Check.
