@@ -251,7 +251,7 @@ struct PlannerView: View {
     private func grid(_ w: WeekPlan.Week, _ evs: [String: [CalEvent]], width: CGFloat) -> some View {
         let n = CGFloat(max(1, w.days.count))
         let inner = width - 16
-        let col = max(124, inner / n)
+        let col = max(118, inner / n)
         let s = show
         // the days' heads stay in sight while the lanes go by (a card three subjects down had lost its day)
         let content = HeadInSight(back: AnyView(Kit.rests), reach: 6) {
@@ -272,7 +272,7 @@ struct PlannerView: View {
                 row(w, col, drop: true) { d in
                     let i = w.days.firstIndex { $0.date == d.date } ?? 0
                     // a repeat is a quiet one-liner, so the day's one-offs stand out
-                    VStack(spacing: 6) { ForEach(l.days[i]) { t in PlanCard(task: t, day: d.date, today: w.today, small: t.isRepeat) } }
+                    VStack(spacing: 6) { ForEach(l.days[i]) { t in PlanCard(task: t, day: d.date, today: w.today, small: t.isRepeat, width: col - 10) } }
                 }
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("lane")
@@ -684,14 +684,17 @@ private struct PlanCard: View {
     let today: String
     /// The Month's card: the tick and the title on one line, no meta line.
     var small = false
+    /// The card's width in a day of the week (nil: a whole row to itself).
+    var width: CGFloat? = nil
 
     /// the one task row at lane size (TaskRow): its time, length and deadline as chips that each change themselves, on its subject's edge
     var body: some View {
         let color = store.color(task)
         // a task that comes back is one quiet line with no card (seven white cards of the same words were the loudest thing in a week)
         let quiet = task.isRepeat
-        TaskRow(task: task, day: day, size: .lane, small: small, quiet: quiet, swipes: .none)
-            .padding(.leading, small ? 6 : 9).padding(.trailing, small ? 4 : 6).padding(.vertical, small ? (quiet ? 2 : 4) : 7)
+        let tight: CGFloat? = width.flatMap { $0 < 150 ? $0 - 11 : nil }
+        TaskRow(task: task, day: day, size: .lane, small: small, quiet: quiet, column: tight, swipes: .none)
+            .padding(.leading, small ? 6 : tight == nil ? 9 : 8).padding(.trailing, small ? 4 : tight == nil ? 6 : 3).padding(.vertical, small ? (quiet ? 2 : 4) : 7)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(quiet ? Color.clear : Kit.page)
             .overlay(alignment: .leading) { if !quiet { Rectangle().fill(color).frame(width: 3) } }

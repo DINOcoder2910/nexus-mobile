@@ -52,6 +52,8 @@ struct TaskRow: View {
     var small = false
     /// a task that comes back every day or week, on a day of the Planner: its words in the muted tone
     var quiet = false
+    /// the width a lane's row has, where the days are narrow (nil: room enough): a smaller ring, and words no longer than it
+    var column: CGFloat? = nil
     var swipes: Swipes = .drag
     /// a row's own id ("task-card", "task-row"); the subtasks count's ("card-subcount", "row-subcount")
     var testId: String? = nil
@@ -113,9 +115,10 @@ struct TaskRow: View {
                 .shadow(color: .black.opacity(0.04), radius: 2, y: 1)
             case .lane:
                 VStack(alignment: .leading, spacing: 4) {
-                    HStack(alignment: .top, spacing: small ? 5 : 7) {
-                        TickRing(task: task, day: day, size: small ? 14 : 17, onTick: onTick, testId: tickId)
-                        words(size: small ? 11.5 : 13, weight: quiet ? .regular : .medium, lines: small ? 1 : 3)
+                    let tight = small || column != nil
+                    HStack(alignment: .top, spacing: tight ? 5 : 7) {
+                        TickRing(task: task, day: day, size: small ? 14 : tight ? 15 : 17, onTick: onTick, testId: tickId)
+                        words(size: small ? 11.5 : laneSize, weight: quiet ? .regular : .medium, lines: small ? 1 : 3)
                         Spacer(minLength: 0)
                         // the words-only card of a task due that day: the Deadlines row leaves it out, so the card flags it
                         if small, let day, task.due == day, !task.isDone(on: day) {
@@ -125,7 +128,7 @@ struct TaskRow: View {
                                 .accessibilityIdentifier("tl-due-here")
                         }
                     }
-                    if !small { chipRow.padding(.leading, 24) }
+                    if !small { chipRow.padding(.leading, tight ? 20 : 24) }
                 }
             case .row:
                 HStack(alignment: .top, spacing: 10) {
@@ -162,6 +165,19 @@ struct TaskRow: View {
     }
 
     /// "Parent › ", ★ and the title
+    /// A lane card's word size: 13, smaller where its longest word doesn't fit the day's width (it was broken in the middle:
+    /// "calculation / s").
+    private var laneSize: CGFloat {
+        guard let column else { return 13 }
+        let room: CGFloat = column - 15 - 10 - 1
+        let words = task.text.split(separator: " ").map(String.init)
+        let sizes: [CGFloat] = [13, 12.5, 12, 11.5, 11, 10.5]
+        return sizes.first { size in
+            let font = UIFont.nx(UIFontMetrics.default.scaledValue(for: size), .medium)
+            return words.allSatisfy { ($0 as NSString).size(withAttributes: [.font: font]).width <= room }
+        } ?? 10.5
+    }
+
     private func words(size: CGFloat, weight: Font.Weight, lines: Int) -> some View {
         let done = task.isDone(on: day ?? store.today)
         let crumb = showCrumb ? store.planning.crumb(task) : nil

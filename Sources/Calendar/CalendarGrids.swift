@@ -367,7 +367,7 @@ struct MonthGridView: View {
                             ForEach(0..<7, id: \.self) { c in
                                 let i = r * 7 + c
                                 if i < days.count {
-                                    cell(days[i], height: rowH).frame(width: colW, height: rowH)
+                                    cell(days[i], height: rowH).frame(width: colW, height: rowH, alignment: .top)
                                 }
                             }
                         }
@@ -381,7 +381,10 @@ struct MonthGridView: View {
         let list = things(day)
         let inMonth = day.prefix(7) == month.prefix(7)
         let isToday = day == today
-        let room = max(0, Int((height - 30) / 16))
+        // the lines that fit under the number; when there is more, the last of them says how many (a day that ran over stood
+        // higher than the days beside it)
+        let fits = max(0, Int((height - 29) / 16.6))
+        let room = list.count > fits ? max(0, fits - 1) : fits
         // the planned time stands on the days to come that have some, amber when it is more than fits
         let full: WeekPlan.Day? = loads[day].flatMap { !$0.past && $0.load > 0 ? $0 : nil }
         return VStack(alignment: .leading, spacing: 2) {
@@ -420,7 +423,7 @@ struct MonthGridView: View {
                         Text(th.title).font(.nx(.caption2)).lineLimit(1)
                     }
                 }
-                if list.count > room && room > 0 {
+                if list.count > room && fits > 0 {
                     Text("+\(list.count - room)").font(.nx(.caption2)).foregroundStyle(.secondary)
                 }
             }

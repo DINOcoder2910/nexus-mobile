@@ -409,7 +409,7 @@ enum TestHooks {
     }
 
     /// `-NexusTestFullDays` (with `-NexusTestSchoolWeek`): today and the six days after it with planned work. Every day has a long
-    /// evening task at 16:00 and another that starts at 17:30 over it; today and the day after tomorrow have more than fits; two
+    /// evening task at 16:00 and another that starts at 17:30 over it (an hour later today, where the sample has Q1–5 at 16:00); today and the day after tomorrow have more than fits; two
     /// tasks come back every day. For the heads that say how full a day is, and the blocks that lie over each other (UITests/DayLoadTests).
     static func fullDays(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
@@ -421,10 +421,10 @@ enum TestHooks {
         let subjects = ["physics-hl", "chemistry-hl"]
         for n in 0..<7 {
             let day: String = Days.add(store.today, n)
-            if !has(long[n], day) { store.add(title: long[n], workstream: subjects[n % 2], plan: [PlanEntry(day: day, time: "16:00")], est: "3h") }
-            if !has(over[n], day) { store.add(title: over[n], workstream: subjects[(n + 1) % 2], plan: [PlanEntry(day: day, time: "17:30")], est: "1h") }
+            if !has(long[n], day) { store.add(title: long[n], workstream: subjects[n % 2], plan: [PlanEntry(day: day, time: n == 0 ? "17:00" : "16:00")], est: "3h") }
+            if !has(over[n], day) { store.add(title: over[n], workstream: subjects[(n + 1) % 2], plan: [PlanEntry(day: day, time: n == 0 ? "18:30" : "17:30")], est: "1h") }
             if n % 2 == 0 && n < 4 && !has("Revise the whole of unit \(n + 3)", day) {
-                store.add(title: "Revise the whole of unit \(n + 3)", workstream: subjects[(n / 2) % 2], plan: [PlanEntry(day: day, time: nil)], est: "12h")
+                store.add(title: "Revise the whole of unit \(n + 3)", workstream: subjects[(n / 2) % 2], plan: [PlanEntry(day: day, time: nil)], est: "4h")
             }
         }
         for (title, est) in [("Organic flashcards", "15m"), ("Call Grandma", "10m")] where !store.snapshot.tasks.values.contains(where: { $0.title == title }) {

@@ -78,8 +78,8 @@ class DayLoadTests: XCTestCase {
         view("3 days")
         XCTAssertEqual(all("cal-day-load").count, 3, "not every day of the three says how full it is")
         let today = el("cal-day-load").label
-        XCTAssertTrue(today.contains("planned of") && today.contains("more than fits"), "today's twelve hours aren't more than fits: \(today)")
-        // the evening's blocks: the one that starts at 17:30 lies over the one from 16:00, a step in, not in half the width
+        XCTAssertTrue(today.contains("planned of") && today.contains("more than fits"), "today's eight hours aren't more than fits: \(today)")
+        // the evening's blocks: the one that starts at 18:30 lies over the one from 17:00, a step in, not in half the width
         let long = app.staticTexts["Past paper 2, timed"].firstMatch, over = app.staticTexts["Reaction rates questions"].firstMatch
         XCTAssertTrue(long.exists && over.exists, "the evening's two blocks aren't both there")
         XCTAssertLessThan(over.frame.minX - long.frame.minX, 40, "the later block isn't over the earlier one, a step in")
