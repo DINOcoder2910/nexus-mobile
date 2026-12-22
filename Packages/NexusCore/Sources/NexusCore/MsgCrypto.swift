@@ -65,6 +65,18 @@ public enum MsgCrypto {
         return try openWith(SymmetricKey(data: mk), aad, body)
     }
 
+    /// Sealed with a key both sides already have (32 bytes), bound to `aad`: a shared design's changes, title and link (StudioRooms;
+    /// msgcrypto.rs `seal_in`, `open_in`).
+    public static func sealIn(key: Data, aad: String, plain: Data) throws -> String {
+        guard key.count == 32 else { throw Failure("a key of the wrong length") }
+        return try sealWith(SymmetricKey(data: key), aad, plain)
+    }
+    public static func openIn(key: Data, aad: String, sealed: String) throws -> Data {
+        guard key.count == 32 else { throw Failure("a key of the wrong length") }
+        return try openWith(SymmetricKey(data: key), aad, sealed)
+    }
+    public static func sha256(_ words: String) -> Data { Data(SHA256.hash(data: Data(words.utf8))) }
+
     public static func sealBlob(keyB64: String, plain: Data) throws -> Data {
         guard let d = Data(base64Encoded: try sealWith(SymmetricKey(data: key32(keyB64)), "nexus-blob", plain)) else { throw Failure("sealing") }
         return d
