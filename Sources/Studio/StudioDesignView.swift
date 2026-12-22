@@ -274,8 +274,7 @@ final class StudioDesignPage: NSObject, WKScriptMessageHandlerWithReply, WKNavig
         let sent: Any? = d["json"]
         let bodyRoom: String? = (sent as? [String: Any])?["room"] as? String
         guard StudioRooms.mayAsk(method, path, room: room, bodyRoom: bodyRoom, signed: signed) else {
-            let why: String = path == "room_end" ? "Stop sharing it from Studio on your laptop." : "The app doesn't carry that."
-            let no: [String: Any] = ["status": 403, "json": ["error": why]]
+            let no: [String: Any] = ["status": 403, "json": ["error": "The app doesn't carry that."]]
             reply(no, nil)
             return
         }

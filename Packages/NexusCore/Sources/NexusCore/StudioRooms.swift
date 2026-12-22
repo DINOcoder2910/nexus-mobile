@@ -210,8 +210,12 @@ public enum StudioRooms {
             }
             return named == 1
         }
+        // (who is in Messages here, by name: whom he may add from Share)
+        if route == "people" { return method == "GET" && query == nil && signed }
         guard method == "POST", query == nil else { return false }
         switch route {
+        // (Stop sharing, which the relay takes only from whoever shared it)
+        case "room_end": return signed && bodyRoom == room
         case "room_open", "room_send", "room_here", "room_snap", "room_set": return bodyRoom == room
         // (a visitor's own session put out: never this device's sign-in to Messages)
         case "room_leave": return !signed

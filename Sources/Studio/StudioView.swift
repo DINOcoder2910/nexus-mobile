@@ -12,7 +12,7 @@ struct StudioView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 filmsPart
-                // (the "Shared with you" part, designs somebody shared, goes here: Sources/Studio/StudioDesigns.swift)
+                StudioDesigns()
             }
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)

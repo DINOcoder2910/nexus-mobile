@@ -105,6 +105,12 @@ final class StudioRoomsTests: XCTestCase {
         XCTAssertTrue(may("POST", "room_file/\(room)/\(h)"))
         XCTAssertTrue(may("POST", "room_leave", nil, signed: false))
         XCTAssertFalse(may("POST", "room_leave", nil), "that would be this device's own sign-in")
+        XCTAssertTrue(may("POST", "room_end", room))
+        XCTAssertFalse(may("POST", "room_end", "00aa11bb22cc33de"))
+        XCTAssertFalse(may("POST", "room_end", room, signed: false))
+        XCTAssertTrue(may("GET", "people"))
+        XCTAssertFalse(may("POST", "people", room))
+        XCTAssertFalse(may("GET", "people", signed: false))
         // another room, the rest of Messages, and ways round
         let other = "00aa11bb22cc33de"
         XCTAssertFalse(may("GET", "room_sync?room=\(other)&after=0"))
@@ -115,7 +121,7 @@ final class StudioRoomsTests: XCTestCase {
         XCTAssertFalse(may("GET", "room_file/\(other)/\(h)"))
         XCTAssertFalse(may("GET", "room_file/\(room)/../people"))
         XCTAssertFalse(may("GET", "room_file/\(room)/%2e%2e"))
-        for p in ["people", "convs", "sync?after=0", "send", "invite", "room_grant", "room_end", "rooms", "room", "../room_send", "room_send?x=1", "room_send#", "//evil.com/room_send"] {
+        for p in ["convs", "sync?after=0", "send", "invite", "room_grant", "rooms", "room", "../room_send", "room_send?x=1", "room_send#", "//evil.com/room_send"] {
             XCTAssertFalse(may("POST", p, room), p)
             XCTAssertFalse(may("GET", p, room), p)
         }

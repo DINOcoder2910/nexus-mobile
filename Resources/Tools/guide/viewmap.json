@@ -2159,6 +2159,12 @@
     "group": "Opened from a page",
     "how": null,
     "presses": null,
+    "links": [
+     {
+      "to": "page/MsgSetup",
+      "label": "Msg Setup"
+     }
+    ],
     "files": [
      "Sources/Studio/StudioView.swift"
     ],
@@ -4712,6 +4718,19 @@
     ],
     "files": [
      "Sources/Reports/ReportPage.swift"
+    ]
+   },
+   {
+    "id": "page/MsgSetup",
+    "label": "Msg Setup (over Studio)",
+    "group": "Opened over a page",
+    "how": null,
+    "presses": null,
+    "from": [
+     "screen/studio"
+    ],
+    "files": [
+     "Sources/Messages/MessagesView.swift"
     ]
    },
    {
@@ -7470,6 +7489,12 @@
     "group": "Opened from a page",
     "how": null,
     "presses": null,
+    "links": [
+     {
+      "to": "page/MsgSetup",
+      "label": "Msg Setup"
+     }
+    ],
     "files": [
      "Sources/Studio/StudioView.swift"
     ],
@@ -10069,6 +10094,19 @@
     ],
     "files": [
      "Sources/Reports/ReportPage.swift"
+    ]
+   },
+   {
+    "id": "page/MsgSetup",
+    "label": "Msg Setup (over Studio)",
+    "group": "Opened over a page",
+    "how": null,
+    "presses": null,
+    "from": [
+     "screen/studio"
+    ],
+    "files": [
+     "Sources/Messages/MessagesView.swift"
     ]
    },
    {
