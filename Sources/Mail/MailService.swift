@@ -21,6 +21,10 @@ final class MailService {
     var openNext: String?
     /// words to search Mail for when it next shows (the one box's "Search mail for …")
     var searchNext: String?
+    /// an email link to write from when Mail next shows (MailLinks)
+    var writeNext: URL?
+    /// what the three above ask, as one value to watch
+    var asked: String { "\(openNext ?? "")\n\(searchNext ?? "")\n\(writeNext?.absoluteString ?? "")" }
     /// a message just sent that waits on the G14 (Undo send, Send later): Mail's bar offers Undo
     var pending: MailPending?
     private let fake = MailFake()

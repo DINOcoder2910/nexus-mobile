@@ -429,10 +429,11 @@ enum TestHooks {
 
     /// `-NexusTestGmailFrom`: sample data, then a Chemistry task made from an email, its From in Gmail's own "#inbox/<id>" form (the
     /// pretend mailbox's Redox practice set), and one from an email the mailbox doesn't have (UITests/JoinUpPadTests: every email
-    /// opens in Mail, Dec 21 2026)
+    /// opens in Mail, Dec 21 2026); and one whose From is an email link (mailto:), which writes in Mail (Dec 22 2026)
     static func gmailTask(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
-        for (title, link) in [("Redox set from the email", "https://mail.google.com/mail/u/0/#inbox/t3"), ("Old trip email", "https://mail.google.com/mail/u/0/#inbox/FMfcgzNotHere")] {
+        for (title, link) in [("Redox set from the email", "https://mail.google.com/mail/u/0/#inbox/t3"), ("Old trip email", "https://mail.google.com/mail/u/0/#inbox/FMfcgzNotHere"),
+                              ("Ask about the course page", "mailto:office@school.example?subject=Course%20page&body=Hello%2C%0D%0AIs%20the%20page%20up%3F")] {
             guard !store.snapshot.tasks.values.contains(where: { $0.title == title }), let id = store.add(title: title, workstream: "chemistry-hl") else { continue }
             let source: JSONValue = .object([("url", .string(link)), ("label", .string("Email · " + title))])
             SharedBackend.shared.changed(nil)

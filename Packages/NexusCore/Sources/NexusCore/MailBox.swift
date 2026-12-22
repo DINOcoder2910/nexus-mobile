@@ -256,6 +256,8 @@ public enum MailBox {
         public var kind: Kind
         public var to = ""
         public var cc = ""
+        /// from an email link that names one (EmailLink)
+        public var bcc = ""
         public var subject = ""
         public var body = ""
         public var threadId = ""
@@ -269,6 +271,7 @@ public enum MailBox {
         public init(kind: Kind) { self.kind = kind }
         public var args: JSONValue {
             var o: [(String, JSONValue)] = [("to", .string(to)), ("cc", .string(cc)), ("subject", .string(subject)), ("body", .string(body))]
+            if !bcc.isEmpty { o.append(("bcc", .string(bcc))) }
             if !threadId.isEmpty { o.append(("threadId", .string(threadId))) }
             if !inReplyTo.isEmpty { o.append(("inReplyTo", .string(inReplyTo))) }
             if !references.isEmpty { o.append(("references", .string(references))) }

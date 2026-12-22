@@ -63,7 +63,7 @@ struct MailView: View {
                     .accessibilityIdentifier("mail-new")
             }
         }
-        .sheet(item: $compose) { c in MailComposer(draft: c.draft) }
+        .sheet(item: $compose, onDismiss: openPending) { c in MailComposer(draft: c.draft) }
         .confirmationDialog("Snooze until…", isPresented: Binding(get: { snoozing != nil }, set: { if !$0 { snoozing = nil } }), titleVisibility: .visible, presenting: snoozing) { r in
             ForEach(MailTimes.snooze(now: Date())) { c in
                 Button(c.label + " · " + MailTimes.label(c.ms, now: Date())) { Task { await snooze(r.id, until: c.ms) } }
@@ -78,8 +78,7 @@ struct MailView: View {
             Button("Cancel", role: .cancel) {}
         } message: { Text("It shows under your mail lists here, on the laptop and on your other devices.") }
         .task { readSaved(); await mail.refresh(); await load(); openPending() }
-        .onChange(of: mail.openNext) { _, _ in openPending() }
-        .onChange(of: mail.searchNext) { _, _ in openPending() }
+        .onChange(of: mail.asked) { _, _ in openPending() }
         .onChange(of: mail.version) { _, _ in readSaved(); Task { await load(quiet: true) } }
         .onChange(of: view) { _, _ in open = nil; Task { await load() } }
     }
@@ -93,6 +92,11 @@ struct MailView: View {
         if let q = mail.searchNext {
             mail.searchNext = nil
             run(q)
+        }
+        // an email link: a new email filled in from it (one being written stays; the link's comes once that is closed)
+        if let u = mail.writeNext, mail.loaded, compose == nil {
+            mail.writeNext = nil
+            if !mail.status.connected { MailLinks.outside(u) } else if let d = EmailLink.draft(u.absoluteString) { compose = MailCompose(draft: d) }
         }
         guard let t = mail.openNext else { return }
         mail.openNext = nil
@@ -947,6 +951,8 @@ struct MailComposer: View {
     @State private var busy = false
     @State private var error: String?
     @State private var showCc = false
+    /// an email link named someone in Bcc: the line stays while it is being changed
+    @State private var hasBcc = false
     @State private var discarding = false
     @State private var choosingLater = false
     /// before Send: a file mentioned but none attached, or no subject (MailBox.sendWorry); Send anyway goes on with `worryAt`
@@ -997,6 +1003,7 @@ struct MailComposer: View {
                         .padding(.leading, 76)
                     }
                     if showCc || !draft.cc.isEmpty { field("Cc", $draft.cc, id: "mail-cc") }
+                    if hasBcc { field("Bcc", $draft.bcc, id: "mail-bcc") }
                     field("Subject", $draft.subject, id: "mail-subject-field")
                     TextEditor(text: $draft.body)
                         .font(.nx(.body))
@@ -1015,7 +1022,7 @@ struct MailComposer: View {
             .background(Kit.page)
             .onChange(of: draft.to) { _, line in Task { await look(line) } }
             .onChange(of: photo) { _, item in Task { await addPhoto(item) } }
-            .task { if let v = try? await mail.call("mailTemplates", []) { templates = MailBox.templates(v) } }
+            .task { if !draft.bcc.isEmpty { hasBcc = true }; if let v = try? await mail.call("mailTemplates", []) { templates = MailBox.templates(v) } }
             // files dragged in from the Files app (the picker sometimes opens empty on iPadOS 26)
             .onDrop(of: [.item], isTargeted: nil) { FilePicker.dropped($0) { add($0) } }
             .navigationTitle(title)

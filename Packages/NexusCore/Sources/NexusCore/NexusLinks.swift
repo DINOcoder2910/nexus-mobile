@@ -194,3 +194,69 @@ public enum GmailLink {
         return URL(string: "https://mail.google.com/mail/#all/" + (id.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? id))
     }
 }
+
+/// An email link (mailto:): what it fills into a new email, as the laptop reads it (nexus desktop/src/nav/mailto.ts `readMailto`;
+/// Dec 22 2026, his "mail doesn't open in Nexus Mail"). Several people, to/cc/bcc/subject/body; any other field, such as a file to
+/// attach, is ignored. A link only fills the email: he sends it.
+public enum EmailLink {
+    public static func isOne(_ url: String) -> Bool {
+        url.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().hasPrefix("mailto:")
+    }
+
+    /// the new email a link asks for; nil for any other link
+    public static func draft(_ url: String) -> MailBox.Draft? {
+        guard isOne(url) else { return nil }
+        let whole = url.trimmingCharacters(in: .whitespacesAndNewlines).dropFirst(7)
+        let link: Substring = whole.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false).first ?? ""
+        let halves = link.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)
+        var d = MailBox.Draft(kind: .new)
+        d.to = line(plain(String(halves.first ?? "")))
+        guard halves.count > 1 else { return d }
+        // (some apps write the & between fields as HTML does)
+        let fields = String(halves[1]).replacingOccurrences(of: "&amp;", with: "&")
+        for part in fields.split(separator: "&") {
+            let kv = part.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+            guard kv.count == 2 else { continue }
+            let key = plain(String(kv[0])).lowercased()
+            let value = plain(String(kv[1]))
+            switch key {
+            case "to": d.to = joined(d.to, line(value))
+            case "cc": d.cc = joined(d.cc, line(value))
+            case "bcc": d.bcc = joined(d.bcc, line(value))
+            case "subject": d.subject = line(value)
+            case "body":
+                let words = value.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
+                d.body = d.body.isEmpty ? words : "\(d.body)\n\(words)"
+            default: break
+            }
+        }
+        return d
+    }
+
+    /// %XX back to the letter; a stray % stays as it is, and a + is a plus
+    private static func plain(_ s: String) -> String {
+        let bytes = Array(s.utf8)
+        var out: [UInt8] = []
+        var i = 0
+        while i < bytes.count {
+            if bytes[i] == 0x25, i + 2 < bytes.count {
+                let hex = String(decoding: bytes[(i + 1)...(i + 2)], as: UTF8.self)
+                if let b = UInt8(hex, radix: 16) {
+                    out.append(b)
+                    i += 3
+                    continue
+                }
+            }
+            out.append(bytes[i])
+            i += 1
+        }
+        return String(decoding: out, as: UTF8.self)
+    }
+    private static func line(_ s: String) -> String {
+        s.components(separatedBy: .newlines).filter { !$0.isEmpty }.joined(separator: " ").trimmingCharacters(in: .whitespaces)
+    }
+    private static func joined(_ a: String, _ b: String) -> String {
+        if a.isEmpty { return b }
+        return b.isEmpty ? a : "\(a), \(b)"
+    }
+}

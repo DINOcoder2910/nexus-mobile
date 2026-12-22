@@ -283,7 +283,7 @@ final class YouTubeWebHost: NSObject, WKNavigationDelegate, WKUIDelegate {
                  decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy, WKWebpagePreferences) -> Void) {
         preferences.preferredContentMode = .desktop
         if let url = action.request.url, action.targetFrame?.isMainFrame == true, !YouTube.allowed(url) {
-            UIApplication.shared.open(url)
+            MailLinks.follow(url)
             decisionHandler(.cancel, preferences)
             return
         }
@@ -293,7 +293,7 @@ final class YouTubeWebHost: NSObject, WKNavigationDelegate, WKUIDelegate {
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction,
                  windowFeatures: WKWindowFeatures) -> WKWebView? {
         if let url = action.request.url {
-            if YouTube.allowed(url) { webView.load(action.request) } else { UIApplication.shared.open(url) }
+            if YouTube.allowed(url) { webView.load(action.request) } else { MailLinks.follow(url) }
         }
         return nil
     }

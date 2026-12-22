@@ -101,6 +101,7 @@ final class BrowserModel {
         let ui = WebTabsDelegate(tab: tab)
         self.ui = ui
         w.uiDelegate = ui
+        w.navigationDelegate = ui
         let key = tab
         obs = [
             w.observe(\.url, options: [.new]) { w, _ in MainActor.assumeIsolated { BrowserModel.page(key).address = w.url?.absoluteString ?? "" } },

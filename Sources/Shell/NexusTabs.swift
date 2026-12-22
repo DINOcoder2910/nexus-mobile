@@ -353,13 +353,21 @@ struct TabRow: View {
     }
 }
 
-/// A web page's links that open a new window, and a link's hold menu (Open in new tab first, then the system's own lines).
-final class WebTabsDelegate: NSObject, WKUIDelegate {
+/// A web page's links that open a new window, and a link's hold menu (Open in new tab first, then the system's own lines). An email
+/// link (mailto:) on a page writes in Mail (MailLinks, Dec 22 2026).
+final class WebTabsDelegate: NSObject, WKUIDelegate, WKNavigationDelegate {
     let tab: UUID?
     init(tab: UUID?) { self.tab = tab }
 
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
+        guard let u = action.request.url, EmailLink.isOne(u.absoluteString) else { decisionHandler(.allow); return }
+        decisionHandler(.cancel)
+        MailLinks.follow(u)
+    }
+
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         guard let u = navigationAction.request.url else { return nil }
+        if EmailLink.isOne(u.absoluteString) { MailLinks.follow(u); return nil }
         if let tab {
             NotificationCenter.default.post(name: NavTabs.openWeb, object: nil, userInfo: ["url": u, "from": tab, "front": true])
         } else {
