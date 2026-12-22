@@ -49,7 +49,7 @@ final class SpanishPadTests: XCTestCase {
         app.launchArguments = ["-NexusSpanishDemo"] + more
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        if sample.offered(timeout: 10) { sample.tap() }
         // Spanish opens from its class's Study page (the sidebar has no Spanish row of its own)
         let study = el("sidebar-Study")
         XCTAssertTrue(study.waitForExistence(timeout: 20), "no Study row in the sidebar")

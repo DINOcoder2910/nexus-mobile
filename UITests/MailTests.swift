@@ -21,10 +21,10 @@ class MailTests: XCTestCase {
         app.launchArguments = ["-NexusTestMail"] + extra
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 5) { sample.tap() }
+        if sample.offered(timeout: 5) { sample.tap() }
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let ask = springboard.alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
     }
 
     /// someone on a To, Cc or Bcc line, by their address
@@ -208,8 +208,9 @@ class MailTests: XCTestCase {
             }
             guard seen >= 0, let want = ids.firstIndex(of: id) else { break }
             let origin: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
-            let right: XCUICoordinate = origin.withOffset(CGVector(dx: hi - 10, dy: y))
-            let left: XCUICoordinate = origin.withOffset(CGVector(dx: lo + 10, dy: y))
+            // well in from the screen's edges: a drag from the iPhone's left edge goes back a page
+            let right: XCUICoordinate = origin.withOffset(CGVector(dx: min(hi - 10, app.frame.width - 50), dy: y))
+            let left: XCUICoordinate = origin.withOffset(CGVector(dx: max(lo + 10, 50), dy: y))
             if want > seen { right.press(forDuration: 0.05, thenDragTo: left) } else { left.press(forDuration: 0.05, thenDragTo: right) }
             usleep(400_000)
             drags += 1
@@ -474,16 +475,15 @@ class MailTests: XCTestCase {
     /// Home's one Needs reply: Duet's mail and a followed WhatsApp chat, each with its chip; the mail opens in Mail.
     func testHomeNeedsReply() {
         launch()
-        if phone {
-            let more = app.tabBars.buttons["Go"]
-            XCTAssertTrue(more.waitForExistence(timeout: 20), "no Go tab")
-            more.tap()
-        }
-        var home = app.buttons["Home"].firstMatch
-        if !home.waitForExistence(timeout: 15) { home = app.staticTexts["Home"].firstMatch }
-        XCTAssertTrue(home.exists, "no Home in the sidebar")
-        home.tap()
         let mailLine = element("home-reply-mail-t1")
+        if phone {
+            _ = app.goStraight(to: "home", until: mailLine)
+        } else {
+            var home = app.buttons["Home"].firstMatch
+            if !home.waitForExistence(timeout: 15) { home = app.staticTexts["Home"].firstMatch }
+            XCTAssertTrue(home.exists, "no Home in the sidebar")
+            home.tap()
+        }
         let chatLine = element("home-reply-whatsapp-mr-rao-physics")
         XCTAssertTrue(mailLine.waitForExistence(timeout: 20), "Home has no Needs reply mail")
         var swipes = 0

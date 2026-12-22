@@ -10,8 +10,11 @@
   that passed at a commit this one builds on when nothing it covers changed since (pick.py against that commit). A push that
   fixes one test then reruns that test's class, not the branch's whole pick;
 - with --light: leaves out each test named …Dark that has a …Light twin (the same steps in the other look), for a branch push;
+- with --no-weekly: leaves out the classes of a test file marked `// weekly` (a walk that only takes pictures or measures, and
+  checks nothing a push could break); Sunday's run, Run workflow and [ui-only: …] run them;
 - splits what is left over up to --max-shards Macs by the seconds in durations.json (about an hour each), so a big run
-  doesn't hit the job's time limit and finishes sooner.
+  doesn't hit the job's time limit and finishes sooner. A Mac gets the iPad's tests or the iPhone's, and only one Mac both,
+  because starting the second simulator took 3 minutes (19 at worst).
 Writes {"shards": [{"n", "pad", "phone", "skip", "core"}...], "skipped": [...], "light": [...]} and prints why."""
 import argparse
 import json
@@ -28,6 +31,7 @@ import pick  # noqa: E402
 TEST = re.compile(r'^\s*func\s+(test[A-Za-z0-9_]*)\s*\(', re.M)
 DEFAULT_SECONDS = 150
 SHARD_SECONDS = 3600
+WEEKLY = re.compile(r'^//\s*weekly\b', re.M)
 
 
 def read_list(path):
@@ -36,17 +40,73 @@ def read_list(path):
     return [x.strip() for x in open(path) if x.strip()]
 
 
-def class_tests(areas):
-    """{class: [test methods]} from UITests/*.swift (a file's methods go to its classes; most files hold one)."""
-    out = {}
+PARENT = re.compile(r'^\s*(?:final\s+)?class\s+([A-Za-z0-9_]+)\s*:\s*([A-Za-z0-9_]+)', re.M)
+EMPTY = re.compile(r'^\s*override\s+func\s+(test[A-Za-z0-9_]*)\s*\([^)]*\)[^{\n]*\{\s*\}', re.M)
+
+
+def class_tests(areas, inherited=True):
+    """{class: [test methods]} from UITests/*.swift: a class's own, and those of the class it extends (an iPhone twin such as
+    `DropPhoneTests: DropTests` often has none of its own), without the ones it overrides with nothing."""
+    out, parent, empty = {}, {}, {}
     for f, t in areas.tests.items():
         text = pick.read(os.path.join(pick.ROOT, f))
         # each class's methods: the text from its declaration to the next class's
-        spots = [(m.start(), m.group(1)) for m in pick.CLASS.finditer(text)]
+        spots = [(m.start(), m.group(1)) for m in re.finditer(r'^\s*(?:final\s+)?class\s+([A-Za-z0-9_]+)\s*[:{]', text, re.M)]
+        parent.update(PARENT.findall(text))
         for i, (at, c) in enumerate(spots):
             end = spots[i + 1][0] if i + 1 < len(spots) else len(text)
             out[c] = TEST.findall(text[at:end])
-    return out
+            empty[c] = set(EMPTY.findall(text[at:end]))
+    if inherited:
+        own = dict(out)
+        for c in out:
+            names, up, gone = list(own[c]), parent.get(c), set(empty[c])
+            while up in own:
+                names += [t for t in own[up] if t not in names and t not in gone]
+                gone |= empty[up]
+                up = parent.get(up)
+            out[c] = names
+    real = {c for t in areas.tests.values() for c in t['classes']}
+    return {c: t for c, t in out.items() if c in real}
+
+
+def weekly_classes(areas):
+    """The classes in test files with a `// weekly` line."""
+    return {c for f, t in areas.tests.items() if WEEKLY.search(pick.read(os.path.join(pick.ROOT, f))) for c in t['classes']}
+
+
+def split(jobs, n):
+    """jobs [(seconds, device, class)] over n Macs, the longest first onto the Mac with the least. Each device gets its own Macs, as
+    many as its share, with one mixed Mac when the shares don't come out even: whichever way ends soonest, a second simulator
+    counted as 3 minutes."""
+    def fill(groups):
+        out = []
+        for js, k in groups:
+            macs = [{'pad': [], 'phone': [], 'secs': 0} for _ in range(k)]
+            for s, dev, c in sorted(js, reverse=True):
+                m = min(macs, key=lambda x: x['secs'])
+                m[dev].append(c)
+                m['secs'] += s
+            out += macs
+        return out
+
+    def ends(macs):
+        return max(m['secs'] + (180 if m['pad'] and m['phone'] else 0) for m in macs)
+    pad, phone = [j for j in jobs if j[1] == 'pad'], [j for j in jobs if j[1] == 'phone']
+    ways = [fill([(jobs, n)])]
+    if pad and phone:
+        ways += [fill([(pad, k), (phone, n - k)]) for k in range(1, n)]
+        # one Mac shared: each device fills its own Macs up to an even share, and the shared one takes what is left of both
+        share = sum(j[0] for j in jobs) / n
+        for k in range(n):
+            macs = [{'pad': [], 'phone': [], 'secs': 0} for _ in range(n)]
+            for s, dev, c in sorted(jobs, reverse=True):
+                own = [m for m in (macs[:k] if dev == 'pad' else macs[k + 1:]) if m['secs'] + s <= share * 1.01]
+                m = min(own, key=lambda x: x['secs']) if own else macs[k]
+                m[dev].append(c)
+                m['secs'] += s
+            ways.append(macs)
+    return [m for m in min(ways, key=ends) if m['pad'] or m['phone']]
 
 
 def is_ancestor(sha):
@@ -93,6 +153,9 @@ def main():
     ap.add_argument('--phone')
     ap.add_argument('--passed', help='what earlier runs of this branch passed ("pad:Class sha" a line)')
     ap.add_argument('--light', action='store_true', help='leave out each …Dark test that has a …Light twin')
+    ap.add_argument('--named', help="pick.py's named.txt: with ALL, the iPhone twins with no test of their own that run")
+    ap.add_argument('--twins', action='store_true', help='with ALL, every iPhone twin')
+    ap.add_argument('--no-weekly', action='store_true', help='leave out the test files marked // weekly')
     ap.add_argument('--max-shards', type=int, default=2)
     ap.add_argument('--out')
     ap.add_argument('--durations-from', nargs='+')
@@ -102,14 +165,25 @@ def main():
 
     areas = pick.Areas()
     tests = class_tests(areas)
+    own = class_tests(areas, inherited=False)
     every = sorted(tests)
+    named = set(read_list(a.named))
     want = {}
     for dev, path in (('pad', a.pad), ('phone', a.phone)):
         lst = read_list(path)
         if lst == ['ALL']:
-            lst = [c for c in every if c.endswith('PhoneTests') == (dev == 'phone') and tests[c]]
+            # an iPhone twin with no test of its own repeats the iPad's on the smaller screen: Sunday's run and Run workflow take them
+            # all, a push that touches shared code only those its other files name
+            lst = [c for c in every if c.endswith('PhoneTests') == (dev == 'phone') and tests[c] and (a.twins or own[c] or c in named)]
         want[dev] = [c for c in lst if c in tests]
     why = []
+
+    if a.no_weekly:
+        weekly = weekly_classes(areas)
+        out = [f'{dev}:{c}' for dev in want for c in want[dev] if c in weekly]
+        want = {dev: [c for c in lst if c not in weekly] for dev, lst in want.items()}
+        if out:
+            why.append(f'marked // weekly, run on Sundays: {", ".join(out)}')
 
     # what already passed at a commit this one builds on (this branch's earlier runs, or, since Dec 7 2026, any branch's: a merge
     # train's branches were each tested before it merged them) and hasn't been touched since
@@ -152,7 +226,7 @@ def main():
                     if t.endswith('Dark') and t[:-4] + 'Light' in names:
                         skip.append(f'{c}/{t}')
         if skip:
-            why.append(f'Light only on a branch push ([ui-dark] runs the Dark twins too): leaves out {len(skip)} Dark tests')
+            why.append(f'Light only on a push ([ui-dark] runs the Dark twins too): leaves out {len(skip)} Dark tests')
     skipset = set(skip)
 
     # over the Macs, by how long each class takes
@@ -165,11 +239,10 @@ def main():
     jobs = sorted(((cost(c), dev, c) for dev in ('pad', 'phone') for c in want[dev]), reverse=True)
     total = sum(j[0] for j in jobs)
     n = max(1, min(a.max_shards, math.ceil(total / SHARD_SECONDS))) if jobs else 1
-    shards = [{'n': i + 1, 'pad': [], 'phone': [], 'secs': 0} for i in range(n)]
-    for s, dev, c in jobs:
-        sh = min(shards, key=lambda x: x['secs'])
-        sh[dev].append(c)
-        sh['secs'] += s
+    shards = split(jobs, n) if jobs else [{'pad': [], 'phone': [], 'secs': 0}]
+    n = len(shards)
+    for i, sh in enumerate(shards):
+        sh['n'] = i + 1
     for sh in shards:
         sh['pad'] = ' '.join(sorted(sh['pad'])) or 'NONE'
         sh['phone'] = ' '.join(sorted(sh['phone'])) or 'NONE'

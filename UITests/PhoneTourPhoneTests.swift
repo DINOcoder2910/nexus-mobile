@@ -1,4 +1,5 @@
 // covers: Sources/Shell/PhoneGoTab.swift, Sources/Screens/PhoneLauncher.swift
+// weekly: it takes pictures or measures and checks nothing a push could break (tools/ui-pick/plan.py)
 import XCTest
 
 /// A walk over the whole iPhone app (Dec 10 2026, "the iPhone app is in shambles, so many menus"): every tab, its top bar's
@@ -30,7 +31,7 @@ final class PhoneTourPhoneTests: XCTestCase {
     func start() {
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        if sample.offered(timeout: 10) { sample.tap() }
         _ = app.descendants(matching: .any)["today-list"].waitForExistence(timeout: 20)
         sleep(2)
     }

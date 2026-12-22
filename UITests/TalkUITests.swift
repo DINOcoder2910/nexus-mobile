@@ -28,7 +28,7 @@ final class TalkUITests: XCTestCase {
         app.launchArguments = ["-NexusClaudeDemo", "-NexusTalkDemo"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        if sample.offered(timeout: 10) { sample.tap() }
         let column = app.buttons["claude-column"].firstMatch
         XCTAssertTrue(column.waitForExistence(timeout: 15), "no Claude button in the toolbar")
         column.tap()
