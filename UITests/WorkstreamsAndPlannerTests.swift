@@ -312,6 +312,11 @@ class WorkstreamsAndPlannerTests: XCTestCase {
     func testWorkstreamNotes() {
         launch([])
         openSubject("Nexus", id: "nexus")
+        // the notes are on the page's Tasks tab (the iPad's sidebar has a Tasks row and sign of its own, left of 300)
+        let tasksTab = app.buttons.matching(NSPredicate(format: "label == 'Tasks'")).allElementsBoundByIndex.first { $0.frame.minX > (phone ? 0 : 300) && $0.frame.minY > 150 }
+        XCTAssertNotNil(tasksTab, "the project's page has no Tasks tab")
+        tasksTab?.tap()
+        sleep(1)
         let open = app.buttons.matching(NSPredicate(format: "label == 'Add notes' OR identifier == 'ws-notes-edit'")).firstMatch
         var tries = 0
         while !(open.exists && open.isHittable) && tries < 10 { page.swipeUp(velocity: .slow); tries += 1 }
