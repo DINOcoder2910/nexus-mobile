@@ -13,7 +13,7 @@ final class SmartHomeTests: XCTestCase {
         app.launchArguments = ["-NexusTestSmartHome"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 30) { sample.tap() }
+        if sample.offered(timeout: 30) { sample.tap() }
     }
 
     func shot(_ s: String) {

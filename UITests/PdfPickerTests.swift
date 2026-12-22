@@ -13,7 +13,7 @@ final class PdfPickerTests: XCTestCase {
         app.launch()
         step("launched")
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 10) { sample.tap(); step("sample data made") }
+        if sample.offered(timeout: 10) { sample.tap(); step("sample data made") }
     }
 
     func step(_ s: String) {
@@ -86,7 +86,7 @@ final class PdfPickerTests: XCTestCase {
         app.launchArguments = ["-NexusTestPickFile"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        if sample.offered(timeout: 10) { sample.tap() }
         openNotebook("Picked PDFs")
         let new = app.buttons["New"].firstMatch
         XCTAssertTrue(new.waitForExistence(timeout: 10))

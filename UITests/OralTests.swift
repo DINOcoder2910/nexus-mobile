@@ -58,8 +58,8 @@ final class OralTests: XCTestCase {
         app.launchArguments = ["-NexusSpanishDemo"] + more
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 20) { sample.tap() }
-        if sample.waitForExistence(timeout: 2) && sample.isHittable { sample.tap() }
+        if sample.offered(timeout: 20) { sample.tap() }
+        if sample.offered(timeout: 2) && sample.isHittable { sample.tap() }
     }
 
     /// Spanish ab initio's Spanish screen, through its Study page.
@@ -382,8 +382,8 @@ final class OralPhoneTests: XCTestCase {
         app.launchArguments = ["-NexusSpanishDemo"] + more
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 20) { sample.tap() }
-        if sample.waitForExistence(timeout: 2) && sample.isHittable { sample.tap() }
+        if sample.offered(timeout: 20) { sample.tap() }
+        if sample.offered(timeout: 2) && sample.isHittable { sample.tap() }
     }
 
     /// Spanish ab initio's Spanish screen, through its Study page.
