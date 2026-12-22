@@ -1,0 +1,90 @@
+name: laptop-build-times
+# How long the LAPTOP app (repository nexus, private) takes to build on Windows with different Cargo settings. Like laptop-mac it
+# runs here because this repository is public; this public log says only seconds and sizes, never a file name, output or source.
+on:
+  push:
+    branches: ["claude/project-thread-a85tzp"]
+    paths: ["build-times.json"]
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      ref: ${{ steps.r.outputs.ref }}
+      jobs: ${{ steps.r.outputs.jobs }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: build-times.json, sparse-checkout-cone-mode: false }
+      - id: r
+        run: |
+          jq -e '(.ref|test("^[0-9a-f]{40}$"))' build-times.json > /dev/null
+          { echo "ref=$(jq -r .ref build-times.json)"; echo "jobs=$(jq -c .jobs build-times.json)"; } >> "$GITHUB_OUTPUT"
+  time:
+    needs: plan
+    runs-on: windows-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        job: ${{ fromJSON(needs.plan.outputs.jobs) }}
+    name: ${{ matrix.job.host }} ${{ matrix.job.name }}
+    env:
+      CARGO_TERM_QUIET: "true"
+      NEXUS_EDITION: friends
+      NEXUS_VERSION: "9.9.9"
+      HOST: ${{ matrix.job.host }}
+      LTO: ${{ matrix.job.lto }}
+      INC: ${{ matrix.job.inc }}
+      CGU: ${{ matrix.job.cgu }}
+      OPT_OWN: ${{ matrix.job.own }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: DINOcoder2910/nexus
+          ref: ${{ needs.plan.outputs.ref }}
+          ssh-key: ${{ secrets.NEXUS_DEPLOY_KEY }}
+          persist-credentials: false
+          path: nexus
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Times
+        shell: pwsh
+        working-directory: nexus
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $log = "$env:RUNNER_TEMP\out.txt"
+          rustup toolchain install stable-x86_64-pc-windows-$env:HOST --profile minimal *> $log
+          rustup default stable-x86_64-pc-windows-$env:HOST *> $log
+          if ($env:HOST -eq 'gnu') { $env:PATH = "C:\mingw64\bin;$env:PATH" }
+          if ($env:LTO) { $env:CARGO_PROFILE_RELEASE_LTO = $env:LTO }
+          if ($env:INC) { $env:CARGO_PROFILE_RELEASE_INCREMENTAL = $env:INC }
+          if ($env:CGU) { $env:CARGO_PROFILE_RELEASE_CODEGEN_UNITS = $env:CGU }
+          if ($env:OPT_OWN) { Add-Content desktop/src-tauri/Cargo.toml "`n[profile.release.package.nexus-desktop-backend]`nopt-level = $env:OPT_OWN`n[profile.release.package.nexus-core]`nopt-level = $env:OPT_OWN`n" }
+          $t = "$pwd\t"; $env:CARGO_TARGET_DIR = $t
+          Push-Location desktop
+          npm ci --no-audit --no-fund *> $log
+          node tools/pdfium.mjs *> $log
+          npx vite build --logLevel error *> $log
+          '{"version":"9.9.9","build":{"beforeBuildCommand":"node -e 0"},"bundle":{"createUpdaterArtifacts":false}}' | Set-Content "$env:RUNNER_TEMP\o.json"
+          cargo fetch --manifest-path src-tauri/Cargo.toml *> $log
+          cargo fetch --manifest-path ../hub/Cargo.toml *> $log
+          function T($what, [scriptblock]$f) { $s = Get-Date; & $f *> $log; $c = $LASTEXITCODE; Write-Output ("{0}: {1:n0} s (exit {2})" -f $what, ((Get-Date) - $s).TotalSeconds, $c) }
+          $conf = @('--config', 'src-tauri/tauri.friends.conf.json', '--config', "$env:RUNNER_TEMP\o.json")
+          T 'hub, from nothing' { cargo build --release --manifest-path ../hub/Cargo.toml }
+          T 'app, from nothing' { npx tauri build --no-bundle @conf }
+          T 'installer made' { npx tauri build @conf }
+          $exe = Get-Item "$t\release\nexus.exe"; $set = Get-ChildItem "$t\release\bundle\nsis\*setup.exe" | Select-Object -First 1; $hub = Get-Item "$t\release\nexus-hub.exe"
+          Write-Output ("sizes MB: app {0:n1}, hub {1:n1}, installer {2:n1}" -f ($exe.Length/1MB), ($hub.Length/1MB), ($set.Length/1MB))
+          Add-Content ../desktop/backend/src/lib.rs "`npub fn zz_probe(a: usize) -> usize { a * 3 + 1 }`n"
+          T 'update, a backend change' { npx tauri build --no-bundle @conf }
+          (Get-Content -Raw ../desktop/backend/src/lib.rs) -replace 'a \* 3 \+ 1', 'a * 5 + 2' | Set-Content -NoNewline ../desktop/backend/src/lib.rs
+          T 'update, a second backend change' { npx tauri build --no-bundle @conf }
+          Add-Content dist/index.html "<!-- probe -->"
+          T 'update, a screen change' { npx tauri build --no-bundle @conf }
+          Add-Content ../core/src/lib.rs "`npub fn zz_probe(a: usize) -> usize { a * 3 + 1 }`n"
+          T 'update, a core change' { npx tauri build --no-bundle @conf }
+          T 'update, nothing to compile' { npx tauri build --no-bundle @conf }
+          exit 0
