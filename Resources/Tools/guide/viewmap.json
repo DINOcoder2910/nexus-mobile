@@ -2535,6 +2535,23 @@
     "goAnywhere": true
    },
    {
+    "id": "screen/reports",
+    "label": "Reports",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/ReportPage",
+      "label": "Report"
+     }
+    ],
+    "files": [
+     "Sources/Reports/ReportsView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
     "id": "screen/library",
     "label": "Library",
     "group": "Opened from a page",
@@ -5286,6 +5303,19 @@
     ],
     "files": [
      "Sources/Money/BrandsView.swift"
+    ]
+   },
+   {
+    "id": "page/ReportPage",
+    "label": "Reports › Report",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "from": [
+     "screen/reports"
+    ],
+    "files": [
+     "Sources/Reports/ReportPage.swift"
     ]
    },
    {
@@ -8286,6 +8316,23 @@
     "goAnywhere": true
    },
    {
+    "id": "screen/reports",
+    "label": "Reports",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/ReportPage",
+      "label": "Report"
+     }
+    ],
+    "files": [
+     "Sources/Reports/ReportsView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
     "id": "screen/library",
     "label": "Library",
     "group": "Opened from a page",
@@ -11080,6 +11127,19 @@
     ],
     "files": [
      "Sources/Money/BrandsView.swift"
+    ]
+   },
+   {
+    "id": "page/ReportPage",
+    "label": "Reports › Report",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "from": [
+     "screen/reports"
+    ],
+    "files": [
+     "Sources/Reports/ReportPage.swift"
     ]
    },
    {
