@@ -122,9 +122,17 @@ class MessagesTests: XCTestCase {
         if hide.exists && hide.isHittable { hide.tap() }
         let log = app.scrollViews["msg-log"]
         if !hers.isHittable && log.exists { log.swipeDown(velocity: .slow) }
-        hers.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)).press(forDuration: 1.0)
+        // on a busy Mac the press can come to nothing, or the menu stands there with no place for its rows ({inf, inf}, so no tap
+        // can land: PR 183 run 4): close it and press again
         let pin = app.buttons["Pin for everyone"]
-        XCTAssertTrue(pin.waitForExistence(timeout: 5), "Pin in the menu")
+        for _ in 0..<3 {
+            hers.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)).press(forDuration: 1.0)
+            guard pin.waitForExistence(timeout: 5) else { continue }
+            if pin.frame.minX.isFinite && pin.frame.height > 0 { break }
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02)).tap()
+            _ = pin.waitForNonExistence(timeout: 5)
+        }
+        XCTAssertTrue(pin.exists, "Pin in the menu")
         pin.tap()
         XCTAssertTrue(element("msg-pinned").waitForExistence(timeout: 8), "the pin on top")
         element("msg-mute").tap()
@@ -154,8 +162,11 @@ class MessagesTests: XCTestCase {
         XCTAssertTrue(element("msg-session-in").waitForExistence(timeout: 8), "I'm in once I joined")
         XCTAssertFalse(element("msg-session-subject-none").exists, "the subjects close once one is picked")
         shot("messages-session")
-        // People: her safety number
-        element("msg-people-btn").tap()
+        // People: her safety number (on the iPhone the button is over the list of chats, one step back from her chat)
+        let people = element("msg-people-btn")
+        if phone && !people.exists { app.navigationBars.buttons.element(boundBy: 0).tap() }
+        XCTAssertTrue(people.waitForExistence(timeout: 5), "People over the chats")
+        people.tap()
         let safety = element("msg-safety")
         XCTAssertTrue(safety.waitForExistence(timeout: 5), "People shows a safety number")
         XCTAssertNotNil(safety.label.range(of: #"^(\d{5} ){11}\d{5}$"#, options: .regularExpression), "60 digits: \(safety.label)")
