@@ -50,9 +50,16 @@ struct CalThing: Identifiable {
     var timeText: String {
         switch kind {
         case .event(let e): return e.timeText
-        case .task: return DayLayout.hhmm(start)
+        // as an event says it ("4:00 PM – 4:45 PM"): "16:00" beside those read as another kind of time
+        case .task: return "\(Self.clock(start)) – \(Self.clock(end))"
         case .deadline: return "Deadline"
         }
+    }
+
+    private static func clock(_ minutes: Int) -> String {
+        let day = Calendar.current.startOfDay(for: Date())
+        let at = Calendar.current.date(bySettingHour: min(23, minutes / 60), minute: minutes % 60, second: 0, of: day) ?? day
+        return at.formatted(date: .omitted, time: .shortened)
     }
 }
 
