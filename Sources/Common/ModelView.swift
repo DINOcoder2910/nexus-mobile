@@ -159,7 +159,7 @@ struct ModelView: UIViewRepresentable {
             }
         }
 
-        func paint(selected: Set<String>, hidden: Set<String>, focus: Set<String>?, tints: [String: UIColor], faint: Double) {
+        func paint(selected: Set<String>, hidden: Set<String>, focus: Set<String>?, tints: [String: UIColor], faint: Double = 0.2) {
             guard let model else { return }
             for p in model.parts {
                 guard let n = nodes[p.name], let mat = n.geometry?.firstMaterial else { continue }
