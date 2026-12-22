@@ -134,10 +134,14 @@ jobs:
 
   # One Mac, no simulator (starting one beside the NexusCore tests made them take 8 minutes instead of 2.5): the branch's app compiles,
   # and the core's tests pass. A train's app is compiled by the Macs that test it, so here it only has the core's tests.
+  # On macOS 15 with Xcode 26: GitHub was short of the macOS 26 Macs that macos-latest gives (Dec 22: 47 of 96 jobs never got one, the
+  # rest waited 73 minutes in the middle), while macos-15 came in about 5 (docs/ci-lessons.md).
   compile:
     needs: plan
     if: needs.plan.outputs.mode == 'compile' || needs.plan.outputs.core == 'yes'
-    runs-on: macos-latest
+    runs-on: macos-15
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
