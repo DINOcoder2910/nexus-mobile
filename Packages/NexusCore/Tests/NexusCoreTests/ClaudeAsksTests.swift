@@ -48,6 +48,8 @@ final class ClaudeAsksTests: XCTestCase {
         XCTAssertEqual(ClaudeAsks.asker("college_essays Claude"), "Claude asks, from your college_essays project")
         XCTAssertEqual(ClaudeAsks.asker(nil), "Claude asks")
         XCTAssertEqual(ClaudeAsks.asker("Nexus Claude"), "Claude asks")
+        XCTAssertEqual(ClaudeAsks.asker("Nexus Claude while tidying Home"), "Claude asks")
+        XCTAssertEqual(ClaudeAsks.project("Paper sorter Claude (feeder)"), "Paper sorter")
         XCTAssertEqual(ClaudeAsks.addedBy("college_essays Claude"), "Added by Claude · college_essays")
         XCTAssertEqual(ClaudeAsks.addedBy("Claude"), "Added by Claude")
         XCTAssertEqual(ClaudeAsks.addedByLong("Paper sorter Claude"), "Claude added this task, from your Paper sorter project")

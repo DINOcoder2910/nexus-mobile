@@ -46,11 +46,11 @@ public enum ClaudeAsks {
         return out
     }
 
-    /// The project a Claude works in ("college_essays Claude" is college_essays); empty for Nexus's own, or one that didn't say.
+    /// The project a Claude works in ("college_essays Claude" is college_essays, and so is one that adds what it was doing:
+    /// "Nexus Claude while tidying Home"); empty for Nexus's own, or one that didn't say.
     public static func project(_ by: String?) -> String {
-        var p = (by ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        if p.lowercased() == "claude" { return "" }
-        if p.lowercased().hasSuffix(" claude") { p = String(p.dropLast(7)).trimmingCharacters(in: .whitespaces) }
+        let p = (by ?? "").replacingOccurrences(of: #"\s*\bClaude\b[\s\S]*$"#, with: "", options: [.regularExpression, .caseInsensitive])
+            .trimmingCharacters(in: .whitespacesAndNewlines)
         return p.lowercased() == "nexus" ? "" : p
     }
 

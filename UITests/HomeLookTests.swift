@@ -23,7 +23,8 @@ final class HomeLookTests: XCTestCase {
     func run(dark: Bool) {
         let mode = dark ? "dark" : "light"
         app = XCUIApplication()
-        app.launchArguments = ["-NexusTestNestedNotebooks", "-NexusTestProject", "-NexusTestRadar"] + (dark ? ["-NexusTestDark"] : [])
+        // the radar only in the light half, which checks it: what it links is said once, so the dark half (it runs first) used it up
+        app.launchArguments = ["-NexusTestNestedNotebooks", "-NexusTestProject"] + (dark ? ["-NexusTestDark"] : ["-NexusTestRadar"])
         app.launch()
         XCTAssertTrue(app.staticTexts["Today"].firstMatch.waitForExistence(timeout: 30), "the sidebar isn't up")
         let home = app.buttons["Home"].firstMatch.exists ? app.buttons["Home"].firstMatch : app.staticTexts["Home"].firstMatch
