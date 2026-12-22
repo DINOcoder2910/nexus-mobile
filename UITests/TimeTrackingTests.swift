@@ -113,10 +113,11 @@ class TimeTrackingTests: XCTestCase {
         }
 
         // a session's sheet: change its times or remove it
-        let session = app.staticTexts["Q1–5"].firstMatch
+        // (by its row: on the iPhone the first "Q1–5" is the one under Against the plan, which opens the task, and that sheet stayed)
+        let session = app.buttons.matching(identifier: "session-row").matching(NSPredicate(format: "label CONTAINS %@", "Q1–5")).firstMatch
         if session.exists && session.isHittable {
             session.tap()
-            sleep(1)
+            XCTAssertTrue(app.buttons["Cancel"].firstMatch.waitForExistence(timeout: 5), "the session's sheet didn't open")
             shot("time-6-session")
             if app.buttons["Cancel"].firstMatch.exists { app.buttons["Cancel"].firstMatch.tap(); sleep(1) }
         }

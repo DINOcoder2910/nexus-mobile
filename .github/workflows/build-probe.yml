@@ -1,0 +1,17 @@
+name: Which build is quickest
+# A one-off (Dec 22 2026), deleted once read: the same simulator build as ui-check's, each module compiled whole instead of in batches.
+on:
+  push:
+    branches: ["claude/project-thread-od4eg9"]
+    paths: [".github/workflows/build-probe.yml"]
+concurrency:
+  group: build-probe
+  cancel-in-progress: true
+jobs:
+  wholemodule:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh tools/ci/xcodegen.sh
+      - run: sysctl -n hw.ncpu hw.memsize; time bash tools/ci/build_app.sh "" SWIFT_COMPILATION_MODE=wholemodule
