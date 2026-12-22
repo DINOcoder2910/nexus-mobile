@@ -104,9 +104,7 @@ class TasksLookTests: XCTestCase {
         sleep(1)
         shot("look-panel-\(mode)")
         let subs = el("panel-subtasks")
-        var tries = 0
-        while !(subs.exists && subs.isHittable) && tries < 8 { app.swipeUp(velocity: .slow); tries += 1 }
-        XCTAssertTrue(subs.exists, "no Subtasks in the panel")
+        XCTAssertTrue(slideTask(to: subs, in: app), "no Subtasks in the panel")
         shot("look-panel-foot-\(mode)")
         app.buttons["Done"].firstMatch.tap()
         sleep(1)

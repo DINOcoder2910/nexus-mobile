@@ -747,7 +747,7 @@ private struct PdfSplitTool: View {
         Task {
             defer { working = false }
             do {
-                let r = try await PdfEngine.shared.call("parts", [data.base64EncodedString(), arg])
+                let r = try await PdfEngine.shared.call("parts", [data.base64EncodedString(), arg], within: 180)
                 let parts = (r["parts"] as? [String] ?? []).compactMap { Data(base64Encoded: $0) }
                 save(parts)
                 done()

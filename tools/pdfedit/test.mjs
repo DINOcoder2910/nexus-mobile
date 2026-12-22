@@ -85,6 +85,11 @@ ok(made.pages === 4, `made 4 pages (${made.pages})`);
 const web = await nx('webHtml', '<html><head><title>T</title></head><body><nav>menu</nav><article><p>Words <img src="/a.png"></p></article></body></html>', 'https://example.com/x');
 ok(web.title === 'T' && !web.html.includes('menu') && web.html.includes('https://example.com/a.png'), 'web page words kept, menu out');
 
+// written over (what the iPad asks when a change in place left the old words showing): a white box and the new words
+const over = await nx('words', pdf, { page: 0, at: l.at, dir: l.dir, width: l.width, height: l.height, size: l.size, was: 'Hello Nexus world', text: 'Over', family: l.family, bold: false, italic: false, color: [0, 0, 0], cover: true });
+const d1 = await drawing(over.pdf, 0);
+ok(over.covered && d1.includes('Hello') && d1.includes('Over') && /1 1 1 rg/.test(d1.replace(/\s+/g, ' ')), 'written over: old words under white, new words on top');
+
 await browser.close();
 console.log(failed ? `${failed} failed` : 'all passed');
 process.exit(failed ? 1 : 0);
