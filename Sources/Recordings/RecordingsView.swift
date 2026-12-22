@@ -958,7 +958,7 @@ struct RecordingCovers: ViewModifier {
                             .frame(maxWidth: 520).padding(.horizontal, 16)
                         HStack(spacing: 40) {
                             Button { rec.snap() } label: { Label("Snap this", systemImage: "camera.viewfinder").font(.headline) }
-                                .mainButton().tint(.white).foregroundStyle(.black)
+                                .buttonStyle(.borderedProminent).buttonBorderShape(.roundedRectangle(radius: Kit.controlRadius)).tint(.white).foregroundStyle(.black)
                             Button { Task { await rec.stop() } } label: { Label("Stop", systemImage: "stop.fill").font(.headline) }
                                 .mainButton().tint(.red).accessibilityIdentifier("rec-film-stop")
                         }
