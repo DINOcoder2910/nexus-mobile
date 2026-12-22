@@ -6,6 +6,10 @@ import SwiftUI
 enum TestSpeed {
     #if targetEnvironment(simulator)
     static let still = !ProcessInfo.processInfo.arguments.contains("-NexusTestMotion")
+    /// a board's toast stays longer in the simulator: on a busy Mac a test's first look came 3 s after the press, when it had gone
+    static let toastHold = 4.0
+    #else
+    static let toastHold = 1.0
     #endif
 
     @MainActor static func start() {
