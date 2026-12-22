@@ -64,10 +64,12 @@ jobs:
           if ($env:CGU) { $env:CARGO_PROFILE_RELEASE_CODEGEN_UNITS = $env:CGU }
           if ($env:OPT_OWN) { Add-Content desktop/src-tauri/Cargo.toml "`n[profile.release.package.nexus-desktop-backend]`nopt-level = $env:OPT_OWN`n[profile.release.package.nexus-core]`nopt-level = $env:OPT_OWN`n" }
           $t = "$pwd\t"; $env:CARGO_TARGET_DIR = $t
+          npm.cmd ci --ignore-scripts --no-audit --no-fund *> $log
           Push-Location desktop
           npm.cmd ci --no-audit --no-fund *> $log
           node tools/pdfium.mjs *> $log
           npx.cmd vite build --logLevel error *> $log
+          if (-not (Test-Path dist/index.html)) { Write-Output 'no screens built'; exit 1 }
           '{"version":"9.9.9","build":{"beforeBuildCommand":"node -e 0"},"bundle":{"createUpdaterArtifacts":false}}' | Set-Content "$env:RUNNER_TEMP\o.json"
           cargo fetch --manifest-path src-tauri/Cargo.toml *> $log
           cargo fetch --manifest-path ../hub/Cargo.toml *> $log
@@ -75,6 +77,7 @@ jobs:
           $conf = @('--config', 'src-tauri/tauri.friends.conf.json', '--config', "$env:RUNNER_TEMP\o.json")
           T 'hub, from nothing' { cargo build --release --manifest-path ../hub/Cargo.toml }
           T 'app, from nothing' { npx.cmd tauri build --no-bundle @conf }
+          if (-not (Test-Path "$t\release\nexus.exe")) { exit 1 }
           T 'installer made' { npx.cmd tauri build @conf }
           $exe = Get-Item "$t\release\nexus.exe"; $set = Get-ChildItem "$t\release\bundle\nsis\*setup.exe" | Select-Object -First 1; $hub = Get-Item "$t\release\nexus-hub.exe"
           Write-Output ("sizes MB: app {0:n1}, hub {1:n1}, installer {2:n1}" -f ($exe.Length/1MB), ($hub.Length/1MB), ($set.Length/1MB))
