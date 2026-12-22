@@ -21,7 +21,18 @@ final class MessagesService {
     struct Row: Identifiable, Equatable { var id: String; var title: String; var kind: String; var last: String; var at: Double; var unread: Int; var muted = false; var status: String?; var archived = false; var marked = false; var top = false
         var mentioned = false
     }
-    struct Failure: Error { var words: String }
+    struct Failure: Error {
+        var words: String
+        /// what the relay answered with; 0: it wasn't reached
+        var status: Int = 0
+        /// all it said (a shared design's page reads more than the words)
+        var body: Data?
+        init(words: String, status: Int = 0, body: Data? = nil) {
+            self.words = words
+            self.status = status
+            self.body = body
+        }
+    }
 
     private(set) var account: Account?
     private(set) var people: [Person] = []
@@ -142,23 +153,29 @@ final class MessagesService {
 
     // MARK: the relay
 
-    /// One request to the relay: JSON in and out (or raw bytes for files); its error words when it says no.
-    func http(_ method: String, _ path: String, json: JSONValue? = nil, raw: Data? = nil, server: String? = nil, auth: Bool = true, timeout: Double = 20) async throws -> Data {
-        let token = auth ? account?.token : nil
+    /// One request to the relay: JSON in and out (or raw bytes for files); its error words when it says no. `type`: what the raw bytes
+    /// are, when they aren't a file's; `given`: a visitor's session in a shared design, in place of this device's sign-in.
+    func http(_ method: String, _ path: String, json: JSONValue? = nil, raw: Data? = nil, server: String? = nil, auth: Bool = true, timeout: Double = 20,
+              type: String? = nil, given: String? = nil) async throws -> Data {
+        let token: String? = auth ? account?.token : given
         let body = raw ?? json.map { Data($0.text.utf8) }
         if let fake { return try await fake.handle(method, path, token: token, body: body) }
         guard let base = server ?? account?.server, let url = URL(string: "\(base)/chat/v1/\(path)") else { throw Failure(words: "Paste the whole invite (it starts with https://).") }
         var req = URLRequest(url: url, timeoutInterval: timeout)
         req.httpMethod = method
         if let token { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
-        if let body { req.httpBody = body; req.setValue(raw != nil ? "application/octet-stream" : "application/json", forHTTPHeaderField: "Content-Type") }
+        if let body {
+            let plain: String = raw != nil ? "application/octet-stream" : "application/json"
+            req.httpBody = body
+            req.setValue(type ?? plain, forHTTPHeaderField: "Content-Type")
+        }
         let pair: (Data, URLResponse)
         do { pair = try await URLSession.shared.data(for: req) } catch { throw Failure(words: "The Messages server can't be reached (is the G14 on?).") }
         let (data, resp) = pair
         let code = (resp as? HTTPURLResponse)?.statusCode ?? 0
         if code != 200 {
             let words = (try? JSONValue.parse(String(decoding: data, as: UTF8.self)))?["error"]?.string
-            throw Failure(words: words ?? "The Messages server said no (\(code)).")
+            throw Failure(words: words ?? "The Messages server said no (\(code)).", status: code, body: data)
         }
         return data
     }
@@ -199,6 +216,7 @@ final class MessagesService {
         loop = nil
         account = nil
         _ = Keychain.set("", for: "account", service: Self.keychain)
+        StudioRoomsService.shared.forget()
         people = []
         convs = []
         history = [:]
@@ -300,6 +318,23 @@ final class MessagesService {
             version += 1
         }
         return id
+    }
+
+    // MARK: shared designs (Sources/Studio/StudioDesigns.swift)
+
+    /// the public key this device knows another by: the one seen first, so a changed one isn't believed
+    func devicePub(_ id: String) -> String? {
+        if let p = pins[id] { return p }
+        for p in people { for d in p.devices where d.id == id { return d.pub } }
+        return nil
+    }
+    /// these people's devices, with the keys this device knows them by
+    func devices(of members: [String]) -> [(String, String)] {
+        var out: [(String, String)] = []
+        for p in people where members.contains(p.id) {
+            for d in p.devices { out.append((d.id, pins[d.id] ?? d.pub)) }
+        }
+        return out
     }
 
     // MARK: what the screens ask

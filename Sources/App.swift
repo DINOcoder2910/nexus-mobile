@@ -499,6 +499,10 @@ struct RootView: View {
             store.calendarDay = day
             screen = .calendar
             return
+        case .design(let link)?:
+            // a shared design or deck, over whatever is showing (Sources/Studio/StudioDesigns.swift)
+            if let l = StudioRooms.pasted(link) { StudioDesignBox.open(.link(l)) }
+            return
         case .file(let path)?:
             // a file it came from (inside the data folder only: NexusLinkTarget.inDataFolder): Files opens it, in its folder
             store.fileOpen = path
@@ -524,6 +528,7 @@ struct RootView: View {
         case "drop": screen = .drop
         case "mail": screen = .mail
         case "youtube": screen = .youtube
+        case "designs": StudioDesignBox.showList()
         case "habits": screen = .habits
         case "printer": screen = .printer
         case "notices": screen = .notices

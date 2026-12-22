@@ -26,6 +26,8 @@ public enum NexusLinkTarget: Equatable, Sendable {
     case calendar(day: String)
     /// a file in the data folder (`nexus://file/<path>`), only a path inside it (`inDataFolder`)
     case file(path: String)
+    /// a shared design or deck (`nexus://design#<room>.<secret>`): what follows the #, which only the app and its page ever see
+    case design(link: String)
     /// a place by name (`nexus://today`, `nexus://mail`, `nexus://recordings`, …): the app's own handler knows them
     case place(String)
 
@@ -38,6 +40,9 @@ public enum NexusLinkTarget: Equatable, Sendable {
         let items: [URLQueryItem] = c.queryItems ?? []
         func query(_ name: String) -> String? { items.first { $0.name == name }?.value }
         switch host {
+        case "design":
+            guard let l = StudioRooms.link(text) else { return nil }
+            return .design(link: l.tail)
         case "task":
             return path.isEmpty ? nil : .task(path)
         case "board":
@@ -89,6 +94,7 @@ public enum NexusLinkTarget: Equatable, Sendable {
         case .schoolMail: return "School mail"
         case .calendar: return "Open the Calendar on that day"
         case .file: return "Open the file it came from"
+        case .design: return "Open the design"
         case .place(let p): return "Open \(p)"
         }
     }

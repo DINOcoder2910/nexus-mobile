@@ -19,6 +19,7 @@ enum TestHooks {
         if meaningDemo { meaningPictures(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestExpiryDays") { installExpiry(store) }
         nestedNotebooks(store)
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestStudioDesigns") { StudioDesignTest.start() }
         manyNotebooks(store)
         if extras || extrasTask { runExtras(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPerson") { person(store) }
