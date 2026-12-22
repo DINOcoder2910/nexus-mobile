@@ -105,6 +105,7 @@ class MessagesTests: XCTestCase {
         element("msg-send").tap()
         let ring = app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Kyra is calling'")).firstMatch
         XCTAssertTrue(ring.waitForExistence(timeout: 15), "her ring card")
+        sleep(2)  // it slides in: a picture taken at once shows no card
         shot("messages-ring")
         let decline = app.webViews.buttons["Decline"]
         XCTAssertTrue(decline.waitForExistence(timeout: 5), "Decline on the card")
