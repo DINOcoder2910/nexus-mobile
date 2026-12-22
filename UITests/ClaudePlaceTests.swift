@@ -12,14 +12,23 @@ class ClaudePlacePadTests: XCTestCase {
     let app = XCUIApplication()
     var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
     class var forPhone: Bool { false }
+    /// the class's first test paid for the Mac's cold first launch: its first look at the app ran out of time twice (Dec 22 2026)
+    static var warmed = false
 
     override func setUpWithError() throws {
         try XCTSkipIf(phone != Self.forPhone, Self.forPhone ? "iPhone only" : "iPad only")
         continueAfterFailure = true
         XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
         app.launch()
-        let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 10) {
+        if !Self.warmed {
+            // nothing is asked of the app while it starts for the first time; the second launch is a warm one
+            Self.warmed = true
+            sleep(25)
+            app.terminate()
+            app.launch()
+        }
+        let sample = app.buttons["Try with sample data"].firstMatch
+        if sample.waitForExistence(timeout: 20) {
             sample.tap()
             // a Mac's first launch is still busy when the button is there, and the tap goes nowhere (Dec 22 2026): again while it stays
             var again = 0
