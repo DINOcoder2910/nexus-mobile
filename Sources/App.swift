@@ -177,10 +177,11 @@ struct WindowRoot: View {
         RootView(start: start)
             .overlay(alignment: .topLeading) { DataInSign() }
             .environment(store)
-            // calls (Messages): the ring card and the call panels over every screen, touchable only where they are
+            // calls (Messages): the ring card and the call panels over every screen, touchable only where they are; under the
+            // status bar, where the ring card's buttons took no tap on an iPhone
             .overlay {
                 if MessagesService.shared.setUp {
-                    CallOverlay().ignoresSafeArea().allowsHitTesting(CallState.shared.active)
+                    CallOverlay().ignoresSafeArea(.all, edges: [.horizontal, .bottom]).allowsHitTesting(CallState.shared.active)
                 }
             }
     }

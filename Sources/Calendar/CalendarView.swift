@@ -123,6 +123,7 @@ struct CalendarView: View {
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
+        .safeAreaInset(edge: .bottom, spacing: 0) { if compact { phoneBar } }
         .eventSheet($sheet, store: cal)
         // a day picked in the one box ("Fri 12 Dec in the Calendar"): the view goes to it, in the mode it was in
         .onAppear { takeDay() }
@@ -210,21 +211,7 @@ struct CalendarView: View {
             .accessibilityLabel("Place tasks")
             .disabled(!store.snapshot.isDataFolder)
         }
-        if compact {
-            ToolbarItemGroup(placement: .bottomBar) {
-                Button { withAnimation(.snappy) { step(-1) } } label: { Image(systemName: "chevron.left") }
-                    .accessibilityLabel("Earlier")
-                Spacer()
-                Button("Today") { withAnimation(.snappy) { anchor = nil } }
-                    .disabled(anchor == nil)
-                Spacer()
-                Button { withAnimation(.snappy) { step(1) } } label: { Image(systemName: "chevron.right") }
-                    .accessibilityLabel("Later")
-                Spacer()
-                Button { sheet = .new(newEventStart()) } label: { Image(systemName: "plus") }
-                    .accessibilityLabel("New event")
-            }
-        } else {
+        if !compact {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button { withAnimation(.snappy) { step(-1) } } label: { Image(systemName: "chevron.left") }
                     .accessibilityLabel("Earlier")
@@ -235,6 +222,29 @@ struct CalendarView: View {
                 Button { sheet = .new(newEventStart()) } label: { Label("New event", systemImage: "plus") }
             }
         }
+    }
+
+    /// The iPhone's Earlier, Today, Later and New event, above the tab bar. As a toolbar's bottom bar they lay behind it, where no
+    /// tap reached them (Dec 22 2026).
+    private var phoneBar: some View {
+        HStack {
+            Button { withAnimation(.snappy) { step(-1) } } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }
+                .accessibilityLabel("Earlier")
+            Spacer()
+            Button("Today") { withAnimation(.snappy) { anchor = nil } }
+                .frame(minHeight: 44)
+                .disabled(anchor == nil)
+            Spacer()
+            Button { withAnimation(.snappy) { step(1) } } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44) }
+                .accessibilityLabel("Later")
+            Spacer()
+            Button { sheet = .new(newEventStart()) } label: { Image(systemName: "plus").frame(width: 44, height: 44) }
+                .accessibilityLabel("New event")
+        }
+        .contentShape(Rectangle())
+        .font(.nx(.body, .semibold))
+        .padding(.horizontal, 12)
+        .background(.bar)
     }
 
     private var title: String {

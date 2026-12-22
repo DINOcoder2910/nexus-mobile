@@ -35,17 +35,7 @@ class LibraryPadTests: XCTestCase {
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
     func openGo(_ words: String, row id: String) {
-        if phone {
-            let tab = app.tabBars.buttons["Subjects"].firstMatch
-            if tab.waitForExistence(timeout: 5) { tab.tap() }
-            let row = app.buttons["go-anywhere-row"].firstMatch
-            XCTAssertTrue(row.waitForExistence(timeout: 8), "no Go anywhere row on Subjects")
-            row.tap()
-        } else {
-            let button = app.buttons["go-anywhere"].firstMatch
-            XCTAssertTrue(button.waitForExistence(timeout: 8), "no Go anywhere button over the sidebar")
-            button.tap()
-        }
+        app.openGoAnywhere()
         let field = app.textFields["go-field"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 8), "Go anywhere didn't open")
         field.tap()
@@ -78,17 +68,7 @@ class LibraryPadTests: XCTestCase {
     }
 
     func openLibrary() {
-        if phone {
-            let tab = app.tabBars.buttons["Subjects"].firstMatch
-            if tab.waitForExistence(timeout: 5) { tab.tap() }
-            let row = app.buttons["go-anywhere-row"].firstMatch
-            XCTAssertTrue(row.waitForExistence(timeout: 8), "no Go anywhere row on Subjects")
-            row.tap()
-        } else {
-            let button = app.buttons["go-anywhere"].firstMatch
-            XCTAssertTrue(button.waitForExistence(timeout: 8), "no Go anywhere button over the sidebar")
-            button.tap()
-        }
+        app.openGoAnywhere()
         let field = app.textFields["go-field"].firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 8), "Go anywhere didn't open")
         field.tap()

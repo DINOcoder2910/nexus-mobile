@@ -10,22 +10,25 @@ final class FailureShots: NSObject, XCTestObservation {
     override init() {
         super.init()
         XCTestObservationCenter.shared.addTestObserver(self)
+        Self.launchQuietly()
     }
 
     /// Xcode has a tested app copy every log line to its stderr, and XCTest logs one for each element it reads: in Dec 2026 that was
-    /// under two in three of the moments the app stood still on CI. Nobody reads those lines, so each test's `app` starts without them.
-    func testCaseWillStart(_ testCase: XCTestCase) {
-        MainActor.assumeIsolated {
-            var level: Mirror? = Mirror(reflecting: testCase)
-            while let m = level {
-                for part in m.children {
-                    guard let app = part.value as? XCUIApplication else { continue }
-                    app.launchEnvironment["OS_ACTIVITY_DT_MODE"] = "NO"
-                    app.launchEnvironment["OS_ACTIVITY_MODE"] = "disable"
-                }
-                level = m.superclassMirror
+    /// under two in three of the moments the app stood still on CI. Nobody reads those lines, so every launch goes without them
+    /// (here, because tests make an XCUIApplication of their own in 180 places).
+    private static func launchQuietly() {
+        typealias Launch = @convention(c) (AnyObject, Selector) -> Void
+        let name = NSSelectorFromString("launch")
+        guard let method = class_getInstanceMethod(XCUIApplication.self, name) else { return }
+        let launch = unsafeBitCast(method_getImplementation(method), to: Launch.self)
+        let quiet: @convention(block) (XCUIApplication) -> Void = { app in
+            MainActor.assumeIsolated {
+                app.launchEnvironment["OS_ACTIVITY_DT_MODE"] = "NO"
+                app.launchEnvironment["OS_ACTIVITY_MODE"] = "disable"
             }
+            launch(app, name)
         }
+        method_setImplementation(method, imp_implementationWithBlock(quiet))
     }
 
     func testCase(_ testCase: XCTestCase, didRecord issue: XCTIssue) {

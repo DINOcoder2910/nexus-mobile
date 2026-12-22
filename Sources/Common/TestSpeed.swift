@@ -15,6 +15,8 @@ enum TestSpeed {
     @MainActor static func start() {
         #if targetEnvironment(simulator)
         if still { UIView.setAnimationsEnabled(false) }
+        // -NexusTestFresh: what earlier tests (or a first try) did to the data folder goes, so the sample is made anew
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestFresh") { try? FileManager.default.removeItem(at: FolderAccess.defaultFolder) }
         #endif
     }
 }

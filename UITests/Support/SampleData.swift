@@ -20,7 +20,7 @@ extension XCUIApplication {
     /// A screen by its link (Sources/Shell/ScreenNames.swift), for a test about what is on it and not about the way there; iOS may
     /// ask "Open in Nexus?" first. False when `sign` isn't on screen within the time.
     func goStraight(to link: String, until sign: XCUIElement, timeout: TimeInterval = 30) -> Bool {
-        open(URL(string: "nexus://screen/" + link)!)
+        open(URL(string: link.contains(":") ? link : "nexus://screen/" + link)!)
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Open"].firstMatch
         let end = Date().addingTimeInterval(timeout)
         while Date() < end {
@@ -29,6 +29,22 @@ extension XCUIApplication {
             usleep(300_000)
         }
         return sign.exists
+    }
+
+    /// The one box: Find on the iPhone's Go tab (Dec 10 2026; before, a row on Subjects), the button over the iPad's sidebar.
+    func openGoAnywhere() {
+        if UIDevice.current.userInterfaceIdiom == .phone {
+            let tab = tabBars.buttons["Go"].firstMatch
+            // the second tap leaves a page that was open on the tab
+            if tab.waitForExistence(timeout: 5) { tab.tap(); usleep(400_000); tab.tap() }
+            let find = buttons["launch-search"].firstMatch
+            XCTAssertTrue(find.waitForExistence(timeout: 8), "no Find on Go")
+            find.tap()
+        } else {
+            let button = buttons["go-anywhere"].firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: 8), "no Go anywhere button over the sidebar")
+            button.tap()
+        }
     }
 }
 

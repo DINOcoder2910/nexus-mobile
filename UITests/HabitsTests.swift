@@ -40,18 +40,7 @@ class HabitsPadTests: XCTestCase {
 
     /// Go anywhere (the iPhone's Find on Go, the iPad's button over the sidebar), the words typed, one row picked.
     func go(_ words: String, _ id: String) {
-        if phone {
-            // the iPhone's one box is Go's Find (Dec 10 2026; it was a row on Subjects)
-            let tab = app.tabBars.buttons["Go"].firstMatch
-            if tab.waitForExistence(timeout: 5) { tab.tap(); usleep(400_000); tab.tap() }
-            let row = app.buttons["launch-search"].firstMatch
-            XCTAssertTrue(row.waitForExistence(timeout: 8), "no Find on Go")
-            row.tap()
-        } else {
-            let button = app.buttons["go-anywhere"].firstMatch
-            XCTAssertTrue(button.waitForExistence(timeout: 8), "no Go anywhere button over the sidebar")
-            button.tap()
-        }
+        app.openGoAnywhere()
         XCTAssertTrue(field.waitForExistence(timeout: 8), "the box didn't open")
         field.tap()
         field.typeText(words)

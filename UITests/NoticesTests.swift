@@ -53,12 +53,12 @@ class NoticesPadTests: XCTestCase {
         }
     }
 
-    /// Notifications: the bell at the sidebar's foot (iPad), a row under More (iPhone)
+    /// Notifications: the bell at the sidebar's foot (iPad), by its link (iPhone)
     func openNotices() {
         if phone {
-            let more = app.tabBars.buttons["More"]
-            XCTAssertTrue(more.waitForExistence(timeout: 20), "no More tab")
-            more.tap()
+            // a tile on Go since Dec 10 2026
+            XCTAssertTrue(app.goStraight(to: "nexus://notices", until: app.navigationBars["Notifications"]), "Notifications didn't open")
+            return
         }
         let row = app.buttons["sidebar-notices"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 15), "no Notifications in the sidebar")
