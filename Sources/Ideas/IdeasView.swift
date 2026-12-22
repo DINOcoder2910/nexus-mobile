@@ -102,10 +102,10 @@ struct IdeasView: View {
                         Text(model.statusLine).font(.nx(.callout)).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .leading)
                     }
                     HStack(spacing: 10) {
-                        Button { model.sort() } label: { Label("Sort now", systemImage: "sparkles") }
+                        Button { model.sort() } label: { Label("Sort now", systemImage: "sparkles").lineLimit(1).fixedSize() }
                             .softButton().controlSize(.small)
                             .disabled(model.sorting || g.waiting.isEmpty || model.error != nil)
-                        Button { tidy = true } label: { Label("Tidy up", systemImage: "checklist") }
+                        Button { tidy = true } label: { Label("Tidy up", systemImage: "checklist").lineLimit(1).fixedSize() }
                             .softButton().controlSize(.small)
                             .accessibilityIdentifier("ideas-tidy")
                         Spacer(minLength: 0)

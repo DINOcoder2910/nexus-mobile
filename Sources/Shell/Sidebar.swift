@@ -297,7 +297,7 @@ struct Sidebar: View {
             if s.isDataFolder { NotebooksList(actions: notebookActions, pushes: pushes, tree: notebookTree) }
             row(.boardSearch, "Search boards", "text.magnifyingglass", count: nil)
         } header: {
-            Text("Notebooks")
+            Text("Notebooks").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
         }
 
         // More: the rows he moved out of the way (places, subjects), one tap away, and Edit sidebar
@@ -310,7 +310,7 @@ struct Sidebar: View {
                 Button { layoutModel.editing = true } label: { Label("Edit sidebar…", systemImage: "slider.horizontal.3").foregroundStyle(.primary) }
                     .accessibilityIdentifier("sidebar-edit")
             } header: {
-                Text(rows.count + subs.count > 0 ? "More \(rows.count + subs.count)" : "More")
+                Text(rows.count + subs.count > 0 ? "More \(rows.count + subs.count)" : "More").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
             }
         }
 

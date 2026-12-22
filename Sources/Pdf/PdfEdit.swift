@@ -85,11 +85,13 @@ extension PdfTab {
         var out = PdfEditPage()
         if let r = try? await PdfEngine.shared.call("lines", [b64, i]), let list = r["list"] as? [[String: Any]] {
             for (k, l) in list.enumerated() {
-                let box = Self.engineRect(l["box"])
+                let engine = Self.engineRect(l["box"])
+                let dir = Self.engineNums(l["dir"])
+                let box = Self.wholeLine(engine, dir: dir, next: list.compactMap { Self.engineRect($0["box"]) }, on: page)
                 // the words as PDFKit reads them, from the middle of the line's height (so the lines above and below stay out)
                 let mid = box.insetBy(dx: 0.5, dy: box.height * 0.3)
                 let text = (page.selection(for: mid)?.string ?? "").replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)
-                out.lines.append(PdfEditLine(id: k, at: Self.engineNums(l["at"]), dir: Self.engineNums(l["dir"]), width: l["width"] as? Double ?? 0,
+                out.lines.append(PdfEditLine(id: k, at: Self.engineNums(l["at"]), dir: dir, width: max(l["width"] as? Double ?? 0, box.width > engine.width ? Double(box.width) : 0),
                                              height: l["height"] as? Double ?? 12, size: l["size"] as? Double ?? 12, box: box,
                                              family: PdfFontFamily(rawValue: l["family"] as? String ?? "") ?? .sans,
                                              bold: l["bold"] as? Bool ?? false, italic: l["italic"] as? Bool ?? false, text: text))
@@ -102,6 +104,19 @@ extension PdfTab {
         guard rev == revision else { return }
         editInfo[i] = out
         editTick += 1
+    }
+
+    /// A line's box as long as its words. The engine adds up the font's own widths, and iOS's PDFs came out short of them (the box
+    /// stood round "Mee" of "Meet at the gate at 8:30", so a tap on the rest of the line opened nothing): PDFKit knows where the words
+    /// end. Level lines only, and never into the next run of words on the same line (a column beside it).
+    static func wholeLine(_ box: CGRect, dir: [Double], next: [CGRect], on page: PDFPage) -> CGRect {
+        guard dir.count == 2, dir[0] > 0.99, box.width > 0.5 else { return box }
+        let at = CGPoint(x: box.minX + min(box.width / 2, 4), y: box.midY)
+        guard let words = page.selectionForLine(at: at)?.bounds(for: page) else { return box }
+        guard words.maxX > box.maxX, words.minY < box.midY, words.maxY > box.midY else { return box }
+        var end: CGFloat = words.maxX
+        for o in next where o.minX > box.maxX && o.minY < box.midY && o.maxY > box.midY { end = min(end, o.minX - 1) }
+        return CGRect(x: box.minX, y: box.minY, width: max(box.width, end - box.minX), height: box.height)
     }
 
     static func engineNums(_ v: Any?) -> [Double] {
