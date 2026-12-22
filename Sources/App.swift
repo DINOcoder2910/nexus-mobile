@@ -471,6 +471,12 @@ struct RootView: View {
             let kind: String? = store.snapshot.groups.first(where: { $0.id == w.group })?.kind
             if kind == "school" { screen = .school(id) } else { screen = .workstream(id) }
             return
+        case .project(let id)?:
+            // someone wrote to a side project's mailbox (Queries): its page, on the overview that shows them
+            guard store.workstream(id) != nil else { return }
+            SubjectNav.shared.tabs[id] = .overview
+            screen = .subject(id)
+            return
         case .whatsapp?:
             store.toast = .init(message: "WhatsApp chats open in Nexus on the laptop.")
             return
