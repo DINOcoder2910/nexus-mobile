@@ -31,7 +31,10 @@ struct QuickPage: View {
                     if store.snapshot.isDataFolder { events; tasks }
                 }
                 .padding(16)
+                .frame(maxWidth: 760, alignment: .leading)
+                .frame(maxWidth: .infinity)
             }
+            .background(Kit.page)
             .navigationTitle(Days.label(store.today))
             .navigationBarTitleDisplayMode(.large)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", action: close).accessibilityIdentifier("quick-done") } }
@@ -95,7 +98,7 @@ struct QuickPage: View {
         }
         .frame(maxWidth: .infinity, minHeight: 64, alignment: .topLeading)
         .padding(12)
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
+        .kitSurface()
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier(id)
     }

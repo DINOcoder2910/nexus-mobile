@@ -92,7 +92,7 @@ private struct PracticeWork: View {
         }
         .task { hasBooklet = !BookletShelf.list(store, first: run.workstreamId).isEmpty }
         .sensoryFeedback(.selection, trigger: item.n)
-        .phoneAddAway()
+        .ownFoot()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("practice-set")
     }

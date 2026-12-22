@@ -29,7 +29,7 @@ class TodayLookTests: XCTestCase {
 
     func launch(dark: Bool, extra: [String] = []) {
         app = XCUIApplication()
-        app.launchArguments = (dark ? ["-NexusTestDark"] : []) + extra
+        app.launchArguments = (dark ? ["-NexusTestDark"] : []) + ["-NexusTestSchoolWeek"] + extra
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.waitForExistence(timeout: 8) { sample.tap() }

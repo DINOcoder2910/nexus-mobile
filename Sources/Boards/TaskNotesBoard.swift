@@ -85,7 +85,7 @@ struct TaskNotesBoardCard: View {
             }
         } else {
             Button { store.openNotesBoard(task) } label: {
-                Label("Make the notes a board: text, pictures, writing", systemImage: "rectangle.and.pencil.and.ellipsis")
+                Label(Device.isPhone ? "Make the notes a board" : "Make the notes a board: text, pictures, writing", systemImage: "rectangle.and.pencil.and.ellipsis")
                     .font(.nx(.subheadline, .medium))
             }
             .buttonStyle(KitButtonStyle(kind: .tone))
