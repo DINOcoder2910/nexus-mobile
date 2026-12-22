@@ -133,7 +133,7 @@ final class BrowserModel {
         address = url.absoluteString
         if Self.test {
             let name = url.host ?? "page"
-            web.loadHTMLString("<html><head><title>Test page on \(name)</title><meta name=viewport content='width=device-width'></head><body style='font:20px -apple-system;padding:24px'><h1>A page on \(name)</h1><p>Le Chatelier's principle: a system at equilibrium shifts to undo a change.</p>\(Self.testArticle)</body></html>", baseURL: url)
+            web.loadHTMLString("<html><head><title>Test page on \(name)</title><meta name=viewport content='width=device-width'></head><body style='font:20px -apple-system;padding:24px'><h1>A page on \(name)</h1><p>Le Chatelier's principle: a system at equilibrium shifts to undo a change.</p><p><a href='nexustestapp://signin?code=1'>Back to the app</a></p>\(Self.testArticle)</body></html>", baseURL: url)
         } else {
             web.load(URLRequest(url: url))
         }

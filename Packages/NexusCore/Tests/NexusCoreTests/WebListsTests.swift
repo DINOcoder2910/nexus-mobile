@@ -81,6 +81,11 @@ final class WebListsTests: XCTestCase {
         XCTAssertEqual(WebLists.freeName(folder: "Read later", title: "What? A: page.", url: "", taken: { $0 == "Read later/What A page.md" }), "Read later/What A page (2).md")
     }
 
+    func testASignInPageMayOpenItsApp() {
+        for s in ["claude://login?code=1", "adskidmgr:/login?code=1", "Slack://open"] { XCTAssertTrue(WebLists.opensApp(URL(string: s)!), s) }
+        for s in ["https://claude.ai", "about:blank", "javascript:void(0)", "file:///a", "mailto:a@b.org", "nexus://mail"] { XCTAssertFalse(WebLists.opensApp(URL(string: s)!), s) }
+    }
+
     func testAddressesAndSpaces() {
         XCTAssertEqual(WebLists.site("https://www.Example.com:8080/x?y"), "example.com")
         XCTAssertEqual(WebLists.target("example.com/a")?.absoluteString, "https://example.com/a")

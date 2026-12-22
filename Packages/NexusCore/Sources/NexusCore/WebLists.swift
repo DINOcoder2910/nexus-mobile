@@ -305,6 +305,17 @@ public enum WebLists {
         return h.hasPrefix("www.") ? String(h.dropFirst(4)) : h
     }
 
+    /// Whether a page's link is one to an app (claude://, adskidmgr:), which the Browser opens after asking; the same kinds as the
+    /// laptop (nexus desktop/backend web.rs `app_link`). Email links have their own way (EmailLink).
+    public static func opensApp(_ url: URL) -> Bool {
+        guard let s = url.scheme?.lowercased(), !s.isEmpty else { return false }
+        return !notApps.contains(s)
+    }
+    private static let notApps: Set<String> = [
+        "http", "https", "about", "blob", "data", "file", "filesystem", "ftp", "javascript", "vbscript", "ws", "wss", "view-source",
+        "chrome", "edge", "devtools", "chrome-extension", "extension", "webkit-extension", "applewebdata", "nexus", "mailto",
+    ]
+
     /// What the address bar goes to: an address as it is (https:// added), else a Google search.
     public static func target(_ typed: String) -> URL? {
         let t = typed.trimmingCharacters(in: .whitespacesAndNewlines)
