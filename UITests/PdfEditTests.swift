@@ -90,7 +90,6 @@ class PdfEditTests: XCTestCase {
 
     func wordsField() -> XCUIElement {
         let f = el("pdf-words-field")
-        if let retap, !f.waitForExistence(timeout: 8) { sleep(3); retap() }
         XCTAssertTrue(f.waitForExistence(timeout: 8), "the line didn't open to change")
         return f
     }
