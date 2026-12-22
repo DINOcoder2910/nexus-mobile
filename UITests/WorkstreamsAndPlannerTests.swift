@@ -150,7 +150,10 @@ class WorkstreamsAndPlannerTests: XCTestCase {
     /// The page itself, never the row of parts over it (Overview, Tasks, Notebooks slides sideways: a swipe up on it picked a part).
     var page: XCUIElement {
         let all = app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'"))
-        return all.allElementsBoundByIndex.first { $0.frame.height > 300 } ?? all.firstMatch
+        if let tall = all.allElementsBoundByIndex.first(where: { $0.frame.height > 300 }) { return tall }
+        // the Tasks part is a List, a collection view (the iPad's sidebar is one too, at the left edge)
+        let lists = app.collectionViews.allElementsBoundByIndex
+        return lists.first { $0.frame.height > 300 && (phone || $0.frame.minX > 200) } ?? all.firstMatch
     }
 
     func openSubject(_ name: String, id: String) {
@@ -324,8 +327,10 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         open.tap()
         let box = app.webViews["notes-editor"].firstMatch
         XCTAssertTrue(box.waitForExistence(timeout: 10), "the notes aren't in the rich text box")
-        box.tap()
-        sleep(1)
+        // the format bar comes with the keyboard: until it is there nothing takes the typing (RichTextTests does the same)
+        let ready = app.buttons["Bold"].firstMatch
+        var taps = 0
+        repeat { box.tap(); taps += 1 } while !ready.waitForExistence(timeout: 6) && taps < 5
         app.typeText("Robot club meets on **Friday** ")
         sleep(1)
         shot("ws-notes-editor")
