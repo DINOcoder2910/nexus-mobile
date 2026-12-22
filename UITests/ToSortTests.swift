@@ -35,7 +35,7 @@ class ToSortTests: XCTestCase {
         if sample.offered(timeout: 5) { sample.tap() }
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let ask = springboard.alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
 
         if phone {
             let tab = app.tabBars.buttons["Inbox"]
@@ -92,7 +92,7 @@ class ToSortTests: XCTestCase {
         if sample.offered(timeout: 5) { sample.tap() }
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let ask = springboard.alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
         if phone {
             let tab = app.tabBars.buttons["Inbox"]
             XCTAssertTrue(tab.waitForExistence(timeout: 20), "no Inbox tab")

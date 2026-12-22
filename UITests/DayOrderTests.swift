@@ -40,7 +40,7 @@ class DayOrderTests: XCTestCase {
         // the system's notifications question (the reminders ask on a first launch) would cover the screenshot
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let ask = springboard.alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
         sleep(2)
         XCTAssertTrue(timed.exists && dragged.exists, "the plan's rows aren't all there")
         XCTAssertLessThan(timed.frame.minY, dragged.frame.minY, "the timed task comes first")

@@ -24,7 +24,7 @@ class BrowserTests: XCTestCase {
         if sample.offered(timeout: 5) { sample.tap() }
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let ask = springboard.alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
         XCTAssertTrue(el("today-list").waitForExistence(timeout: 20), "sample data didn't open on Today")
     }
 

@@ -21,7 +21,7 @@ final class LiveActivityTests: XCTestCase {
         let sample = app.buttons["Try with sample data"]
         if sample.offered(timeout: 5) { sample.tap() }
         let ask = springboard.alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
     }
 
     func shot(_ name: String) {

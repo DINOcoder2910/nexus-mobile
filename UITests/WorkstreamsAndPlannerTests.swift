@@ -42,7 +42,7 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         let sample = app.buttons["Try with sample data"]
         if sample.offered(timeout: 8) { sample.tap() }
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
     }
 
     // MARK: the Planner

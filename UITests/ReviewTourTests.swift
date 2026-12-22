@@ -34,7 +34,7 @@ class ReviewTourTests: XCTestCase {
         if sample.offered(timeout: 8) { sample.tap() }
         _ = app.descendants(matching: .any)["today-list"].firstMatch.waitForExistence(timeout: 20)
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
         sleep(1)
     }
 

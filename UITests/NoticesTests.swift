@@ -20,7 +20,7 @@ class NoticesPadTests: XCTestCase {
         if sample.offered(timeout: 10) { sample.tap() }
         XCTAssertTrue(app.descendants(matching: .any)["today-list"].firstMatch.waitForExistence(timeout: 20), "Today isn't up after the sample data")
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        if ask.waitForExistence(timeout: 3) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
         // a timer an earlier class left running on this simulator (StudyFriendsTests' study session) turns Study on by itself,
         // so the focus row read "Study is on" and Study's own buttons were gone (train 13 run 1): stop it first
         let stop = app.buttons["Stop the timer"].firstMatch

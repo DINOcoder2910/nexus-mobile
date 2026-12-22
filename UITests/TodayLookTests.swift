@@ -40,7 +40,7 @@ class TodayLookTests: XCTestCase {
         XCTAssertTrue(el("today-list").waitForExistence(timeout: 20), "Today isn't up")
         // the system's notifications question (the reminders ask on a first launch) would cover the screenshots
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
         sleep(2)
     }
 

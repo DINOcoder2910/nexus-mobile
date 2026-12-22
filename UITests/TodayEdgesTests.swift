@@ -48,7 +48,7 @@ class TodayEdgesTests: XCTestCase {
         if sample.offered(timeout: 8) { sample.tap() }
         XCTAssertTrue(el("today-list").waitForExistence(timeout: 20), "Today isn't up")
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
         sleep(2)
 
         let day = el("day-card")

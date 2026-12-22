@@ -31,3 +31,20 @@ extension XCUIApplication {
         return sign.exists
     }
 }
+
+/// iOS's one question at the start (may Nexus send notifications), which comes once per simulator. Tests waited 3 or 4 s for it at
+/// each launch; now only until it was answered, or two launches went by without it. After that one that is up is still answered.
+enum StartQuestion {
+    static var launchesToWait = 2
+}
+
+extension XCUIElement {
+    /// For SpringBoard's first alert, just after a launch.
+    func answerIfAsked(timeout: TimeInterval = 4) {
+        let asked = StartQuestion.launchesToWait > 0 ? waitForExistence(timeout: timeout) : exists
+        StartQuestion.launchesToWait -= 1
+        guard asked else { return }
+        buttons.element(boundBy: 0).tap()
+        StartQuestion.launchesToWait = 0
+    }
+}

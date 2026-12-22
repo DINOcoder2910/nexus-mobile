@@ -41,7 +41,7 @@ class ChecklistLookTests: XCTestCase {
             while sample.exists && taps < 3 { sample.tap(); taps += 1; _ = el("today-sum").waitForExistence(timeout: 8) }
         }
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
         XCTAssertTrue(el("today-sum").waitForExistence(timeout: 20), "Today isn't up")
         sleep(2)
     }

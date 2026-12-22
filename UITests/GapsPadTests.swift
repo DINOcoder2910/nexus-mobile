@@ -36,7 +36,7 @@ final class GapsPadTests: XCTestCase {
         }
         if args.isEmpty { XCTAssertTrue(el("today-list").waitForExistence(timeout: 20), "Today isn't up") } else { sleep(3) }
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
     }
 
     /// Taps an element in a list, scrolling the list until it can be tapped.

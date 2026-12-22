@@ -35,7 +35,7 @@ final class ChangeLaterPadTests: XCTestCase {
             if sample.offered(timeout: 3) { sample.tap() }
         }
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
     }
 
     /// Scrolls the task panel until the element can be tapped, clear of the foot (the Undo bar sits there).

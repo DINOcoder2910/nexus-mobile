@@ -19,7 +19,7 @@ class LibraryPadTests: XCTestCase {
         let sample = app.buttons["Try with sample data"]
         if sample.offered(timeout: 5) { sample.tap() }
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
         XCTAssertTrue(el("today-list").waitForExistence(timeout: 20), "sample data didn't open on Today")
     }
 

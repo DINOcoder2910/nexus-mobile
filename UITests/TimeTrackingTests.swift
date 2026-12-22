@@ -50,7 +50,7 @@ class TimeTrackingTests: XCTestCase {
         // the system's notifications question (the reminders ask on a first launch) would cover the screenshots
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let ask = springboard.alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
         sleep(2)
         XCTAssertTrue(app.buttons["Stop the timer"].firstMatch.waitForExistence(timeout: 5), "no running timer showing")
         shot("time-1-today")
@@ -199,7 +199,7 @@ class TimeTrackingTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Redox worksheet"].firstMatch.waitForExistence(timeout: 20), "Today isn't up")
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let ask = springboard.alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
         sleep(2)
         if !phone {
             var hidden = false

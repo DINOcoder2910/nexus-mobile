@@ -35,7 +35,7 @@ final class TidyPadTests: XCTestCase {
             if sample.offered(timeout: 3) { sample.tap() }
         }
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
     }
 
     func testTidyUpTasks() {
