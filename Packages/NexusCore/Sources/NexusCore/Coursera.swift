@@ -185,7 +185,7 @@ public struct CourseraHere: Equatable, Sendable {
 
 /// How long an item's page has been in front of him, and whether leaving it ticks it: a lecture or a reading in front for at least
 /// 60% of its minutes, left for another item of the same course. Never a practice, quiz, discussion or peer item, nor one whose
-/// tick he has set himself while it was open. Time counts only while the page shows (`front`) and stops while he is on another
+/// tick he has set or taken back himself. Time counts only while the page shows (`front`) and stops while he is on another
 /// page (the course's home, YouTube), to go on when he comes back to it. Times are seconds of any steady clock.
 public struct CourseraStay: Equatable, Sendable {
     public static let share = 0.6
@@ -194,7 +194,8 @@ public struct CourseraStay: Equatable, Sendable {
     private var since: Double?
     private var shows = false
     private var onIt = false
-    private var settled = false
+    /// the items whose tick he set himself, or took back
+    private var his: Set<String> = []
 
     public init() {}
 
@@ -209,24 +210,24 @@ public struct CourseraStay: Equatable, Sendable {
         count(now)
     }
 
-    /// He ticked or unticked an item himself: this one is his to say.
+    /// He ticked or unticked an item himself, or took back its tick: from then on this one is his to say.
     public mutating func setByHand(_ item: String) {
-        if page?.item?.id == item { settled = true }
+        his.insert(item)
     }
 
     /// The address is now `next`'s (nil: not a page of a course he has). Answers the page whose item to tick, if leaving it does.
     public mutating func move(to next: CourseraHere?, at now: Double) -> CourseraHere? {
         count(now)
         let same = next?.item != nil && next?.item?.id == page?.item?.id && next?.slug == page?.slug
-        guard let next, let there = next.item, !same else {
+        guard let next, next.item != nil, !same else {
             onIt = same
             since = shows && onIt ? now : nil
             return nil
         }
-        let left = page, long = seconds, his = settled
-        page = next; seconds = 0; settled = there.done != nil; onIt = true
+        let left = page, long = seconds
+        page = next; seconds = 0; onIt = true
         since = shows ? now : nil
-        guard let left, let item = left.item, left.slug == next.slug, left.ws == next.ws, !his, item.help, item.done == nil,
+        guard let left, let item = left.item, left.slug == next.slug, left.ws == next.ws, !his.contains(item.id), item.help, item.done == nil,
               let m = item.minutes, m > 0, long >= Double(m) * 60 * Self.share else { return nil }
         return left
     }

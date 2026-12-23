@@ -81,8 +81,8 @@ final class CourseraTests: XCTestCase {
         _ = s.move(to: here("a"), at: 0)
         s.setByHand("a")
         XCTAssertNil(s.move(to: here("b"), at: 4000))
-        s.setByHand("a")
-        XCTAssertEqual(s.move(to: here("c"), at: 8000)?.item?.id, "b")
+        XCTAssertEqual(s.move(to: here("a"), at: 8000)?.item?.id, "b")
+        XCTAssertNil(s.move(to: here("b"), at: 12000), "still his when he opens it again")
     }
 
     func testTheOutlineIsRead() throws {

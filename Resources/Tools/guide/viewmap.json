@@ -1260,6 +1260,9 @@
      "YouTube"
     ],
     "presses": 1,
+    "from": [
+     "screen/subject"
+    ],
     "files": [
      "Sources/YouTube/YouTubeView.swift"
     ],
@@ -1404,6 +1407,14 @@
      },
      {
       "to": "screen/library",
+      "label": ""
+     },
+     {
+      "to": "page/CourseBenchView",
+      "label": "Course Bench"
+     },
+     {
+      "to": "screen/youtube",
       "label": ""
      },
      {
@@ -4355,6 +4366,24 @@
     ]
    },
    {
+    "id": "page/CourseBenchView",
+    "label": "A class › Course Bench",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "a class",
+     "Course Bench"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Study/CourseraSection.swift"
+    ]
+   },
+   {
     "id": "page/NotebookEntrySheet",
     "label": "Notebook Entry (over A class)",
     "group": "Opened over a page",
@@ -6526,6 +6555,9 @@
      "YouTube"
     ],
     "presses": 2,
+    "from": [
+     "screen/subject"
+    ],
     "files": [
      "Sources/YouTube/YouTubeView.swift"
     ],
@@ -6673,6 +6705,14 @@
      },
      {
       "to": "screen/library",
+      "label": ""
+     },
+     {
+      "to": "page/CourseBenchView",
+      "label": "Course Bench"
+     },
+     {
+      "to": "screen/youtube",
       "label": ""
      },
      {
@@ -9659,6 +9699,25 @@
     ],
     "files": [
      "Sources/Messages/StudyFriends.swift"
+    ]
+   },
+   {
+    "id": "page/CourseBenchView",
+    "label": "A class › Course Bench",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Subjects",
+     "a class",
+     "Course Bench"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Study/CourseraSection.swift"
     ]
    },
    {

@@ -93,6 +93,8 @@ struct LearnWebView: UIViewRepresentable {
     var at = ""
     let folder: URL
     let dark: Bool
+    /// which of the app's pages: Learn's, or the course workbenches' (CourseBenchView)
+    var page = "learn"
     let onHost: ([String: Any]) -> Void
 
     func makeCoordinator() -> LearnBridge { LearnBridge(folder: folder) }
@@ -108,7 +110,7 @@ struct LearnWebView: UIViewRepresentable {
         web.isOpaque = false
         web.backgroundColor = .systemBackground
         web.scrollView.backgroundColor = .systemBackground
-        web.accessibilityIdentifier = "learn-web"
+        web.accessibilityIdentifier = "\(page)-web"
         web.isInspectable = true
         context.coordinator.web = web
         context.coordinator.onHost = onHost
@@ -120,7 +122,7 @@ struct LearnWebView: UIViewRepresentable {
             URLQueryItem(name: "theme", value: dark ? "dark" : "light"), URLQueryItem(name: "color", value: dark ? hex.dark : hex.light),
         ]
         if !at.isEmpty { q.queryItems?.append(URLQueryItem(name: "at", value: at)) }
-        if let url = URL(string: "\(LearnBridge.scheme)://app/learn.html?\(q.percentEncodedQuery ?? "")") { web.load(URLRequest(url: url)) }
+        if let url = URL(string: "\(LearnBridge.scheme)://app/\(page).html?\(q.percentEncodedQuery ?? "")") { web.load(URLRequest(url: url)) }
         return web
     }
 
@@ -181,6 +183,9 @@ final class LearnBridge: NSObject, WKScriptMessageHandler, WKURLSchemeHandler {
         var type = "text/html"
         if path == "/learn.html" || path == "/" {
             data = Self.page(folder: folder)
+        } else if path == "/coursebench.html" {
+            // the course workbenches (nexus desktop/tools/coursebenchpage.mjs), the one the app carries
+            data = Bundle.main.url(forResource: "coursebench", withExtension: "html", subdirectory: "Tools").flatMap { try? Data(contentsOf: $0) }
         } else if path.hasPrefix("/file/") {
             let rel = String(path.dropFirst(6))
             let file = folder.appendingPathComponent(rel).standardizedFileURL

@@ -81,6 +81,9 @@ final class BrowserModel {
     var space: String?
     /// a YouTube video open in the Browser: it shows with its transcript and description beside it (YouTubeView, Dec 12 2026)
     var video: String?
+    /// what this page is of a Coursera course he has (CourseraWatch keeps it), and how long its item has been in front of him
+    var coursera: CourseraHere?
+    @ObservationIgnored var stay = CourseraStay()
     @ObservationIgnored private var obs: [NSKeyValueObservation] = []
     @ObservationIgnored private var webView: WKWebView?
 
@@ -145,6 +148,8 @@ final class BrowserModel {
     /// the page's words, for Reader and Read later: its main column as the laptop's Reader keeps it (headings, list items, quotes,
     /// pictures; ReaderText.articleJS), else its text as the page shows it
     func pageWords() async -> String {
+        // a Coursera course's page is never read (NexusCore CourseraAddress)
+        guard CourseraAddress.mayReadPage((web.url?.absoluteString) ?? address), CourseraAddress.mayReadPage(address) else { return "" }
         let v = try? await web.evaluateJavaScript(ReaderText.articleJS)
         return String((v as? String ?? "").prefix(200_000))
     }
@@ -271,6 +276,10 @@ struct BrowserPage: View {
             if model.progress < 1 && !model.showStart {
                 ProgressView(value: model.progress).progressViewStyle(.linear).frame(height: 2).tint(.accentColor)
             } else { Divider() }
+            if let c = model.coursera, !model.showStart {
+                CourseraBar(model: model, here: c, open: { open($0) }, book: { b, page in if let p = b.path { pdf = PdfOpen(path: p, page: page) } })
+                Divider()
+            }
             ZStack {
                 BrowserWeb(web: model.web)
                 if model.video != nil && !model.showStart { videoPane }
@@ -303,6 +312,7 @@ struct BrowserPage: View {
                        onPlace: mark == nil ? nil : { read, left in savePlace(d.url, read, left) })
         }
         .pdfPage($pdf)
+        .modifier(CourseraWatch(model: model, covered: pdf != nil || reading != nil))
         .task(id: "\(model.space ?? "")|\(store.snapshot.loadedAt)") { readTextbook() }
         .alert("Rename the pin", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
             TextField("Name", text: $newName).accessibilityIdentifier("browser-pin-name")
@@ -402,8 +412,11 @@ struct BrowserPage: View {
             if !model.showStart && !model.address.isEmpty {
                 if Quizlet.isSet(model.address) { quizletMenu }
                 // Reader: the page's words alone (an open book, as on the laptop; flashcards are the stacked cards)
-                Button { Task { await openReader() } } label: { Image(systemName: "book") }
-                    .accessibilityLabel("Reader").accessibilityIdentifier("browser-reader-btn")
+                // (not on a Coursera course's page: Nexus never reads those)
+                if CourseraAddress.mayReadPage(model.address) {
+                    Button { Task { await openReader() } } label: { Image(systemName: "book") }
+                        .accessibilityLabel("Reader").accessibilityIdentifier("browser-reader-btn")
+                }
                 Button { setBookmark(!bookmarked) } label: { Image(systemName: bookmarked ? "star.fill" : "star") }
                     .accessibilityLabel(bookmarked ? "Remove bookmark" : "Bookmark").accessibilityIdentifier("browser-star")
                 pageMenu
@@ -659,6 +672,7 @@ struct BrowserPage: View {
 
     private func keep() async {
         if let r = store.snapshot.readOnlyReason { store.toast = .init(message: r); return }
+        let may = CourseraAddress.mayReadPage(model.address)
         let words = await model.pageWords()
         let url = model.address, title = model.title
         let root = store.folder
@@ -668,11 +682,12 @@ struct BrowserPage: View {
             try FolderAccess.write(root.appendingPathComponent(rel), WebLists.keptText(url: url, title: title, at: nowMs, text: words))
             store.didWrite(touched: [rel])
             lists = BrowserLists.read(root)
-            store.toast = .init(message: "Kept to read later, words and all")
+            store.toast = .init(message: may ? "Kept to read later, words and all" : "Kept to read later, its address only")
         } catch { store.toast = .init(message: "Couldn't keep it: \(error.localizedDescription)") }
     }
 
     private func openReader() async {
+        guard CourseraAddress.mayReadPage(model.address) else { store.toast = .init(message: CourseraAddress.wholeWords); return }
         let words = await model.pageWords()
         reading = ReaderDoc(title: model.title, url: model.address, text: words)
     }
