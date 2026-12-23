@@ -1,0 +1,37 @@
+# Boxes that read like prose and stay a plain field (tools/swift-check/prose.py): <File>.swift:<identifier or placeholder> | <why>
+# ---- he types a task: the capture parser's lit words
+CaptureSheet.swift:capture-field | the capture box: its own parser lights the words
+CaptureSheet.swift:capture-ask-field | part of the capture box (its focus moves between the two)
+SayItSheet.swift:sayit-field | several tasks at once, sorted by the capture parser
+GoAnywhereSheet.swift:Go anywhere, capture, or ask Claude | a search and capture box
+GoAnywhereSheet.swift:What Claude should do | part of Go's capture box
+DropView.swift:What to do | a task's title
+TaskRow.swift:tl-ask-field | a task's new name or a number of minutes, in an alert
+TimeViews.swift:time-study-words | a timer's title, matched to his tasks
+# ---- words another program reads as they are typed
+PdfSheets.swift:pdf-comment-text | saved in the PDF, where Acrobat would show the ** and links as typed
+PdfSheets.swift:pdf-reply-field | saved in the PDF, as its comment
+PdfForms.swift:text:Binding(get:{f.options.joined(separ | a form list's choices, one a line
+PdfMake.swift:pdf-make-note-text | printed as typed on the PDF it makes
+TestMakerView.swift:tm-instructions | printed as typed at the top of the test
+MessagesView.swift:Message | chats have their own marks (*bold*, MsgRich), read by the other person's app
+MessagesView.swift:msg-poll-q | a chat's poll, shown as typed on the other person's app
+MessagesView.swift:msg-poll-a | a chat's poll, shown as typed on the other person's app
+SmartHomeView.swift:smarthome-say | said aloud by Alexa
+ClaudePlace.swift:claude-rules-text | a raw markdown file of rules, edited as text
+# ---- answers that are marked or matched
+ReviewView.swift:Type the answer | matched to the card's answer
+MathsCheck.swift:maths-input | lines of maths
+EconPaper1.swift:text:text) | an exam answer, written and counted as in the exam
+EconPaper1.swift:econ-drill-text | an exam answer, written and counted as in the exam
+EnglishWriteViews.swift:text:showPlan?$plan:$answer) | an exam answer, written and counted as in the exam
+EnglishPaper1Views.swift:english-p1-add-passage | a passage pasted in, its lines numbered as they are
+SpanishChatView.swift:spanish-answer | Spanish that Claude marks, with the Spanish keyboard
+OralPracticeView.swift:oral-practice-notes | exam cue notes in fixed-width columns
+# ---- searches and names
+EnglishQuoteFinder.swift:english-finder-ask | a search
+PdfSide.swift:Find in comments | a search
+LiveMoments.swift:rec-setting-livename | a name
+# ---- still to convert
+ClaudeChatView.swift:claude-input | to convert: the editor needs a most height (6 lines) and Return that sends with Shift+Return for a new line
+PictureCardViews.swift:What's under it (optional) | to convert with the flashcard sheets (cards are matched when typed)
