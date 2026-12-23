@@ -63,13 +63,19 @@ jobs:
           else
             { echo "ref=$IN_REF"; echo "version=$IN_VERSION"; echo "pubkey=$IN_PUBKEY"; echo "publish=$IN_PUBLISH"; echo "shots=$IN_SHOTS"; } >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/checkout@v4
-        with:
-          repository: DINOcoder2910/nexus
-          ref: ${{ steps.what.outputs.ref }}
-          ssh-key: ${{ secrets.NEXUS_DEPLOY_KEY }}
-          persist-credentials: false
-          path: nexus
+      # nexus is fetched here, without a word in this public log
+      - name: The version asked for
+        env:
+          DEPLOY_KEY: ${{ secrets.NEXUS_DEPLOY_KEY }}
+          REF: ${{ steps.what.outputs.ref }}
+        run: |
+          k="$RUNNER_TEMP/deploy"; umask 077; printf '%s\n' "$DEPLOY_KEY" > "$k"
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$k.hosts"
+          export GIT_SSH_COMMAND="ssh -i '$k' -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile='$k.hosts'" ok=1
+          git init -q nexus > /dev/null 2>&1
+          for i in 1 2 3; do git -C nexus fetch -q --no-tags --depth=1 git@github.com:DINOcoder2910/nexus.git "$REF" > /dev/null 2>&1 && ok=0 && break; sleep 5; done
+          rm -f "$k" "$k.hosts"
+          [ $ok = 0 ] && git -C nexus checkout -q --detach FETCH_HEAD > /dev/null 2>&1 || { echo "FAIL the version could not be fetched"; exit 1; }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       # only public downloads are cached (crates and npm packages), never the private build
