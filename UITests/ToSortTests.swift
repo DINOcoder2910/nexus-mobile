@@ -40,12 +40,7 @@ class ToSortTests: XCTestCase {
         if phone {
             XCTAssertTrue(app.goStraight(to: "inbox", until: app.staticTexts["To sort"].firstMatch), "the Inbox didn't open")
         } else {
-            let inbox = el("sidebar-Inbox")
-            XCTAssertTrue(inbox.waitForExistence(timeout: 20), "no Inbox in the sidebar")
-            let list = app.collectionViews.firstMatch
-            var swipes = 0
-            while !(inbox.exists && inbox.isHittable) && swipes < 8 { list.swipeUp(velocity: .slow); swipes += 1 }
-            inbox.tap()
+            tapSidebarRow("sidebar-Inbox", in: app)
         }
         XCTAssertTrue(app.staticTexts["To sort"].firstMatch.waitForExistence(timeout: 15), "the Inbox isn't To sort")
         XCTAssertFalse(el("inbox-strip").exists, "the strip of links is still on top")
@@ -94,12 +89,7 @@ class ToSortTests: XCTestCase {
         if phone {
             XCTAssertTrue(app.goStraight(to: "inbox", until: app.staticTexts["To sort"].firstMatch), "the Inbox didn't open")
         } else {
-            let inbox = el("sidebar-Inbox")
-            XCTAssertTrue(inbox.waitForExistence(timeout: 20), "no Inbox in the sidebar")
-            let list = app.collectionViews.firstMatch
-            var swipes = 0
-            while !(inbox.exists && inbox.isHittable) && swipes < 8 { list.swipeUp(velocity: .slow); swipes += 1 }
-            inbox.tap()
+            tapSidebarRow("sidebar-Inbox", in: app)
         }
         let line = el("tosort-sender-Build bot")
         XCTAssertTrue(line.waitForExistence(timeout: 20), "no line for the sender with three tasks")

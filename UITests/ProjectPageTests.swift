@@ -289,6 +289,42 @@ class ProjectPageTests: XCTestCase {
         shot("project-notebook-added")
     }
 
+    /// A course with a goal (Dec 21: his Coursera courses moved from Projects to Courses) shows a project's stage, goal and log on
+    /// its page, above its own course parts (SubjectPage.swift keepsLog; -NexusTestProject writes classes/plc-course).
+    func testCourseKeepsALog() {
+        app.launchArguments = ["-NexusTestProject"]
+        app.launch()
+        let sample = app.buttons["Try with sample data"]
+        if sample.waitForExistence(timeout: 8) { sample.tap() }
+        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        if phone {
+            let tab = app.tabBars.buttons["Subjects"].firstMatch
+            XCTAssertTrue(tab.waitForExistence(timeout: 30), "no Subjects tab")
+            tab.tap()
+            let row = el("subject-plc-course")
+            var swipes = 0
+            while !(row.exists && row.isHittable) && swipes < 8 { app.collectionViews.firstMatch.swipeUp(velocity: .slow); swipes += 1 }
+            XCTAssertTrue(row.exists, "no PLC course in Subjects")
+            row.tap()
+        } else {
+            let sidebar = app.collectionViews.firstMatch
+            XCTAssertTrue(sidebar.waitForExistence(timeout: 30), "no sidebar")
+            let row = sidebar.staticTexts["PLC course"].firstMatch
+            var swipes = 0
+            while !(row.exists && row.isHittable) && swipes < 12 { sidebar.swipeUp(velocity: .slow); swipes += 1 }
+            XCTAssertTrue(row.exists, "no PLC course in the sidebar")
+            row.tap()
+        }
+        let standing = el("project-standing")
+        XCTAssertTrue(standing.waitForExistence(timeout: 15), "the course's page has no stage")
+        XCTAssertTrue(standing.label.contains("A PLC course on Coursera"), "the goal: \(standing.label)")
+        let entry = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Week 1")).firstMatch
+        reveal(entry)
+        XCTAssertTrue(entry.exists, "the log's entry")
+        shot("course-with-log")
+    }
+
     /// Stop on a timer that ran 45 minutes on the project's task (-NexusTestProjectTimer): the bar offers Log it and, since the
     /// project keeps an engineering notebook, Notebook entry; Log it puts a progress line in the project's log. A core without
     /// projLog offers neither.

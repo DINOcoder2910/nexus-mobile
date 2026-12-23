@@ -1,7 +1,8 @@
 import SwiftUI
 import UIKit
 
-/// The Nexus kit, the same on the laptop, the iPad and the iPhone (the new-look picks, Nov 20 2026; project files new-look/mockups/kit.png):
+/// The Nexus kit, the same on the laptop, the iPad and the iPhone: its values are the tokens in Tokens.swift, written from nexus
+/// design/tokens.json (Dec 20 2026), never typed here (the new-look picks, Nov 20 2026; project files new-look/mockups/kit.png):
 /// - surfaces are told apart by tone, not lines: page, rests (a card, the sidebar), hover and chips, selected, one line where a line
 ///   is needed, and the board's paper;
 /// - colour is spent in four places only: the accent (green, one primary action), Claude (blue), due and partly (amber), late and
@@ -12,57 +13,59 @@ import UIKit
 enum Kit {
     // MARK: surfaces
 
-    static let page = Theme.dynamic(light: "#FFFFFF", dark: "#0F0F0F")
-    static let rests = Theme.dynamic(light: "#F6F6F3", dark: "#171717")
-    static let hover = Theme.dynamic(light: "#EEEEEA", dark: "#202020")
-    static let selected = Theme.dynamic(light: "#E4E4DF", dark: "#2B2B2B")
-    static let line = Theme.dynamic(light: "#E7E7E2", dark: "#272727")
-    static let paper = Theme.dynamic(light: "#FFFFFF", dark: "#191A1F")
+    static let page = Theme.dynamic(Tok.page)
+    static let rests = Theme.dynamic(Tok.rests)
+    static let hover = Theme.dynamic(Tok.hover)
+    static let selected = Theme.dynamic(Tok.selected)
+    static let line = Theme.dynamic(Tok.line)
+    static let paper = Theme.dynamic(Tok.paper)
 
     // MARK: words
 
-    static let ink = Theme.dynamic(light: "#1C1C1A", dark: "#ECECE8")
-    static let muted = Theme.dynamic(light: "#5F5F58", dark: "#A9A9A3")
-    static let faint = Theme.dynamic(light: "#6C6C65", dark: "#8B8B85")  // 4.5:1 on rests, like the laptop (Dec 14)
+    static let ink = Theme.dynamic(Tok.ink)
+    static let muted = Theme.dynamic(Tok.muted)
+    static let faint = Theme.dynamic(Tok.faint)
 
     // MARK: colour's washes (a chip's or a done unit's background)
 
-    static let accentWash = Theme.dynamic(light: "#E2F1E8", dark: "#163325")
-    static let warnWash = Theme.dynamic(light: "#F8ECDC", dark: "#3A2B16")
-    static let lateWash = Theme.dynamic(light: "#FBE5E3", dark: "#3D1C1A")
+    static let accentWash = Theme.dynamic(Tok.accentWash)
+    static let warnWash = Theme.dynamic(Tok.warnWash)
+    static let lateWash = Theme.dynamic(Tok.lateWash)
     /// The default ink: navy, the first of the pen's colours in the new look.
     static let defaultInk = "#1D2650"
 
     // MARK: shape
 
-    static let surfaceRadius: CGFloat = 14
-    static let controlRadius: CGFloat = 10
-    static let chipRadius: CGFloat = 8
-    static let menuRadius: CGFloat = 12
+    static let surfaceRadius = Tok.surfaceRadius
+    static let controlRadius = Tok.controlRadius
+    static let chipRadius = Tok.chipRadius
+    static let menuRadius = Tok.menuRadius
 
     // MARK: motion
 
     /// The one spring: everything that moves moves with it.
-    static let spring = Animation.spring(response: 0.42, dampingFraction: 0.8)
+    static let spring = Animation.spring(response: Tok.spring.response, dampingFraction: Tok.spring.damping)
     /// A quicker one, for a press or a small change of state.
-    static let snap = Animation.spring(response: 0.28, dampingFraction: 0.82)
+    static let snap = Animation.spring(response: Tok.snap.response, dampingFraction: Tok.snap.damping)
 
     /// The same colours for UIKit (the board's bar, the quick ring).
     enum ui {
-        static let page = Theme.uiDynamic(light: "#FFFFFF", dark: "#0F0F0F")
-        static let rests = Theme.uiDynamic(light: "#F6F6F3", dark: "#171717")
-        static let hover = Theme.uiDynamic(light: "#EEEEEA", dark: "#202020")
-        static let selected = Theme.uiDynamic(light: "#E4E4DF", dark: "#2B2B2B")
-        static let line = Theme.uiDynamic(light: "#E7E7E2", dark: "#272727")
-        static let ink = Theme.uiDynamic(light: "#1C1C1A", dark: "#ECECE8")
-        static let muted = Theme.uiDynamic(light: "#6B6B66", dark: "#A9A9A3")
-        static let accent = Theme.uiDynamic(light: "#0F7A49", dark: "#4FD28F")
-        static let accentWash = Theme.uiDynamic(light: "#E2F1E8", dark: "#163325")
+        static let page = Theme.uiDynamic(Tok.page)
+        static let rests = Theme.uiDynamic(Tok.rests)
+        static let hover = Theme.uiDynamic(Tok.hover)
+        static let selected = Theme.uiDynamic(Tok.selected)
+        static let line = Theme.uiDynamic(Tok.line)
+        static let ink = Theme.uiDynamic(Tok.ink)
+        static let muted = Theme.uiDynamic(Tok.muted)
+        static let accent = Theme.uiDynamic(Tok.accent)
+        static let accentWash = Theme.uiDynamic(Tok.accentWash)
     }
 }
 
 extension Theme {
     /// A light and dark pair as a UIColor.
+    /// A token's light and dark pair (Tokens.swift) as a UIColor.
+    static func uiDynamic(_ pair: (light: String, dark: String)) -> UIColor { uiDynamic(light: pair.light, dark: pair.dark) }
     static func uiDynamic(light: String, dark: String) -> UIColor {
         UIColor { $0.userInterfaceStyle == .dark ? uiColor(dark) : uiColor(light) }
     }

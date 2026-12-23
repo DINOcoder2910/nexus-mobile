@@ -1,17 +1,19 @@
 import SwiftUI
 import NexusCore
 
-/// Nexus's look on the iPad: the laptop's workstream colours and accent (themes.js), light and dark.
+/// Nexus's look on the iPad: the laptop's tokens (Tokens.swift, from nexus design/tokens.json) and workstream colours, light and dark.
 enum Theme {
     /// The laptop's default accent, green.
-    static let accent = dynamic(light: "#0F7A49", dark: "#4FD28F")
-    static let late = dynamic(light: "#B3261E", dark: "#FF8A80")
-    static let soon = dynamic(light: "#9A5600", dark: "#E8A95C")
-    static let planned = dynamic(light: "#007F43", dark: "#73CE95")
-    static let key = dynamic(light: "#B07A00", dark: "#F5C451")
+    static let accent = dynamic(Tok.accent)
+    static let late = dynamic(Tok.late)
+    static let soon = dynamic(Tok.soon)
+    static let planned = dynamic(Tok.planned)
+    static let key = dynamic(Tok.key)
     /// Claude's colour (the laptop's --claude and --claude-tint): the API chip.
-    static let claude = dynamic(light: "#3B5BDB", dark: "#9FB1FF")
-    static let claudeTint = dynamic(light: "#E8EDFB", dark: "#1C2040")
+    static let claude = dynamic(Tok.claude)
+    static let claudeTint = dynamic(Tok.claudeTint)
+    /// Sent in full (the laptop's --ws-violet on Applications' Submitted essays and the board's sent prompts).
+    static let sent = dynamic(light: "#6A57B3", dark: "#B6AAFF")
 
     /// A workstream's colour; one without a colour gets a stable one from its id, as the laptop's Applications do.
     static func workstream(_ stored: String?, key: String) -> Color {
@@ -29,6 +31,9 @@ enum Theme {
         let pair = WorkstreamColor.hex[name] ?? ("#556B82", "#A2BAD4")
         return (pair.light, pair.dark)
     }
+
+    /// A token's light and dark pair (Tokens.swift, written from nexus design/tokens.json) as a Color.
+    static func dynamic(_ pair: (light: String, dark: String)) -> Color { dynamic(light: pair.light, dark: pair.dark) }
 
     static func dynamic(light: String, dark: String) -> Color {
         Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? uiColor(dark) : uiColor(light) })

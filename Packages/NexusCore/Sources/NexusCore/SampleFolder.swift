@@ -124,7 +124,7 @@ public enum SampleFolder {
             "applications/northwestern/tasks.yaml": "tasks:\n  - id: smap3\n    title: Northwestern supplemental essays\n    due: \(d(20))\n    source: {url: 'nexus://school/northwestern/essays?name=Northwestern', label: Northwestern's essays}\n    est: 3h\n    subtasks:\n      - {id: smap4, title: Why Northwestern draft, est: 90m}\n      - {id: smap5, title: Community essay draft}\n",
             "applications/columbia/workstream.yaml": "id: columbia\nname: Columbia\nunitid: 190150\ntier: dream\nstatus: active\napplying: true\nround: rd\nresearch:\n  rounds:\n    ed: {dl: \(d(20))}\n    rd: {dl: \(d(62))}\nessays:\n  - {id: colu1, title: Why Columbia, lim: 150, fam: why}\n  - {id: colu2, title: A time you faced adversity, lim: 200, fam: story}\nrequirements:\n  - {t: Common App (shared)}\n  - {t: Supplemental essays}\n",
             "applications/columbia/tasks.yaml": "tasks:\n  - id: smap6\n    title: Columbia short answers\n    est: 2h\n",
-            "applications/ucla/workstream.yaml": "id: ucla\nname: UCLA\nunitid: 110662\ntier: target\nstatus: active\napplying: true\nround: rd\nresearch:\n  rounds:\n    rd: {dl: \(d(28))}\nessays:\n  - {id: uc-piq1, title: Leadership, lim: 350, fam: comm, sys: uc}\n  - {id: uc-piq6, title: Academic subject, lim: 350, fam: curio, sys: uc}\n",
+            "applications/ucla/workstream.yaml": "id: ucla\nname: UCLA\nunitid: 110662\ntier: target\nstatus: active\napplying: true\nround: rd\napplied: \(d(-3))\nfinal_docs:\n  - {url: 'https://docs.google.com/document/d/sample-uc-final/edit', title: UC essays}\nresearch:\n  rounds:\n    rd: {dl: \(d(28))}\nessays:\n  - {id: uc-piq1, title: Leadership, lim: 350, fam: comm, sys: uc, doc: 'https://docs.google.com/document/d/sample-uc-piq1/edit', docTitle: Leadership PIQ}\n  - {id: uc-piq6, title: Academic subject, lim: 350, fam: curio, sys: uc}\n",
             "applications/ucla/tasks.yaml": "tasks:\n  - id: smap7\n    title: UC Personal Insight Questions\n    est: 4h\n",
             "applications/tufts/workstream.yaml": "id: tufts\nname: Tufts\nunitid: 168148\ntier: target\nstatus: active\napplying: false\nresearch:\n  rounds:\n    ed: {dl: \(d(21))}\n    rd: {dl: \(d(66))}\n  prompts:\n    - {t: Why Tufts, lim: 150, unit: words, why: true}\n",
             "applications/tufts/tasks.yaml": "tasks: []\n",
@@ -156,7 +156,14 @@ public enum SampleFolder {
             #"{"id":"sd2","at":\#(ms - 1_800_000),"what":"reply","title":"Draft a reply","words":"Drafted a reply to Ms Rao in Gmail","from":"Email · Ms Rao: Redox worksheet","link":"","why":"she asked if Monday works","text":"Monday works, thank you! I will bring it to class.","kind":"mail"}"#,
         ].joined(separator: "\n") + "\n"
         let sweep = #"{"day":"\#(today)","slot":"07:30","at":\#(ms - 5_400_000),"headline":"Ms Rao wants the redox worksheet Monday; Mr K wants the integration set by Friday.","needs":[{"title":"Answer Ms Rao about Monday","why":"she asked if Monday works","kind":"reply","link":null},{"title":"Finish the integration set","why":"Mr K, by Friday","kind":"do","link":null}],"tasks":[],"fyi":["Chemistry class moved to 5 pm tomorrow (Sumit Sir, WhatsApp)"]}"#
-        return ["claude/did/\(today).jsonl": did, "claude/sweep/\(today)-0730.json": sweep + "\n"]
+        // the Claude place's On its own (Dec 21 2026, the laptop's bgclaude.rs files): the background jobs on the API key with the
+        // morning plan on the plan, what the G14 spent with the key this month, and the cloud's jobs the daily run lists
+        let month = String(today.prefix(7))
+        let background = #"{"mode":"api","cap":5,"g14First":true,"jobs":{"morning":"plan"}}"#
+        let spent = #"{"months":{"\#(month)":{"usd":0.42,"calls":61}}}"#
+        let cloud = #"{"updated":"\#(today)T02:00:00Z","jobs":[{"name":"Daily run","what":"checks the asks, the Roadmap and the ships","when":"every day, 7:30 AM","last":"\#(today)","ok":true,"model":"Opus"},{"name":"Bedtime briefing","what":"what got done, what waits on you","when":"every day, 11:14 PM","model":"Sonnet"}]}"#
+        return ["claude/did/\(today).jsonl": did, "claude/sweep/\(today)-0730.json": sweep + "\n",
+                "claude/background.json": background + "\n", "usage/bg-lostconnection.json": spent + "\n", "claude/cloud-jobs.json": cloud + "\n"]
     }
 
     // MARK: habits (the laptop's habits.rs files)

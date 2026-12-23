@@ -201,6 +201,10 @@ public enum MailBox {
         public var later = false
         /// in Snoozed: Remind me if no reply (it comes back only if nobody answered)
         public var nudge = false
+        /// the Inbox tab the laptop's sorter put it in (mailsort.rs: people, school, tutors, github, receipts, newsletters, updates)
+        public var bucket = ""
+        /// a person, the school or a tutor wrote it, or it is starred: the Important tab
+        public var important = false
         public init(id: String, subject: String, from: String, snippet: String, at: Double, unread: Bool, starred: Bool, labels: [String], count: Int, draft: String?, addr: String = "") {
             self.id = id; self.subject = subject; self.from = from; self.snippet = snippet; self.at = at
             self.unread = unread; self.starred = starred; self.labels = labels; self.count = count; self.draft = draft; self.addr = addr
@@ -396,6 +400,36 @@ public enum MailBox {
         return s
     }
 
+    /// The Inbox's tabs, as the laptop's (Mail.tsx TABS): Important first (Dec 21 2026), then All and the sorter's buckets.
+    public struct Tab: Identifiable, Equatable {
+        public let id: String
+        public let label: String
+        public let icon: String
+    }
+    public static let tabs: [Tab] = [
+        Tab(id: "important", label: "Important", icon: "pin"),
+        Tab(id: "all", label: "All", icon: "tray"),
+        Tab(id: "people", label: "People", icon: "person.2"),
+        Tab(id: "school", label: "School", icon: "graduationcap"),
+        Tab(id: "tutors", label: "Tutors", icon: "lightbulb"),
+        Tab(id: "github", label: "GitHub", icon: "chevron.left.forwardslash.chevron.right"),
+        Tab(id: "receipts", label: "Receipts", icon: "creditcard"),
+        Tab(id: "newsletters", label: "Newsletters", icon: "newspaper"),
+        Tab(id: "updates", label: "Updates", icon: "bell"),
+    ]
+    /// a row is in a tab: All holds every row, Important the ones the laptop marked, the rest by bucket (none: People)
+    public static func inTab(_ r: Row, _ tab: String) -> Bool {
+        switch tab {
+        case "all": return true
+        case "important": return r.important
+        default: return (r.bucket.isEmpty ? "people" : r.bucket) == tab
+        }
+    }
+    /// the tabs show only when the G14's Nexus sorts (an older one sends no buckets)
+    public static func sorted(_ rows: [Row]) -> Bool { rows.contains { !$0.bucket.isEmpty } }
+    /// a list's next page, if Gmail has one
+    public static func next(_ v: JSONValue) -> String? { v["next"]?.string.flatMap { $0.isEmpty ? nil : $0 } }
+
     public static func rows(_ v: JSONValue) -> [Row] {
         (v["items"]?.array ?? []).compactMap { r in
             guard let id = r["id"]?.string else { return nil }
@@ -405,6 +439,8 @@ public enum MailBox {
                           addr: r["addr"]?.string ?? "")
             row.until = r["until"]?.number
             row.nudge = r["nudge"]?.bool ?? false
+            row.bucket = r["bucket"]?.string ?? ""
+            row.important = r["important"]?.bool ?? false
             return row
         }
     }
@@ -698,4 +734,54 @@ public enum MailSearches {
         return out
     }
     public static func removing(_ list: [Saved], q: String) -> [Saved] { list.filter { $0.q != q } }
+}
+
+// MARK: - rules: Nexus's own filters
+
+/// Mail's rules: `mail/rules.yaml` in the data folder, the same file the laptop writes (nexus mailrules.rs), Nexus's own filters
+/// in place of Gmail's. The computers (the laptop, the G14) run them at every sync; the iPad adds one from a row's menu.
+public enum MailRules {
+    public static let file = "mail/rules.yaml"
+
+    public struct Rule: Equatable, Sendable {
+        public var from: String, subject: String, label: String, skipInbox: Bool, read: Bool
+        public init(from: String, subject: String = "", label: String = "", skipInbox: Bool = false, read: Bool = false) {
+            self.from = from.trimmingCharacters(in: .whitespaces).lowercased(); self.subject = subject; self.label = label; self.skipInbox = skipInbox; self.read = read
+        }
+        public var key: String { "\(from.lowercased())|\(subject.lowercased())" }
+        var does: Bool { !label.trimmingCharacters(in: .whitespaces).isEmpty || skipInbox || read }
+    }
+
+    public static func parse(_ text: String?) -> [Rule] {
+        guard let text, let any = try? Yams.load(yaml: text), let list = any as? [Any] else { return [] }
+        var out: [Rule] = []
+        for case let x as [String: Any] in list {
+            let s = { (k: String) in "\(x[k] ?? "")".trimmingCharacters(in: .whitespaces) }
+            let r = Rule(from: s("from"), subject: s("subject"), label: s("label"), skipInbox: x["skip_inbox"] as? Bool ?? false, read: x["mark_read"] as? Bool ?? false)
+            if r.from.isEmpty || !r.does || out.contains(where: { $0.key == r.key }) { continue }
+            out.append(r)
+        }
+        return out
+    }
+
+    public static func serialize(_ list: [Rule]) -> String {
+        var s = "# Mail › rules: what Nexus does with new mail, on every sync (Settings › Mail, or Mail's row menu \"Always move mail from …\").\n# from: an address or @domain; subject: words its subject has; label: a Gmail label it gets; skip_inbox: out of the Inbox; mark_read.\n"
+        if list.isEmpty { s += "[]\n" }
+        for r in list {
+            s += "- from: \(MailSearches.quote(r.from))\n"
+            if !r.subject.isEmpty { s += "  subject: \(MailSearches.quote(r.subject))\n" }
+            if !r.label.isEmpty { s += "  label: \(MailSearches.quote(r.label))\n" }
+            if r.skipInbox { s += "  skip_inbox: true\n" }
+            if r.read { s += "  mark_read: true\n" }
+        }
+        return s
+    }
+
+    /// added, or the one with the same key changed
+    public static func saving(_ list: [Rule], _ r: Rule) -> [Rule] {
+        var out = list
+        if let i = out.firstIndex(where: { $0.key == r.key }) { out[i] = r } else { out.append(r) }
+        return out
+    }
+    public static func removing(_ list: [Rule], key: String) -> [Rule] { list.filter { $0.key != key } }
 }
