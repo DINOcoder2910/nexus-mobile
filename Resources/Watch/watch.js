@@ -122,9 +122,11 @@
     const season = seasonIn(show) ?? t?.season ?? a?.season ?? (e ? +e.partOfSeason?.seasonNumber || null : null) ?? seasonIn(u);
     return { url: location.href, show, episode, season, name: clean(e?.name), image: img(e?.image) || img(meta('og:image')), next: step(episode, 1), prev: step(episode, -1) };
   };
+  let again = () => {};
   if (top) {
     let was = '';
     const look = () => { try { const i = info(), s = JSON.stringify(i); if (s !== was) { was = s; say({ info: i }); } } catch { /* a page being built */ } };
+    again = () => { was = ''; look(); };
     document.addEventListener('DOMContentLoaded', look);
     window.addEventListener('load', look);
     setInterval(() => { if (!document.hidden && document.body) look(); }, 2000);
@@ -155,6 +157,7 @@ html.nexus-watch-on .nexus-watch-big *{visibility:inherit!important;transform:re
   };
   const act = (o) => {
     if (o.do === 'big') { if (top) big(!!o.on); return; }
+    if (o.do === 'ask') again();
     const v = main();
     if (v) {
       if (o.do === 'seek' && v.currentTime < 5 && o.t < v.duration - 5) v.currentTime = o.t;
