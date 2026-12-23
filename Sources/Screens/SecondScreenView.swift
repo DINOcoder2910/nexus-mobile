@@ -219,11 +219,7 @@ struct SecondScreenView: View {
             ZStack {
                 TimerRing(entry: run, color: color, lineWidth: side > 300 ? 14 : 10)
                 VStack(spacing: 6) {
-                    HStack(spacing: 5) {
-                        Image(systemName: "clock")
-                        Text(run.goal != nil ? "FOCUS" : "ON THE CLOCK").tracking(0.6)
-                    }
-                    .font(.nx(.caption, .semibold)).foregroundStyle(color)
+                    Text(run.goal != nil ? "Focus" : "On the clock").font(.nx(.subheadline, .medium)).foregroundStyle(Kit.muted)
                     // (Dec 21, his "the timer is count up": the clock counts up from the start, whatever focus was set)
                     TimelineView(.periodic(from: .now, by: 1)) { ctx in
                         Text(TimeLog.clock(run.seconds(now: ctx.date))).monospacedDigit()
