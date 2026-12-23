@@ -129,7 +129,7 @@ struct ClientsView: View {
         .contentShape(Rectangle())
     }
 
-    /// "Draft ready" or "3 drafts ready", in Claude's colour when one is Claude's, then the last words, whose they are when his
+    /// "Draft ready" or "3 drafts", in Claude's colour when one is Claude's, then the last words, whose they are when his
     private func said(_ p: ClientPerson) -> Text {
         let words: String = p.last.map { $0.from == .me ? "You: \($0.text)" : $0.text } ?? (p.role.isEmpty ? "Nothing said yet" : p.role)
         let last = Text(words).foregroundStyle(p.unread > 0 ? Kit.ink : Kit.muted)

@@ -84,8 +84,8 @@ public struct ClientPerson: Equatable, Sendable, Identifiable {
     /// How many replies wait for him to send them, and whether any of them is Claude's.
     public var drafts: Int
     public var claudeDraft: Bool
-    /// "Draft ready", "3 drafts ready"; nil for none.
-    public var draftWords: String? { drafts == 0 ? nil : drafts == 1 ? "Draft ready" : "\(drafts) drafts ready" }
+    /// "Draft ready", "3 drafts"; nil for none.
+    public var draftWords: String? { drafts == 0 ? nil : drafts == 1 ? "Draft ready" : "\(drafts) drafts" }
 }
 
 /// The last thing said, either way, for a row in the list.

@@ -97,7 +97,7 @@ final class ClientsTests: XCTestCase {
         XCTAssertEqual(p.drafts.map(\.text), [ClientsSample.draftText, ClientsSample.editedText, ClientsSample.ownText])
         XCTAssertEqual(p.drafts.map(\.mine), [false, false, true])
         XCTAssertEqual(p.drafts.map(\.original), [nil, ClientsSample.editedOriginal, nil])
-        XCTAssertEqual(p.person.draftWords, "3 drafts ready")
+        XCTAssertEqual(p.person.draftWords, "3 drafts")
         XCTAssertTrue(p.person.claudeDraft)
         XCTAssertNil(c.people[1].draftWords)
         XCTAssertEqual(p.updates.count, 2)

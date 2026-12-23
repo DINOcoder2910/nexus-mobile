@@ -99,7 +99,7 @@ class ClientsTests: XCTestCase {
     func testTheDrafts() {
         launch(dark: false)
         openClients()
-        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'client-person-asha' AND label CONTAINS '3 drafts ready'")).firstMatch.waitForExistence(timeout: 5), "the list doesn't count her drafts")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'client-person-asha' AND label CONTAINS '3 drafts'")).firstMatch.waitForExistence(timeout: 5), "the list doesn't count her drafts")
         shot("1-list")
         openAsha()
         XCTAssertTrue(app.staticTexts["Claude's draft"].firstMatch.waitForExistence(timeout: 8), "no draft of Claude's")

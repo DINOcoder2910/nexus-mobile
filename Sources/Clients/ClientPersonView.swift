@@ -322,7 +322,7 @@ struct ClientPersonView: View {
                         .accessibilityIdentifier("client-draft-edited")
                 }
             }
-            if let unsaved { box(d, unsaved, proxy) } else { words(d.text) }
+            if let unsaved { box(d, unsaved, proxy) } else if canWrite { ready(d) } else { words(d.text) }
             if !d.why.isEmpty {
                 Text(d.why).font(.nx(.footnote)).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true)
             }
@@ -332,6 +332,17 @@ struct ClientPersonView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
         .modifier(DraftSurface(mine: d.mine))
+    }
+
+    /// the words in an outline from the start, as on the laptop: they can be changed, and a tap on them does it (Edit is the same)
+    private func ready(_ d: ClientDraft) -> some View {
+        Text(d.text).font(.nx(.body)).foregroundStyle(Kit.ink).fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 12).padding(.vertical, 10)
+            .overlay { RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous).strokeBorder(Kit.line) }
+            .contentShape(Rectangle())
+            .onTapGesture { edit(d) }
+            .accessibilityIdentifier("client-draft-words")
     }
 
     private func box(_ d: ClientDraft, _ unsaved: String, _ proxy: ScrollViewProxy) -> some View {
