@@ -181,6 +181,14 @@ final class NexusStore {
         })
     }
 
+    /// A store of made-up tasks for the Parts gallery (PartsGallery.swift): it reads no folder and follows no other store.
+    init(example: Snapshot) {
+        folder = example.root
+        pickedFolder = false
+        today = Days.today()
+        snapshot = example
+    }
+
     deinit { observers.forEach { NotificationCenter.default.removeObserver($0) } }
 
     /// This store changed the folder: tell sync (through `onWrite` or the notice) and the other windows. Code that writes to

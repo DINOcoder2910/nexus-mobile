@@ -159,6 +159,8 @@ struct SettingsView: View {
                     ForEach(Days.dayStartHours, id: \.self) { h in Text(h == 0 ? "Midnight" : "\(h):00").tag(h) }
                 }
                 .accessibilityIdentifier("settings-day-start")
+                NavigationLink { PartsGallery() } label: { Label("Parts", systemImage: "square.on.circle") }
+                    .accessibilityIdentifier("settings-parts")
             } }
         }
         .navigationTitle("Settings")

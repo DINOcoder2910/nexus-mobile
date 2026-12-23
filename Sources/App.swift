@@ -176,6 +176,11 @@ struct WindowRoot: View {
     @State private var store = NexusStore()
 
     var body: some View {
+        // (a UI test's page of one part, in place of the app: TestHooks+Parts.swift)
+        if let part = TestHooks.parts { PartPage(part) } else { window }
+    }
+
+    private var window: some View {
         RootView(start: start)
             .overlay(alignment: .topLeading) { DataInSign() }
             .environment(store)
