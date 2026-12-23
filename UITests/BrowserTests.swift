@@ -449,11 +449,6 @@ class BrowserTests: XCTestCase {
         shot("browser-quizlet-menu")
         pick(chem)
         let said = { (words: String) -> XCUIElement in self.app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch }
-        // (train 20: the menu closed on the tap and nothing was copied: the tap was lost with it, so pick once more)
-        if !said("Copied 4 terms to Chemistry HL › Acids and bases").waitForExistence(timeout: 8) {
-            print("UISTEP the first pick copied nothing, picking again")
-            pick(into())
-        }
         XCTAssertTrue(said("Copied 4 terms to Chemistry HL › Acids and bases").waitForExistence(timeout: 15), "the bar didn't say the set's four terms went in")
         shot("browser-quizlet-copied")
         // Undo takes the copy back (the deck goes), so copying again puts all four in again
