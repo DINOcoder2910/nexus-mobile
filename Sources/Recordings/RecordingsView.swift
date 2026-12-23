@@ -31,6 +31,16 @@ struct RecordingsView: View {
                     if hits.isEmpty { Text("Nothing said in a recording has that.").foregroundStyle(.secondary) }
                 } header: { Text("Said in recordings") }
             } else {
+            if all.isEmpty {
+                Section {
+                    EmptyNote(title: "Record a class or a meeting",
+                              detail: "Claude turns it into a summary, tasks and dates for you to check. Nothing is filed until you accept it. What you record on your other devices comes here too.",
+                              icon: "mic")
+                        .accessibilityElement(children: .contain)
+                        .accessibilityIdentifier("rec-empty")
+                        .bareRow()
+                }
+            }
             Section {
                 RecordButtons(big: false)
                 // a sound from Files (a voice memo, a call recording saved there): made into a recording like one recorded here
@@ -67,9 +77,6 @@ struct RecordingsView: View {
                             .accessibilityIdentifier("rec-filed-more")
                     }
                 }
-            }
-            if all.isEmpty {
-                Section { Text("No recordings yet.").foregroundStyle(.secondary) }
             }
             }
         }
@@ -238,14 +245,23 @@ struct RecordingPage: View {
     @Environment(\.dismiss) private var dismiss
     @State private var rec = RecordingService.shared
     @State private var meta: Recordings.Meta?
-    @State private var transcript: Recordings.Transcript?
+    /// the transcript read into the line and the words (RecordingPlayer.swift); nil until it is, or when there are no words yet
+    @State private var track = RecTrackData()
+    /// when transcript.json last changed: the words are read again only then
+    @State private var saidAt: Date?
     @State private var proposal: Recordings.Proposal?
     /// when Claude last summed it up (proposal.json's file time): "Summed up 2 h ago" (his Dec 10 ask)
     @State private var madeAt: Date?
     @State private var filed: Recordings.Filed?
     @State private var covers: ClassCoversSection.Found?
-    @State private var player: AVPlayer?
-    @State private var playing = false
+    @State private var player = RecPlayer()
+    /// which of the rest shows (what was taught, the words, notes, moments)
+    @State private var tab: RecTab?
+    /// the flashcards opened out of their one line
+    @State private var showCards = false
+    /// room to keep the line on screen while the page scrolls under it (an iPad's window, not a phone or a low one)
+    @State private var roomy = !Device.isPhone
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var dateSheet: Recordings.ProposedDate?
     @State private var bigPicture: Recordings.Picture?
     @State private var notes: [Recordings.Note] = []
@@ -266,33 +282,51 @@ struct RecordingPage: View {
 
     private var folder: URL { store.folder.appendingPathComponent(path) }
 
-    var body: some View {
+    /// the line stays at the top as the rest scrolls
+    private var pinned: Bool { roomy && !Device.isPhone && !typeSize.isAccessibilitySize }
+
+    private func page(_ proxy: ScrollViewProxy) -> some View {
         List {
             if let m = meta {
-                header(m)
-                if let w = rec.working[path] {
-                    Section { LoadingNote(what: w, now: true) }
-                } else if let why = rec.problems[path] ?? (m.state == "failed" ? m.problem : nil) {
-                    Section {
-                        ProblemNote(what: why, safe: "The recording itself is kept.", action: { Task { await rec.process(path); load() } }).bareRow()
-                    }
-                }
-                if filed == nil, proposal != nil { review }
-                if let f = filed, let p = proposal { filedSection(p, f) }
-                if filed != nil, let u = update, let o = filedReading {
-                    ReadAgainSection(path: path, old: o, new: u, can: canUpdate) { load() }
-                        .id(u.pretty)
-                }
-                if !notes.isEmpty || !m.boards.isEmpty { writtenSection(m) }
-                if m.kind == .lesson, transcript != nil { ClassCoversSection(path: path, found: $covers) }
-                if !m.pins.isEmpty || !(proposal?.moments.isEmpty ?? true) { momentsSection(m) }
-                if !m.pictures.isEmpty { picturesSection(m) }
-                if rec.working[path] == nil, m.state != "recording" { SameMeetingSection(path: path, meta: m, follow: { lead in moved = lead; meta = nil; transcript = nil; proposal = nil; filed = nil; player = nil; load() }) { load() } }
-                if let t = transcript { transcriptSection(t) }
+                if !pinned { Section { top(m, proxy).bareRow() } }
+                content(m)
             } else {
                 Text("This recording can't be read.").foregroundStyle(.secondary)
             }
         }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if pinned, let m = meta {
+                top(m, proxy)
+                    .padding(.horizontal, 20).padding(.top, 8).padding(.bottom, 10)
+                    .frame(maxWidth: 860).frame(maxWidth: .infinity)
+                    .background(Kit.page)
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) { if filed == nil, let p = proposal { acceptBar(p) } }
+        .onGeometryChange(for: Bool.self) { $0.size.height >= 640 && $0.size.width >= 560 } action: { roomy = $0 }
+    }
+
+    @ViewBuilder
+    private func content(_ m: Recordings.Meta) -> some View {
+        if let v = m.video, let av = player.av, FileManager.default.fileExists(atPath: folder.appendingPathComponent(v).path) {
+            Section { VideoPlayer(player: av).frame(height: 220).listRowInsets(EdgeInsets()) }
+        }
+        working(m)
+        if filed != nil, let u = update, let o = filedReading {
+            ReadAgainSection(path: path, old: o, new: u, can: canUpdate) { load() }
+                .id(u.pretty)
+        }
+        if let f = filed, let p = proposal { filedSection(p, f) } else if let p = proposal { summarySection(p); fileSection(p) }
+        if rec.working[path] == nil, m.state != "recording" {
+            SameMeetingSection(path: path, meta: m, follow: { lead in
+                moved = lead; meta = nil; track = RecTrackData(); saidAt = nil; proposal = nil; filed = nil; player.close(); load()
+            }) { load() }
+        }
+        rest(m)
+    }
+
+    private var barred: some View {
+        ScrollViewReader { proxy in page(proxy) }
         .navigationTitle(meta?.title ?? "Recording")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -302,32 +336,39 @@ struct RecordingPage: View {
                 } label: { Label("Capture", systemImage: "plus.bubble") }
                     .accessibilityIdentifier("rec-capture")
             }
-            if let l = learnState, let people = l["people"]?.array {
-                ToolbarItem(placement: .secondaryAction) {
-                    Menu {
-                        Section("The tutor learns from it") {
-                            let mine = l["recording"]?.bool ?? true
-                            Button { flipLearn([("path", .string(path)), ("learn", .bool(!mine))], back: [("path", .string(path)), ("learn", .bool(mine))]) } label: {
-                                Label("Don't learn from this recording", systemImage: mine ? "lock.open" : "checkmark")
-                            }
-                            .accessibilityIdentifier("rec-mi-nolearn")
-                            ForEach(Array(people.enumerated()), id: \.offset) { i, p in
-                                let who = p["name"]?.string ?? ""
-                                let never = p["never"]?.bool ?? false
-                                Button { flipLearn([("person", .string(who)), ("learn", .bool(never))], back: [("person", .string(who)), ("learn", .bool(!never))]) } label: {
-                                    Label("Never learn from \(who)", systemImage: never ? "checkmark" : "person.2")
-                                }
-                                .accessibilityIdentifier("rec-mi-nolearn-p\(i)")
-                            }
-                        }
-                    } label: { Label("The tutor learns from it", systemImage: l["on"]?.bool == false ? "lock" : "graduationcap") }
-                        .accessibilityIdentifier("rec-learn-menu")
-                }
+            if learnState?["people"]?.array != nil {
+                ToolbarItem(placement: .secondaryAction) { learnMenu }
             }
         }
+    }
+
+    @ViewBuilder
+    private var learnMenu: some View {
+        if let l = learnState, let people = l["people"]?.array {
+            Menu {
+                Section("The tutor learns from it") {
+                    let mine = l["recording"]?.bool ?? true
+                    Button { flipLearn([("path", .string(path)), ("learn", .bool(!mine))], back: [("path", .string(path)), ("learn", .bool(mine))]) } label: {
+                        Label("Don't learn from this recording", systemImage: mine ? "lock.open" : "checkmark")
+                    }
+                    .accessibilityIdentifier("rec-mi-nolearn")
+                    ForEach(Array(people.enumerated()), id: \.offset) { i, p in
+                        let who = p["name"]?.string ?? ""
+                        let never = p["never"]?.bool ?? false
+                        Button { flipLearn([("person", .string(who)), ("learn", .bool(never))], back: [("person", .string(who)), ("learn", .bool(!never))]) } label: {
+                            Label("Never learn from \(who)", systemImage: never ? "checkmark" : "person.2")
+                        }
+                        .accessibilityIdentifier("rec-mi-nolearn-p\(i)")
+                    }
+                }
+            } label: { Label("The tutor learns from it", systemImage: l["on"]?.bool == false ? "lock" : "graduationcap") }
+                .accessibilityIdentifier("rec-learn-menu")
+        }
+    }
+
+    private var tasked: some View {
+        barred
         .task(id: "learn|\(path)") { await loadLearn() }
-        // the one Capture box, kept with this meeting (its own sheet: this page can be in a sheet itself)
-        .sheet(item: $capturing, onDismiss: { load() }) { start in CaptureSheet(start: start) }
         .onAppear { load(); if let at = startAt { seek(at) } }
         .task(id: "\(path)|\(meta?.kind == .lesson)") {
             guard meta?.kind == .lesson else { return }
@@ -338,7 +379,14 @@ struct RecordingPage: View {
             let folder = store.folder
             canUpdate = await Task.detached(priority: .utility) { SharedBackend.shared.knows("recordingUpdate", folder: folder) }.value
         }
-        .onDisappear { player?.pause() }
+        .onDisappear { player.pause() }
+        .task(id: readKey) { await readWords() }
+    }
+
+    var body: some View {
+        tasked
+        // the one Capture box, kept with this meeting (its own sheet: this page can be in a sheet itself)
+        .sheet(item: $capturing, onDismiss: { load() }) { start in CaptureSheet(start: start) }
         .sheet(item: Binding(get: { dateSheet.map { DateItem(d: $0) } }, set: { dateSheet = $0?.d })) { item in
             HeardDateSheet(store: calendar.ek, date: item.d, calendar: calendar.newEventCalendar) { dateSheet = nil; calendar.reloadCalendars() }.ignoresSafeArea()
         }
@@ -361,27 +409,89 @@ struct RecordingPage: View {
 
     // MARK: parts
 
-    @ViewBuilder
-    private func header(_ m: Recordings.Meta) -> some View {
-        Section {
-            VStack(alignment: .leading, spacing: 6) {
-                // (a recording not named yet is called by its kind: said once)
-                if m.title != m.kind.word || m.video != nil {
-                    Label(m.kind.word + (m.video != nil ? " (filmed)" : ""), systemImage: m.video != nil ? "video" : m.kind.icon)
-                        .font(.subheadline).foregroundStyle(.secondary)
-                }
-                Text(m.title).font(.title2.weight(.semibold))
-                Text([m.startedDate.map { RecordingWhen.nice($0) }, Recordings.length(m.duration), m.device].compactMap { $0 }.joined(separator: " · "))
-                    .font(.footnote).foregroundStyle(.secondary)
+    /// what it is, then the recording as one line (RecordingLine.swift), which plays it
+    private func top(_ m: Recordings.Meta, _ proxy: ScrollViewProxy) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            heading(m)
+            RecordingLine(track: line(m), marks: marks(m), player: player, tint: tint(m), quiet: quiet(m), folder: folder,
+                          openPicture: { f in bigPicture = m.pictures.first { $0.file == f } ?? .init(file: f, at: m.pins.first { $0.picture == f }?.at ?? 0) },
+                          inWords: track.lines.isEmpty ? nil : { at in show(at, proxy) })
+        }
+    }
+
+    private func heading(_ m: Recordings.Meta) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            if filed == nil, proposal != nil {
+                TextField("Title", text: Binding(get: { proposal?.title ?? "" }, set: { proposal?.title = $0 }), axis: .vertical)
+                    .font(.nx(.title2, .semibold)).foregroundStyle(Kit.ink)
+                    .lineLimit(1...3)
+                    .accessibilityIdentifier("rec-title")
+            } else {
+                Text(m.title).font(.nx(.title2, .semibold)).foregroundStyle(Kit.ink)
             }
-            if let v = m.video, FileManager.default.fileExists(atPath: folder.appendingPathComponent(v).path), let player {
-                VideoPlayer(player: player).frame(height: 220).listRowInsets(EdgeInsets())
-            } else if player != nil {
-                HStack {
-                    Button { toggle() } label: { Image(systemName: playing ? "pause.circle.fill" : "play.circle.fill").font(.largeTitle) }
-                        .buttonStyle(.plain).accessibilityLabel(playing ? "Pause" : "Play")
-                    Text(playing ? "Playing" : "Play the recording").foregroundStyle(.secondary)
-                }
+            let kind: String? = m.title != m.kind.word || m.video != nil ? m.kind.word + (m.video != nil ? " (filmed)" : "") : nil
+            let from: String? = m.device.isEmpty ? nil : "recorded on \(m.device)"
+            Text([kind, m.startedDate.map { RecordingWhen.nice($0) }, Recordings.length(m.duration), from].compactMap { $0 }.joined(separator: " · "))
+                .font(.nx(.footnote)).foregroundStyle(Kit.muted)
+        }
+    }
+
+    /// the words read, or (none yet) the length alone
+    private func line(_ m: Recordings.Meta) -> RecTrackData {
+        if !track.wide.isEmpty { return track }
+        var t = RecTrackData()
+        t.total = RecordingTrack.length(m.duration, [], marks: times(m, proposal))
+        t.wide = RecordingTrack.bars([], total: t.total)
+        t.narrow = RecordingTrack.bars([], total: t.total, count: 84)
+        return t
+    }
+
+    /// every time something on the page has (a pin never falls off the line's end)
+    private func times(_ m: Recordings.Meta, _ p: Recordings.Proposal?) -> [Double] {
+        var out: [Double] = m.pictures.map(\.at) + m.pins.map(\.at)
+        guard let p else { return out }
+        out += p.tasks.compactMap(\.at) + p.waiting.compactMap(\.at)
+        out += p.dates.compactMap(\.at) + p.moments.map(\.at)
+        return out
+    }
+
+    private func marks(_ m: Recordings.Meta) -> [RecordingTrack.Mark] {
+        RecordingTrack.marks(proposal, moments: RecordingTrack.moments(m.pins, proposal?.moments ?? []), pictures: m.pictures, heard: track.heard,
+                             day: { Days.label($0) })
+    }
+
+    private func workstream(_ m: Recordings.Meta) -> Workstream? {
+        store.workstream(filed?.subject ?? proposal?.subject ?? m.subject)
+    }
+
+    private func tint(_ m: Recordings.Meta) -> Color {
+        guard let w = workstream(m) else { return Theme.accent }
+        return Theme.workstream(w.color, key: w.id)
+    }
+
+    private func quiet(_ m: Recordings.Meta) -> String {
+        if m.state == "recording" || m.state == "transcribing" { return "The sound comes when it is done" }
+        return track.lines.isEmpty && !m.pictures.isEmpty ? "Pictures only" : "No sound kept"
+    }
+
+    /// the words at a time: the Transcript, scrolled to them
+    private func show(_ at: Double, _ proxy: ScrollViewProxy) {
+        guard let i = RecordingTrack.said(at: at, starts: track.starts) ?? track.lines.first?.i else { return }
+        tab = .said
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { withAnimation { proxy.scrollTo("para-\(i)", anchor: .center) } }
+    }
+
+    // MARK: being worked on
+
+    @ViewBuilder
+    private func working(_ m: Recordings.Meta) -> some View {
+        if let why = rec.working[path] == nil ? rec.problems[path] ?? (m.state == "failed" ? m.problem : nil) : nil {
+            Section {
+                ProblemNote(what: why, safe: "The recording itself is kept.", action: { Task { await rec.process(path); load() } }).bareRow()
+            }
+        } else if rec.working[path] != nil || (filed == nil && proposal == nil && m.state != "failed") {
+            Section {
+                RecSteps(state: m.state, said: !track.lines.isEmpty, now: rec.working[path], here: m.device == Device.name || rec.working[path] != nil, device: m.device)
             }
         }
     }
@@ -394,60 +504,190 @@ struct RecordingPage: View {
         store.snapshot.workstreams.values.filter { !$0.parked && !$0.finished }.sorted { $0.name < $1.name }
     }
 
-    @ViewBuilder
-    private var review: some View {
-        if let p = proposal {
-            Section {
-                TextField("Title", text: Binding(get: { proposal?.title ?? "" }, set: { proposal?.title = $0 }))
-                    .font(.headline)
+    private func summarySection(_ p: Recordings.Proposal) -> some View {
+        Section {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(LocalizedStringKey(p.summary)).fixedSize(horizontal: false, vertical: true)
+                if !p.people.isEmpty { Text("With " + p.people.joined(separator: ", ")).font(.nx(.footnote)).foregroundStyle(Kit.muted) }
+            }
+        } header: {
+            HStack { Text("Summary"); Spacer(); if let at = madeAt { MadeAgo(at: at, verb: "Summed up").font(.nx(.footnote)).foregroundStyle(Kit.muted).textCase(nil) } }
+        }
+    }
+
+    // MARK: one list of what to file
+
+    /// Everything Accept files, in one list: what was decided, the tasks, what others promised, the dates, a class's notes, page and
+    /// cards. A tick says whether it goes; its facts sit under its words, and the time plays from there.
+    private func fileSection(_ p: Recordings.Proposal) -> some View {
+        Section {
                 Picker("Files under", selection: subjectBinding) {
                     Text("Inbox").tag("")
                     ForEach(subjects) { w in Text(w.name).tag(w.id) }
                 }
                 .accessibilityIdentifier("rec-subject")
-            } header: {
-                Label("Claude prepared this. Check it, then accept.", systemImage: "sparkles").foregroundStyle(Theme.claude).textCase(nil)
+            decisionRows(p.decisions)
+            ForEach(p.tasks.indices, id: \.self) { i in taskRow(i, p.tasks[i]) }
+            if !p.waiting.isEmpty || p.classNotes == nil { waitRows(p.waiting) }
+            ForEach(p.dates.indices, id: \.self) { i in dateRow(p.dates[i]) }
+            if let c = p.classNotes, let w = store.workstream(p.subject), w.kind != "inbox" { classRows(p, c, w) }
+            Button {
+                try? FileManager.default.removeItem(at: folder.appendingPathComponent(Recordings.proposalFile))
+                proposal = nil
+                Task { await rec.process(path); load() }
+            } label: { Label("Ask Claude again", systemImage: "arrow.clockwise").font(.nx(.subheadline)) }
+                .accessibilityIdentifier("rec-again")
+        } header: {
+            Text("To file")
+        } footer: {
+            Text("Accept writes the summary beside the recording and adds what is ticked. Undo on the bar takes it back. Nothing goes into your calendar unless you add it here.")
+        }
+    }
+
+    /// Accept, always in reach.
+    private func acceptBar(_ p: Recordings.Proposal) -> some View {
+        let blank = p.title.trimmingCharacters(in: .whitespaces).isEmpty
+        let w = store.workstream(p.subject)
+        return VStack(spacing: 6) {
+            Button { accept() } label: {
+                Label(RecordingTrack.acceptWords(p, subject: w != nil && w?.kind != "inbox"), systemImage: "checkmark")
+                    .font(.nx(.body, .semibold)).multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity, minHeight: 30)
             }
-            Section {
-                Text(LocalizedStringKey(p.summary)).fixedSize(horizontal: false, vertical: true)
-                if !p.people.isEmpty { Text("With " + p.people.joined(separator: ", ")).font(.footnote).foregroundStyle(.secondary) }
-                ForEach(p.decisions, id: \.self) { d in Label(d, systemImage: "checkmark.seal") }
-            } header: {
-                HStack { Text("Summary"); Spacer(); if let at = madeAt { MadeAgo(at: at, verb: "Summed up").font(.nx(.footnote)).foregroundStyle(Kit.muted).textCase(nil) } }
+            .mainButton()
+            .disabled(blank)
+            .accessibilityIdentifier("rec-accept")
+            Label("Claude prepared this. Nothing is filed until you accept.", systemImage: "sparkles")
+                .font(.nx(.caption)).foregroundStyle(Theme.claude)
+        }
+        .padding(.horizontal, 20).padding(.vertical, 10)
+        .frame(maxWidth: 860).frame(maxWidth: .infinity)
+        .background { Kit.page.ignoresSafeArea(edges: .bottom) }
+        .overlay(alignment: .top) { Rectangle().fill(Kit.line).frame(height: 1) }
+    }
+
+    /// When it was said: press to play from there (its words alone where there is no sound).
+    @ViewBuilder
+    private func atButton(_ at: Double) -> some View {
+        let clock = Recordings.clock(at)
+        if player.has {
+            Button { player.seek(at) } label: {
+                HStack(spacing: 4) { Image(systemName: "play.fill").font(.system(size: 9)); Text(clock).monospacedDigit() }
+                    .font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                    .frame(minWidth: 52, minHeight: 44, alignment: .trailing).contentShape(Rectangle())
             }
-            if !p.tasks.isEmpty {
-                Section {
-                    ForEach(p.tasks.indices, id: \.self) { i in
-                        Toggle(isOn: Binding(get: { proposal?.tasks[i].take ?? false }, set: { proposal?.tasks[i].take = $0 })) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(p.tasks[i].title)
-                                Text([p.tasks[i].due.map { "Due " + Days.label($0) }, p.tasks[i].at.map { "said at " + Recordings.clock($0) }].compactMap { $0 }.joined(separator: " · "))
-                                    .font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                } header: { Text("Tasks to add to \(store.workstream(p.subject)?.name ?? "the Inbox")") }
-            }
-            if !p.waiting.isEmpty || p.classNotes == nil { waitsSection(p.waiting) }
-            if !p.dates.isEmpty { datesSection(p.dates) }
-            if let c = p.classNotes { classSection(c, teachingToggle: true) }
-            // the Learn lesson and the unit's bank questions this class matches (ClassStudy.swift)
-            if p.classNotes != nil { ClassStudySection(path: path) }
-            Section {
-                Button { accept() } label: {
-                    Label("Accept and file", systemImage: "tray.and.arrow.down.fill").frame(maxWidth: .infinity).font(.headline)
-                }
-                .mainButton().listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
-                .accessibilityIdentifier("rec-accept")
-                Button("Ask Claude again") {
-                    try? FileManager.default.removeItem(at: folder.appendingPathComponent(Recordings.proposalFile))
-                    proposal = nil
-                    Task { await rec.process(path); load() }
-                }
-            } footer: {
-                Text("Accepting writes the summary beside the recording, adds the ticked tasks" + (p.classNotes != nil ? ", the teaching notes, the class's page and its ticked flashcards" : "") + ". Undo on the bar takes it back.")
+            .buttonStyle(.plain)
+            .accessibilityLabel("Play from \(clock)")
+            .accessibilityIdentifier("rec-at")
+        } else {
+            Text(clock).font(.nx(.footnote)).monospacedDigit().foregroundStyle(Kit.muted).frame(minHeight: 44)
+        }
+    }
+
+    private func tick(_ on: Bool, _ name: String, id: String, _ run: @escaping () -> Void) -> some View {
+        Button(action: run) {
+            Image(systemName: on ? "checkmark.circle.fill" : "circle")
+                .font(.title3).foregroundStyle(on ? Theme.accent : Kit.faint)
+                .frame(width: 32, height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(name)
+        .accessibilityValue(on ? "1" : "0")
+        .accessibilityIdentifier(id)
+    }
+
+    /// A line of the list: its tick or sign, its words with the facts under them, and when it was said.
+    private func fileRow<Lead: View, Words: View>(at: Double?, @ViewBuilder lead: () -> Lead, @ViewBuilder words: () -> Words) -> some View {
+        HStack(alignment: .center, spacing: 10) {
+            lead()
+            VStack(alignment: .leading, spacing: 2) { words() }.frame(maxWidth: .infinity, alignment: .leading)
+            if let at { atButton(at) }
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    private func sign(_ icon: String, _ c: Color) -> some View {
+        Image(systemName: icon).font(.system(size: 15, weight: .medium)).foregroundStyle(c).frame(width: 32, height: 44).accessibilityHidden(true)
+    }
+
+    private func decisionRows(_ list: [String]) -> some View {
+        ForEach(list, id: \.self) { d in
+            fileRow(at: track.heard[d]) { sign("flag", Kit.muted) } words: { Text(d).fixedSize(horizontal: false, vertical: true) }
+        }
+    }
+
+    private func taskRow(_ i: Int, _ t: Recordings.ProposedTask) -> some View {
+        fileRow(at: t.at) {
+            tick(t.take, "Add the task \(t.title)", id: "rec-task-take-\(i)") { if let p = proposal, i < p.tasks.count { proposal?.tasks[i].take.toggle() } }
+        } words: {
+            Text(t.title).foregroundStyle(t.take ? Kit.ink : Kit.muted).strikethrough(!t.take)
+            if let d = t.due { Text("Due " + Days.label(d)).font(.nx(.caption)).foregroundStyle(Kit.muted) }
+        }
+    }
+
+    private func dateRow(_ d: Recordings.ProposedDate) -> some View {
+        fileRow(at: d.at ?? track.heard[d.what]) { sign("calendar", Theme.soon) } words: {
+            Text(d.what)
+            Text(Days.label(d.date) + (d.time.map { ", \($0)" } ?? "")).font(.nx(.caption)).foregroundStyle(Kit.muted)
+            if calendar.canRead {
+                Button("Add to calendar") { dateSheet = d }.softButton().font(.nx(.caption))
             }
         }
+    }
+
+    /// A class's three lines: the teaching notes, its page in the notebook, and its flashcards (opened to pick among them).
+    @ViewBuilder
+    private func classRows(_ p: Recordings.Proposal, _ c: Recordings.ClassNotes, _ w: Workstream) -> some View {
+        if !c.teaching.isEmpty {
+            fileRow(at: nil) { tick(p.takeTeaching, "Add to \(w.name)'s teaching notes", id: "rec-take-teaching") { proposal?.takeTeaching.toggle() } } words: {
+                Text("Add to \(w.name)'s teaching notes")
+                Text("The tutor reads them").font(.nx(.caption)).foregroundStyle(Kit.muted)
+            }
+        }
+        fileRow(at: nil) { tick(p.takeBoard, "Put it on a page in \(w.name)", id: "rec-take-board") { proposal?.takeBoard.toggle() } } words: {
+            Text("Put it on a page in \(w.name)")
+            Text("The notes, the pictures and the transcript").font(.nx(.caption)).foregroundStyle(Kit.muted)
+        }
+        if !c.cards.isEmpty { cardRows(c, w) }
+    }
+
+    @ViewBuilder
+    private func cardRows(_ c: Recordings.ClassNotes, _ w: Workstream) -> some View {
+        let n = c.cards.filter(\.take).count
+        HStack(spacing: 10) {
+            tick(n > 0, "Add the flashcards", id: "rec-take-cards") {
+                guard var k = proposal?.classNotes else { return }
+                for i in k.cards.indices { k.cards[i].take = n == 0 }
+                proposal?.classNotes = k
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(n == c.cards.count || n == 0 ? "\(c.cards.count) flashcard\(c.cards.count == 1 ? "" : "s")" : "\(n) of \(c.cards.count) flashcards")
+                Text("Into \(w.name)'s “From classes” deck").font(.nx(.caption)).foregroundStyle(Kit.muted)
+            }
+            Spacer(minLength: 0)
+            Button(showCards ? "Hide" : "See them") { showCards.toggle() }
+                .font(.nx(.subheadline, .semibold)).foregroundStyle(Theme.accent).buttonStyle(.plain)
+                .frame(minWidth: 52, minHeight: 44, alignment: .trailing)
+                .accessibilityIdentifier("rec-cards-see")
+        }
+        .accessibilityElement(children: .contain)
+        if showCards {
+            ForEach(c.cards.indices, id: \.self) { i in
+                Toggle(isOn: Binding(get: { cardTaken(i) }, set: { proposal?.classNotes?.cards[i].take = $0 })) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(c.cards[i].front)
+                        Text(c.cards[i].back).font(.nx(.caption)).foregroundStyle(Kit.muted)
+                    }
+                }
+                .padding(.leading, 42)
+                .accessibilityIdentifier("rec-card")
+            }
+        }
+    }
+
+    private func cardTaken(_ i: Int) -> Bool {
+        guard let cards = proposal?.classNotes?.cards, i < cards.count else { return false }
+        return cards[i].take
     }
 
     @ViewBuilder
@@ -456,7 +696,7 @@ struct RecordingPage: View {
             Label("Filed under \(store.workstream(f.subject)?.name ?? "the Inbox")", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.accent)
             if let at = madeAt { MadeAgo(at: at, verb: "Summed up").font(.footnote).foregroundStyle(.secondary) }
             Text(LocalizedStringKey(p.summary)).fixedSize(horizontal: false, vertical: true)
-            ForEach(p.decisions, id: \.self) { d in Label(d, systemImage: "checkmark.seal") }
+            decisionRows(p.decisions)
         } header: { Text("Summary") }
         if !f.tasks.isEmpty {
             Section("Tasks added") {
@@ -467,17 +707,20 @@ struct RecordingPage: View {
                 }
             }
         }
-        if !p.dates.isEmpty { datesSection(p.dates) }
-        if let c = p.classNotes { classSection(c, teachingToggle: false) }
-        if p.classNotes != nil { ClassStudySection(path: path, key: "filed") }
         classFiledSection(f)
+        if !p.dates.isEmpty {
+            Section { ForEach(p.dates.indices, id: \.self) { i in dateRow(p.dates[i]) } } header: { Text("Dates heard") } footer: {
+                Text("Nothing goes into your calendar unless you add it here.")
+            }
+        }
     }
 
     /// Waiting on others (the laptop's review, Dec 7; named so in round 5): what others promised, unticked; tick one to file it on
     /// Accept as a task waiting on them. Who can be changed, when they said they'd do it by picked ("Pick a day"), a row swiped
     /// away, and one typed as "Ms K: send the outline fri" is added ticked.
-    private func waitsSection(_ waits: [Recordings.ProposedWaiting]) -> some View {
-        Section {
+    @ViewBuilder
+    private func waitRows(_ waits: [Recordings.ProposedWaiting]) -> some View {
+            Text("Waiting on others").font(.nx(.footnote, .semibold)).foregroundStyle(Kit.muted).padding(.top, 6)
             ForEach(waits.indices, id: \.self) { i in
                 waitRow(i, waits[i])
             }
@@ -496,34 +739,18 @@ struct RecordingPage: View {
                 }
                 if let h = waitHint { Text(h).font(.caption).foregroundStyle(Theme.late) }
             }
-        } header: {
-            Text("Waiting on others")
-        } footer: {
-            Text("What others promised you. Tick one to wait on them: Accept files it as a task waiting on them, due when they said, and it shows on their page.")
-        }
     }
 
     private func waitRow(_ i: Int, _ w: Recordings.ProposedWaiting) -> some View {
-        let facts: String = w.at.map { "said at " + Recordings.clock($0) } ?? ""
-        return HStack(alignment: .top, spacing: 10) {
-            Button { toggleWait(i) } label: {
-                Image(systemName: w.take ? "checkmark.circle.fill" : "circle")
-                    .font(.title3).foregroundStyle(w.take ? Theme.accent : Color.secondary)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Wait on \(w.who) for this")
-            .accessibilityValue(w.take ? "1" : "0")
-            .accessibilityIdentifier("rec-wait-take-\(i)")
-            VStack(alignment: .leading, spacing: 2) {
-                TextField("Who", text: whoBinding(i))
-                    .font(.subheadline.weight(.semibold))
-                    .accessibilityIdentifier("rec-wait-who-\(i)")
-                Text(w.title).foregroundStyle(w.take ? .primary : .secondary)
-                waitDue(i, w)
-                if !facts.isEmpty { Text(facts).font(.caption).foregroundStyle(.secondary) }
-            }
+        fileRow(at: w.at) {
+            tick(w.take, "Wait on \(w.who) for this", id: "rec-wait-take-\(i)") { toggleWait(i) }
+        } words: {
+            TextField("Who", text: whoBinding(i))
+                .font(.nx(.subheadline, .semibold))
+                .accessibilityIdentifier("rec-wait-who-\(i)")
+            Text(w.title).foregroundStyle(w.take ? Kit.ink : Kit.muted)
+            waitDue(i, w)
         }
-        .accessibilityElement(children: .contain)
     }
 
     /// When they said they'd do it by: the day (changed in a compact calendar, or taken away), or "Pick a day" when none was said,
@@ -613,25 +840,65 @@ struct RecordingPage: View {
         waitHint = nil
     }
 
-    private func datesSection(_ dates: [Recordings.ProposedDate]) -> some View {
-        Section {
-            ForEach(dates, id: \.what) { d in
-                HStack {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(d.what)
-                        Text(Days.label(d.date) + (d.time.map { ", \($0)" } ?? "")).font(.caption).foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    if calendar.canRead {
-                        Button("Add to calendar") { dateSheet = d }.softButton().font(.caption)
-                    }
-                }
-            }
-        } header: { Text("Dates heard") } footer: { Text("Nothing goes into your calendar unless you add it here.") }
+    // MARK: the rest, one at a time
+
+    enum RecTab: String { case taught, said, notes, moments }
+
+    private func tabs(_ m: Recordings.Meta) -> [(tab: RecTab, name: String, n: Int)] {
+        var out: [(tab: RecTab, name: String, n: Int)] = []
+        if proposal?.classNotes != nil || (m.kind == .lesson && !track.lines.isEmpty) { out.append((.taught, "What was taught", 0)) }
+        if !track.lines.isEmpty { out.append((.said, "Transcript", 0)) }
+        if !notes.isEmpty || !m.boards.isEmpty { out.append((.notes, "Notes", notes.count + m.boards.count)) }
+        let pins = RecordingTrack.moments(m.pins, proposal?.moments ?? []).count
+        if pins + m.pictures.count > 0 { out.append((.moments, pins > 0 ? "Moments" : "Pictures", pins + m.pictures.count)) }
+        return out
     }
 
     @ViewBuilder
-    private func classSection(_ c: Recordings.ClassNotes, teachingToggle: Bool) -> some View {
+    private func rest(_ m: Recordings.Meta) -> some View {
+        let all = tabs(m)
+        if let on = all.first(where: { $0.tab == tab })?.tab ?? all.first?.tab {
+            Section { tabRow(all, on).bareRow() }
+            switch on {
+            case .taught:
+                if let c = proposal?.classNotes { classSection(c) }
+                if m.kind == .lesson, !track.lines.isEmpty { ClassCoversSection(path: path, found: $covers) }
+                // the Learn lesson and the unit's bank questions this class matches (ClassStudy.swift)
+                if proposal?.classNotes != nil { ClassStudySection(path: path, key: filed == nil ? "" : "filed") }
+            case .said: transcriptSection
+            case .notes: writtenSection(m)
+            case .moments:
+                if !m.pins.isEmpty || !(proposal?.moments.isEmpty ?? true) { momentsSection(m) }
+                if !m.pictures.isEmpty { picturesSection(m) }
+            }
+        }
+    }
+
+    private func tabRow(_ all: [(tab: RecTab, name: String, n: Int)], _ on: RecTab) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 22) {
+                ForEach(all, id: \.tab) { t in
+                    Button { tab = t.tab } label: {
+                        HStack(spacing: 5) {
+                            Text(t.name).font(.nx(.subheadline, t.tab == on ? .semibold : .medium)).foregroundStyle(t.tab == on ? Kit.ink : Kit.muted)
+                            if t.n > 0 { Text("\(t.n)").font(.nx(.footnote)).foregroundStyle(Kit.muted) }
+                        }
+                        .frame(minHeight: 44)
+                        .overlay(alignment: .bottom) { Capsule().fill(t.tab == on ? Theme.accent : Color.clear).frame(height: 2.5) }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(t.tab == on ? .isSelected : [])
+                    .accessibilityIdentifier("rec-tab-\(t.tab.rawValue)")
+                }
+            }
+            .padding(.horizontal, 4)
+        }
+        .overlay(alignment: .bottom) { Rectangle().fill(Kit.line).frame(height: 1).allowsHitTesting(false) }
+    }
+
+    @ViewBuilder
+    private func classSection(_ c: Recordings.ClassNotes) -> some View {
         Section("What was taught" + (c.unit.map { " · \($0)" } ?? "")) {
             Text(LocalizedStringKey(c.taught)).fixedSize(horizontal: false, vertical: true)
             ForEach(c.examples, id: \.self) { e in Label(e, systemImage: "pencil.and.list.clipboard") }
@@ -639,36 +906,8 @@ struct RecordingPage: View {
         if !c.teaching.isEmpty {
             Section {
                 Text(LocalizedStringKey(c.teaching)).fixedSize(horizontal: false, vertical: true)
-                if teachingToggle, let w = store.workstream(proposal?.subject) {
-                    Toggle("Add to \(w.name)'s teaching notes", isOn: Binding(get: { proposal?.takeTeaching ?? true }, set: { proposal?.takeTeaching = $0 }))
-                }
             } header: { Text("How it was taught") } footer: { Text("The tutor reads these to explain things the way your class does.") }
         }
-        if teachingToggle, let w = store.workstream(proposal?.subject), w.kind != "inbox" {
-            classPageSection(c, w)
-        }
-    }
-
-    /// A class's page in its subject's notebook and its flashcards (as the laptop's, Dec 2): tick the cards to keep.
-    @ViewBuilder
-    private func classPageSection(_ c: Recordings.ClassNotes, _ w: Workstream) -> some View {
-        if !c.cards.isEmpty {
-            Section {
-                ForEach(c.cards.indices, id: \.self) { i in
-                    Toggle(isOn: Binding(get: { proposal?.classNotes?.cards[i].take ?? false }, set: { proposal?.classNotes?.cards[i].take = $0 })) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(c.cards[i].front)
-                            Text(c.cards[i].back).font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
-                    .accessibilityIdentifier("rec-card")
-                }
-            } header: { Text("Flashcards") } footer: { Text("The ticked ones go into \(w.name)'s “From classes” deck, tagged with the unit.") }
-        }
-        Section {
-            Toggle("Put it on a page in \(w.name)", isOn: Binding(get: { proposal?.takeBoard ?? true }, set: { proposal?.takeBoard = $0 }))
-                .accessibilityIdentifier("rec-take-board")
-        } footer: { Text("A page in the subject's notebook, under Classes: the notes, the pictures and the transcript.") }
     }
 
     /// A board from this page: the page goes first, then the board (a page pushed by a link covers a board put in its place on
@@ -728,7 +967,7 @@ struct RecordingPage: View {
 
     private func momentsSection(_ m: Recordings.Meta) -> some View {
         let said = proposal?.moments ?? []
-        let rows = Self.momentRows(m.pins, said)
+        let rows = RecordingTrack.moments(m.pins, said)
         return Section {
             ForEach(rows.indices, id: \.self) { i in
                 let r = rows[i]
@@ -741,29 +980,15 @@ struct RecordingPage: View {
                             Text(LocalizedStringKey(r.text)).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer(minLength: 0)
-                        if let f = r.picture, let img = UIImage(contentsOfFile: folder.appendingPathComponent(f).path) {
-                            Image(uiImage: img).resizable().scaledToFill().frame(width: 72, height: 48).clipped().clipShape(RoundedRectangle(cornerRadius: 6))
-                        }
+                        if let f = r.picture { RecThumb(url: folder.appendingPathComponent(f), width: 72, height: 48) }
                     }
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("rec-moment-\(r.kind)")
             }
         } header: { Text("Moments") } footer: {
             Text(said.isEmpty ? "Claude says what was happening at each one when it reads the recording." : "Tap one to play from there. The ones you pinned as Lost me go into the subject's teaching notes, so the tutor knows.")
-        }
-    }
-
-    struct MomentRow { var at: Double; var kind: String; var text: String; var by: String?; var picture: String? }
-
-    /// Claude's moments with each one's pin (its picture, who pinned it); before Claude has read it, the pins with what was heard.
-    static func momentRows(_ pins: [Recordings.Pin], _ said: [Recordings.Moment]) -> [MomentRow] {
-        if said.isEmpty {
-            return pins.map { MomentRow(at: $0.at, kind: $0.kind, text: $0.said.map { "“\($0)”" } ?? "Pinned with the button", by: $0.by, picture: $0.picture) }
-        }
-        return said.map { s in
-            let near = pins.filter { abs($0.at - s.at) < 5 }.min { abs($0.at - s.at) < abs($1.at - s.at) }
-            return MomentRow(at: s.at, kind: s.kind, text: s.what, by: near?.by, picture: near?.picture)
         }
     }
 
@@ -774,11 +999,7 @@ struct RecordingPage: View {
                     ForEach(m.pictures, id: \.file) { p in
                         Button { bigPicture = p } label: {
                             VStack(spacing: 4) {
-                                if let img = UIImage(contentsOfFile: folder.appendingPathComponent(p.file).path) {
-                                    Image(uiImage: img).resizable().scaledToFill().frame(width: 150, height: 100).clipped().clipShape(RoundedRectangle(cornerRadius: 8))
-                                } else {
-                                    RoundedRectangle(cornerRadius: 8).fill(.quaternary).frame(width: 150, height: 100)
-                                }
+                                RecThumb(url: folder.appendingPathComponent(p.file), width: 150, height: 100)
                                 Text(Recordings.clock(p.at) + (p.note.map { " · \($0)" } ?? "")).font(.caption).foregroundStyle(.secondary)
                             }
                         }
@@ -790,22 +1011,18 @@ struct RecordingPage: View {
         }
     }
 
-    private func transcriptSection(_ t: Recordings.Transcript) -> some View {
+    /// The words, made a row at a time as they come on screen; the one being said is marked.
+    private var transcriptSection: some View {
         Section {
-            ForEach(Array(t.paragraphs().enumerated()), id: \.offset) { _, p in
-                Button { seek(p.start) } label: {
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Text(Recordings.clock(p.start)).font(.caption.monospacedDigit()).foregroundStyle(Theme.accent).frame(minWidth: 40, alignment: .leading)
-                        VStack(alignment: .leading, spacing: 2) {
-                            if let s = p.speaker { Text(proposal?.speakers[s] ?? s).font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
-                            Text(p.text).foregroundStyle(.primary).fixedSize(horizontal: false, vertical: true)
-                            if let f = p.from { Text("heard on \(f)").font(.caption2).foregroundStyle(.secondary).accessibilityIdentifier("rec-para-from") }
-                        }
-                    }
-                }
-                .buttonStyle(.plain)
+            ForEach(track.lines) { l in
+                RecPara(para: track.paras[l.i], i: l.i, who: track.ps[l.i].who, player: player, color: voiceColor(track.ps[l.i].who)) { seek(track.starts[l.i]) }
             }
-        } header: { Text("Transcript") } footer: { Text("\(t.words) words. Tap a line to play from there.") }
+        } header: { Text("Transcript") } footer: { Text("\(track.words) words. Tap a line to play from there.") }
+    }
+
+    private func voiceColor(_ who: String) -> Color {
+        guard let m = meta, let v = track.voices.first(where: { $0.who == who }) else { return Kit.muted }
+        return RecordingLine.color(v, tint: tint(m))
     }
 
     // MARK: actions
@@ -813,7 +1030,7 @@ struct RecordingPage: View {
     private func load() {
         meta = rec.readMeta(path)
         func json(_ f: String) -> JSONValue? { (try? FolderAccess.read(folder.appendingPathComponent(f))).flatMap { try? JSONValue.parse($0) } }
-        transcript = json(Recordings.transcriptFile).flatMap { Recordings.Transcript(json: $0) }
+        saidAt = (try? FileManager.default.attributesOfItem(atPath: folder.appendingPathComponent(Recordings.transcriptFile).path))?[.modificationDate] as? Date
         notes = Recordings.notes(live: json(Recordings.liveFile))
         filed = json(Recordings.filedFile).flatMap { Recordings.Filed(json: $0) }
         // a proposal being edited stays as edited until it is accepted
@@ -821,31 +1038,117 @@ struct RecordingPage: View {
         filedReading = filed == nil ? nil : json(Recordings.proposalFile)
         madeAt = (try? FileManager.default.attributesOfItem(atPath: folder.appendingPathComponent(Recordings.proposalFile).path))?[.modificationDate] as? Date
         update = filed == nil ? nil : json(RecordingUpdate.file)
-        if player == nil, let m = meta {
+        if !player.has, let m = meta, m.state != "recording" {
             let media = folder.appendingPathComponent(m.video ?? m.audio)
             let url = FileManager.default.fileExists(atPath: media.path) ? media : folder.appendingPathComponent(m.audio)
-            if FileManager.default.fileExists(atPath: url.path) { player = AVPlayer(url: url) }
+            if FileManager.default.fileExists(atPath: url.path) { player.open(url) }
         }
     }
 
-    private func toggle() {
-        guard let player else { return }
-        if playing { player.pause() } else { try? AVAudioSession.sharedInstance().setCategory(.playback); player.play() }
-        playing.toggle()
+    private func seek(_ at: Double) { player.seek(at) }
+
+    /// The words are read again when they, the subject (its colour) or what Claude made of them change; not at every small write.
+    private var readKey: String {
+        let subject = meta.flatMap { workstream($0) }?.color ?? ""
+        return "\(path)|\(saidAt?.timeIntervalSince1970 ?? 0)|\(subject)|\(madeAt?.timeIntervalSince1970 ?? 0)|\(proposal == nil)"
     }
 
-    private func seek(_ at: Double) {
-        guard let player else { return }
-        player.seek(to: CMTime(seconds: at, preferredTimescale: 600))
-        try? AVAudioSession.sharedInstance().setCategory(.playback)
-        player.play()
-        playing = true
+    private func readWords() async {
+        guard let m = meta else { return }
+        let file = folder.appendingPathComponent(Recordings.transcriptFile), p = proposal, all = times(m, proposal), length = m.duration
+        let color = WorkstreamColor.name(workstream(m)?.color)
+        let got = await Task.detached(priority: .userInitiated) {
+            RecTrackData.read(file, duration: length, proposal: p, marks: all, subject: color)
+        }.value
+        guard !Task.isCancelled else { return }
+        track = got
+        player.follow(got.starts)
     }
 
     private func accept() {
         guard let p = proposal else { return }
         RecordingFiler.accept(path: path, proposal: p, store: store)
         load()
+    }
+}
+
+/// A paragraph of the transcript: when, who, what. It reads for itself whether it is the one being said.
+private struct RecPara: View {
+    let para: Recordings.Segment
+    let i: Int
+    let who: String
+    let player: RecPlayer
+    let color: Color
+    let play: () -> Void
+    var body: some View {
+        let on = player.para == i && player.has
+        Button(action: play) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Text(Recordings.clock(para.start)).font(.nx(.caption)).monospacedDigit().foregroundStyle(on ? Theme.accent : Kit.muted).frame(minWidth: 44, alignment: .leading)
+                VStack(alignment: .leading, spacing: 2) {
+                    if !who.isEmpty { Text(who).font(.nx(.caption, .semibold)).foregroundStyle(color) }
+                    Text(para.text).foregroundStyle(Kit.ink).fixedSize(horizontal: false, vertical: true)
+                    if let f = para.from { Text("heard on \(f)").font(.nx(.caption2)).foregroundStyle(Kit.muted).accessibilityIdentifier("rec-para-from") }
+                }
+                Spacer(minLength: 0)
+            }
+            .contentShape(Rectangle())
+            .overlay(alignment: .leading) { if on { Capsule().fill(Theme.accent).frame(width: 3).offset(x: -12) } }
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityIdentifier("rec-para")
+    }
+}
+
+/// A recording on its way to being ready: the three steps, with the one it is at (the list row's own words for it).
+private struct RecSteps: View {
+    let state: String
+    /// its words are here
+    let said: Bool
+    /// what this device is doing with it now
+    let now: String?
+    /// this device does the work
+    let here: Bool
+    let device: String
+
+    private var at: Int { state == "recording" ? 0 : said ? 2 : 1 }
+    private static let names = ["Recorded", "Turned into words", "Summary, tasks and dates"]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            ForEach(0..<3, id: \.self) { i in
+                HStack(spacing: 12) {
+                    Group {
+                        if i < at { Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.accent) }
+                        else if i == at && now != nil { ProgressView().controlSize(.small) }
+                        else { Image(systemName: i == at ? "circle.dotted" : "circle").foregroundStyle(i == at ? Theme.accent : Kit.faint) }
+                    }
+                    .frame(width: 24, height: 24)
+                    Text(i == at ? doing : Self.names[i])
+                        .font(.nx(.body, i == at ? .semibold : .regular)).foregroundStyle(i == at ? Kit.ink : Kit.muted)
+                }
+                .accessibilityElement(children: .combine)
+            }
+            Text(note).font(.nx(.footnote)).foregroundStyle(Kit.muted)
+        }
+        .padding(.vertical, 6)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("rec-steps")
+    }
+
+    private var doing: String {
+        if let now { return now }
+        switch at {
+        case 0: return "Recording"
+        case 1: return "Turning into words"
+        default: return "Claude prepares the summary, tasks and dates"
+        }
+    }
+
+    private var note: String {
+        if !here { return "On the \(device.isEmpty ? "device" : device) that recorded it. It comes here when it is done." }
+        return at == 0 ? "When you stop, it is turned into words and Claude prepares it for you to check." : "It goes on when you leave this page."
     }
 }
 
