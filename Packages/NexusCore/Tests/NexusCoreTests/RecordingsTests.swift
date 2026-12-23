@@ -254,6 +254,9 @@ final class RecordingsTests: XCTestCase {
         let live: JSONValue = .object([("format", .string("nexus-live/1")), ("notes", .array(notes.map(\.json)))])
         XCTAssertEqual(Recordings.notes(live: try JSONValue.parse(live.text)), notes)
         XCTAssertEqual(Recordings.notesMarkdown(notes, kind: .lesson), "# Notes typed during the class\n\n- [1:05] Ask about Hess cycles\n- [2:10] [task] Redo Q4 of the worksheet\n")
+        XCTAssertEqual(Recordings.notes(markdown: Recordings.notesMarkdown(notes, kind: .lesson)).map { [$0.text, "\($0.at)", "\($0.task)"] },
+                       [["Ask about Hess cycles", "65.0", "false"], ["Redo Q4 of the worksheet", "130.0", "true"]])
+        XCTAssertEqual(Recordings.notes(markdown: "# Notes\n\n- [1:02:05] [see] the board\n- no moment\n- [x] not a moment\n").map(\.at), [3725])
         let c = try XCTUnwrap(Recordings.forClaude(live: live, boardWords: [(board: "Lesson 3", at: 70, text: "ΔH = Σ products − Σ reactants")]))
         XCTAssertTrue(c.contains("- [1:05] Ask about Hess cycles\n"), c)
         XCTAssertTrue(c.contains("Tasks the user wrote down or ticked as they were said (include each as a task, unless it is clearly someone else's):\n- Redo Q4 of the worksheet\n"), c)

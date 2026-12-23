@@ -8,6 +8,8 @@ enum RecordingDemo {
     static var on: Bool { ProcessInfo.processInfo.arguments.contains("-NexusTestRecordings") }
     /// the stand-in microphone hears nothing (the pill's "No sound" warning, RecordingChip.swift)
     static var silent: Bool { ProcessInfo.processInfo.arguments.contains("-NexusTestSilentMic") }
+    /// how long a recording has run when the demo starts it, in seconds (over an hour: the longest time the iPhone's card has to fit)
+    static var already: Double { ProcessInfo.processInfo.arguments.contains("-NexusTestLongRecording") ? 3754 : 754 }
 
     static let transcript = Recordings.Transcript(language: "en-US", engine: "demo", segments: [
         .init(start: 2, end: 9, text: "Thanks for coming in. So you wanted to talk about the counsellor letter?", speaker: "S1"),
