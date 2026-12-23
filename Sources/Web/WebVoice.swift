@@ -77,7 +77,7 @@ final class WebVoice: VoiceHands {
         guard on else { LiveSession.shared.pageDone(leaving: leaving); return }
         on = false
         demo?.cancel()
-        leaving?.cancel()
+        self.leaving?.cancel()
         hearing.stop()
         hushed()
         loop?.stop()
