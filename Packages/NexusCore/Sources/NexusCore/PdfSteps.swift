@@ -35,7 +35,7 @@ public struct PdfStep: Codable, Hashable, Sendable, Identifiable {
             case .header: return "Words at the top or bottom"
             case .bates: return "They run on from one PDF to the next"
             case .watermark: return "Words across the pages"
-            case .scrub: return "Author and app details, attachments"
+            case .scrub: return "Hidden layers, author and app details, attachments"
             case .combine: return "In the order listed; steps after it are for the one PDF"
             case .archive: return "Looks the same in many years"
             case .numbers, .compress, .protect, .export: return ""

@@ -2,7 +2,7 @@
 // (impose.ts), and the translation beside the original, whose code (engine-translate.js, with pdf.js) is a file of its own,
 // Resources/PdfEdit/pdfreading.js, loaded the first time something is translated. engine.js exports all of this with its own.
 import { MAP_SCHEMA, MAP_SYSTEM, mapPrompt, readMap } from 'desktop/pdf/maptree';
-import { flattenLayers, idOf, keepLayers, layersOf, startLayers } from 'desktop/pdf/layerpdf';
+import { flattenLayers, keepLayers, layersOf, startLayers, startsHidden, withoutHidden } from 'desktop/pdf/layerpdf';
 import { bookletPdf, PAPERS, posterPdf, posterPlan } from 'desktop/pdf/impose';
 import { frame, loadPdf } from 'desktop/pdf/edit/pageedit';
 import { PDFArray, PDFDict, PDFName, PDFRef } from 'pdf-lib';
@@ -38,15 +38,14 @@ export const mapRead = (text, name, pages, read) => ({ map: readMap(null, text, 
 export async function layers(pdf) {
   const u = bytes(pdf), rows = await layersOf(u);
   if (!rows.length) return { rows, hidden: [] };
-  const oc = (await loadPdf(u)).catalog.lookupMaybe(N('OCProperties'), PDFDict), D = oc?.lookupMaybe(N('D'), PDFDict);
-  const list = (d, k) => (d?.lookupMaybe(N(k), PDFArray)?.asArray() ?? []).filter((r) => r instanceof PDFRef);
-  const on = new Set(list(D, 'ON').map(String)), off = new Set(list(D, 'OFF').map(String)), base = D?.lookup(N('BaseState')) === N('OFF');
-  return { rows, hidden: list(oc, 'OCGs').filter((r) => off.has(String(r)) || (base && !on.has(String(r)))).map(idOf) };
+  return { rows, hidden: startsHidden(await loadPdf(u)) };
 }
 const shows = (hidden) => { const h = new Set(hidden); return (id) => !h.has(id); };
 export const layersStart = async (pdf, hidden) => ({ pdf: b64(await startLayers(bytes(pdf), shows(hidden))) });
 // (a hidden layer that isn't in these bytes is refused: what is on it would be kept)
 export const layersFlat = async (pdf, hidden) => ({ pdf: b64(await flattenLayers(bytes(pdf), shows(hidden), hidden)) });
+/** Remove hidden information over many PDFs: without the layers that start hidden; { pdf: null } when none does */
+export const layersOut = async (pdf) => { const out = await withoutHidden(bytes(pdf)); return { pdf: out && b64(out) }; };
 /** a PDF made of other PDFs' pages gets their list of layers back; the same bytes when there is nothing to put back */
 export const layersKeep = async (pdf, from) => ({ pdf: b64(await keepLayers(bytes(pdf), from.map(bytes))) });
 

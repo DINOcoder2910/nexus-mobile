@@ -56,7 +56,7 @@ struct PdfAllTools: View {
             case .protect: return "A copy that needs a password to open"
             case .unlock: return "You know it; save it without one"
             case .redact: return "Black out words for good: found words, emails, phone numbers"
-            case .scrub: return "Author and app details, attached files"
+            case .scrub: return "Hidden layers, author and app details, attached files"
             case .digital: return "Shows who signed, and any change after"
             case .others: return "Boxes for each person, sent from your own email"
             case .signatures: return "Who signed it, and fields still to sign"
@@ -565,27 +565,36 @@ struct PdfTRedact: View {
 struct PdfTScrub: View {
     let tab: PdfTab
     @State private var result: String?
+    @State private var busy = false
 
     var body: some View {
         Form {
             Section {
-                Text("Takes out what a PDF carries that you don't see: the author, the app that made it, its dates and keywords, and files attached to it. What the pages show stays.")
+                Text("Takes out what a PDF carries that you don't see: the author, the app that made it, its dates and keywords, files attached to it, and layers that are hidden. What the pages show stays.")
                     .font(.nx(.callout)).foregroundStyle(Kit.muted)
             }
             Section {
-                Button("Remove hidden information") { run() }.accessibilityIdentifier("pdf-all-run")
+                if busy { PdfTBusy(text: "Taking it out…") } else {
+                    Button("Remove hidden information") { run() }.accessibilityIdentifier("pdf-all-run")
+                }
                 if let result { PdfTResult(text: result) }
             }
         }
     }
 
     private func run() {
-        guard !tab.held({ t in if t === tab { run() } }), let data = tab.bytes() else { return }
+        guard !tab.held({ t in if t === tab { run() } }) else { return }
         let marks = PdfTMarks.list(tab)
-        do {
-            let (out, n) = try PdfTWork.scrub(data)
-            guard PdfTMarks.apply(tab, out, marks, name: "Remove hidden information") else { return }
-            result = n == 0 ? "There was nothing hidden to take out." : "Took out \(n) hidden detail\(n == 1 ? "" : "s"). Save keeps it."
-        } catch { result = error.localizedDescription }
+        busy = true
+        Task {
+            defer { busy = false }
+            do {
+                let less = try await tab.unhidden()
+                let (out, n) = try PdfTWork.scrub(less.data)
+                guard PdfTMarks.apply(tab, out, marks, name: "Remove hidden information") else { return }
+                let took = PdfTWork.scrubbed(n, layers: less.took)
+                result = took.isEmpty ? "There was nothing hidden to take out." : "Took out \(took). Save keeps it."
+            } catch { result = error.localizedDescription }
+        }
     }
 }

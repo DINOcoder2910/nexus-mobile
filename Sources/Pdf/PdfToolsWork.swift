@@ -277,6 +277,11 @@ enum PdfTWork {
         return (out, gone)
     }
 
+    /// what Remove hidden information took out, in words; "" when nothing was hidden
+    static func scrubbed(_ n: Int, layers: Bool) -> String {
+        [layers ? "the hidden layers" : nil, n > 0 ? "\(n) hidden detail\(n == 1 ? "" : "s")" : nil].compactMap { $0 }.joined(separator: " and ")
+    }
+
     // MARK: finding what to black out
 
     struct Pattern: Identifiable {

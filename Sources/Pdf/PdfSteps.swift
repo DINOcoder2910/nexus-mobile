@@ -64,8 +64,16 @@ final class PdfStepsWorker: PdfStepWork {
             guard out.count < data.count else { return PdfStepMade(data, said: "as small as it gets") }
             return PdfStepMade(Self.keyed(out, data), said: "\(PdfTOut.mb(data.count)) → \(PdfTOut.mb(out.count))")
         case .scrub:
-            let (out, n) = try await Task.detached { try PdfTWork.scrub(data) }.value
-            return n == 0 ? PdfStepMade(data, said: "nothing hidden in it") : PdfStepMade(Self.keyed(out, data), said: "took out \(n) hidden detail\(n == 1 ? "" : "s")")
+            // (asked of the PDF's own list, so one the engine can't read stops here and isn't passed off as clean)
+            var less: Data?
+            if PdfLayerList.has(PDFDocument(data: data)), let s = try await PdfEngine.shared.call("layersOut", [b64()])["pdf"] as? String {
+                guard let d = Data(base64Encoded: s) else { throw PdfTWork.Failure.write }
+                less = d
+            }
+            let from = less ?? data
+            let (out, n) = try await Task.detached { try PdfTWork.scrub(from) }.value
+            let took = PdfTWork.scrubbed(n, layers: less != nil)
+            return took.isEmpty ? PdfStepMade(data, said: "nothing hidden in it") : PdfStepMade(Self.keyed(out, data), said: "took out \(took)")
         case .flatten:
             return PdfStepMade(try await PdfEngine.shared.pdf("flat", [b64(), ["forms": true, "marks": true]]))
         case .header, .numbers, .bates:

@@ -137,14 +137,30 @@ extension PdfTab {
     /// The PDF to redact: only what shows is in it, so nothing on a hidden layer stays in the file unseen, or comes out on a page made a
     /// picture. Whether it has layers is asked of the PDF itself, as the list may not be read yet; when it can't be told, nothing is redacted.
     func redactable() async throws -> Data {
-        guard let data = bytes() else { throw PdfTWork.Failure.write }
-        guard layers != nil || PdfLayerList.has(doc) || PdfLayerList.has(PDFDocument(data: data)) else { return data }
+        guard let (data, set) = try await layersNow(or: "redact") else { throw PdfTWork.Failure.write }
+        guard let set else { return data }
+        return try await PdfEngine.shared.pdf("layersFlat", [data.base64EncodedString(), set.hidden])
+    }
+
+    /// The PDF for Remove hidden information: without its hidden layers, flattened to what shows (`took`); as it is when none is hidden.
+    /// One that starts hidden and is shown now counts, as every other app would hide it.
+    func unhidden() async throws -> (data: Data, took: Bool) {
+        guard let (data, set) = try await layersNow(or: "take the hidden information out") else { throw PdfTWork.Failure.write }
+        guard let set, !(set.hidden.isEmpty && set.start.isEmpty) else { return (data, false) }
+        return (try await PdfEngine.shared.pdf("layersFlat", [data.base64EncodedString(), set.hidden]), true)
+    }
+
+    /// The PDF as Save writes it, with the ids in it of the layers hidden now and of those that start hidden; no ids when it has no layers
+    private func layersNow(or then: String) async throws -> (Data, (hidden: [String], start: [String])?)? {
+        guard let data = bytes() else { return nil }
+        guard layers != nil || PdfLayerList.has(doc) || PdfLayerList.has(PDFDocument(data: data)) else { return (data, nil) }
         guard doc?.isEncrypted != true else {
-            throw PdfEngine.Failure(message: "This PDF has a password and layers: take the password off first, then redact.")
+            throw PdfEngine.Failure(message: "This PDF has a password and layers: take the password off first, then \(then).")
         }
-        let b = data.base64EncodedString(), ids: [String]
-        if let l = layers { ids = try await Self.layerIds(l, in: b) } else { ids = try await PdfEngine.shared.call("layers", [b])["hidden"] as? [String] ?? [] }
-        return try await PdfEngine.shared.pdf("layersFlat", [b, ids])
+        let l = layers, b = data.base64EncodedString()
+        let start = try await PdfEngine.shared.call("layers", [b])["hidden"] as? [String] ?? []
+        guard let l else { return (data, (start, start)) }
+        return (data, (try await Self.layerIds(l, in: b), start))
     }
 
     /// The whole PDF back in the tab, before a change to its pages or its form; `layersFresh` or `showLayers` comes after.

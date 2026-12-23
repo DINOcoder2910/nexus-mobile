@@ -99,6 +99,40 @@ class PdfSheetsTests: XCTestCase {
         waitRed(false, "what was hidden came back")
     }
 
+    /// ⋯ › All tools… › this one
+    func openTool(_ id: String) {
+        // (on the iPhone the side is a sheet over the page: down with it first)
+        let pane = app.segmentedControls["pdf-side-pane"].firstMatch
+        if phone, pane.exists {
+            let top = pane.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: -0.4))
+            top.press(forDuration: 0.1, thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+            XCTAssertTrue(pane.waitForNonExistence(timeout: 6), "the side didn't close")
+        }
+        button("pdf-more").tap()
+        let item = app.buttons.matching(NSPredicate(format: "identifier == 'pdf-all-tools' OR label == 'All tools…'")).firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 8), "no All tools… in ⋯")
+        item.tap()
+        let row = button(id)
+        sleep(1)
+        if !row.isHittable { app.swipeUp(velocity: .slow) }
+        row.tap()
+    }
+
+    func closeTools() {
+        let back = app.navigationBars.buttons["All tools"].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "no way back to All tools")
+        back.tap()
+        button("pdf-all-done").tap()
+    }
+
+    /// the side has no Layers any more
+    func noLayers() {
+        let pane = app.segmentedControls["pdf-side-pane"].firstMatch
+        if !pane.waitForExistence(timeout: 2) { button("pdf-side-toggle").tap() }
+        XCTAssertTrue(pane.waitForExistence(timeout: 6), "the side didn't open")
+        XCTAssertTrue(pane.buttons["Layers"].waitForNonExistence(timeout: 20), "there are layers still")
+    }
+
     /// a layer the PDF shows but he hid: redacting a word leaves it neither in the page's new picture nor in the PDF
     func testRedactingTakesHiddenLayersOut() throws {
         openLayers()
@@ -108,14 +142,7 @@ class PdfSheetsTests: XCTestCase {
         XCTAssertTrue(app.buttons["pdf-layers-keep"].firstMatch.waitForNonExistence(timeout: 20), "it isn't how the PDF starts now")
         app.buttons["pdf-layer-1"].firstMatch.tap()
         waitRed(false, "Wiring still shows")
-        button("pdf-more").tap()
-        let item = app.buttons.matching(NSPredicate(format: "identifier == 'pdf-all-tools' OR label == 'All tools…'")).firstMatch
-        XCTAssertTrue(item.waitForExistence(timeout: 8), "no All tools… in ⋯")
-        item.tap()
-        let row = button("pdf-all-redact")
-        sleep(1)
-        if !row.isHittable { app.swipeUp(velocity: .slow) }
-        row.tap()
+        openTool("pdf-all-redact")
         let words = app.descendants(matching: .any)["pdf-redact-words"].firstMatch
         XCTAssertTrue(words.waitForExistence(timeout: 8), "no words to black out")
         words.tap()
@@ -125,12 +152,22 @@ class PdfSheetsTests: XCTestCase {
         let done = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Blacked out'")).firstMatch
         XCTAssertTrue(done.waitForExistence(timeout: 60), "it didn't redact")
         shot("pdf-sheets-layers-redacted")
-        let back = app.navigationBars.buttons["All tools"].firstMatch
-        XCTAssertTrue(back.waitForExistence(timeout: 5), "no way back to All tools")
-        back.tap()
-        button("pdf-all-done").tap()
-        XCTAssertTrue(app.buttons["pdf-layer-0"].firstMatch.waitForNonExistence(timeout: 20), "there are layers still")
+        closeTools()
         waitRed(false, "what was hidden is in the redacted page")
+        noLayers()
+    }
+
+    /// Remove hidden information takes out a layer that starts hidden
+    func testHiddenInformationTakesHiddenLayersOut() throws {
+        waitRed(false, "the layer that starts hidden shows")
+        openTool("pdf-all-scrub")
+        button("pdf-all-run").tap()
+        let done = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Took out the hidden layers'")).firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 30), "it didn't take the hidden layer out")
+        shot("pdf-sheets-layers-scrubbed")
+        closeTools()
+        waitRed(false, "what was hidden came back")
+        noLayers()
     }
 
     /// swipes the open sheet's form up until this shows
