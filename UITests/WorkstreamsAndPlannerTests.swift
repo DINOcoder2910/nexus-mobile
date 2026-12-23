@@ -305,7 +305,8 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         XCTAssertTrue(row("person-brain-log", "Went through the college list").exists, "her Brain log isn't shown")
         shot("ws-person-card")
         tries = 0
-        while !el("new-session").isHittable && tries < 6 { page.swipeUp(velocity: .slow); tries += 1 }
+        // (well above the foot: the last move's toast stands there, and its Undo took the tap)
+        while !(el("new-session").isHittable && el("new-session").frame.maxY < app.frame.height * 0.7) && tries < 6 { page.swipeUp(velocity: .slow); tries += 1 }
         el("new-session").tap()
         answer("Essays", "Create")
         XCTAssertTrue(app.navigationBars.staticTexts.matching(NSPredicate(format: "label ENDSWITH 'Essays'")).firstMatch.waitForExistence(timeout: 8), "the new session's note didn't open")
@@ -323,6 +324,7 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         XCTAssertNotNil(tasksTab, "the project's page has no Tasks tab")
         tasksTab?.tap()
         sleep(1)
+        shot("ws-tasks-part")
         let open = app.buttons.matching(NSPredicate(format: "label == 'Add notes' OR identifier == 'ws-notes-edit'")).firstMatch
         var tries = 0
         while !(open.exists && open.isHittable) && tries < 10 { page.swipeUp(velocity: .slow); tries += 1 }
@@ -330,10 +332,9 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         open.tap()
         let box = app.webViews["notes-editor"].firstMatch
         XCTAssertTrue(box.waitForExistence(timeout: 10), "the notes aren't in the rich text box")
-        // the format bar comes with the keyboard: until it is there nothing takes the typing (RichTextTests does the same)
-        let ready = app.buttons["Bold"].firstMatch
+        // until the keyboard is up nothing takes the typing (a box outside a board has no format bar to wait for)
         var taps = 0
-        repeat { box.tap(); taps += 1 } while !ready.waitForExistence(timeout: 6) && taps < 5
+        repeat { box.tap(); taps += 1 } while !app.keyboards.firstMatch.waitForExistence(timeout: 5) && taps < 4
         app.typeText("Robot club meets on **Friday** ")
         sleep(1)
         shot("ws-notes-editor")
