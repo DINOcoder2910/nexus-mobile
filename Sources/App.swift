@@ -1134,7 +1134,7 @@ struct RootView: View {
             case .bank(let id, let paper): BankView(workstreamId: id, paper: paper)
             case .courses: CoursesView()
             case .exams: ExamsView()
-            case .habits: HabitsView()
+            case .habits: HabitsView(go: go)
             case .printer: SmartHomeView(printer: true)
             case .notices: NoticesScreen()
             case .history: ActionsView()
