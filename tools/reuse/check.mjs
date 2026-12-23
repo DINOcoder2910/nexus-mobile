@@ -108,6 +108,7 @@ const RULES = [
       'Sources/Screens/YourDay.swift': 'the Undo of what Your day planned, on the card that says it',
       'Sources/Shell/DrawerPanel.swift': 'a ticked row keeps its place in the drawer, with Undo on it (Dec 19 2026)',
       'Sources/Study/UploadSheet.swift': 'the Undo of one filed upload, on its row',
+      'Sources/Sticky/StickyNotesView.swift': 'the Undo of a task just captured, on the note it stands on (branch claude/project-thread-2rjcsd)',
       'Sources/Boards/BoardController+Snap.swift': 'a word at the top of a board (UIKit), out of the pen\'s way; it has nothing to press',
     },
     debt: {
@@ -170,6 +171,7 @@ const RULES = [
       'Sources/Writing/BlockLook.swift': 'the text colours and highlighters kept in the board\'s text',
       'Sources/LiveActivity/**': 'the Lock Screen\'s and the widgets\' own process, which has no Kit',
       'Sources/Tutor/BoardTutor.swift': 'the tutor\'s marks on the board\'s picture',
+      'Sources/Sticky/StickyNotesView.swift': 'the papers of the sticky notes, the same colours as on the laptop\'s desktop',
       'Sources/Tutor/TutorDrawer.swift': 'the tutor\'s ink on the board',
       'Sources/Web/ReaderView.swift': 'the reader\'s own papers (white, sepia, dark), picked by him',
       'Sources/Web/BrowserView.swift': 'a space\'s colour as it is stored, worked out from its parts',
