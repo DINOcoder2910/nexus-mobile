@@ -61,6 +61,10 @@ struct CaptureSheet: View {
     @State private var filedWords = ""
     @State private var fixing = false
     @State private var fixText = ""
+    /// The line as days to work on something ("work on math ia next week", the laptop's captureAim; Stretches.swift), and the line it
+    /// was read from
+    @State private var stretch: StretchLine?
+    @State private var stretchFor = ""
     /// the box opens with the caret in it, which also brings it up from under the keyboard and the box at the sheet's foot
     @FocusState private var fixFocused: Bool
     struct ProjChip: Identifiable, Equatable { let id: String; let name: String; let last: String }
@@ -114,6 +118,11 @@ struct CaptureSheet: View {
         return projects.first { $0.id == id }
     }
     private var askProj: Bool { isNote && proj == nil && !projPicked && toProj.ask && !projects.isEmpty }
+    /// A line that can plan days: typed here with nothing said about what it is ("task:", a kind or a project picked, a photo, a meeting)
+    private var canStretch: Bool { canIdea && kindPick == nil && !guess.said && photo == nil && start.recording == nil && !projPicked }
+    private var lineWords: String { title.trimmingCharacters(in: .whitespacesAndNewlines) }
+    /// what it will plan, once the line is read
+    private var planning: StretchLine? { canStretch && stretchFor == lineWords ? stretch : nil }
     private var canAdd: Bool { isNote || (parsed.kind == .task && parsed.ok) }
 
     /// Task | Idea, over the card
@@ -126,6 +135,40 @@ struct CaptureSheet: View {
         .pickerStyle(.segmented)
         .frame(maxWidth: 400)
         .accessibilityIdentifier("capture-kind")
+    }
+
+    /// What a line that plans days will be: a bar across them, nothing to tick each day.
+    private func stretchCard(_ s: StretchLine) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(s.words).font(.nx(size: 18, .semibold)).foregroundStyle(Kit.ink)
+                .accessibilityIdentifier("capture-stretch")
+            Text("A bar across those days in the Planner and the Calendar, and a line on Today. Pick Task to make it a task.")
+                .font(.nx(.footnote)).foregroundStyle(Kit.muted)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Kit.page, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Kit.line))
+        .shadow(color: .black.opacity(0.05), radius: 8, y: 2)
+    }
+
+    private func readStretch(_ words: String) async {
+        let found: StretchLine? = await StretchBoard.line(words, store)
+        guard words == lineWords else { return }
+        stretch = found
+        stretchFor = words
+    }
+
+    private func addStretch(_ s: StretchLine) {
+        saving = true
+        Task { @MainActor in
+            let done: Bool = await StretchBoard.plan(s, store)
+            saving = false
+            guard done else { return }
+            added.append(s.words)
+            title = ""
+            focused = true
+        }
     }
 
     /// The idea that will be added: its words, the photo, where it goes.
@@ -243,7 +286,7 @@ struct CaptureSheet: View {
                 ScrollViewReader { slide in
                 VStack(alignment: .leading, spacing: 14) {
                     if canIdea && start.recording == nil && (!title.isEmpty || photo != nil) { kindSwitch }
-                    if isNote { ideaCard } else {
+                    if let planning { stretchCard(planning) } else if isNote { ideaCard } else {
                         card
                         fields
                     }
@@ -297,6 +340,10 @@ struct CaptureSheet: View {
                     focused = true
                 }
                 .ignoresSafeArea()
+            }
+            .task(id: title) {
+                try? await Task.sleep(for: .milliseconds(120))
+                if !Task.isCancelled && canStretch { await readStretch(lineWords) }
             }
             .photosPicker(isPresented: $library, selection: $photoItems, maxSelectionCount: 30, matching: .images)
             .onChange(of: title) {
@@ -984,11 +1031,25 @@ struct CaptureSheet: View {
 
     private func addIt() {
         if saving { return }
+        // Add right after typing: the line is read first, so days to work on something aren't sent to Claude
+        let words: String = lineWords
+        if canStretch && !words.isEmpty && stretchFor != words {
+            saving = true
+            Task { @MainActor in
+                let found: StretchLine? = await StretchBoard.line(words, store)
+                saving = false
+                stretch = found
+                stretchFor = words
+                if words == lineWords { addIt() }
+            }
+            return
+        }
         sortUndo = nil
         undone = false
         if let f = filedOut { added.append(contentsOf: f.filed) }
         filedOut = nil
         fixing = false
+        if let s = planning, (claudeAsk ?? "").isEmpty { addStretch(s); return }
         if let p = proj { addToProject(p); return }
         if isSort { addSort(); return }
         if isIdea { addIdea(); return }

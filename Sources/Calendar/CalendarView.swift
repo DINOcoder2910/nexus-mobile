@@ -76,6 +76,8 @@ struct CalendarView: View {
     @State private var sheet: EventSheet?
     /// Place tasks: a drawer beside the grid on the iPad, a sheet on the iPhone.
     @State private var placing = false
+    /// What he is working on over some days: the bars, their drag and editor (Stretches.swift).
+    @State private var stretches = StretchBoard()
 
     private var mode: CalMode {
         guard let m = CalMode(rawValue: modeRaw), CalMode.available.contains(m) else { return .day }
@@ -132,6 +134,7 @@ struct CalendarView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { toolbar }
         .eventSheet($sheet, store: cal)
+        .stretchHost(stretches, from: shown.first ?? focus, to: shown.last ?? focus)
         // a day picked in the one box ("Fri 12 Dec in the Calendar"): the view goes to it, in the mode it was in
         .onAppear { takeDay() }
         .onChange(of: store.calendarDay) { _, _ in takeDay() }
@@ -177,17 +180,21 @@ struct CalendarView: View {
                              allDay: { allDay(on: $0, events: events, p: p) },
                              tap: { open($0) }, openDay: { openDay($0) },
                              newEvent: { day, minute in sheet = .new(date(day, minute)) },
-                             dropTask: { id, day, minute in plan(id, on: day, at: minute, shown: shown) })
+                             dropTask: { id, day, minute in plan(id, on: day, at: minute, shown: shown) },
+                             stretches: cal.showTasks ? stretches : nil)
             case .month:
                 MonthGridView(days: shown, month: DayLayout.monthStart(focus), today: store.today, compact: compact, loads: loads,
                               things: { allDay(on: $0, events: events, p: p) + timed(on: $0, events: events, p: p).sorted { $0.start < $1.start } },
-                              openDay: { openDay($0) })
+                              openDay: { openDay($0) },
+                              stretches: cal.showTasks ? stretches : nil)
             case .list:
                 agenda(shown, events: events, p: p)
             }
         }
-        // a swipe on the grid goes earlier or later (not on the drawer, where a task is dragged)
-        .simultaneousGesture(DragGesture(minimumDistance: 40).onEnded { v in
+        // a swipe on the grid goes earlier or later (not on the drawer, where a task is dragged; not one that moved a bar or began
+        // on the row of them, StretchTouch)
+        .simultaneousGesture(DragGesture(minimumDistance: 40, coordinateSpace: .global).onEnded { v in
+            if StretchTouchView.owns(v.startLocation) { return }
             let dx = v.translation.width, dy = v.translation.height
             if abs(dx) > 90 && abs(dx) > abs(dy) * 2 { withAnimation(.snappy) { step(dx < 0 ? 1 : -1) } }
         })
@@ -237,6 +244,7 @@ struct CalendarView: View {
                     ForEach(CalMode.available) { m in Text(m.label).tag(m.rawValue) }
                 }
                 Toggle("Show tasks and deadlines", isOn: Binding(get: { cal.showTasks }, set: { cal.showTasks = $0 }))
+                if cal.showTasks { StretchAddItem(board: stretches, today: store.today) }
             } label: {
                 HStack(spacing: 5) {
                     Text(mode.label)
@@ -378,9 +386,13 @@ struct CalendarView: View {
         }
         let any = byDay.contains { !$0.things.isEmpty }
         return List {
-            if !any {
+            if !any && (stretches.base.isEmpty || !cal.showTasks) {
                 EmptyNote(title: "Nothing in these three weeks", detail: cal.canRead ? nil : "Allow access to your calendars to see events here.", icon: "calendar")
                     .listRowBackground(Color.clear)
+            }
+            if cal.showTasks && !stretches.base.isEmpty {
+                StretchLines(board: stretches, rows: stretches.base, today: store.today)
+                    .listRowInsets(EdgeInsets()).listRowBackground(Color.clear).listRowSeparator(.hidden)
             }
             ForEach(byDay) { entry in
                 if !entry.things.isEmpty {

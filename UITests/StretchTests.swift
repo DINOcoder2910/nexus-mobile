@@ -1,0 +1,238 @@
+// covers: Sources/Calendar/{Stretches,StretchTouch,CalendarGrids,CalendarView}.swift, Sources/Screens/{PlannerView,TodayView}.swift, Sources/Common/CaptureSheet.swift, NC/{Stretches,PlannerShow}.swift
+import XCTest
+
+/// "Working on" (Dec 22 2026, the laptop's Stretches.tsx): a bar across the days he works on something. On `-NexusTestStretches` (Math
+/// IA from yesterday for five days, Physics IA from in two days for eight) it plans one by tapping a day, moves one, makes one longer by
+/// its end, takes that back, marks one done, takes one off and brings it back, sees them in the Calendar and on Today, and plans one
+/// from the Capture box. What is saved is read from the bars' own names ("Math IA, 21 Dec to 25 Dec"). Screenshots "working-on-…".
+class StretchTests: XCTestCase {
+    var app = XCUIApplication()
+    var phone: Bool { UIDevice.current.userInterfaceIdiom == .phone }
+    class var forPhone: Bool { false }
+
+    override func setUpWithError() throws {
+        try XCTSkipIf(phone != Self.forPhone, Self.forPhone ? "iPhone only" : "iPad only")
+        continueAfterFailure = true
+        XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
+    }
+
+    func shot(_ base: String) {
+        let name = phone ? "phone-" + base : base
+        print("UISTEP \(Date().timeIntervalSince1970) \(name)")
+        let a = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        a.name = name
+        a.lifetime = .keepAlways
+        add(a)
+    }
+
+    func all(_ id: String) -> XCUIElementQuery { app.descendants(matching: .any).matching(identifier: id) }
+    func el(_ id: String) -> XCUIElement { all(id).firstMatch }
+
+    func launch(dark: Bool) {
+        app = XCUIApplication()
+        app.launchArguments = (dark ? ["-NexusTestDark"] : []) + ["-NexusTestStretches", "-NexusTestSlowToast"]
+        app.launch()
+        let sample = app.buttons["Try with sample data"]
+        if sample.waitForExistence(timeout: 8) { sample.tap() }
+        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
+        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+    }
+
+    func go(_ place: String) {
+        if phone && (place == "Calendar" || place == "Today") {
+            let tab = app.tabBars.buttons[place].firstMatch
+            XCTAssertTrue(tab.waitForExistence(timeout: 15), "no \(place) tab")
+            tab.tap()
+        } else if phone {
+            let more = app.tabBars.buttons["Go"]
+            XCTAssertTrue(more.waitForExistence(timeout: 15), "no Go tab")
+            more.tap()
+            let row = app.buttons[place].firstMatch
+            var tries = 0
+            while !row.waitForExistence(timeout: 2) && tries < 6 { app.swipeUp(); tries += 1 }
+            row.tap()
+        } else {
+            let row = app.staticTexts[place].firstMatch
+            XCTAssertTrue(row.waitForExistence(timeout: 20), "the sidebar isn't up")
+            row.tap()
+        }
+        sleep(2)
+    }
+
+    func view(_ name: String) {
+        let menu = el("calendar-view")
+        XCTAssertTrue(menu.waitForExistence(timeout: 15), "the Calendar didn't open")
+        let pick = app.buttons.matching(NSPredicate(format: "label == %@ AND identifier != 'calendar-view'", name)).firstMatch
+        menu.tap()
+        if !pick.waitForExistence(timeout: 4) { menu.tap() }
+        XCTAssertTrue(pick.waitForExistence(timeout: 5), "no \(name) in the view menu")
+        pick.tap()
+        sleep(2)
+    }
+
+    func span(_ name: String) {
+        let b = el("plan-span").buttons[name].firstMatch
+        XCTAssertTrue(b.waitForExistence(timeout: 5), "no \(name) in the span switch")
+        b.tap()
+        sleep(2)
+    }
+
+    // MARK: the days as the app says them
+
+    /// "25 Dec": the day `n` days from today.
+    func day(_ n: Int) -> String {
+        let c = Calendar(identifier: .gregorian)
+        let d = c.date(byAdding: .day, value: n, to: Date()) ?? Date()
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "d MMM"
+        return f.string(from: d)
+    }
+
+    /// The end of the week of the day `n` days from today, or the week after's when that day is a Sunday.
+    func weekEnd(_ n: Int) -> Int {
+        let c = Calendar(identifier: .gregorian)
+        let d = c.date(byAdding: .day, value: n, to: Date()) ?? Date()
+        let sinceSunday: Int = c.component(.weekday, from: d) - 1
+        return sinceSunday == 0 ? n + 6 : n + 7 - sinceSunday
+    }
+
+    func name(_ title: String, _ from: Int, _ to: Int) -> String { "\(title), \(day(from)) to \(day(to))" }
+
+    func bar(_ label: String) -> XCUIElement { all("stretch").matching(NSPredicate(format: "label == %@", label)).firstMatch }
+
+    func see(_ label: String, _ why: String) {
+        if bar(label).waitForExistence(timeout: 12) { return }
+        let there: [String] = all("stretch").allElementsBoundByIndex.map(\.label)
+        XCTFail("\(why): no “\(label)” among \(there)")
+    }
+
+    /// A place on the row of days: the column's middle, near its top.
+    func column(_ n: Int, y: CGFloat = 18) -> XCUICoordinate {
+        let days = el("stretch-days")
+        let each: CGFloat = days.frame.width / 7
+        let x: CGFloat = each * (CGFloat(n) + 0.5)
+        return days.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y))
+    }
+
+    func tapBar(_ label: String) {
+        bar(label).coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        XCTAssertTrue(el("stretch-title").waitForExistence(timeout: 6), "a tap on “\(label)” didn't open it")
+    }
+
+    func undo() {
+        let b = el("toast-undo-action")
+        XCTAssertTrue(b.waitForExistence(timeout: 8), "no Undo on the bar")
+        b.tap()
+        sleep(1)
+    }
+
+    // MARK: the walk
+
+    func planner(_ mode: String) {
+        go("Planner")
+        XCTAssertTrue(el("planner").waitForExistence(timeout: 15), "the Planner isn't up")
+        if el("show-all").exists { el("show-all").tap(); sleep(1) }
+        span("Week")
+        see(name("Math IA", -1, 3), "the Planner doesn't show the bar that began yesterday")
+        see(name("Physics IA", 2, 9), "the Planner doesn't show the bar that runs past the week")
+        shot("working-on-planner-\(mode)")
+
+        // tap an empty day: from it to the end of its week
+        column(5).tap()
+        let title = el("stretch-title")
+        XCTAssertTrue(title.waitForExistence(timeout: 6), "a tap on an empty day didn't open the editor")
+        title.tap()
+        title.typeText("Chemistry IA")
+        sleep(1)
+        XCTAssertEqual(el("stretch-place").label, "Chemistry HL", "its class wasn't found from the words")
+        shot("working-on-editor-\(mode)")
+        el("stretch-plan").tap()
+        let made: String = name("Chemistry IA", 5, weekEnd(5))
+        see(made, "the new one isn't planned from the day tapped to its week's end")
+
+        // hold it and drag it a day on
+        let math = bar(name("Math IA", -1, 3))
+        let middle = math.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.5))
+        let each: CGFloat = el("stretch-days").frame.width / 7
+        middle.press(forDuration: 0.7, thenDragTo: middle.withOffset(CGVector(dx: each, dy: 0)))
+        see(name("Math IA", 0, 4), "a hold and a drag didn't move it a day")
+
+        // drag its end a day on: no hold needed
+        let end = column(4).withOffset(CGVector(dx: each / 2 - 10, dy: 0))
+        end.press(forDuration: 0.05, thenDragTo: end.withOffset(CGVector(dx: each, dy: 0)))
+        see(name("Math IA", 0, 5), "dragging its end didn't make it a day longer")
+        undo()
+        see(name("Math IA", 0, 4), "Undo didn't put its end back")
+
+        // done, from its editor
+        tapBar(name("Math IA", 0, 4))
+        XCTAssertTrue(el("stretch-due").waitForExistence(timeout: 5), "what is due before it ends isn't said")
+        el("stretch-done").tap()
+        let ticked = all("stretch").matching(NSPredicate(format: "label == %@ AND value == 'done'", name("Math IA", 0, 4))).firstMatch
+        XCTAssertTrue(ticked.waitForExistence(timeout: 12), "it isn't marked done")
+        undo()
+        XCTAssertTrue(ticked.waitForNonExistence(timeout: 12), "Undo left it done")
+
+        // taken off, and back with Undo
+        tapBar(made)
+        el("stretch-remove").tap()
+        XCTAssertTrue(bar(made).waitForNonExistence(timeout: 12), "it wasn't taken off")
+        undo()
+        see(made, "Undo didn't bring it back")
+
+        span("Month")
+        see(name("Math IA", 0, 4), "the Planner's Month has no bar")
+        shot("working-on-planner-month-\(mode)")
+        span("Week")
+    }
+
+    func calendar(_ mode: String) {
+        go("Calendar")
+        view("Week")
+        see(name("Math IA", 0, 4), "the Calendar's Week has no bar")
+        shot("working-on-calendar-week-\(mode)")
+        view("Month")
+        see(name("Math IA", 0, 4), "the Calendar's Month has no bar")
+        shot("working-on-calendar-month-\(mode)")
+    }
+
+    func todayAndCapture(_ mode: String) {
+        go("Today")
+        let row = el("working-on-row")
+        XCTAssertTrue(row.waitForExistence(timeout: 12), "Today doesn't say what he is working on")
+        XCTAssertTrue(el("working-on-when").label.hasPrefix("day 1 of 5, until "), "Today says “\(el("working-on-when").label)”")
+        shot("working-on-today-\(mode)")
+
+        let plus = phone ? app.buttons["phone-add"].firstMatch : el("today-add")
+        XCTAssertTrue(plus.waitForExistence(timeout: 8), "no + on Today")
+        plus.tap()
+        let field = el("capture-field")
+        XCTAssertTrue(field.waitForExistence(timeout: 10), "no Capture box")
+        field.tap()
+        field.typeText("work on physics ia next week")
+        let says = el("capture-stretch")
+        XCTAssertTrue(says.waitForExistence(timeout: 8), "the Capture box doesn't read it as days to work on something")
+        XCTAssertTrue(says.label.hasPrefix("Working on: Physics IA, "), "the Capture box says “\(says.label)”")
+        shot("working-on-capture-\(mode)")
+        app.buttons["Add it"].firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["Added"].firstMatch.waitForExistence(timeout: 12), "it wasn't planned")
+        undo()
+        XCTAssertFalse(app.alerts.firstMatch.exists, "something went wrong: \(app.alerts.firstMatch.label)")
+    }
+
+    func run(dark: Bool) {
+        let mode = dark ? "dark" : "light"
+        launch(dark: dark)
+        planner(mode)
+        calendar(mode)
+        todayAndCapture(mode)
+    }
+
+    func testStretchLight() { run(dark: false) }
+    func testStretchDark() { run(dark: true) }
+}
+
+final class StretchPhoneTests: StretchTests {
+    override class var forPhone: Bool { true }
+}
