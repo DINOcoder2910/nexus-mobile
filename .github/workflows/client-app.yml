@@ -22,11 +22,12 @@ jobs:
       to: ${{ steps.r.outputs.to }}
       link: ${{ steps.r.outputs.link }}
       on: ${{ steps.r.outputs.on }}
+      what: ${{ steps.r.outputs.what }}
     steps:
       - uses: actions/checkout@v4
         with: { sparse-checkout: tools/client-app }
       - id: r
-        run: jq -r '"ref=\(.ref)\nversion=\(.version)\nto=\(.to)\nlink=\(.link // "")\non=\(.on | tojson)"' tools/client-app/build.json >> "$GITHUB_OUTPUT"
+        run: jq -r '"ref=\(.ref)\nversion=\(.version)\nto=\(.to)\nlink=\(.link // "")\nwhat=\(.what // "app")\non=\(.on | tojson)"' tools/client-app/build.json >> "$GITHUB_OUTPUT"
 
   app:
     needs: what
@@ -50,11 +51,12 @@ jobs:
       - name: Build and try
         env:
           CLOUD_SECRET: ${{ secrets.NEXUS_DEPLOY_KEY }}
+          WHAT: ${{ needs.what.outputs.what }}
           VERSION: ${{ needs.what.outputs.version }}
           TO: ${{ needs.what.outputs.to }}
           SEALED_LINK: ${{ needs.what.outputs.link }}
         shell: bash
-        run: node tools/client-ci.mjs run --version "$VERSION" --to "$TO" --link "$SEALED_LINK" --out sealed.bin
+        run: node tools/client-ci.mjs run --what "$WHAT" --version "$VERSION" --to "$TO" --link "$SEALED_LINK" --out sealed.bin
       - if: always()
         uses: actions/upload-artifact@v4
         with: { name: "sealed-${{ matrix.os }}", path: sealed.bin, retention-days: 1, if-no-files-found: ignore }
