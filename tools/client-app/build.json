@@ -1,0 +1,9 @@
+{
+  "ref": "claude/project-thread-3snf6w",
+  "version": "1.2.0",
+  "on": [
+    "macos-latest"
+  ],
+  "to": "oqFf9h+0MISC9953OPc5QdccyAroVNJVPIWRdYGf3Eo=",
+  "run": 1
+}
