@@ -51,6 +51,21 @@ final class ApplicationsPadTests: XCTestCase {
             sleep(1)
         }
 
+        // Submitted essays (Dec 21): the sample's UC is all sent, with its final essays doc; Link the final essays asks for a link
+        let sent = app.descendants(matching: .any)["apps-sent"].firstMatch
+        XCTAssertTrue(sent.waitForExistence(timeout: 10), "the tracker has no Submitted essays")
+        XCTAssertTrue(app.descendants(matching: .any)["sent-doc-open"].firstMatch.exists, "the UC's final essays doc isn't there")
+        XCTAssertTrue(app.descendants(matching: .any)["essay-sent"].firstMatch.waitForExistence(timeout: 5), "no prompt on the board is marked sent")
+        shot("pad-apps-submitted-essays")
+        let add = app.buttons["sent-doc-link"].firstMatch
+        if add.isHittable {
+            add.tap()
+            XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5), "Add didn't ask for the link")
+            shot("pad-apps-submitted-essays-add")
+            app.alerts.firstMatch.buttons["Cancel"].tap()
+            sleep(1)
+        }
+
         let nw = app.descendants(matching: .any)["apps-school-northwestern"].firstMatch
         XCTAssertTrue(nw.waitForExistence(timeout: 10), "the tracker has no Northwestern")
         nw.tap()

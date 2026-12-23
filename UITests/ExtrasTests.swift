@@ -137,6 +137,15 @@ class ExtrasTests: XCTestCase {
         sleep(2)
     }
 
+    /// Settings further down. On the iPhone by the rows' left margin: a swipe from the window's middle that starts on the voice's Speed
+    /// slider moves nothing, and the page stayed there for every swipe after it (train 19).
+    func scrollSettings() {
+        guard Self.forPhone else { app.swipeUp(velocity: .slow); return }
+        let from = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.055, dy: 0.72))
+        let to = app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.055, dy: 0.32))
+        from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .default, thenHoldForDuration: 0.1)
+    }
+
     func widgets(dark: Bool) {
         let mode = dark ? "dark" : "light"
         // close the task panel
@@ -144,7 +153,7 @@ class ExtrasTests: XCTestCase {
         openSettings()
         let copy = el("widget-copy-key")
         var n = 0
-        while !shown(copy) && n < 30 { app.swipeUp(velocity: .slow); n += 1 }
+        while !shown(copy) && n < 40 { scrollSettings(); n += 1 }
         XCTAssertTrue(copy.exists, "Settings has no Home Screen widgets section (is the extension in the app?)")
         guard copy.exists else { shot("widgets-missing-\(mode)"); return }
         copy.tap()
@@ -157,7 +166,7 @@ class ExtrasTests: XCTestCase {
         shot("widgets-\(mode)")
         // off again: the next tests on this simulator (the Live Activity's) run without the widget file being written
         let toggle = app.switches["widget-on"].firstMatch
-        if toggle.exists && (toggle.value as? String) == "1" { toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap() }
+        if toggle.exists && (toggle.value as? String) == "1" { toggle.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: -30, dy: 0)).tap() }
     }
 
     func testGoogleDocsLight() { googleDocs(dark: false) }
@@ -175,7 +184,7 @@ class ExtrasTests: XCTestCase {
         openSettings()
         let first = app.descendants(matching: .any).matching(identifier: "g14-row").firstMatch
         var n = 0
-        while !shown(first) && n < 30 { app.swipeUp(velocity: .slow); n += 1 }
+        while !shown(first) && n < 40 { scrollSettings(); n += 1 }
         XCTAssertTrue(first.exists, "Settings › Sync has no What runs on the G14 rows")
         guard first.exists else { shot("g14-missing-\(mode)"); return }
         XCTAssertTrue(first.label.contains("Memory: 8.6 of 15.4 GB in use"), "the memory row: \(first.label)")
@@ -186,7 +195,7 @@ class ExtrasTests: XCTestCase {
         // Shipping (ShipLineSection): where ships run and how hard, then the four lanes; it replaced the "Ship queue on the G14" list
         let g14 = app.descendants(matching: .any).matching(identifier: "shipline-g14-state").firstMatch
         n = 0
-        while !shown(g14) && n < 10 { app.swipeUp(velocity: .slow); n += 1 }
+        while !(shown(g14) && el("shipline-duo-state").exists) && n < 10 { app.swipeUp(velocity: .slow); n += 1 }
         XCTAssertTrue(g14.exists, "Settings › Sync has no Shipping section")
         XCTAssertTrue(g14.label.contains("Testing"), "the G14 is testing c8ghjr: \(g14.label)")
         // the lanes really at work, over both machines and on each
@@ -206,12 +215,15 @@ class ExtrasTests: XCTestCase {
         n = 0
         while !shown(queued) && n < 6 { app.swipeUp(velocity: .slow); n += 1 }
         XCTAssertTrue(queued.exists, "Shipping has no urgent branch in Waiting")
+        // a card that failed says how many times and how long it has been trying (the queue's count in g14.json)
+        XCTAssertTrue(queued.label.contains("failed 2 times") && queued.label.contains("trying for 1 d 3 h"), "the urgent one's tries: \(queued.label)")
         // (the lanes are a List row of their own: not in the tree until scrolled to, so this waits for the Waiting card above)
         let duoCard = app.descendants(matching: .any).matching(identifier: "shipline-chip").matching(NSPredicate(format: "label CONTAINS 'GitHub on project pages' AND label CONTAINS 'on the Duo'")).firstMatch
         XCTAssertTrue(duoCard.exists, "the Duo's branch is a card in Testing")
         // Didn't ship is the third lane: past the screen's edge on an iPhone, but in the tree (the lanes aren't lazy)
         let failed = app.descendants(matching: .any).matching(identifier: "shipline-chip").matching(NSPredicate(format: "label CONTAINS 'back with its thread to fix'")).firstMatch
         XCTAssertTrue(failed.exists, "no failed branch in Didn’t ship")
+        XCTAssertTrue(failed.label.contains("failed once") && failed.label.contains("trying for 2 d 5 h"), "the failed one's tries: \(failed.label)")
         shot("g14-queue-\(mode)")
     }
 }

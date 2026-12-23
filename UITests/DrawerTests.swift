@@ -1,10 +1,10 @@
-// covers: Sources/Shell/DrawerPanel.swift, Sources/Shortcuts/ShortcutRegistry.swift, Sources/LiveActivity/**
+// covers: Sources/Shell/DrawerPanel.swift, Sources/Common/TaskRow.swift, Sources/Common/TaskDetailView.swift, Sources/Shortcuts/ShortcutRegistry.swift, Sources/LiveActivity/**
 import XCTest
 import UIKit
 
 /// The iPad's drawer (Dec 15 2026, the laptop's edge drawer): on sample data with a timer running on "Redox worksheet"
 /// (-NexusTestTime), the line on the left edge opens it on Now (the clock and Stop), Today ticks a task with Undo right there,
-/// Up next lists what's timed, and the close button puts it back to the line. iPad only; the "pad-drawer-…" screenshots are
+/// a tap on a task opens its panel in the drawer, Up next lists what's timed, and the close button puts it back to the line. iPad only; the "pad-drawer-…" screenshots are
 /// printed into its log.
 final class DrawerTests: XCTestCase {
     let app = XCUIApplication()
@@ -55,6 +55,17 @@ final class DrawerTests: XCTestCase {
         shot("pad-drawer-today")
         undo.tap()
         XCTAssertFalse(app.buttons.matching(identifier: "drawer-undo").firstMatch.waitForExistence(timeout: 2), "Undo stays after undoing")
+
+        // a tap on a task opens its full panel right in the drawer (Dec 19 2026), not a sheet over Nexus; Done brings the list back
+        let first = app.buttons.matching(identifier: "drawer-tick").firstMatch
+        first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: 80, dy: 0)).tap()
+        let ask = el("task-ask-claude")
+        XCTAssertTrue(ask.waitForExistence(timeout: 5), "the task's panel didn't open")
+        XCTAssertLessThan(ask.frame.minX, 470, "the panel isn't in the drawer (\(ask.frame))")
+        XCTAssertFalse(el("drawer-tabs").exists, "the list stays beside the panel")
+        shot("pad-drawer-task")
+        app.navigationBars.buttons["Done"].firstMatch.tap()
+        XCTAssertTrue(el("drawer-tabs").waitForExistence(timeout: 5), "Done doesn't bring the drawer's list back")
 
         // Up next
         app.segmentedControls.buttons["Up next"].tap()

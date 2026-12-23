@@ -19,4 +19,24 @@ final class TaskViewsTests: XCTestCase {
         XCTAssertEqual(plain.view, "cards")
         XCTAssertFalse(plain.short)
     }
+
+    /// By day (the laptop's group "when", Dec 20 2026) reads back; a grouping this app doesn't know reads as none.
+    func testByDayGroupingReadsBack() throws {
+        let v = TaskView(name: "This week", lens: .all, view: "list", group: "when", ws: [], tags: [], short: false)
+        XCTAssertEqual(TaskView(v.json)?.group, "when")
+        let odd = try XCTUnwrap(TaskView(.object([("name", .string("Odd")), ("group", .string("tag"))])))
+        XCTAssertEqual(odd.group, "none")
+    }
+
+    /// What a view hides (Dec 21 2026) goes out and reads back; a view hiding nothing sends no hide keys.
+    func testWhatAViewHidesReadsBack() throws {
+        let v = TaskView(name: "No college", lens: .all, view: "cards", group: "none", ws: [], tags: [], short: false, hideWs: ["columbia", "inbox"], hideTags: ["admin"])
+        let back = try XCTUnwrap(TaskView(v.json))
+        XCTAssertEqual(back.hideWs, ["columbia", "inbox"])
+        XCTAssertEqual(back.hideTags, ["admin"])
+        XCTAssertEqual(back, v)
+        let plain = TaskView(name: "Plain", lens: .all, view: "cards", group: "none", ws: [], tags: [], short: false)
+        XCTAssertNil(plain.json["hideWs"], "nothing hidden, no key")
+        XCTAssertEqual(TaskView(plain.json)?.hideTags, [])
+    }
 }

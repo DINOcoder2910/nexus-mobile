@@ -136,6 +136,16 @@ public struct TaskEditor {
         return try field(t, "sometime", value, in: s, message: words)
     }
 
+    /// its other places (`also: [northwestern, viral-doshi]`, one task several places): workstream ids, never its own home, each
+    /// once; empty takes the key off
+    public func setAlso(_ t: NexusTask, _ ids: [String], in s: Snapshot) throws -> Change {
+        var keep: [String] = []
+        for id in ids where id != t.workstream && s.workstreams[id] != nil && !keep.contains(id) { keep.append(id) }
+        let added = keep.first { !t.also.contains($0) }.flatMap { s.workstreams[$0]?.name }
+        let words = added.map { "Shown in \($0) too: \(t.text)" } ?? "Places changed: \(t.text)"
+        return try field(t, "also", keep.isEmpty ? nil : "[\(keep.joined(separator: ", "))]", in: s, message: words)
+    }
+
     public func setTitle(_ t: NexusTask, _ title: String, in s: Snapshot) throws -> Change {
         let clean = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { throw Failure.wouldBreak("a task needs a title") }

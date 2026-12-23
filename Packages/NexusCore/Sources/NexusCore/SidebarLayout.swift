@@ -20,6 +20,11 @@ public struct SidebarLayout: Equatable {
     /// each subject's tools pinned at the top of its Study, by the laptop's tool keys (Shelf.tsx; Dec 9 2026). A subject with an
     /// empty list took them all off; one not here has the first tool of each group.
     public var study: [String: [String]] = [:]
+    /// the classes and projects in his order (dragged in the laptop's sidebar, Dec 21 2026): within a group the ones named come
+    /// first, as named, then the rest as they came (by name)
+    public var subjects: [String] = []
+    /// the sidebar's sections in his order (dragged by their headings on the laptop): group ids and `notebooks`
+    public var groups: [String] = []
 
     public init(order: [String] = [], hidden: [String] = [], quiet: [String]? = nil, pins: [Pin] = [], tabs: [String: [String]] = [:]) {
         self.order = order; self.hidden = hidden; self.quiet = quiet; self.pins = pins; self.tabs = tabs
@@ -40,10 +45,31 @@ public struct SidebarLayout: Equatable {
         return l
     }
 
-    /// `ids` in his order: the ones `order` names first (as it names them), then the rest as they came.
+    /// `ids` in his order: the ones `order` names, as it names them; one it doesn't name (a new place, as Claude on Dec 21 2026)
+    /// goes right after the place before it in `ids` that it does name (the laptop's Sidebar.tsx `orderedPlaces`), else at the end.
     public func ordered(_ ids: [String]) -> [String] {
         let named = order.filter { ids.contains($0) }
-        return named + ids.filter { !named.contains($0) }
+        var out = named
+        var tail: [String] = []
+        for (k, id) in ids.enumerated() where !named.contains(id) {
+            var at: Int?
+            var j = k - 1
+            while j >= 0 && at == nil {
+                if let i = out.firstIndex(of: ids[j]) { at = i + 1 }
+                j -= 1
+            }
+            if let at { out.insert(id, at: at) } else { tail.append(id) }
+        }
+        return out + tail
+    }
+
+    /// `rows` in the order `by` names (`subjects`, `groups`): the named ones first, as named, then the rest as they came
+    public static func inOrder<T>(_ rows: [T], by order: [String], id: (T) -> String) -> [T] {
+        guard !order.isEmpty else { return rows }
+        let at = Dictionary(order.enumerated().map { ($1, $0) }, uniquingKeysWith: { a, _ in a })
+        return rows.enumerated().sorted { a, b in
+            (at[id(a.element)] ?? order.count + a.offset, a.offset) < (at[id(b.element)] ?? order.count + b.offset, b.offset)
+        }.map(\.element)
     }
 
     // MARK: reading
@@ -74,6 +100,8 @@ public struct SidebarLayout: Equatable {
         var l = SidebarLayout()
         l.order = words(v["order"])
         l.hidden = words(v["hidden"])
+        l.subjects = words(v["subjects"])
+        l.groups = words(v["groups"])
         if v["quiet"] != nil || v["order"] != nil || v["hidden"] != nil { l.quiet = words(v["quiet"]) }
         l.pins = (v["pins"]?.array ?? []).compactMap { p in
             guard let to = p["to"]?.text1, !to.isEmpty else { return nil }

@@ -160,11 +160,13 @@ struct Sidebar: View {
         }
         .refreshable { store.reload(); notebookTree.dropAll() }
         // the study decks: read with the folder (their due count is the Study row's number)
-        .task(id: store.snapshot.loadedAt) { StudyLibrary.shared.refreshIfChanged(store) }
+        .task(id: store.snapshot.loadedAt) { await StudyLibrary.shared.refreshSoon(store) }
         // the Spanish workstreams (the Spanish row), read with the folder too
         .task(id: store.snapshot.loadedAt) { SpanishLibrary.shared.refreshIfChanged(store) }
         // the English workstreams (Study's English link), read with the folder too
         .task(id: store.snapshot.loadedAt) { EnglishLibrary.shared.refreshIfChanged(store) }
+        // the Claude row's count: what today's brief says needs you (Sources/Claude/ClaudeNow.swift)
+        .task(id: store.snapshot.loadedAt) { await ClaudeNow.shared.ensure(store) }
         // the sidebar's layout in nexus.yaml (the laptop's Edit sidebar and pins, the iPad's own over them), read with the folder
         .task(id: store.snapshot.loadedAt) { SidebarLayoutModel.shared.refresh(store) }
         .sheet(isPresented: Binding(get: { editing }, set: { SidebarLayoutModel.shared.editing = $0 })) {
@@ -240,8 +242,11 @@ struct Sidebar: View {
         }
 
         if s.isDataFolder {
-            ForEach(s.groups) { g in
-                let list = s.workstreams(in: g).filter { !$0.finished && layoutModel.layout.show("s:" + $0.id) != .hidden }
+            // the groups and each group's classes and projects in his order (dragged on the laptop, nexus.yaml sidebar: groups,
+            // subjects; Dec 21 2026)
+            ForEach(SidebarLayout.inOrder(s.groups, by: layoutModel.layout.groups) { $0.id }) { g in
+                let list = SidebarLayout.inOrder(s.workstreams(in: g), by: layoutModel.layout.subjects) { $0.id }
+                    .filter { !$0.finished && layoutModel.layout.show("s:" + $0.id) != .hidden }
                 if !list.isEmpty {
                     Section(isExpanded: open(g.id, closedAtFirst: (!pushes || subjectsTab) && list.allSatisfy { $0.kind == "school" })) {
                         ForEach(list) { w in subject(w) }
@@ -363,6 +368,11 @@ struct Sidebar: View {
         }
         if s.isDataFolder && StudyLibrary.shared.hasStudy {
             out.append(.init(id: "study", screen: .study, title: "Study", icon: "rectangle.on.rectangle.angled", count: StudyLibrary.shared.dueTotal))
+        }
+        if s.isDataFolder && !pushes {
+            // the Claude place (Dec 21 2026, was an icon at the foot): its count is what today's brief says needs you
+            let needs = ClaudeNow.shared.needsToday(store.today).count
+            out.append(.init(id: "claude", screen: .claude, title: "Claude", icon: "sparkles", count: needs > 0 ? needs : nil, ax: "sidebar-claude"))
         }
         if s.isDataFolder {
             out.append(.init(id: "recordings", screen: .recordings, title: "Recordings", icon: "waveform", count: RecordingsCount.review(store), ax: "sidebar-recordings"))
@@ -1011,7 +1021,6 @@ struct Sidebar: View {
     private var footer: some View {
         let s = store.snapshot
         var items: [SidebarIcon] = []
-        if s.isDataFolder { items.append(.init(screen: .claude, title: "Claude", icon: "sparkles", id: "sidebar-claude")) }
         if s.isDataFolder { items.append(.init(screen: .notices, title: "Notifications", icon: "bell", id: "sidebar-notices")) }
         items.append(.init(screen: .ideas, title: "Ideas", icon: "lightbulb"))
         items.append(.init(screen: .youtube, title: "YouTube", icon: "play.rectangle", id: "sidebar-youtube"))

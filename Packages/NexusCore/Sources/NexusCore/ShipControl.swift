@@ -92,6 +92,9 @@ public enum ShipControl {
         public var whereAt: String? = nil
         public var since: Date? = nil
         public var first = false
+        /// how many times it failed to ship and since when it has been trying (the queue's count, `tries` in g14.json; Dec 19)
+        public var fails = 0
+        public var trying: Date? = nil
     }
     public struct Line: Equatable {
         public var waiting: [Chip] = []
@@ -141,7 +144,20 @@ public enum ShipControl {
             out.testing.append(Chip(name: n, title: title.isEmpty ? nameWord(n) : title, whereAt: "G14", since: G14Status.date(running?["started"]?.string)))
             seen.insert(n)
         }
-        out.waiting.sort { a, b in a.first != b.first ? a.first : (a.since ?? .distantFuture) < (b.since ?? .distantFuture) }
+        // each card's tries (Dec 19, his "how many failures, how much time since they have been trying to ship and failing"): the
+        // queue's own count (nexus tools/ship-queue.mjs triesFor), and the time since its name first came into the queue
+        let tries = g14?["tries"]
+        func withTries(_ cs: [Chip]) -> [Chip] {
+            cs.map { chip in
+                guard let t = tries?[chip.name] else { return chip }
+                var c = chip
+                if let n = t["fails"]?.number, n >= 1 { c.fails = Int(n) }
+                c.trying = G14Status.date(t["since"]?.string)
+                return c
+            }
+        }
+        out.waiting = withTries(out.waiting); out.testing = withTries(out.testing); out.failed = withTries(out.failed)
+        out.waiting.sort { a, b in a.first != b.first ? a.first : (a.trying ?? a.since ?? .distantFuture) < (b.trying ?? b.since ?? .distantFuture) }
         for h in (q?["last"]?.array ?? []).reversed() {
             guard h["ok"]?.bool == true, let at = G14Status.date(h["at"]?.string), now.timeIntervalSince(at) < 86400 else { continue }
             for n in (h["name"]?.string ?? "").split(separator: "+").map(String.init) where !n.isEmpty && !seen.contains(n) {
@@ -195,6 +211,21 @@ public enum ShipControl {
         let g: Live? = gBusy ? live(g14, now) : none
         let d: Live? = dBusy ? live(duo, now) : none
         return RunningNow(total: (g?.here ?? 0) + (d?.here ?? 0), g14: g?.here, duo: d?.here, shared: (g?.shared ?? 0) + (d?.shared ?? 0))
+    }
+
+    /// a long time in a few words, as the laptop's shipwords.ts span: "40 min", "5 h 10 min", "2 d 3 h"
+    public static func span(_ seconds: Double) -> String {
+        let m = max(0, Int((seconds / 60).rounded()))
+        if m < 60 { return "\(m) min" }
+        let h = m / 60
+        if h < 24 { return m % 60 > 0 ? "\(h) h \(m % 60) min" : "\(h) h" }
+        return h % 24 > 0 ? "\(h / 24) d \(h % 24) h" : "\(h / 24) d"
+    }
+
+    /// a card's tries in words once it has failed: ("failed 3 times", "trying for 2 d 3 h"), else nil
+    public static func triesWords(_ c: Chip, now: Date = Date()) -> (fails: String, trying: String)? {
+        guard c.fails > 0 else { return nil }
+        return (c.fails == 1 ? "failed once" : "failed \(c.fails) times", c.trying.map { "trying for \(span(now.timeIntervalSince($0)))" } ?? "")
     }
 
     /// the G14 in a line

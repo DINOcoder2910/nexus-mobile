@@ -108,6 +108,10 @@ final class ClaudeChatPhoneTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 10), "no Claude row in More")
         shot("phone-claude-more")
         row.tap()
+        // the tile opens the Claude place (Dec 21 2026) on Today: the conversation is its Chats tab
+        let chatsTab = app.buttons["claude-tab-chats"].firstMatch
+        XCTAssertTrue(chatsTab.waitForExistence(timeout: 10), "no Chats tab in the Claude place")
+        chatsTab.tap()
         XCTAssertTrue(el("claude-input").waitForExistence(timeout: 10))
         sleep(2)
         shot("phone-claude-screen")
