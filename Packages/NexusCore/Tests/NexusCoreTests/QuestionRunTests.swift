@@ -34,6 +34,16 @@ final class QuestionRunTests: XCTestCase {
         XCTAssertNil(try run(at: "1").written(x: 100, y: 500, places: [:]))
     }
 
+    func testRoomToWorkMovesWhatIsBelow() {
+        // under 2(a), which ends at 600: 2 and 2(a) grow, 2(b) and 3 move down, 1 stays
+        let p = QuestionRun.opened(places, line: 599, by: 360)
+        XCTAssertEqual(p[stop("1").id], [[0, 0, 800, 300]])
+        XCTAssertEqual(p[stop("2").id], [[0, 300, 800, 1260]])
+        XCTAssertEqual(p[stop("2a").id], [[0, 400, 800, 960]])
+        XCTAssertEqual(p[stop("2b").id], [[0, 960, 800, 1260]])
+        XCTAssertEqual(p[stop("3").id], [[0, 1260, 800, 1460], [0, 1560, 800, 1860]])
+    }
+
     func testTheQuestionLookedAt() throws {
         XCTAssertNil(try run(at: "1").seen(top: 100, bottom: 1000, places: places), "some of it still shows")
         XCTAssertEqual(try run(at: "1").seen(top: 950, bottom: 1850, places: places), 4)

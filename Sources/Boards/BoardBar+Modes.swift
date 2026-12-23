@@ -142,6 +142,7 @@ extension BoardBar {
         }
         // at a question the bar keeps to what solving needs; the rest is in ⋯
         let solving = b.run != nil && !readOnly
+        if solving, let room = roomButton(b) { trail.addArrangedSubview(room) }
         (solving ? b.questionBarButtons() : b.extraBarButtons()).forEach { trail.addArrangedSubview($0) }
         // tight (a pane beside): the board menu goes in "Draw ▾" with the name's menu, since the buttons fill the row
         if solving {

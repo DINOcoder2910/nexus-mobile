@@ -44,6 +44,15 @@ public struct QuestionRun: Equatable, Sendable {
         return stops.indices.compactMap { i in on(i).map { (i: i, size: $0) } }.min { ($0.size, $0.i) < ($1.size, $1.i) }?.i
     }
 
+    /// The questions' places once `by` more room is open just before `line` (Room to work): what ends past it grows, what starts at or
+    /// past it moves down.
+    public static func opened(_ places: [String: Rects], line: Double, by: Double) -> [String: Rects] {
+        places.mapValues { $0.map { r in
+            guard r.count >= 4, r[3] > line else { return r }
+            return [r[0], r[1] > line ? r[1] + by : r[1], r[2], r[3] + by]
+        } }
+    }
+
     /// The question looked at after scrolling: the one there now while any of it is in the upper two thirds of the view, else the first
     /// one down that has something there. Nil when the question stays as it is.
     public func seen(top: Double, bottom: Double, places: [String: Rects]) -> Int? {

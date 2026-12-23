@@ -99,11 +99,13 @@ extension BoardController {
     }
 
     /// The printout under `y` (only one that overlaps `band`, when one is given).
-    func pdfSpot(_ y: CGFloat, band: ClosedRange<CGFloat>? = nil) -> PdfSpot? {
+    /// `x`: only the one that has that place on it.
+    func pdfSpot(_ y: CGFloat, band: ClosedRange<CGFloat>? = nil, x: CGFloat? = nil) -> PdfSpot? {
         for (id, p) in pdfs.sorted(by: { $0.key < $1.key }) {
             let b = p.box
             guard y > b.minY, y < b.maxY else { continue }
             if let band, b.maxX < band.lowerBound || b.minX > band.upperBound { continue }
+            if let x, x < b.minX || x > b.maxX { continue }
             // a line on a part's top edge (the bottom of room opened in the page) is in the room, not on the page
             if let s = p.segments.first(where: { CGFloat($0.y) + 0.5 <= y && y < CGFloat($0.y + $0.h) }) {
                 return PdfSpot(id: id, printout: p, inside: s, above: nil)
@@ -154,13 +156,17 @@ extension BoardController {
 
     /// Adding room at `line` (board units): everything past it moves down (or right, `sideways`), only within `band` when given.
     /// Going down, a PDF page under the line opens up there (or, kept whole, the room goes above the page). Strokes in step first.
-    func addPlan(at line: CGFloat, sideways: Bool, band: ClosedRange<CGFloat>?) -> SpacePlan {
+    /// `exactAt`: Room to work's, in the printout at that x and at the line itself, never moved to the page's edge, so that the room is
+    /// still the question's.
+    func addPlan(at line: CGFloat, sideways: Bool, band: ClosedRange<CGFloat>?, exactAt: CGFloat? = nil) -> SpacePlan {
         var plan = SpacePlan(line: line, sideways: sideways, band: band, adding: true)
-        guard !sideways, let spot = pdfSpot(line, band: band), let i = content.items.firstIndex(where: { $0.id == spot.id }) else { return plan }
+        guard !sideways, let spot = pdfSpot(line, band: band, x: exactAt), let i = content.items.firstIndex(where: { $0.id == spot.id }) else { return plan }
         var place: (page: Int, at: Double)?
         if let s = spot.inside {
             let near: CGFloat = 12
-            if !BoardTools.shared.spaceOpensPage || line - CGFloat(s.y) < near {
+            if exactAt != nil {
+                place = (s.page + 1, s.top + Double(line - CGFloat(s.y)) / Double(spot.printout.pageHeight(s)))
+            } else if !BoardTools.shared.spaceOpensPage || line - CGFloat(s.y) < near {
                 place = (s.page + 1, s.top) // above this page (or this piece of it)
                 plan.line = CGFloat(s.y)
             } else if CGFloat(s.y + s.h) - line < near {

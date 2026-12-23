@@ -658,6 +658,15 @@ final class BankTests: XCTestCase {
         XCTAssertTrue(app.buttons["Done, tap to take it back"].firstMatch.waitForExistence(timeout: 5), "the tick doesn't show Done")
         shot("pad-bank-solve-done")
         app.buttons["Done, tap to take it back"].firstMatch.tap()
+        // Room to work: space under the question, and Undo takes it back
+        let room = el("board-q-room"), undo = app.buttons["Undo"].firstMatch
+        XCTAssertTrue(room.waitForExistence(timeout: 10), "solving, the bar has no Room to work")
+        room.tap()
+        sleep(2)
+        shot("pad-bank-solve-room")
+        XCTAssertTrue(undo.isEnabled, "Room to work can't be undone")
+        undo.tap()
+        sleep(1)
         // and back again, so the rest of this test is at the question it opened
         (forward ? prev : next).tap()
         let home = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == %@", was), object: name)

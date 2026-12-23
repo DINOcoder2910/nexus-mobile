@@ -26,7 +26,7 @@ extension BoardController {
     }
 
     /// Reads the places of the questions of the paper now worked on.
-    func readRun() {
+    func readRun(then: (() -> Void)? = nil) {
         guard let run else { return }
         let id = run.workstream, paper = run.now.paper, folder = root, laid = laid
         Task { [weak self] in
@@ -41,6 +41,7 @@ extension BoardController {
             }
             self.runPlaces = p
             self.refreshExtraButtons()
+            then?()
         }
     }
 
@@ -133,6 +134,41 @@ extension BoardController {
         refreshExtraButtons()
     }
 
+    /// How much room one press of Room to work opens (board units), as on the laptop.
+    static let workRoom: CGFloat = 360
+
+    /// The end of the question he is at, when it is on a paper's printout (a box drawn on a class board doesn't grow with room under it).
+    private var workEnd: (x: CGFloat, y: CGFloat)? {
+        guard let run, !readOnly, !replay, run.now.paper.lowercased().hasSuffix(".pdf"), let r = runPlaces.rects[run.now.id]?.last, r.count >= 4 else { return nil }
+        return (CGFloat((r[0] + r[2]) / 2), CGFloat(r[3]))
+    }
+    var hasWorkRoom: Bool { workEnd != nil }
+
+    /// Room to work: space under the question on its board, as Insert space makes it by hand; again gives as much more, Undo closes it.
+    func openWorkRoom(looked: Bool = false) {
+        guard !runGoing, workEnd != nil else { return }
+        if writing != nil { endWriting() }
+        cancelSpaceDrag()
+        guard runPlaces.laid == laid, let end = workEnd else {
+            // the printout moved since the questions' places were read (Undo, Insert space by hand): they are asked for first
+            guard !looked else { return }
+            saveNow()
+            readRun { [weak self] in self?.openWorkRoom(looked: true) }
+            return
+        }
+        syncStrokes()
+        let plan = addPlan(at: end.y - 1, sideways: false, band: nil, exactAt: end.x)
+        guard plan.pdf != nil, doSpace(plan, by: Self.workRoom) else { return }
+        runPlaces.rects = QuestionRun.opened(runPlaces.rects, line: Double(end.y - 1), by: Double(Self.workRoom))
+        runPlaces.laid = laid
+        // the whole of the room on the screen
+        let below = end.y + Self.workRoom - visibleBoard.maxY
+        if below > 0 {
+            canvas.setContentOffset(CGPoint(x: canvas.contentOffset.x, y: canvas.contentOffset.y + below * canvas.zoomScale), animated: !UIAccessibility.isReduceMotionEnabled)
+        }
+        refreshExtraButtons()
+    }
+
     /// Done, Hard or Review later for the question he is at; the same one again takes it back.
     func markRun(_ m: String) {
         guard let run, let store else { return }
@@ -157,6 +193,18 @@ extension BoardController {
 }
 
 extension BoardBar {
+    /// Room to work, with its words while the bar has the width for them.
+    func roomButton(_ b: BoardController) -> UIButton? {
+        guard b.hasWorkRoom else { return nil }
+        let act = { [weak b] in b?.openWorkRoom() ?? () }
+        let r = tight || folded ? icon(BoardTool.space.symbol, "Room to work", action: act) : textButton("Room to work", BoardTool.space.symbol, action: act)
+        r.accessibilityLabel = "Room to work"
+        r.toolTip = "Space under this question; press again for more, Undo closes it"
+        r.accessibilityIdentifier = "board-q-room"
+        r.setContentCompressionResistancePriority(.required, for: .horizontal)
+        return r
+    }
+
     /// ‹ Question 4(b), 3 of 12 › and the tick, in place of the board's name and its pages.
     func questionRow(_ b: BoardController) -> UIView? {
         guard let run = b.run else { return nil }
