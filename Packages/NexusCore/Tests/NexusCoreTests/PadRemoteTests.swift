@@ -34,23 +34,23 @@ final class PadRemoteTests: XCTestCase {
     }
 
     func testOnlyTheTailnet() throws {
-        XCTAssertTrue(PadRemote.tailnet("100.85.172.43"))
+        XCTAssertTrue(PadRemote.tailnet("100.101.102.43"))
         XCTAssertTrue(PadRemote.tailnet("100.64.0.1"))
         XCTAssertFalse(PadRemote.tailnet("100.128.0.1"))
         XCTAssertFalse(PadRemote.tailnet("192.168.1.20"))
-        XCTAssertFalse(PadRemote.tailnet("100.85.172"))
-        XCTAssertFalse(PadRemote.tailnet("100.85.172.300"))
+        XCTAssertFalse(PadRemote.tailnet("100.101.102"))
+        XCTAssertFalse(PadRemote.tailnet("100.101.102.300"))
         let key = String(repeating: "ab", count: 32)
-        let p = DevicePad.parse(["addrs": ["192.168.1.20", "100.85.172.43"], "port": 8747, "key": key])
-        XCTAssertEqual(p, DevicePad(addrs: ["100.85.172.43"], port: 8747, key: key))
+        let p = DevicePad.parse(["addrs": ["192.168.1.20", "100.101.102.43"], "port": 8747, "key": key])
+        XCTAssertEqual(p, DevicePad(addrs: ["100.101.102.43"], port: 8747, key: key))
         XCTAssertNil(DevicePad.parse(["addrs": ["192.168.1.20"], "port": 8747, "key": key]), "no tailnet address")
-        XCTAssertNil(DevicePad.parse(["addrs": ["100.85.172.43"], "port": 8747, "key": "short"]))
-        XCTAssertNil(DevicePad.parse(["addrs": ["100.85.172.43"], "port": 0, "key": key]))
+        XCTAssertNil(DevicePad.parse(["addrs": ["100.101.102.43"], "port": 8747, "key": "short"]))
+        XCTAssertNil(DevicePad.parse(["addrs": ["100.101.102.43"], "port": 0, "key": key]))
         // read from the laptop's device file
-        let file = "{\"version\":1,\"device\":\"Duo\",\"app\":\"nexus-desktop\",\"at\":\"2026-12-17T01:00:00.000Z\",\"pad\":{\"addrs\":[\"100.85.172.43\"],\"port\":8747,\"key\":\"\(key)\",\"at\":\"x\"}}"
+        let file = "{\"version\":1,\"device\":\"Duo\",\"app\":\"nexus-desktop\",\"at\":\"2026-12-17T01:00:00.000Z\",\"pad\":{\"addrs\":[\"100.101.102.43\"],\"port\":8747,\"key\":\"\(key)\",\"at\":\"x\"}}"
         let v = try XCTUnwrap(DeviceInfo.parse(Data(file.utf8)))
         XCTAssertEqual(v.pad?.port, 8747)
-        XCTAssertEqual(v.pad?.addrs, ["100.85.172.43"])
+        XCTAssertEqual(v.pad?.addrs, ["100.101.102.43"])
     }
 
     func testAQuickStrokeGoesFurtherAndSlowOnesStillMove() {

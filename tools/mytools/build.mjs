@@ -53,6 +53,9 @@ for (const need of ['.btn.primary', '.trow', '.seg', '--accent:', '--fs-title', 
 // (a viewer's :root names its cursor pictures; a tool has no use for them and no way to fetch them)
 css = css.replace(/url\((?!"?data:)[^)]*\)/g, 'none');
 
+// this repo is public: only his own look comes along, not the clients' (nexus design/editions)
+css = css.replace(/[^{}]*\[data-look(?:-scope)?="?(?!nexus|community)[^{}]*\{[^{}]*\}/g, '');
+
 css = touchCss(css);
 
 // 2. the page

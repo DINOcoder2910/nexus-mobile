@@ -1,0 +1,73 @@
+{
+ "note": "A message's deadline as the capture box reads it after \"by\" (desktop dates.ts deadlineHint, the core's hint.rs, NexusCore MailBox.deadlineHint). null: none.",
+ "cases": [
+  {
+   "text": "Please send it by Friday",
+   "expect": "friday"
+  },
+  {
+   "text": "Due 12 Dec, no extensions",
+   "expect": "12 dec"
+  },
+  {
+   "text": "submit before Monday",
+   "expect": "monday"
+  },
+  {
+   "text": "Deadline: tomorrow",
+   "expect": "tomorrow"
+  },
+  {
+   "text": "deadline is next tues",
+   "expect": "next tues"
+  },
+  {
+   "text": "finish this by tonight",
+   "expect": "today"
+  },
+  {
+   "text": "due by the 3rd",
+   "expect": null
+  },
+  {
+   "text": "Hand in by 12th of December please",
+   "expect": "12 december"
+  },
+  {
+   "text": "due on Dec 4th",
+   "expect": "dec 4"
+  },
+  {
+   "text": "until this Thursday",
+   "expect": "thursday"
+  },
+  {
+   "text": "no later than 5 jan",
+   "expect": "5 jan"
+  },
+  {
+   "text": "See you on Friday",
+   "expect": null
+  },
+  {
+   "text": "",
+   "expect": null
+  },
+  {
+   "text": "BY\n  WEDNESDAY  the form",
+   "expect": "wednesday"
+  },
+  {
+   "text": "due today!",
+   "expect": "today"
+  },
+  {
+   "text": "before 21st Jan",
+   "expect": "21 jan"
+  },
+  {
+   "text": "by sat",
+   "expect": "sat"
+  }
+ ]
+}
