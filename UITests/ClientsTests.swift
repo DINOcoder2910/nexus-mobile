@@ -3,7 +3,7 @@ import XCTest
 import UIKit
 
 /// Clients (Dec 23 2026, the laptop's Clients) with an invented client in the folder (-NexusTestClients): the list, a client's overview, a person's talk, several
-/// drafts (opened, edited, reverted, put away and put back), a new reply, a request opened in place and its chat, the updates. Nothing here can go to a client: the page
+/// drafts (opened, edited, reverted, put away and put back), a new reply, what two co-developers built (looked at, a change's code, who is starting), a request opened in place and its chat, the updates. Nothing here can go to a client: the page
 /// has no Send. Screenshots are "clients-…" (iPad) and "phone-clients-…" (iPhone), in light and dark.
 class ClientsTests: XCTestCase {
     let app = XCUIApplication()
@@ -171,7 +171,8 @@ class ClientsTests: XCTestCase {
         guard phone else { return }
         // Back is the overview again, then the list
         app.navigationBars.buttons.element(boundBy: 0).tap()
-        XCTAssertTrue(button("client-overview-updates").waitForExistence(timeout: 8), "Back didn't bring the overview")
+        XCTAssertTrue(button("client-overview-person-asha").waitForExistence(timeout: 8), "Back didn't bring the overview")
+        reach("client-overview-updates")
         press("client-overview-updates", "no Updates in the overview")
         XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "client-version").firstMatch.waitForExistence(timeout: 10), "the updates didn't open")
     }
@@ -180,9 +181,122 @@ class ClientsTests: XCTestCase {
         press("client-name-northgate", "the client's name isn't a button")
         XCTAssertTrue(button("client-overview-person-asha").waitForExistence(timeout: 10), "the overview didn't open")
         XCTAssertTrue(button("client-overview-person-ravi").exists, "Ravi isn't in the overview")
-        XCTAssertTrue(button("client-overview-requests").exists, "no Requests in the overview")
-        XCTAssertTrue(button("client-overview-updates").exists, "no Updates in the overview")
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'client-overview-person-sam' AND label CONTAINS 'Co-developer'")).firstMatch.exists, "the overview doesn't mark Sam")
         shot("11-overview")
+        reach("client-overview-requests")
+        reach("client-overview-builds")
+        reach("client-overview-updates")
+        if phone { app.swipeDown() }
+    }
+
+    /// A row further down the page: a list's rows out of sight aren't there yet.
+    private func reach(_ id: String) {
+        let b = button(id)
+        for _ in 0..<4 where !(b.exists && b.isHittable) && phone { app.swipeUp() }
+        XCTAssertTrue(b.waitForExistence(timeout: 5), "no \(id) on the page")
+    }
+
+    // MARK: what the co-developers built
+
+    func testBuilds() {
+        launch(dark: false)
+        openClients()
+        builds()
+    }
+
+    func testBuildsDark() {
+        launch(dark: true)
+        openClients()
+        builds()
+    }
+
+    private func labelled(_ id: String, _ part: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", id, part)).firstMatch
+    }
+
+    /// one page back: the bar's button on the iPhone, the page's own on the iPad
+    private func up() {
+        if phone { app.navigationBars.buttons.element(boundBy: 0).tap() } else { press("client-builds-back", "no way back on the page") }
+    }
+
+    /// The open feature scrolled until this is in sight.
+    private func bring(_ e: XCUIElement, _ why: String) {
+        XCTAssertTrue(e.waitForExistence(timeout: 8), why)
+        let page = app.scrollViews["client-feature"].firstMatch
+        // well above the foot, where a tap can miss
+        let foot = app.frame.height * 0.8
+        for _ in 0..<8 where !e.isHittable || e.frame.midY > foot { page.swipeUp(velocity: .slow) }
+        XCTAssertTrue(e.isHittable, why + " in sight")
+    }
+
+    private func builds() {
+        // Sam's two new builds count at his row and at Builds
+        XCTAssertTrue(labelled("client-person-sam", "Co-developer").waitForExistence(timeout: 8), "the list doesn't mark Sam")
+        XCTAssertTrue(labelled("client-person-sam", "2 new builds").exists, "Sam's new builds aren't counted")
+        XCTAssertFalse(labelled("client-person-asha", "Co-developer").exists, "Asha isn't one")
+        XCTAssertTrue(labelled("client-builds-northgate", "2 new").exists, "Builds has no count")
+        shot("builds-1-list")
+
+        press("client-builds-northgate", "no Builds row")
+        let starting = app.staticTexts["client-starting"].firstMatch
+        XCTAssertTrue(starting.waitForExistence(timeout: 12), "nothing says Sam is starting")
+        XCTAssertTrue(starting.label.contains("Sam is starting"), starting.label)
+        XCTAssertTrue(button("client-feature-my-tide-times").waitForExistence(timeout: 5), "Mina's new feature isn't listed")
+        shot("builds-2-features")
+        press("client-starting-ok", "no OK")
+        XCTAssertTrue(starting.waitForNonExistence(timeout: 8), "OK didn't take the notice away")
+
+        press("client-feature-habits", "Habits isn't listed")
+        XCTAssertTrue(button("client-build-person-sam").waitForExistence(timeout: 10), "Sam's build isn't there")
+        XCTAssertTrue(button("client-build-person-mina").exists, "Mina's build isn't beside it")
+        XCTAssertTrue(app.staticTexts["client-build-new"].firstMatch.waitForExistence(timeout: 5), "Sam's build doesn't say New")
+        shot("builds-3-feature")
+        press("client-build-rounds", "no rounds")
+        XCTAssertTrue(words("The first one is a bit rough.").waitForExistence(timeout: 5), "the first round's note doesn't show")
+        shot("builds-4-rounds")
+        press("client-build-rounds", "the rounds don't close")
+
+        let code = labelled("client-change-code", "The longest streak")
+        bring(code, "no code for the streak")
+        code.tap()
+        XCTAssertTrue(app.staticTexts["client-code-file"].firstMatch.waitForExistence(timeout: 10), "the code didn't open")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Added: ' AND label CONTAINS 'habit-best'")).firstMatch.exists, "the added line isn't there")
+        XCTAssertTrue(app.staticTexts["client-code-standins"].firstMatch.exists, "it doesn't say what the names are")
+        shot("builds-5-code")
+        up()
+
+        let said = app.staticTexts["client-change-said"].firstMatch
+        bring(said, "what he asked Mina")
+        for mark in ["In Nexus since", "Left ", "You asked for a change"] {
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "identifier == 'client-change-mark' AND label BEGINSWITH %@", mark)).firstMatch.exists, "no mark: \(mark)")
+        }
+        XCTAssertTrue(app.staticTexts["client-change-also"].firstMatch.exists, "it doesn't say who else changed the same lines")
+        shot("builds-6-answers")
+
+        // looked at: the counts are gone
+        if phone { up(); up() }
+        XCTAssertTrue(button("client-builds-northgate").waitForExistence(timeout: 8), "didn't go back to the list")
+        let none = expectation(for: NSPredicate { [app] _, _ in
+            app.buttons.matching(NSPredicate(format: "identifier IN {'client-builds-northgate', 'client-person-sam'} AND label CONTAINS ' new'")).count == 0
+        }, evaluatedWith: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [none], timeout: 12), .completed, "the new builds still count after he looked")
+
+        // from his chat: the line opens what he is starting
+        press("client-person-sam", "Sam isn't in the list")
+        XCTAssertTrue(app.staticTexts["client-codev-level"].firstMatch.waitForExistence(timeout: 12), "his page doesn't say what he builds with")
+        XCTAssertTrue(app.staticTexts["client-codev-level"].firstMatch.label.contains("Building kit"), "Sam has the kit")
+        XCTAssertTrue(button("client-person-builds").exists, "no Builds on his page")
+        let line = labelled("client-build-line", "is starting Mood log")
+        XCTAssertTrue(line.waitForExistence(timeout: 8), "the talk doesn't say what he starts")
+        shot("builds-7-sam")
+        line.tap()
+        XCTAssertTrue(app.staticTexts["Nothing sent yet."].firstMatch.waitForExistence(timeout: 12), "the line didn't open the build")
+        shot("builds-8-starting")
+        guard phone else { return }
+        up()
+        press("client-person-builds", "Back didn't bring his chat")
+        XCTAssertTrue(button("client-feature-habits").waitForExistence(timeout: 10), "his builds didn't open")
+        XCTAssertFalse(button("client-feature-my-tide-times").exists, "Mina's build is with his")
     }
 
     func testRequestsAndUpdates() {
