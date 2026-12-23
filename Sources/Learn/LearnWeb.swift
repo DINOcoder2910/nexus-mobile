@@ -45,10 +45,7 @@ struct LearnView: View {
             .navigationTitle(intro ? workstream.name : bench ? "Workbench" : "Learn")
             .navigationBarTitleDisplayMode(.inline)
             .overlay(alignment: .topLeading) { markers }
-            .inspector(isPresented: $beside) {
-                ClaudeChatView(conversation: "learn", onClose: { beside = false }, inColumn: true)
-                    .inspectorColumnWidth(min: 320, ideal: 400, max: 520)
-            }
+            .modifier(LearnClaudeColumn(shown: $beside))
             .fullScreenCover(item: $playing) { lesson in LessonPlayerView(lesson: lesson, root: store.folder) }
             .fullScreenCover(item: $site) { s in SitePage(url: s.url).ignoresSafeArea() }
             // a lesson may be done now: Study's line, a unit's ring and Go anywhere read the course again
@@ -102,6 +99,22 @@ struct LearnView: View {
             if isPresented { dismiss() } else if let selectScreen {
                 SubjectNav.shared.tabs[workstream.id] = .study
                 selectScreen(.subject(workstream.id))
+            }
+        }
+    }
+}
+
+/// Claude's column beside the lesson, on the iPad only: the iPhone opens it as a sheet of its own, and a closed column there still gave
+/// the page its title ("Claude" stood over every Learn page).
+private struct LearnClaudeColumn: ViewModifier {
+    @Binding var shown: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if Device.isPhone { content } else {
+            content.inspector(isPresented: $shown) {
+                ClaudeChatView(conversation: "learn", onClose: { shown = false }, inColumn: true)
+                    .inspectorColumnWidth(min: 320, ideal: 400, max: 520)
             }
         }
     }

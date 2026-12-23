@@ -112,6 +112,12 @@ struct MathsPrepHome: View {
 
     // MARK: the papers
 
+    @ViewBuilder
+    private func score(_ p: MathsPrepRow) -> some View {
+        if p.done { MathsBar(got: Double(p.got), of: Double(p.of), width: 54) }
+        Text(p.state).font(.nx(.callout, p.done ? .medium : .regular)).foregroundStyle(p.done ? Kit.ink : Kit.muted).lineLimit(1)
+    }
+
     private func paperRow(_ p: MathsPrepRow, today: String) -> some View {
         Button { openPaper = p.id } label: {
             HStack(spacing: 12) {
@@ -125,10 +131,11 @@ struct MathsPrepHome: View {
                     Text(([p.source] + p.paperNames.prefix(3)).joined(separator: " · ") + (p.paperNames.count > 3 ? " +\(p.paperNames.count - 3)" : ""))
                         .font(.nx(.caption)).foregroundStyle(Kit.faint).lineLimit(1)
                         .accessibilityIdentifier("test-source")
+                    // under the words on the iPhone: beside them both were cut ("Quick set,…", "10 of 12 · 8…")
+                    if Device.isPhone { HStack(spacing: 10) { score(p) }.padding(.top, 4) }
                 }
                 Spacer(minLength: 8)
-                if p.done { MathsBar(got: Double(p.got), of: Double(p.of), width: 54) }
-                Text(p.state).font(.nx(.callout, p.done ? .medium : .regular)).foregroundStyle(p.done ? Kit.ink : Kit.muted).lineLimit(1)
+                if !Device.isPhone { score(p) }
                 Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
             }
             .contentShape(Rectangle())
@@ -192,12 +199,15 @@ struct MathsPrepHome: View {
                     HStack(spacing: 10) {
                         Text("\(t.n)").font(.nx(.caption, .semibold)).foregroundStyle(.secondary).frame(width: 16)
                         Text(t.n >= 1 && t.n <= 5 ? MathsPrepLibrary.topicShort[t.n - 1] : t.name).font(.nx(.callout)).lineLimit(1)
-                            .frame(minWidth: 120, maxWidth: 190, alignment: .leading)
+                            .frame(minWidth: Device.isPhone ? 150 : 120, maxWidth: 190, alignment: .leading)
                         MathsBar(got: Double(t.got), of: Double(t.of))
                         Text(t.of > 0 ? "\(MathsPrepLibrary.pct(t.got, t.of))%" : "–").font(.nx(.callout, .semibold)).monospacedDigit()
                             .frame(width: 44, alignment: .trailing)
-                        Text(t.of > 0 ? "\(t.got)/\(t.of)" : "not tried").font(.nx(.caption)).foregroundStyle(Kit.faint).monospacedDigit()
-                            .frame(width: 58, alignment: .trailing)
+                        // (the iPhone has room for the topic's name or for this)
+                        if !Device.isPhone {
+                            Text(t.of > 0 ? "\(t.got)/\(t.of)" : "not tried").font(.nx(.caption)).foregroundStyle(Kit.faint).monospacedDigit()
+                                .frame(width: 58, alignment: .trailing)
+                        }
                     }
                     .accessibilityElement(children: .combine)
                     .accessibilityIdentifier("mp-res-\(t.n)")

@@ -136,9 +136,11 @@ struct TaskRow: View {
                     VStack(alignment: .leading, spacing: 4) {
                         words(size: compact ? 14 : 15.5, weight: .regular, lines: compact ? 2 : 3)
                         chipRow
+                        // (beside the words they left the iPhone's title half the row)
+                        if let acts, Device.isPhone { acts.padding(.top, 2) }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    if let acts { acts.padding(.top, 1) }
+                    if let acts, !Device.isPhone { acts.padding(.top, 1) }
                     hoverActs
                     if let after { after.padding(.top, 2) }
                 }

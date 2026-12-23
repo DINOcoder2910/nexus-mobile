@@ -52,6 +52,8 @@ private struct StopRing: View {
 
 /// The running timer as a pill (the iPhone, over every tab): its task (tap opens it), its clock, Stop.
 struct RunningTimerPill: View {
+    /// its clock without the task's name (beside the tab bar of an iPhone on its side)
+    var short = false
     @Environment(NexusStore.self) private var store
     private var tracker: TimeTracker { .shared }
 
@@ -61,11 +63,12 @@ struct RunningTimerPill: View {
                 TimerDot()
                 Button { if store.task(c.task) != nil { store.openTaskId = c.task } } label: {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(tracker.title(c, in: store.snapshot)).font(.nx(.subheadline, .semibold)).lineLimit(1)
+                        if !short { Text(tracker.title(c, in: store.snapshot)).font(.nx(.subheadline, .semibold)).lineLimit(1) }
                         TimerClock(entry: c).font(.nx(.caption)).foregroundStyle(.secondary)
                     }
                 }
                 .buttonStyle(.plain)
+                .accessibilityHint(short ? tracker.title(c, in: store.snapshot) : "")
                 Button { tracker.stop(store: store) } label: {
                     StopRing(entry: c, before: before(c), whole: whole(c))
                 }

@@ -643,6 +643,14 @@ struct PhysicsRunView: View {
     }
 
     @ViewBuilder
+    private func resultButtons(_ wrong: [Int]) -> some View {
+        if !wrong.isEmpty {
+            Button("Go through the wrong ones") { reviewAt = 0 }.buttonStyle(.kitPrimary).accessibilityIdentifier("physics-review-start")
+        }
+        Button("Back to Paper 1") { dismiss() }.buttonStyle(.kit)
+    }
+
+    @ViewBuilder
     private func mockResult(_ m: PhysicsPaper.Mock, _ r: PhysicsPaper.Result) -> some View {
         let wrong = wrongIndexes
         Text("\(r.right) of \(r.n) · \(PhysicsPaper.pct(r.right, r.n))%").font(.nx(.title, .bold)).accessibilityIdentifier("physics-score")
@@ -686,11 +694,10 @@ struct PhysicsRunView: View {
             VStack(alignment: .leading, spacing: 10) {
                 Text(wrong.isEmpty ? "None wrong" : "\(wrong.count) wrong").font(.nx(.headline))
                 Text(wrong.isEmpty ? "Every answer right." : "Each comes back to redo in two days (Mistakes on Paper 1).").foregroundStyle(Kit.muted)
-                HStack {
-                    if !wrong.isEmpty {
-                        Button("Go through the wrong ones") { reviewAt = 0 }.buttonStyle(.kitPrimary).accessibilityIdentifier("physics-review-start")
-                    }
-                    Button("Back to Paper 1") { dismiss() }.buttonStyle(.kit)
+                // (one under the other where the two don't fit side by side)
+                ViewThatFits(in: .horizontal) {
+                    HStack { resultButtons(wrong) }.fixedSize()
+                    VStack(alignment: .leading, spacing: 8) { resultButtons(wrong) }
                 }
             }
             .padding(16)

@@ -119,8 +119,13 @@ struct SubjectPage: View {
                 if w.parked { Chip(text: "Parked", icon: "pause.circle", strong: true) }
                 Text(summary(w)).font(.nx(.body)).foregroundStyle(Kit.muted)
             }
-            ScrollView(.horizontal, showsIndicators: false) {
-                KitSwitch(items: tabs(w), selection: tab)
+            // (six parts don't fit an iPhone's width: the one picked comes into sight, Grades stood cut in half)
+            ScrollViewReader { reader in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    KitSwitch(items: tabs(w), selection: tab)
+                }
+                .onAppear { reader.scrollTo(tab.wrappedValue) }
+                .onChange(of: tab.wrappedValue) { _, now in withAnimation(Kit.spring) { reader.scrollTo(now) } }
             }
             .padding(.bottom, 12)
         }

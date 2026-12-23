@@ -126,20 +126,28 @@ struct AtlasView: View {
                 }
                 Text(title).font(.nx(.body)).fontWeight(.medium)
                 Spacer(minLength: 6)
-                if let c = chip, !c.isEmpty { Text(c).font(.nx(.caption)).foregroundStyle(.secondary) }
-                if onRoadmap {
-                    Label("In Roadmap › Suggestions", systemImage: "checkmark").font(.nx(.caption)).foregroundStyle(Theme.accent).accessibilityIdentifier("atlas.suggested")
-                } else if AtlasDoc.inIdeas(title, model.items) {
-                    Label("In Ideas", systemImage: "checkmark").font(.nx(.caption)).foregroundStyle(Theme.accent).accessibilityIdentifier("atlas.inIdeas")
-                } else {
-                    Button { _ = model.add(idea) } label: { Label("Add to Ideas", systemImage: "lightbulb") }
-                        .softButton().controlSize(.small).font(.nx(.caption))
-                        .accessibilityIdentifier("atlas.add")
-                }
+                if !Device.isPhone { state(title, chip: chip, idea: idea, onRoadmap: onRoadmap) }
             }
             if !why.isEmpty { Text(why).font(.nx(.callout)).foregroundStyle(.secondary) }
+            // its own line on the iPhone: beside the title it left that a word a line
+            if Device.isPhone { HStack(spacing: 10) { state(title, chip: chip, idea: idea, onRoadmap: onRoadmap) } }
         }
         .padding(.vertical, 2)
+    }
+
+    /// where it stands (proposed, shipped), and Add to Ideas or where it already is
+    @ViewBuilder
+    private func state(_ title: String, chip: String?, idea: String, onRoadmap: Bool) -> some View {
+        if let c = chip, !c.isEmpty { Text(c).font(.nx(.caption)).foregroundStyle(.secondary) }
+        if onRoadmap {
+            Label("In Roadmap › Suggestions", systemImage: "checkmark").font(.nx(.caption)).foregroundStyle(Theme.accent).accessibilityIdentifier("atlas.suggested")
+        } else if AtlasDoc.inIdeas(title, model.items) {
+            Label("In Ideas", systemImage: "checkmark").font(.nx(.caption)).foregroundStyle(Theme.accent).accessibilityIdentifier("atlas.inIdeas")
+        } else {
+            Button { _ = model.add(idea) } label: { Label("Add to Ideas", systemImage: "lightbulb") }
+                .softButton().controlSize(.small).font(.nx(.caption))
+                .accessibilityIdentifier("atlas.add")
+        }
     }
 
     static var seeded = false
