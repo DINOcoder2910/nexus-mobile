@@ -40,16 +40,25 @@ jobs:
     env:
       NEXUS_CARGO_PROFILE: testcloud
       CARGO_TERM_QUIET: "true"
+      # the browser Nexus draws exports and films with: Ubuntu refuses its sandbox, so without this it closed at once and 15 cases
+      # waited out their time in every run (cause export-browser-sandbox, Dec 23 2026)
+      NEXUS_BROWSER_ROOT: "1"
       # slow mode (desktop/tests/run.mjs): only a run asked for by hand with --slow
       NEXUS_TEST_SLOW: ${{ needs.plan.outputs.slow }}
     steps:
-      - uses: actions/checkout@v4
-        with:
-          repository: DINOcoder2910/nexus
-          ref: ${{ needs.plan.outputs.ref }}
-          ssh-key: ${{ secrets.NEXUS_DEPLOY_KEY }}
-          persist-credentials: false
-          path: nexus
+      # (not actions/checkout: it writes the commit's title into this public log, and a title can name anything, Dec 23 2026)
+      - name: The version asked for
+        env:
+          DEPLOY_KEY: ${{ secrets.NEXUS_DEPLOY_KEY }}
+          REF: ${{ needs.plan.outputs.ref }}
+        run: |
+          k="$RUNNER_TEMP/deploy"; k="${k//\\//}"; umask 077; printf '%s\n' "$DEPLOY_KEY" > "$k"
+          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" > "$k.hosts"
+          export GIT_SSH_COMMAND="ssh -i '$k' -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile='$k.hosts'" ok=1
+          git init -q nexus > /dev/null 2>&1
+          for i in 1 2 3; do git -C nexus fetch -q --no-tags --depth=1 git@github.com:DINOcoder2910/nexus.git "$REF" > /dev/null 2>&1 && ok=0 && break; sleep 5; done
+          rm -f "$k" "$k.hosts"
+          [ $ok = 0 ] && git -C nexus checkout -q --detach FETCH_HEAD > /dev/null 2>&1 || { echo "FAIL the version could not be fetched"; exit 1; }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       # only public downloads and the public crates built from them are cached (pruned below), never anything built from nexus
@@ -62,8 +71,8 @@ jobs:
             ~/.npm
             ~/.cache/ms-playwright
             nexus/desktop/backend/target
-          key: laptop-cases-2-${{ hashFiles('nexus/desktop/backend/Cargo.lock', 'nexus/desktop/package-lock.json', 'nexus/package-lock.json') }}
-          restore-keys: laptop-cases-2-
+          key: laptop-cases-3-${{ hashFiles('nexus/desktop/backend/Cargo.lock', 'nexus/desktop/package-lock.json', 'nexus/package-lock.json') }}
+          restore-keys: laptop-cases-3-
       - name: Packages and browser
         working-directory: nexus
         run: |
@@ -76,14 +85,16 @@ jobs:
           wait $a && wait $b
       - name: Tests
         working-directory: nexus
+        # (NEXUS_BROWSER: the browser the tests use too, not whichever this machine has in /usr/bin)
         run: |
+          export NEXUS_BROWSER="$(ls -d ~/.cache/ms-playwright/chromium-*/chrome-linux*/chrome 2> /dev/null | tail -1)"
           node desktop/tests/shard.mjs --shard=${{ matrix.shard }}/${{ needs.plan.outputs.of }} "--areas=${{ needs.plan.outputs.areas }}" ${{ needs.plan.outputs.alone }} 2> /dev/null
       - name: Keep only the public crates
         if: matrix.shard == 1 && steps.cache.outputs.cache-hit != 'true'
         working-directory: nexus/desktop/backend/target
         run: |
-          rm -rf testcloud/incremental testcloud/examples
-          find testcloud -maxdepth 1 -type f -delete
+          find . -mindepth 1 -maxdepth 1 ! -name testcloud -exec rm -rf {} +
+          find testcloud -mindepth 1 -maxdepth 1 ! -name deps ! -name build ! -name .fingerprint -exec rm -rf {} +
           find testcloud -iname '*nexus*' -prune -exec rm -rf {} +
           test -z "$(find . -iname '*nexus*' -print -quit)"
           test -z "$(grep -rlaE 'nexus[-_](core|desktop|hub)' . | head -1)"
@@ -96,4 +107,4 @@ jobs:
             ~/.npm
             ~/.cache/ms-playwright
             nexus/desktop/backend/target
-          key: laptop-cases-2-${{ hashFiles('nexus/desktop/backend/Cargo.lock', 'nexus/desktop/package-lock.json', 'nexus/package-lock.json') }}
+          key: laptop-cases-3-${{ hashFiles('nexus/desktop/backend/Cargo.lock', 'nexus/desktop/package-lock.json', 'nexus/package-lock.json') }}
