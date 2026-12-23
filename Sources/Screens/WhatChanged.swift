@@ -144,7 +144,9 @@ struct WhatChangedBlock: View {
         switch to {
         case .task(let id): if let t = store.task(id) { store.open(t) }
         case .mail(let id): MailLinks.open(id: id)
-        case .place(let name): go(name == "whatsapp" ? .messages : Screen.named(name, store) ?? .today)
+        case .place(let name):
+            let screen: Screen? = name == "whatsapp" ? Screen.messages : Screen.named(name, store)
+            go(screen ?? .today)
         // Claude's changes, each with its Undo
         case .claude: go(.history)
         case .roadmap: go(.ideas)

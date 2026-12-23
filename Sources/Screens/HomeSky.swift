@@ -1,5 +1,6 @@
 import NexusCore
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The minute Home's sky stands at: the device's clock, or the one a UI test holds (`-NexusTestHomeNow 21:15`).
 enum HomeClock {
@@ -120,7 +121,6 @@ struct HomeSkyView: View {
 }
 
 /// What the sky shows, worked out once a minute and when the day changes.
-@MainActor
 struct SkyDay {
     let today: String
     let now: Int
