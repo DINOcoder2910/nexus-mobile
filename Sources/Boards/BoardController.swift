@@ -171,6 +171,8 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     var lassoTrace: [CGPoint] = []
     var lassoMoved = false
     var lassoPick: LassoPick? { didSet { placeLassoGrips() } }
+    /// a scroll is placing things, and the selection's box as last worked out (BoardController+Lasso.swift scrollBox)
+    var scrolling = false, keptBox: CGRect?
     // turning and sizing the lassoed ink (BoardController+Tidy.swift)
     let turnGrip = LassoGrip(.turn), sizeGrip = LassoGrip(.size)
     var gripDrag: GripDrag?
@@ -613,7 +615,12 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         readingFollowView()
     }
 
-    func scrollViewDidScroll(_ scrollView: UIScrollView) { syncWorld() }
+    func scrollViewDidScroll(_ scrollView: UIScrollView) {
+        // what is selected can't change while the board scrolls: its box is kept, not worked out from every stroke for each frame
+        scrolling = true
+        defer { scrolling = false }
+        syncWorld()
+    }
     func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) { if !decelerate { markschemeFollow(); runSeen() } }
     func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { markschemeFollow(); runSeen() }
     func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) { markschemeFollow() }
