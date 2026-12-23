@@ -200,3 +200,7 @@ export async function make(items, o) {
 
 /** a picture as the bytes a PDF can hold (PNG or JPEG, turned upright) */
 export async function pictureBytes(data) { const p = await picBytes(new Blob([bytes(data)])); return { data: b64(p.bytes), png: p.png, w: p.w, h: p.h }; }
+
+// ------------------------------------------------------------------------------------------------ reading and sheets (mind map, layers, booklet, translation)
+
+export * from './engine-reading.js';
