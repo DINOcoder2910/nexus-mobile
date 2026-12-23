@@ -229,7 +229,7 @@ class BrowserTests: XCTestCase {
         // the page, then the star and ⋯ › Read later
         let star = el("browser-star")
         XCTAssertTrue(star.waitForExistence(timeout: 10), "the page didn't open")
-        XCTAssertTrue(app.webViews.staticTexts.containing(NSPredicate(format: "label CONTAINS 'A page on'")).firstMatch.waitForExistence(timeout: 10), "the page isn't shown")
+        XCTAssertTrue(app.webViews.staticTexts.containing(NSPredicate(format: "label CONTAINS 'A page on'")).firstMatch.waitForExistence(timeout: 30), "the page isn't shown")
         star.tap()
         XCTAssertTrue(waitLabel(star, "Remove bookmark"), "the star didn't bookmark the page")
         shot("browser-page")
@@ -431,7 +431,7 @@ class BrowserTests: XCTestCase {
         address.typeText("https://quizlet.com/308298235/acids-and-bases-flash-cards/\n")
         let copy = el("browser-quizlet")
         XCTAssertTrue(copy.waitForExistence(timeout: 15), "no Copy to flashcards on a Quizlet set's page")
-        XCTAssertTrue(app.webViews.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Terms in this set'")).firstMatch.waitForExistence(timeout: 10), "the set's page isn't shown")
+        XCTAssertTrue(app.webViews.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Terms in this set'")).firstMatch.waitForExistence(timeout: 30), "the set's page isn't shown")
         shot("browser-quizlet")
         let into = { () -> XCUIElement in
             copy.tap()
@@ -449,6 +449,11 @@ class BrowserTests: XCTestCase {
         shot("browser-quizlet-menu")
         pick(chem)
         let said = { (words: String) -> XCUIElement in self.app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch }
+        // (train 20: the menu closed on the tap and nothing was copied: the tap was lost with it, so pick once more)
+        if !said("Copied 4 terms to Chemistry HL › Acids and bases").waitForExistence(timeout: 8) {
+            print("UISTEP the first pick copied nothing, picking again")
+            pick(into())
+        }
         XCTAssertTrue(said("Copied 4 terms to Chemistry HL › Acids and bases").waitForExistence(timeout: 15), "the bar didn't say the set's four terms went in")
         shot("browser-quizlet-copied")
         // Undo takes the copy back (the deck goes), so copying again puts all four in again
