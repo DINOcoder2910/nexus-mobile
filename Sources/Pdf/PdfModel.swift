@@ -238,6 +238,8 @@ final class PdfTab: Identifiable {
     /// Sign with a digital ID is open (for a field of the form, or a new box), and the box is being put on the page
     var signing: PdfSignAsk?
     var placing: PdfSignLook?
+    /// Send for others to sign: the boxes are being put on the pages (PdfRequestBoxes.swift)
+    var asking: PdfAskDraft?
 
     var name: String { (url.lastPathComponent as NSString).deletingPathExtension }
     /// the path inside the data folder, when it is there

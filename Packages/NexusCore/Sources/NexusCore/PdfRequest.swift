@@ -253,6 +253,7 @@ public struct PdfRequest: Identifiable, Equatable {
 
     public struct Failure: LocalizedError, Equatable {
         public let words: String
+        public init(words: String) { self.words = words }
         public var errorDescription: String? { words }
     }
 

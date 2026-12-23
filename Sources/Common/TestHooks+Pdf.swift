@@ -70,6 +70,7 @@ extension TestHooks {
             open = pdfScanFile
         }
         try? FileManager.default.removeItem(at: store.folder.appendingPathComponent("Drop/Kinetics worksheet copy.pdf"))
+        if pdfRequestCheck { pdfRequest(store) }
         store.didWrite(listChanged: true, touched: [pdfAppFile, pdfFormFile, pdfEditFile, pdfScanFile])
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(2))

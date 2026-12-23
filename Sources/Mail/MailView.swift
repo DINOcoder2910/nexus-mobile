@@ -1057,6 +1057,8 @@ private struct ExtraLabel: LabelStyle {
 /// Writing: To, Cc, Subject and the words; Send (the only way anything is sent), Save draft, or throw it away.
 struct MailComposer: View {
     @State var draft: MailBox.Draft
+    /// he pressed Send and it went (or waits its few seconds): Nexus PDF opens the next email then
+    var sent: (() -> Void)? = nil
     @State private var mail = MailService.shared
     @State private var busy = false
     @State private var error: String?
@@ -1304,6 +1306,7 @@ struct MailComposer: View {
                 withAnimation(Kit.snap) { mail.queued(MailPending(id: q, at: when, later: later, thread: thread)) }
                 await mail.refresh()
                 mail.changed()
+                sent?()
                 dismiss()
                 return
             }
@@ -1313,6 +1316,7 @@ struct MailComposer: View {
             }
             await mail.refresh()
             mail.changed()
+            sent?()
             store.toast = .init(message: "Sent")
             dismiss()
         } catch {

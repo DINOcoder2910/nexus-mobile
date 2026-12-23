@@ -27,6 +27,7 @@ struct PdfStart: View {
                     action("PDF from photos…", "photo.on.rectangle", id: "pdf-from-photos") { choosingPhotos = true }
                     action("Make a PDF…", "doc.badge.gearshape", id: "pdf-make") { NexusPdf.shared.making = true }
                 }
+                PdfRequestsHome()
                 if !recents.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Lately").font(.nx(.headline))
