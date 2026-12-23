@@ -16,6 +16,8 @@ struct PdfAllTools: View {
         case ocr, export, compress, clean, archive, protect, unlock, redact, scrub, digital, signatures, ask, translate, cards, aloud, reflow, compare, access
         // reading (PdfMindMapView.swift): opens over the PDF, so its row has no page of its own here
         case map
+        // many PDFs at once (PdfSteps.swift)
+        case steps
 
         var title: String {
             switch self {
@@ -38,6 +40,7 @@ struct PdfAllTools: View {
             case .compare: return "Compare"
             case .access: return "Accessibility check"
             case .map: return "Mind map"
+            case .steps: return "Same steps on many PDFs"
             }
         }
         var line: String {
@@ -61,6 +64,7 @@ struct PdfAllTools: View {
             case .compare: return "What changed from the saved file or another PDF"
             case .access: return "Tags, language, title, text, form names"
             case .map: return "Its points as branches, each with its page"
+            case .steps: return "A list of tools, set once, run on each; originals kept"
             }
         }
         var icon: String {
@@ -84,6 +88,7 @@ struct PdfAllTools: View {
             case .compare: return "arrow.left.arrow.right"
             case .access: return "accessibility"
             case .map: return "point.3.connected.trianglepath.dotted"
+            case .steps: return "list.bullet.rectangle"
             }
         }
     }
@@ -91,7 +96,7 @@ struct PdfAllTools: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Convert") { ForEach([Kind.ocr, .export, .compress, .clean, .archive], id: \.self, content: row) }
+                Section("Convert") { ForEach([Kind.ocr, .export, .compress, .clean, .archive, .steps], id: \.self, content: row) }
                 Section("Protect") { ForEach([Kind.protect, .unlock, .redact, .scrub, .digital, .signatures], id: \.self, content: row) }
                 Section("Claude and reading") { ForEach([Kind.ask, .map, .translate, .cards, .aloud, .reflow, .compare, .access], id: \.self, content: row) }
             }
@@ -155,6 +160,7 @@ struct PdfAllTools: View {
         case .compare: PdfTCompare(tab: tab)
         case .access: PdfTAccess(tab: tab)
         case .map: EmptyView()
+        case .steps: PdfStepsView(tab: tab, close: close)
         }
     }
 }
@@ -327,14 +333,7 @@ struct PdfTExportView: View {
             defer { busy = nil }
             let files: [(String, Data)] = await Task.detached {
                 guard let d = PDFDocument(data: data) else { return [] }
-                switch f {
-                case .word: return [(name + ".docx", PdfTExport.word(d))]
-                case .excel: return [(name + ".xlsx", PdfTExport.excel(d))]
-                case .text: return [(name + ".txt", PdfTExport.text(d))]
-                case .markdown: return [(name + ".md", PdfTExport.markdown(d))]
-                case .web: return [(name + ".html", PdfTExport.web(d, title: name))]
-                case .pictures: return PdfTExport.pictures(d)
-                }
+                return f.files(d, name: name)
             }.value
             guard !files.isEmpty else { result = "Nexus couldn't read this PDF."; return }
             result = PdfTOut.deliver(files, tab: tab, folder: f == .pictures ? name + " pages" : nil).words

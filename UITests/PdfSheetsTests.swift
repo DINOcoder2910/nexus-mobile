@@ -111,6 +111,36 @@ class PdfSheetsTests: XCTestCase {
         XCTAssertTrue(e.waitForExistence(timeout: 4), "no \(id)")
     }
 
+    /// two PDFs (the hook adds the worksheet to the open one) made one numbered bundle, beside them
+    func testSameStepsOnTwoPdfs() throws {
+        button("pdf-more").tap()
+        let item = app.buttons.matching(NSPredicate(format: "identifier == 'pdf-all-tools' OR label == 'All tools…'")).firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 8), "no All tools… in ⋯")
+        item.tap()
+        let row = button("pdf-all-steps")
+        sleep(1)
+        if !row.isHittable { app.swipeUp(velocity: .slow) }
+        row.tap()
+        let ready = app.buttons["pdf-steps-ready-One numbered bundle"].firstMatch
+        seek(ready, "the ready lists")
+        shot("pdf-sheets-steps-start")
+        ready.tap()
+        sleep(1)
+        shot("pdf-sheets-steps")
+        let go = app.buttons["pdf-steps-go"].firstMatch
+        seek(go, "Run")
+        XCTAssertEqual(go.label, "Run on 2 PDFs")
+        go.tap()
+        let sum = app.staticTexts["pdf-steps-sum"].firstMatch
+        XCTAssertTrue(sum.waitForExistence(timeout: 90), "the run didn't end")
+        XCTAssertTrue(sum.label.hasPrefix("3 done."), sum.label)
+        shot("pdf-sheets-steps-done")
+        button("pdf-steps-open-2").tap()
+        XCTAssertTrue(app.buttons["pdf-steps-open-2"].firstMatch.waitForNonExistence(timeout: 8), "All tools stayed open")
+        sleep(2)
+        shot("pdf-sheets-steps-made")
+    }
+
     func testBookletAndPoster() throws {
         let direct = app.buttons["pdf-print"].firstMatch
         if direct.waitForExistence(timeout: 3), direct.isHittable { direct.tap() } else {
