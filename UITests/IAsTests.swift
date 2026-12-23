@@ -56,6 +56,7 @@ class IAsTests: XCTestCase {
         physics.tap()
         XCTAssertTrue(part("To do 4").waitForExistence(timeout: 10), "the Physics IA doesn't have 4 to do")
         XCTAssertTrue(app.buttons["ia-comment-c1"].firstMatch.exists, "the first comment isn't in the list")
+        XCTAssertFalse(el("project-standing").exists || el("project-pulse").exists, "an IA's page has a side project's stage and pulse")
         sleep(1)
         shot("physics")
 

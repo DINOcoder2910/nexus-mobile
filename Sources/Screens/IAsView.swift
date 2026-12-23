@@ -12,7 +12,7 @@ struct IAsView: View {
     @State private var sheet: IASheetStart?
 
     var body: some View {
-        let all = IAFacts.all(store)
+        let all = IAFacts.soonest(store)
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 Text("IAs").font(.nx(size: size == .regular ? 40 : 32, .bold, display: true, relativeTo: .largeTitle)).foregroundStyle(Kit.ink)

@@ -35,17 +35,19 @@
               { "id": "c4", "who": "Ms Rivera", "mine": false, "at": "2026-10-08T10:00:00Z", "text": "Units?", "quote": "3.2", "part": "2 Data", "placed": true, "resolved": false, "replies": [] },
               { "id": "c5", "who": "Ms Rivera", "mine": false, "at": "2026-10-08T11:00:00Z", "text": "Check the list", "quote": "Variables", "part": "1 Research design", "placed": true, "resolved": true, "replies": [] },
               { "id": "c6", "who": "Sam", "mine": true, "at": "2026-12-04T09:00:00Z", "text": "Add a photo", "quote": "A phone", "part": "1 Research design", "placed": true, "resolved": false, "replies": [] },
-              { "id": "c7", "who": "Sam", "mine": true, "at": "2026-11-20T09:00:00Z", "text": "Round these", "quote": "0.0416", "part": "2 Data", "placed": true, "resolved": true, "replies": [] }
+              { "id": "c7", "who": "Sam", "mine": true, "at": "2026-11-20T09:00:00Z", "text": "Round these", "quote": "0.0416", "part": "2 Data", "placed": true, "resolved": true, "replies": [] },
+              { "id": "c8", "who": "Ms Rivera", "mine": false, "at": "2026-10-08T12:00:00Z", "text": "Write this first", "quote": "This gauge", "part": "", "tab": "Draft 1", "placed": true, "resolved": false, "replies": [] }
             ]
           }
         ]
       },
       "expect": {
-        "places": { "c1": "todo", "c2": "answered", "c3": "todo", "c4": "settled", "c5": "settled", "c6": "note", "c7": "note-settled", "f1": "todo", "f2": "settled" },
-        "counts": { "todo": 3, "answered": 1, "settled": 3, "notes": 1 },
+        "places": { "c1": "todo", "c2": "answered", "c3": "todo", "c4": "settled", "c5": "settled", "c6": "note", "c7": "note-settled", "c8": "todo", "f1": "todo", "f2": "settled" },
+        "counts": { "todo": 4, "answered": 1, "settled": 3, "notes": 1 },
         "groups": [
           { "part": "Before the first part", "ids": ["c1"] },
           { "part": "3 Conclusion", "ids": ["f1"] },
+          { "part": "In the tab Draft 1", "ids": ["c8"] },
           { "part": "Its words have changed since", "ids": ["c3"] }
         ]
       }

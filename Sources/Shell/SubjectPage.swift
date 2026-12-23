@@ -182,14 +182,14 @@ struct SubjectPage: View {
         }
     }
 
-    /// An IA's Overview: its feedback first (IAPage.swift), then what a project's page always had.
+    /// An IA's Overview: its feedback first (IAPage.swift), then what's next, its questions, notebooks and files.
     private func iaOverview(_ w: Workstream) -> some View {
         IAOverview(workstream: w, sheet: $iaSheet) {
             nextUp(w)
-            if size == .regular { project(w, .main) } else { project(w) }
+            ProjectPart(workstream: w, part: size == .regular ? .main : .all, plain: true)
         } side: {
             PageSources(name: w.name, go: go)
-            if size == .regular { project(w, .side) }
+            if size == .regular { ProjectPart(workstream: w, part: .side, plain: true) }
             notebooksCard(w)
             DecisionsCard(workstream: w, actions: wsActions)
             filesCard(w)

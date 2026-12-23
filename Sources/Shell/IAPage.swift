@@ -400,6 +400,13 @@ enum IAFacts {
         return out
     }
 
+    /// The same, soonest hand-in first and those with no date last (the laptop's IAs page).
+    @MainActor
+    static func soonest(_ store: NexusStore) -> [Workstream] {
+        let dated = all(store).enumerated().map { (at: $0.offset, due: due($0.element, store) ?? "9", w: $0.element) }
+        return dated.sorted { a, b in a.due == b.due ? a.at < b.at : a.due < b.due }.map(\.w)
+    }
+
     /// The soonest due date of its open tasks.
     @MainActor
     static func due(_ w: Workstream, _ store: NexusStore) -> String? {

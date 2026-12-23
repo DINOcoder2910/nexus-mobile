@@ -94,6 +94,8 @@ public struct IA: Equatable, Sendable {
         public var text: String
         public var quote: String
         public var part: String
+        /// The Doc's tab it is in when that isn't the draft's own (an older draft, notes); it then has no part.
+        public var tab: String
         public var placed: Bool
         public var resolved: Bool
         public var replies: [Reply]
@@ -177,7 +179,7 @@ public struct IA: Equatable, Sendable {
             let comments = (d["comments"]?.array ?? []).map { c in
                 let replies = (c["replies"]?.array ?? []).map { r in Reply(who: s(r, "who"), mine: r["mine"]?.bool ?? false, at: s(r, "at"), text: s(r, "text")) }
                 return Comment(id: s(c, "id"), who: s(c, "who"), mine: c["mine"]?.bool ?? false, at: s(c, "at"), text: s(c, "text"), quote: s(c, "quote"),
-                               part: s(c, "part"), placed: c["placed"]?.bool ?? false, resolved: c["resolved"]?.bool ?? false, replies: replies)
+                               part: s(c, "part"), tab: s(c, "tab"), placed: c["placed"]?.bool ?? false, resolved: c["resolved"]?.bool ?? false, replies: replies)
             }
             return Doc(id: s(d, "id"), name: s(d, "name"), modified: s(d, "modified"), words: n(d, "words"), parts: parts,
                        sources: (d["sources"]?.array ?? []).compactMap(\.text1), comments: comments)
@@ -272,6 +274,7 @@ public struct IA: Equatable, Sendable {
                 let group: String
                 if d.id != main?.id { group = "On " + label(d) }
                 else if !c.placed { group = Self.changed }
+                else if !c.tab.isEmpty { group = "In the tab " + c.tab }
                 else { group = c.part.isEmpty ? Self.beforeFirst : c.part }
                 out.append(Item(itemId: c.id, docId: d.id, place: Self.place(c, ticked: ticks[c.id] != nil), group: group, who: c.who, from: "", at: c.at,
                                 text: c.text, quote: c.quote, replies: c.replies, resolved: c.resolved, link: ""))
@@ -293,12 +296,13 @@ public struct IA: Equatable, Sendable {
 
     static func grouped(_ items: [Item], parts: [String]) -> [Group] {
         var order: [String] = [beforeFirst] + parts
-        var typed: [String] = [], other: [String] = []
+        var typed: [String] = [], other: [String] = [], tabs: [String] = []
         for i in items where !order.contains(i.group) && i.group != whole && i.group != changed {
             if i.docId != nil && i.group.hasPrefix("On ") { if !other.contains(i.group) { other.append(i.group) } }
+            else if i.docId != nil && i.group.hasPrefix("In the tab ") { if !tabs.contains(i.group) { tabs.append(i.group) } }
             else if !typed.contains(i.group) { typed.append(i.group) }
         }
-        order += typed + other + [whole, changed]
+        order += typed + other + tabs + [whole, changed]
         var seen: Set<String> = []
         var out: [Group] = []
         for g in order where seen.insert(g).inserted {
@@ -338,7 +342,7 @@ public struct IA: Equatable, Sendable {
     /// How a criterion stands from its own part of the draft: "4 to do", "3 answered", "nothing open"; nil when the draft has no such part.
     public func standing(_ c: Criterion) -> String? {
         guard (mainDoc?.parts ?? []).contains(where: { c.covers($0.name) }) else { return nil }
-        let own = items.filter { c.covers($0.group) }
+        let own = items.filter { c.covers($0.group) && !($0.docId != nil && $0.group.hasPrefix("In the tab ")) }
         let todo = own.filter { $0.place == .todo }.count, answered = own.filter { $0.place == .answered }.count
         return todo > 0 ? "\(todo) to do" : answered > 0 ? "\(answered) answered" : "nothing open"
     }
