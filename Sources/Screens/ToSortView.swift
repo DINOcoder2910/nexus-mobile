@@ -57,7 +57,7 @@ struct ToSortSections: View {
     }
 
     private func confirmRow(_ i: RadarCard.Item) -> some View {
-        let when = Days.relative(i.due, today: store.today) + (i.time.map { " · \($0)" } ?? "")
+        let when = i.due.isEmpty ? "No day" : Days.relative(i.due, today: store.today) + (i.time.map { " · \($0)" } ?? "")
         let places = ([i.label] + i.also).filter { !$0.isEmpty }.joined(separator: " + ")
         return VStack(alignment: .leading, spacing: 6) {
             VStack(alignment: .leading, spacing: 2) {

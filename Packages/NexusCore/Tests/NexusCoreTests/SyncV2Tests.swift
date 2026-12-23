@@ -147,4 +147,17 @@ final class SyncV2Tests: SyncTests {
         XCTAssertEqual(SyncChip.ago(now.addingTimeInterval(-7200), now), "2 h ago")
         XCTAssertEqual(SyncChip.ago(now.addingTimeInterval(-3 * 86400), now), "3 days ago")
     }
+
+    /// Dec 18 2026: a 435 MB Claude log archive that changed every few hours held every other change behind its download, so the
+    /// iPhone and iPad looked cut off from the laptop. Deletions come first, then files smallest first; the same size keeps the hub's order.
+    func testABigFileNeverHoldsBackTheSmallOnes() {
+        let page = [
+            HubChange(path: "claude/duet/archive/claude-duet-2026-12.jsonl", hash: "a", size: 435_000_000, seq: 1),
+            HubChange(path: "tasks.yaml", hash: "b", size: 4000, seq: 2),
+            HubChange(path: "old.md", hash: nil, deleted: true, seq: 3),
+            HubChange(path: "inbox.yaml", hash: "c", size: 900, seq: 4),
+            HubChange(path: "notes.md", hash: "d", size: 4000, seq: 5),
+        ]
+        XCTAssertEqual(SyncClient.smallestFirst(page).map(\.path), ["old.md", "inbox.yaml", "tasks.yaml", "notes.md", "claude/duet/archive/claude-duet-2026-12.jsonl"])
+    }
 }

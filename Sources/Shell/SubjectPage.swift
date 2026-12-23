@@ -178,10 +178,18 @@ struct SubjectPage: View {
         }
     }
 
-    /// A side project's stage, questions for you and log (the laptop's subject page shows them for a project).
+    /// A side project's stage, questions for you and log (the laptop's subject page shows them for a project), and the same for a
+    /// course with a goal or a stage (Dec 21: his Coursera courses moved from Projects to Courses, keeping their log; a school
+    /// course's dated notes alone don't count, as on the laptop's Screens.tsx courseLog).
     @ViewBuilder
     private func project(_ w: Workstream, _ part: ProjectPart.Part = .all) -> some View {
-        if w.kind == "project" { ProjectPart(workstream: w, part: part) }
+        if w.kind == "project" || keepsLog(w) { ProjectPart(workstream: w, part: part) }
+    }
+
+    private func keepsLog(_ w: Workstream) -> Bool {
+        guard w.kind == "class" else { return false }
+        let s = Projects.standing(DataFolder.text(store.folder, w.folder + "/workstream.yaml") ?? "")
+        return s.stage != nil || s.goal != nil
     }
 
     /// A person's card (where things stand: last contact, what they owe you, your Brain's notes) and their sessions (the laptop's
@@ -206,7 +214,7 @@ struct SubjectPage: View {
 
     /// The subject's next tasks: planned soonest, then due soonest, then the file's order.
     private func next(_ w: Workstream) -> [NexusTask] {
-        let open = store.planning.open.filter { $0.workstream == w.id && !(w.kind == "project" && Projects.isQuestion($0)) }
+        let open = store.planning.open.filter { $0.shows(in: w.id) && !(w.kind == "project" && Projects.isQuestion($0)) }
         func when(_ t: NexusTask) -> String { ([t.plannedDays.min(), t.due].compactMap { $0 }.min()) ?? "9999" }
         return Array(open.sorted { (when($0), $0.order) < (when($1), $1.order) }.prefix(3))
     }

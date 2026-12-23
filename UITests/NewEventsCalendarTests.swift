@@ -1,4 +1,4 @@
-// covers: Sources/Calendar/{CalendarSettings,EventSheets,CalendarStore}.swift, NC/CalendarPick.swift
+// covers: Sources/Calendar/{CalendarSettings,EventSheets,CalendarStore}.swift, NC/{CalendarPick,PlaceLink}.swift
 import XCTest
 
 /// Where an event made on the iPad (this class) or the iPhone (NewEventsCalendarPhoneTests) goes: Settings › Calendars › New events

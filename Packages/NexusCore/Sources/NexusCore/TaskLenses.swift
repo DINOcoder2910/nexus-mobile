@@ -12,7 +12,7 @@ public enum TaskLenses {
         let s = p.s, today = p.today
         let every = s.order.compactMap { s.tasks[$0] }
         func parkedWs(_ t: NexusTask) -> Bool { s.workstream(of: t).map { $0.status != "active" } ?? false }
-        func open(_ t: NexusTask) -> Bool { !t.done && !parkedWs(t) && !t.someday }
+        func open(_ t: NexusTask) -> Bool { !t.done && !parkedWs(t) && !t.someday && !t.isQuestion }
         func top(_ t: NexusTask) -> Bool { t.parent == nil }
         func hard(_ t: NexusTask) -> String? { t.due.flatMap { Days.isIso($0) ? $0 : nil } }
         func future(_ t: NexusTask) -> Bool { t.plannedDays.contains { Days.isIso($0) && $0 >= today } }

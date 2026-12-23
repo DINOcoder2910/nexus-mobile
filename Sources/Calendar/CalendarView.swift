@@ -299,7 +299,9 @@ struct CalendarView: View {
             CalThing(id: "e|\(e.id)|\(day)", kind: .event(e), title: e.shownTitle, start: 0, end: 0, allDay: true, color: e.color)
         }
         if cal.showTasks {
-            for t in p.due(on: day) {
+            // a task due on a day it is also planned at a time there shows once, as its block with a flag (Dec 20 2026, "no duplicates")
+            let blocks = Set(p.planned(on: day).filter { DayLayout.minutes($0.time(on: day)) != nil }.map(\.id))
+            for t in p.due(on: day) where !blocks.contains(t.id) {
                 out.append(CalThing(id: "d|\(t.id)|\(day)", kind: .deadline(t), title: (t.key ? "★ " : "") + t.text, start: 0, end: 0,
                                     allDay: true, color: day < store.today ? Theme.late : t.key ? Theme.key : Theme.soon))
             }

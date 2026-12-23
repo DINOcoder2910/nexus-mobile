@@ -71,6 +71,8 @@ struct TrackerView: View {
                     // every applying school's admissions mail (AdmissionsMail.swift)
                     AdmissionsMailCard()
                     RunwayStrip(model: model, go: go)
+                    // each school sent in full with the final essays it got (SubmittedEssays.swift)
+                    SubmittedEssays(model: model, go: go)
                     if size == .regular {
                         HStack(alignment: .top, spacing: 18) {
                             EssayBoard(model: model, go: go).frame(maxWidth: .infinity, alignment: .topLeading)
@@ -234,6 +236,10 @@ struct EssayBoard: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
                 SectionTitle(title: "Essays", count: model.essays.count)
+                if !model.sentRows.isEmpty {
+                    HStack(spacing: 4) { RoundedRectangle(cornerRadius: 2).fill(Theme.sent).frame(width: 10, height: 10); Text("sent") }
+                        .font(.nx(.caption)).foregroundStyle(.secondary).accessibilityIdentifier("apps-board-sent-key")
+                }
                 Spacer()
                 ForEach(Apps.systems.filter { sys in model.applying.contains { $0.system == sys.id } }, id: \.id) { sys in
                     Button { picking = sys } label: { Label("\(sys.short) questions", systemImage: "checklist") }.font(.nx(.subheadline))
@@ -275,6 +281,8 @@ struct EssayLine: View {
     @State private var docText = ""
 
     var body: some View {
+        // a prompt of a school sent in full: violet, and its final essays doc a tap away (the laptop's `.essay.sent`)
+        let sent = essay.general ? nil : model.sentDocs(essay.school)
         HStack(alignment: .top, spacing: 8) {
             Button { change(essay.done ? "Not written yet: \(essay.title)" : "Written: \(essay.title)") { $0.done.toggle() } } label: {
                 Image(systemName: essay.done ? "checkmark.circle.fill" : "circle").font(.system(size: 18))
@@ -286,7 +294,9 @@ struct EssayLine: View {
             Circle().fill(store.schoolColor(essay.general ? "common-app" : essay.school)).frame(width: 8, height: 8).padding(.top, 6)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(essay.general ? essay.generalName : model.school(essay.school)?.short ?? essay.school).font(.nx(.caption, .semibold)).foregroundStyle(.secondary)
+                    Text(essay.general ? essay.generalName : model.school(essay.school)?.short ?? essay.school).font(.nx(.caption, .semibold))
+                        .foregroundStyle(sent != nil ? Theme.sent : .secondary)
+                    if sent != nil { Chip(text: "sent", color: Theme.sent) }
                     if master { Chip(text: "master", color: Theme.accent, strong: true) }
                     if !cut.isEmpty { Chip(text: cut, color: .secondary) }
                     if !essay.limitText.isEmpty { Text(essay.limitText).font(.nx(.caption)).foregroundStyle(.secondary) }
@@ -294,6 +304,10 @@ struct EssayLine: View {
                 Text(essay.title).font(.nx(.subheadline)).lineLimit(3).foregroundStyle(essay.done ? .secondary : .primary)
             }
             Spacer(minLength: 0)
+            if let fin = sent?.first, let u = URL(string: fin.url) {
+                Button { openURL(u) } label: { Image(systemName: "doc.text.fill").foregroundStyle(Theme.sent) }.buttonStyle(.plain)
+                    .accessibilityLabel("Open the final essays you sent").accessibilityIdentifier("essay-final-open")
+            }
             if !essay.doc.isEmpty, let u = URL(string: essay.doc) {
                 Button { openURL(u) } label: { Image(systemName: "doc.text").foregroundStyle(Theme.accent) }.buttonStyle(.plain)
                     .accessibilityLabel("Open its Google Doc")
@@ -312,6 +326,11 @@ struct EssayLine: View {
             } label: { Image(systemName: "ellipsis").frame(width: 28, height: 24) }.accessibilityLabel("More")
             .disabled(store.snapshot.readOnlyReason != nil)
         }
+        .padding(.vertical, sent != nil ? 4 : 0).padding(.horizontal, sent != nil ? 6 : 0)
+        .background { if sent != nil { RoundedRectangle(cornerRadius: 8).fill(Theme.sent.opacity(0.12)) } }
+        .overlay(alignment: .leading) { if sent != nil { RoundedRectangle(cornerRadius: 1.5).fill(Theme.sent).frame(width: 3) } }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(sent != nil ? "essay-sent" : "essay-line")
         .alert("Google Doc link", isPresented: $linking) {
             TextField("https://docs.google.com/…", text: $docText).textInputAutocapitalization(.never).keyboardType(.URL)
             Button("Save") {

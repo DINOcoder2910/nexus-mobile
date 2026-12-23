@@ -71,7 +71,7 @@ struct TodayView: View {
         .navigationTitle("Today")
         .navigationBarTitleDisplayMode(.inline)
         .eventSheet($eventSheet, store: cal)
-        .task { StudyLibrary.shared.refreshIfChanged(store) }
+        .task { await StudyLibrary.shared.refreshSoon(store) }
         // read again whenever the folder or the bank's marks change (off the main thread: the backend can be busy)
         .task(id: "\(store.snapshot.loadedAt.timeIntervalSince1970)-\(BankLibrary.shared.version)") {
             if store.snapshot.isDataFolder, let p = await PracticeDue.load(folder: store.folder) { practice = p }

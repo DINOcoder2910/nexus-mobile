@@ -466,6 +466,24 @@ extension GoAnywherePadTests {
         if set.exists { XCTAssertTrue(app.descendants(matching: .any)["exam-add-paper"].firstMatch.exists, "no + Paper under a subject's exam") }
         shot("exams")
     }
+
+    /// settings + Tab (Dec 19 2026, as the laptop's Ctrl K and Alt+Space): Settings' sections by the find field's words, a typo
+    /// forgiven; a pick opens Settings with those words in its find field, showing only what has them
+    func testSettingsFromTheBox() {
+        into("settings")
+        XCTAssertTrue(app.buttons.matching(identifier: "go-fx-setting").count > 5, "every section with nothing typed")
+        field.typeText("widgets")
+        sleep(1)
+        let hit = app.buttons.matching(identifier: "go-fx-setting").firstMatch
+        XCTAssertTrue(hit.waitForExistence(timeout: 5) && hit.label.contains("Widgets"), "“widgets” doesn't find Widgets")
+        XCTAssertEqual(app.buttons.matching(identifier: "go-fx-setting").count, 1, "only the section that has it")
+        shot("fx-settings")
+        pick("go-fx-setting", "Widgets in Settings")
+        let widgets = app.staticTexts.containing(NSPredicate(format: "label CONTAINS[c] %@", "home screen widgets")).firstMatch
+        XCTAssertTrue(widgets.waitForExistence(timeout: 8), "Settings didn't open on Widgets")
+        XCTAssertFalse(app.buttons["settings-smarthome"].firstMatch.exists, "Settings still shows sections without “widgets”")
+        shot("fx-settings-opened")
+    }
 }
 
 final class GoAnywherePhoneTests: GoAnywherePadTests {
