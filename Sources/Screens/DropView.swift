@@ -618,8 +618,7 @@ struct DropRowView: View {
             }
             Spacer(minLength: 6)
             if isNew {
-                Text("New").font(.nx(.caption, .semibold)).padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(Theme.accent.opacity(0.15), in: Capsule()).foregroundStyle(Theme.accent)
+                Chip(text: "New", color: Theme.accent, strong: true)
                     .accessibilityIdentifier("drop-new")
             }
         }

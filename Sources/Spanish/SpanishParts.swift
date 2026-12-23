@@ -382,9 +382,7 @@ struct SpanishResultView: View {
                     Text("Uses").font(.nx(.caption)).foregroundStyle(.secondary)
                     SpanishFlow(spacing: 6, lineSpacing: 6) {
                         ForEach(Array(st.enumerated()), id: \.offset) { _, s in
-                            Text(s.name).font(.nx(.caption))
-                                .padding(.horizontal, 7).padding(.vertical, 3)
-                                .background(Color.secondary.opacity(0.12), in: Capsule())
+                            Chip(text: s.name, color: Kit.muted)
                         }
                     }
                 }

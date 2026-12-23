@@ -131,8 +131,7 @@ struct PrinterScreen: View {
             }
             if let n = now {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text(n.words).font(.nx(.caption, .semibold)).padding(.horizontal, 9).padding(.vertical, 2)
-                        .background(n.busy ? Kit.accentWash : Kit.hover, in: Capsule()).foregroundStyle(n.busy ? Theme.accent : Kit.muted)
+                    Chip(text: n.words, color: n.busy ? Theme.accent : Kit.muted, strong: true)
                     Text(n.job.isEmpty ? "Nothing printing" : n.job).font(.nx(.title3, .semibold)).accessibilityIdentifier("printer-job")
                     Text("as of \(String(n.at.suffix(5)))").font(.nx(.caption)).foregroundStyle(Kit.faint)
                 }

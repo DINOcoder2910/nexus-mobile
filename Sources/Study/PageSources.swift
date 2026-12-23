@@ -48,10 +48,7 @@ struct PageSources: View {
                 .font(.nx(.callout)).lineLimit(2)
             Spacer(minLength: 8)
             Button { next(p) } label: {
-                Text(Self.word(p.read)).font(.nx(.caption, .semibold))
-                    .foregroundStyle(p.read == "read" ? Theme.accent : Kit.muted)
-                    .padding(.horizontal, 10).padding(.vertical, 4)
-                    .background(Kit.rests, in: Capsule())
+                Chip(text: Self.word(p.read), color: p.read == "read" ? Theme.accent : Kit.muted, strong: true)
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("page-source-read")

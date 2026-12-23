@@ -128,9 +128,7 @@ struct InboxFrom: View {
         let days = age()
         HStack(spacing: 6) {
             if let v = Self.via(task) {
-                Text(v).font(.nx(.caption)).foregroundStyle(Theme.accent)
-                    .padding(.horizontal, 7).padding(.vertical, 2)
-                    .background(Kit.accentWash, in: Capsule())
+                Chip(text: v, color: Theme.accent)
                     .accessibilityIdentifier("inbox-via")
             }
             if let a = days, a > 7 {

@@ -511,9 +511,7 @@ struct ClaudeJobsList: View {
                             .accessibilityIdentifier("job-why-\(bg)")
                     }
                 } else {
-                    Text(j.model).font(.nx(.caption, .medium)).foregroundStyle(Kit.muted)
-                        .padding(.horizontal, 8).padding(.vertical, 3)
-                        .background(Kit.rests, in: Capsule())
+                    Chip(text: j.model, color: Kit.muted)
                 }
             }
         }
@@ -562,9 +560,7 @@ struct ClaudeJobsList: View {
                     .font(.nx(.caption)).foregroundStyle(x.ok == false ? .orange : Kit.faint)
             }
             Spacer(minLength: 8)
-            Text(x.model).font(.nx(.caption, .medium)).foregroundStyle(Kit.muted)
-                .padding(.horizontal, 8).padding(.vertical, 3)
-                .background(Kit.rests, in: Capsule())
+            Chip(text: x.model, color: Kit.muted)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("cloud-job")

@@ -972,8 +972,7 @@ private struct MailMessageCard: View {
                         HStack(spacing: 6) {
                             Text(m.mine ? "Me" : m.from).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink).lineLimit(1)
                             if m.draft {
-                                Text("Draft").font(.nx(.caption, .semibold)).foregroundStyle(Theme.soon)
-                                    .padding(.horizontal, 7).padding(.vertical, 2).background(Kit.warnWash, in: Capsule())
+                                Chip(text: "Draft", color: Theme.soon, strong: true)
                             }
                         }
                         Text(shown ? recipients(m) : m.text.replacingOccurrences(of: "\n", with: " "))

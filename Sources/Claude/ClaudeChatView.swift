@@ -390,7 +390,7 @@ struct ChangeCard: View {
             HStack(spacing: 8) {
                 Image(systemName: item.isNew ? "doc.badge.plus" : "pencil.line").foregroundStyle(Theme.claude)
                 Text(item.path ?? "").font(.caption.monospaced().weight(.semibold)).lineLimit(1).truncationMode(.head)
-                if item.isNew { Text("New file").font(.nx(.caption2, .semibold)).padding(.horizontal, 6).padding(.vertical, 2).background(Theme.claudeTint, in: Capsule()) }
+                if item.isNew { Chip(text: "New file", color: Theme.claude, strong: true) }
                 Spacer(minLength: 0)
                 if item.auto { Text("Placed").font(.nx(.caption2, .semibold)).foregroundStyle(Theme.planned) }
             }

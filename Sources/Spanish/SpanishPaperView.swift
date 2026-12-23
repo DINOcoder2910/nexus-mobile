@@ -418,9 +418,7 @@ struct SpanishPromptFacts: View {
             let unit = p.unit.isEmpty ? "" : (Spanish.units.first { $0.code == p.unit }?.title ?? p.unit)
             Text([unit, p.types.joined(separator: ", ")].filter { !$0.isEmpty }.joined(separator: " · ")).font(.nx(.caption)).foregroundStyle(.secondary)
             if p.by == "claude" {
-                Text("Claude's").font(.nx(.caption, .medium)).foregroundStyle(Theme.claude)
-                    .padding(.horizontal, 6).padding(.vertical, 1)
-                    .background(Theme.claude.opacity(0.12), in: Capsule())
+                Chip(text: "Claude's", color: Theme.claude)
                     .accessibilityIdentifier("spanish-claudes")
             }
             if written { Text("written before").font(.nx(.caption)).foregroundStyle(.tertiary) }

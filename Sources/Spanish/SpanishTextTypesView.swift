@@ -140,9 +140,7 @@ struct SpanishGuideView: View {
             HStack(spacing: 8) {
                 Text(g.english).foregroundStyle(.secondary)
                 if !g.register.isEmpty {
-                    Text(g.register).font(.nx(.caption, .medium)).foregroundStyle(Theme.accent)
-                        .padding(.horizontal, 8).padding(.vertical, 3)
-                        .background(Theme.accent.opacity(0.12), in: Capsule())
+                    Chip(text: g.register, color: Theme.accent)
                         .accessibilityIdentifier("spanish-guide-register")
                 }
             }
@@ -252,10 +250,7 @@ struct SpanishGuideItems: View {
             Text(it.es).font(.nx(.callout, .medium)).foregroundStyle(later ? Theme.soon : Color.primary)
             if !it.en.isEmpty { Text(it.en).font(.nx(.caption)).foregroundStyle(.secondary) }
             if !it.skill.isEmpty {
-                Text(later ? "\(Spanish.skillName(it.skill)): not taught yet" : Spanish.skillName(it.skill))
-                    .font(.nx(.caption2, .medium)).foregroundStyle(later ? Theme.soon : Color.secondary)
-                    .padding(.horizontal, 6).padding(.vertical, 2)
-                    .background((later ? Theme.soon : Color.secondary).opacity(0.12), in: Capsule())
+                Chip(text: later ? "\(Spanish.skillName(it.skill)): not taught yet" : Spanish.skillName(it.skill), color: later ? Theme.soon : .secondary)
             }
         }
         .multilineTextAlignment(.leading)
