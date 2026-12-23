@@ -173,7 +173,7 @@ extension LearnWebView {
     /// The page notes the last minute of a lesson as it goes off the screen: it is kept a moment longer, so that note arrives.
     static func dismantleUIView(_ web: WKWebView, coordinator: LearnBridge) {
         guard coordinator.onWrite != nil else { return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { withExtendedLifetime((web, coordinator)) {} }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { _ = (web, coordinator) }
     }
 }
 
