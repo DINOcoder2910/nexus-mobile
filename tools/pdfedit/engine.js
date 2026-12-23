@@ -11,6 +11,7 @@ import { htmlToPdf, PAPER } from 'desktop/pdf/edit/flow';
 import { excelToPdf, slidesToPdf, wordToPdf } from 'desktop/pdf/edit/office';
 import { picBytes } from 'desktop/pdf/edit/pics';
 import { Marked } from 'marked';
+export * from './engine-scans.js';
 import { degrees, PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFStream, rgb } from 'pdf-lib';
 
 const bytes = (b64) => { const s = atob(b64); const out = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i); return out; };
