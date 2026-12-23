@@ -75,6 +75,9 @@ class TasksLookTests: XCTestCase {
 
         // a card's subtasks open in place (the physics sheet's or Northwestern's)
         let bar = el("card-subcount")
+        // by day, the sheet stands under what is late and today's: scroll to it
+        var down = 0
+        while !(bar.waitForExistence(timeout: 2) && bar.isHittable) && down < 8 { app.swipeUp(velocity: .slow); down += 1 }
         if bar.waitForExistence(timeout: 5) {
             bar.tap()
             sleep(1)
@@ -96,7 +99,7 @@ class TasksLookTests: XCTestCase {
         // above this card: scroll until it is on screen
         let open = app.staticTexts["Columbia short answers"].firstMatch
         var swipes = 0
-        while !(open.waitForExistence(timeout: 2) && open.isHittable) && swipes < 6 { app.swipeUp(velocity: .slow); swipes += 1 }
+        while !(open.waitForExistence(timeout: 2) && open.isHittable) && swipes < 14 { app.swipeUp(velocity: .slow); swipes += 1 }
         XCTAssertTrue(open.exists, "no Columbia card")
         open.tap()
         XCTAssertTrue(el("panel-title").waitForExistence(timeout: 8), "the task panel didn't open")
