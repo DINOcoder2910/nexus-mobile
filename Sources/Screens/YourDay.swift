@@ -1150,10 +1150,17 @@ struct NeedsYouCard: View {
     var body: some View {
         let rows = Self.rows(home: DayLibrary.shared.home, side: DayLibrary.shared.side, replies: MailService.shared.needsReply.count)
         let confirming: Bool = !DayLibrary.shared.radar.isEmpty
-        let note: String? = Self.note(rows.count, confirming: confirming)
+        // it comes in whole, with What changed: nothing is pushed down a moment later
+        let ready: Bool = WhatChangedModel.shared.loaded
+        let note: String? = ready ? Self.note(rows.count, confirming: confirming) : nil
+        let changed = WhatChangedModel.shared.groups
         VStack(alignment: .leading, spacing: 8) {
             SectionHead(title: "Needs you", note: note)
-            if rows.isEmpty && !confirming {
+            // what moved since he last looked, then what needs him (WhatChanged.swift)
+            if !changed.isEmpty { WhatChangedBlock(groups: changed, go: go).padding(.bottom, 4) }
+            if !ready {
+                EmptyView()
+            } else if rows.isEmpty && !confirming {
                 Text("Nothing is waiting on you right now.").font(.nx(.subheadline)).foregroundStyle(.secondary)
                     .accessibilityIdentifier("needs-you-clear")
             } else if !rows.isEmpty {
@@ -1168,7 +1175,7 @@ struct NeedsYouCard: View {
                 .background(Kit.rests, in: RoundedRectangle(cornerRadius: 14))
             }
             // the dated things from Schoology, Mail, WhatsApp and recordings that aren't tasks yet (the laptop's Home "To confirm")
-            ToConfirmList(go: go)
+            if ready { ToConfirmList(go: go) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("needs-you")
