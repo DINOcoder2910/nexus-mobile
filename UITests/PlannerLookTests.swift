@@ -32,9 +32,9 @@ class PlannerLookTests: XCTestCase {
         app.launchArguments = (dark ? ["-NexusTestDark"] : []) + more
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 8) { sample.tap() }
+        if sample.offered(timeout: 8) { sample.tap() }
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
         if phone {
             let more = app.tabBars.buttons["Go"]
             XCTAssertTrue(more.waitForExistence(timeout: 15), "no Go tab")
@@ -81,6 +81,8 @@ class PlannerLookTests: XCTestCase {
         let find = app.buttons["Find time"].firstMatch
         XCTAssertTrue(find.waitForExistence(timeout: 5), "no Find time in Plan tools")
         find.tap()
+        // (a tap on a menu's row is lost now and then on the slow Mac simulator: the menu still stood open)
+        if !el("find-time-want").waitForExistence(timeout: 6), find.exists { find.tap() }
         XCTAssertTrue(el("find-time-want").waitForExistence(timeout: 10), "Find time didn't open")
         XCTAssertTrue(el("find-time-slot").exists || el("find-time-none").exists, "Find time shows neither stretches nor none")
         shot("planner-find-time")

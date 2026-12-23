@@ -18,14 +18,15 @@ class MailTests: XCTestCase {
     }
 
     /// `tab`: the Inbox tab Mail opens on (the older cases look at the whole Inbox: All; Mail's own default is Important)
-    func launch(_ extra: [String] = [], tab: String = "all") {
-        app.launchArguments = ["-NexusTestMail", "-nexus-mail-tab-2", tab] + extra
+    func launch(_ extra: [String] = [], tab: String? = "all") {
+        // (a setting given as an argument is what the app reads whatever it writes: nil for a test that changes the tab)
+        app.launchArguments = ["-NexusTestMail"] + (tab.map { ["-nexus-mail-tab-2", $0] } ?? []) + extra
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 5) { sample.tap() }
+        if sample.offered(timeout: 5) { sample.tap() }
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let ask = springboard.alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
     }
 
     func shot(_ base: String) {
@@ -186,12 +187,12 @@ class MailTests: XCTestCase {
     /// A list chip along the top (they scroll sideways): dragged into view, then tapped. The drag is by screen points across
     /// the chips that are on screen now, toward the wanted one by the chips' order (a chip mid-scroll can be "hittable" with an
     /// empty frame, so no element is swiped).
-    func tapView(_ id: String) {
+    func tapView(_ id: String, among: String = "mail-view-") {
         let chip = element(id)
         XCTAssertTrue(chip.waitForExistence(timeout: 10), "no \(id)")
         var drags = 0
         while !chip.isHittable && drags < 10 {
-            let chips: [XCUIElement] = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'mail-view-'")).allElementsBoundByIndex
+            let chips: [XCUIElement] = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", among)).allElementsBoundByIndex
             var ids: [String] = []
             var lo: CGFloat = .greatestFiniteMagnitude
             var hi: CGFloat = 0
@@ -208,11 +209,19 @@ class MailTests: XCTestCase {
             }
             guard seen >= 0, let want = ids.firstIndex(of: id) else { break }
             let origin: XCUICoordinate = app.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0))
-            let right: XCUICoordinate = origin.withOffset(CGVector(dx: hi - 10, dy: y))
-            let left: XCUICoordinate = origin.withOffset(CGVector(dx: lo + 10, dy: y))
+            // well in from the screen's edges: a drag from the iPhone's left edge goes back a page
+            let right: XCUICoordinate = origin.withOffset(CGVector(dx: min(hi - 10, app.frame.width - 50), dy: y))
+            let left: XCUICoordinate = origin.withOffset(CGVector(dx: max(lo + 10, 50), dy: y))
             if want > seen { right.press(forDuration: 0.05, thenDragTo: left) } else { left.press(forDuration: 0.05, thenDragTo: right) }
             usleep(400_000)
             drags += 1
+        }
+        // a chip half under the iPad's sidebar counts as hittable, and a tap at its middle misses: back into sight
+        let edge: CGFloat = phone ? 0 : app.collectionViews["Sidebar"].firstMatch.frame.maxX
+        if chip.frame.minX < edge {
+            let from = chip.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5)).withOffset(CGVector(dx: 30, dy: 0))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: edge - chip.frame.minX + 40, dy: 0)))
+            sleep(1)
         }
         chip.tap()
     }
@@ -435,16 +444,15 @@ class MailTests: XCTestCase {
     /// Home's one Needs reply: Duet's mail and a followed WhatsApp chat, each with its chip; the mail opens in Mail.
     func testHomeNeedsReply() {
         launch()
-        if phone {
-            let more = app.tabBars.buttons["Go"]
-            XCTAssertTrue(more.waitForExistence(timeout: 20), "no Go tab")
-            more.tap()
-        }
-        var home = app.buttons["Home"].firstMatch
-        if !home.waitForExistence(timeout: 15) { home = app.staticTexts["Home"].firstMatch }
-        XCTAssertTrue(home.exists, "no Home in the sidebar")
-        home.tap()
         let mailLine = element("home-reply-mail-t1")
+        if phone {
+            _ = app.goStraight(to: "home", until: mailLine)
+        } else {
+            var home = app.buttons["Home"].firstMatch
+            if !home.waitForExistence(timeout: 15) { home = app.staticTexts["Home"].firstMatch }
+            XCTAssertTrue(home.exists, "no Home in the sidebar")
+            home.tap()
+        }
         let chatLine = element("home-reply-whatsapp-mr-rao-physics")
         XCTAssertTrue(mailLine.waitForExistence(timeout: 20), "Home has no Needs reply mail")
         var swipes = 0
@@ -463,7 +471,7 @@ class MailTests: XCTestCase {
     /// Mail's rules (Dec 21 2026, nexus mailrules.rs): a row's menu makes "always move mail from …", the mail leaves the Inbox under
     /// the label at once, and Undo puts it back
     func testMailRule() {
-        launch()
+        launch(["-NexusTestSlowToast"])
         openMail()
         let row = element("mail-row-t2")
         XCTAssertTrue(row.waitForExistence(timeout: 20), "the newsletter isn't in the Inbox")
@@ -477,15 +485,14 @@ class MailTests: XCTestCase {
         sleep(1)
         shot("mail-rule-ask")
         app.alerts.buttons["Move them"].firstMatch.tap()
-        var waits = 0
-        while row.exists && waits < 20 { usleep(500_000); waits += 1 }
-        XCTAssertFalse(row.exists, "the newsletter is still in the Inbox")
-        XCTAssertTrue(element("mail-row-t3").exists, "the class mail left too")
+        // Undo is up only a few seconds: looked for and pressed before the slower looks at the list (train 19: gone by then)
         let undo = element("mail-rule-undo")
-        XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo")
+        XCTAssertTrue(undo.waitForExistence(timeout: 20), "no Undo")
+        XCTAssertFalse(row.exists, "the newsletter is still in the Inbox")
         shot("mail-rule-moved")
         undo.tap()
         XCTAssertTrue(row.waitForExistence(timeout: 15), "Undo didn't put it back")
+        XCTAssertTrue(element("mail-row-t3").exists, "the class mail left too")
     }
 
     func testFileAsSheet() throws {
@@ -531,7 +538,7 @@ class MailTests: XCTestCase {
     /// Dec 21 2026 (his "nothing is showing me important mails"): the Inbox opens on Important, the first tab; the GitHub CI notice and
     /// the newsletter sit in their own tabs, out of it
     func testMailImportantFirst() {
-        launch(tab: "important")
+        launch(tab: nil)
         openMail()
         let importantTab = element("mail-tab-important")
         XCTAssertTrue(importantTab.waitForExistence(timeout: 20), "no Important tab")
@@ -543,9 +550,7 @@ class MailTests: XCTestCase {
         sleep(1)
         shot("mail-6-important")
         let githubTab = element("mail-tab-github")
-        var swipes = 0
-        while !githubTab.isHittable && swipes < 4 { importantTab.swipeLeft(); swipes += 1 }
-        githubTab.tap()
+        tapView("mail-tab-github", among: "mail-tab-")
         // (a tap on a chip in the scrolling row is lost now and then on the slow Mac simulator: once more if the list didn't change)
         if !element("mail-row-t6").waitForExistence(timeout: 6) { githubTab.tap() }
         XCTAssertTrue(element("mail-row-t6").waitForExistence(timeout: 10), "GitHub doesn't list the CI notice")

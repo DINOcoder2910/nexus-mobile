@@ -172,7 +172,7 @@ struct FilesView: View {
             Button { store.writeOn(pdf: e.rel) } label: { Label("Write on it", systemImage: "pencil.and.scribble") }
                 .disabled(store.snapshot.readOnlyReason != nil)
         }
-        if !e.isFolder { ShareLink(item: e.url) { Label("Share…", systemImage: "square.and.arrow.up") } }
+        if !e.isFolder { Button { PdfShare.present(e.url) } label: { Label("Share…", systemImage: "square.and.arrow.up") } }
         if !e.isFolder && !DropFolder.isDropPath(e.rel) {
             Button { DropView.copyIn([e.url], scoped: false, store: store, sync: sync) } label: { Label("Send to your other devices", systemImage: "paperplane") }
                 .accessibilityIdentifier("files-send-drop")

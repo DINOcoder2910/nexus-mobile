@@ -13,6 +13,7 @@ struct NexusMobileApp: App {
     @Environment(\.scenePhase) private var phase
 
     init() {
+        TestSpeed.start()
         // the kit's type (Gabarito and Onest), before the first window draws
         KitFonts.register()
         // the day start chosen in Settings, before anything works out today
@@ -28,6 +29,7 @@ struct NexusMobileApp: App {
         // one kind of window, opened plain or on a board ("Open in a new window"); on the iPad there can be several
         WindowGroup(for: WindowStart.self) { $start in
             WindowRoot(start: start)
+                .stillInTests()
                 .environment(sync)
                 .environment(calendar)
                 .environment(reminders)
@@ -175,6 +177,7 @@ struct WindowRoot: View {
 
     var body: some View {
         RootView(start: start)
+            .overlay(alignment: .topLeading) { DataInSign() }
             .environment(store)
             // calls (Messages): the ring card and the call panels over every screen, touchable only where they are
             .overlay {
@@ -237,6 +240,8 @@ enum Screen: Hashable, Codable {
     case history
     /// Money › What to do now: every money stream, its next step, captures to weigh (Sources/Money; backend money.rs)
     case money
+    /// Live reports: a sheet of monthly figures as a dashboard and a report of every month.
+    case reports
     /// Research library: papers and sources for an IA, the EE or a paper, cited in APA, MLA or BibTeX (Sources/Study/LibraryView.swift;
     /// backend papers.rs, papers/library.json)
     case library
@@ -400,7 +405,14 @@ struct RootView: View {
         // and its English demo (an English workstream with quotes, feedback and a marked essay)
         .task(id: store.snapshot.loadedAt) { EnglishDemo.prepare(store) }
         // the school timetable (the data folder's timetable.json, every device's): its periods show with the calendars' events
-        .task(id: store.snapshot.loadedAt) { AppServices.calendar.timetable = Timetable.parse(DataFolder.text(store.folder, Timetable.file)) }
+        .task(id: store.snapshot.loadedAt) {
+            let t = Timetable.parse(DataFolder.text(store.folder, Timetable.file))
+            let subjects = store.snapshot.workstreams.values.filter { $0.folder.hasPrefix("classes/") }.map { (id: $0.id, name: $0.name) }
+            var colors: [String: Color] = [:]
+            for s in t?.slots ?? [] { if let id = WebLists.subjectOf(s.title, subjects) { colors[s.title] = store.color(workstream: id) } }
+            AppServices.calendar.periodColors = colors
+            AppServices.calendar.timetable = t
+        }
         .task {
             AppServices.start()
             if router.front == nil { router.front = windowId }
@@ -522,12 +534,15 @@ struct RootView: View {
         case "notices": screen = .notices
         case "history", "actions": screen = .history
         case "money": screen = .money
+        case "reports": screen = .reports
         case "browser": screen = .browser
         case "messages": screen = .messages
         // Go and its widget's tiles: nexus://go, capture, add, say, search, a place (NexusCore Launcher.link)
         case let host? where Launcher.link(host) != nil: launch(Launcher.link(host)!)
         // any screen by its View map name (Shell/ScreenNames.swift; the UI check's WidthTests opens every screen this way)
-        case "screen": if let s = Screen.named(url.lastPathComponent, store) { screen = s }
+        case "screen":
+            let of = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "class" }?.value
+            if let s = Screen.named(url.lastPathComponent, store, of: of) { screen = s }
         case "devices":
             Task { @MainActor in
                 if let words = await DeviceLinkService.shared.open(url) { store.toast = .init(message: words) }
@@ -808,6 +823,9 @@ struct RootView: View {
         NavigationStack(path: $detailPath) {
             detail
                 .claudeColumnButton(screen ?? .today, store: store, looking: lookingName)
+                // the page's name in the bar on every page: a large one, over the tabs' strip, showed on some pages and was an empty
+                // bar on the rest (Recordings, Habits, Files)
+                .navigationBarTitleDisplayMode(.inline)
                 .onAppear { DetailTop.shown = nil }
                 .navigationDestination(for: Screen.self) { s in
                     // a page's links go through PagePushes: RootView's state written from this closure later was dropped
@@ -972,6 +990,7 @@ struct RootView: View {
         case .notices: return "Notifications (focus modes: focus/)"
         case .history: return "History (what you, Claude and Nexus updates changed, with Undo: actions/, claude/duet/)"
         case .money: return "Money (what to do now, every money stream, Money ideas streams.yaml)"
+        case .reports: return "Reports (sheets of monthly figures as a dashboard and a report of every month: reports/)"
         case .library: return "Research library (papers and sources, papers/library.json)"
         case .learn(let id, let at): return (store.workstream(id).map { "\($0.name)'s Learn course" } ?? id) + (at.isEmpty ? "" : ", at \(at)")
         case .launcher: return "Go (the launch grid)"
@@ -1130,6 +1149,7 @@ struct RootView: View {
             case .notices: NoticesScreen()
             case .history: ActionsView()
             case .money: MoneyView()
+            case .reports: ReportsView()
             case .library: LibraryView()
             case .learn(let id, let at):
                 if let w = store.workstream(id) { LearnView(workstream: w, at: at) } else { EmptyNote(title: "No such course", icon: "graduationcap").frame(maxHeight: .infinity) }
@@ -1213,7 +1233,7 @@ struct RootView: View {
             // tasks to add, and the + would cover its last row's value (About › Day starts at); Messages has its own send button there
             // Go's own first screen has Capture and Photo as big buttons, so no + there either
             let goRoot = which == .go && path.wrappedValue.isEmpty
-            if which != .calendar && !goRoot && path.wrappedValue.last != .claude && path.wrappedValue.last != .settings && path.wrappedValue.last != .messages && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil && !KeyboardWatch.shared.up {
+            if which != .calendar && !goRoot && !KeyboardWatch.shared.ownFoot && path.wrappedValue.last != .claude && path.wrappedValue.last != .settings && path.wrappedValue.last != .messages && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil && !KeyboardWatch.shared.up {
                 // one button, not three (Dec 10 2026): a tap opens the one Capture box (Claude sorts it); a hold has Photo (the same box
                 // on the camera), Say it, and feedback on this screen (the feedback and camera buttons stood above it on every screen)
                 Button { addFrom(which, path.wrappedValue.last) } label: {
@@ -1246,7 +1266,7 @@ struct RootView: View {
             // (Go's own first screen shows the timer, with Stop, itself)
             let showsOwnTimer: Bool = which == .go && path.wrappedValue.isEmpty
             let timing = store.snapshot.isDataFolder && TimeTracker.shared.current != nil && !showsOwnTimer
-            if (recording || timing) && path.wrappedValue.last != .claude && !KeyboardWatch.shared.up {
+            if (recording || timing) && path.wrappedValue.last != .claude && !KeyboardWatch.shared.up && !KeyboardWatch.shared.ownFoot {
                 VStack(alignment: .leading, spacing: 8) {
                     if recording { RecordingPill() }
                     if timing { RunningTimerPill().transition(.move(edge: .bottom).combined(with: .opacity)) }
@@ -1310,7 +1330,7 @@ private struct PhoneFoot: ViewModifier {
 
     func body(content: Content) -> some View {
         content.safeAreaInset(edge: .bottom, spacing: 0) {
-            Color.clear.frame(height: bare || KeyboardWatch.shared.up ? 0 : 70).allowsHitTesting(false).accessibilityHidden(true)
+            Color.clear.frame(height: bare || KeyboardWatch.shared.up || KeyboardWatch.shared.ownFoot ? 0 : 70).allowsHitTesting(false).accessibilityHidden(true)
         }
     }
 }

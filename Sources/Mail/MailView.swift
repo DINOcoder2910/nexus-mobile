@@ -691,7 +691,9 @@ struct MailReader: View {
     }
 
     @ViewBuilder private func header(_ c: MailBox.Conversation) -> some View {
-        HStack(alignment: .top, spacing: 8) {
+        // the iPhone has the icons on a line of their own: beside them a subject broke into four short lines
+        let layout = sizeClass == .compact ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(alignment: .top, spacing: 8))
+        layout {
             Text(c.subject.isEmpty ? "(no subject)" : c.subject).font(.nx(.title2)).foregroundStyle(Kit.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("mail-subject")
@@ -730,6 +732,7 @@ struct MailReader: View {
                 }
                 .accessibilityIdentifier("mail-more")
             }
+            .padding(.leading, sizeClass == .compact ? -10 : 0)
         }
         HStack(spacing: 8) {
             HStack(spacing: 0) {
@@ -1042,6 +1045,17 @@ private struct MailMessageCard: View {
     }
 }
 
+/// The composer's small actions: a sign alone on the iPhone, where four with their words took three lines each.
+private struct ExtraLabel: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        if Device.isPhone {
+            Label(configuration).labelStyle(.iconOnly).font(.nx(.body)).frame(width: 34, height: 34).contentShape(Rectangle())
+        } else {
+            Label(configuration).labelStyle(.titleAndIcon)
+        }
+    }
+}
+
 /// Writing: To, Cc, Subject and the words; Send (the only way anything is sent), Save draft, or throw it away.
 struct MailComposer: View {
     @State var draft: MailBox.Draft
@@ -1103,7 +1117,7 @@ struct MailComposer: View {
                     // the one text part (RichTextField): the board's typing, / menu and tables; it goes as plain text and, with marks, HTML
                     RichTextField(text: $draft.body, placeholder: "Write your email", minHeight: 260, size: 17, id: "mail-body")
                         .padding(.top, 8)
-                    extras
+                    if !Device.isPhone { extras }
                     if let e = error {
                         Text(e).font(.nx(.subheadline)).foregroundStyle(Theme.late).padding(.top, 8).accessibilityIdentifier("mail-send-error")
                     }
@@ -1112,6 +1126,13 @@ struct MailComposer: View {
                 .padding(.top, 8)
             }
             .background(Kit.page)
+            // on the iPhone Attach, Photo, Templates and the reminder stand over the keyboard (under the words it covered them)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if Device.isPhone {
+                    extras.padding(.horizontal, 20).padding(.bottom, 10).background(Kit.page)
+                        .overlay(alignment: .top) { Rectangle().fill(Kit.line).frame(height: 1) }
+                }
+            }
             .onChange(of: draft.to) { _, line in Task { await look(line) } }
             .onChange(of: photo) { _, item in Task { await addPhoto(item) } }
             .task { if let v = try? await mail.call("mailTemplates", []) { templates = MailBox.templates(v) } }
@@ -1125,7 +1146,6 @@ struct MailComposer: View {
                         .accessibilityIdentifier("mail-cancel")
                 }
                 ToolbarItemGroup(placement: .primaryAction) {
-                    if !showCc && draft.cc.isEmpty { Button("Cc") { showCc = true } }
                     Button { choosingLater = true } label: { Label("Send later", systemImage: "clock") }
                         .disabled(busy).accessibilityIdentifier("mail-send-later")
                     Button("Save draft") { Task { await save() } }.disabled(busy).accessibilityIdentifier("mail-save")
@@ -1180,21 +1200,21 @@ struct MailComposer: View {
                 }
             }
             HStack(spacing: 14) {
-                Button { FilePicker.pick([.item]) { add($0) } } label: { Label("Attach", systemImage: "paperclip") }
+                Button { FilePicker.pick([.item]) { add($0) } } label: { Label("Attach", systemImage: "paperclip").labelStyle(ExtraLabel()) }
                     .accessibilityIdentifier("mail-attach")
-                PhotosPicker(selection: $photo, matching: .images) { Label("Photo", systemImage: "photo") }
+                PhotosPicker(selection: $photo, matching: .images) { Label("Photo", systemImage: "photo").labelStyle(ExtraLabel()) }
                     .accessibilityIdentifier("mail-attach-photo")
                 if !templates.isEmpty {
                     Menu {
                         ForEach(templates) { t in
                             Button(t.name) { use(t) }.accessibilityIdentifier("mail-tpl-\(t.name)")
                         }
-                    } label: { Label("Templates", systemImage: "rectangle.on.rectangle") }
+                    } label: { Label("Templates", systemImage: "rectangle.on.rectangle").labelStyle(ExtraLabel()) }
                     .accessibilityIdentifier("mail-templates")
                 }
                 Spacer()
                 if let r = draft.remind {
-                    Button { draft.remind = nil } label: { Label("If no reply, " + MailTimes.label(r, now: Date()), systemImage: "bell.fill") }
+                    Button { draft.remind = nil } label: { Label("If no reply, " + MailTimes.label(r, now: Date()), systemImage: "bell.fill").lineLimit(1) }
                         .accessibilityIdentifier("mail-remind-chip")
                 } else {
                     Menu {
@@ -1202,7 +1222,7 @@ struct MailComposer: View {
                             Button(c.label + " · " + MailTimes.label(c.ms, now: Date())) { draft.remind = c.ms }
                                 .accessibilityIdentifier("mail-remind-\(c.id)")
                         }
-                    } label: { Label("Remind me if no reply", systemImage: "bell") }
+                    } label: { Label("Remind me if no reply", systemImage: "bell").lineLimit(1) }
                     .accessibilityIdentifier("mail-remind")
                 }
             }
@@ -1260,6 +1280,10 @@ struct MailComposer: View {
             TextField("", text: text).font(.nx(.body)).textInputAutocapitalization(label == "Subject" ? .sentences : .never)
                 .keyboardType(label == "Subject" ? .default : .emailAddress).autocorrectionDisabled(label != "Subject")
                 .accessibilityIdentifier(id)
+            // on To's own line (in the bar it pushed Send off the end on the iPhone, into its ⋯)
+            if label == "To" && !showCc && draft.cc.isEmpty {
+                Button("Cc") { showCc = true }.font(.nx(.subheadline)).foregroundStyle(Theme.accent).buttonStyle(.plain)
+            }
         }
         .frame(minHeight: 46)
         .overlay(alignment: .bottom) { Rectangle().fill(Kit.line).frame(height: 1) }

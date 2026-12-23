@@ -39,7 +39,7 @@ class FourViewsTests: XCTestCase {
             return false
         }
         app = XCUIApplication()
-        app.launchArguments = (dark ? ["-NexusTestDark"] : []) + ["-NexusTestFourViews"]
+        app.launchArguments = (dark ? ["-NexusTestDark"] : []) + ["-NexusTestSchoolWeek", "-NexusTestFourViews"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.waitForExistence(timeout: 8) { sample.tap() }
@@ -109,7 +109,9 @@ class FourViewsTests: XCTestCase {
             XCTAssertLessThan(el("when-late").frame.minY, today.frame.minY, "Late comes before Today")
         }
         // planned today and due today: one chip says it, not "today" beside "due today"
-        let redox = row("task-row", "Redox worksheet")
+        // (alone in its group, a row and the list round it are one element, with the list's id)
+        let own = row("task-row", "Redox worksheet")
+        let redox = own.waitForExistence(timeout: 5) ? own : row("task-items", "Redox worksheet")
         XCTAssertTrue(redox.waitForExistence(timeout: 5), "no Redox worksheet row")
         XCTAssertTrue(has(redox, "tl-chip-due"), "the Redox worksheet's row has no due chip")
         XCTAssertFalse(has(redox, "tl-chip-plan"), "the Redox worksheet's row says its day twice")
@@ -160,7 +162,9 @@ class FourViewsTests: XCTestCase {
         go("Calendar")
         let menu = el("calendar-view")
         XCTAssertTrue(menu.waitForExistence(timeout: 15), "the Calendar didn't open")
-        app.tap() // lets the calendar-access monitor answer, if iOS asks
+        // lets the calendar-access monitor answer, if iOS asks. On the bar: a tap on the app itself landed on Monday's heading in the
+        // iPad's Week and opened Monday; and on the bar's empty part: at 0.35 the iPhone has Lanes, which opens the Planner
+        app.navigationBars.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: phone ? 0.93 : 0.35, dy: 0.5)).tap()
         sleep(1)
         menu.tap()
         sleep(1)

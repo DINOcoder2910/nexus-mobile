@@ -23,13 +23,19 @@ final class TaskNotesBoardTests: XCTestCase {
 
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
 
+    /// Slides the task panel up by its middle (a swipe on the title fails once the title itself is out of sight).
+    func slidePanel() {
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+        from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)))
+    }
+
     /// The task's text note is the one text part (RichTextField, the laptop's editor): markdown typing turns into marks, / opens the
     /// insert menu, and the words are kept when the panel closes.
     func testTheNoteTypesLikeABoard() {
         openLab()
         let note = app.webViews["panel-note"].firstMatch
         var swipes = 0
-        while !(note.waitForExistence(timeout: 2) && note.isHittable) && swipes < 8 { el("panel-title").swipeUp(velocity: .slow); swipes += 1 }
+        while !(note.waitForExistence(timeout: 2) && note.isHittable) && swipes < 8 { slidePanel(); swipes += 1 }
         XCTAssertTrue(note.exists && note.isHittable, "the task's note isn't the rich text box")
         note.tap()
         sleep(1)
@@ -50,7 +56,7 @@ final class TaskNotesBoardTests: XCTestCase {
         XCTAssertTrue(el("panel-title").waitForExistence(timeout: 8), "the task panel didn't open again")
         let again = app.webViews["panel-note"].firstMatch
         swipes = 0
-        while !(again.waitForExistence(timeout: 2) && again.isHittable) && swipes < 8 { el("panel-title").swipeUp(velocity: .slow); swipes += 1 }
+        while !(again.waitForExistence(timeout: 2) && again.isHittable) && swipes < 8 { slidePanel(); swipes += 1 }
         XCTAssertTrue(again.staticTexts.matching(NSPredicate(format: "label CONTAINS 'goggles'")).firstMatch.waitForExistence(timeout: 10), "the note wasn't kept")
     }
 
@@ -82,12 +88,12 @@ final class TaskNotesBoardTests: XCTestCase {
         app.launch()
         // a cold simulator can drop the first tap (docs/ci-lessons.md, Nov 22)
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 20) {
+        if sample.offered(timeout: 20) {
             sample.tap()
-            if sample.waitForExistence(timeout: 3) { sample.tap() }
+            if sample.offered(timeout: 3) { sample.tap() }
         }
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
         let row = app.staticTexts["Tasks"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 20), "the sidebar isn't up")
         row.tap()
@@ -104,14 +110,7 @@ final class TaskNotesBoardTests: XCTestCase {
 
         // the Notes: before a board, one button makes it
         let start = el("panel-notes-start")
-        swipes = 0
-        // swipe on the title while it is in sight, then on the window (the panel has more rows above Notes now: Also in, Open as)
-        while !(start.waitForExistence(timeout: 2) && start.isHittable) && swipes < 8 {
-            let t = el("panel-title")
-            if t.exists && t.isHittable { t.swipeUp(velocity: .slow) } else { app.swipeUp(velocity: .slow) }
-            swipes += 1
-        }
-        XCTAssertTrue(start.exists && start.isHittable, "the panel's Notes has no Make the notes a board")
+        XCTAssertTrue(slideTask(to: start, in: app), "the panel's Notes has no Make the notes a board")
         shot("task-notes-start-ipad")
         start.tap()
 

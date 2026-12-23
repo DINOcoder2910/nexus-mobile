@@ -30,13 +30,13 @@ final class GapsPadTests: XCTestCase {
         app.launch()
         // a cold simulator can drop the first tap (docs/ci-lessons.md, Nov 22)
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 20) {
+        if sample.offered(timeout: 20) {
             sample.tap()
-            if sample.waitForExistence(timeout: 3) { sample.tap() }
+            if sample.offered(timeout: 3) { sample.tap() }
         }
         if args.isEmpty { XCTAssertTrue(el("today-list").waitForExistence(timeout: 20), "Today isn't up") } else { sleep(3) }
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
     }
 
     /// Taps an element in a list, scrolling the list until it can be tapped.
@@ -70,7 +70,8 @@ final class GapsPadTests: XCTestCase {
         shot("gaps-home-inbox")
 
         // the Inbox: File in, Move to…, File 2 where they point (one Undo)
-        tap("sidebar-Inbox", "no Inbox in the sidebar")
+        tapSidebarRow("sidebar-Inbox", in: app)
+        sleep(2)
         XCTAssertTrue(el("inbox-file").waitForExistence(timeout: 10), "the Inbox has no File in <subject>")
         XCTAssertTrue(el("inbox-move").exists, "the Inbox has no Move to…")
         let all = el("inbox-file-all")

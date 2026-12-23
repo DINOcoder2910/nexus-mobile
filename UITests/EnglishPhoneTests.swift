@@ -41,7 +41,7 @@ final class EnglishPhoneTests: XCTestCase {
         app.launchArguments = ["-NexusEnglishDemo"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        if sample.offered(timeout: 10) { sample.tap() }
         // the iPhone's Study is under More
         let more = app.tabBars.buttons["Go"]
         XCTAssertTrue(more.waitForExistence(timeout: 15), "no Go tab")

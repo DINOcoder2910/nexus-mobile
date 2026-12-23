@@ -11,7 +11,7 @@ import { htmlToPdf, PAPER } from 'desktop/pdf/edit/flow';
 import { excelToPdf, slidesToPdf, wordToPdf } from 'desktop/pdf/edit/office';
 import { picBytes } from 'desktop/pdf/edit/pics';
 import { Marked } from 'marked';
-import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFStream } from 'pdf-lib';
+import { degrees, PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFStream, rgb } from 'pdf-lib';
 
 const bytes = (b64) => { const s = atob(b64); const out = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i); return out; };
 const b64 = (u) => { let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
@@ -112,7 +112,24 @@ const pic = (p) => (p ? { bytes: bytes(p.data), png: !!p.png } : undefined);
 const done = async (u) => ({ pdf: b64(await u) });
 
 export const pictures = async (pdf, page) => pagePictures(bytes(pdf), page);
-export async function words(pdf, e) { const r = await editWords(bytes(pdf), e); return { pdf: b64(r.bytes), covered: r.covered, lost: r.lost }; }
+export async function words(pdf, e) {
+  let input = bytes(pdf);
+  if (e.cover) {
+    // written over (the iPad asks when a change in place left the old words showing): the page's white over the old line,
+    // as editWords does when it can't find the words in the drawing, then the words as new ones
+    const doc = await PDFDocument.load(input);
+    const l = Math.hypot(e.dir[0], e.dir[1]) || 1, ux = e.dir[0] / l, uy = e.dir[1] / l;
+    const d = e.height * 0.25;
+    doc.getPage(e.page).drawRectangle({
+      x: e.at[0] - ux + uy * d, y: e.at[1] - uy - ux * d, width: e.width + 2, height: e.height * 1.3,
+      rotate: degrees((Math.atan2(uy, ux) * 180) / Math.PI), color: rgb(1, 1, 1),
+    });
+    input = await doc.save();
+    e = { ...e, fresh: true };
+  }
+  const r = await editWords(input, e);
+  return { pdf: b64(r.bytes), covered: r.covered || !!e.cover, lost: r.lost };
+}
 export const picture = (pdf, page, n, ch) =>
   done(editPicture(bytes(pdf), page, n, ch.kind === 'swap' ? { kind: 'swap', img: bytes(ch.data), png: !!ch.png } : ch));
 export const putPicture = (pdf, page, img, png, box) => done(addPicture(bytes(pdf), page, bytes(img), png, box));

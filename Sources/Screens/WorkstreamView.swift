@@ -5,6 +5,8 @@ import NexusCore
 struct WorkstreamView: View {
     @Environment(NexusStore.self) private var store
     let workstreamId: String?
+    /// the Tasks part of a subject's page: that page has the name, where it stands and the bar's + and ⋯ already
+    let inPage: Bool
 
     @State private var folded: Set<String> = []
     @State private var showSomeday = false
@@ -21,8 +23,9 @@ struct WorkstreamView: View {
         var id: String { path }
     }
 
-    init(workstreamId: String?) {
+    init(workstreamId: String?, inPage: Bool = false) {
         self.workstreamId = workstreamId
+        self.inPage = inPage
     }
 
     private var ws: Workstream? { store.workstream(workstreamId) }
@@ -36,7 +39,7 @@ struct WorkstreamView: View {
                         .listRowBackground(Color.clear)
                 }
             } else {
-                headerSection
+                if !inPage { headerSection }
                 if workstreamId == nil { ToSortSections() }
                 tasksSection
                 studySection
@@ -64,17 +67,19 @@ struct WorkstreamView: View {
         }
         .spanishAutoSetup(workstreamId)
         .toolbar {
-            ToolbarItem(placement: .primaryAction) {
-                Button(action: add) { Label("Add a task", systemImage: "plus") }
-                    .disabled(store.snapshot.readOnlyReason != nil)
-            }
-            // Claude, behind the ⋯ menu: about this workstream, and File my Inbox on the Inbox
-            ToolbarItem(placement: .secondaryAction) {
-                Button {
-                    let w = store.workstream(workstreamId)
-                    ClaudeChatSession.open(looking: w.map { "\($0.name) (\($0.folder))" } ?? "the Inbox (inbox.yaml)")
-                } label: {
-                    Label("Ask Claude about this", systemImage: "sparkles")
+            if !inPage {
+                ToolbarItem(placement: .primaryAction) {
+                    Button(action: add) { Label("Add a task", systemImage: "plus") }
+                        .disabled(store.snapshot.readOnlyReason != nil)
+                }
+                // Claude, behind the ⋯ menu: about this workstream, and File my Inbox on the Inbox
+                ToolbarItem(placement: .secondaryAction) {
+                    Button {
+                        let w = store.workstream(workstreamId)
+                        ClaudeChatSession.open(looking: w.map { "\($0.name) (\($0.folder))" } ?? "the Inbox (inbox.yaml)")
+                    } label: {
+                        Label("Ask Claude about this", systemImage: "sparkles")
+                    }
                 }
             }
             if workstreamId == nil {
@@ -136,12 +141,19 @@ struct WorkstreamView: View {
                 // a title had a third of the row and "File in Chemistry HL" was cut
                 let files = workstreamId == nil && r.level == 0
                 if files && Device.isPhone {
+                    // (with no subject to offer, Move to… stands beside the words: alone under them it left an empty line)
+                    let offers = InboxFiling.guess(r.task, store: store) != nil
                     VStack(alignment: .leading, spacing: 4) {
-                        TaskTreeRow(row: r, folded: $folded)
+                        HStack(alignment: .top, spacing: 6) {
+                            TaskTreeRow(row: r, folded: $folded)
+                            if !offers { InboxFileControls(task: r.task) }
+                        }
                         HStack(spacing: 6) {
                             InboxFrom(task: r.task)
-                            Spacer(minLength: 0)
-                            InboxFileControls(task: r.task)
+                            if offers {
+                                Spacer(minLength: 0)
+                                InboxFileControls(task: r.task)
+                            }
                         }
                         .padding(.leading, 36)
                     }
@@ -170,7 +182,7 @@ struct WorkstreamView: View {
             Button(action: add) { Label("Add a task", systemImage: "plus") }
                 .disabled(store.snapshot.readOnlyReason != nil)
         } header: {
-            SectionTitle(title: workstreamId == nil ? "Tasks to place" : "Tasks", count: tops.count)
+            SectionTitle(title: workstreamId == nil ? "Tasks to place" : "Tasks", count: inPage ? nil : tops.count)
         }
     }
 

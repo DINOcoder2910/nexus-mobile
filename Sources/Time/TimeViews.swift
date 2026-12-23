@@ -506,10 +506,11 @@ struct TimeView: View {
             if r.task.done { Image(systemName: "checkmark").font(.nx(.caption)).foregroundStyle(.secondary) }
             Text(r.task.title).lineLimit(1).foregroundStyle(r.task.done ? .secondary : .primary)
             Spacer(minLength: 8)
-            ProgressView(value: part).frame(width: 80).tint(over ? Theme.soon : Color.accentColor)
+            ProgressView(value: part).frame(width: Device.isPhone ? 48 : 80).tint(over ? Theme.soon : Color.accentColor)
             Text("\(r.spent > 0 ? TimeLog.spent(r.spent) : "–") / \(TimeLog.spent(r.estimate))")
                 .font(.nx(.caption)).monospacedDigit().foregroundStyle(over ? Theme.soon : .secondary)
-                .frame(minWidth: 84, alignment: .trailing)
+                .lineLimit(1).fixedSize()
+                .frame(minWidth: Device.isPhone ? 60 : 84, alignment: .trailing)
         }
         .accessibilityIdentifier("time-plan-row")
     }
@@ -703,6 +704,7 @@ struct TimeView: View {
             HStack(spacing: 10) {
                 Button { sheet = .change(e) } label: { SessionLine(entry: e, showDay: false) }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier("session-row")
                 // Resume: the same task or subject timed again from now (the laptop's Time screen has it too)
                 if canResume {
                     Button { tracker.resume(e, store: store) } label: {

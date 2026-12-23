@@ -3,12 +3,13 @@ import NexusCore
 
 /// A screen by its View map name (tools/viewmap: "screen/today" is "today"), for the link `nexus://screen/<name>`: the UI check's
 /// width test (UITests/WidthTests) opens every screen this way, and any link can name a screen the same way. Screens of one
-/// class or project take the first one there is ("subject" a class, "project" a side project). Unknown names open nothing.
+/// class or project take the first one there is ("subject" a class, "project" a side project), or the class the link names
+/// (`nexus://screen/bank?class=chemistry-hl`). Unknown names open nothing.
 extension Screen {
     @MainActor
-    static func named(_ name: String, _ store: NexusStore) -> Screen? {
+    static func named(_ name: String, _ store: NexusStore, of classId: String? = nil) -> Screen? {
         let streams = store.snapshot.workstreams.values.sorted { $0.id < $1.id }
-        let aClass = streams.first { $0.kind == "class" }?.id
+        let aClass = streams.first { $0.kind == "class" && (classId == nil || $0.id == classId) }?.id
         let aProject = streams.first { $0.kind == "project" }?.id
         switch name {
         case "today": return .today
@@ -37,6 +38,7 @@ extension Screen {
         case "habits": return .habits
         case "printer": return .printer
         case "workshop": return .workshop("")
+        case "reports": return .reports
         case "second": return .second
         case "subject": return aClass.map { .subject($0) }
         case "project": return aProject.map { .subject($0) }

@@ -58,7 +58,7 @@ final class ViewMapTests: XCTestCase {
         let pre = UIDevice.current.userInterfaceIdiom == .pad ? "" : "phone-"
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        if sample.offered(timeout: 10) { sample.tap() }
         openGuide()
 
         let link = el("guide-viewmap")
@@ -107,7 +107,7 @@ final class ViewMapTests: XCTestCase {
     func testPicture() {
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        if sample.offered(timeout: 10) { sample.tap() }
         openGuide()
         let link = el("guide-viewmap")
         XCTAssertTrue(link.waitForExistence(timeout: 10), "How Nexus works has the View map")

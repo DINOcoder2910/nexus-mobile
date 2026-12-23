@@ -68,6 +68,11 @@ final class CalendarStore {
         didSet { if timetable != oldValue { cache = [:]; bump() } }
     }
 
+    /// A period's colour when the timetable gives none: its subject's, so Physics is the same blue in the Calendar as everywhere else.
+    var periodColors: [String: Color] = [:] {
+        didSet { if periodColors != oldValue { cache = [:]; bump() } }
+    }
+
     @ObservationIgnored private var cache: [String: [CalEvent]] = [:]
     @ObservationIgnored private var observer: NSObjectProtocol?
 
@@ -191,7 +196,7 @@ final class CalendarStore {
         return list
     }
 
-    /// The timetable's periods on the days from…through, as read-only events in their class's colour (the Timetable's grey without one).
+    /// The timetable's periods on the days from…through, as read-only events in their class's colour (its subject's without one, else the Timetable's grey).
     private func periods(from first: String, through last: String) -> [CalEvent] {
         guard let t = timetable else { return [] }
         var out: [CalEvent] = []
@@ -200,7 +205,7 @@ final class CalendarStore {
             let start = Calendar.current.date(byAdding: .minute, value: a, to: day) ?? day
             let end = Calendar.current.date(byAdding: .minute, value: b, to: day) ?? start
             out.append(CalEvent(id: "timetable|\(p.day)|\(n)", event: nil, title: p.slot.title, start: start, end: end, allDay: false,
-                                color: Self.color(hex: p.slot.color ?? Timetable.color), calendarName: "Timetable", location: p.slot.place, block: false))
+                                color: p.slot.color.map { Self.color(hex: $0) } ?? periodColors[p.slot.title] ?? Self.color(hex: Timetable.color), calendarName: "Timetable", location: p.slot.place, block: false))
         }
         return out
     }

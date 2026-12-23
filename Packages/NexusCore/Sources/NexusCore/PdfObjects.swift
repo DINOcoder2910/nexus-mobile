@@ -478,3 +478,89 @@ public enum PdfFormPatch {
         return out
     }
 }
+
+/// Nexus marks' keys (/NM "nexus:<id>" and /NexusMark JSON) read straight from a PDF's bytes and written back after PDFKit saves:
+/// PDFKit on iOS doesn't keep an annotation's own keys through a save or an open (CI Dec 21: the laptop's comment came in as a plain
+/// note), so each mark is found again by its page and its /Rect.
+public enum PdfAnnots {
+    public struct Found: Equatable, Sendable {
+        public var page: Int
+        public var rect: [Double]
+        public var nm: String?
+        public var json: String?
+        public var num: Int
+        public var gen: Int
+    }
+    /// a mark to write: its page (from 0), its box as PDFKit writes /Rect, and its keys
+    public struct Mark: Equatable, Sendable {
+        public var page: Int, rect: [Double], nm: String, json: String
+        public init(page: Int, rect: [Double], nm: String, json: String) { self.page = page; self.rect = rect; self.nm = nm; self.json = json }
+    }
+
+    /// the pages' objects in order, through the page tree
+    static func pages(_ f: PdfRawFile) -> [(num: Int, gen: Int, dict: PdfDict)] {
+        guard let root = f.resolve(f.trailer["Root"])?.dict, let top = root["Pages"]?.ref else { return [] }
+        var out: [(Int, Int, PdfDict)] = []
+        var seen = Set<Int>()
+        func walk(_ num: Int, _ gen: Int, depth: Int) {
+            guard depth < 40, !seen.contains(num), let d = f.object(num)?.dict else { return }
+            seen.insert(num)
+            if let kids = f.resolve(d["Kids"])?.array, d["Type"]?.name != "Page" {
+                for k in kids { if let r = k.ref { walk(r.0, r.1, depth: depth + 1) } }
+            } else {
+                out.append((num, gen, d))
+            }
+        }
+        walk(top.0, top.1, depth: 0)
+        return out
+    }
+
+    static func rect(_ f: PdfRawFile, _ o: PdfObj?) -> [Double]? {
+        guard let a = f.resolve(o)?.array, a.count == 4 else { return nil }
+        let n = a.compactMap { f.resolve($0)?.number }
+        guard n.count == 4 else { return nil }
+        return [min(n[0], n[2]), min(n[1], n[3]), max(n[0], n[2]), max(n[1], n[3])]
+    }
+
+    /// every annotation on every page, with its /NM and /NexusMark when it has them
+    public static func read(_ data: [UInt8]) -> [Found] {
+        guard let f = PdfRawFile(data) else { return [] }
+        var out: [Found] = []
+        for (i, p) in pages(f).enumerated() {
+            for a in f.resolve(p.dict["Annots"])?.array ?? [] {
+                guard let r = a.ref, let d = f.object(r.0)?.dict, let box = rect(f, d["Rect"]) else { continue }
+                out.append(Found(page: i, rect: box, nm: f.resolve(d["NM"])?.text, json: f.resolve(d["NexusMark"])?.text, num: r.0, gen: r.1))
+            }
+        }
+        return out
+    }
+
+    /// the annotation of `list` that is `m` (same page, the same box to within a point), each used once
+    public static func match(_ page: Int, _ rect: [Double], in list: [Found], taken: Set<Int>) -> Found? {
+        func off(_ f: Found) -> Double {
+            var d = 0.0
+            for k in 0..<min(4, f.rect.count, rect.count) { d = max(d, abs(f.rect[k] - rect[k])) }
+            return d
+        }
+        let near = list.filter { $0.page == page && !taken.contains($0.num) && off($0) <= 1 }
+        return near.min { off($0) < off($1) }
+    }
+
+    /// The PDF with each mark's /NM and /NexusMark written onto its annotation (an incremental update); nil when they are all there.
+    public static func stamp(_ data: [UInt8], marks: [Mark]) -> [UInt8]? {
+        guard !marks.isEmpty, let f = PdfRawFile(data) else { return nil }
+        let found = read(data)
+        var taken = Set<Int>()
+        var changed: [Int: (gen: Int, obj: PdfObj)] = [:]
+        for m in marks {
+            guard let a = match(m.page, m.rect, in: found, taken: taken), var d = f.object(a.num)?.dict else { continue }
+            taken.insert(a.num)
+            if a.nm == m.nm && a.json == m.json { continue }
+            d["NM"] = .text(m.nm)
+            d["NexusMark"] = .text(m.json)
+            changed[a.num] = (a.gen, .dict(d))
+        }
+        guard !changed.isEmpty else { return nil }
+        return PdfFormPatch.update(f, changed, size: f.maxObject + 1)
+    }
+}

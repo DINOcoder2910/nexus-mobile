@@ -204,13 +204,18 @@ final class PdfMarkAnnotation: PDFAnnotation {
 
     /// The marks on a document's pages (the laptop's or this device's) taken off as annotations and put back as Nexus's own, to
     /// move, change and answer. A mark that can't be read, and an attached file (its file stays inside), stay as they are.
-    static func takeMarks(_ doc: PDFDocument) -> Int {
+    /// `found`: the file's annotations read from its bytes (PdfAnnots.read), whose /NM and /NexusMark PDFKit doesn't keep
+    static func takeMarks(_ doc: PDFDocument, found: [PdfAnnots.Found] = []) -> Int {
         var n = 0
+        var taken = Set<Int>()
         for i in 0..<doc.pageCount {
             guard let page = doc.page(at: i) else { continue }
             for a in page.annotations where !(a is PdfMarkAnnotation) {
-                guard let nm = a.value(forAnnotationKey: .name) as? String, nm.hasPrefix("nexus:") else { continue }
-                let raw = a.value(forAnnotationKey: PDFAnnotationKey(rawValue: PdfMark.marker)) as? String
+                let b = a.bounds
+                let hit = found.isEmpty ? nil : PdfAnnots.match(i, [b.minX, b.minY, b.maxX, b.maxY], in: found, taken: taken)
+                if let hit { taken.insert(hit.num) }
+                guard let nm = (a.value(forAnnotationKey: .name) as? String) ?? hit?.nm, nm.hasPrefix("nexus:") else { continue }
+                let raw = (a.value(forAnnotationKey: PDFAnnotationKey(rawValue: PdfMark.marker)) as? String) ?? hit?.json
                 guard let raw, var m = PdfMark.from(json: raw) else {
                     // the laptop writes each reply as an answer to its comment as well: the comment's JSON holds them
                     if a.type == "Text" || a.type == "Popup" { page.removeAnnotation(a) }
@@ -225,6 +230,19 @@ final class PdfMarkAnnotation: PDFAnnotation {
             }
         }
         return n
+    }
+
+    /// the document as PDFKit writes it with each mark's keys written onto its annotation again
+    static func stamped(_ doc: PDFDocument, _ data: Data) -> Data {
+        var list: [PdfAnnots.Mark] = []
+        for i in 0..<doc.pageCount {
+            for case let a as PdfMarkAnnotation in doc.page(at: i)?.annotations ?? [] {
+                let b = a.bounds
+                list.append(PdfAnnots.Mark(page: i, rect: [b.minX, b.minY, b.maxX, b.maxY], nm: a.mark.pdfName, json: a.mark.json))
+            }
+        }
+        guard !list.isEmpty, let out = PdfAnnots.stamp([UInt8](data), marks: list) else { return data }
+        return Data(out)
     }
 
     /// every Nexus mark in the document, page by page
