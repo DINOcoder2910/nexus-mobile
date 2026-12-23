@@ -773,7 +773,7 @@ struct TomorrowCard: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("tomorrow")
             // from 9 pm until the day is closed on this device: the evening's line
-            if ShutdownSheet.due(today: v.today) {
+            if EveningShutdownSheet.due(today: v.today) {
                 Button { closing = true } label: {
                     Label("It's evening. Close the day: what got done, what moves to tomorrow.", systemImage: "moon.stars")
                         .font(.nx(.footnote, .medium)).foregroundStyle(Kit.ink)
@@ -786,7 +786,7 @@ struct TomorrowCard: View {
                 .accessibilityIdentifier("shutdown-strip")
             }
         }
-        .sheet(isPresented: $closing) { ShutdownSheet(v: v) }
+        .sheet(isPresented: $closing) { EveningShutdownSheet() }
     }
 
     private func ring(_ t: TodayPlan.Tomorrow, _ ratio: Double) -> some View {

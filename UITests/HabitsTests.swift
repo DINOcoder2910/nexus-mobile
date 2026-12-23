@@ -1,4 +1,4 @@
-// covers: Sources/Habits/*.swift, Sources/Common/CaptureSheet.swift, Sources/Screens/PhoneLauncher.swift, Sources/Intents/*.swift, Sources/Store/NexusStore.swift, NC/HabitBoard.swift, Sources/Screens/ShutdownSheet.swift, Sources/Screens/PlanTools.swift, Sources/Time/TimeViews.swift, Sources/Common/SayItSheet.swift
+// covers: Sources/Habits/*.swift, Sources/Common/CaptureSheet.swift, Sources/Screens/PhoneLauncher.swift, Sources/Intents/*.swift, Sources/Store/NexusStore.swift, NC/HabitBoard.swift, Sources/Screens/{ShutdownSheet,WeeklyReviewSheet,PlanTools}.swift, Sources/Time/TimeViews.swift, Sources/Common/SayItSheet.swift
 import XCTest
 import UIKit
 

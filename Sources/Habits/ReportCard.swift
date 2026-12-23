@@ -3,19 +3,13 @@ import NexusCore
 
 /// The week's report card on the iPad and iPhone (Dec 2026, the laptop's desktop/src/habits/ReportCard.tsx): mastery gained per
 /// class (against last week's card), grades this week (against the marks before), and habits and sleep, from the backend's
-/// `weekCard`. Shown in Close the week (WeeklyReviewSheet), whose own sections already give hours by subject and what slipped.
-/// It reads with `peek`, so only the laptop keeps the week's numbers in reviews/<Monday>.card.json (one writer, no clash).
+/// `weekCard`. Shown in the Weekly review (WeeklyReviewSheet), whose own sections already give hours by subject and what slipped.
+/// The review reads with `peek`, so only the laptop keeps the week's numbers in reviews/<Monday>.card.json (one writer, no clash).
 struct ReportCardParts: View {
-    @Environment(NexusStore.self) private var store
-    @State private var card: JSONValue?
+    let card: JSONValue
 
     var body: some View {
-        // (the loader sits on a view that is always there: an empty Group would never run it, docs/ci-lessons.md)
-        VStack(alignment: .leading, spacing: 0) {
-            Color.clear.frame(height: 0)
-            if let c = card, Self.hasAny(c) { parts(c) }
-        }
-        .task { await load() }
+        if Self.hasAny(card) { parts(card) }
     }
 
     static func hasAny(_ c: JSONValue) -> Bool {
@@ -145,11 +139,6 @@ struct ReportCardParts: View {
     static func lessonWords(_ c: JSONValue) -> String {
         let n: Int = Int(c["lessons"]?.number ?? 0)
         return n > 0 ? "\(n) Learn lesson\(n == 1 ? "" : "s") finished" : ""
-    }
-
-    private func load() async {
-        let folder = store.folder
-        card = try? await Task.detached(priority: .userInitiated) { try SharedBackend.shared.call("weekCard", [("peek", .bool(true))], folder: folder) }.value
     }
 
     private func box(_ title: String, _ note: String, id: String, _ rows: [Row]) -> some View {

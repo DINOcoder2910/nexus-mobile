@@ -37,10 +37,6 @@
       "label": "Lesson Player"
      },
      {
-      "to": "page/ShutdownSheet",
-      "label": "Shutdown"
-     },
-     {
       "to": "screen/bank",
       "label": "Bank"
      },
@@ -2341,8 +2337,8 @@
       "label": ""
      },
      {
-      "to": "page/ShutdownSheet",
-      "label": "Shutdown"
+      "to": "page/EveningShutdownSheet",
+      "label": "Evening Shutdown"
      },
      {
       "to": "screen/bank",
@@ -2377,12 +2373,39 @@
     ],
     "presses": 2,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/WeeklyReviewSheet",
+      "label": "Weekly Review"
+     },
+     {
+      "to": "page/TaskDetailView",
+      "label": "Task Detail"
+     },
+     {
+      "to": "page/LessonPlayerView",
+      "label": "Lesson Player"
+     },
+     {
+      "to": "page/EarlierConversations",
+      "label": "Earlier Conversations"
+     },
+     {
+      "to": "page/LaptopChatSheet",
+      "label": "Laptop Chat"
+     },
+     {
+      "to": "page/ClaudeKeyForm",
+      "label": "Claude Key Form"
+     }
+    ],
     "from": [
      "screen/home",
+     "screen/second",
      "screen/today"
     ],
     "files": [
-     "Sources/Screens/YourDay.swift"
+     "Sources/Screens/ShutdownSheet.swift"
     ]
    },
    {
@@ -2419,6 +2442,7 @@
     "from": [
      "page/ChemLabView",
      "page/EconHome",
+     "page/EveningShutdownSheet",
      "screen/browser",
      "screen/home",
      "screen/learn",
@@ -2429,31 +2453,6 @@
     ],
     "files": [
      "Sources/Study/LessonVideoViews.swift"
-    ]
-   },
-   {
-    "id": "page/ShutdownSheet",
-    "label": "Shutdown (over Today)",
-    "group": "Opened over a page",
-    "how": [
-     "Sidebar",
-     "Today",
-     "Shutdown"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/WeeklyReviewSheet",
-      "label": "Weekly Review"
-     }
-    ],
-    "from": [
-     "screen/second",
-     "screen/today"
-    ],
-    "files": [
-     "Sources/Screens/ShutdownSheet.swift"
     ]
    },
    {
@@ -2468,6 +2467,7 @@
     "presses": 2,
     "viaLink": true,
     "from": [
+     "page/EveningShutdownSheet",
      "page/FileAsSheetView",
      "page/SpanishChatView",
      "page/SpanishHome",
@@ -2505,6 +2505,7 @@
     ],
     "from": [
      "page/ChemLabView",
+     "page/EveningShutdownSheet",
      "screen/claude",
      "screen/home",
      "screen/learn",
@@ -2529,6 +2530,7 @@
     "viaLink": true,
     "from": [
      "page/ChemLabView",
+     "page/EveningShutdownSheet",
      "screen/claude",
      "screen/home",
      "screen/learn",
@@ -2620,12 +2622,18 @@
     ],
     "presses": 2,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/TaskDetailView",
+      "label": "Task Detail"
+     }
+    ],
     "from": [
-     "page/ShutdownSheet",
+     "page/EveningShutdownSheet",
      "screen/planner"
     ],
     "files": [
-     "Sources/Screens/PlanTools.swift"
+     "Sources/Screens/WeeklyReviewSheet.swift"
     ]
    },
    {
@@ -2664,6 +2672,8 @@
      }
     ],
     "from": [
+     "page/EveningShutdownSheet",
+     "page/WeeklyReviewSheet",
      "screen/calendar"
     ],
     "files": [
@@ -5369,10 +5379,6 @@
       "label": "Lesson Player"
      },
      {
-      "to": "page/ShutdownSheet",
-      "label": "Shutdown"
-     },
-     {
       "to": "screen/bank",
       "label": "Bank"
      },
@@ -7699,8 +7705,8 @@
       "label": ""
      },
      {
-      "to": "page/ShutdownSheet",
-      "label": "Shutdown"
+      "to": "page/EveningShutdownSheet",
+      "label": "Evening Shutdown"
      },
      {
       "to": "screen/bank",
@@ -7735,12 +7741,39 @@
     ],
     "presses": 2,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/WeeklyReviewSheet",
+      "label": "Weekly Review"
+     },
+     {
+      "to": "page/TaskDetailView",
+      "label": "Task Detail"
+     },
+     {
+      "to": "page/LessonPlayerView",
+      "label": "Lesson Player"
+     },
+     {
+      "to": "page/EarlierConversations",
+      "label": "Earlier Conversations"
+     },
+     {
+      "to": "page/LaptopChatSheet",
+      "label": "Laptop Chat"
+     },
+     {
+      "to": "page/ClaudeKeyForm",
+      "label": "Claude Key Form"
+     }
+    ],
     "from": [
      "screen/home",
+     "screen/second",
      "screen/today"
     ],
     "files": [
-     "Sources/Screens/YourDay.swift"
+     "Sources/Screens/ShutdownSheet.swift"
     ]
    },
    {
@@ -7777,6 +7810,7 @@
     "from": [
      "page/ChemLabView",
      "page/EconHome",
+     "page/EveningShutdownSheet",
      "screen/browser",
      "screen/home",
      "screen/learn",
@@ -7787,31 +7821,6 @@
     ],
     "files": [
      "Sources/Study/LessonVideoViews.swift"
-    ]
-   },
-   {
-    "id": "page/ShutdownSheet",
-    "label": "Shutdown (over Today)",
-    "group": "Opened over a page",
-    "how": [
-     "Tab bar",
-     "Today",
-     "Shutdown"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/WeeklyReviewSheet",
-      "label": "Weekly Review"
-     }
-    ],
-    "from": [
-     "screen/second",
-     "screen/today"
-    ],
-    "files": [
-     "Sources/Screens/ShutdownSheet.swift"
     ]
    },
    {
@@ -7826,6 +7835,7 @@
     "presses": 2,
     "viaLink": true,
     "from": [
+     "page/EveningShutdownSheet",
      "page/FileAsSheetView",
      "page/SpanishChatView",
      "page/SpanishHome",
@@ -7863,6 +7873,7 @@
     ],
     "from": [
      "page/ChemLabView",
+     "page/EveningShutdownSheet",
      "screen/claude",
      "screen/home",
      "screen/learn",
@@ -7887,6 +7898,7 @@
     "viaLink": true,
     "from": [
      "page/ChemLabView",
+     "page/EveningShutdownSheet",
      "screen/claude",
      "screen/home",
      "screen/learn",
@@ -7979,12 +7991,18 @@
     ],
     "presses": 3,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/TaskDetailView",
+      "label": "Task Detail"
+     }
+    ],
     "from": [
-     "page/ShutdownSheet",
+     "page/EveningShutdownSheet",
      "screen/planner"
     ],
     "files": [
-     "Sources/Screens/PlanTools.swift"
+     "Sources/Screens/WeeklyReviewSheet.swift"
     ]
    },
    {
@@ -8023,6 +8041,8 @@
      }
     ],
     "from": [
+     "page/EveningShutdownSheet",
+     "page/WeeklyReviewSheet",
      "screen/calendar"
     ],
     "files": [

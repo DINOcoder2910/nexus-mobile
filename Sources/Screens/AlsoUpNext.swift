@@ -28,6 +28,9 @@ import NexusCore
 }
 
 struct AlsoUpNextCard: View {
+    var title = "Also up next"
+    /// closes the sheet it stands in when a row opens a place behind it (the evening shutdown)
+    var leaving: () -> Void = {}
     @Environment(NexusStore.self) private var store
     @Environment(\.openURL) private var openURL
     @State private var lesson: AlsoUpNextLibrary.Row?
@@ -36,7 +39,7 @@ struct AlsoUpNextCard: View {
         let rows = AlsoUpNextLibrary.shared.rows
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Also up next").font(.nx(.subheadline, .semibold))
+                Text(title).font(.nx(.subheadline, .semibold))
                 Text("from Learn, WhatsApp and Mail").font(.nx(.caption)).foregroundStyle(.secondary)
             }
             .padding(.bottom, 4)
@@ -90,6 +93,7 @@ struct AlsoUpNextCard: View {
         switch r.kind {
         case "learn", "learnChecks": lesson = r
         case "mail":
+            leaving()
             MailService.shared.openNext = r.id
             WindowRouter.shared.link = URL(string: "nexus://mail")
         default:
