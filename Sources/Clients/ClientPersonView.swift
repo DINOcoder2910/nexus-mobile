@@ -409,13 +409,19 @@ struct ClientComputers: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    /// "Windows 11, seen 4 min ago"
+    private func seen(_ c: ClientComputer) -> String {
+        let when = c.seenDate.map { "seen " + MadeAgo.ago($0, now: Date()) } ?? "not seen yet"
+        return c.osVersion.isEmpty ? when.prefix(1).uppercased() + when.dropFirst() : "\(c.osVersion), \(when)"
+    }
+
     private func card(_ c: ClientComputer) -> some View {
         let up = c.updateWords
         return VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 1) {
-                Label("\(c.os?.word ?? "Computer") \(c.osVersion)", systemImage: c.os == .macos ? "laptopcomputer" : "desktopcomputer")
+                Label(c.os?.word ?? "Computer", systemImage: c.os == .macos ? "laptopcomputer" : "desktopcomputer")
                     .font(.nx(.body, .semibold)).foregroundStyle(Kit.ink)
-                Text(c.seenDate.map { "Seen \(Made.ago($0, now: Date()))" } ?? "Not seen yet").font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                Text(seen(c)).font(.nx(.footnote)).foregroundStyle(Kit.muted)
             }
             VStack(alignment: .leading, spacing: 1) {
                 Text(up.text).font(.nx(.subheadline, .medium)).foregroundStyle(up.tone == .plain ? Kit.ink : up.tone.color)

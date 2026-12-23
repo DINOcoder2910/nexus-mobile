@@ -353,6 +353,11 @@ public struct ClientRequests: Equatable, Sendable {
     public var look: [ClientRequest] = []
     public var on: [ClientRequest] = []
     public var done: [ClientRequest] = []
+    public init(look: [ClientRequest] = [], on: [ClientRequest] = [], done: [ClientRequest] = []) {
+        self.look = look
+        self.on = on
+        self.done = done
+    }
     public var all: [ClientRequest] { look + on + done }
     public var isEmpty: Bool { look.isEmpty && on.isEmpty && done.isEmpty }
     public subscript(group: ClientRequest.Group) -> [ClientRequest] { switch group { case .look: return look; case .on: return on; case .done: return done } }
@@ -363,6 +368,10 @@ public struct ClientRequests: Equatable, Sendable {
 public struct ClientWrite: Equatable, Sendable {
     public var path: String
     public var text: String
+    public init(path: String, text: String) {
+        self.path = path
+        self.text = text
+    }
 }
 
 // MARK: - reading and the two writes
