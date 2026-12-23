@@ -32,9 +32,9 @@ class TasksLookTests: XCTestCase {
         app.launchArguments = dark ? ["-NexusTestDark"] : []
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 8) { sample.tap() }
+        if sample.offered(timeout: 8) { sample.tap() }
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
         if phone {
             let more = app.tabBars.buttons["Go"]
             XCTAssertTrue(more.waitForExistence(timeout: 15), "no Go tab")
@@ -93,9 +93,7 @@ class TasksLookTests: XCTestCase {
         sleep(1)
         shot("look-panel-\(mode)")
         let subs = el("panel-subtasks")
-        var tries = 0
-        while !(subs.exists && subs.isHittable) && tries < 8 { app.swipeUp(velocity: .slow); tries += 1 }
-        XCTAssertTrue(subs.exists, "no Subtasks in the panel")
+        XCTAssertTrue(slideTask(to: subs, in: app), "no Subtasks in the panel")
         shot("look-panel-foot-\(mode)")
         app.buttons["Done"].firstMatch.tap()
         sleep(1)

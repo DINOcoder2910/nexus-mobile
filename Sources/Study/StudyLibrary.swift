@@ -91,12 +91,26 @@ final class StudyLibrary {
     private func load(_ store: NexusStore, _ ws: [Workstream]) {
         let root = store.folder
         folder = root
-        studies = ws.map { w -> Study in
+        studies = Self.read(root, ws, labels: keptLabels)
+        if canWrite(store) { foldConflictCopies(store) }
+        stamp = Self.fingerprint(root, ws)
+        readLabels(root)
+    }
+
+    /// The labels last read, by workstream, laid over a new read at once (read again after it).
+    private var keptLabels: [String: SheetLabels.Book] {
+        var out: [String: SheetLabels.Book] = [:]
+        for s in studies { out[s.id] = s.labels }
+        return out
+    }
+
+    /// Every study's decks, review file and folder, read from the files (no state of the library: safe off the main thread).
+    static func read(_ root: URL, _ ws: [Workstream], labels: [String: SheetLabels.Book]) -> [Study] {
+        ws.map { w -> Study in
             let decks = StudyFolder.deckPaths(root, w).map { StudyFolder.readDeck(root, $0, read: FolderAccess.read) } + Self.quotesDeck(root, w)
             let text = try? FolderAccess.read(root.appendingPathComponent(StudyFolder.reviewPath(w)))
             var s = Study(workstream: w, decks: decks, book: ReviewBook(), lastWritten: text)
-            // the labels last read, laid over at once (read again below)
-            s.labels = study(w.id)?.labels ?? SheetLabels.Book()
+            s.labels = labels[w.id] ?? SheetLabels.Book()
             Self.readFolder(root, &s)
             if let text {
                 switch ReviewBook.parse(text) {
@@ -106,9 +120,40 @@ final class StudyLibrary {
             }
             return s
         }
-        if canWrite(store) { foldConflictCopies(store) }
-        stamp = Self.fingerprint(root, ws)
-        readLabels(root)
+    }
+
+    @ObservationIgnored private var looking = false
+    @ObservationIgnored private var lookAgain = false
+
+    /// `refreshIfChanged` with the files looked at and read off the main thread, for the screens that ask at every read of the folder
+    /// and every few seconds (Today, the sidebar, Go, Study): looking at every sheets folder took 2-9 s on the main thread on his iPad
+    /// and iPhone (freeze reports Dec 17-18 2026, the app "taking 5 seconds before it's usable"). One look at a time; an ask meanwhile
+    /// looks once more after it.
+    @MainActor
+    func refreshSoon(_ store: NexusStore) async {
+        if looking { lookAgain = true; return }
+        looking = true
+        defer { looking = false }
+        repeat {
+            lookAgain = false
+            let root = store.folder
+            let ws = StudyFolder.workstreams(root, store.snapshot)
+            let before = stamp, beforeFolder = folder
+            let was: String? = beforeFolder == root ? before : nil
+            let labels = keptLabels
+            let got: (String, [Study])? = await Task.detached(priority: .userInitiated) { () -> (String, [Study])? in
+                let now = StudyLibrary.fingerprint(root, ws)
+                if now == was { return nil }
+                return (now, StudyLibrary.read(root, ws, labels: labels))
+            }.value
+            // (another folder was picked meanwhile, or a read on the main thread came first: this one is old)
+            guard let got, store.folder == root, stamp == before, folder == beforeFolder else { continue }
+            folder = root
+            studies = got.1
+            stamp = got.0
+            if canWrite(store) { foldConflictCopies(store) }
+            readLabels(root)
+        } while lookAgain
     }
 
     /// The sheets' labels, read through the backend off the main thread, then laid over each subject's sheets.

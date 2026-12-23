@@ -29,13 +29,13 @@ final class PlanHelpersPadTests: XCTestCase {
         app.launch()
         // a cold simulator can drop the first tap (docs/ci-lessons.md, Nov 22); a hook makes the sample itself
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: args.isEmpty ? 20 : 5) {
+        if sample.offered(timeout: args.isEmpty ? 20 : 5) {
             sample.tap()
-            if sample.waitForExistence(timeout: 3) { sample.tap() }
+            if sample.offered(timeout: 3) { sample.tap() }
         }
         XCTAssertTrue(el("today-list").waitForExistence(timeout: 20), "Today isn't up")
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
     }
 
     func testLookAlikesAndUntouched() {
@@ -47,15 +47,25 @@ final class PlanHelpersPadTests: XCTestCase {
         let card = el("look-alikes")
         XCTAssertTrue(card.waitForExistence(timeout: 10), "Look-alikes shows the two Ms Rivera tasks")
         shot("plan6-look-alikes")
-        let keep = el("look-alike-keep")
-        XCTAssertTrue(keep.isHittable, "Keep this can be tapped")
-        keep.tap()
+        // Dec 20 2026: the two are live task rows, and the card offers Merge into one and Not the same (no more Keep this)
+        XCTAssertTrue(el("look-alike-task").exists, "the pair isn't drawn as task rows")
+        XCTAssertTrue(el("look-alike-will").exists, "no Merged it will have line")
+        let merge = el("look-alike-merge")
+        XCTAssertTrue(merge.isHittable, "Merge into one can be tapped")
+        merge.tap()
         // the Undo bar goes after 5 seconds: tap it first, then look (waiting 3 s for the card to go used most of that time on CI)
         // each query is a snapshot that can take seconds on a slow runner, so nothing is asked between seeing Undo and tapping it
         let undo = app.buttons["Undo"].firstMatch
-        XCTAssertTrue(undo.waitForExistence(timeout: 4), "the Undo bar after Keep this")
+        XCTAssertTrue(undo.waitForExistence(timeout: 6), "the Undo bar after Merge into one")
         undo.tap()
         XCTAssertTrue(card.waitForExistence(timeout: 10), "Undo brings the other back")
+        let notSame = el("look-alike-not")
+        XCTAssertTrue(notSame.waitForExistence(timeout: 5), "no Not the same")
+        notSame.tap()
+        XCTAssertTrue(undo.waitForExistence(timeout: 6), "the Undo bar after Not the same")
+        undo.tap()
+        XCTAssertTrue(card.waitForExistence(timeout: 10), "Undo of Not the same brings the pair back")
+        shot("plan6-look-alikes-back")
         let quiet = el("lens-Untouched")
         XCTAssertTrue(quiet.waitForExistence(timeout: 5), "the Untouched lens is there")
         quiet.tap()

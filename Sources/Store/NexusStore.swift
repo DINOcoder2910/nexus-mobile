@@ -27,6 +27,14 @@ final class NexusStore {
     var problem: String?
     /// The task whose panel is open.
     var openTaskId: String?
+    /// Where an opened task shows (TaskOpen.swift, Dec 20 2026): beside the screen, in the list, over the page or full screen.
+    var taskOpenAs: TaskOpenAs = TaskOpenAs.saved
+    /// Opened in the list: the task whose row shows it under itself (TaskRow).
+    var inlineTaskId: String?
+    /// The window has room for the side panel beside the screen (TaskBeside tells it); without, the panel opens over the page.
+    var roomBeside = false
+    /// A list's swipe asked for a task's ⋯ (taskSwipes): its row shows the choices.
+    var taskMenuId: String?
     /// The capture sheet, with what it starts from.
     var capture: CaptureStart?
     /// The one box (⌘K on the iPad, Go anywhere on the iPhone's Subjects tab; GoAnywhereSheet) is open.
@@ -37,6 +45,8 @@ final class NexusStore {
     var calendarDay: String?
     /// Words Search boards starts with next (the one box's last row); Search boards takes them and clears them.
     var boardQuery: String?
+    /// Words Settings' find field starts with next (⌘K's settings + Tab); Settings takes them and clears them.
+    var settingsFind: String?
     /// A recording Recordings opens next (its folder; the one box, a nexus://recording link), and where in it to start.
     var recordingOpen: String?
     var recordingAt: Double?
@@ -144,8 +154,12 @@ final class NexusStore {
         folder = url
         pickedFolder = picked
         today = Days.today()
-        snapshot = DataFolder.load(url)
-        fingerprint = DataFolder.fingerprint(url)
+        // a new window takes the read another store made of the same files (launch makes two stores, each new window one more)
+        let t0 = Date()
+        let got = Self.sharedRead(url, fresh: false)
+        snapshot = got.0
+        fingerprint = got.1
+        HangWatch.note("store: first read in \(Int(Date().timeIntervalSince(t0) * 1000)) ms\(got.2 ? " (kept)" : "")")
         TimeTracker.shared.load(url)
         ShortcutCenter.shared.onWrite = { NotificationCenter.default.post(name: NexusStore.wrote, object: nil) }
         loadShortcuts()
@@ -186,19 +200,31 @@ final class NexusStore {
         ShortcutCenter.shared.load(root: folder, canWrite: snapshot.isDataFolder && snapshot.readOnlyReason == nil)
     }
 
-    var planning: Planning { Planning(snapshot, today: today) }
+    var planning: Planning {
+        let s = snapshot, day = today
+        if let p = planningKept, p.today == day, p.dayStart == Days.dayStartHour, p.s.loadedAt == s.loadedAt, p.s.root == s.root { return p }
+        let p = Planning(s, today: day)
+        planningKept = p
+        return p
+    }
     var editor: TaskEditor { TaskEditor(root: folder, read: FolderAccess.read, write: FolderAccess.write) }
     var folderName: String { pickedFolder ? folder.lastPathComponent : Device.defaultFolder }
 
     // MARK: reading
 
     /// Reads the folder again (after an edit, on coming back to the app, or when the files changed underneath).
-    func reload() {
-        HangWatch.note("store: read the folder again")
+    func reload() { reload(fresh: true) }
+
+    /// `fresh`: read the files even when another store just read them at the same fingerprint (after this store's own edit, which
+    /// may not move a file's size or time); otherwise the shared read is taken.
+    private func reload(fresh: Bool, stamp known: String? = nil) {
+        let t0 = Date()
         readCount += 1
         today = Days.today()
-        snapshot = DataFolder.load(folder)
-        fingerprint = DataFolder.fingerprint(folder)
+        let got = Self.sharedRead(folder, fresh: fresh, stamp: known)
+        snapshot = got.0
+        fingerprint = got.1
+        HangWatch.note("store: read the folder again in \(Int(Date().timeIntervalSince(t0) * 1000)) ms\(got.2 ? " (kept)" : "")")
         loadShortcuts()
         TimeTracker.shared.load(folder)
         // the iPhone's Live Activity shows today's tasks too (LiveActivities.swift)
@@ -207,6 +233,24 @@ final class NexusStore {
     }
 
     @ObservationIgnored private var readCount = 0
+
+    /// The last read of the folder, shared by every store (each window has one, and the app one more): after a change each store
+    /// used to read and parse every task file again on the main thread, one after the other (three reads in a row in his iPad's
+    /// freeze reports, Dec 18 2026). Now the first reads it and the others take that read while the files' fingerprint is the same.
+    private static var lastRead: (folder: URL, fingerprint: String, snapshot: Snapshot)?
+
+    /// The folder's snapshot and fingerprint, and whether the snapshot was another store's read. The fingerprint is taken first, so
+    /// a file changing during the read shows as a change at the next look.
+    private static func sharedRead(_ url: URL, fresh: Bool, stamp known: String? = nil) -> (Snapshot, String, Bool) {
+        let stamp = known ?? DataFolder.fingerprint(url)
+        if !fresh, let r = lastRead, r.folder == url, r.fingerprint == stamp { return (r.snapshot, stamp, true) }
+        let s = DataFolder.load(url)
+        lastRead = (url, stamp, s)
+        return (s, stamp, false)
+    }
+
+    /// Today's planning, kept until the folder is read again or the day turns (each screen asks `store.planning` many times a redraw).
+    @ObservationIgnored private var planningKept: Planning?
     @ObservationIgnored private var treeCache: (key: String, tree: [Notebook])?
 
     /// The notebooks under `notebooks/`, read again only after the folder was read again or a notebook or board was made, renamed or
@@ -225,7 +269,7 @@ final class NexusStore {
     func reloadIfChanged() -> Bool {
         let now = DataFolder.fingerprint(folder)
         let changed = now != fingerprint
-        if changed || Days.today() != today { reload() }
+        if changed || Days.today() != today { reload(fresh: false, stamp: now) }
         return changed
     }
 
@@ -252,6 +296,9 @@ final class NexusStore {
 
     func makeSample() {
         do { try SampleFolder.make(at: folder, today: today) } catch { problem = error.localizedDescription }
+        // the sample folder (a first look, and every UI test) opens a task over the page until one is picked: the UI tests that
+        // open a task scroll and close it as a sheet; TaskOpenTests picks the side panel itself
+        if !TaskOpenAs.picked { TaskOpenAs.save(.overlay); taskOpenAs = .overlay }
         reload()
         didWrite()
     }
@@ -339,6 +386,8 @@ final class NexusStore {
     func setKey(_ t: NexusTask, _ on: Bool) { perform { try $0.setKey(t, on, in: $1) } }
     func setSomeday(_ t: NexusTask, _ on: Bool) { perform { try $0.setSomeday(t, on, in: $1) } }
     func setSometime(_ t: NexusTask, _ value: String?) { perform { try $0.setSometime(t, value, in: $1) } }
+    /// its other places (`also:`, one task several places)
+    func setAlso(_ t: NexusTask, _ ids: [String]) { perform { try $0.setAlso(t, ids, in: $1) } }
     func setTitle(_ t: NexusTask, _ title: String) { perform { try $0.setTitle(t, title, in: $1) } }
     func setEstimate(_ t: NexusTask, _ est: String?) { perform { try $0.setEstimate(t, est, in: $1) } }
     func setWaiting(_ t: NexusTask, on who: String?, since: String?) { perform { try $0.setWaiting(t, on: who, since: since, in: $1) } }

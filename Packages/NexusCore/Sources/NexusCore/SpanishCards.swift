@@ -115,11 +115,51 @@ public enum SpanishCards {
         }
         if let day, !day.isEmpty { fields.append("added: \(SpanishYAML.scalar(day))") }
 
+        let out = try insert(src, [fields])
+        // the result must read back with the new card in it
+        guard StudyDeck.parse(out).deck?.cards.contains(where: { $0.id == id }) == true else {
+            throw SpanishYAML.Failure(message: "the card could not be put in its cards: list")
+        }
+        return (out, id)
+    }
+
+    /// Many plain cards at once (a Quizlet set copied in, Dec 21 2026): the same lines `addCardText` writes for each, with tags as
+    /// given, but the deck read once and the cards put in together, so a set of a thousand terms doesn't read the file a thousand times.
+    public static func addPlainCards(_ text: String, _ cards: [(front: String, back: String)], tags: [String] = [], from: String = "", day: String? = nil) throws -> (text: String, ids: [String]) {
+        if cards.isEmpty { return (text, []) }
+        let src = text.isEmpty ? "cards: []\n" : text
+        let parsed = try YValue.parse(src)
+        var taken = (parsed["cards"]?.list ?? []).map { $0["id"]?.str ?? "" }
+        var seen = Set<String>()
+        let clean = tags.map(\.trimmed).filter { !$0.isEmpty && seen.insert($0).inserted }
+        var blocks: [[String]] = []
+        var ids: [String] = []
+        for c in cards {
+            let id = cardId(c.front, taken: taken)
+            taken.append(id)
+            ids.append(id)
+            var fields: [String] = ["id: \(SpanishYAML.scalar(id))", "front: \(SpanishYAML.scalar(c.front.trimmed))", "back: \(SpanishYAML.scalar(c.back.trimmed))"]
+            if !clean.isEmpty { fields.append("tags: [ \(clean.map(SpanishYAML.scalar).joined(separator: ", ")) ]") }
+            if !from.trimmed.isEmpty { fields.append("from: \(SpanishYAML.scalar(from.trimmed))") }
+            if let day, !day.isEmpty { fields.append("added: \(SpanishYAML.scalar(day))") }
+            blocks.append(fields)
+        }
+        let out = try insert(src, blocks)
+        // the result must read back with every new card in it
+        let back = Set((StudyDeck.parse(out).deck?.cards ?? []).map(\.id))
+        guard ids.allSatisfy(back.contains) else {
+            throw SpanishYAML.Failure(message: "the cards could not be put in its cards: list")
+        }
+        return (out, ids)
+    }
+
+    /// The deck's text with `cards` (each a card's fields, `id:` first) at the end of its `cards:` list.
+    static func insert(_ src: String, _ cards: [[String]]) throws -> String {
         var lines = src.components(separatedBy: "\n")
         let endsWithNewline = lines.last == ""
         if endsWithNewline { lines.removeLast() }
         func card(_ indent: String) -> [String] {
-            [indent + "- " + fields[0]] + fields.dropFirst().map { indent + "  " + $0 }
+            cards.flatMap { fields in [indent + "- " + fields[0]] + fields.dropFirst().map { indent + "  " + $0 } }
         }
         if let k = lines.firstIndex(where: { JS.test(#"^cards:\s*(\[\s*\])?\s*(#.*)?$"#, $0) }) {
             let flowEmpty = JS.test(#"^cards:\s*\[\s*\]"#, lines[k])
@@ -148,11 +188,6 @@ public enum SpanishCards {
             lines.append("cards:")
             lines += card("  ")
         }
-        let out = lines.joined(separator: "\n") + "\n"
-        // the result must read back with the new card in it
-        guard StudyDeck.parse(out).deck?.cards.contains(where: { $0.id == id }) == true else {
-            throw SpanishYAML.Failure(message: "the card could not be put in its cards: list")
-        }
-        return (out, id)
+        return lines.joined(separator: "\n") + "\n"
     }
 }

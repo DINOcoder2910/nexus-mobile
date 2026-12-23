@@ -24,9 +24,9 @@ final class GoPhoneTests: XCTestCase {
         app.launchArguments = dark ? ["-NexusTestDark"] : []
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        if sample.offered(timeout: 10) { sample.tap() }
         let ask = springboard.alerts.firstMatch
-        if ask.waitForExistence(timeout: 3) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
         sleep(1)
         app.open(URL(string: "nexus://go")!)
         let open = springboard.buttons["Open"].firstMatch

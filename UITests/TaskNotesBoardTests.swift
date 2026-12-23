@@ -27,12 +27,12 @@ final class TaskNotesBoardTests: XCTestCase {
         app.launch()
         // a cold simulator can drop the first tap (docs/ci-lessons.md, Nov 22)
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 20) {
+        if sample.offered(timeout: 20) {
             sample.tap()
-            if sample.waitForExistence(timeout: 3) { sample.tap() }
+            if sample.offered(timeout: 3) { sample.tap() }
         }
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
         let row = app.staticTexts["Tasks"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 20), "the sidebar isn't up")
         row.tap()
@@ -49,9 +49,7 @@ final class TaskNotesBoardTests: XCTestCase {
 
         // the Notes: before a board, one button makes it
         let start = el("panel-notes-start")
-        swipes = 0
-        while !(start.waitForExistence(timeout: 2) && start.isHittable) && swipes < 8 { el("panel-title").swipeUp(velocity: .slow); swipes += 1 }
-        XCTAssertTrue(start.exists && start.isHittable, "the panel's Notes has no Make the notes a board")
+        XCTAssertTrue(slideTask(to: start, in: app), "the panel's Notes has no Make the notes a board")
         shot("task-notes-start-ipad")
         start.tap()
 

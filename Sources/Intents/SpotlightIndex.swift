@@ -9,14 +9,21 @@ enum SpotlightIndex {
     static let domain = "app.nexus.mobile"
     private static var lastKey = ""
 
+    private static var lastIndexed = ""
+
     static func update(_ store: NexusStore) {
         guard CSSearchableIndex.isIndexingAvailable() else { return }
         let s = store.snapshot
         guard s.isDataFolder else { clear(); return }
         let today = store.today
+        // the same read of the folder on the same day: indexed already (every store's read of the folder, every coming back to the
+        // app, asked for it again, each time a walk of every task on the main thread)
+        let stamp = "\(s.root.path)|\(s.loadedAt.timeIntervalSince1970)|\(today)"
+        guard stamp != lastIndexed else { return }
+        lastIndexed = stamp
         var items: [CSSearchableItem] = []
 
-        for t in Planning(s, today: today).open where t.hasId {
+        for t in store.planning.open where t.hasId {
             let a = CSSearchableItemAttributeSet(contentType: .text)
             a.title = t.text
             var parts = [store.workstreamName(t)]
@@ -73,6 +80,7 @@ enum SpotlightIndex {
 
     static func clear() {
         generation += 1
+        lastIndexed = ""
         guard !lastKey.isEmpty else { return }
         lastKey = ""
         CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: [domain])

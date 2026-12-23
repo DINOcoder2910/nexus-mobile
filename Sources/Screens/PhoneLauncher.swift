@@ -170,7 +170,9 @@ struct PhoneLauncherGrid: View {
             let unread = MessagesService.shared.unread
             return data ? Tile(id: id, title: "Messages", icon: "bubble.left.and.bubble.right", count: unread > 0 ? unread : nil, ax: "sidebar-messages", screen: .messages) : nil
         case "claude":
-            return data ? Tile(id: id, title: "Claude", icon: "sparkles", count: ClaudeChatSession.shared.conversation("main").pendingCount, ax: "sidebar-claude", screen: .claude) : nil
+            // the Claude place (Dec 21 2026): what today's brief says needs you, else a chat's answer waiting
+            let needs = ClaudeNow.shared.needsToday(store.today).count
+            return data ? Tile(id: id, title: "Claude", icon: "sparkles", count: needs > 0 ? needs : ClaudeChatSession.shared.conversation("main").pendingCount, ax: "sidebar-claude", screen: .claude) : nil
         case "ideas": return Tile(id: id, title: "Ideas", icon: "lightbulb", screen: .ideas)
         case "browser": return data ? Tile(id: id, title: "Browser", icon: "globe", ax: "sidebar-browser", screen: .browser) : nil
         case "youtube": return Tile(id: id, title: "YouTube", icon: "play.rectangle", ax: "sidebar-youtube", screen: .youtube)

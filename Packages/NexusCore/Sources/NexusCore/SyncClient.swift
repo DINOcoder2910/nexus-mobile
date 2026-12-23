@@ -567,6 +567,16 @@ public actor SyncClient {
 
     // MARK: pull
 
+    /// The order a page of changes is taken in: deletions first, then files by size, smallest first (same size: the hub's order).
+    public static func smallestFirst(_ changes: [HubChange]) -> [HubChange] {
+        changes.enumerated().sorted { a, b in
+            let (x, y) = (a.element, b.element)
+            let sx: Int64 = (x.deleted || x.hash == nil) ? -1 : (x.size ?? 0)
+            let sy: Int64 = (y.deleted || y.hash == nil) ? -1 : (y.size ?? 0)
+            return sx != sy ? sx < sy : a.offset < b.offset
+        }.map(\.element)
+    }
+
     private func pull(_ report: inout SyncReport, _ progress: (@Sendable (SyncProgress) -> Void)?) async throws {
         let page = try await transport.changes(since: state.cursor, wait: nil)
         guard page.folderId == state.folderId else { return } // the hub was reset just now: the next cycle starts again
@@ -581,7 +591,10 @@ public actor SyncClient {
             }
         }
         transfers.plan("in", coming, at: SyncTransfers.now())
-        for c in page.changes {
+        // Smallest first, deletions before anything: one big file (Dec 18 2026, a 435 MB Claude log archive that changed every few
+        // hours) no longer holds back every other change behind its download, so the iPhone and iPad stop looking cut off from
+        // the laptop while it comes. The cursor still moves only once the whole page is through.
+        for c in Self.smallestFirst(page.changes) {
             try Task.checkCancellation()
             remaining -= 1
             let p = c.path

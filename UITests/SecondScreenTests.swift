@@ -17,7 +17,7 @@ class SecondScreenPadTests: XCTestCase {
         XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
         app.launch()
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        if ask.waitForExistence(timeout: 3) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
     }
 
     func shot(_ name: String) {
@@ -56,10 +56,11 @@ class SecondScreenPadTests: XCTestCase {
     /// The first task title in the Second screen's list (not its head words).
     func firstRowTitle() -> XCUIElement? {
         let texts = el("s2-list").staticTexts.allElementsBoundByIndex
-        return texts.first { t in
+        // a row now carries chips and a time beside its title (the one task row): the title is the longest words in the list
+        return texts.filter { t in
             let l = t.label
             return !l.isEmpty && l != "Today's list" && !l.hasSuffix(" left") && !l.hasSuffix(" more on Today")
-        }
+        }.max { $0.label.count < $1.label.count }
     }
 
     func testTheDayAndTheTimerFromTodaysOwnParts() {

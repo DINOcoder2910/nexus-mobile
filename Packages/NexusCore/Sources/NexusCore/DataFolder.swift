@@ -187,11 +187,16 @@ public enum DataFolder {
         guard let e = FileManager.default.enumerator(at: base, includingPropertiesForKeys: [.isRegularFileKey, .contentModificationDateKey],
                                                      options: [.skipsHiddenFiles]) else { return [] }
         var out: [(String, Date)] = []
-        let basePath = base.resolvingSymlinksInPath().path
+        // the folder as given and as its real path (/var is /private/var): a file's own path is under one of them, so only a file
+        // under neither has its links resolved (resolving every file's path was most of a sheets folder's time: his iPad's freeze
+        // reports, Dec 17-18 2026, 2-9 s for Study on the main thread)
+        let plainBase = base.path, realBase = base.resolvingSymlinksInPath().path
         for case let url as URL in e {
             let v = try? url.resourceValues(forKeys: [.isRegularFileKey, .contentModificationDateKey])
             guard v?.isRegularFile == true else { continue }
-            let path = url.resolvingSymlinksInPath().path
+            var path = url.path
+            if !path.hasPrefix(plainBase + "/") && !path.hasPrefix(realBase + "/") { path = url.resolvingSymlinksInPath().path }
+            let basePath = path.hasPrefix(realBase + "/") ? realBase : plainBase
             guard path.hasPrefix(basePath + "/") else { continue }
             let rel = folder + "/" + path.dropFirst(basePath.count + 1)
             if rel.hasSuffix("/tasks.yaml") || rel.hasSuffix("/workstream.yaml") { continue }

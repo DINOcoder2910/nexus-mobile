@@ -13,6 +13,7 @@ struct NexusMobileApp: App {
     @Environment(\.scenePhase) private var phase
 
     init() {
+        TestSpeed.start()
         // the kit's type (Gabarito and Onest), before the first window draws
         KitFonts.register()
         // the day start chosen in Settings, before anything works out today
@@ -28,6 +29,7 @@ struct NexusMobileApp: App {
         // one kind of window, opened plain or on a board ("Open in a new window"); on the iPad there can be several
         WindowGroup(for: WindowStart.self) { $start in
             WindowRoot(start: start)
+                .stillInTests()
                 .environment(sync)
                 .environment(calendar)
                 .environment(reminders)
@@ -70,6 +72,8 @@ struct NexusMobileApp: App {
         await sync.backgroundCycle(AppServices.store)
         AppServices.store.reloadIfChanged()
         reminders.reschedule()
+        // (worked out off the main thread now: wait for it before iOS puts the app away again)
+        await reminders.settled()
         // a Live Activity already on the Lock Screen takes a timer started on the laptop now (iOS lets it be updated, not started, from here)
         LiveActivities.shared.apply()
     }
@@ -173,6 +177,7 @@ struct WindowRoot: View {
 
     var body: some View {
         RootView(start: start)
+            .overlay(alignment: .topLeading) { DataInSign() }
             .environment(store)
             // calls (Messages): the ring card and the call panels over every screen, touchable only where they are
             .overlay {
@@ -289,12 +294,11 @@ struct RootView: View {
         // solving a question full screen: no status bar on the iPad either (its board is in the split view's detail column)
         .statusBarHidden(store.openBoard?.solve == true)
         .background {
-            AppShortcutKeys(enabled: store.openTaskId == nil && store.capture == nil && store.openBoard == nil && !store.goAnywhere && !store.sayIt && store.shareIn == nil,
+            AppShortcutKeys(enabled: (store.openTaskId == nil || store.taskOpenAs.shown(roomBeside: store.roomBeside) == .side) && store.capture == nil && store.openBoard == nil && !store.goAnywhere && !store.sayIt && store.shareIn == nil,
                             canRun: canRunShortcut, perform: runShortcut)
         }
-        .sheet(isPresented: Binding(get: { store.openTaskId != nil }, set: { if !$0 { store.openTaskId = nil } })) {
-            if let id = store.openTaskId { TaskDetailView(taskId: id).id(id) }
-        }
+        // an opened task over the page, or full screen (Open as, TaskOpen.swift); beside the screen it is TaskBeside in the detail
+        .modifier(TaskOverPage())
         .sheet(item: $store.capture) { start in CaptureSheet(start: start) }
         // the one box (⌘K, the sidebar's magnifier, the iPhone's Go anywhere row): a place opens as if picked in the sidebar
         .sheet(isPresented: $store.goAnywhere) { GoAnywhereSheet(go: { screen = $0 }, run: { runShortcut($0) }) }
@@ -371,6 +375,9 @@ struct RootView: View {
         // the Live Activity's links (nexus://task/<id>, nexus://recordings, nexus://snap; NexusLive), and the laptop's links to
         // places in Nexus (a board, a recording, an idea, a school, a subject; NexusCore NexusLinkTarget)
         .onOpenURL { url in openLink(url) }
+        // every email opens in Mail (Dec 21 2026): a Gmail link any screen opens (a task's From, a notice, Claude's memory, a chat's
+        // link) goes to the conversation in Mail; anything else, and Gmail when Mail isn't set up, the system opens (MailLinks)
+        .environment(\.openURL, OpenURLAction { url in MailLinks.open(url) ? .handled : .systemAction })
         // a Spotlight result: a task, a workstream or a board
         .onContinueUserActivity(CSSearchableItemActionType) { activity in
             guard let hit = SpotlightIndex.target(activity) else { return }
@@ -432,6 +439,8 @@ struct RootView: View {
     private func openLink(_ url: URL) {
         // a sound shared to Nexus (the Phone app's call recording from Notes › Share Audio, a voice memo): into Recordings
         if url.isFileURL {
+            // a PDF opened in Nexus from another app (Files › Share › Nexus, Open in…): Nexus PDF, the file edited where it is
+            if PdfOpen.isPDF(url) { NexusPdf.shared.open(url, root: store.folder, scoped: true); return }
             guard SharedSound.isSound(url) else { return }
             store.openTaskId = nil
             screen = .recordings
@@ -517,7 +526,9 @@ struct RootView: View {
         // Go and its widget's tiles: nexus://go, capture, add, say, search, a place (NexusCore Launcher.link)
         case let host? where Launcher.link(host) != nil: launch(Launcher.link(host)!)
         // any screen by its View map name (Shell/ScreenNames.swift; the UI check's WidthTests opens every screen this way)
-        case "screen": if let s = Screen.named(url.lastPathComponent, store) { screen = s }
+        case "screen":
+            let of = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "class" }?.value
+            if let s = Screen.named(url.lastPathComponent, store, of: of) { screen = s }
         case "devices":
             Task { @MainActor in
                 if let words = await DeviceLinkService.shared.open(url) { store.toast = .init(message: words) }
@@ -560,6 +571,8 @@ struct RootView: View {
                             besideDivider(geo.size.width)
                             besidePane(b).frame(width: max(280, geo.size.width * tabs.besideShare))
                         }
+                        // an opened task beside the screen (Open as: Side panel, the default; TaskOpen.swift)
+                        TaskBeside(width: geo.size.width)
                     }
                 }
             }
@@ -823,7 +836,7 @@ struct RootView: View {
         .onChange(of: detailPath) { old, new in NavTrace.note("path \(old.count) -> \(new.count)") }
 
         .id(DetailKey(screen: screen, round: detailRound))
-        .modifier(ClaudeBeside(allowed: screen != .claude && store.openBoard == nil))
+        .modifier(ClaudeBeside(allowed: (screen != .claude || ClaudePlaceRoute.shared.tab != .chats) && store.openBoard == nil))
     }
 
     /// Claude in a column beside the screen (iPad). Its own view, so the open conversation is read in a body that is watched: read
@@ -947,7 +960,7 @@ struct RootView: View {
         case .study: return "Study"
         case .ideas: return "Ideas"
         case .time: return "Time (tracked time)"
-        case .claude: return "Claude"
+        case .claude: return "Claude (its brief, what it did on its own, its jobs: claude/sweep, claude/did, claude/background.json)"
         case .applications: return "Applications"
         case .school(let id): return store.workstream(id).map { "\($0.name)'s page in Applications (\($0.folder))" } ?? id
         case .home: return "Home"
@@ -957,7 +970,7 @@ struct RootView: View {
         case .drop: return "Drop (files sent between your devices, Drop/)"
         case .mail: return "Mail (your Gmail, through the hub)"
         case .youtube: return "YouTube (a video, its transcript and description)"
-        case .browser: return "Browser (class spaces, bookmarks, Read later: nexus-bookmarks.yaml, Read later/)"
+        case .browser: return "Browser (course spaces, bookmarks, Read later: nexus-bookmarks.yaml, Read later/)"
         case .messages: return "Messages (encrypted chats with friends)"
         case .subject(let id): return store.workstream(id).map { "\($0.name)'s page (\($0.folder))" } ?? id
         case .studyPage(let id): return store.workstream(id).map { "\($0.name)'s Study (\($0.folder)/study)" } ?? id
@@ -970,7 +983,7 @@ struct RootView: View {
         case .exams: return "Exams (each subject's finals paper, day and time)"
         case .habits: return "Habits (streaks and goals, sleep beside study, habits/)"
         case .printer: return "3D printer (live, its camera, the Print archive: printer/)"
-        case .notices: return "Notifications (focus modes, Claude's sweep and what Claude did on its own: focus/, claude/did, claude/sweep)"
+        case .notices: return "Notifications (focus modes: focus/)"
         case .history: return "History (what you, Claude and Nexus updates changed, with Undo: actions/, claude/duet/)"
         case .money: return "Money (what to do now, every money stream, Money ideas streams.yaml)"
         case .library: return "Research library (papers and sources, papers/library.json)"
@@ -1059,6 +1072,7 @@ struct RootView: View {
         case "app.goAnywhere": store.goAnywhere = true
         // the box's own commands (no key of their own)
         case "app.shutdown": store.shutDown = true
+        case "app.nexusPdf": NexusPdf.shared.showStart()
         case "app.editSidebar":
             columns = .all
             SidebarLayoutModel.shared.editing = true
@@ -1107,7 +1121,8 @@ struct RootView: View {
             case .school(let id): SchoolPage(id: id, go: go)
             case .ideas: IdeasView()
             case .time: TimeView()
-            case .claude: ClaudeChatView()
+            // the Claude place (Dec 21 2026): its brief, chats, what it did, its jobs, memory and setup (Sources/Claude/ClaudePlace.swift)
+            case .claude: ClaudePlace()
             case .recordings: RecordingsView()
             case .drop: DropView()
             case .mail: MailView()
@@ -1130,7 +1145,7 @@ struct RootView: View {
             case .money: MoneyView()
             case .library: LibraryView()
             case .learn(let id, let at):
-                if let w = store.workstream(id) { LearnView(workstream: w, at: at) } else { ContentUnavailableView("No such class", systemImage: "graduationcap") }
+                if let w = store.workstream(id) { LearnView(workstream: w, at: at) } else { ContentUnavailableView("No such course", systemImage: "graduationcap") }
             case .launcher: PhoneLauncher(open: go)
             case .second: SecondScreenView(go: go)
             }
@@ -1365,5 +1380,6 @@ private struct RouterAsks: ViewModifier {
             .onChange(of: router.photo) { _, _ in answer() }
             .onChange(of: router.shareIn?.id) { _, _ in answer() }
             .onChange(of: router.link) { _, _ in answer() }
+            .nexusPdfHost()
     }
 }

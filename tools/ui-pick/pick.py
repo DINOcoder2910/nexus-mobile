@@ -7,7 +7,7 @@ The changed files are the branch's whole change against main (`git diff <merge-b
 merges main in still runs only the branch's own tests, and a run cancelled by a newer push loses nothing. The rules
 (tools/ui-pick/areas.json): a file in "full" runs every test, a file in "none" runs none, a changed test file runs its own
 classes, any other file runs the classes that cover it, and a file no test covers runs every test. With --out, writes pad.txt
-and phone.txt there (one class a line, or the single word ALL), and why.txt; it always prints why.
+and phone.txt there (one class a line, or the single word ALL), named.txt (the classes the files name, also when it is ALL) and why.txt; it always prints why.
 Python 3 standard library only: it runs on the GitHub Mac before the build (ui-check.yml) and anywhere else (test_pick.py)."""
 import argparse
 import json
@@ -287,8 +287,11 @@ def main():
     else:
         classes, why = areas.pick(files, covers_only, hook_args)
     head = f'{len(files) if files is not None else "?"} files changed against {against}'
+    named = classes or []
     if classes is None:
         pad = phone = ['ALL']
+        # with a shared file every test runs; these are the ones the other files name (plan.py: which iPhone twins to add)
+        named = sorted({c for f in files or [] for g, t in areas.tests.items() if g == f or areas.hit(t['res'], f) for c in t['classes']})
         summary = 'every UI test'
     else:
         pad = [c for c in classes if not c.endswith('PhoneTests')]
@@ -298,7 +301,7 @@ def main():
     print('\n'.join(lines))
     if a.out:
         os.makedirs(a.out, exist_ok=True)
-        for name, items in (('pad.txt', pad), ('phone.txt', phone), ('why.txt', lines)):
+        for name, items in (('pad.txt', pad), ('phone.txt', phone), ('named.txt', named), ('why.txt', lines)):
             with open(os.path.join(a.out, name), 'w') as fh:
                 fh.write(''.join(x + '\n' for x in items))
 

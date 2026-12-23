@@ -46,7 +46,7 @@ class ReminderSettingsTests: XCTestCase {
         app = XCUIApplication()
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 15) { sample.tap() }
+        if sample.offered(timeout: 15) { sample.tap() }
         openSettings()
         let footer = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "each deadline once")).firstMatch
         var swipes = 0

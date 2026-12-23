@@ -147,7 +147,8 @@ struct RadarCard: View {
     }
 
     private func row(_ i: Item) -> some View {
-        let when = Days.relative(i.due, today: store.today) + (i.time.map { " · \($0)" } ?? "")
+        // a task from a mail or Claude's sweep with no day waits here too (Dec 20 2026)
+        let when = i.due.isEmpty ? "No day" : Days.relative(i.due, today: store.today) + (i.time.map { " · \($0)" } ?? "")
         let places = ([i.label] + i.also).filter { !$0.isEmpty }.joined(separator: " + ")
         return HStack(alignment: .top, spacing: 10) {
             Image(systemName: icon(i.from)).foregroundStyle(Theme.accent).frame(width: 20)
@@ -201,6 +202,7 @@ struct RadarCard: View {
         switch from {
         case "mail": return "envelope"
         case "whatsapp": return "bubble.left.and.bubble.right"
+        case "sweep": return "sparkles"
         default: return "graduationcap"
         }
     }

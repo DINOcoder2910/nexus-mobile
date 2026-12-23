@@ -15,7 +15,11 @@ import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import mode  # noqa: E402
 import pick  # noqa: E402
+import plan  # noqa: E402
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), 'ci'))
+import ui_report  # noqa: E402
 
 ROOT = pick.ROOT
 APP = ('Sources/', 'Widgets/', 'Resources/', 'Packages/NexusCore/Sources/', 'Packages/NexusCore/Rust/', 'Packages/NexusCore/Package.swift', 'project.yml')
@@ -144,7 +148,8 @@ class ThePlan(unittest.TestCase):
         if passed is not None:
             args += ['--passed', os.path.join(d, 'passed')]
         subprocess.run([sys.executable, os.path.join(HERE, 'plan.py'), *args, *extra], check=True, capture_output=True)
-        return json.load(open(os.path.join(d, 'plan.json')))
+        with open(os.path.join(d, 'plan.json')) as fh:
+            return json.load(fh)
 
     def test_all_names_the_classes_and_splits_them(self):
         p = self.plan(['ALL'], ['ALL'], '--max-shards', '3')
@@ -159,9 +164,28 @@ class ThePlan(unittest.TestCase):
     def test_iphone_tests_count_and_spread_over_the_macs(self):
         # (Dec 7 2026: the iPhone tests counted 0 s, so a big run ran them all after the iPad tests on one Mac: 4 h runs)
         p = self.plan(['ALL'], ['ALL'], '--max-shards', '3')
-        with_phone = [s for s in p['shards'] if s['phone'] != 'NONE']
-        self.assertGreater(len(with_phone), 1)
         self.assertLess(max(s['minutes'] for s in p['shards']) - min(s['minutes'] for s in p['shards']), 30)
+
+    def test_a_mac_runs_one_device_and_at_most_one_runs_both(self):
+        p = self.plan(['ALL'], ['ALL'], '--max-shards', '4')
+        both = [s for s in p['shards'] if s['pad'] != 'NONE' and s['phone'] != 'NONE']
+        self.assertLessEqual(len(both), 1)
+
+    def test_an_iphone_twin_has_its_parents_tests(self):
+        tests = plan.class_tests(pick.Areas())
+        self.assertEqual(tests['DropPhoneTests'], tests['DropTests'])
+        self.assertEqual(tests['PaperPhotosTests'], ['testPapersFromPhotos'])  # it overrides Drop's with nothing
+        self.assertFalse([c for c, t in tests.items() if not t])
+
+    def test_a_push_leaves_the_weekly_walks_and_the_twins_nothing_names(self):
+        p = self.plan(['ALL'], ['ALL'], '--no-weekly', '--named', os.path.join(HERE, 'no such file'))
+        phone = ' '.join(s['phone'] for s in p['shards']).split()
+        self.assertNotIn('PhoneTourPhoneTests', phone)
+        self.assertNotIn('DropPhoneTests', phone)
+        self.assertIn('EconPhoneTests', phone)
+        every = ' '.join(s['phone'] for s in self.plan(['ALL'], ['ALL'], '--twins')['shards']).split()
+        self.assertIn('PhoneTourPhoneTests', every)
+        self.assertIn('DropPhoneTests', every)
 
     def test_light_leaves_out_the_dark_twins(self):
         p = self.plan(['EconTests'], [], '--light')
@@ -180,6 +204,46 @@ class ThePlan(unittest.TestCase):
         head = pick.git('rev-parse', 'HEAD').strip()
         p = self.plan(['EconTests'], [], passed=['pad:EconTests ' + '1' * 40, f'pad:EconTests {head}'])
         self.assertEqual(p['skipped'], ['pad:EconTests'])
+
+
+class TheMode(unittest.TestCase):
+    """mode.py: an ordinary branch compiles, a train and whoever asks runs the UI tests."""
+
+    def test_a_branch_compiles_and_a_train_tests(self):
+        self.assertEqual(mode.decide('push', 'claude/project-thread-x7nfie', 'Calmer rows')['mode'], 'compile')
+        got = mode.decide('push', 'claude/project-thread-train19', 'Merge x7nfie')
+        self.assertEqual((got['mode'], got['pick'], got['light'], got['weekly']), ('ui', 'changed', 'yes', 'no'))
+
+    def test_what_a_message_asks_for(self):
+        self.assertEqual(mode.decide('push', 'claude/x', 'Rows [ui]')['pick'], 'changed')
+        self.assertEqual(mode.decide('push', 'claude/x', 'Rows [ui-dark]')['light'], 'no')
+        self.assertEqual(mode.decide('push', 'claude/x', 'Rows [ui-only: BankTests+DropTests]')['only'], 'BankTests+DropTests')
+        self.assertEqual(mode.decide('push', 'claude/x', 'the [ui-only: …] marker')['mode'], 'compile')
+        self.assertEqual(mode.decide('push', 'claude/x', '[ui-all]')['pick'], 'all')
+
+    def test_by_hand_and_on_sundays(self):
+        self.assertEqual(mode.decide('schedule', 'main')['pick'], 'all')
+        self.assertEqual(mode.decide('workflow_dispatch', 'claude/x', only='BankTests')['only'], 'BankTests')
+
+
+class TheReport(unittest.TestCase):
+    """tools/ci/ui_report.py: a test's last try counts, and a first try that failed is flaky."""
+    LOG = '\n'.join([
+        "Test Case '-[NexusMobileUITests.ATests testOne]' passed (3.0 seconds).",
+        "Test Case '-[NexusMobileUITests.BTests testTwo]' started (Iteration 1 of 2).",
+        "/x/B.swift:7: error: -[NexusMobileUITests.BTests testTwo] : XCTAssertTrue failed - no row",
+        "Test Case '-[NexusMobileUITests.BTests testTwo]' failed (9.1 seconds).",
+        "Test Case '-[NexusMobileUITests.BTests testTwo]' started (Iteration 2 of 2).",
+        "Test Case '-[NexusMobileUITests.BTests testTwo]' passed (8.0 seconds).",
+        "Test Case '-[NexusMobileUITests.CTests testThree]' failed (1.0 seconds).",
+        "Test Case '-[NexusMobileUITests.CTests testThree]' failed (1.0 seconds).",
+        "Test Case '-[NexusMobileUITests.CTests testFour]' passed (1.0 seconds).",
+        "Test Case '-[NexusMobileUITests.DTests testFive]' skipped (0.1 seconds)."])
+
+    def test_the_last_try_counts(self):
+        tries, why = ui_report.results(self.LOG)
+        self.assertEqual(ui_report.verdict(tries), (['ATests', 'BTests'], [('BTests', 'testTwo')], [('CTests', 'testThree')]))
+        self.assertEqual(why[('BTests', 'testTwo')], ['B.swift:7 XCTAssertTrue failed - no row'])
 
 
 if __name__ == '__main__':

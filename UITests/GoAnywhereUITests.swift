@@ -18,10 +18,10 @@ class GoAnywherePadTests: XCTestCase {
         app.launchArguments = ["-NexusClaudeDemo"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        if sample.offered(timeout: 10) { sample.tap() }
         XCTAssertTrue(app.descendants(matching: .any)["today-list"].firstMatch.waitForExistence(timeout: 20), "Today isn't up after the sample data")
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        if ask.waitForExistence(timeout: 3) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
     }
 
     func shot(_ name: String) {
@@ -142,8 +142,10 @@ class GoAnywherePadTests: XCTestCase {
         sleep(1)
 
         // how Nexus works: the guide's paragraphs answer
-        open("search boards")
-        XCTAssertTrue(app.buttons["go-guide"].firstMatch.waitForExistence(timeout: 5), "no guide paragraph for “search boards”")
+        // (each device has its own words: the iPhone's boards paragraph doesn't speak of searching)
+        let asked = phone ? "fingers scroll" : "search boards"
+        open(asked)
+        XCTAssertTrue(app.buttons["go-guide"].firstMatch.waitForExistence(timeout: 5), "no guide paragraph for “\(asked)”")
         XCTAssertTrue(app.buttons["go-search-boards"].firstMatch.exists, "no Search boards for … at the foot")
         shot("guide")
     }
@@ -277,6 +279,9 @@ extension GoAnywherePadTests {
         XCTAssertTrue(capture.waitForExistence(timeout: 5), "Show didn't open its switches")
         XCTAssertEqual(capture.value as? String, "on")
         shot("types")
+        // the last switch of a strip that scrolls sideways: past an iPhone's right edge
+        let strip = app.scrollViews.containing(.button, identifier: "go-type-do").firstMatch
+        for _ in 0..<5 where !capture.isHittable { strip.swipeLeft() }
         capture.tap()
         XCTAssertEqual(app.buttons["go-type-do"].firstMatch.value as? String, "off")
         field.tap()
@@ -287,7 +292,10 @@ extension GoAnywherePadTests {
         XCTAssertTrue(app.buttons["go-types"].firstMatch.label.contains("1 off"), "the button says one type is off")
         shot("types-off")
         let all = app.buttons["go-types-all"].firstMatch
-        if all.waitForExistence(timeout: 3) { all.tap() }
+        if all.waitForExistence(timeout: 3) {
+            for _ in 0..<5 where !all.isHittable { strip.swipeLeft() }
+            all.tap()
+        }
         XCTAssertTrue(app.buttons["go-capture"].firstMatch.waitForExistence(timeout: 5), "All on brings Capture back")
     }
 
@@ -354,7 +362,7 @@ extension GoAnywherePadTests {
         app.launchArguments = ["-NexusClaudeDemo", "-NexusTestMeaning"]
         app.launch()
         let sampleAgain = app.buttons["Try with sample data"]
-        if sampleAgain.waitForExistence(timeout: 10) { sampleAgain.tap() }
+        if sampleAgain.offered(timeout: 10) { sampleAgain.tap() }
         XCTAssertTrue(app.descendants(matching: .any)["today-list"].firstMatch.waitForExistence(timeout: 20), "Today isn't up after the relaunch")
         open("when should i practise exam questions")
         let byMeaning = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "by meaning")).firstMatch
@@ -372,7 +380,7 @@ extension GoAnywherePadTests {
         app.launchArguments = ["-NexusClaudeDemo", "-NexusTestMeaning"]
         app.launch()
         let sampleAgain = app.buttons["Try with sample data"]
-        if sampleAgain.waitForExistence(timeout: 10) { sampleAgain.tap() }
+        if sampleAgain.offered(timeout: 10) { sampleAgain.tap() }
         XCTAssertTrue(app.descendants(matching: .any)["today-list"].firstMatch.waitForExistence(timeout: 20), "Today isn't up after the relaunch")
         open("pink flask")
         let photo = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] %@", "Taken in Chemistry HL, 16 Dec 2026, 10:20")).firstMatch
@@ -456,6 +464,24 @@ extension GoAnywherePadTests {
         // a subject with an exam has a row per paper and + Paper for another
         if set.exists { XCTAssertTrue(app.descendants(matching: .any)["exam-add-paper"].firstMatch.exists, "no + Paper under a subject's exam") }
         shot("exams")
+    }
+
+    /// settings + Tab (Dec 19 2026, as the laptop's Ctrl K and Alt+Space): Settings' sections by the find field's words, a typo
+    /// forgiven; a pick opens Settings with those words in its find field, showing only what has them
+    func testSettingsFromTheBox() {
+        into("settings")
+        XCTAssertTrue(app.buttons.matching(identifier: "go-fx-setting").count > 5, "every section with nothing typed")
+        field.typeText("widgets")
+        sleep(1)
+        let hit = app.buttons.matching(identifier: "go-fx-setting").firstMatch
+        XCTAssertTrue(hit.waitForExistence(timeout: 5) && hit.label.contains("Widgets"), "“widgets” doesn't find Widgets")
+        XCTAssertEqual(app.buttons.matching(identifier: "go-fx-setting").count, 1, "only the section that has it")
+        shot("fx-settings")
+        pick("go-fx-setting", "Widgets in Settings")
+        let widgets = app.staticTexts.containing(NSPredicate(format: "label CONTAINS[c] %@", "home screen widgets")).firstMatch
+        XCTAssertTrue(widgets.waitForExistence(timeout: 8), "Settings didn't open on Widgets")
+        XCTAssertFalse(app.buttons["settings-smarthome"].firstMatch.exists, "Settings still shows sections without “widgets”")
+        shot("fx-settings-opened")
     }
 }
 

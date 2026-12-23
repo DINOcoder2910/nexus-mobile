@@ -79,6 +79,8 @@ final class GoAnywhereTests: XCTestCase {
         XCTAssertEqual(GoAnywhere.feature("focus"), .timer)
         XCTAssertEqual(GoAnywhere.feature("today"), .today)
         XCTAssertEqual(GoAnywhere.feature("idea"), .ideas)
+        XCTAssertEqual(GoAnywhere.feature("settings"), .settings)
+        XCTAssertEqual(GoAnywhere.feature("prefs"), .settings)
         XCTAssertNil(GoAnywhere.feature("c"))
         XCTAssertNil(GoAnywhere.feature("chemistry"))
     }

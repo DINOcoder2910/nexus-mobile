@@ -531,7 +531,7 @@ struct SchoolPage: View {
     @ViewBuilder
     private func work(_ s: School, _ m: AppsModel) -> some View {
         let snap = store.snapshot
-        let tasks = snap.order.compactMap { snap.tasks[$0] }.filter { $0.workstream == s.id && !$0.done && !$0.someday }
+        let tasks = snap.order.compactMap { snap.tasks[$0] }.filter { $0.shows(in: s.id) && !$0.done && !$0.someday }
         AppsCard(title: "Tasks", count: tasks.count, action: ("Add", { store.capture = .init(workstream: s.id, parent: nil, plan: nil) })) {
             if tasks.isEmpty { Text("Nothing open.").font(.nx(.subheadline)).foregroundStyle(.secondary) }
             let result: String? = AppsResults.decision(s.raw)?.result

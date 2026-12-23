@@ -33,7 +33,9 @@ final class SidebarLayoutTests: XCTestCase {
         XCTAssertEqual(l.pins, [.init(title: "Chemistry › Bank", to: "subject/chemistry/study/banktab:questions")])
         XCTAssertEqual(l.tabs["chemistry"], ["grades"])
         l = SidebarLayout.forIPad(laptop.replacingOccurrences(of: "  tabs: {chemistry: [grades]}\n", with: "  tabs: {chemistry: [grades]}\n  ipad:\n    order: [today]\n"))
-        XCTAssertEqual(l.ordered(["home", "today", "calendar"]), ["today", "home", "calendar"])
+        // calendar, which the iPad's order doesn't name, comes right after today, the place before it; home has none before it: last
+        XCTAssertEqual(l.ordered(["home", "today", "calendar"]), ["today", "calendar", "home"])
+        XCTAssertEqual(l.ordered(["home", "today", "brain", "claude", "roadmap"]), ["today", "brain", "claude", "roadmap", "home"])
         XCTAssertEqual(l.show("planner"), .hidden, "what the iPad doesn't say stays the laptop's")
     }
 
@@ -65,6 +67,21 @@ final class SidebarLayoutTests: XCTestCase {
         // the iPad's own sidebar edit keeps them
         let three = try SidebarLayout.writingIPad(two, SidebarLayout(order: ["today"]), pins: [])
         XCTAssertEqual(SidebarLayout.forIPad(three).study["physics"], ["physics"])
+    }
+
+    /// the classes, projects and groups he dragged into order on the laptop (Dec 21 2026): the named first, the rest as they came
+    func testSubjectsAndGroupsInHisOrder() throws {
+        let yaml = laptop.replacingOccurrences(of: "  tabs: {chemistry: [grades]}\n", with: "  tabs: {chemistry: [grades]}\n  subjects: [paper_binder, abled]\n  groups: [projects, notebooks, classes]\n  ipad:\n    order: [today]\n")
+        let l = SidebarLayout.forIPad(yaml)
+        XCTAssertEqual(l.subjects, ["paper_binder", "abled"])
+        XCTAssertEqual(l.groups, ["projects", "notebooks", "classes"])
+        XCTAssertEqual(SidebarLayout.inOrder(["abled", "bed_alarm", "ftc", "paper_binder"], by: l.subjects) { $0 }, ["paper_binder", "abled", "bed_alarm", "ftc"])
+        XCTAssertEqual(SidebarLayout.inOrder(["classes", "ias", "people", "projects"], by: l.groups) { $0 }, ["projects", "classes", "ias", "people"])
+        XCTAssertEqual(SidebarLayout.inOrder(["b", "a"], by: []) { $0 }, ["b", "a"], "no order: as they came")
+        // the iPad writing its own part keeps the laptop's order
+        let out = try SidebarLayout.writingIPad(yaml, SidebarLayout(order: ["home"]), pins: l.pins)
+        XCTAssertEqual(SidebarLayout.forIPad(out).subjects, ["paper_binder", "abled"])
+        XCTAssertEqual(SidebarLayout.forIPad(out).groups, ["projects", "notebooks", "classes"])
     }
 
     func testPlacePaths() {
