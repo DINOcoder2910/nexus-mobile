@@ -30,6 +30,7 @@ extension BoardController {
     /// Moves everything that starts at or past `line` (down, or right when `sideways`) by `by`, only within `band` when given.
     @discardableResult
     func moveAfter(_ line: CGFloat, by: CGFloat, except: Set<String>, sideways: Bool, band: ClosedRange<CGFloat>?) -> Bool {
+        settleSave() // (what moves is named by its place in the list of strokes, which a save's result replaces)
         let movers = spaceMovers(line, except: except, sideways: sideways, band: band)
         let axis = sideways ? 0 : 1
         for i in movers.strokes {

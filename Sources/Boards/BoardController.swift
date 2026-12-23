@@ -731,7 +731,9 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     /// ink away from the Pencil instead (saveInBackground).
     func saveNow() {
         saveWork?.cancel()
+        let under = saveJob
         settleSave()
+        if let under { saveEnded(under) }
         guard dirty, !readOnly else { return }
         let began = CACurrentMediaTime()
         defer {

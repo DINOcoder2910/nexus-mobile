@@ -20,6 +20,8 @@ final class InkSaveJob {
     /// Set on the save's thread before the group is left; read on the main thread after it.
     var end: End?
     let began = CACurrentMediaTime()
+    /// The board has told the others of it (saveEnded), once.
+    var told = false
 }
 
 extension BoardController {
@@ -76,8 +78,11 @@ extension BoardController {
     }
 
     /// The save is done (its result may be in already: settleSave): the recording, sync, the other pane and the board's picture hear of it.
-    private func saveEnded(_ job: InkSaveJob) {
+    /// `saveNow` calls it at once: a board that is closing may be gone by the main thread's next turn, and sync has to hear.
+    func saveEnded(_ job: InkSaveJob) {
         takeIn(job)
+        guard !job.told else { return }
+        job.told = true
         let ms = Int((CACurrentMediaTime() - job.began) * 1000)
         if ms >= 1000 { HangWatch.note("board: a save in the background took \(ms) ms (\(contentKept.strokes.count) strokes)") }
         switch job.end {
