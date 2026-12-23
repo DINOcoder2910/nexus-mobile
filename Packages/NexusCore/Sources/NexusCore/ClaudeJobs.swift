@@ -109,13 +109,16 @@ public enum ClaudeJobs {
         public let last: String?
         public let ok: Bool?
         public let model: String
-        public init(name: String, what: String?, when: String, last: String?, ok: Bool?, model: String) {
+        /// switched off on claude.ai (the daily run's `enabled: false`): listed, never coming up
+        public let on: Bool
+        public init(name: String, what: String?, when: String, last: String?, ok: Bool?, model: String, on: Bool = true) {
             self.name = name
             self.what = what
             self.when = when
             self.last = last
             self.ok = ok
             self.model = model
+            self.on = on
         }
     }
 
@@ -126,7 +129,7 @@ public enum ClaudeJobs {
         for j in v["jobs"]?.array ?? [] {
             guard let name = j["name"]?.string, !name.isEmpty else { continue }
             out.append(CloudJob(name: name, what: j["what"]?.string, when: j["when"]?.string ?? "", last: j["last"]?.string,
-                                ok: j["ok"]?.bool, model: j["model"]?.string ?? "Plan"))
+                                ok: j["ok"]?.bool, model: j["model"]?.string ?? "Plan", on: j["enabled"]?.bool != false))
         }
         return (v["updated"]?.string ?? "", out)
     }
