@@ -131,6 +131,9 @@ struct SubjectPage: View {
         let p = store.planning
         let n = p.openCount(w.id)
         var parts = [n == 1 ? "1 open task" : "\(n) open tasks"]
+        // the questions its Claude left stand in its Tasks list too, and aren't counted as tasks ("2 open tasks" stood over three rows)
+        let asked = store.snapshot.tasks.values.filter { $0.workstream == w.id && !$0.done && Projects.isQuestion($0) }.count
+        if asked > 0 { parts.append(asked == 1 ? "1 question for you" : "\(asked) questions for you") }
         if let key = p.keyDates.first(where: { $0.workstream == w.id && ($0.due ?? "") >= store.today }), let due = key.due {
             let days = Days.between(store.today, due)
             parts.append(key.title + " " + (days == 0 ? "today" : days == 1 ? "tomorrow" : "in \(days) days"))

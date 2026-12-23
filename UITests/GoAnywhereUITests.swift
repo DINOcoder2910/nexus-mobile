@@ -281,7 +281,8 @@ extension GoAnywherePadTests {
         shot("types")
         // the last switch of a strip that scrolls sideways: past an iPhone's right edge
         let strip = app.scrollViews.containing(.button, identifier: "go-type-do").firstMatch
-        for _ in 0..<5 where !capture.isHittable { strip.swipeLeft() }
+        // (by its frame: isHittable fails the test for a button that is wholly off the screen)
+        for _ in 0..<5 where capture.frame.maxX > app.frame.maxX { strip.swipeLeft() }
         capture.tap()
         XCTAssertEqual(app.buttons["go-type-do"].firstMatch.value as? String, "off")
         field.tap()
@@ -293,7 +294,7 @@ extension GoAnywherePadTests {
         shot("types-off")
         let all = app.buttons["go-types-all"].firstMatch
         if all.waitForExistence(timeout: 3) {
-            for _ in 0..<5 where !all.isHittable { strip.swipeLeft() }
+            for _ in 0..<5 where all.frame.maxX > app.frame.maxX { strip.swipeLeft() }
             all.tap()
         }
         XCTAssertTrue(app.buttons["go-capture"].firstMatch.waitForExistence(timeout: 5), "All on brings Capture back")
@@ -433,7 +434,7 @@ extension GoAnywherePadTests {
         open("shut down")
         shot("commands")
         pick("go-cmd-shutdown", "Shut down the day")
-        XCTAssertTrue(app.navigationBars[phone ? "Evening" : "Evening shutdown"].firstMatch.waitForExistence(timeout: 8), "Shut down the day didn't open")
+        XCTAssertTrue(app.navigationBars["Evening shutdown"].firstMatch.waitForExistence(timeout: 8), "Shut down the day didn't open")
         shot("command-shutdown")
     }
 

@@ -599,8 +599,7 @@ struct RootView: View {
             if !(store.openBoard != nil && boardShown) && top != .claude && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil && !KeyboardWatch.shared.up {
                 FeedbackButton(size: 44) { store.feedback = .init(screen: (top ?? .today).feedbackName(store), shot: FeedbackPictures.screen()) }
                     .padding(.trailing, 20)
-                    .padding(.bottom, store.toast == nil ? 20 : 84)
-                    .animation(.snappy, value: store.toast == nil)
+                    .modifier(AboveUndoBar(rest: 20, lifted: 84))
             }
         }
         // the running timer over a board or any screen while the sidebar (its timer row) is hidden, as on the iPhone (Dec 8 2026)
@@ -610,13 +609,12 @@ struct RootView: View {
                 RunningTimerPill()
                     .frame(maxWidth: 360, alignment: .leading)
                     .padding(.leading, 20)
-                    .padding(.bottom, store.toast == nil ? 20 : 84)
+                    .modifier(AboveUndoBar(rest: 20, lifted: 84))
                     .transition(.move(edge: .bottom).combined(with: .opacity))
-                    .animation(.snappy, value: store.toast == nil)
             }
         }
         // (the "Opening…" sign at the top, OpeningSign.swift, rides in the same overlay: no new modifier in this long chain)
-        .overlay(alignment: .bottom) { ZStack(alignment: .bottom) { OpeningSign(); UndoBar().animation(.snappy, value: store.toast) } }
+        .overlay(alignment: .bottom) { ZStack(alignment: .bottom) { OpeningSign(); SlidingUndoBar() } }
         // the drawer on the left edge (Shell/DrawerPanel.swift; the laptop's edge drawer, Dec 15)
         .modifier(DrawerEdge(board: store.openBoard != nil))
         // what a page in the path opens (PagePushes): an observed value read in the detail column didn't wake RootView (Dec 2)
@@ -1256,8 +1254,7 @@ struct RootView: View {
                     .accessibilityIdentifier("feedback-button")
                 }
                 .padding(.trailing, 18)
-                .padding(.bottom, store.toast == nil ? 18 : 84)
-                .animation(.snappy, value: store.toast == nil)
+                .modifier(AboveUndoBar(rest: 18, lifted: 84))
             }
         }
         // a recording (not on Recordings, which has its own Stop) and the running timer, over every tab (Snap, Stop; the timer's task opens on a tap)
@@ -1273,13 +1270,13 @@ struct RootView: View {
                 }
                 .padding(.leading, 16)
                 .padding(.trailing, 92)
-                .padding(.bottom, (store.toast == nil ? 22 : 88) + (which == .calendar ? 56 : 0))
-                .animation(.snappy, value: store.toast == nil)
+                .padding(.bottom, which == .calendar ? 56 : 0)
+                .modifier(AboveUndoBar(rest: 22, lifted: 88))
                 .animation(.snappy, value: recording)
             }
         }
         // (the "Opening…" sign at the top, OpeningSign.swift, rides in the same overlay: no new modifier in this long chain)
-        .overlay(alignment: .bottom) { ZStack(alignment: .bottom) { OpeningSign(); UndoBar().animation(.snappy, value: store.toast) } }
+        .overlay(alignment: .bottom) { ZStack(alignment: .bottom) { OpeningSign(); SlidingUndoBar() } }
     }
 
     /// A tab's first screen (for app feedback's screen name).
