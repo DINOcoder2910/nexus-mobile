@@ -579,9 +579,15 @@ public enum Clients {
 
         /// what each app said last, the latest seen first
         func devices(_ person: String) -> [(id: String, said: JSONValue)] {
-            let all = (Self.object(file(person, "status.json"))?["devices"]?.object ?? []).filter { Clients.isName($0.0) && $0.1.object != nil }
-            func at(_ v: JSONValue) -> Double { max(ms(str(v, "seen")), ms(str(v, "statusAt"))) }
-            return all.map { (id: $0.0, said: $0.1, at: at($0.1)) }.sorted { $0.at == $1.at ? $0.id < $1.id : $0.at > $1.at }.map { (id: $0.id, said: $0.said) }
+            // (step by step: as one chain the Mac's compiler gives up on its types)
+            let said: [(String, JSONValue)] = Self.object(file(person, "status.json"))?["devices"]?.object ?? []
+            var all: [(id: String, said: JSONValue, at: Double)] = []
+            for (id, v) in said where Clients.isName(id) && v.object != nil {
+                let at: Double = max(ms(str(v, "seen")), ms(str(v, "statusAt")))
+                all.append((id: id, said: v, at: at))
+            }
+            all.sort { a, b in a.at == b.at ? a.id < b.id : a.at > b.at }
+            return all.map { d in (id: d.id, said: d.said) }
         }
 
         func client() -> Client {

@@ -42,4 +42,6 @@ grep -lE "^(@[a-z]+ )?import ($(echo $stubs | tr ' ' '|'))" $(find Packages/Nexu
 # (Linux's Foundation has no InlinePresentationIntent, and there some long expressions run out of the type checker's time)
 echo Packages/NexusCore/Sources/NexusCore/MsgRich.swift >> "$out/apple.txt"
 if grep "$at" "$out/core.txt" | grep -v "in reasonable time" | grep -vFf "$out/apple.txt"; then bad=1; else echo "NexusCore type-checks (but for $(wc -l < "$out/apple.txt" | tr -d ' ') files on Apple's own modules)"; fi
+# not failed here (Linux gives up on some the Mac takes), but one in a file you wrote fails the Mac build too: write it in steps
+grep "$at" "$out/core.txt" | grep "in reasonable time" | sort -u | sed 's/ error: .*/ too long for the type checker, write it in steps/' || true
 exit $bad
