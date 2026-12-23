@@ -60,9 +60,9 @@ struct ClientPersonView: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .modifier(ClientBar(pushed: pushed, title: page?.person.name ?? ""))
         .toolbar {
-            if pushed && page != nil {
+            if pushed, let page {
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button { computers = true } label: { Label("Computers", systemImage: "laptopcomputer") }
+                    Button { computers = true } label: { Label(page.courses.isEmpty ? "Computers" : "Progress and computers", systemImage: "laptopcomputer") }
                         .accessibilityIdentifier("client-computers")
                 }
             }
@@ -146,7 +146,7 @@ struct ClientPersonView: View {
             }
             Spacer(minLength: 8)
             if !sideColumn {
-                Button { computers = true } label: { Label("Computers", systemImage: "laptopcomputer") }.buttonStyle(.kit)
+                Button { computers = true } label: { Label(page.courses.isEmpty ? "Computers" : "Progress", systemImage: page.courses.isEmpty ? "laptopcomputer" : "chart.bar") }.buttonStyle(.kit)
                     .accessibilityIdentifier("client-computers")
             }
         }
@@ -619,12 +619,13 @@ private struct TalkDay: Identifiable {
 
 // MARK: their computers
 
-/// A person's computers: the version each has, when it was last seen, how fast the app opens there and what went wrong.
+/// How they get on with a course he gave them, then a person's computers: the version each has, when it was last seen, how fast the app opens there and what went wrong.
 struct ClientComputers: View {
     var page: ClientPersonPage
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            ForEach(page.courses) { ClientCourseCard(course: $0).padding(.bottom, 8) }
             Text("\(page.person.name)'s computers").font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
             if page.computers.isEmpty {
                 Text("None has opened \(page.client.appName) yet").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
@@ -681,7 +682,7 @@ private struct ClientComputersSheet: View {
         NavigationStack {
             ScrollView { ClientComputers(page: page).padding(20) }
                 .background(Kit.page)
-                .navigationTitle("Computers")
+                .navigationTitle(page.courses.isEmpty ? "Computers" : "Progress and computers")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() }.accessibilityIdentifier("client-computers-done") }

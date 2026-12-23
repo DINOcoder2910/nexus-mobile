@@ -1,4 +1,4 @@
-// covers: Sources/Clients/**, NC/Clients.swift, NC/ClientsOverview.swift, NC/ClientsSample.swift
+// covers: Sources/Clients/**, NC/Clients.swift, NC/ClientsCourse.swift, NC/ClientsOverview.swift, NC/ClientsSample.swift
 import XCTest
 import UIKit
 
@@ -223,7 +223,11 @@ class ClientsTests: XCTestCase {
             computers.tap()
             let done = button("client-computers-done")
             XCTAssertTrue(done.waitForExistence(timeout: 8), "the computers didn't open")
+            XCTAssertTrue(app.staticTexts["client-course-topics"].firstMatch.waitForExistence(timeout: 5), "her course doesn't show")
             shot("6-computers")
+            press("client-course-each", "no Each lesson")
+            XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "client-course-lesson").firstMatch.waitForExistence(timeout: 5), "the lessons didn't open")
+            shot("12-lessons")
             done.tap()
         }
         back()

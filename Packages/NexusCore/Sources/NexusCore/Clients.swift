@@ -270,6 +270,8 @@ public struct ClientPersonPage: Equatable, Sendable {
     public var drafts: [ClientDraft]
     /// The updates for them, with their computers that have each.
     public var updates: [ClientUpdate]
+    /// How they get on with the courses he gave them.
+    public var courses: [ClientCourse]
     public var computers: [ClientComputer] { person.computers }
 }
 
@@ -426,7 +428,7 @@ public enum Clients {
         let c = f.client()
         guard let p = c.people.first(where: { $0.id == person }) else { return nil }
         let updates = c.updates.filter { $0.isFor(person) }.map { u in var u = u; u.has = u.has.filter { $0.person == person }; return u }
-        return ClientPersonPage(client: c, person: p, talk: f.talkItems(person), drafts: f.drafts(person), updates: updates)
+        return ClientPersonPage(client: c, person: p, talk: f.talkItems(person), drafts: f.drafts(person), updates: updates, courses: courses(of: person, client, in: data))
     }
 
     /// What a client's people asked for (nil: no such client).

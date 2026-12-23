@@ -367,4 +367,30 @@ final class ClientsTests: XCTestCase {
         for i in c.people.indices { c.people[i].off = c.people[i].id == "asha" }
         XCTAssertEqual(c.offers.map(\.words), ["Nobody on Mac yet", "Ravi has it"])
     }
+
+    // MARK: how someone gets on with a course
+
+    func testACourse() throws {
+        try client()
+        XCTAssertEqual(Clients.person("asha", of: "northgate", in: data)?.courses, [])
+        let good = #""topicsDone":2,"topicsTotal":10,"seconds":15720,"right":8,"tried":10,"hints":1,"videos":3"#
+        try put("clients/northgate/asha/progress.json", """
+        {"physics10":{"course":"physics10","at":"2026-12-22T10:00:00Z",\(good),
+          "tests":[{"title":"Test 1","got":9,"of":12},{"title":"More than all","got":13,"of":12}],
+          "lessons":[{"title":"Motion","topic":1,"done":true,"seconds":3480,"right":8,"tried":10,"hints":1},{"title":"Springs","topic":null,"done":false,"seconds":0,"right":0,"tried":0,"hints":0},{"title":"Broken","seconds":-1}]},
+         "later":{"course":"later","at":"2026-12-23T10:00:00Z",\(good)},
+         "no-day":{"course":"no-day","at":"soon",\(good)},
+         "more":{"course":"more","at":"2026-12-23T10:00:00Z",\(good.replacingOccurrences(of: "\"right\":8", with: "\"right\":11"))},
+         "half":{"course":"half","at":"2026-12-23T10:00:00Z",\(good.replacingOccurrences(of: "\"hints\":1", with: "\"hints\":1.5"))}}
+        """)
+        let all = try XCTUnwrap(Clients.person("asha", of: "northgate", in: data)).courses
+        XCTAssertEqual(all.map(\.id), ["later", "physics10"])
+        let c = all[1]
+        XCTAssertEqual(c.name, "10-hour intro to physics")
+        XCTAssertEqual(c.share, 0.2)
+        XCTAssertEqual(c.facts.map { "\($0.name): \($0.value)" }, ["Time spent: 4h 22m", "Right first time: 8 of 10", "Hints used: 1", "Videos played: 3", "Test 1: 9 of 12"])
+        XCTAssertEqual(c.lessons.map(\.words), ["58m, 8 of 10 right first time, 1 hint", ""])
+        XCTAssertEqual(c.lessons.map(\.topic), [1, nil])
+        XCTAssertEqual([20, 60, 3600, 3660].map(ClientCourse.spent), ["under 1m", "1m", "1h", "1h 1m"])
+    }
 }

@@ -89,6 +89,14 @@ public enum ClientsSample {
             o(("version", s(version)), ("os", s(os)), ("osVersion", s(osVersion)), ("seen", s(at(seen))), ("startMs", .number(startMs)), ("errors", .number(errors)), ("updateState", update), ("statusAt", s(at(seen))))
         }
         func person(_ id: String, _ name: String, _ role: String) -> JSONValue { o(("id", s(id)), ("name", s(name)), ("role", s(role)), ("added", s(at(30 * day))), ("off", .bool(false))) }
+        func num(_ i: Int) -> JSONValue { .number(Double(i)) }
+        func lesson(_ title: String, _ topic: Int?, _ done: Bool, _ minutes: Int, _ right: Int, _ tried: Int, _ hints: Int) -> JSONValue {
+            o(("title", s(title)), ("topic", topic.map(num) ?? .null), ("done", .bool(done)), ("seconds", num(minutes * 60)), ("right", num(right)), ("tried", num(tried)), ("hints", num(hints)))
+        }
+        let lessons = [lesson("Describing motion", 1, true, 58, 8, 10, 1), lesson("Motion as graphs", 2, true, 64, 7, 11, 3), lesson("Constant acceleration and falling", 3, false, 21, 3, 4, 0),
+                       lesson("Projectiles", 4, false, 0, 0, 0, 0), lesson("Springs", nil, false, 0, 0, 0, 0)]
+        let course = o(("course", s("physics10")), ("at", s(at(12))), ("topicsDone", num(2)), ("topicsTotal", num(10)), ("seconds", num(143 * 60)), ("right", num(18)), ("tried", num(25)), ("hints", num(4)),
+                       ("videos", num(6)), ("tests", .array([o(("title", s("Test 1: how things move")), ("got", num(9)), ("of", num(12)))])), ("lessons", .array(lessons)))
         let head = o(("id", s(client)), ("name", s("Northgate")), ("app", s("northgate-orders")), ("appName", s("Northgate Orders")), ("look", o(("main", s("#1F5FBF")), ("second", s("#F2A33A")))),
                      ("people", .array([person(asha, "Asha", "Sales"), person(ravi, "Ravi", "Stores")])), ("loop", o(("read", .bool(true)), ("fix", s("ask")))))
 
@@ -103,6 +111,7 @@ public enum ClientsSample {
             "\(base)/\(asha)/drafts/\(id(10, "d10002")).json": draft(editedText, "She may still be reading the wrong total.", "loop", 10, original: editedOriginal),
             "\(base)/\(asha)/drafts/\(id(5, "d10003")).json": draft(ownText, "", "me", 5),
             "\(base)/\(asha)/status.json": o(("devices", o(("mac-1", computer("macos", "macOS 15.3", "1.2.0", 12, 1100, 0, o(("version", s("1.3.0")), ("state", s("offered")))))))).text + "\n",
+            "\(base)/\(asha)/progress.json": o(("physics10", course)).text + "\n",
             "\(base)/\(ravi)/talk.jsonl": lines(raviTalk),
             "\(base)/\(ravi)/seen.json": o(("last", s(slow)), ("at", s(at(day + 10)))).text,
             "\(base)/\(ravi)/status.json": o(("devices", o(("win-1", computer("windows", "Windows 11", "1.2.0", 55, 5400, 3, o(("version", s("1.3.0")), ("state", s("failed")), ("why", s("The disk is full."))))))))
