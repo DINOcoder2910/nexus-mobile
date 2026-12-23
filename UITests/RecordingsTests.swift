@@ -1,4 +1,4 @@
-// covers: Sources/Recordings/**, NC/{Recording,Recordings,RecordingUpdate,SpeechJoin,WavRepair,ClassPage}.swift, Sources/Tutor/BoardRecorder.swift
+// covers: Sources/Recordings/**, NC/{Recording,Recordings,RecordingUpdate,RecordingTrack,RecordingMarks,SpeechJoin,WavRepair,ClassPage}.swift, Sources/Tutor/BoardRecorder.swift
 import XCTest
 import UIKit
 
@@ -74,6 +74,85 @@ class RecordingsTests: XCTestCase {
         while !(e.exists && e.isHittable) && tries < n { app.swipeDown(velocity: .slow); tries += 1 }
     }
 
+    /// Brings a row clear of the Accept bar and the line pinned at the top, where it would read as hittable but be covered.
+    func slideUp(to e: XCUIElement) {
+        reveal(e, 12)
+        let h = app.windows.firstMatch.frame.height
+        var n = 0
+        while e.exists && e.frame.midY > h * 0.8 && n < 4 { app.swipeUp(velocity: .slow); n += 1 }
+    }
+
+    func press(_ id: String) {
+        let b = app.descendants(matching: .any)[id].firstMatch
+        slideUp(to: b)
+        XCTAssertTrue(b.exists, "no \(id)")
+        b.tap()
+    }
+
+    func openRow(_ title: String) {
+        let row = app.buttons["rec-row-" + title].firstMatch
+        _ = row.waitForExistence(timeout: 10)
+        reveal(row, 10)
+        XCTAssertTrue(row.exists, "\(title) isn't listed")
+        row.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["rec-line"].firstMatch.waitForExistence(timeout: 15), "the recording's line didn't open")
+    }
+
+    /// The recording as one line (Dec 23): pins where things were heard, a pin's words, the words at that time, and Accept in reach.
+    func testLine() {
+        launch(["-NexusTestFresh", UUID().uuidString, "-NexusTestLongRecording"])
+        openRecordings()
+        openRow("Redox: writing half-equations")
+        XCTAssertTrue(app.buttons["rec-accept"].firstMatch.isHittable, "Accept isn't in reach on opening")
+        let pins = app.buttons.matching(identifier: "rec-mark")
+        XCTAssertGreaterThan(pins.count, 1, "no pins on the line")
+        shot("rec-line-class")
+        // the last pin: the homework, its task and the quiz's date, heard at the end of the class
+        let last = pins.element(boundBy: pins.count - 1)
+        last.tap()
+        let close = app.buttons["rec-mark-close"].firstMatch
+        XCTAssertTrue(close.waitForExistence(timeout: 5), "a pin doesn't say what it is")
+        shot("rec-line-pin")
+        app.buttons["rec-mark-words"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["rec-para"].firstMatch.waitForExistence(timeout: 5), "the words didn't show")
+        sleep(1)
+        shot("rec-line-words")
+        back()
+        // three hours and thousands of lines
+        openRow("Summer trip planning")
+        let voice = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", "Mr Okafor 4")).firstMatch
+        XCTAssertTrue(voice.waitForExistence(timeout: 15), "no voices on a long recording")
+        shot("rec-line-long")
+        press("rec-tab-said")
+        XCTAssertTrue(app.buttons["rec-para"].firstMatch.waitForExistence(timeout: 10), "no words on a long recording")
+        shot("rec-line-long-words")
+    }
+
+    func testLineDark() {
+        launch(["-NexusTestFresh", UUID().uuidString, "-NexusTestDark", "-NexusTestWorking"])
+        openRecordings()
+        openRow("Counsellor letter with Ms Rivera")
+        sleep(1)
+        shot("rec-line-meeting-dark")
+        back()
+        // still being turned into words on the laptop
+        openRow("Meeting")
+        XCTAssertTrue(app.descendants(matching: .any)["rec-steps"].firstMatch.waitForExistence(timeout: 5), "no steps while it is worked on")
+        XCTAssertFalse(app.buttons["rec-accept"].firstMatch.exists, "Accept with nothing to accept")
+        shot("rec-working-dark")
+    }
+
+    /// Nothing recorded yet
+    func testEmpty() {
+        app.launchArguments = ["-NexusTestFresh", UUID().uuidString]
+        app.launch()
+        let sample = app.buttons["Try with sample data"]
+        if sample.offered(timeout: 5) { sample.tap() }
+        openRecordings()
+        XCTAssertTrue(app.staticTexts["Record a class or a meeting"].firstMatch.waitForExistence(timeout: 5), "the empty page doesn't say what to do")
+        shot("rec-empty")
+    }
+
     func testRecordings() {
         launch()
         openRecordings()
@@ -98,17 +177,19 @@ class RecordingsTests: XCTestCase {
                       "the class's review didn't open")
         sleep(1)
         shot("rec-2-class-review")
+        press("rec-tab-taught")
         let how = app.staticTexts["How it was taught"].firstMatch
         reveal(how)
         XCTAssertTrue(how.exists, "no teaching notes")
         shot("rec-3-class-teaching")
         // the pinned moments: what Claude said about each, a Lost me explained
+        press("rec-tab-moments")
         let lost = app.buttons["rec-moment-lost"].firstMatch
         reveal(lost, 12)
         XCTAssertTrue(lost.exists, "no Lost me moment")
         shot("rec-3b-moments")
-        let words = app.staticTexts["Transcript"].firstMatch
-        reveal(words, 12)
+        press("rec-tab-said")
+        XCTAssertTrue(app.buttons["rec-para"].firstMatch.waitForExistence(timeout: 5), "no transcript")
         shot("rec-4-class-transcript")
         back()
 
@@ -118,7 +199,7 @@ class RecordingsTests: XCTestCase {
         reveal(meeting)
         XCTAssertTrue(meeting.exists, "the meeting isn't listed")
         meeting.tap()
-        // Accept is at the foot of the review: a list only makes the rows on screen, so scroll to it first
+        // Accept is in a bar at the foot, always in reach
         let accept = app.buttons["rec-accept"].firstMatch
         XCTAssertTrue(app.staticTexts["Summary"].firstMatch.waitForExistence(timeout: 15) || accept.waitForExistence(timeout: 5), "the meeting's review didn't open")
         sleep(1)
@@ -137,7 +218,7 @@ class RecordingsTests: XCTestCase {
         sleep(1)
         // Waiting on others: what Ms Rivera promised, offered unticked; tick it to wait on her
         let promise = app.buttons["rec-wait-take-0"].firstMatch
-        reveal(promise, 12)
+        slideUp(to: promise)
         XCTAssertTrue(promise.exists, "no Waiting on others row for what Ms Rivera promised")
         XCTAssertTrue(app.staticTexts["Waiting on others"].firstMatch.exists || app.staticTexts["WAITING ON OTHERS"].firstMatch.exists, "the section's name")
         XCTAssertEqual(promise.value as? String, "0", "what they promised is offered unticked")
@@ -299,6 +380,7 @@ class RecordingsTests: XCTestCase {
         lesson.tap()
         let card = app.descendants(matching: .any)["rec-card"].firstMatch
         _ = app.staticTexts["Summary"].firstMatch.waitForExistence(timeout: 15)
+        press("rec-cards-see")
         reveal(card, 12)
         XCTAssertTrue(card.exists, "no flashcards on the class's review")
         sleep(1)
@@ -487,6 +569,7 @@ class RecordingsTests: XCTestCase {
         // Split button counts too (the page was right, the Label's id wasn't exposed)
         let split0 = app.buttons["rec-unjoin"].firstMatch
         XCTAssertTrue(lead.waitForExistence(timeout: 15) || split0.waitForExistence(timeout: 10), "the joined meeting doesn't list its devices")
+        press("rec-tab-said")
         let from = app.descendants(matching: .any)["rec-para-from"].firstMatch
         reveal(from, 10)
         XCTAssertTrue(from.exists, "the laptop's stretch isn't marked as heard on it")

@@ -9,6 +9,8 @@ import SwiftUI
 final class RecPlayer {
     private(set) var av: AVPlayer?
     private(set) var now: Double = 0
+    /// `now` in whole seconds, for a clock (read a tenth as often)
+    private(set) var second = 0
     private(set) var playing = false
     private(set) var rate: Float = 1
     private(set) var muted = false
@@ -41,10 +43,14 @@ final class RecPlayer {
         av = nil
         playing = false
         now = 0
+        second = 0
         para = nil
     }
 
-    deinit { if let w = watched { w.player.removeTimeObserver(w.token) } }
+    deinit {
+        guard let w = watched else { return }
+        DispatchQueue.main.async { w.player.removeTimeObserver(w.token) }
+    }
 
     /// where each paragraph of the transcript begins
     func follow(_ starts: [Double]) {
@@ -61,6 +67,7 @@ final class RecPlayer {
     }
 
     private func place() {
+        if Int(now) != second { second = Int(now) }
         let p = now > 0 ? RecordingTrack.said(at: now, starts: starts) : nil
         if p != para { para = p }
     }
@@ -82,7 +89,7 @@ final class RecPlayer {
     func toggle() {
         guard let av else { return }
         if playing { pause(); return }
-        if let d = av.currentItem?.duration.seconds, d.isFinite, now >= d - 0.3 { av.seek(to: .zero); now = 0 }
+        if let d = av.currentItem?.duration.seconds, d.isFinite, now >= d - 0.3 { av.seek(to: .zero); now = 0; place() }
         play()
     }
 

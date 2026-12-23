@@ -120,21 +120,9 @@ struct RecordingLine: View {
         ZStack(alignment: .leading) {
             RecBars(bars: side ? track.wide : track.narrow, colors: colors, tint: tint, ticks: marks.map { $0.at / track.total })
             RecPlayhead(player: player, total: track.total)
-            RecScrub { f in player.has ? player.drag(f * track.total) : () } end: { f, keep in
-                if player.has {
-                    if let f { player.seek(f * track.total) } else { player.dragged(keep) }
-                } else if let f { inWords?(f * track.total) }
-            }
+            RecLineTouch(player: player, total: track.total, inWords: inWords)
         }
         .frame(height: lineHeight)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(player.has ? "Play from" : "The recording")
-        .accessibilityValue("\(Recordings.clock(player.now)) of \(Recordings.clock(track.total))")
-        .accessibilityAdjustableAction { way in
-            guard player.has else { return }
-            player.seek(min(track.total, max(0, player.now + (way == .increment ? 10 : -10))))
-        }
-        .accessibilityIdentifier("rec-line")
     }
 
     private var colors: [String: Color] {
@@ -350,18 +338,40 @@ private struct RecPlayhead: View {
     }
 }
 
+/// The part of the line a finger and VoiceOver use (its own view: it reads the time as it plays).
+private struct RecLineTouch: View {
+    let player: RecPlayer
+    let total: Double
+    var inWords: ((Double) -> Void)?
+    var body: some View {
+        RecScrub { f in player.drag(f * total) } end: { f, keep in
+            if !player.has {
+                if let f { inWords?(f * total) }
+            } else if let f { player.seek(f * total) } else { player.dragged(keep) }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(player.has ? "Play from" : "The recording")
+        .accessibilityValue("\(Recordings.clock(Double(player.second))) of \(Recordings.clock(total))")
+        .accessibilityAdjustableAction { way in
+            guard player.has else { return }
+            player.seek(min(total, max(0, player.now + (way == .increment ? 10 : -10))))
+        }
+        .accessibilityIdentifier("rec-line")
+    }
+}
+
 private struct RecClock: View {
     let player: RecPlayer
     let total: Double
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(Recordings.clock(player.now)).font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink)
+            Text(Recordings.clock(Double(player.second))).font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink)
             Text(Recordings.clock(total)).font(.nx(.footnote)).foregroundStyle(Kit.muted)
         }
         .monospacedDigit()
         .lineLimit(1)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(Recordings.clock(player.now)) of \(Recordings.clock(total))")
+        .accessibilityLabel("\(Recordings.clock(Double(player.second))) of \(Recordings.clock(total))")
         .accessibilityIdentifier("rec-time")
     }
 }
