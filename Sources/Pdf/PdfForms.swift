@@ -138,7 +138,7 @@ extension PdfTab {
 
     /// Prepare form: the fields read, their widgets hidden while the draft draws them
     func startForm() {
-        guard form == nil, doc != nil else { return }
+        guard form == nil, doc != nil, !held({ $0.startForm() }) else { return }
         tool = .select
         let r = readFields()
         for a in r.origs.values { a.shouldDisplay = false }
@@ -158,6 +158,7 @@ extension PdfTab {
         let given = PdfForms.nameAll(draft.fields.filter { $0.name.isEmpty }, keep: draft.fields.filter { !$0.name.isEmpty })
         let fields = draft.fields.map { f in given.first { $0.id == f.id } ?? f }
         let before = bytes()
+        exactData = nil
         let oldScripts = formScripts, oldOrder = formOrder
         let was = Dictionary(draft.before.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         for b in draft.before where !fields.contains(where: { $0.id == b.id }) {
@@ -205,6 +206,7 @@ extension PdfTab {
         formScripts = scripts
         formOrder = order
         if let now { undo.registerUndo(withTarget: self) { t in t.restoreForm(now, scripts: nowScripts, order: nowOrder) } }
+        seal(data)
         dirty = true
         revision += 1
         refreshUndo()
@@ -373,7 +375,7 @@ extension PdfTab {
             values[name] = v
             for a in targets where a.widgetStringValue != v { a.widgetStringValue = v; changed = true }
         }
-        if changed { dirty = true }
+        if changed { exactData = nil; dirty = true }
     }
 
     /// the form's data, field by field
@@ -392,6 +394,7 @@ extension PdfTab {
     func fill(_ values: [String: PdfForms.Value]?, name: String) -> (filled: Int, unknown: [String]) {
         guard doc != nil else { return (0, []) }
         let before = bytes()
+        exactData = nil
         let ws = widgets()
         var filled = 0
         for (field, list) in ws where !field.isEmpty {
@@ -775,6 +778,7 @@ struct PdfDateSheet: View {
                         Button("Put it in") {
                             let c = Calendar.current.dateComponents([.year, .month, .day], from: day)
                             let s = PdfForms.date(year: c.year ?? 2000, month: c.month ?? 1, day: c.day ?? 1, fmt)
+                            guard !tab.held({ $0.fill([field.fieldName ?? "": .one(s)], name: "Date") }) else { dismiss(); return }
                             tab.fill([field.fieldName ?? "": .one(s)], name: "Date")
                             dismiss()
                         }
@@ -823,9 +827,7 @@ struct PdfFormDataSheet: View {
                     Button { importing = true } label: { Label("Fill in from a data file…", systemImage: "square.and.arrow.up.on.square") }
                         .accessibilityIdentifier("pdf-form-import")
                     Button(role: .destructive) {
-                        tab.fill(nil, name: "Clear the form")
-                        answers = tab.formValues()
-                        said = "Every field is empty again (Undo puts the answers back)."
+                        clear()
                     } label: { Label("Clear the form", systemImage: "eraser") }
                         .accessibilityIdentifier("pdf-form-clear")
                 }
@@ -851,15 +853,26 @@ struct PdfFormDataSheet: View {
             guard let d = try? Data(contentsOf: u) else { said = "That file couldn't be read."; return }
             let text = String(data: d, encoding: .utf8) ?? String(decoding: d, as: UTF8.self)
             do {
-                let vals = try PdfForms.readDataFile(text)
-                let res = tab.fill(vals, name: "Fill in from \(u.lastPathComponent)")
-                answers = tab.formValues()
-                let missing = res.unknown.isEmpty ? "." : ". Not in this form: " + res.unknown.prefix(5).joined(separator: ", ") + (res.unknown.count > 5 ? "…" : ".")
-                said = "Filled in \(res.filled) field\(res.filled == 1 ? "" : "s")" + missing
+                fillIn(try PdfForms.readDataFile(text), from: u.lastPathComponent)
             } catch {
                 said = "That file isn't form data Nexus can read (XFDF, FDF, JSON or CSV)."
             }
         }
+    }
+
+    private func clear() {
+        guard !tab.held({ t in if t === tab { clear() } }) else { return }
+        tab.fill(nil, name: "Clear the form")
+        answers = tab.formValues()
+        said = "Every field is empty again (Undo puts the answers back)."
+    }
+
+    private func fillIn(_ vals: [String: PdfForms.Value], from file: String) {
+        guard !tab.held({ t in if t === tab { fillIn(vals, from: file) } else { t.fill(vals, name: "Fill in from \(file)") } }) else { return }
+        let res = tab.fill(vals, name: "Fill in from \(file)")
+        answers = tab.formValues()
+        let missing = res.unknown.isEmpty ? "." : ". Not in this form: " + res.unknown.prefix(5).joined(separator: ", ") + (res.unknown.count > 5 ? "…" : ".")
+        said = "Filled in \(res.filled) field\(res.filled == 1 ? "" : "s")" + missing
     }
 
     private func export(_ k: PdfForms.DataKind) {

@@ -13,17 +13,20 @@ struct PdfAllTools: View {
     @Environment(\.dismiss) private var dismiss
 
     enum Kind: String, Hashable, CaseIterable {
-        case ocr, export, compress, protect, unlock, redact, scrub, signatures, ask, translate, cards, aloud, reflow, compare, access
+        case ocr, export, compress, clean, archive, protect, unlock, redact, scrub, digital, signatures, ask, translate, cards, aloud, reflow, compare, access
 
         var title: String {
             switch self {
             case .ocr: return "Recognise text"
             case .export: return "Export"
             case .compress: return "Make smaller"
+            case .clean: return "Straighten and clean scans"
+            case .archive: return "Archive copy (PDF/A)"
             case .protect: return "Password"
             case .unlock: return "Take the password off"
             case .redact: return "Redact"
             case .scrub: return "Remove hidden information"
+            case .digital: return "Sign with a digital ID"
             case .signatures: return "Digital signatures"
             case .ask: return "Ask Claude"
             case .translate: return "Translate"
@@ -39,10 +42,13 @@ struct PdfAllTools: View {
             case .ocr: return "Scanned pages searchable and selectable (OCR)"
             case .export: return "Word, Excel, text, Markdown, web page, pictures"
             case .compress: return "Lighter pictures, smaller file"
+            case .clean: return "Level pages, white paper, no specks"
+            case .archive: return "A copy that looks the same in many years"
             case .protect: return "A copy that needs a password to open"
             case .unlock: return "You know it; save it without one"
             case .redact: return "Black out words for good: found words, emails, phone numbers"
             case .scrub: return "Author and app details, attached files"
+            case .digital: return "Shows who signed, and any change after"
             case .signatures: return "Who signed it, and fields still to sign"
             case .ask: return "Summary, questions answered with the page"
             case .translate: return "Into any language, saved as Word"
@@ -58,11 +64,14 @@ struct PdfAllTools: View {
             case .ocr: return "text.viewfinder"
             case .export: return "square.and.arrow.down"
             case .compress: return "archivebox"
+            case .clean: return "wand.and.rays"
+            case .archive: return "building.columns"
             case .protect: return "lock"
             case .unlock: return "lock.open"
             case .redact: return "rectangle.fill"
             case .scrub: return "eye.slash"
-            case .signatures: return "signature"
+            case .digital: return "key"
+            case .signatures: return "checkmark.seal"
             case .ask: return "sparkles"
             case .translate: return "character.bubble"
             case .cards: return "rectangle.on.rectangle"
@@ -77,8 +86,8 @@ struct PdfAllTools: View {
     var body: some View {
         NavigationStack {
             List {
-                Section("Convert") { ForEach([Kind.ocr, .export, .compress], id: \.self, content: row) }
-                Section("Protect") { ForEach([Kind.protect, .unlock, .redact, .scrub, .signatures], id: \.self, content: row) }
+                Section("Convert") { ForEach([Kind.ocr, .export, .compress, .clean, .archive], id: \.self, content: row) }
+                Section("Protect") { ForEach([Kind.protect, .unlock, .redact, .scrub, .digital, .signatures], id: \.self, content: row) }
                 Section("Claude and reading") { ForEach([Kind.ask, .translate, .cards, .aloud, .reflow, .compare, .access], id: \.self, content: row) }
             }
             .navigationTitle("All tools")
@@ -117,10 +126,13 @@ struct PdfAllTools: View {
         case .ocr: PdfTOcr(tab: tab)
         case .export: PdfTExportView(tab: tab)
         case .compress: PdfTCompress(tab: tab)
+        case .clean: PdfTClean(tab: tab)
+        case .archive: PdfTArchive(tab: tab, close: close)
         case .protect: PdfTProtect(tab: tab, close: close)
         case .unlock: PdfTUnlock(tab: tab)
         case .redact: PdfTRedact(tab: tab)
         case .scrub: PdfTScrub(tab: tab)
+        case .digital: PdfTDigital(tab: tab, ask: PdfSignAsk(), close: close)
         case .signatures: PdfTSignatures(tab: tab, close: close)
         case .ask: PdfTAskView(tab: tab, close: close)
         case .translate: PdfTTranslate(tab: tab)
@@ -257,7 +269,7 @@ struct PdfTOcr: View {
     }
 
     private func run() {
-        guard let data = tab.bytes() else { return }
+        guard !tab.held({ t in if t === tab { run() } }), let data = tab.bytes() else { return }
         let marks = PdfTMarks.list(tab)
         busy = true
         Task {
@@ -337,7 +349,7 @@ struct PdfTCompress: View {
     }
 
     private func run() {
-        guard let data = tab.bytes() else { return }
+        guard !tab.held({ t in if t === tab { run() } }), let data = tab.bytes() else { return }
         let marks = PdfTMarks.list(tab)
         busy = true
         Task {
@@ -428,7 +440,7 @@ struct PdfTUnlock: View {
     }
 
     private func run() {
-        guard let data = tab.bytes() else { return }
+        guard !tab.held({ t in if t === tab { run() } }), let data = tab.bytes() else { return }
         let marks = PdfTMarks.list(tab)
         do {
             let out = try PdfTWork.unlock(data, password: password)
@@ -506,7 +518,7 @@ struct PdfTRedact: View {
     }
 
     private func run() {
-        guard let data = tab.bytes() else { return }
+        guard !tab.held({ t in if t === tab { run() } }), let data = tab.bytes() else { return }
         let boxes = found, n = count
         // marks under a black box go with what they marked
         let marks = PdfTMarks.list(tab).filter { m in
@@ -545,47 +557,12 @@ struct PdfTScrub: View {
     }
 
     private func run() {
-        guard let data = tab.bytes() else { return }
+        guard !tab.held({ t in if t === tab { run() } }), let data = tab.bytes() else { return }
         let marks = PdfTMarks.list(tab)
         do {
             let (out, n) = try PdfTWork.scrub(data)
             guard PdfTMarks.apply(tab, out, marks, name: "Remove hidden information") else { return }
             result = n == 0 ? "There was nothing hidden to take out." : "Took out \(n) hidden detail\(n == 1 ? "" : "s"). Save keeps it."
         } catch { result = error.localizedDescription }
-    }
-}
-
-struct PdfTSignatures: View {
-    let tab: PdfTab
-    let close: () -> Void
-
-    var body: some View {
-        let list = tab.doc.map(PdfTWork.signatures) ?? []
-        Form {
-            if list.isEmpty {
-                Section {
-                    PdfTResult(text: "No digital signatures or signature fields in this PDF.")
-                } footer: {
-                    Text("Sign (in the bar) puts your own signature on a page.")
-                }
-            } else {
-                Section {
-                    ForEach(list) { s in
-                        Button {
-                            tab.go(page: s.page)
-                            close()
-                        } label: {
-                            HStack {
-                                Label(s.signed ? "Signed" : "Waiting for a signature", systemImage: s.signed ? "checkmark.seal" : "signature")
-                                Spacer()
-                                Text("Page \(s.page + 1)").foregroundStyle(Kit.muted)
-                            }
-                        }
-                    }
-                } footer: {
-                    Text("Nexus shows which fields are signed; checking a signer's certificate needs Acrobat for now.")
-                }
-            }
-        }
     }
 }

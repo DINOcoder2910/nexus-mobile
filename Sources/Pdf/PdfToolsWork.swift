@@ -177,26 +177,38 @@ enum PdfTWork {
     /// Recognise text: scanned pages (almost no letters) get Vision's words over them, invisibly; the pages keep how they look.
     /// Pages turned sideways are left as they are. Gives the new PDF and how many pages were read.
     static func recognise(_ data: Data) throws -> (Data, Int) {
+        let r = try readWords(data)
+        return (r.data, r.pages)
+    }
+
+    /// The same for some pages (all when nil), saying how far it is: the new PDF, how many pages were read and how many words were
+    /// found. A page at a time, each one's picture let go of before the next.
+    static func readWords(_ data: Data, pages: [Int]? = nil, note: ((Int, Int) -> Void)? = nil) throws -> (data: Data, pages: Int, words: Int) {
         guard let doc = PDFDocument(data: data) else { throw Failure.read }
         var keep: [PDFDocument] = []
-        var done = 0
-        for i in 0..<doc.pageCount {
-            guard let p = doc.page(at: i), needsOcr(p), p.rotation % 180 == 0, let ref = p.pageRef, let img = image(p, dpi: 300) else { continue }
-            let seen = ocr(img)
-            guard !seen.isEmpty else { continue }
-            let b = p.bounds(for: .cropBox)
-            guard let made = newPage(p, seen: seen, draw: { cg, _ in
-                cg.translateBy(x: -b.minX, y: -b.minY)
-                cg.drawPDFPage(ref)
-            }) else { continue }
-            keep.append(made)
-            swap(doc, at: i, with: made)
-            done += 1
+        var done = 0, words = 0
+        let list = pages ?? Array(0..<doc.pageCount)
+        for (k, i) in list.enumerated() {
+            note?(k, list.count)
+            autoreleasepool {
+                guard let p = doc.page(at: i), needsOcr(p), p.rotation % 180 == 0, let ref = p.pageRef, let img = image(p, dpi: 300) else { return }
+                let seen = ocr(img)
+                guard !seen.isEmpty else { return }
+                let b = p.bounds(for: .cropBox)
+                guard let made = newPage(p, seen: seen, draw: { cg, _ in
+                    cg.translateBy(x: -b.minX, y: -b.minY)
+                    cg.drawPDFPage(ref)
+                }) else { return }
+                keep.append(made)
+                swap(doc, at: i, with: made)
+                done += 1
+                words += seen.reduce(0) { $0 + $1.text.split(separator: " ").count }
+            }
         }
-        guard done > 0 else { return (data, 0) }
+        guard done > 0 else { return (data, 0, 0) }
         guard let out = doc.dataRepresentation() else { throw Failure.write }
         _ = keep
-        return (out, done)
+        return (out, done, words)
     }
 
     /// Redact for good: each page with boxes becomes a picture of itself with the boxes black, and the words still showing are
@@ -381,25 +393,6 @@ enum PdfTWork {
         }
         if fields > 0 {
             out.append(Check(id: "fields", ok: unnamed == 0, words: unnamed == 0 ? "All \(fields) form fields have names." : "\(unnamed) of \(fields) form fields have no name for a screen reader to say."))
-        }
-        return out
-    }
-
-    // MARK: digital signatures
-
-    struct Signature: Identifiable {
-        let id: String
-        let page: Int
-        let signed: Bool
-    }
-
-    static func signatures(_ doc: PDFDocument) -> [Signature] {
-        var out: [Signature] = []
-        for i in 0..<doc.pageCount {
-            for a in doc.page(at: i)?.annotations ?? [] where a.type == "Widget" && a.widgetFieldType == .signature {
-                let name = a.fieldName ?? "Signature \(out.count + 1)"
-                out.append(Signature(id: name + "#\(i)", page: i, signed: a.value(forAnnotationKey: .widgetValue) != nil))
-            }
         }
         return out
     }

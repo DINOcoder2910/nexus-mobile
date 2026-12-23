@@ -62,10 +62,50 @@ extension TestHooks {
             try? FolderAccess.writeData(edit, editSample())
             open = pdfEditFile
         }
-        store.didWrite(listChanged: true, touched: [pdfAppFile, pdfFormFile, pdfEditFile])
+        if pdfScanCheck {
+            let scan = store.folder.appendingPathComponent(pdfScanFile)
+            try? FileManager.default.removeItem(at: PdfVersions.folder(for: scan))
+            try? FileManager.default.removeItem(at: store.folder.appendingPathComponent("Drop/Scanned notes archive.pdf"))
+            try? FolderAccess.writeData(scan, scanSample())
+            open = pdfScanFile
+        }
+        try? FileManager.default.removeItem(at: store.folder.appendingPathComponent("Drop/Kinetics worksheet copy.pdf"))
+        store.didWrite(listChanged: true, touched: [pdfAppFile, pdfFormFile, pdfEditFile, pdfScanFile])
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(2))
             NexusPdf.shared.open(path: open, root: store.folder)
+        }
+    }
+
+    /// `-NexusTestPdfScan` with it (UITests/PdfSignedTests): two crooked scans on greyish paper, then a page with real words
+    nonisolated static var pdfScanCheck: Bool { ProcessInfo.processInfo.arguments.contains("-NexusTestPdfScan") }
+    nonisolated static let pdfScanFile = "Drop/Scanned notes.pdf"
+
+    static func scanSample() -> Data {
+        let page = CGRect(x: 0, y: 0, width: 595, height: 842), fmt = UIGraphicsImageRendererFormat()
+        fmt.scale = 1
+        fmt.opaque = true
+        let photo = UIGraphicsImageRenderer(size: CGSize(width: 1240, height: 1754), format: fmt).jpegData(withCompressionQuality: 0.8) { c in
+            let cg = c.cgContext
+            cg.setFillColor(UIColor(red: 0.85, green: 0.82, blue: 0.74, alpha: 1).cgColor)
+            cg.fill(CGRect(x: 0, y: 0, width: 1240, height: 1754))
+            cg.translateBy(x: 620, y: 877)
+            cg.rotate(by: 3 * .pi / 180)
+            cg.translateBy(x: -620, y: -877)
+            for k in 0..<22 {
+                ("The rate constant depends on temperature, line \(k + 1)" as NSString)
+                    .draw(at: CGPoint(x: 150, y: 170 + 62 * CGFloat(k)), withAttributes: [.font: UIFont.systemFont(ofSize: 32), .foregroundColor: UIColor.darkGray])
+            }
+        }
+        let scan = UIImage(data: photo)
+        return UIGraphicsPDFRenderer(bounds: page).pdfData { c in
+            for _ in 0..<2 {
+                c.beginPage()
+                scan?.draw(in: page)
+            }
+            c.beginPage()
+            ("An ordinary page with real words on it, which is no scan and stays as it is." as NSString)
+                .draw(in: CGRect(x: 56, y: 60, width: 483, height: 80), withAttributes: [.font: UIFont.systemFont(ofSize: 14), .foregroundColor: UIColor.black])
         }
     }
 

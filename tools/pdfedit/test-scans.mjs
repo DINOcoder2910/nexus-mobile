@@ -78,7 +78,7 @@ await nx('cleanBefore', 0, 150);
 ok(Math.abs((await nx('cleanAfter', 150, all)).angle) < 0.3, 'and level now');
 ok((await why(nx('letGo').then(() => nx('scans')))).includes('nothing is held'), 'let go of');
 await hold(spdf);
-await tab.evaluate(() => { window.stopAt = 1; window.drawn = 0; });
+await tab.evaluate(() => { window.stopAt = 2; window.drawn = 0; });
 const half = await nx('clean', [0, 1], all, false);
 await tab.evaluate(() => { window.stopAt = 0; });
 ok(half.stopped && half.done.length === 1 && half.made, `Stop keeps what is done (${half.done.length})`);
