@@ -591,6 +591,8 @@ public struct WorkItem: Identifiable, Equatable {
     public var plan: [String]
     public var overdue: Bool
     public var general: Bool
+    /// A next step after a result (`step:`): not part of the season's line.
+    public var step: String? = nil
     // the write order adds these
     public var reuse = 0
     public var why = ""
@@ -623,7 +625,7 @@ extension Apps {
                     }
                     items.append(WorkItem(id: t.id, title: t.title.replacingOccurrences(of: "**", with: ""), school: school?.id,
                                           schoolName: school?.short ?? generalLabel(w), path: w.tasksFile, due: due, inherited: own == nil && due != nil,
-                                          hours: hours, plan: t.plan.map { String($0.day.prefix(10)) }, overdue: due.map { $0 < today } ?? false, general: school == nil))
+                                          hours: hours, plan: t.plan.map { String($0.day.prefix(10)) }, overdue: due.map { $0 < today } ?? false, general: school == nil, step: t.step))
                 }
             }
         }

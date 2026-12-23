@@ -54,6 +54,11 @@ without failing on the other, and when the Rust core takes a rule over (the swit
 nexus-mobile's runner also sends every case through the Rust core as the iPad builds it (`core/ffi`, UniFFI), so the iPad's copy of the
 core passes the same answers as its own Swift.
 
+- `season/cases.json`: the Applications Tracker's season (`desktop/src/apps/season.ts`, run by `dev/unit-season.mjs`; NexusCore
+  `Season.swift`): `seasons`, schools as their workstream.yaml has them with their open tasks, and what stands on the line (`points`:
+  kind, day, last day, each mark's id, done and total), the work under each deadline (`gates`), what has no date; `fold` and `tighten`,
+  a narrow line; `place` and `columns`, where each date and each opened deadline goes. Invented school names only.
+
 ## Adding a case or a rule
 
 - A case: a new folder (or a new entry in a `cases.json`) with the answer worked out by hand from the rule as `docs/data-format.md`
