@@ -1,9 +1,11 @@
 {
-  "ref": "main",
-  "version": "0.0.1",
-  "to": "",
-  "link": "",
-  "what": "try",
-  "on": ["windows-latest"],
-  "name": ""
+  "ref": "claude/project-thread-mvjv8h",
+  "version": "0.20261223.2135",
+  "to": "4fme56XcJCvGqiNojNTtiM9FKSbGR9JZw0C5oYdLjg4=",
+  "link": "LK2+1d2vvmPCdIEqJw9VEkekJ0Vxg7WNyUInWSlYJz3jBvtMDULYyDLCqXiuDDC/QVQrljchvCVKm+cpoV2/sdkSkvIrUZIWxjrSB4vZMlL5bbrSYxRH7orFFQrWAxni7MUuTtTzD588eTRYrJhwmT+Rfd5OkyEQVGX/Zpbixb3scnQ/DRnxwo2qOdT4tESl+F2J8L3YmXiCuKFsMSnLPThSdFHUvCjRZAQr8Wl3THwB8EGtbiV4cYHHJYiXW53l2V3UQOkMudfzwm7Tu4+G7+d/4vPGBiDX+/29TVJc8capsXbIVIxpuDraGEwKwX51ow/UqcfLeHLSzvnR7gmme3uZkyfTCGVtBaif9i65RykvfOyF8UNLG/LwUXh5RgUlsk8Hy6bOBdA=",
+  "what": "packs",
+  "on": [
+    "windows-latest"
+  ],
+  "name": "ready-1aae338fef4b"
 }
