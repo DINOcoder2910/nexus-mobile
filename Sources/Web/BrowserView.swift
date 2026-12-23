@@ -200,20 +200,49 @@ struct BrowserLists {
 
 private struct BrowserWeb: UIViewRepresentable {
     let web: WKWebView
-    func makeUIView(context: Context) -> UIView {
-        let box = UIView()
-        web.removeFromSuperview()
-        web.frame = box.bounds
-        web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        box.addSubview(web)
+    func makeUIView(context: Context) -> WebBox {
+        let box = WebBox()
+        box.web = web
+        box.take()
         return box
     }
-    func updateUIView(_ box: UIView, context: Context) {
-        if web.superview !== box {
-            web.removeFromSuperview()
-            web.frame = box.bounds
-            box.addSubview(web)
-        }
+    func updateUIView(_ box: WebBox, context: Context) {
+        box.web = web
+        box.take()
+    }
+    static func dismantleUIView(_ box: WebBox, coordinator: ()) { box.handBack() }
+}
+
+/// Holds a tab's web view on the screen. For a moment while a tab switches there are two of them for one page (the screen that
+/// goes and the one that comes), and a view can only be in one: a box that goes hands the page to the one that stays, or that one
+/// showed blank (Dec 23 2026, a tab duplicated from its hold menu).
+private final class WebBox: UIView {
+    private static let all = NSHashTable<WebBox>.weakObjects()
+    weak var web: WKWebView?
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        Self.all.add(self)
+    }
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    func take() {
+        guard let web, web.superview !== self else { return }
+        web.removeFromSuperview()
+        web.frame = bounds
+        web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        addSubview(web)
+    }
+
+    /// this box is going: the page goes to another box on the screen that shows it
+    func handBack() {
+        guard let web, web.superview === self else { return }
+        Self.all.allObjects.first { $0 !== self && $0.web === web && $0.window != nil }?.take()
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window == nil { handBack() } else if web?.superview == nil || web?.window == nil { take() }
     }
 }
 

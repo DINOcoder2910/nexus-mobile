@@ -104,6 +104,8 @@ final class NexusTabsTests: XCTestCase {
 
         // (Dec 17 2026) the tabs come back after iPadOS closes the app: away to the Home Screen, then a fresh launch
         XCUIDevice.shared.press(.home)
+        // (a slow Mac can take longer than the 3 s to put it away)
+        XCTAssertTrue(app.wait(for: .runningBackgroundSuspended, timeout: 20) || app.state == .runningBackground, "the app didn't go away")
         sleep(3)
         app.launch()
         XCTAssertTrue(el("tab-1").waitForExistence(timeout: 20), "the tabs didn't come back after the app was closed")
@@ -122,12 +124,15 @@ final class NexusTabsTests: XCTestCase {
         XCTAssertTrue(el("tab-3").waitForExistence(timeout: 5), "⌘D made no tab")
         XCTAssertTrue(el("browser-star").waitForExistence(timeout: 10), "the copy isn't on the page")
         XCTAssertTrue(el("tab-2").isSelected, "the copy isn't right after its tab, in front")
+        let page = app.webViews.staticTexts.containing(NSPredicate(format: "label CONTAINS 'A page on'")).firstMatch
+        XCTAssertTrue(page.waitForExistence(timeout: 15), "the copy is blank")
         shot("tabs-duplicated")
         el("tab-2").press(forDuration: 1.2)
         XCTAssertTrue(app.buttons["Duplicate tab"].firstMatch.waitForExistence(timeout: 5), "no Duplicate tab on a tab's hold menu")
         shot("tabs-duplicate-menu")
         app.buttons["Duplicate tab"].firstMatch.tap()
         XCTAssertTrue(el("tab-4").waitForExistence(timeout: 5), "Duplicate tab on the hold menu made no tab")
+        XCTAssertTrue(page.waitForExistence(timeout: 15), "the copy made from the hold menu is blank")
         // (each new tab went right after the one before it: the three web tabs are tab-1 to tab-3, Tasks last)
         for last in ["tab-4", "tab-3", "tab-2"] {
             el("tab-1-close").tap()

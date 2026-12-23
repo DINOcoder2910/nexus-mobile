@@ -364,7 +364,7 @@ struct RootView: View {
             HangWatch.note("window phase: \(now)")
             // the tabs kept while the app is away, dropped as it comes back (NavTabs.Kept)
             if !Device.isPhone {
-                if now == .background { tabs.keep(liveTab) } else if now == .active { NavTabs.forget() }
+                if now == .active { NavTabs.forget() } else { tabs.keep(liveTab) }
             }
             if now == .active {
                 router.front = windowId

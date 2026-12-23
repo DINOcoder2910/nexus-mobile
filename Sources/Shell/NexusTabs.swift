@@ -53,8 +53,8 @@ final class NavTabs {
     }
 
     // MARK: kept while iPadOS has the app away (Dec 17 2026)
-    // Written as the window goes to the background, taken back at the next launch, dropped as the app comes back on its own: so
-    // the tabs come back after iPadOS closes the app (or he swipes it away), and a launch from a running app (UI tests) starts
+    // Written as the window goes away (already as it goes inactive: a slow iPad may be closed before the background), taken back
+    // at the next launch, dropped as the app comes back on its own: so the tabs come back after iPadOS closes the app (or he swipes it away), and a launch from a running app (UI tests) starts
     // fresh. One tab is nothing to bring back (the app starts on Today anyway).
 
     struct Kept: Codable { var list: [NavTab]; var active: UUID }
@@ -79,6 +79,7 @@ final class NavTabs {
         for i in l.indices where l[i].top == .browser {
             if let m = BrowserModel.peek(l[i].id), !m.showStart, !m.address.isEmpty { l[i].web = m.address } else { l[i].web = nil }
         }
+        _ = Self.atLaunch
         guard l.count > 1, let d = try? JSONEncoder().encode(Kept(list: l, active: active)) else { Self.forget(); return }
         UserDefaults.standard.set(d, forKey: Self.keptKey)
     }
@@ -318,6 +319,8 @@ struct TabRow: View {
             .buttonStyle(.plain)
             .accessibilityIdentifier("tab-\(index)")
             .accessibilityAddTraits(on ? .isSelected : [])
+            // on the name alone, not the whole tab: a tab's ✕ did nothing just after its menu had been used (Dec 23 2026, PR 185)
+            .contextMenu { menu(t, on: on, next: next) }
             if tabs.list.count > 1 && !picking {
                 Button { close(t.id) } label: {
                     Image(systemName: "xmark").font(.caption2.weight(.semibold)).foregroundStyle(Kit.faint)
@@ -330,29 +333,32 @@ struct TabRow: View {
         .frame(maxWidth: 230)
         .background(on ? Kit.page : Color.clear, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         .shadow(color: on ? .black.opacity(0.08) : .clear, radius: 2, y: 1)
-        .contextMenu {
-            if !on {
-                if next {
-                    Button { besideIt(nil) } label: { Label("Stop showing beside", systemImage: "rectangle") }
-                } else if t.board == nil {
-                    Button { besideIt(t.id) } label: { Label("Show beside this tab", systemImage: "rectangle.split.2x1") }
-                }
+    }
+
+    /// a tab's hold menu
+    @ViewBuilder
+    private func menu(_ t: NavTab, on: Bool, next: Bool) -> some View {
+        if !on {
+            if next {
+                Button { besideIt(nil) } label: { Label("Stop showing beside", systemImage: "rectangle") }
+            } else if t.board == nil {
+                Button { besideIt(t.id) } label: { Label("Show beside this tab", systemImage: "rectangle.split.2x1") }
             }
-            Button { duplicate(t.id) } label: { Label("Duplicate tab", systemImage: "plus.square.on.square") }
-            if multiple {
-                Button { window(t) } label: { Label("Open in a new window", systemImage: "macwindow.badge.plus") }
-            }
-            if tabs.list.count > 1 {
-                Button { picking = true; picked = [t.id] } label: { Label("Select tabs", systemImage: "checkmark.circle") }
-                Button(role: .destructive) { close(t.id) } label: { Label("Close tab", systemImage: "xmark") }
-                Button(role: .destructive) { for o in tabs.list where o.id != t.id { close(o.id) } } label: { Label("Close the other tabs", systemImage: "xmark.square") }
-                // (Dec 17 2026, his "so many duplicate tabs"; the laptop Browser's Close repeat tabs) web tabs on a page another
-                // tab already shows close, the one you're on staying
-                let dupes = tabs.repeats(keep: tabs.active)
-                if !dupes.isEmpty {
-                    Button(role: .destructive) { for id in dupes { close(id) } } label: { Label("Close \(dupes.count) repeat tab\(dupes.count == 1 ? "" : "s")", systemImage: "square.on.square.dashed") }
-                        .accessibilityIdentifier("tabs-close-repeats")
-                }
+        }
+        Button { duplicate(t.id) } label: { Label("Duplicate tab", systemImage: "plus.square.on.square") }
+        if multiple {
+            Button { window(t) } label: { Label("Open in a new window", systemImage: "macwindow.badge.plus") }
+        }
+        if tabs.list.count > 1 {
+            Button { picking = true; picked = [t.id] } label: { Label("Select tabs", systemImage: "checkmark.circle") }
+            Button(role: .destructive) { close(t.id) } label: { Label("Close tab", systemImage: "xmark") }
+            Button(role: .destructive) { for o in tabs.list where o.id != t.id { close(o.id) } } label: { Label("Close the other tabs", systemImage: "xmark.square") }
+            // (Dec 17 2026, his "so many duplicate tabs"; the laptop Browser's Close repeat tabs) web tabs on a page another
+            // tab already shows close, the one you're on staying
+            let dupes = tabs.repeats(keep: tabs.active)
+            if !dupes.isEmpty {
+                Button(role: .destructive) { for id in dupes { close(id) } } label: { Label("Close \(dupes.count) repeat tab\(dupes.count == 1 ? "" : "s")", systemImage: "square.on.square.dashed") }
+                    .accessibilityIdentifier("tabs-close-repeats")
             }
         }
     }
