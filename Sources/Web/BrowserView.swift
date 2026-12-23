@@ -454,7 +454,8 @@ struct BrowserPage: View {
                 }
                 .padding(14)
             }
-            .frame(minWidth: 360, idealWidth: 420, minHeight: 200, idealHeight: 440)
+            // as tall as its list, to 440 (a short one was half empty)
+            .frame(minWidth: 360, idealWidth: 420, minHeight: 120, idealHeight: min(440, 74 + 55 * CGFloat(max(1, laptopTabs.count)) + (closedNote == nil ? 0 : 28)))
             .presentationCompactAdaptation(.sheet)
             .presentationDetents([.medium, .large])
         }

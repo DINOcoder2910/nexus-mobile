@@ -109,7 +109,7 @@ struct ProjectPart: View {
             HStack(spacing: 8) {
                 pulseNumber(String(open), open == 1 ? "open task" : "open tasks")
                 pulseNumber(String(questions.count), questions.count == 1 ? "question for you" : "questions for you", warn: !questions.isEmpty)
-                pulseNumber(since.map(String.init) ?? "–", since == 1 ? "day since its last entry" : "days since its last entry")
+                pulseNumber(since.map(String.init) ?? "–", since == 1 ? "day since a log" : "days since a log")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
