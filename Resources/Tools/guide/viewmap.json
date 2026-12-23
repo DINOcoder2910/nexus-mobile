@@ -863,6 +863,10 @@
       "label": "Focus Setup"
      },
      {
+      "to": "page/StudyBlockView",
+      "label": "Study Block"
+     },
+     {
       "to": "page/TaskPickSheet",
       "label": "Task Pick"
      },
@@ -3510,6 +3514,7 @@
      "screen/study",
      "screen/studyPage",
      "screen/subject",
+     "screen/time",
      "screen/workstream"
     ],
     "files": [
@@ -6202,6 +6207,10 @@
       "label": "Focus Setup"
      },
      {
+      "to": "page/StudyBlockView",
+      "label": "Study Block"
+     },
+     {
       "to": "page/TaskPickSheet",
       "label": "Task Pick"
      },
@@ -8865,6 +8874,7 @@
      "screen/study",
      "screen/studyPage",
      "screen/subject",
+     "screen/time",
      "screen/workstream"
     ],
     "files": [

@@ -66,18 +66,21 @@ final class RoundsPadTests: XCTestCase {
         // a timer left running by an earlier test on this simulator (Messages' fake Kyra study session, joined) hides the Start rows: stop it first
         let stop = app.buttons["time-stop"].firstMatch
         if stop.waitForExistence(timeout: 5) { stop.tap(); sleep(1) }
-        let start = app.buttons["time-start"].firstMatch
-        // the week's head grew (study streak, train 4): the Start rows can sit below the fold, unbuilt, so scroll to them
-        var swipes = 0
-        while !start.waitForExistence(timeout: swipes == 0 ? 10 : 2) && swipes < 5 { app.swipeUp(velocity: .slow); swipes += 1 }
-        XCTAssertTrue(start.exists, "the Time screen offers no Start on today's tasks")
+        app.skipFocusQuestion()
+        // the dial (Dec 22): today's tasks to pick from, and its one Start
+        let start = app.buttons["time-dial-start"].firstMatch
+        XCTAssertTrue(start.waitForExistence(timeout: 10), "the Time screen has no dial to start from")
+        let task = app.buttons["time-task"].firstMatch
+        XCTAssertTrue(task.waitForExistence(timeout: 5), "the dial offers none of today's tasks")
+        task.tap()
+        app.buttons["time-dial-0"].firstMatch.tap()
         shot("rounds-time")
         start.tap()
-        XCTAssertTrue(app.buttons["time-start"].firstMatch.waitForNonExistence(timeout: 5), "the Start list stays while a timer runs")
+        XCTAssertTrue(app.buttons["time-dial-start"].firstMatch.waitForNonExistence(timeout: 5), "the dial still offers Start while a timer runs")
         // Against the plan: today's estimated tasks with time spent against each estimate
         let plan = app.descendants(matching: .any)["time-plan-row"].firstMatch
         var tries = 0
-        while !plan.exists && tries < 5 { app.collectionViews.firstMatch.swipeUp(); tries += 1 }
+        while !plan.exists && tries < 5 { app.swipeUpBesideTheDial(); tries += 1 }
         XCTAssertTrue(plan.exists, "no Against the plan rows for today's estimated tasks")
         shot("rounds-time-plan")
     }
@@ -100,9 +103,9 @@ final class RoundsPadTests: XCTestCase {
         XCTAssertTrue(save.waitForExistence(timeout: 10), "no session sheet after picking a class")
         save.tap()
         let ses = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Chemistry HL: study")).firstMatch
-        // the day's sessions sit below the Start rows (each with Focus 25m since train 2): swipe down to them
+        // the day's sessions sit below the dial and the week: swipe down to them, beside the dial (a swipe on its ring turns it)
         var down = 0
-        while !ses.waitForExistence(timeout: 3) && down < 6 { app.swipeUp(); down += 1 }
+        while !ses.waitForExistence(timeout: 3) && down < 6 { app.swipeUpBesideTheDial(); down += 1 }
         XCTAssertTrue(ses.waitForExistence(timeout: 10), "the class's time isn't a session of the day")
         shot("rounds-time-add-class")
     }
