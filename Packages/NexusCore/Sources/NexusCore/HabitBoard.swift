@@ -27,17 +27,45 @@ public enum HabitBoard {
         public var skipped: Bool
         public var streak: Int
         public var best: Int
+        /// how steady it is lately, 0 to 100: a missed day dents it
+        public var strength: Int
+        /// its first day ("" when the file has none)
+        public var since: String
+        /// the days it is due on ("mon,wed", "" for every day)
+        public var days: String
+        /// the last weeks, oldest first (HabitWeeks draws them)
+        public var grid: [Day]
         public init(id: String, name: String, kind: String = "check", goal: Double = 1, unit: String = "", avoid: Bool = false, when: String = "anytime",
                     perWeek: Bool = false, weekDone: Int = 0, weekPer: Int = 0, value: Double = 0, met: Bool = false, due: Bool = true,
-                    skipped: Bool = false, streak: Int = 0, best: Int = 0) {
+                    skipped: Bool = false, streak: Int = 0, best: Int = 0, strength: Int = 0, since: String = "", days: String = "", grid: [Day] = []) {
             self.id = id; self.name = name; self.kind = kind; self.goal = goal; self.unit = unit; self.avoid = avoid; self.when = when
             self.perWeek = perWeek; self.weekDone = weekDone; self.weekPer = weekPer; self.value = value; self.met = met; self.due = due
             self.skipped = skipped; self.streak = streak; self.best = best
+            self.strength = strength; self.since = since; self.days = days; self.grid = grid
         }
         /// sleep and study fill themselves (from last night, from the timers)
         public var auto: Bool { kind == "sleep" || kind == "study" }
         /// kept today (a habit to stay off: nothing logged)
         public var kept: Bool { avoid ? value <= 0 : met }
+    }
+
+    /// one day of a habit: what it came to, and whether that was enough
+    public struct Day: Equatable {
+        public var date: String
+        public var value: Double
+        public var done: Bool
+        public var due: Bool
+        public var skipped: Bool
+        public init(date: String, value: Double = 0, done: Bool = false, due: Bool = true, skipped: Bool = false) {
+            self.date = date; self.value = value; self.done = done; self.due = due; self.skipped = skipped
+        }
+    }
+
+    /// a habit put away: its days are kept, and it can come back
+    public struct Away: Identifiable, Equatable {
+        public var id: String
+        public var name: String
+        public init(id: String, name: String) { self.id = id; self.name = name }
     }
 
     /// one day of the last two weeks: the night that ended that morning, and the minutes the timers tracked
@@ -69,8 +97,9 @@ public enum HabitBoard {
         public var habits: [Habit]
         public var nights: [Night]
         public var week: Week
-        public init(today: String, habits: [Habit], nights: [Night], week: Week) {
-            self.today = today; self.habits = habits; self.nights = nights; self.week = week
+        public var away: [Away]
+        public init(today: String, habits: [Habit], nights: [Night], week: Week, away: [Away] = []) {
+            self.today = today; self.habits = habits; self.nights = nights; self.week = week; self.away = away
         }
     }
 
@@ -90,11 +119,18 @@ public enum HabitBoard {
             guard let id = h["id"]?.string, !id.isEmpty else { continue }
             let t = h["today"]
             let wk = h["thisWeek"]
+            var grid: [Day] = []
+            for g in h["grid"]?.array ?? [] {
+                guard let d = g["date"]?.string else { continue }
+                grid.append(Day(date: d, value: g["value"]?.number ?? 0, done: g["done"]?.bool == true, due: g["due"]?.bool == true,
+                                skipped: g["skipped"]?.bool == true))
+            }
             habits.append(Habit(id: id, name: h["name"]?.string ?? id, kind: h["kind"]?.string ?? "check", goal: h["goal"]?.number ?? 1,
                                 unit: h["unit"]?.string ?? "", avoid: h["avoid"]?.bool == true, when: text(h["when"]) ?? "anytime",
                                 perWeek: h["per"]?.string == "week", weekDone: int(wk?["done"]), weekPer: int(wk?["per"]),
                                 value: t?["value"]?.number ?? 0, met: t?["met"]?.bool == true, due: t?["due"]?.bool != false,
-                                skipped: t?["skipped"]?.bool == true, streak: int(h["streak"]), best: int(h["best"])))
+                                skipped: t?["skipped"]?.bool == true, streak: int(h["streak"]), best: int(h["best"]),
+                                strength: int(h["strength"]), since: text(h["since"]) ?? "", days: text(h["days"]) ?? "", grid: grid))
         }
         var nights: [Night] = []
         for n in v["nights"]?.array ?? [] {
@@ -105,7 +141,12 @@ public enum HabitBoard {
         let w = v["week"]
         let week = Week(studyMin: w?["studyMin"]?.number ?? 0, lastStudyMin: w?["lastStudyMin"]?.number ?? 0, sleepAvg: w?["sleepAvg"]?.number,
                         kept: int(w?["kept"]), due: int(w?["due"]))
-        return Board(today: v["today"]?.string ?? "", habits: habits, nights: nights, week: week)
+        var away: [Away] = []
+        for a in v["away"]?.array ?? [] {
+            guard let id = a["id"]?.string, !id.isEmpty else { continue }
+            away.append(Away(id: id, name: a["name"]?.string ?? id))
+        }
+        return Board(today: v["today"]?.string ?? "", habits: habits, nights: nights, week: week, away: away)
     }
 
     /// Minutes as the laptop says them: "7h 25m", "45m", "1h" ("" for none).
@@ -133,25 +174,35 @@ public enum HabitBoard {
         }
     }
 
-    /// The line under a habit's name: not today, rest day, its value, or how the week stands.
-    public static func meta(_ h: Habit) -> String {
+    /// The line under a habit's name: "5 of 8 glasses", "done", "not yet", "rest day", "not today", "kept so far", "slipped today".
+    public static func now(_ h: Habit) -> String {
         if !h.due { return "not today" }
         if h.skipped { return "rest day" }
+        if h.avoid { return h.value > 0 ? "slipped today" : "kept so far" }
         let words = valueWords(h)
-        let week = "\(h.weekDone) of \(h.weekPer) this week"
-        var out = words.isEmpty ? (h.perWeek ? week : "not yet") : words
-        if h.perWeek && !words.isEmpty { out += " · " + week }
-        if h.kind == "study" { out += " · from your timers" }
-        if h.kind == "sleep" { out += " · from last night" }
-        return out
+        return words.isEmpty ? "not yet" : words
     }
 
-    /// "4 days", "2 weeks", "best 6 days", "new".
-    public static func streakWords(_ h: Habit) -> String {
-        func unit(_ k: Int) -> String { (h.perWeek ? "week" : "day") + (k == 1 ? "" : "s") }
-        if h.streak == 0 { return h.best > 0 ? "best \(h.best) \(unit(h.best))" : "new" }
-        return "\(h.streak) \(unit(h.streak))"
+    /// The fainter line under that ("" for none): "1 of 3 this week", "one to avoid", "last night", "from your timers".
+    public static func more(_ h: Habit) -> String {
+        if !h.due || h.skipped { return "" }
+        if h.perWeek { return "\(h.weekDone) of \(h.weekPer) this week" }
+        if h.avoid { return "one to avoid" }
+        switch h.kind {
+        case "sleep": return "last night"
+        case "study": return "from your timers"
+        default: return ""
+        }
     }
+
+    /// "4 days", "1 week": a run of `k`, in the habit's own measure.
+    public static func span(_ h: Habit, _ k: Int) -> String { "\(k) \(h.perWeek ? "week" : "day")\(k == 1 ? "" : "s")" }
+
+    /// The Streak column: "4 days", "0 days" once it had one, "new" before.
+    public static func streakWords(_ h: Habit) -> String { h.streak > 0 || h.best > 0 ? span(h, h.streak) : "new" }
+
+    /// The Best column ("–" before the first).
+    public static func bestWords(_ h: Habit) -> String { h.best > 0 ? span(h, h.best) : "–" }
 
     /// How full the ring is, 0 to 1.
     public static func fraction(_ h: Habit) -> Double {
@@ -206,18 +257,46 @@ public enum HabitBoard {
         return p
     }
 
-    /// The page's lede: "2 of 5 today · 9 of 14 kept this week · sleep 7h 10m a night".
+    /// The page's lede: "2 of 6 today · kept 9 of 18 times this week".
     public static func lede(_ b: Board) -> String {
         if b.habits.isEmpty { return "A few small things, every day or a few times a week. Nothing here nags you." }
-        var due = 0
-        var done = 0
-        for h in b.habits where h.due && !h.skipped {
-            due += 1
-            if h.kept { done += 1 }
+        return "\(todayWords(dueToday(b))) · kept \(b.week.kept) of \(b.week.due) times this week"
+    }
+
+    /// How much of today is kept, 0 to 1: the surface under the rings warms by it.
+    public static func full(_ b: Board) -> Double {
+        let due = dueToday(b)
+        guard !due.isEmpty else { return 0 }
+        return Double(due.filter(\.kept).count) / Double(due.count)
+    }
+
+    /// The board as a press leaves it, before the backend answers (whose own count follows and wins): `set` to a value, or `add`.
+    public static func pressed(_ b: Board, id: String, set: Double? = nil, add: Double = 0) -> Board {
+        var out = b
+        guard let i = out.habits.firstIndex(where: { $0.id == id }) else { return b }
+        var h = out.habits[i]
+        h.value = Swift.max(0, set ?? (h.value + add))
+        h.met = h.avoid ? h.value <= 0 : h.value >= Swift.max(1, h.goal)
+        if let d = h.grid.firstIndex(where: { $0.date == b.today }) {
+            h.grid[d].value = h.value
+            h.grid[d].done = h.met && !h.avoid
         }
-        var out = "\(done) of \(due) today · \(b.week.kept) of \(b.week.due) kept this week"
-        if let s = b.week.sleepAvg, s > 0 { out += " · sleep \(dur(s)) a night" }
+        out.habits[i] = h
         return out
+    }
+
+    /// What the bar says after a log: "Drink water: logged", "one less", "not yet"; one to avoid is kept or slipped.
+    public static func logged(_ h: Habit, set: Double? = nil, add: Double = 0) -> String {
+        let what: String
+        if add < 0 { what = "one less" } else if set == 0 { what = h.avoid ? "kept" : "not yet" } else { what = h.avoid ? "slipped today" : "logged" }
+        return "\(h.name): \(what)"
+    }
+
+    /// The minutes a press on a minutes habit offers; `all` is the goal when it is still ahead and not one of them.
+    public static func minuteChoices(_ h: Habit) -> (add: [Int], all: Double?) {
+        let add = [10, 15, 20, 30, 45, 60]
+        let left = h.goal - h.value
+        return (add, left > 0 && !add.contains(where: { Double($0) == left }) ? h.goal : nil)
     }
 
     /// A part of the day the page shows its habits under.
@@ -240,15 +319,6 @@ public enum HabitBoard {
             }
             if !rows.isEmpty { out.append(Part(label: label, habits: rows)) }
         }
-        return out
-    }
-
-    /// "Slept 7h 25m · studied 3h 10m this week (2h by this day last week)", the Sleep and study line.
-    public static func sleepStudyLine(_ w: Week) -> String {
-        let sleep = (w.sleepAvg ?? 0) > 0 ? "sleep \(dur(w.sleepAvg ?? 0)) a night" : "no sleep logged this week"
-        let st = dur(w.studyMin)
-        var out = "\(sleep) · studied \(st.isEmpty ? "0m" : st) this week"
-        if w.lastStudyMin > 0 { out += " (\(dur(w.lastStudyMin)) by this day last week)" }
         return out
     }
 
