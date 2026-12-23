@@ -8,9 +8,9 @@ An ordinary branch only has to compile: one Mac for minutes, no simulator. The U
 again, and a train waited over two hours for a Mac behind them. What asks for UI tests on any branch, in the message of the push's
 last commit: [ui] the tests its change needs, [ui-dark] those with their Dark twins, [ui-only: ATests+BTests] these classes,
 [ui-all] every test. Run workflow runs every test (or its "only"), Sunday's schedule every test.
-Prints key=value lines for GITHUB_OUTPUT: mode (compile | ui), pick (changed | all | only), only, light, fresh, weekly, and mac: the
-GitHub Mac that the tests ask for. That is an Intel one, since GitHub is short of arm64 Macs (Dec 23 2026); [arm] in the message
-asks for an arm64 one, and so does a branch whose Rust core has no Intel build from the same nexus commit (tools/rust-core/copy.sh)."""
+Prints key=value lines for GITHUB_OUTPUT: mode (compile | ui), pick (changed | all | only), only, light, fresh, weekly, and
+core_mac: the GitHub Mac for the NexusCore tests, an Intel one (GitHub is short of arm64 Macs, Dec 2026) when the app's Rust core has
+an Intel build from the same nexus commit (tools/rust-core/copy.sh), else an arm64 one."""
 import argparse
 import os
 import re
@@ -44,10 +44,6 @@ def intel_core(root=ROOT):
     return bool(commit) and os.path.isdir(os.path.join(root, 'tools/rust-core/intel', commit))
 
 
-def mac(message='', intel=True):
-    return INTEL if intel and '[arm]' not in message else ARM
-
-
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--event', required=True)
@@ -57,4 +53,4 @@ if __name__ == '__main__':
     a = ap.parse_args()
     for k, v in decide(a.event, a.branch, a.message, a.only).items():
         print(f'{k}={v}')
-    print(f'mac={mac(a.message, intel_core())}')
+    print(f'core_mac={INTEL if intel_core() else ARM}')

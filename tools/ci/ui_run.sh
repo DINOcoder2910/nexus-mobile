@@ -1,5 +1,5 @@
 #!/bin/bash
-# The UI tests of one simulator, from the app the `app` job built (ui-check.yml; Products/):
+# The UI tests of one simulator, from the app the `compile` job built (ui-check.yml; Products/):
 #   bash tools/ci/ui_run.sh pad|phone <simulator id> "<classes>" "<-skip-testing:... arguments>"
 # Writes <pad|phone>.log, <pad|phone>.xcresult and <pad|phone>-status.txt. It always exits 0: tools/ci/ui_report.py says how it went.
 #

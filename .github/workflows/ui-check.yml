@@ -7,7 +7,7 @@ name: UI check (simulator)
 #   against main needs (tools/ui-pick: each test file's `// covers:` line; shared code runs them all), less what already passed on a
 #   commit it builds on, over up to 4 Macs. A test that fails is tried once more on the spot, and listed as flaky when it then passes.
 # - In the message of a push's last commit: [ui] runs a branch's own UI tests, [ui-dark] their Dark twins too, [ui-only: ATests+BTests]
-#   those classes, [ui-all] every test, [ui-sample] samples the app's threads every 5 s, [arm] asks for arm64 Macs instead of Intel.
+#   those classes, [ui-all] every test, [ui-sample] samples the app's threads every 5 s.
 # - Run workflow runs every test (or its "only"), and so does every Sunday at 2 AM India time on main, to catch what the picks missed.
 #
 # Why (Dec 21 2026): in 11 days 60% of 656 Mac hours went to branches whose tests the train then ran again (tools/ui-pick/mode.py).
@@ -43,7 +43,7 @@ jobs:
       mode: ${{ steps.mode.outputs.mode }}
       shards: ${{ steps.plan.outputs.shards }}
       core: ${{ steps.core.outputs.run }}
-      mac: ${{ steps.mode.outputs.mac }}
+      core_mac: ${{ steps.mode.outputs.core_mac }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -133,12 +133,12 @@ jobs:
           echo "Run the NexusCore tests: $RUN"
           echo "run=$RUN" >> "$GITHUB_OUTPUT"
 
-  # One Mac, no simulator: the branch's app compiles. (A train's app is compiled by the `app` job.)
+  # One Mac, no simulator: the app and its UI tests compile. When UI tests run, the Macs that test the app take it from here, so none of
+  # them builds it again (about 10 minutes each).
   # On an Intel Mac: on Dec 22 GitHub was short of its arm64 Macs (macos-latest and macos-15 both gave up after 15 to 35 minutes, an
   # Intel one came in 4), and the app builds for arm64 from either. macOS 26, so its Xcode is the one the app is built with.
   compile:
     needs: plan
-    if: needs.plan.outputs.mode == 'compile'
     runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
@@ -147,13 +147,24 @@ jobs:
         run: sh tools/ci/xcodegen.sh
       - name: The app and its UI tests compile
         run: bash tools/ci/build_app.sh
+      - name: Pack it for the UI tests
+        if: needs.plan.outputs.mode == 'ui'
+        run: tar -C DerivedData/Build -cf - Products | gzip -1 > app.tgz && ls -lh app.tgz
+      - uses: actions/upload-artifact@v4
+        if: needs.plan.outputs.mode == 'ui'
+        with:
+          name: app-for-tests
+          path: app.tgz
+          compression-level: 0
+          retention-days: 3
 
-  # The core's own tests, apart from the compile so that one push shows both and neither waits for the other's Mac.
+  # The core's own tests, apart from the compile so that one push shows both and neither waits for the other's Mac. On an Intel
+  # Mac when the app's Rust core has a build for one (tools/rust-core/intel, tools/ui-pick/mode.py).
   core:
     name: NexusCore tests
     needs: plan
     if: needs.plan.outputs.core == 'yes'
-    runs-on: ${{ needs.plan.outputs.mac }}
+    runs-on: ${{ needs.plan.outputs.core_mac }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -165,36 +176,15 @@ jobs:
           grep -E "Executed [0-9]+ tests" test.log | tail -n 1 || true
           exit $STATUS
 
-  # The app and its UI tests, built once for every Mac that runs them. On an Intel Mac unless the push says [arm] (tools/ui-pick/mode.py,
-  # mac): the app is then built for Intel, with the Rust core from tools/rust-core/intel.
-  app:
-    name: build for the UI tests
-    needs: plan
-    if: needs.plan.outputs.mode == 'ui' && needs.plan.outputs.shards != '[]'
-    runs-on: ${{ needs.plan.outputs.mac }}
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - name: Generate the Xcode project
-        run: sh tools/ci/xcodegen.sh
-      - name: Build for testing
-        run: bash tools/ci/build_app.sh tests
-      - name: Pack it
-        run: |
-          rm -rf DerivedData/Build/Products/*/*.swiftmodule
-          tar -C DerivedData/Build -cf - Products | gzip -1 > app.tgz
-          ls -lh app.tgz; ls DerivedData/Build/Products
-      - uses: actions/upload-artifact@v4
-        with:
-          name: app-for-tests
-          path: app.tgz
-          compression-level: 0
-          retention-days: 2
-
+  # On an arm64 Mac: an Intel one can't run them (Dec 23 2026: 5 minutes to start an iPhone, 40 seconds to open Settings in it, and an iPad
+  # froze the whole Mac). When GitHub has none to give, ui-again.yml asks again.
   ui:
-    needs: [plan, app]
+    needs: [plan, compile]
     if: needs.plan.outputs.mode == 'ui'
-    runs-on: ${{ needs.plan.outputs.mac }}
+    runs-on: macos-latest
+    permissions:
+      actions: read
+      contents: read
     timeout-minutes: 340
     strategy:
       fail-fast: false
@@ -207,6 +197,17 @@ jobs:
       PHONE: ${{ matrix.phone }}
       SKIP: ${{ matrix.skip }}
     steps:
+      # asked again by ui-again.yml for the Macs GitHub didn't give: tests that ran here and failed for real don't take a Mac again
+      # (a person's re-run does run them)
+      - name: Did these tests already have their Mac?
+        id: turn
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ "${{ github.triggering_actor }}" = "github-actions[bot]" ] || exit 0
+          N=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=ui-passed-${{ matrix.n }}" --jq .total_count || echo 0)
+          [ "$N" = 0 ] || { echo "::error::these tests ran in an earlier attempt and failed: see that attempt"; exit 1; }
+
       - uses: actions/checkout@v4
 
       - name: Pick the simulators (the first one boots while the app comes)
@@ -240,7 +241,7 @@ jobs:
         run: bash tools/ci/ui_run.sh pad "${{ steps.sim.outputs.pad }}" "$PAD" "$SKIP"
 
       - name: Freeze reports the app wrote
-        if: always()
+        if: always() && steps.turn.outcome == 'success'
         run: |
           for f in samples/*.txt; do
             [ -f "$f" ] || continue
@@ -254,7 +255,7 @@ jobs:
 
       # on the same Mac from the same build, when the plan gave it iPhone tests too: the iPad makes room for it
       - name: Run the iPhone tests
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.turn.outcome == 'success' }}
         timeout-minutes: 280
         run: |
           UDID="${{ steps.sim.outputs.phone }}"
@@ -267,12 +268,12 @@ jobs:
           bash tools/ci/ui_run.sh phone "$UDID" "$PHONE" "$SKIP"
 
       - name: Screenshots (the failures' also in the log, as base64)
-        if: always()
+        if: always() && steps.turn.outcome == 'success'
         run: python3 tools/ci/ui_report.py shots
 
       # where the tests spend their time, so they get faster by measurement (tools/ui-pick/where_time_goes.py)
       - name: Where the time goes
-        if: always()
+        if: always() && steps.turn.outcome == 'success'
         continue-on-error: true
         timeout-minutes: 10
         run: |
@@ -280,7 +281,7 @@ jobs:
           [ -n "$B" ] && python3 tools/ui-pick/where_time_goes.py $B | tee where-time-goes.txt || true
 
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.turn.outcome == 'success'
         with:
           name: ui-shots-${{ matrix.n }}
           path: shots
@@ -289,12 +290,12 @@ jobs:
       # last, so a reader that sees only the log's end still sees which tests failed and why
       - name: Result (iPad and iPhone)
         id: result
-        if: always()
+        if: always() && steps.turn.outcome == 'success'
         run: python3 tools/ci/ui_report.py summary "$GITHUB_SHA"
 
       # what passed here, so the branch's next push needn't run it again unless what it tests changed (the plan job reads these)
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && steps.turn.outcome == 'success'
         with:
           name: ui-passed-${{ matrix.n }}
           path: |
@@ -307,7 +308,7 @@ jobs:
 
       # the whole result bundles only when a test failed twice (they are large)
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: failure() && steps.turn.outcome == 'success'
         with:
           name: ui-results-${{ matrix.n }}
           path: |
