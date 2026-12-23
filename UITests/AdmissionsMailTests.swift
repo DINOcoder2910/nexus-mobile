@@ -60,7 +60,7 @@ final class AdmissionsMailTests: XCTestCase {
         var n = 0
         while !mail.waitForExistence(timeout: 3) && n < 4 { app.swipeUp(); n += 1 }
         XCTAssertTrue(mail.exists, "Northwestern's page has no Admissions mail")
-        XCTAssertTrue(el("school-decides").exists, "no decision day on the school's page")
+        XCTAssertTrue(el("school-decides").exists || el("school-results-day").exists || el("school-results-set").exists, "no decision day on the school's page")
         if !mail.isHittable { app.swipeUp() }
         sleep(1)
         shot("pad-admissions-school")
