@@ -19,6 +19,8 @@ struct ClientPersonView: View {
     @State private var problem: String?
     @State private var preview: URL?
     @State private var computers = false
+    /// what they have of the app, over the talk
+    @State private var access = false
     @State private var width: CGFloat = 0
     @State private var tall: CGFloat = 0
     /// how many of the latest items show; Earlier adds more
@@ -60,6 +62,12 @@ struct ClientPersonView: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .modifier(ClientBar(pushed: pushed, title: page?.person.name ?? ""))
         .toolbar {
+            if pushed, page != nil {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { access = true } label: { Label("What they get", systemImage: "lock") }
+                        .accessibilityIdentifier("client-access-open")
+                }
+            }
             if pushed, let page {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { computers = true } label: { Label(page.courses.isEmpty ? "Computers" : "Progress and computers", systemImage: "laptopcomputer") }
@@ -70,6 +78,7 @@ struct ClientPersonView: View {
         .sheet(isPresented: $computers) {
             if let page { ClientComputersSheet(page: page) }
         }
+        .sheet(isPresented: $access) { ClientAccessSheet(client: client, item: .person(person)) }
         .quickLookPreview($preview)
         .ownFoot()
         .task(id: lib.version) { await load() }
@@ -145,6 +154,8 @@ struct ClientPersonView: View {
                     .font(.nx(.footnote)).foregroundStyle(Kit.muted)
             }
             Spacer(minLength: 8)
+            Button { access = true } label: { Label("What they get", systemImage: "lock") }.buttonStyle(.kit)
+                .accessibilityIdentifier("client-access-open")
             if !sideColumn {
                 Button { computers = true } label: { Label(page.courses.isEmpty ? "Computers" : "Progress", systemImage: page.courses.isEmpty ? "laptopcomputer" : "chart.bar") }.buttonStyle(.kit)
                     .accessibilityIdentifier("client-computers")

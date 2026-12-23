@@ -46,8 +46,11 @@ public struct Client: Equatable, Sendable, Identifiable {
     public var newestMac: ClientNewest?
     public var newestWindows: ClientNewest?
     public var requests: ClientRequestCounts
+    /// who gets which version, and the ways in
+    public var access: ClientAccess
     public var unread: Int { people.reduce(0) { $0 + $1.unread } }
-    public var badge: Int { unread + requests.ready + requests.stuck }
+    /// unread words, people asking to come in, and fixes that wait on him
+    public var badge: Int { unread + access.asks.count + requests.ready + requests.stuck }
 }
 
 /// The client's own colours, as `#RRGGBB` (nil: Nexus's accent).
@@ -703,7 +706,9 @@ public enum Clients {
                           look: ClientLook(main: some(look, "main"), second: some(look, "second")),
                           loop: ClientLoop(read: loop?["read"]?.bool != false, fix: ClientLoop.Fix(rawValue: str(loop, "fix")) ?? .ask),
                           people: zip(people, devices).map { p, d in person(p.id, p.head, d.all, updates) }, updates: updates,
-                          newestMac: newest(updates, .macos), newestWindows: newest(updates, .windows), requests: counts)
+                          newestMac: newest(updates, .macos), newestWindows: newest(updates, .windows), requests: counts,
+                          access: ClientAccess(client: id, head: head, access: Self.object(dir.appendingPathComponent("access.json")), came: Self.object(dir.appendingPathComponent("came.json")),
+                                               features: Self.object(dir.appendingPathComponent("features.json"))))
         }
 
         func person(_ pid: String, _ p: JSONValue, _ devices: [(id: String, said: JSONValue)], _ updates: [ClientUpdate]) -> ClientPerson {

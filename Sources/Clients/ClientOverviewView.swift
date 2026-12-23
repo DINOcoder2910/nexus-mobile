@@ -2,7 +2,7 @@ import NexusCore
 import SwiftUI
 
 /// A client's overview, opened by its name in the list as on the laptop: its people with the ones who need him first and what each has,
-/// then where its requests and updates stand, each opening its own page. What is left to set up, codes and sending stay on the laptop.
+/// then where its requests, invitations and updates stand, each opening its own page. What is left to set up, making codes and sending stay on the laptop.
 struct ClientOverviewView: View {
     let client: String
     let pushed: Bool
@@ -23,6 +23,9 @@ struct ClientOverviewView: View {
                 Section {
                     line("tray", "Requests", "client-overview-requests", { show(.requests(client: c.id, open: nil)) }) {
                         Text(c.requestWords).foregroundStyle(c.requests.ready + c.requests.stuck > 0 ? Kit.ink : Kit.muted)
+                    }
+                    line(c.access.byCode ? "lock" : "link", c.access.title, "client-overview-access", { show(.access(client: c.id)) }) {
+                        Text(c.access.line).foregroundStyle(c.access.asks.isEmpty ? Kit.muted : Kit.ink)
                     }
                     line("arrow.down.to.line", "Updates", "client-overview-updates", { show(.updates(client: c.id)) }) { updates(c) }
                 }

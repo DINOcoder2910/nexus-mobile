@@ -6,6 +6,8 @@ public enum ClientsSample {
     public static let client = "northgate"
     public static let asha = "asha"
     public static let ravi = "ravi"
+    /// Tomas and Lena signed in with an account; her access has ended. Meera asks to come in.
+    public static let tomas = "p-7d01", lena = "p-7d02", meera = "p-7d03"
     /// Claude's first draft for Asha.
     public static let draftText = "Thank you, I can see it. I'm fixing the total now. And yes to Excel: which columns do you want in it?"
     /// Its second, a long one he has changed: the words now, and what it suggested.
@@ -98,10 +100,53 @@ public enum ClientsSample {
         let course = o(("course", s("physics10")), ("at", s(at(12))), ("topicsDone", num(2)), ("topicsTotal", num(10)), ("seconds", num(143 * 60)), ("right", num(18)), ("tried", num(25)), ("hints", num(4)),
                        ("videos", num(6)), ("tests", .array([o(("title", s("Test 1: how things move")), ("got", num(9)), ("of", num(12)))])), ("lessons", .array(lessons)))
         let head = o(("id", s(client)), ("name", s("Northgate")), ("app", s("northgate-orders")), ("appName", s("Northgate Orders")), ("look", o(("main", s("#1F5FBF")), ("second", s("#F2A33A")))),
-                     ("people", .array([person(asha, "Asha", "Sales"), person(ravi, "Ravi", "Stores")])), ("loop", o(("read", .bool(true)), ("fix", s("ask")))))
+                     ("people", .array([person(asha, "Asha", "Sales"), person(ravi, "Ravi", "Stores"), person(tomas, "Tomas", ""), person(lena, "Lena", "")])),
+                     ("signIn", .array([s("microsoft"), s("code")])), ("loop", o(("read", .bool(true)), ("fix", s("ask")))))
+
+        // who gets what: two versions, a code of Asha's that is used and one of Ravi's that isn't, Tomas's invitation with a change since that the G14 hasn't got yet
+        func seconds(_ minutes: Double) -> JSONValue { .number((now.timeIntervalSince1970 - minutes * 60).rounded(.down)) }
+        func version(_ id: String, _ name: String, _ about: String, _ features: [(String, JSONValue)]) -> JSONValue {
+            o(("id", s(id)), ("name", s(name)), ("about", s(about)), ("rev", num(1)), ("features", .object(features)), ("needs", .object([])), ("at", s(at(30 * day))))
+        }
+        func invite(_ id: String, _ name: String, _ version: String, _ days: Double, person: String? = nil, uses: Int?, until: String? = nil, off: Bool = false) -> JSONValue {
+            o(("id", s(id)), ("name", s(name)), ("rev", num(1)), ("version", s(version)), ("changes", .object([])), ("needs", .object([])), ("person", person.map(s) ?? .null),
+              ("uses", uses.map(num) ?? .null), ("until", until.map(s) ?? .null), ("off", .bool(off)), ("at", s(at(days * day))))
+        }
+        func has(_ version: String, _ rev: Int, _ state: String, _ changes: [(String, JSONValue)]) -> JSONValue {
+            o(("rev", num(rev)), ("version", s(version)), ("changes", .object(changes)), ("needs", .object([])), ("state", s(state)), ("at", s(at(40))))
+        }
+        func came(_ id: String, _ name: String, _ mail: String?, _ state: String, _ by: String?, _ joined: Double, _ seen: Double, note: String? = nil) -> JSONValue {
+            let account = mail.map { m in o(("provider", s("microsoft")), ("email", s(m)), ("emailSure", .bool(false))) }
+            let asked = note.map { n in o(("at", seconds(seen)), ("note", s(n))) }
+            return o(("person", s(id)), ("name", s(name)), ("email", mail.map(s) ?? .null), ("username", mail == nil ? .null : s(name.lowercased())), ("state", s(state)), ("invite", by.map(s) ?? .null),
+                     ("asked", asked ?? .null), ("at", seconds(joined)), ("seen", seconds(seen)), ("accounts", .array(account.map { [$0] } ?? [])))
+        }
+        func rev(_ id: String, _ n: Int, _ used: [String]? = nil) -> JSONValue {
+            .object([("id", s(id)), ("rev", num(n))] + (used.map { [("used", .array($0.map(s)))] } ?? []))
+        }
+        func feature(_ id: String, _ name: String, _ about: String, needs: String? = nil) -> JSONValue {
+            .object([("id", s(id)), ("name", s(name)), ("about", s(about))] + (needs.map { [("needs", s($0))] } ?? []))
+        }
+        let access = o(("default", .null),
+                       ("versions", .array([version("everyday", "Everyday", "Orders, stores and customers", []),
+                                            version("office", "Office", "", [("charts", s("on")), ("export", s("on")), ("stock", s("offer"))])])),
+                       ("invites", .array([invite("i-1", "Asha", "office", 30, person: asha, uses: 2), invite("i-2", "Ravi", "everyday", 8, person: ravi, uses: 1), invite("i-3", "Tomas", "office", 6, uses: 1),
+                                           invite("i-4", "Lena", "everyday", 20, uses: 1), invite("i-5", "The store managers", "everyday", 3, uses: 5, until: "2099-12-31"), invite("i-6", "Spring fair", "everyday", 25, uses: nil, off: true)])),
+                       ("people", o((tomas, has("office", 2, "in", [("stock", s("on"))])), (lena, has("everyday", 2, "ended", [])))))
+        let there = o(("mark", s("1")), ("left", .array([])),
+                      ("people", .array([came(asha, "Asha", nil, "in", "i-1", 29 * day, 12), came(tomas, "Tomas", "tomas@northgate.example", "in", "i-3", 5 * day, 90), came(lena, "Lena", "lena@northgate.example", "ended", "i-4", 19 * day, 4 * day),
+                                         came(meera, "Meera", "meera@northgate.example", "asked", nil, 45, 45, note: "I look after the west stores with Ravi.")])),
+                      ("invites", .array([rev("i-1", 1, ["mac-1"]), rev("i-2", 1, []), rev("i-3", 1, [tomas]), rev("i-4", 1, [lena]), rev("i-5", 1, []), rev("i-6", 1, [])])),
+                      ("versions", .array([rev("everyday", 1), rev("office", 1)])), ("grants", .array([rev(tomas, 1), rev(lena, 2)])))
+        let features = o(("basics", s("Orders, stores and customers")), ("groups", .array([o(("name", s("Extras")), ("items", .array([
+            feature("charts", "Charts", "Sales by month and by store"), feature("export", "Excel export", "Any list as an Excel file"), feature("stock", "Stock levels", "What each store has left"),
+            feature("forecast", "Forecast", "Next month from the last twelve", needs: "charts")])))])))
 
         return ([
             "\(base)/client.json": head.pretty + "\n",
+            "\(base)/access.json": access.pretty + "\n",
+            "\(base)/came.json": there.text + "\n",
+            "\(base)/features.json": features.pretty + "\n",
             "\(base)/updates.jsonl": lines([update("1.3.0", "macos", "Your stores first", "The stores you look after are at the top.", 3 * day),
                                             update("1.3.0", "windows", "Your stores first", "The stores you look after are at the top.", 3 * day)]),
             "\(base)/work.jsonl": lines(requests),

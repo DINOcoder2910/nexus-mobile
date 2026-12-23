@@ -1,0 +1,82 @@
+{
+  "about": "Who gets what at an invented client (docs/access.md), as the laptop's clientAccess and the iPad's Clients read it from the data folder. files: a path in the data folder and its JSON. expect: what the view says of it, less what only the laptop knows (its keys, what waits in its outbox). No secret is in any of these files: a link's token and a code stay with the laptop's keys.",
+  "files": {
+    "clients/northgate/client.json": {
+      "id": "northgate",
+      "name": "Northgate",
+      "app": "northgate-orders",
+      "appName": "Northgate Orders",
+      "signIn": ["google", "code"],
+      "people": [
+        {"id": "asha", "name": "Asha", "role": "Sales", "added": "2026-03-01T09:00:00+00:00", "off": false},
+        {"id": "ravi", "name": "Ravi", "role": "", "added": "2026-03-01T09:00:00+00:00", "off": false},
+        {"id": "p-0a", "name": "Meera at Northgate", "role": "", "added": "2026-03-02T09:00:00+00:00", "off": false, "signedIn": true},
+        {"id": "zen", "name": "Zen", "role": "", "added": "2026-03-02T09:00:00+00:00", "off": false}
+      ]
+    },
+    "clients/northgate/access.json": {
+      "default": "i-main",
+      "versions": [
+        {"id": "everyday", "name": "Everyday", "about": "The basics", "rev": 1, "features": {}, "needs": {}, "at": "2026-03-01T09:00:00+05:30"},
+        {"id": "full", "name": "Full", "about": "", "rev": 3, "features": {"orders": "on", "totals": "on", "charts": "offer", "export": "on"}, "needs": {"export": "charts", "totals": "orders"}, "at": "2026-03-01T09:00:00+05:30"}
+      ],
+      "invites": [
+        {"id": "i-main", "name": "Default link", "rev": 1, "version": "everyday", "changes": {}, "needs": {}, "person": null, "uses": null, "until": null, "off": false, "at": "2026-03-01T09:00:00+05:30"},
+        {"id": "i-asha", "name": "Asha", "rev": 1, "version": "full", "changes": {"orders": "offer"}, "needs": {}, "person": "asha", "uses": 2, "until": null, "off": false, "at": "2026-03-01T09:00:00+05:30"},
+        {"id": "i-once", "name": "Meera", "rev": 2, "version": "everyday", "changes": {}, "needs": {}, "person": null, "uses": 1, "until": null, "off": false, "at": "2026-03-01T09:00:00+05:30"},
+        {"id": "i-old", "name": "The fair", "rev": 1, "version": "everyday", "changes": {}, "needs": {}, "person": null, "uses": 5, "until": "2026-03-05", "off": false, "at": "2026-03-01T09:00:00+05:30"},
+        {"id": "i-far", "name": "Next year", "rev": 1, "version": "everyday", "changes": {}, "needs": {}, "person": null, "uses": 5, "until": "2199-03-05", "off": false, "at": "2026-03-01T09:00:00+05:30"},
+        {"id": "i-off", "name": "Stopped", "rev": 2, "version": "everyday", "changes": {}, "needs": {}, "person": null, "uses": null, "until": "2026-03-05", "off": true, "at": "2026-03-01T09:00:00+05:30"}
+      ],
+      "people": {"p-0a": {"rev": 2, "version": "full", "changes": {"charts": "hide"}, "needs": {}, "state": "in", "at": "2026-03-01T09:00:00+05:30"}, "ravi": {"rev": 3, "version": "full", "changes": {}, "needs": {}, "state": "ended", "at": "2026-03-01T09:00:00+05:30"}}
+    },
+    "clients/northgate/came.json": {
+      "mark": "ab",
+      "left": [],
+      "people": [
+        {"person": "asha", "name": null, "email": null, "username": null, "state": "in", "invite": "i-asha", "asked": null, "at": 1772335800, "seen": 1772400000},
+        {"person": "p-0a", "name": "Meera", "email": "meera@example.com", "username": "meera", "state": "in", "invite": "i-once", "asked": null, "at": 1772335800, "seen": 1772400000, "accounts": [{"provider": "google", "email": "meera@example.com", "emailSure": true}]},
+        {"person": "p-0b", "name": "Tara", "email": "tara@example.com", "username": "tara", "state": "asked", "invite": null, "asked": {"at": 1772400000, "note": "Asha's colleague"}, "at": 1772399000, "seen": 1772400000},
+        {"person": "p-0c", "name": "Omar", "email": null, "username": null, "state": "none", "invite": null, "asked": null, "at": 1772399000, "seen": 1772400000},
+        {"person": "../out", "name": "Not a name", "state": "in"}
+      ],
+      "invites": [
+        {"id": "i-main", "rev": 1, "used": []},
+        {"id": "i-asha", "rev": 1, "used": ["mac-1"]},
+        {"id": "i-once", "rev": 2, "used": ["p-0a"]}
+      ],
+      "versions": [
+        {"id": "everyday", "rev": 1},
+        {"id": "full", "rev": 3}
+      ],
+      "grants": [
+        {"id": "p-0a", "rev": 2}
+      ]
+    }
+  },
+  "expect": {
+    "signIn": ["google", "code"],
+    "default": "i-main",
+    "asks": 1,
+    "versions": [
+      {"id": "everyday", "people": 0},
+      {"id": "full", "people": 2}
+    ],
+    "invites": [
+      {"id": "i-main", "state": "live", "used": []},
+      {"id": "i-asha", "state": "live", "used": ["mac-1"]},
+      {"id": "i-once", "state": "used", "used": ["p-0a"]},
+      {"id": "i-old", "state": "over", "used": []},
+      {"id": "i-far", "state": "live", "used": []},
+      {"id": "i-off", "state": "off", "used": []}
+    ],
+    "people": [
+      {"person": "asha", "name": "Asha", "state": "in", "version": "full", "versionName": "Full", "features": {"orders": "offer", "totals": "offer", "charts": "offer", "export": "offer"}, "own": false, "invite": "i-asha", "asked": null},
+      {"person": "ravi", "name": "Ravi", "state": "ended", "version": "full", "versionName": "Full", "features": {}, "own": true, "invite": null, "asked": null},
+      {"person": "p-0a", "name": "Meera at Northgate", "state": "in", "version": "full", "versionName": "Full", "features": {"orders": "on", "totals": "on"}, "own": true, "invite": "i-once", "asked": null},
+      {"person": "zen", "name": "Zen", "state": "none", "version": null, "versionName": null, "features": {}, "own": false, "invite": null, "asked": null},
+      {"person": "p-0b", "name": "Tara", "state": "asked", "version": null, "versionName": null, "features": {}, "own": false, "invite": null, "asked": {"at": 1772400000, "note": "Asha's colleague"}},
+      {"person": "p-0c", "name": "Omar", "state": "none", "version": null, "versionName": null, "features": {}, "own": false, "invite": null, "asked": null}
+    ]
+  }
+}

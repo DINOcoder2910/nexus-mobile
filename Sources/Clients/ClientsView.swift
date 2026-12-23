@@ -83,6 +83,10 @@ struct ClientsView: View {
                     .buttonStyle(.plain)
                     .modifier(PickedRow(on: beside && isRequests(of: c)))
                     .accessibilityIdentifier("client-requests-\(c.id)")
+                Button { open = .access(client: c.id) } label: { access(c) }
+                    .buttonStyle(.plain)
+                    .modifier(PickedRow(on: beside && open == .access(client: c.id)))
+                    .accessibilityIdentifier("client-access-\(c.id)")
                 Button { open = .updates(client: c.id) } label: { updates(c) }
                     .buttonStyle(.plain)
                     .modifier(PickedRow(on: beside && open == .updates(client: c.id)))
@@ -138,6 +142,13 @@ struct ClientsView: View {
         }
     }
 
+    private func access(_ c: Client) -> some View {
+        let n = c.access.asks.count
+        return line(c.access.byCode ? "lock" : "link", c.access.title, nil) {
+            if n > 0 { ClientCount(n: n, words: "asking to come in") }
+        }
+    }
+
     private func updates(_ c: Client) -> some View {
         var parts: [String] = []
         if let m = c.newestMac { parts.append("Mac \(m.version)") }
@@ -171,6 +182,7 @@ struct ClientPageView: View {
         case .overview(let c): ClientOverviewView(client: c, pushed: pushed, go: go)
         case .person(let c, let who): ClientPersonView(client: c, person: who, pushed: pushed, go: go)
         case .requests(let c, let one): ClientRequestsView(client: c, first: one, pushed: pushed, go: go)
+        case .access(let c): ClientAccessView(client: c, pushed: pushed)
         case .updates(let c): ClientUpdatesView(client: c, pushed: pushed)
         }
     }

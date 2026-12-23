@@ -80,9 +80,9 @@ final class ClientsTests: XCTestCase {
         let now = Date(timeIntervalSince1970: 1_772_600_000)
         try put(ClientsSample.files(now: now))
         let c = try XCTUnwrap(Clients.all(in: data)["northgate"])
-        XCTAssertEqual([c.unread, c.requests.ready, c.requests.stuck, c.requests.open, c.badge], [1, 1, 1, 4, 3])
-        XCTAssertEqual(c.people.map { $0.computers[0].updateWords.text }, ["Has 1.2.0, 1.3.0 is offered", "Couldn't install 1.3.0"])
-        XCTAssertEqual(c.people.map { $0.computers[0].installFailed }, [false, true])
+        XCTAssertEqual([c.unread, c.requests.ready, c.requests.stuck, c.requests.open, c.badge], [1, 1, 1, 4, 4], "the badge counts Meera, who asks to come in")
+        XCTAssertEqual(c.people.prefix(2).map { $0.computers[0].updateWords.text }, ["Has 1.2.0, 1.3.0 is offered", "Couldn't install 1.3.0"])
+        XCTAssertEqual(c.people.prefix(2).map { $0.computers[0].installFailed }, [false, true])
         XCTAssertEqual(c.people[1].computers[0].updateWords.why, "The disk is full.")
         XCTAssertTrue(c.people[0].computers[0].behind)
 

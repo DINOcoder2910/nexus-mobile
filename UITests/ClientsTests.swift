@@ -1,4 +1,4 @@
-// covers: Sources/Clients/**, NC/Clients.swift, NC/ClientsCourse.swift, NC/ClientsOverview.swift, NC/ClientsSample.swift
+// covers: Sources/Clients/**, NC/Clients.swift, NC/ClientsAccess.swift, NC/ClientsCourse.swift, NC/ClientsOverview.swift, NC/ClientsSample.swift
 import XCTest
 import UIKit
 
@@ -181,8 +181,63 @@ class ClientsTests: XCTestCase {
         XCTAssertTrue(button("client-overview-person-asha").waitForExistence(timeout: 10), "the overview didn't open")
         XCTAssertTrue(button("client-overview-person-ravi").exists, "Ravi isn't in the overview")
         XCTAssertTrue(button("client-overview-requests").exists, "no Requests in the overview")
+        XCTAssertTrue(button("client-overview-access").exists, "no Invitations in the overview")
         XCTAssertTrue(button("client-overview-updates").exists, "no Updates in the overview")
         shot("11-overview")
+    }
+
+    /// Who asks to come in, the codes and where each stands, who came in and what each has. Nothing changes from here.
+    func testInvitations() {
+        launch(dark: false)
+        openClients()
+        invitations()
+        back()
+        openAsha()
+        press("client-access-open", "no What they get on her page")
+        XCTAssertTrue(app.staticTexts["client-access-has"].firstMatch.waitForExistence(timeout: 8), "what Asha has didn't open")
+        XCTAssertTrue(app.staticTexts["Office"].firstMatch.exists, "she isn't on Office")
+        press("client-access-done", "no Done")
+    }
+
+    func testInvitationsDark() {
+        launch(dark: true)
+        openClients()
+        invitations()
+    }
+
+    private func piece(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
+
+    /// brings a row of the open page into sight
+    private func reach(_ e: XCUIElement) {
+        for _ in 0..<6 where !(e.exists && e.isHittable) { app.collectionViews.element(boundBy: app.collectionViews.count - 1).swipeUp() }
+    }
+
+    private func invitations() {
+        press("client-access-northgate", "no Invitations row")
+        XCTAssertTrue(piece("client-access-ask").waitForExistence(timeout: 10), "Meera, who asks to come in, isn't there")
+        XCTAssertTrue(piece("client-access-invite").exists, "no codes")
+        for word in ["Let in", "Not now", "Copy code", "Turn off", "End access"] { XCTAssertFalse(app.buttons[word].exists, "\(word) can't work from here") }
+        shot("13-invitations")
+        let tomas = button("client-access-person-p-7d01")
+        reach(tomas)
+        shot("14-came-in")
+        tomas.tap()
+        XCTAssertTrue(app.staticTexts["client-access-has"].firstMatch.waitForExistence(timeout: 8), "what Tomas has didn't open")
+        XCTAssertTrue(words("Just for Tomas").waitForExistence(timeout: 5) || piece("client-access-feature-stock").exists, "his own change isn't marked")
+        shot("15-what-he-gets")
+        press("client-access-done", "no Done")
+        let office = button("client-access-version-office")
+        reach(office)
+        office.tap()
+        XCTAssertTrue(piece("client-access-feature-charts").waitForExistence(timeout: 8), "the version doesn't list its features")
+        shot("16-version")
+        press("client-access-done", "no Done on the version")
+        let lena = button("client-access-person-p-7d02")
+        reach(lena)
+        lena.tap()
+        XCTAssertTrue(app.staticTexts["Lena's access has ended"].firstMatch.waitForExistence(timeout: 8), "it doesn't say her access ended")
+        shot("17-ended")
+        press("client-access-done", "no Done on Lena")
     }
 
     func testRequestsAndUpdates() {
