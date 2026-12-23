@@ -98,6 +98,46 @@ class PdfSheetsTests: XCTestCase {
         XCTAssertTrue(app.buttons["pdf-layer-0"].firstMatch.waitForNonExistence(timeout: 20), "there are layers still")
         waitRed(false, "what was hidden came back")
     }
+
+    /// swipes the open sheet's form up until this shows
+    func seek(_ e: XCUIElement, _ id: String) {
+        let has = NSPredicate(format: "identifier BEGINSWITH 'pdf-print-' OR identifier BEGINSWITH 'pdf-steps-'")
+        var swipes = 0
+        while !(e.exists && e.isHittable) && swipes < 6 {
+            let lists = [app.collectionViews.containing(has).firstMatch, app.tables.containing(has).firstMatch, app.scrollViews.containing(has).firstMatch]
+            (lists.first(where: { $0.exists }) ?? app.windows.firstMatch).swipeUp(velocity: .slow)
+            swipes += 1
+        }
+        XCTAssertTrue(e.waitForExistence(timeout: 4), "no \(id)")
+    }
+
+    func testBookletAndPoster() throws {
+        let direct = app.buttons["pdf-print"].firstMatch
+        if direct.waitForExistence(timeout: 3), direct.isHittable { direct.tap() } else {
+            button("pdf-more").tap()
+            let item = app.buttons.matching(NSPredicate(format: "identifier == 'pdf-print-menu' OR label == 'Print or save…'")).firstMatch
+            XCTAssertTrue(item.waitForExistence(timeout: 8), "no Print or save… in ⋯")
+            item.tap()
+        }
+        let layout = app.segmentedControls["pdf-print-layout"].firstMatch
+        seek(layout, "Layout")
+        layout.buttons["Booklet"].tap()
+        let booklet = app.staticTexts.matching(NSPredicate(format: "identifier == 'pdf-print-sum' AND label == '2 pages on 1 sheet, folded in the middle and stapled'")).firstMatch
+        seek(booklet, "the booklet's sheets")
+        sleep(1)
+        shot("pdf-sheets-booklet")
+        var swipes = 0
+        while !layout.isHittable && swipes < 4 { app.swipeDown(velocity: .slow); swipes += 1 }
+        layout.buttons["Poster"].tap()
+        let poster = app.staticTexts.matching(NSPredicate(format: "identifier == 'pdf-print-sum' AND label BEGINSWITH 'Page 1 over' AND label CONTAINS '2 across'")).firstMatch
+        seek(poster, "the poster's sheets")
+        sleep(1)
+        shot("pdf-sheets-poster")
+        // (kept for next time: put back for the other tests)
+        swipes = 0
+        while !layout.isHittable && swipes < 4 { app.swipeDown(velocity: .slow); swipes += 1 }
+        layout.buttons["Pages"].tap()
+    }
 }
 
 final class PdfSheetsPhoneTests: PdfSheetsTests {
