@@ -270,6 +270,11 @@ final class Listener {
     private var done: CheckedContinuation<String, Never>?
     private var demo: Task<Void, Never>?
     var onPartial: ((String) -> Void)?
+    /// One thing listens at a time: who has the microphone, told (else cancelled) when another starts.
+    private static weak var holder: Listener?
+    var onTaken: (() -> Void)?
+    /// Apple's recogniser stopped and isn't started again: the microphone is on but nothing is written down any more.
+    var onGaveUp: (() -> Void)?
     /// The language to listen in; nil: the tutor's (Settings › Tutor). Speak live listens in Spanish.
     var locale: Locale?
 
@@ -285,6 +290,8 @@ final class Listener {
     func start() -> String? {
         join = SpeechJoin()
         restarts = 0
+        if let h = Self.holder, h !== self, h.listening { if let taken = h.onTaken { taken() } else { h.cancel() } }
+        Self.holder = self
         if TutorDemo.active { startDemo(); return nil }
         guard let r = SFSpeechRecognizer(locale: locale ?? Voices.listenLocale) ?? SFSpeechRecognizer(), r.isAvailable else {
             return "Speech recognition isn't available right now."
@@ -346,6 +353,7 @@ final class Listener {
                 task = nil
                 request = nil
                 feed.set(nil)
+                onGaveUp?()
             }
         } else {
             finish()

@@ -61,6 +61,8 @@ final class TalkSession {
 
     func start(_ key: String) async {
         guard phase == .off else { return }
+        // (one thing has the microphone at a time: the Browser's voice, WebVoice)
+        WebVoice.shared.stop()
         self.key = key
         gen += 1
         parts = []; waiting = ""; note = ""; error = ""
@@ -99,6 +101,7 @@ final class TalkSession {
         used = 0
         let l = Listener()
         l.onPartial = { [weak self] all in self?.partial(all) }
+        l.onTaken = { [weak self] in self?.stop() }
         if let why = l.start() { error = why; listener = nil; return }
         listener = l
     }

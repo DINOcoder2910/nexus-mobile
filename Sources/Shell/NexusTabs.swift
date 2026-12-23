@@ -71,6 +71,8 @@ final class NavTabs {
     static let shownKey = "nexusTabs.shown"
     /// a link on a web page that opens a new window, or its hold menu's Open in new tab (WebTabsDelegate)
     static let openWeb = Notification.Name("NexusOpenWebTab")
+    /// the Browser's voice (WebVoice) changes tabs: `show` or `close` one, or `new`, a new tab in the window that has the tab given
+    static let steer = Notification.Name("NexusSteerTabs")
     /// (Dec 17 2026, his "close folder and all of the tabs inside the folder close") a pin folder's hold menu: the web tabs on its
     /// sites (userInfo "sites": Set<String>) close
     static let closeSites = Notification.Name("NexusCloseWebSites")
@@ -80,7 +82,12 @@ final class NavTabs {
         list = [t]
         active = t.id
         shown = UserDefaults.standard.object(forKey: Self.shownKey) as? Bool ?? true
+        Self.windows.add(self)
     }
+
+    private static let windows = NSHashTable<NavTabs>.weakObjects()
+    /// the tabs of the window a tab is in
+    static func holding(_ id: UUID) -> NavTabs? { windows.allObjects.first { $0.index(id) != nil } }
 
     // MARK: kept while iPadOS has the app away (Dec 17 2026)
     // Written as the window goes to the background, taken back at the next launch, dropped as the app comes back on its own: so
@@ -215,6 +222,7 @@ struct TabRow: View {
             return !screens.isEmpty
         }
         .onReceive(NotificationCenter.default.publisher(for: NavTabs.closeSites)) { n in closeSites(n) }
+        .onReceive(NotificationCenter.default.publisher(for: NavTabs.steer)) { n in steer(n) }
     }
 
     /// a pin folder's web tabs (its hold menu's Close its open tabs), closed at once; one tab always stays
@@ -227,6 +235,13 @@ struct TabRow: View {
         }
         for id in ids where tabs.list.count > 1 { close(id) }
         if !ids.isEmpty { store.toast = .init(message: "Closed \(ids.count) tab\(ids.count == 1 ? "" : "s")") }
+    }
+
+    /// the Browser's voice shows, closes or opens a tab (NavTabs.steer)
+    private func steer(_ n: Notification) {
+        if let id = n.userInfo?["show"] as? UUID, tabs.index(id) != nil { pick(id) }
+        if let id = n.userInfo?["close"] as? UUID, tabs.index(id) != nil, tabs.list.count > 1 { close(id) }
+        if let from = n.userInfo?["new"] as? UUID, tabs.index(from) != nil { add() }
     }
 
     /// ⌘T a new tab, ⌘⇧] and ⌘⇧[ the next and the one before (as in Safari)

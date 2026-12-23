@@ -27,7 +27,7 @@ final class SharedCasesTests: XCTestCase {
 
     /// Every rule folder is one this file runs (a new rule needs a runner here and in the laptop's dev/unit-shared.mjs).
     func testTheRules() {
-        XCTAssertEqual(dirs(shared), ["capture", "capture-kind", "capture-project", "day-order-file", "fsrs", "memory-evidence", "order", "parts", "project-link", "recordings", "repeat", "sometime", "status", "sync-transfers", "talk", "tutor"])
+        XCTAssertEqual(dirs(shared), ["capture", "capture-kind", "capture-project", "day-order-file", "fsrs", "memory-evidence", "order", "parts", "project-link", "recordings", "repeat", "sometime", "status", "sync-transfers", "talk", "tutor", "webvoice"])
     }
 
     /// memory-evidence/cases.json `parse`: a topic file of Claude's memory read as its facts, each with the lines indented under it
@@ -106,6 +106,44 @@ final class SharedCasesTests: XCTestCase {
         for x in c["speakable"]?.array ?? [] {
             let got = try backend.call("talkSpeakable", [("text", .string(x["text"]?.string ?? ""))], folder: root)
             XCTAssertEqual(canon(got["lines"] ?? .null), canon(x["expect"] ?? .null), "speakable")
+        }
+    }
+
+    /// webvoice/cases.json: voice that acts while he speaks, in the Browser (the backend's webVoiceCut, webVoiceMatch and
+    /// webVoiceLine, through the core; no Swift copy). An expected act names only the keys that must match.
+    func testWebVoice() throws {
+        let c = try cases("webvoice")
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("webvoice-\(UUID().uuidString)", isDirectory: true)
+        try SampleFolder.make(at: root, today: "2026-12-23")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let backend = SharedBackend()
+        func holds(_ got: JSONValue?, _ want: JSONValue?) -> Bool {
+            let g = got ?? .null, w = want ?? .null
+            guard let keys = w.object else { return canon(g) == canon(w) }
+            return keys.allSatisfy { holds(g[$0.0], $0.1) }
+        }
+        let cuts = c["cut"]?.array ?? []
+        XCTAssertFalse(cuts.isEmpty)
+        for x in cuts {
+            let name = x["name"]?.string ?? ""
+            var used = ""
+            for s in x["steps"]?.array ?? [] {
+                let text = s["text"]?.string ?? ""
+                let got = try backend.call("webVoiceCut", [("text", .string(text)), ("used", .string(used)), ("still", .bool(s["still"]?.bool ?? false)),
+                                                           ("end", .bool(s["end"]?.bool ?? false)), ("place", x["place"] ?? .string("web"))], folder: root)
+                used = got["used"]?.string ?? ""
+                let g = got["phrases"]?.array ?? [], w = s["expect"]?.array ?? []
+                XCTAssertTrue(g.count == w.count && zip(g, w).allSatisfy { holds($0, $1) }, "cut \(name) at “\(text)”: \(JSONValue.array(g).text)")
+            }
+        }
+        for x in c["match"]?.array ?? [] {
+            let got = try backend.call("webVoiceMatch", [("name", x["name"] ?? .null), ("look", c["matchLook"] ?? .null), ("tabs", c["matchTabs"] ?? .null)], folder: root)
+            XCTAssertEqual(canon(got), canon(x["expect"] ?? .null), "match \(x["name"]?.string ?? "")")
+        }
+        for x in c["line"]?.array ?? [] {
+            let line = x["line"]?.string ?? ""
+            let got = try backend.call("webVoiceLine", [("line", .string(line)), ("look", x["look"] ?? .null)], folder: root)
+            if x["error"]?.bool == true { XCTAssertNotNil(got["error"]?.string, line) } else { XCTAssertTrue(holds(got, x["expect"]), "line \(line): \(got.text)") }
         }
     }
 
