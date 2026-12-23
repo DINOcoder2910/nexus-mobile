@@ -1,0 +1,81 @@
+{
+  "same": [
+    { "a": "https://skyharbour.com/watch/x/episode-3/", "b": "https://www.skyharbour.com/", "is": true },
+    { "a": "https://watch.shows.co.uk/a", "b": "https://shows.co.uk/", "is": true },
+    { "a": "https://one.co.uk/", "b": "https://two.co.uk/", "is": false },
+    { "a": "https://skyharbour.com/", "b": "https://skyharbour.to/watch", "is": true, "why": "these sites change their ending; the name stays" },
+    { "a": "https://tv.com/", "b": "https://tv.net/", "is": false, "why": "a short name says nothing" },
+    { "a": "https://show.pages.dev/", "b": "https://advert.pages.dev/", "is": false },
+    { "a": "https://skyharbour.com/", "b": "https://notskyharbour.com/", "is": false },
+    { "a": "https://skyharbour.com/", "b": "https://skyharbour.com.evil.top/", "is": false },
+    { "a": "http://127.0.0.1:81/a", "b": "http://127.0.0.1:82/b", "is": true },
+    { "a": "http://127.0.0.1/", "b": "http://10.0.0.1/", "is": false }
+  ],
+  "decide": [
+    { "kind": "move", "at": "https://shows.com/e/1", "to": "https://shows.com/e/2", "is": "allow" },
+    { "kind": "move", "at": "https://shows.com/e/1", "to": "https://ads.top/x", "is": "stop" },
+    { "kind": "move", "at": "https://shows.com/e/1", "to": "about:blank", "is": "stop" },
+    { "kind": "move", "at": "https://shows.com/e/1", "to": "itms-apps://apple.com/app", "is": "stop" },
+    { "kind": "window", "at": "https://shows.com/e/1", "to": "https://ads.top/x", "is": "stop" },
+    { "kind": "window", "at": "https://shows.com/e/1", "to": "https://shows.com/e/2", "is": "here", "why": "the real page in a new tab while the old one turns into an advert: it opens in the tab he has" },
+    { "kind": "window", "at": "https://shows.com/e/1", "to": "https://shows.com/e/1#play", "is": "nothing", "why": "the page he is on again: loading it would start the episode over" },
+    { "kind": "window", "at": "https://shows.com/e/1", "to": "about:blank", "is": "nothing" },
+    { "kind": "window", "at": "https://shows.com/e/1", "to": "", "is": "nothing" },
+    { "kind": "window", "at": "https://shows.com/e/1", "to": "javascript:void(0)", "is": "nothing" },
+    { "kind": "window", "at": "https://shows.com/e/1", "to": "itms-apps://apple.com/app", "is": "stop" }
+  ],
+  "read": [
+    {
+      "text": "# a comment\nformat: nexus-watching/1\nitems:\n- {\"show\":\"Frieren\",\"site\":\"shows.com\",\"url\":\"https://shows.com/e/4\",\"episode\":4,\"season\":1,\"name\":\"The Land\",\"image\":\"https://i.org/f.jpg\",\"next\":\"https://shows.com/e/5\",\"t\":610,\"d\":1440,\"seen\":[1,2,3],\"at\":1766500000000}\n- {\"show\":\"\",\"url\":\"https://x.org/\"}\n- not one\n- {\"show\":\"A film\",\"url\":\"https://films.org/a\",\"t\":60,\"d\":6000,\"at\":5}\n- {\"show\":\"Bad\",\"url\":\"javascript:alert(1)\",\"at\":6}\n",
+      "gives": [
+        { "show": "Frieren", "site": "shows.com", "url": "https://shows.com/e/4", "episode": 4, "season": 1, "name": "The Land", "image": "https://i.org/f.jpg", "next": "https://shows.com/e/5", "t": 610, "d": 1440, "seen": [1, 2, 3], "at": 1766500000000 },
+        { "show": "A film", "site": "films.org", "url": "https://films.org/a", "t": 60, "d": 6000, "at": 5 }
+      ]
+    }
+  ],
+  "write": [
+    {
+      "items": [
+        { "show": "Frieren", "site": "shows.com", "url": "https://shows.com/e/4", "episode": 4, "season": 1, "name": "The \"Land\"", "image": "https://i.org/f.jpg", "next": "https://shows.com/e/5", "t": 610, "d": 1440, "seen": [1, 2, 3], "at": 1766500000000 },
+        { "show": "A film", "site": "films.org", "url": "https://films.org/a", "t": 60, "d": 6000, "at": 5 }
+      ],
+      "gives": "# What you are watching in the Nexus Browser's Watching mode: one show a line, newest first (url = the episode's page, t of d = seconds in, seen = episodes finished, at)\nformat: nexus-watching/1\nitems:\n- {\"show\":\"Frieren\",\"site\":\"shows.com\",\"url\":\"https://shows.com/e/4\",\"episode\":4,\"season\":1,\"name\":\"The \\\"Land\\\"\",\"image\":\"https://i.org/f.jpg\",\"next\":\"https://shows.com/e/5\",\"t\":610,\"d\":1440,\"seen\":[1,2,3],\"at\":1766500000000}\n- {\"show\":\"A film\",\"site\":\"films.org\",\"url\":\"https://films.org/a\",\"t\":60,\"d\":6000,\"at\":5}\n"
+    }
+  ],
+  "put": [
+    {
+      "why": "a new show goes first",
+      "items": [{ "show": "Old", "site": "o.org", "url": "https://o.org/1", "t": 9, "d": 100, "at": 1 }],
+      "report": { "show": " Frieren ", "url": "https://www.shows.com/e/1", "episode": 1, "next": "https://shows.com/e/2", "t": 300, "d": 1440 }, "now": 50,
+      "gives": [{ "show": "Frieren", "site": "shows.com", "url": "https://www.shows.com/e/1", "episode": 1, "next": "https://shows.com/e/2", "t": 300, "d": 1440, "at": 50 }, { "show": "Old", "site": "o.org", "url": "https://o.org/1", "t": 9, "d": 100, "at": 1 }]
+    },
+    {
+      "why": "nine tenths in is finished: the episode is seen",
+      "items": [{ "show": "Frieren", "site": "shows.com", "url": "https://shows.com/e/2", "episode": 2, "t": 900, "d": 1440, "seen": [1], "at": 50 }],
+      "report": { "show": "FRIEREN", "url": "https://shows.com/e/2", "episode": 2, "t": 1300, "d": 1440 }, "now": 60,
+      "gives": [{ "show": "FRIEREN", "site": "shows.com", "url": "https://shows.com/e/2", "episode": 2, "t": 1300, "d": 1440, "seen": [1, 2], "at": 60 }]
+    },
+    {
+      "why": "a page just opened at 0:00 doesn't lose his place",
+      "items": [{ "show": "Frieren", "site": "shows.com", "url": "https://shows.com/e/2", "episode": 2, "t": 900, "d": 1440, "at": 50 }],
+      "report": { "show": "Frieren", "url": "https://shows.com/e/2", "episode": 2, "t": 2, "d": 1440 }, "now": 60,
+      "gives": [{ "show": "Frieren", "site": "shows.com", "url": "https://shows.com/e/2", "episode": 2, "t": 900, "d": 1440, "at": 60 }]
+    },
+    {
+      "why": "the next episode starts at its own time and the seen ones stay",
+      "items": [{ "show": "Frieren", "site": "shows.com", "url": "https://shows.com/e/2", "episode": 2, "t": 1400, "d": 1440, "seen": [1, 2], "at": 50 }],
+      "report": { "show": "Frieren", "url": "https://shows.com/e/3", "episode": 3, "t": 2, "d": 1440 }, "now": 60,
+      "gives": [{ "show": "Frieren", "site": "shows.com", "url": "https://shows.com/e/3", "episode": 3, "t": 2, "d": 1440, "seen": [1, 2], "at": 60 }]
+    },
+    {
+      "why": "nothing to go by: no show, or no web address",
+      "items": [], "report": { "show": " ", "url": "https://shows.com/e/3", "t": 2, "d": 1440 }, "now": 60, "gives": []
+    }
+  ],
+  "card": [
+    { "why": "part way: where he was", "item": { "show": "Frieren", "url": "https://shows.com/e/2", "episode": 2, "next": "https://shows.com/e/3", "t": 760, "d": 1440 }, "gives": { "url": "https://shows.com/e/2", "episode": 2, "t": 760, "line": "Episode 2 · 12:40 of 24:00" } },
+    { "why": "finished: the next one", "item": { "show": "Frieren", "url": "https://shows.com/e/2", "episode": 2, "next": "https://shows.com/e/3", "t": 1400, "d": 1440 }, "gives": { "url": "https://shows.com/e/3", "episode": 3, "t": 0, "line": "Episode 3 next" } },
+    { "why": "finished, no next known", "item": { "show": "Frieren", "url": "https://shows.com/e/2", "episode": 2, "t": 1400, "d": 1440 }, "gives": { "url": "https://shows.com/e/2", "episode": 2, "t": 0, "line": "Finished episode 2" } },
+    { "why": "a film", "item": { "show": "A film", "url": "https://films.org/a", "t": 3725, "d": 6000 }, "gives": { "url": "https://films.org/a", "t": 3725, "line": "1:02:05 of 1:40:00" } }
+  ]
+}

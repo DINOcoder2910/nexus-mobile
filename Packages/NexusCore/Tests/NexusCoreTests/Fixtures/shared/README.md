@@ -23,6 +23,9 @@ without failing on the other, and when the Rust core takes a rule over (the swit
   computer's version and whether it is behind, how many drafts, the requests' counts, who has each update, the badge (`expect`); each person's
   drafts in order (`drafts`); and what changing a draft leaves in its file (`edits`: `was` under `id`, given `text`, is `gives` under `newId`
   or the same id). The backend's `clients::tests` runs `clientsList`, `clientPerson` and `clientDraft` on them, NexusCore's `ClientsTests.swift` `Clients.all`.
+- `watch/cases.json`: the Browser's Watching mode (backend `webwatch.rs`, NexusCore `Watching.swift`): whether two addresses are one site
+  (`same`), what happens to a page the site asks for (`decide`: `kind` move or window; allow, stop, here = in the tab he has, nothing),
+  `nexus-watching.yaml` read and written (`read`, `write`), a place in an episode kept (`put`) and what a show's card offers (`card`).
 - `repeat/`: repeating tasks (`every:`; the core's `repeat.rs`, NexusCore `Repeat` and `Planning`). `cases.json` `falls`: the rule's next
   day from a day, whether it is live and whether it falls that day (the old app's `parseEvery` runs these too); `ticks`: the `ticked:`
   list after a tick or untick of a day. `plan/`: a data folder and `case.json` with Today's plan and the days ahead with repeats on

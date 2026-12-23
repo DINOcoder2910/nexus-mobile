@@ -18,7 +18,7 @@ extension BrowserPage {
                 }
                 sites
                 carryOn
-                // Continue watching goes here (the watching mode's own view)
+                continueWatching
                 dayLine
                 startRest
                 startFoot
@@ -170,6 +170,37 @@ extension BrowserPage {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("browser-day")
+    }
+
+    // MARK: Continue watching (Dec 24 2026)
+
+    @ViewBuilder private var continueWatching: some View {
+        if !lists.watching.isEmpty {
+            WatchRow(shows: Array(lists.watching.prefix(8)), open: { s in
+                if let u = URL(string: Watching.card(s).url) { model.watch(u, store) }
+            }, remove: removeShow)
+        }
+    }
+
+    private func removeShow(_ s: Watching.Show) {
+        if let r = store.snapshot.readOnlyReason { store.toast = .init(message: r); return }
+        guard saveShows({ $0.filter { $0.id != s.id } }) else { return }
+        store.toast = .init(message: "\(s.show) removed from Continue watching")
+        store.toast?.action = NexusStore.ToastAction(label: "Undo", testId: "toast-undo-action") { saveShows { Watching.back($0, s) } }
+    }
+
+    /// the list changed as the file has it now (another tab, or the laptop, may have written since)
+    @discardableResult private func saveShows(_ change: ([Watching.Show]) -> [Watching.Show]) -> Bool {
+        let items = change(Watching.parse(DataFolder.text(store.folder, Watching.file)))
+        do {
+            try FolderAccess.write(store.folder.appendingPathComponent(Watching.file), Watching.text(items))
+            store.didWrite(touched: [Watching.file])
+            lists.watching = items
+            return true
+        } catch {
+            store.toast = .init(message: "Couldn't change the list: \(error.localizedDescription)")
+            return false
+        }
     }
 
     // MARK: below the first screen

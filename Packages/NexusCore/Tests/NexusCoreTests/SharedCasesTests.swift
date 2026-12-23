@@ -27,7 +27,7 @@ final class SharedCasesTests: XCTestCase {
 
     /// Every rule folder is one this file runs (a new rule needs a runner here and in the laptop's dev/unit-shared.mjs).
     func testTheRules() {
-        XCTAssertEqual(dirs(shared), ["capture", "capture-kind", "capture-project", "day-order-file", "fsrs", "mail-needs", "memory-evidence", "order", "parts", "project-link", "recordings", "repeat", "school-stretch", "season", "sometime", "status", "sync-transfers", "talk", "task-when", "tutor"])
+        XCTAssertEqual(dirs(shared), ["capture", "capture-kind", "capture-project", "day-order-file", "fsrs", "mail-needs", "memory-evidence", "order", "parts", "project-link", "recordings", "repeat", "school-stretch", "season", "sometime", "status", "sync-transfers", "talk", "task-when", "tutor", "watch"])
     }
 
     /// memory-evidence/cases.json `parse`: a topic file of Claude's memory read as its facts, each with the lines indented under it
@@ -381,6 +381,44 @@ final class SharedCasesTests: XCTestCase {
         for x in c["due"]?.array ?? [] {
             XCTAssertEqual(Sometime.due(x["value"]?.string ?? "", today: today, plan: (x["plan"]?.array ?? []).compactMap(\.string)), x["expect"]?.bool, x["about"]?.string ?? "")
         }
+    }
+
+    /// watch/cases.json: the Browser's Watching mode (Watching.swift; the laptop's webwatch.rs): whose site an address is, what
+    /// happens to a page asking to go somewhere or for a window, nexus-watching.yaml read and written, a place kept, a show's card.
+    func testWatch() throws {
+        let c = try cases("watch")
+        func n(_ v: JSONValue?) -> Int? { v?.number.map { Int($0) } }
+        func show(_ v: JSONValue) -> Watching.Show {
+            func s(_ k: String) -> String { v[k]?.string ?? "" }
+            return Watching.Show(show: s("show"), url: s("url"), site: s("site"), episode: n(v["episode"]), season: n(v["season"]), name: s("name"), image: s("image"), next: s("next"),
+                                 t: n(v["t"]) ?? 0, d: n(v["d"]) ?? 0, seen: (v["seen"]?.array ?? []).compactMap { n($0) }, at: Int64(n(v["at"]) ?? 0))
+        }
+        func shows(_ v: JSONValue?) -> [Watching.Show] { (v?.array ?? []).map(show) }
+        for x in c["same"]?.array ?? [] {
+            let a = x["a"]?.string ?? "", b = x["b"]?.string ?? ""
+            XCTAssertEqual(Watching.sameSite(a, b), x["is"]?.bool, "same: \(a) \(b)")
+            XCTAssertEqual(Watching.sameSite(b, a), x["is"]?.bool, "same: \(b) \(a)")
+        }
+        for x in c["decide"]?.array ?? [] {
+            let kind = try XCTUnwrap(Watching.Ask(rawValue: x["kind"]?.string ?? ""))
+            XCTAssertEqual(Watching.decide(kind, at: x["at"]?.string ?? "", to: x["to"]?.string ?? "").rawValue, x["is"]?.string, "decide: \(kind) \(x["to"]?.string ?? "")")
+        }
+        for x in c["read"]?.array ?? [] { XCTAssertEqual(Watching.parse(x["text"]?.string), shows(x["gives"])) }
+        for x in c["write"]?.array ?? [] {
+            XCTAssertEqual(Watching.text(shows(x["items"])), x["gives"]?.string)
+            XCTAssertEqual(Watching.parse(x["gives"]?.string), shows(x["items"]), "read back")
+        }
+        for x in c["put"]?.array ?? [] {
+            let report = show(try XCTUnwrap(x["report"]))
+            XCTAssertEqual(Watching.put(shows(x["items"]), report, now: Int64(n(x["now"]) ?? 0)), shows(x["gives"]), x["why"]?.string ?? "")
+        }
+        for x in c["card"]?.array ?? [] {
+            let g = x["gives"]
+            XCTAssertEqual(Watching.card(show(try XCTUnwrap(x["item"]))), Watching.Card(url: g?["url"]?.string ?? "", episode: n(g?["episode"]), t: n(g?["t"]) ?? 0, line: g?["line"]?.string ?? ""), x["why"]?.string ?? "")
+        }
+        // Undo of Remove: back where it stood
+        let three = [5, 3, 1].map { Watching.Show(show: "S\($0)", url: "https://shows.com/\($0)", site: "shows.com", at: Int64($0)) }
+        XCTAssertEqual(Watching.back([three[0], three[2]], three[1]), three)
     }
 
     func cases(_ rule: String) throws -> JSONValue {
