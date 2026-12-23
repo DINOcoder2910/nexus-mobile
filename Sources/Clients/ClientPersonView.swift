@@ -30,6 +30,8 @@ struct ClientPersonView: View {
     @State private var ended = 0
     /// why a change to the open draft couldn't be kept
     @State private var trouble: String?
+    /// their builds, over the talk on the iPhone, so Back is the talk again
+    @State private var over: ClientPage?
     @FocusState private var focus: Box?
 
     private enum Box: Hashable { case reply, draft(String) }
@@ -70,10 +72,19 @@ struct ClientPersonView: View {
         .sheet(isPresented: $computers) {
             if let page { ClientComputersSheet(page: page) }
         }
+        .navigationDestination(item: $over) { p in ClientPageView(page: p, pushed: true, go: { back($0) }).id(p) }
         .quickLookPreview($preview)
         .ownFoot()
         .task(id: lib.version) { await load() }
     }
+
+    private func builds(_ key: String?) {
+        let p = ClientPage.builds(client: client, person: person, open: key)
+        if pushed { over = p } else { go(p) }
+    }
+
+    /// (their own chat is the page under it)
+    private func back(_ p: ClientPage) { over = p == .person(client: client, person: person) ? nil : p }
 
     private func load() async {
         let data = store.folder
@@ -97,6 +108,7 @@ struct ClientPersonView: View {
         return ScrollViewReader { proxy in
             VStack(spacing: 0) {
                 if !pushed { head(page) }
+                if pushed, page.person.hasBuilds { strip(page.person) }
                 ScrollView {
                     VStack(alignment: .leading, spacing: 10) {
                         if all.count > most {
@@ -140,11 +152,16 @@ struct ClientPersonView: View {
         HStack(spacing: 12) {
             ClientFace(name: page.person.name, look: page.client.look)
             VStack(alignment: .leading, spacing: 1) {
-                Text(page.person.name).font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink)
+                HStack(spacing: 8) {
+                    Text(page.person.name).font(.nx(.title3, .semibold)).foregroundStyle(Kit.ink)
+                    if page.person.build != nil { chip }
+                }
                 Text(page.person.role.isEmpty ? page.client.name : "\(page.person.role), \(page.client.name)")
                     .font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                if let level = page.person.build { levelLine(level) }
             }
             Spacer(minLength: 8)
+            if page.person.hasBuilds { buildsButton(page.person) }
             if !sideColumn {
                 Button { computers = true } label: { Label(page.courses.isEmpty ? "Computers" : "Progress", systemImage: page.courses.isEmpty ? "laptopcomputer" : "chart.bar") }.buttonStyle(.kit)
                     .accessibilityIdentifier("client-computers")
@@ -153,9 +170,44 @@ struct ClientPersonView: View {
         .padding(.horizontal, 16).padding(.vertical, 12)
     }
 
+    /// a co-developer, under their name in the bar (the iPhone)
+    private func strip(_ p: ClientPerson) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                if p.build != nil { chip }
+                if let level = p.build { levelLine(level) }
+            }
+            Spacer(minLength: 8)
+            buildsButton(p)
+        }
+        .padding(.horizontal, 16).padding(.vertical, 8)
+        .overlay(alignment: .bottom) { Rectangle().fill(Kit.line).frame(height: 1) }
+    }
+
+    private var chip: some View { Chip(text: "Co-developer", color: Theme.accent).accessibilityIdentifier("client-codev-chip") }
+
+    private func levelLine(_ level: ClientBuildLevel) -> some View {
+        Text("\(level.words). You change that on your laptop.").font(.nx(.footnote)).foregroundStyle(Kit.muted)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("client-codev-level")
+    }
+
+    private func buildsButton(_ p: ClientPerson) -> some View {
+        Button { builds(nil) } label: {
+            HStack(spacing: 6) {
+                Label("Builds", systemImage: "terminal")
+                if p.builds.new > 0 { ClientCount(n: p.builds.new, words: "new") }
+            }
+            .fixedSize()
+        }
+        .buttonStyle(.kit)
+        .accessibilityIdentifier("client-person-builds")
+    }
+
     @ViewBuilder private func row(_ r: TalkRow, _ page: ClientPersonPage) -> some View {
         switch r.what {
         case .update(let v): went(v)
+        case .item(let i) where i.build != nil: built(i, page.person.name)
         case .item(let i) where i.from == .me: mine(i, page.person.name)
         case .item(let i) where i.kind == .feedback: feedback(i)
         case .item(let i): theirs(i)
@@ -170,6 +222,30 @@ struct ClientPersonView: View {
         .foregroundStyle(Kit.muted).multilineTextAlignment(.center)
         .frame(maxWidth: .infinity).padding(.vertical, 4)
         .accessibilityElement(children: .combine)
+    }
+
+    /// Something a co-developer sent or starts, or what he answered: a line of the talk that opens the build.
+    private func built(_ i: ClientTalkItem, _ name: String) -> some View {
+        let his: Bool = i.from == .me
+        return Button { builds(i.build?.key) } label: {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                Image(systemName: "terminal").font(.nx(.footnote)).foregroundStyle(Kit.muted).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    if his { Text("Your answer").font(.nx(.footnote, .semibold)).foregroundStyle(Kit.muted) }
+                    Text(his ? i.text : "\(BuildWords.first(name)) \(i.text)").font(.nx(.subheadline)).foregroundStyle(Kit.ink)
+                    if his { Text(stands(i, name)).font(.nx(.caption)).foregroundStyle(i.why == nil ? Kit.muted : Theme.soon) } else { time(i) }
+                }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 8)
+                Text("Open").font(.nx(.subheadline, .medium)).foregroundStyle(Theme.accent).fixedSize()
+            }
+            .padding(.horizontal, 14).padding(.vertical, 10)
+            .overlay { RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous).strokeBorder(Kit.line) }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("client-build-line")
     }
 
     private func theirs(_ i: ClientTalkItem) -> some View {

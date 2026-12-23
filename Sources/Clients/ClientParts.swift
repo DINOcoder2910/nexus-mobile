@@ -98,10 +98,32 @@ struct ClientSaid: View {
     var body: some View { words.font(.nx(.subheadline)).multilineTextAlignment(.leading) }
 
     private var words: Text {
-        let last = Text(person.lastWords).foregroundStyle(person.unread > 0 ? Kit.ink : Kit.muted)
+        let last = Text(person.lastWords).foregroundStyle(person.toLook > 0 ? Kit.ink : Kit.muted)
         guard !person.off, let waits = person.draftWords else { return last }
         let ready = Text(waits).foregroundStyle(person.claudeDraft ? Theme.claude : Kit.ink)
         return ready + Text(" · ").foregroundStyle(Kit.muted) + last
+    }
+}
+
+extension ClientPerson {
+    /// Whether they have a Builds page: they build now, or sent something once.
+    var hasBuilds: Bool { build != nil || builds.all > 0 }
+    /// Unread messages and new builds, as one count.
+    var toLook: Int { unread + builds.new }
+    /// What that count is, for VoiceOver.
+    var toLookWords: String {
+        if builds.new == 0 { return "unread" }
+        return unread == 0 ? BuildWords.word(builds.new, "new build") : "new, messages and builds"
+    }
+}
+
+/// The quiet mark beside a co-developer's name in a list.
+struct CoDeveloperMark: View {
+    var person: ClientPerson
+    var body: some View {
+        if person.build != nil {
+            Image(systemName: "terminal").font(.nx(.caption)).foregroundStyle(Kit.muted).accessibilityLabel("Co-developer")
+        }
     }
 }
 

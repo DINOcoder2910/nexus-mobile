@@ -1345,6 +1345,10 @@
      {
       "to": "page/ClientPageView",
       "label": "Client Page"
+     },
+     {
+      "to": "page/ClientFeaturePage",
+      "label": "Client Feature"
      }
     ],
     "files": [
@@ -4402,11 +4406,43 @@
     ],
     "presses": 2,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/ClientFeaturePage",
+      "label": "Client Feature"
+     }
+    ],
     "from": [
+     "page/ClientFeaturePage",
      "screen/clients"
     ],
     "files": [
      "Sources/Clients/ClientsView.swift"
+    ]
+   },
+   {
+    "id": "page/ClientFeaturePage",
+    "label": "Clients › Client Feature",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Clients",
+     "Client Feature"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/ClientPageView",
+      "label": "Client Page"
+     }
+    ],
+    "from": [
+     "page/ClientPageView",
+     "screen/clients"
+    ],
+    "files": [
+     "Sources/Clients/ClientFeatureView.swift"
     ]
    },
    {
@@ -6682,6 +6718,10 @@
      {
       "to": "page/ClientPageView",
       "label": "Client Page"
+     },
+     {
+      "to": "page/ClientFeaturePage",
+      "label": "Client Feature"
      }
     ],
     "files": [
@@ -9779,11 +9819,44 @@
     ],
     "presses": 3,
     "viaLink": true,
+    "links": [
+     {
+      "to": "page/ClientFeaturePage",
+      "label": "Client Feature"
+     }
+    ],
     "from": [
+     "page/ClientFeaturePage",
      "screen/clients"
     ],
     "files": [
      "Sources/Clients/ClientsView.swift"
+    ]
+   },
+   {
+    "id": "page/ClientFeaturePage",
+    "label": "Clients › Client Feature",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Clients",
+     "Client Feature"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/ClientPageView",
+      "label": "Client Page"
+     }
+    ],
+    "from": [
+     "page/ClientPageView",
+     "screen/clients"
+    ],
+    "files": [
+     "Sources/Clients/ClientFeatureView.swift"
     ]
    },
    {
