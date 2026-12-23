@@ -52,6 +52,8 @@ struct TaskRow: View {
     var small = false
     /// a task that comes back every day or week, on a day of the Planner: its words in the muted tone
     var quiet = false
+    /// the name at the start of a repeat's line across the Planner's days: two lines of words, a ring as big as the line's others
+    var leads = false
     /// the width a lane's row has, where the days are narrow (nil: room enough): a smaller ring, and words no longer than it
     var column: CGFloat? = nil
     var swipes: Swipes = .drag
@@ -119,8 +121,8 @@ struct TaskRow: View {
                 VStack(alignment: .leading, spacing: 4) {
                     let tight = small || column != nil
                     HStack(alignment: .top, spacing: tight ? 5 : 7) {
-                        TickRing(task: task, day: day, size: small ? 14 : tight ? 15 : 17, onTick: onTick, testId: tickId)
-                        words(size: small ? 11.5 : laneSize, weight: quiet ? .regular : .medium, lines: small ? 1 : 3)
+                        TickRing(task: task, day: day, size: leads ? 17 : small ? 14 : tight ? 15 : 17, onTick: onTick, testId: tickId)
+                        words(size: leads ? 12.5 : small ? 11.5 : laneSize, weight: quiet ? .regular : .medium, lines: leads ? 2 : small ? 1 : 3)
                         Spacer(minLength: 0)
                         // the words-only card of a task due that day: the Deadlines row leaves it out, so the card flags it
                         if small, let day, task.due == day, !task.isDone(on: day) {
@@ -553,6 +555,10 @@ struct TickRing: View {
     /// instead of ticking it here (TaskRow's `onTick`)
     var onTick: (() -> Void)? = nil
     var testId: String? = nil
+    /// a ring with no words beside it (a repeat's line in the Planner) says whose and which day's it is
+    var said: String? = nil
+    /// how far past the ring a press still counts
+    var reach: CGFloat = 8
 
     var body: some View {
         let color = store.color(task)
@@ -569,11 +575,11 @@ struct TickRing: View {
             }
             .frame(width: size, height: size)
             .padding(.top, size < 22 ? 0 : 1)
-            .contentShape(Rectangle().inset(by: -8))
+            .contentShape(Rectangle().inset(by: -reach))
         }
         .buttonStyle(.plain)
         .disabled(!store.canEdit(task))
-        .accessibilityLabel(done ? "Mark not done" : "Mark done")
+        .accessibilityLabel((done ? "Mark not done" : "Mark done") + (said.map { ": " + $0 } ?? ""))
         .accessibilityIdentifier(testId ?? "")
     }
 }

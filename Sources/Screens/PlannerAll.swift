@@ -62,10 +62,10 @@ struct PlannerAll: View {
                     if narrow {
                         Text(TodayView.weekday(d.date, short: true)).font(.nx(size: 11)).foregroundStyle(isToday ? Theme.accent : Kit.muted).lineLimit(1).minimumScaleFactor(0.8)
                         Text("\(Int(d.date.suffix(2)) ?? 0)").font(.nx(size: 17, .bold, display: true)).foregroundStyle(isToday ? Theme.accent : Kit.ink)
-                        LoadBar(day: d, height: 3)
+                        LoadBar(day: d, height: 4, scale: week.scale)
                     } else {
                         DayName(day: d.date, today: week.today)
-                        DayLoad(day: d)
+                        DayLoad(day: d, scale: week.scale)
                     }
                 }
                 .padding(.horizontal, narrow ? 5 : 9).padding(.vertical, 7)
