@@ -50,6 +50,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestFourViews") { fourViews(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSchoolDay") { schoolDay(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestTimetable") { timetable(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestCoursera") { courseraCourse(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBrowser") { browserFiles(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestLongPdf") { longPdf(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestLibrary") { library(store); return }
@@ -426,6 +427,20 @@ enum TestHooks {
                 store.setNote(t2, "It fits, but the phone's page gets long. I'd show the last three entries.\n\nAsked by Nexus Claude. Answer in this note, or tell Nexus Claude; tick it when it's settled.")
             }
         }
+        store.toast = nil
+    }
+
+    /// `-NexusTestCoursera`: sample data, then his Coursera robotics course (classes/plc-course), known by the link in its notes,
+    /// with nothing ticked (UITests/CourseraTests). With `-NexusTestBrowser` its pages open as small local ones, never Coursera's.
+    static func courseraCourse(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let root = store.folder, c = "classes/plc-course"
+        try? FileManager.default.removeItem(at: root.appendingPathComponent(c + "/study"))
+        try? FolderAccess.write(root.appendingPathComponent(c + "/workstream.yaml"),
+            "id: plc-course\nname: PLC course\ncolor: slate\nstatus: active\nstage: idea\ngoal: A robotics course on Coursera, done by February\n")
+        try? FolderAccess.write(root.appendingPathComponent(c + "/notes.md"), "The course: https://www.coursera.org/learn/modernrobotics-course1\n")
+        SharedBackend.shared.changed([c])
+        store.reload()
         store.toast = nil
     }
 
