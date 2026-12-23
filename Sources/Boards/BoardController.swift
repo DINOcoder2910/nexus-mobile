@@ -18,6 +18,10 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     /// Solve full screen from a question (BankQuestionView): `focus` is the question, shown across the screen's width at the top
     /// with room under it to write; Esc goes back to the question (BoardShortcuts).
     var solving = false
+    /// The questions of the bank this board was opened from (BoardController+Run.swift).
+    var run: QuestionRun?
+    var runPlaces = RunPlaces()
+    var runGoing = false
     /// Start recording once the board is on screen (the class card's Record; ClassCard.swift).
     var recordOnOpen = false
     var tutorOnOpen = false
@@ -352,6 +356,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     func arrived() {
         if !readOnly { canvas.becomeFirstResponder() }
         if recordOnOpen, !readOnly { recordOnOpen = false; recorder.start() }
+        if run != nil { readRun() }
         if tutorOnOpen { tutorOnOpen = false; showTutorPanel() }
         if let p = loadProblem ?? content.readOnly { tell(p) } else { showHintOnce() }
         saveBenchIfAsked()
@@ -440,14 +445,14 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         defer {
             if focus != nil { startPlace = (width: W, zoom: canvas.zoomScale, at: canvas.contentOffset) } else { startPlace = nil }
         }
-        if solving, let f = focus {
+        if solving || run != nil, let f = focus {
             // as the laptop's BoardFull: the question across the width (40 pt either side, 8 on a phone), its top just under the bar
-            let side: CGFloat = W < BoardBar.compactWidth ? 8 : 40
-            let z = min(2, max(0.25, (W - 2 * side) / max(f.width, 1)))
+            // (Write on it too, since Dec 24: it opened at about half size, with bare paper on both sides)
+            let side = questionSide, z = questionZoom(f)
             canvas.zoomScale = z
             updateContentSize()
             scroll(toBoard: CGPoint(x: f.minX - side / z, y: f.minY - (24 + top) / z))
-            if !again { toast("Esc or ‹ goes back to the question · what you write stays on the board", hold: 3) }
+            if !again, solving { toast("Esc or ‹ goes back to the question · what you write stays on the board", hold: 3) }
         } else if let f = focus {
             let z = min(2, max(0.5, min(W / max(f.width + 200, 1), H / max(f.height + 200, 1))))
             canvas.zoomScale = z
@@ -609,8 +614,9 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) { syncWorld() }
-    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) { if !decelerate { markschemeFollow() } }
-    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { markschemeFollow() }
+    func scrollViewDidEndDragging(_ scrollView: UIScrollView, willDecelerate decelerate: Bool) { if !decelerate { markschemeFollow(); runSeen() } }
+    func scrollViewDidEndDecelerating(_ scrollView: UIScrollView) { markschemeFollow(); runSeen() }
+    func scrollViewDidEndScrollingAnimation(_ scrollView: UIScrollView) { markschemeFollow() }
     func scrollViewDidZoom(_ scrollView: UIScrollView) { syncWorld(); showSelection() }
     func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) {
         if growAfterZoom { growAfterZoom = false; growIfNeeded() }
@@ -663,7 +669,11 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         let strokes = canvas.drawing.strokes
         if strokes.count == strokeCount + 1 {
             strokeLanded()
-            if !tutorIsBusy, let k = canvas.drawing.strokes.last { lastStroke = (k.renderBounds.offsetBy(dx: -offset.x, dy: -offset.y), Date(), false) }
+            if !tutorIsBusy, let k = canvas.drawing.strokes.last {
+                let box = k.renderBounds.offsetBy(dx: -offset.x, dy: -offset.y)
+                lastStroke = (box, Date(), false)
+                if run != nil { runWritten(at: CGPoint(x: box.midX, y: box.midY)) }
+            }
             if TestHooks.isPenProbeRun { penProbe() }
             noteDrawnWith()
         }

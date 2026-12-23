@@ -133,7 +133,10 @@ struct BankQuestionCard: View {
         lib.returnTo = (workstreamId, BankTarget(paper: r.paper, q: r.q, list: true, inPaper: inPaper))
         lib.lastAt = r.id
         if let p = r.place {
-            store.openBoard = .init(path: p.board, focus: BankQuestionView.union(p.rects))
+            // the list as it is shown: Next question on the board follows it
+            let stops = (lib.shownRows[workstreamId + "|" + (inPaper ?? "")]?.rows ?? []).map { QuestionRun.Stop(paper: $0.paper, q: $0.q) }
+            store.openBoard = .init(path: p.board, focus: BankQuestionView.union(p.rects),
+                                    run: QuestionRun(workstream: workstreamId, stops: stops, now: .init(paper: r.paper, q: r.q)))
         } else if r.paper.lowercased().hasSuffix(".pdf") {
             store.writeOn(pdf: r.paper)
         } else {

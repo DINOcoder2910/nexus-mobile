@@ -324,6 +324,11 @@ extension BoardController: UIPencilInteractionDelegate, UIColorPickerViewControl
     }
 
     /// Buttons other parts of the app put in the top row, before the board menu.
+    /// At a question of the bank (`run`): the markscheme and Sit it, the data booklet, the tutor.
+    func questionBarButtons() -> [UIButton] {
+        sheetBarButtons() + bookletBarButtons() + (readOnly ? [] : [tutorButton()])
+    }
+
     func extraBarButtons() -> [UIButton] {
         var c = UIButton.Configuration.plain()
         c.image = UIImage(systemName: "flask", withConfiguration: UIImage.SymbolConfiguration(pointSize: 17, weight: .regular))

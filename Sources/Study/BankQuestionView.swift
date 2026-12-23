@@ -102,11 +102,12 @@ struct BankQuestionView: View {
         .task(id: "\(q)|\(placeKey(d))|\(clip == nil)|\(looks)") { await renderClip(d) }
         .studyRefresh(store)
         .task { lib.refresh(workstreamId, store: store) }
-        .onAppear { lib.returnTo = nil }
+        .onAppear { lib.returnTo = nil; followBoard() }
         // on the iPhone the board covers this page, which stays: back here, nothing to go back to
         .onChange(of: store.openBoard == nil) { _, closed in
             if closed {
                 lib.returnTo = nil
+                followBoard()
                 BankClip.forget()
                 BankClip.forgetPictures()
                 clipKey = ""
@@ -312,7 +313,16 @@ struct BankQuestionView: View {
     private func writeHere(_ place: BankLibrary.Place, solve: Bool = false) {
         lib.returnTo = (workstreamId, BankTarget(paper: paper, q: q))
         NavTrace.note("write here \(q)")
-        store.openBoard = .init(path: place.board, focus: Self.union(place.rects), solve: solve)
+        lib.movedTo = nil
+        let run = QuestionRun(workstream: workstreamId, stops: (detail?.order ?? []).map { .init(paper: paper, q: $0) }, now: .init(paper: paper, q: q))
+        store.openBoard = .init(path: place.board, focus: Self.union(place.rects), solve: solve, run: run)
+    }
+
+    /// On the board he went on to another question of this paper: this page goes on to it too.
+    private func followBoard() {
+        guard store.openBoard == nil, let m = lib.movedTo else { return }
+        lib.movedTo = nil
+        if m.paper == paper, m.q != q { clip = nil; q = m.q }
     }
 
     static func union(_ rects: [[Double]]) -> CGRect? {

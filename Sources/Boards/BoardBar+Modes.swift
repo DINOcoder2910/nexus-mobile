@@ -125,7 +125,9 @@ extension BoardBar {
         if b.onSidebar != nil { lead.addArrangedSubview(icon("sidebar.left", "Sidebar") { [weak b] in b?.onSidebar?() }) }
         // (not on a printout's board: its page and zoom pills and paper buttons fill the row, and the arrows pushed the zoom pill
         // off it, Dec 5 train 2 PdfZoomTests; its pages are still in the title menu and on ⌃⇟ / ⌃⇞)
-        if !folded && !tight && b.pdfs.isEmpty, let nav = pageArrows(b) {
+        if let q = questionRow(b) {
+            lead.addArrangedSubview(q)
+        } else if !folded && !tight && b.pdfs.isEmpty, let nav = pageArrows(b) {
             nav.setContentCompressionResistancePriority(.defaultLow - 1, for: .horizontal)
             lead.addArrangedSubview(nav)
         }
@@ -138,9 +140,17 @@ extension BoardBar {
             trail.addArrangedSubview(icon("arrow.uturn.backward", "Undo") { [weak b] in b?.undo() })
             trail.addArrangedSubview(icon("arrow.uturn.forward", "Redo") { [weak b] in b?.redo() })
         }
-        b.extraBarButtons().forEach { trail.addArrangedSubview($0) }
+        // at a question the bar keeps to what solving needs; the rest is in ⋯
+        let solving = b.run != nil && !readOnly
+        (solving ? b.questionBarButtons() : b.extraBarButtons()).forEach { trail.addArrangedSubview($0) }
         // tight (a pane beside): the board menu goes in "Draw ▾" with the name's menu, since the buttons fill the row
-        if !(tight && !readOnly && !folded) { trail.addArrangedSubview(menuButton("ellipsis.circle", "Board menu", b.boardMenu())) }
+        if solving {
+            let more = menuButton("ellipsis.circle", "More", UIMenu(children: [
+                UIDeferredMenuElement.uncached { [weak b] done in done(b?.compactMenu() ?? []) },
+            ]))
+            more.accessibilityIdentifier = "board-more"
+            trail.addArrangedSubview(more)
+        } else if !(tight && !readOnly && !folded) { trail.addArrangedSubview(menuButton("ellipsis.circle", "Board menu", b.boardMenu())) }
 
         if folded {
             // B: one bar
@@ -164,7 +174,8 @@ extension BoardBar {
         // tight (a pane beside, about 600 points): no room for the name and the three-way switch beside the buttons, so
         // "Draw ▾" stands for both, as on the folded bar (its menu has the modes and the board's own menu)
         let short = tight && !readOnly
-        if !short {
+        if !short && b.run == nil {
+            titleButton.contentHorizontalAlignment = .leading
             titleButton.configuration = titleConfig(b)
             titleButton.menu = b.titleMenu()
             topRow.addArrangedSubview(titleButton)
@@ -178,7 +189,7 @@ extension BoardBar {
         even.isActive = true
         // the page and zoom pills sit in the top row, so the row under it keeps its room for the tools, colours and sizes;
         // when the bar is tight (a pane beside) they go to the right of the row under it instead
-        if !readOnly && !tight {
+        if !readOnly && !tight && !solving {
             if !b.pdfs.isEmpty {
                 pagePill.menu = b.pageMenu()
                 trail.insertArrangedSubview(pagePill, at: 0)

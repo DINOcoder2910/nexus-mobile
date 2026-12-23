@@ -28,9 +28,13 @@ extension BoardBar {
         tc.titleAlignment = .leading
         tc.baseForegroundColor = .label
         tc.contentInsets = NSDirectionalEdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 4)
-        titleButton.configuration = tc
-        titleButton.menu = b.titleMenu()
-        topRow.addArrangedSubview(titleButton)
+        if let q = questionRow(b) {
+            topRow.addArrangedSubview(q)
+        } else {
+            titleButton.configuration = tc
+            titleButton.menu = b.titleMenu()
+            topRow.addArrangedSubview(titleButton)
+        }
         topRow.addArrangedSubview(spacer())
         if !readOnly {
             topRow.addArrangedSubview(icon("arrow.uturn.backward", "Undo") { [weak b] in b?.undo() })
