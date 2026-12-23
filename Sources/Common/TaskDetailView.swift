@@ -85,7 +85,8 @@ struct TaskDetailView: View {
                     .navigationBarTitleDisplayMode(.inline)
                     .toolbar {
                         // where it opens (TaskOpen.swift): beside the screen, in the list, over the page, full screen
-                        if place != nil { ToolbarItem(placement: .principal) { OpenAsSwitch(taskId: taskId) } }
+                        // (beside the screen the bar is the screen's own, whose title took the switch's place: it stands in the panel there)
+                        if place != nil && place != .side { ToolbarItem(placement: .principal) { OpenAsSwitch(taskId: taskId) } }
                         ToolbarItem(placement: .confirmationAction) { Button("Done") { commitTitle(t); commitFields(t); close() } }
                         // the laptop's "drag a task onto Claude": the conversation, told which task this is
                         ToolbarItem(placement: .topBarLeading) {
@@ -129,6 +130,13 @@ struct TaskDetailView: View {
         if scrolls {
             ScrollView { fields(t).padding(.top, 4).padding(.bottom, 30) }
                 .scrollDismissesKeyboard(.interactively)
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    if place == .side {
+                        HStack { OpenAsSwitch(taskId: taskId); Spacer(minLength: 0) }
+                            .padding(.horizontal, 20).padding(.vertical, 8)
+                            .background(Kit.page)
+                    }
+                }
                 .background(Kit.page)
         } else {
             fields(t).padding(.bottom, 14)

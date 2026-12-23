@@ -229,7 +229,7 @@ class BrowserTests: XCTestCase {
         // the page, then the star and ⋯ › Read later
         let star = el("browser-star")
         XCTAssertTrue(star.waitForExistence(timeout: 10), "the page didn't open")
-        XCTAssertTrue(app.webViews.staticTexts.containing(NSPredicate(format: "label CONTAINS 'A page on'")).firstMatch.waitForExistence(timeout: 10), "the page isn't shown")
+        XCTAssertTrue(app.webViews.staticTexts.containing(NSPredicate(format: "label CONTAINS 'A page on'")).firstMatch.waitForExistence(timeout: 30), "the page isn't shown")
         star.tap()
         XCTAssertTrue(waitLabel(star, "Remove bookmark"), "the star didn't bookmark the page")
         shot("browser-page")
@@ -431,7 +431,7 @@ class BrowserTests: XCTestCase {
         address.typeText("https://quizlet.com/308298235/acids-and-bases-flash-cards/\n")
         let copy = el("browser-quizlet")
         XCTAssertTrue(copy.waitForExistence(timeout: 15), "no Copy to flashcards on a Quizlet set's page")
-        XCTAssertTrue(app.webViews.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Terms in this set'")).firstMatch.waitForExistence(timeout: 10), "the set's page isn't shown")
+        XCTAssertTrue(app.webViews.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Terms in this set'")).firstMatch.waitForExistence(timeout: 30), "the set's page isn't shown")
         shot("browser-quizlet")
         let into = { () -> XCUIElement in
             copy.tap()

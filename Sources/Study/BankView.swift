@@ -222,8 +222,11 @@ struct BankView: View {
 
     /// Back from a board opened from this list: at its question again, at once.
     private func backAt(_ ids: [String], _ proxy: ScrollViewProxy) {
-        guard let at = lib.lastAt, ids.contains(at) else { return }
+        // not while a board opens: the column starts its stack again just before the board shows (App.swift, detailRound), and where the
+        // bank is the screen itself that new list took the place, so the board closed to the top of the bank (Dec 22 2026)
+        guard store.openBoard == nil, let at = lib.lastAt, ids.contains(at) else { return }
         lib.lastAt = nil
+        if lib.returnTo?.target.list == true { lib.returnTo = nil }
         DispatchQueue.main.async { proxy.scrollTo(at, anchor: .top) }
     }
 

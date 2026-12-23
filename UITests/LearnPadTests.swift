@@ -71,7 +71,14 @@ final class LearnPadTests: XCTestCase {
         openStudy("study-page-economics-hl")
         let row = el("study-learn")
         XCTAssertTrue(row.waitForExistence(timeout: 10), "no Learn the course row")
-        XCTAssertLessThan(row.frame.minY, el("study-econ-terms").frame.minY, "Learn the course is first under Learn")
+        // the terms' row can be past the screen's edge, where a list has not made it yet
+        let terms = el("study-econ-terms"), list = app.collectionViews.containing(.any, identifier: "study-learn").firstMatch
+        for _ in 0..<4 where !terms.exists {
+            list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+                .press(forDuration: 0.05, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)))
+        }
+        XCTAssertTrue(terms.waitForExistence(timeout: 5), "no Key terms under Learn")
+        XCTAssertLessThan(row.frame.minY, terms.frame.minY, "Learn the course is first under Learn")
         row.tap()
         XCTAssertTrue(el("learn-web").waitForExistence(timeout: 15), "the Learn page didn't open")
 
