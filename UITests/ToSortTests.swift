@@ -29,25 +29,18 @@ class ToSortTests: XCTestCase {
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
 
     func testToSort() {
-        app.launchArguments = ["-NexusTestDrop", "-NexusTestRadar"]
+        app.launchArguments = ["-NexusTestFresh", UUID().uuidString, "-NexusTestDrop", "-NexusTestRadar"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 5) { sample.tap() }
+        if sample.offered(timeout: 20) { sample.tap() }
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let ask = springboard.alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
 
         if phone {
-            let tab = app.tabBars.buttons["Inbox"]
-            XCTAssertTrue(tab.waitForExistence(timeout: 20), "no Inbox tab")
-            tab.tap()
+            XCTAssertTrue(app.goStraight(to: "inbox", until: app.staticTexts["To sort"].firstMatch), "the Inbox didn't open")
         } else {
-            let inbox = el("sidebar-Inbox")
-            XCTAssertTrue(inbox.waitForExistence(timeout: 20), "no Inbox in the sidebar")
-            let list = app.collectionViews.firstMatch
-            var swipes = 0
-            while !(inbox.exists && inbox.isHittable) && swipes < 8 { list.swipeUp(velocity: .slow); swipes += 1 }
-            inbox.tap()
+            tapSidebarRow("sidebar-Inbox", in: app)
         }
         XCTAssertTrue(app.staticTexts["To sort"].firstMatch.waitForExistence(timeout: 15), "the Inbox isn't To sort")
         XCTAssertFalse(el("inbox-strip").exists, "the strip of links is still on top")
@@ -86,24 +79,17 @@ class ToSortTests: XCTestCase {
     /// Stop tasks from a sender (Dec 16 2026): three Inbox tasks one sender's emails made sit under one line; its button takes them
     /// away (and stops that sender), Undo brings them back. The other sender's one task has no line.
     func testStopSender() {
-        app.launchArguments = ["-NexusTestMailSenders"]
+        app.launchArguments = ["-NexusTestFresh", UUID().uuidString, "-NexusTestMailSenders"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 5) { sample.tap() }
+        if sample.offered(timeout: 20) { sample.tap() }
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let ask = springboard.alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
         if phone {
-            let tab = app.tabBars.buttons["Inbox"]
-            XCTAssertTrue(tab.waitForExistence(timeout: 20), "no Inbox tab")
-            tab.tap()
+            XCTAssertTrue(app.goStraight(to: "inbox", until: app.staticTexts["To sort"].firstMatch), "the Inbox didn't open")
         } else {
-            let inbox = el("sidebar-Inbox")
-            XCTAssertTrue(inbox.waitForExistence(timeout: 20), "no Inbox in the sidebar")
-            let list = app.collectionViews.firstMatch
-            var swipes = 0
-            while !(inbox.exists && inbox.isHittable) && swipes < 8 { list.swipeUp(velocity: .slow); swipes += 1 }
-            inbox.tap()
+            tapSidebarRow("sidebar-Inbox", in: app)
         }
         let line = el("tosort-sender-Build bot")
         XCTAssertTrue(line.waitForExistence(timeout: 20), "no line for the sender with three tasks")

@@ -132,6 +132,8 @@ final class BrowserModel {
         address = url.absoluteString
         if Self.test && url.host == PagePassword.testHost {
             web.loadHTMLString(PagePassword.testPage, baseURL: url)
+        } else if Self.test && Quizlet.isSet(url.absoluteString) {
+            web.loadHTMLString(Self.testQuizlet, baseURL: url)
         } else if Self.test {
             let name = url.host ?? "page"
             web.loadHTMLString("<html><head><title>Test page on \(name)</title><meta name=viewport content='width=device-width'></head><body style='font:20px -apple-system;padding:24px'><h1>A page on \(name)</h1><p>Le Chatelier's principle: a system at equilibrium shifts to undo a change.</p>\(Self.testArticle)</body></html>", baseURL: url)
@@ -149,6 +151,20 @@ final class BrowserModel {
         return String((v as? String ?? "").prefix(200_000))
     }
 
+    /// (Dec 21 2026) a Quizlet set's page as Quizlet serves it: the set in the page's own data (each item's cardSides), one term
+    /// there twice, and the terms list a person sees, for Copy to flashcards (UITests/BrowserTests testQuizletCopy)
+    static let testQuizlet: String = {
+        let items: [(String, String)] = [("Brønsted–Lowry acid", "a proton (H⁺) donor"), ("Brønsted–Lowry base", "a proton (H⁺) acceptor"),
+                                         ("conjugate base", "what is left of an acid once it has given its proton away"), ("amphiprotic", "can donate or accept a proton, like H₂O"),
+                                         ("Brønsted–Lowry acid", "a proton (H⁺) donor")]
+        let side = { (label: String, text: String) in "{\"label\":\"\(label)\",\"media\":[{\"type\":1,\"plainText\":\(WebLists.json(text))}]}" }
+        let data = items.map { "{\"cardSides\":[\(side("word", $0.0)),\(side("definition", $0.1))]}" }.joined(separator: ",")
+        let list = items.prefix(4).map { "<div data-testid='set-page-term-card'><span>\($0.0)</span> <span>\($0.1)</span></div>" }.joined()
+        return "<html><head><title>Acids and bases Flashcards | Quizlet</title><meta name=viewport content='width=device-width'></head><body style='font:20px -apple-system;padding:24px'>"
+            + "<h1>Acids and bases</h1><p>Terms in this set (4)</p>\(list)"
+            + "<script id='__NEXT_DATA__' type='application/json'>{\"props\":{\"pageProps\":{\"studiableItems\":[\(data)]}}}</script></body></html>"
+    }()
+
     /// the test page's sections (Reader's Contents, where he stopped, Listen)
     static let testArticle = "<h2>Statement</h2>" + (1...4).map { "<p>When a system at equilibrium is disturbed (part \($0)), the position of equilibrium shifts to counteract the change, so that a new equilibrium is reached.</p>" }.joined()
         + "<ul><li>Concentration</li><li>Pressure</li></ul><blockquote>If a system at equilibrium is disturbed, it adjusts.</blockquote><h2>Effect of pressure</h2>"
@@ -162,11 +178,14 @@ struct BrowserLists {
     var highlights: [WebLists.Highlight] = []
     /// the spaces as he arranged them on the laptop (nexus-spaces.yaml)
     var spacePrefs: [WebLists.SpacePref] = []
+    /// (Dec 21 2026) his short notes on tabs and pins, by address (nexus-tab-notes.yaml, as the laptop keeps them)
+    var notes: [WebLists.TabNote] = []
 
     static func read(_ root: URL) -> BrowserLists {
         var l = BrowserLists()
         l.bookmarks = WebLists.parseBookmarks(DataFolder.text(root, WebLists.bookmarksFile))
         l.spacePrefs = WebLists.parseSpaces(DataFolder.text(root, WebLists.spacesFile))
+        l.notes = WebLists.parseTabNotes(DataFolder.text(root, WebLists.tabNotesFile))
         for (dir, isKept) in [(WebLists.readLaterDir, true), (WebLists.highlightsDir, false)] {
             let names = ((try? FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent(dir).path)) ?? []).filter { $0.hasSuffix(".md") }.sorted()
             for n in names {
@@ -224,6 +243,9 @@ struct BrowserPage: View {
     /// (Dec 17 2026, the polish pass) a pin being renamed (its hold menu's Rename…), the name typed, and the space chip a pin is over
     @State private var renaming: WebLists.Bookmark?
     @State private var newName = ""
+    /// (Dec 21 2026) a pin whose note is being written (its hold menu's Add a note…), and the words typed
+    @State private var noting: WebLists.Bookmark?
+    @State private var noteWords = ""
     @State private var spaceDrop: String?
     /// browser round 9: the laptop's open tabs and pages sent here (devices/<slug>.device), read when the folder changes
     @State private var away = AwayTabs()
@@ -231,6 +253,8 @@ struct BrowserPage: View {
     /// (Dec 15 2026) laptop tabs closed from here: gone from the lists at once, until the laptop's own list comes back without them
     @State private var closing: Set<String> = []
     @State private var laptopList = false
+    /// (Dec 21 2026) a Quizlet set being copied into flashcards
+    @State private var copying = false
     /// what the last close said, in the list itself (the toast sits behind the popover)
     @State private var closedNote: String?
     /// the coursebook's chapters in the space's class (EconBooks: Economics), and the chapter PDF opened from Textbook
@@ -290,6 +314,11 @@ struct BrowserPage: View {
             Button("Cancel", role: .cancel) { renaming = nil }
             Button("Rename") { renamePin() }.accessibilityIdentifier("browser-pin-rename-ok")
         }
+        .alert(noting.map { note(for: $0.url) == nil ? "Add a note" : "Edit the note" } ?? "Note", isPresented: Binding(get: { noting != nil }, set: { if !$0 { noting = nil } })) {
+            TextField("A short note", text: $noteWords).accessibilityIdentifier("browser-pin-note-words")
+            Button("Cancel", role: .cancel) { noting = nil }
+            Button("Save") { saveNote() }.accessibilityIdentifier("browser-pin-note-ok")
+        } message: { Text("It shows under the pin, on the laptop too.") }
     }
 
     /// the space's coursebook chapters, read off the main thread
@@ -376,6 +405,7 @@ struct BrowserPage: View {
             .padding(.horizontal, 10).padding(.vertical, 7)
             .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
             if !model.showStart && !model.address.isEmpty {
+                if Quizlet.isSet(model.address) { quizletMenu }
                 // Reader: the page's words alone (an open book, as on the laptop; flashcards are the stacked cards)
                 Button { Task { await openReader() } } label: { Image(systemName: "book") }
                     .accessibilityLabel("Reader").accessibilityIdentifier("browser-reader-btn")
@@ -526,6 +556,88 @@ struct BrowserPage: View {
             }
         } label: { Image(systemName: "ellipsis.circle") }
             .accessibilityLabel("Page actions").accessibilityIdentifier("browser-menu")
+    }
+
+    // MARK: a Quizlet set into flashcards (Dec 21 2026, the laptop's Copy to flashcards, nexus Web.tsx + webstudy.rs webQuizlet)
+
+    private static let quizletLast = "browser.quizletSubject"
+
+    /// the subjects a set can go into: the space shown first, then the one used last, then the rest by name (classes, if he has any)
+    private var quizletOrder: [Workstream] {
+        let classes = subjects.filter { $0.folder.hasPrefix("classes/") }
+        let all = classes.isEmpty ? subjects : classes
+        let first = model.space ?? "", last = UserDefaults.standard.string(forKey: Self.quizletLast) ?? ""
+        func rank(_ w: Workstream) -> Int { w.id == first ? 0 : (w.id == last ? 1 : 2) }
+        return all.sorted { (rank($0), $0.name) < (rank($1), $1.name) }
+    }
+
+    /// Copy to flashcards, on a Quizlet set's page: which subject's deck the set goes into (no Claude, no tokens)
+    private var quizletMenu: some View {
+        Menu {
+            Section("Copy this set, word for word, into") {
+                ForEach(quizletOrder, id: \.id) { w in
+                    Button(w.name) { Task { await copySet(w.id) } }
+                        .accessibilityIdentifier("browser-quizlet-to-\(w.id)")
+                }
+            }
+        } label: {
+            if size == .regular {
+                Label("Copy to flashcards", systemImage: "rectangle.on.rectangle.angled")
+            } else {
+                Image(systemName: "rectangle.on.rectangle.angled")
+            }
+        }
+        .disabled(copying)
+        .accessibilityLabel("Copy to flashcards").accessibilityIdentifier("browser-quizlet")
+    }
+
+    /// The set's terms, as the page holds them, into `<subject>/study/decks/quizlet-<set id>.yaml`; the same set again adds only its
+    /// new terms. The bar says how many went in, with Undo (the deck as it was, or gone when this copy made it).
+    private func copySet(_ id: String) async {
+        if copying { return }
+        if let r = store.snapshot.readOnlyReason { store.toast = .init(message: r); return }
+        guard let ws = store.workstream(id) else { return }
+        copying = true
+        defer { copying = false }
+        let raw = (try? await model.web.evaluateJavaScript(Quizlet.termsJS)) as? String ?? ""
+        let page = Quizlet.page(raw)
+        if let e = page.error { store.toast = .init(message: "The set wasn't copied: the set couldn't be read: \(e)"); return }
+        let url = page.url.isEmpty ? model.address : page.url
+        let title = page.title.isEmpty ? model.title : page.title
+        let root = store.folder, folder = ws.folder, day = store.today, sub = ws.name
+        let rel = Quizlet.deckPath(folder: folder, key: Quizlet.setKey(url: url, title: Quizlet.setTitle(title)))
+        let file = root.appendingPathComponent(rel)
+        let before = (try? FolderAccess.read(file)) ?? ""
+        do {
+            let c = try await Task.detached(priority: .userInitiated) {
+                try Quizlet.copy(page.terms, url: url, title: title, folder: folder, before: before, day: day)
+            }.value
+            UserDefaults.standard.set(id, forKey: Self.quizletLast)
+            guard let text = c.text else {
+                store.toast = .init(message: "\(sub) › \(c.deck) already has every term of this set")
+                return
+            }
+            try FolderAccess.write(file, text)
+            store.didWrite(touched: [rel])
+            let s = c.added == 1 ? "" : "s"
+            let had = c.skipped > 0 ? " (\(c.skipped) already there)" : ""
+            store.toast = .init(message: "Copied \(c.added) term\(s) to \(sub) › \(c.deck)\(had)", action: .init(label: "Undo", testId: "browser-quizlet-undo") {
+                undoCopy(rel, before: before, after: text)
+            })
+        } catch {
+            store.toast = .init(message: "The set wasn't copied: \(error.localizedDescription)")
+        }
+    }
+
+    /// A copy taken back: the deck as it was before (gone when the copy made it), unless it changed since
+    private func undoCopy(_ rel: String, before: String, after: String) {
+        let file = store.folder.appendingPathComponent(rel)
+        guard (try? FolderAccess.read(file)) == after else { store.toast = .init(message: "The deck changed since, so the copy stays"); return }
+        do {
+            if before.isEmpty { try FileManager.default.removeItem(at: file) } else { try FolderAccess.write(file, before) }
+            store.didWrite(touched: [rel])
+            store.toast = .init(message: "Took the copied cards out again")
+        } catch { store.toast = .init(message: "Couldn't take them out: \(error.localizedDescription)") }
     }
 
     // MARK: changes (the data folder's files, as the laptop writes them)
@@ -927,7 +1039,12 @@ struct BrowserPage: View {
             } label: { Label("Put inside…", systemImage: "folder.badge.plus") }
             .accessibilityIdentifier("browser-pinf-inside")
         }
-        Button(role: .destructive) { unpinFolder(f.name) } label: { Label("Take off the pins", systemImage: "pin.slash") }
+        // (Dec 21 2026, his "close all tabs in folder and remove", as the laptop's folder menu) its open tabs close and its sites
+        // come off the pins (still bookmarks); Undo pins them back
+        Button(role: .destructive) {
+            if live > 0 { NotificationCenter.default.post(name: NavTabs.closeSites, object: nil, userInfo: ["sites": sites]) }
+            unpinFolder(f.name)
+        } label: { Label(live > 0 ? "Remove the folder and close its tabs" : "Remove the folder", systemImage: "folder.badge.minus") }
             .accessibilityIdentifier("browser-pinf-unpin")
     }
 
@@ -968,7 +1085,13 @@ struct BrowserPage: View {
                     .background(Color.accentColor.opacity(0.15), in: RoundedRectangle(cornerRadius: 7))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(b.name).font(.subheadline).lineLimit(1)
-                    Text(WebLists.site(b.url)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    // (Dec 21 2026) his note on the pin, in place of its site
+                    if let n = note(for: b.url) {
+                        Label(n.note, systemImage: "pencil.line").labelStyle(.titleAndIcon).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                            .accessibilityIdentifier("browser-pin-note")
+                    } else {
+                        Text(WebLists.site(b.url)).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
                 }
                 Spacer(minLength: 0)
             }
@@ -986,6 +1109,11 @@ struct BrowserPage: View {
                 .accessibilityIdentifier("browser-pin-copy")
             Button { newName = b.name; renaming = b } label: { Label("Rename…", systemImage: "pencil") }
                 .accessibilityIdentifier("browser-pin-rename")
+            Button { noteWords = note(for: b.url)?.note ?? ""; noting = b } label: { Label(note(for: b.url) == nil ? "Add a note…" : "Edit the note…", systemImage: "note.text") }
+                .accessibilityIdentifier("browser-pin-add-note")
+            if note(for: b.url) != nil {
+                Button { setNote(b, "") } label: { Label("Remove the note", systemImage: "note.text.badge.plus") }.accessibilityIdentifier("browser-pin-remove-note")
+            }
             let others = spaces.filter { !$0.isEmpty && $0 != (model.space ?? "") && $0 != b.subject }
             if !others.isEmpty && !b.subject.isEmpty {
                 Menu {
@@ -1007,6 +1135,32 @@ struct BrowserPage: View {
         saveBookmarks(WebLists.pinned(was, url: url, title: b.title, subject: sp, now: nowMs), "Pinned to \(name(sp)) now")
         guard store.snapshot.readOnlyReason == nil else { return }
         store.toast?.action = NexusStore.ToastAction(label: "Undo", testId: "toast-undo-action") { saveBookmarks(was, "Back where it was") }
+    }
+
+    /// a pin's note (by its address)
+    private func note(for url: String) -> WebLists.TabNote? { lists.notes.first { $0.url == url } }
+
+    private func saveNote() {
+        guard let b = noting else { return }
+        noting = nil
+        setNote(b, noteWords)
+    }
+
+    /// a pin's note kept, changed or taken away (Undo puts the old one back)
+    private func setNote(_ b: WebLists.Bookmark, _ words: String) {
+        if let r = store.snapshot.readOnlyReason { store.toast = .init(message: r); return }
+        let was = lists.notes
+        let items = WebLists.noted(was, url: b.url, note: words, title: b.name, now: nowMs)
+        guard items != was else { return }
+        do {
+            try FolderAccess.write(store.folder.appendingPathComponent(WebLists.tabNotesFile), WebLists.tabNotesText(items))
+            store.didWrite(touched: [WebLists.tabNotesFile])
+            lists.notes = items
+            store.toast = .init(message: items.contains { $0.url == b.url } ? "Note kept" : "Note removed")
+            store.toast?.action = NexusStore.ToastAction(label: "Undo", testId: "toast-undo-action") {
+                if (try? FolderAccess.write(store.folder.appendingPathComponent(WebLists.tabNotesFile), WebLists.tabNotesText(was))) != nil { store.didWrite(touched: [WebLists.tabNotesFile]); lists.notes = was }
+            }
+        } catch { store.toast = .init(message: "Couldn't keep the note: \(error.localizedDescription)") }
     }
 
     private func renamePin() {

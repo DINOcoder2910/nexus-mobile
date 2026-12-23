@@ -54,18 +54,23 @@ class FlowMapTests: XCTestCase {
         let pre = UIDevice.current.userInterfaceIdiom == .pad ? "" : "phone-"
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        if sample.offered(timeout: 10) { sample.tap() }
         openGuide()
 
         let link = el("guide-flowmap")
         XCTAssertTrue(link.waitForExistence(timeout: 10), "How Nexus works has the Flow map")
         link.tap()
         XCTAssertTrue(el("fm-device").waitForExistence(timeout: 10), "the Flow map opens")
-        XCTAssertTrue(el("fm-idea").waitForExistence(timeout: 5), "the numbered suggestions show")
+        // below the list's first section on an iPhone, and a row off the screen isn't in the tree
+        func scroll(to id: String) { for _ in 0..<8 where !(el(id).exists && el(id).isHittable) { app.swipeUp(velocity: .slow) } }
+        _ = el("fm-idea").waitForExistence(timeout: 5)
+        scroll(to: "fm-idea")
+        XCTAssertTrue(el("fm-idea").exists, "the numbered suggestions show")
         shot("\(pre)flowmap")
 
         // Show on the map lights the ways a suggestion joins
         let show = el("fm-idea-show")
+        scroll(to: "fm-idea-show")
         XCTAssertTrue(show.waitForExistence(timeout: 5), "a suggestion has Show on the map")
         show.tap()
         sleep(1)

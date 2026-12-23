@@ -51,7 +51,7 @@ final class SheetLabelPadTests: XCTestCase {
         app.launchArguments = ["-NexusTestNoBankCheck"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 20) { sample.tap() }
+        if sample.offered(timeout: 20) { sample.tap() }
         tap("sidebar-Study", "no Study row", in: sidebar)
         sleep(2)
         tap("study-page-chemistry-hl", "no Study page row for Chemistry HL", in: app.collectionViews.element(boundBy: 1))

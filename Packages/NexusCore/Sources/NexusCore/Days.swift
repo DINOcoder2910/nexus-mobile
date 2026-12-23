@@ -29,11 +29,64 @@ public enum Days {
         return f
     }
 
-    public static func iso(_ date: Date) -> String { formatter().string(from: date) }
+    // Days are worked out with whole-day numbers, not a DateFormatter: making one costs a lot, and Today, the Planner, reminders
+    // and the Live Activity ask Days thousands of times a redraw (his iPad's freeze reports, Dec 17-18 2026: `between`, `iso` and
+    // `date` making formatters on the main thread for 2-5 s). The answers are the formatter's own (DaysFastTests).
+
+    public static func iso(_ date: Date) -> String {
+        let c = calendar.dateComponents([.year, .month, .day], from: date)
+        return text(c.year ?? 1970, c.month ?? 1, c.day ?? 1)
+    }
 
     public static func date(_ iso: String) -> Date? {
+        guard let (y, m, d) = parts(iso) else { return nil }
+        return calendar.date(from: DateComponents(year: y, month: m, day: d))
+    }
+
+    /// Year, month and day of a real day ("2026-02-30" is none, as the formatter's).
+    static func parts(_ iso: String) -> (Int, Int, Int)? {
         guard isIso(iso) else { return nil }
-        return formatter().date(from: iso)
+        let b = Array(iso.utf8)
+        func n(_ from: Int, _ to: Int) -> Int { var v = 0; for i in from..<to { v = v * 10 + Int(b[i]) - 48 }; return v }
+        let y = n(0, 4), m = n(5, 7), d = n(8, 10)
+        guard y >= 1, m >= 1, m <= 12, d >= 1, d <= length(y, m) else { return nil }
+        return (y, m, d)
+    }
+
+    static func length(_ y: Int, _ m: Int) -> Int {
+        switch m {
+        case 2: return (y % 4 == 0 && y % 100 != 0) || y % 400 == 0 ? 29 : 28
+        case 4, 6, 9, 11: return 30
+        default: return 31
+        }
+    }
+
+    /// Days since 1970-01-01 (the proleptic Gregorian calendar's day count, as Howard Hinnant's days_from_civil).
+    static func number(_ y0: Int, _ m: Int, _ d: Int) -> Int {
+        let y = m <= 2 ? y0 - 1 : y0
+        let era = (y >= 0 ? y : y - 399) / 400
+        let yoe = y - era * 400
+        let doy = (153 * ((m + 9) % 12) + 2) / 5 + d - 1
+        let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+        return era * 146097 + doe - 719468
+    }
+
+    /// The day `n` days after 1970-01-01 (civil_from_days).
+    static func civil(_ n: Int) -> (Int, Int, Int) {
+        let z = n + 719468
+        let era = (z >= 0 ? z : z - 146096) / 146097
+        let doe = z - era * 146097
+        let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
+        let doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+        let mp = (5 * doy + 2) / 153
+        let d = doy - (153 * mp + 2) / 5 + 1
+        let m = mp < 10 ? mp + 3 : mp - 9
+        return (yoe + era * 400 + (m <= 2 ? 1 : 0), m, d)
+    }
+
+    static func text(_ y: Int, _ m: Int, _ d: Int) -> String {
+        func pad(_ v: Int, _ w: Int) -> String { let s = String(v); return s.count >= w ? s : String(repeating: "0", count: w - s.count) + s }
+        return pad(y, 4) + "-" + pad(m, 2) + "-" + pad(d, 2)
     }
 
     /// A new page's name on a day, as the laptop names one (nexus board.rs page_day_name): "Thu 5 Dec".
@@ -57,20 +110,22 @@ public enum Days {
     }
 
     public static func add(_ iso: String, _ n: Int) -> String {
-        guard let d = date(iso), let r = calendar.date(byAdding: .day, value: n, to: d) else { return iso }
-        return self.iso(r)
+        guard let (y, m, d) = parts(iso) else { return iso }
+        let (y2, m2, d2) = civil(number(y, m, d) + n)
+        return text(y2, m2, d2)
     }
 
     /// b - a in days.
     public static func between(_ a: String, _ b: String) -> Int {
-        guard let x = date(a), let y = date(b) else { return 0 }
-        return calendar.dateComponents([.day], from: x, to: y).day ?? 0
+        guard let x = parts(a), let y = parts(b) else { return 0 }
+        return number(y.0, y.1, y.2) - number(x.0, x.1, x.2)
     }
 
     /// 0 = Sunday ... 6 = Saturday, as the laptop's planner counts them.
     public static func weekday(_ iso: String) -> Int {
-        guard let d = date(iso) else { return 0 }
-        return calendar.component(.weekday, from: d) - 1
+        guard let (y, m, d) = parts(iso) else { return 0 }
+        // 1970-01-01 was a Thursday
+        return ((number(y, m, d) % 7) + 7 + 4) % 7
     }
 
     /// The Monday on or before `iso`.

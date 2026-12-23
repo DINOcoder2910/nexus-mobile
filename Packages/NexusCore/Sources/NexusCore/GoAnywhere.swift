@@ -152,9 +152,9 @@ public enum GoAnywhere {
 
     /// Nexus's features done right in the box (the laptop's launcher, nexus desktop/src/launcher/scopes.ts `act`): type one's name
     /// whole and Tab (or tap its row) goes into it, then the box does it there: capture, add a task, tick off today's list, start or
-    /// stop a timer, add an idea.
+    /// stop a timer, add an idea, find a setting (Dec 19 2026: Settings' sections by the find field's words, as the laptop's).
     public enum Feature: String, CaseIterable, Sendable {
-        case capture, tasks, today, timer, ideas
+        case capture, tasks, today, timer, ideas, settings
 
         public var name: String {
             switch self {
@@ -163,6 +163,7 @@ public enum GoAnywhere {
             case .today: return "Today"
             case .timer: return "Timer"
             case .ideas: return "Ideas"
+            case .settings: return "Settings"
             }
         }
         /// other words that name it (the laptop's)
@@ -173,6 +174,7 @@ public enum GoAnywhere {
             case .today: return ["day", "plan", "agenda", "tick"]
             case .timer: return ["focus", "pomodoro", "stopwatch", "track", "time"]
             case .ideas: return ["idea"]
+            case .settings: return ["setting", "preferences", "prefs", "options"]
             }
         }
         /// what its row says before Tab
@@ -183,6 +185,7 @@ public enum GoAnywhere {
             case .today: return "Tick off today's tasks"
             case .timer: return "Start or stop a timer"
             case .ideas: return "Add or find an idea"
+            case .settings: return "Find a setting"
             }
         }
         /// what the field says inside it
@@ -193,6 +196,7 @@ public enum GoAnywhere {
             case .today: return "Today's list: ↩ ticks one off"
             case .timer: return "What and how long: “physics 25m”, or a task"
             case .ideas: return "An idea, or find one"
+            case .settings: return "Find a setting: “day starts”, “widgets”, “sync”"
             }
         }
         /// its SF Symbol
@@ -203,6 +207,7 @@ public enum GoAnywhere {
             case .today: return "sun.max"
             case .timer: return "timer"
             case .ideas: return "lightbulb"
+            case .settings: return "gearshape"
             }
         }
     }

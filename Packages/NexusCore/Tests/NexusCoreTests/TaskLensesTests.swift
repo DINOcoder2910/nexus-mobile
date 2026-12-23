@@ -18,6 +18,8 @@ final class TaskLensesTests: XCTestCase {
         try write("classes/chemistry/workstream.yaml", "id: chem\nname: Chemistry HL\ncolor: green\n")
         try write("classes/chemistry/tasks.yaml", "tasks:\n  - id: c1\n    title: Lab write-up\n    due: 2026-11-18\n  - id: c2\n    title: Redox set\n    due: 2026-11-25\n    key: true\n    subtasks:\n      - id: c2a\n        title: Q1-5\n        done: 2026-11-19\n  - id: c3\n    title: Ask about the trip\n    waiting:\n      on: Mr Lopez\n      since: 2026-11-15\n  - id: c4\n    title: Read ahead\n    someday: true\n  - id: c5\n    title: Old\n    done: 2026-11-01\n")
         try write("classes/physics/workstream.yaml", "id: phys\nname: Physics HL\ncolor: blue\n")
+        // a project Claude's question (Dec 20 2026): no lens shows it
+        try write("classes/physics/tasks.yaml", "tasks:\n  - id: q1\n    title: Is the model done, or another round?\n    tags: [question]\n    added: 2026-10-01\n")
     }
 
     override func tearDownWithError() throws { try? FileManager.default.removeItem(at: dir) }
@@ -34,6 +36,7 @@ final class TaskLensesTests: XCTestCase {
         XCTAssertEqual(titles(.noDate), ["Sign the form", "Tidy the folder"])
         XCTAssertEqual(titles(.quiet), ["Tidy the folder"])
         XCTAssertEqual(TaskLenses.count(p, .all), 5)
+        XCTAssertFalse(p.tasks(.all).contains { $0.isQuestion }, "a question is not a task")
         XCTAssertEqual(TaskLenses.late(TaskLenses.rows(p, .slipped)[0], today: p.today), 2)
     }
 

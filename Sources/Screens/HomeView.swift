@@ -31,7 +31,7 @@ struct HomeView: View {
                         // as the laptop's Home (Dec 1 2026): the brief, lit, beside Where things stand; the key dates across; the Inbox
                         HStack(alignment: .top, spacing: 18) {
                             VStack(alignment: .leading, spacing: 12) {
-                                DayBriefCard(lit: true)
+                                DayBriefCard(lit: true, openClaude: { go(.claude) })
                                 PlanWithClaudeButton(prominent: true)
                             }
                             .frame(maxWidth: .infinity)
@@ -45,7 +45,7 @@ struct HomeView: View {
                         if inbox(p).isEmpty { quietInbox } else { inboxCard(p) }
                     } else {
                         // the day brief (Claude's, or the plain one) and Plan with Claude, as at the top of the laptop's Home
-                        DayBriefCard()
+                        DayBriefCard(openClaude: { go(.claude) })
                         PlanWithClaudeButton(prominent: true)
                         figureRow(p)
                         NeedsYouCard(go: go)

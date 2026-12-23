@@ -50,7 +50,7 @@ struct SayItSheet: View {
                             .accessibilityIdentifier("sayit-file")
                     }
                 } footer: {
-                    Text("Claude files each thing where it belongs, as the Add sheet does: a task under its class, an event, an idea, a project's log, or kept in your Brain.")
+                    Text("Claude files each thing where it belongs, as the Add sheet does: a task under its course, an event, an idea, a project's log, or kept in your Brain.")
                 }
                 if let problem {
                     Section { Text(problem).foregroundStyle(Theme.late) }
