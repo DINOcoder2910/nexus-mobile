@@ -44,6 +44,7 @@ extension Screen {
         case "project": return aProject.map { .subject($0) }
         case "studyPage": return aClass.map { .studyPage($0) }
         case "bank": return aClass.map { .bank($0, nil) }
+        case IntroCourse.id: return store.snapshot.introCourse ? .learn(name, "") : nil
         case "learn": return aClass.map { .learn($0, "") }
         default: return nil
         }

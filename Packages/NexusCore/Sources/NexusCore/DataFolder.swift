@@ -17,6 +17,8 @@ public struct Snapshot {
     /// Why nothing may be written to this folder (an old or newer format), or nil.
     public var readOnlyReason: String?
     public var isDataFolder = false
+    /// The 10-hour intro to physics is in use here (IntroCourse.swift).
+    public var introCourse = false
     public var loadedAt = Date()
     /// Your own order of each day's tasks with no time (`nexus-day-order.yaml`, DayOrder.swift): day -> task ids.
     public var dayOrder: [String: [String]] = [:]
@@ -64,6 +66,7 @@ public enum DataFolder {
         }
         guard let nexus = read("nexus.yaml") else { return s }
         s.isDataFolder = true
+        s.introCourse = IntroCourse.inUse(root)
         s.dayOrder = DayOrder.parse(read(DayOrder.file))
         if let cfg = try? TaskFile.settings(nexus) {
             let v = TaskFile.string(cfg["nexus"]).flatMap { Int($0) } ?? 0

@@ -561,6 +561,8 @@ struct RootView: View {
         case .task: if writable { store.capture = .init(workstream: nil, parent: nil, plan: nil) }
         case .sayIt: if writable { store.sayIt = true }
         case .search: store.goAnywhere = true
+        case .place(IntroCourse.id) where !store.snapshot.introCourse:
+            store.toast = .init(message: "The \(IntroCourse.name) isn't in this folder.")
         case .place(let id): if let s = PhoneLauncherGrid.screen(id) { screen = s }
         }
     }
@@ -1091,6 +1093,7 @@ struct RootView: View {
         case .mytools(let id): return id.isEmpty ? "Your tools (small tools Claude made for him: Tools/)" : "his own tool \(id) (Tools/\(id)/)"
         case .reports: return "Reports (sheets of monthly figures as a dashboard and a report of every month: reports/)"
         case .library: return "Research library (papers and sources, papers/library.json)"
+        case .learn(IntroCourse.id, let at): return "\(IntroCourse.name) (\(IntroCourse.folder))" + (at.isEmpty ? "" : ", at \(at)")
         case .learn(let id, let at): return (store.workstream(id).map { "\($0.name)'s Learn course" } ?? id) + (at.isEmpty ? "" : ", at \(at)")
         case .launcher: return "Go (the launch grid)"
         case .second: return "the Second screen (the day or the running timer, propped beside the laptop)"
@@ -1251,7 +1254,9 @@ struct RootView: View {
             case .library: LibraryView()
             case .mytools(let id): if id.isEmpty { MyToolsView(go: go) } else { MyToolPage(id: id, go: go).id(id) }
             case .learn(let id, let at):
-                if let w = store.workstream(id) { LearnView(workstream: w, at: at) } else { EmptyNote(title: "No such course", icon: "graduationcap").frame(maxHeight: .infinity) }
+                if let w = store.workstream(id) { LearnView(workstream: w, at: at) }
+                else if id == IntroCourse.id { IntroCoursePage(at: at) }
+                else { EmptyNote(title: "No such course", icon: "graduationcap").frame(maxHeight: .infinity) }
             case .launcher: PhoneLauncher(open: go)
             case .second: SecondScreenView(go: go)
             }
