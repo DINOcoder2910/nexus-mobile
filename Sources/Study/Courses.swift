@@ -94,6 +94,13 @@ struct CoursesView: View {
             Text(facts(c))
                 .font(.nx(.caption)).foregroundStyle(.secondary)
             Text(c.blurb).font(.nx(.callout))
+            if LearnMap.isUniversity(c.name) {
+                Label("Taught from scratch in Nexus: full lessons, problems and tests", systemImage: "graduationcap")
+                    .font(.nx(.caption)).foregroundStyle(Theme.accent)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Taught from scratch in Nexus: full lessons, problems and tests")
+                    .accessibilityIdentifier("course-lessons-\(c.id)")
+            }
             if !c.links.isEmpty {
                 DisclosureGroup("Lectures and notes") {
                     ForEach(Array(c.links.enumerated()), id: \.offset) { _, l in

@@ -1,4 +1,4 @@
-// covers: Sources/Study/{Courses,StudyViews,StudyPage}.swift, NC/SharedBackend.swift, @rustcore
+// covers: Sources/Learn/LearnMap.swift, Sources/Study/{Courses,StudyViews,StudyPage}.swift, NC/SharedBackend.swift, @rustcore
 import XCTest
 
 /// Courses beyond IB on the iPad (Dec 5 2026), as on the laptop: Study › Courses beyond IB lists the MIT courses by track; Start
@@ -76,6 +76,9 @@ final class CoursesPadTests: XCTestCase {
         reach("study-courses", "no Courses beyond IB row at the foot of Study", in: app.collectionViews.element(boundBy: 1))
         XCTAssertTrue(el("course-calculus").waitForExistence(timeout: 15), "the courses didn't load")
         shot("pad-courses-list")
+        // the courses Nexus teaches itself say so (LearnMap.university)
+        reach("course-lessons-multivariable", "Multivariable calculus doesn't say it is taught in Nexus", in: app.collectionViews.element(boundBy: 1), tap: false)
+        shot("pad-courses-taught")
 
         reach("course-start-calculus", "no Start on Calculus", in: app.collectionViews.element(boundBy: 1))
         // the new subject's Study page: its course units (themes 1 to 5) and the course's own empty-sheets line ("files/Problem sets").

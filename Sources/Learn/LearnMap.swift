@@ -40,10 +40,17 @@ final class LearnMap {
     @ObservationIgnored private var read: [String: String] = [:]
     @ObservationIgnored private var busy: Set<String> = []
 
-    /// the class has a Learn course (the backend's subject_of: economics, maths, chemistry, physics, by its name or folder)
+    /// the university courses Nexus teaches from scratch, by a word in the class's name (the laptop's `UNI` in learn/registry.ts and learn.rs)
+    static let university = ["multivariable"]
+    static func isUniversity(_ w: Workstream) -> Bool { isUniversity(w.name + " " + w.folder) }
+    static func isUniversity(_ name: String) -> Bool {
+        let s = name.lowercased()
+        return university.contains { s.contains($0) }
+    }
+    /// the class has a Learn course (the backend's subject_of: economics, maths, chemistry, physics or a university course, by its name or folder)
     static func learnable(_ w: Workstream) -> Bool {
         let s = (w.name + " " + w.folder).lowercased()
-        return ["econ", "math", "chem", "phys"].contains { s.contains($0) }
+        return isUniversity(w) || ["econ", "math", "chem", "phys"].contains { s.contains($0) }
     }
 
     /// Reads the class's course for this version of the folder, unless it was read for it or is being read.
