@@ -819,10 +819,6 @@
       "label": "Claude Memory"
      },
      {
-      "to": "page/BrainTopicPage",
-      "label": "Brain Topic"
-     },
-     {
       "to": "page/ClaudeKeyForm",
       "label": "Claude Key Form"
      },
@@ -990,6 +986,10 @@
     ],
     "presses": 1,
     "links": [
+     {
+      "to": "page/LinkedSheet",
+      "label": "Linked"
+     },
      {
       "to": "page/ZipView",
       "label": "Zip"
@@ -1395,6 +1395,10 @@
       "label": "Files"
      },
      {
+      "to": "page/LinkedSheet",
+      "label": "Linked"
+     },
+     {
       "to": "page/ZipView",
       "label": "Zip"
      },
@@ -1552,6 +1556,7 @@
      }
     ],
     "from": [
+     "screen/brainHub",
      "screen/home",
      "screen/second",
      "screen/today"
@@ -2217,6 +2222,7 @@
      "page/RecordingPage",
      "page/StudyBlockView",
      "screen/bank",
+     "screen/brainHub",
      "screen/inbox",
      "screen/study",
      "screen/studyPage",
@@ -2309,6 +2315,59 @@
      "Sources/Screens/SecondScreenView.swift"
     ],
     "goAnywhere": true
+   },
+   {
+    "id": "screen/brainHub",
+    "label": "Brain Hub",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "screen/brainMap",
+      "label": "Show on the map"
+     },
+     {
+      "to": "screen/subject",
+      "label": "Learn this unit"
+     },
+     {
+      "to": "screen/learn",
+      "label": "Learn this unit"
+     }
+    ],
+    "files": [
+     "Sources/Ideas/BrainLinked.swift"
+    ]
+   },
+   {
+    "id": "screen/brainTopic",
+    "label": "Brain Topic",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/BrainItemPage",
+      "label": "Brain Item"
+     }
+    ],
+    "files": [
+     "Sources/Ideas/BrainLinked.swift"
+    ]
+   },
+   {
+    "id": "screen/brainMap",
+    "label": "Brain Map",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "from": [
+     "screen/brainHub"
+    ],
+    "files": [
+     "Sources/Ideas/BrainMap.swift"
+    ]
    },
    {
     "id": "page/EveningShutdownSheet",
@@ -3742,31 +3801,7 @@
     "presses": 2,
     "viaLink": true,
     "from": [
-     "page/BrainTopicPage",
-     "screen/ideas"
-    ],
-    "files": [
-     "Sources/Ideas/BrainView.swift"
-    ]
-   },
-   {
-    "id": "page/BrainTopicPage",
-    "label": "Ideas › Brain Topic",
-    "group": "Opened from a page",
-    "how": [
-     "Sidebar foot",
-     "Ideas",
-     "Brain Topic"
-    ],
-    "presses": 2,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/BrainItemPage",
-      "label": "Brain Item"
-     }
-    ],
-    "from": [
+     "screen/brainTopic",
      "screen/ideas"
     ],
     "files": [
@@ -3925,6 +3960,25 @@
     ],
     "files": [
      "Sources/Screens/GuideView.swift"
+    ]
+   },
+   {
+    "id": "page/LinkedSheet",
+    "label": "Linked (over Files)",
+    "group": "Opened over a page",
+    "how": [
+     "Sidebar foot",
+     "Files",
+     "Linked"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/files",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Ideas/BrainLinked.swift"
     ]
    },
    {
@@ -6105,10 +6159,6 @@
       "label": "Claude Memory"
      },
      {
-      "to": "page/BrainTopicPage",
-      "label": "Brain Topic"
-     },
-     {
       "to": "page/ClaudeKeyForm",
       "label": "Claude Key Form"
      },
@@ -6280,6 +6330,10 @@
     ],
     "presses": 2,
     "links": [
+     {
+      "to": "page/LinkedSheet",
+      "label": "Linked"
+     },
      {
       "to": "page/ZipView",
       "label": "Zip"
@@ -6694,6 +6748,10 @@
       "label": "Files"
      },
      {
+      "to": "page/LinkedSheet",
+      "label": "Linked"
+     },
+     {
       "to": "page/ZipView",
       "label": "Zip"
      },
@@ -6851,6 +6909,7 @@
      }
     ],
     "from": [
+     "screen/brainHub",
      "screen/home",
      "screen/second",
      "screen/today"
@@ -7517,6 +7576,7 @@
      "page/RecordingPage",
      "page/StudyBlockView",
      "screen/bank",
+     "screen/brainHub",
      "screen/inbox",
      "screen/study",
      "screen/studyPage",
@@ -7610,6 +7670,59 @@
      "Sources/Screens/SecondScreenView.swift"
     ],
     "goAnywhere": true
+   },
+   {
+    "id": "screen/brainHub",
+    "label": "Brain Hub",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "screen/brainMap",
+      "label": "Show on the map"
+     },
+     {
+      "to": "screen/subject",
+      "label": "Learn this unit"
+     },
+     {
+      "to": "screen/learn",
+      "label": "Learn this unit"
+     }
+    ],
+    "files": [
+     "Sources/Ideas/BrainLinked.swift"
+    ]
+   },
+   {
+    "id": "screen/brainTopic",
+    "label": "Brain Topic",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "links": [
+     {
+      "to": "page/BrainItemPage",
+      "label": "Brain Item"
+     }
+    ],
+    "files": [
+     "Sources/Ideas/BrainLinked.swift"
+    ]
+   },
+   {
+    "id": "screen/brainMap",
+    "label": "Brain Map",
+    "group": "Opened from a page",
+    "how": null,
+    "presses": null,
+    "from": [
+     "screen/brainHub"
+    ],
+    "files": [
+     "Sources/Ideas/BrainMap.swift"
+    ]
    },
    {
     "id": "page/EveningShutdownSheet",
@@ -9051,32 +9164,7 @@
     "presses": 3,
     "viaLink": true,
     "from": [
-     "page/BrainTopicPage",
-     "screen/ideas"
-    ],
-    "files": [
-     "Sources/Ideas/BrainView.swift"
-    ]
-   },
-   {
-    "id": "page/BrainTopicPage",
-    "label": "Ideas › Brain Topic",
-    "group": "Opened from a page",
-    "how": [
-     "Tab bar",
-     "Go",
-     "Ideas",
-     "Brain Topic"
-    ],
-    "presses": 3,
-    "viaLink": true,
-    "links": [
-     {
-      "to": "page/BrainItemPage",
-      "label": "Brain Item"
-     }
-    ],
-    "from": [
+     "screen/brainTopic",
      "screen/ideas"
     ],
     "files": [
@@ -9243,6 +9331,26 @@
     ],
     "files": [
      "Sources/Screens/GuideView.swift"
+    ]
+   },
+   {
+    "id": "page/LinkedSheet",
+    "label": "Linked (over Files)",
+    "group": "Opened over a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Files",
+     "Linked"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/files",
+     "screen/subject"
+    ],
+    "files": [
+     "Sources/Ideas/BrainLinked.swift"
     ]
    },
    {

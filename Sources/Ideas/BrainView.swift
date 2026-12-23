@@ -217,7 +217,7 @@ struct BrainView: View {
 
     @ViewBuilder private func tidyLine(_ l: BrainLinks.TidyLine) -> some View {
         switch l {
-        case .loose(let words, let detail), .orphans(let words, let detail):
+        case .loose(let words, detail: let detail), .orphans(let words, detail: let detail):
             VStack(alignment: .leading, spacing: 2) {
                 Text(words).font(.nx(.footnote))
                 if !detail.isEmpty { Text(detail).font(.nx(.caption)).foregroundStyle(.secondary) }
