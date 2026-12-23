@@ -27,7 +27,7 @@ final class SharedCasesTests: XCTestCase {
 
     /// Every rule folder is one this file runs (a new rule needs a runner here and in the laptop's dev/unit-shared.mjs).
     func testTheRules() {
-        XCTAssertEqual(dirs(shared), ["capture", "capture-kind", "capture-project", "day-order-file", "fsrs", "mail-needs", "memory-evidence", "order", "parts", "project-link", "recordings", "repeat", "season", "sometime", "status", "sync-transfers", "talk", "task-when", "tutor"])
+        XCTAssertEqual(dirs(shared), ["capture", "capture-kind", "capture-project", "day-order-file", "fsrs", "mail-needs", "memory-evidence", "order", "parts", "project-link", "recordings", "repeat", "school-stretch", "season", "sometime", "status", "sync-transfers", "talk", "task-when", "tutor"])
     }
 
     /// memory-evidence/cases.json `parse`: a topic file of Claude's memory read as its facts, each with the lines indented under it

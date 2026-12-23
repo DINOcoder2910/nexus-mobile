@@ -1,12 +1,13 @@
 import SwiftUI
 import NexusCore
 
-/// A school's page (the laptop's appsschool.js): where it stands and what to do next, its open tasks, checklist and essays, Claude's research
-/// (About), its numbers and deadlines, notes.md and sources. The iPad shows two columns; the iPhone one, with the less used actions in the
-/// toolbar's menu.
+/// A school's page (Dec 23 2026, the laptop's AppsSchool.tsx): one page that changes with where the school stands (NexusCore
+/// `SchoolStretch.phase`). Over it the school's own stretch of the season (SchoolHero). Then what matters now: before sending, what is
+/// left to write, do and tick off; once sent, the portal and the day of the answer; with an answer, the offer and the next steps. What
+/// he sent folds under one line then. What Claude can do is one menu; the less used actions are in ⋯ (a result can always be recorded
+/// there). The rounds, facts, notes and sources stand beside it with room, under it on the iPhone.
 struct SchoolPage: View {
     @Environment(NexusStore.self) private var store
-    @Environment(\.horizontalSizeClass) private var size
     @Environment(\.openURL) private var openURL
     /// pushed on a stack (from Applications), not the screen's first page (the sidebar, a task's From): SwiftUI's own flag, so
     /// App.swift stays as it is (a change there makes the UI check run every test)
@@ -41,6 +42,8 @@ struct SchoolPage: View {
     @State private var resultsAtText = ""
     /// bumped to bring Since you applied into view (a letter step's The facts, or the task panel's Since you applied)
     @State private var jumpSince = 0
+    /// the page's width: two columns with room for them (the iPad, but not with Claude beside it in a narrow window)
+    @State private var width: CGFloat = 0
     /// Draft it's Claude beside this page (iPad)
     @State private var drafting = false
 
@@ -75,6 +78,11 @@ struct SchoolPage: View {
         }
     }
 
+    /// Before the first measure the device's usual shape, so the page doesn't change its columns as it opens.
+    private var wide: Bool { width == 0 ? !Device.isPhone : width >= 780 }
+    private var roomy: Bool { width == 0 ? !Device.isPhone : width >= 600 }
+    private var writable: Bool { store.snapshot.readOnlyReason == nil }
+
     private func row(_ m: AppsModel, _ s: School) -> UniRow? { m.rows(AppsData.shared.db).first { $0.s?.id == s.id || $0.dropped?.id == s.id } }
 
     // in three parts: one chain of all the sheets and alerts was too long for the type checker (train 4 run 3)
@@ -107,23 +115,22 @@ struct SchoolPage: View {
     private func page(_ s: School, _ m: AppsModel, _ r: UniRow?) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 16) {
                     header(s, m, r)
-                    outcome(s)
-                    // every email the school sent, as dated cards (AdmissionsMail.swift)
-                    if !s.dropped { AdmissionsMailCard(school: s.id, canSet: s.applying && AppsResults.decision(s.raw) == nil) }
-                    if size == .regular {
-                        HStack(alignment: .top, spacing: 14) {
-                            VStack(alignment: .leading, spacing: 14) { work(s, m) }.frame(maxWidth: .infinity, alignment: .top)
-                            VStack(alignment: .leading, spacing: 14) { facts(s, m, r) }.frame(maxWidth: .infinity, alignment: .top)
+                    SchoolHero(school: s, mark: m.mark(of: s.id), hours: m.items.filter { $0.school == s.id }.reduce(0) { $0 + $1.hours })
+                    if wide {
+                        HStack(alignment: .top, spacing: 16) {
+                            VStack(alignment: .leading, spacing: 16) { main(s, m) }.frame(maxWidth: .infinity, alignment: .top)
+                            VStack(alignment: .leading, spacing: 16) { side(s, r) }.frame(width: 340, alignment: .top)
                         }
                     } else {
-                        work(s, m)
-                        facts(s, m, r)
+                        main(s, m)
+                        side(s, r)
                     }
                 }
-                .padding(size == .regular ? 20 : 14)
+                .padding(roomy ? 20 : 14)
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .onChange(of: jumpSince) { _, _ in
                 withAnimation(Kit.spring) { proxy.scrollTo("school-since", anchor: .top) }
             }
@@ -162,7 +169,7 @@ struct SchoolPage: View {
             Button("Cancel", role: .cancel) {}
         } message: { Text("The day goes on your key dates, with a reminder at the time.") }
         .sheet(isPresented: $checking) { SiteCheckSheet(school: s, start: r?.u?.admissionsUrl ?? r?.u?.url ?? "") }
-        .sheet(item: Binding(get: { editingRound.map { RoundKey(k: $0) } }, set: { editingRound = $0?.k })) { k in RoundSheet(school: s, k: k.k) }
+        .sheet(item: Binding(get: { editingRound.map { RoundKey(k: $0) } }, set: { editingRound = $0?.k })) { k in RoundSheet(school: s, uni: r?.u, k: k.k) }
         .alert("Add to the checklist", isPresented: $addingReq) {
             TextField("Interview, portfolio…", text: $reqText)
             Button("Add") { let t = reqText; AppsData.shared.edit(store) { e, _ in try e.addRequirement(s, t) }; reqText = "" }
@@ -205,64 +212,148 @@ struct SchoolPage: View {
         switch f { case "acc": return "Admit rate %"; case "usn": return "US News rank"; case "usne": return "US News Engineering rank"; case "qs": return "QS World rank"; default: return "" }
     }
 
-    // MARK: the header: status and the next step
+    // MARK: the head: its name, what Claude can do, the next step
 
     private func header(_ s: School, _ m: AppsModel, _ r: UniRow?) -> some View {
-        AppsCard {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack(spacing: 8) {
-                            Circle().fill(store.schoolColor(s.id)).frame(width: 10, height: 10)
-                            Text(s.name).font(.nx(.title3, .semibold))
-                        }
-                        Text(statusLine(s)).font(.nx(.subheadline)).foregroundStyle(.secondary)
-                        if let u = r?.u { Text([u.city, u.st].compactMap { $0 }.joined(separator: ", ")).font(.nx(.caption)).foregroundStyle(.secondary) }
-                    }
-                    Spacer()
-                    if let r { TierChip(row: r) }
+        VStack(alignment: .leading, spacing: 12) {
+            if roomy {
+                HStack(alignment: .top, spacing: 12) {
+                    names(s, r)
+                    Spacer(minLength: 12)
+                    actions(s, m)
                 }
-                if s.dropped {
-                    Button { AppsData.shared.edit(store) { e, _ in try e.restore(s) } } label: { Label("Put back on the list", systemImage: "arrow.uturn.backward") }
-                        .mainButton().tint(Theme.accent)
-                } else if !s.applying {
-                    HStack {
-                        Menu {
-                            ForEach(Apps.roundKeys, id: \.self) { k in
-                                Button { ask(s, k, m) } label: {
-                                    Text("\(Apps.roundLong[k] ?? k)\(s.research.rounds[k]?.dl.map { ", due \(Apps.short($0))" } ?? "")")
-                                }
-                            }
-                        } label: { Label("Start applying", systemImage: "flag.checkered").frame(maxWidth: size == .regular ? nil : .infinity) }
-                        .mainButton().tint(Theme.accent)
-                        if m.cap.n + 1 > Apps.maxApplying { Text("That would be over the cap of \(Apps.maxApplying).").font(.nx(.caption)).foregroundStyle(Theme.soon) }
-                    }
-                } else {
-                    HStack(spacing: 10) {
-                        if s.applied == nil {
-                            Button { AppsData.shared.edit(store) { e, m in try e.setApplied(s, true, model: m, today: store.today) } } label: { Label("Mark as applied", systemImage: "paperplane") }
-                                .mainButton().tint(Theme.accent)
-                        } else {
-                            Label("Applied \(SiteFacts.fmtDate(s.applied!))", systemImage: "paperplane.fill").foregroundStyle(Theme.planned).font(.nx(.subheadline, .semibold))
+            } else {
+                names(s, r)
+                actions(s, m)
+            }
+            if !s.dropped && !s.applying && m.cap.n + 1 > Apps.maxApplying {
+                Text("Applying here would be over the cap of \(Apps.maxApplying).").font(.nx(.caption)).foregroundStyle(Theme.soon)
+            }
+        }
+    }
+
+    private func names(_ s: School, _ r: UniRow?) -> some View {
+        let place = [r?.u?.city, r?.u?.st].compactMap { $0 }.joined(separator: ", ")
+        let under = [s.name == s.short ? "" : s.name, place].filter { !$0.isEmpty }.joined(separator: " · ")
+        return VStack(alignment: .leading, spacing: 3) {
+            HStack(alignment: .center, spacing: 10) {
+                Text(s.short).font(.nx(.title, .bold)).foregroundStyle(Kit.ink).fixedSize(horizontal: false, vertical: true)
+                if let r { TierChip(row: r) }
+            }
+            if !under.isEmpty { Text(under).font(.nx(.subheadline)).foregroundStyle(.secondary) }
+        }
+    }
+
+    /// Claude's menu and the one next step. Large text puts them one under the other.
+    private func actions(_ s: School, _ m: AppsModel) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 10) { claudeMenu(s, m); nextStep(s, m) }
+            VStack(alignment: .leading, spacing: 10) { nextStep(s, m); claudeMenu(s, m) }
+        }
+    }
+
+    @ViewBuilder
+    private func nextStep(_ s: School, _ m: AppsModel) -> some View {
+        if s.dropped {
+            Button { AppsData.shared.edit(store) { e, _ in try e.restore(s) } } label: { Label("Put back on the list", systemImage: "arrow.uturn.backward") }
+                .mainButton().tint(Theme.accent)
+        } else {
+            switch SchoolStretch.phase(s) {
+            case .considering:
+                Menu {
+                    ForEach(Apps.roundKeys, id: \.self) { k in
+                        Button { ask(s, k, m) } label: {
+                            Text("\(SchoolStretch.roundLong[k] ?? k)\(s.research.rounds[k]?.dl.map { ", due \(Apps.short($0))" } ?? "")")
                         }
-                        if let d = s.deadline {
-                            let days = Days.between(store.today, d)
-                            Chip(text: days < 0 ? "deadline passed" : days == 0 ? "due today" : "\(days) days to the deadline", color: days < 7 ? Theme.late : days < 21 ? Theme.soon : .secondary)
-                        }
                     }
+                } label: { Label("Start applying", systemImage: "flag.checkered") }
+                .mainButton().tint(Theme.accent)
+                .accessibilityIdentifier("school-start")
+            case .before:
+                Button { AppsData.shared.edit(store) { e, m in try e.setApplied(s, true, model: m, today: store.today) } } label: { Label("Mark as applied", systemImage: "paperplane") }
+                    .mainButton().tint(Theme.accent)
+                    .accessibilityIdentifier("school-applied")
+            case .sent:
+                if canDecide && writable {
+                    Menu { ResultChoices(school: s) } label: { Label("Add the result", systemImage: "envelope.open") }
+                        .mainButton().tint(Theme.accent)
+                        .accessibilityIdentifier("school-result")
+                }
+            case .answered:
+                if AppsResults.decision(s.raw)?.result == "admitted", AppsResults.offer(s.raw) == nil, canOffer, writable {
+                    Button { offering = true } label: { Label("Add the offer", systemImage: "dollarsign.circle") }
+                        .mainButton().tint(Theme.accent)
+                        .accessibilityIdentifier("school-offer")
                 }
             }
         }
     }
 
-    private func statusLine(_ s: School) -> String {
-        if s.dropped { return "Removed from your list" }
-        if !s.applying { return "Considering" + (s.nextDeadline.map { " · next deadline \(SiteFacts.fmtDate($0))" } ?? "") }
-        var bits = ["Applying"]
-        if let r = s.round { bits.append(Apps.roundLong[r] ?? s.roundLabel(r)) }
-        if let d = s.deadline { bits.append("due \(SiteFacts.fmtDate(d))") }
-        if let i = s.internalDate { bits.append("own date \(Apps.short(i))") }
-        return bits.joined(separator: " · ")
+    /// The one Claude button: what it can do for this school. Each answer lands where it belongs on the page.
+    private func claudeMenu(_ s: School, _ m: AppsModel) -> some View {
+        let done = s.rawResearch["profile"] != nil
+        return Menu {
+            Button { AppsData.shared.research(s, store: store) } label: { Label(done ? "Research again" : "Research this school", systemImage: "magnifyingglass") }
+                .disabled(AppsData.shared.researching[s.id] != nil)
+            if !s.dropped { Button { checking = true } label: { Label("Check the school's site", systemImage: "checkmark.seal") } }
+            if AppsData.askHandler != nil {
+                Button { AppsData.askHandler?("\(s.name)'s page", m.claudeContext(current: s, notesExist: { DataFolder.text(store.folder, $0.folder + "/notes.md") != nil })) } label: { Label("Ask about \(s.short)", systemImage: "bubble.left.and.text.bubble.right") }
+            }
+        } label: {
+            HStack(spacing: 6) { Image(systemName: "sparkles"); Text("Ask Claude"); Image(systemName: "chevron.down").font(.nx(.caption2, .semibold)) }
+        }
+        .menuStyle(.button)
+        .buttonStyle(KitButtonStyle(kind: .claude))
+        .frame(minHeight: 44)
+        .disabled(!writable)
+        .accessibilityLabel("Ask Claude")
+        .accessibilityIdentifier("school-claude")
+    }
+
+    // MARK: what matters now, by where the school stands
+
+    @ViewBuilder
+    private func main(_ s: School, _ m: AppsModel) -> some View {
+        switch SchoolStretch.phase(s) {
+        case .considering:
+            AboutCard(school: s)
+            left(s, m, title: "What it asks for", note: "essays join your board when you start applying")
+            outcome(s)
+            mail(s)
+        case .before:
+            left(s, m, title: "What is left", note: "in the order to do it")
+            outcome(s)
+            mail(s)
+            about(s)
+        case .sent:
+            outcome(s)
+            mail(s)
+            steps(s, title: "Still to do")
+            sent(s, m)
+            about(s)
+        case .answered:
+            outcome(s)
+            steps(s, title: "Next steps")
+            mail(s)
+            sent(s, m)
+            about(s)
+        }
+        counsellor(s)
+    }
+
+    /// Every email the school sent, as dated cards (AdmissionsMail.swift). It asks for the day of the decision only where Results come
+    /// out can't be set.
+    @ViewBuilder
+    private func mail(_ s: School) -> some View {
+        if !s.dropped {
+            AdmissionsMailCard(school: s.id, canSet: s.applying && AppsResults.decision(s.raw) == nil && !canResultsDay && AppsResults.resultsDay(s.raw) == nil)
+        }
+    }
+
+    /// Nothing researched takes no room once he applies: Ask Claude has it.
+    @ViewBuilder
+    private func about(_ s: School) -> some View {
+        if s.rawResearch["profile"] != nil || AppsData.shared.researching[s.id] != nil || AppsData.shared.researchNote[s.id] != nil { AboutCard(school: s) }
     }
 
     private func ask(_ s: School, _ k: String, _ m: AppsModel) {
@@ -282,21 +373,19 @@ struct SchoolPage: View {
         let admitted = d?.result == "admitted"
         let rday = AppsResults.resultsDay(s.raw)
         if !s.dropped && (s.applying || d != nil || portal != nil || offer != nil || rday != nil) {
-            AppsCard(title: "Result", count: nil) {
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    if let d {
+            AppsCard(title: outcomeTitle(s, d), count: nil) {
+                if let d {
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
                         Text(AppsResults.label(d.result)).font(.nx(.headline)).foregroundStyle(AppsOutcome.color(d.result))
                         Text(resultLine(d)).font(.nx(.caption)).foregroundStyle(.secondary)
-                    } else {
-                        Text(s.applied == nil ? "Not applied yet" : "No result yet").font(.nx(.subheadline)).foregroundStyle(.secondary)
+                        Spacer()
+                        if canDecide && writable { resultMenu(s) }
                     }
-                    Spacer()
-                    if canDecide && store.snapshot.readOnlyReason == nil { resultMenu(s, d) }
                 }
                 if !canDecide && d == nil && s.applied != nil {
                     Text("Record the result on the laptop: this \(Device.name)'s Nexus is older.").font(.nx(.caption)).foregroundStyle(.secondary)
                 }
-                if AppsResults.waitsForResult(d) && (rday != nil || (canResultsDay && store.snapshot.readOnlyReason == nil)) {
+                if AppsResults.waitsForResult(d) && (rday != nil || (canResultsDay && writable)) {
                     resultsDayRow(s, rday)
                 }
                 // deferred or waitlisted: what's new since applying, for his letter (shown once this core has appsSince)
@@ -304,7 +393,8 @@ struct SchoolPage: View {
                     SinceAppliedPart(school: s)
                         .id("school-since")
                 }
-                Divider()
+                if admitted || offer != nil { offerPart(s, offer) }
+                if d != nil || rday != nil || canResultsDay { Divider() }
                 HStack(spacing: 10) {
                     Text("Portal").font(.nx(.subheadline))
                     Spacer()
@@ -316,42 +406,62 @@ struct SchoolPage: View {
                     }
                     Button(portal == nil ? "Add" : "Change") { portalText = portal ?? ""; editingPortal = true }
                         .font(.nx(.subheadline))
-                        .disabled(store.snapshot.readOnlyReason != nil)
+                        .disabled(!writable)
                         .accessibilityIdentifier("school-portal")
                 }
-                if admitted || offer != nil {
-                    Divider()
-                    HStack {
-                        Text("Offer").font(.nx(.subheadline, .semibold))
-                        Spacer()
-                        if canOffer && store.snapshot.readOnlyReason == nil {
-                            Button(offer == nil ? "Add the offer" : "Change") { offering = true }
-                                .font(.nx(.subheadline))
-                                .accessibilityIdentifier("school-offer")
-                        }
-                    }
-                    if let o = offer {
-                        ForEach(offerLines(o), id: \.0) { line in
-                            HStack {
-                                Text(line.0).font(.nx(.subheadline)).foregroundStyle(.secondary)
-                                Spacer()
-                                Text(line.1).font(.nx(.subheadline).monospacedDigit())
-                            }
-                        }
-                        if !o.note.isEmpty { Text(o.note).font(.nx(.caption)).foregroundStyle(.secondary) }
-                    } else {
-                        Text(canOffer ? "The cost, grants and reply day from the aid letter." : "Add the offer on the laptop: this \(Device.name)'s Nexus is older.")
-                            .font(.nx(.caption)).foregroundStyle(.secondary)
-                    }
-                }
+                .frame(minHeight: 32)
             }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("school-outcome")
         }
     }
+
+    private func outcomeTitle(_ s: School, _ d: AppsResults.Decision?) -> String {
+        if let d { return d.result == "admitted" ? "Your offer" : "The answer" }
+        return s.applied == nil ? "Once it is sent" : "While you wait"
+    }
+
+    /// An admit's offer: what a year costs after grants, then what it is made of and the two days that follow from it.
+    @ViewBuilder
+    private func offerPart(_ s: School, _ offer: AppsResults.Offer?) -> some View {
+        if let o = offer {
+            if let n = o.net {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Net cost a year").font(.nx(.caption)).foregroundStyle(.secondary)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .firstTextBaseline, spacing: 10) { netCost(n); overFour(n) }
+                        VStack(alignment: .leading, spacing: 2) { netCost(n); overFour(n) }
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("school-net")
+            }
+            ForEach(offerLines(o, s), id: \.0) { line in
+                HStack(alignment: .firstTextBaseline) {
+                    Text(line.0).font(.nx(.subheadline)).foregroundStyle(.secondary)
+                    Spacer()
+                    Text(line.1).font(.nx(.subheadline).monospacedDigit())
+                }
+            }
+            if !o.note.isEmpty { Text(o.note).font(.nx(.caption)).foregroundStyle(.secondary) }
+            if canOffer && writable {
+                Button("Change the offer") { offering = true }
+                    .softButton()
+                    .accessibilityIdentifier("school-offer")
+            }
+        } else {
+            Text(canOffer ? "The cost, grants and reply day come from the aid letter." : "Add the offer on the laptop: this \(Device.name)'s Nexus is older.")
+                .font(.nx(.subheadline)).foregroundStyle(.secondary)
+        }
+    }
+
+    private func netCost(_ n: Double) -> some View { Text(AppsResults.money(n)).font(.nx(.title2, .bold).monospacedDigit()).foregroundStyle(Kit.ink) }
+    private func overFour(_ n: Double) -> some View { Text("\(AppsResults.money(n * 4)) over 4 years").font(.nx(.subheadline)).foregroundStyle(.secondary) }
 
     /// "Results come out Tue 15 Dec at 7pm · 8 days left" until the result is in (and after a deferral or a waitlist), as the
     /// laptop's school page; Set the day / Change where this core keeps its key date.
     private func resultsDayRow(_ s: School, _ r: AppsResults.ResultsDay?) -> some View {
-        let editable = canResultsDay && store.snapshot.readOnlyReason == nil
+        let editable = canResultsDay && writable
         return HStack(alignment: .firstTextBaseline, spacing: 10) {
             Image(systemName: "calendar.badge.clock").foregroundStyle(.secondary)
             if let r {
@@ -387,10 +497,10 @@ struct SchoolPage: View {
     }
 
     /// A result by hand, as the laptop's school page records it: the decision and its next steps as the school's tasks.
-    private func resultMenu(_ s: School, _ d: AppsResults.Decision?) -> some View {
+    private func resultMenu(_ s: School) -> some View {
         Menu {
             ResultChoices(school: s)
-        } label: { Label(d == nil ? "Record the result" : "Change", systemImage: "envelope.open") }
+        } label: { Label("Change", systemImage: "envelope.open").frame(minHeight: 44).contentShape(Rectangle()) }
         .font(.nx(.subheadline))
         .accessibilityIdentifier("school-result")
     }
@@ -402,16 +512,18 @@ struct SchoolPage: View {
         return bits.joined(separator: " · ")
     }
 
-    private func offerLines(_ o: AppsResults.Offer) -> [(String, String)] {
+    /// The days the offer doesn't name are the usual ones, and say so.
+    private func offerLines(_ o: AppsResults.Offer, _ s: School) -> [(String, String)] {
+        let reply = SchoolStretch.replyDay(s, today: store.today), left = Days.between(store.today, reply)
+        let term = SchoolStretch.termDay(s, today: store.today)
         var out: [(String, String)] = []
         if let c = o.cost { out.append(("Cost a year", AppsResults.money(c))) }
         if let g = o.grants { out.append(("Grants a year", AppsResults.money(g))) }
-        if let n = o.net { out.append(("Net a year", AppsResults.money(n))) }
         if let l = o.loans { out.append(("Loans a year", AppsResults.money(l))) }
         if let w = o.work { out.append(("Work-study a year", AppsResults.money(w))) }
-        if let r = o.reply { out.append(("Reply by", SiteFacts.fmtDate(r))) }
+        out.append(("Reply by", "\(Days.label(reply))\(o.reply == nil ? " (usual)" : ""), \(AppsSeason.inDays(left))"))
         if let p = o.deposit { out.append(("Deposit", AppsResults.money(p))) }
-        if let st = o.start { out.append(("Starts", SiteFacts.fmtDate(st))) }
+        out.append(("Term starts", "\(Days.label(term))\(o.start == nil ? " (usual)" : "")"))
         return out
     }
 
@@ -441,15 +553,10 @@ struct SchoolPage: View {
     private func moreMenu(_ s: School, _ m: AppsModel, _ r: UniRow?) -> some View {
         Menu {
             Section {
-                Button { checking = true } label: { Label("Check the school's site", systemImage: "checkmark.seal") }
-                Button { AppsData.shared.research(s, store: store) } label: { Label("Research with Claude", systemImage: "sparkles") }
-                    .disabled(AppsData.shared.researching[s.id] != nil)
-                if AppsData.askHandler != nil {
-                    Button { AppsData.askHandler?("\(s.name)'s page", m.claudeContext(current: s, notesExist: { DataFolder.text(store.folder, $0.folder + "/notes.md") != nil })) } label: { Label("Ask Claude", systemImage: "bubble.left.and.text.bubble.right") }
-                }
-            }
-            Section {
                 if s.applying {
+                    if canDecide {
+                        Menu(AppsResults.decision(s.raw) == nil ? "Record a result" : "Change the result") { ResultChoices(school: s) }
+                    }
                     Menu("Round") {
                         ForEach(Apps.roundKeys, id: \.self) { k in
                             Button { AppsData.shared.edit(store) { e, _ in try e.setRound(s, k) } } label: { if s.round == k { Label(Apps.roundLong[k] ?? k, systemImage: "checkmark") } else { Text(Apps.roundLong[k] ?? k) } }
@@ -478,36 +585,89 @@ struct SchoolPage: View {
                 }
             }
         } label: { Label("More", systemImage: "ellipsis.circle") }
-        .disabled(store.snapshot.readOnlyReason != nil)
+        .disabled(!writable)
         .accessibilityIdentifier("school-more")
     }
 
     // MARK: the work: tasks, checklist, essays
 
-    @ViewBuilder
-    private func work(_ s: School, _ m: AppsModel) -> some View {
+    private func openTasks(_ s: School) -> [NexusTask] {
         let snap = store.snapshot
-        let tasks = snap.order.compactMap { snap.tasks[$0] }.filter { $0.shows(in: s.id) && !$0.done && !$0.someday }
-        AppsCard(title: "Tasks", count: tasks.count, action: ("Add", { store.capture = .init(workstream: s.id, parent: nil, plan: nil) })) {
-            if tasks.isEmpty { Text("Nothing open.").font(.nx(.subheadline)).foregroundStyle(.secondary) }
-            let result: String? = AppsResults.decision(s.raw)?.result
-            ForEach(tasks.prefix(12)) { t in
-                TaskRow(task: t, showWorkstream: false, showCrumb: false, compact: true)
-                stepButton(t, s, result: result)
-            }
-            if tasks.count > 12 { Button("All \(tasks.count) tasks") { go(.workstream(s.id)) }.font(.nx(.subheadline)) }
-        }
+        return snap.order.compactMap { snap.tasks[$0] }.filter { $0.shows(in: s.id) && !$0.done && !$0.someday }
+    }
+    private func addTask(_ s: School) { store.capture = .init(workstream: s.id, parent: nil, plan: nil) }
 
+    @ViewBuilder
+    private func taskRows(_ s: School, _ tasks: [NexusTask]) -> some View {
+        let result: String? = AppsResults.decision(s.raw)?.result
+        ForEach(tasks.prefix(12)) { t in
+            TaskRow(task: t, showWorkstream: false, showCrumb: false, compact: true)
+            stepButton(t, s, result: result)
+        }
+        if tasks.count > 12 { Button("All \(tasks.count) tasks") { go(.workstream(s.id)) }.font(.nx(.subheadline)) }
+    }
+
+    /// Its tasks as their own card: once it is sent they are all that is left to do.
+    private func steps(_ s: School, title: String) -> some View {
+        let tasks = openTasks(s)
+        return AppsCard(title: title, count: tasks.count, action: ("Add", { addTask(s) })) {
+            if tasks.isEmpty { Text("Nothing open.").font(.nx(.subheadline)).foregroundStyle(.secondary) }
+            taskRows(s, tasks)
+        }
+    }
+
+    /// What is left, in the order to do it: write, do, tick off.
+    private func left(_ s: School, _ m: AppsModel, title: String, note: String) -> some View {
+        let tasks = openTasks(s)
+        return AppsCard {
+            VStack(alignment: .leading, spacing: 2) {
+                SectionTitle(title: title, count: nil)
+                Text(note).font(.nx(.caption)).foregroundStyle(.secondary)
+            }
+            write(s, m)
+            SchoolGroup(label: "Do", note: tasks.isEmpty ? "nothing open" : "\(tasks.count) open", beside: roomy, add: ("Add a task", { addTask(s) })) {
+                taskRows(s, tasks)
+            }
+            tick(s)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("school-left")
+    }
+
+    /// What he sent, folded: the prompts and the checklist stay to read and change.
+    private func sent(_ s: School, _ m: AppsModel) -> some View {
+        SchoolSent(said: [writtenWords(s), tickedWords(s)].filter { !$0.isEmpty }.joined(separator: " · ")) {
+            write(s, m)
+            tick(s)
+        }
+    }
+
+    private func essays(_ s: School) -> [Essay] {
+        let unpicked = Apps.unpickedIds(s)
+        return s.essays.filter { !unpicked.contains($0.id) }
+    }
+    private func writtenWords(_ s: School) -> String {
+        let all = essays(s)
+        return all.isEmpty ? "" : "\(all.filter(\.done).count) of \(all.count) written"
+    }
+    private func tickedWords(_ s: School) -> String {
+        let all = s.requirements.filter { !$0.na }
+        return all.isEmpty ? "" : "\(all.filter(\.done).count) of \(all.count) ticked"
+    }
+
+    @ViewBuilder
+    private func tick(_ s: School) -> some View {
         if s.applying || !s.requirements.isEmpty {
-            let done = s.requirements.filter { $0.done || $0.na }.count
-            AppsCard(title: "Checklist", count: nil, trailing: s.requirements.isEmpty ? nil : "\(done) of \(s.requirements.count)", action: ("Add", { addingReq = true })) {
+            SchoolGroup(label: "Tick off", note: tickedWords(s), beside: roomy, add: ("Add a requirement", { addingReq = true })) {
                 ForEach(Array(s.requirements.enumerated()), id: \.offset) { i, q in
-                    HStack(alignment: .top, spacing: 10) {
+                    HStack(alignment: .center, spacing: 8) {
                         Button { AppsData.shared.edit(store) { e, _ in try e.toggleRequirement(s, at: i) } } label: {
                             Image(systemName: q.done ? "checkmark.circle.fill" : q.na ? "minus.circle" : "circle")
                                 .foregroundStyle(q.done ? Theme.accent : .secondary).imageScale(.large)
+                                .frame(width: 32, height: 32).contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel(q.t).accessibilityValue(q.done ? "done" : q.na ? "not needed" : "not done")
                         VStack(alignment: .leading, spacing: 1) {
                             Text(q.t).strikethrough(q.na).foregroundStyle(q.na ? .secondary : .primary)
                             if !q.note.isEmpty { Text(q.note).font(.nx(.caption)).foregroundStyle(.secondary) }
@@ -523,10 +683,12 @@ struct SchoolPage: View {
             }
         }
 
-        let unpicked = Apps.unpickedIds(s)
-        let mine = s.essays.filter { !unpicked.contains($0.id) }
+    }
+
+    private func write(_ s: School, _ m: AppsModel) -> some View {
+        let mine = essays(s)
         let waiting = s.research.prompts.filter { $0.na == nil }.count
-        AppsCard(title: "Essays", count: mine.count, action: ("Add a prompt", { addingEssay = true })) {
+        return SchoolGroup(label: "Write", note: writtenWords(s), beside: roomy, add: ("Add a prompt", { addingEssay = true })) {
             if s.applying {
                 YourPicks(model: m, sets: s.system.map { sys in m.picks.filter { $0.sys == sys } } ?? m.picks.filter { $0.sys == nil && $0.school.id == s.id }, one: true)
             }
@@ -544,6 +706,10 @@ struct SchoolPage: View {
             if s.applying { OffBoardPrompts(school: s) }
         }
 
+    }
+
+    @ViewBuilder
+    private func counsellor(_ s: School) -> some View {
         let advice = CounsellorAdvice.about(s, store: store)
         if !advice.isEmpty {
             AppsCard(title: "Counsellor", count: nil) {
@@ -588,30 +754,13 @@ struct SchoolPage: View {
         }
     }
 
-    // MARK: the facts: About, numbers, notes, sources
+    // MARK: beside it: rounds, facts, notes, sources
 
     @ViewBuilder
-    private func facts(_ s: School, _ m: AppsModel, _ r: UniRow?) -> some View {
-        AboutCard(school: s)
+    private func side(_ s: School, _ r: UniRow?) -> some View {
+        SchoolRounds(school: s, uni: r?.u) { editingRound = $0 }
 
-        AppsCard(title: "Rounds and numbers", count: nil) {
-            ForEach(Apps.roundKeys, id: \.self) { k in
-                let info = Apps.roundInfo(s, r?.u, k)
-                Button { editingRound = k } label: {
-                    HStack(alignment: .firstTextBaseline) {
-                        Text(s.roundLabel(k)).font(.nx(.subheadline, .semibold)).frame(width: 44, alignment: .leading)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(info?.dl.map { SiteFacts.fmtDate($0) } ?? "No deadline").font(.nx(.subheadline)).foregroundStyle(info?.dl == nil ? .secondary : .primary)
-                            if let w = info?.whence, !w.isEmpty { Text(w).font(.nx(.caption2)).foregroundStyle(.secondary).lineLimit(2) }
-                        }
-                        Spacer()
-                        Text(info?.rate.map(pct) ?? "–").font(.nx(.subheadline).monospacedDigit())
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-            }
-            Divider()
+        AppsCard(title: "Facts", count: nil) {
             ForEach([("acc", "Admit rate"), ("usn", "US News"), ("usne", "US News Engineering"), ("qs", "QS World")], id: \.0) { f in
                 Button { editingOwn = f.0; ownText = own(s, f.0).map { JSONValue.format($0) } ?? "" } label: {
                     HStack {
@@ -705,7 +854,7 @@ struct AboutCard: View {
         let data = AppsData.shared
         let p = SchoolProfile(school.rawResearch["profile"])
         let busy = data.researching[school.id]
-        AppsCard(title: "About", count: nil, action: busy == nil ? (p == nil ? "Research with Claude" : "Research again", { data.research(school, store: store) }) : nil) {
+        AppsCard(title: "About", count: nil, action: busy == nil && p == nil ? ("Research it", { data.research(school, store: store) }) : nil) {
             if let busy { LoadingNote(what: busy, claude: true, now: true) }
             if let n = data.researchNote[school.id] { Text(n).font(.nx(.caption)).foregroundStyle(.secondary) }
             if let p {
@@ -771,10 +920,18 @@ struct RoundSheet: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     let school: School
+    /// The school in the database: its published rate shows on the page until one is typed here.
+    var uni: UniSchool?
     let k: String
     @State private var dl = ""
     @State private var rate = ""
     @State private var label = ""
+
+    /// Where the rate on the page comes from: "9% is the published rate, …".
+    private var whence: String {
+        guard let i = Apps.roundInfo(school, uni, k), let rate = i.rate, !i.whence.isEmpty else { return "" }
+        return "\(pct(rate)): \(i.whence).\n"
+    }
 
     var body: some View {
         NavigationStack {
@@ -783,7 +940,7 @@ struct RoundSheet: View {
                     TextField("Deadline: 1 Nov or 2026-11-01", text: $dl)
                     TextField("Admit rate %", text: $rate).keyboardType(.decimalPad)
                     TextField("Name on the school's site (REA, EA I…)", text: $label)
-                } footer: { Text("A rate typed here is yours: Claude's research never replaces it. Leave a field empty to clear it.") }
+                } footer: { Text("\(whence)A rate typed here is yours: Claude's research never replaces it. Leave a field empty to clear it.") }
             }
             .navigationTitle(Apps.roundLong[k] ?? k)
             .navigationBarTitleDisplayMode(.inline)
