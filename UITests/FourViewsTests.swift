@@ -128,17 +128,14 @@ class FourViewsTests: XCTestCase {
             app.navigationBars.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
             sleep(1)
         }
-        // back to In order and Cards, as the other classes find it
-        let inOrder = phone ? el("tasks-look") : app.buttons["In order"].firstMatch
+        // back to Cards, as the other classes find it (By day is the default since Dec 23 2026)
+        let top = phone ? el("tasks-look") : app.buttons["Cards"].firstMatch
         var downs = 0
-        while !(inOrder.exists && inOrder.isHittable) && downs < 6 { el("tasks").swipeDown(velocity: .fast); downs += 1 }
+        while !(top.exists && top.isHittable) && downs < 6 { el("tasks").swipeDown(velocity: .fast); downs += 1 }
         if phone {
-            look("In order")
             look("Cards")
         } else {
-            if inOrder.exists && inOrder.isHittable { inOrder.tap() }
-            let cards = app.buttons["Cards"].firstMatch
-            if cards.exists && cards.isHittable { cards.tap() }
+            if top.exists && top.isHittable { top.tap() }
             sleep(1)
         }
 
