@@ -91,10 +91,10 @@ final class AppsTests: XCTestCase {
         XCTAssertEqual(m.runway.openHours, 16)
 
         let why = try XCTUnwrap(m.board.first { $0.fam.id == "why" })
-        XCTAssertEqual(why.master.id, "n2")
+        XCTAssertEqual(why.master?.id, "n2")
         XCTAssertEqual(why.ladder.map { [$0.essay.id, $0.cut] }, [["c1", "cut to 150"]])
         XCTAssertEqual(m.board.map(\.fam.id), ["story", "bg", "why"])
-        XCTAssertEqual(m.board[0].master.id, "ca1")
+        XCTAssertEqual(m.board[0].master?.id, "ca1")
         XCTAssertEqual(m.essays.first { $0.id == "ca1" }?.general, true)
 
         XCTAssertTrue(m.ordered.prefix(4).allSatisfy { $0.due == "2026-10-15" })
@@ -297,6 +297,59 @@ final class AppsTests: XCTestCase {
         (_, m) = model()
         XCTAssertTrue(m.school("ucb")?.finalDocs.isEmpty ?? false)
         XCTAssertFalse(text("applications/ucla/workstream.yaml").contains("final_docs"))
+    }
+
+    /// Your picks (Dec 22 2026; the laptop's logic.ts `schoolPicks` / `pickSets` / `boardRows`): a school's "answer 1 of 2" is one card until
+    /// he picks, a run of one-line answers one card, a prompt not his to answer never on the board; a pick writes only `essays:`.
+    func testPicksForEverySchoolAndOneCardPerSet() throws {
+        try put("applications/rice/workstream.yaml", """
+            id: rice
+            name: Rice University
+            short: Rice
+            applying: true
+            round: rd
+            research:
+              choices:
+                - {id: long, name: 500-word essay, min: 1, max: 1}
+              prompts:
+                - {t: "Why Rice?", lim: 150}
+                - {t: "What would you bring to your residential college?", lim: 500, group: long, short: Residential college, fam: comm}
+                - {t: "What change have you led?", lim: 500, group: long, short: Change agents, fam: comm, src: "https://rice.edu"}
+                - {t: "Why are you undeclared?", lim: 150, na: undeclared applicants only}
+            essays:
+              - {id: rice1, title: "Why Rice?", lim: 150, fam: why, src: "https://rice.edu/why", by: claude}
+              - {id: rice2, title: "What would you bring to your residential college?", lim: 500, fam: comm}
+              - {id: rice3, title: "What change have you led?", lim: 500, fam: comm}
+
+            """)
+        try put("applications/rice/tasks.yaml", "tasks: []\n")
+        try put("applications/university-of-southern-california/workstream.yaml", Self.USC.1 + "essays:\n" + (1...4).map { "  - {id: u\($0), title: Short \($0), lim: 100, unit: characters, fam: fun\($0 == 1 ? ", done: true" : "")}\n" }.joined())
+        var m = model().1
+        let set = try XCTUnwrap(m.picks.first)
+        XCTAssertEqual([set.id, set.rule, set.limitText], ["rice:long", "answer 1 of 2", "500 words"]); XCTAssertTrue(set.open)
+        XCTAssertEqual(set.list.map(\.short), ["Residential college", "Change agents"])
+        XCTAssertFalse(m.essays.contains { $0.id == "rice2" || $0.id == "rice3" }, "an undecided set's prompts are not cards of their own")
+        let comm = try XCTUnwrap(m.board.first { $0.fam.id == "comm" })
+        XCTAssertNil(comm.master); XCTAssertEqual(comm.picks.map(\.id), ["rice:long"]); XCTAssertEqual(comm.count, 1)
+        let fun = try XCTUnwrap(m.board.first { $0.fam.id == "fun" })
+        XCTAssertNil(fun.master); XCTAssertEqual(fun.folds.map { $0.essays.count }, [4]); XCTAssertEqual(fun.count, 4)
+        XCTAssertEqual(Apps.offBoard(try XCTUnwrap(m.school("rice"))).map(\.na), ["undeclared applicants only"])
+
+        // a pick: the other leaves essays, the rest of the file stays; then the other one, new again, with its page
+        _ = try editor.setPicks(set, [set.list[0].id], model: m)
+        m = model().1
+        XCTAssertEqual(m.school("rice")?.essays.map(\.id), ["rice1", "rice2"]); XCTAssertEqual(m.picks.first?.picked, [set.list[0].id])
+        XCTAssertEqual(m.board.first { $0.fam.id == "comm" }?.master?.id, "rice2")
+        XCTAssertTrue(text("applications/rice/workstream.yaml").contains("https://rice.edu/why"), "an essay keeps the page it came from")
+        _ = try editor.setPicks(try XCTUnwrap(m.picks.first), [set.list[1].id], model: m)
+        m = model().1
+        XCTAssertEqual(m.school("rice")?.essays.map(\.title), ["Why Rice?", "What change have you led?"])
+        // the undeclared one, put on the board after all
+        let rice = try XCTUnwrap(m.school("rice"))
+        _ = try editor.putBack(try XCTUnwrap(Apps.offBoard(rice).first), of: rice)
+        XCTAssertEqual(model().1.school("rice")?.essays.count, 3)
+        // the UC's questions are a set like any other
+        XCTAssertEqual(Apps.promptKey("“Why  Rice?”"), Apps.promptKey("why rice"))
     }
 
     func testAcceptScheduleWritesPlansAndHours() throws {

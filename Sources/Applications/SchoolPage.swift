@@ -523,18 +523,25 @@ struct SchoolPage: View {
             }
         }
 
-        AppsCard(title: "Essays", count: s.essays.count, action: ("Add a prompt", { addingEssay = true })) {
+        let unpicked = Apps.unpickedIds(s)
+        let mine = s.essays.filter { !unpicked.contains($0.id) }
+        let waiting = s.research.prompts.filter { $0.na == nil }.count
+        AppsCard(title: "Essays", count: mine.count, action: ("Add a prompt", { addingEssay = true })) {
+            if s.applying {
+                YourPicks(model: m, sets: s.system.map { sys in m.picks.filter { $0.sys == sys } } ?? m.picks.filter { $0.sys == nil && $0.school.id == s.id }, one: true)
+            }
             if s.essays.isEmpty {
-                Text(s.research.prompts.isEmpty ? "No prompts yet. Add the ones the school asks." : "\(s.research.prompts.count) prompt\(s.research.prompts.count == 1 ? "" : "s") in the research; they become essays when you start applying.")
+                Text(waiting == 0 ? "No prompts yet. Add the ones the school asks." : "\(waiting) prompt\(waiting == 1 ? "" : "s") in the research; they become essays when you start applying.")
                     .font(.nx(.subheadline)).foregroundStyle(.secondary)
             }
-            ForEach(s.essays) { e in
+            ForEach(mine) { e in
                 EssayLine(essay: { var x = e; x.path = s.path; return x }(), model: m, master: false, cut: "", go: go)
                     .contextMenu {
                         Button(role: .destructive) { AppsData.shared.edit(store) { ed, _ in try ed.removeEssay(e, of: s) } } label: { Label("Remove this prompt", systemImage: "trash") }
                     }
             }
             if !s.essays.isEmpty && !s.applying { Text("Essays show on the board once you apply.").font(.nx(.caption)).foregroundStyle(.secondary) }
+            if s.applying { OffBoardPrompts(school: s) }
         }
 
         let advice = CounsellorAdvice.about(s, store: store)

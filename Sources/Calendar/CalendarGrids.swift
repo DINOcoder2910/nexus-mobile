@@ -16,6 +16,8 @@ struct TimeGridView: View {
     let openDay: (String) -> Void
     let newEvent: (String, Int) -> Void
     let dropTask: (String, String, Int) -> Bool
+    /// What he is working on over the days (Stretches.swift); nil: not shown.
+    var stretches: StretchBoard?
 
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var targetDay: String?
@@ -32,6 +34,7 @@ struct TimeGridView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
+            if let stretches { strip(stretches) }
             Divider()
             ScrollViewReader { proxy in
                 ScrollView(.vertical) {
@@ -82,6 +85,16 @@ struct TimeGridView: View {
                 .padding(.vertical, 6)
                 .frame(maxWidth: .infinity, alignment: .topLeading)
             }
+        }
+        .padding(.trailing, margin)
+    }
+
+    /// What he is working on, a bar across its days, with + in the hours' column.
+    private func strip(_ board: StretchBoard) -> some View {
+        HStack(alignment: .top, spacing: 0) {
+            StretchAdd(board: board, today: days.contains(today) ? today : days.first ?? today)
+                .frame(width: gutter)
+            StretchStrip(board: board, days: days, today: today, look: narrow ? .slim : .strip, ruled: false)
         }
         .padding(.trailing, margin)
     }
@@ -363,6 +376,8 @@ struct MonthGridView: View {
     let loads: [String: WeekPlan.Day]
     let things: (String) -> [CalThing]
     let openDay: (String) -> Void
+    /// What he is working on over the days (Stretches.swift); nil: not shown.
+    var stretches: StretchBoard?
 
     private let weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
@@ -386,23 +401,40 @@ struct MonthGridView: View {
                             ForEach(0..<7, id: \.self) { c in
                                 let i = r * 7 + c
                                 if i < days.count {
-                                    cell(days[i], height: rowH).frame(width: colW, height: rowH, alignment: .top)
+                                    cell(days[i], height: rowH, week: week(r)).frame(width: colW, height: rowH, alignment: .top)
                                 }
                             }
                         }
+                        .modifier(StretchWeek(board: stretches, week: week(r), today: today, look: look, tapDay: openDay))
                     }
                 }
             }
         }
     }
 
-    private func cell(_ day: String, height: CGFloat) -> some View {
+    private var look: StretchLook { compact ? .thin : .month }
+
+    private func week(_ r: Int) -> [String] {
+        let first = r * 7
+        guard first < days.count else { return [] }
+        return Array(days[first..<min(first + 7, days.count)])
+    }
+
+    /// The room the week's bars take under the number, with the gap after it.
+    private func barRoom(_ week: [String]) -> CGFloat {
+        guard let stretches else { return 0 }
+        let depth: Int = StretchRoom.depth(stretches, week)
+        return depth == 0 ? 0 : look.room(depth) - look.gap + 2
+    }
+
+    private func cell(_ day: String, height: CGFloat, week: [String]) -> some View {
         let list = things(day)
         let inMonth = day.prefix(7) == month.prefix(7)
         let isToday = day == today
         // the lines that fit under the number; when there is more, the last of them says how many (a day that ran over stood
         // higher than the days beside it)
-        let fits = max(0, Int((height - 29) / 16.6))
+        let free: CGFloat = height - 29 - barRoom(week)
+        let fits = max(0, Int(free / 16.6))
         let room = list.count > fits ? max(0, fits - 1) : fits
         // the planned time stands on the days to come that have some, amber when it is more than fits
         let full: WeekPlan.Day? = loads[day].flatMap { !$0.past && $0.load > 0 ? $0 : nil }
@@ -431,11 +463,13 @@ struct MonthGridView: View {
                 } else {
                     Color.clear.frame(height: 3)
                 }
+                if let stretches { StretchRoom(board: stretches, week: week, look: look) }
                 HStack(spacing: 2) {
                     ForEach(list.prefix(4)) { th in Circle().fill(th.color).frame(width: 5, height: 5) }
                 }
                 .padding(.leading, 4)
             } else {
+                if let stretches { StretchRoom(board: stretches, week: week, look: look) }
                 ForEach(list.prefix(room)) { th in
                     HStack(spacing: 3) {
                         Circle().fill(th.color).frame(width: 6, height: 6)
@@ -451,6 +485,7 @@ struct MonthGridView: View {
         .padding(3)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .opacity(inMonth ? 1 : 0.55)
+        .background { if let stretches { StretchMark(board: stretches, day: day) } }
         .overlay(alignment: .top) { Rectangle().fill(Color(uiColor: .separator)).frame(height: 0.5) }
         .overlay(alignment: .leading) { Rectangle().fill(Color(uiColor: .separator)).frame(width: 0.5) }
         .contentShape(Rectangle())

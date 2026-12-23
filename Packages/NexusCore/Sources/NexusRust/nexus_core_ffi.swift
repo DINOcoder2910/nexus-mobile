@@ -632,7 +632,8 @@ fileprivate struct FfiConverterData: FfiConverterRustBuffer {
 public protocol BackendProtocol: AnyObject, Sendable {
     
     /**
-     * One command: `args` is a JSON object; the answer `{"ok": …}` or `{"error": "…"}`.
+     * One command: `args` is a JSON object; the answer `{"ok": …}` or `{"error": "…"}`. A screen's read is worked out on a copy and
+     * `changed` is only noted, so neither waits for a slow command on another thread (nexus desktop/backend looks.rs).
      */
     func call(cmd: String, args: String)  -> String
     
@@ -709,7 +710,8 @@ public static func `open`(dir: String)throws  -> Backend  {
 
     
     /**
-     * One command: `args` is a JSON object; the answer `{"ok": …}` or `{"error": "…"}`.
+     * One command: `args` is a JSON object; the answer `{"ok": …}` or `{"error": "…"}`. A screen's read is worked out on a copy and
+     * `changed` is only noted, so neither waits for a slow command on another thread (nexus desktop/backend looks.rs).
      */
 open func call(cmd: String, args: String) -> String  {
     return try!  FfiConverterString.lift(try! rustCall() {
@@ -2532,12 +2534,58 @@ public func tutorCheckStep(raw: String) -> StepCheck  {
 })
 }
 /**
- * The widgets drawn as pictures and the quality rules, added to the iPad's steps guide.
+ * What Claude is asked to mend a drawing it wrote: `[system prompt, message]`.
  */
-public func tutorPictureWidgetsPrompt() -> String  {
+public func tutorDrawFixPrompt(code: String, problem: String) -> [String]  {
+    return try!  FfiConverterSequenceString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_tutor_draw_fix_prompt(
+        FfiConverterString.lower(code),
+        FfiConverterString.lower(problem),uniffiCallStatus
+    )
+})
+}
+/**
+ * The mended code in its answer, None when there is no drawing in it.
+ */
+public func tutorDrawFixed(reply: String) -> String?  {
+    return try!  FfiConverterOptionString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_tutor_draw_fixed(
+        FfiConverterString.lower(reply),uniffiCallStatus
+    )
+})
+}
+/**
+ * The iPad's and iPhone's drawing guide: the plain steps, the widgets, the live cards, <draw> and the quality rules.
+ */
+public func tutorIpadStepsPrompt() -> String  {
     return try!  FfiConverterString.lift(try! rustCall() {
         uniffiCallStatus in
-    uniffi_nexus_core_ffi_fn_func_tutor_picture_widgets_prompt(uniffiCallStatus
+    uniffi_nexus_core_ffi_fn_func_tutor_ipad_steps_prompt(uniffiCallStatus
+    )
+})
+}
+/**
+ * The iPad's and iPhone's tutor's whole system prompt: the laptop's teaching, for the board they write on.
+ */
+public func tutorIpadSystemPrompt(name: String) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_tutor_ipad_system_prompt(
+        FfiConverterString.lower(name),uniffiCallStatus
+    )
+})
+}
+/**
+ * A turn's `<live-models>` block, of the lines the live page gives of its models: the subject's own ("" for none).
+ */
+public func tutorLiveModels(lines: [String], subject: String?) -> String  {
+    return try!  FfiConverterString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_tutor_live_models(
+        FfiConverterSequenceString.lower(lines),
+        FfiConverterOptionString.lower(subject),uniffiCallStatus
     )
 })
 }
@@ -2606,6 +2654,26 @@ public func tutorRecipeSubject(path: String) -> String?  {
         uniffiCallStatus in
     uniffi_nexus_core_ffi_fn_func_tutor_recipe_subject(
         FfiConverterString.lower(path),uniffiCallStatus
+    )
+})
+}
+/**
+ * The recipes kept in the data folder, as the file's text ("" when there is none): Demos and the turn's list have them from now on.
+ */
+public func tutorRecipesKept(file: String)  {try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_tutor_recipes_kept(
+        FfiConverterString.lower(file),uniffiCallStatus
+    )
+}
+}
+/**
+ * The Spanish tutor's opening (who it is and how it teaches) and how its message is drawn: `[lead, parts]`.
+ */
+public func tutorSpanishPrompt() -> [String]  {
+    return try!  FfiConverterSequenceString.lift(try! rustCall() {
+        uniffiCallStatus in
+    uniffi_nexus_core_ffi_fn_func_tutor_spanish_prompt(uniffiCallStatus
     )
 })
 }
@@ -2763,7 +2831,19 @@ private let initializationResult: InitializationResult = {
     if (uniffi_nexus_core_ffi_checksum_func_tutor_check_step() != 25175) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_nexus_core_ffi_checksum_func_tutor_picture_widgets_prompt() != 60689) {
+    if (uniffi_nexus_core_ffi_checksum_func_tutor_draw_fix_prompt() != 49604) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_tutor_draw_fixed() != 39658) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_tutor_ipad_steps_prompt() != 49695) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_tutor_ipad_system_prompt() != 4748) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_tutor_live_models() != 32500) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_func_tutor_read_reply() != 58435) {
@@ -2784,6 +2864,12 @@ private let initializationResult: InitializationResult = {
     if (uniffi_nexus_core_ffi_checksum_func_tutor_recipe_subject() != 13196) {
         return InitializationResult.apiChecksumMismatch
     }
+    if (uniffi_nexus_core_ffi_checksum_func_tutor_recipes_kept() != 29301) {
+        return InitializationResult.apiChecksumMismatch
+    }
+    if (uniffi_nexus_core_ffi_checksum_func_tutor_spanish_prompt() != 64744) {
+        return InitializationResult.apiChecksumMismatch
+    }
     if (uniffi_nexus_core_ffi_checksum_func_tutor_speakable() != 53521) {
         return InitializationResult.apiChecksumMismatch
     }
@@ -2796,7 +2882,7 @@ private let initializationResult: InitializationResult = {
     if (uniffi_nexus_core_ffi_checksum_func_tutor_system_prompt() != 51894) {
         return InitializationResult.apiChecksumMismatch
     }
-    if (uniffi_nexus_core_ffi_checksum_method_backend_call() != 26161) {
+    if (uniffi_nexus_core_ffi_checksum_method_backend_call() != 23116) {
         return InitializationResult.apiChecksumMismatch
     }
     if (uniffi_nexus_core_ffi_checksum_method_claudekit_ask() != 14025) {

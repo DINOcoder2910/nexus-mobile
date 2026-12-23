@@ -16,6 +16,9 @@ final class ToolPage: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     var board: URL?
     private(set) var loaded: URL?
     private var sentInit = false
+    /// What was sent and waits for its answer (`did` by its id, "models"), each once.
+    private var waiting: [String: (ToolCatalog.Message?) -> Void] = [:]
+    private var sent = 0
 
     static let bridge = """
     window.__nexusHost = true;
@@ -93,6 +96,42 @@ final class ToolPage: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         return true
     }
 
+    /// Has the page do something, once it is up (a card just put on the board takes a moment to open), and gives back what each action
+    /// came to (nil: fine). Nil when the page did not open or answer in time.
+    @MainActor
+    func send(_ actions: [JSONValue], within seconds: Double = 15) async -> [String?]? {
+        sent += 1
+        let id = "ipad\(sent)"
+        guard case .did(_, let r)? = await ask(id, ToolCatalog.doScript(actions, id: id), within: seconds) else { return nil }
+        return r
+    }
+
+    /// What the live page can show, a line each; nil from a page that doesn't say.
+    @MainActor
+    func models(within seconds: Double = 8) async -> [String]? {
+        guard case .models(let l)? = await ask("models", ToolCatalog.listScript, within: seconds) else { return nil }
+        return l
+    }
+
+    @MainActor
+    private func ask(_ id: String, _ script: String, within seconds: Double) async -> ToolCatalog.Message? {
+        let until = Date().addingTimeInterval(seconds)
+        while !sentInit {
+            if Date() > until || Task.isCancelled { return nil }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        return await withCheckedContinuation { go in
+            var once: CheckedContinuation<ToolCatalog.Message?, Never>? = go
+            let done: (ToolCatalog.Message?) -> Void = { m in once?.resume(returning: m); once = nil }
+            waiting[id] = done
+            DispatchQueue.main.asyncAfter(deadline: .now() + max(1, until.timeIntervalSinceNow)) { [weak self] in
+                done(nil)
+                self?.waiting[id] = nil
+            }
+            web.evaluateJavaScript(script, completionHandler: nil)
+        }
+    }
+
     /// A picture of what the page shows now.
     func snapshot(_ done: @escaping (UIImage?) -> Void) {
         let c = WKSnapshotConfiguration()
@@ -115,6 +154,8 @@ final class ToolPage: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
             state = s
             onState?(s)
         case .size: break
+        case .did(let id, _): waiting.removeValue(forKey: id)?(msg)
+        case .models: waiting.removeValue(forKey: "models")?(msg)
         case .need(let src):
             guard let board, let url = ToolCatalog.cellPlot(src, board: board) else {
                 web.evaluateJavaScript(ToolCatalog.assetScript(src: src, data: nil, error: "only a plot in this board's assets/"), completionHandler: nil)
@@ -161,6 +202,9 @@ final class ToolCardView: UIView {
     private var shownState: JSONValue?
     /// While the card is open in the Tools panel it isn't reloaded for each state the panel writes; it is when the panel lets go.
     var holding = false
+    /// The tutor moves this card: what its page hands back is kept on the card, and the page isn't started again for it. (Not before
+    /// it does: a page that only opened has nothing to keep.)
+    var driven: ((JSONValue) -> Void)?
 
     static let paper = UIColor(red: 1, green: 1, blue: 1, alpha: 1)
     static let headColor = UIColor(red: 0xF5 / 255.0, green: 0xF5 / 255.0, blue: 0xF3 / 255.0, alpha: 1)
@@ -237,6 +281,11 @@ final class ToolCardView: UIView {
             }
             let p = ToolPage(interactive: false)
             p.board = board
+            p.onState = { [weak self] s in
+                guard let self, let keep = self.driven, let s = ToolCatalog.keepState(s) else { return }
+                self.shownState = s
+                keep(s)
+            }
             p.web.frame = body.bounds
             body.addSubview(p.web)
             if p.load(pageURL, state: state) { page = p; shownState = state } else {
@@ -399,7 +448,7 @@ final class ToolPanelController: UIViewController, UITableViewDataSource, UITabl
         let fm = FileManager.default
         let have = ToolCatalog.readIndex(try? FolderAccess.read(b.root.appendingPathComponent(ToolCatalog.indexFile))) ?? []
         let study = ToolCatalog.tools.map { t -> Row in
-            let ready = have.contains(t.name) || fm.fileExists(atPath: b.root.appendingPathComponent(ToolCatalog.builtinFile(t.name)).path)
+            let ready = have.contains(t.name) || StudyTools.pageURL(t.name, root: b.root) != nil
             return Row(src: ToolCatalog.builtinSrc(t.name), title: t.title, detail: ready ? t.desc : "Comes from the laptop: open Nexus there to send it", ready: ready)
         }
         var files: [Row] = []
@@ -450,7 +499,7 @@ final class ToolPanelController: UIViewController, UITableViewDataSource, UITabl
     func open(_ src: String, state: JSONValue?, card: String?) {
         guard let b = board else { return }
         letGo()
-        guard let url = ToolCatalog.pageURL(src, board: b.boardURL, root: b.root), FileManager.default.fileExists(atPath: url.path) else {
+        guard let url = b.toolPageURL(src), FileManager.default.fileExists(atPath: url.path) else {
             b.tell("That tool can't be found.")
             return
         }

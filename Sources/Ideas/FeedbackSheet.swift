@@ -234,11 +234,13 @@ extension Screen {
         case .money: return "Money"
         case .reports: return "Reports"
         case .library: return "Research library"
+        case .mytools(let id): return MyTools.shared.list.first { $0.id == id }?.name ?? "Your tools"
         case .browser: return "Browser"
         case .studyPage(let w): return ws(w) + " › Study"
         case .oralPage(let w): return ws(w) + " › Oral"
         case .studyTheme(let w, _), .studyUnit(let w, _): return ws(w) + " › Study"
         case .bankQuestion(let w, _, _), .bank(let w, _): return ws(w) + " › Question bank"
+        case .learn(IntroCourse.id, _): return IntroCourse.name
         case .learn(let w, _): return ws(w) + " › Learn"
         case .launcher: return "Go"
         case .second: return "Second screen"

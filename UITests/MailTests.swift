@@ -521,6 +521,7 @@ class MailTests: XCTestCase {
         XCTAssertTrue(element("mail-row-t3").exists, "the class mail isn't in Important")
         XCTAssertFalse(element("mail-row-t6").exists, "the GitHub notice shows in Important")
         XCTAssertFalse(element("mail-row-t2").exists, "the newsletter shows in Important")
+        XCTAssertFalse(element("mail-row-t7").exists, "the renewal shows in Important")
         XCTAssertLessThan(importantTab.frame.minX, element("mail-tab-all").frame.minX, "Important isn't before All")
         sleep(1)
         shot("mail-6-important")
@@ -529,6 +530,15 @@ class MailTests: XCTestCase {
         XCTAssertFalse(element("mail-row-t1").exists, "GitHub lists the meeting mail")
         sleep(1)
         shot("mail-7-github")
+        // Subscriptions (Dec 22 2026) is the next tab along
+        let subsTab = element("mail-tab-subscriptions")
+        swipes = 0
+        while !subsTab.isHittable && swipes < 4 { githubTab.swipeLeft(); swipes += 1 }
+        subsTab.tap()
+        XCTAssertTrue(element("mail-row-t7").waitForExistence(timeout: 10), "Subscriptions doesn't list the renewal")
+        XCTAssertFalse(element("mail-row-t6").exists, "Subscriptions lists the CI notice")
+        sleep(1)
+        shot("mail-8-subscriptions")
     }
 
     /// Dec 23 2026: Needs you, from the lists Mail keeps. On the iPad it is the reading side while nothing is open; on the iPhone one line

@@ -58,6 +58,12 @@ final class ApplicationsPhoneTests: XCTestCase {
         sleep(1)
         XCTAssertTrue(app.descendants(matching: .any)["essay-sent"].firstMatch.waitForExistence(timeout: 5), "no prompt on the board is marked sent")
         shot("phone-apps-tracker-lower")
+        // Your picks (Dec 22): a row for every school that lets you choose, and a set still to pick as one card on the board
+        XCTAssertTrue(app.buttons["apps-pick-columbia:long"].firstMatch.waitForExistence(timeout: 5), "Your picks has no row for Columbia")
+        XCTAssertTrue(app.buttons["board-pick"].firstMatch.exists, "the set still to pick isn't one card on the board")
+        app.swipeDown()
+        app.swipeDown()
+        sleep(1)
 
         // a school's page, its menu and the site check
         let nw = app.descendants(matching: .any)["apps-school-northwestern"].firstMatch
