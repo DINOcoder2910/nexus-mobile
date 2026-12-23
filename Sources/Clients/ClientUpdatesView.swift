@@ -48,7 +48,7 @@ struct ClientUpdatesView: View {
 
     private func system(_ u: ClientUpdate) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: u.os == .macos ? "laptopcomputer" : "desktopcomputer").imageScale(.small).foregroundStyle(Kit.muted)
+            Image(systemName: u.os == .macos ? "laptopcomputer" : "desktopcomputer").imageScale(.small).foregroundStyle(Kit.muted).frame(width: 22)
             Text(u.os?.word ?? u.system).font(.nx(.subheadline, .medium)).foregroundStyle(Kit.ink)
             Text(stands(u)).font(.nx(.subheadline)).foregroundStyle(u.why == nil ? Kit.muted : Theme.soon).multilineTextAlignment(.leading)
         }

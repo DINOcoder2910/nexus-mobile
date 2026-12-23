@@ -171,6 +171,6 @@ struct ClientsView: View {
 private struct PickedRow: ViewModifier {
     let on: Bool
     func body(content: Content) -> some View {
-        content.listRowBackground(on ? Kit.selected : Kit.page).accessibilityAddTraits(on ? .isSelected : [])
+        content.listRowBackground(on ? Kit.selected : Kit.page).listRowSeparator(.hidden).accessibilityAddTraits(on ? .isSelected : [])
     }
 }

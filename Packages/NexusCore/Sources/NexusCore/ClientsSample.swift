@@ -88,11 +88,11 @@ public enum ClientsSample {
             "\(base)/work.jsonl": lines(requests),
             "\(base)/\(asha)/talk.jsonl": lines(ashaTalk),
             "\(base)/\(asha)/seen.json": o(("last", s(total)), ("at", s(at(175)))).text,
-            "\(base)/\(asha)/draft.json": o(("text", s(draftText)), ("why", s("She reported the total and asked for Excel. It promises no day.")), ("by", s("loop")), ("at", s(at(9)))).text + "\n",
-            "\(base)/\(asha)/status.json": o(("devices", o(("mac-1", computer("macos", "15.3", "1.2.0", 12, 1100, 0, o(("version", s("1.3.0")), ("state", s("offered")))))))).text + "\n",
+            "\(base)/\(asha)/draft.json": o(("text", s(draftText)), ("why", s("Asha reported the total and asked for Excel. It promises no day.")), ("by", s("loop")), ("at", s(at(9)))).text + "\n",
+            "\(base)/\(asha)/status.json": o(("devices", o(("mac-1", computer("macos", "macOS 15.3", "1.2.0", 12, 1100, 0, o(("version", s("1.3.0")), ("state", s("offered")))))))).text + "\n",
             "\(base)/\(ravi)/talk.jsonl": lines(raviTalk),
             "\(base)/\(ravi)/seen.json": o(("last", s(slow)), ("at", s(at(day + 10)))).text,
-            "\(base)/\(ravi)/status.json": o(("devices", o(("win-1", computer("windows", "11", "1.2.0", 55, 5400, 3, o(("version", s("1.3.0")), ("state", s("failed")), ("why", s("The disk is full."))))))))
+            "\(base)/\(ravi)/status.json": o(("devices", o(("win-1", computer("windows", "Windows 11", "1.2.0", 55, 5400, 3, o(("version", s("1.3.0")), ("state", s("failed")), ("why", s("The disk is full."))))))))
                 .text + "\n",
         ], [picture])
     }

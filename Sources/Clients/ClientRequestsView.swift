@@ -151,7 +151,12 @@ struct ClientRequestsView: View {
 
     private func changed(_ f: ClientRequest.Fix) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Label("What Claude changed", systemImage: "sparkles").font(.nx(.subheadline, .semibold)).foregroundStyle(Theme.claude)
+            // (a Label in a list takes the wide icon column of a row)
+            HStack(spacing: 8) {
+                Image(systemName: "sparkles").accessibilityHidden(true)
+                Text("What Claude changed")
+            }
+            .font(.nx(.subheadline, .semibold)).foregroundStyle(Theme.claude)
             text(f.summary.isEmpty ? f.title : f.summary)
             FlowRow(spacing: 12) {
                 if !f.checks.isEmpty { Text(f.checks).font(.nx(.footnote)).foregroundStyle(Kit.muted) }
@@ -205,6 +210,7 @@ struct PageHead: View {
             if let title { Text(title).font(.nx(.title2, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader) }
             if !sub.isEmpty { Text(sub).font(.nx(.subheadline)).foregroundStyle(Kit.muted) }
         }
-        .padding(.vertical, 4)
+        // in line with the sections' names under it, and clear of the list's round corner, which cut the first letter
+        .padding(.horizontal, 16).padding(.vertical, 4)
     }
 }
