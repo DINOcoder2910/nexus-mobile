@@ -78,10 +78,11 @@ struct ClientPersonView: View {
         let (c, p) = (client, person)
         let got = await Task.detached(priority: .userInitiated) { Clients.person(p, of: c, in: data) }.value
         guard !Task.isCancelled else { return }
+        let had = page?.drafts ?? []
         page = got
         gone = got == nil
-        if got != nil {
-            lib.forgetGone(c, p, data)
+        if let got {
+            lib.forgetGone(c, p, data, had: had, now: got.drafts)
             await lib.markRead(c, p, store)
         }
     }
@@ -463,7 +464,7 @@ struct ClientPersonView: View {
         let change = await Task.detached(priority: .userInitiated) { Clients.editDraft(id, to: text, for: p, of: c, in: data) }.value
         guard let change else {
             // it went while he was writing: his words aren't lost with it
-            if lib.typed(c, p) == nil { lib.setTyped(text, c, p) }
+            lib.moveToReply(text, c, p)
             store.toast = .init(message: "That draft is gone. Your words are in the reply box.")
             stop(d)
             await lib.load(data)

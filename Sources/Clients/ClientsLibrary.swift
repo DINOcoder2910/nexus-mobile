@@ -90,12 +90,24 @@ final class ClientsLibrary {
         client + "/" + person + (draft.map { "/" + $0 } ?? "")
     }
 
-    /// Unsaved words in a draft that is gone go with it (one that only can't be read just now keeps them).
-    func forgetGone(_ client: String, _ person: String, _ data: URL) {
+    /// His words from a draft that is gone, put in the reply box under what is there already.
+    func moveToReply(_ text: String, _ client: String, _ person: String) {
+        let there = typed(client, person) ?? ""
+        setTyped(there.isEmpty ? text : there + "\n\n" + text, client, person)
+    }
+
+    /// Unsaved words in a draft that is gone (sent or put away on the laptop) move to the reply box where he had changed them; one that
+    /// only can't be read just now keeps them. `had`: this page's drafts
+    /// before, `now`: after.
+    func forgetGone(_ client: String, _ person: String, _ data: URL, had: [ClientDraft], now: [ClientDraft]) {
         let start = client + "/" + person + "/"
         for key in typing.keys where key.hasPrefix(start) {
             let id = String(key.dropFirst(start.count))
             if let path = Clients.draftPath(id, for: person, of: client), FileManager.default.fileExists(atPath: data.appendingPathComponent(path).path) { continue }
+            // (one just saved under a new id holds the same words)
+            if let text = typing[key], !text.isEmpty, let d = had.first(where: { $0.id == id }), text != d.text, !now.contains(where: { $0.text == text }) {
+                moveToReply(text, client, person)
+            }
             setTyped(nil, client, person, id)
         }
     }
