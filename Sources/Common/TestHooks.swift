@@ -26,6 +26,9 @@ enum TestHooks {
             try? FileManager.default.removeItem(at: store.folder.appendingPathComponent("habits", isDirectory: true))
             SharedBackend.shared.changed(["habits/"])
         }
+        // the 10-hour intro to physics as sync brings it (its folder), or gone again (UITests/IntroCourseTests)
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestIntro") { introCourse(store, there: true) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestNoIntro") { introCourse(store, there: false) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSchoolMail") { schoolMailTask(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestGmailFrom") { gmailTask(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestEventLink") { eventLinkedTask(store) }
@@ -72,6 +75,17 @@ enum TestHooks {
         }
         try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
         try? NotebookActions().newBoard(pdfData: finePrint(), named: "Zoom test", in: dir, store)
+    }
+
+    /// The 10-hour intro to physics with nothing done yet, or not in the folder.
+    @MainActor
+    private static func introCourse(_ store: NexusStore, there: Bool) {
+        guard store.snapshot.isDataFolder else { return }
+        let dir = store.folder.appendingPathComponent(IntroCourse.folder, isDirectory: true)
+        try? FileManager.default.removeItem(at: dir)
+        if there { try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true) }
+        SharedBackend.shared.changed([IntroCourse.folder + "/"])
+        store.reload()
     }
 
     /// With `-NexusTestPdfBoard`: `-NexusTestSharedPens` puts a pens file in the data folder as the laptop writes it (the pen red at

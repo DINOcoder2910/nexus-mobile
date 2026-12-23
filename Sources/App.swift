@@ -546,6 +546,8 @@ struct RootView: View {
         case .task: if writable { store.capture = .init(workstream: nil, parent: nil, plan: nil) }
         case .sayIt: if writable { store.sayIt = true }
         case .search: store.goAnywhere = true
+        case .place(IntroCourse.id) where !store.snapshot.introCourse:
+            store.toast = .init(message: "The \(IntroCourse.name) isn't in this folder.")
         case .place(let id): if let s = PhoneLauncherGrid.screen(id) { screen = s }
         }
     }
@@ -971,6 +973,7 @@ struct RootView: View {
         case .history: return "History (what you, Claude and Nexus updates changed, with Undo: actions/, claude/duet/)"
         case .money: return "Money (what to do now, every money stream, Money ideas streams.yaml)"
         case .library: return "Research library (papers and sources, papers/library.json)"
+        case .learn(IntroCourse.id, let at): return "\(IntroCourse.name) (\(IntroCourse.folder))" + (at.isEmpty ? "" : ", at \(at)")
         case .learn(let id, let at): return (store.workstream(id).map { "\($0.name)'s Learn course" } ?? id) + (at.isEmpty ? "" : ", at \(at)")
         case .launcher: return "Go (the launch grid)"
         case .second: return "the Second screen (the day or the running timer, propped beside the laptop)"
@@ -1129,7 +1132,9 @@ struct RootView: View {
             case .money: MoneyView()
             case .library: LibraryView()
             case .learn(let id, let at):
-                if let w = store.workstream(id) { LearnView(workstream: w, at: at) } else { ContentUnavailableView("No such course", systemImage: "graduationcap") }
+                if let w = store.workstream(id) { LearnView(workstream: w, at: at) }
+                else if id == IntroCourse.id { IntroCoursePage(at: at) }
+                else { ContentUnavailableView("No such course", systemImage: "graduationcap") }
             case .launcher: PhoneLauncher(open: go)
             case .second: SecondScreenView(go: go)
             }

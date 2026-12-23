@@ -369,6 +369,9 @@ struct Sidebar: View {
         if s.isDataFolder && StudyLibrary.shared.hasStudy {
             out.append(.init(id: "study", screen: .study, title: "Study", icon: "rectangle.on.rectangle.angled", count: StudyLibrary.shared.dueTotal))
         }
+        if s.introCourse {
+            out.append(.init(id: IntroCourse.id, screen: .learn(IntroCourse.id, ""), title: IntroCourse.name, icon: "atom", count: nil, ax: "sidebar-physics10"))
+        }
         if s.isDataFolder && !pushes {
             // the Claude place (Dec 21 2026, was an icon at the foot): its count is what today's brief says needs you
             let needs = ClaudeNow.shared.needsToday(store.today).count

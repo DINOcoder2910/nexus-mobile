@@ -22,7 +22,7 @@ public enum Launcher {
     /// had, so none goes missing when Go takes its tab; subjects and notebooks stay on the Subjects tab.
     public static let groups: [Group] = [
         Group(title: "Your day", ids: ["today", "tasks", "calendar", "inbox", "planner", "habits", "time", "someday"]),
-        Group(title: "Study", ids: ["study", "learn", "exams", "courses", "recordings", "applications"]),
+        Group(title: "Study", ids: ["study", "learn", "physics10", "exams", "courses", "recordings", "applications"]),
         Group(title: "Everything else", ids: ["drop", "mail", "messages", "claude", "ideas", "browser", "youtube", "printer", "files", "home", "settings", "guide"]),
     ]
 
