@@ -169,7 +169,8 @@ public enum DataFolder {
                 if b.lastPathComponent == "group.yaml" { stamp(b); continue }
                 guard (try? b.resourceValues(forKeys: keys).isDirectory) == true, !b.lastPathComponent.hasSuffix(".board") else { continue }
                 parts.append("//" + b.lastPathComponent)
-                for name in ["workstream.yaml", "tasks.yaml"] { stamp(b.appendingPathComponent(name)) }
+                // an IA's two files too (IAs.swift): the laptop reading its Docs again shows here
+                for name in ["workstream.yaml", "tasks.yaml", IA.file, IA.docsFile] { stamp(b.appendingPathComponent(name)) }
             }
         }
         return parts.joined(separator: "|")
