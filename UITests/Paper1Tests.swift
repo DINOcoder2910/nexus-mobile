@@ -138,6 +138,8 @@ final class Paper1Tests: XCTestCase {
             }
             if !verdict.waitForExistence(timeout: 6) {
                 trace("A question \(i + 1), after one tap")
+                for b in ["bench-bordered", "bench-plain", "bench-gesture", "bench-soft-outside"] where el(b).exists { el(b).tap(); sleep(2) }
+                trace("A2 after the bench buttons")
                 el("p1-flag").tap(); sleep(1)
                 trace("B flag shown: \(app.staticTexts["Flagged"].firstMatch.exists)")
                 key.tap()

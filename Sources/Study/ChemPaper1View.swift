@@ -344,6 +344,7 @@ struct P1RunView: View {
                 if q.kind == "1a" { mcq } else { partB }
                 if booklet { BookletPane(subject: workstreamId, close: { booklet = false }).frame(minHeight: 420) }
                 nav
+                Button("soft, outside") { NavTrace.note("PRESS soft outside") }.softButton().accessibilityIdentifier("bench-soft-outside")
             }
             .padding(20)
             .frame(maxWidth: 900, alignment: .leading)
@@ -438,6 +439,10 @@ struct P1RunView: View {
             ForEach(["A", "B", "C", "D"], id: \.self) { l in
                 Button(l) { NavTrace.note("key \(l) pressed"); set(l) }.softButton().accessibilityIdentifier("p1-key-\(l)")
             }
+            // (bench) the same button built in other ways: each only notes its press
+            Button("bordered") { NavTrace.note("PRESS bordered") }.buttonStyle(.bordered).accessibilityIdentifier("bench-bordered")
+            Button { NavTrace.note("PRESS plain") } label: { Text("plain").padding(8).background(Kit.hover) }.buttonStyle(.plain).accessibilityIdentifier("bench-plain")
+            Text("gesture").padding(8).background(Kit.hover).contentShape(Rectangle()).onTapGesture { NavTrace.note("PRESS gesture") }.accessibilityIdentifier("bench-gesture")
         }
     }
 
