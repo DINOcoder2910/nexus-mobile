@@ -2,8 +2,9 @@ import NexusCore
 import QuickLook
 import SwiftUI
 
-/// One person at a client: the talk as a chat, with the updates that went out between the words, Claude's draft (or his own) under it, and
-/// their computers. Opens at the newest and marks it read. A reply is kept here as his draft; it goes from the laptop.
+/// One person at a client: the talk as a chat, with the updates that went out between the words, the drafts that wait (Claude's
+/// and his own) under it, and their computers. Opens at the newest and marks it read. A draft is written and changed here; it goes from
+/// the laptop.
 struct ClientPersonView: View {
     let client: String
     let person: String
@@ -23,7 +24,13 @@ struct ClientPersonView: View {
     /// how many of the latest items show; Earlier adds more
     @State private var most = 80
     @State private var keeping = false
-    @FocusState private var writing: Bool
+    /// the draft that is open; none pressed yet is the first
+    @State private var opened: String?
+    /// why a change to the open draft couldn't be kept
+    @State private var trouble: String?
+    @FocusState private var focus: Box?
+
+    private enum Box: Hashable { case reply, draft(String) }
 
     private var sideColumn: Bool { !pushed && width > 780 }
     private var typed: String? { lib.typed(client, person) }
@@ -73,7 +80,10 @@ struct ClientPersonView: View {
         guard !Task.isCancelled else { return }
         page = got
         gone = got == nil
-        if got != nil { await lib.markRead(c, p, store) }
+        if got != nil {
+            lib.forgetGone(c, p, data)
+            await lib.markRead(c, p, store)
+        }
     }
 
     // MARK: the talk
@@ -81,35 +91,42 @@ struct ClientPersonView: View {
     private func talk(_ page: ClientPersonPage) -> some View {
         let all = TalkRow.all(page)
         let days = TalkDay.split(Array(all.suffix(most)))
-        return VStack(spacing: 0) {
-            if !pushed { head(page) }
-            ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
-                    if all.count > most {
-                        Button("Earlier messages") { most += 80 }.buttonStyle(.kit).frame(maxWidth: .infinity)
-                            .accessibilityIdentifier("client-earlier")
+        return ScrollViewReader { proxy in
+            VStack(spacing: 0) {
+                if !pushed { head(page) }
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 10) {
+                        if all.count > most {
+                            Button("Earlier messages") { most += 80 }.buttonStyle(.kit).frame(maxWidth: .infinity)
+                                .accessibilityIdentifier("client-earlier")
+                        }
+                        if all.isEmpty {
+                            Text("Nothing said yet").font(.nx(.subheadline)).foregroundStyle(Kit.muted).frame(maxWidth: .infinity).padding(.vertical, 30)
+                        }
+                        ForEach(days) { d in
+                            Text(d.title).font(.nx(.footnote)).foregroundStyle(Kit.muted).frame(maxWidth: .infinity).padding(.top, 8)
+                                .accessibilityAddTraits(.isHeader)
+                            ForEach(d.rows) { r in row(r, page) }
+                        }
+                        if !page.drafts.isEmpty { drafts(page.drafts, proxy).padding(.top, 8) }
                     }
-                    if all.isEmpty {
-                        Text("Nothing said yet").font(.nx(.subheadline)).foregroundStyle(Kit.muted).frame(maxWidth: .infinity).padding(.vertical, 30)
-                    }
-                    ForEach(days) { d in
-                        Text(d.title).font(.nx(.footnote)).foregroundStyle(Kit.muted).frame(maxWidth: .infinity).padding(.top, 8)
-                            .accessibilityAddTraits(.isHeader)
-                        ForEach(d.rows) { r in row(r, page) }
-                    }
-                    if let d = page.draft, typed == nil { draft(d).padding(.top, 8) }
+                    .padding(.horizontal, 16).padding(.vertical, 12)
+                    .frame(maxWidth: 760)
+                    .frame(maxWidth: .infinity, minHeight: tall, alignment: .top)
                 }
-                .padding(.horizontal, 16).padding(.vertical, 12)
-                .frame(maxWidth: 760)
-                .frame(maxWidth: .infinity, minHeight: tall, alignment: .top)
+                .defaultScrollAnchor(.bottom)
+                .scrollDismissesKeyboard(.interactively)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tall = $0 }
+                .accessibilityIdentifier("client-talk")
+                // the box he writes a draft in has the room to itself
+                if !inDraft { foot(page) }
             }
-            .defaultScrollAnchor(.bottom)
-            .scrollDismissesKeyboard(.interactively)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tall = $0 }
-            .accessibilityIdentifier("client-talk")
-            foot(page)
+            .frame(maxWidth: .infinity)
+            .onChange(of: focus) {
+                // the card's foot over the keyboard, once that is up
+                if case .draft(let id)? = focus { show(id, proxy, after: 500, anchor: .bottom) }
+            }
         }
-        .frame(maxWidth: .infinity)
     }
 
     private func head(_ page: ClientPersonPage) -> some View {
@@ -238,34 +255,120 @@ struct ClientPersonView: View {
         }
     }
 
-    // MARK: the draft and the reply
+    // MARK: the drafts and the reply
 
-    private func draft(_ d: ClientDraft) -> some View {
-        let tint: Color = d.mine ? Kit.ink : Theme.claude
+    private var inDraft: Bool {
+        if case .draft? = focus { return true }
+        return false
+    }
+
+    private var fromLaptop: some View { Text("Send it from your laptop").font(.nx(.footnote)).foregroundStyle(Kit.muted) }
+
+    /// The drafts that wait, the oldest first: one open, the others a line each, so the talk stays in sight.
+    private func drafts(_ all: [ClientDraft], _ proxy: ScrollViewProxy) -> some View {
+        let open: String? = all.first { $0.id == opened }?.id ?? all.first?.id
+        return VStack(alignment: .leading, spacing: 8) {
+            ForEach(all) { d in
+                Group {
+                    if d.id == open { card(d, proxy) } else { closed(d, proxy) }
+                }
+                .id("draft-" + d.id)
+            }
+            fromLaptop
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func by(_ d: ClientDraft) -> some View {
+        Label(d.mine ? "Your draft" : "Claude's draft", systemImage: d.mine ? "pencil" : "sparkles")
+            .font(.nx(.subheadline, .semibold)).foregroundStyle(d.mine ? Kit.ink : Theme.claude)
+            .fixedSize()
+    }
+
+    /// One line: whose it is and its first words (the ones he hasn't saved, when there are any).
+    private func closed(_ d: ClientDraft, _ proxy: ScrollViewProxy) -> some View {
+        let unsaved: String? = lib.typed(client, person, d.id)
+        let line = ClientDraft.line(unsaved ?? d.text)
+        return Button {
+            focus = nil
+            trouble = nil
+            withAnimation(Kit.spring) { opened = d.id }
+            show(d.id, proxy)
+        } label: {
+            HStack(spacing: 10) {
+                by(d)
+                Text(line).font(.nx(.subheadline)).foregroundStyle(Kit.muted).lineLimit(1)
+                Spacer(minLength: 4)
+                if unsaved != nil { Text("Not saved").font(.nx(.footnote)).foregroundStyle(Theme.soon).fixedSize() }
+                Image(systemName: "chevron.down").imageScale(.small).foregroundStyle(Kit.faint)
+            }
+            .padding(.horizontal, 16).padding(.vertical, 12)
+            .modifier(DraftSurface(mine: d.mine))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel((d.mine ? "Your draft, " : "Claude's draft, ") + line)
+        .accessibilityIdentifier("client-draft-line")
+    }
+
+    private func card(_ d: ClientDraft, _ proxy: ScrollViewProxy) -> some View {
+        let unsaved: String? = canWrite ? lib.typed(client, person, d.id) : nil
         return VStack(alignment: .leading, spacing: 10) {
-            Label(d.mine ? "Your draft" : "Claude's draft", systemImage: d.mine ? "pencil" : "sparkles")
-                .font(.nx(.subheadline, .semibold)).foregroundStyle(tint)
-                .accessibilityIdentifier("client-draft-by")
-            words(d.text)
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                by(d).accessibilityIdentifier("client-draft-by")
+                if d.edited {
+                    Text("Edited").font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                        .accessibilityIdentifier("client-draft-edited")
+                }
+            }
+            if let unsaved { box(d, unsaved, proxy) } else { words(d.text) }
             if !d.why.isEmpty {
                 Text(d.why).font(.nx(.footnote)).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true)
             }
-            if canWrite {
-                HStack(spacing: 10) {
-                    Button("Edit") { edit(d) }.buttonStyle(.kit)
-                        .accessibilityIdentifier("client-draft-edit")
-                    Button("Not now") { Task { await notNow() } }.buttonStyle(KitButtonStyle(kind: .plain))
-                        .accessibilityIdentifier("client-draft-not-now")
-                }
-            }
-            Text("Send it from your laptop").font(.nx(.footnote)).foregroundStyle(Kit.muted)
+            if let trouble { ProblemNote(what: "The draft couldn't be kept.", safe: "Your words are still here.", details: trouble) }
+            if canWrite { acts(d, unsaved) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)
-        .background(Kit.page, in: RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous)
-                .strokeBorder(d.mine ? Kit.line : Theme.claude.opacity(0.5)).allowsHitTesting(false)
+        .modifier(DraftSurface(mine: d.mine))
+    }
+
+    private func box(_ d: ClientDraft, _ unsaved: String, _ proxy: ScrollViewProxy) -> some View {
+        TextField("What to say", text: Binding(get: { lib.typed(client, person, d.id) ?? unsaved }, set: { typing($0, d) }), axis: .vertical)
+            .textFieldStyle(.kit)
+            .lineLimit(1...8)
+            .focused($focus, equals: .draft(d.id))
+            .disabled(keeping)
+            .accessibilityIdentifier("client-draft-box")
+            // Save stays over the keyboard as the words grow
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { _ in
+                if focus == .draft(d.id) { proxy.scrollTo("draft-" + d.id, anchor: .bottom) }
+            }
+    }
+
+    @ViewBuilder private func acts(_ d: ClientDraft, _ unsaved: String?) -> some View {
+        // Claude's words can come back once they were changed, saved or not
+        let changed: Bool = d.edited || (!d.mine && unsaved != nil && unsaved != d.text)
+        FlowRow(spacing: 10) {
+            if let unsaved {
+                Button("Save") { Task { await save(d, unsaved) } }.mainButton()
+                    .disabled(keeping || ClientDraft.line(unsaved).isEmpty)
+                    .accessibilityIdentifier("client-draft-save")
+                Button("Cancel") { stop(d) }.buttonStyle(KitButtonStyle(kind: .plain))
+                    .accessibilityIdentifier("client-draft-cancel")
+            } else {
+                Button("Edit") { edit(d) }.buttonStyle(.kit)
+                    .accessibilityIdentifier("client-draft-edit")
+            }
+            if changed {
+                Button("Revert to original") { Task { await revert(d, unsaved) } }.buttonStyle(KitButtonStyle(kind: .plain))
+                    .disabled(keeping)
+                    .accessibilityIdentifier("client-draft-revert")
+            }
+            if unsaved == nil {
+                Button("Not now") { Task { await notNow(d) } }.buttonStyle(KitButtonStyle(kind: .plain))
+                    .accessibilityIdentifier("client-draft-not-now")
+            }
         }
     }
 
@@ -274,21 +377,22 @@ struct ClientPersonView: View {
             if let problem { ProblemNote(what: "The draft couldn't be kept.", safe: "Your words are still here.", details: problem) }
             if page.person.off {
                 Text("\(page.person.name) is off the app, so nothing goes to them.").font(.nx(.footnote)).foregroundStyle(Kit.muted)
-            } else if canWrite && (typed != nil || page.draft == nil) {
-                TextField("Write a reply", text: Binding(get: { typed ?? "" }, set: { write($0, page) }), axis: .vertical)
+            } else if canWrite {
+                TextField("Write a reply", text: Binding(get: { typed ?? "" }, set: { lib.setTyped($0.isEmpty ? nil : $0, client, person) }), axis: .vertical)
                     .textFieldStyle(.kit)
                     .lineLimit(1...8)
-                    .focused($writing)
+                    .focused($focus, equals: .reply)
                     .accessibilityIdentifier("client-reply")
                 if typed != nil {
                     HStack(spacing: 10) {
                         Button("Keep draft") { Task { await keep() } }.mainButton()
                             .disabled(keeping || blank)
                             .accessibilityIdentifier("client-reply-keep")
-                        Button("Cancel") { writing = false; lib.setTyped(nil, client, person) }.buttonStyle(KitButtonStyle(kind: .plain))
+                        Button("Cancel") { focus = nil; lib.setTyped(nil, client, person) }.buttonStyle(KitButtonStyle(kind: .plain))
                             .accessibilityIdentifier("client-reply-cancel")
                         Spacer(minLength: 4)
-                        Text("Send it from your laptop").font(.nx(.footnote)).foregroundStyle(Kit.muted).multilineTextAlignment(.trailing)
+                        // (the drafts above say it already)
+                        if page.drafts.isEmpty { fromLaptop }
                     }
                 }
             }
@@ -298,27 +402,17 @@ struct ClientPersonView: View {
         .frame(maxWidth: .infinity)
     }
 
-    /// His words from here: the box takes the draft's place, with the keyboard once it is there.
-    private func edit(_ d: ClientDraft) {
-        lib.setTyped(d.text, client, person)
-        Task { try? await Task.sleep(for: .milliseconds(120)); writing = true }
-    }
-
     private var blank: Bool { (typed ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
-    /// An empty box with no draft behind it is just the field again.
-    private func write(_ t: String, _ page: ClientPersonPage) {
-        lib.setTyped(t.isEmpty && page.draft == nil ? nil : t, client, person)
-    }
-
     private func keep() async {
-        guard let text = typed, let w = Clients.keepDraft(text, for: person, of: client) else { return }
+        guard let text = typed, let c = Clients.newDraft(text, for: person, of: client) else { return }
         keeping = true
         defer { keeping = false }
         do {
-            try await lib.write(w, store)
+            try await lib.change(c, store)
             problem = nil
-            writing = false
+            focus = nil
+            opened = c.id
             await load()
             // what he typed while it was being kept stays in the box
             if typed == text { lib.setTyped(nil, client, person) }
@@ -327,18 +421,129 @@ struct ClientPersonView: View {
         }
     }
 
-    private func notNow() async {
+    // MARK: what a draft's buttons do
+
+    /// The card in sight, once it has its new height.
+    private func show(_ id: String, _ proxy: ScrollViewProxy, after ms: Int = 150, anchor: UnitPoint? = nil) {
+        Task {
+            try? await Task.sleep(for: .milliseconds(ms))
+            withAnimation(Kit.spring) { proxy.scrollTo("draft-" + id, anchor: anchor) }
+        }
+    }
+
+    /// Its words become a box, with the keyboard once it is there.
+    private func edit(_ d: ClientDraft) {
+        opened = d.id
+        trouble = nil
+        lib.setTyped(d.text, client, person, d.id)
+        Task {
+            try? await Task.sleep(for: .milliseconds(120))
+            focus = .draft(d.id)
+        }
+    }
+
+    /// (a last change from the box after Save or Cancel took it away doesn't open it again)
+    private func typing(_ text: String, _ d: ClientDraft) {
+        guard lib.typed(client, person, d.id) != nil else { return }
+        lib.setTyped(text, client, person, d.id)
+    }
+
+    private func stop(_ d: ClientDraft) {
+        focus = nil
+        trouble = nil
+        lib.setTyped(nil, client, person, d.id)
+    }
+
+    private func save(_ d: ClientDraft, _ text: String) async {
+        guard !keeping else { return }
+        if text == d.text { return stop(d) }
+        let (c, p, id, data) = (client, person, d.id, store.folder)
+        keeping = true
+        defer { keeping = false }
+        let change = await Task.detached(priority: .userInitiated) { Clients.editDraft(id, to: text, for: p, of: c, in: data) }.value
+        guard let change else {
+            // it went while he was writing: his words aren't lost with it
+            if lib.typed(c, p) == nil { lib.setTyped(text, c, p) }
+            store.toast = .init(message: "That draft is gone. Your words are in the reply box.")
+            stop(d)
+            await lib.load(data)
+            return
+        }
         do {
-            guard let was = try await lib.throwAway(client, person, store) else { return }
-            let store = store
-            store.toast = .init(message: "Draft put away", action: .init(label: "Undo", testId: "client-draft-undo", run: {
-                Task { @MainActor in
-                    do { try await ClientsLibrary.shared.write(was, store) } catch { store.toast = .init(message: "The draft couldn't be put back: \(error)") }
-                }
-            }))
+            try await lib.change(change, store)
+            await load()
+            opened = change.id
+            stop(d)
+        } catch {
+            trouble = "\(error)"
+        }
+    }
+
+    /// Claude's words again, whether his were saved or only typed. Undo brings back both.
+    private func revert(_ d: ClientDraft, _ unsaved: String?) async {
+        let (c, p, id, data) = (client, person, d.id, store.folder)
+        guard d.edited else {
+            stop(d)
+            if let unsaved { undo("Back to Claude's words", "client-revert-undo", nil, id, unsaved) }
+            return
+        }
+        keeping = true
+        defer { keeping = false }
+        let change = await Task.detached(priority: .userInitiated) { Clients.revertDraft(id, for: p, of: c, in: data) }.value
+        guard let change else { return await lib.load(data) }
+        do {
+            try await lib.change(change, store)
+            await load()
+            opened = change.id
+            stop(d)
+            undo("Back to Claude's words", "client-revert-undo", change.back, change.id, unsaved)
+        } catch {
+            trouble = "\(error)"
+        }
+    }
+
+    private func notNow(_ d: ClientDraft) async {
+        let (c, p, id, data) = (client, person, d.id, store.folder)
+        let change = await Task.detached(priority: .userInitiated) { Clients.removeDraft(id, for: p, of: c, in: data) }.value
+        trouble = nil
+        guard let change else { return await lib.load(data) }
+        do {
+            try await lib.change(change, store)
+            undo("Draft put away", "client-draft-undo", change.back, change.id, nil)
         } catch {
             store.toast = .init(message: "The draft couldn't be put away: \(error.localizedDescription)")
         }
+    }
+
+    /// The bar with Undo: the draft's file as it was, and the words he hadn't saved.
+    private func undo(_ message: String, _ testId: String, _ back: ClientWrite?, _ id: String, _ unsaved: String?) {
+        let store = store
+        let (c, p) = (client, person)
+        store.toast = .init(message: message, action: .init(label: "Undo", testId: testId, run: {
+            Task { @MainActor in
+                do {
+                    if let back { try await ClientsLibrary.shared.write(back, store) }
+                    if let unsaved { ClientsLibrary.shared.setTyped(unsaved, c, p, id) }
+                    opened = id
+                } catch {
+                    store.toast = .init(message: "The draft couldn't be put back: \(error)")
+                }
+            }
+        }))
+    }
+}
+
+/// A draft's ground, open or not: Claude's has its colour at the edge.
+private struct DraftSurface: ViewModifier {
+    let mine: Bool
+
+    func body(content: Content) -> some View {
+        content
+            .background(Kit.page, in: RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous)
+                    .strokeBorder(mine ? Kit.line : Theme.claude.opacity(0.5)).allowsHitTesting(false)
+            }
     }
 }
 

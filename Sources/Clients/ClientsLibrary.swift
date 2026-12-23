@@ -17,8 +17,8 @@ enum ClientPage: Hashable, Identifiable {
 }
 
 /// The clients in the data folder, as the laptop writes them (`clients/`, NexusCore `Clients`), read once for the sidebar's count, Go, Home
-/// and the place itself, and again when a sync brings something in. The app writes two files there, `seen.json` and `draft.json`; what
-/// goes to a client goes from the laptop.
+/// and the place itself, and again when a sync brings something in. The app writes `seen.json` and the files
+/// under `drafts/` there; what goes to a client goes from the laptop.
 @MainActor
 @Observable
 final class ClientsLibrary {
@@ -31,7 +31,7 @@ final class ClientsLibrary {
     private(set) var version = 0
     /// a page asked for from outside the place (a notice, Home)
     var ask: ClientPage?
-    /// what he is typing to each person, kept on this device until it is kept as a draft: a sync or another page never loses it
+    /// what he is typing, in each draft and in a new reply, kept on this device until it is saved: a sync or another page never loses it
     private var typing: [String: String] = [:]
 
     @ObservationIgnored private var folder: URL?
@@ -76,14 +76,31 @@ final class ClientsLibrary {
 
     // MARK: what he is typing
 
-    func typed(_ client: String, _ person: String) -> String? { typing[client + "/" + person] }
+    /// His unsaved words in a draft, or in a new reply (no draft).
+    func typed(_ client: String, _ person: String, _ draft: String? = nil) -> String? { typing[Self.key(client, person, draft)] }
 
-    func setTyped(_ text: String?, _ client: String, _ person: String) {
-        typing[client + "/" + person] = text
+    func setTyped(_ text: String?, _ client: String, _ person: String, _ draft: String? = nil) {
+        let key = Self.key(client, person, draft)
+        guard typing[key] != text else { return }
+        typing[key] = text
         UserDefaults.standard.set(typing, forKey: Self.typingKey)
     }
 
-    // MARK: the two files it writes
+    private static func key(_ client: String, _ person: String, _ draft: String?) -> String {
+        client + "/" + person + (draft.map { "/" + $0 } ?? "")
+    }
+
+    /// Unsaved words in a draft that is gone go with it (one that only can't be read just now keeps them).
+    func forgetGone(_ client: String, _ person: String, _ data: URL) {
+        let start = client + "/" + person + "/"
+        for key in typing.keys where key.hasPrefix(start) {
+            let id = String(key.dropFirst(start.count))
+            if let path = Clients.draftPath(id, for: person, of: client), FileManager.default.fileExists(atPath: data.appendingPathComponent(path).path) { continue }
+            setTyped(nil, client, person, id)
+        }
+    }
+
+    // MARK: the files it writes
 
     func write(_ w: ClientWrite, _ store: NexusStore) async throws {
         let data = store.folder
@@ -102,15 +119,13 @@ final class ClientsLibrary {
         if let w { try? await write(w, store) }
     }
 
-    /// Not now: the draft goes. Answers the file as it was, for Undo.
-    func throwAway(_ client: String, _ person: String, _ store: NexusStore) async throws -> ClientWrite? {
-        guard let path = Clients.draftPath(person, of: client) else { return nil }
-        let url = store.folder.appendingPathComponent(path)
-        let was = try FolderAccess.read(url)
-        try FileManager.default.removeItem(at: url)
+    /// A change to a draft: its new file first, then the old one goes.
+    func change(_ c: ClientDraftChange, _ store: NexusStore) async throws {
+        if let w = c.write { try await write(w, store) }
+        guard let path = c.remove else { return }
+        try FileManager.default.removeItem(at: store.folder.appendingPathComponent(path))
         SharedBackend.shared.changed([path])
         store.didWrite(touched: [path])
         await load(store.folder)
-        return ClientWrite(path: path, text: was)
     }
 }

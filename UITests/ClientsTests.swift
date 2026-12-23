@@ -2,8 +2,8 @@
 import XCTest
 import UIKit
 
-/// Clients (Dec 23 2026, the laptop's Clients) with an invented client in the folder (-NexusTestClients): the list, a person's talk, the
-/// draft edited, put away and put back, a request opened in place and its chat, the updates. Nothing here can go to a client: the page
+/// Clients (Dec 23 2026, the laptop's Clients) with an invented client in the folder (-NexusTestClients): the list, a person's talk, several
+/// drafts (opened, edited, reverted, put away and put back), a new reply, a request opened in place and its chat, the updates. Nothing here can go to a client: the page
 /// has no Send. Screenshots are "clients-…" (iPad) and "phone-clients-…" (iPhone), in light and dark.
 class ClientsTests: XCTestCase {
     let app = XCUIApplication()
@@ -75,28 +75,84 @@ class ClientsTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Could the orders also go out to Excel?"].firstMatch.waitForExistence(timeout: 12), "her talk didn't open")
     }
 
-    func testTheDraft() {
+    private var lines: XCUIElementQuery { app.buttons.matching(identifier: "client-draft-line") }
+
+    private func waitLines(_ n: Int, _ why: String) {
+        let e = expectation(for: NSPredicate { [lines] _, _ in lines.count == n }, evaluatedWith: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [e], timeout: 12), .completed, why)
+    }
+
+    private func words(_ part: String) -> XCUIElement {
+        app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", part)).firstMatch
+    }
+
+    /// Claude's second draft, which he has changed: a line until it is pressed.
+    private func openSecond() {
+        let second = lines.matching(NSPredicate(format: "label CONTAINS %@", "The total on Orders")).firstMatch
+        XCTAssertTrue(second.waitForExistence(timeout: 8), "no line for the second draft")
+        second.tap()
+        XCTAssertTrue(app.staticTexts["client-draft-edited"].firstMatch.waitForExistence(timeout: 8), "the second draft didn't open, or doesn't say Edited")
+        XCTAssertTrue(button("client-draft-revert").exists, "no Revert on a changed draft")
+    }
+
+    /// Three drafts wait: one is open, the others are a line each.
+    func testTheDrafts() {
         launch(dark: false)
         openClients()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "identifier == 'client-person-asha' AND label CONTAINS '3 drafts ready'")).firstMatch.waitForExistence(timeout: 5), "the list doesn't count her drafts")
         shot("1-list")
         openAsha()
         XCTAssertTrue(app.staticTexts["Claude's draft"].firstMatch.waitForExistence(timeout: 8), "no draft of Claude's")
+        waitLines(2, "the other two drafts aren't a line each")
         XCTAssertFalse(app.buttons["Send"].exists, "nothing is sent from here")
+        XCTAssertFalse(button("client-draft-revert").exists, "Revert on a draft he hasn't changed")
         shot("2-person")
 
         press("client-draft-edit", "no Edit on the draft")
-        let box = app.descendants(matching: .any).matching(identifier: "client-reply").firstMatch
-        XCTAssertTrue(box.waitForExistence(timeout: 8), "the box didn't open")
+        let box = app.descendants(matching: .any).matching(identifier: "client-draft-box").firstMatch
+        XCTAssertTrue(box.waitForExistence(timeout: 8), "the words didn't become a box")
         box.tap()
         box.typeText(" By Friday.")
+        XCTAssertTrue(button("client-draft-revert").waitForExistence(timeout: 5), "no Revert once the words differ")
         shot("3-editing")
-        press("client-reply-keep", "no Keep draft")
-        XCTAssertTrue(app.staticTexts["Your draft"].firstMatch.waitForExistence(timeout: 10), "the draft isn't his now")
-        shot("4-your-draft")
+        press("client-draft-save", "no Save")
+        XCTAssertTrue(app.staticTexts["client-draft-edited"].firstMatch.waitForExistence(timeout: 10), "a changed draft doesn't say Edited")
+        XCTAssertTrue(words("By Friday.").waitForExistence(timeout: 5), "the edit wasn't saved")
+        XCTAssertTrue(app.staticTexts["Claude's draft"].firstMatch.exists, "it is still Claude's")
+        shot("4-edited")
 
+        press("client-draft-revert", "no Revert to original")
+        XCTAssertTrue(app.staticTexts[Self.first].firstMatch.waitForExistence(timeout: 10), "Claude's words didn't come back")
+        XCTAssertTrue(app.staticTexts["client-draft-edited"].firstMatch.waitForNonExistence(timeout: 5), "it still says Edited")
+        press("client-revert-undo", "no Undo after Revert")
+        XCTAssertTrue(words("By Friday.").waitForExistence(timeout: 10), "Undo didn't bring the edit back")
+
+        openSecond()
+        XCTAssertEqual(lines.count, 2, "more than one draft is open")
+        shot("8-edited-draft")
         press("client-draft-not-now", "no Not now on the draft")
+        waitLines(1, "Not now didn't take away just the one")
         press("client-draft-undo", "no Undo after Not now")
-        XCTAssertTrue(app.staticTexts["Your draft"].firstMatch.waitForExistence(timeout: 10), "Undo didn't bring the draft back")
+        waitLines(2, "Undo didn't bring the draft back")
+    }
+
+    private static let first = "Thank you, I can see it. I'm fixing the total now. And yes to Excel: which columns do you want in it?"
+
+    /// A reply of his own beside Claude's drafts.
+    func testANewReply() {
+        launch(dark: false)
+        openClients()
+        openAsha()
+        let reply = app.descendants(matching: .any).matching(identifier: "client-reply").firstMatch
+        XCTAssertTrue(reply.waitForExistence(timeout: 8), "no Write a reply while drafts wait")
+        reply.tap()
+        reply.typeText("I'll ring you at four.")
+        shot("9-new-reply")
+        press("client-reply-keep", "no Keep draft")
+        XCTAssertTrue(app.staticTexts["I'll ring you at four."].firstMatch.waitForExistence(timeout: 10), "the reply isn't a draft")
+        XCTAssertTrue(app.staticTexts["Your draft"].firstMatch.exists, "it isn't his")
+        waitLines(3, "the other drafts are gone")
+        shot("10-your-draft")
     }
 
     func testRequestsAndUpdates() {
@@ -111,6 +167,8 @@ class ClientsTests: XCTestCase {
         shot("1-list")
         openAsha()
         shot("2-person")
+        openSecond()
+        shot("8-edited-draft")
         back()
         walk()
     }
