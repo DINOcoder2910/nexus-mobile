@@ -14,7 +14,8 @@ enum PdfTClaude {
 
     @MainActor
     static func ask(_ system: String, _ prompt: String, maxTokens: Int = 2048) async throws -> String {
-        let req = ClaudeRequest(model: "sonnet", system: system, messages: [.user(prompt)], maxTokens: maxTokens, job: "Nexus PDF")
+        var req = ClaudeRequest(model: "sonnet", system: system, messages: [.user(prompt)], maxTokens: maxTokens, job: "Nexus PDF")
+        if system == askSystem { req.part = "ask" }
         let r = ClaudeDemo.active ? await ClaudeDemo.stream(req, onText: { _ in }) : try await ClaudeClient.shared.stream(req, onText: { _ in })
         return r.text
     }

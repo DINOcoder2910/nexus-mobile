@@ -67,7 +67,7 @@ struct ClaudeChatView: View {
         }
         ToolbarItemGroup(placement: .primaryAction) {
             if wide { modelMenu(c) }
-            ClaudeModeChip(small: !wide)
+            ClaudeModeChip(small: !wide, part: "ask")
             moreMenu(c)
         }
     }
@@ -96,7 +96,7 @@ struct ClaudeChatView: View {
                 .font(.nx(.headline)).labelStyle(.titleAndIcon).foregroundStyle(Theme.claude).lineLimit(1)
             Spacer(minLength: 4)
             modelMenu(c)
-            ClaudeModeChip(small: true)
+            ClaudeModeChip(small: true, part: "ask")
             moreMenu(c)
             if let onClose {
                 Button { onClose() } label: { Image(systemName: "xmark.circle.fill").font(.nx(.title3)).foregroundStyle(.secondary) }

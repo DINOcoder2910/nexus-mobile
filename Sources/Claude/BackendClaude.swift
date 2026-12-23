@@ -16,7 +16,7 @@ enum BackendClaude {
         let done = DispatchSemaphore(value: 0)
         Task.detached {
             do {
-                let (text, used) = try await ask(system: system, content: content, model: model)
+                let (text, used) = try await ask(system: system, content: content, model: model, part: Engines.part(ofSystem: system))
                 box.out = JSONValue.object([("text", .string(text)), ("model", .string(used))]).text
             } catch {
                 box.out = JSONValue.object([("error", .string((error as? ClaudeError)?.message ?? error.localizedDescription))]).text
@@ -28,7 +28,7 @@ enum BackendClaude {
     }
 
     /// One question from Swift (the oral's examiner) or the backend: the reply's text and the model that answered.
-    static func ask(system: String, content: [ClaudeBlock], model: String, maxTokens: Int = 8192, fileID: String = #fileID) async throws -> (String, String) {
+    static func ask(system: String, content: [ClaudeBlock], model: String, maxTokens: Int = 8192, part: String? = nil, fileID: String = #fileID) async throws -> (String, String) {
         let prompt = content.compactMap { if case .text(let t) = $0 { return t }; return nil }.joined(separator: "\n")
         if demo {
             try? await Task.sleep(for: .milliseconds(600))
@@ -37,7 +37,9 @@ enum BackendClaude {
         // "sonnet+web": the backend's job may search and read the web (Econ's Find examples): the API's web tools, or the relay's
         let web = model.hasSuffix("+web")
         let name = web ? String(model.dropLast(4)) : model
-        let r = try await ClaudeClient.shared.stream(ClaudeRequest(model: name, system: system, messages: [ClaudeMessage(role: "user", content: content)], maxTokens: maxTokens, web: web, fileID: fileID), onText: { _ in })
+        var req = ClaudeRequest(model: name, system: system, messages: [ClaudeMessage(role: "user", content: content)], maxTokens: maxTokens, web: web, fileID: fileID)
+        req.part = part
+        let r = try await ClaudeClient.shared.stream(req, onText: { _ in })
         if r.stopped { throw ClaudeError("Claude stopped before it finished.") }
         return (r.text, r.model)
     }

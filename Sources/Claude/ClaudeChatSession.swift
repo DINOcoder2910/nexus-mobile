@@ -157,7 +157,9 @@ final class ClaudeConversation {
         var retriedEdits = false
         for round in 0..<6 {
             streaming = ""
-            let req = ClaudeRequest(model: model, system: system, messages: Self.trimmed(history), maxTokens: 4096, sessionId: sessionId)
+            var req = ClaudeRequest(model: model, system: system, messages: Self.trimmed(history), maxTokens: 4096, sessionId: sessionId)
+            // (planning a day writes to the plan by itself, so it stays on the Plan / API switch)
+            if plan == nil { req.part = "ask" }
             let reply: ClaudeReply
             do {
                 reply = try await Self.ask(req) { [weak self] piece in
