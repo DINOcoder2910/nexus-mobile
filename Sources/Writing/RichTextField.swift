@@ -45,6 +45,7 @@ private struct RichFieldView: UIViewRepresentable {
         let box = RichFieldBox()
         let c = context.coordinator
         let e = RichEditor.takeForField()
+        e.fieldStore = context.environment[NexusStore.self]
         c.editor = e
         c.box = box
         e.web.accessibilityIdentifier = id

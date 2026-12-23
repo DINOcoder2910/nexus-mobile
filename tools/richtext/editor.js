@@ -41,7 +41,12 @@ const placeFind = async (q) => {
 };
 window.richRoom = 100000; // menus open below the caret, never squeezed into the block's own height (tellSize grows the view)
 new MutationObserver(() => tellSize()).observe(document.body, { childList: true });
-const kit = richKit({ hooks: { today: () => localToday(), openUrl: (url) => post({ t: 'open', url }), placeFind, copy: (text) => navigator.clipboard?.writeText(text) }, bubble: false });
+// /task and /capture open the app's own capture box (its lights, chips and field buttons) with the words so far: { t: 'taskAsk', id,
+// words, kind } to the app, rich.taskAnswer(id, { ref, label } | null) back when the box closes. A task's chip opens the task.
+const asks = new Map(); let askNo = 0;
+const taskAsk = (words, kind) => new Promise((done) => { for (const d of asks.values()) d(null); asks.clear(); asks.set(++askNo, done); post({ t: 'taskAsk', id: askNo, words, kind }); });
+const open = (kind, ref) => { if (kind !== 'task') return false; post({ t: 'open', task: ref }); return true; };
+const kit = richKit({ hooks: { today: () => localToday(), open, taskAsk, openUrl: (url) => post({ t: 'open', url }), placeFind, copy: (text) => navigator.clipboard?.writeText(text) }, bubble: false });
 
 const tabOf = (doc) => tabIds(doc.header)[0] || FIRST_TAB;
 const host = () => document.getElementById('ed');
@@ -324,6 +329,16 @@ window.rich = {
     if (!t.steps.length) { stateSoon(); return true; }
     const tr = view.state.tr; for (const s of t.steps) tr.step(s);
     view.dispatch(tr.setMeta('addToHistory', false).setMeta('remote', true));
+    return true;
+  },
+  taskAnswer(id, got) { const d = asks.get(id); asks.delete(id); if (d) d(got || null); return !!d; },
+  // the task was taken back (Undo): its chip is his words again
+  untask(ref, words) {
+    if (!view) return false;
+    const at = []; view.state.doc.descendants((n, pos) => { if (n.type === schema.nodes.chip && n.attrs.kind === 'task' && n.attrs.ref === ref) at.push(pos); });
+    if (!at.length) return false;
+    const tr = view.state.tr; for (const pos of at.reverse()) { if (words) tr.replaceWith(pos, pos + 1, schema.text(words)); else tr.delete(pos, pos + 1); }
+    view.dispatch(tr);
     return true;
   },
   select(loc, len) {

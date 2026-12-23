@@ -38,6 +38,10 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
     var onFocus: ((Bool) -> Void)?
     var onCaret: (() -> Void)?
     var onReloaded: (() -> Void)?
+    /// The app's data, for a text box's /task and task chips (a board block has its board's).
+    weak var fieldStore: NexusStore?
+    /// Tasks made from these words: what he had written, by task id, put back when the task is taken back.
+    var made: [String: String] = [:]
     let web: RichWebView
     private(set) var loaded = false
     private var waiting: [String] = []
@@ -85,6 +89,8 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         session = nil
         web.session = nil
         onChange = nil; onSize = nil; onFocus = nil; onCaret = nil; onReloaded = nil
+        fieldStore = nil
+        made = [:]
         web.accessibilityIdentifier = nil
         state = State()
         contentHeight = 0
@@ -228,7 +234,10 @@ final class RichEditor: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
             onSize?(contentHeight)
         case "key":
             if let name = m["name"] as? String { session?.perform(name) }
+        case "taskAsk":
+            if let id = (m["id"] as? NSNumber)?.intValue { askForTask(id, words: m["words"] as? String ?? "", kind: m["kind"] as? String ?? "task") }
         case "open":
+            if let id = m["task"] as? String { openTask(id); return }
             // a chip or link in the words (a place opens Google Maps, a web link its page): only web addresses leave the app
             if let s = m["url"] as? String, let u = URL(string: s), ["https", "http"].contains(u.scheme?.lowercased() ?? "") { UIApplication.shared.open(u) }
         default: break

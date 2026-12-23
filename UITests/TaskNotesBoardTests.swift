@@ -1,4 +1,4 @@
-// covers: Sources/Boards/TaskNotesBoard.swift, Sources/Common/TaskDetailView.swift, Sources/Writing/RichTextField.swift
+// covers: Sources/Boards/TaskNotesBoard.swift, Sources/Common/TaskDetailView.swift, Sources/Writing/{RichTextField,RichEditor+Tasks}.swift
 import XCTest
 
 /// A task's notes are a board (Dec 17, as the laptop's task panel): the panel's Notes has "Make the notes a board", which makes the
@@ -58,6 +58,32 @@ final class TaskNotesBoardTests: XCTestCase {
         swipes = 0
         while !(again.waitForExistence(timeout: 2) && again.isHittable) && swipes < 8 { slidePanel(); swipes += 1 }
         XCTAssertTrue(again.staticTexts.matching(NSPredicate(format: "label CONTAINS 'goggles'")).firstMatch.waitForExistence(timeout: 10), "the note wasn't kept")
+    }
+
+    /// /task in a text box opens the capture box; the task it adds stays in the words as a chip, and the chip opens the task.
+    func testSlashTaskOpensTheCaptureBox() {
+        openLab()
+        let note = app.webViews["panel-note"].firstMatch
+        var swipes = 0
+        while !(note.waitForExistence(timeout: 2) && note.isHittable) && swipes < 8 { slidePanel(); swipes += 1 }
+        XCTAssertTrue(note.exists && note.isHittable, "the task's note isn't the rich text box")
+        note.tap()
+        sleep(1)
+        app.typeText("/task ")
+        let line = el("capture-field")
+        XCTAssertTrue(line.waitForExistence(timeout: 8), "/task doesn't open the capture box")
+        sleep(1)
+        line.typeText("Buy safety goggles tomorrow")
+        shot("task-note-capture-ipad")
+        line.typeText("\n")
+        let chip = note.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Buy safety goggles'")).firstMatch
+        XCTAssertTrue(chip.waitForExistence(timeout: 10), "the task's chip isn't in the note")
+        XCTAssertFalse(line.exists, "the capture box stayed open")
+        shot("task-note-chip-ipad")
+        chip.tap()
+        let title = app.descendants(matching: .any).matching(NSPredicate(format: "identifier == 'panel-title' AND (value CONTAINS 'goggles' OR label CONTAINS 'goggles')")).firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 8), "the chip doesn't open its task")
+        shot("task-note-chip-open-ipad")
     }
 
     /// Sample data, the Tasks screen, Lab report's panel open.

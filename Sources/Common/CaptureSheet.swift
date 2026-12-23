@@ -13,6 +13,8 @@ struct CaptureSheet: View {
     let start: NexusStore.CaptureStart
     /// for a place that keeps the task (a sticky note): opens as a task, closes on Add and says which task it made (id, title)
     var onAdded: ((String, String) -> Void)? = nil
+    /// with `onAdded`: opens as a task. False (/capture in a text box) lets it read the words as Capture does
+    var asTask = true
 
     @State private var title = ""
     /// the line as read, and where it lands (updated as it is typed)
@@ -286,7 +288,7 @@ struct CaptureSheet: View {
             .onAppear {
                 if title.isEmpty, let text = start.text { title = text }
                 if photo == nil, let d = start.photo, let img = UIImage(data: d) { photo = img }
-                if onAdded != nil { kindPick = "task" }
+                if onAdded != nil && asTask { kindPick = "task" }
                 reparse()
                 // the Action button's Capture anything, Go's Photo and the +'s Photo open on the camera; else the keyboard is up
                 if start.camera && !opened && UIImagePickerController.isSourceTypeAvailable(.camera) { snapping = true } else { focused = true }
@@ -304,7 +306,7 @@ struct CaptureSheet: View {
             .photosPicker(isPresented: $library, selection: $photoItems, maxSelectionCount: 30, matching: .images)
             .onChange(of: title) {
                 reparse()
-                if title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && photo == nil { kindPick = onAdded == nil ? nil : "task"; projPicked = false; projPick = nil }
+                if title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && photo == nil { kindPick = onAdded != nil && asTask ? "task" : nil; projPicked = false; projPick = nil }
             }
             .onChange(of: photoItems) {
                 let items = photoItems
