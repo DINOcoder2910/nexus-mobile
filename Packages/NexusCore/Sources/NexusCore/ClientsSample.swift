@@ -138,9 +138,12 @@ public enum ClientsSample {
                                          came(meera, "Meera", "meera@northgate.example", "asked", nil, 45, 45, note: "I look after the west stores with Ravi.")])),
                       ("invites", .array([rev("i-1", 1, ["mac-1"]), rev("i-2", 1, []), rev("i-3", 1, [tomas]), rev("i-4", 1, [lena]), rev("i-5", 1, []), rev("i-6", 1, [])])),
                       ("versions", .array([rev("everyday", 1), rev("office", 1)])), ("grants", .array([rev(tomas, 1), rev(lena, 2)])))
-        let features = o(("basics", s("Orders, stores and customers")), ("groups", .array([o(("name", s("Extras")), ("items", .array([
+        let features = o(("groups", .array([o(("name", s("Extras")), ("items", .array([
             feature("charts", "Charts", "Sales by month and by store"), feature("export", "Excel export", "Any list as an Excel file"), feature("stock", "Stock levels", "What each store has left"),
-            feature("forecast", "Forecast", "Next month from the last twelve", needs: "charts")])))])))
+            feature("forecast", "Forecast", "Next month from the last twelve", needs: "charts")]))),
+            o(("name", s("Everyone has these")), ("items", .array([
+                feature("in:Orders", "Orders", "Every order, by branch").setting("always", .bool(true)), feature("in:Stores", "Stores", "Who runs each one").setting("always", .bool(true)).setting("also", s("shops")),
+            ])))])))
 
         return ([
             "\(base)/client.json": head.pretty + "\n",

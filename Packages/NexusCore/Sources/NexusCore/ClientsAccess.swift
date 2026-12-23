@@ -16,12 +16,17 @@ public enum ClientMode: String, Equatable, Sendable, CaseIterable {
     public var word: String { switch self { case .hide: return "Hidden"; case .offer: return "On offer"; case .on: return "On" } }
 }
 
-/// One feature there is to give, and what it needs to work.
+/// One thing someone gets, and what it needs to work. `always`: everyone has it, so nobody gives or hides it.
 public struct ClientFeature: Equatable, Sendable, Identifiable {
     public var id: String
     public var name: String
     public var about: String
     public var needs: String?
+    public var always = false
+    /// said instead of Included, when it isn't there on every computer
+    public var chip: String?
+    /// other words for it, for the find
+    public var also = ""
 }
 
 /// Everything there is to give at a client. `known`: its laptop kept the list; without it only what a version or a change names is here.
@@ -31,10 +36,30 @@ public struct ClientFeatures: Equatable, Sendable {
         public var name: String
         public var items: [ClientFeature]
     }
-    public var basics: String
+    /// Which of it to list: all, what he can switch, what everyone has.
+    public enum Show: String, Equatable, Sendable, CaseIterable {
+        case all, choose, always
+        public var word: String { switch self { case .all: return "All"; case .choose: return "You choose"; case .always: return "Included" } }
+    }
     public var groups: [Group]
     public var known: Bool
-    public var all: [ClientFeature] { groups.flatMap(\.items) }
+    /// what he can switch
+    public var all: [ClientFeature] { groups.flatMap(\.items).filter { !$0.always } }
+    public var hasIncluded: Bool { groups.contains { $0.items.contains(where: \.always) } }
+
+    /// The groups with what is asked for in them: every word of `find` is in the name, what it does or its other words.
+    public func listed(_ show: Show, find: String) -> [Group] {
+        let words = Self.plain(find).split(separator: " ")
+        return groups.compactMap { g in
+            let items = g.items.filter { x in
+                if show == .choose && x.always || show == .always && !x.always { return false }
+                let said = Self.plain("\(x.name) \(x.about) \(x.also)")
+                return words.allSatisfy { said.contains($0) }
+            }
+            return items.isEmpty ? nil : Group(name: g.name, items: items)
+        }
+    }
+    private static func plain(_ s: String) -> String { s.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil) }
 }
 
 public struct ClientAccessVersion: Equatable, Sendable, Identifiable {
@@ -354,16 +379,17 @@ extension ClientAccess {
     private static func list(_ v: JSONValue?, versions: [ClientAccessVersion], invites: [ClientInvite], people: [ClientAccessPerson]) -> ClientFeatures {
         let groups: [ClientFeatures.Group] = (v?["groups"]?.array ?? []).map { g in
             let items = (g["items"]?.array ?? []).filter { !Clients.str($0, "id").isEmpty }.map { x in
-                ClientFeature(id: Clients.str(x, "id"), name: Clients.some(x, "name") ?? Clients.str(x, "id"), about: Clients.str(x, "about"), needs: Clients.some(x, "needs"))
+                ClientFeature(id: Clients.str(x, "id"), name: Clients.some(x, "name") ?? Clients.str(x, "id"), about: Clients.str(x, "about"), needs: Clients.some(x, "needs"),
+                              always: x["always"]?.bool == true, chip: Clients.some(x, "chip"), also: Clients.str(x, "also"))
             }
             return ClientFeatures.Group(name: Clients.str(g, "name"), items: items)
         }.filter { !$0.items.isEmpty }
-        if !groups.isEmpty { return ClientFeatures(basics: Clients.str(v, "basics"), groups: groups, known: true) }
+        if !groups.isEmpty { return ClientFeatures(groups: groups, known: true) }
         var ids: Set<String> = []
         for x in versions { ids.formUnion(x.features.keys) }
         for x in invites { ids.formUnion(x.changes.keys) }
         for x in people { ids.formUnion(x.changes.keys) }
         let items = ids.sorted().map { ClientFeature(id: $0, name: $0.prefix(1).uppercased() + $0.dropFirst().replacingOccurrences(of: "-", with: " "), about: "", needs: nil) }
-        return ClientFeatures(basics: Clients.str(v, "basics"), groups: items.isEmpty ? [] : [.init(name: "Features", items: items)], known: false)
+        return ClientFeatures(groups: items.isEmpty ? [] : [.init(name: "Features", items: items)], known: false)
     }
 }

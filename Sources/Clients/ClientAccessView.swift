@@ -200,6 +200,8 @@ struct ClientAccessSheet: View {
     let client: String
     let item: ClientAccessItem
     @State private var lib = ClientsLibrary.shared
+    @State private var show = ClientFeatures.Show.all
+    @State private var find = ""
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -214,6 +216,7 @@ struct ClientAccessSheet: View {
                     }
                 }
             }
+            .modifier(FindFeature(on: lists, words: $find))
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -221,6 +224,12 @@ struct ClientAccessSheet: View {
             }
         }
         .presentationDetents([.large])
+    }
+
+    /// whether there is a list of features to look in
+    private var lists: Bool {
+        guard case .person(let id) = item else { return true }
+        return lib.list?[client]?.access.person(id)?.state == .in
     }
 
     private var title: String {
@@ -307,20 +316,37 @@ struct ClientAccessSheet: View {
     // MARK: the features
 
     @ViewBuilder private func features(_ a: ClientAccess, _ mode: @escaping (ClientFeature) -> ClientMode, base: ClientAccessVersion, changes: [String: ClientMode], mark: String) -> some View {
-        Section {
-            feature("The basics", a.features.basics.isEmpty ? "Everything else in the app" : a.features.basics, mark: nil) { Chip(text: "Always there", color: Theme.accent) }
+        if a.features.hasIncluded {
+            Picker("Show", selection: $show) {
+                ForEach(ClientFeatures.Show.allCases, id: \.self) { Text($0.word).tag($0) }
+            }
+            .pickerStyle(.segmented)
+            .bareRow()
+            .accessibilityIdentifier("client-access-show")
         }
-        ForEach(a.features.groups) { g in
+        let groups = a.features.listed(show, find: find)
+        if groups.isEmpty && !find.isEmpty {
+            Text("No feature says “\(find)”").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+        }
+        ForEach(groups) { g in
             Section(g.name) {
                 ForEach(g.items) { f in
-                    let m = mode(f)
-                    let own: ClientMode = changes[f.id] ?? base.features[f.id] ?? .hide
-                    let needs: String? = m == own ? nil : a.features.all.first { $0.id == f.needs }?.name
-                    feature(f.name, needs.map { "Comes with \($0)" } ?? f.about, mark: changes[f.id] == nil ? nil : mark) { word(m) }
-                        .accessibilityIdentifier("client-access-feature-\(f.id)")
+                    if f.always {
+                        feature(f.name, f.about, mark: nil) { Chip(text: f.chip ?? "Included") }
+                    } else {
+                        given(f, a, mode(f), base: base, changes: changes, mark: mark)
+                    }
                 }
             }
         }
+    }
+
+    private func given(_ f: ClientFeature, _ a: ClientAccess, _ m: ClientMode, base: ClientAccessVersion, changes: [String: ClientMode], mark: String) -> some View {
+        let own: ClientMode = changes[f.id] ?? base.features[f.id] ?? .hide
+        let needs: String? = m == own ? nil : a.features.all.first { $0.id == f.needs }?.name
+        let about: String = needs.map { "Comes with \($0)" } ?? f.about
+        return feature(f.name, about, mark: changes[f.id] == nil ? nil : mark) { word(m) }
+            .accessibilityIdentifier("client-access-feature-\(f.id)")
     }
 
     private func word(_ m: ClientMode) -> Chip {
@@ -343,5 +369,18 @@ struct ClientAccessSheet: View {
         }
         .padding(.vertical, 2)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// A find over the features, where there are some.
+private struct FindFeature: ViewModifier {
+    let on: Bool
+    @Binding var words: String
+    func body(content: Content) -> some View {
+        if on {
+            content.searchable(text: $words, placement: .navigationBarDrawer(displayMode: .always), prompt: "Find a feature")
+        } else {
+            content
+        }
     }
 }

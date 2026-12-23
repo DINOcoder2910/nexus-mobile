@@ -69,6 +69,17 @@ final class ClientsAccessTests: XCTestCase {
         XCTAssertEqual(a.ended.map(\.id), [ClientsSample.lena])
     }
 
+    func testTheListOfWhatTheyGet() throws {
+        let f = try sample().features
+        XCTAssertEqual(f.all.map(\.id), ["charts", "export", "stock", "forecast"], "what everyone has is no feature to give")
+        func names(_ show: ClientFeatures.Show, _ find: String = "") -> [String] { f.listed(show, find: find).flatMap(\.items).map(\.name) }
+        XCTAssertEqual(names(.always), ["Orders", "Stores"])
+        XCTAssertEqual(names(.choose).count, 4)
+        XCTAssertEqual(names(.all, "SHOPS"), ["Stores"], "by its other words")
+        XCTAssertEqual(names(.all, "excel file"), ["Excel export"])
+        XCTAssertEqual(names(.choose, "shops"), [])
+    }
+
     /// No access yet, a file that can't be read, and no list of features from the laptop.
     func testLittleOrNothingThere() throws {
         try put("clients/northgate/client.json", #"{"id":"northgate","name":"Northgate","appName":"Northgate Orders","people":[{"id":"asha","name":"Asha"}]}"#)
