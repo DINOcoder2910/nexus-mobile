@@ -63,6 +63,7 @@ final class PadRemoteTests: XCTestCase {
         let a = slow.step(2, 0).x
         let b = fast.step(40, 0).x
         XCTAssertGreaterThan(b, a * 20, "a quick stroke is sped up")
-        XCTAssertEqual(PadMotion().step(-10, 5).x < 0, true)
+        var back = PadMotion()
+        XCTAssertLessThan(back.step(-10, 5).x, 0)
     }
 }
