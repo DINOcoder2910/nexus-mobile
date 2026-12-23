@@ -14,6 +14,8 @@ struct PdfAllTools: View {
 
     enum Kind: String, Hashable, CaseIterable {
         case ocr, export, compress, protect, unlock, redact, scrub, signatures, ask, translate, cards, aloud, reflow, compare, access
+        // reading (PdfMindMapView.swift): opens over the PDF, so its row has no page of its own here
+        case map
 
         var title: String {
             switch self {
@@ -32,6 +34,7 @@ struct PdfAllTools: View {
             case .reflow: return "Reading view"
             case .compare: return "Compare"
             case .access: return "Accessibility check"
+            case .map: return "Mind map"
             }
         }
         var line: String {
@@ -45,12 +48,13 @@ struct PdfAllTools: View {
             case .scrub: return "Author and app details, attached files"
             case .signatures: return "Who signed it, and fields still to sign"
             case .ask: return "Summary, questions answered with the page"
-            case .translate: return "Into any language, saved as Word"
+            case .translate: return "Beside the original in its own layout, or just the text"
             case .cards: return "Questions and answers to learn it"
             case .aloud: return "Each word marked as it is read"
             case .reflow: return "Just the text, as big as you like"
             case .compare: return "What changed from the saved file or another PDF"
             case .access: return "Tags, language, title, text, form names"
+            case .map: return "Its points as branches, each with its page"
             }
         }
         var icon: String {
@@ -70,6 +74,7 @@ struct PdfAllTools: View {
             case .reflow: return "text.justify.left"
             case .compare: return "arrow.left.arrow.right"
             case .access: return "accessibility"
+            case .map: return "point.3.connected.trianglepath.dotted"
             }
         }
     }
@@ -79,7 +84,7 @@ struct PdfAllTools: View {
             List {
                 Section("Convert") { ForEach([Kind.ocr, .export, .compress], id: \.self, content: row) }
                 Section("Protect") { ForEach([Kind.protect, .unlock, .redact, .scrub, .signatures], id: \.self, content: row) }
-                Section("Claude and reading") { ForEach([Kind.ask, .translate, .cards, .aloud, .reflow, .compare, .access], id: \.self, content: row) }
+                Section("Claude and reading") { ForEach([Kind.ask, .map, .translate, .cards, .aloud, .reflow, .compare, .access], id: \.self, content: row) }
             }
             .navigationTitle("All tools")
             .navigationBarTitleDisplayMode(.inline)
@@ -94,21 +99,29 @@ struct PdfAllTools: View {
         }
     }
 
-    private func row(_ k: Kind) -> some View {
-        NavigationLink(value: k) {
-            HStack(spacing: 12) {
-                Image(systemName: k.icon)
-                    .foregroundStyle(Theme.accent)
-                    .frame(width: 34, height: 34)
-                    .background(Kit.accentWash, in: RoundedRectangle(cornerRadius: Kit.chipRadius))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(k.title).font(.nx(.body, .medium))
-                    Text(k.line).font(.nx(.footnote)).foregroundStyle(Kit.muted)
-                }
-            }
-            .padding(.vertical, 2)
+    @ViewBuilder private func row(_ k: Kind) -> some View {
+        if k == .map {
+            Button { tab.reading = .mindMap; dismiss() } label: { rowLabel(k).contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("pdf-all-map")
+        } else {
+            NavigationLink(value: k) { rowLabel(k) }.accessibilityIdentifier("pdf-all-" + k.rawValue)
         }
-        .accessibilityIdentifier("pdf-all-" + k.rawValue)
+    }
+
+    private func rowLabel(_ k: Kind) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: k.icon)
+                .foregroundStyle(Theme.accent)
+                .frame(width: 34, height: 34)
+                .background(Kit.accentWash, in: RoundedRectangle(cornerRadius: Kit.chipRadius))
+            VStack(alignment: .leading, spacing: 2) {
+                Text(k.title).font(.nx(.body, .medium))
+                Text(k.line).font(.nx(.footnote)).foregroundStyle(Kit.muted)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.vertical, 2)
     }
 
     @ViewBuilder private func tool(_ k: Kind) -> some View {
@@ -123,12 +136,13 @@ struct PdfAllTools: View {
         case .scrub: PdfTScrub(tab: tab)
         case .signatures: PdfTSignatures(tab: tab, close: close)
         case .ask: PdfTAskView(tab: tab, close: close)
-        case .translate: PdfTTranslate(tab: tab)
+        case .translate: PdfTTranslate(tab: tab, close: close)
         case .cards: PdfTCards(tab: tab)
         case .aloud: PdfTAloud(tab: tab)
         case .reflow: PdfTReflow(tab: tab)
         case .compare: PdfTCompare(tab: tab)
         case .access: PdfTAccess(tab: tab)
+        case .map: EmptyView()
         }
     }
 }

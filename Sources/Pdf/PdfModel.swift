@@ -212,6 +212,11 @@ final class PdfTab: Identifiable {
     var editTick = 0
     /// a Pages tool open (header and footer, watermark, crop, bookmarks…: PdfPageTools.swift)
     var pageTool: PdfPageTool?
+    /// its mind map or its translation, over the page (PdfReader.swift)
+    var reading: PdfReading?
+    /// Show beside (iPad): the open PDF in the other half (this one: another place in it), and whether that half is on the left
+    var besideId: UUID?
+    var besideFirst = false
     var editKind: PdfEditKind = .content
     /// the next tap puts new words there (Words), or the next drag makes a link (Links)
     var editAdding = false
