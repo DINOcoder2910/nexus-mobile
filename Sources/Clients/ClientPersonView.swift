@@ -123,9 +123,14 @@ struct ClientPersonView: View {
                 if !inDraft { foot(page) }
             }
             .frame(maxWidth: .infinity)
-            .onChange(of: focus) {
-                // the card's foot over the keyboard, once that is up
-                if case .draft(let id)? = focus { show(id, proxy, after: 500, anchor: .bottom) }
+            .onChange(of: focus) { was, now in
+                if case .draft(let id)? = now {
+                    // the card's foot over the keyboard, once that is up
+                    show(id, proxy, after: 500, anchor: .bottom)
+                } else if now == nil, case .draft(let id)? = was, lib.typed(client, person, id) == nil {
+                    // saved or let go: its buttons stay in sight over the reply box, which is back
+                    show(opened ?? id, proxy, after: 500, anchor: .bottom)
+                }
             }
         }
     }

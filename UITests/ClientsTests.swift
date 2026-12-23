@@ -119,6 +119,12 @@ class ClientsTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["client-draft-edited"].firstMatch.waitForExistence(timeout: 10), "a changed draft doesn't say Edited")
         XCTAssertTrue(words("By Friday.").waitForExistence(timeout: 5), "the edit wasn't saved")
         XCTAssertTrue(app.staticTexts["Claude's draft"].firstMatch.exists, "it is still Claude's")
+        let writeReply = app.descendants(matching: .any).matching(identifier: "client-reply").firstMatch
+        let inSight = expectation(for: NSPredicate { [app] _, _ in
+            let revert = app.buttons["client-draft-revert"].firstMatch
+            return revert.exists && writeReply.exists && revert.frame.maxY <= writeReply.frame.minY
+        }, evaluatedWith: nil)
+        XCTAssertEqual(XCTWaiter.wait(for: [inSight], timeout: 8), .completed, "the saved draft's buttons are under the reply box")
         shot("4-edited")
 
         press("client-draft-revert", "no Revert to original")
