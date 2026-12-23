@@ -16,7 +16,7 @@ struct PlannerView: View {
     @AppStorage("plannerBankOpen") private var bankOpen = true
     @AppStorage("plannerBankFilter") private var filter = Filter.all.rawValue
     @AppStorage("plannerBankGroup") private var group = BankGroup.soonest.rawValue
-    /// How many days: 2, 3, 7 or 35 (the Month).
+    /// How many days: 2, 3, 7 or 35 (the Month); 0 is All, every open task under a week of days (PlannerAll.swift).
     @AppStorage("plannerSpan") private var span = 7
     /// What the Show row hides (PlannerShow.text).
     @AppStorage("plannerShow") private var showText = ""
@@ -38,10 +38,11 @@ struct PlannerView: View {
 
     enum Filter: String, CaseIterable { case all = "All", soon = "Due soon", key = "Key dates", slipped = "Slipped", noDate = "No date" }
     enum BankGroup: String, CaseIterable { case soonest = "Soonest", workstream = "Workstream", deadline = "Deadline" }
-    static let spans: [(Int, String)] = [(2, "2 days"), (3, "3 days"), (7, "Week"), (35, "Month")]
+    static let spans: [(Int, String)] = [(2, "2 days"), (3, "3 days"), (7, "Week"), (35, "Month"), (0, "All")]
 
     private var stacked: Bool { sizeClass == .compact }
-    private var days: Int { Self.spans.contains { $0.0 == span } ? span : 7 }
+    private var all: Bool { span == 0 }
+    private var days: Int { !all && Self.spans.contains { $0.0 == span } ? span : 7 }
     private var show: PlannerShow { PlannerShow(text: showText) }
 
     var body: some View {
@@ -53,15 +54,22 @@ struct PlannerView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     header(shown)
-                    showRow(w, evs)
-                    if days == 35 {
+                    if all {
+                        PlannerAll(week: w, hot: $hot)
+                    } else {
+                        showRow(w, evs)
+                    }
+                    if all {
+                        // every task is in the list already: no days and no bank under it
+                        EmptyView()
+                    } else if days == 35 {
                         month(shown, evs, width: geo.size.width - (stacked ? 32 : 48))
                     } else if stacked {
                         stackedDays(shown, evs)
                     } else {
                         grid(shown, evs, width: geo.size.width - 48)
                     }
-                    if bankOpen { bank(w, width: geo.size.width - (stacked ? 32 : 48)) }
+                    if bankOpen && !all { bank(w, width: geo.size.width - (stacked ? 32 : 48)) }
                 }
                 .padding(.horizontal, stacked ? 16 : 24)
                 .padding(.top, 8).padding(.bottom, 80)
@@ -109,7 +117,7 @@ struct PlannerView: View {
         let spanWord = days == 7 ? "this week" : days == 35 ? "in these five weeks" : "in these \(days) days"
         return VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .center, spacing: 10) {
-                Text(Self.range(first, last)).font(.nx(size: stacked ? 26 : 30, .bold, display: true)).foregroundStyle(Kit.ink).lineLimit(1).minimumScaleFactor(0.8)
+                Text(all ? "All tasks" : Self.range(first, last)).font(.nx(size: stacked ? 26 : 30, .bold, display: true)).foregroundStyle(Kit.ink).lineLimit(1).minimumScaleFactor(0.8)
                     .accessibilityIdentifier("week-range")
                 HStack(spacing: 2) {
                     Button { withAnimation(Kit.spring) { step(-1) } } label: { Image(systemName: "chevron.left").frame(width: 30, height: 30) }
@@ -125,7 +133,7 @@ struct PlannerView: View {
                 .buttonStyle(.plain).foregroundStyle(Kit.muted)
                 Spacer(minLength: 8)
                 if !stacked { spanSwitch }
-                Button { withAnimation(Kit.spring) { bankOpen.toggle() } } label: {
+                if !all { Button { withAnimation(Kit.spring) { bankOpen.toggle() } } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "tray")
                         // the iPhone keeps it to the tray and the count, so the header stays on one line
@@ -136,21 +144,21 @@ struct PlannerView: View {
                 }
                 .buttonStyle(KitButtonStyle(kind: bankOpen ? .tone : .plain, small: true))
                 .accessibilityLabel("Task bank")
-                .accessibilityIdentifier("bank-toggle")
+                .accessibilityIdentifier("bank-toggle") }
             }
             if stacked { spanSwitch.padding(.vertical, 4) }
-            (Text("\(TimeWords.about(w.load)) planned \(spanWord). ")
+            if !all { (Text("\(TimeWords.about(w.load)) planned \(spanWord). ")
                 + (over.isEmpty ? Text("Every day fits its free time.")
                    : Text(Self.join(over.map { TodayView.weekday($0.date) }) + (over.count == 1 ? " is" : " are") + " over the free time.")
                         .foregroundColor(Theme.soon).fontWeight(.medium)))
                 .font(.nx(.callout)).foregroundStyle(Kit.muted)
-                .accessibilityIdentifier("week-sum")
+                .accessibilityIdentifier("week-sum") }
         }
     }
 
-    /// 2 days, 3 days, Week, Month.
+    /// 2 days, 3 days, Week, Month, All.
     private var spanSwitch: some View {
-        KitSwitch(items: Self.spans, selection: Binding(get: { days }, set: { n in span = n; picked = nil }))
+        KitSwitch(items: Self.spans, selection: Binding(get: { all ? 0 : days }, set: { n in span = n; picked = nil }))
             .fixedSize()
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("plan-span")
@@ -710,7 +718,7 @@ struct PlannerView: View {
 }
 
 /// A drop target for a day of the week, lit while a card is over it.
-private struct DayDrop: ViewModifier {
+struct DayDrop: ViewModifier {
     var enabled: Bool
     var day: String
     @Binding var hot: String?

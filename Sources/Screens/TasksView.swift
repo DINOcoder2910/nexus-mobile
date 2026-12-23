@@ -557,7 +557,7 @@ private struct TaskCard: View {
 }
 
 /// A task as a list row: the one task row, its "3/5" opening its subtasks under it.
-private struct TaskListRow: View {
+struct TaskListRow: View {
     @Environment(NexusStore.self) private var store
     let task: NexusTask
     let lens: Planning.Lens
