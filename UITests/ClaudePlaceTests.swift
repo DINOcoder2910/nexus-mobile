@@ -1,10 +1,10 @@
-// covers: Sources/Claude/{ClaudePlace,ClaudeNow,DayBriefCard,ClaudeMemoryView}.swift, Sources/Screens/{HomeView,PhoneLauncher}.swift, Sources/Shell/PhoneGoTab.swift, Sources/Notices/*.swift, NC/{ClaudeJobs,SidebarLayout,SampleFolder}.swift
+// covers: Sources/Claude/{ClaudePlace,ClaudeDay,ClaudeJobsList,ClaudeNow,DayBriefCard,ClaudeMemoryView}.swift, Sources/Screens/{HomeView,PhoneLauncher}.swift, Sources/Shell/PhoneGoTab.swift, Sources/Notices/*.swift, NC/{ClaudeDay,ClaudeJobs,SidebarLayout,SampleFolder}.swift
 import XCTest
 import UIKit
 
 /// The Claude place (Dec 21 2026, the laptop's Claude place: desktop/src/claude/Place.tsx), on sample data: the iPad sidebar's Claude
 /// row and the iPhone Go's Claude tile open it on Today (this morning's brief: its headline, what needs you, what Claude did for you
-/// with Undo, worth knowing; beside it what runs next and what it costs); On its own lists every job with its Plan · API chip (the
+/// with Undo, worth knowing; beside it Claude's day; ClaudeDayTests has the thread); On its own lists every job with its Plan · API chip (the
 /// morning plan on the plan, the rest on the key), this month's $0.42 of the $5 cap and the cloud's jobs, and a tap moves Read new
 /// mail onto the plan and back (claude/background.json); What it did, Memory (with Claude's rules), Setup and Chats; and Home's
 /// Claude card opens it. Screenshots are "claude-place-…" (iPad) and "phone-claude-place-…" (iPhone) in the ui-check log.
@@ -82,7 +82,7 @@ class ClaudePlacePadTests: XCTestCase {
         XCTAssertTrue(app.buttons["claude-tab-today"].firstMatch.isSelected, "Today is the tab it opens on")
         XCTAssertTrue(el("claude-status").label.contains("Next brief"), "the head says when the next brief comes: \(el("claude-status").label)")
         if !phone {
-            XCTAssertTrue(app.staticTexts["Drafted a reply to Ms Rao in Gmail"].firstMatch.exists, "the reply Claude drafted, in Done for you")
+            XCTAssertTrue(app.staticTexts["Drafted a reply to Ms Rao in Gmail"].firstMatch.exists, "the reply Claude drafted, on Claude's day")
             // (the sample's two have no change id to take back, so no Undo: the task's Open is there)
             XCTAssertTrue(app.buttons["did-open"].firstMatch.exists, "Open beside the task Claude added")
             XCTAssertTrue(el("claude-cost-bg").label.contains("0.42"), "what the background jobs cost: \(el("claude-cost-bg").label)")
