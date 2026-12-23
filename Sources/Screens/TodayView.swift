@@ -15,6 +15,8 @@ struct TodayView: View {
     /// Today's This week fold, closed until opened
     @State private var sometimeOpen = false
     @FocusState private var addFocused: Bool
+    /// the iPhone's other Today: the day as an arc, then what's next and the list, the dates after them (DayArc.swift; off until he picks it)
+    @AppStorage("todayArc") private var arc = false
     /// every subject's practice due, the laptop's one list (`practiceDue`); nil until read
     @State private var practice: [String: PracticeDue]?
 
@@ -25,29 +27,33 @@ struct TodayView: View {
                 let v = day(at: tl.date)
                 ScrollView {
                     VStack(alignment: .leading, spacing: 26) {
-                        // (a Group: the stack is at ten parts)
-                        Group {
-                            header(v, wide: wide)
-                            // this install stops in 2 days or less: reinstall it from the G14 (Sources/Common/ThisInstall.swift)
-                            InstallExpiryCard()
+                        if arc && Device.isPhone {
+                            arcPage(v)
+                        } else {
+                            // (a Group: the stack is at ten parts)
+                            Group {
+                                header(v, wide: wide)
+                                // this install stops in 2 days or less: reinstall it from the G14 (Sources/Common/ThisInstall.swift)
+                                InstallExpiryCard()
+                            }
+                            // your day (Sources/Screens/YourDay.swift): the morning plan, the evening shutdown, the finals' countdown
+                            MorningPlanCard()
+                            // the evening strip, and today's habits as small rings with their names (Sources/Habits/TodayHabits.swift)
+                            Group {
+                                ShutdownStrip()
+                                TodayHabitsStrip(go: go)
+                            }
+                            if !DayLibrary.shared.finals.isEmpty || !DayLibrary.shared.asks.isEmpty { FinalsStrip(go: go) }
+                            top(v, wide: wide)
+                            ClassCard()
+                            Group {
+                                if let n = v.next { NextUpCard(task: n, v: v) }
+                                // what Learn, WhatsApp and Mail want today (AlsoUpNext.swift)
+                                if !AlsoUpNextLibrary.shared.rows.isEmpty { AlsoUpNextCard() }
+                            }
+                            middle(v, wide: wide)
+                            bottom(v, wide: wide)
                         }
-                        // your day (Sources/Screens/YourDay.swift): the morning plan, the evening shutdown, the finals' countdown
-                        MorningPlanCard()
-                        // the evening strip, and today's habits as small rings with their names (Sources/Habits/TodayHabits.swift)
-                        Group {
-                            ShutdownStrip()
-                            TodayHabitsStrip(go: go)
-                        }
-                        if !DayLibrary.shared.finals.isEmpty || !DayLibrary.shared.asks.isEmpty { FinalsStrip(go: go) }
-                        top(v, wide: wide)
-                        ClassCard()
-                        Group {
-                            if let n = v.next { NextUpCard(task: n, v: v) }
-                            // what Learn, WhatsApp and Mail want today (AlsoUpNext.swift)
-                            if !AlsoUpNextLibrary.shared.rows.isEmpty { AlsoUpNextCard() }
-                        }
-                        middle(v, wide: wide)
-                        bottom(v, wide: wide)
                         problems
                     }
                     .padding(.horizontal, wide ? 32 : 16)
@@ -100,14 +106,45 @@ struct TodayView: View {
         return TodayPlan.day(store.planning, now: now, events: spans)
     }
 
+    // MARK: the day as an arc (the iPhone's other Today)
+
+    @ViewBuilder
+    private func arcPage(_ v: TodayPlan.Day) -> some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(Self.weekday(v.today)).font(.nx(size: 30, .bold, display: true)).foregroundStyle(Kit.ink)
+                Text(Self.dayMonth(v.today)).font(.nx(size: 30, .bold, display: true)).foregroundStyle(Kit.faint)
+            }
+            .lineLimit(1).minimumScaleFactor(0.7)
+            DayArc(v: v)
+            if PlanWithClaude.shared.run != nil { PlanWithClaudeButton(buttonShown: false) }
+        }
+        Group {
+            InstallExpiryCard()
+            MorningPlanCard()
+            ShutdownStrip()
+            ClassCard()
+            if let n = v.next { NextUpCard(task: n, v: v) }
+            list(v)
+            TodayHabitsStrip(go: go)
+        }
+        Group {
+            if !DayLibrary.shared.finals.isEmpty || !DayLibrary.shared.asks.isEmpty { FinalsStrip(go: go) }
+            top(v, wide: false)
+            if !AlsoUpNextLibrary.shared.rows.isEmpty { AlsoUpNextCard() }
+            DayCard(v: v, eventSheet: $eventSheet)
+            bottom(v, wide: false)
+        }
+    }
+
     // MARK: the header
 
     @ViewBuilder
     private func header(_ v: TodayPlan.Day, wide: Bool) -> some View {
         let timedEvents = TodayEvents.spans(cal, v.today).count
         VStack(alignment: .leading, spacing: 6) {
-            Text(Self.weekday(v.today).uppercased())
-                .font(.nx(.caption, .semibold)).tracking(0.6).foregroundStyle(Kit.muted)
+            Text(Self.weekday(v.today))
+                .font(.nx(.subheadline, .medium)).foregroundStyle(Kit.muted)
             HStack(alignment: .firstTextBaseline) {
                 Text(Self.dayMonth(v.today)).font(.nx(size: wide ? 40 : 32, .bold, display: true)).foregroundStyle(Kit.ink)
                 Spacer()
@@ -155,6 +192,8 @@ struct TodayView: View {
                 HStack(alignment: .top, spacing: 12) {
                     ForEach(v.keyDates.prefix(2), id: \.task.id) { k in KeyDateCard(k: k) }
                 }
+                // as tall as their words: stretched to the column beside them they stood half empty
+                .fixedSize(horizontal: false, vertical: true)
             }
         }
         let items = studyItems()
@@ -247,7 +286,7 @@ struct TodayView: View {
                 Text("Today's list").font(.nx(size: 22, .bold, display: true)).foregroundStyle(Kit.ink)
                 Text("\(v.list.count) left · your order").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
                 Spacer(minLength: 0)
-                if !Device.isPhone { Text("drag onto the day to give a time").font(.nx(.footnote)).foregroundStyle(Kit.faint).lineLimit(1) }
+                if !Device.isPhone { Text("drag onto the day").font(.nx(.footnote)).foregroundStyle(Kit.faint).lineLimit(1) }
             }
             .padding(.horizontal, 12)
             .padding(.bottom, 10)
@@ -491,6 +530,6 @@ struct Card<Content: View>: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 16))
+        .background(Kit.rests, in: RoundedRectangle(cornerRadius: 16))
     }
 }

@@ -159,7 +159,7 @@ struct RadarCard: View {
                 if !i.why.isEmpty { Text(i.why).font(.nx(.caption)).foregroundStyle(Kit.muted).lineLimit(2) }
                 if let m = i.maybe {
                     Button { model.link(i, store) } label: { Label("Link to “\(m)”", systemImage: "link").lineLimit(1) }
-                        .font(.nx(.caption, .semibold)).buttonStyle(.bordered).tint(Theme.accent)
+                        .font(.nx(.caption, .semibold)).softButton().tint(Theme.accent)
                         .accessibilityIdentifier("home-radar-link-\(i.id)")
                 }
                 if let u = i.under {
@@ -169,10 +169,10 @@ struct RadarCard: View {
             }
             Spacer(minLength: 6)
             Button("Add") { model.settle(i, add: true, store) }
-                .buttonStyle(.borderedProminent)
+                .mainButton()
                 .accessibilityIdentifier("home-radar-add-\(i.id)")
             Button("Dismiss") { model.settle(i, add: false, store) }
-                .buttonStyle(.bordered)
+                .softButton()
                 .accessibilityIdentifier("home-radar-dismiss-\(i.id)")
         }
         .padding(.vertical, 4)
@@ -189,9 +189,9 @@ struct RadarCard: View {
             }
             Spacer(minLength: 6)
             if l.change != nil {
-                Button("Undo") { model.undo(l, store) }.buttonStyle(.bordered).accessibilityIdentifier("home-radar-linked-undo")
+                Button("Undo") { model.undo(l, store) }.softButton().accessibilityIdentifier("home-radar-linked-undo")
             }
-            Button("OK") { model.linked.removeAll { $0 == l } }.buttonStyle(.bordered).accessibilityIdentifier("home-radar-linked-ok")
+            Button("OK") { model.linked.removeAll { $0 == l } }.softButton().accessibilityIdentifier("home-radar-linked-ok")
         }
         .padding(.vertical, 4)
         .accessibilityElement(children: .contain)

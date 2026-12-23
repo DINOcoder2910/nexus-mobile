@@ -292,7 +292,7 @@ struct OralPracticePage: View {
         Group {
             if let w = store.workstream(workstreamId) {
                 ScrollView { content(w).padding(16).frame(maxWidth: 760, alignment: .leading).frame(maxWidth: .infinity) }
-                    .background(Color(.systemGroupedBackground))
+                    .background(Kit.page)
             } else {
                 EmptyNote(title: "This workstream is gone", icon: "questionmark.folder")
             }
@@ -353,7 +353,7 @@ struct OralPracticePage: View {
                                 Text(OralRun.label(p)).font(.nx(.caption, .semibold)).lineLimit(2)
                             }
                             .padding(8)
-                            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+                            .background(Kit.rests, in: RoundedRectangle(cornerRadius: 12))
                             .overlay(RoundedRectangle(cornerRadius: 12).stroke(run.pic == p ? Theme.accent : .clear, lineWidth: 3))
                         }
                         .buttonStyle(.plain)
@@ -369,7 +369,7 @@ struct OralPracticePage: View {
             Text("\(P.label): \(run.kind == "full" ? "prep \(P.prep / 60) min, Part 1 \(OralMic.time(Double(P.p1.min)))–\(OralMic.time(Double(P.p1.max))), " : "")Part 2 \(OralMic.time(Double(P.p2.min)))–\(OralMic.time(Double(P.p2.max))), Part 3 \(OralMic.time(Double(P.p3.min)))–\(OralMic.time(Double(P.p3.max))). The examiner speaks Spanish; each answer is recorded, written down here and marked by Claude at the end.")
                 .font(.nx(.caption)).foregroundStyle(.secondary)
             Button { run.begin(store) } label: { Label(run.kind == "full" ? "Start the prep" : "Start the conversation", systemImage: "play.fill").frame(maxWidth: .infinity) }
-                .buttonStyle(.borderedProminent)
+                .mainButton()
                 .disabled(!lib.canWrite(store) || (run.kind == "full" && run.pic == nil))
                 .accessibilityIdentifier("oral-practice-start")
         }
@@ -393,13 +393,13 @@ struct OralPracticePage: View {
                 .frame(minHeight: 160)
                 .scrollContentBackground(.hidden)
                 .padding(6)
-                .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 10))
+                .background(Kit.rests, in: RoundedRectangle(cornerRadius: 10))
                 .accessibilityIdentifier("oral-practice-notes")
             if !run.framework.isEmpty {
                 DisclosureGroup("The presentation framework") { Text(run.framework).font(.nx(.caption)).frame(maxWidth: .infinity, alignment: .leading) }.font(.nx(.callout))
             }
             Button { Task { await run.toPart(1, store) } } label: { Label("Start Part 1: the presentation", systemImage: "mic.fill").frame(maxWidth: .infinity) }
-                .buttonStyle(.borderedProminent)
+                .mainButton()
                 .accessibilityIdentifier("oral-practice-part1")
         }
     }
@@ -432,12 +432,12 @@ struct OralPracticePage: View {
             } else if run.answering {
                 Label("Recording your answer · \(OralMic.time(run.mic.seconds))", systemImage: "waveform").foregroundStyle(Theme.late).font(.nx(.callout)).monospacedDigit()
                 Button { Task { await run.endAnswer(store, w: w) } } label: { Label("I've finished this answer", systemImage: "stop.fill").frame(maxWidth: .infinity) }
-                    .buttonStyle(.borderedProminent)
+                    .mainButton()
                     .accessibilityIdentifier("oral-practice-done")
             }
             HStack {
                 Button(n == 3 ? "End the oral" : "Next part") { Task { await run.nextPart(store, w: w) } }
-                    .buttonStyle(.bordered)
+                    .softButton()
                     .disabled(run.thinking != nil)
                     .accessibilityIdentifier("oral-practice-next")
                 Spacer()
@@ -461,7 +461,7 @@ struct OralPracticePage: View {
         VStack(alignment: .leading, spacing: 8) { c() }
             .padding(14)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+            .background(Kit.rests, in: RoundedRectangle(cornerRadius: 12))
     }
 }
 
@@ -503,7 +503,7 @@ struct OralMarkCard: View {
                 } label: {
                     if busy { HStack { ProgressView(); Text("Claude is marking it…") } } else { Label("Mark it with Claude", systemImage: "checkmark.seal") }
                 }
-                .buttonStyle(.borderedProminent)
+                .mainButton()
                 .disabled(busy || !OralLibrary.shared.canWrite(store))
                 .accessibilityIdentifier("oral-mark")
             }

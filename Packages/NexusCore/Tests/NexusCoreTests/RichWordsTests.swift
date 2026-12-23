@@ -195,6 +195,18 @@ final class RichWordsTests: XCTestCase {
         XCTAssertTrue(again.docsStale.contains("txt22") || again.texts["txt22"] != again.textsOnDisk["txt22"], "the copy is written again")
     }
 
+    /// The mail compose box's markdown as the mail's HTML part (the laptop's mail/mailhtml.ts, without a page): plain words send no HTML.
+    func testMailHtml() {
+        XCTAssertEqual(RichWords.shared.mailHtml("Plain words only"), "")
+        let h = RichWords.shared.mailHtml("Hi **Ana**,\n\n- one\n- two\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n<img src=x onerror=alert(1)>")
+        XCTAssertTrue(h.contains("<strong>Ana</strong>"), h)
+        XCTAssertTrue(h.contains("<li>two</li>"), h)
+        XCTAssertTrue(h.contains("border-collapse:collapse"), "tables get their lines inline: \(h)")
+        XCTAssertFalse(h.contains("onerror"), h)
+        // a Nexus chip goes as its words: nobody else's mail app opens nexus- links
+        XCTAssertTrue(RichWords.shared.mailHtml("See **[Friday](nexus-date:2026-12-25)**").contains("<p>See <strong>Friday</strong></p>"))
+    }
+
     func testAJsonlConflictCopy() {
         let c = LiveBoard.textConflict("text/t5n7c (conflict iPad 2026-11-12 0815).jsonl")
         XCTAssertEqual(c, .init(id: "t5n7c", device: "iPad", date: "2026-11-12", time: "08:15", ext: ".jsonl"))

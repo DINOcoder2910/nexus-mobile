@@ -536,7 +536,7 @@ struct UploadSheetView: View {
                         Label("Filed \(StudySheets.base(t))", systemImage: "checkmark.circle.fill").foregroundStyle(Theme.accent).font(.nx(.headline))
                         Text(t.replacingOccurrences(of: (up.study?.sheetsRoot ?? "") + "/", with: "").components(separatedBy: "/").dropLast().joined(separator: " › "))
                             .font(.nx(.callout)).foregroundStyle(.secondary)
-                        Button("Undo") { message = up.undo(it, store: store) }.buttonStyle(.bordered)
+                        Button("Undo") { message = up.undo(it, store: store) }.softButton()
                             .accessibilityIdentifier("upload-undo")
                     }
                     .padding(.vertical, 4)
@@ -591,7 +591,7 @@ struct UploadSheetView: View {
             }
             Section {
                 Button { up.sortAll() } label: { Text("Sort it").font(.nx(.headline)).frame(maxWidth: .infinity) }
-                    .buttonStyle(.borderedProminent).controlSize(.large)
+                    .mainButton().controlSize(.large)
                     .listRowBackground(Color.clear).listRowInsets(EdgeInsets())
                     .accessibilityIdentifier("upload-sort")
             }
@@ -687,7 +687,7 @@ private struct UploadItemView: View {
                             Button { up.readMore(it) } label: {
                                 Label(more.extra > 0 ? "Read \(more.extra) more page\(more.extra == 1 ? "" : "s")" : "Show Claude the page\(more.pages.count == 1 ? "" : "s")", systemImage: "doc.text.magnifyingglass")
                             }
-                            .buttonStyle(.borderedProminent)
+                            .mainButton()
                         }
                     }
                     .padding(.vertical, 4)
@@ -781,7 +781,7 @@ private struct UploadItemView: View {
                 } label: {
                     Text(it.exact.isEmpty ? "File it" : "File it anyway").font(.nx(.headline)).frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent).controlSize(.large)
+                .mainButton().controlSize(.large)
                 .disabled(!StudyLibrary.shared.canWrite(store))
                 .accessibilityIdentifier("upload-file")
                 Button(up.items.count > 1 && up.items.last !== it ? "Skip, next file" : "Don’t file it", role: .destructive) { up.skip(it) }

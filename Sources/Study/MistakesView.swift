@@ -129,7 +129,7 @@ struct MistakesWalk: View {
                         Spacer()
                         if hasNext {
                             Button { at += 1 } label: { Label("Next mistake", systemImage: "arrow.right") }
-                                .buttonStyle(.borderedProminent)
+                                .mainButton()
                                 .accessibilityIdentifier("mistakes-next")
                         } else {
                             Text("That's all of them").font(.nx(.callout, .semibold)).foregroundStyle(Kit.muted)

@@ -63,7 +63,7 @@ struct Sidebar: View {
                 if pushes {
                     List { sections }.listStyle(.insetGrouped)
                 } else {
-                    List(selection: listSelection) {
+                    SwiftUI.List(selection: listSelection) {
                         if !inNotebook.isEmpty, s.isDataFolder, exists(inNotebook) {
                             notebookSections(inNotebook)
                         } else if let w = inside.flatMap({ store.workstream($0) }), s.isDataFolder {
@@ -297,7 +297,7 @@ struct Sidebar: View {
             if s.isDataFolder { NotebooksList(actions: notebookActions, pushes: pushes, tree: notebookTree) }
             row(.boardSearch, "Search boards", "text.magnifyingglass", count: nil)
         } header: {
-            Text("Notebooks")
+            Text("Notebooks").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
         }
 
         // More: the rows he moved out of the way (places, subjects), one tap away, and Edit sidebar
@@ -310,7 +310,7 @@ struct Sidebar: View {
                 Button { layoutModel.editing = true } label: { Label("Edit sidebar…", systemImage: "slider.horizontal.3").foregroundStyle(.primary) }
                     .accessibilityIdentifier("sidebar-edit")
             } header: {
-                Text(rows.count + subs.count > 0 ? "More \(rows.count + subs.count)" : "More")
+                Text(rows.count + subs.count > 0 ? "More \(rows.count + subs.count)" : "More").font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
             }
         }
 
@@ -474,7 +474,7 @@ struct Sidebar: View {
     private var findField: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
-            TextField("Find a notebook or board", text: $find)
+            TextField("Find a board", text: $find)
                 .font(.nx(.body))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -1050,7 +1050,9 @@ struct Sidebar: View {
                 .padding(.horizontal, 4)
                 .padding(.bottom, 6)
             }
-            HStack(spacing: 0) {
+            // two rows once there are more than seven: in one, twelve icons had 18 points each and ran into one another
+            let perRow = items.count > 7 ? (items.count + 1) / 2 : max(items.count, 1)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: perRow), spacing: 0) {
                 ForEach(items) { item in
                     let screen = item.screen
                     let on = selection == screen && store.openBoard == nil
@@ -1058,7 +1060,7 @@ struct Sidebar: View {
                         Image(systemName: item.icon)
                             .font(.system(size: 17, weight: .regular))
                             .foregroundStyle(on ? Theme.accent : (screen == .claude ? Theme.claude : Kit.muted))
-                            .frame(maxWidth: .infinity, minHeight: 40)
+                            .frame(maxWidth: .infinity, minHeight: 36)
                             .background(on ? Kit.accentWash : .clear, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
                             .overlay(alignment: .topTrailing) {
                                 if screen == .claude && pending > 0 {

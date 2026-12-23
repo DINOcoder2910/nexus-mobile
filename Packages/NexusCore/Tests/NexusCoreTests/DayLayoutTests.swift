@@ -40,6 +40,53 @@ final class DayLayoutTests: XCTestCase {
         XCTAssertEqual(p.map(\.columns), [2, 2])
     }
 
+    // MARK: the Calendar's blocks, a later one over an earlier one (the laptop's Calendar.tsx lay)
+
+    private func stack(_ s: S...) -> [String: DayLayout.Stacked] {
+        Dictionary(uniqueKeysWithValues: DayLayout.stack(s).map { ($0.id, $0) })
+    }
+
+    func testABlockThatStartsLaterLiesOverTheEarlierOne() {
+        // SAT practice 1 to 4pm, the essay from 3pm: over it, one step in, the whole width
+        let p = stack(S(id: "sat", start: 780, end: 960), S(id: "essay", start: 900, end: 1080))
+        XCTAssertEqual(p["sat"].map { [$0.column, $0.columns, $0.span, $0.depth, $0.bare] }, [0, 1, 1, 0, 120])
+        XCTAssertEqual(p["essay"].map { [$0.column, $0.columns, $0.span, $0.depth, $0.bare] }, [0, 1, 1, 1, 180])
+        XCTAssertGreaterThan(p["essay"]!.level, p["sat"]!.level)
+    }
+
+    func testFiftyMinutesIsWhereItStartsToLieOver() {
+        let near = stack(S(id: "a", start: 600, end: 720), S(id: "b", start: 649, end: 720))
+        XCTAssertEqual(near["b"].map { [$0.column, $0.columns, $0.depth] }, [1, 2, 0])
+        XCTAssertEqual(near["a"]?.span, 1)
+        let far = stack(S(id: "a", start: 600, end: 720), S(id: "b", start: 650, end: 720))
+        XCTAssertEqual(far["b"].map { [$0.column, $0.columns, $0.depth] }, [0, 1, 1])
+        XCTAssertEqual(far["a"]?.bare, 50)
+    }
+
+    func testTwoThatStartTogetherOverALongOneShareItsWidth() {
+        // the laptop's picture: the essay from 3pm, football 4:30 and the statement 5pm lie over it side by side
+        let p = stack(S(id: "essay", start: 900, end: 1080), S(id: "football", start: 990, end: 1080), S(id: "statement", start: 1020, end: 1110))
+        XCTAssertEqual(p["essay"].map { [$0.columns, $0.depth, $0.bare] }, [1, 0, 90])
+        XCTAssertEqual(p["football"].map { [$0.column, $0.columns, $0.span, $0.depth, $0.bare] }, [0, 2, 1, 1, 90])
+        XCTAssertEqual(p["statement"].map { [$0.column, $0.columns, $0.span, $0.depth] }, [1, 2, 1, 1])
+    }
+
+    func testALaterBlockTakesAFreeColumnBesideALongOne() {
+        // b shares the width with a from the start; c comes long after it, into the column b left free
+        let p = stack(S(id: "a", start: 540, end: 800), S(id: "b", start: 540, end: 580), S(id: "c", start: 700, end: 760))
+        XCTAssertEqual(p["c"].map { [$0.column, $0.depth] }, [1, 0])
+        XCTAssertEqual(p["a"]?.span, 1, "b starts with it, so it keeps to its column")
+        XCTAssertEqual(p["a"]?.bare, 260, "c is beside it, not over it")
+    }
+
+    func testBlocksThatDoNotMeetStandOnTheDayItself() {
+        let p = stack(S(id: "a", start: 540, end: 600), S(id: "b", start: 600, end: 660), S(id: "c", start: 700, end: 705))
+        XCTAssertEqual(Set(p.values.map(\.depth)), [0])
+        XCTAssertEqual(Set(p.values.map(\.columns)), [1])
+        XCTAssertEqual(p["c"]?.bare, 20, "a short one counts as twenty minutes")
+        XCTAssertTrue(DayLayout.stack([]).isEmpty)
+    }
+
     func testAnEventPastMidnightShowsOnBothDays() {
         let s = at("2026-11-12", 23), e = at("2026-11-13", 1)
         XCTAssertEqual(DayLayout.clip(start: s, end: e, day: "2026-11-12").map { [$0.start, $0.end] }, [1380, 1440])

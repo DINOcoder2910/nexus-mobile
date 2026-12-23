@@ -54,11 +54,15 @@ struct DropView: View {
     private var list: some View {
         List {
             Section {
-                Button { pickingPhotos = true } label: { Label("Photos and videos", systemImage: "photo.on.rectangle") }
-                    .accessibilityIdentifier("drop-photos")
-                Button { FilePicker.pick([.item]) { add($0, scoped: false) } } label: { Label("From the Files app", systemImage: "folder") }
-                    .accessibilityIdentifier("drop-files")
-                Button { snapping = true } label: { Label("Take a photo", systemImage: "camera") }
+                HStack(spacing: 10) {
+                    Button { pickingPhotos = true } label: { TileLabel(title: "Photos", icon: "photo.on.rectangle") }
+                        .softButton().accessibilityIdentifier("drop-photos")
+                    Button { FilePicker.pick([.item]) { add($0, scoped: false) } } label: { TileLabel(title: "Files", icon: "folder.fill") }
+                        .softButton().accessibilityIdentifier("drop-files")
+                    Button { snapping = true } label: { TileLabel(title: "Camera", icon: "camera.fill") }
+                        .softButton().accessibilityIdentifier("drop-camera")
+                }
+                .padding(.vertical, 4)
                 // what was copied (a screenshot, a photo, a link, some words): pasted as a file, like Ctrl+V on the laptop's Drop
                 // a file copied in the Files app (press and hold › Copy) pastes here too: the way in when Files' picker hangs
                 PasteButton(supportedContentTypes: [.pdf, .image, .url, .plainText, .data]) { providers in
@@ -67,15 +71,12 @@ struct DropView: View {
                 .labelStyle(.titleAndIcon)
                 .accessibilityIdentifier("drop-paste")
                 if busy { HStack { ProgressView(); Text("Adding…").foregroundStyle(.secondary) } }
-            } header: {
-                Text("Send")
             } footer: {
-                Text("Anything here reaches your laptop, the G14 and your other \(Device.isPhone ? "iPad" : "iPhone") through the hub. This \(Device.name) sends and takes in files while Nexus is open.")
+                Text("Goes to your laptop, the G14 and your \(Device.isPhone ? "iPad" : "iPhone") while Nexus is open here.")
             }
             Section {
                 if items.isEmpty {
-                    Text("Nothing here yet. What you send from the laptop shows up here.")
-                        .foregroundStyle(.secondary)
+                    EmptyNote(title: "Drop is empty", detail: "What you send from the laptop shows up here.", icon: "paperplane")
                         .accessibilityIdentifier("drop-empty")
                 }
                 ForEach(items) { i in
@@ -86,7 +87,7 @@ struct DropView: View {
                         .accessibilityIdentifier("drop-item-\(i.name)")
                 }
             } header: {
-                Text(items.isEmpty ? "In Drop" : "In Drop · \(items.count)")
+                if !items.isEmpty { Text("In Drop · \(items.count)") }
             }
         }
         .listStyle(.insetGrouped)
@@ -173,7 +174,7 @@ struct DropView: View {
     @ViewBuilder
     private func menu(_ i: DropRow) -> some View {
         if !i.isFolder || i.isBoard { Button { open(i) } label: { Label("Open", systemImage: "arrow.up.forward.square") } }
-        if !i.isFolder { ShareLink(item: i.url) { Label("Share…", systemImage: "square.and.arrow.up") } }
+        if !i.isFolder { Button { PdfShare.present(i.url) } label: { Label("Share…", systemImage: "square.and.arrow.up") } }
         // the laptop's Drop triage (round 3): a task with the file beside it, or a kept item in the Brain
         if !i.isFolder && store.snapshot.readOnlyReason == nil {
             Button { taskText = (i.name as NSString).deletingPathExtension; makingTask = i } label: { Label("Make a task…", systemImage: "checklist") }

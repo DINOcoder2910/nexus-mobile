@@ -101,7 +101,8 @@ struct ShutdownSheet: View {
             }
             .background(Kit.page)
             .sheet(isPresented: $reviewing) { WeeklyReviewSheet() }
-            .navigationTitle("Evening shutdown")
+            // (between Not yet and Shut down the iPhone has room for one word)
+            .navigationTitle(Device.isPhone ? "Evening" : "Evening shutdown")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Not yet") { dismiss() } }
@@ -145,7 +146,7 @@ struct ShutdownSheet: View {
         let tomorrow = Days.add(v.today, 1)
         return HStack(spacing: 10) {
             TickRing(task: task, day: v.today)
-            Text(task.text).font(.nx(size: 14.5)).foregroundStyle(Kit.ink).lineLimit(1)
+            Text(task.text).font(.nx(size: 14.5)).foregroundStyle(Kit.ink).lineLimit(Device.isPhone ? 2 : 1)
             if let words = ShutdownCarry.dueWords(task.due, today: v.today) {
                 Text(words).font(.nx(.caption, .semibold)).foregroundStyle(task.due == v.today ? Theme.late : Theme.soon)
                     .fixedSize()
@@ -175,44 +176,12 @@ struct ShutdownSheet: View {
 struct DoneChips: View {
     let items: [String]
     var body: some View {
-        DoneWrap(spacing: 6) {
+        FlowRow(spacing: 6) {
             ForEach(Array(items.enumerated()), id: \.offset) { _, s in
                 Label(s, systemImage: "checkmark").font(.nx(.footnote)).foregroundStyle(Kit.ink).lineLimit(1)
                     .padding(.horizontal, 10).padding(.vertical, 5)
                     .background(Kit.page, in: Capsule())
             }
-        }
-    }
-}
-
-/// Lays its views out in rows, wrapping when a row is full.
-private struct DoneWrap: Layout {
-    var spacing: CGFloat
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width: CGFloat = proposal.width ?? 600
-        var x: CGFloat = 0
-        var y: CGFloat = 0
-        var row: CGFloat = 0
-        for v in subviews {
-            let s: CGSize = v.sizeThatFits(.unspecified)
-            if x > 0 && x + s.width > width { x = 0; y += row + spacing; row = 0 }
-            x += s.width + spacing
-            row = Swift.max(row, s.height)
-        }
-        return CGSize(width: width, height: y + row)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var x: CGFloat = bounds.minX
-        var y: CGFloat = bounds.minY
-        var row: CGFloat = 0
-        for v in subviews {
-            let s: CGSize = v.sizeThatFits(.unspecified)
-            if x > bounds.minX && x + s.width > bounds.maxX { x = bounds.minX; y += row + spacing; row = 0 }
-            v.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(s))
-            x += s.width + spacing
-            row = Swift.max(row, s.height)
         }
     }
 }

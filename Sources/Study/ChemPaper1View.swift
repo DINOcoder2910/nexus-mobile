@@ -12,7 +12,11 @@ enum ChemP1 {
 
     /// One call to the backend, off the main thread.
     static func call(_ cmd: String, _ args: [(String, JSONValue)], folder: URL) async -> Result<JSONValue, Error> {
-        await Task.detached(priority: .userInitiated) { Result { try SharedBackend.shared.call(cmd, args, folder: folder) } }.value
+        NavTrace.note("\(cmd) asked")
+        let asked = Date()
+        let r = await Task.detached(priority: .userInitiated) { Result { try SharedBackend.shared.call(cmd, args, folder: folder) } }.value
+        NavTrace.note(String(format: "%@ answered after %.1f s", cmd, Date().timeIntervalSince(asked)))
+        return r
     }
 
     /// A change: the backend writes the file, then sync is told.
@@ -209,7 +213,7 @@ struct ChemPaper1View: View {
                                 .font(.nx(.caption)).foregroundStyle(Kit.faint)
                         }
                         Spacer()
-                        Button("Sit it") { start([("kind", .string("paper")), ("paper", .string(path))], timed: true) }.buttonStyle(.bordered).font(.nx(.caption, .semibold))
+                        Button("Sit it") { start([("kind", .string("paper")), ("paper", .string(path))], timed: true) }.softButton().font(.nx(.caption, .semibold))
                             .accessibilityIdentifier("p1-paper")
                     }
                 }
@@ -266,6 +270,8 @@ struct P1RunView: View {
     @State private var picture: UIImage?
     @State private var ms: UIImage?
     @State private var msLooked = false
+    /// answered, and the backend is still looking for the paper's key
+    @State private var marking: Set<String> = []
     @State private var showMs = false
     @State private var booklet = false
     @State private var result: JSONValue?
@@ -384,6 +390,8 @@ struct P1RunView: View {
                     verdict("Not \(p): it's \(a.answer ?? "?").", ok: false).accessibilityIdentifier("p1-verdict")
                     WhyPick(workstreamId: workstreamId, paper: q.row.paper, q: q.row.q, why: nil).id(q.row.id)
                     msPart
+                } else if marking.contains(q.id) {
+                    LoadingNote(what: "Looking for the answer")
                 } else if a.answer == nil {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("No answer key could be read for this paper. Which does the markscheme say?").font(.nx(.callout))
@@ -398,7 +406,7 @@ struct P1RunView: View {
 
     /// a dot's colour: not answered, answered (timed), right, wrong
     private func dotColor(_ x: P1Question) -> Color {
-        guard let v = answers[x.id] else { return Kit.rests }
+        guard let v = answers[x.id] else { return Kit.hover }
         if !shown { return Kit.selected }
         var right = v.right == true
         var wrong = v.right == false
@@ -420,13 +428,13 @@ struct P1RunView: View {
             return (Kit.ink, Kit.page)
         }
         let isRight = shown && a?.pick != nil && a?.answer == l && a?.right == false
-        return isRight ? (Theme.accent, Color.white) : (Kit.rests, Kit.ink)
+        return isRight ? (Theme.accent, Color.white) : (Kit.hover, Kit.ink)
     }
 
     private func keyButtons(_ set: @escaping (String) -> Void) -> some View {
         HStack(spacing: 8) {
             ForEach(["A", "B", "C", "D"], id: \.self) { l in
-                Button(l) { set(l) }.buttonStyle(.bordered).accessibilityIdentifier("p1-key-\(l)")
+                Button(l) { set(l) }.softButton().accessibilityIdentifier("p1-key-\(l)")
             }
         }
     }
@@ -468,16 +476,16 @@ struct P1RunView: View {
 
     private var nav: some View {
         HStack(spacing: 10) {
-            Button { go(i - 1) } label: { Label("Previous", systemImage: "chevron.left") }.buttonStyle(.bordered).disabled(i == 0)
+            Button { go(i - 1) } label: { Label("Previous", systemImage: "chevron.left") }.softButton().disabled(i == 0)
             Button { if flags.contains(q.id) { flags.remove(q.id) } else { flags.insert(q.id) } } label: {
                 Label(flags.contains(q.id) ? "Unflag" : "Flag", systemImage: "flag")
             }.buttonStyle(.borderless).accessibilityIdentifier("p1-flag")
             Button { booklet.toggle() } label: { Label("Data booklet", systemImage: "book") }.buttonStyle(.borderless).accessibilityIdentifier("p1-booklet")
             Spacer()
             if i < set.questions.count - 1 {
-                Button { go(i + 1) } label: { Label("Next", systemImage: "chevron.right") }.buttonStyle(.borderedProminent).accessibilityIdentifier("p1-next")
+                Button { go(i + 1) } label: { Label("Next", systemImage: "chevron.right") }.mainButton().accessibilityIdentifier("p1-next")
             } else {
-                Button("Finish and see the score") { Task { await finish() } }.buttonStyle(.borderedProminent).accessibilityIdentifier("p1-end")
+                Button("Finish and see the score") { Task { await finish() } }.mainButton().accessibilityIdentifier("p1-end")
             }
         }
         .font(.nx(.callout, .semibold))
@@ -537,7 +545,10 @@ struct P1RunView: View {
         let x = q
         answers[x.id, default: P1Answer()].pick = l
         let spent = secs[x.id, default: 0] + Date().timeIntervalSince(since)
+        // the key is asked for only once the paper's own is known not to be there: one given sooner was undone as this answer came in
+        marking.insert(x.id)
         Task {
+            defer { marking.remove(x.id) }
             let r = await ChemP1.write(store, workstreamId, "chemP1Answer", [("paper", .string(x.row.paper)), ("q", .string(x.row.q)), ("pick", .string(l)),
                                                                             ("run", .string(set.run)), ("secs", .number(spent.rounded()))])
             switch r {
@@ -602,7 +613,7 @@ struct P1MarkBar: View {
                 Text("Marks you got").font(.nx(.callout)).foregroundStyle(Kit.muted)
                 ForEach(0...max(0, of), id: \.self) { g in
                     Button("\(g)") { mark(g) }
-                        .buttonStyle(.bordered).tint(got == g ? Theme.accent : Color.secondary)
+                        .softButton().tint(got == g ? Theme.accent : Color.secondary)
                         .accessibilityIdentifier("p1-mark-\(g)")
                 }
                 Text("of \(of)").font(.nx(.caption)).foregroundStyle(Kit.faint)
@@ -667,7 +678,7 @@ struct P1ResultsView: View {
                             msImage(x)
                             HStack(spacing: 8) {
                                 Text("The markscheme says").font(.nx(.caption)).foregroundStyle(Kit.muted)
-                                ForEach(["A", "B", "C", "D"], id: \.self) { l in Button(l) { setKey(x, l) }.buttonStyle(.bordered).accessibilityIdentifier("p1-key-\(l)") }
+                                ForEach(["A", "B", "C", "D"], id: \.self) { l in Button(l) { setKey(x, l) }.softButton().accessibilityIdentifier("p1-key-\(l)") }
                             }
                         }
                     }

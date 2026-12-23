@@ -270,8 +270,8 @@ final class BoardBar: UIView {
     func label(_ text: String) -> UILabel {
         let l = UILabel()
         l.text = text
-        l.font = .systemFont(ofSize: 13)
-        l.textColor = .secondaryLabel
+        l.font = .nx(13)
+        l.textColor = Kit.ui.muted
         return l
     }
 
@@ -423,19 +423,8 @@ final class BoardBar: UIView {
         } else if t == .text {
             rowStack.addArrangedSubview(label("Tap where you want to type."))
         } else if t == .lasso {
-            // Change the selection: a colour or a size restyles the lassoed ink (BoardController+PenExtras.swift)
-            for (i, hex) in tools.colors(.pen).enumerated() {
-                let dot = colorDot(hex, selected: false, action: { [weak b] in b?.restyleLassoed(color: hex) }, edit: { [weak b] in b?.editColor(.pen, i) })
-                dot.accessibilityLabel = "Change to this colour"
-                rowStack.addArrangedSubview(dot)
-            }
-            rowStack.addArrangedSubview(divider())
-            for i in BoardTools.widths(.pen).indices {
-                let dot = widthDot(3 + CGFloat(i) * 3, selected: false, name: "Change to " + BoardTools.widthNames[i]) { [weak b] in b?.restyleLassoed(step: i) }
-                rowStack.addArrangedSubview(dot)
-            }
-            rowStack.addArrangedSubview(divider())
             let n = b.lassoedCount, m = b.lassoedItemCount
+            // what can be done with the pick comes first (it was pushed off the row's end by colours that had nothing to change)
             if m > 0, !b.readOnly {
                 // blocks and the tutor's writing in the pick: the board holds it, so its Delete is here (PencilKit's menu is gone)
                 let delete = textButton("Delete", "trash") { [weak b] in b?.deleteLassoed() }
@@ -450,9 +439,20 @@ final class BoardBar: UIView {
                 }
                 attach.accessibilityIdentifier = "lasso-attach"
                 rowStack.addArrangedSubview(attach)
+                // Change the selection: a colour or a size restyles the lassoed ink (BoardController+PenExtras.swift)
+                for (i, hex) in tools.colors(.pen).enumerated() {
+                    let dot = colorDot(hex, selected: false, action: { [weak b] in b?.restyleLassoed(color: hex) }, edit: { [weak b] in b?.editColor(.pen, i) })
+                    dot.accessibilityLabel = "Change to this colour"
+                    rowStack.addArrangedSubview(dot)
+                }
+                rowStack.addArrangedSubview(divider())
+                for i in BoardTools.widths(.pen).indices {
+                    let dot = widthDot(3 + CGFloat(i) * 3, selected: false, name: "Change to " + BoardTools.widthNames[i]) { [weak b] in b?.restyleLassoed(step: i) }
+                    rowStack.addArrangedSubview(dot)
+                }
             }
             let picked = PenExtras.pickedText(strokes: n, items: m) ?? ""
-            var words = "Circle ink, typed words or the tutor's writing to move them; ink also changes colour or size, or attaches to the words beside it."
+            var words = "Circle ink, typed words or the tutor's writing to move it, recolour it or attach it to words."
             if m > 0 {
                 words = picked + ": drag the box to move them together, or Delete." + (n > 0 ? " A colour or size changes the ink." : "")
             } else if n > 0 {

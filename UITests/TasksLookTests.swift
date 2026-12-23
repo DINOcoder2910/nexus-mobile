@@ -52,6 +52,19 @@ class TasksLookTests: XCTestCase {
         sleep(2)
     }
 
+    /// cards or the list: a switch on the iPad, in the look menu on the iPhone (Dec 22 2026: one row of controls over the tasks)
+    func look(_ name: String) {
+        if phone {
+            el("tasks-look").tap()
+            let pick = app.buttons[name].firstMatch
+            XCTAssertTrue(pick.waitForExistence(timeout: 5), "no \(name) in the look menu")
+            pick.tap()
+        } else {
+            (name == "List" ? el("view-list") : app.buttons[name].firstMatch).tap()
+        }
+        sleep(1)
+    }
+
     func run(dark: Bool) {
         let mode = dark ? "dark" : "light"
         openTasks(dark: dark)
@@ -73,12 +86,10 @@ class TasksLookTests: XCTestCase {
         }
 
         // the list
-        el("view-list").tap()
-        sleep(1)
+        look("List")
         XCTAssertTrue(el("task-row").waitForExistence(timeout: 5), "no list rows")
         shot("look-tasks-list-\(mode)")
-        app.buttons["Cards"].firstMatch.tap()
-        sleep(1)
+        look("Cards")
 
         // the panel
         // the sample folder is shared by the tests on one simulator, so an earlier test's tasks (Recordings files two) can sit

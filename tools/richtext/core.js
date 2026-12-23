@@ -6,6 +6,7 @@
 import { readWords, writeWords, docForMd, copyBody, copyText, splitCopy } from 'nexus/board/richblock.js';
 import { readDoc } from 'nexus/board/richfile.js';
 import { docToMd } from 'nexus/board/richmd.js';
+import { mailHtml } from 'nexusdesk/mail/mailhtml.ts';
 
 const out = (v) => JSON.stringify(v);
 const opt = (s) => (s == null || s === '' ? null : s);
@@ -49,4 +50,8 @@ globalThis.NexusRichCore = {
   copy(file) { return out(splitCopy(file)); },
   // the copy's file for the words `body`: the words, then the checksum line -> { ok, file }
   copyText(body) { return out({ ok: true, file: copyText(String(body == null ? '' : body)) }); },
+  // the compose box's markdown as the mail's HTML part (the laptop's mail/mailhtml.ts): '' when the words are plain -> { ok, html }
+  mailHtml(md) {
+    try { return out({ ok: true, html: mailHtml(String(md == null ? '' : md)) }); } catch (e) { return out({ ok: false, error: String(e && e.message || e) }); }
+  },
 };

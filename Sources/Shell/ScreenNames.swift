@@ -38,6 +38,7 @@ extension Screen {
         case "habits": return .habits
         case "sticky", "stickies": return .stickyNotes
         case "printer": return .printer
+        case "reports": return .reports
         case "second": return .second
         case "subject": return aClass.map { .subject($0) }
         case "project": return aProject.map { .subject($0) }

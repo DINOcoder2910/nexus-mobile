@@ -54,9 +54,9 @@ struct AllPapersView: View {
                     }
                 }
             } else if let problem {
-                Text(problem).font(.nx(.callout)).foregroundStyle(.secondary)
+                ProblemNote(what: problem).bareRow()
             } else {
-                ProgressView()
+                LoadingNote(what: "Finding your papers")
             }
         }
         .listStyle(.insetGrouped)

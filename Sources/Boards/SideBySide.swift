@@ -197,7 +197,7 @@ final class PdfPaneController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .secondarySystemBackground
+        view.backgroundColor = Kit.ui.rests
         pdf.frame = view.bounds
         pdf.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         pdf.autoScales = true

@@ -140,7 +140,7 @@ struct SecondScreenView: View {
 
     private func tile(_ label: String, _ value: String, share: Double?) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text(label.uppercased()).font(.nx(.caption, .semibold)).tracking(0.6).foregroundStyle(Kit.muted)
+            Text(label).font(.nx(.subheadline, .medium)).foregroundStyle(Kit.muted)
             Text(value).font(.nx(size: 28, .bold, display: true)).monospacedDigit().foregroundStyle(Kit.ink)
             if let share {
                 GeometryReader { g in
@@ -198,7 +198,7 @@ struct SecondScreenView: View {
         let color = store.task(run.task).map { store.color($0) } ?? Theme.accent
         let ring = TimerRing(entry: run, color: color).frame(width: wide ? 200 : 140, height: wide ? 200 : 140)
         let words = VStack(alignment: .leading, spacing: 10) {
-            Text(run.goal != nil ? "FOCUS" : "ON THE CLOCK").font(.nx(.caption, .semibold)).tracking(0.6).foregroundStyle(Kit.muted)
+            Text(run.goal != nil ? "Focus" : "On the clock").font(.nx(.subheadline, .medium)).foregroundStyle(Kit.muted)
             TimerClock(entry: run).font(.nx(size: wide ? 84 : 56, .bold, display: true)).foregroundStyle(Kit.ink)
                 .accessibilityIdentifier("s2-clock")
             Button { if store.task(run.task) != nil { store.openTaskId = run.task } } label: {

@@ -134,7 +134,7 @@ private struct PartView: View {
                 Button { openURL(u) } label: {
                     Label(ClaudeParts.str(p.arg("label")).isEmpty ? "Open" : ClaudeParts.str(p.arg("label")), systemImage: "arrow.up.forward.square")
                 }
-                .buttonStyle(.bordered)
+                .softButton()
                 .accessibilityIdentifier("claude-parts-open")
             }
         default:
@@ -243,7 +243,7 @@ private struct FlowChoices: View {
     @ViewBuilder private var buttons: some View {
         ForEach(options, id: \.self) { o in
             Button(o) { onChoose?(o) }
-                .buttonStyle(.bordered)
+                .softButton()
                 .disabled(onChoose == nil)
                 .accessibilityIdentifier("claude-parts-choice")
         }

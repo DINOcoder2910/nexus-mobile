@@ -28,6 +28,30 @@ struct StudyBlockLengthMenu: View {
     }
 }
 
+/// The block drawn on an hour's dial: the minutes it will take, filled from the top, with play in the middle.
+private struct BlockDial: View {
+    let minutes: Int
+    let running: Bool
+
+    var body: some View {
+        let part: CGFloat = min(1, CGFloat(minutes) / 60)
+        ZStack {
+            Circle().fill(Kit.page)
+            ForEach(0..<12, id: \.self) { i in
+                Capsule().fill(Kit.faint.opacity(0.7)).frame(width: 1.5, height: i % 3 == 0 ? 5 : 3)
+                    .offset(y: -20)
+                    .rotationEffect(.degrees(Double(i) * 30))
+            }
+            Circle().trim(from: 0, to: part).stroke(Theme.accent, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                .rotationEffect(.degrees(-90)).padding(2)
+            Image(systemName: running ? "arrow.uturn.backward" : "play.fill").font(.system(size: 15, weight: .semibold)).foregroundStyle(Theme.accent)
+                .offset(x: running ? 0 : 1)
+        }
+        .frame(width: 54, height: 54)
+        .accessibilityHidden(true)
+    }
+}
+
 /// The launcher's first row: Start studying (or Back to your block while its timer runs)
 struct StartStudyingRow: View {
     /// nil: Nexus picks the subject (the soonest paper not sat, else the most due)
@@ -37,16 +61,19 @@ struct StartStudyingRow: View {
     var body: some View {
         let mine = StudyBlockView.running(workstreamId) != nil
         NavigationLink { StudyBlockView(workstreamId: workstreamId, start: !mine) } label: {
-            Label {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(mine ? "Back to your block" : "Start studying").font(.nx(.body, .semibold))
+            HStack(spacing: 14) {
+                BlockDial(minutes: minutes, running: mine)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(mine ? "Back to your block" : "Start studying").font(.nx(.title3, .bold)).foregroundStyle(Kit.ink)
                     Text(mine ? "its steps and the time left" : workstreamId == nil
                          ? "\(minutes) minutes: Nexus picks the subject (the soonest paper, else the most due)"
                          : "\(minutes) minutes on a timer: what's due, your weakest unit, the cards you hold least well")
-                        .font(.nx(.caption)).foregroundStyle(.secondary)
+                        .font(.nx(.footnote)).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true)
                 }
-            } icon: { Image(systemName: "play.circle.fill").foregroundStyle(Theme.accent) }
+            }
+            .padding(.vertical, 6)
         }
+        .listRowBackground(Kit.accentWash)
         .accessibilityIdentifier(mine ? "start-studying-back" : "start-studying")
     }
 }
@@ -108,10 +135,10 @@ struct StudyBlockView: View {
                             Button("Stop", systemImage: "stop.fill") { TimeTracker.shared.stop(store: store) }
                                 .accessibilityIdentifier("block-stop")
                         }
-                        .buttonStyle(.bordered)
+                        .softButton()
                     } else {
                         Button("Start the timer", systemImage: "play.fill") { startTimer(b) }
-                            .buttonStyle(.borderedProminent)
+                            .mainButton()
                             .accessibilityIdentifier("block-start")
                     }
                     Text(lede(b, running: run != nil)).font(.nx(.callout)).foregroundStyle(.secondary)
@@ -127,9 +154,9 @@ struct StudyBlockView: View {
                     }
                 }
             } else if let problem {
-                Section { Text(problem).foregroundStyle(.secondary).accessibilityIdentifier("block-problem") }
+                Section { ProblemNote(what: problem, id: "block-problem").bareRow() }
             } else {
-                Section { ProgressView() }
+                Section { LoadingNote(what: "Putting the steps together") }
             }
         }
         .listStyle(.insetGrouped)

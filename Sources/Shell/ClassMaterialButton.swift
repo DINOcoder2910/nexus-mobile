@@ -118,7 +118,7 @@ struct ClassMaterialLine: View {
                 }
             }
             .padding(12)
-            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+            .background(Kit.rests, in: RoundedRectangle(cornerRadius: 12))
         }
     }
 }

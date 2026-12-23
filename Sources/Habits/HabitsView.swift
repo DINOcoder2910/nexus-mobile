@@ -108,8 +108,17 @@ struct HabitsView: View {
         Section {
             ForEach(Self.starters.filter { s in !habits.contains { $0.name.lowercased() == Self.nameOf(s.habit).lowercased() } }) { s in
                 Button { Task { await save(s.habit) } } label: {
-                    Label(s.id, systemImage: "plus.circle").font(.nx(.body))
+                    HStack(spacing: 12) {
+                        Image(systemName: Self.symbol(name: s.id, kind: "")).font(.system(size: 15, weight: .medium)).foregroundStyle(Theme.accent)
+                            .frame(width: 34, height: 34).background(Kit.accentWash, in: Circle())
+                        Text(s.id).font(.nx(.body)).foregroundStyle(Kit.ink)
+                        Spacer(minLength: 8)
+                        Image(systemName: "plus").font(.system(size: 14, weight: .semibold)).foregroundStyle(Theme.accent)
+                    }
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel(s.id)
                 .accessibilityIdentifier("habit-starter")
             }
         } header: { SectionTitle(title: habits.isEmpty ? "Start with one" : "More to try") }
@@ -149,15 +158,37 @@ struct HabitsView: View {
     private func ring(_ h: Habit) -> some View {
         let part = fill(h)
         return ZStack {
-            Circle().stroke(Kit.muted.opacity(0.25), lineWidth: 4)
-            Circle().trim(from: 0, to: part).stroke(h.avoid ? Color.orange : Theme.accent, style: StrokeStyle(lineWidth: 4, lineCap: .round))
+            Circle().stroke(Kit.muted.opacity(0.22), lineWidth: 3.5)
+            Circle().trim(from: 0, to: part).stroke(h.avoid ? Color.orange : Theme.accent, style: StrokeStyle(lineWidth: 3.5, lineCap: .round))
                 .rotationEffect(.degrees(-90))
-            if h.met && h.kind == "check" { Image(systemName: "checkmark").font(.nx(.caption, .bold)).foregroundStyle(Theme.accent) }
-            else if h.kind == "count" && h.value > 0 { Text("\(Int(h.value))").font(.nx(.caption, .semibold)) }
             if h.skipped { Image(systemName: "moon.zzz").font(.nx(.caption)).foregroundStyle(.indigo) }
+            else if h.met && h.kind == "check" { Image(systemName: "checkmark").font(.nx(.subheadline, .bold)).foregroundStyle(Theme.accent) }
+            else if h.kind == "count" && h.value > 0 { Text("\(Int(h.value))").font(.nx(.subheadline, .semibold)) }
+            else {
+                Image(systemName: Self.symbol(name: h.name, kind: h.kind)).font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(h.met ? Theme.accent : Kit.muted)
+            }
         }
-        .frame(width: 34, height: 34)
+        .frame(width: 38, height: 38)
         .contentShape(Rectangle())
+        .animation(Kit.spring, value: part)
+        .sensoryFeedback(.success, trigger: h.met) { was, now in !was && now }
+    }
+
+    /// a habit's sign, from its words (then from what it counts)
+    static func symbol(name: String, kind: String) -> String {
+        let n = name.lowercased()
+        let signs: [(String, String)] = [("sleep", "bed.double"), ("water", "drop"), ("drink", "drop"), ("stretch", "figure.flexibility"), ("move", "figure.walk"),
+                                         ("walk", "figure.walk"), ("run", "figure.run"), ("gym", "dumbbell"), ("fruit", "carrot"), ("veg", "carrot"),
+                                         ("outside", "sun.max"), ("screen", "moon"), ("phone", "iphone"), ("study", "book"), ("read", "book"), ("write", "pencil")]
+        for (word, sign) in signs where n.contains(word) { return sign }
+        switch kind {
+        case "sleep": return "bed.double"
+        case "study": return "book"
+        case "minutes": return "timer"
+        case "count": return "number"
+        default: return "checkmark"
+        }
     }
 
     private func fill(_ h: Habit) -> CGFloat {

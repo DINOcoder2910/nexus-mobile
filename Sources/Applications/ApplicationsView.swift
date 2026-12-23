@@ -86,7 +86,7 @@ struct TrackerView: View {
             }
             .padding(size == .regular ? 20 : 14)
         }
-        .background(Color(uiColor: .systemGroupedBackground))
+        .background(Kit.page)
         .refreshable { store.reload() }
     }
 }
@@ -117,7 +117,7 @@ struct CapLine: View {
                                 if s.applied != nil { Image(systemName: "paperplane.fill").font(.nx(.caption2)).foregroundStyle(Theme.planned) }
                             }
                             .padding(.horizontal, 10).padding(.vertical, 6)
-                            .background(Color(uiColor: .secondarySystemGroupedBackground), in: Capsule())
+                            .background(Kit.rests, in: Capsule())
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("apps-school-\(s.id)")
@@ -176,7 +176,7 @@ struct RunwayStrip: View {
             }
             .frame(width: 150, alignment: .leading)
             .padding(10)
-            .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+            .background(Kit.rests, in: RoundedRectangle(cornerRadius: 12))
             .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(g.soft ? Color.secondary.opacity(0.35) : .clear, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
         }
         .buttonStyle(.plain)
@@ -260,7 +260,7 @@ struct EssayBoard: View {
                     if !row.fam.tip.isEmpty { Text(row.fam.tip).font(.nx(.caption)).foregroundStyle(.secondary) }
                 }
                 .padding(12)
-                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+                .background(Kit.rests, in: RoundedRectangle(cornerRadius: 12))
             }
         }
         .sheet(item: $picking) { sys in SystemPicksSheet(system: sys, model: model) }
@@ -428,12 +428,12 @@ struct WriteOrder: View {
                     Button {
                         AppsData.shared.edit(store) { e, m in try e.acceptSchedule(m, schedule: sg.schedule, hoursPerDay: sg.hoursPerDay, snapshot: store.snapshot) }
                     } label: { Label("Accept: plan these days", systemImage: "calendar.badge.plus").frame(maxWidth: .infinity) }
-                    .buttonStyle(.borderedProminent)
+                    .mainButton()
                     .tint(Theme.accent)
                     .disabled(sg.schedule.byItem.isEmpty || store.snapshot.readOnlyReason != nil)
                 }
                 .padding(12)
-                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+                .background(Kit.rests, in: RoundedRectangle(cornerRadius: 12))
 
                 let list = showAll ? model.ordered : Array(model.ordered.prefix(8))
                 VStack(alignment: .leading, spacing: 0) {
@@ -458,7 +458,7 @@ struct WriteOrder: View {
                     }
                 }
                 .padding(.horizontal, 12)
-                .background(Color(uiColor: .secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 12))
+                .background(Kit.rests, in: RoundedRectangle(cornerRadius: 12))
                 if model.ordered.count > 8 {
                     Button(showAll ? "Show fewer" : "Show all \(model.ordered.count)") { showAll.toggle() }.font(.nx(.subheadline))
                 }

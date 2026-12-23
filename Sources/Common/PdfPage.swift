@@ -103,11 +103,11 @@ struct PdfPage: View {
                         .accessibilityIdentifier("pdf-edit")
                     if let board {
                         Button { open(board: board) } label: { Label("Your board", systemImage: "scribble.variable") }
-                            .labelStyle(.titleAndIcon).buttonStyle(.borderedProminent).tint(Theme.accent)
+                            .labelStyle(.titleAndIcon).mainButton().tint(Theme.accent)
                             .accessibilityIdentifier("pdf-board")
                     } else {
                         Button { writeOnIt() } label: { Label("Write on it", systemImage: "pencil.and.scribble") }
-                            .labelStyle(.titleAndIcon).buttonStyle(.borderedProminent).tint(Theme.accent)
+                            .labelStyle(.titleAndIcon).mainButton().tint(Theme.accent)
                             .disabled(store.snapshot.readOnlyReason != nil)
                             .accessibilityIdentifier("write-on-it")
                     }
@@ -279,7 +279,7 @@ struct PdfKitView: UIViewRepresentable {
         v.autoScales = true
         v.displayMode = .singlePageContinuous
         v.displayDirection = .vertical
-        v.backgroundColor = .secondarySystemBackground
+        v.backgroundColor = Kit.ui.rests
         v.document = PDFDocument(url: url)
         if page != nil || find != nil { let (p, f) = (page, find); DispatchQueue.main.async { PdfKitView.show(v, page: p, find: f) } }
         return v

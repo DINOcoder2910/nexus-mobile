@@ -135,44 +135,56 @@ struct MathsPrepPaperView: View {
 
     // MARK: the toolbar: the clock while it is sat, the marks once finished
 
+    /// in the order every tool has: the paper's clock and its ways round, then the one main action
     @ToolbarContentBuilder
     private var toolbar: some ToolbarContent {
-        ToolbarItemGroup(placement: .primaryAction) {
+        ToolBarItems {
             if let p, p.started {
-                if !p.ended {
-                    TimelineView(.periodic(from: .now, by: 1)) { ctx in
-                        let left = p.left(at: ctx.date)
-                        let tint: Color = left < 0 ? Theme.late : left < 300 ? Theme.soon : Kit.ink
-                        HStack(spacing: 6) {
-                            Image(systemName: "clock").foregroundStyle(p.running == nil ? Kit.muted : tint)
-                            Text((left < 0 ? "+" : "") + MathsPrepLibrary.clock(abs(left))).font(.nx(size: 17, .semibold, display: true)).monospacedDigit()
-                                .foregroundStyle(p.running == nil ? Kit.muted : tint)
-                            Text(left < 0 ? "over" : p.running != nil ? "left" : "paused").font(.nx(.caption)).foregroundStyle(.secondary)
-                        }
-                        .padding(.horizontal, 10).padding(.vertical, 4)
-                        .background(left < 0 ? Kit.lateWash : left < 300 ? Kit.warnWash : Kit.hover, in: Capsule())
-                        .accessibilityElement(children: .combine)
-                        .accessibilityIdentifier("mp-clock")
-                        .accessibilityValue(p.running != nil ? "running" : "paused")
-                    }
+                if p.ended {
+                    Text("\(p.markedCount) of \(p.questions.count) marked · took \(MathsPrepLibrary.clock(p.used))")
+                        .font(.nx(.callout)).foregroundStyle(.secondary)
+                        .accessibilityIdentifier("mp-marked")
+                } else {
+                    clockFace(p)
                     Button { clock(p.running != nil ? "pause" : "start") } label: {
                         Label(p.running != nil ? "Pause" : "Go on", systemImage: p.running != nil ? "pause.fill" : "play.fill")
                     }
                     .accessibilityIdentifier("mp-pause")
-                    Button { sure = true } label: { Text("Finish").font(.nx(.body, .semibold)) }
-                        .accessibilityIdentifier("mp-finish")
-                } else {
-                    Text("\(p.markedCount) of \(p.questions.count) marked · took \(MathsPrepLibrary.clock(p.used))")
-                        .font(.nx(.callout)).foregroundStyle(.secondary)
-                        .accessibilityIdentifier("mp-marked")
-                    Button { sendPdf() } label: { Label(making ?? "PDF to send", systemImage: "doc.richtext") }
-                        .disabled(making != nil).accessibilityIdentifier("mp-send-pdf")
                 }
                 Button { go(-1) } label: { Label("The previous question", systemImage: "chevron.up") }
                     .disabled(i <= 0).keyboardShortcut("k", modifiers: []).accessibilityIdentifier("mp-prev")
                 Button { go(1) } label: { Label("The next question", systemImage: "chevron.down") }
                     .disabled(i >= p.questions.count - 1).keyboardShortcut("j", modifiers: []).accessibilityIdentifier("mp-next")
             }
+        } claude: { } main: {
+            if let p, p.started {
+                if p.ended {
+                    Button { sendPdf() } label: { Label(making ?? "PDF to send", systemImage: "doc.richtext") }
+                        .disabled(making != nil).accessibilityIdentifier("mp-send-pdf")
+                } else {
+                    Button("Finish") { sure = true }
+                        .buttonStyle(KitButtonStyle(kind: .primary, small: true))
+                        .accessibilityIdentifier("mp-finish")
+                }
+            }
+        } more: { }
+    }
+
+    private func clockFace(_ p: MathsPrepPaper) -> some View {
+        TimelineView(.periodic(from: .now, by: 1)) { ctx in
+            let left = p.left(at: ctx.date)
+            let tint: Color = left < 0 ? Theme.late : left < 300 ? Theme.soon : Kit.ink
+            HStack(spacing: 6) {
+                Image(systemName: "clock").foregroundStyle(p.running == nil ? Kit.muted : tint)
+                Text((left < 0 ? "+" : "") + MathsPrepLibrary.clock(abs(left))).font(.nx(size: 17, .semibold, display: true)).monospacedDigit()
+                    .foregroundStyle(p.running == nil ? Kit.muted : tint)
+                Text(left < 0 ? "over" : p.running != nil ? "left" : "paused").font(.nx(.caption)).foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 10).padding(.vertical, 4)
+            .background(left < 0 ? Kit.lateWash : left < 300 ? Kit.warnWash : Kit.hover, in: Capsule())
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("mp-clock")
+            .accessibilityValue(p.running != nil ? "running" : "paused")
         }
     }
 
@@ -213,7 +225,7 @@ struct MathsPrepPaperView: View {
                 Button { clock("start") } label: {
                     Label("Start the clock", systemImage: "clock").font(.nx(.body, .semibold)).frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.borderedProminent).tint(Theme.accent)
+                .mainButton().tint(Theme.accent)
                 .disabled(!lib.canWrite(store))
                 .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
                 .accessibilityIdentifier("mp-start")
@@ -299,7 +311,7 @@ struct MathsPrepPaperView: View {
                     let list = p.questions.filter { $0.section == s }
                     if !list.isEmpty {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(p.sectionName(s).uppercased()).font(.nx(size: 11, .semibold)).kerning(0.6).foregroundStyle(Kit.faint).padding(.horizontal, 6).padding(.bottom, 4)
+                            Text(p.sectionName(s)).font(.nx(size: 12, .semibold)).foregroundStyle(Kit.faint).padding(.horizontal, 6).padding(.bottom, 4)
                             ForEach(list) { x in railRow(p, x) }
                         }
                     }
@@ -392,21 +404,21 @@ struct MathsPrepPaperView: View {
                 } else {
                     FlowRow(spacing: 8) {
                         Button { write(q, solve: false) } label: { Label("Write on it", systemImage: "pencil.and.scribble") }
-                            .buttonStyle(.borderedProminent).tint(Theme.accent)
+                            .mainButton().tint(Theme.accent)
                             .accessibilityIdentifier("mp-write")
                         if q.place != nil {
                             Button { write(q, solve: true) } label: { Label("Solve full screen", systemImage: "arrow.up.left.and.arrow.down.right") }
-                                .buttonStyle(.bordered)
+                                .softButton()
                                 .keyboardShortcut("f", modifiers: [])
                                 .accessibilityIdentifier("mp-solve")
                         }
                         Button { book.toggle() } label: { Label(book ? "Hide the \(bookName.lowercased())" : bookName, systemImage: "book.pages") }
-                            .buttonStyle(.bordered)
+                            .softButton()
                             .keyboardShortcut("d", modifiers: [])
                             .accessibilityIdentifier("mp-booklet")
                         if i < p.questions.count - 1 {
                             Button { go(1) } label: { Label("Next question", systemImage: "chevron.down") }
-                                .buttonStyle(.bordered)
+                                .softButton()
                                 .accessibilityIdentifier("mp-next2")
                         }
                     }

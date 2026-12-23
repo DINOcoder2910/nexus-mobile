@@ -37,7 +37,7 @@ struct ClaudeChatView: View {
             Divider()
             inputBar(c)
         }
-        .background(Color(uiColor: .systemBackground))
+        .background(Kit.page)
         .navigationTitle(conversation == "apps" ? "Applications · Claude" : "Claude")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { if !inColumn { toolbar(c) } }
@@ -236,7 +236,7 @@ struct ClaudeChatView: View {
             }
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+            .background(Kit.rests, in: RoundedRectangle(cornerRadius: 12))
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("command" + cmd.id.replacingOccurrences(of: "/", with: "-"))
@@ -302,7 +302,7 @@ struct ClaudeChatView: View {
                     .lineLimit(1...6)
                     .focused($focused)
                     .padding(.horizontal, 12).padding(.vertical, 8)
-                    .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 18))
+                    .background(Kit.rests, in: RoundedRectangle(cornerRadius: 18))
                     .submitLabel(.send)
                     .onSubmit { send(c) }
                     .accessibilityIdentifier("claude-input")
@@ -409,7 +409,7 @@ struct ChangeCard: View {
             Divider()
             footer.padding(.horizontal, 12).padding(.vertical, 8)
         }
-        .background(Color(uiColor: .secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+        .background(Kit.rests, in: RoundedRectangle(cornerRadius: 12))
         .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(item.state == .pending ? Theme.claude.opacity(0.45) : Color.secondary.opacity(0.2)))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("change-card")
@@ -441,10 +441,10 @@ struct ChangeCard: View {
         case .pending:
             HStack(spacing: 10) {
                 Button { conversation.accept(item.id) } label: { Label("Accept", systemImage: "checkmark") }
-                    .buttonStyle(.borderedProminent).tint(Theme.accent)
+                    .mainButton().tint(Theme.accent)
                     .accessibilityIdentifier("change-accept")
                 Button { conversation.reject(item.id) } label: { Label("Reject", systemImage: "xmark") }
-                    .buttonStyle(.bordered)
+                    .softButton()
                     .accessibilityIdentifier("change-reject")
                 Spacer(minLength: 0)
             }

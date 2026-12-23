@@ -101,7 +101,7 @@ struct MathsPrepHome: View {
             Button { making = true } label: {
                 Label("Make a test", systemImage: "doc.text").font(.nx(.body, .semibold)).frame(maxWidth: .infinity)
             }
-            .buttonStyle(.borderedProminent).tint(Theme.accent)
+            .mainButton().tint(Theme.accent)
             .disabled(!lib.canWrite(store))
             .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
             .accessibilityIdentifier("mp-make")

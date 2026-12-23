@@ -194,7 +194,7 @@ struct ViewMapPicture: View {
         }
         .buttonStyle(.borderless)
         .padding(10)
-        .background(RoundedRectangle(cornerRadius: 12).fill(Color(.secondarySystemBackground)))
+        .background(RoundedRectangle(cornerRadius: 12).fill(Kit.rests))
         .accessibilityElement(children: .contain)
     }
 
@@ -212,7 +212,7 @@ struct ViewMapPicture: View {
         let p: Int = s.presses ?? n.depth
         if p >= 3 { return Color.orange.opacity(0.2) }
         if p <= 1 { return Color.accentColor.opacity(0.16) }
-        return Color(.systemBackground)
+        return Kit.page
     }
 
     private func curve(_ a: PicNode, _ b: PicNode) -> Path {

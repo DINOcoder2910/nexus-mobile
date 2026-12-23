@@ -507,6 +507,8 @@ extension BoardController {
             let b = UIButton(configuration: c, primaryAction: UIAction { [weak self] _ in self?.toggleLinkMode() })
             b.accessibilityLabel = links.mode ? "Link mode on" : "Link mode"
             b.isSelected = links.mode
+            // colour only while link mode is on, as every button of the bar
+            b.tintColor = links.mode ? .tintColor : .label
             out.append(b)
         }
         var m = UIButton.Configuration.plain()
@@ -515,6 +517,7 @@ extension BoardController {
         mb.menu = linksMenu()
         mb.showsMenuAsPrimaryAction = true
         mb.accessibilityLabel = "Links"
+        mb.tintColor = .label
         mb.accessibilityIdentifier = "board.links.menu"
         out.append(mb)
         return out

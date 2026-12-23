@@ -389,9 +389,9 @@ struct RecordingBar: View {
                         Button { notesShown = true } label: {
                             Label(svc.notes.isEmpty ? "Notes" : "Notes \(svc.notes.count)", systemImage: "square.and.pencil")
                         }
-                        .buttonStyle(.bordered)
+                        .softButton()
                         .accessibilityIdentifier("board-rec-notes")
-                        Button("Stop") { rec.stop() }.buttonStyle(.borderedProminent).tint(.red).accessibilityIdentifier("board-rec-stop")
+                        Button("Stop") { rec.stop() }.mainButton().tint(.red).accessibilityIdentifier("board-rec-stop")
                     }
                 }
                 if let p = rec.problem { Text(p).font(.nx(.footnote)).foregroundStyle(.red).frame(maxWidth: 260) }

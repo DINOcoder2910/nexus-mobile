@@ -40,13 +40,13 @@ struct OralLivePage: View {
                     .accessibilityIdentifier("oral-live-in")
                 HStack(spacing: 12) {
                     Button { speak() } label: { Label(listening ? "Stop and check" : "Speak", systemImage: listening ? "stop.circle.fill" : "mic.fill") }
-                        .buttonStyle(.borderedProminent)
+                        .mainButton()
                         .tint(listening ? Theme.late : Theme.accent)
                         .disabled(busy)
                         .accessibilityIdentifier("oral-live-speak")
                     Spacer()
                     Button("Check") { check(draft, spoken: false) }
-                        .buttonStyle(.bordered)
+                        .softButton()
                         .disabled(busy || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         .accessibilityIdentifier("oral-live-check")
                 }

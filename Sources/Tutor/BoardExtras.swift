@@ -4,7 +4,6 @@ extension BoardController {
     /// The tutor, recording and read aloud buttons in the board's top row (BoardBar asks through extraBarButtons()).
     func boardExtraButtons() -> [UIButton] {
         var out: [UIButton] = []
-        if !readOnly { out.append(tutorButton()) }
         out.append(recordButton())
         out.append(readAloudButton())
         return out
