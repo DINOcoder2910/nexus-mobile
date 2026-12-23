@@ -12,7 +12,11 @@ enum ChemP1 {
 
     /// One call to the backend, off the main thread.
     static func call(_ cmd: String, _ args: [(String, JSONValue)], folder: URL) async -> Result<JSONValue, Error> {
-        await Task.detached(priority: .userInitiated) { Result { try SharedBackend.shared.call(cmd, args, folder: folder) } }.value
+        NavTrace.note("\(cmd) asked")
+        let asked = Date()
+        let r = await Task.detached(priority: .userInitiated) { Result { try SharedBackend.shared.call(cmd, args, folder: folder) } }.value
+        NavTrace.note(String(format: "%@ answered after %.1f s", cmd, Date().timeIntervalSince(asked)))
+        return r
     }
 
     /// A change: the backend writes the file, then sync is told.
@@ -266,6 +270,8 @@ struct P1RunView: View {
     @State private var picture: UIImage?
     @State private var ms: UIImage?
     @State private var msLooked = false
+    /// answered, and the backend is still looking for the paper's key
+    @State private var marking: Set<String> = []
     @State private var showMs = false
     @State private var booklet = false
     @State private var result: JSONValue?
@@ -384,6 +390,8 @@ struct P1RunView: View {
                     verdict("Not \(p): it's \(a.answer ?? "?").", ok: false).accessibilityIdentifier("p1-verdict")
                     WhyPick(workstreamId: workstreamId, paper: q.row.paper, q: q.row.q, why: nil).id(q.row.id)
                     msPart
+                } else if marking.contains(q.id) {
+                    LoadingNote(what: "Looking for the answer")
                 } else if a.answer == nil {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("No answer key could be read for this paper. Which does the markscheme say?").font(.nx(.callout))
@@ -537,7 +545,10 @@ struct P1RunView: View {
         let x = q
         answers[x.id, default: P1Answer()].pick = l
         let spent = secs[x.id, default: 0] + Date().timeIntervalSince(since)
+        // the key is asked for only once the paper's own is known not to be there: one given sooner was undone as this answer came in
+        marking.insert(x.id)
         Task {
+            defer { marking.remove(x.id) }
             let r = await ChemP1.write(store, workstreamId, "chemP1Answer", [("paper", .string(x.row.paper)), ("q", .string(x.row.q)), ("pick", .string(l)),
                                                                             ("run", .string(set.run)), ("secs", .number(spent.rounded()))])
             switch r {

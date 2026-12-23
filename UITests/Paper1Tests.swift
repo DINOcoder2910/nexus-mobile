@@ -24,6 +24,12 @@ final class Paper1Tests: XCTestCase {
 
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
 
+    /// What the app noted of its calls to the backend (NavTrace), printed when an answer isn't marked
+    func trace(_ at: String) {
+        let t = el("nav-trace")
+        print("UISTEP trace \(at): " + (t.exists ? t.label : "(none)"))
+    }
+
     /// Study's units, below the subject's tools (StudyShelf.swift)
     func reachUnits(timeout: TimeInterval = 10) -> Bool { reachRow("study-theme-R1", timeout: timeout) }
 
@@ -33,12 +39,17 @@ final class Paper1Tests: XCTestCase {
         let row = el(id)
         let shelf = el("shelf-learn")
         let start = Date()
-        while !row.exists && !shelf.exists && Date().timeIntervalSince(start) < timeout { sleep(1) }
+        // the Learn group can sit below the screen's edge (Start studying is a tall row): the page's first row says it is there too
+        let top = el("start-studying")
+        while !row.exists && !shelf.exists && Date().timeIntervalSince(start) < timeout {
+            if top.exists && Date().timeIntervalSince(start) > 6 { break }
+            sleep(1)
+        }
         var index: Int?
         var n = 0
         while !(row.exists && row.isHittable) && n < 14 {
             if index == nil {
-                let probe = shelf.exists ? shelf : row
+                let probe = shelf.exists ? shelf : row.exists ? row : top
                 if probe.exists {
                     let p = CGPoint(x: probe.frame.midX, y: probe.frame.midY)
                     index = app.collectionViews.allElementsBoundByIndex.lastIndex { $0.frame.contains(p) }
@@ -80,7 +91,7 @@ final class Paper1Tests: XCTestCase {
     }
 
     func launch() {
-        app.launchArguments = ["-NexusTestPaper1"]
+        app.launchArguments = ["-NexusTestPaper1", "-NexusTestNavTrace"]
         app.launch()
         // a cold simulator can drop the first tap (docs/ci-lessons.md, Nov 22)
         let sample = app.buttons["Try with sample data"]
@@ -117,18 +128,16 @@ final class Paper1Tests: XCTestCase {
             let opt = el("p1-opt-B")
             XCTAssertTrue(opt.waitForExistence(timeout: 8), "no answer buttons on question \(i + 1)")
             opt.tap()
-            if el("p1-key-B").waitForExistence(timeout: 3) {
-                // the key buttons show while the markscheme is still being read, then go when it gives the key (train 14 run 2
-                // tapped one that had just gone): tap only if it's still asking after a moment and nothing was marked yet
-                sleep(2)
-                let key = el("p1-key-B")
-                if !el("p1-verdict").exists && key.exists && key.isHittable {
-                    if !shotNoKey { shot("pad-paper1-nokey"); shotNoKey = true }
-                    key.tap()
-                }
+            // marked by the paper's own key, or asked for the answer once it is known that there is none to read
+            let verdict = el("p1-verdict"), key = el("p1-key-B")
+            let marked = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN {'p1-verdict', 'p1-key-B'}")).firstMatch
+            if !marked.waitForExistence(timeout: 20) { trace("question \(i + 1), no key and no mark") }
+            if !verdict.exists && key.exists {
+                if !shotNoKey { sleep(1); shot("pad-paper1-nokey"); shotNoKey = true }
+                key.tap()
             }
-            let verdict = el("p1-verdict")
-            XCTAssertTrue(verdict.waitForExistence(timeout: 8), "question \(i + 1) wasn't marked")
+            if !verdict.waitForExistence(timeout: 10) { trace("question \(i + 1), not marked") }
+            XCTAssertTrue(verdict.exists, "question \(i + 1) wasn't marked")
             if !shotWrong && verdict.label.hasPrefix("Not") {
                 XCTAssertTrue(el("why-careless").waitForExistence(timeout: 5), "a wrong answer doesn't ask why it lost the mark")
                 shot("pad-paper1-wrong")
