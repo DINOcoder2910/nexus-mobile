@@ -666,10 +666,12 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         }
         noteInk()
         // (each look at `drawing.strokes` makes a list of every stroke on the board: once here, not five times a stroke)
-        let strokes = canvas.drawing.strokes
-        if strokes.count == strokeCount + 1 {
+        var strokes = canvas.drawing.strokes
+        let landed = strokes.count == strokeCount + 1
+        if landed {
             strokeLanded()
-            if !tutorIsBusy, let k = canvas.drawing.strokes.last {
+            strokes = canvas.drawing.strokes // (a snapped or scratched-out stroke is another one by now)
+            if !tutorIsBusy, let k = strokes.last {
                 let box = k.renderBounds.offsetBy(dx: -offset.x, dy: -offset.y)
                 lastStroke = (box, Date(), false)
                 if run != nil { runWritten(at: CGPoint(x: box.midX, y: box.midY)) }
@@ -677,11 +679,13 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
             if TestHooks.isPenProbeRun { penProbe() }
             noteDrawnWith()
         }
-        strokeCount = canvas.drawing.strokes.count
+        strokeCount = strokes.count
         lassoDrawingChanged()
         recordingDrawingChanged()
         if selected != nil { selected = nil }
-        if zoomingNow { growAfterZoom = true } else {
+        // the eraser under way says so for every stroke it takes, and the board only gets emptier: its size is looked at again at the next stroke
+        let erasing = !landed && penDown && BoardTools.shared.tool == .eraser
+        if zoomingNow { growAfterZoom = true } else if !erasing {
             let b = contentBounds()
             if !growIfNeeded(b) { updateContentSize(b) }
         }
