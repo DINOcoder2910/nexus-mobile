@@ -23,6 +23,8 @@ struct BankQuestionView: View {
     @State private var loaded = false
     @State private var clip: UIImage?
     @State private var clipKey = ""
+    /// counts the boards closed over this page: each may have new ink, so the picture is made again
+    @State private var looks = 0
 
     init(workstreamId: String, paper: String, q: String) {
         self.workstreamId = workstreamId
@@ -97,7 +99,7 @@ struct BankQuestionView: View {
             BoardOpening.shared.done(BoardOpening.questionKey(paper, q))
         }
         .task { hasBooklet = !BookletShelf.list(store, first: workstreamId).isEmpty }
-        .task(id: "\(q)|\(placeKey(d))") { renderClip(d) }
+        .task(id: "\(q)|\(placeKey(d))|\(clip == nil)|\(looks)") { await renderClip(d) }
         .studyRefresh(store)
         .task { lib.refresh(workstreamId, store: store) }
         .onAppear { lib.returnTo = nil }
@@ -106,7 +108,9 @@ struct BankQuestionView: View {
             if closed {
                 lib.returnTo = nil
                 BankClip.forget()
+                BankClip.forgetPictures()
                 clipKey = ""
+                looks += 1
                 lib.refresh(workstreamId, store: store)
             }
         }
@@ -321,11 +325,21 @@ struct BankQuestionView: View {
     }
 
     /// The question's place on its board as a picture: the printout's pages there with the ink, each part of the place under the last.
-    private func renderClip(_ d: BankLibrary.Question?) {
+    private func renderClip(_ d: BankLibrary.Question?) async {
         let key = placeKey(d)
-        guard let place = d?.place, key != clipKey || clip == nil else { return }
-        clipKey = key
-        clip = BankClip.image(root: store.folder, board: place.board, rects: place.rects, width: 900)
+        guard let d, let place = d.place else { return }
+        if key != clipKey || clip == nil {
+            let drawn = await BankClip.board(key, root: store.folder, board: place.board, rects: place.rects, width: 900)
+            guard !Task.isCancelled else { return }
+            clipKey = key
+            clip = drawn
+            if drawn != nil { return } // (the picture in starts this again, for the next one)
+        }
+        // the next question's picture made ready while he reads this one
+        guard clip != nil, let i = d.order.firstIndex(of: d.q), i + 1 < d.order.count,
+              let next = await lib.question(workstreamId, paper: paper, q: d.order[i + 1], folder: store.folder), let p = next.place,
+              !Task.isCancelled else { return }
+        _ = await BankClip.board(placeKey(next), root: store.folder, board: p.board, rects: p.rects, width: 900)
     }
 }
 
@@ -333,9 +347,33 @@ struct BankQuestionView: View {
 enum BankClip {
     @MainActor private static var cached: (path: String, board: BoardController)?
 
+    /// The picture made off the main thread (BoardPictures), kept under `key`. Only what the board's views have to draw (a picture,
+    /// a shape or typed text on the question) comes back here for it, the board itself still read on another thread.
     @MainActor
-    static func image(root: URL, board path: String, rects: [[Double]], width: CGFloat) -> UIImage? {
-        let rs = rects.map { CGRect(x: $0[0], y: $0[1], width: $0[2] - $0[0], height: $0[3] - $0[1]) }.filter { $0.width > 1 && $0.height > 1 }
+    static func board(_ key: String, root: URL, board path: String, rects: [[Double]], width: CGFloat) async -> UIImage? {
+        if let i = picture(key) { return i }
+        switch await BoardPictures.shared.picture(root: root, board: path, rects: boxes(rects), width: width) {
+        case .image(let i): return remembered(key) { i }
+        case .nothing: return nil
+        case .needsViews:
+            var read: BoardRead?
+            if cached?.path != path || cached?.board.root != root {
+                let url = root.appendingPathComponent(path, isDirectory: true), mark = MarkView.size
+                read = await Task.detached(priority: .userInitiated) { BoardController.read(url, pad: 1200, markSize: mark) }.value
+            }
+            guard !Task.isCancelled else { return nil }
+            return remembered(key) { image(root: root, board: path, rects: rects, width: width, read: read) }
+        }
+    }
+
+    private static func boxes(_ rects: [[Double]]) -> [CGRect] {
+        rects.map { CGRect(x: $0[0], y: $0[1], width: $0[2] - $0[0], height: $0[3] - $0[1]) }.filter { $0.width > 1 && $0.height > 1 }
+    }
+
+    /// The picture from a board opened out of sight (`board` asks for it only when it has to).
+    @MainActor
+    static func image(root: URL, board path: String, rects: [[Double]], width: CGFloat, read: BoardRead? = nil) -> UIImage? {
+        let rs = boxes(rects)
         guard let widest = rs.map(\.width).max() else { return nil }
         let b: BoardController
         if let c = cached, c.path == path, c.board.root == root {
@@ -343,6 +381,7 @@ enum BankClip {
         } else {
             b = BoardController(root: root, path: path, focus: nil)
             b.replay = true // read-only, nothing logged
+            b.readAlready = read
             b.view.frame = CGRect(x: 0, y: 0, width: 1024, height: 768)
             b.view.layoutIfNeeded()
             b.poll?.invalidate()

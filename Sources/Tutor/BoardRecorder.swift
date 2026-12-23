@@ -104,7 +104,9 @@ final class BoardRecorder {
     /// The board saved: the strokes timed while recording now have ids.
     func saved() {
         guard !pending.isEmpty, svc.timing(board.path), var r = svc.boardTiming(board.path, taken: []) else { pending = [:]; return }
-        for s in board.content.strokes {
+        // the newest strokes are last: found from the end, a long board isn't gone through for one new stroke
+        for s in board.content.strokes.reversed() {
+            if pending.isEmpty { break }
             if let at = pending.removeValue(forKey: InkConvert.fingerprint(s)) { r.markStroke(s.id, at: at) }
         }
         svc.setBoardTiming(board.path, r)

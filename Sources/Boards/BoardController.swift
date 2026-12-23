@@ -37,9 +37,22 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     var boardName: String { String((path as NSString).lastPathComponent.dropLast(6)) }
 
     // the board
-    var content = BoardContent()
+    /// Reading it never waits. Changing it first lets a save under way finish (settleSave), so that save's result is never lost and
+    /// never lands on top of the change. (`_modify`: a loop over the strokes changes them in place, not a copy each time.)
+    var content: BoardContent {
+        get { contentKept }
+        _modify { settleSave(); yield &contentKept }
+    }
     /// Made again with each read of the board (BoardController+Open.swift: a big board's is made away from the main thread).
-    var ledger = InkLedger()
+    var ledger: InkLedger {
+        get { settleSave(); return ledgerKept }
+        set { settleSave(); ledgerKept = newValue }
+    }
+    /// What `content`, `ledger` and `log` hold. Only the background save (BoardController+Save.swift) uses these by name.
+    var contentKept = BoardContent(), ledgerKept = InkLedger()
+    let logKept = BoardLog()
+    /// The save of ink under way on its own thread, if any (BoardController+Save.swift).
+    var saveJob: InkSaveJob?
     var dirty = false
     /// A big board is being read away from the main thread (BoardController+Open.swift): nothing can be changed until it is in.
     var opening = false
@@ -58,9 +71,11 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     var loadProblem: String?
     var stamps: [String: String] = [:]
     /// The version history log and the board's picture (BoardController+History.swift).
-    let log = BoardLog()
+    var log: BoardLog { settleSave(); return logKept }
     /// A board shown inside the History view: never saved, nothing drawn on it (BoardController+History.swift).
     var replay = false
+    /// The board read beforehand on another thread, for `load` to take in (a copy for a picture: BankClip).
+    var readAlready: BoardRead?
 
     // views
     let canvas = PKCanvasView()
@@ -369,7 +384,8 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
 
     /// Reads the board here and now (a small board, a replay, a copy for a picture). A big one opens with `openInBackground`.
     func load() {
-        apply(Self.read(boardURL, pad: pad, markSize: MarkView.size))
+        apply(readAlready ?? Self.read(boardURL, pad: pad, markSize: MarkView.size))
+        readAlready = nil
     }
 
     /// Takes in what `read` made: the content, its ink on the canvas, the items on the board.
@@ -546,9 +562,9 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
 
     // MARK: scroll, zoom, growing
 
-    func updateContentSize() {
+    func updateContentSize(_ bounds: CGRect? = nil) {
         let z = canvas.zoomScale
-        let b = contentBounds() ?? CGRect(x: 0, y: 0, width: 1, height: 1)
+        let b = bounds ?? contentBounds() ?? CGRect(x: 0, y: 0, width: 1, height: 1)
         let w = max(b.maxX + offset.x + 1400, view.bounds.width / z)
         let h = max(b.maxY + offset.y + 1500, view.bounds.height * 2 / z)
         world.bounds = CGRect(x: 0, y: 0, width: w, height: h)
@@ -611,11 +627,13 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     }
 
     /// Something near the left or top edge: move everything right or down and scroll by the same amount, so nothing moves on screen.
-    func growIfNeeded() {
-        guard let b = contentBounds() else { return }
+    /// `bounds`: contentBounds, when it was just worked out. True when the board grew.
+    @discardableResult
+    func growIfNeeded(_ bounds: CGRect? = nil) -> Bool {
+        guard let b = bounds ?? contentBounds() else { return false }
         let dx: CGFloat = b.minX + offset.x < edge ? edge - (b.minX + offset.x) + pad : 0
         let dy: CGFloat = b.minY + offset.y < edge ? edge - (b.minY + offset.y) + pad : 0
-        guard dx > 0 || dy > 0 else { return }
+        guard dx > 0 || dy > 0 else { return false }
         shifting = true
         let z = canvas.zoomScale, o = canvas.contentOffset
         offset = CGPoint(x: offset.x + dx, y: offset.y + dy)
@@ -628,6 +646,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         canvas.contentOffset = CGPoint(x: o.x + dx * z, y: o.y + dy * z)
         syncWorld()
         shifting = false
+        return true
     }
 
     // MARK: ink
@@ -640,8 +659,9 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
             if inkTrail.count > 40 { inkTrail.removeFirst(inkTrail.count - 40) }
         }
         noteInk()
-        let n = canvas.drawing.strokes.count
-        if n == strokeCount + 1 {
+        // (each look at `drawing.strokes` makes a list of every stroke on the board: once here, not five times a stroke)
+        let strokes = canvas.drawing.strokes
+        if strokes.count == strokeCount + 1 {
             strokeLanded()
             if !tutorIsBusy, let k = canvas.drawing.strokes.last { lastStroke = (k.renderBounds.offsetBy(dx: -offset.x, dy: -offset.y), Date(), false) }
             if TestHooks.isPenProbeRun { penProbe() }
@@ -652,8 +672,8 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         recordingDrawingChanged()
         if selected != nil { selected = nil }
         if zoomingNow { growAfterZoom = true } else {
-            growIfNeeded()
-            updateContentSize()
+            let b = contentBounds()
+            if !growIfNeeded(b) { updateContentSize(b) }
         }
         changed()
     }
@@ -667,8 +687,9 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         let work = DispatchWorkItem { [weak self] in
             guard let self else { return }
             // the Pencil is on the glass (the next stroke has begun): save once it lifts, so a save never lands in the middle of a stroke
-            if self.penDown { self.changed(); return }
-            self.saveNow()
+            // (or the last save is still being written)
+            if self.penDown || self.saveJob != nil { self.changed(); return }
+            self.saveInBackground()
         }
         saveWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: work)
@@ -685,8 +706,11 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
     /// The data folder, for the pens file (NexusCore Pens): only a board of the data folder itself, not a tutor replay's or a copy's.
     var pensRoot: URL? { store?.folder == root ? root : nil }
 
+    /// The save at once, on this thread: leaving the board, or something that reads its files next. After writing, `changed()` saves
+    /// ink away from the Pencil instead (saveInBackground).
     func saveNow() {
         saveWork?.cancel()
+        settleSave()
         guard dirty, !readOnly else { return }
         let began = CACurrentMediaTime()
         defer {
@@ -754,7 +778,7 @@ final class BoardController: UIViewController, PKCanvasViewDelegate, UIGestureRe
         // the pens file changed (the laptop, or another board here): the bar and the tool in hand take it in
         if presentedViewController == nil, !penDown, BoardTools.shared.refresh(pensRoot) { toolChanged() }
         pensProbe()
-        guard !opening, !inkComing, !rereading, !dirty, presentedViewController == nil, !penDown, spaceLive == nil else { return }
+        guard !opening, !inkComing, !rereading, !dirty, saveJob == nil, presentedViewController == nil, !penDown, spaceLive == nil else { return }
         let now = fileStamps()
         guard now != stamps else { return }
         if takeOutsideWords(now) { return } // only words changed (the laptop typing): the ink and its undo stay as they are

@@ -150,7 +150,9 @@ struct BankQuestionCard: View {
     private func draw() async {
         let key = pictureKey
         if let p = r.place {
-            picture = BankClip.remembered(key) { BankClip.image(root: store.folder, board: p.board, rects: p.rects, width: 900) }
+            let drawn = await BankClip.board(key, root: store.folder, board: p.board, rects: p.rects, width: 900)
+            guard !Task.isCancelled else { return }
+            picture = drawn
         } else if let f = r.from, let t = r.to, r.paper.lowercased().hasSuffix(".pdf") {
             // the paper opened and drawn off the main thread
             let drawn = await BankClip.rememberedPDF(key, root: store.folder, path: r.paper, from: f, to: t, width: 900)

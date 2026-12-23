@@ -259,7 +259,7 @@ extension BoardController {
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 self.rereading = false
-                guard self.stamps == before, !self.dirty, !self.penDown, self.presentedViewController == nil, self.spaceLive == nil,
+                guard self.stamps == before, !self.dirty, self.saveJob == nil, !self.penDown, self.presentedViewController == nil, self.spaceLive == nil,
                       self.writing == nil else { return }
                 HangWatch.note("board: read \(self.path) again in \(Int(r.took * 1000)) ms")
                 self.applyKeepingView(r)
