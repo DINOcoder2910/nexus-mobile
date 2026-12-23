@@ -146,6 +146,7 @@ final class MailFake {
                 Msg(id: "m6", from: "DINOcoder2910", addr: "notifications@github.com", mine: false, to: "me@example.com", cc: "",
                     text: "UI check (simulator) failed on claude/project-thread.", at: now - 2 * 24 * 60 * min, draft: false, att: false)]),
         ]
+        if Self.busy { threads += Self.waiting(now) }
         // what Claude read (the laptop's suggest/pending/mail-<id>.json): the class mail and the meeting; the newsletter on Suggest
         let task: Fields = [("id", .string("s1")), ("what", .string("task")), ("title", .string("Do the redox practice set")),
                             ("due", .string(Days.iso(Date().addingTimeInterval(2 * 86_400)))), ("time", .null), ("why", .string("Due Thursday"))]
@@ -156,6 +157,23 @@ final class MailFake {
         reads = [
             "t3": (summary: "Ms Rao sent the redox practice set, due Thursday.", subjectName: "Chemistry HL", suggestions: [.object(task), .object(save)]),
             "t1": (summary: "Mr Doshi can meet on Friday 4 Dec at 5pm; confirm by tomorrow.", subjectName: "", suggestions: [.object(meet)]),
+        ]
+    }
+
+    /// `-NexusTestMailBusy`: more people waiting and two deadlines, for Needs you
+    private static let busy = ProcessInfo.processInfo.arguments.contains("-NexusTestMailBusy")
+    private static func waiting(_ now: Double) -> [Thread] {
+        let hour = 3_600_000.0
+        func one(_ id: String, _ from: String, _ addr: String, _ subject: String, _ text: String, _ hours: Double, _ label: String) -> Thread {
+            Thread(id: id, subject: subject, labels: ["INBOX", label], msgs: [
+                Msg(id: "m" + id, from: from, addr: addr, mine: false, to: "me@example.com", cc: "", text: text, at: now - hours * hour, draft: false, att: false)])
+        }
+        func dayMonth(_ n: Int) -> String { String(Days.label(Days.add(Days.today(), n)).dropFirst(4)) }
+        return [
+            one("t11", "Mr Lopez", "lopez@school.example", "Spanish oral: which slot?", "I have Tuesday period 4 or Wednesday lunch. Tell me which suits you.", 98, "Label_1"),
+            one("t12", "Priya Shah", "priya@example.com", "Robotics poster, can you check the numbers?", "Printing it on Monday, so a quick look before then would help.", 9, "Label_1"),
+            one("t13", "Counselling Office", "counselling@school.example", "Transcript request form", "Please send the signed form back, due \(dayMonth(4)).", 30, "Label_5"),
+            one("t14", "Summer School", "hello@summer.example", "Your application is open", "Finish your personal statement, due \(dayMonth(6)).", 60, "Label_5"),
         ]
     }
 
@@ -196,7 +214,9 @@ final class MailFake {
         o.append(("error", .string("")))
         o.append(("reconnect", .bool(false)))
         o.append(("labels", .array([.object(l1), .object(l2), .object(l3), .object(l4)])))
-        o.append(("duetLabels", .array([.object(d3)])))
+        let due = Double(threads.filter { $0.labels.contains("Label_5") }.count)
+        let d5: Fields = [("id", .string("Label_5")), ("name", .string("Deadline")), ("count", .number(due))]
+        o.append(("duetLabels", .array(Self.busy ? [.object(d3), .object(d5)] : [.object(d3)])))
         o.append(("snoozed", .number(Double(snoozed.count))))
         o.append(("outbox", .number(Double(outbox.count))))
         return .object(o)
@@ -210,7 +230,8 @@ final class MailFake {
         let who = draft != nil ? "Me" : last.from
         let rid: String = draft.map { "draft:" + $0 } ?? t.id
         let snippet = String(last.text.prefix(90)).replacingOccurrences(of: "\n", with: " ")
-        let count = Double(t.msgs.filter { !$0.draft }.count)
+        // (as the laptop counts a conversation: a draft in it too)
+        let count = Double(draft != nil ? 1 : t.msgs.count)
         var o: Fields = [("id", .string(rid)), ("subject", .string(t.subject)), ("from", .string(who)), ("addr", .string(draft != nil ? "me@example.com" : last.addr))]
         o.append(("snippet", .string(snippet)))
         o.append(("at", .number(latest(t))))
@@ -331,7 +352,7 @@ final class MailFake {
         tick()
         switch cmd {
         case "mailStatus", "mailSync": return status()
-        case "mailList":
+        case "mailList", "mailCached":
             let view = arg("view").isEmpty ? "inbox" : arg("view")
             let q = arg("q").lowercased()
             let sorted = threads.sorted { latest($0) > latest($1) }
@@ -362,7 +383,7 @@ final class MailFake {
         case "mailThread":
             // (as the laptop's mail.rs answers for one this Gmail doesn't have: NOT_HERE)
             guard let i = threads.firstIndex(where: { $0.id == arg("id") }) else { throw MailError(words: GmailLink.notHere + " (it isn't in this Gmail).") }
-            threads[i].labels.remove("UNREAD")
+            if a["markRead"]?.bool != false { threads[i].labels.remove("UNREAD") }
             let t = threads[i]
             let msgs: [JSONValue] = t.msgs.map { message($0, in: t) }
             var o: Fields = [("id", .string(t.id)), ("subject", .string(t.subject)), ("labels", labelList(t))]
