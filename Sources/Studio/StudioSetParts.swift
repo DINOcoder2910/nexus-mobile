@@ -79,7 +79,7 @@ struct StudioSystemPlayer: UIViewControllerRepresentable {
 }
 
 /// A finished film or picture at its own shape: a film's still until it is pressed, then the film with its sound.
-struct StudioPieceView: View {
+struct StudioSetPieceView: View {
     let model: StudioSetModel
     let piece: StudioSet.Piece
     /// its name for VoiceOver: "Winter tin, Story"

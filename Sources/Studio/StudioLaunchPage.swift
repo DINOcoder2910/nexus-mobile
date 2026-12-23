@@ -260,7 +260,7 @@ private struct StudioLaunchFilm: View {
         VStack(alignment: .leading, spacing: 10) {
             StudioHead(title: "The film")
             if films.count > 1 { StudioSizes(sizes: films, pick: chosen, id: "studio-size", named: true) }
-            StudioPieceView(model: model, piece: p, title: p.name.isEmpty ? p.sizeName : p.name, tallest: tallest, onOpen: {})
+            StudioSetPieceView(model: model, piece: p, title: p.name.isEmpty ? p.sizeName : p.name, tallest: tallest, onOpen: {})
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(facts(p)).font(.nx(.footnote)).foregroundStyle(Kit.muted).monospacedDigit()
@@ -303,7 +303,7 @@ private struct StudioStorePictures: View {
     private func tile(_ p: StudioSet.Piece) -> some View {
         let name: String = p.name.isEmpty ? p.sizeName : p.name
         return VStack(alignment: .leading, spacing: 4) {
-            StudioPieceView(model: model, piece: p, title: name, tallest: 300, onOpen: { open(p.id) })
+            StudioSetPieceView(model: model, piece: p, title: name, tallest: 300, onOpen: { open(p.id) })
             HStack(spacing: 4) {
                 Text(name).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(2)
                 Spacer(minLength: 4)

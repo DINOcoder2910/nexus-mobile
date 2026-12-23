@@ -110,7 +110,7 @@ private struct StudioAdCard: View {
         if let p = all.first(where: { ($0.size ?? $0.id) == pick }) ?? all.first {
             VStack(alignment: .leading, spacing: 10) {
                 if all.count > 1 { StudioSizes(sizes: all, pick: chosen(p), id: "studio-ad-size-\(ad.id)") }
-                StudioPieceView(model: model, piece: p, title: "\(ad.name), \(p.sizeName)", tallest: tallest, instead: picture(like: p), onOpen: { open(p) })
+                StudioSetPieceView(model: model, piece: p, title: "\(ad.name), \(p.sizeName)", tallest: tallest, instead: picture(like: p), onOpen: { open(p) })
                     .opacity(ad.state == .off ? 0.5 : 1)
                 HStack(spacing: 8) {
                     if p.w > 0 && p.h > 0 { Text("\(p.w) × \(p.h)").font(.nx(.footnote)).monospacedDigit().foregroundStyle(Kit.muted) }
