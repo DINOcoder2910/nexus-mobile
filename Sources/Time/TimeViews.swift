@@ -704,6 +704,7 @@ struct TimeView: View {
             HStack(spacing: 10) {
                 Button { sheet = .change(e) } label: { SessionLine(entry: e, showDay: false) }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier("session-row")
                 // Resume: the same task or subject timed again from now (the laptop's Time screen has it too)
                 if canResume {
                     Button { tracker.resume(e, store: store) } label: {

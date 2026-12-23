@@ -14,7 +14,7 @@ final class RoundsPadTests: XCTestCase {
         app.launchArguments = ["-NexusTestRecordings"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        if sample.offered(timeout: 10) { sample.tap() }
         XCTAssertTrue(app.otherElements["today-list"].waitForExistence(timeout: 15), "Today isn't up after the sample data")
     }
 

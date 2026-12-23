@@ -13,7 +13,7 @@ final class ClassMaterialUITests: XCTestCase {
         app.launch()
         let sample = app.buttons["Try with sample data"]
         // a slow simulator can take longer than 10 s to show it (train 4 run 9: the test went on with no data folder)
-        if sample.waitForExistence(timeout: 30) { sample.tap() }
+        if sample.offered(timeout: 30) { sample.tap() }
     }
 
     func step(_ s: String) {

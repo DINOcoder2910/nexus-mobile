@@ -28,6 +28,10 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         add(a)
     }
 
+    /// What a swipe scrolls. On the iPhone the screen itself: its first scroll view can be the page's own row of tabs, and a swipe
+    /// that starts there turns the page to Notebooks (Dec 22 2026).
+    var page: XCUIElement { phone ? app : app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'")).firstMatch }
+
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
     func count(_ id: String) -> Int { app.descendants(matching: .any).matching(identifier: id).count }
     /// An element with that id whose words include `text` (a row read as one: "Today, Meet on Fridays…").
@@ -40,9 +44,9 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         app.launchArguments = args
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 8) { sample.tap() }
+        if sample.offered(timeout: 8) { sample.tap() }
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
     }
 
     // MARK: the Planner
@@ -196,6 +200,8 @@ class WorkstreamsAndPlannerTests: XCTestCase {
             last = b
         }
         sleep(1)
+        // the last press was dropped too: the menu still lists it
+        if let last, last.exists, last.isHittable { last.tap(); sleep(1) }
     }
 
     /// Types into the open prompt (after clearing it) and presses `button`.

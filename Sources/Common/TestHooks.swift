@@ -22,6 +22,11 @@ enum TestHooks {
         manyNotebooks(store)
         if extras || extrasTask { runExtras(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPerson") { person(store) }
+        // Habits as on the first day (UITests/HabitsTests): what an earlier test or try left goes
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestNoHabits"), store.snapshot.isDataFolder {
+            try? FileManager.default.removeItem(at: store.folder.appendingPathComponent("habits", isDirectory: true))
+            SharedBackend.shared.changed(["habits/"])
+        }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSchoolMail") { schoolMailTask(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestGmailFrom") { gmailTask(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestEventLink") { eventLinkedTask(store) }
