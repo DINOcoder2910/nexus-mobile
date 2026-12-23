@@ -133,7 +133,7 @@ jobs:
           echo "Run the NexusCore tests: $RUN"
           echo "run=$RUN" >> "$GITHUB_OUTPUT"
 
-  # One Mac, no simulator: the branch's app compiles. (A train's app is compiled by the Macs that test it.)
+  # One Mac, no simulator: the branch's app compiles. (A train's app is compiled by the `app` job.)
   # On an Intel Mac: on Dec 22 GitHub was short of its arm64 Macs (macos-latest and macos-15 both gave up after 15 to 35 minutes, an
   # Intel one came in 4), and the app builds for arm64 from either. macOS 26, so its Xcode is the one the app is built with.
   compile:
@@ -165,10 +165,34 @@ jobs:
           grep -E "Executed [0-9]+ tests" test.log | tail -n 1 || true
           exit $STATUS
 
-  # On an Intel Mac unless the push says [arm] (tools/ui-pick/mode.py, mac): the app is then built for Intel too, with the Rust core
-  # from tools/rust-core/intel.
-  ui:
+  # The app and its UI tests, built once for every Mac that runs them. On an Intel Mac unless the push says [arm] (tools/ui-pick/mode.py,
+  # mac): the app is then built for Intel, with the Rust core from tools/rust-core/intel.
+  app:
+    name: build for the UI tests
     needs: plan
+    if: needs.plan.outputs.mode == 'ui' && needs.plan.outputs.shards != '[]'
+    runs-on: ${{ needs.plan.outputs.mac }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate the Xcode project
+        run: sh tools/ci/xcodegen.sh
+      - name: Build for testing
+        run: bash tools/ci/build_app.sh tests
+      - name: Pack it
+        run: |
+          rm -rf DerivedData/Build/Products/*/*.swiftmodule
+          tar -C DerivedData/Build -cf - Products | gzip -1 > app.tgz
+          ls -lh app.tgz; ls DerivedData/Build/Products
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-for-tests
+          path: app.tgz
+          compression-level: 0
+          retention-days: 2
+
+  ui:
+    needs: [plan, app]
     if: needs.plan.outputs.mode == 'ui'
     runs-on: ${{ needs.plan.outputs.mac }}
     timeout-minutes: 340
@@ -185,7 +209,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Pick the simulators (the first one boots during the build)
+      - name: Pick the simulators (the first one boots while the app comes)
         id: sim
         run: |
           echo "iPad: $PAD"; echo "iPhone: $PHONE"; [ -z "$SKIP" ] || echo "left out: $SKIP"
@@ -202,11 +226,11 @@ jobs:
           echo "iPad $UDID, iPhone $PHONE_UDID; booting $FIRST"
           nohup sh -c "xcrun simctl boot $FIRST; xcrun simctl bootstatus $FIRST -b; xcrun simctl privacy $FIRST grant calendar app.nexus.mobile" > boot.log 2>&1 &
 
-      - name: Generate the Xcode project
-        run: sh tools/ci/xcodegen.sh
-
-      - name: Build for testing
-        run: bash tools/ci/build_app.sh "${{ steps.sim.outputs.first }}"
+      - uses: actions/download-artifact@v4
+        with:
+          name: app-for-tests
+      - name: Unpack the app
+        run: tar xzf app.tgz && rm app.tgz && ls Products
 
       # its own limit, so a slow run still leaves time for the reports
       - name: Run the iPad tests

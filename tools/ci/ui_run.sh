@@ -1,5 +1,5 @@
 #!/bin/bash
-# The UI tests of one simulator, from the app already built for testing (ui-check.yml):
+# The UI tests of one simulator, from the app the `app` job built (ui-check.yml; Products/):
 #   bash tools/ci/ui_run.sh pad|phone <simulator id> "<classes>" "<-skip-testing:... arguments>"
 # Writes <pad|phone>.log, <pad|phone>.xcresult and <pad|phone>-status.txt. It always exits 0: tools/ci/ui_report.py says how it went.
 #
@@ -10,7 +10,8 @@
 DEV=$1; UDID=$2; CLASSES=$3; SKIP=$4
 echo 1 > "$DEV-status.txt"
 [ -n "$CLASSES" ] && [ "$CLASSES" != NONE ] || { echo "no $DEV tests for this change"; echo 0 > "$DEV-status.txt"; exit 0; }
-[ -d DerivedData/Build/Products ] || { echo "the build for testing failed, so no $DEV run"; exit 0; }
+XCTESTRUN=$(ls Products/*.xctestrun 2>/dev/null | head -n 1)
+[ -n "$XCTESTRUN" ] || { echo "the built app isn't here, so no $DEV run"; exit 0; }
 xcrun simctl bootstatus "$UDID" -b > /dev/null 2>&1 || true
 ONLY=""; for c in $CLASSES; do ONLY="$ONLY -only-testing:NexusMobileUITests/$c"; done
 echo "running: $CLASSES"
@@ -27,8 +28,8 @@ if [ "$SAMPLE" = yes ]; then
   SAMPLER=$!
 fi
 # shellcheck disable=SC2086
-xcodebuild test-without-building -project NexusMobile.xcodeproj -scheme NexusMobileUITests \
-  -destination "platform=iOS Simulator,id=$UDID" -derivedDataPath DerivedData -resultBundlePath "$DEV.xcresult" \
+xcodebuild test-without-building -xctestrun "$XCTESTRUN" \
+  -destination "platform=iOS Simulator,id=$UDID" -resultBundlePath "$DEV.xcresult" \
   -retry-tests-on-failure -test-iterations 2 \
   -test-timeouts-enabled YES -default-test-execution-time-allowance 1200 \
   $ONLY $SKIP 2>&1 | tee "$DEV.log" | grep -E "Test Case .*(passed|failed|skipped)|error: |Restarting|Executed [0-9]+ test" | cut -c1-300
