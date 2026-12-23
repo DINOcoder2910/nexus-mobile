@@ -23,10 +23,10 @@ final class ApplicationsPadTests: XCTestCase {
     func testApplicationsOnTheIPad() {
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 10) {
+        if sample.offered(timeout: 10) {
             sample.tap()
             // train 3 run 1: the first tap, right at launch, was lost and the app stayed on "No data folder yet"
-            if sample.waitForExistence(timeout: 3) { sample.tap() }
+            if sample.offered(timeout: 3) { sample.tap() }
         }
         XCTAssertTrue(app.staticTexts["Today"].firstMatch.waitForExistence(timeout: 15), "the sidebar isn't up")
         let row = app.buttons["Applications"].firstMatch.exists ? app.buttons["Applications"].firstMatch : app.staticTexts["Applications"].firstMatch
@@ -48,6 +48,21 @@ final class ApplicationsPadTests: XCTestCase {
             sleep(1)
             shot("pad-apps-essay-written")
             app.buttons.matching(NSPredicate(format: "identifier == 'essay-written' AND label == 'Written'")).firstMatch.tap()
+            sleep(1)
+        }
+
+        // Submitted essays (Dec 21): the sample's UC is all sent, with its final essays doc; Link the final essays asks for a link
+        let sent = app.descendants(matching: .any)["apps-sent"].firstMatch
+        XCTAssertTrue(sent.waitForExistence(timeout: 10), "the tracker has no Submitted essays")
+        XCTAssertTrue(app.descendants(matching: .any)["sent-doc-open"].firstMatch.exists, "the UC's final essays doc isn't there")
+        XCTAssertTrue(app.descendants(matching: .any)["essay-sent"].firstMatch.waitForExistence(timeout: 5), "no prompt on the board is marked sent")
+        shot("pad-apps-submitted-essays")
+        let add = app.buttons["sent-doc-link"].firstMatch
+        if add.isHittable {
+            add.tap()
+            XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 5), "Add didn't ask for the link")
+            shot("pad-apps-submitted-essays-add")
+            app.alerts.firstMatch.buttons["Cancel"].tap()
             sleep(1)
         }
 

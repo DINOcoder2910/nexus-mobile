@@ -13,7 +13,7 @@ final class IdeasTests: XCTestCase {
         app.launchArguments = ["-NexusTestIdeas"] + extra
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        if sample.offered(timeout: 10) { sample.tap() }
     }
 
     func shot(_ name: String) {
@@ -408,7 +408,7 @@ final class IdeasPhoneTests: XCTestCase {
         app.launchArguments = ["-NexusTestIdeas", "-NexusTestRoadmap"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        if sample.offered(timeout: 10) { sample.tap() }
         let more = app.tabBars.buttons["Go"].firstMatch
         XCTAssertTrue(more.waitForExistence(timeout: 15))
         more.tap()
@@ -453,7 +453,7 @@ final class IdeasPhoneTests: XCTestCase {
         app.launchArguments = ["-NexusTestIdeas"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        if sample.offered(timeout: 10) { sample.tap() }
         let more = app.tabBars.buttons["Go"].firstMatch
         XCTAssertTrue(more.waitForExistence(timeout: 15))
         more.tap()

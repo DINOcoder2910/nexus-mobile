@@ -34,7 +34,7 @@ final class TokenUseTests: XCTestCase {
         app.launchArguments = ["-NexusTestIdeas"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        if sample.offered(timeout: 10) { sample.tap() }
         let settings = app.buttons["sidebar-Settings"].firstMatch
         XCTAssertTrue(settings.waitForExistence(timeout: 15), "no Settings icon at the sidebar's foot")
         settings.tap()

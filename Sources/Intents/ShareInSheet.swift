@@ -112,7 +112,7 @@ struct ShareInSheet: View {
                         }
                         .accessibilityIdentifier("share-notebook")
                         NavigationLink(value: "place") {
-                            choice("Put it in a place", "a class, a project, or Drop", "folder")
+                            choice("Put it in a place", "a course, a project, or Drop", "folder")
                         }
                         .accessibilityIdentifier("share-place")
                     } header: { SectionTitle(title: "Send it to") } footer: {

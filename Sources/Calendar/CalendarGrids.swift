@@ -61,6 +61,7 @@ struct TimeGridView: View {
                         .allowsHitTesting(days.count > 1)
                     ForEach(things.prefix(room)) { th in
                         Button { tap(th) } label: { pill(th) }.buttonStyle(.plain)
+                            .accessibilityIdentifier(th.task == nil ? "cal-allday" : "cal-allday-task")
                     }
                     if things.count > room {
                         Button(narrow ? "+\(things.count - room)" : "+\(things.count - room) more") { openDay(day) }
@@ -196,6 +197,12 @@ struct TimeGridView: View {
                 Text(th.title)
                     .font(narrow ? .system(size: 10, weight: .semibold) : .caption.weight(.semibold))
                     .lineLimit(tall ? (narrow ? 4 : 3) : 1)
+                // due the day it is planned: the all-day strip leaves its deadline out, so the block carries the flag
+                if case .task(let t) = th.kind, let d = th.day, t.due == d {
+                    Image(systemName: "flag.fill").font(.system(size: narrow ? 7 : 9)).foregroundStyle(d < today ? Theme.late : Theme.soon)
+                        .accessibilityLabel("Due this day")
+                        .accessibilityIdentifier("cal-due-here")
+                }
             }
             if tall && !narrow {
                 Text(th.timeText).font(.nx(.caption2)).foregroundStyle(.secondary).lineLimit(1)

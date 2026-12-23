@@ -142,7 +142,7 @@ struct InDrive: View {
     }
 
     private func row(_ f: SubjectFeed.DriveFile) -> some View {
-        let open = store.planning.open.filter { $0.workstream == workstream.id }.prefix(8)
+        let open = store.planning.open.filter { $0.shows(in: workstream.id) }.prefix(8)
         let facts = [f.why.isEmpty ? nil : f.why, f.owner.isEmpty ? nil : f.owner, Self.ago(f.modified)].compactMap { $0 }.joined(separator: " · ")
         return HStack(spacing: 10) {
             Button { if let u = URL(string: f.link) { openURL(u) } } label: {

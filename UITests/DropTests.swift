@@ -22,10 +22,10 @@ class DropTests: XCTestCase {
         app.launch()
         // the hook makes the sample itself; a cold simulator may still show the first screen for a moment (ci-lessons, Nov 22)
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 5) { sample.tap() }
+        if sample.offered(timeout: 5) { sample.tap() }
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let ask = springboard.alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
     }
 
     func shot(_ base: String) {

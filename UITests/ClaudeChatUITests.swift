@@ -17,7 +17,7 @@ final class ClaudeChatUITests: XCTestCase {
         app.launchArguments = ["-NexusClaudeDemo"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        if sample.offered(timeout: 10) { sample.tap() }
     }
 
     func shot(_ name: String) {
@@ -105,6 +105,10 @@ final class ClaudeChatUITests: XCTestCase {
         let row = el("sidebar-claude")
         XCTAssertTrue(row.waitForExistence(timeout: 15), "no Claude row in the sidebar")
         row.tap()
+        // the row opens the Claude place (Dec 21 2026) on Today: the conversation is its Chats tab
+        let chatsTab = app.buttons["claude-tab-chats"].firstMatch
+        XCTAssertTrue(chatsTab.waitForExistence(timeout: 10), "no Chats tab in the Claude place")
+        chatsTab.tap()
         let plan = app.buttons["claude-mode-plan"].firstMatch
         let api = app.buttons["claude-mode-api"].firstMatch
         XCTAssertTrue(plan.waitForExistence(timeout: 10), "no Plan side on the slider")
@@ -137,6 +141,10 @@ final class ClaudeChatUITests: XCTestCase {
         let row = el("sidebar-claude")
         XCTAssertTrue(row.waitForExistence(timeout: 15), "no Claude row in the sidebar")
         row.tap()
+        // the row opens the Claude place (Dec 21 2026) on Today: the conversation is its Chats tab
+        let chatsTab = app.buttons["claude-tab-chats"].firstMatch
+        XCTAssertTrue(chatsTab.waitForExistence(timeout: 10), "no Chats tab in the Claude place")
+        chatsTab.tap()
         let commands = el("command-file-inbox")
         XCTAssertTrue(commands.waitForExistence(timeout: 10), "no commands on an empty conversation")
         sleep(2)

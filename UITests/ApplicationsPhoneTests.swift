@@ -23,7 +23,7 @@ final class ApplicationsPhoneTests: XCTestCase {
     func testApplicationsOnThePhone() {
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        if sample.offered(timeout: 10) { sample.tap() }
         let more = app.tabBars.buttons["Go"]
         XCTAssertTrue(more.waitForExistence(timeout: 15), "no Go tab")
         more.tap()
@@ -47,8 +47,16 @@ final class ApplicationsPhoneTests: XCTestCase {
         XCTAssertTrue(tracker.waitForExistence(timeout: 15), "Applications didn't open")
         sleep(2)
         shot("phone-apps-tracker")
+        // Submitted essays (Dec 21): the sample's UC is all sent, with its final essays doc; its prompts on the board in violet
+        let sent = app.descendants(matching: .any)["apps-sent"].firstMatch
+        var looks = 0
+        while !(sent.exists && sent.isHittable) && looks < 4 { app.swipeUp(); sleep(1); looks += 1 }
+        XCTAssertTrue(sent.waitForExistence(timeout: 5), "the tracker has no Submitted essays")
+        XCTAssertTrue(app.descendants(matching: .any)["sent-doc-open"].firstMatch.exists, "the UC's final essays doc isn't there")
+        shot("phone-apps-submitted-essays")
         app.swipeUp()
         sleep(1)
+        XCTAssertTrue(app.descendants(matching: .any)["essay-sent"].firstMatch.waitForExistence(timeout: 5), "no prompt on the board is marked sent")
         shot("phone-apps-tracker-lower")
         app.swipeDown()
         app.swipeDown()

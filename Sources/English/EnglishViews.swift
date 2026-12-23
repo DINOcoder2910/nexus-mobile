@@ -260,9 +260,7 @@ struct EnglishSkills: View {
             } header: {
                 SectionTitle(title: "Next steps")
             } footer: {
-                Text((v.pieces > 0 ? "From \(v.pieces) marked \(v.pieces == 1 ? "piece" : "pieces"): \(strong) \(strong == 1 ? "strength" : "strengths"), \(work) to work on. " : "")
-                     + "Your focus (\(v.focus.count) of \(English.focusMax)): "
-                     + (v.focus.isEmpty ? "pick up to three below." : v.focus.compactMap { English.skill($0)?.name }.joined(separator: ", ") + ". They show while you write on the laptop, and the marking looks at them closely."))
+                Text(focusWords(v, strong: strong, work: work))
             }
             if let e = d.feedbackError { Text(e).foregroundStyle(Theme.late).font(.nx(.callout)) }
             ForEach(English.criteria, id: \.id) { c in
@@ -273,6 +271,19 @@ struct EnglishSkills: View {
                 }
             }
         }
+    }
+
+    /// what the next steps come from and the focus skills (typed step by step: in the view it took the compiler 5 s)
+    private func focusWords(_ v: English.Skills, strong: Int, work: Int) -> String {
+        var from = ""
+        if v.pieces > 0 {
+            let pieces = v.pieces == 1 ? "piece" : "pieces", strengths = strong == 1 ? "strength" : "strengths"
+            from = "From \(v.pieces) marked \(pieces): \(strong) \(strengths), \(work) to work on. "
+        }
+        let head = "Your focus (\(v.focus.count) of \(English.focusMax)): "
+        if v.focus.isEmpty { return from + head + "pick up to three below." }
+        let names: [String] = v.focus.compactMap { English.skill($0)?.name }
+        return from + head + names.joined(separator: ", ") + ". They show while you write on the laptop, and the marking looks at them closely."
     }
 
     private func color(_ s: English.Standing) -> Color {

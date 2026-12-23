@@ -24,7 +24,7 @@ class WhatsNewTests: XCTestCase {
         app.launchArguments = ["-NexusTestWhatsNew", "-NexusTestIdeas", "-NexusTestRoadmap"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        if sample.offered(timeout: 10) { sample.tap() }
     }
 
     /// the row opens the page in a sheet; Done closes it and the row is gone

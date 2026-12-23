@@ -290,7 +290,7 @@ struct TaskPickSheet: View {
                 .sorted { $0.name < $1.name }
             List {
                 if !subs.isEmpty {
-                    Section("A class or project") {
+                    Section("A course or project") {
                         ForEach(subs, id: \.id) { w in
                             Button { picked(TimeTracker.study + w.id); dismiss() } label: {
                                 HStack(spacing: 10) {
@@ -659,6 +659,7 @@ struct TimeView: View {
             HStack(spacing: 10) {
                 Button { sheet = .change(e) } label: { SessionLine(entry: e, showDay: false) }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier("session-row")
                 // Resume: the same task or subject timed again from now (the laptop's Time screen has it too)
                 if canResume {
                     Button { tracker.resume(e, store: store) } label: {
