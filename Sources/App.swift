@@ -179,10 +179,11 @@ struct WindowRoot: View {
         RootView(start: start)
             .overlay(alignment: .topLeading) { DataInSign() }
             .environment(store)
-            // calls (Messages): the ring card and the call panels over every screen, touchable only where they are
+            // calls (Messages): the ring card and the call panels over every screen, touchable only where they are; under the
+            // status bar, where the ring card's buttons took no tap on an iPhone
             .overlay {
                 if MessagesService.shared.setUp {
-                    CallOverlay().ignoresSafeArea().allowsHitTesting(CallState.shared.active)
+                    CallOverlay().ignoresSafeArea(.all, edges: [.horizontal, .bottom]).allowsHitTesting(CallState.shared.active)
                 }
             }
     }
@@ -1261,7 +1262,8 @@ struct RootView: View {
             // (Go's own first screen shows the timer, with Stop, itself)
             let showsOwnTimer: Bool = which == .go && path.wrappedValue.isEmpty
             let timing = store.snapshot.isDataFolder && TimeTracker.shared.current != nil && !showsOwnTimer
-            if (recording || timing) && path.wrappedValue.last != .claude && !KeyboardWatch.shared.up && !KeyboardWatch.shared.ownFoot {
+            // (nor over the box you write in: Claude's and Messages' are down there)
+            if (recording || timing) && path.wrappedValue.last != .claude && path.wrappedValue.last != .messages && !KeyboardWatch.shared.up && !KeyboardWatch.shared.ownFoot {
                 VStack(alignment: .leading, spacing: 8) {
                     if recording { RecordingPill() }
                     if timing { RunningTimerPill().transition(.move(edge: .bottom).combined(with: .opacity)) }
