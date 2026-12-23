@@ -344,7 +344,7 @@ struct P1RunView: View {
                 if q.kind == "1a" { mcq } else { partB }
                 if booklet { BookletPane(subject: workstreamId, close: { booklet = false }).frame(minHeight: 420) }
                 nav
-                Button("soft, outside") { NavTrace.note("PRESS soft outside") }.softButton().accessibilityIdentifier("bench-soft-outside")
+                benchRows
             }
             .padding(20)
             .frame(maxWidth: 900, alignment: .leading)
@@ -437,12 +437,26 @@ struct P1RunView: View {
     private func keyButtons(_ set: @escaping (String) -> Void) -> some View {
         HStack(spacing: 8) {
             ForEach(["A", "B", "C", "D"], id: \.self) { l in
-                Button(l) { NavTrace.note("key \(l) pressed"); set(l) }.softButton().accessibilityIdentifier("p1-key-\(l)")
+                P1KeyButton(letter: l) { NavTrace.note("key \(l) pressed"); set(l) }
             }
-            // (bench) the same button built in other ways: each only notes its press
-            Button("bordered") { NavTrace.note("PRESS bordered") }.buttonStyle(.bordered).accessibilityIdentifier("bench-bordered")
-            Button { NavTrace.note("PRESS plain") } label: { Text("plain").padding(8).background(Kit.hover) }.buttonStyle(.plain).accessibilityIdentifier("bench-plain")
-            Text("gesture").padding(8).background(Kit.hover).contentShape(Rectangle()).onTapGesture { NavTrace.note("PRESS gesture") }.accessibilityIdentifier("bench-gesture")
+        }
+    }
+
+    /// (bench) the old form and its parts, each on a row of its own; the middle of the B is tapped
+    private var benchRows: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) { ForEach(["A", "B"], id: \.self) { l in
+                Button(l) { NavTrace.note("PRESS r1 \(l)") }.softButton().accessibilityIdentifier("r1-\(l)") } }
+            HStack(spacing: 8) { ForEach(["A", "B"], id: \.self) { l in
+                Button(l) { NavTrace.note("PRESS r2 \(l)") }.buttonStyle(.bordered).accessibilityIdentifier("r2-\(l)") } }
+            HStack(spacing: 8) { ForEach(["A", "B"], id: \.self) { l in
+                Button(l) { NavTrace.note("PRESS r3 \(l)") }.buttonStyle(.bordered).buttonBorderShape(.roundedRectangle(radius: Kit.controlRadius)).accessibilityIdentifier("r3-\(l)") } }
+            HStack(spacing: 8) { ForEach(["A", "B"], id: \.self) { l in
+                Button(l) { NavTrace.note("PRESS r4 \(l)") }.softButton().contentShape(Rectangle()).accessibilityIdentifier("r4-\(l)") } }
+            HStack(spacing: 8) {
+                Button("A") { NavTrace.note("PRESS r5 A") }.softButton().accessibilityIdentifier("r5-A")
+                Button("B") { NavTrace.note("PRESS r5 B") }.softButton().accessibilityIdentifier("r5-B")
+            }
         }
     }
 
@@ -608,6 +622,22 @@ struct P1RunView: View {
     }
 }
 
+/// Which letter the markscheme gives, tapped in where no key could be read: drawn as the answer buttons above it.
+struct P1KeyButton: View {
+    let letter: String
+    let act: () -> Void
+    var body: some View {
+        Button(action: act) {
+            Text(letter).font(.nx(.callout, .semibold)).foregroundStyle(Theme.accent)
+                .frame(width: 44, height: 36)
+                .background(Kit.accentWash, in: RoundedRectangle(cornerRadius: Kit.controlRadius, style: .continuous))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("p1-key-\(letter)")
+    }
+}
+
 /// A 1B part's marks: 0 up to its marks, one tap.
 struct P1MarkBar: View {
     let workstreamId: String
@@ -686,7 +716,7 @@ struct P1ResultsView: View {
                             msImage(x)
                             HStack(spacing: 8) {
                                 Text("The markscheme says").font(.nx(.caption)).foregroundStyle(Kit.muted)
-                                ForEach(["A", "B", "C", "D"], id: \.self) { l in Button(l) { setKey(x, l) }.softButton().accessibilityIdentifier("p1-key-\(l)") }
+                                ForEach(["A", "B", "C", "D"], id: \.self) { l in P1KeyButton(letter: l) { setKey(x, l) } }
                             }
                         }
                     }

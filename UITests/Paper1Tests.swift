@@ -123,7 +123,7 @@ final class Paper1Tests: XCTestCase {
         // so its answer is tapped in (B), and the pick is marked by it
         tap("p1-1a-10", "no 1A set of 10", in: app.collectionViews.firstMatch)
         XCTAssertTrue(el("p1-picture").waitForExistence(timeout: 10), "the set didn't start")
-        var shotWrong = false, shotNoKey = false
+        var shotWrong = false, shotNoKey = false, benched = false
         for i in 0..<7 {
             let opt = el("p1-opt-B")
             XCTAssertTrue(opt.waitForExistence(timeout: 8), "no answer buttons on question \(i + 1)")
@@ -134,26 +134,20 @@ final class Paper1Tests: XCTestCase {
             if !marked.waitForExistence(timeout: 20) { trace("question \(i + 1), no key and no mark") }
             if !verdict.exists && key.exists {
                 if !shotNoKey { sleep(1); shot("pad-paper1-nokey"); shotNoKey = true }
+                if !benched {
+                    benched = true
+                    for r in ["r1", "r2", "r3", "r4", "r5", "r1"] where el("\(r)-B").exists {
+                        print("UISTEP bench \(r) B at \(el("\(r)-B").frame)")
+                        el("\(r)-B").tap()
+                        sleep(2)
+                    }
+                    el("r1-B").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+                    sleep(2)
+                    trace("bench")
+                }
                 key.tap()
             }
-            if !verdict.waitForExistence(timeout: 6) {
-                trace("A question \(i + 1), after one tap")
-                for b in ["bench-bordered", "bench-plain", "bench-gesture", "bench-soft-outside"] where el(b).exists { el(b).tap(); sleep(2) }
-                trace("A2 after the bench buttons")
-                el("p1-flag").tap(); sleep(1)
-                trace("B flag shown: \(app.staticTexts["Flagged"].firstMatch.exists)")
-                key.tap()
-                if !verdict.waitForExistence(timeout: 5) {
-                    trace("C after a second tap")
-                    key.press(forDuration: 0.4)
-                    if !verdict.waitForExistence(timeout: 5) {
-                        trace("D after a longer press")
-                        key.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
-                        _ = verdict.waitForExistence(timeout: 5)
-                        trace("E after a tap at its top")
-                    }
-                }
-            } else { trace("OK question \(i + 1)") }
+            if !verdict.waitForExistence(timeout: 10) { trace("question \(i + 1), not marked") }
             XCTAssertTrue(verdict.exists, "question \(i + 1) wasn't marked")
             if !shotWrong && verdict.label.hasPrefix("Not") {
                 XCTAssertTrue(el("why-careless").waitForExistence(timeout: 5), "a wrong answer doesn't ask why it lost the mark")
