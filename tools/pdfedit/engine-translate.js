@@ -8,6 +8,7 @@ import { Translator } from 'desktop/pdf/translator';
 import { translatedPdf } from 'desktop/pdf/typeset';
 import { loadPdf } from 'desktop/pdf/edit/pageedit';
 import { PDFDocument } from 'pdf-lib';
+export * from './engine-request.js';
 
 // pdf.js without a worker of its own (a page opened from a file can't start one)
 globalThis.pdfjsWorker = worker;
