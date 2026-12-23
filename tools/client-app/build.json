@@ -1,13 +1,13 @@
 {
   "ref": "claude/project-thread-q8a5f0",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "on": [
     "macos-26-intel",
     "macos-latest",
     "windows-latest"
   ],
   "to": "zLXFKRopYpT6VYkkNz/mvMQsK2Y28gb0fdHQFWPHTHs=",
-  "link": "UADh7n9C09ZLSZeFJkozRYDKLJ+vQppArZ88w+KMGVEaoI1D/6u2iy0ivvxgYr737i/pMx2+JUdezDn2qqldFK2V5ZuIEJKrmX1SeEQ0eaMy78C7l5cnufkv4NY7mWPZpa8vUiEe6SSp/OO0CZMTAAH9XR9KVw6G83azlXHo3L3RnZT0WgfnZQ203ZYBoGyLZg8/qRj6apig3l3rSKJKvGLcvd1MDvdIHL1EJSLQfDijOL6bOts9wmpP6+FBbn4eMG6aoRko6WjO/T3iMFdhxrG9RkfM/s0y63r3Zf3qLiKD7E1zRGzU6SjaURm9NW5SuUkcnarOmqrtJlunnmHbeXCI9rXuaNH+x1MNzyAOGZb/bZ9U3w/jCILmwlyU3NHMmsEk6DGMof91CNGiDHqfe8UeV/dKpdl4n5Z+mwTdBOa3pkatF2YWKtepTbx9JATzWa23a1H67gW2sV6560M2kCkKA1TkuM1OhSk23NvRBMfGS/oNEiIbAPaTDF5u61Zuhz9REf1vZCEiHbQDCcUdFTJDQhHTUeGjOzgu5tI=",
-  "run": 14,
-  "what": "try"
+  "link": "BRgaYA9L2t0MU1K5FcG1/bHWMMHAgVoHnrnwYE4DXWxEzSS5ujSebaWb+Gm/ROmQgwjvJb/cquLKgi+S91BL2SkWYfry02Ds5dybTAQJ2+fQ2s93WfNbCA0V70scF+w8ABnT136wcQ5CJ+0ukVC6MP6HpoUpm5vgt54QEJfOtu1IongfCTAxgAHeRtpuMWo67C+LF3cRT2CXG7pH9nHzon9RmTfs9AB6ajP0rN+84+zoJ49bT4yVhC16fdWh8UvCYMiKwVWVMdOdPoni1+BVZ4JCfeL5fqFRg+826PMy3FcZkRvCOdUCAEWm0DBH0ZuD5xnJAOJMey/uYfkpyYOIVE1i69guk8WFZsxBfxXRd3ls22QY7adAYRJH38JiVnf/YJZyv6fdujOaokirXIvW8yfVho/wFMInXlARkWxxVwzuB+9EW6GFgMKQy0oVeRlbTVj6NGRoCFqqzXAL+KetM0zod8k9qN6DKzTFH9uH5tUT7PiyId57nZp4yk4jVQXho72xipTpeE3HzG9isgYQGDq20I26QC5m0uDH+48=",
+  "run": 15,
+  "what": "app"
 }
