@@ -156,4 +156,22 @@ final class ClientsPressTests: XCTestCase {
         let new = pressed(.invite(.init(name: "Ravi", version: "full", changes: [:], needs: [:], uses: 1, until: nil, person: nil)))
         XCTAssertTrue(new.taking(.init(state: .done, at: now), now: now).holds(a))
     }
+
+    func testAPressOnAFeatureBringsWhatItNeeds() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("press-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        for (path, text) in ClientsSample.files(now: now) {
+            let url = dir.appendingPathComponent(path)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(text.utf8).write(to: url)
+        }
+        let a = try XCTUnwrap(Clients.all(in: dir)["northgate"]?.access)
+        let plain = a.version("everyday"), office = a.version("office")
+        // Forecast needs Charts, which Everyday hides
+        XCTAssertEqual(a.changing("forecast", to: .on, in: plain, changes: [:]), ["forecast": .on, "charts": .on])
+        XCTAssertEqual(a.changing("forecast", to: .offer, in: plain, changes: [:]), ["forecast": .offer, "charts": .offer])
+        // Office has Charts already, and a change back is no change
+        XCTAssertEqual(a.changing("forecast", to: .on, in: office, changes: [:]), ["forecast": .on])
+        XCTAssertEqual(a.changing("stock", to: .offer, in: office, changes: ["stock": .on]), [:])
+    }
 }

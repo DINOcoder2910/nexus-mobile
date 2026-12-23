@@ -132,6 +132,7 @@ public struct ClientAccessPerson: Equatable, Sendable, Identifiable {
     public var rev = 0
 
     public var shown: String { name ?? email ?? "Someone" }
+    public var first: String { shown.components(separatedBy: " ").first ?? shown }
 }
 
 public struct ClientAccess: Equatable, Sendable {
@@ -201,6 +202,32 @@ public struct ClientAccess: Equatable, Sendable {
         }
         return m
     }
+
+    /// What each feature needs, by the client's own list.
+    public var allNeeds: [String: String] {
+        var out: [String: String] = [:]
+        for f in features.all { out[f.id] = f.needs }
+        return out
+    }
+    /// The changes after a press on one feature: what it needs comes up with it, and a change back to the version is no change.
+    public func changing(_ feature: String, to mode: ClientMode, in version: ClientAccessVersion?, changes: [String: ClientMode]) -> [String: ClientMode] {
+        let base: [String: ClientMode] = version?.features ?? [:], needs = allNeeds
+        var out = changes
+        func put(_ id: String, _ m: ClientMode) { out[id] = (base[id] ?? .hide) == m ? nil : m }
+        put(feature, mode)
+        var next = needs[feature]
+        for _ in 0..<8 {
+            guard let id = next else { break }
+            if self.mode(id, in: version, changes: out).rank < mode.rank { put(id, mode) }
+            next = needs[id]
+        }
+        return out
+    }
+
+    /// a code is one of the ways in, so one person can be given theirs
+    public var takesCodes: Bool { signIn.contains("code") }
+    /// The join page's address for a link's token.
+    public static func link(_ token: String) -> String { "https://nexus.halfsoldered.com/join/" + token }
 
     // MARK: words
 

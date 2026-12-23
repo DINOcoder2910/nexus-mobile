@@ -20,7 +20,7 @@ enum ClientPage: Hashable, Identifiable {
 
 /// The clients in the data folder, as the laptop writes them (`clients/`, NexusCore `Clients`), read once for the sidebar's count, Go, Home
 /// and the place itself, and again when a sync brings something in. The app writes `seen.json` and the files
-/// under `drafts/` there; what goes to a client goes from the laptop.
+/// under `drafts/` there, and what a paired device asks the laptop for (ClientPresses); what goes to a client goes from the laptop.
 @MainActor
 @Observable
 final class ClientsLibrary {
@@ -66,6 +66,7 @@ final class ClientsLibrary {
         problem = got.problem
         if got.problem == nil { list = got.list }
         version += 1
+        await ClientPresses.shared.look(data)
     }
 
     private nonisolated static func read(_ data: URL) -> (list: ClientList, problem: String?) {

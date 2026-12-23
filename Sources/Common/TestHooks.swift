@@ -932,6 +932,9 @@ enum TestHooks {
         let now = Date()
         try? fm.removeItem(at: store.folder.appendingPathComponent(Clients.folder))
         UserDefaults.standard.removeObject(forKey: "clients-typing")
+        #if targetEnvironment(simulator)
+        ClientPresses.shared.reset()
+        #endif
         for (path, text) in ClientsSample.files(now: now) {
             let url = store.folder.appendingPathComponent(path)
             try? fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)

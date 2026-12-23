@@ -144,7 +144,9 @@ struct ClientsView: View {
 
     private func access(_ c: Client) -> some View {
         let n = c.access.asks.count
-        return line(c.access.byCode ? "lock" : "link", c.access.title, nil) {
+        let failed = ClientPresses.shared.failed(c.id).count
+        let sub: String? = failed == 0 ? nil : failed == 1 ? "One change didn't go through" : "\(failed) changes didn't go through"
+        return line(c.access.byCode ? "lock" : "link", c.access.title, sub) {
             if n > 0 { ClientCount(n: n, words: "asking to come in") }
         }
     }

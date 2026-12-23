@@ -1,4 +1,4 @@
-// covers: Sources/Clients/**, NC/Clients.swift, NC/ClientsAccess.swift, NC/ClientsCourse.swift, NC/ClientsOverview.swift, NC/ClientsSample.swift
+// covers: Sources/Clients/**, NC/Clients.swift, NC/ClientsAccess.swift, NC/ClientsPress.swift, NC/ClientsCourse.swift, NC/ClientsOverview.swift, NC/ClientsSample.swift
 import XCTest
 import UIKit
 
@@ -17,9 +17,9 @@ class ClientsTests: XCTestCase {
         XCUIDevice.shared.orientation = phone ? .portrait : .landscapeLeft
     }
 
-    private func launch(dark: Bool) {
+    private func launch(dark: Bool, _ more: [String] = []) {
         mode = dark ? "dark" : "light"
-        app.launchArguments = ["-NexusTestClients"] + (dark ? ["-NexusTestDark"] : [])
+        app.launchArguments = ["-NexusTestClients"] + more + (dark ? ["-NexusTestDark"] : [])
         app.launch()
         let sample = app.buttons["Try with sample data"]
         if sample.waitForExistence(timeout: 5) { sample.tap() }
@@ -203,6 +203,91 @@ class ClientsTests: XCTestCase {
         launch(dark: true)
         openClients()
         invitations()
+    }
+
+    // MARK: asking the laptop (the simulator's stand-in key and laptop: Sources/Clients/PressStandIn.swift)
+
+    private func pair() {
+        press("client-access-northgate", "no Invitations row")
+        press("client-press-pair", "no Pair this device")
+        XCTAssertTrue(button("client-press-scan-test").waitForExistence(timeout: 8), "no scanner")
+        shot("20-pair")
+        button("client-press-scan-test").tap()
+        XCTAssertTrue(app.staticTexts["Waiting for your laptop"].firstMatch.waitForExistence(timeout: 8), "it doesn't wait for the laptop")
+        XCTAssertTrue(words("is paired").waitForExistence(timeout: 12), "the laptop's yes didn't come through")
+        shot("21-paired")
+        press("client-access-done", "no Done on pairing")
+    }
+
+    /// The laptop is off: a new code shows at once and says it waits, and what was asked for waits in its row.
+    private func whileTheLaptopIsOff() {
+        pair()
+        press("client-access-make", "no Invite someone")
+        let name = app.textFields["client-give-name"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 8), "the sheet didn't open")
+        XCTAssertFalse(button("client-give-go").isEnabled, "it can be made for nobody")
+        name.tap()
+        name.typeText("Harbour shop\n")
+        press("client-give-version-office", "no Office to start from")
+        shot("22-invite")
+        press("client-give-go", "no Make the invitation")
+        let code = app.staticTexts["client-give-code"].firstMatch
+        XCTAssertTrue(code.waitForExistence(timeout: 10), "the new code doesn't show")
+        XCTAssertNotNil(code.label.range(of: "^[0-9A-Z]{4}-[0-9A-Z]{4}$", options: .regularExpression), code.label)
+        XCTAssertEqual(piece("client-give-stands").label, "Waiting for your laptop")
+        shot("23-new-code")
+        press("client-access-done", "no Done on the code")
+        XCTAssertTrue(piece("client-press-waits").waitForExistence(timeout: 8), "the new one isn't in the list")
+        press("client-access-no", "no Not now for Meera")
+        XCTAssertTrue(app.descendants(matching: .any)["Not now, waiting for your laptop"].firstMatch.waitForExistence(timeout: 8), "Not now doesn't wait")
+        shot("24-waiting")
+    }
+
+    func testPressWhileTheLaptopIsOff() {
+        launch(dark: false, ["-NexusTestPressAway"])
+        openClients()
+        whileTheLaptopIsOff()
+    }
+
+    func testPressDark() {
+        launch(dark: true, ["-NexusTestPressAway"])
+        openClients()
+        whileTheLaptopIsOff()
+    }
+
+    /// The laptop is on: letting someone in, ending someone's access, and one it says no to.
+    func testPress() {
+        launch(dark: false)
+        openClients()
+        pair()
+        press("client-access-let", "no Let in for Meera")
+        press("client-give-version-everyday", "no Everyday to start from")
+        shot("25-let-in")
+        press("client-give-go", "no Let Meera in")
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: piece("client-access-ask"))
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 20), .completed, "Meera still waits to come in")
+        let meera = button("client-access-person-p-7d03")
+        reach(meera)
+        XCTAssertTrue(meera.exists, "Meera isn't among who came in")
+        let tomas = button("client-access-person-p-7d01")
+        reach(tomas)
+        tomas.tap()
+        XCTAssertTrue(button("client-access-end").waitForExistence(timeout: 8), "no End access")
+        shot("26-person")
+        button("client-access-end").tap()
+        let sure = app.buttons.matching(NSPredicate(format: "label == 'End access'"))
+        XCTAssertTrue(words("At their next check-in").waitForExistence(timeout: 6), "it doesn't say what ending does")
+        sure.element(boundBy: sure.count - 1).tap()
+        XCTAssertTrue(app.staticTexts["Tomas's access has ended"].firstMatch.waitForExistence(timeout: 15), "his access didn't end")
+        press("client-access-done", "no Done on Tomas")
+        let lena = button("client-access-person-p-7d02")
+        reach(lena)
+        lena.tap()
+        press("client-access-back", "no Let Lena back in")
+        XCTAssertTrue(words("Changed on the laptop since").waitForExistence(timeout: 15), "the laptop's no doesn't show")
+        shot("27-refused")
+        press("client-press-read", "no OK")
+        XCTAssertFalse(words("Changed on the laptop since").waitForExistence(timeout: 2), "it stays after OK")
     }
 
     private func piece(_ id: String) -> XCUIElement { app.descendants(matching: .any).matching(identifier: id).firstMatch }
