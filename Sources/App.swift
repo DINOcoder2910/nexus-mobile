@@ -237,6 +237,8 @@ enum Screen: Hashable, Codable {
     case history
     /// Money › What to do now: every money stream, its next step, captures to weigh (Sources/Money; backend money.rs)
     case money
+    /// My writing voice: how he writes, a part per tone, and writing in it (Sources/Writing/MyVoiceView.swift; backend writingvoice.rs)
+    case voice
     /// Live reports: a sheet of monthly figures as a dashboard and a report of every month.
     case reports
     /// Research library: papers and sources for an IA, the EE or a paper, cited in APA, MLA or BibTeX (Sources/Study/LibraryView.swift;
@@ -534,6 +536,7 @@ struct RootView: View {
         case "notices": screen = .notices
         case "history", "actions": screen = .history
         case "money": screen = .money
+        case "voice": screen = .voice
         case "reports": screen = .reports
         case "browser": screen = .browser
         case "messages": screen = .messages
@@ -1025,6 +1028,7 @@ struct RootView: View {
         case .notices: return "Notifications (focus modes: focus/)"
         case .history: return "History (what you, Claude and Nexus updates changed, with Undo: actions/, claude/duet/)"
         case .money: return "Money (what to do now, every money stream, Money ideas streams.yaml)"
+        case .voice: return "My writing voice (how you write, a part per tone, and writing in it: writing/voice.md)"
         case .reports: return "Reports (sheets of monthly figures as a dashboard and a report of every month: reports/)"
         case .library: return "Research library (papers and sources, papers/library.json)"
         case .learn(let id, let at): return (store.workstream(id).map { "\($0.name)'s Learn course" } ?? id) + (at.isEmpty ? "" : ", at \(at)")
@@ -1183,6 +1187,7 @@ struct RootView: View {
             case .notices: NoticesScreen()
             case .history: ActionsView()
             case .money: MoneyView()
+            case .voice: MyVoiceView()
             case .reports: ReportsView()
             case .library: LibraryView()
             case .learn(let id, let at):

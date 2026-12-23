@@ -578,6 +578,7 @@ struct GoAnywhereSheet: View {
         place("search-boards", "Search boards", "magnifyingglass", .boardSearch, key: "app.notebooks", sub: "handwriting, typed words, PDFs")
         place("files", "Files", "folder", .files(""), sub: "the data folder")
         place("settings", "Settings", "gearshape", .settings, key: "app.settings")
+        if s.isDataFolder { place("voice", "My writing voice", "text.quote", .voice, sub: "Settings › writing that sounds like you, not AI") }
         place("guide", "How Nexus works", "questionmark.circle", .guide)
         place("whats-new", "What's new", "sparkles", .guide, sub: "what the last updates brought to this \(WhatsNew.deviceName)")
         return out

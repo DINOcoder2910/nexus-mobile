@@ -5,6 +5,7 @@ import NexusCore
 /// Settings: which data folder the app reads, and what it found there.
 struct SettingsView: View {
     @Environment(NexusStore.self) private var store
+    @Environment(\.pushPage) private var pushPage
     @State private var picking = false
     @State private var confirmSample = false
     @AppStorage(Days.dayStartKey) private var dayStart = 4
@@ -17,7 +18,7 @@ struct SettingsView: View {
         ("This app", "square.grid.2x2", ["folder", "shortcuts", "notes", "look", "about"]),
         ("Devices", "laptopcomputer.and.iphone", ["sync", "laptop", "share", "smarthome"]),
         ("Calendar", "calendar", ["calendar", "reminders"]),
-        ("Claude", "sparkle", ["claude", "duet", "actions", "usage", "chat", "tutor"]),
+        ("Claude", "sparkle", ["claude", "voice", "duet", "actions", "usage", "chat", "tutor"]),
         ("Recordings", "waveform", ["recordings"]),
         ("Widgets", "square.stack", ["live", "widgets"]),
     ]
@@ -36,6 +37,7 @@ struct SettingsView: View {
         static let reminders = SettingsFind.words(of: "reminders")
         static let share = SettingsFind.words(of: "share")
         static let claude = SettingsFind.words(of: "claude")
+        static let voice = SettingsFind.words(of: "voice")
         static let duet = SettingsFind.words(of: "duet")
         static let actions = SettingsFind.words(of: "actions")
         static let usage = SettingsFind.words(of: "usage")
@@ -89,6 +91,16 @@ struct SettingsView: View {
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
         .accessibilityIdentifier("settings-part-" + (id ?? "all"))
+    }
+
+    /// On the iPad a page of the stack's path, so Cmd+click opens it in a new tab (as StudyPageRow's link)
+    @ViewBuilder
+    private func voiceLink<L: View>(@ViewBuilder _ label: () -> L) -> some View {
+        if pushPage != nil, !Device.isPhone {
+            NavigationLink(value: Screen.voice, label: label)
+        } else {
+            NavigationLink(destination: { MyVoiceView() }, label: label)
+        }
     }
 
     var body: some View {
@@ -154,6 +166,12 @@ struct SettingsView: View {
             if shows(W.share) { ShareSettings() }
 
             if shows(W.claude) { ClaudeSettings() }
+
+            if shows(W.voice), s.isDataFolder { Section {
+                voiceLink { Label("My writing voice", systemImage: "text.quote") }.accessibilityIdentifier("settings-voice")
+            } footer: {
+                Text("What you send reads like you, not like AI: your tones, the words you never use, and Claude writing and checking drafts in your voice.")
+            } }
 
             // What Claude did and your Actions moved out of Settings into History (Dec 10 2026): one line here opens it on Claude
             if shows(W.duet) || shows(W.actions) { Section {
