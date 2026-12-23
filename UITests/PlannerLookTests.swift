@@ -98,7 +98,11 @@ class PlannerLookTests: XCTestCase {
         // the note is the one text part (RichTextField): markdown typing becomes marks, saved a moment after typing stops
         let note = app.webViews["review-note"].firstMatch
         var swipes = 0
-        while !(note.waitForExistence(timeout: 2) && note.isHittable) && swipes < 6 { el("review-sum").swipeUp(velocity: .slow); swipes += 1 }
+        while !(note.waitForExistence(timeout: 2) && note.isHittable) && swipes < 6 {
+            // over the middle of the sheet: a swipe on its first line is only as long as the line is tall, and moved nothing
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)))
+            swipes += 1
+        }
         XCTAssertTrue(note.exists && note.isHittable, "the review's note isn't the rich text box")
         note.tap()
         sleep(1)

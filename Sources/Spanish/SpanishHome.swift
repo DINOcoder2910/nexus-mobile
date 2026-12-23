@@ -239,7 +239,7 @@ struct SpanishHomeContent: View {
                         HStack {
                             Text(c.title).font(.nx(.callout, .medium)).foregroundStyle(Color.primary)
                             Spacer()
-                            Text(String(c.started.prefix(10))).font(.nx(.caption)).foregroundStyle(.secondary)
+                            Text(Days.label(String(c.started.prefix(10)))).font(.nx(.caption)).foregroundStyle(.secondary)
                         }
                         if !c.summary.isEmpty { Text(c.summary).font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(2) }
                     }
