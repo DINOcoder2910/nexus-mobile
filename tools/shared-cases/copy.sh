@@ -1,6 +1,7 @@
 #!/bin/sh
 # Copies the shared cases from a nexus checkout (its dev/shared) into NexusCore's test fixtures, replacing the old copy, so
-# SharedCasesTests runs the same folders as the laptop's dev/unit-shared.mjs. Run from anywhere:
+# SharedCasesTests runs the same folders as the laptop's dev/unit-shared.mjs; and the Browser's Watching mode's half in the page
+# (desktop/backend/src/watch.js, one file for both apps) into Resources/Watch. Run from anywhere:
 #   sh tools/shared-cases/copy.sh ../nexus
 set -e
 here=$(cd "$(dirname "$0")/../.." && pwd)
@@ -18,4 +19,6 @@ for e in "$nexus"/design/editions/*.json; do
   case $who in nexus|community) continue ;; esac
   if grep -rli "$who" "$dst"; then echo "a shared case names a client: leave it out here, this repo is public"; exit 1; fi
 done
-echo "copied $(find "$dst" -type f | wc -l | tr -d ' ') files from $src (nexus $(git -C "$nexus" rev-parse --short HEAD 2>/dev/null || echo '?'))"
+mkdir -p "$here/Resources/Watch"
+cp "$nexus/desktop/backend/src/watch.js" "$here/Resources/Watch/watch.js"
+echo "copied watch.js and $(find "$dst" -type f | wc -l | tr -d ' ') files from $src (nexus $(git -C "$nexus" rev-parse --short HEAD 2>/dev/null || echo '?'))"
