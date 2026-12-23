@@ -122,4 +122,12 @@ final class NoticeGroupsTests: XCTestCase {
         XCTAssertEqual(NoticeEntry.actions(kind: "event", tasks: 0), ["open", "snooze"])
         XCTAssertEqual(NoticeEntry.actions(kind: "claude", tasks: 0), ["open"])
     }
+
+    func testWhatAModeLetsThrough() {
+        XCTAssertEqual(FocusWords.through(kinds: ["Calendar", "Calls", "My reminders"], people: [], chats: false),
+                       "Calendar, calls and your reminders come through, the rest comes quietly.")
+        XCTAssertEqual(FocusWords.through(kinds: ["Calls"], people: ["Mailin"], chats: true), "Calls, Mailin and the chats you follow come through, the rest comes quietly.")
+        XCTAssertEqual(FocusWords.through(kinds: ["Mail"], people: [], chats: false), "Mail comes through, the rest comes quietly.")
+        XCTAssertEqual(FocusWords.through(kinds: [], people: [], chats: false), "Everything comes quietly.")
+    }
 }

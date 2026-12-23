@@ -336,3 +336,20 @@ public enum NoticeGroups {
         return DayLine(start: start, end: end, cols: cols, hours: marks, spans: spans)
     }
 }
+
+/// What a focus mode lets through, in words (nexus desktop/src/notices/Focus.tsx `throughWords`); on this device the rest comes
+/// without a sound, so it says so.
+public enum FocusWords {
+    public static func through(kinds: [String], people: [String], chats: Bool) -> String {
+        var all: [String] = kinds.map { $0 == "My reminders" ? "your reminders" : $0 } + people
+        if chats { all.append("the chats you follow") }
+        guard !all.isEmpty else { return "Everything comes quietly." }
+        let shown: [String] = all.count > 5 ? Array(all.prefix(4)) + ["\(all.count - 4) more"] : all
+        // names and brands keep their capital; the rest reads as a sentence
+        let plain: [String] = ["Calendar", "Calls", "Deadlines", "Planned", "Mail", "Messages", "What", "Phone", "Everything"]
+        let words: [String] = shown.map { w in plain.contains { w.hasPrefix($0) } && kinds.contains(w) ? w.prefix(1).lowercased() + w.dropFirst() : w }
+        let said: String = words.count > 1 ? words.dropLast().joined(separator: ", ") + " and " + (words.last ?? "") : words[0]
+        let come: String = all.count > 1 || said.hasSuffix("s") ? "come" : "comes"
+        return "\(said.prefix(1).uppercased())\(said.dropFirst()) \(come) through, the rest comes quietly."
+    }
+}
