@@ -197,7 +197,7 @@ struct SessionLine: View {
                      + (entry.goal.map { " · Focus \($0)m" } ?? ""))
                     .font(showTask ? .caption : .callout).foregroundStyle(.secondary)
                 if let n = entry.note {
-                    Text(n).font(.nx(.caption)).foregroundStyle(.primary.opacity(0.75)).lineLimit(2)
+                    Text(written: n).font(.nx(.caption)).foregroundStyle(.primary.opacity(0.75)).lineLimit(2)
                         .accessibilityIdentifier("session-note")
                 }
             }

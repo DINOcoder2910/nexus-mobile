@@ -70,7 +70,7 @@ struct RoadmapSections: View {
                     if !facts.isEmpty { Text(facts).font(.nx(.caption)).foregroundStyle(.secondary) }
                     if let a = Roadmap.get(x, "answer") {
                         let on: String = Roadmap.get(x, "answered").map { " " + $0 } ?? ""
-                        Text("You answered\(on): \(a)").font(.nx(.footnote)).foregroundStyle(Theme.claude).accessibilityIdentifier("roadmap.answered")
+                        Text(written: "You answered\(on): \(a)").font(.nx(.footnote)).foregroundStyle(Theme.claude).accessibilityIdentifier("roadmap.answered")
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

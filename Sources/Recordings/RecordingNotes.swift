@@ -37,7 +37,7 @@ struct RecordingNotesSheet: View {
                                 }
                                 .buttonStyle(.plain)
                                 .accessibilityLabel(n.task ? "A task: make it a note" : "A note: make it a task")
-                                Text(n.text).frame(maxWidth: .infinity, alignment: .leading)
+                                Text(written: n.text).frame(maxWidth: .infinity, alignment: .leading)
                             }
                             .accessibilityElement(children: .contain)
                             .accessibilityIdentifier("rec-note")

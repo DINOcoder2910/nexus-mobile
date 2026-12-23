@@ -29,7 +29,12 @@ extension RichEditor {
 
     /// A task's chip pressed: the task, over whatever is open. A task no longer in the data folder opens nothing.
     func openTask(_ id: String) {
-        guard let store, store.task(id) != nil, let top = FilePicker.topController() else { return }
+        guard let store else { return }
+        RichEditor.openTask(id, store: store)
+    }
+
+    static func openTask(_ id: String, store: NexusStore) {
+        guard store.task(id) != nil, let top = FilePicker.topController() else { return }
         let host = UIHostingController(rootView: TaskDetailView(taskId: id).environment(store).tint(Theme.accent))
         host.modalPresentationStyle = .formSheet
         top.present(host, animated: true)

@@ -381,7 +381,7 @@ struct RootView: View {
         .onOpenURL { url in openLink(url) }
         // every email opens in Mail (Dec 21 2026): a Gmail link any screen opens (a task's From, a notice, Claude's memory, a chat's
         // link) goes to the conversation in Mail; anything else, and Gmail when Mail isn't set up, the system opens (MailLinks)
-        .environment(\.openURL, OpenURLAction { url in MailLinks.open(url) ? .handled : .systemAction })
+        .environment(\.openURL, OpenURLAction { url in WrittenOpen.open(url, store: store) ? .handled : .systemAction })
         // a Spotlight result: a task, a workstream or a board
         .onContinueUserActivity(CSSearchableItemActionType) { activity in
             guard let hit = SpotlightIndex.target(activity) else { return }

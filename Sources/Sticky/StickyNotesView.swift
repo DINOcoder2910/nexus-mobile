@@ -249,8 +249,7 @@ private struct StickyWords: View {
 
     private func words(_ l: StickyNotes.Line) -> Text {
         if l.words.isEmpty { return Text(" ") }
-        let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-        return Text((try? AttributedString(markdown: l.words, options: options)) ?? AttributedString(l.words))
+        return Text(written: l.words)
     }
 }
 

@@ -192,7 +192,7 @@ struct IdeasView: View {
                 .accessibilityLabel(done ? "Not done" : "Done")
                 VStack(alignment: .leading, spacing: 3) {
                     Text(x.shownTitle).strikethrough(done).foregroundStyle(done ? Color.secondary : Color.primary)
-                    if let n = x.note { Text(n).font(.nx(.subheadline)).foregroundStyle(.secondary) }
+                    if let n = x.note { Text(written: n).font(.nx(.subheadline)).foregroundStyle(.secondary) }
                     if x.originalShown { Text("You wrote: “\(x.text)”").font(.nx(.footnote)).italic().foregroundStyle(.secondary) }
                     let facts = factsOf(x)
                     if !facts.isEmpty { Text(facts).font(.nx(.caption)).foregroundStyle(x.who == "claude" ? Theme.claude : .secondary) }
@@ -211,7 +211,7 @@ struct IdeasView: View {
             if let reply = x.reply {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Claude").font(.nx(.caption, .semibold)).foregroundStyle(Theme.claude)
-                    Text(reply).font(.nx(.subheadline)).textSelection(.enabled)
+                    Text(written: reply).font(.nx(.subheadline)).textSelection(.enabled)
                 }
                 .padding(10)
                 .frame(maxWidth: .infinity, alignment: .leading)

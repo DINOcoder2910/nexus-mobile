@@ -657,8 +657,8 @@ struct RecordingPage: View {
                 ForEach(c.cards.indices, id: \.self) { i in
                     Toggle(isOn: Binding(get: { proposal?.classNotes?.cards[i].take ?? false }, set: { proposal?.classNotes?.cards[i].take = $0 })) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(c.cards[i].front)
-                            Text(c.cards[i].back).font(.caption).foregroundStyle(.secondary)
+                            Text(written: c.cards[i].front, links: false)
+                            Text(written: c.cards[i].back, links: false).font(.caption).foregroundStyle(.secondary)
                         }
                     }
                     .accessibilityIdentifier("rec-card")
@@ -708,7 +708,7 @@ struct RecordingPage: View {
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         Text(Recordings.clock(n.at)).font(.caption.monospacedDigit()).foregroundStyle(.secondary).frame(width: 52, alignment: .leading)
                         if n.task { Image(systemName: "checkmark.circle").foregroundStyle(Theme.accent).accessibilityLabel("A task") }
-                        Text(n.text).foregroundStyle(.primary).frame(maxWidth: .infinity, alignment: .leading)
+                        Text(written: n.text, links: false).foregroundStyle(.primary).frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
                 .accessibilityIdentifier("recording-note")

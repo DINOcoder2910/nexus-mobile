@@ -56,7 +56,7 @@ struct ProjectQuestionsCard: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(a.project).font(.nx(.caption, .semibold)).foregroundStyle(Theme.accent)
             Text(a.question).font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink)
-            if let n = a.note, !n.isEmpty { Text(n).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(3) }
+            if let n = a.note, !n.isEmpty { Text(written: n).font(.nx(.footnote)).foregroundStyle(Kit.muted).lineLimit(3) }
             HStack(spacing: 8) {
                 TextField("Your answer", text: Binding(get: { answers[a.id] ?? "" }, set: { answers[a.id] = $0 }), axis: .vertical)
                     .textFieldStyle(.kit)

@@ -93,7 +93,7 @@ struct ClaudeMemoryView: View {
         } else {
             HStack(alignment: .firstTextBaseline) {
                 Button { editing = key; draft = f.text } label: {
-                    Text(f.text).font(.nx(.body)).foregroundStyle(Kit.ink).multilineTextAlignment(.leading)
+                    Text(written: f.text, links: false).font(.nx(.body)).foregroundStyle(Kit.ink).multilineTextAlignment(.leading)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .buttonStyle(.plain)

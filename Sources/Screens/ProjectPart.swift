@@ -187,7 +187,7 @@ struct ProjectPart: View {
         return VStack(alignment: .leading, spacing: 8) {
             Text(q.title).font(.nx(.body, .medium)).foregroundStyle(Kit.ink)
             if !a.context.isEmpty || a.by != nil {
-                Text([a.context, a.by.map { "from \($0)" } ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
+                Text(written: [a.context, a.by.map { "from \($0)" } ?? ""].filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.nx(.callout)).foregroundStyle(Kit.muted)
             }
             if editable {
@@ -294,9 +294,9 @@ struct ProjectPart: View {
                 if let k = l.kind { kindChip(k) }
                 Spacer(minLength: 0)
             }
-            let gist = Projects.gist(l.text)
+            let gist = Projects.written(l.text)
             if !gist.isEmpty || l.by != nil {
-                Text([gist, l.by.map { "· \($0)" } ?? ""].filter { !$0.isEmpty }.joined(separator: " "))
+                Text(written: [gist, l.by.map { "· \($0)" } ?? ""].filter { !$0.isEmpty }.joined(separator: " "))
                     .font(.nx(.callout)).foregroundStyle(Kit.muted).lineLimit(3)
             }
         }

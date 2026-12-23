@@ -70,7 +70,7 @@ struct ReviewView: View {
                         .font(.nx(.title3, .semibold)).foregroundStyle(.secondary)
                     PictureCardImage(card: card, shown: session.phase == .shown)
                 } else {
-                    Text(side?.prompt ?? "")
+                    Text(written: side?.prompt ?? "")
                         .font(.system(.largeTitle, design: .rounded).weight(.semibold))
                         .multilineTextAlignment(.center)
                         .minimumScaleFactor(0.5)
@@ -162,15 +162,15 @@ struct ReviewView: View {
         VStack(spacing: 10) {
             if session.cardMode != .mcq, !(session.card.map { $0.isPicture && $0.bareBack } ?? false) {
                 Divider()
-                Text(side?.answer ?? "")
+                Text(written: side?.answer ?? "")
                     .font(.system(.title, design: .rounded).weight(.medium))
                     .foregroundStyle(Theme.accent)
                     .multilineTextAlignment(.center)
                     .textSelection(.enabled)
             }
             if let card = session.card {
-                if !card.note.isEmpty { Text(card.note).font(.nx(.callout)).foregroundStyle(.secondary).multilineTextAlignment(.center) }
-                if !card.example.isEmpty { Text(card.example).font(.nx(.callout).italic()).foregroundStyle(.secondary).multilineTextAlignment(.center) }
+                if !card.note.isEmpty { Text(written: card.note).font(.nx(.callout)).foregroundStyle(.secondary).multilineTextAlignment(.center) }
+                if !card.example.isEmpty { Text(written: card.example).font(.nx(.callout).italic()).foregroundStyle(.secondary).multilineTextAlignment(.center) }
                 if !card.covers.isEmpty { Text(card.covers.joined(separator: ", ")).font(.nx(.caption)).foregroundStyle(.tertiary) }
             }
         }

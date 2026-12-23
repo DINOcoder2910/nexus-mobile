@@ -192,7 +192,7 @@ struct SpanishSessionView: View {
                     Text("\(i + 1).").foregroundStyle(.secondary)
                     VStack(alignment: .leading, spacing: 2) {
                         if !n.on.isEmpty { Text("“" + n.on + "”").font(.nx(.caption, .medium)).foregroundStyle(Theme.accent) }
-                        Text(n.text)
+                        Text(written: n.text)
                     }
                     Spacer(minLength: 0)
                     if n.spoken { Image(systemName: "mic").font(.caption).foregroundStyle(.secondary) }

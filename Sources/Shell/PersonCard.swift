@@ -92,14 +92,14 @@ struct PersonCard: View {
         return VStack(alignment: .leading, spacing: 4) {
             Text("From your Brain").font(.nx(.footnote, .semibold)).foregroundStyle(Kit.faint)
             if !b.notes.isEmpty {
-                Text(b.notes).font(.nx(.callout)).foregroundStyle(Kit.ink).lineLimit(6)
+                Text(written: b.notes).font(.nx(.callout)).foregroundStyle(Kit.ink).lineLimit(6)
                     .accessibilityIdentifier("person-brain-notes")
             }
             ForEach(Array(lines.enumerated()), id: \.offset) { _, l in
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text(l.day.isEmpty ? "" : PersonPage.ago(l.day, today: store.today)).font(.nx(.footnote)).foregroundStyle(Kit.faint)
                         .frame(width: 84, alignment: .leading)
-                    Text(l.text).font(.nx(.callout)).foregroundStyle(Kit.muted).lineLimit(2)
+                    Text(written: l.text).font(.nx(.callout)).foregroundStyle(Kit.muted).lineLimit(2)
                     Spacer(minLength: 0)
                 }
                 .accessibilityElement(children: .combine)

@@ -338,7 +338,7 @@ struct SchoolPage: View {
                                 Text(line.1).font(.nx(.subheadline).monospacedDigit())
                             }
                         }
-                        if !o.note.isEmpty { Text(o.note).font(.nx(.caption)).foregroundStyle(.secondary) }
+                        if !o.note.isEmpty { Text(written: o.note).font(.nx(.caption)).foregroundStyle(.secondary) }
                     } else {
                         Text(canOffer ? "The cost, grants and reply day from the aid letter." : "Add the offer on the laptop: this \(Device.name)'s Nexus is older.")
                             .font(.nx(.caption)).foregroundStyle(.secondary)
@@ -554,7 +554,7 @@ struct SchoolPage: View {
                         .buttonStyle(.plain)
                         VStack(alignment: .leading, spacing: 1) {
                             Text(q.t).strikethrough(q.na).foregroundStyle(q.na ? .secondary : .primary)
-                            if !q.note.isEmpty { Text(q.note).font(.nx(.caption)).foregroundStyle(.secondary) }
+                            if !q.note.isEmpty { Text(written: q.note).font(.nx(.caption)).foregroundStyle(.secondary) }
                         }
                         Spacer(minLength: 0)
                         if !q.src.isEmpty, let u = URL(string: q.src) { Button { openURL(u) } label: { Image(systemName: "link").font(.nx(.caption)) }.buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("Open the source") }
