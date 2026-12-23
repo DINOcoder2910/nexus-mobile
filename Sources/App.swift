@@ -13,6 +13,7 @@ struct NexusMobileApp: App {
     @Environment(\.scenePhase) private var phase
 
     init() {
+        TestSpeed.start()
         // the kit's type (Gabarito and Onest), before the first window draws
         KitFonts.register()
         // the day start chosen in Settings, before anything works out today
@@ -28,6 +29,7 @@ struct NexusMobileApp: App {
         // one kind of window, opened plain or on a board ("Open in a new window"); on the iPad there can be several
         WindowGroup(for: WindowStart.self) { $start in
             WindowRoot(start: start)
+                .stillInTests()
                 .environment(sync)
                 .environment(calendar)
                 .environment(reminders)
@@ -175,6 +177,7 @@ struct WindowRoot: View {
 
     var body: some View {
         RootView(start: start)
+            .overlay(alignment: .topLeading) { DataInSign() }
             .environment(store)
             // calls (Messages): the ring card and the call panels over every screen, touchable only where they are
             .overlay {
@@ -544,7 +547,9 @@ struct RootView: View {
         // Go and its widget's tiles: nexus://go, capture, add, say, search, a place (NexusCore Launcher.link)
         case let host? where Launcher.link(host) != nil: launch(Launcher.link(host)!)
         // any screen by its View map name (Shell/ScreenNames.swift; the UI check's WidthTests opens every screen this way)
-        case "screen": if let s = Screen.named(url.lastPathComponent, store) { screen = s }
+        case "screen":
+            let of = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "class" }?.value
+            if let s = Screen.named(url.lastPathComponent, store, of: of) { screen = s }
         case "devices":
             Task { @MainActor in
                 if let words = await DeviceLinkService.shared.open(url) { store.toast = .init(message: words) }

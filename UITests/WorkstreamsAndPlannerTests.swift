@@ -28,6 +28,16 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         add(a)
     }
 
+    /// What a swipe scrolls. On the iPhone the screen itself: its first scroll view can be the page's own row of tabs, and a swipe
+    /// that starts there turns the page to Notebooks (Dec 22 2026).
+    /// On the iPad the page itself, never the row of parts over it; its Tasks part is a List, a collection view right of the sidebar's.
+    var page: XCUIElement {
+        if phone { return app }
+        let all = app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'"))
+        if let tall = all.allElementsBoundByIndex.first(where: { $0.frame.height > 300 }) { return tall }
+        return app.collectionViews.allElementsBoundByIndex.first { $0.frame.height > 300 && $0.frame.minX > 200 } ?? all.firstMatch
+    }
+
     func el(_ id: String) -> XCUIElement { app.descendants(matching: .any)[id].firstMatch }
     func count(_ id: String) -> Int { app.descendants(matching: .any).matching(identifier: id).count }
     /// An element with that id whose words include `text` (a row read as one: "Today, Meet on Fridays…").
@@ -40,9 +50,9 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         app.launchArguments = args
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 8) { sample.tap() }
+        if sample.offered(timeout: 8) { sample.tap() }
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
     }
 
     // MARK: the Planner
@@ -147,15 +157,6 @@ class WorkstreamsAndPlannerTests: XCTestCase {
     // MARK: workstreams
 
     /// A subject's page: the iPad's sidebar row, the iPhone's Subjects tab.
-    /// The page itself, never the row of parts over it (Overview, Tasks, Notebooks slides sideways: a swipe up on it picked a part).
-    var page: XCUIElement {
-        let all = app.scrollViews.matching(NSPredicate(format: "identifier != 'tabs-row'"))
-        if let tall = all.allElementsBoundByIndex.first(where: { $0.frame.height > 300 }) { return tall }
-        // the Tasks part is a List, a collection view (the iPad's sidebar is one too, at the left edge)
-        let lists = app.collectionViews.allElementsBoundByIndex
-        return lists.first { $0.frame.height > 300 && (phone || $0.frame.minX > 200) } ?? all.firstMatch
-    }
-
     func openSubject(_ name: String, id: String) {
         if phone {
             let tab = app.tabBars.buttons["Subjects"].firstMatch
@@ -196,6 +197,8 @@ class WorkstreamsAndPlannerTests: XCTestCase {
             last = b
         }
         sleep(1)
+        // the last press was dropped too: the menu still lists it
+        if let last, last.exists, last.isHittable { last.tap(); sleep(1) }
     }
 
     /// Types into the open prompt (after clearing it) and presses `button`.

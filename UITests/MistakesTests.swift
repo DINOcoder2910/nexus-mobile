@@ -58,9 +58,9 @@ class MistakesTests: XCTestCase {
         app.launchArguments = ["-NexusTestBank"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 20) {
+        if sample.offered(timeout: 20) {
             sample.tap()
-            if sample.waitForExistence(timeout: 3) { sample.tap() }
+            if sample.offered(timeout: 3) { sample.tap() }
         }
         if phone {
             let more = app.tabBars.buttons["Go"]
@@ -98,9 +98,9 @@ class MistakesTests: XCTestCase {
         app.launchArguments = ["-NexusTestBank"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 20) {
+        if sample.offered(timeout: 20) {
             sample.tap()
-            if sample.waitForExistence(timeout: 3) { sample.tap() }
+            if sample.offered(timeout: 3) { sample.tap() }
         }
         if phone {
             let tab = app.tabBars.buttons["Subjects"].firstMatch
@@ -139,9 +139,9 @@ class MistakesTests: XCTestCase {
         app.launchArguments = ["-NexusTestBank"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 20) {
+        if sample.offered(timeout: 20) {
             sample.tap()
-            if sample.waitForExistence(timeout: 3) { sample.tap() }
+            if sample.offered(timeout: 3) { sample.tap() }
         }
         if phone {
             let more = app.tabBars.buttons["Go"]

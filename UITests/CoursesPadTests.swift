@@ -58,7 +58,7 @@ final class CoursesPadTests: XCTestCase {
             if ask.exists { ask.buttons.element(boundBy: 0).tap(); sleep(1) }
             if sample.exists {
                 sample.tap()
-                if sample.waitForExistence(timeout: 3) { sample.tap() }
+                if sample.offered(timeout: 3) { sample.tap() }
                 break
             }
             sleep(1); waited += 1

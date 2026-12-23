@@ -19,6 +19,11 @@ schemes:
     test:
       targets:
         - NexusMobileUITests
+      # Xcode films every UI test unless told not to, which a CI Mac's three cores pay for. The tests take the pictures they want, and
+      # UITests/Support/FailureShots.swift one of each failure.
+      captureScreenshotsAutomatically: false
+      debugEnabled: false
+      disableMainThreadChecker: true
 targets:
   NexusMobile:
     type: application
@@ -172,9 +177,12 @@ targets:
       - UITests
     dependencies:
       - target: NexusMobile
+    info:
+      path: Support/UITests-Info.plist
+      properties:
+        NSPrincipalClass: FailureShots
     settings:
       base:
-        GENERATE_INFOPLIST_FILE: "YES"
         PRODUCT_BUNDLE_IDENTIFIER: app.nexus.mobile.uitests
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"

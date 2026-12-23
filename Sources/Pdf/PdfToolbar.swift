@@ -1,5 +1,6 @@
 import NexusCore
 import SwiftUI
+import UIKit
 
 /// Nexus PDF's bar: the side, find, Undo, the tools, Pages, Print or save, Save and ⋯; under it the picked tool's own settings
 /// (colours, thickness, which shape, which stamp, how to measure).
@@ -18,8 +19,8 @@ struct PdfToolbar: View {
             HStack(spacing: 2) {
                 icon("sidebar.left", "Side", on: sideOn, id: "pdf-side-toggle") { withAnimation(Kit.snap) { sideOn.toggle() } }
                 icon("magnifyingglass", "Find", on: finding, id: "pdf-find") { finding.toggle() }
-                icon("arrow.uturn.backward", "Undo", id: "pdf-undo") { tab.undoLast() }.disabled(!tab.canUndo)
-                icon("arrow.uturn.forward", "Redo", id: "pdf-redo") { tab.redoLast() }.disabled(!tab.canRedo)
+                icon("arrow.uturn.backward", "Undo", enabled: tab.canUndo, id: "pdf-undo") { tab.undoLast() }
+                icon("arrow.uturn.forward", "Redo", enabled: tab.canRedo, id: "pdf-redo") { tab.redoLast() }
                 Divider().frame(height: 22).padding(.horizontal, 4)
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 2) {
@@ -33,13 +34,10 @@ struct PdfToolbar: View {
                 }
                 icon("square.grid.2x2", "Pages", id: "pdf-organize") { organize() }
                 icon("printer", "Print or save", id: "pdf-print") { print() }
-                Button { save() } label: {
-                    Text("Save").font(.nx(.subheadline, .semibold)).padding(.horizontal, 10).frame(height: 32)
-                        .background(tab.dirty || tab.unsaved ? Theme.accent : Kit.hover, in: RoundedRectangle(cornerRadius: Kit.controlRadius))
-                        .foregroundStyle(tab.dirty || tab.unsaved ? Kit.onAccent : Kit.muted)
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("pdf-save")
+                Text("Save").font(.nx(.subheadline, .semibold)).padding(.horizontal, 10).frame(height: 32)
+                    .background(tab.dirty || tab.unsaved ? Theme.accent : Kit.hover, in: RoundedRectangle(cornerRadius: Kit.controlRadius))
+                    .foregroundStyle(tab.dirty || tab.unsaved ? Kit.onAccent : Kit.muted)
+                    .barTap("Save", id: "pdf-save") { save() }
                 more
             }
             .padding(.horizontal, 8)
@@ -53,37 +51,29 @@ struct PdfToolbar: View {
         .sheet(isPresented: $scaleSheet) { PdfScaleSheet(scale: $tab.scale) }
     }
 
-    /// A plain button takes taps only where its picture is drawn (the printer's hollow middle didn't open Print, PR 158 run 4),
-    /// so every icon is filled with the bar's own colour and all 34 points are its button. (The iPad's later "Pages opened Print"
-    /// was iOS's notifications ask over the window, not this: PR 158 run 9.)
-    private func icon(_ name: String, _ label: String, on: Bool = false, id: String, _ act: @escaping () -> Void) -> some View {
-        Button(action: act) {
-            Image(systemName: name).font(.nx(.body)).frame(width: 34, height: 34)
-                .background(on ? Kit.hover : .clear, in: RoundedRectangle(cornerRadius: Kit.controlRadius))
-                .foregroundStyle(Kit.ink)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
-        .accessibilityIdentifier(id)
+    /// The bar's buttons take their taps through UIKit (`barTap`). As SwiftUI plain buttons side by side, a tap in the middle of one
+    /// went to the solid button on its right on the iPad: Pages opened Print or save, and Find pressed Undo (PR 183 run 3's
+    /// recordings; PR 158 fought the same with content shapes and fills).
+    private func icon(_ name: String, _ label: String, on: Bool = false, enabled: Bool = true, id: String, _ act: @escaping () -> Void) -> some View {
+        Image(systemName: name).font(.nx(.body)).frame(width: 34, height: 34)
+            .background(on ? Kit.hover : .clear, in: RoundedRectangle(cornerRadius: Kit.controlRadius))
+            .foregroundStyle(Kit.ink)
+            .opacity(enabled ? 1 : 0.35)
+            .barTap(label, id: id, enabled: enabled, act)
     }
 
     private func toolButton(_ t: PdfTool) -> some View {
         let on = tab.tool == t
-        return Button { tab.tool = t } label: {
-            HStack(spacing: 4) {
-                Image(systemName: t.icon)
-                if !Device.isPhone && on { Text(t.title).font(.nx(.subheadline, .medium)) }
-            }
-            .frame(minWidth: 34, minHeight: 34)
-            .padding(.horizontal, on && !Device.isPhone ? 8 : 0)
-            // a picked tool rests on a tone, in ink, as on a board's bar
-            .background(on ? Kit.hover : .clear, in: RoundedRectangle(cornerRadius: Kit.controlRadius))
-            .foregroundStyle(Kit.ink)
+        return HStack(spacing: 4) {
+            Image(systemName: t.icon)
+            if !Device.isPhone && on { Text(t.title).font(.nx(.subheadline, .medium)) }
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(t.title)
-        .accessibilityIdentifier("pdf-tool-" + t.rawValue)
-        .accessibilityValue(on ? "on" : "off")
+        .frame(minWidth: 34, minHeight: 34)
+        .padding(.horizontal, on && !Device.isPhone ? 8 : 0)
+        // a picked tool rests on a tone, in ink, as on a board's bar
+        .background(on ? Kit.hover : .clear, in: RoundedRectangle(cornerRadius: Kit.controlRadius))
+        .foregroundStyle(Kit.ink)
+        .barTap(t.title, id: "pdf-tool-" + t.rawValue, value: on ? "on" : "off") { tab.tool = t }
     }
 
     private var hasOptions: Bool { ![.select, .eraser, .sign, .image].contains(tab.tool) }
@@ -152,6 +142,70 @@ struct PdfToolbar: View {
     }
 
     private func hint(_ s: String) -> some View { Text(s).font(.nx(.caption)).foregroundStyle(Kit.muted) }
+}
+
+private extension View {
+    /// This picture is a button: exactly its own frame takes the tap, and VoiceOver reads `label`.
+    func barTap(_ label: String, id: String, value: String? = nil, enabled: Bool = true, _ act: @escaping () -> Void) -> some View {
+        accessibilityHidden(true)
+            .overlay { PdfBarTap(label: label, id: id, value: value, enabled: enabled, act: act) }
+    }
+}
+
+/// The clear UIKit view over a bar button that takes its tap. (Not a UIButton: a drag that starts on one doesn't scroll the tools.)
+private struct PdfBarTap: UIViewRepresentable {
+    let label: String
+    let id: String
+    let value: String?
+    let enabled: Bool
+    let act: () -> Void
+
+    func makeUIView(context: Context) -> PdfBarTapView { PdfBarTapView() }
+
+    func updateUIView(_ v: PdfBarTapView, context: Context) {
+        v.act = act
+        v.tap.isEnabled = enabled
+        v.accessibilityLabel = label
+        v.accessibilityIdentifier = id
+        v.accessibilityValue = value
+        v.accessibilityTraits = enabled ? .button : [.button, .notEnabled]
+    }
+}
+
+private final class PdfBarTapView: UIView, UIPointerInteractionDelegate {
+    var act: () -> Void = {}
+    let tap = UITapGestureRecognizer()
+
+    init() {
+        super.init(frame: .zero)
+        isAccessibilityElement = true
+        layer.cornerRadius = Kit.controlRadius
+        tap.addTarget(self, action: #selector(tapped))
+        tap.cancelsTouchesInView = false
+        addGestureRecognizer(tap)
+        addInteraction(UIPointerInteraction(delegate: self))
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("made in code") }
+
+    @objc private func tapped() { act() }
+
+    override func accessibilityActivate() -> Bool {
+        guard tap.isEnabled else { return false }
+        act()
+        return true
+    }
+
+    // pressed: a light wash while the finger is down
+    private func press(_ down: Bool) { backgroundColor = down && tap.isEnabled ? UIColor.label.withAlphaComponent(0.08) : .clear }
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) { super.touchesBegan(touches, with: event); press(true) }
+    override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { super.touchesEnded(touches, with: event); press(false) }
+    override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { super.touchesCancelled(touches, with: event); press(false) }
+
+    func pointerInteraction(_ interaction: UIPointerInteraction, styleFor region: UIPointerRegion) -> UIPointerStyle? {
+        tap.isEnabled ? UIPointerStyle(effect: .highlight(UITargetedPreview(view: self))) : nil
+    }
 }
 
 /// The measuring scale: so many centimetres (or inches, millimetres) of page are so many metres (or feet…).

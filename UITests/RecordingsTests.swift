@@ -36,10 +36,10 @@ class RecordingsTests: XCTestCase {
         app.launchArguments = ["-NexusTestRecordings"] + extra
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 5) { sample.tap() }
+        if sample.offered(timeout: 5) { sample.tap() }
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let ask = springboard.alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
     }
 
     func shot(_ base: String) {
@@ -78,14 +78,17 @@ class RecordingsTests: XCTestCase {
         launch()
         openRecordings()
         let lesson = app.buttons["rec-row-Redox: writing half-equations"].firstMatch
-        XCTAssertTrue(lesson.waitForExistence(timeout: 15), "the seeded class isn't listed")
-        XCTAssertTrue(app.buttons["rec-row-Counsellor letter with Ms Rivera"].firstMatch.exists, "the seeded meeting isn't listed")
         // a sound from Files, and (iPhone) how a phone call's recording gets here from Notes
         XCTAssertTrue(app.buttons["rec-add-sound"].firstMatch.exists, "no Add a sound file")
         if phone {
             app.buttons["rec-calls"].firstMatch.tap()
             XCTAssertTrue(app.staticTexts["rec-calls-hint"].firstMatch.waitForExistence(timeout: 5), "no phone calls hint")
         }
+        // below an iPhone's first screen, so not in the tree until scrolled to
+        _ = lesson.waitForExistence(timeout: 5)
+        reveal(lesson)
+        XCTAssertTrue(lesson.exists, "the seeded class isn't listed")
+        XCTAssertTrue(app.buttons["rec-row-Counsellor letter with Ms Rivera"].firstMatch.exists, "the seeded meeting isn't listed")
         sleep(1)
         shot("rec-1-list")
 
@@ -111,7 +114,9 @@ class RecordingsTests: XCTestCase {
 
         // the meeting: accept it; its tasks go into Applications overview
         let meeting = app.buttons["rec-row-Counsellor letter with Ms Rivera"].firstMatch
-        XCTAssertTrue(meeting.waitForExistence(timeout: 10))
+        _ = meeting.waitForExistence(timeout: 5)
+        reveal(meeting)
+        XCTAssertTrue(meeting.exists, "the meeting isn't listed")
         meeting.tap()
         // Accept is at the foot of the review: a list only makes the rows on screen, so scroll to it first
         let accept = app.buttons["rec-accept"].firstMatch
@@ -431,8 +436,9 @@ class RecordingsTests: XCTestCase {
         launch(["-NexusTestReadAgain"])
         openRecordings()
         let row = app.buttons["rec-row-Redox catch-up with Mr Hale"].firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 15), "the filed meeting isn't listed")
+        _ = row.waitForExistence(timeout: 5)
         reveal(row, 10)
+        XCTAssertTrue(row.exists, "the filed meeting isn't listed")
         row.tap()
         let task = app.descendants(matching: .any)["rec-update-task-1"].firstMatch
         XCTAssertTrue(task.waitForExistence(timeout: 15), "no read-again card with the new task")

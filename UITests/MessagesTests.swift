@@ -21,10 +21,10 @@ class MessagesTests: XCTestCase {
         app.launchArguments = ["-NexusTestMessages"]
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 5) { sample.tap() }
+        if sample.offered(timeout: 5) { sample.tap() }
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         let ask = springboard.alerts.firstMatch
-        if ask.waitForExistence(timeout: 4) { ask.buttons.element(boundBy: 0).tap() }
+        ask.answerIfAsked()
     }
 
     func shot(_ base: String) {
@@ -108,6 +108,7 @@ class MessagesTests: XCTestCase {
         element("msg-send").tap()
         let ring = app.webViews.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Kyra is calling'")).firstMatch
         XCTAssertTrue(ring.waitForExistence(timeout: 15), "her ring card")
+        sleep(2)  // it slides in: a picture taken at once shows no card
         shot("messages-ring")
         let decline = app.webViews.buttons["Decline"]
         XCTAssertTrue(decline.waitForExistence(timeout: 5), "Decline on the card")
@@ -121,9 +122,17 @@ class MessagesTests: XCTestCase {
         if hide.exists && hide.isHittable { hide.tap() }
         let log = app.scrollViews["msg-log"]
         if !hers.isHittable && log.exists { log.swipeDown(velocity: .slow) }
-        hers.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)).press(forDuration: 1.0)
+        // on a busy Mac the press can come to nothing, or the menu stands there with no place for its rows ({inf, inf}, so no tap
+        // can land: PR 183 run 4): close it and press again
         let pin = app.buttons["Pin for everyone"]
-        XCTAssertTrue(pin.waitForExistence(timeout: 5), "Pin in the menu")
+        for _ in 0..<3 {
+            hers.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8)).press(forDuration: 1.0)
+            guard pin.waitForExistence(timeout: 5) else { continue }
+            if pin.frame.minX.isFinite && pin.frame.height > 0 { break }
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02)).tap()
+            _ = pin.waitForNonExistence(timeout: 5)
+        }
+        XCTAssertTrue(pin.exists, "Pin in the menu")
         pin.tap()
         XCTAssertTrue(element("msg-pinned").waitForExistence(timeout: 8), "the pin on top")
         element("msg-mute").tap()
@@ -139,7 +148,8 @@ class MessagesTests: XCTestCase {
         let join = element("msg-session-join")
         XCTAssertTrue(join.waitForExistence(timeout: 5), "Join on her card")
         if !join.isHittable && log.exists { log.swipeUp(velocity: .slow) }
-        join.tap()
+        // at its place on the screen: on the iPhone it is in plain sight and XCTest still calls it "not hittable" (Dec 22 2026)
+        join.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         // no timer runs, so Join asks which subject it counts toward first (No subject last)
         let chem = element("msg-session-subject-chemistry-hl")
         XCTAssertTrue(chem.waitForExistence(timeout: 5), "Counts toward… offers Chemistry HL")
@@ -152,8 +162,11 @@ class MessagesTests: XCTestCase {
         XCTAssertTrue(element("msg-session-in").waitForExistence(timeout: 8), "I'm in once I joined")
         XCTAssertFalse(element("msg-session-subject-none").exists, "the subjects close once one is picked")
         shot("messages-session")
-        // People: her safety number
-        element("msg-people-btn").tap()
+        // People: her safety number (on the iPhone the button is over the list of chats, one step back from her chat)
+        let people = element("msg-people-btn")
+        if phone && !people.exists { app.navigationBars.buttons.element(boundBy: 0).tap() }
+        XCTAssertTrue(people.waitForExistence(timeout: 5), "People over the chats")
+        people.tap()
         let safety = element("msg-safety")
         XCTAssertTrue(safety.waitForExistence(timeout: 5), "People shows a safety number")
         XCTAssertNotNil(safety.label.range(of: #"^(\d{5} ){11}\d{5}$"#, options: .regularExpression), "60 digits: \(safety.label)")

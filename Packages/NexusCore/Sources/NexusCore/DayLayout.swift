@@ -53,6 +53,85 @@ public enum DayLayout {
         return out
     }
 
+    /// A span's place on the Calendar's grid, where a later block may lie over an earlier one: column `column` of `columns`, `span`
+    /// of them wide, `depth` steps in from the day's edge (0: on the day itself).
+    public struct Stacked: Equatable, Identifiable {
+        public var id: String
+        public var start: Int
+        public var end: Int
+        public var column: Int
+        public var columns: Int
+        public var span: Int
+        public var depth: Int
+        /// Minutes from its start until something lies over it (its whole length when nothing does): the room its words have.
+        public var bare: Int
+        /// What is drawn over what: the higher one on top.
+        public var level: Int { depth * 10 + column }
+    }
+
+    /// How long after its start a block's words need their room (minutes): what begins later may lie over the rest of it.
+    public static let headMinutes = 50
+
+    /// The Calendar's blocks as the laptop lays them (nexus `desktop/src/screens/Calendar.tsx` `lay`, Dec 22 2026): side by side where
+    /// they start close together, and one that starts `headMinutes` or more after the blocks still running lies over them, one step
+    /// in, at nearly the day's whole width. In start order, longer first at the same start.
+    public static func stack(_ spans: [Span], minLength: Int = 20) -> [Stacked] {
+        struct Row { var depth: Int; var members: [Int] }
+        let sorted = spans.sorted { a, b in
+            a.start != b.start ? a.start < b.start : a.end != b.end ? a.end > b.end : a.id < b.id
+        }
+        var out: [Stacked] = []
+        var ends: [Int] = []
+        var rows: [Row] = []
+        for (n, s) in sorted.enumerated() {
+            let end = max(s.end, s.start + minLength)
+            out.append(Stacked(id: s.id, start: s.start, end: s.end, column: 0, columns: 1, span: 1, depth: 0, bare: end - s.start))
+            ends.append(end)
+            // the deepest row with a block still running: this one joins it where a column is free, or where it would cover the
+            // words of a block there; else it starts a row of its own, one step deeper
+            var top: Int?
+            for (r, row) in rows.enumerated() where row.members.contains(where: { ends[$0] > s.start }) {
+                if let t = top, rows[t].depth >= row.depth { continue }
+                top = r
+            }
+            guard let t = top else { rows.append(Row(depth: 0, members: [n])); continue }
+            let running = rows[t].members.filter { ends[$0] > s.start }
+            let used = Set(running.map { out[$0].column })
+            let wide = (rows[t].members.map { out[$0].column }.max() ?? 0) + 1
+            var column = 0
+            while used.contains(column) { column += 1 }
+            if column < wide || running.contains(where: { s.start - out[$0].start < headMinutes }) {
+                out[n].column = column
+                out[n].depth = rows[t].depth
+                rows[t].members.append(n)
+            } else {
+                out[n].depth = rows[t].depth + 1
+                rows.append(Row(depth: out[n].depth, members: [n]))
+            }
+        }
+        for row in rows {
+            let columns = (row.members.map { out[$0].column }.max() ?? 0) + 1
+            for i in row.members {
+                // it runs on to the right until a block beside it needs the room for its own words
+                var right = columns
+                for j in row.members where out[j].column > out[i].column {
+                    if out[j].start < min(ends[i], out[i].start + headMinutes) && ends[j] > out[i].start { right = min(right, out[j].column) }
+                }
+                out[i].columns = columns
+                out[i].span = right - out[i].column
+            }
+        }
+        for i in out.indices {
+            for j in out.indices where out[j].level > out[i].level && out[j].start >= out[i].start && out[j].start < ends[i] {
+                // (whether they share any of the width, in whole numbers: left < the other's right, both ways)
+                let a = out[i], b = out[j]
+                let apart = a.column * b.columns >= (b.column + b.span) * a.columns || b.column * a.columns >= (a.column + a.span) * b.columns
+                if !apart { out[i].bare = min(out[i].bare, b.start - a.start) }
+            }
+        }
+        return out
+    }
+
     /// The part of [start, end) that falls on `day` (`YYYY-MM-DD`, midnight to midnight), in minutes; nil when none does.
     /// An event past midnight is cut at the day's edges, so it shows on both days.
     public static func clip(start: Date, end: Date, day: String) -> (start: Int, end: Int)? {

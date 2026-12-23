@@ -34,7 +34,7 @@ final class ParityPadTests: XCTestCase {
     func testSidebarHasTheNewPlaces() {
         app.launch()
         let sample = app.buttons["Try with sample data"]
-        if sample.waitForExistence(timeout: 10) { sample.tap() }
+        if sample.offered(timeout: 10) { sample.tap() }
         XCTAssertTrue(app.staticTexts["Today"].firstMatch.waitForExistence(timeout: 15), "the sidebar isn't up")
 
         side("Home")
