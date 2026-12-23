@@ -85,7 +85,8 @@ struct DayBriefCard: View {
                 .accessibilityIdentifier("day-brief")
             HStack(spacing: 10) {
                 if written != nil {
-                    Label("Written by Claude", systemImage: "sparkles").font(.nx(.caption)).foregroundStyle(Theme.claude)
+                    // (the iPhone's row has the Refresh and Plan · API beside it)
+                    Label(Device.isPhone ? "By Claude" : "Written by Claude", systemImage: "sparkles").font(.nx(.caption)).foregroundStyle(Theme.claude)
                     // when (his Dec 10 ask): "Made 2 h ago", the exact time on a long press or hover
                     if let at = writer.cache?.generatedAt {
                         MadeAgo(at: Date(timeIntervalSince1970: at), verb: "·").font(.nx(.caption)).foregroundStyle(.secondary)

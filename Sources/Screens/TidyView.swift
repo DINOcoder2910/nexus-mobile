@@ -94,19 +94,26 @@ struct TidyView: View {
                     .font(.nx(.subheadline, .semibold)).foregroundStyle(Kit.ink).fixedSize(horizontal: false, vertical: true)
                 Text(it.why).font(.nx(.caption)).foregroundStyle(Kit.muted).fixedSize(horizontal: false, vertical: true)
                 if it.byClaude { Text("Claude's find").font(.nx(.caption2)).foregroundStyle(Kit.faint).accessibilityIdentifier("tidy-by-claude") }
+                // under the words on the iPhone: beside them two tasks' names had a third of the row
+                if Device.isPhone { HStack(spacing: 10) { answers(it) }.padding(.top, 6) }
             }
             Spacer(minLength: 6)
-            Button(Self.button(it.act)) { Task { await accept(it) } }
-                .mainButton().disabled(!busy.isEmpty)
-                .accessibilityIdentifier("tidy-accept")
-            Button("Skip") { Task { await skip(it) } }
-                .softButton().disabled(!busy.isEmpty)
-                .accessibilityIdentifier("tidy-skip")
+            if !Device.isPhone { answers(it) }
         }
         .padding(12)
         .background(Kit.rests, in: RoundedRectangle(cornerRadius: Kit.surfaceRadius, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("tidy-row-\(it.kind)")
+    }
+
+    @ViewBuilder
+    private func answers(_ it: Item) -> some View {
+        Button(Self.button(it.act)) { Task { await accept(it) } }
+            .mainButton().disabled(!busy.isEmpty)
+            .accessibilityIdentifier("tidy-accept")
+        Button("Skip") { Task { await skip(it) } }
+            .softButton().disabled(!busy.isEmpty)
+            .accessibilityIdentifier("tidy-skip")
     }
 
     private var cmd: String { list == "ideas" ? "tidyIdeas" : "tidyTasks" }

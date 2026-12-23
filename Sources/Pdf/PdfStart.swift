@@ -21,7 +21,8 @@ struct PdfStart: View {
                     Text("Read, mark up, sign, fill in and arrange any PDF. Marks save into the PDF, so the laptop and every other app see them.")
                         .font(.nx(.subheadline)).foregroundStyle(Kit.muted)
                 }
-                HStack(spacing: 12) {
+                // two by two on the iPhone: four in a row broke the words ("Combi / ne PDFs…")
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: Device.isPhone ? 2 : 4), spacing: 12) {
                     action("Open a PDF…", "doc.badge.plus", id: "pdf-open") { opening = true }
                     action("Combine PDFs…", "doc.on.doc", id: "pdf-combine") { combining = true }
                     action("PDF from photos…", "photo.on.rectangle", id: "pdf-from-photos") { choosingPhotos = true }

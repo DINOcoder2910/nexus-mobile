@@ -543,7 +543,9 @@ struct PhysicsRunView: View {
             Text("\(right) of \(items.count) right").font(.nx(.title2, .bold)).accessibilityIdentifier("physics-drill-end")
             Text(missed.isEmpty ? "None missed." : "The \(missed.count) you missed come back in two days.").foregroundStyle(Kit.muted)
             ForEach(missed) { m in Text("\(m.label) · \(m.title) · \(m.topic)").font(.nx(.subheadline)) }
-            HStack {
+            // (side by side they broke their words on the iPhone)
+            let pair = Device.isPhone ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout())
+            pair {
                 if !missed.isEmpty {
                     Button("Try the missed ones now (\(missed.count))") { restart(missed) }.buttonStyle(.kitPrimary)
                         .accessibilityIdentifier("physics-drill-missed")
