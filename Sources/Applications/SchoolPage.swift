@@ -285,7 +285,7 @@ struct SchoolPage: View {
             AppsCard(title: "Result", count: nil) {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     if let d {
-                        Text(AppsResults.label(d.result)).font(.nx(.headline)).foregroundStyle(resultColor(d.result))
+                        Text(AppsResults.label(d.result)).font(.nx(.headline)).foregroundStyle(AppsOutcome.color(d.result))
                         Text(resultLine(d)).font(.nx(.caption)).foregroundStyle(.secondary)
                     } else {
                         Text(s.applied == nil ? "Not applied yet" : "No result yet").font(.nx(.subheadline)).foregroundStyle(.secondary)
@@ -386,28 +386,13 @@ struct SchoolPage: View {
         write("appsSet", [("items", .array([item]))], s) { _ in store.toast = .init(message: message) }
     }
 
+    /// A result by hand, as the laptop's school page records it: the decision and its next steps as the school's tasks.
     private func resultMenu(_ s: School, _ d: AppsResults.Decision?) -> some View {
         Menu {
-            ForEach(AppsResults.results, id: \.id) { r in
-                Button { record(s, r.id) } label: {
-                    if d?.result == r.id { Label(r.label, systemImage: "checkmark") } else { Text(r.label) }
-                }
-            }
-            if d != nil {
-                Divider()
-                Button(role: .destructive) { clearResult(s) } label: { Label("No result", systemImage: "xmark.circle") }
-            }
+            ResultChoices(school: s)
         } label: { Label(d == nil ? "Record the result" : "Change", systemImage: "envelope.open") }
         .font(.nx(.subheadline))
         .accessibilityIdentifier("school-result")
-    }
-
-    private func resultColor(_ r: String) -> Color {
-        switch r {
-        case "admitted": return Theme.planned
-        case "deferred", "waitlisted": return Theme.soon
-        default: return .secondary
-        }
     }
 
     private func resultLine(_ d: AppsResults.Decision) -> String {
@@ -430,21 +415,6 @@ struct SchoolPage: View {
         return out
     }
 
-    /// A result by hand, as the laptop's school page records it: the decision and its next steps as the school's tasks.
-    private func record(_ s: School, _ result: String) {
-        write("appDecisionSet", [("id", .string(s.id)), ("result", .string(result))], s) { v in
-            let n = v["tasks"]?.array?.count ?? 0
-            let steps = n == 0 ? "" : n == 1 ? ", 1 next step added" : ", \(n) next steps added"
-            store.toast = .init(message: "\(s.short): \(AppsResults.label(result).lowercased())\(steps)")
-        }
-    }
-
-    /// The result taken away (its steps stay: they are tasks, his to tick or remove), as the laptop's.
-    private func clearResult(_ s: School) {
-        let item: JSONValue = .object([("id", .string(s.id)), ("values", .object([("decision", .null)]))])
-        write("appsSet", [("items", .array([item]))], s) { _ in store.toast = .init(message: "\(s.short): no result") }
-    }
-
     private func savePortal(_ s: School) {
         var u = portalText.trimmingCharacters(in: .whitespacesAndNewlines)
         if !u.isEmpty && !u.lowercased().hasPrefix("http://") && !u.lowercased().hasPrefix("https://") { u = "https://" + u }
@@ -465,21 +435,7 @@ struct SchoolPage: View {
     /// One write through the laptop's backend, off the main thread; the backend reads the school's files again first (this
     /// app's own edits write them too).
     private func write(_ cmd: String, _ args: [(String, JSONValue)], _ s: School, done: @escaping (JSONValue) -> Void) {
-        let folder = store.folder
-        let touched = [s.path, s.tasksPath]
-        Task {
-            do {
-                let v = try await Task.detached(priority: .userInitiated) { () throws -> JSONValue in
-                    SharedBackend.shared.changed(touched)
-                    return try SharedBackend.shared.call(cmd, args, folder: folder)
-                }.value
-                store.reload()
-                store.didWrite(listChanged: true, touched: touched)
-                done(v)
-            } catch {
-                store.problem = (error as? SharedBackend.Failure)?.description ?? error.localizedDescription
-            }
-        }
+        AppsOutcome.write(cmd, args, s, store, done: done)
     }
 
     private func moreMenu(_ s: School, _ m: AppsModel, _ r: UniRow?) -> some View {

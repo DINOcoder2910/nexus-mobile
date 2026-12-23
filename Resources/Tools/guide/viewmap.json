@@ -1158,6 +1158,10 @@
       "label": "Gate"
      },
      {
+      "to": "screen/school",
+      "label": "results-school-…"
+     },
+     {
       "to": "page/SystemPicksSheet",
       "label": "System Picks"
      },
@@ -6504,6 +6508,10 @@
      {
       "to": "page/GateSheet",
       "label": "Gate"
+     },
+     {
+      "to": "screen/school",
+      "label": "results-school-…"
      },
      {
       "to": "page/SystemPicksSheet",
