@@ -1,4 +1,4 @@
-// covers: Sources/Applications/{SeasonView,SeasonResults,ApplicationsView}.swift, NC/{Season,Apps,AppsModel,AppsResults}.swift
+// covers: Sources/Applications/{SeasonView,SeasonResults,ApplicationsView}.swift, NC/{Season,Apps,AppsModel,AppsResults}.swift, Sources/Common/TestHooks+Season.swift
 import XCTest
 
 /// The Tracker's season (Dec 23 2026) on the iPad, on a full one with invented schools (`-NexusTestSeason`): the line across the page

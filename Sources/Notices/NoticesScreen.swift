@@ -80,7 +80,7 @@ struct NoticesScreen: View {
         if model.loaded {
             if model.list.isEmpty { empty } else { history }
         }
-        NoticesFoot(settings: { go("nexus://screen/settings") }, claude: openClaude)
+        NoticesFoot(settings: { store.settingsFind = "reminders"; go("nexus://screen/settings") }, claude: openClaude)
     }
 
     @ViewBuilder

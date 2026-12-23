@@ -111,7 +111,11 @@ struct SettingsPage: View {
         SettingsForm(keys: [key])
             .navigationTitle(SettingsFind.name(of: key))
             .navigationBarTitleDisplayMode(.inline)
+            .titleOnScroll(SettingsFind.name(of: key), on: !Self.otherHead.contains(key))
     }
+
+    /// pages whose first heading isn't the page's own name, so the bar says it from the start
+    private static let otherHead: Set<String> = ["live", "share", "folder"]
 }
 
 /// Sections' settings on the page itself: words left, control right, a line between.

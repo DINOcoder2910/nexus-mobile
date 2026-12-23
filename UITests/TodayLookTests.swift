@@ -1,4 +1,4 @@
-// covers: @today, Sources/Screens/{TodayView,TodayParts,DayArc}.swift, Sources/Common/{TaskRow,UndoBar}.swift, Sources/Calendar/CalendarStore.swift
+// covers: @today, Sources/Screens/{TodayView,TodayParts,DayArc,NowBandView}.swift, NC/NowBand.swift, Sources/Common/{TaskRow,UndoBar}.swift, Sources/Calendar/CalendarStore.swift
 import XCTest
 import UIKit
 
