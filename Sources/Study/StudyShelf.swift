@@ -72,7 +72,8 @@ struct StudyShelfSections: View {
         if study.isPhysics || maths { add("learn", "grapher", "Grapher", "graphs in 2D and 3D") }
         if spanish {
             add("practise", "spanish", "Check and tutor", "check sentences, the tutor, your skills")
-            add("practise", "oral", "Oral practice", "past orals, a recording, the listening test")
+            add("practise", "oral", "Oral practice", "past orals, a recording, the hearing check")
+            add("practise", "listen", "Listening", "Paper 2: a voice reads, you answer")
         }
         if english { add("practise", "english-skills", "Your skills", "next steps, from feedback") }
         if econ {
@@ -199,7 +200,7 @@ struct StudyShelfSections: View {
     }
 
     /// a pinned tool's own pages, as small rows under its pin (the laptop's links under a pin, Roadmap in3ow3t6): the lab's
-    /// Molecules, VSEPR chart, Enthalpies and Acids and bases; the oral's Speak live, Practice and Listening test
+    /// Molecules, VSEPR chart, Enthalpies and Acids and bases; the oral's Speak live, Practice and Hearing check
     @ViewBuilder private func subRows(_ t: Tool) -> some View {
         switch t.key {
         case "lab":
@@ -211,7 +212,7 @@ struct StudyShelfSections: View {
         case "oral":
             NavigationLink { OralLivePage(workstreamId: workstreamId) } label: { sub("Speak live") }.accessibilityIdentifier("pinsub-oral-live")
             NavigationLink { OralPracticePage(workstreamId: workstreamId) } label: { sub("Practice an oral") }.accessibilityIdentifier("pinsub-oral-practice")
-            NavigationLink { OralListeningTest(workstreamId: workstreamId) } label: { sub("Listening test") }.accessibilityIdentifier("pinsub-oral-test")
+            NavigationLink { OralListeningTest(workstreamId: workstreamId) } label: { sub("Hearing check") }.accessibilityIdentifier("pinsub-oral-test")
         case "english":
             NavigationLink { EnglishHome(workstreamId: workstreamId, start: .map) } label: { sub("Map") }.accessibilityIdentifier("pinsub-english-map")
         default:
@@ -248,6 +249,7 @@ struct StudyShelfSections: View {
         case "grapher": StudyToolRows(chemistry: false)
         case "spanish": NavigationLink { SpanishHome(workstreamId: workstreamId) } label: { label }
         case "oral": NavigationLink { OralPage(workstreamId: workstreamId) } label: { label }
+        case "listen": NavigationLink { ListenPage(workstreamId: workstreamId) } label: { label }
         case "english-skills": NavigationLink { EnglishHome(workstreamId: workstreamId, start: .skills) } label: { label }
         case "econ-diagrams": NavigationLink { EconHome(workstreamId: workstreamId, start: "diagrams") } label: { label }
         case "econ-eval": NavigationLink { EconHome(workstreamId: workstreamId, start: "evaluation") } label: { label }
@@ -284,6 +286,7 @@ struct StudyShelfSections: View {
         case "grapher": return "function"
         case "spanish": return "character.bubble"
         case "oral": return "mic"
+        case "listen": return "headphones"
         case "english-skills": return "gauge.with.dots.needle.33percent"
         case "econ-diagrams": return "pencil.and.outline"
         case "econ-eval": return "scalemass"
@@ -383,8 +386,10 @@ struct StudyShelfSections: View {
         if spanish {
             NavigationLink { SpanishHome(workstreamId: workstreamId) } label: { row("Check and tutor", "check sentences, the tutor, your skills", "character.bubble") }
                 .accessibilityIdentifier("study-spanish")
-            NavigationLink { OralPage(workstreamId: workstreamId) } label: { row("Oral practice", "past orals, a recording, the listening test", "mic") }
+            NavigationLink { OralPage(workstreamId: workstreamId) } label: { row("Oral practice", "past orals, a recording, the hearing check", "mic") }
                 .accessibilityIdentifier("study-oral-page")
+            NavigationLink { ListenPage(workstreamId: workstreamId) } label: { row("Listening", "Paper 2: a voice reads, you answer", "headphones") }
+                .accessibilityIdentifier("study-listening")
         }
         if english {
             NavigationLink { EnglishHome(workstreamId: workstreamId, start: .skills) } label: { row("Your skills", "next steps, from feedback", "gauge.with.dots.needle.33percent") }
