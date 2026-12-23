@@ -98,6 +98,8 @@ struct DayLoad: View {
     var size: CGFloat = 11.5
     /// The scale its days share (LoadBar); nil: the bar is the day's own.
     var scale: Int? = nil
+    /// The Calendar has the day's ribbon in the bar's place: green there is open time.
+    var bar = true
 
     var body: some View {
         VStack(alignment: .leading, spacing: scale == nil ? 3 : 5) {
@@ -105,7 +107,7 @@ struct DayLoad: View {
                 + Text(words == .full ? " of \(TimeWords.about(day.free))" : ""))
                 .font(.nx(size: size)).foregroundStyle(day.over ? Theme.soon : Kit.muted)
                 .lineLimit(1).minimumScaleFactor(0.75)
-            LoadBar(day: day, height: scale == nil ? 4 : 7, scale: scale)
+            if bar { LoadBar(day: day, height: scale == nil ? 4 : 7, scale: scale) }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(day.spoken)
