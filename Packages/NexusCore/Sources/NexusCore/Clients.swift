@@ -6,9 +6,14 @@ import Foundation
 // what both must answer.
 //
 // THE RULE HERE: nothing in this file, or built on it, sends anything to a client. The laptop alone holds the keys, sends, and writes
-// `talk.jsonl`, `updates.jsonl`, `work.jsonl`, `status.json` and `client.json`; the iPad and iPhone never write those. They write two
+// `talk.jsonl`, `updates.jsonl`, `work.jsonl`, `status.json` and `client.json`; the iPad and iPhone never write those. They write
 // small files, each given back here as a path and its text for the app to put through its own backend: `<person>/seen.json` (he has
-// read up to here) and `<person>/draft.json` (a reply he wrote, `by: "me"`, for him to send from the laptop).
+// read up to here) and `<person>/drafts/<id>.json` (a reply that waits for him to send it from the laptop), and remove only drafts.
+//
+// A DRAFT is `{text, original?, why, by, at}`, one file each, its id the file's name (`<13-digit ms>-<6 hex>`, as talk ids are). `by` is
+// `me`, `loop` or another Claude's name; `original` is the words Claude suggested, there only while his edit differs from them. The old
+// `<person>/draft.json` is read as one more draft with the id `draft` and never written: a change to it goes to a new file in drafts/
+// and the old one is removed after.
 //
 // Reading is plain FileManager work on values that are Sendable, so it can all run off the main thread. A missing folder is no
 // clients; a file or a line that can't be read is passed over.
@@ -76,7 +81,11 @@ public struct ClientPerson: Equatable, Sendable, Identifiable {
     public var last: ClientLast?
     /// The latest seen first.
     public var computers: [ClientComputer]
-    public var hasDraft: Bool
+    /// How many replies wait for him to send them, and whether any of them is Claude's.
+    public var drafts: Int
+    public var claudeDraft: Bool
+    /// "Draft ready", "3 drafts ready"; nil for none.
+    public var draftWords: String? { drafts == 0 ? nil : drafts == 1 ? "Draft ready" : "\(drafts) drafts ready" }
 }
 
 /// The last thing said, either way, for a row in the list.
@@ -235,13 +244,20 @@ public struct ClientTalkItem: Equatable, Sendable, Identifiable {
 }
 
 /// A reply that waits for him to send it from the laptop.
-public struct ClientDraft: Equatable, Sendable {
+public struct ClientDraft: Equatable, Sendable, Identifiable {
+    /// The file's name without its ending; `draft` for the old draft.json.
+    public var id: String
     public var text: String
+    /// What Claude suggested, when he has changed it since.
+    public var original: String?
     public var why: String
-    /// `me` (he wrote it), `loop` (Claude's, replaced by a newer one), or another Claude's name.
+    /// `me` (he wrote it), `loop` (Claude's), or another Claude's name.
     public var by: String
     public var at: String
     public var mine: Bool { by == "me" }
+    public var edited: Bool { original != nil }
+    /// Its words on one line, for a draft that isn't open.
+    public static func line(_ text: String) -> String { text.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
 }
 
 /// One person's page.
@@ -250,7 +266,8 @@ public struct ClientPersonPage: Equatable, Sendable {
     public var person: ClientPerson
     /// As the file has them, oldest first.
     public var talk: [ClientTalkItem]
-    public var draft: ClientDraft?
+    /// The replies that wait, the oldest first.
+    public var drafts: [ClientDraft]
     /// The updates for them, with their computers that have each.
     public var updates: [ClientUpdate]
     public var computers: [ClientComputer] { person.computers }
@@ -374,7 +391,18 @@ public struct ClientWrite: Equatable, Sendable {
     }
 }
 
-// MARK: - reading and the two writes
+/// A change to one draft, for the app to make: `write` first, then `remove`.
+public struct ClientDraftChange: Equatable, Sendable {
+    /// The draft's id once this is done (and once `back` is written).
+    public var id: String
+    public var write: ClientWrite?
+    /// A path in the data folder.
+    public var remove: String?
+    /// What Undo writes: the file as it was (an old draft.json comes back in drafts/). Nil for a new draft.
+    public var back: ClientWrite?
+}
+
+// MARK: - reading and the writes
 
 public enum Clients {
     /// The folder in the data folder, to watch for changes.
@@ -398,7 +426,7 @@ public enum Clients {
         let c = f.client()
         guard let p = c.people.first(where: { $0.id == person }) else { return nil }
         let updates = c.updates.filter { $0.isFor(person) }.map { u in var u = u; u.has = u.has.filter { $0.person == person }; return u }
-        return ClientPersonPage(client: c, person: p, talk: f.talkItems(person), draft: f.draft(person), updates: updates)
+        return ClientPersonPage(client: c, person: p, talk: f.talkItems(person), drafts: f.drafts(person), updates: updates)
     }
 
     /// What a client's people asked for (nil: no such client).
@@ -425,18 +453,67 @@ public enum Clients {
         return ClientWrite(path: "\(folder)/\(client)/\(person)/seen.json", text: JSONValue.object([("last", .string(last)), ("at", .string(stamp(now, timeZone)))]).text)
     }
 
-    /// A reply he wrote, kept for him to send from the laptop: the `draft.json` to write. Nil when there are no words in it (throw the
-    /// draft away instead, `draftPath`) or an id is not one.
-    public static func keepDraft(_ text: String, for person: String, of client: String, now: Date = Date(), timeZone: TimeZone = .current) -> ClientWrite? {
-        let text = clip(text, draftMax)
-        guard !text.isEmpty, let path = draftPath(person, of: client) else { return nil }
+    // MARK: drafts
+
+    /// The id of the old one-draft file, `<person>/draft.json`.
+    public static let oldDraft = "draft"
+
+    /// A reply he wrote, as a draft of its own. Nil when there are no words in it or an id is not one.
+    public static func newDraft(_ text: String, for person: String, of client: String, now: Date = Date(), timeZone: TimeZone = .current) -> ClientDraftChange? {
+        let text = clip(text, draftMax), id = newDraftId(now)
+        guard !text.isEmpty, let path = draftPath(id, for: person, of: client) else { return nil }
         let d = JSONValue.object([("text", .string(text)), ("why", .string("")), ("by", .string("me")), ("at", .string(stamp(now, timeZone)))])
-        return ClientWrite(path: path, text: d.text + "\n")
+        return ClientDraftChange(id: id, write: ClientWrite(path: path, text: d.text + "\n"))
     }
 
-    /// Where a person's draft is: removing that file throws it away.
-    public static func draftPath(_ person: String, of client: String) -> String? {
-        isName(client) && isName(person) ? "\(folder)/\(client)/\(person)/draft.json" : nil
+    /// His words in a draft that is there: the file as it is now with its `text` changed, everything else in it kept. The first edit of one
+    /// of Claude's keeps the suggested words as `original`. Nil for no words, or a draft that is gone.
+    public static func editDraft(_ id: String, to text: String, for person: String, of client: String, in data: URL, now: Date = Date()) -> ClientDraftChange? {
+        let text = clip(text, draftMax)
+        guard !text.isEmpty, let (raw, d) = draftFile(id, for: person, of: client, in: data) else { return nil }
+        let suggested: String? = str(d, "by") == "me" ? nil : some(d, "original") ?? str(d, "text")
+        let original: String? = suggested.flatMap { clip($0, draftMax) == text ? nil : $0 }
+        let next = d.setting("text", .string(text)).setting("original", original.map { .string($0) })
+        return change(id, raw, next, for: person, of: client, now)
+    }
+
+    /// Claude's own words again. Nil when the draft is gone or was never changed.
+    public static func revertDraft(_ id: String, for person: String, of client: String, in data: URL, now: Date = Date()) -> ClientDraftChange? {
+        guard let (raw, d) = draftFile(id, for: person, of: client, in: data), let original = some(d, "original") else { return nil }
+        return change(id, raw, d.setting("text", .string(original)).setting("original", nil), for: person, of: client, now)
+    }
+
+    /// Not now: that one file goes. Nil when it is gone already.
+    public static func removeDraft(_ id: String, for person: String, of client: String, in data: URL, now: Date = Date()) -> ClientDraftChange? {
+        guard let path = draftPath(id, for: person, of: client), let (raw, _) = draftFile(id, for: person, of: client, in: data) else { return nil }
+        let to = id == oldDraft ? newDraftId(now) : id
+        return ClientDraftChange(id: to, remove: path, back: draftPath(to, for: person, of: client).map { ClientWrite(path: $0, text: raw) })
+    }
+
+    /// Where a draft is. Nil when an id is not one.
+    public static func draftPath(_ id: String, for person: String, of client: String) -> String? {
+        guard isName(client), isName(person), isName(id) else { return nil }
+        return "\(folder)/\(client)/\(person)/" + (id == oldDraft ? "draft.json" : "drafts/\(id).json")
+    }
+
+    private static func newDraftId(_ now: Date) -> String {
+        let ms = String(Int64((now.timeIntervalSince1970 * 1000).rounded()))
+        let end = String(Int.random(in: 0..<0x1000000), radix: 16)
+        return String(repeating: "0", count: max(0, 13 - ms.count)) + ms + "-" + String(repeating: "0", count: 6 - end.count) + end
+    }
+
+    /// a draft's file as it is now: its text and what it says
+    private static func draftFile(_ id: String, for person: String, of client: String, in data: URL) -> (String, JSONValue)? {
+        guard let path = draftPath(id, for: person, of: client), let raw = try? String(contentsOf: data.appendingPathComponent(path), encoding: .utf8),
+              let d = try? JSONValue.parse(raw), some(d, "text") != nil else { return nil }
+        return (raw, d)
+    }
+
+    private static func change(_ id: String, _ raw: String, _ next: JSONValue, for person: String, of client: String, _ now: Date) -> ClientDraftChange? {
+        let to = id == oldDraft ? newDraftId(now) : id
+        guard let path = draftPath(to, for: person, of: client) else { return nil }
+        return ClientDraftChange(id: to, write: ClientWrite(path: path, text: next.text + "\n"), remove: id == oldDraft ? draftPath(id, for: person, of: client) : nil,
+                                 back: ClientWrite(path: path, text: raw))
     }
 
     // MARK: names, versions, times
@@ -614,6 +691,7 @@ public enum Clients {
         }
 
         func person(_ pid: String, _ p: JSONValue, _ devices: [(id: String, said: JSONValue)], _ updates: [ClientUpdate]) -> ClientPerson {
+            let drafts = self.drafts(pid)
             let talk = self.talk(pid), seen = self.seen(pid)
             let last = talk.last { ClientTalkItem.From(rawValue: str($0, "from")) != nil }.map { x in
                 ClientLast(from: str(x, "from") == "me" ? .me : .them, at: str(x, "at"), kind: .init(rawValue: str(x, "kind")) ?? .message,
@@ -629,7 +707,7 @@ public enum Clients {
             }
             return ClientPerson(id: pid, name: some(p, "name") ?? pid, role: str(p, "role"), added: str(p, "added"), off: p["off"]?.bool == true,
                                 unread: talk.filter { isUnread($0, seen) }.count, last: last, computers: computers,
-                                hasDraft: FileManager.default.fileExists(atPath: file(pid, "draft.json").path))
+                                drafts: drafts.count, claudeDraft: drafts.contains { !$0.mine })
         }
 
         func atLeast(_ have: String, _ v: String) -> Bool { Clients.version(have) != nil && compareVersions(have, v) >= 0 }
@@ -667,9 +745,25 @@ public enum Clients {
             }
         }
 
-        func draft(_ person: String) -> ClientDraft? {
-            guard let d = Self.object(file(person, "draft.json")), let text = some(d, "text") else { return nil }
-            return ClientDraft(text: text, why: str(d, "why"), by: str(d, "by"), at: str(d, "at"))
+        /// every draft that can be read, by its time, then its id, the oldest first
+        func drafts(_ person: String) -> [ClientDraft] {
+            let names: [String] = (try? FileManager.default.contentsOfDirectory(atPath: file(person, "drafts").path)) ?? []
+            var ids: [String] = names.filter { $0.hasSuffix(".json") }.map { String($0.dropLast(5)) }
+            // `draft` is the old file beside the folder
+            ids = ids.filter { Clients.isName($0) && $0 != Clients.oldDraft } + [Clients.oldDraft]
+            var out: [ClientDraft] = []
+            for id in ids {
+                let url = id == Clients.oldDraft ? file(person, "draft.json") : file(person, "drafts/\(id).json")
+                guard let d = Self.object(url), let text = some(d, "text") else { continue }
+                var draft = ClientDraft(id: id, text: text, why: str(d, "why"), by: str(d, "by"), at: str(d, "at"))
+                if !draft.mine, let o = some(d, "original"), o != text { draft.original = o }
+                out.append(draft)
+            }
+            out.sort { a, b in
+                let (x, y) = (ms(a.at), ms(b.at))
+                return x == y ? after(b.id, a.id) : x < y
+            }
+            return out
         }
 
         func requests() -> [ClientRequest] {

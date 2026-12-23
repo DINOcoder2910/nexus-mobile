@@ -37,7 +37,7 @@ final class ClientsTests: XCTestCase {
               ("requests", o(("ready", n(c.requests.ready)), ("stuck", n(c.requests.stuck)), ("open", n(c.requests.open)))),
               ("newest", o(("macos", .string(c.newestMac?.version ?? "")), ("windows", .string(c.newestWindows?.version ?? "")))),
               ("people", .array(c.people.map { p in
-                  o(("id", .string(p.id)), ("unread", n(p.unread)), ("draft", .bool(p.hasDraft)),
+                  o(("id", .string(p.id)), ("unread", n(p.unread)), ("draft", .bool(p.drafts > 0)),
                     ("last", o(("from", .string(p.last?.from.rawValue ?? "")), ("kind", .string(p.last?.kind.rawValue ?? "")), ("text", .string(p.last?.text ?? "")), ("at", .string(p.last?.at ?? "")))),
                     ("versions", .array(p.computers.map { o(("os", .string($0.os?.rawValue ?? "")), ("version", .string($0.version)), ("behind", .bool($0.behind))) })))
               })),
@@ -68,8 +68,12 @@ final class ClientsTests: XCTestCase {
         XCTAssertEqual(p.talk[2].files.map(\.path), ClientsSample.pictures(now: now))
         XCTAssertTrue(p.talk[2].files[0].isPicture)
         XCTAssertEqual(p.talk[2].requests.map(\.state), [.ready])
-        XCTAssertEqual(p.draft?.text, ClientsSample.draftText)
-        XCTAssertEqual(p.draft?.mine, false)
+        XCTAssertEqual(p.drafts.map(\.text), [ClientsSample.draftText, ClientsSample.editedText, ClientsSample.ownText])
+        XCTAssertEqual(p.drafts.map(\.mine), [false, false, true])
+        XCTAssertEqual(p.drafts.map(\.original), [nil, ClientsSample.editedOriginal, nil])
+        XCTAssertEqual(p.person.draftWords, "3 drafts ready")
+        XCTAssertTrue(p.person.claudeDraft)
+        XCTAssertNil(c.people[1].draftWords)
         XCTAssertEqual(p.updates.count, 2)
 
         let r = try XCTUnwrap(Clients.requests(of: "northgate", in: data))
@@ -157,7 +161,12 @@ final class ClientsTests: XCTestCase {
         XCTAssertEqual(Clients.person("asha", of: "northgate", in: data)?.talk[0].files.map(\.path), [paths[0]])
         XCTAssertNil(Clients.person("../out", of: "northgate", in: data))
         XCTAssertNil(Clients.person("asha", of: "../clients/northgate", in: data))
-        XCTAssertNil(Clients.draftPath("..", of: "northgate"))
+        XCTAssertNil(Clients.draftPath("1-a", for: "..", of: "northgate"))
+        for bad in ["..", "../seen", "a/b", "", "A.b"] {
+            XCTAssertNil(Clients.draftPath(bad, for: "asha", of: "northgate"), bad)
+            XCTAssertNil(Clients.removeDraft(bad, for: "asha", of: "northgate", in: data), bad)
+            XCTAssertNil(Clients.editDraft(bad, to: "x", for: "asha", of: "northgate", in: data), bad)
+        }
     }
 
     func testVersionsAndTimes() {
@@ -186,19 +195,110 @@ final class ClientsTests: XCTestCase {
         XCTAssertNil(Clients.markRead("nobody", of: "northgate", in: data, now: now))
     }
 
-    func testKeepDraft() throws {
+    // MARK: drafts
+
+    /// Does what the app does with a change: writes first, then removes.
+    func make(_ c: ClientDraftChange) throws {
+        if let w = c.write { try put(w.path, w.text) }
+        if let r = c.remove { try FileManager.default.removeItem(at: data.appendingPathComponent(r)) }
+    }
+    func drafts() -> [ClientDraft] { Clients.person("asha", of: "northgate", in: data)?.drafts ?? [] }
+    func file(_ rel: String) -> String? { try? String(contentsOf: data.appendingPathComponent("clients/northgate/asha/" + rel), encoding: .utf8) }
+
+    func testNewDraft() throws {
         try client()
-        let now = Date(timeIntervalSince1970: 1_772_500_200)
-        let w = try XCTUnwrap(Clients.keepDraft("  Yes,\nwhich \"columns\"?\n", for: "asha", of: "northgate", now: now, timeZone: TimeZone(secondsFromGMT: 19_800)!))
-        XCTAssertEqual(w.path, "clients/northgate/asha/draft.json")
-        XCTAssertEqual(w.path, Clients.draftPath("asha", of: "northgate"))
-        XCTAssertEqual(w.text, #"{"text":"Yes,\nwhich \"columns\"?","why":"","by":"me","at":"2026-03-03T06:40:00+05:30"}"# + "\n")
-        try put(w.path, w.text)
+        let now = Date(timeIntervalSince1970: 1_772_500_200.123)
+        let c = try XCTUnwrap(Clients.newDraft("  Yes,\nwhich \"columns\"?\n", for: "asha", of: "northgate", now: now, timeZone: TimeZone(secondsFromGMT: 19_800)!))
+        XCTAssertNotNil(c.id.range(of: "^1772500200123-[0-9a-f]{6}$", options: .regularExpression), c.id)
+        XCTAssertEqual(c.write?.path, "clients/northgate/asha/drafts/\(c.id).json")
+        XCTAssertEqual(c.write?.text, #"{"text":"Yes,\nwhich \"columns\"?","why":"","by":"me","at":"2026-03-03T06:40:00+05:30"}"# + "\n")
+        XCTAssertNil(c.remove); XCTAssertNil(c.back)
+        try make(c)
         let p = try XCTUnwrap(Clients.person("asha", of: "northgate", in: data))
-        XCTAssertEqual(p.draft?.mine, true)
-        XCTAssertTrue(p.person.hasDraft)
-        XCTAssertNil(Clients.keepDraft(" \n", for: "asha", of: "northgate"), "no words: throw it away instead")
-        XCTAssertNil(Clients.keepDraft("Hi", for: "../asha", of: "northgate"))
-        XCTAssertEqual(Clients.keepDraft(String(repeating: "é", count: 20_050), for: "asha", of: "northgate").map { try? JSONValue.parse($0.text)["text"]?.string?.count }, 20_000)
+        XCTAssertEqual(p.drafts.map(\.id), [c.id])
+        XCTAssertEqual(p.person.draftWords, "Draft ready")
+        XCTAssertFalse(p.person.claudeDraft)
+        XCTAssertNil(Clients.newDraft(" \n", for: "asha", of: "northgate"), "no words")
+        XCTAssertNil(Clients.newDraft("Hi", for: "../asha", of: "northgate"))
+        let long = try XCTUnwrap(Clients.newDraft(String(repeating: "é", count: 20_050), for: "asha", of: "northgate")?.write)
+        XCTAssertEqual(try JSONValue.parse(long.text)["text"]?.string?.count, 20_000)
+        // his own never gets an original
+        try make(try XCTUnwrap(Clients.editDraft(c.id, to: "No", for: "asha", of: "northgate", in: data)))
+        XCTAssertEqual(file("drafts/\(c.id).json"), #"{"text":"No","why":"","by":"me","at":"2026-03-03T06:40:00+05:30"}"# + "\n")
+        XCTAssertNil(Clients.revertDraft(c.id, for: "asha", of: "northgate", in: data))
+    }
+
+    func testDraftsInOrderAndBadOnesPassedOver() throws {
+        try client()
+        func d(_ text: String, _ at: String) -> String { #"{"text":"\#(text)","why":"","by":"loop","at":"\#(at)"}"# }
+        let at = "clients/northgate/asha/drafts/"
+        // 09:00 in India is before 04:00 UTC
+        try put(at + "1-b.json", d("second", "2026-03-03T04:00:00Z"))
+        try put(at + "1-a.json", d("tie", "2026-03-03T04:00:00Z"))
+        try put(at + "9-z.json", d("first", "2026-03-03T09:00:00+05:30"))
+        try put("clients/northgate/asha/draft.json", d("old", "2026-03-03T05:00:00Z"))
+        try put(at + "2-a.json", "{ not json")
+        try put(at + "2-b.json", #"{"why":"no words"}"#)
+        try put(at + "Not an id.json", d("x", ""))
+        try put(at + "draft.json", d("x", ""))
+        try put(at + "3-a.txt", d("x", ""))
+        XCTAssertEqual(drafts().map(\.text), ["first", "tie", "second", "old"])
+        XCTAssertEqual(drafts().last?.id, "draft")
+        XCTAssertEqual(ClientDraft.line("One\n\n two "), "One two")
+    }
+
+    func testEditRevertAndNotNow() throws {
+        try client()
+        let id = "1772500200123-0a1b2c", name = "drafts/\(id).json"
+        let was = #"{"text":"Hello","why":"She asked","by":"loop","at":"2026-03-03T04:00:00Z","request":"w-1"}"# + "\n"
+        try put("clients/northgate/asha/" + name, was)
+        try put("clients/northgate/asha/drafts/2-a.json", #"{"text":"Other","by":"me"}"#)
+        func edit(_ t: String) throws { try make(try XCTUnwrap(Clients.editDraft(id, to: t, for: "asha", of: "northgate", in: data))) }
+        try edit("Hello there")
+        try edit(" Hi \n")
+        XCTAssertEqual(file(name), #"{"text":"Hi","why":"She asked","by":"loop","at":"2026-03-03T04:00:00Z","request":"w-1","original":"Hello"}"# + "\n")
+        XCTAssertEqual(drafts().first { $0.id == id }?.original, "Hello")
+        XCTAssertNil(Clients.editDraft(id, to: " \n", for: "asha", of: "northgate", in: data), "an empty edit is never saved")
+        // the same words as at first
+        try edit("Hello")
+        XCTAssertEqual(file(name), was)
+        XCTAssertNil(Clients.revertDraft(id, for: "asha", of: "northgate", in: data))
+
+        try edit("Hi")
+        let edited = file(name)
+        let r = try XCTUnwrap(Clients.revertDraft(id, for: "asha", of: "northgate", in: data))
+        XCTAssertNil(r.remove)
+        try make(r)
+        XCTAssertEqual(file(name), was)
+        try put(try XCTUnwrap(r.back).path, try XCTUnwrap(r.back).text)
+        XCTAssertEqual(file(name), edited, "Undo brings the edit back")
+
+        let n = try XCTUnwrap(Clients.removeDraft(id, for: "asha", of: "northgate", in: data))
+        XCTAssertNil(n.write)
+        try make(n)
+        XCTAssertEqual(drafts().map(\.text), ["Other"])
+        XCTAssertNil(Clients.editDraft(id, to: "Hi", for: "asha", of: "northgate", in: data), "gone")
+        XCTAssertNil(Clients.removeDraft(id, for: "asha", of: "northgate", in: data), "gone")
+        try put(try XCTUnwrap(n.back).path, try XCTUnwrap(n.back).text)
+        XCTAssertEqual(file(name), edited)
+    }
+
+    /// The old draft.json is read and removed, never written.
+    func testTheOldDraft() throws {
+        try client()
+        let was = #"{"text":"Hello","why":"","by":"loop","at":"2026-03-03T04:00:00Z"}"#
+        let old = "clients/northgate/asha/draft.json"
+        try put(old, was)
+        let e = try XCTUnwrap(Clients.editDraft("draft", to: "Hi", for: "asha", of: "northgate", in: data))
+        XCTAssertEqual(e.remove, old)
+        XCTAssertEqual(e.write?.path, "clients/northgate/asha/drafts/\(e.id).json")
+        try make(e)
+        XCTAssertNil(file("draft.json"))
+        XCTAssertEqual(drafts(), [ClientDraft(id: e.id, text: "Hi", original: "Hello", why: "", by: "loop", at: "2026-03-03T04:00:00Z")])
+
+        try put(old, was)
+        let n = try XCTUnwrap(Clients.removeDraft("draft", for: "asha", of: "northgate", in: data))
+        XCTAssertEqual(n.remove, old)
+        XCTAssertEqual(n.back, ClientWrite(path: "clients/northgate/asha/drafts/\(n.id).json", text: was))
     }
 }

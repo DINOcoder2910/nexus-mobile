@@ -6,11 +6,16 @@ public enum ClientsSample {
     public static let client = "northgate"
     public static let asha = "asha"
     public static let ravi = "ravi"
-    /// Claude's draft for Asha.
+    /// Claude's first draft for Asha.
     public static let draftText = "Thank you, I can see it. I'm fixing the total now. And yes to Excel: which columns do you want in it?"
+    /// Its second, a long one he has changed: the words now, and what it suggested.
+    public static let editedText = "The total on Orders counts every branch because it adds up the whole list before your branch is picked. I'm changing it so it adds only what you see, and it will say which branch it is. You don't have to do anything: it comes with the next update. Until then the number at the foot of each branch's own page is right."
+    public static let editedOriginal = "The total on Orders counts every branch because it adds up the whole list. I'm changing it so it adds only what you see. It comes with the next update."
+    /// His own.
+    public static let ownText = "Are you in on Thursday? I could show you the new Orders screen."
 
     /// The files as [path in the data folder: text], their times counted back from `now`. Asha has one unread message, feedback on a
-    /// screen with a picture and a draft of Claude's; her Mac is a version behind. Ravi's Windows computer couldn't install the newest.
+    /// screen with a picture and three drafts, two of Claude's (one he has changed) and one of his; her Mac is a version behind. Ravi's Windows computer couldn't install the newest.
     /// The requests: one each ready, stuck, working, asked and sent.
     public static func files(now: Date) -> [String: String] { made(now).files }
 
@@ -35,6 +40,12 @@ public enum ClientsSample {
         }
         func wrote(_ end: String, _ minutes: Double, _ text: String, _ state: String) -> JSONValue {
             o(("id", s(id(minutes, end))), ("from", s("me")), ("at", s(at(minutes))), ("kind", s("message")), ("text", s(text)), ("state", s(state)))
+        }
+        func draft(_ text: String, _ why: String, _ by: String, _ minutes: Double, original: String? = nil) -> String {
+            var d: [(String, JSONValue)] = [("text", s(text))]
+            if let original { d.append(("original", s(original))) }
+            d += [("why", s(why)), ("by", s(by)), ("at", s(at(minutes)))]
+            return JSONValue.object(d).text + "\n"
         }
         let ashaTalk = [
             said(hello, 2 * day, "Good morning. The new search is much faster, thank you."),
@@ -88,7 +99,9 @@ public enum ClientsSample {
             "\(base)/work.jsonl": lines(requests),
             "\(base)/\(asha)/talk.jsonl": lines(ashaTalk),
             "\(base)/\(asha)/seen.json": o(("last", s(total)), ("at", s(at(175)))).text,
-            "\(base)/\(asha)/draft.json": o(("text", s(draftText)), ("why", s("Asha reported the total and asked for Excel. It promises no day.")), ("by", s("loop")), ("at", s(at(9)))).text + "\n",
+            "\(base)/\(asha)/drafts/\(id(11, "d10001")).json": draft(draftText, "Asha reported the total and asked for Excel. It promises no day.", "loop", 11),
+            "\(base)/\(asha)/drafts/\(id(10, "d10002")).json": draft(editedText, "She may still be reading the wrong total.", "loop", 10, original: editedOriginal),
+            "\(base)/\(asha)/drafts/\(id(5, "d10003")).json": draft(ownText, "", "me", 5),
             "\(base)/\(asha)/status.json": o(("devices", o(("mac-1", computer("macos", "macOS 15.3", "1.2.0", 12, 1100, 0, o(("version", s("1.3.0")), ("state", s("offered")))))))).text + "\n",
             "\(base)/\(ravi)/talk.jsonl": lines(raviTalk),
             "\(base)/\(ravi)/seen.json": o(("last", s(slow)), ("at", s(at(day + 10)))).text,
