@@ -65,8 +65,10 @@ struct MasteryView: View {
             HStack(spacing: 6) {
                 if let s = MasteryMap.statusWord[u.status] { chip(s) }
                 if let felt = MasteryMap.feltWords(u) {
-                    Chip(text: "felt hard", icon: "flag.fill", color: Theme.soon, strong: true)
-                        .accessibilityElement(children: .ignore)
+                    Label("felt hard", systemImage: "flag.fill")
+                        .font(.nx(.caption, .semibold)).foregroundStyle(.orange)
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(Color.orange.opacity(0.12), in: Capsule())
                         .accessibilityLabel(felt)
                         .accessibilityIdentifier("mastery-felt")
                 }
@@ -105,7 +107,9 @@ struct MasteryView: View {
     }
 
     private func chip(_ s: String) -> some View {
-        Chip(text: s, color: Kit.muted)
+        Text(s).font(.nx(.caption)).foregroundStyle(Kit.muted)
+            .padding(.horizontal, 8).padding(.vertical, 3)
+            .background(Kit.rests, in: Capsule())
     }
 
     private func level(_ u: MasteryUnit) -> some View {

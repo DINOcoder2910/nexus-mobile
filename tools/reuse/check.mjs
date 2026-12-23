@@ -87,6 +87,9 @@ const RULES = [
       'Sources/Web/ReaderView.swift': 'the time left, floating on the reader\'s own paper',
     },
     debt: {
+      // (left as they were on Dec 23, since iPad train 20 changes the same lines)
+      'Sources/Claude/ClaudePlace.swift': [2, 'the model of a job'],
+      'Sources/Study/MasteryView.swift': [2, '"felt hard", and what each tool knows'],
       'Sources/Screens/TodayParts.swift': [1, 'an all-day event, in its calendar\'s colour with ink words'],
     },
   },
