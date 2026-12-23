@@ -642,8 +642,38 @@ struct ClientComputers: View {
                 Text("None has opened \(page.client.appName) yet").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
             }
             ForEach(page.computers) { c in card(c) }
+            if let b = page.client.board { testing(b) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private static let most = 3
+
+    /// where there is a board: whether they get beta updates, and what they voted for
+    private func testing(_ b: ClientBoard) -> some View {
+        let voted: [ClientAsk] = b.voted(by: page.person.id)
+        let first: String = page.person.name.split(separator: " ").first.map { String($0) } ?? page.person.name
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Text("Testing").font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink).accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 4)
+                if b.beta.contains(page.person.id) {
+                    Chip(text: "Beta updates", color: Theme.accent).accessibilityIdentifier("client-person-beta")
+                }
+            }
+            Text(voted.isEmpty ? "No votes on the board yet." : "\(first) voted for").font(.nx(.subheadline)).foregroundStyle(Kit.muted)
+            ForEach(voted.prefix(Self.most)) { a in
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(a.title).font(.nx(.subheadline, .medium)).foregroundStyle(Kit.ink)
+                    Text(a.state.word).font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("client-person-vote")
+            }
+            if voted.count > Self.most { Text("and \(voted.count - Self.most) more").font(.nx(.footnote)).foregroundStyle(Kit.muted) }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.top, 8)
     }
 
     /// "Windows 11, seen 4 min ago"

@@ -1,4 +1,4 @@
-// covers: Sources/Clients/**, NC/Clients.swift, NC/ClientsAccess.swift, NC/ClientsPress.swift, NC/ClientsCourse.swift, NC/ClientsOverview.swift, NC/ClientsSample.swift
+// covers: Sources/Clients/**, NC/Clients.swift, NC/ClientsAccess.swift, NC/ClientsPress.swift, NC/ClientsCourse.swift, NC/ClientsOverview.swift, NC/ClientsSample.swift, NC/ClientsBoard.swift
 import XCTest
 import UIKit
 
@@ -45,7 +45,7 @@ class ClientsTests: XCTestCase {
     }
 
     /// The place, from the sidebar (iPad) or its tile on Go (iPhone).
-    private func openClients() {
+    private func openClients(_ person: String = "asha") {
         if phone {
             let tab = app.tabBars.buttons["Go"].firstMatch
             XCTAssertTrue(tab.waitForExistence(timeout: 20), "no Go tab")
@@ -59,7 +59,7 @@ class ClientsTests: XCTestCase {
         } else {
             tapSidebarRow("sidebar-clients", in: app)
         }
-        XCTAssertTrue(button("client-person-asha").waitForExistence(timeout: 15), "Clients didn't open")
+        XCTAssertTrue(button("client-person-\(person)").waitForExistence(timeout: 15), "Clients didn't open")
     }
 
     /// back to the list on the iPhone; the iPad has it beside the page
@@ -184,6 +184,58 @@ class ClientsTests: XCTestCase {
         XCTAssertTrue(button("client-overview-access").exists, "no Invitations in the overview")
         XCTAssertTrue(button("client-overview-updates").exists, "no Updates in the overview")
         shot("11-overview")
+    }
+
+    /// The Community's board: the asks by votes, the news with Claude's draft changed here, a request that is on it, and who has beta updates.
+    func testTheBoard() {
+        launch(dark: false, ["-NexusTestClientsBoard"])
+        openClients("mila")
+        press("client-name-community", "Nexus Community isn't in the list")
+        XCTAssertTrue(button("client-overview-board").waitForExistence(timeout: 10), "no Board in the overview")
+        shot("20-community")
+        button("client-overview-board").tap()
+        // a draft waits, so the news is what opens
+        XCTAssertTrue(app.staticTexts["client-news-by"].firstMatch.waitForExistence(timeout: 10), "Claude's draft isn't there")
+        XCTAssertTrue(words("when you press Send on your laptop").waitForExistence(timeout: 5), "it doesn't say when it goes out")
+        XCTAssertFalse(app.buttons["Send to everyone"].exists, "nothing is sent from here")
+        shot("21-news")
+        press("client-news-edit", "no Edit on the draft")
+        let title = app.textFields["client-news-title"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 8), "the news didn't open")
+        title.tap()
+        title.typeText("!")
+        shot("22-write")
+        press("client-news-save", "no Save draft")
+        XCTAssertTrue(app.staticTexts["Your draft"].firstMatch.waitForExistence(timeout: 12), "the draft isn't his once he changed it")
+        press("client-news-discard", "no Discard")
+        XCTAssertTrue(button("client-news-write").waitForExistence(timeout: 10), "no Write news once there is no draft")
+        press("client-news-undo", "no Undo")
+        XCTAssertTrue(app.staticTexts["Your draft"].firstMatch.waitForExistence(timeout: 10), "Undo didn't bring the draft back")
+
+        let asks = app.segmentedControls.buttons["Asks"].firstMatch
+        XCTAssertTrue(asks.waitForExistence(timeout: 5), "no Asks")
+        asks.tap()
+        let calendar = button("client-board-ask-a-calendar")
+        XCTAssertTrue(calendar.waitForExistence(timeout: 8), "the asks didn't open")
+        shot("23-asks")
+        calendar.tap()
+        XCTAssertTrue(words("@mila, @tomas show their name").waitForExistence(timeout: 5), "the ask didn't open in place")
+        shot("24-ask")
+        press("client-board-work", "no See the request")
+        XCTAssertTrue(button("client-request-board").waitForExistence(timeout: 10), "its request doesn't say it is on the board")
+        shot("25-request")
+
+        // a fresh start for the person: each page is pushed on the iPhone
+        app.terminate()
+        launch(dark: true, ["-NexusTestClientsBoard"])
+        openClients("mila")
+        press("client-person-ines", "Ines isn't in the list")
+        XCTAssertTrue(app.staticTexts["Nothing said yet"].firstMatch.waitForExistence(timeout: 10), "her page didn't open")
+        let computers = button("client-computers")
+        if computers.waitForExistence(timeout: 4) { computers.tap() }
+        XCTAssertTrue(app.staticTexts["client-person-beta"].firstMatch.waitForExistence(timeout: 8), "it doesn't say she has beta updates")
+        XCTAssertTrue(piece("client-person-vote").exists, "what she voted for isn't there")
+        shot("26-person")
     }
 
     /// Who asks to come in, the codes and where each stands, who came in and what each has. Nothing changes from here.

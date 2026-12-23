@@ -1,26 +1,28 @@
 import Foundation
 import NexusCore
 
-/// A page of Clients: a client's overview, a person's talk, what a client asked for (one of them opened), who can come in and what each gets, its updates.
+/// A page of Clients: a client's overview, a person's talk, what a client asked for (one of them opened), who can come in and what each gets, its updates, its board.
 enum ClientPage: Hashable, Identifiable {
     case overview(client: String)
     case person(client: String, person: String)
     case requests(client: String, open: String?)
     case access(client: String)
     case updates(client: String)
+    /// what people ask for and vote on, or his news to them
+    case board(client: String, news: Bool)
 
     var id: Self { self }
 
     var client: String {
         switch self {
-        case .overview(let c), .person(let c, _), .requests(let c, _), .access(let c), .updates(let c): return c
+        case .overview(let c), .person(let c, _), .requests(let c, _), .access(let c), .updates(let c), .board(let c, _): return c
         }
     }
 }
 
 /// The clients in the data folder, as the laptop writes them (`clients/`, NexusCore `Clients`), read once for the sidebar's count, Go, Home
-/// and the place itself, and again when a sync brings something in. The app writes `seen.json` and the files
-/// under `drafts/` there, and what a paired device asks the laptop for (ClientPresses); what goes to a client goes from the laptop.
+/// and the place itself, and again when a sync brings something in. The app writes `seen.json`, the files
+/// under `drafts/` and the news that waits (`news-draft.json`) there, and what a paired device asks the laptop for (ClientPresses); what goes to a client goes from the laptop.
 @MainActor
 @Observable
 final class ClientsLibrary {
@@ -113,6 +115,26 @@ final class ClientsLibrary {
             }
             setTyped(nil, client, person, id)
         }
+    }
+
+    /// News he is writing for a client's board, and the draft it began from as its file was (nil: there was none).
+    struct NewsTyped: Equatable {
+        var title: String
+        var text: String
+        var was: String?
+    }
+    /// (no person's id has a colon)
+    private static let news = ":news"
+
+    func newsTyped(_ client: String) -> NewsTyped? {
+        guard let title = typed(client, Self.news, "title"), let text = typed(client, Self.news, "text") else { return nil }
+        return NewsTyped(title: title, text: text, was: typed(client, Self.news, "was"))
+    }
+
+    func setNewsTyped(_ n: NewsTyped?, _ client: String) {
+        setTyped(n?.title, client, Self.news, "title")
+        setTyped(n?.text, client, Self.news, "text")
+        setTyped(n?.was, client, Self.news, "was")
     }
 
     // MARK: the files it writes

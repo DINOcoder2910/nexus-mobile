@@ -83,6 +83,12 @@ struct ClientsView: View {
                     .buttonStyle(.plain)
                     .modifier(PickedRow(on: beside && isRequests(of: c)))
                     .accessibilityIdentifier("client-requests-\(c.id)")
+                if let b = c.board {
+                    Button { open = .board(client: c.id, news: b.draft != nil) } label: { board(b) }
+                        .buttonStyle(.plain)
+                        .modifier(PickedRow(on: beside && isBoard(of: c)))
+                        .accessibilityIdentifier("client-board-\(c.id)")
+                }
                 Button { open = .access(client: c.id) } label: { access(c) }
                     .buttonStyle(.plain)
                     .modifier(PickedRow(on: beside && open == .access(client: c.id)))
@@ -99,6 +105,11 @@ struct ClientsView: View {
 
     private func isRequests(of c: Client) -> Bool {
         if case .requests(let id, _)? = open { return id == c.id }
+        return false
+    }
+
+    private func isBoard(of c: Client) -> Bool {
+        if case .board(let id, _)? = open { return id == c.id }
         return false
     }
 
@@ -140,6 +151,10 @@ struct ClientsView: View {
         return line("tray", "Requests", nil) {
             if n > 0 { ClientCount(n: n, words: "to look at") }
         }
+    }
+
+    private func board(_ b: ClientBoard) -> some View {
+        line("list.bullet", "Board", b.draft == nil ? nil : "News ready to send") { EmptyView() }
     }
 
     private func access(_ c: Client) -> some View {
@@ -186,6 +201,7 @@ struct ClientPageView: View {
         case .requests(let c, let one): ClientRequestsView(client: c, first: one, pushed: pushed, go: go)
         case .access(let c): ClientAccessView(client: c, pushed: pushed)
         case .updates(let c): ClientUpdatesView(client: c, pushed: pushed)
+        case .board(let c, let news): ClientBoardView(client: c, news: news, pushed: pushed, go: go)
         }
     }
 }

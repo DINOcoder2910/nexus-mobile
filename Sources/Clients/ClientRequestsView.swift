@@ -93,6 +93,9 @@ struct ClientRequestsView: View {
                 FlowRow(spacing: 8) {
                     Text(r.status).font(.nx(.footnote, .semibold)).foregroundStyle(r.tone.color)
                     Text(who(r)).font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                    if !on, let a = ask(r) {
+                        Text(a.onBoard).font(.nx(.footnote)).foregroundStyle(Kit.muted)
+                    }
                 }
             }
             .multilineTextAlignment(.leading)
@@ -102,6 +105,9 @@ struct ClientRequestsView: View {
         }
         .contentShape(Rectangle())
     }
+
+    /// where everyone votes for it, when he put it on the board
+    private func ask(_ r: ClientRequest) -> ClientAsk? { lib.list?[client]?.board?.ask(of: r.id) }
 
     private func who(_ r: ClientRequest) -> String {
         var parts: [String] = []
@@ -127,6 +133,10 @@ struct ClientRequestsView: View {
                 }
                 .buttonStyle(.kit)
                 .accessibilityIdentifier("client-open-chat")
+            }
+            if let a = ask(r) {
+                Button(a.onBoard) { go(.board(client: client, news: false)) }.buttonStyle(KitButtonStyle(kind: .plain))
+                    .accessibilityIdentifier("client-request-board")
             }
         }
     }
