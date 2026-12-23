@@ -70,7 +70,8 @@ final class GapsPadTests: XCTestCase {
         shot("gaps-home-inbox")
 
         // the Inbox: File in, Move to…, File 2 where they point (one Undo)
-        tap("sidebar-Inbox", "no Inbox in the sidebar")
+        tapSidebarRow("sidebar-Inbox", in: app)
+        sleep(2)
         XCTAssertTrue(el("inbox-file").waitForExistence(timeout: 10), "the Inbox has no File in <subject>")
         XCTAssertTrue(el("inbox-move").exists, "the Inbox has no Move to…")
         let all = el("inbox-file-all")

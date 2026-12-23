@@ -70,14 +70,63 @@ final class SidebarEditTests: XCTestCase {
         shot("side-reset")
 
         // 3. The Inbox is To sort (Dec 2026): no strip of its sources on top any more
-        let inbox = el("sidebar-Inbox")
-        var downs = 0
-        while !can(inbox) && downs < 8 { sidebar.swipeUp(velocity: .slow); downs += 1 }
-        XCTAssertTrue(can(inbox), "can't reach Inbox")
-        inbox.tap()
+        tapSidebarRow("sidebar-Inbox", in: app)
         XCTAssertTrue(app.staticTexts["To sort"].firstMatch.waitForExistence(timeout: 10), "the Inbox isn't To sort")
         XCTAssertFalse(el("inbox-strip").exists, "the Inbox still has a strip of its sources")
         sleep(1)
         shot("side-inbox")
+    }
+}
+
+/// Shared by the iPad's tests (here rather than in a file of their own: a file no test class sits in makes the picker run everything).
+extension XCTestCase {
+    /// Taps the sidebar's row `id` once it is clear of the icons pinned at the sidebar's foot. The list runs on under them, so a row
+    /// there reads as hittable while the tap lands on an icon (train 19: Inbox opened Settings' neighbours, never To sort).
+    func tapSidebarRow(_ id: String, in app: XCUIApplication) {
+        let list = app.collectionViews["Sidebar"].firstMatch
+        XCTAssertTrue(list.waitForExistence(timeout: 20), "the sidebar isn't up")
+        let row = app.descendants(matching: .any).matching(identifier: id).firstMatch
+        _ = row.waitForExistence(timeout: 5)
+        let icons = app.buttons["sidebar-Settings"].firstMatch
+        let low: CGFloat = (icons.exists ? icons.frame.minY : list.frame.maxY - 60) - 12
+        let bar = app.navigationBars["Nexus"].firstMatch
+        let high: CGFloat = bar.exists ? bar.frame.maxY : list.frame.minY + 60
+        var tries = 0
+        while tries < 16 {
+            tries += 1
+            var by: CGFloat = tries <= 8 ? -260 : 260
+            if row.exists {
+                let f: CGRect = row.frame
+                if f.minY >= high && f.maxY <= low { break }
+                by = f.maxY > low ? max(low - f.maxY - 60, -260) : min(high - f.minY + 60, 260)
+            }
+            let from = list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).withOffset(CGVector(dx: 0, dy: -by / 2))
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: 0, dy: by)), withVelocity: .slow, thenHoldForDuration: 0.2)
+            usleep(500_000)
+        }
+        XCTAssertTrue(row.exists, "no \(id) in the sidebar")
+        if row.exists { row.tap() }
+    }
+
+    /// Slides the opened task up until `e` is in sight, and says whether it is. On the iPad the task opens beside the screen
+    /// ("task-side"), so a swipe on the window's middle moves the list behind it instead; `isHittable` can also fail the test for a
+    /// row that is cut off, so the row's place is read.
+    func slideTask(to e: XCUIElement, in app: XCUIApplication) -> Bool {
+        let side = app.descendants(matching: .any).matching(identifier: "task-side").firstMatch
+        let on: XCUIElement = side.exists ? side : app.windows.firstMatch
+        let page: CGRect = on.frame
+        var tries = 0
+        while tries < 12 {
+            tries += 1
+            if e.waitForExistence(timeout: 1) {
+                let f: CGRect = e.frame
+                let mid: CGFloat = min(f.midY, f.minY + 60)
+                if f.height > 0 && mid > page.minY + 60 && mid < page.maxY - 70 { return true }
+            }
+            let from = on.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+            let to = on.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+            from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.2)
+        }
+        return false
     }
 }

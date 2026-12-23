@@ -27,6 +27,7 @@ enum TestHooks {
             SharedBackend.shared.changed(["habits/"])
         }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSchoolMail") { schoolMailTask(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestGmailFrom") { gmailTask(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestEventLink") { eventLinkedTask(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDueFromOthers") { dueFromOthers(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBigBoard") { bigBoard(store); return }
@@ -41,10 +42,12 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestEcon") { economics(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPaper1") { paper1(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDrop") { dropFiles(store); return }
+        if pdfAppCheck { pdfApp(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPrinter") { printerFiles(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestProjectTimer") { projectTimer(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestProject") { sideProject(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestYourDay") { yourDay(store); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestFourViews") { fourViews(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestSchoolDay") { schoolDay(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestTimetable") { timetable(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBrowser") { browserFiles(store); return }
@@ -61,8 +64,9 @@ enum TestHooks {
         }
         let dir = "notebooks/PDF zoom"
         let url = store.folder.appendingPathComponent(dir, isDirectory: true)
+        // (by its name: a page added in that notebook leaves a board of its own beside it, "Tue 22 Dec", which can come first)
         // made by an earlier test on this simulator: open it again (UITests/PenOptionsTests runs after PdfZoomTests)
-        if let made = NotebookActions.names(in: url).first(where: { $0.hasSuffix(".board") }) {
+        if let made = NotebookActions.names(in: url).first(where: { $0.hasPrefix("Zoom test") && $0.hasSuffix(".board") }) {
             store.openBoard = .init(path: dir + "/" + made, focus: nil)
             return
         }
@@ -352,6 +356,8 @@ enum TestHooks {
             .init(url: "https://www.ibo.org/", title: "International Baccalaureate", folder: "School", from: "Chrome", at: 1),
         ]
         try? FolderAccess.write(root.appendingPathComponent(WebLists.bookmarksFile), WebLists.bookmarksText(marks))
+        // (Dec 21 2026) a note he put on a pin on the laptop
+        try? FolderAccess.write(root.appendingPathComponent(WebLists.tabNotesFile), WebLists.tabNotesText([.init(url: "https://www.rsc.org/periodic-table", note: "Bring the data booklet", title: "Periodic table · RSC", at: 1)]))
         // the spaces as he arranged them on the laptop: a space of his own, after the timetable's classes
         try? FolderAccess.write(root.appendingPathComponent(WebLists.spacesFile),
             "format: nexus-spaces/1\nitems:\n- {\"id\":\"physics-hl\"}\n- {\"id\":\"chemistry-hl\"}\n- {\"id\":\"own-reading\",\"name\":\"Reading\"}\n")
@@ -407,6 +413,11 @@ enum TestHooks {
             "---\nid: m1\nfrom: Paper sorter\nto: Nexus\nby: Paper sorter Claude\nat: \(store.today)T09:00:00Z\n---\n\nCan Nexus show each sorted paper's unit on the bank card? The sorter already writes it.\n")
         try? FolderAccess.write(root.appendingPathComponent(p + "/\(Days.add(store.today, -2)) Sync bench.md"),
             "*notebook · you*\n\n## Goal\nTime a sync of 20 edits.\n\n## What we did\nRan the bench on the iPad and the laptop.\n\nTeam: Murtaza · Hours: 1 · Area: Testing\n")
+        // a course with a goal keeps a log as a project does (Dec 21: his Coursera courses moved from Projects to Courses)
+        let c = "classes/plc-course"
+        try? FolderAccess.write(root.appendingPathComponent(c + "/workstream.yaml"),
+            "id: plc-course\nname: PLC course\ncolor: slate\nstatus: active\nstage: idea\ngoal: A PLC course on Coursera, done by February\n")
+        try? FolderAccess.write(root.appendingPathComponent(c + "/\(store.today) Week 1.md"), "*progress · Courses Claude*\n\nLadder logic basics.\n")
         store.reload()
         let title = "Show the log on the iPhone too?"
         if !store.snapshot.tasks.values.contains(where: { $0.title == title && !$0.done }), let id = store.add(title: title, workstream: "nexus"), let t = store.task(id) {
@@ -427,6 +438,21 @@ enum TestHooks {
         let source: JSONValue = .object([("url", .string("nexus://schoolmail/AAMkTripForm42")), ("label", .string("School mail · Trip form"))])
         SharedBackend.shared.changed(nil)
         _ = try? SharedBackend.shared.call("taskEdit", [("id", .string(id)), ("set", .object([("source", source)]))], folder: store.folder)
+        store.reload()
+        store.toast = nil
+    }
+
+    /// `-NexusTestGmailFrom`: sample data, then a Chemistry task made from an email, its From in Gmail's own "#inbox/<id>" form (the
+    /// pretend mailbox's Redox practice set), and one from an email the mailbox doesn't have (UITests/JoinUpPadTests: every email
+    /// opens in Mail, Dec 21 2026)
+    static func gmailTask(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        for (title, link) in [("Redox set from the email", "https://mail.google.com/mail/u/0/#inbox/t3"), ("Old trip email", "https://mail.google.com/mail/u/0/#inbox/FMfcgzNotHere")] {
+            guard !store.snapshot.tasks.values.contains(where: { $0.title == title }), let id = store.add(title: title, workstream: "chemistry-hl") else { continue }
+            let source: JSONValue = .object([("url", .string(link)), ("label", .string("Email · " + title))])
+            SharedBackend.shared.changed(nil)
+            _ = try? SharedBackend.shared.call("taskEdit", [("id", .string(id)), ("set", .object([("source", source)]))], folder: store.folder)
+        }
         store.reload()
         store.toast = nil
     }
@@ -468,6 +494,24 @@ enum TestHooks {
         try? FolderAccess.write(url, TimeLog.append(before, device: TimeTracker.device, e))
         store.reload()
         store.toast = nil
+    }
+
+    /// `-NexusTestFourViews`: sample data, then deadlines today on two tasks planned today, the Redox worksheet (no time) and Q1–5
+    /// (at 16:00), so the Planner, the Calendar and the task rows show each once (UITests/FourViewsTests, Dec 20 2026).
+    static func fourViews(_ store: NexusStore) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        // planned today too, whatever day the sample was made on (the simulator keeps it; a run across 4 am made it "yesterday's")
+        let plans: [(String, String?)] = [("smp8", nil), ("smp4", "16:00")]
+        for (id, time) in plans {
+            if let t = store.task(id), !t.plannedDays.contains(store.today) {
+                _ = try? TaskEditor(root: store.folder).plan(t, on: store.today, time: time, in: store.snapshot)
+                store.reload()
+            }
+            if let t = store.task(id), t.due != store.today {
+                _ = try? TaskEditor(root: store.folder).setDue(t, store.today, in: store.snapshot)
+                store.reload()
+            }
+        }
     }
 
     /// `-NexusTestYourDay`: sample data, then three exams (Physics' Paper 1 yesterday, Chemistry in 3 days at 09:00, Physics' Paper 2 in 6), a morning plan drafted by

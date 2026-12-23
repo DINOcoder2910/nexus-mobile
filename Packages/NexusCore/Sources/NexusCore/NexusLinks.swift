@@ -170,3 +170,27 @@ public enum DayGlance {
         return r
     }
 }
+
+/// A Gmail conversation's web link, as the laptop reads it (nexus desktop/src/nav/source.ts `gmailThreadOf`): every email opens in
+/// Mail (Dec 21 2026: some opened Gmail on the web, others Mail), Gmail on the web only when Mail can't have it.
+public enum GmailLink {
+    private static let shape = try! NSRegularExpression(pattern: "^https://mail\\.google\\.com/mail/[^#]*#(?:[^/#]+/)+([A-Za-z0-9]+)$")
+
+    /// the conversation's id in a Gmail link ("…/mail/u/0/#all/<id>", "#inbox/<id>", "#label/School/<id>"); nil for any other link
+    public static func thread(_ url: String) -> String? {
+        let s = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        let ns = s as NSString
+        guard let m = shape.firstMatch(in: s, range: NSRange(location: 0, length: ns.length)), m.numberOfRanges > 1 else { return nil }
+        return ns.substring(with: m.range(at: 1))
+    }
+
+    /// how the laptop's mailThread starts its answer for a conversation this Gmail doesn't have (mail.rs NOT_HERE)
+    public static let notHere = "Nexus Mail doesn\u{2019}t have this email"
+    public static func isNotHere(_ words: String) -> Bool { words.hasPrefix(notHere) }
+
+    /// Gmail on the web at a conversation: the link it was opened from, else Gmail's own link to it
+    public static func web(_ id: String, from link: String? = nil) -> URL? {
+        if let l = link, let u = URL(string: l) { return u }
+        return URL(string: "https://mail.google.com/mail/#all/" + (id.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? id))
+    }
+}

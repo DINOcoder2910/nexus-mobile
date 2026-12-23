@@ -560,7 +560,9 @@ class SyncTests: XCTestCase {
     func testADownloadIsNotSentBackAfterTheAppWasKilledMidCycle() async throws {
         let c = try await agreed()
         hub.write("notes/a.md", "A, edited on the laptop\n")
-        hub.write("b.yaml", "b: 2\n")
+        // (b.yaml is the bigger file: pulls take the smallest first, so notes/a.md comes down before it, Dec 21)
+        let b2 = "b: 2\n# " + String(repeating: "x", count: 200) + "\n"
+        hub.write("b.yaml", b2)
         let stateDir = stateURL.deletingLastPathComponent()
         let killed = root.appendingPathComponent("killed-state")
         // The app is killed while b.yaml comes down: notes/a.md is written, b.yaml isn't yet, and the state isn't saved.
@@ -583,12 +585,12 @@ class SyncTests: XCTestCase {
         let r = synced(try await again.cycle())
         XCTAssertEqual(hub.puts, [], "nothing that only came down is sent back")
         XCTAssertEqual(read("notes/a.md"), "A, edited twice on the laptop\n")
-        XCTAssertEqual(read("b.yaml"), "b: 2\n")
+        XCTAssertEqual(read("b.yaml"), b2)
         XCTAssertEqual(r.conflictCopies, [])
         XCTAssertNil(hub.files.keys.first(where: { $0.contains("conflict") }))
         let s = await again.state
         XCTAssertEqual(s.bases["notes/a.md"], hash("A, edited twice on the laptop\n"))
-        XCTAssertEqual(s.bases["b.yaml"], hash("b: 2\n"))
+        XCTAssertEqual(s.bases["b.yaml"], hash(b2))
     }
 
     // MARK: quick scans (a folder of 16,000 files was walked twice a cycle, Nov 2026)

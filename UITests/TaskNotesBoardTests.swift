@@ -49,9 +49,7 @@ final class TaskNotesBoardTests: XCTestCase {
 
         // the Notes: before a board, one button makes it
         let start = el("panel-notes-start")
-        swipes = 0
-        while !(start.waitForExistence(timeout: 2) && start.isHittable) && swipes < 8 { el("panel-title").swipeUp(velocity: .slow); swipes += 1 }
-        XCTAssertTrue(start.exists && start.isHittable, "the panel's Notes has no Make the notes a board")
+        XCTAssertTrue(slideTask(to: start, in: app), "the panel's Notes has no Make the notes a board")
         shot("task-notes-start-ipad")
         start.tap()
 

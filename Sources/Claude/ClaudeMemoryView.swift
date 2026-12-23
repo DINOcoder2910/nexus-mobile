@@ -11,6 +11,8 @@ import NexusCore
 struct ClaudeMemoryView: View {
     @Environment(NexusStore.self) private var store
     var only: String?
+    /// the Claude place's Memory tab: Claude's rules (NEXUS.md) on top, as the laptop's Memory
+    var rules = false
     @State private var topics: [ClaudeMemory.Topic] = []
     @State private var loaded = false
     @State private var editing: String?
@@ -36,6 +38,17 @@ struct ClaudeMemoryView: View {
                         .accessibilityIdentifier("mem-new-topic")
                 }
                 if adding == "" { addForm("") }
+            }
+            if rules {
+                Section {
+                    NavigationLink { ClaudeRulesView() } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Claude’s rules")
+                            Text("NEXUS.md: how this Nexus works, what every Claude here is told first").font(.nx(.caption)).foregroundStyle(Kit.muted)
+                        }
+                    }
+                    .accessibilityIdentifier("claude-rules")
+                }
             }
             if loaded && shown.isEmpty {
                 Text(only == nil ? "Nothing yet. Claude keeps lasting facts here when you tell it something worth remembering, or press New topic."

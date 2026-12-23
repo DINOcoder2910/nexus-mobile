@@ -1,4 +1,4 @@
-// covers: Sources/Web/**, NC/WebLists.swift, NC/ReaderText.swift, Sources/Shell/SubjectPage.swift, Sources/Sync/DeviceLinkService.swift, NC/DeviceFile.swift, NC/EconBooks.swift
+// covers: Sources/Web/**, NC/WebLists.swift, NC/TabNotes.swift, NC/ReaderText.swift, Sources/Shell/SubjectPage.swift, Sources/Sync/DeviceLinkService.swift, NC/DeviceFile.swift, NC/EconBooks.swift, NC/Quizlet.swift
 import XCTest
 import UIKit
 
@@ -78,7 +78,7 @@ class BrowserTests: XCTestCase {
         XCTAssertLessThan(lab.frame.minY, rev.frame.minY, "Lab work comes first in the file")
         el("browser-pinf-menu-Revision").tap()
         XCTAssertTrue(el("browser-pinf-up").waitForExistence(timeout: 5), "the folder's ⋯ menu has no Move up")
-        XCTAssertTrue(el("browser-pinf-unpin").exists, "the folder's ⋯ menu has no Take off the pins")
+        XCTAssertTrue(el("browser-pinf-unpin").exists, "the folder's ⋯ menu has no Remove the folder")
         shot("browser-pinf-menu")
         el("browser-pinf-up").tap()
         let movedUp = NSPredicate { _, _ in rev.frame.minY < lab.frame.minY }
@@ -95,7 +95,7 @@ class BrowserTests: XCTestCase {
         shot("browser-pinf-inside")
         // Lab work off the pins, Undo puts it back
         el("browser-pinf-menu-Lab work").tap()
-        XCTAssertTrue(el("browser-pinf-unpin").waitForExistence(timeout: 5), "no Take off the pins")
+        XCTAssertTrue(el("browser-pinf-unpin").waitForExistence(timeout: 5), "no Remove the folder")
         el("browser-pinf-unpin").tap()
         XCTAssertTrue(el("browser-pin-folder-Lab work").waitForNonExistence(timeout: 5), "Lab work is still pinned")
         let undo = el("toast-undo-action")
@@ -119,6 +119,12 @@ class BrowserTests: XCTestCase {
         rename.tap()
         // (a SwiftUI .alert is a UIAlertController: its field and buttons don't carry the ids given in SwiftUI, so look in the alert)
         let alert = app.alerts.firstMatch
+        // (an alert asked while the hold menu is still closing is dropped on the slow Mac simulator: hold the pin and ask again)
+        if !alert.waitForExistence(timeout: 4) {
+            pin.press(forDuration: 1.2)
+            let again = app.buttons["Rename…"].firstMatch
+            if again.waitForExistence(timeout: 5) { again.tap() }
+        }
         XCTAssertTrue(alert.waitForExistence(timeout: 5), "Rename… asked no name")
         let field = alert.textFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 5), "the rename box has no field")
@@ -126,6 +132,36 @@ class BrowserTests: XCTestCase {
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 60) + "Polished pin")
         alert.buttons["Rename"].firstMatch.tap() // (the alert lists its button twice on the Mac CI: a plain query matched several)
         XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Polished pin")).firstMatch.waitForExistence(timeout: 5), "the pin didn't take its new name")
+    }
+
+    /// (Dec 21 2026, his "short notes or comments on tabs, like on the UC Irvine tab") a pin's note from the laptop shows under it;
+    /// its hold menu adds one to another pin
+    func testPinNotes() {
+        launch(dark: false)
+        openBrowser()
+        let noted = app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Bring the data booklet")).firstMatch
+        XCTAssertTrue(noted.waitForExistence(timeout: 15), "the laptop's note isn't under its pin")
+        let pin = button("Chemguide")
+        XCTAssertTrue(pin.waitForExistence(timeout: 5), "no Chemguide pin")
+        pin.press(forDuration: 1.2)
+        let add = app.buttons["Add a note…"].firstMatch
+        // (on a slow Mac the hold can end as a tap, which opens the site: back to the start page and hold again, PR 183 run 2)
+        if !add.waitForExistence(timeout: 5) {
+            if !pin.exists { el("browser-start").tap() }
+            XCTAssertTrue(pin.waitForExistence(timeout: 10), "no way back to the Chemguide pin")
+            pin.press(forDuration: 1.8)
+        }
+        XCTAssertTrue(add.waitForExistence(timeout: 5), "no Add a note… on a pin's hold menu")
+        add.tap()
+        let alert = app.alerts.firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), "Add a note… asked for nothing")
+        let field = alert.textFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5), "the note box has no field")
+        field.tap()
+        field.typeText("Sign-in issue: use the school account")
+        alert.buttons["Save"].firstMatch.tap()
+        XCTAssertTrue(app.buttons.containing(NSPredicate(format: "label CONTAINS %@", "Sign-in issue")).firstMatch.waitForExistence(timeout: 5), "the new note isn't under the pin")
+        shot("browser-pin-notes")
     }
 
     func flow(dark: Bool) {
@@ -222,6 +258,13 @@ class BrowserTests: XCTestCase {
         // the class's page lists the sites pinned to it (the iPad's sidebar has the class)
         if phone { return }
         let chem = app.staticTexts["Chemistry HL"].firstMatch
+        // the places above (the Claude row too) can push the subjects below the fold, where a List row isn't in the tree
+        var swipes = 0
+        while !(chem.exists && chem.isHittable) && swipes < 6 {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.75))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.4)))
+            swipes += 1
+        }
         XCTAssertTrue(chem.waitForExistence(timeout: 10), "no Chemistry HL in the sidebar")
         chem.tap()
         let site = el("subject-site")
@@ -375,6 +418,50 @@ class BrowserTests: XCTestCase {
         shot("browser-video")
         close.tap()
         XCTAssertTrue(close.waitForNonExistence(timeout: 5), "Back to the page didn't close the video")
+    }
+
+    /// (Dec 21 2026, the laptop's Copy to flashcards) a Quizlet set's page: its terms go word for word into a deck of their own in
+    /// the subject picked (BrowserModel.testQuizlet, one term there twice); the same set again adds nothing; Undo takes the copy back.
+    func testQuizletCopy() {
+        launch(dark: false)
+        openBrowser()
+        let address = el("browser-address")
+        XCTAssertTrue(address.waitForExistence(timeout: 15), "no address bar")
+        address.tap()
+        address.typeText("https://quizlet.com/308298235/acids-and-bases-flash-cards/\n")
+        let copy = el("browser-quizlet")
+        XCTAssertTrue(copy.waitForExistence(timeout: 15), "no Copy to flashcards on a Quizlet set's page")
+        XCTAssertTrue(app.webViews.staticTexts.containing(NSPredicate(format: "label CONTAINS 'Terms in this set'")).firstMatch.waitForExistence(timeout: 10), "the set's page isn't shown")
+        shot("browser-quizlet")
+        let into = { () -> XCUIElement in
+            copy.tap()
+            let byId = self.el("browser-quizlet-to-chemistry-hl")
+            if byId.waitForExistence(timeout: 5) { return byId }
+            return self.app.buttons.matching(NSPredicate(format: "label == 'Chemistry HL'")).element(boundBy: max(0, self.app.buttons.matching(NSPredicate(format: "label == 'Chemistry HL'")).count - 1))
+        }
+        // (a tap on an open menu's item is lost now and then on the iPhone simulator, and the menu stays: tap it again, PR 183 run 3)
+        let pick = { (item: XCUIElement) in
+            item.tap()
+            if !item.waitForNonExistence(timeout: 3) { item.tap() }
+        }
+        let chem = into()
+        XCTAssertTrue(chem.waitForExistence(timeout: 5), "Copy to flashcards doesn't list the subjects")
+        shot("browser-quizlet-menu")
+        pick(chem)
+        let said = { (words: String) -> XCUIElement in self.app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", words)).firstMatch }
+        XCTAssertTrue(said("Copied 4 terms to Chemistry HL › Acids and bases").waitForExistence(timeout: 15), "the bar didn't say the set's four terms went in")
+        shot("browser-quizlet-copied")
+        // Undo takes the copy back (the deck goes), so copying again puts all four in again
+        let undo = el("browser-quizlet-undo")
+        XCTAssertTrue(undo.waitForExistence(timeout: 5), "no Undo beside the copy")
+        undo.tap()
+        XCTAssertTrue(said("Took the copied cards out again").waitForExistence(timeout: 10), "Undo didn't say the cards came out")
+        pick(into())
+        XCTAssertTrue(said("Copied 4 terms to Chemistry HL").waitForExistence(timeout: 15), "after Undo the set didn't go in again")
+        // the same set again: every term is there already
+        pick(into())
+        XCTAssertTrue(said("already has every term of this set").waitForExistence(timeout: 15), "a second copy didn't say the deck has every term")
+        shot("browser-quizlet-again")
     }
 
     /// Waits until `e`'s value (a text field's words) holds `text`.

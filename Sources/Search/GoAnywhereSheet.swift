@@ -6,7 +6,7 @@ import NexusCore
 /// Calendar on it), the guide's paragraphs, and two verbs at the foot: Capture "…" (a task or an idea, filed by its words) and Ask
 /// Claude "…". A leading + only captures, a leading ? only asks. Ranking and verbs are the laptop's (NexusCore GoAnywhere).
 /// With a keyboard: ↑ ↓ move, ↩ opens, esc closes.
-/// A feature's name typed whole (capture, tasks, today, timer, ideas: NexusCore GoAnywhere.Feature) lights up with Tab: Tab (or a tap
+/// A feature's name typed whole (capture, tasks, today, timer, ideas, settings: NexusCore GoAnywhere.Feature) lights up with Tab: Tab (or a tap
 /// on its row) goes into it, and the box does it right there, the laptop's Alt+Space launcher way (add the task as the capture box
 /// reads it, tick today's tasks off, start or stop a timer, add an idea). Backspace on an empty field, or esc, comes back out.
 /// In Capture and Tasks the line's dates, times and lengths are lit under the field as it is typed (the capture box's reading), and
@@ -15,6 +15,8 @@ import NexusCore
 struct GoAnywhereSheet: View {
     @Environment(NexusStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    /// Settings › Look › Glass: the sheet is see-through glass, or solid paper
+    @AppStorage(Glass.key) private var glass = true
     /// Where a place opens: the window's screen (the iPhone pushes it on its tab).
     let go: (Screen) -> Void
     /// A command of the app's (App.runShortcut: the keyboard's commands and the box's own, such as Shut down the day).
@@ -101,6 +103,8 @@ struct GoAnywhereSheet: View {
         case startTimer(String, Int?, String?)
         case startTaskTimer(String, Int?)
         case stopTimer
+        /// Settings, its find field showing these words (settings + Tab)
+        case settingsFind(String)
     }
 
     struct Item: Identifiable {
@@ -158,7 +162,8 @@ struct GoAnywhereSheet: View {
             }
             if !Device.isPhone { footer }
         }
-        .background(Kit.paper)
+        .background(glass ? Color.clear : Kit.paper)
+        .presentationBackground(glass ? AnyShapeStyle(.ultraThinMaterial) : AnyShapeStyle(Kit.paper))
         .presentationDetents([.large])
         .goWideOnPad()
         .presentationDragIndicator(Device.isPhone ? .visible : .hidden)
@@ -485,6 +490,7 @@ struct GoAnywhereSheet: View {
         case .tick: return "go-fx-tick"
         case .startTimer, .startTaskTimer: return "go-fx-start"
         case .stopTimer: return "go-fx-stop"
+        case .settingsFind: return "go-fx-setting"
         case .screen(let s):
             if case .guide = s, it.id.hasPrefix("g:") { return "go-guide" }
             return "go-" + it.id.replacingOccurrences(of: ":", with: "-")
@@ -520,10 +526,11 @@ struct GoAnywhereSheet: View {
             out.append(cmd("app.shutdown", "Shut down the day", "moon.stars", sub: "what got done, what's left, tomorrow"))
             out.append(cmd("app.newNotebook", "New notebook", "book.closed"))
         }
+        out.append(cmd("app.nexusPdf", "Open Nexus PDF", "doc.richtext", sub: "read, mark up, sign and arrange any PDF"))
         out.append(cmd("app.search", "Search tasks", "magnifyingglass"))
         if store.toast?.change != nil { out.append(cmd("app.undo", "Undo the last change", "arrow.uturn.backward", sub: store.toast?.message)) }
         if !TimeTracker.shared.running.isEmpty { out.append(cmd("app.stopTimer", "Stop the timer", "stop.circle")) }
-        out.append(Item(id: "c:goals", title: "Weekly goals", sub: "time a week for each class, in Time", icon: "target", act: .screen(.time)))
+        out.append(Item(id: "c:goals", title: "Weekly goals", sub: "time a week for each course, in Time", icon: "target", act: .screen(.time)))
         out.append(cmd("app.editSidebar", "Edit sidebar", "slider.horizontal.3", sub: "what shows, in what order, pins"))
         if !Device.isPhone { out.append(cmd("app.sidebar", "Show or hide the sidebar", "sidebar.left")) }
         out.append(cmd("app.reload", "Read the data folder again", "arrow.clockwise"))
@@ -566,7 +573,7 @@ struct GoAnywhereSheet: View {
         if s.isDataFolder { place("money", "Money", "indianrupeesign.circle", .money, sub: "what to do now, every money stream") }
         if s.isDataFolder { place("library", "Research library", "bookmark", .library, sub: "papers and sources for an IA, the EE or a paper, cited in APA, MLA or BibTeX") }
         place("youtube", "YouTube", "play.rectangle", .youtube)
-        place("browser", "Browser", "globe", .browser, sub: "class spaces, bookmarks, Read later")
+        place("browser", "Browser", "globe", .browser, sub: "course spaces, bookmarks, Read later")
         place("search-boards", "Search boards", "magnifyingglass", .boardSearch, key: "app.notebooks", sub: "handwriting, typed words, PDFs")
         place("files", "Files", "folder", .files(""), sub: "the data folder")
         place("settings", "Settings", "gearshape", .settings, key: "app.settings")
@@ -1154,9 +1161,11 @@ struct GoAnywhereSheet: View {
             if let f = ClaudeArchive.list(key: "main").first(where: { $0.id == id }) {
                 ClaudeChatSession.shared.conversation("main").resume(f)
             }
+            ClaudePlaceRoute.shared.tab = .chats
             go(.claude)
         case .laptopChat(let id):
             ClaudeChatSession.shared.laptopOpen = id
+            ClaudePlaceRoute.shared.tab = .chats
             go(.claude)
         case .addTask(let line):
             let made: String? = addTask(line)
@@ -1172,6 +1181,9 @@ struct GoAnywhereSheet: View {
         case .startTaskTimer(let id, let goal):
             if let t = store.task(id) { TimeTracker.shared.start(t, goal: goal, store: store) }
         case .stopTimer: TimeTracker.shared.stop(store: store)
+        case .settingsFind(let q):
+            store.settingsFind = q
+            go(.settings)
         case .enterFeature, .tick: break
         }
     }
@@ -1437,6 +1449,13 @@ struct GoAnywhereSheet: View {
                 out.append(Item(id: "i:" + x.id, title: x.title ?? x.text, sub: x.topic.map { "Idea · \($0)" } ?? "Idea", icon: "lightbulb", act: .idea(x.id)))
             }
             if q.isEmpty { out.append(Item(id: "fx:open", title: "Open Ideas", sub: "Nexus", icon: "lightbulb", act: .screen(.ideas))) }
+        case .settings:
+            // Settings' sections the words find, the way its own find field does (a typo forgiven); a tap opens Settings showing them
+            let found: [SettingsFind.Section] = SettingsFind.found(q)
+            for x in found {
+                out.append(Item(id: "fx:set:" + x.key, title: x.name, sub: q.isEmpty ? "Settings" : "Settings · has “\(q)”", icon: "gearshape", act: .settingsFind(q)))
+            }
+            if found.isEmpty { out.append(Item(id: "fx:set:none", title: "No setting has “\(q)”", sub: "Open Settings", icon: "gearshape", act: .settingsFind(""))) }
         }
         // with the Claude chip: what the line makes (a task, or an idea), then Claude; with no line, the words go to Claude alone
         if parses, let a = claudeAsk {
@@ -1449,7 +1468,7 @@ struct GoAnywhereSheet: View {
                 return y
             }
             if q.isEmpty, !words.isEmpty {
-                out.append(Item(id: "fx:claude", title: "Have Claude do it: “\(words)”", sub: "Nexus’s Claude: each change shows, with Undo", icon: "sparkles", act: .claudeDo(words)))
+                out.append(Item(id: "fx:claude", title: "Do it in Nexus: “\(words)”", sub: "Nexus’s Claude: each change shows, with Undo", icon: "sparkles", act: .claudeDo(words)))
             }
         }
         if let did, !out.isEmpty { out[0].head = did }
