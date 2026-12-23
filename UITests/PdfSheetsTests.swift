@@ -99,6 +99,40 @@ class PdfSheetsTests: XCTestCase {
         waitRed(false, "what was hidden came back")
     }
 
+    /// a layer the PDF shows but he hid: redacting a word leaves it neither in the page's new picture nor in the PDF
+    func testRedactingTakesHiddenLayersOut() throws {
+        openLayers()
+        app.buttons["pdf-layer-1"].firstMatch.tap()
+        waitRed(true, "Wiring doesn't show")
+        button("pdf-layers-keep").tap()
+        XCTAssertTrue(app.buttons["pdf-layers-keep"].firstMatch.waitForNonExistence(timeout: 20), "it isn't how the PDF starts now")
+        app.buttons["pdf-layer-1"].firstMatch.tap()
+        waitRed(false, "Wiring still shows")
+        button("pdf-more").tap()
+        let item = app.buttons.matching(NSPredicate(format: "identifier == 'pdf-all-tools' OR label == 'All tools…'")).firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 8), "no All tools… in ⋯")
+        item.tap()
+        let row = button("pdf-all-redact")
+        sleep(1)
+        if !row.isHittable { app.swipeUp(velocity: .slow) }
+        row.tap()
+        let words = app.descendants(matching: .any)["pdf-redact-words"].firstMatch
+        XCTAssertTrue(words.waitForExistence(timeout: 8), "no words to black out")
+        words.tap()
+        words.typeText("Floor")
+        button("pdf-redact-find").tap()
+        button("pdf-all-run").tap()
+        let done = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Blacked out'")).firstMatch
+        XCTAssertTrue(done.waitForExistence(timeout: 60), "it didn't redact")
+        shot("pdf-sheets-layers-redacted")
+        let back = app.navigationBars.buttons["All tools"].firstMatch
+        XCTAssertTrue(back.waitForExistence(timeout: 5), "no way back to All tools")
+        back.tap()
+        button("pdf-all-done").tap()
+        XCTAssertTrue(app.buttons["pdf-layer-0"].firstMatch.waitForNonExistence(timeout: 20), "there are layers still")
+        waitRed(false, "what was hidden is in the redacted page")
+    }
+
     /// swipes the open sheet's form up until this shows
     func seek(_ e: XCUIElement, _ id: String) {
         let has = NSPredicate(format: "identifier BEGINSWITH 'pdf-print-' OR identifier BEGINSWITH 'pdf-steps-'")

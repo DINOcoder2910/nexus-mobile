@@ -134,6 +134,19 @@ extension PdfTab {
         return PdfMarkAnnotation.stamped(d, plain)
     }
 
+    /// The PDF to redact: only what shows is in it, so nothing on a hidden layer stays in the file unseen, or comes out on a page made a
+    /// picture. Whether it has layers is asked of the PDF itself, as the list may not be read yet; when it can't be told, nothing is redacted.
+    func redactable() async throws -> Data {
+        guard let data = bytes() else { throw PdfTWork.Failure.write }
+        guard layers != nil || PdfLayerList.has(doc) || PdfLayerList.has(PDFDocument(data: data)) else { return data }
+        guard doc?.isEncrypted != true else {
+            throw PdfEngine.Failure(message: "This PDF has a password and layers: take the password off first, then redact.")
+        }
+        let b = data.base64EncodedString(), ids: [String]
+        if let l = layers { ids = try await Self.layerIds(l, in: b) } else { ids = try await PdfEngine.shared.call("layers", [b])["hidden"] as? [String] ?? [] }
+        return try await PdfEngine.shared.pdf("layersFlat", [b, ids])
+    }
+
     /// The whole PDF back in the tab, before a change to its pages or its form; `layersFresh` or `showLayers` comes after.
     func wholeBack() {
         layersTurn += 1
@@ -246,7 +259,7 @@ extension PdfTab {
     /// the hidden layers' ids in the PDF as Save writes it (PDFKit numbers its objects anew)
     private static func layerIds(_ l: PdfLayers, in b64: String) async throws -> [String] {
         let r = try await PdfEngine.shared.call("layers", [b64])
-        guard let ids = l.ids(in: PdfLayerRow.read(r["rows"])) else { throw PdfEngine.Failure(message: "Nexus couldn’t find the layers in the PDF as it is now.") }
+        guard let ids = l.ids(in: PdfLayerRow.read(r["rows"]), hidden: r["hidden"] as? [String] ?? []) else { throw PdfEngine.Failure(message: "Nexus couldn’t find the layers in the PDF as it is now.") }
         return ids
     }
 }

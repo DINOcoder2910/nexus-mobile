@@ -41,6 +41,8 @@ final class PdfLayersTests: XCTestCase {
         XCTAssertEqual(next.hidden, ["21R"])
         XCTAssertEqual(l.ids(in: next.rows), ["21R"])
         XCTAssertNil(l.ids(in: [PdfLayerRow(id: "1R", name: "Other")]))
+        // a layer that starts hidden and isn't listed has no row, and stays hidden; a listed one goes by its eye
+        XCTAssertEqual(l.ids(in: next.rows, hidden: ["22R", "30R"]), ["30R", "21R"])
     }
 
     func testFlattenSaysWhatGoes() {

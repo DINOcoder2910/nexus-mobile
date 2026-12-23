@@ -106,11 +106,13 @@ public struct PdfLayers: Equatable, Sendable {
     }
     private static func key(_ l: Line) -> String { "\(l.id):\(l.row.name)" }
 
-    /// the hidden layers' ids in other bytes of the same PDF, whose rows are `other`; nil when they aren't the same layers
-    public func ids(in other: [PdfLayerRow]) -> [String]? {
+    /// the hidden layers' ids in other bytes of the same PDF, whose rows are `other`; nil when they aren't the same layers. `off`: those
+    /// that start hidden there, as one the PDF doesn't list has no row and stays hidden
+    public func ids(in other: [PdfLayerRow], hidden off: [String] = []) -> [String]? {
         let mine = lines, theirs = PdfLayers(rows: other, start: []).lines
         guard mine.count == theirs.count else { return nil }
-        var out: [String] = []
+        let listed = Set(theirs.compactMap(\.row.id))
+        var out = off.filter { !listed.contains($0) }
         for (a, b) in zip(mine, theirs) {
             guard a.row.name == b.row.name, (a.row.id == nil) == (b.row.id == nil) else { return nil }
             if let id = a.row.id, hidden.contains(id), let there = b.row.id { out.append(there) }

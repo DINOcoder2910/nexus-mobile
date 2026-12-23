@@ -56,6 +56,7 @@ const turned = await nx('layersStart', planPdf, [L.rows[0].id]);
 ok((await nx('layers', turned.pdf)).hidden[0] === L.rows[0].id, 'started the other way round');
 const flat = await read((await nx('layersFlat', planPdf, L.hidden)).pdf);
 ok(!flat.catalog.has(N('OCProperties')), 'flattened: no layers left');
+ok(await nx('layersFlat', planPdf, ['99R']).then(() => false, () => true), 'a hidden layer that isn\'t in the PDF is refused, not kept');
 const moved = await PDFDocument.create();
 for (const p of await moved.copyPages(plan, [0])) moved.addPage(p);
 const movedPdf = await b64(moved);

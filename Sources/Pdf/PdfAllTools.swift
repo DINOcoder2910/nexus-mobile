@@ -515,7 +515,7 @@ struct PdfTRedact: View {
                 }
                 if let result { PdfTResult(text: result) }
             } footer: {
-                Text("Redacting is for good: those pages become pictures with the words blacked out (their other words recognised again, so the page can still be searched), and the hidden words are nowhere in the file. Undo puts them back until you save.")
+                Text("Redacting is for good: those pages become pictures with the words blacked out (their other words recognised again, so the page can still be searched), and the hidden words are nowhere in the file.\(tab.layers?.hidden.isEmpty == false ? " The layers hidden now are taken out of the PDF too." : "") Undo puts them back until you save.")
             }
             Section("Also find") {
                 ForEach(PdfTWork.patterns) { p in
@@ -540,7 +540,7 @@ struct PdfTRedact: View {
     }
 
     private func run() {
-        guard !tab.held({ t in if t === tab { run() } }), let data = tab.bytes() else { return }
+        guard !tab.held({ t in if t === tab { run() } }) else { return }
         let boxes = found, n = count
         // marks under a black box go with what they marked
         let marks = PdfTMarks.list(tab).filter { m in
@@ -551,6 +551,7 @@ struct PdfTRedact: View {
         Task {
             defer { busy = false }
             do {
+                let data = try await tab.redactable()
                 let out = try await Task.detached { try PdfTWork.redact(data, boxes: boxes) }.value
                 guard PdfTMarks.apply(tab, out, marks, name: "Redact") else { return }
                 found = [:]

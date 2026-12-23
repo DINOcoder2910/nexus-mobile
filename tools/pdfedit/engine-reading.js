@@ -45,7 +45,8 @@ export async function layers(pdf) {
 }
 const shows = (hidden) => { const h = new Set(hidden); return (id) => !h.has(id); };
 export const layersStart = async (pdf, hidden) => ({ pdf: b64(await startLayers(bytes(pdf), shows(hidden))) });
-export const layersFlat = async (pdf, hidden) => ({ pdf: b64(await flattenLayers(bytes(pdf), shows(hidden))) });
+// (a hidden layer that isn't in these bytes is refused: what is on it would be kept)
+export const layersFlat = async (pdf, hidden) => ({ pdf: b64(await flattenLayers(bytes(pdf), shows(hidden), hidden)) });
 /** a PDF made of other PDFs' pages gets their list of layers back; the same bytes when there is nothing to put back */
 export const layersKeep = async (pdf, from) => ({ pdf: b64(await keepLayers(bytes(pdf), from.map(bytes))) });
 
