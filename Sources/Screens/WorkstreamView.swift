@@ -132,6 +132,7 @@ struct WorkstreamView: View {
         let later = workstreamId == nil ? open.filter { InboxLater.isLater($0, today: store.today) } : []
         let tops = later.isEmpty ? open : open.filter { !InboxLater.isLater($0, today: store.today) }
         let rows = TaskTree.rows(tops, in: s, folded: folded, keep: { !$0.done && !$0.someday })
+        let folds = rows.contains { $0.hasKids }
         return Section {
             if tops.isEmpty {
                 Text(workstreamId == nil ? "Nothing here: everything found its place." : "No open tasks.")
@@ -146,7 +147,7 @@ struct WorkstreamView: View {
                     let offers = InboxFiling.guess(r.task, store: store) != nil
                     VStack(alignment: .leading, spacing: 4) {
                         HStack(alignment: .top, spacing: 6) {
-                            TaskTreeRow(row: r, folded: $folded)
+                            TaskTreeRow(row: r, folded: $folded, folds: folds)
                             if !offers { InboxFileControls(task: r.task) }
                         }
                         HStack(spacing: 6) {
@@ -156,13 +157,13 @@ struct WorkstreamView: View {
                                 InboxFileControls(task: r.task)
                             }
                         }
-                        .padding(.leading, 36)
+                        .padding(.leading, folds ? 36 : 12)
                     }
                     .taskSwipes(r.task, store: store)
                     .contextMenu { if store.canEdit(r.task) { InboxLater.menu(r.task, store: store) } }
                 } else {
                 HStack(alignment: .top, spacing: 6) {
-                    TaskTreeRow(row: r, folded: $folded)
+                    TaskTreeRow(row: r, folded: $folded, folds: folds)
                     if files {
                         InboxFrom(task: r.task).padding(.top, 4)
                         InboxFileControls(task: r.task).padding(.top, 2)

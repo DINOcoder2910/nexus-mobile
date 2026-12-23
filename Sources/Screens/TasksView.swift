@@ -672,6 +672,8 @@ enum TaskTree {
 struct TaskTreeRow: View {
     let row: TaskTree.Row
     @Binding var folded: Set<String>
+    /// whether any row of its list folds: with none, the words begin at the edge (the chevrons' column stood empty)
+    var folds = true
     var showWorkstream = false
 
     var body: some View {
@@ -691,7 +693,7 @@ struct TaskTreeRow: View {
                 }
                 .buttonStyle(.borderless)
                 .accessibilityLabel(isFolded ? "Show subtasks" : "Hide subtasks")
-            } else {
+            } else if folds {
                 Color.clear.frame(width: 22, height: 30)
             }
             // A root shows its crumb (a subtask whose parent is done); indented rows sit under their parent already.
