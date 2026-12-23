@@ -185,6 +185,8 @@ struct GoAnywhereSheet: View {
             earlier = ClaudeArchive.list(key: "main")
             let chats: [LaptopChats.Found] = await Task.detached(priority: .utility) { LaptopChats.withWords(root, kind: "main") }.value
             laptopChats = chats
+            // his own tools, by name
+            await MyTools.shared.load(store)
             // each class's Learn lessons (the laptop's Ctrl K has them: entry.ts learnPlaces)
             let version = "\(store.snapshot.loadedAt.timeIntervalSince1970)"
             for w in store.snapshot.workstreams.values where !w.finished && StudyLibrary.shared.study(w.id) != nil {
@@ -571,6 +573,10 @@ struct GoAnywhereSheet: View {
         if s.isDataFolder { place("second", "Second screen", "rectangle.on.rectangle", .second, sub: "the day or the timer on this device, propped beside the laptop", also: "other screen monitor beside") }
         if s.isDataFolder { place("history", "History", "clock.arrow.circlepath", .history, sub: "what you, Claude and Nexus updates changed, with Undo; What Claude did, Actions") }
         if s.isDataFolder { place("money", "Money", "indianrupeesign.circle", .money, sub: "what to do now, every money stream") }
+        if s.isDataFolder {
+            place("mytools", "Your tools", "square.grid.2x2", .mytools(""), sub: "small tools Claude makes for you on your own data", also: "make a tool build a tool custom tools my tools")
+            for t in MyTools.shared.list { place("mytool-\(t.id)", t.name, t.symbol, .mytools(t.id), sub: "Your tools · \(t.about)") }
+        }
         if s.isDataFolder { place("reports", "Reports", "chart.bar.xaxis", .reports, sub: "monthly figures as a dashboard, and a report of every month", also: "live report dashboard sheet excel csv company numbers") }
         if s.isDataFolder { place("library", "Research library", "bookmark", .library, sub: "papers and sources for an IA, the EE or a paper, cited in APA, MLA or BibTeX") }
         place("youtube", "YouTube", "play.rectangle", .youtube)

@@ -42,7 +42,9 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 - Code that isn't a View and calls into a `@MainActor` class (`EnglishLibrary`, `SpanishLibrary`, …) is `@MainActor` itself. That includes reading `RecordingDemo.on` (main actor) from a plain enum's static var.
 - Code that isn't a View and calls into a `@MainActor` class (`EnglishLibrary`, `SpanishLibrary`, …) is `@MainActor` itself. That includes a plain struct's method that reads a `PdfTab` (`PdfPagesChoice.pages`, Dec 21).
 - A file that names a NexusCore type (`JSONValue`, `TutorStep`, …) has `import NexusCore` itself.
-- Every NexusCore type the app constructs (`Type(`, `.init(`) has a public init; an implicit memberwise one is internal.
+- Every NexusCore type the app constructs (`Type(`, `.init(`) has a public init; an implicit memberwise one is internal. `SharedBackend.Failure` got its own on Dec 22 (Your tools).
+- A file under `Sources/` with no SwiftUI in it can be type-checked without a Mac: `tools/swift-check/check.sh`'s NexusCore line with that file (renamed when the core has one of its name) and a small file of stand-ins for `NexusStore` and the like added to the list (Dec 22, MyTools.swift, 1 min).
+- A core built by hand (nexus `core/ffi/xcframework.sh`) matches the Swift beside it only when the 54 `uniffi_nexus_core_ffi_checksum_…` numbers do: run `bindings.sh` too, or read them out of the library with `llvm-objdump -d` (nexus's committed `swift/` was older than its `lib.rs` on Dec 22; a mismatch ends the app at launch).
 - No `x?.a = x?.…` on a `var` struct in one statement (overlapping access): read into a local first.
 - A new row at the top of a List (Ideas, Roadmap) pushes down what other tests wait on: on the wide iPad put it in the side column, on the iPhone under the line those tests wait on (not above it), and grep the tests that read that List's first screen, iPhone ones too.
 - A helper `WKWebView` that does work out of sight is tiny and under everything, never `isHidden` (iOS may suspend a hidden page), and a UI test waits for an element the work makes, never a `sleep` (Nexus PDF Edit, PR 159 run 2).
@@ -81,6 +83,7 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 - Touch `Sources/App.swift`, `Sources/Shell/Sidebar.swift` or any other file in tools/ui-pick/areas.json "full" only when you must: one changed line there makes the picker run every UI test (about 9 Mac hours). `git diff --name-only origin/main` against that list before pushing; keep an old call working (a default argument) instead of editing the caller.
 - A change to a NexusCore list or order (views, rows, menus): grep `Packages/NexusCore/Tests` for the old list and update it; a NexusCore failure ends that Mac shard before its UI tests.
 - A file that starts using a NexusCore type (`JSONValue`, …) has `import NexusCore`.
+- A page in a web view: a `:hover` rule stays on after a finger lifts (the next card in a tool's list was grey, Dec 22). Keep such rules in `@media (hover: hover)` (tools/mytools/hover.js).
 - Push in batches; a new UITests file starts with a `// covers:` line (README, "Building").
 - A new file under `Packages/NexusCore/Sources` goes into the `// covers:` line of the UI tests that use it (`NC/<Name>.swift`) in the same push: `python3 tools/ui-pick/pick.py --base origin/main --out /tmp/picked` must not say "every test" (Dec 15: PdfSpan.swift made a 3-Mac, ~3.5 h run of every test; cancelled).
 - A branch push only compiles the app. Need its UI tests or screenshots before the train (for a ship it, or for a UI test you wrote)? `[ui]` in the push's last commit message runs the tests its change needs, `[ui-only: XTests]` one class, `[ui-dark]` the Dark twins too. Run `sh tools/swift-check/check.sh` (`--get` once) before every push: a file that doesn't parse stops the run before it takes a Mac. A push that changes only `Packages/NexusCore/Rust/`: run `sh tools/rust-core/test.sh ../nexus` first, since the Mac doesn't run the NexusCore tests for it.
@@ -100,6 +103,8 @@ Every iPad or iPhone CI or build failure goes here, with its cause and fix, so i
 - A sheet (the task panel, …) that edits: Undo must be inside the sheet. The window's Undo bar sits under it and a tap there closes the sheet.
 - A Form or List row a test reads after scrolling elsewhere is not in the tree: a control far down shows its own result next to it (the Laptop remote's `laptop-remote-note`), and a check on a row lower in a list scrolls to it last, after the steps that need the top.
 - What a test opens from a hold menu (`.contextMenu`) is also on a visible button (a `⋯` `Menu` with its own id) that the test taps: `press(forDuration:)` on a `DisclosureGroup`'s label never opened its context menu (BrowserTests.testPinFolderMoves, Dec 17).
+
+- **Dec 22: `MyToolsTests.testATaskDraggedToToday` "his tasks are on it"** (PR 174, 55216c8, iPad and iPhone). It looked for the first task on the week board, which the test that ran before it had ticked: the simulator keeps the sample folder between tests. Fix: it drags a task no other test touches.
 
 ## Compiling
 

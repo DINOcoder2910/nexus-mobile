@@ -176,6 +176,7 @@ struct PhoneLauncherGrid: View {
         // (these three were on More's list and left out when Go took its place: nothing on the iPhone opened them)
         case "notices": return data ? Tile(id: id, title: "Notifications", icon: "bell", ax: "sidebar-notices", screen: .notices) : nil
         case "money": return data ? Tile(id: id, title: "Money", icon: "indianrupeesign.circle", ax: "sidebar-money", screen: .money) : nil
+        case "mytools": return data ? Tile(id: id, title: "Your tools", icon: "square.grid.2x2", ax: "sidebar-mytools", screen: .mytools("")) : nil
         case "reports": return data ? Tile(id: id, title: "Reports", icon: "chart.bar.xaxis", ax: "sidebar-reports", screen: .reports) : nil
         case "history": return data ? Tile(id: id, title: "History", icon: "clock.arrow.circlepath", ax: "sidebar-history", screen: .history) : nil
         case "ideas": return Tile(id: id, title: "Ideas", icon: "lightbulb", screen: .ideas)
@@ -288,6 +289,7 @@ struct PhoneLauncherGrid: View {
         case "browser": return .browser
         case "youtube": return .youtube
         case "files": return .files("")
+        case "mytools": return .mytools("")
         case "home": return .home
         case "settings": return .settings
         case "guide": return .guide

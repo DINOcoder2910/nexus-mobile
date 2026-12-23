@@ -234,6 +234,7 @@ extension Screen {
         case .money: return "Money"
         case .reports: return "Reports"
         case .library: return "Research library"
+        case .mytools(let id): return MyTools.shared.list.first { $0.id == id }?.name ?? "Your tools"
         case .browser: return "Browser"
         case .studyPage(let w): return ws(w) + " › Study"
         case .oralPage(let w): return ws(w) + " › Oral"

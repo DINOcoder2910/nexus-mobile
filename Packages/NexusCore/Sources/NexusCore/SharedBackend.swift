@@ -30,6 +30,7 @@ public final class SharedBackend: @unchecked Sendable {
 
     public struct Failure: Error, CustomStringConvertible {
         public var description: String
+        public init(description: String) { self.description = description }
     }
 
     /// One command. `args` is the command's JSON object; the answer is what the laptop's screens get, or the backend's words as a Failure.

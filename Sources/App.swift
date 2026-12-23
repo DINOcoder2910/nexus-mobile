@@ -242,6 +242,8 @@ enum Screen: Hashable, Codable {
     /// Research library: papers and sources for an IA, the EE or a paper, cited in APA, MLA or BibTeX (Sources/Study/LibraryView.swift;
     /// backend papers.rs, papers/library.json)
     case library
+    /// Your tools: small tools Claude makes for him on his own data (Sources/MyTools; backend mytools.rs, Tools/): "" the place, else one tool
+    case mytools(String)
     /// A class's Learn (Sources/Learn) at a place: "" the course map, "unit:<code>" a unit's lessons, a lesson's id (Go anywhere's lessons)
     case learn(String, String)
     /// Notifications: the focus mode and the modes, Claude's sweep and what Claude did on its own, with Undo (Sources/Notices)
@@ -530,6 +532,8 @@ struct RootView: View {
         case "notices": screen = .notices
         case "history", "actions": screen = .history
         case "money": screen = .money
+        // Your tools, or one of them (the toast when Claude has made one)
+        case "mytools": screen = .mytools(url.pathComponents.dropFirst().first ?? "")
         case "reports": screen = .reports
         case "browser": screen = .browser
         case "messages": screen = .messages
@@ -981,6 +985,7 @@ struct RootView: View {
         case .notices: return "Notifications (focus modes: focus/)"
         case .history: return "History (what you, Claude and Nexus updates changed, with Undo: actions/, claude/duet/)"
         case .money: return "Money (what to do now, every money stream, Money ideas streams.yaml)"
+        case .mytools(let id): return id.isEmpty ? "Your tools (small tools Claude made for him: Tools/)" : "his own tool \(id) (Tools/\(id)/)"
         case .reports: return "Reports (sheets of monthly figures as a dashboard and a report of every month: reports/)"
         case .library: return "Research library (papers and sources, papers/library.json)"
         case .learn(let id, let at): return (store.workstream(id).map { "\($0.name)'s Learn course" } ?? id) + (at.isEmpty ? "" : ", at \(at)")
@@ -1141,6 +1146,7 @@ struct RootView: View {
             case .money: MoneyView()
             case .reports: ReportsView()
             case .library: LibraryView()
+            case .mytools(let id): if id.isEmpty { MyToolsView(go: go) } else { MyToolPage(id: id, go: go).id(id) }
             case .learn(let id, let at):
                 if let w = store.workstream(id) { LearnView(workstream: w, at: at) } else { EmptyNote(title: "No such course", icon: "graduationcap").frame(maxHeight: .infinity) }
             case .launcher: PhoneLauncher(open: go)
@@ -1312,6 +1318,8 @@ private struct PhoneFoot: ViewModifier {
     private var bare: Bool {
         switch top {
         case .claude, .calendar, .messages, .browser, .youtube: return true
+        // (a tool's own page leaves that room itself)
+        case .mytools(let id): return !id.isEmpty
         case nil: return tab == .calendar || tab == .go
         default: return false
         }
