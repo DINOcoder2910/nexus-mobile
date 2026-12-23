@@ -52,7 +52,7 @@ def main():
                 continue
             seen.add(name)
             if not allowed.get(name):
-                bad.append(f'{f}:{line}: error: a plain {kind} for words he writes ({name})')
+                bad.append(f'{f}:{line}: a plain {kind} for words he writes ({name})')
     for b in bad:
         print(b)
     if bad:
@@ -61,7 +61,8 @@ def main():
         print('prose-allowed.txt: no such box any more: ' + k)
     if not bad:
         print('every box for his words is the text editor')
-    return 1 if bad else 0
+    # on GitHub it only says so: another branch's new box must not hold up a train (this check stops the one who writes it)
+    return 1 if bad and not os.environ.get('GITHUB_ACTIONS') else 0
 
 
 if __name__ == '__main__':
