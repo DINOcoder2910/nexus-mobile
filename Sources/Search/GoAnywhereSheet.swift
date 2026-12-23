@@ -562,6 +562,7 @@ struct GoAnywhereSheet: View {
             place("drop", "Drop", "paperplane", .drop, sub: "files between your devices")
             place("mail", "Mail", "envelope", .mail)
             place("messages", "Messages", "bubble.left.and.bubble.right", .messages)
+            if !ClientsLibrary.shared.clients.isEmpty { place("clients", "Clients", "briefcase", .clients, sub: "what they say, what they asked for, their updates") }
             place("claude", "Claude", "sparkles", .claude)
         }
         place("ideas", "Ideas", "lightbulb", .ideas, also: "Roadmap project status ship queue shipping what is shipping landed")

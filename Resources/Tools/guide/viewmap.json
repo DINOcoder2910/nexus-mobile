@@ -1333,6 +1333,20 @@
     "goAnywhere": true
    },
    {
+    "id": "screen/clients",
+    "label": "Clients",
+    "group": "Sidebar",
+    "how": [
+     "Sidebar",
+     "Clients"
+    ],
+    "presses": 1,
+    "files": [
+     "Sources/Clients/ClientsView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
     "id": "screen/subject",
     "label": "A class",
     "group": "A class",
@@ -6627,6 +6641,21 @@
     ],
     "files": [
      "Sources/Messages/MessagesView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
+    "id": "screen/clients",
+    "label": "Clients",
+    "group": "Go",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Clients"
+    ],
+    "presses": 2,
+    "files": [
+     "Sources/Clients/ClientsView.swift"
     ],
     "goAnywhere": true
    },
