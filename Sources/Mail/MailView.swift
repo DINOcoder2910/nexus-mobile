@@ -47,7 +47,48 @@ struct MailView: View {
     @State private var ruling: MailBox.Row?
     @State private var ruleLabel = ""
 
+    // three steps, or the compiler gives up on one long chain (Dec 23)
     var body: some View {
+        asking
+        .task { readSaved(); await mail.refresh(); await load(); openPending() }
+        .onChange(of: mail.openNext) { _, _ in openPending() }
+        .onChange(of: mail.searchNext) { _, _ in openPending() }
+        .onChange(of: mail.version) { _, _ in readSaved(); Task { await load(quiet: true) } }
+        .onChange(of: view) { _, _ in open = nil; Task { await load() } }
+        .task(id: needsKey) {
+            // the list settles first (a page more, Claude's lines): one look for all of it
+            guard !loading, mail.status.connected else { return }
+            try? await Task.sleep(for: .milliseconds(200))
+            guard !Task.isCancelled else { return }
+            await needs.look(reads: reads, inbox: view == "inbox" && searched.isEmpty ? rows : nil)
+        }
+    }
+
+    /// the page with what it asks over it: the composer, Snooze, a rule, a search's name
+    private var asking: some View {
+        page
+        .sheet(item: $compose) { c in MailComposer(draft: c.draft) }
+        .confirmationDialog("Snooze until…", isPresented: Binding(get: { snoozing != nil }, set: { if !$0 { snoozing = nil } }), titleVisibility: .visible, presenting: snoozing) { r in
+            ForEach(MailTimes.snooze(now: Date())) { c in
+                Button(c.label + " · " + MailTimes.label(c.ms, now: Date())) { Task { await snooze(r.id, until: c.ms) } }
+                    .accessibilityIdentifier("mail-snooze-\(c.id)")
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in Text("It leaves the Inbox and comes back unread at the top then. The G14 keeps the time.") }
+        .safeAreaInset(edge: .bottom) { MailPendingBar { compose = MailCompose(draft: $0) } }
+        .alert("Always move mail from \(ruling?.from ?? "")", isPresented: Binding(get: { ruling != nil }, set: { if !$0 { ruling = nil } })) {
+            TextField("The Gmail label", text: $ruleLabel).accessibilityIdentifier("mail-rule-label")
+            Button("Move them") { if let r = ruling { Task { await alwaysMove(r, label: ruleLabel) } } }.accessibilityIdentifier("mail-rule-ok")
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("Mail from \(ruling?.addr ?? "") gets this label and leaves the Inbox: what is here now, and new mail at every sync on your computers. The laptop's Settings › Mail › Rules lists it.") }
+        .alert("Save this search", isPresented: $naming) {
+            TextField("Its name in the list", text: $name).accessibilityIdentifier("mail-save-name")
+            Button("Save") { saveSearch() }.accessibilityIdentifier("mail-save-ok")
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("It shows under your mail lists here, on the laptop and on your other devices.") }
+    }
+
+    private var page: some View {
         Group {
             if mail.loaded && !mail.status.connected {
                 MailNotReady(problem: mail.problem) { Task { await mail.refresh(); await load() } }
@@ -80,37 +121,6 @@ struct MailView: View {
                 Button { compose = MailCompose(draft: MailBox.Draft(kind: .new)) } label: { Label("Write", systemImage: "square.and.pencil") }
                     .accessibilityIdentifier("mail-new")
             }
-        }
-        .sheet(item: $compose) { c in MailComposer(draft: c.draft) }
-        .confirmationDialog("Snooze until…", isPresented: Binding(get: { snoozing != nil }, set: { if !$0 { snoozing = nil } }), titleVisibility: .visible, presenting: snoozing) { r in
-            ForEach(MailTimes.snooze(now: Date())) { c in
-                Button(c.label + " · " + MailTimes.label(c.ms, now: Date())) { Task { await snooze(r.id, until: c.ms) } }
-                    .accessibilityIdentifier("mail-snooze-\(c.id)")
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: { _ in Text("It leaves the Inbox and comes back unread at the top then. The G14 keeps the time.") }
-        .safeAreaInset(edge: .bottom) { MailPendingBar { compose = MailCompose(draft: $0) } }
-        .alert("Always move mail from \(ruling?.from ?? "")", isPresented: Binding(get: { ruling != nil }, set: { if !$0 { ruling = nil } })) {
-            TextField("The Gmail label", text: $ruleLabel).accessibilityIdentifier("mail-rule-label")
-            Button("Move them") { if let r = ruling { Task { await alwaysMove(r, label: ruleLabel) } } }.accessibilityIdentifier("mail-rule-ok")
-            Button("Cancel", role: .cancel) {}
-        } message: { Text("Mail from \(ruling?.addr ?? "") gets this label and leaves the Inbox: what is here now, and new mail at every sync on your computers. The laptop's Settings › Mail › Rules lists it.") }
-        .alert("Save this search", isPresented: $naming) {
-            TextField("Its name in the list", text: $name).accessibilityIdentifier("mail-save-name")
-            Button("Save") { saveSearch() }.accessibilityIdentifier("mail-save-ok")
-            Button("Cancel", role: .cancel) {}
-        } message: { Text("It shows under your mail lists here, on the laptop and on your other devices.") }
-        .task { readSaved(); await mail.refresh(); await load(); openPending() }
-        .onChange(of: mail.openNext) { _, _ in openPending() }
-        .onChange(of: mail.searchNext) { _, _ in openPending() }
-        .onChange(of: mail.version) { _, _ in readSaved(); Task { await load(quiet: true) } }
-        .onChange(of: view) { _, _ in open = nil; Task { await load() } }
-        .task(id: needsKey) {
-            // the list settles first (a page more, Claude's lines): one look for all of it
-            guard !loading, mail.status.connected else { return }
-            try? await Task.sleep(for: .milliseconds(200))
-            guard !Task.isCancelled else { return }
-            await needs.look(reads: reads, inbox: view == "inbox" && searched.isEmpty ? rows : nil)
         }
     }
 

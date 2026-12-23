@@ -215,9 +215,9 @@ private struct FamilyWritten: View {
     let row: BoardRow
 
     var body: some View {
-        let essays = [row.master] + row.ladder.map(\.essay)
+        let essays: [Essay] = [row.master].compactMap { $0 } + row.ladder.map(\.essay)
         let got = essays.filter(\.done).count
-        let part = Double(got) / Double(essays.count)
+        let part = Double(got) / Double(max(1, essays.count))
         HStack(spacing: 6) {
             Capsule().fill(Kit.selected).frame(width: 44, height: 4)
                 .overlay(alignment: .leading) { Capsule().fill(Theme.accent).frame(width: 44 * part, height: 4) }

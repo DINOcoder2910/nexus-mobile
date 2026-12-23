@@ -532,8 +532,8 @@ class MailTests: XCTestCase {
         shot("mail-7-github")
         // Subscriptions (Dec 22 2026) is the next tab along
         let subsTab = element("mail-tab-subscriptions")
-        swipes = 0
-        while !subsTab.isHittable && swipes < 4 { githubTab.swipeLeft(); swipes += 1 }
+        var swipes = 0
+        while !subsTab.isHittable && swipes < 4 { element("mail-tab-github").swipeLeft(); swipes += 1 }
         subsTab.tap()
         XCTAssertTrue(element("mail-row-t7").waitForExistence(timeout: 10), "Subscriptions doesn't list the renewal")
         XCTAssertFalse(element("mail-row-t6").exists, "Subscriptions lists the CI notice")

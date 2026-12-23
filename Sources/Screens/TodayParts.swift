@@ -519,7 +519,7 @@ struct DayCard: View {
             }
             .frame(width: g.size.width, height: height, alignment: .topLeading)
             .contentShape(Rectangle())
-            .onDrop(of: [.plainText, .utf8PlainText, .text], delegate: DayDrop(at: $dropAt, dragging: $dragging, hours: hours) { id, m in place(id, at: m) })
+            .onDrop(of: [.plainText, .utf8PlainText, .text], delegate: HourDrop(at: $dropAt, dragging: $dragging, hours: hours) { id, m in place(id, at: m) })
         }
         .frame(height: height)
         .animation(Kit.snap, value: dropAt)
@@ -615,7 +615,7 @@ private struct Hatch: Shape {
 }
 
 /// The day card's drop: where the finger is, as a quarter hour, and the dropped task's id.
-private struct DayDrop: DropDelegate {
+private struct HourDrop: DropDelegate {
     @Binding var at: Int?
     @Binding var dragging: String?
     var hours: ClosedRange<Int>

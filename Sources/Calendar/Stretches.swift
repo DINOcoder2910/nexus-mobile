@@ -446,10 +446,10 @@ struct StretchAddItem: View {
 
 // MARK: a month
 
-/// Where the room for the bars is in a month's cell, so the bars over the row stand in it.
+/// Where the room for the bars is in a month's cell, so the bars over the row stand in it. (NexusCore has an `Anchor` of its own.)
 struct StretchRoomKey: PreferenceKey {
-    static var defaultValue: Anchor<CGRect>? { nil }
-    static func reduce(value: inout Anchor<CGRect>?, nextValue: () -> Anchor<CGRect>?) { if value == nil { value = nextValue() } }
+    static var defaultValue: SwiftUI.Anchor<CGRect>? { nil }
+    static func reduce(value: inout SwiftUI.Anchor<CGRect>?, nextValue: () -> SwiftUI.Anchor<CGRect>?) { if value == nil { value = nextValue() } }
 }
 
 /// The room a month's cell keeps for its week's bars: the same in all seven.
