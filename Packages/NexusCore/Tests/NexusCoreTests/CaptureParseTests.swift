@@ -101,7 +101,10 @@ final class CaptureParseTests: XCTestCase {
             R("essay by fri by mon", "essay by mon | due 2026-10-30"),
             R("call mum 4:30pm", "call mum | plan 2026-10-28 16:30"),
             R("meet at 16:00 on fri", "meet | plan 2026-10-30 16:00"),
-            R("gym tomorrow 7 am", "gym | due 2026-10-29 | flags time-dropped:7 am"),
+            R("gym tomorrow 7 am", "gym | plan 2026-10-29 07:00"),
+            R("gym fri 5pm to 6pm", "gym | plan 2026-10-30 17:00 | est 1h", plan: "2026-10-28"),
+            R("essay by fri tomorrow 5pm", "essay | due 2026-10-30 | plan 2026-10-29 17:00"),
+            R("essay by fri 5pm", "essay | due 2026-10-30 | plan 2026-10-28 | flags time-dropped:5pm", plan: "2026-10-28"),
             R("submit by 5pm", "submit | due 2026-10-28 | flags time-dropped:5pm"),
             R("physics ia by fri on thu 4pm", "physics ia | due 2026-10-30 | plan 2026-10-29 16:00"),
             R("revise 4pm", "revise | plan 2026-10-30 16:00", plan: "2026-10-30"),
@@ -131,7 +134,7 @@ final class CaptureParseTests: XCTestCase {
             R("email tom about it now", "email tom about it now"),
             R("q 10/20 and 3 days", "q 10/20 and 3 days"),
             R("last fri recap", "last fri recap"),
-            R("call mum today 4pm", "call mum | due 2026-10-28 | flags time-dropped:4pm"),
+            R("call mum today 4pm", "call mum | plan 2026-10-28 16:00"),
             R("read \"next week\" chapter by fri", "read next week chapter | due 2026-10-30"),
             R("Submit form, by fri.", "Submit form | due 2026-10-30"),
         ]
@@ -203,6 +206,8 @@ final class CaptureParseTests: XCTestCase {
         XCTAssertEqual(d("eow", today), "2026-11-01")
         XCTAssertEqual(d("fri", today), "2026-10-30")
         XCTAssertEqual(d("wed", today), "2026-11-04")
+        XCTAssertEqual(d("next fri", today), "2026-11-06") // the next calendar week, from Monday
+        XCTAssertEqual(d("next monday", "2026-12-27"), "2026-12-28")
         XCTAssertEqual(d("this wed", today), today)
         XCTAssertEqual(d("last wed", today), "2026-10-21")
         XCTAssertEqual(d("in 1 month", "2026-01-31"), "2026-03-03") // rolls over as JavaScript's Date does
@@ -227,7 +232,8 @@ final class CaptureParseTests: XCTestCase {
         let rows: [(String, String)] = [
             ("phys ia draft on thu 4pm 2h!", "plan 0 on thu, time 0 4pm, est 0 2h, key 0 !"),
             ("  by fri 5pm submit form", "due 0 by fri, dropped 0 5pm"),
-            ("call mum today 4pm", "due 0 today, dropped 0 4pm"),
+            ("call mum today 4pm", "plan 0 today, time 0 4pm"),
+            ("gym fri from 5pm to 6pm", "plan 0 fri, time 0 from 5pm to 6pm"),
             ("meet at 16:00 on fri", "time 0 at 16:00, plan 0 on fri"),
             ("essay; q1 by thu; q2 45m", "sub 0 ;, due 1 by thu, sub 0 ;, est 2 45m"),
             ("★fri essay", "key 0 ★, due 0 fri"),
