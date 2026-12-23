@@ -1,0 +1,9 @@
+{
+  "ref": "main",
+  "version": "0.0.1",
+  "to": "",
+  "link": "",
+  "what": "try",
+  "on": ["windows-latest"],
+  "name": ""
+}
