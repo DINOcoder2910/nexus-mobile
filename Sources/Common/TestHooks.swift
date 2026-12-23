@@ -935,7 +935,12 @@ enum TestHooks {
         #if targetEnvironment(simulator)
         ClientPresses.shared.reset()
         #endif
-        for (path, text) in ClientsSample.files(now: now) {
+        var files: [String: String] = ClientsSample.files(now: now)
+        // `-NexusTestClientsBoard`: Nexus Community too, a client with a board
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestClientsBoard") {
+            files.merge(ClientsSample.boardFiles(now: now)) { a, _ in a }
+        }
+        for (path, text) in files {
             let url = store.folder.appendingPathComponent(path)
             try? fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
             try? Data(text.utf8).write(to: url)

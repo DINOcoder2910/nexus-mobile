@@ -166,4 +166,68 @@ public enum ClientsSample {
                 .text + "\n",
         ], [picture])
     }
+
+    // MARK: a client with a board
+
+    public static let community = "community"
+    /// What Claude drafted as news there.
+    public static let newsTitle = "Flashcards from a photo are in beta"
+    public static let newsText = "Take a picture of a page and Nexus makes flashcards from it. Turn on beta updates in Settings to try it before everyone else."
+
+    /// Nexus Community as the laptop would have written it, beside `files` (`-NexusTestClientsBoard`): four invented people, a request each, all
+    /// on the board but one, the news so far and a draft of Claude's. Ines has beta updates.
+    public static func boardFiles(now: Date) -> [String: String] {
+        let base = "\(Clients.folder)/\(community)"
+        let day = 1440.0
+        func at(_ minutes: Double) -> JSONValue { .string(Clients.stamp(now.addingTimeInterval(-minutes * 60), TimeZone(secondsFromGMT: 0) ?? .current)) }
+        func o(_ pairs: (String, JSONValue)...) -> JSONValue { .object(pairs) }
+        func s(_ t: String) -> JSONValue { .string(t) }
+        func n(_ i: Int) -> JSONValue { .number(Double(i)) }
+        func person(_ id: String, _ name: String) -> JSONValue { o(("id", s(id)), ("name", s(name)), ("role", s("")), ("added", at(20 * day)), ("off", .bool(false)), ("username", s(id))) }
+        func work(_ id: String, _ person: String, _ days: Double, _ kind: String, _ title: String, _ what: String, _ state: String, _ version: String? = nil) -> JSONValue {
+            let w = o(("id", s(id)), ("at", at(days * day)), ("kind", s(kind)), ("title", s(title)), ("what", s(what)), ("needsFix", .bool(true)),
+                      ("items", .array([o(("person", s(person)), ("id", s("item-" + id)))])), ("state", s(state)), ("changedAt", at(days * day - 60)))
+            return version.map { w.setting("version", s($0)) } ?? w
+        }
+        func ask(_ id: String, _ work: String, _ title: String, _ text: String, _ note: String?, _ days: Double, _ state: String, _ votes: Int, _ by: [String], version: String? = nil, how: String = "sent") -> JSONValue {
+            o(("id", s(id)), ("work", s(work)), ("title", s(title)), ("text", s(text)), ("note", note.map(s) ?? .null), ("at", at(days * day)), ("state", s(state)),
+              ("votes", n(votes)), ("version", version.map(s) ?? .null), ("by", .array(by.map(s))), ("how", s(how)))
+        }
+        func status(_ id: String, _ os: String, _ osVersion: String, _ version: String, beta: Bool) -> String {
+            let one = o(("version", s(version)), ("os", s(os)), ("osVersion", s(osVersion)), ("seen", at(25)), ("startMs", n(1200)), ("errors", n(0)), ("statusAt", at(25)), ("beta", .bool(beta)), ("showName", .bool(true)))
+            return o(("devices", o((id, one)))).text + "\n"
+        }
+        let head = o(("id", s(community)), ("name", s("Nexus Community")), ("app", s("nexus-community")), ("appName", s("Nexus")), ("look", o(("main", s("#1F8A5F")))),
+                     ("people", .array([person("mila", "Mila Hart"), person("tomas", "Tomas Berg"), person("ines", "Ines Duarte"), person("noah", "Noah Lindqvist")])),
+                     ("signIn", .array([s("microsoft")])), ("loop", o(("read", .bool(true)), ("fix", s("ask")))))
+        let requests = [
+            work("w-calendar", "mila", 6, "change", "Send the calendar to Google", "Her Nexus calendar in Google Calendar too.", "asked"),
+            work("w-drag", "tomas", 4, "problem", "A task dragged to next week disappears", "Dragging a task from this week into the next one loses it.", "working"),
+            work("w-cards", "ines", 9, "change", "Flashcards from a photo", "A picture of a page made into flashcards.", "sent", "1.4.0"),
+            work("w-text", "noah", 15, "change", "Bigger text in notes", "A size for the text in notes.", "sent", "1.3.0"),
+            work("w-dark", "noah", 1, "change", "A darker sidebar at night", "In dark mode the sidebar as dark as the page.", "asked"),
+            work("w-print", "tomas", 2, "change", "Print a week", "The week on one page of paper.", "asked"),
+        ]
+        let asks = [
+            ask("a-print", "w-print", "Print a week", "The whole week on one page, to put on the wall.", nil, 0.02, "asked", 1, [], how: "waiting"),
+            ask("a-text", "w-text", "Bigger text in notes", "A size for the text in notes, kept for every note.", nil, 12, "live", 9, [], version: "1.3.0"),
+            ask("a-cards", "w-cards", "Flashcards from a photo", "Take a picture of a page and get flashcards from it.", nil, 8, "beta", 5, ["ines"], version: "1.4.0"),
+            ask("a-drag", "w-drag", "A task dragged to next week disappears", "Dragging a task from this week into the next one should move it there.", nil, 3, "building", 7, []),
+            ask("a-calendar", "w-calendar", "Send the calendar to Google", "See what is in your Nexus calendar in Google Calendar too, on your phone for example.", "Planned for January", 5, "asked", 12, ["mila", "tomas"]),
+        ]
+        let news = [
+            o(("id", s("n-text")), ("title", s("Bigger text in notes is here")), ("text", s("Pick a size in Settings and every note keeps it. Thank you to everyone who voted for it.")), ("at", at(2 * day)), ("how", s("sent"))),
+            o(("id", s("n-board")), ("title", s("You can vote now")), ("text", s("The board shows what people ask for. Vote for what you want most, and I start with that.")), ("at", at(11 * day)), ("how", s("sent"))),
+        ]
+        let votes = o(("a-calendar", o(("tomas", .bool(true)), ("ines", .bool(true)))), ("a-drag", o(("mila", .bool(true)))), ("a-cards", o(("mila", .bool(true)))), ("a-text", o(("ines", .bool(true)), ("noah", .bool(false)))))
+        return [
+            "\(base)/client.json": head.pretty + "\n",
+            "\(base)/work.jsonl": requests.map { $0.text + "\n" }.joined(),
+            "\(base)/board.json": o(("asks", .array(asks)), ("news", .array(news))).text + "\n",
+            "\(base)/votes.json": votes.text + "\n",
+            "\(base)/news-draft.json": o(("title", s(newsTitle)), ("text", s(newsText)), ("why", s("1.4.0 went out as a beta, and five people asked for it.")), ("by", s("loop")), ("at", at(40))).text + "\n",
+            "\(base)/mila/status.json": status("mac-1", "macos", "macOS 15.3", "1.3.0", beta: false),
+            "\(base)/ines/status.json": status("win-1", "windows", "Windows 11", "1.4.0", beta: true),
+        ]
+    }
 }

@@ -9,6 +9,7 @@ import Foundation
 // `talk.jsonl`, `updates.jsonl`, `work.jsonl`, `status.json` and `client.json`; the iPad and iPhone never write those. They write
 // small files, each given back here as a path and its text for the app to put through its own backend: `<person>/seen.json` (he has
 // read up to here) and `<person>/drafts/<id>.json` (a reply that waits for him to send it from the laptop), and remove only drafts.
+// Where there is a board, `news-draft.json` is one more draft of that kind (ClientsBoard.swift).
 //
 // A DRAFT is `{text, original?, why, by, at}`, one file each, its id the file's name (`<13-digit ms>-<6 hex>`, as talk ids are). `by` is
 // `me`, `loop` or another Claude's name; `original` is the words Claude suggested, there only while his edit differs from them. The old
@@ -48,6 +49,8 @@ public struct Client: Equatable, Sendable, Identifiable {
     public var requests: ClientRequestCounts
     /// who gets which version, and the ways in
     public var access: ClientAccess
+    /// what people ask for and his news, where the laptop keeps a board (the Community)
+    public var board: ClientBoard?
     public var unread: Int { people.reduce(0) { $0 + $1.unread } }
     /// unread words, people asking to come in, and fixes that wait on him
     public var badge: Int { unread + access.asks.count + requests.ready + requests.stuck }
@@ -708,7 +711,15 @@ public enum Clients {
                           people: zip(people, devices).map { p, d in person(p.id, p.head, d.all, updates) }, updates: updates,
                           newestMac: newest(updates, .macos), newestWindows: newest(updates, .windows), requests: counts,
                           access: ClientAccess(client: id, head: head, access: Self.object(dir.appendingPathComponent("access.json")), came: Self.object(dir.appendingPathComponent("came.json")),
-                                               features: Self.object(dir.appendingPathComponent("features.json"))))
+                                               features: Self.object(dir.appendingPathComponent("features.json"))),
+                          board: board(devices))
+        }
+
+        func board(_ devices: [(person: String, all: [(id: String, said: JSONValue)])]) -> ClientBoard? {
+            guard let b = Self.object(dir.appendingPathComponent("board.json")) else { return nil }
+            let beta = devices.filter { d in d.all.contains { $0.said["beta"]?.bool == true } }.map { $0.person }
+            return ClientBoard(board: b, votes: Self.object(dir.appendingPathComponent("votes.json")), draft: try? String(contentsOf: dir.appendingPathComponent("news-draft.json"), encoding: .utf8),
+                               work: self.work(), people: people.map { $0.id }, beta: beta)
         }
 
         func person(_ pid: String, _ p: JSONValue, _ devices: [(id: String, said: JSONValue)], _ updates: [ClientUpdate]) -> ClientPerson {
