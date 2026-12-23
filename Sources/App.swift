@@ -604,7 +604,8 @@ struct RootView: View {
             if !(store.openBoard != nil && boardShown) && top != .claude && store.snapshot.isDataFolder && store.snapshot.readOnlyReason == nil && !KeyboardWatch.shared.up {
                 FeedbackButton(size: 44) { store.feedback = .init(screen: (top ?? .today).feedbackName(store), shot: FeedbackPictures.screen()) }
                     .padding(.trailing, 20)
-                    .padding(.bottom, store.toast == nil ? 20 : 84)
+                    // (above a page's own box at the foot: Studio's comment, whose send button it covered)
+                    .padding(.bottom, store.toast == nil && !KeyboardWatch.shared.ownFoot ? 20 : 84)
                     .animation(.snappy, value: store.toast == nil)
             }
         }

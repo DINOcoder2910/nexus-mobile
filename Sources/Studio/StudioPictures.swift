@@ -37,7 +37,8 @@ final class StudioPictures {
         kept.object(forKey: key(url, frame, whole: whole) as NSString)
     }
 
-    /// The picture at a frame of the film sent. Small ones may be off by a little (they come far quicker); a whole one is exact.
+    /// The picture at a frame of the film sent. Small ones may be a quarter of a second early (they come
+    /// far quicker), never late: the frame after a clip's last is another clip's. A whole one is exact.
     func picture(_ url: URL, film: StudioFilm, frame: Int, whole: Bool = false) async -> UIImage? {
         let k: String = key(url, frame, whole: whole)
         if let had = kept.object(forKey: k as NSString) { return had }
@@ -68,9 +69,8 @@ final class StudioPictures {
         let small = AVAssetImageGenerator(asset: asset)
         small.appliesPreferredTrackTransform = true
         small.maximumSize = CGSize(width: 480, height: 480)
-        let near = CMTime(value: 1, timescale: 4)
-        small.requestedTimeToleranceBefore = near
-        small.requestedTimeToleranceAfter = near
+        small.requestedTimeToleranceBefore = CMTime(value: 1, timescale: 4)
+        small.requestedTimeToleranceAfter = .zero
         let whole = AVAssetImageGenerator(asset: asset)
         whole.appliesPreferredTrackTransform = true
         whole.maximumSize = CGSize(width: 1280, height: 1280)

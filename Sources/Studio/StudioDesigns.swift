@@ -174,6 +174,9 @@ enum StudioDesignBox {
         }
     }
 
+    /// A design is open, or about to be.
+    static var busy: Bool { current != nil }
+
     static func closed(_ page: StudioDesignPage) { if current === page { current = nil } }
 
     /// The list alone, over the app (`nexus://designs`); Studio's own page shows it as a part.
@@ -216,7 +219,8 @@ struct StudioDesignsPage: View {
                 StudioDesigns().padding(20).frame(maxWidth: 760).frame(maxWidth: .infinity)
             }
             .background(Kit.page)
-            .navigationTitle("Shared designs")
+            // (the part has its own heading)
+            .navigationTitle("Studio")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Done") { close() }.accessibilityIdentifier("designs-close") }

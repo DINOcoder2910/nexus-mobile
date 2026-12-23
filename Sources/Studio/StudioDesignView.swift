@@ -34,7 +34,7 @@ final class StudioDesignState {
 final class StudioDesignPage: NSObject, WKScriptMessageHandlerWithReply, WKNavigationDelegate, WKUIDelegate {
     let target: StudioDesignBox.Target
     let state = StudioDesignState()
-    let web: WKWebView
+    let web: RichWebView
     private let room: String
     /// nil: opened by a link, by someone who isn't in Messages here
     private var key: Data?
@@ -65,7 +65,7 @@ final class StudioDesignPage: NSObject, WKScriptMessageHandlerWithReply, WKNavig
         if MessagesService.test {
             cfg.userContentController.addUserScript(WKUserScript(source: StudioDesignPage.listening, injectionTime: .atDocumentStart, forMainFrameOnly: false))
         }
-        web = WKWebView(frame: .zero, configuration: cfg)
+        web = RichWebView(frame: .zero, configuration: cfg)
         super.init()
         cfg.userContentController.addScriptMessageHandler(WeakStudioMessages(self), contentWorld: .page, name: "studio")
         web.navigationDelegate = self
@@ -109,6 +109,7 @@ final class StudioDesignPage: NSObject, WKScriptMessageHandlerWithReply, WKNavig
     }
 
     private func prepare() async {
+        if MessagesService.test { await StudioDesignTest.joining?.value }
         let rooms = StudioRoomsService.shared
         do {
             switch target {
@@ -380,7 +381,29 @@ final class StudioDesignPage: NSObject, WKScriptMessageHandlerWithReply, WKNavig
 
     // MARK: the page's own life
 
-    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { if !closed { state.phase = .open } }
+    /// Shown once the page has drawn something: it is big, and an iPad showed an empty page for a moment.
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard !closed else { return }
+        // no second bar over the keyboard: the page has its own, with Done
+        web.keepsAccessory()
+        let js = """
+        const began = Date.now();
+        while (!document.querySelector("#tool > *") && Date.now() - began < 4000) await new Promise((ok) => setTimeout(ok, 30));
+        await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+        return true;
+        """
+        web.callAsyncJavaScript(js, arguments: [:], in: nil, in: .page) { [weak self] (_: Result<Any, Error>) in self?.drawn() }
+        // (a page that never draws still shows, with what it says)
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(5))
+            self?.drawn()
+        }
+    }
+
+    private func drawn() {
+        guard !closed, state.phase == .opening else { return }
+        state.phase = .open
+    }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { failed(error) }
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { failed(error) }
@@ -527,13 +550,16 @@ struct StudioDesignView: View {
 
     private var content: some View {
         ZStack {
+            // (never hidden, only covered: what WebKit thinks is out of sight it doesn't draw)
             StudioWeb(web: page.web)
-                .opacity(state.phase == .open ? 1 : 0)
             switch state.phase {
             case .opening:
                 LoadingNote(what: "Opening the design", now: true, page: true)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity).background(Kit.page)
+                    .accessibilityIdentifier("design-opening")
             case .failed(let words):
                 failure(words)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity).background(Kit.page)
             case .open:
                 EmptyView()
             }
@@ -605,13 +631,17 @@ struct StudioDesignView: View {
 /// which Kyra shares a deck (MsgRoomsFake), and the list open. `-NexusTestStudioOut` leaves it signed out.
 @MainActor
 enum StudioDesignTest {
+    /// joining the pretend relay, which a link that starts the app waits for
+    private(set) static var joining: Task<Void, Never>?
+
     static func start() {
         guard MessagesService.test else { return }
-        Task { @MainActor in
+        joining = Task { @MainActor in
             if !ProcessInfo.processInfo.arguments.contains("-NexusTestStudioOut") {
                 try? await MessagesService.shared.setup(name: "Murtaza", invite: "https://g14.example.ts.net:8443#nx-test")
             }
-            StudioDesignBox.showList()
+            // (a link that started the app has its design up already)
+            if !StudioDesignBox.busy { StudioDesignBox.showList() }
         }
     }
 }

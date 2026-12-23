@@ -485,7 +485,9 @@ private final class StudioPieceView: UIControl {
             t.frame = CGRect(x: x, y: 0, width: tile + 0.5, height: StudioStripView.pictures)
             let middle: Double = min(max(begins + across / 2, Double(p.from)), Double(max(p.from, p.to - 1)))
             let rounded: Int = Int((middle / Double(half)).rounded()) * half
-            let want: Int = min(max(rounded, p.lo), max(p.lo, p.hi - 1))
+            // (a quarter of a second in at least: a picture may come that much early, and would be the clip's before)
+            let soonest: Int = p.lo == 0 ? 0 : p.lo + Int((film.fps / 4).rounded(.up))
+            let want: Int = min(max(rounded, soonest), max(p.lo, p.hi - 1))
             if t.frameAsked == want { continue }
             t.frameAsked = want
             if let had = StudioPictures.shared.ready(url, frame: want) {

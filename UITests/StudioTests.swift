@@ -22,8 +22,8 @@ class StudioPadTests: XCTestCase {
         super.tearDown()
     }
 
-    func start(_ films: String) {
-        app.launchArguments = ["-NexusTestStudio", films]
+    func start(_ films: String, dark: Bool = false) {
+        app.launchArguments = ["-NexusTestStudio", films] + (dark ? ["-NexusTestDark"] : [])
         app.launch()
         let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
         if ask.waitForExistence(timeout: 3) { ask.buttons.element(boundBy: 0).tap() }
@@ -145,9 +145,6 @@ class StudioPadTests: XCTestCase {
         back.tap()
         XCTAssertTrue(back.waitForNonExistence(timeout: 6), "Put back did nothing")
 
-        XCUIDevice.shared.appearance = .dark
-        sleep(2)
-        shot("7-dark")
         app.buttons["studio-full"].firstMatch.tap()
         let close = app.buttons["studio-full-close"].firstMatch
         XCTAssertTrue(close.waitForExistence(timeout: 6), "the whole screen didn't open")
@@ -170,6 +167,20 @@ class StudioPadTests: XCTestCase {
         XCTAssertTrue(app.buttons["studio-piece-s1@0"].firstMatch.waitForExistence(timeout: 15), "it didn't open")
         sleep(2)
         shot("9-vertical")
+        app.terminate()
+        start(Bundle(for: StudioPadTests.self).bundlePath, dark: true)
+        openStudio()
+        let harbour = app.buttons["studio-film-harbour"].firstMatch
+        XCTAssertTrue(harbour.waitForExistence(timeout: 12), "the film isn't in the list in the dark")
+        harbour.tap()
+        let clip = app.buttons["studio-piece-c1@0"].firstMatch
+        XCTAssertTrue(clip.waitForExistence(timeout: 15), "it didn't open in the dark")
+        clip.tap()
+        // (nothing of the app's own over the box for a comment: Feedback sat on its send button)
+        let send = app.buttons["studio-say-send"].firstMatch, feedback = app.buttons["feedback-button"].firstMatch
+        if feedback.exists { XCTAssertFalse(feedback.frame.intersects(send.frame), "Feedback covers the comment's send button") }
+        sleep(2)
+        shot("7-dark")
         app.terminate()
         start("none")
         openStudio()

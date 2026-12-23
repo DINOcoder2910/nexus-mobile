@@ -208,18 +208,25 @@ struct StudioFilmView: View {
             own: { EmptyView() },
             claude: { EmptyView() },
             main: {
-                Button { Task { await model.share() } } label: {
-                    if let making = model.making {
-                        ProgressView(value: making).progressViewStyle(.circular).controlSize(.small)
-                    } else {
-                        Label("Share the film", systemImage: "square.and.arrow.up")
+                // (on the iPhone it is in the ⋯, so that the film's name has room; the ring shows while it is made)
+                if !Device.isPhone || model.making != nil {
+                    Button { Task { await model.share() } } label: {
+                        if let making = model.making {
+                            ProgressView(value: making).progressViewStyle(.circular).controlSize(.small)
+                        } else {
+                            Label("Share the film", systemImage: "square.and.arrow.up")
+                        }
                     }
+                    .disabled(model.edit == nil || model.making != nil)
+                    .accessibilityLabel(model.making == nil ? "Share the film" : "Making the film to share")
+                    .accessibilityIdentifier("studio-share")
                 }
-                .disabled(model.edit == nil || model.making != nil)
-                .accessibilityLabel(model.making == nil ? "Share the film" : "Making the film to share")
-                .accessibilityIdentifier("studio-share")
             },
             more: {
+                if Device.isPhone {
+                    Button { Task { await model.share() } } label: { Label("Share the film", systemImage: "square.and.arrow.up") }
+                        .disabled(model.edit == nil || model.making != nil)
+                }
                 Button { closer(2) } label: { Label("See the strip closer", systemImage: "plus.magnifyingglass") }
                 Button { closer(0.5) } label: { Label("See the strip from further", systemImage: "minus.magnifyingglass") }
                 Button { zoom = 1 } label: { Label("Whole film in sight", systemImage: "arrow.left.and.right") }

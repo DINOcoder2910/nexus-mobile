@@ -65,6 +65,9 @@ class StudioDesignPadTests: XCTestCase {
     func pressKeys(_ words: String) {
         let board = app.keyboards.firstMatch
         guard board.waitForExistence(timeout: 8) else { app.typeText(words); return }
+        // the keyboard's own first-time tip lies over its keys on a new simulator
+        let tip = app.buttons["Continue"].firstMatch
+        if tip.waitForExistence(timeout: 1) { tip.tap(); usleep(600_000) }
         for c in words {
             let small = String(c)
             if small == " " { board.keys["space"].tap(); continue }
@@ -78,6 +81,12 @@ class StudioDesignPadTests: XCTestCase {
         return e.waitForExistence(timeout: seconds)
     }
 
+    /// The page is uncovered, and drawn.
+    func seen() {
+        XCTAssertTrue(app.descendants(matching: .any)["design-opening"].firstMatch.waitForNonExistence(timeout: 15), "it stays at Opening the design; " + said())
+        sleep(1)
+    }
+
     func openFromTheList() {
         let row = app.buttons["design-row"].firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 25), "the shared deck is listed")
@@ -87,6 +96,7 @@ class StudioDesignPadTests: XCTestCase {
         shot("designs-list")
         named.tap()
         XCTAssertNotNil(onSlide("Winter show", 60), "the deck opens in its editor; " + said())
+        seen()
     }
 
     func testOpenChangeAndComment() {
@@ -94,11 +104,11 @@ class StudioDesignPadTests: XCTestCase {
         openFromTheList()
         shot("design-open")
         guard let title = onSlide("Winter show") else { XCTFail("no title on the slide; " + said()); return }
-        let spot = title.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.5))
+        let spot = title.coordinate(withNormalizedOffset: CGVector(dx: 0.97, dy: 0.5))
         spot.tap()
         usleep(600_000)
         spot.doubleTap()
-        pressKeys("big")
+        pressKeys(" live")
         XCTAssertTrue(heard("edit"), "my change reaches the others, sealed so that she can open it; " + said())
         XCTAssertNotNil(onSlide("Doors at eight", 20), "her change arrives on the page; " + said())
         shot("design-typing")
@@ -112,7 +122,7 @@ class StudioDesignPadTests: XCTestCase {
         XCTAssertTrue(new.waitForExistence(timeout: 8), "New in Comments; " + said())
         new.tap()
         guard let line = onSlide("Doors at eight", 8) else { XCTFail("the slide went; " + said()); return }
-        line.coordinate(withNormalizedOffset: CGVector(dx: 1.5, dy: 0.5)).tap()
+        line.coordinate(withNormalizedOffset: CGVector(dx: 1.6, dy: 3)).tap()
         let send = pageButton("Comment")
         XCTAssertTrue(send.waitForExistence(timeout: 8), "a box for the comment; " + said())
         pressKeys("bigger")
@@ -139,6 +149,7 @@ class StudioDesignPadTests: XCTestCase {
         shot("designs-list-dark")
         row.tap()
         XCTAssertNotNil(onSlide("Winter show", 60), "the deck opens in the dark; " + said())
+        seen()
     }
 
     func testALinkOpensIt() {
@@ -152,10 +163,20 @@ class StudioDesignPadTests: XCTestCase {
         box.typeText("https://example.com/design")
         app.buttons["designs-link-go"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["designs-link-wrong"].firstMatch.waitForExistence(timeout: 5), "another link says so")
-        // a pressed link: the same way every link in the app goes, nexus://design#… and the website's address alike
+        // the real one pasted there
+        box.tap()
+        box.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 40) + "nexus://design#" + tail)
+        app.buttons["designs-link-go"].firstMatch.tap()
+        XCTAssertNotNil(onSlide("Winter show", 60), "a pasted link opens it; " + said())
+        seen()
+        app.buttons["design-back"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["design-row"].firstMatch.waitForExistence(timeout: 15), "back at the list")
+        // a link pressed somewhere else that starts the app (app.open starts it again): the same way every link in the app goes,
+        // nexus://design#… and the website's address alike
         guard let url = URL(string: "nexus://design#" + tail) else { XCTFail("the link"); return }
         app.open(url)
         XCTAssertNotNil(onSlide("Winter show", 60), "the link opens it in the app; " + said())
+        seen()
         XCTAssertTrue(app.buttons["design-share"].firstMatch.exists, "Share link, since there is one")
         shot("design-from-link")
     }
