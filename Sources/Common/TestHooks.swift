@@ -20,6 +20,8 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestEvening") { evening(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestAway") { away(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestStretches") { stretches(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestPlanWeek") { planWeek(store, there: true) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestNoPlanWeek") { planWeek(store, there: false) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestShareIn") { WindowRouter.shared.shareIn = shareInSample() }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestNoBankCheck") { noBankCheck(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestInboxSlip") { inboxSlip(store) }
@@ -544,6 +546,72 @@ enum TestHooks {
         }
         store.reload()
         store.toast = nil
+    }
+
+    /// `-NexusTestPlanWeek`: sample data, then a full week for the Planner (UITests/PlannerLookTests): two more subjects with work on
+    /// most days, tomorrow far over its free time, two tasks that come back every day and more deadlines tomorrow than a band holds.
+    /// `-NexusTestNoPlanWeek` takes the two subjects away again.
+    static func planWeek(_ store: NexusStore, there: Bool) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let files = FileManager.default
+        let maths = store.folder.appendingPathComponent("classes/maths-aa-hl", isDirectory: true)
+        let bio = store.folder.appendingPathComponent("classes/biology-sl", isDirectory: true)
+        guard there else {
+            for f in [maths, bio] { try? files.removeItem(at: f) }
+            store.reload()
+            return
+        }
+        for f in [maths, bio] { try? files.createDirectory(at: f, withIntermediateDirectories: true) }
+        let d = { (n: Int) in Days.add(store.today, n) }
+        try? FolderAccess.write(maths.appendingPathComponent("workstream.yaml"), "id: maths-aa-hl\nname: Maths AA HL\ncolor: blue\nstatus: active\n")
+        try? FolderAccess.write(maths.appendingPathComponent("tasks.yaml"), """
+            tasks:
+              - id: pwk1
+                title: Integration worksheet
+                plan: [\(d(0))]
+                est: 1h
+              - id: pwk2
+                title: Past paper 2 (timed)
+                plan: [\(d(1)), \(d(4))]
+                est: 6h
+              - id: pwk3
+                title: Ten minutes of vectors
+                est: 10m
+                every: {freq: day}
+              - id: pwk4
+                title: Hand in the vectors booklet
+                due: \(d(1))
+              - id: pwk5
+                title: Choose an exploration topic
+                due: \(d(1))
+                key: true
+
+            """)
+        try? FolderAccess.write(bio.appendingPathComponent("workstream.yaml"), "id: biology-sl\nname: Biology SL\ncolor: teal\nstatus: active\n")
+        try? FolderAccess.write(bio.appendingPathComponent("tasks.yaml"), """
+            tasks:
+              - id: pwk6
+                title: Enzyme lab write-up
+                plan: [\(d(1)), \(d(2))]
+                est: 5h
+                due: \(d(3))
+              - id: pwk7
+                title: Flashcards on the cell
+                est: 20m
+                every: {freq: day}
+              - id: pwk8
+                title: Return the field trip slip
+                due: \(d(1))
+              - id: pwk9
+                title: Order the lab notebook
+                due: \(d(1))
+              - id: pwka
+                title: Read chapter 9
+                plan: [\(d(5))]
+                est: 45m
+
+            """)
+        store.reload()
     }
 
     /// `-NexusTestStretches`: sample data, then what he is working on over some days (UITests/StretchTests), and only these: Math IA

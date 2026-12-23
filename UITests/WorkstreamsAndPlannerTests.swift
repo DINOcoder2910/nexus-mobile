@@ -96,7 +96,7 @@ class WorkstreamsAndPlannerTests: XCTestCase {
 
     func toTop() {
         var tries = 0
-        while !(el("plan-show").exists && el("plan-show").isHittable) && tries < 8 { page.swipeDown(velocity: .fast); tries += 1 }
+        while !(el("plan-span").exists && el("plan-span").isHittable) && tries < 8 { page.swipeDown(velocity: .fast); tries += 1 }
     }
 
     /// The Month opens in a folder a day old, however the bank under it is grouped, and when the app starts again: its lazy grid sized
@@ -176,6 +176,9 @@ class WorkstreamsAndPlannerTests: XCTestCase {
         XCTAssertGreaterThan(cards, 0, "the sample plans nothing this week")
         // Show: Planned off hides every planned card, Show everything brings them back
         toTop()
+        // the pills are behind Show, and stay while something is hidden
+        if !el("plan-show").exists { el("plan-show-button").tap() }
+        XCTAssertTrue(el("show-plan").waitForExistence(timeout: 5), "Show didn't open the pills")
         el("show-plan").tap()
         sleep(1)
         XCTAssertEqual(count("plan-card"), 0, "Planned off left planned cards")
