@@ -28,6 +28,7 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestInboxSlip") { inboxSlip(store) }
         if meaningDemo { meaningPictures(store) }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestExpiryDays") { installExpiry(store) }
+        NoticeSeed.run(store)
         nestedNotebooks(store)
         manyNotebooks(store)
         if extras || extrasTask { runExtras(store); return }

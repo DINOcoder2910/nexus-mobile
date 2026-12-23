@@ -68,7 +68,7 @@ final class ReminderCenter {
         allowed = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
         // not in the Nexus PDF tests: on a slow Mac iOS's notifications ask came up over the PDF minutes after launch and ate the
         // toolbar's taps (PR 158 run 9)
-        if allowed == .notDetermined && settings.on && store?.snapshot.isDataFolder == true && !TestHooks.pdfAppCheck { requestAccess() }
+        if allowed == .notDetermined && settings.on && store?.snapshot.isDataFolder == true && !TestHooks.pdfAppCheck && !NoticeSeed.on { requestAccess() }
         reschedule()
     }
 
@@ -90,6 +90,8 @@ final class ReminderCenter {
         let center = UNUserNotificationCenter.current()
         guard settings.on, store.snapshot.isDataFolder, allowed == .authorized || allowed == .provisional || allowed == .ephemeral else {
             if !lastKey.isEmpty || !settings.on { Self.removeOurs(center); lastKey = "" }
+            // none of the ones still to come will (not while iOS hasn't answered yet: `allowed` starts as not determined)
+            if !settings.on || allowed == .denied { NoticeBook.shared.plan([], source: "plan") }
             return
         }
         let now = Date()
@@ -122,6 +124,7 @@ final class ReminderCenter {
             }.value
             guard mine == self.planRound else { return }
             self.hand(list, held, calendar: c)
+            await NoticeBook.shared.written()
         }
     }
 
@@ -139,6 +142,7 @@ final class ReminderCenter {
         lastKey = key
         Self.removeOurs(center, keep: Set(list.map(\.id)))
         pending = [:]
+        var told: [NoticeEntry] = []
         for (i, r) in list.enumerated() {
             guard let day = Days.date(r.day) else { continue }
             var when = c.dateComponents([.year, .month, .day], from: day)
@@ -161,7 +165,13 @@ final class ReminderCenter {
             let request = UNNotificationRequest(identifier: r.id, content: content,
                                                 trigger: UNCalendarNotificationTrigger(dateMatching: when, repeats: false))
             center.add(request)
+            if let fire = c.date(from: when) {
+                let mode: String? = i < held.count ? held[i] : nil
+                told.append(NoticeEntry(nid: r.id, at: NoticeBook.ms(fire), kind: r.kind == .install ? "nexus" : r.kind.rawValue,
+                                        title: r.title, body: r.body, tasks: r.taskIds, held: mode, source: "plan"))
+            }
         }
+        NoticeBook.shared.plan(told, source: "plan")
         UserDefaults.standard.set(pending, forKey: "reminders.pending")
     }
 
@@ -243,7 +253,29 @@ final class ReminderCenter {
                 content.subtitle = "Waited: \(mode) is on"
             }
             center.add(UNNotificationRequest(identifier: n.0, content: content, trigger: nil))
+            NoticeBook.shared.told(NoticeEntry(nid: n.0, at: at, kind: n.3, title: n.1, body: n.2, held: i < held.count ? held[i].string : nil))
         }
+    }
+
+    /// Snooze pressed in Notifications: the notice again in ten minutes, as Snooze on the notification itself makes it.
+    static func snooze(_ n: NoticeEntry) async throws -> NoticeEntry {
+        let later: Date = NoticeSeed.now.addingTimeInterval(600)
+        var again: NoticeEntry = n.again(at: NoticeBook.ms(later))
+        // he asked for this one: it comes with its sound
+        again.held = nil
+        guard !NoticeSeed.on else { return again }
+        let content = UNMutableNotificationContent()
+        content.title = n.title
+        content.body = n.body
+        content.sound = .default
+        content.threadIdentifier = n.kind
+        if let first = n.tasks.first { content.userInfo = ["task": first] }
+        if n.kind == "event" { content.userInfo = ["event": true] }
+        if n.kind == "remind" || (n.kind == "plan" && n.task != nil) { content.categoryIdentifier = category }
+        let center = UNUserNotificationCenter.current()
+        try await center.add(UNNotificationRequest(identifier: again.nid, content: content,
+                                                   trigger: UNTimeIntervalNotificationTrigger(timeInterval: 600, repeats: false)))
+        return again
     }
 
     /// Removes this center's notices only (`keep`: ids about to be added again, which `add` replaces anyway); a snoozed one stays.
@@ -301,13 +333,20 @@ private final class NoticeDelegate: NSObject, UNUserNotificationCenterDelegate, 
             // the same notice again in 10 minutes (its own id, so working the list out again doesn't remove it)
             let again = UNNotificationRequest(identifier: request.identifier.replacingOccurrences(of: ":snooze", with: "") + ":snooze",
                                               content: request.content, trigger: UNTimeIntervalNotificationTrigger(timeInterval: 600, repeats: false))
-            try? await center.add(again)
+            guard (try? await center.add(again)) != nil else { return }
+            NoticeBook.shared.pressed(request, "Snoozed 10 min", again: Date().addingTimeInterval(600))
+            await NoticeBook.shared.written()
             return
         }
         if info["event"] as? Bool == true { await MainActor.run { onCalendar?() }; return }
         if info["notices"] as? Bool == true { await MainActor.run { onNotices?() }; return }
         guard let id = info["task"] as? String else { return }
-        if response.actionIdentifier == Self.done { await MainActor.run { onDone?(id) }; return }
+        if response.actionIdentifier == Self.done {
+            await MainActor.run { onDone?(id) }
+            NoticeBook.shared.pressed(request, "Done")
+            await NoticeBook.shared.written()
+            return
+        }
         await MainActor.run { onTap?(id) }
     }
 }
