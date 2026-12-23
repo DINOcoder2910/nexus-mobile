@@ -42,6 +42,8 @@ enum TestHooks {
         if ProcessInfo.processInfo.arguments.contains("-NexusTestDayEdges") { dayEdges(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestMaths") { mathsPrep(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestFelt") { feltHard(store) }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestExams") { exams(store, set: true); return }
+        if ProcessInfo.processInfo.arguments.contains("-NexusTestNoExams") { exams(store, set: false); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestBank") { questionBank(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestPhysics") { physicsPaper1(store); return }
         if ProcessInfo.processInfo.arguments.contains("-NexusTestEcon") { economics(store); return }
@@ -1098,6 +1100,28 @@ enum TestHooks {
         guard let set = try? SharedBackend.shared.call("examSet", [("subject", .string("chemistry-hl")), ("date", .string(day)), ("paper", .string("Paper 2")), ("new", .bool(true))], folder: folder),
               let id = set["id"]?.string else { return }
         _ = try? SharedBackend.shared.call("examSat", [("id", .string(id)), ("felt", .string("badly")), ("hard", .array([.string("R3.1 Proton transfer reactions")]))], folder: folder)
+        store.reload()
+    }
+
+    /// `-NexusTestNoExams`: sample data with no exam set, so Exams asks to place them; `-NexusTestExams`: every subject's paper set, 40
+    /// days on and later, a day or two apart (UITests/ExamRoadTests). An earlier run's exams go first.
+    static func exams(_ store: NexusStore, set: Bool) {
+        if !store.snapshot.isDataFolder { store.makeSample() }
+        let folder = store.folder, b = SharedBackend.shared
+        b.changed(nil)
+        for t in store.snapshot.tasks.values where t.tags.contains("exam") && !t.done {
+            _ = try? b.call("examClear", [("id", .string(t.id))], folder: folder)
+        }
+        if set {
+            let v = try? b.call("exams", [], folder: folder)
+            for (i, s) in (v?["subjects"]?.array ?? []).enumerated() {
+                guard let id = s["id"]?.string else { continue }
+                let day = Days.add(store.today, 40 + i * 5)
+                _ = try? b.call("examSet", [("subject", .string(id)), ("date", .string(day)), ("time", .string("13:00")), ("paper", .string("Paper 1"))], folder: folder)
+                guard i == 0 else { continue }
+                _ = try? b.call("examSet", [("subject", .string(id)), ("date", .string(Days.add(day, 2))), ("time", .string("09:00")), ("paper", .string("Paper 2")), ("new", .bool(true))], folder: folder)
+            }
+        }
         store.reload()
     }
 
