@@ -270,12 +270,12 @@ struct SchoolPage: View {
                 .mainButton().tint(Theme.accent)
                 .accessibilityIdentifier("school-start")
             case .before:
-                Button { AppsData.shared.edit(store) { e, m in try e.setApplied(s, true, model: m, today: store.today) } } label: { Label("Mark as applied", systemImage: "paperplane") }
+                Button { AppsData.shared.edit(store) { e, m in try e.setApplied(s, true, model: m, today: store.today) } } label: { Label("Mark as applied", systemImage: "paperplane").lineLimit(1).fixedSize() }
                     .mainButton().tint(Theme.accent)
                     .accessibilityIdentifier("school-applied")
             case .sent:
                 if canDecide && writable {
-                    Menu { ResultChoices(school: s) } label: { Label("Add the result", systemImage: "envelope.open") }
+                    Menu { ResultChoices(school: s) } label: { Label("Add the result", systemImage: "envelope.open").lineLimit(1).fixedSize() }
                         .mainButton().tint(Theme.accent)
                         .accessibilityIdentifier("school-result")
                 }

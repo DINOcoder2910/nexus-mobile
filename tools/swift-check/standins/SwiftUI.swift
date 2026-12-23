@@ -504,6 +504,7 @@ extension View {
   nonisolated public func sheet<I: Identifiable, C: View>(item: Binding<I?>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping (I) -> C) -> some View { M2() }
   nonisolated public func fullScreenCover<C: View>(isPresented: Binding<Bool>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping () -> C) -> some View { M2() }
   nonisolated public func fullScreenCover<I: Identifiable, C: View>(item: Binding<I?>, onDismiss: (() -> Void)? = nil, @ViewBuilder content: @escaping (I) -> C) -> some View { M2() }
+  nonisolated public func popover<C: View>(isPresented: Binding<Bool>, attachmentAnchor: PopoverAttachmentAnchor, arrowEdge: Edge? = nil, @ViewBuilder content: @escaping () -> C) -> some View { M2() }
   nonisolated public func popover<C: View>(isPresented: Binding<Bool>, arrowEdge: Edge? = nil, @ViewBuilder content: @escaping () -> C) -> some View { M2() }
   nonisolated public func popover<I: Identifiable, C: View>(item: Binding<I?>, arrowEdge: Edge? = nil, @ViewBuilder content: @escaping (I) -> C) -> some View { M2() }
   nonisolated public func presentationDetents(_ d: Set<PresentationDetent>) -> some View { M2() }
@@ -686,3 +687,4 @@ extension Font { public struct Width: Hashable, Sendable { public var value: CGF
 extension View { nonisolated public func fontWidth(_ w: Font.Width?) -> some View { EmptyView() } }
 extension CoordinateSpaceProtocol where Self == NamedCoordinateSpace { public static var scrollView: Self { Self() }; public static func scrollView(axis: Axis) -> Self { Self() } }
 extension View { nonisolated public func listRowSeparatorTint(_ c: Color?, edges: VerticalEdge.Set = .all) -> some View { EmptyView() }; nonisolated public func listSectionSeparator(_ v: Visibility, edges: VerticalEdge.Set = .all) -> some View { EmptyView() } }
+public enum PopoverAttachmentAnchor { case point(UnitPoint) }

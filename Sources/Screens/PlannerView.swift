@@ -728,12 +728,14 @@ struct PlannerView: View {
     }
 
     private func tools(_ g: BankGroup) -> some View {
-        HStack(spacing: 10) {
+        // on the iPhone the find box has a line of its own, or the switch leaves it no room
+        let row = stacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 10))
+        return row {
             Picker("Group", selection: $group) {
                 ForEach(BankGroup.allCases, id: \.self) { Text($0.rawValue).tag($0.rawValue) }
             }
             .pickerStyle(.segmented)
-            .frame(width: 270)
+            .frame(maxWidth: stacked ? .infinity : 270)
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass").font(.system(size: 13)).foregroundStyle(Kit.faint)
                 TextField("Find", text: $find).font(.nx(.subheadline)).accessibilityIdentifier("bank-find")

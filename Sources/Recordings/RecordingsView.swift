@@ -302,7 +302,7 @@ struct RecordingPage: View {
                     .background(Kit.page)
             }
         }
-        .safeAreaInset(edge: .bottom, spacing: 0) { if filed == nil, let p = proposal { acceptBar(p) } }
+        .safeAreaInset(edge: .bottom, spacing: 0) { if filed == nil, let p = proposal { acceptBar(p).ownFoot() } }
         .onGeometryChange(for: Bool.self) { $0.size.height >= 640 && $0.size.width >= 560 } action: { roomy = $0 }
     }
 

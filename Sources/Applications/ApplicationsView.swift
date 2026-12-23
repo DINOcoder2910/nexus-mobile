@@ -261,7 +261,7 @@ struct EssayLine: View {
                     if sent != nil { Chip(text: "sent", color: Theme.sent) }
                     if master { Chip(text: "master", color: Theme.accent, strong: true) }
                     if !cut.isEmpty { Chip(text: cut, color: .secondary) }
-                    if !essay.limitText.isEmpty { Text(essay.limitText).font(.nx(.caption)).foregroundStyle(.secondary) }
+                    if !essay.limitText.isEmpty { Text(essay.limitText).font(.nx(.caption)).foregroundStyle(.secondary).lineLimit(1).fixedSize() }
                 }
                 Text(essay.title).font(.nx(.subheadline)).lineLimit(3).foregroundStyle(essay.done ? .secondary : .primary)
             }

@@ -180,12 +180,18 @@ struct TasksView: View {
 
     // MARK: the header
 
+    /// what the tab holds; under the title on the iPhone, where it would stand alone below the back button
+    @ViewBuilder
+    private var lensWords: some View {
+        if lens != .all && lens != .someday { Text(Self.kicker(lens)).font(.nx(.subheadline)).foregroundStyle(Kit.muted) }
+    }
+
     private func header(_ p: Planning) -> some View {
         let all = count(p, .all), dl = count(p, .deadlines), sl = count(p, .slipped), wt = count(p, .waiting)
         let hiddenAll = TaskLenses.count(p, .all) - all
         return VStack(alignment: .leading, spacing: 4) {
             // (on All it would say "Open tasks" over "Tasks" over "20 open tasks")
-            if lens != .all && lens != .someday { Text(Self.kicker(lens)).font(.nx(.subheadline)).foregroundStyle(Kit.muted) }
+            if !Device.isPhone { lensWords }
             HStack(alignment: .firstTextBaseline) {
                 Text(lens == .someday ? "Someday" : "Tasks").font(.nx(size: Device.isPhone ? 30 : 36, .bold, display: true)).foregroundStyle(Kit.ink)
                 Spacer()
@@ -211,6 +217,7 @@ struct TasksView: View {
                 .font(.nx(.body)).foregroundStyle(Kit.muted)
                 .accessibilityIdentifier("tasks-sum")
             }
+            if Device.isPhone { lensWords }
         }
     }
 
