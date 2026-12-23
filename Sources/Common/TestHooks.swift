@@ -361,6 +361,12 @@ enum TestHooks {
     static func browserFiles(_ store: NexusStore) {
         if !store.snapshot.isDataFolder { store.makeSample() }
         let root = store.folder
+        // `-NexusTestWatch` (UITests/WatchingTests): two shows he is part way through, one on the made-up site (WatchTestSite)
+        if WatchTestSite.on {
+            try? FolderAccess.write(root.appendingPathComponent(Watching.file), Watching.text(WatchTestSite.shows))
+        } else {
+            try? FileManager.default.removeItem(at: root.appendingPathComponent(Watching.file))
+        }
         try? FolderAccess.write(root.appendingPathComponent(Timetable.file),
             "{\n  \"slots\": [{\"days\": [1, 2, 3, 4, 5, 6, 7], \"start\": \"00:00\", \"end\": \"00:01\", \"title\": \"Physics HL\"}, {\"days\": [1, 2, 3, 4, 5, 6, 7], \"start\": \"00:01\", \"end\": \"23:59\", \"title\": \"Chemistry\"}]\n}\n")
         let marks: [WebLists.Bookmark] = [

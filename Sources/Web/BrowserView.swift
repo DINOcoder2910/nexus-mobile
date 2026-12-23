@@ -52,15 +52,20 @@ final class BrowserModel {
         if Self.awake.last == tab { return }
         Self.awake.removeAll { $0 == tab }
         Self.awake.append(tab)
-        while Self.awake.count > Self.awakeMax {
-            let old = Self.awake.removeFirst()
+        // (a show playing in Watching mode stays awake)
+        while Self.awake.count > Self.awakeMax, let i = Self.awake.firstIndex(where: { $0 != tab && Self.byTab[$0]?.watching?.playing != true }) {
+            let old = Self.awake.remove(at: i)
             Self.byTab[old]?.sleep()
         }
     }
     /// the page goes from memory; its address stays, and it loads again when it is shown
     func sleep() {
         guard let w = webView else { return }
+        watching?.slept()
         resumeURL = w.url ?? URL(string: address)
+        letGo(w)
+    }
+    private func letGo(_ w: WKWebView) {
         w.stopLoading()
         w.removeFromSuperview()
         obs = []
@@ -81,6 +86,8 @@ final class BrowserModel {
     var space: String?
     /// a YouTube video open in the Browser: it shows with its transcript and description beside it (YouTubeView, Dec 12 2026)
     var video: String?
+    /// (Dec 24 2026) Watching mode, on in this tab (WatchTab.swift): off by default, and never remembered for a site
+    private(set) var watching: WatchTab?
     @ObservationIgnored private var obs: [NSKeyValueObservation] = []
     @ObservationIgnored private var webView: WKWebView?
 
@@ -88,6 +95,7 @@ final class BrowserModel {
         if let webView { touch(); return webView }
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
+        watching?.configure(config)
         let w = WKWebView(frame: .zero, configuration: config)
         w.allowsBackForwardNavigationGestures = true
         w.isInspectable = Self.test
@@ -101,6 +109,7 @@ final class BrowserModel {
         let ui = WebTabsDelegate(tab: tab)
         self.ui = ui
         w.uiDelegate = ui
+        if let watching { w.navigationDelegate = watching }
         let key = tab
         obs = [
             w.observe(\.url, options: [.new]) { w, _ in MainActor.assumeIsolated { BrowserModel.page(key).address = w.url?.absoluteString ?? "" } },
@@ -128,9 +137,69 @@ final class BrowserModel {
     }
 
     func open(_ url: URL) {
+        // another site is opened here: Watching mode was for the show
+        if let w = watching, !w.isHome(url.absoluteString) {
+            setWeb(nil)
+        }
+        load(url)
+    }
+
+    // MARK: Watching mode (Dec 24 2026)
+
+    /// The mode goes on for the page that is open: the page loads again in a web view of the mode's own, with where he has been.
+    func startWatching(_ store: NexusStore) {
+        guard watching == nil, Watching.isWeb(address), let u = URL(string: address) else { return }
+        remake(WatchTab(model: self, store: store, page: address), u)
+    }
+    /// The mode goes off: the page stays, in an ordinary web view.
+    func endWatching() {
+        guard watching != nil, let u = URL(string: address) else { return }
+        remake(nil, u)
+    }
+    /// A show from Continue watching: its page, with the mode on.
+    func watch(_ url: URL, _ store: NexusStore) {
+        setWeb(WatchTab(model: self, store: store, page: url.absoluteString))
+        load(url, adopt: true)
+    }
+    /// Back from the first page of a show opened from the start page: the start page, the mode off
+    func leaveWatching() {
+        setWeb(nil)
+        showStart = true
+        address = ""
+        title = ""
+    }
+
+    private func remake(_ to: WatchTab?, _ url: URL) {
+        let been: Any? = Self.test ? nil : webView?.interactionState
+        setWeb(to)
+        if let been {
+            to?.starting(adopt: true)
+            web.interactionState = been
+        } else {
+            load(url, adopt: true)
+        }
+    }
+    /// the tab's web view goes, and the next one is made for `to` (nil: an ordinary page)
+    private func setWeb(_ to: WatchTab?) {
+        watching?.stop()
+        if let w = webView { letGo(w) }
+        resumeURL = nil
+        canBack = false
+        canForward = false
+        progress = 1
+        watching = to
+    }
+
+    /// `his`: Nexus starts this load for him, so it goes wherever its site sends it (else Watching mode decides on each step)
+    func load(_ url: URL, adopt: Bool = false, his: Bool = true) {
+        // (made first: a page that slept would load its old address over this one)
+        resumeURL = nil
+        if his || Self.test { watching?.starting(adopt: adopt) }
         showStart = false
         address = url.absoluteString
-        if Self.test && Quizlet.isSet(url.absoluteString) {
+        if Self.test, let page = WatchTestSite.page(url) {
+            web.loadHTMLString(page, baseURL: url)
+        } else if Self.test && Quizlet.isSet(url.absoluteString) {
             web.loadHTMLString(Self.testQuizlet, baseURL: url)
         } else if Self.test {
             let name = url.host ?? "page"
@@ -178,12 +247,15 @@ struct BrowserLists {
     var spacePrefs: [WebLists.SpacePref] = []
     /// (Dec 21 2026) his short notes on tabs and pins, by address (nexus-tab-notes.yaml, as the laptop keeps them)
     var notes: [WebLists.TabNote] = []
+    /// (Dec 24 2026) what he is watching, newest first (nexus-watching.yaml, Watching mode)
+    var watching: [Watching.Show] = []
 
     static func read(_ root: URL) -> BrowserLists {
         var l = BrowserLists()
         l.bookmarks = WebLists.parseBookmarks(DataFolder.text(root, WebLists.bookmarksFile))
         l.spacePrefs = WebLists.parseSpaces(DataFolder.text(root, WebLists.spacesFile))
         l.notes = WebLists.parseTabNotes(DataFolder.text(root, WebLists.tabNotesFile))
+        l.watching = Watching.parse(DataFolder.text(root, Watching.file))
         for (dir, isKept) in [(WebLists.readLaterDir, true), (WebLists.highlightsDir, false)] {
             let names = ((try? FileManager.default.contentsOfDirectory(atPath: root.appendingPathComponent(dir).path)) ?? []).filter { $0.hasSuffix(".md") }.sorted()
             for n in names {
@@ -295,13 +367,14 @@ struct BrowserPage: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            bar
+            if let w = model.watching, !model.showStart { WatchBar(watch: w, model: model).background { keys } } else { bar }
             if model.progress < 1 && !model.showStart {
                 ProgressView(value: model.progress).progressViewStyle(.linear).frame(height: 2).tint(.accentColor)
             } else { Divider() }
             ZStack {
                 BrowserWeb(web: model.web)
                 if model.video != nil && !model.showStart { videoPane }
+                if let w = model.watching, w.countdown != nil, !model.showStart { NextEpisodeCard(watch: w) }
                 if model.showStart {
                     // (Dec 17 2026, his "speed beats polish": no fade, the start page is there at once, as on the laptop)
                     start.background(Kit.page)
@@ -317,6 +390,8 @@ struct BrowserPage: View {
             watch(a)
         }
         .onAppear { if !barFocused { typed = model.address } }
+        // (his place in a show may have moved while its page was open)
+        .onChange(of: model.showStart) { _, on in if on { lists.watching = Watching.parse(DataFolder.text(store.folder, Watching.file)) } }
         // the page open here, for the laptop's "On your iPad" (a moment after it settles; written only when it changes)
         .task(id: model.address + "|" + model.title) {
             try? await Task.sleep(for: .seconds(1.5))
@@ -434,6 +509,10 @@ struct BrowserPage: View {
                     .accessibilityLabel("Reader").accessibilityIdentifier("browser-reader-btn")
                 Button { setBookmark(!bookmarked) } label: { Image(systemName: bookmarked ? "star.fill" : "star").foregroundStyle(bookmarked ? Theme.key : Kit.ink) }
                     .accessibilityLabel(bookmarked ? "Remove bookmark" : "Bookmark").accessibilityIdentifier("browser-star")
+                if size == .regular, Watching.isWeb(model.address) {
+                    Button { model.startWatching(store) } label: { Image(systemName: "play.tv") }
+                        .accessibilityLabel("Watching mode").accessibilityIdentifier("browser-watch")
+                }
                 pageMenu
             }
         }
@@ -539,6 +618,10 @@ struct BrowserPage: View {
             Button { Task { await keep() } } label: { Label("Read later", systemImage: "text.badge.plus") }
             Button { model.web.findInteraction?.presentFindNavigator(showingReplace: false) } label: { Label("Find on page", systemImage: "text.magnifyingglass") }
                 .accessibilityIdentifier("browser-find")
+            if Watching.isWeb(model.address) {
+                Button { model.startWatching(store) } label: { Label("Watching mode", systemImage: "play.tv") }
+                    .accessibilityIdentifier("browser-watch-menu")
+            }
             Menu {
                 ForEach(spaces, id: \.self) { id in
                     Button(name(id)) { pin(id) }
@@ -728,6 +811,8 @@ struct BrowserPage: View {
     // MARK: a YouTube video, with its pane (the laptop's Web tab does the same, so YouTube needn't be a screen of its own)
 
     private func watch(_ address: String) {
+        // (in Watching mode the page itself is the player)
+        if model.watching != nil { model.video = nil; return }
         guard YouTube.isVideo(address), model.video != address else {
             if !YouTube.isVideo(address) { model.video = nil }
             return
@@ -770,11 +855,14 @@ struct BrowserPage: View {
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("browser-go-anywhere")
                 spaceRow
+                // (Dec 24 2026) shows come first in Everything else, and after his day and his pins in a class's space
+                if (model.space ?? "").isEmpty { continueWatching }
                 // (Dec 17 2026) his day from Nexus, read from what the app already holds: no extra reads, nothing on a timer
                 if pieces.contains("next") { ClassCard(whereShown: "browser") }
                 if pieces.contains("tasks") { tasksPiece }
                 if pieces.contains("deadlines") { deadlinesPiece }
                 pinnedGrid
+                if model.space?.isEmpty == false { continueWatching }
                 if pieces.contains("laptop"), !away.rows.filter({ !closing.contains($0.url) }).isEmpty { onLaptop }
                 if pieces.contains("later"), !lists.kept.isEmpty { readLater }
                 if !lists.bookmarks.isEmpty { bookmarkFolders }
@@ -1254,6 +1342,37 @@ struct BrowserPage: View {
                     .font(.nx(.subheadline)).buttonStyle(.borderless)
                     .accessibilityIdentifier("browser-laptop-more")
             }
+        }
+    }
+
+    // MARK: Continue watching (Dec 24 2026)
+
+    @ViewBuilder private var continueWatching: some View {
+        if !lists.watching.isEmpty {
+            WatchRow(shows: Array(lists.watching.prefix(8)), open: { s in
+                if let u = URL(string: Watching.card(s).url) { model.watch(u, store) }
+            }, remove: removeShow)
+        }
+    }
+
+    private func removeShow(_ s: Watching.Show) {
+        if let r = store.snapshot.readOnlyReason { store.toast = .init(message: r); return }
+        guard saveShows({ $0.filter { $0.id != s.id } }) else { return }
+        store.toast = .init(message: "\(s.show) removed from Continue watching")
+        store.toast?.action = NexusStore.ToastAction(label: "Undo", testId: "toast-undo-action") { saveShows { Watching.back($0, s) } }
+    }
+
+    /// the list changed as the file has it now (another tab, or the laptop, may have written since)
+    @discardableResult private func saveShows(_ change: ([Watching.Show]) -> [Watching.Show]) -> Bool {
+        let items = change(Watching.parse(DataFolder.text(store.folder, Watching.file)))
+        do {
+            try FolderAccess.write(store.folder.appendingPathComponent(Watching.file), Watching.text(items))
+            store.didWrite(touched: [Watching.file])
+            lists.watching = items
+            return true
+        } catch {
+            store.toast = .init(message: "Couldn't change the list: \(error.localizedDescription)")
+            return false
         }
     }
 
