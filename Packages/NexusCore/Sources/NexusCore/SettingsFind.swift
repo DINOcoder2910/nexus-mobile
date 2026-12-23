@@ -25,6 +25,7 @@ public enum SettingsFind {
         .init(key: "reminders", name: "Reminders", words: "reminders notifications alerts nudges"),
         .init(key: "share", name: "Share", words: "share sheet send"),
         .init(key: "claude", name: "Claude", words: "claude ai model key api memory remembers remember forget facts"),
+        .init(key: "voice", name: "My writing voice", words: "my writing voice tone tones formal casual school sound human like me emails"),
         .init(key: "duet", name: "What Claude did", words: "claude duet changes undo changed"),
         .init(key: "usage", name: "Usage", words: "usage tokens cost spend limit"),
         .init(key: "chat", name: "Claude chat", words: "claude chat conversation"),

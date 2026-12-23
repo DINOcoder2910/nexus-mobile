@@ -579,6 +579,14 @@
       "label": "Actions"
      },
      {
+      "to": "screen/voice",
+      "label": ""
+     },
+     {
+      "to": "page/ToneSheet",
+      "label": "Tone"
+     },
+     {
       "to": "page/TimetableEditor",
       "label": "Timetable Editor"
      },
@@ -2137,6 +2145,31 @@
     "goAnywhere": true
    },
    {
+    "id": "screen/voice",
+    "label": "Voice",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar foot",
+     "Settings",
+     "Voice"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/ToneSheet",
+      "label": "Tone"
+     }
+    ],
+    "from": [
+     "screen/settings"
+    ],
+    "files": [
+     "Sources/Writing/MyVoiceView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
     "id": "screen/reports",
     "label": "Reports",
     "group": "Opened from a page",
@@ -3601,6 +3634,25 @@
     ],
     "files": [
      "Sources/Screens/ShortcutsView.swift"
+    ]
+   },
+   {
+    "id": "page/ToneSheet",
+    "label": "Tone (over Settings)",
+    "group": "Settings",
+    "how": [
+     "Sidebar foot",
+     "Settings",
+     "Tone"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/settings",
+     "screen/voice"
+    ],
+    "files": [
+     "Sources/Writing/MyVoiceView.swift"
     ]
    },
    {
@@ -5864,6 +5916,14 @@
       "label": "Actions"
      },
      {
+      "to": "screen/voice",
+      "label": ""
+     },
+     {
+      "to": "page/ToneSheet",
+      "label": "Tone"
+     },
+     {
       "to": "page/TimetableEditor",
       "label": "Timetable Editor"
      },
@@ -7437,6 +7497,32 @@
     "goAnywhere": true
    },
    {
+    "id": "screen/voice",
+    "label": "Voice",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Settings",
+     "Voice"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "links": [
+     {
+      "to": "page/ToneSheet",
+      "label": "Tone"
+     }
+    ],
+    "from": [
+     "screen/settings"
+    ],
+    "files": [
+     "Sources/Writing/MyVoiceView.swift"
+    ],
+    "goAnywhere": true
+   },
+   {
     "id": "screen/reports",
     "label": "Reports",
     "group": "Opened from a page",
@@ -8905,6 +8991,26 @@
     ],
     "files": [
      "Sources/Screens/ShortcutsView.swift"
+    ]
+   },
+   {
+    "id": "page/ToneSheet",
+    "label": "Tone (over Settings)",
+    "group": "Settings",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Settings",
+     "Tone"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/settings",
+     "screen/voice"
+    ],
+    "files": [
+     "Sources/Writing/MyVoiceView.swift"
     ]
    },
    {

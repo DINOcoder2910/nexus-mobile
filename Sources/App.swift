@@ -237,6 +237,8 @@ enum Screen: Hashable, Codable {
     case history
     /// Money › What to do now: every money stream, its next step, captures to weigh (Sources/Money; backend money.rs)
     case money
+    /// My writing voice: how he writes, a part per tone, and writing in it (Sources/Writing/MyVoiceView.swift; backend writingvoice.rs)
+    case voice
     /// Live reports: a sheet of monthly figures as a dashboard and a report of every month.
     case reports
     /// Research library: papers and sources for an IA, the EE or a paper, cited in APA, MLA or BibTeX (Sources/Study/LibraryView.swift;
@@ -288,6 +290,8 @@ struct RootView: View {
     /// The iPad's tabs (NexusTabs.swift, Dec 15 2026), and the tab whose place is being picked (its pages and board follow it).
     @State private var tabs = NavTabs()
     @State private var pendingTab: NavTab?
+    /// the board that was open before this one (a Cmd+click leaves it in its tab)
+    @State private var shownBoard: String?
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -297,18 +301,20 @@ struct RootView: View {
         .statusBarHidden(store.openBoard?.solve == true)
         .background {
             AppShortcutKeys(enabled: (store.openTaskId == nil || store.taskOpenAs.shown(roomBeside: store.roomBeside) == .side) && store.capture == nil && store.openBoard == nil && !store.goAnywhere && !store.sayIt && store.shareIn == nil,
-                            canRun: canRunShortcut, perform: runShortcut)
+                            canRun: canRunShortcut, perform: { CmdClickWatch.clear(); runShortcut($0) })
         }
         // an opened task over the page, or full screen (Open as, TaskOpen.swift); beside the screen it is TaskBeside in the detail
         .modifier(TaskOverPage())
         .sheet(item: $store.capture) { start in CaptureSheet(start: start) }
         // the one box (⌘K, the sidebar's magnifier, the iPhone's Go anywhere row): a place opens as if picked in the sidebar
-        .sheet(isPresented: $store.goAnywhere) { GoAnywhereSheet(go: { screen = $0 }, run: { runShortcut($0) }) }
+        .sheet(isPresented: $store.goAnywhere) { GoAnywhereSheet(go: { pickScreen($0) }, run: { runShortcut($0) }) }
         .sheet(isPresented: $store.sayIt) { SayItSheet() }
         .sheet(item: $store.feedback) { start in FeedbackSheet(start: start) }
         .sheet(item: $store.shareIn) { share in ShareInSheet(share: share) }
         .sheet(isPresented: $store.shutDown) { EveningShutdownSheet() }
         .onChange(of: store.openBoard?.id) { old, now in
+            if now != nil, CmdClickWatch.take() { boardInNewTab(hadBoard: old != nil) }
+            shownBoard = store.openBoard?.path
             // the main window's board, remembered for a launch after iPadOS closed Nexus (LastBoard)
             if start == nil { LastBoard.remember(store.openBoard?.path) }
             // what is open here, for Continue on the laptop (Phone Link): only a board for now
@@ -530,6 +536,7 @@ struct RootView: View {
         case "notices": screen = .notices
         case "history", "actions": screen = .history
         case "money": screen = .money
+        case "voice": screen = .voice
         case "reports": screen = .reports
         case "browser": screen = .browser
         case "messages": screen = .messages
@@ -568,7 +575,7 @@ struct RootView: View {
 
     private var split: some View {
         NavigationSplitView(columnVisibility: $columns, preferredCompactColumn: $compactColumn) {
-            Sidebar(selection: $screen)
+            Sidebar(selection: Binding(get: { screen }, set: { pickInSidebar($0) }))
                 .navigationSplitViewColumnWidth(min: 240, ideal: 280, max: 340)
         } detail: {
             // the tabs above whatever is open (Dec 15 2026), and a second tab beside it when asked
@@ -616,7 +623,7 @@ struct RootView: View {
             if let s = n.userInfo?["screen"] as? Screen { openOnTop(s) }
         }
         // a board already open as the window starts (no stack under it to take back)
-        .onAppear { if store.openBoard != nil { boardShown = true } }
+        .onAppear { if store.openBoard != nil { boardShown = true; shownBoard = store.openBoard?.path } }
         .overlay(alignment: .topLeading) {
             if NavTrace.on {
                 Text(NavTrace.shared.lines.joined(separator: " | ")).font(.system(size: 1)).opacity(0.02).frame(width: 2, height: 2)
@@ -626,12 +633,14 @@ struct RootView: View {
         // the sidebar's rows and a workstream just made pick a screen; the one showing, picked again, goes back to its first page
         .environment(\.selectScreen, { s in
             NavTrace.note("selectScreen \(s) on \(String(describing: screen))")
+            if CmdClickWatch.take() { openTab(s, front: true); return }
             // the sidebar's Browser: a new web tab, leaving the tab you're on as it is (Dec 15 2026)
             if s == .browser, screen != .browser { openTab(.browser, front: true); return }
             if s == screen { toFirstPage() } else { screen = s }
         })
         .environment(\.screenAgain, {
             NavTrace.note("screenAgain path \(detailPath.count)")
+            if CmdClickWatch.take() { openTab(screen ?? .today, front: true); return }
             pathUnderBoard = []
             store.openBoard = nil
             if !detailPath.isEmpty { detailPath = [] }
@@ -649,6 +658,7 @@ struct RootView: View {
         @Environment(\.scenePhase) private var phase
         func body(content: Content) -> some View {
             content
+                .background { CmdClickSensor() }
                 .environment(\.openInNewTab, open)
                 .environment(\.browserTab, active)
                 .onReceive(NotificationCenter.default.publisher(for: NavTabs.openWeb), perform: openWeb)
@@ -734,7 +744,42 @@ struct RootView: View {
         else { store.toast = .init(message: "Opened in a new tab") }
     }
 
+    /// a place picked (the sidebar, Go anywhere): in this tab, or in a new one after a Cmd+click
+    private func pickScreen(_ s: Screen) {
+        if CmdClickWatch.take() { openTab(s, front: true) } else { screen = s }
+    }
+
+    /// The sidebar's list. A Cmd+click on the row already picked may let go of it (nil): that is the same screen in a new tab.
+    private func pickInSidebar(_ s: Screen?) {
+        if let s { pickScreen(s) } else if CmdClickWatch.take() { openTab(screen ?? .today, front: true) } else { screen = nil }
+    }
+
+    /// The stack's pages. A link of the stack's own (NavigationLink(value:)) adds its page here; a Cmd+click's goes to a new tab.
+    private var stackPath: Binding<[Screen]> {
+        Binding(get: { detailPath }, set: { p in
+            if p.count > detailPath.count, let s = p.last, CmdClickWatch.take() { openTab(s, front: true) } else { detailPath = p }
+        })
+    }
+
+    /// A Cmd+click opened a board: the tab he was on keeps what it showed, and the board (open already) is a new tab's, over the
+    /// same page, so closing it there comes back to where it was opened from.
+    private func boardInNewTab(hadBoard: Bool) {
+        guard let i = tabs.index(tabs.active) else { return }
+        var was = liveTab
+        if !hadBoard, !detailPath.isEmpty { was.path = detailPath }
+        was.board = hadBoard ? shownBoard : nil
+        tabs.list[i] = was
+        let t = tabs.add(was.screen)
+        if let n = tabs.index(t.id) {
+            tabs.list[n].path = was.path
+            tabs.list[n].board = store.openBoard?.path
+        }
+        tabs.active = t.id
+        if tabs.beside == t.id { tabs.beside = nil }
+    }
+
     private func showTab(_ id: UUID) {
+        CmdClickWatch.clear()
         guard id != tabs.active, let t = tabs.tab(id) else { return }
         NavTrace.note("tab \(t.top)")
         keepTab()
@@ -832,6 +877,7 @@ struct RootView: View {
 
     /// a link in the tab beside: on top of its pages there (a page already among them goes back to it; its own place, to the start)
     private func besideGo(_ id: UUID, _ s: Screen) {
+        if CmdClickWatch.take() { openTab(s, front: true); return }
         guard let i = tabs.index(id) else { return }
         var p = tabs.list[i].path
         if s == tabs.list[i].screen { p = [] } else if let k = p.lastIndex(of: s) { p.removeSubrange((k + 1)...) } else { p.append(s) }
@@ -840,7 +886,7 @@ struct RootView: View {
 
     /// The screen and the pages opened from it, with Back between them.
     private var detailStack: some View {
-        NavigationStack(path: $detailPath) {
+        NavigationStack(path: stackPath) {
             detail
                 .claudeColumnButton(screen ?? .today, store: store, looking: lookingName)
                 // the page's name in the bar on every page: a large one, over the tabs' strip, showed on some pages and was an empty
@@ -902,6 +948,7 @@ struct RootView: View {
     /// Home's tiles switched the place, so the only way back to Home was its sidebar row).
     private func openOnTop(_ s: Screen) {
         NavTrace.note("openOnTop \(s), board \(store.openBoard != nil)")
+        if CmdClickWatch.take() { openTab(s, front: true); return }
         // from a board: on top of the pages that were under it, given back when the stack shows again
         if store.openBoard != nil, !pathUnderBoard.isEmpty, s != screen {
             var p = pathUnderBoard
@@ -1007,6 +1054,7 @@ struct RootView: View {
         case .notices: return "Notifications (focus modes: focus/)"
         case .history: return "History (what you, Claude and Nexus updates changed, with Undo: actions/, claude/duet/)"
         case .money: return "Money (what to do now, every money stream, Money ideas streams.yaml)"
+        case .voice: return "My writing voice (how you write, a part per tone, and writing in it: writing/voice.md)"
         case .reports: return "Reports (sheets of monthly figures as a dashboard and a report of every month: reports/)"
         case .library: return "Research library (papers and sources, papers/library.json)"
         case .learn(let id, let at): return (store.workstream(id).map { "\($0.name)'s Learn course" } ?? id) + (at.isEmpty ? "" : ", at \(at)")
@@ -1067,7 +1115,7 @@ struct RootView: View {
     }
 
     private func runShortcut(_ id: String) {
-        func go(_ s: Screen) { screen = s }
+        func go(_ s: Screen) { pickScreen(s) }
         switch id {
         case "app.today": go(.today)
         case "app.planner": go(.planner)
@@ -1165,6 +1213,7 @@ struct RootView: View {
             case .notices: NoticesScreen()
             case .history: ActionsView()
             case .money: MoneyView()
+            case .voice: MyVoiceView()
             case .reports: ReportsView()
             case .library: LibraryView()
             case .learn(let id, let at):

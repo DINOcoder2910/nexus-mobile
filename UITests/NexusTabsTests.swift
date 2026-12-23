@@ -1,4 +1,4 @@
-// covers: Sources/Shell/NexusTabs.swift, Sources/Shell/Sidebar.swift, Sources/Web/**
+// covers: Sources/Shell/NexusTabs.swift, Sources/Shell/CmdClickWatch.swift, NC/CmdClick.swift, Sources/Shell/Sidebar.swift, Sources/Web/**
 import XCTest
 import UIKit
 
@@ -126,6 +126,39 @@ final class NexusTabsTests: XCTestCase {
         XCTAssertTrue(el("tab-1").waitForNonExistence(timeout: 5), "the picked tabs didn't close")
         XCTAssertTrue(el("tab-0").exists, "the tab not picked went too")
         XCTAssertTrue(el("tabs-add").waitForExistence(timeout: 5), "Select mode didn't end after Close")
+    }
+
+    /// Cmd+click (Dec 23 2026, the laptop's Ctrl+click): a place in the sidebar opens in a new tab in front with the old tab as it was,
+    /// a plain click after it stays in its tab, and a link on a web page opens behind the page.
+    func testCmdClickOpensANewTab() {
+        if el("tabs-unfold").waitForExistence(timeout: 3) { el("tabs-unfold").tap() }
+        XCTAssertTrue(el("tab-0").waitForExistence(timeout: 10), "no tab row above Today")
+        let tasks = el("sidebar-Tasks")
+        XCTAssertTrue(tasks.waitForExistence(timeout: 10), "no Tasks in the sidebar")
+        XCUIElement.perform(withKeyModifiers: .command) { tasks.tap() }
+        XCTAssertTrue(el("tab-1").waitForExistence(timeout: 8), "Cmd+click made no tab")
+        XCTAssertTrue(el("tasks-find").waitForExistence(timeout: 10), "the new tab isn't in front")
+        shot("tabs-cmd-click")
+
+        // a plain click stays in this tab
+        el("sidebar-Calendar").tap()
+        XCTAssertTrue(el("tasks-find").waitForNonExistence(timeout: 10), "a plain click didn't change the tab")
+        XCTAssertFalse(el("tab-2").exists, "a plain click made a tab")
+        el("tab-0").tap()
+        XCTAssertTrue(el("today-list").waitForExistence(timeout: 10), "the first tab lost Today")
+
+        // a link on a web page: behind it
+        el("tabs-add").tap()
+        let pin = el("browser-pinned-0")
+        XCTAssertTrue(pin.waitForExistence(timeout: 10), "no pinned site on the start page")
+        pin.tap()
+        let link = app.webViews.links["Another page"].firstMatch
+        XCTAssertTrue(link.waitForExistence(timeout: 15), "the test page has no link")
+        let before = app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "A page on")).firstMatch.label
+        XCUIElement.perform(withKeyModifiers: .command) { link.tap() }
+        XCTAssertTrue(el("tab-3").waitForExistence(timeout: 8), "Cmd+click on a link made no tab")
+        XCTAssertEqual(app.webViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "A page on")).firstMatch.label, before, "the page itself went to the link")
+        shot("tabs-cmd-click-web")
     }
 
     /// (Dec 17 2026) a link in the tab beside opens there, with Back, and the tab you're on stays as it was

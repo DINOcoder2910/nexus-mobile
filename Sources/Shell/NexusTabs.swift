@@ -384,9 +384,32 @@ struct TabRow: View {
 }
 
 /// A web page's links that open a new window, and a link's hold menu (Open in new tab first, then the system's own lines).
-final class WebTabsDelegate: NSObject, WKUIDelegate {
+final class WebTabsDelegate: NSObject, WKUIDelegate, WKNavigationDelegate {
     let tab: UUID?
     init(tab: UUID?) { self.tab = tab }
+
+    /// Cmd+click on a link: a new tab behind the page, as in Safari and the laptop's Browser (Dec 22 2026). Only a page with tabs asks
+    /// this (BrowserModel.web). A link of another app (mailto:, tel:) goes to it, as it does with no one asked.
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void) {
+        guard let u = action.request.url, let scheme = u.scheme?.lowercased() else { decisionHandler(.allow); return }
+        if action.navigationType == .linkActivated, scheme == "http" || scheme == "https", let tab {
+            var held = CmdClickWatch.take()
+            if #available(iOS 18.4, *), action.modifierFlags.contains(.command) { held = true }
+            if held {
+                decisionHandler(.cancel)
+                NotificationCenter.default.post(name: NavTabs.openWeb, object: nil, userInfo: ["url": u, "from": tab, "front": false])
+                return
+            }
+        }
+        if !Self.own.contains(scheme) {
+            decisionHandler(.cancel)
+            if action.navigationType == .linkActivated || action.targetFrame?.isMainFrame == true { UIApplication.shared.open(u) }
+            return
+        }
+        decisionHandler(.allow)
+    }
+    /// what a web page loads itself
+    private static let own: Set<String> = ["http", "https", "about", "data", "blob", "file", "javascript"]
 
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
         guard let u = navigationAction.request.url else { return nil }
