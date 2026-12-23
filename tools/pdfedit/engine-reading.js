@@ -88,3 +88,11 @@ export const trMore = over('more');
 export const trPage = over('page');
 export const trWhole = over('whole');
 export const trEnd = over('end');
+// Send for others to sign (engine-request.js), in the same file as it needs pdf.js too
+export const rqFields = over('rqFields');
+export const rqBoxes = over('rqBoxes');
+export const rqTurn = over('rqTurn');
+export const rqEmails = over('rqEmails');
+export const rqMail = over('rqMail');
+export const rqLook = over('rqLook');
+export const rqFinish = over('rqFinish');

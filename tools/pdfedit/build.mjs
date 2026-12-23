@@ -34,6 +34,9 @@ const nexusPlugin = {
     // (draw.ts is here for its fonts only: the window's own jobs it can also run would bring the whole laptop app in)
     b.onResolve({ filter: /^\.\/jobs$/ }, (a) => (/[\\/]draw\.ts$/.test(a.importer) ? { path: 'jobs', namespace: 'jobs' } : undefined));
     b.onLoad({ filter: /.*/, namespace: 'jobs' }, () => ({ contents: 'export const pieces = () => [];' }));
+    // (request.ts here is its words and rules only: the laptop's window, files and backend calls stay out)
+    b.onResolve({ filter: /^\.\.\/(api|win|mail\/draftat)$|^\.\/io$/ }, (a) => (/[\\/]request\.ts$/.test(a.importer) ? { path: 'window', namespace: 'window' } : undefined));
+    b.onLoad({ filter: /.*/, namespace: 'window' }, () => ({ contents: 'const no = () => { throw new Error("not on this device"); }; export const call = no, toMainWindow = no, mailDraftAt = no, openPdf = no, dirOf = no, joinPath = no, writePdf = no;' }));
     b.onLoad({ filter: /.*/, namespace: 'nothing' }, () => ({ contents: "export default ''" }));
     b.onLoad({ filter: /.*/, namespace: 'dataurl' }, (a) => ({ contents: fs.readFileSync(a.path), loader: 'dataurl' }));
     b.onResolve({ filter: /\.css$/ }, () => ({ path: 'empty', namespace: 'empty' }));

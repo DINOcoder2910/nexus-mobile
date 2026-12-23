@@ -57,6 +57,7 @@ struct PdfAppView: View {
             Button("OK", role: .cancel) {}
         } message: { Text(pdf.problem ?? "") }
         .sheet(isPresented: $pdf.making) { PdfMakeSheet() }
+        .pdfRequestHost()
     }
 
     private var tabsRow: some View {
@@ -191,6 +192,7 @@ struct PdfTabView: View {
                 }
                 Divider()
                 if tab.form == nil { PdfSignedBar(tab: tab) { pane = .signatures } }
+                if tab.form == nil, tab.asking == nil { PdfAskMineBar(tab: tab) }
                 if finding && tab.form == nil { findBar; Divider() }
                 HStack(spacing: 0) {
                     if let draft = tab.form, wide {
@@ -264,7 +266,10 @@ struct PdfTabView: View {
             PdfCanvas(tab: tab, ask: { asked = $0; afterAsk($0) }, picked: { picked = $0 })
                 .ignoresSafeArea(.container, edges: .bottom)
             if tab.placing != nil { PdfPlaceSign(tab: tab).ignoresSafeArea(.container, edges: .bottom) }
-            if tab.placing != nil { PdfPlaceBar(tab: tab).padding(12) } else { bars.padding(12) }
+            if let d = tab.asking {
+                PdfAskBoxes(tab: tab, draft: d, people: d.people, own: d.own, who: d.who).ignoresSafeArea(.container, edges: .bottom)
+                PdfAskBar(tab: tab, draft: d).padding(12)
+            } else if tab.placing != nil { PdfPlaceBar(tab: tab).padding(12) } else { bars.padding(12) }
         }
     }
 

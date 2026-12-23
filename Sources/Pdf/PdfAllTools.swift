@@ -18,6 +18,8 @@ struct PdfAllTools: View {
         case map
         // many PDFs at once (PdfSteps.swift)
         case steps
+        // Send for others to sign (PdfRequests.swift): its own sheet, once this one is closed
+        case others
 
         var title: String {
             switch self {
@@ -31,6 +33,7 @@ struct PdfAllTools: View {
             case .redact: return "Redact"
             case .scrub: return "Remove hidden information"
             case .digital: return "Sign with a digital ID"
+            case .others: return "Send for others to sign"
             case .signatures: return "Digital signatures"
             case .ask: return "Ask Claude"
             case .translate: return "Translate"
@@ -55,6 +58,7 @@ struct PdfAllTools: View {
             case .redact: return "Black out words for good: found words, emails, phone numbers"
             case .scrub: return "Author and app details, attached files"
             case .digital: return "Shows who signed, and any change after"
+            case .others: return "Boxes for each person, sent from your own email"
             case .signatures: return "Who signed it, and fields still to sign"
             case .ask: return "Summary, questions answered with the page"
             case .translate: return "Beside the original in its own layout, or just the text"
@@ -79,6 +83,7 @@ struct PdfAllTools: View {
             case .redact: return "rectangle.fill"
             case .scrub: return "eye.slash"
             case .digital: return "key"
+            case .others: return "paperplane"
             case .signatures: return "checkmark.seal"
             case .ask: return "sparkles"
             case .translate: return "character.bubble"
@@ -97,7 +102,7 @@ struct PdfAllTools: View {
         NavigationStack {
             List {
                 Section("Convert") { ForEach([Kind.ocr, .export, .compress, .clean, .archive, .steps], id: \.self, content: row) }
-                Section("Protect") { ForEach([Kind.protect, .unlock, .redact, .scrub, .digital, .signatures], id: \.self, content: row) }
+                Section("Protect") { ForEach([Kind.protect, .unlock, .redact, .scrub, .digital, .others, .signatures], id: \.self, content: row) }
                 Section("Claude and reading") { ForEach([Kind.ask, .map, .translate, .cards, .aloud, .reflow, .compare, .access], id: \.self, content: row) }
             }
             .navigationTitle("All tools")
@@ -118,6 +123,10 @@ struct PdfAllTools: View {
             Button { tab.reading = .mindMap; dismiss() } label: { rowLabel(k).contentShape(Rectangle()) }
                 .buttonStyle(.plain)
                 .accessibilityIdentifier("pdf-all-map")
+        } else if k == .others {
+            Button { PdfRequests.shared.start(tab); dismiss() } label: { rowLabel(k).contentShape(Rectangle()) }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("pdf-all-others")
         } else {
             NavigationLink(value: k) { rowLabel(k) }.accessibilityIdentifier("pdf-all-" + k.rawValue)
         }
@@ -159,7 +168,7 @@ struct PdfAllTools: View {
         case .reflow: PdfTReflow(tab: tab)
         case .compare: PdfTCompare(tab: tab)
         case .access: PdfTAccess(tab: tab)
-        case .map: EmptyView()
+        case .map, .others: EmptyView()
         case .steps: PdfStepsView(tab: tab, close: close)
         }
     }
