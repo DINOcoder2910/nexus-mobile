@@ -63,69 +63,11 @@ struct SectionHead: View {
     }
 }
 
-/// A quiet sentence on the rest tone, where a part has nothing to show.
-struct QuietCard: View {
-    var text: String
-    var body: some View {
-        Text(text).font(.nx(.callout)).foregroundStyle(Kit.faint)
-            .padding(16).frame(maxWidth: .infinity, alignment: .leading)
-            .kitSurface(Kit.rests, radius: 16)
-    }
-}
-
 /// A subject's colour dot.
 struct SubjectDot: View {
     var color: Color
     var size: CGFloat = 7
     var body: some View { Circle().fill(color).frame(width: size, height: size) }
-}
-
-// MARK: Key dates
-
-/// A starred deadline counting down: its subject, its title, "6 days" and six bars that fill as it comes near.
-struct KeyDateCard: View {
-    @Environment(NexusStore.self) private var store
-    let k: TodayPlan.KeyDate
-
-    var body: some View {
-        let n = k.days
-        let filled = max(0, min(6, Int(((14 - Double(min(max(n, 0), 14))) / 14 * 6).rounded())))
-        let color = store.color(k.task)
-        Button { store.open(k.task) } label: {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 6) {
-                    Color.clear.frame(width: 16, height: 16) // the tick sits here (the overlay below)
-                    Text(store.workstreamName(k.task)).lineLimit(1)
-                    Spacer(minLength: 4)
-                    Text("★").foregroundStyle(Theme.key)
-                }
-                .font(.nx(.caption)).foregroundStyle(Kit.muted)
-                Text(k.task.text).font(.nx(.subheadline, .medium)).foregroundStyle(Kit.ink).lineLimit(2).multilineTextAlignment(.leading)
-                    .padding(.top, 4).padding(.bottom, 6)
-                HStack(alignment: .firstTextBaseline, spacing: 6) {
-                    Text(n < 0 ? "\(-n) day\(n == -1 ? "" : "s") late" : n == 0 ? "Today" : n == 1 ? "Tomorrow" : "\(n) days")
-                        .font(.nx(size: 22, .bold, display: true))
-                        .foregroundStyle(n < 0 ? Theme.late : n <= 3 ? Theme.soon : Kit.ink)
-                        .lineLimit(1).minimumScaleFactor(0.8)
-                    // Today and Tomorrow say the day themselves (beside the date, an iPhone's card broke the word in two: "Tomorr / ow")
-                    if n != 0 && n != 1 { Text(Days.label(k.task.due ?? "")).font(.nx(.caption)).foregroundStyle(Kit.faint).lineLimit(1) }
-                }
-                Spacer(minLength: 10)
-                HStack(spacing: 3) {
-                    ForEach(0..<6, id: \.self) { i in
-                        Capsule().fill(i < filled ? color : Kit.selected).frame(height: 5)
-                    }
-                }
-            }
-            .padding(.horizontal, 16).padding(.vertical, 14)
-            .frame(maxWidth: .infinity, minHeight: 124, maxHeight: .infinity, alignment: .topLeading)
-            .kitSurface(Kit.rests, radius: 16)
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("key-date")
-        // a tick on the card, as on the laptop: the ring in its subject's colour where the dot was
-        .overlay(alignment: .topLeading) { TickRing(task: k.task, size: 16).padding(.leading, 16).padding(.top, 14) }
-    }
 }
 
 // MARK: From Study
@@ -177,7 +119,7 @@ struct StudyDue: Identifiable {
     var id: String { workstream.id + (oral ? "/oral" : "") }
 }
 
-/// "12 cards due · Ions, Acids and bases · about 8 min" with Review, which opens the subject's Study.
+/// A row of From Study: "12 cards due · Ions, Acids and bases · about 8 min" with Review, which opens the subject's Study.
 struct StudyDueCard: View {
     @Environment(NexusStore.self) private var store
     let item: StudyDue
@@ -206,8 +148,7 @@ struct StudyDueCard: View {
             Spacer(minLength: 8)
             Button("Open", action: open).buttonStyle(KitButtonStyle(kind: .tone, small: true)).accessibilityIdentifier("study-oral-open")
         }
-        .padding(.horizontal, 14).padding(.vertical, 12)
-        .kitSurface(Kit.rests, radius: 16)
+        .padding(.vertical, 10)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("study-oral")
     }
@@ -243,10 +184,9 @@ struct StudyDueCard: View {
                 Text(sub).font(.nx(.caption)).foregroundStyle(Kit.faint).lineLimit(1)
             }
             Spacer(minLength: 8)
-            Button(item.count > 0 ? "Review" : "Open", action: open).buttonStyle(KitButtonStyle(kind: .primary, small: true))
+            Button(item.count > 0 ? "Review" : "Open", action: open).buttonStyle(KitButtonStyle(kind: .tone, small: true))
         }
-        .padding(.horizontal, 14).padding(.vertical, 12)
-        .kitSurface(Kit.rests, radius: 16)
+        .padding(.vertical, 10)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("study-cards")
     }
@@ -259,18 +199,16 @@ struct NextUpCard: View {
     @Environment(NexusStore.self) private var store
     let task: NexusTask
     let v: TodayPlan.Day
+    /// a half of Today's band (NowBandView): no surface of its own
+    var band = false
 
     var body: some View {
         let color = store.color(task)
         let start = TodayPlan.clock(v.time(task))
         let running = TimeTracker.shared.isRunning(task.id)
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 16) { words(color, start); Spacer(minLength: 8); HStack(spacing: 10) { actions(start, running) } }
-            VStack(alignment: .leading, spacing: 12) { words(color, start); HStack(spacing: 10) { actions(start, running) } }
+        Group {
+            if band { half(color, start, running) } else { card(color, start, running) }
         }
-        .padding(.horizontal, 20).padding(.vertical, 16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(color.opacity(0.10), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .contentShape(Rectangle())
         .onTapGesture { store.open(task) }
         .contextMenu { TaskMenu(task: task, day: v.today) }
@@ -278,20 +216,84 @@ struct NextUpCard: View {
         .accessibilityIdentifier("next-up")
     }
 
+    private func card(_ color: Color, _ start: Int?, _ running: Bool) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 16) { words(color, start); Spacer(minLength: 8); HStack(spacing: 10) { actions(start, running) } }
+            VStack(alignment: .leading, spacing: 12) { words(color, start); HStack(spacing: 10) { actions(start, running) } }
+        }
+        .padding(.horizontal, 20).padding(.vertical, 16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(color.opacity(0.10), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+
+    private func half(_ color: Color, _ start: Int?, _ running: Bool) -> some View {
+        let files = store.files(of: task)
+        return VStack(alignment: .leading, spacing: 4) {
+            BandHead {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(when(start)).font(.nx(.footnote, .semibold)).foregroundStyle(color)
+                    Text(task.text).font(.nx(size: 20, .semibold, display: true)).foregroundStyle(Kit.ink)
+                        .lineLimit(2).multilineTextAlignment(.leading)
+                }
+            } full: {
+                bandActions(start, running, named: true)
+            } short: {
+                bandActions(start, running, named: false)
+            }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) { facts(color); if !files.isEmpty { TaskFileChips(files: files) } }
+                VStack(alignment: .leading, spacing: 5) { facts(color); if !files.isEmpty { TaskFileChips(files: files) } }
+            }
+        }
+        .padding(.horizontal, 18).padding(.top, 13).padding(.bottom, 12)
+    }
+
+    /// Write on it, and Start, which keeps its name whatever the room: the page's one green button
+    private func bandActions(_ start: Int?, _ running: Bool, named: Bool) -> some View {
+        HStack(spacing: 8) {
+            if let pdf = store.files(of: task).first(where: { $0.kind == "pdf" }) {
+                Button { store.writeOn(pdf: pdf.path) } label: { BandLabel(title: "Write on it", icon: "pencil.and.scribble", named: named) }
+                    .buttonStyle(.kit)
+                    .accessibilityIdentifier("write-on-it")
+            }
+            if store.canEdit(task) {
+                if running {
+                    Button { TimeTracker.shared.toggle(task, store: store) } label: { BandLabel(title: "Stop", icon: "stop.fill", named: true) }
+                        .buttonStyle(.kit)
+                } else {
+                    Button { begin(start) } label: { BandLabel(title: "Start", icon: "play.fill", named: true) }
+                        .buttonStyle(.kitPrimary)
+                        .accessibilityIdentifier("next-start")
+                }
+            }
+        }
+    }
+
+    /// A time now (to the five minutes) and the timer on it; one whose time has come keeps its time.
+    private func begin(_ start: Int?) {
+        if start == nil || start! > v.now { store.setTime(task, on: v.today, TimeWords.hm(v.now / 5 * 5)) }
+        TimeTracker.shared.start(task, store: store)
+    }
+
+    /// its subject, how long it takes and when it is due
+    private func facts(_ color: Color) -> some View {
+        HStack(spacing: 12) {
+            HStack(spacing: 5) { SubjectDot(color: color); Text(store.workstreamName(task)) }
+            let m = TodayPlan.minutes(task)
+            if m > 0 { Text(TimeWords.dur(m)) }
+            if let d = task.due {
+                let w = TimeWords.due(d, today: v.today)
+                Text(w.text).foregroundStyle(w.late ? Theme.late : Kit.muted)
+            }
+        }
+        .font(.nx(.footnote)).foregroundStyle(Kit.muted)
+    }
+
     private func words(_ color: Color, _ start: Int?) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(when(start)).font(.nx(.footnote, .semibold)).foregroundStyle(color)
             Text(task.text).font(.nx(size: 22, .semibold, display: true)).foregroundStyle(Kit.ink).lineLimit(2)
-            HStack(spacing: 12) {
-                HStack(spacing: 5) { SubjectDot(color: color); Text(store.workstreamName(task)) }
-                let m = TodayPlan.minutes(task)
-                if m > 0 { Text(TimeWords.dur(m)) }
-                if let d = task.due {
-                    let w = TimeWords.due(d, today: v.today)
-                    Text(w.text).foregroundStyle(w.late ? Theme.late : Kit.muted)
-                }
-            }
-            .font(.nx(.footnote)).foregroundStyle(Kit.muted)
+            facts(color)
             let files = store.files(of: task)
             if !files.isEmpty { TaskFileChips(files: files).padding(.top, 3) }
         }
@@ -310,11 +312,7 @@ struct NextUpCard: View {
                 Button { TimeTracker.shared.toggle(task, store: store) } label: { Label("Stop", systemImage: "stop.fill") }
                     .buttonStyle(.kit)
             } else if start == nil || start! > v.now {
-                Button {
-                    // a time now (to the five minutes) and the timer on it
-                    store.setTime(task, on: v.today, TimeWords.hm(v.now / 5 * 5))
-                    TimeTracker.shared.start(task, store: store)
-                } label: { Label("Start", systemImage: "play.fill") }
+                Button { begin(start) } label: { Label("Start", systemImage: "play.fill") }
                 .buttonStyle(.kitPrimary)
                 .accessibilityIdentifier("next-start")
             }
@@ -375,6 +373,8 @@ struct DayCard: View {
     @Environment(CalendarStore.self) private var cal
     let v: TodayPlan.Day
     @Binding var eventSheet: EventSheet?
+    /// on the page beside the list, with a heading as large as the list's (Today), rather than on a surface
+    var open = false
     @State private var showEvents = true
     @State private var dropAt: Int?
     @State private var dragging: String?
@@ -410,7 +410,8 @@ struct DayCard: View {
         let blocks: [Block] = events.enumerated().map { Block(id: "e\($0.offset)", start: $0.element.start, end: $0.element.end, kind: .event($0.element.event)) }
             + timed + v.suggestions.map { Block(id: "s" + $0.id, start: $0.span.start, end: $0.span.end, kind: .suggestion($0)) }
         let hit = { (a: Int, b: Int, c: Int, d: Int) in a < d && c < b }
-        let free = v.gaps.filter { g in
+        // free time still to come: a stretch he is in starts now, one that is over says nothing (the laptop's)
+        let free = v.gaps.map { TodayPlan.Span(max($0.start, (v.now + 14) / 15 * 15), $0.end) }.filter { g in
             g.minutes >= 30 && !blocks.contains { b in
                 if case .task(let t) = b.kind, t.done { return false }
                 return hit(g.start, g.end, b.start, b.end)
@@ -418,7 +419,7 @@ struct DayCard: View {
         }
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text("The day").font(.nx(size: 17, .semibold, display: true)).foregroundStyle(Kit.ink)
+                Text("The day").font(.nx(size: open ? 22 : 17, .semibold, display: true)).foregroundStyle(Kit.ink)
                 Spacer()
                 if !v.suggestions.isEmpty {
                     Button { withAnimation(Kit.spring) { for s in v.suggestions { accept(s) } } } label: {
@@ -453,8 +454,8 @@ struct DayCard: View {
             }
             hours(blocks, free)
         }
-        .padding(.top, 16).padding(.bottom, 12).padding(.leading, 6).padding(.trailing, 10)
-        .kitSurface(Kit.rests, radius: 18)
+        .padding(.top, open ? 0 : 16).padding(.bottom, 12).padding(.leading, open ? 0 : 6).padding(.trailing, open ? 0 : 10)
+        .kitSurface(open ? .clear : Kit.rests, radius: 18)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("day-card")
     }
@@ -643,6 +644,8 @@ private struct DayDrop: DropDelegate {
 struct SlippedCard: View {
     @Environment(NexusStore.self) private var store
     let v: TodayPlan.Day
+    /// rows on the page (Today), rather than on a surface
+    var open = false
     @State private var all = false
 
     var body: some View {
@@ -682,8 +685,9 @@ struct SlippedCard: View {
                     .padding(.vertical, 8)
                 }
             }
-            .padding(.horizontal, 10).padding(.vertical, 6)
-            .kitSurface(Kit.rests, radius: 18)
+            .padding(.horizontal, open ? 0 : 10).padding(.vertical, open ? 0 : 6)
+            .overlay(alignment: .top) { if open { Rectangle().fill(Kit.line).frame(height: 1) } }
+            .kitSurface(open ? .clear : Kit.rests, radius: 18)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("slipped")
         }

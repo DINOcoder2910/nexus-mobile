@@ -520,18 +520,25 @@ struct StretchLines: View {
     let board: StretchBoard
     let rows: [Stretch]
     let today: String
+    /// rows on the page under the day (Today), rather than on a surface
+    var open = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Working on").font(.nx(.subheadline, .medium)).foregroundStyle(Kit.muted).padding(.bottom, 4)
+            if open {
+                SectionHead(title: "Working on").padding(.bottom, 8)
+                Rectangle().fill(Kit.line).frame(height: 1)
+            } else {
+                Text("Working on").font(.nx(.subheadline, .medium)).foregroundStyle(Kit.muted).padding(.bottom, 4)
+            }
             ForEach(rows) { r in
                 if r.id != rows.first?.id { Rectangle().fill(Kit.line).frame(height: 1) }
                 line(r)
             }
         }
-        .padding(.horizontal, 16).padding(.vertical, 12)
+        .padding(.horizontal, open ? 0 : 16).padding(.vertical, open ? 0 : 12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .kitSurface()
+        .kitSurface(open ? .clear : Kit.rests)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("working-on")
     }
