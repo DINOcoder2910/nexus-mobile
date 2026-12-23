@@ -1,8 +1,8 @@
-// covers: Sources/Clients/**, NC/Clients.swift, NC/ClientsSample.swift
+// covers: Sources/Clients/**, NC/Clients.swift, NC/ClientsOverview.swift, NC/ClientsSample.swift
 import XCTest
 import UIKit
 
-/// Clients (Dec 23 2026, the laptop's Clients) with an invented client in the folder (-NexusTestClients): the list, a person's talk, several
+/// Clients (Dec 23 2026, the laptop's Clients) with an invented client in the folder (-NexusTestClients): the list, a client's overview, a person's talk, several
 /// drafts (opened, edited, reverted, put away and put back), a new reply, a request opened in place and its chat, the updates. Nothing here can go to a client: the page
 /// has no Send. Screenshots are "clients-…" (iPad) and "phone-clients-…" (iPhone), in light and dark.
 class ClientsTests: XCTestCase {
@@ -161,6 +161,30 @@ class ClientsTests: XCTestCase {
         shot("10-your-draft")
     }
 
+    /// Its name opens the overview: people, requests, updates, each opening its page.
+    func testTheOverview() {
+        launch(dark: false)
+        openClients()
+        overview()
+        press("client-overview-person-asha", "Asha isn't in the overview")
+        XCTAssertTrue(app.staticTexts["Could the orders also go out to Excel?"].firstMatch.waitForExistence(timeout: 12), "her talk didn't open")
+        guard phone else { return }
+        // Back is the overview again, then the list
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        XCTAssertTrue(button("client-overview-updates").waitForExistence(timeout: 8), "Back didn't bring the overview")
+        press("client-overview-updates", "no Updates in the overview")
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "client-version").firstMatch.waitForExistence(timeout: 10), "the updates didn't open")
+    }
+
+    private func overview() {
+        press("client-name-northgate", "the client's name isn't a button")
+        XCTAssertTrue(button("client-overview-person-asha").waitForExistence(timeout: 10), "the overview didn't open")
+        XCTAssertTrue(button("client-overview-person-ravi").exists, "Ravi isn't in the overview")
+        XCTAssertTrue(button("client-overview-requests").exists, "no Requests in the overview")
+        XCTAssertTrue(button("client-overview-updates").exists, "no Updates in the overview")
+        shot("11-overview")
+    }
+
     func testRequestsAndUpdates() {
         launch(dark: false)
         openClients()
@@ -171,6 +195,8 @@ class ClientsTests: XCTestCase {
         launch(dark: true)
         openClients()
         shot("1-list")
+        overview()
+        back()
         openAsha()
         shot("2-person")
         openSecond()

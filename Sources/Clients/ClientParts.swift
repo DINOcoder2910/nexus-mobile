@@ -92,6 +92,19 @@ struct ClientFace: View {
     }
 }
 
+/// "Draft ready" or "3 drafts", in Claude's colour when one is Claude's, then the last words.
+struct ClientSaid: View {
+    var person: ClientPerson
+    var body: some View { words.font(.nx(.subheadline)).multilineTextAlignment(.leading) }
+
+    private var words: Text {
+        let last = Text(person.lastWords).foregroundStyle(person.unread > 0 ? Kit.ink : Kit.muted)
+        guard !person.off, let waits = person.draftWords else { return last }
+        let ready = Text(waits).foregroundStyle(person.claudeDraft ? Theme.claude : Kit.ink)
+        return ready + Text(" · ").foregroundStyle(Kit.muted) + last
+    }
+}
+
 /// How many wait, at the end of a row.
 struct ClientCount: View {
     var n: Int

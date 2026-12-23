@@ -327,4 +327,44 @@ final class ClientsTests: XCTestCase {
         XCTAssertEqual(n.remove, old)
         XCTAssertEqual(n.back, ClientWrite(path: "clients/northgate/asha/drafts/\(n.id).json", text: was))
     }
+
+    // MARK: a client's overview
+
+    func testItsPeopleInTheOrderThatNeedsHim() throws {
+        try put("clients/northgate/client.json", #"{"id":"northgate","name":"Northgate","appName":"Northgate Orders","people":[{"id":"off","name":"Off","off":true},{"id":"quiet","name":"Quiet"},{"id":"old","name":"Old"},{"id":"late","name":"Late"},{"id":"asks","name":"Asks"},{"id":"draft","name":"Draft"}]}"#)
+        func said(_ id: String, _ from: String, _ at: String, _ text: String, kind: String = "message") -> String { #"{"id":"\#(id)","from":"\#(from)","at":"\#(at)","kind":"\#(kind)","text":"\#(text)"}"# + "\n" }
+        try put("clients/northgate/off/talk.jsonl", said("1766400000000-aaaaaa", "them", "2026-12-22T10:00:00Z", "Bye"))
+        try put("clients/northgate/old/talk.jsonl", said("1766200000000-aaaaaa", "me", "2026-12-20T10:00:00Z", "Try it on Monday."))
+        try put("clients/northgate/late/talk.jsonl", said("1766300000000-aaaaaa", "me", "2026-12-21T10:00:00Z", "Done."))
+        try put("clients/northgate/asks/talk.jsonl", said("1766100000000-aaaaaa", "them", "2026-12-19T10:00:00Z", "The total\\nis wrong", kind: "feedback"))
+        try put("clients/northgate/draft/drafts/1766100000000-bbbbbb.json", #"{"text":"Hello","why":"","by":"loop","at":"2026-12-19T10:00:00Z"}"#)
+        let c = try XCTUnwrap(Clients.all(in: data)["northgate"])
+        XCTAssertEqual(c.inOrder.map(\.id), ["asks", "draft", "late", "old", "quiet", "off"])
+        XCTAssertEqual(c.inOrder.map(\.lastWords), ["Feedback: The total is wrong", "No messages yet", "You: Done.", "You: Try it on Monday.", "No messages yet", "Switched off"])
+    }
+
+    func testWhereItsRequestsAndUpdatesStand() throws {
+        try client()
+        var c = try XCTUnwrap(Clients.all(in: data)["northgate"])
+        XCTAssertEqual(c.requestWords, "Nothing open")
+        XCTAssertTrue(c.offers.isEmpty)
+        c.requests = ClientRequestCounts(ready: 0, stuck: 0, open: 2)
+        XCTAssertEqual(c.requestWords, "2 open, nothing for you to do")
+        c.requests = ClientRequestCounts(ready: 1, stuck: 0, open: 1)
+        XCTAssertEqual(c.requestWords, "1 to look at")
+        c.requests = ClientRequestCounts(ready: 1, stuck: 1, open: 6)
+        XCTAssertEqual(c.requestWords, "1 to look at, 1 Claude couldn't do, 6 in all")
+
+        func update(_ v: String, _ os: String, _ more: String = "") -> String { #"{"version":"\#(v)","os":"\#(os)","title":"","note":"","for":["*"],"at":"2026-12-17T10:00:00Z","how":"link","state":"sent"\#(more)}"# + "\n" }
+        func has(_ v: String, _ os: String) -> String { #"{"version":"\#(v)","os":"\#(os)","seen":"2026-12-20T10:00:00Z"}"# }
+        try put("clients/northgate/updates.jsonl", update("1.2.0", "macos") + update("1.2.0", "windows") + update("1.3.0", "windows", #","withdrawn":true"#))
+        try put("clients/northgate/asha/status.json", #"{"devices":{"mac-1":\#(has("1.1.0", "macos")),"mac-2":\#(has("1.2.0", "macos")),"win-1":\#(has("1.1.0", "windows"))}}"#)
+        c = try XCTUnwrap(Clients.all(in: data)["northgate"])
+        XCTAssertEqual(c.offers.map { "\($0.os.word) \($0.version): \($0.words)" }, ["Mac 1.2.0: Asha has it", "Windows 1.2.0: Nobody has it yet"])
+        try put("clients/northgate/ravi/status.json", #"{"devices":{"win-1":\#(has("1.2.0", "windows"))}}"#)
+        c = try XCTUnwrap(Clients.all(in: data)["northgate"])
+        XCTAssertEqual(c.offers.last?.words, "1 of 2 have it")
+        for i in c.people.indices { c.people[i].off = c.people[i].id == "asha" }
+        XCTAssertEqual(c.offers.map(\.words), ["Nobody on Mac yet", "Ravi has it"])
+    }
 }

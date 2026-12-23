@@ -47,15 +47,13 @@ struct ClientsView: View {
             open = .requests(client: c.id, open: nil)
         } else if let c = lib.clients.first(where: { !$0.people.isEmpty }), let p = c.people.first {
             open = .person(client: c.id, person: p.id)
+        } else if let c = lib.clients.first {
+            open = .overview(client: c.id)
         }
     }
 
-    @ViewBuilder private func page(_ p: ClientPage, pushed: Bool) -> some View {
-        switch p {
-        case .person(let c, let who): ClientPersonView(client: c, person: who, pushed: pushed, go: { open = $0 }).id(p)
-        case .requests(let c, let one): ClientRequestsView(client: c, first: one, pushed: pushed, go: { open = $0 }).id(p)
-        case .updates(let c): ClientUpdatesView(client: c, pushed: pushed).id(p)
-        }
+    private func page(_ p: ClientPage, pushed: Bool) -> some View {
+        ClientPageView(page: p, pushed: pushed, go: { open = $0 }).id(p)
     }
 
     // MARK: the list
@@ -69,7 +67,11 @@ struct ClientsView: View {
                 LoadingNote(what: "Reading your clients", rows: 3).bareRow()
             }
             ForEach(lib.clients) { c in
-                head(c).listRowSeparator(.hidden)
+                Button { open = .overview(client: c.id) } label: { head(c) }
+                    .buttonStyle(.plain)
+                    .modifier(PickedRow(on: beside && open == .overview(client: c.id)))
+                    .accessibilityHint("Opens its overview")
+                    .accessibilityIdentifier("client-name-\(c.id)")
                 ForEach(c.people) { p in
                     let to = ClientPage.person(client: c.id, person: p.id)
                     Button { open = to } label: { person(p, of: c) }
@@ -103,10 +105,10 @@ struct ClientsView: View {
                 Text(c.name).font(.nx(.headline, .semibold)).foregroundStyle(Kit.ink)
                 Text(c.appName).font(.nx(.footnote)).foregroundStyle(Kit.muted)
             }
+            Spacer(minLength: 4)
         }
-        .padding(.top, 14).padding(.bottom, 4)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
+        .padding(.top, 10).padding(.bottom, 6)
+        .contentShape(Rectangle())
     }
 
     private func person(_ p: ClientPerson, of c: Client) -> some View {
@@ -119,7 +121,7 @@ struct ClientsView: View {
                     if let at = p.last?.date { Text(ClientWords.short(at)).font(.nx(.caption)).foregroundStyle(Kit.muted) }
                 }
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    said(p).font(.nx(.subheadline)).lineLimit(2).multilineTextAlignment(.leading)
+                    ClientSaid(person: p).lineLimit(2)
                     Spacer(minLength: 4)
                     if p.unread > 0 { ClientCount(n: p.unread, words: "unread") }
                 }
@@ -127,15 +129,6 @@ struct ClientsView: View {
         }
         .padding(.vertical, 6)
         .contentShape(Rectangle())
-    }
-
-    /// "Draft ready" or "3 drafts", in Claude's colour when one is Claude's, then the last words, whose they are when his
-    private func said(_ p: ClientPerson) -> Text {
-        let words: String = p.last.map { $0.from == .me ? "You: \($0.text)" : $0.text } ?? (p.role.isEmpty ? "Nothing said yet" : p.role)
-        let last = Text(words).foregroundStyle(p.unread > 0 ? Kit.ink : Kit.muted)
-        guard let waits = p.draftWords else { return last }
-        let ready = Text(waits).foregroundStyle(p.claudeDraft ? Theme.claude : Kit.ink)
-        return ready + Text(" · ").foregroundStyle(Kit.muted) + last
     }
 
     private func requests(_ c: Client) -> some View {
@@ -164,6 +157,22 @@ struct ClientsView: View {
         }
         .padding(.vertical, 6)
         .contentShape(Rectangle())
+    }
+}
+
+/// One page of Clients, beside the list or pushed.
+struct ClientPageView: View {
+    let page: ClientPage
+    let pushed: Bool
+    let go: (ClientPage) -> Void
+
+    var body: some View {
+        switch page {
+        case .overview(let c): ClientOverviewView(client: c, pushed: pushed, go: go)
+        case .person(let c, let who): ClientPersonView(client: c, person: who, pushed: pushed, go: go)
+        case .requests(let c, let one): ClientRequestsView(client: c, first: one, pushed: pushed, go: go)
+        case .updates(let c): ClientUpdatesView(client: c, pushed: pushed)
+        }
     }
 }
 

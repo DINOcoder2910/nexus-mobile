@@ -1341,6 +1341,12 @@
      "Clients"
     ],
     "presses": 1,
+    "links": [
+     {
+      "to": "page/ClientPageView",
+      "label": "Client Page"
+     }
+    ],
     "files": [
      "Sources/Clients/ClientsView.swift"
     ],
@@ -4386,6 +4392,24 @@
     ]
    },
    {
+    "id": "page/ClientPageView",
+    "label": "Clients › Client Page",
+    "group": "Opened from a page",
+    "how": [
+     "Sidebar",
+     "Clients",
+     "Client Page"
+    ],
+    "presses": 2,
+    "viaLink": true,
+    "from": [
+     "screen/clients"
+    ],
+    "files": [
+     "Sources/Clients/ClientsView.swift"
+    ]
+   },
+   {
     "id": "page/NotebookEntrySheet",
     "label": "Notebook Entry (over A class)",
     "group": "Opened over a page",
@@ -6654,6 +6678,12 @@
      "Clients"
     ],
     "presses": 2,
+    "links": [
+     {
+      "to": "page/ClientPageView",
+      "label": "Client Page"
+     }
+    ],
     "files": [
      "Sources/Clients/ClientsView.swift"
     ],
@@ -9735,6 +9765,25 @@
     ],
     "files": [
      "Sources/Messages/StudyFriends.swift"
+    ]
+   },
+   {
+    "id": "page/ClientPageView",
+    "label": "Clients › Client Page",
+    "group": "Opened from a page",
+    "how": [
+     "Tab bar",
+     "Go",
+     "Clients",
+     "Client Page"
+    ],
+    "presses": 3,
+    "viaLink": true,
+    "from": [
+     "screen/clients"
+    ],
+    "files": [
+     "Sources/Clients/ClientsView.swift"
     ]
    },
    {
